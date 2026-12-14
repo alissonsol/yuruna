@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429c71be-5e60-4677-bd16-7463fc916f8d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ BeforeAll {
 }
 
 Describe 'context copy keeps embedded kubeconfig credentials private' {
-    It 'retains 0600 permissions under permissive umask <Mask>' -ForEach @(
+    It 'retains 0600 permissions under permissive umask <Mask>' -Tag 'Host:linux,macos' -ForEach @(
         @{ Mask = '000' }
         @{ Mask = '002' }
         @{ Mask = '022' }

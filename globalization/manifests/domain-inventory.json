@@ -7,12 +7,12 @@
   },
   "totals": {
     "domains": 16,
-    "files": 573,
-    "candidates": 10867,
-    "fragments": 2289,
-    "catalogCalls": 6071,
+    "files": 578,
+    "candidates": 11067,
+    "fragments": 2304,
+    "catalogCalls": 6074,
     "pages": 16,
-    "markdown": 152,
+    "markdown": 139,
     "yamlFields": 192
   },
   "projectScope": {
@@ -60,7 +60,7 @@
       "repository": "yuruna",
       "present": true,
       "files": 6,
-      "candidates": 868,
+      "candidates": 904,
       "fragments": 298,
       "catalogCalls": 82,
       "pages": 5,
@@ -69,15 +69,15 @@
       "topFiles": [
         {
           "file": "test/status/pt-BR.status.js",
-          "candidates": 436
+          "candidates": 457
         },
         {
           "file": "test/status/yuruna.common.js",
-          "candidates": 402
+          "candidates": 419
         },
         {
           "file": "test/status/he-IL.status.js",
-          "candidates": 16
+          "candidates": 14
         },
         {
           "file": "test/status/zh-CN.status.js",
@@ -94,16 +94,16 @@
       "repository": "yuruna",
       "present": true,
       "files": 25,
-      "candidates": 744,
-      "fragments": 281,
-      "catalogCalls": 137,
+      "candidates": 733,
+      "fragments": 267,
+      "catalogCalls": 141,
       "pages": 0,
       "markdown": 1,
       "yamlFields": 0,
       "topFiles": [
         {
           "file": "test/service/Start-CachingProxyServiceVM.ps1",
-          "candidates": 178
+          "candidates": 171
         },
         {
           "file": "test/service/Invoke-HostServiceRuntime.ps1",
@@ -128,7 +128,7 @@
       "repository": "yuruna",
       "present": true,
       "files": 37,
-      "candidates": 1191,
+      "candidates": 1210,
       "fragments": 429,
       "catalogCalls": 199,
       "pages": 6,
@@ -137,7 +137,7 @@
       "topFiles": [
         {
           "file": "test/extension/pool-control-service/server/internal/httpsrv/web/assets/pt-BR.pool.js",
-          "candidates": 720
+          "candidates": 741
         },
         {
           "file": "test/extension/pool-control-service/server/internal/httpsrv/web/assets/common.js",
@@ -162,8 +162,8 @@
       "repository": "yuruna",
       "present": true,
       "files": 38,
-      "candidates": 837,
-      "fragments": 208,
+      "candidates": 879,
+      "fragments": 224,
       "catalogCalls": 66,
       "pages": 3,
       "markdown": 1,
@@ -171,11 +171,11 @@
       "topFiles": [
         {
           "file": "test/extension/stash-service/server/internal/httpsrv/web/assets/pt-BR.stash.js",
-          "candidates": 506
+          "candidates": 543
         },
         {
           "file": "test/extension/stash-service/server/internal/httpsrv/web/assets/common.js",
-          "candidates": 60
+          "candidates": 69
         },
         {
           "file": "test/extension/stash-service/server/internal/sshsrv/sshsrv.go",
@@ -195,29 +195,29 @@
       "domain": "download-agent",
       "repository": "yuruna",
       "present": true,
-      "files": 31,
-      "candidates": 724,
-      "fragments": 225,
-      "catalogCalls": 79,
+      "files": 35,
+      "candidates": 775,
+      "fragments": 237,
+      "catalogCalls": 82,
       "pages": 2,
       "markdown": 0,
       "yamlFields": 0,
       "topFiles": [
         {
           "file": "test/extension/download-agent-service/server/internal/httpsrv/web/assets/pt-BR.download.js",
-          "candidates": 502
+          "candidates": 530
         },
         {
           "file": "test/extension/download-agent-service/server/internal/httpsrv/web/assets/common.js",
-          "candidates": 57
+          "candidates": 64
         },
         {
           "file": "test/extension/download-agent-service/server/internal/imagestore/refresh.go",
-          "candidates": 29
+          "candidates": 32
         },
         {
           "file": "test/extension/download-agent-service/server/main.go",
-          "candidates": 25
+          "candidates": 30
         },
         {
           "file": "test/extension/download-agent-service/server/internal/httpsrv/mcp.go",
@@ -230,9 +230,9 @@
       "repository": "yuruna",
       "present": true,
       "files": 27,
-      "candidates": 157,
+      "candidates": 161,
       "fragments": 22,
-      "catalogCalls": 44,
+      "catalogCalls": 46,
       "pages": 0,
       "markdown": 1,
       "yamlFields": 0,
@@ -246,12 +246,12 @@
           "candidates": 24
         },
         {
-          "file": "test/extension/caching-proxy-service/gitmirror.go",
-          "candidates": 18
+          "file": "test/extension/caching-proxy-service/landing.go",
+          "candidates": 21
         },
         {
-          "file": "test/extension/caching-proxy-service/landing.go",
-          "candidates": 17
+          "file": "test/extension/caching-proxy-service/gitmirror.go",
+          "candidates": 18
         },
         {
           "file": "test/extension/caching-proxy-service/gitmirror_git.go",
@@ -298,7 +298,7 @@
       "repository": "yuruna",
       "present": true,
       "files": 28,
-      "candidates": 452,
+      "candidates": 469,
       "fragments": 130,
       "catalogCalls": 14,
       "pages": 0,
@@ -307,7 +307,7 @@
       "topFiles": [
         {
           "file": "test/extension/extension-sdk/webui/assets/yuruna.core.js",
-          "candidates": 380
+          "candidates": 397
         },
         {
           "file": "test/extension/extension-sdk/i18n/message.go",
@@ -350,32 +350,32 @@
       "repository": "yuruna",
       "present": true,
       "files": 157,
-      "candidates": 3131,
-      "fragments": 362,
-      "catalogCalls": 2618,
+      "candidates": 3173,
+      "fragments": 363,
+      "catalogCalls": 2616,
       "pages": 0,
       "markdown": 1,
       "yamlFields": 0,
       "topFiles": [
         {
-          "file": "test/modules/Test.Ssh.psm1",
-          "candidates": 162
+          "file": "test/modules/Test.LabStorageSetup.psm1",
+          "candidates": 175
         },
         {
-          "file": "test/modules/Test.LabStorageSetup.psm1",
-          "candidates": 155
+          "file": "test/modules/Test.Ssh.psm1",
+          "candidates": 162
         },
         {
           "file": "test/modules/Test.SequenceHandler.psm1",
           "candidates": 135
         },
         {
-          "file": "test/modules/Test.RunnerInnerLoop.psm1",
-          "candidates": 108
+          "file": "test/modules/Test.PoolStorage.psm1",
+          "candidates": 115
         },
         {
-          "file": "test/modules/Test.HostCondition.Mac.psm1",
-          "candidates": 104
+          "file": "test/modules/Test.RunnerInnerLoop.psm1",
+          "candidates": 108
         }
       ]
     },
@@ -383,10 +383,10 @@
       "domain": "host-drivers",
       "repository": "yuruna",
       "present": true,
-      "files": 106,
-      "candidates": 1004,
+      "files": 107,
+      "candidates": 1006,
       "fragments": 140,
-      "catalogCalls": 1995,
+      "catalogCalls": 1992,
       "pages": 0,
       "markdown": 28,
       "yamlFields": 0,
@@ -418,9 +418,9 @@
       "repository": "yuruna",
       "present": true,
       "files": 43,
-      "candidates": 515,
+      "candidates": 514,
       "fragments": 17,
-      "catalogCalls": 735,
+      "catalogCalls": 738,
       "pages": 0,
       "markdown": 0,
       "yamlFields": 0,
@@ -431,7 +431,7 @@
         },
         {
           "file": "automation/Yuruna.Common.psm1",
-          "candidates": 76
+          "candidates": 75
         },
         {
           "file": "automation/Yuruna.Configuration.psm1",
@@ -452,9 +452,9 @@
       "repository": "yuruna",
       "present": true,
       "files": 5,
-      "candidates": 716,
+      "candidates": 715,
       "fragments": 149,
-      "catalogCalls": 95,
+      "catalogCalls": 91,
       "pages": 0,
       "markdown": 8,
       "yamlFields": 0,
@@ -465,7 +465,7 @@
         },
         {
           "file": "install/setup.ps1",
-          "candidates": 229
+          "candidates": 228
         },
         {
           "file": "guest/windows.11/windows.11.update.ps1",
@@ -490,7 +490,7 @@
       "fragments": 0,
       "catalogCalls": 0,
       "pages": 0,
-      "markdown": 99,
+      "markdown": 86,
       "yamlFields": 0,
       "topFiles": []
     },

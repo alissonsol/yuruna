@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422ccca9-b2ae-4944-9d17-c8d6f481d268
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,14 +19,14 @@
 <#
 .SYNOPSIS
     Push the repo's canonical Yuruna hosts dashboard onto a RUNNING
-    caching-proxy service VM, so a dashboard correction lands without a VM
+    caching proxy VM, so a dashboard correction lands without a VM
     rebuild.
 .DESCRIPTION
     See https://yuruna.link/42010605-0097.
 .PARAMETER ProxyAddress
     Proxy host/IP to push to. Omitted, the address is resolved the way the rest
     of the harness resolves it (Resolve-CachingProxyServiceEndpoint over
-    vmStart.cachingProxyIp and $env:YURUNA_CACHING_PROXY_SERVICE_IP), falling
+    vmStart.cachingProxyIPAddress and $env:YURUNA_CACHING_PROXY_SERVICE_IP), falling
     back to the address this host persisted when it provisioned a proxy of its
     own.
 .PARAMETER User
@@ -74,8 +74,8 @@ $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 $repoRoot   = $paths.RepoRoot
 $ModulesDir = $paths.ModulesDir
 
-# CachingProxyService kind loads Test.VMUtility (Test-IpAddress,
-# Get-CachingProxyServicePort, Format-IpUrlHost) + Test.CachingProxyService
+# CachingProxyService kind loads Test.VMUtility (Test-IPAddress,
+# Get-CachingProxyServicePort, Format-IPUrlHost) + Test.CachingProxyService
 # (the probe + state helpers) + Test.HostContract with -Global -Force.
 Initialize-YurunaEntryPointModuleSet -For CachingProxyService -ModulesDir $ModulesDir
 Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Global -Force
@@ -124,17 +124,17 @@ $buffer.Dispose()
 
 # --- REGION: Resolve the proxy address
 if ([string]::IsNullOrWhiteSpace($ProxyAddress)) {
-    $configIp = ''
-    $tcPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot
+    $configIP = ''
+    $tcPath = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot
     if (Test-Path -LiteralPath $tcPath) {
         try {
-            $tc = Get-YurunaConfigContent -Id test-config -Path $tcPath
-            if ($tc -and $tc.vmStart -is [System.Collections.IDictionary] -and $tc.vmStart.Contains('cachingProxyIp')) {
-                $configIp = "$($tc.vmStart.cachingProxyIp)".Trim()
+            $tc = Get-YurunaConfigContent -ID test-config -Path $tcPath
+            if ($tc -and $tc.vmStart -is [System.Collections.IDictionary] -and $tc.vmStart.Contains('cachingProxyIPAddress')) {
+                $configIP = "$($tc.vmStart.cachingProxyIPAddress)".Trim()
             }
         } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
     }
-    $resolved = Resolve-CachingProxyServiceEndpoint -EnvIp "$($env:YURUNA_CACHING_PROXY_SERVICE_IP)" -ConfigIp $configIp
+    $resolved = Resolve-CachingProxyServiceEndpoint -EnvIP "$($env:YURUNA_CACHING_PROXY_SERVICE_IP)" -ConfigIP $configIP
     foreach ($line in $resolved.Lines) { Write-Information $line -InformationAction Continue }
     $ProxyAddress = [string]$resolved.EffectiveIp
     if ([string]::IsNullOrWhiteSpace($ProxyAddress)) {
@@ -297,7 +297,7 @@ if grep -q 'AGGREGATOR_BASE_PLACEHOLDER' "$DASH"; then
   echo "FAILED: $DASH still carries AGGREGATOR_BASE_PLACEHOLDER; its links would not resolve" >&2
   exit 11
 fi
-if grep -q 'Download-agent service' "$DASH" && grep -q 'Open extension service UI' "$DASH"; then
+if grep -q 'Download agent' "$DASH" && grep -q 'Open extension service UI' "$DASH"; then
   echo "LABELS-OK: the Extension column maps download-agent-service and the hover link reads 'Open extension service UI'"
 else
   echo "LABELS-MISSING: the pushed dashboard does not carry the corrected Extension labels" >&2

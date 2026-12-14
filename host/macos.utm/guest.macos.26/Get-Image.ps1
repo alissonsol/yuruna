@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b0f1a0-585e-4f1d-8e6b-453c54b16950
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,22 +21,10 @@
     Downloads the latest macOS 26 IPSW restore image for Apple Virtualization.
 
 .DESCRIPTION
-    Apple does not publish a stable directory listing for IPSWs. The
-    canonical discovery path is VZMacOSRestoreImage.fetchLatestSupported
-    in the Virtualization framework, which returns the current latest
-    IPSW URL + build number for the host Mac's hardware bucket. We invoke
-    a small Swift program to call it, parse the resulting URL, and then
-    download via Save-CachedHttpUri the same way the Linux/Windows guest
-    images do.
-
-    The squid cache rarely helps here (IPSWs are 15-20GB and per-build);
-    Save-CachedHttpUri falls back to a direct Invoke-WebRequest when no
-    cache is reachable.
-
-    macOS 26 is gated at restore time: the Swift helper accepts the URL
-    only when the published build advertises operatingSystemVersion >= 26.
-    Apple bumps the URL when a new build ships; the skip-if-same-source
-    guard avoids re-downloading the same build on a repeat run.
+    Selects the latest compatible restore image for this Mac and rejects
+    versions below macOS 26. Reuses a current download and validates the
+    restore image before replacing the previous copy.
+    See https://yuruna.link/42e220c4-0003
 #>
 
 # --- REGION: Log level from environment
@@ -49,8 +37,8 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 # --- REGION: Failure records
-# A failure this script can name is recorded for the runner before it exits:
-# https://yuruna.link/42820e91-000a
+# See https://yuruna.link/42820e91-000a
+# Record named failures before they reach the runner.
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1') -DisableNameChecking
 
 # --- REGION: Platform guard
@@ -60,20 +48,16 @@ if (-not $IsMacOS) {
 }
 
 # --- REGION: Configuration
-$downloadDir   = "$HOME/yuruna/image/macos.env"
+$downloadDir   = "$HOME/.yuruna/image/macos.env"
 $baseImageName = "host.macos.utm.guest.macos.26"
 $baseImageFile = Join-Path $downloadDir "$baseImageName.ipsw"
 $baseImageOrigin = Join-Path $downloadDir "$baseImageName.txt"
 
+# --- REGION: Resolve the image directory
 New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
 
-# --- REGION: Resolve the latest IPSW URL via the Virtualization framework
-# See https://yuruna.link/42e220c4-0003
-# Require a macOS 26 restore image and preserve the typed Swift error details.
-
-# Up-front swift sanity check: fail here with a clear, actionable
-# message before we burn time on a here-string + temp-file dance for what
-# is really just a "command not found".
+# --- REGION: Swift compiler
+# The embedded Virtualization helper needs the Swift command on PATH.
 if (-not (Get-Command swift -ErrorAction SilentlyContinue)) {
     $message = Format-YurunaOperatorMessage -Key 'host.operator_79fdf80d7c21c98e'
     Write-YurunaProvisionResult -Kind tool -Message $message
@@ -82,6 +66,14 @@ if (-not (Get-Command swift -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
+# --- REGION: Import host modules
+# See https://yuruna.link/42e220c4-000b
+# Invoke-EntitledSwift signs the helper with the virtualization entitlement.
+Import-Module -Name (Join-Path (Split-Path -Parent $PSScriptRoot) "modules/Yuruna.Host.psm1") -Force
+
+# --- REGION: Resolve the latest IPSW URL via the Virtualization framework
+# See https://yuruna.link/42e220c4-0003
+# Require a macOS 26 restore image and preserve the typed Swift error details.
 $swiftSrc = @'
 import Foundation
 import Virtualization
@@ -135,11 +127,6 @@ guard let r = resolved else {
 }
 print("\(r.url.absoluteString)\t\(r.build)\t\(r.version)")
 '@
-
-# The VZ probe needs the com.apple.security.virtualization entitlement to
-# reach Apple's installation service; Invoke-EntitledSwift compiles and
-# self-signs the helper so the call works (a bare `swift <file>` does not).
-Import-Module -Name (Join-Path (Split-Path -Parent $PSScriptRoot) "modules/Yuruna.Host.psm1") -Force
 
 Write-Verbose "Probing VZMacOSRestoreImage.fetchLatestSupported via swift..."
 $resolved = Invoke-EntitledSwift -Source $swiftSrc

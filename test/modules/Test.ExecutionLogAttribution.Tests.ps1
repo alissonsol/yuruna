@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a2e5eb-3669-4a46-8c83-b6e76b040378
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -93,7 +93,7 @@ AfterAll {
 Describe 'execution log identity' {
     It 'accepts a complete current early fetch-failure log before a command profile exists' {
         $result = Get-GuestExecutionLogVerdict -ExecutionLog (New-AttributionLog) -ScriptPath project/example/workload.sh `
-            -StepInvocationId failed-step -SequenceInvocationId failed-sequence
+            -StepInvocationID failed-step -SequenceInvocationID failed-sequence
         $result.state | Should -Be current
         $result.reasonCode | Should -Be execution-log-current
     }
@@ -102,7 +102,7 @@ Describe 'execution log identity' {
         foreach ($variant in 0,1) {
             $log = if ($variant -eq 0) { (New-AttributionLog).Replace("`n", "`r`n") } else { (New-AttributionLog) -split "`n" }
             $result = Get-GuestExecutionLogVerdict -ExecutionLog $log -ScriptPath project/example/workload.sh `
-                -StepInvocationId failed-step -SequenceInvocationId failed-sequence
+                -StepInvocationID failed-step -SequenceInvocationID failed-sequence
             $result.state | Should -Be current
         }
     }
@@ -115,7 +115,7 @@ Describe 'execution log identity' {
         @{Name='another sequence running the same step'; Script='project/example/workload.sh'; Step='failed-step'; Sequence='prior-sequence'; Reason='execution-sequence-mismatch'}
     ) {
         $result = Get-GuestExecutionLogVerdict -ExecutionLog (New-AttributionLog -ScriptPath $Script -Step $Step -Sequence $Sequence) `
-            -ScriptPath project/example/workload.sh -StepInvocationId failed-step -SequenceInvocationId failed-sequence
+            -ScriptPath project/example/workload.sh -StepInvocationID failed-step -SequenceInvocationID failed-sequence
         $result.state | Should -Be stale
         $result.reasonCode | Should -Be $Reason
     }
@@ -135,7 +135,7 @@ Describe 'execution log identity' {
         @{Name='an invalid invocation ID'; Transform={param($log) $log.Replace('failed-step','failed step')}; Reason='execution-header-invalid'}
     ) {
         $result = Get-GuestExecutionLogVerdict -ExecutionLog (& $Transform (New-AttributionLog)) -ScriptPath project/example/workload.sh `
-            -StepInvocationId failed-step -SequenceInvocationId failed-sequence
+            -StepInvocationID failed-step -SequenceInvocationID failed-sequence
         $result.state | Should -Be unavailable
         $result.reasonCode | Should -Be $Reason
     }
@@ -145,7 +145,7 @@ Describe 'execution log identity' {
         @{Script='project/example/workload.sh'; Step=''; Sequence='failed-sequence'; Reason='execution-invocation-unavailable'}
         @{Script='project/example/workload.sh'; Step='failed-step'; Sequence=''; Reason='execution-invocation-unavailable'}
     ) {
-        $result = Get-GuestExecutionLogVerdict -ExecutionLog (New-AttributionLog) -ScriptPath $Script -StepInvocationId $Step -SequenceInvocationId $Sequence
+        $result = Get-GuestExecutionLogVerdict -ExecutionLog (New-AttributionLog) -ScriptPath $Script -StepInvocationID $Step -SequenceInvocationID $Sequence
         $result.state | Should -Be unavailable
         $result.reasonCode | Should -Be $Reason
     }
@@ -347,7 +347,7 @@ function Get-CycleScreenDir { param($VMName,[switch]$WhatIf) $null=$VMName,$What
 function Get-StableCycleBaseName { return 'cycle' }
 function Get-SequenceFailureState { return @{LastFailedStepStartedUtc=$script:failedStepStart} }
 function Save-YurunaHostSampleSnapshot { param($DestinationDirectory,$RuntimeDirectory) $null=$DestinationDirectory,$RuntimeDirectory; return @{Status='unavailable'} }
-function Save-GuestDiagnostic { param($VMName,$GuestKey,$OutputFolder,$Id,$HostSnapshot,$StepInvocationId,$SequenceInvocationId) $null=$VMName,$GuestKey,$Id,$HostSnapshot,$StepInvocationId,$SequenceInvocationId; $script:diagnosticCalls++; $script:installerAtDiagnostic=Test-Path -LiteralPath (Join-Path $OutputFolder 'installer-progress.log'); return @{diagnosticOutcome='unavailable'} }
+function Save-GuestDiagnostic { param($VMName,$GuestKey,$OutputFolder,$ID,$HostSnapshot,$StepInvocationID,$SequenceInvocationID) $null=$VMName,$GuestKey,$ID,$HostSnapshot,$StepInvocationID,$SequenceInvocationID; $script:diagnosticCalls++; $script:installerAtDiagnostic=Test-Path -LiteralPath (Join-Path $OutputFolder 'installer-progress.log'); return @{diagnosticOutcome='unavailable'} }
 function Send-CycleEventSafely { param($EventRecord) $script:events += ,$EventRecord }
 function Protect-GuestEvidenceText { param($Text) return $Text.Replace('fixture-secret','[REDACTED]') }
 function Format-YurunaOperatorMessage { param($Key,$Arguments) $null=$Arguments; return $Key }
@@ -452,9 +452,9 @@ function Set-GuestFailureArtifact { param($GuestKey,$RelativeUrl) $null=$GuestKe
             [IO.File]::WriteAllText($source, 'installer process state and curtin log')
             [IO.File]::SetLastWriteTimeUtc($source, $now.AddMinutes(-$AgeMinutes))
         }
-        $priorCycle=Save-YurunaTestGlobal -Name '__YurunaCycleStartUtc'
+        $priorCycle=Save-YurunaTestGlobal -Name '__YurunaCycleStartTimeUtc'
         try {
-            Set-YurunaTestGlobal -Value @{ __YurunaCycleStartUtc=$(if ($CycleKnown) { $now.AddMinutes(-30).ToString('o') } else { '' }) }
+            Set-YurunaTestGlobal -Value @{ __YurunaCycleStartTimeUtc=$(if ($CycleKnown) { $now.AddMinutes(-30).ToString('o') } else { '' }) }
             & $script:sshFixture { $script:unavailable=$true }
             $observed=& $script:copyFixture {
                 param($path,$stepStart)
@@ -497,7 +497,7 @@ function Protect-GuestEvidenceText { param($Text,$Variables) $null=$Variables; r
         & $script:profileFixture {param($text) $script:response=@{success=$true;exitCode=0;output=$text}} $body
         $result=& $script:profileFixture {
             param($folder) Save-GuestExecutionProfile -VMName vm -GuestKey guest -OutputFolder $folder `
-                -StepInvocationId failed-step -SequenceInvocationId failed-sequence -ScriptPath project/example/workload.sh
+                -StepInvocationID failed-step -SequenceInvocationID failed-sequence -ScriptPath project/example/workload.sh
         } $TestDrive
         $result.success | Should -BeTrue
         $result.executionLog.state | Should -Be current
@@ -511,7 +511,7 @@ function Protect-GuestEvidenceText { param($Text,$Variables) $null=$Variables; r
         & $script:profileFixture {param($text) $script:response=@{success=$false;exitCode=66;output=$text}} $body
         $result=& $script:profileFixture {
             param($folder) Save-GuestExecutionProfile -VMName vm -GuestKey guest -OutputFolder $folder `
-                -StepInvocationId failed-step -SequenceInvocationId failed-sequence -ScriptPath project/example/workload.sh
+                -StepInvocationID failed-step -SequenceInvocationID failed-sequence -ScriptPath project/example/workload.sh
         } $TestDrive
         $result.success | Should -BeFalse
         $result.diagnosticOutcome | Should -Be partial
@@ -533,7 +533,7 @@ function Protect-GuestEvidenceText { param($Text,$Variables) $null=$Variables; r
         & $script:profileFixture {param($text) $script:response=@{success=$true;exitCode=0;output=$text}} $body
         $result=& $script:profileFixture {
             param($folder) Save-GuestExecutionProfile -VMName vm -GuestKey guest -OutputFolder $folder `
-                -StepInvocationId failed-step -SequenceInvocationId failed-sequence -ScriptPath project/example/workload.sh
+                -StepInvocationID failed-step -SequenceInvocationID failed-sequence -ScriptPath project/example/workload.sh
         } $TestDrive
         $result.success | Should -BeFalse
         $result.diagnosticOutcome | Should -Be unavailable
@@ -548,7 +548,7 @@ function Protect-GuestEvidenceText { param($Text,$Variables) $null=$Variables; r
             @{ScriptPath='project/example/workload.sh';SequenceInvocationId='failed-sequence'})) {
             $result=& $script:profileFixture {
                 param($folder,$identity) Save-GuestExecutionProfile -VMName vm -GuestKey guest -OutputFolder $folder `
-                    -StepInvocationId failed-step @identity
+                    -StepInvocationID failed-step @identity
             } $TestDrive $parameters
             $result.success | Should -BeFalse
             $result.outPath | Should -BeNullOrEmpty
@@ -563,7 +563,7 @@ function Protect-GuestEvidenceText { param($Text,$Variables) $null=$Variables; r
             $result=& $script:profileFixture {
                 param($folder,$usePositions)
                 if ($usePositions) { Save-GuestExecutionProfile vm guest $folder failed-step 20 @{} }
-                else { Save-GuestExecutionProfile -VMName vm -GuestKey guest -OutputFolder $folder -StepInvocationId failed-step }
+                else { Save-GuestExecutionProfile -VMName vm -GuestKey guest -OutputFolder $folder -StepInvocationID failed-step }
             } $TestDrive $positional
             $result.success | Should -BeTrue
             $result.diagnosticOutcome | Should -Be complete

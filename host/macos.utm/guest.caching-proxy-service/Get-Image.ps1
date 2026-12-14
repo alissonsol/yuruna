@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4237f41c-bd9e-434d-92a3-7825043e8c54
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@ try {
     Write-Error $_.Exception.Message -ErrorAction Continue
     exit 1
 }
-if (-not (Save-UbuntuExtensionImage -Image $image -Verbose:($VerbosePreference -ne 'SilentlyContinue'))) {
+if (-not (Save-UbuntuExtensionImage -Image $image -ServiceBootstrap -Verbose:($VerbosePreference -ne 'SilentlyContinue'))) {
     exit 1
 }
 

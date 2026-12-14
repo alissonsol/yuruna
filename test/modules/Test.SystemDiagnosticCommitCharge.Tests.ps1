@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429f04bf-a5ca-4a27-a5fb-dc219396205b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ BeforeAll {
     # Get-SystemDiagnostic is a top-to-bottom script, so dot-sourcing it would
     # run every probe. Only the helpers under test are lifted out of it.
     foreach ($helper in 'Format-ByteCount', 'Get-CommitOutsideProcessLine') {
-        $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -Name $helper
+        $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -FunctionName $helper
         if (-not $definition) { throw "Get-SystemDiagnostic.ps1 no longer defines $helper." }
         . ([scriptblock]::Create($definition.Extent.Text))
     }

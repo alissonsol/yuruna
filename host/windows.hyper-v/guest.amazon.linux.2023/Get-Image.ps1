@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f7b3b7-64ca-41c6-96ad-88a15026c482
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,19 +22,10 @@
     Hyper-V.
 
 .DESCRIPTION
-    AL2023 publishes under cdn.amazonlinux.com keyed by platform. On AMD64
-    the `hyperv` platform exposes a zip that packages a native VHDX per
-    release. AMD64 is the only architecture that platform is published for,
-    so on ARM64 this pulls the `kvm-arm64` qcow2 instead and converts it to
-    VHDX locally with qemu-img.
-
-    Either way the artifact is verified against the publisher SHA-256 before
-    it is unpacked, and the result is promoted to the same host-standard
-    file name under the Hyper-V default VHDX folder
-    ((Get-VMHost).VirtualHardDiskPath), so New-VM.ps1 consumes it unchanged.
-
-    Architecture is picked from the host: Hyper-V has no cross-architecture
-    emulation, so the host's architecture is also the guest's.
+    Stages the native VHDX from Amazon's AMD64 archive, or converts the
+    ARM64 KVM image with qemu-img, in the Hyper-V virtual disk folder.
+    Conversion cannot supply missing Hyper-V drivers on ARM64.
+    See https://yuruna.link/42dc5bb9-0004
 #>
 
 # --- REGION: Log level from environment
@@ -47,8 +38,8 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 # --- REGION: Failure records
-# A failure this script can name is recorded for the runner before it exits:
-# https://yuruna.link/42820e91-000a
+# See https://yuruna.link/42820e91-000a
+# Record named failures before they reach the runner.
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1') -DisableNameChecking
 
 # --- REGION: Platform guard
@@ -93,12 +84,10 @@ $baseImageName = "host.windows.hyper-v.guest.amazon.linux.2023"
 $baseImageFile = Join-Path $downloadDir "$baseImageName.vhdx"
 $baseImageOrigin = Join-Path $downloadDir "$baseImageName.txt"
 $downloadFile = Join-Path $downloadDir "downloaded.$downloadExtension"
-# The extension is the only property of a downloaded artifact the staging
-# step depends on, so it is also the whole test for "is this the platform
-# this run asked for". A pooled copy served under the other platform would
-# otherwise reach the unzip-or-convert branch below named as this one.
+# Reject a pooled artifact that the selected extraction or conversion cannot read.
 $expectedArtifactPattern = '\.{0}$' -f [regex]::Escape($downloadExtension)
 
+# --- REGION: Resolve the image directory
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e30f6e2006f710fa' -Arguments @{ downloadDir = "$downloadDir" })
 if (!(Test-Path -Path $downloadDir)) {
     $message = Format-YurunaOperatorMessage -Key 'host.operator_84177e952e2487af' -Arguments @{ downloadDir = "$downloadDir" }
@@ -109,13 +98,9 @@ if (!(Test-Path -Path $downloadDir)) {
 
 # --- REGION: Import host modules
 # See https://yuruna.link/42e220c4-0003
-# Import cache/agent discovery and the shared image sentinel helpers.
+# Load the driver's cache-aware Save-CachedHttpUri before the shared
+# image helpers. Both the agent and origin paths need those helpers.
 Import-Module -Name (Join-Path (Split-Path -Parent $PSScriptRoot) "modules/Yuruna.Host.psm1") -Force
-# Yuruna.Image.psm1 second, so its module scope never shadows the driver's
-# cache-injecting Save-CachedHttpUri. It carries Save-ImageWithChecksum for
-# the origin path AND Convert-Qcow2ToVhdx for the ARM64 staging step, which
-# the agent path also reaches -- so the import cannot sit inside the
-# origin-only branch.
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "modules/Yuruna.Image.psm1") -Force
 
 # --- REGION: Try the download agent

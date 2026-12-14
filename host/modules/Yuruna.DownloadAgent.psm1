@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4221a024-d615-4d3e-9f0b-4a285f85b611
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service image
+.TAGS yuruna download agent image
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -27,7 +27,7 @@ if (-not (Get-Command -Name Invoke-YurunaResumableDownload -ErrorAction Silently
 # The service VM name the local-VM rung of the ladder asks the driver about, and
 # the extension area slug the pool rung asks the aggregator about.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
-$script:DownloadAgentVmName = 'yuruna-download-agent-service'
+$script:DownloadAgentVMName = 'yuruna-download-agent-service'
 $script:DownloadAgentArea   = 'download-agent-service'
 
 # Operator pin, spelled the way Get-ExtensionHostAddress derives it from an area.
@@ -101,7 +101,7 @@ function ConvertTo-DownloadAgentBaseUrl {
         when it cannot become one.
     .DESCRIPTION
         The three rungs of the ladder hand back three shapes: an operator pin
-        may be a bare IP or a full URL, the driver's Get-VMIp answers a bare IP,
+        may be a bare IP or a full URL, the driver's Get-VMIP answers a bare IP,
         and the pool advertises a base URL verbatim -- the only one that carries
         a non-default port (a UTM Shared-NAT Mac publishes :8082). Everything
         collapses here so the rest of the module composes paths onto one shape.
@@ -290,46 +290,46 @@ function Get-DownloadAgentEndpointCandidate {
         [void]$candidate.Add(@{ Address = $pinned; Source = "`$env:$($script:DownloadAgentPinVariable)" })
     }
 
-    # 2. An agent VM on this host. Get-VMIp arrives with the host driver, and a
+    # 2. An agent VM on this host. Get-VMIP arrives with the host driver, and a
     #    Get-Image script has one loaded -- but a bare caller may not, which is
     #    a missing rung, not an error.
-    if (Get-Command -Name Get-VMIp -ErrorAction SilentlyContinue) {
-        $vmName = $script:DownloadAgentVmName
+    if (Get-Command -Name Get-VMIP -ErrorAction SilentlyContinue) {
+        $vmName = $script:DownloadAgentVMName
         # A full harness checkout can resolve the deployed VM from its marker.
         # Host-only callers still have the conventional standalone name.
         try {
-            $resolveVmName = Get-Command -Name Get-ExtensionServiceLocalVmName -ErrorAction SilentlyContinue
-            if (-not $resolveVmName) {
+            $resolveVMName = Get-Command -Name Get-ExtensionServiceLocalVMName -ErrorAction SilentlyContinue
+            if (-not $resolveVMName) {
                 $modulePath = Join-Path $PSScriptRoot '../../test/modules/Test.ExtensionService.psm1'
                 if (Test-Path -LiteralPath $modulePath -PathType Leaf) {
                     $extensionModule = Import-Module -Name $modulePath -Scope Local -PassThru -DisableNameChecking -ErrorAction Stop
-                    $resolveVmName = $extensionModule.ExportedFunctions['Get-ExtensionServiceLocalVmName']
+                    $resolveVMName = $extensionModule.ExportedFunctions['Get-ExtensionServiceLocalVMName']
                 }
             }
-            if ($resolveVmName) { $vmName = & $resolveVmName -Area $script:DownloadAgentArea }
+            if ($resolveVMName) { $vmName = & $resolveVMName -Area $script:DownloadAgentArea }
         } catch {
             Write-Verbose "Get-DownloadAgentEndpointCandidate: local service marker lookup failed: $($_.Exception.Message)"
         }
 
         try {
-            $vmIp = [string](Get-VMIp -VMName $vmName)
-            if (-not [string]::IsNullOrWhiteSpace($vmIp)) {
-                [void]$candidate.Add(@{ Address = $vmIp; Source = "VM '$vmName' on this host" })
+            $vmIP = [string](Get-VMIP -VMName $vmName)
+            if (-not [string]::IsNullOrWhiteSpace($vmIP)) {
+                [void]$candidate.Add(@{ Address = $vmIP; Source = "VM '$vmName' on this host" })
             }
         } catch {
-            Write-Verbose "Get-DownloadAgentEndpointCandidate: Get-VMIp '$vmName' failed: $($_.Exception.Message)"
+            Write-Verbose "Get-DownloadAgentEndpointCandidate: Get-VMIP '$vmName' failed: $($_.Exception.Message)"
         }
     } else {
-        Write-Verbose "Get-DownloadAgentEndpointCandidate: no Get-VMIp in scope; skipping the local-VM rung."
+        Write-Verbose "Get-DownloadAgentEndpointCandidate: no Get-VMIP in scope; skipping the local-VM rung."
     }
 
     # 3. The pool's record, reached through the caching proxy that hosts the
-    #    aggregator. The driver's Resolve-CacheHostIp probes its claims before
+    #    aggregator. The driver's Resolve-CacheHostIP probes its claims before
     #    answering; the env var is the claim a host with no driver still has.
     $cacheHost = ''
-    if (Get-Command -Name Resolve-CacheHostIp -ErrorAction SilentlyContinue) {
-        try { $cacheHost = [string](Resolve-CacheHostIp) }
-        catch { Write-Verbose "Get-DownloadAgentEndpointCandidate: Resolve-CacheHostIp failed: $($_.Exception.Message)" }
+    if (Get-Command -Name Resolve-CacheHostIP -ErrorAction SilentlyContinue) {
+        try { $cacheHost = [string](Resolve-CacheHostIP) }
+        catch { Write-Verbose "Get-DownloadAgentEndpointCandidate: Resolve-CacheHostIP failed: $($_.Exception.Message)" }
     }
     if ([string]::IsNullOrWhiteSpace($cacheHost)) {
         $cacheHost = [string][System.Environment]::GetEnvironmentVariable('YURUNA_CACHING_PROXY_SERVICE_IP')
@@ -340,7 +340,7 @@ function Get-DownloadAgentEndpointCandidate {
             [void]$candidate.Add(@{ Address = $advertised; Source = "the pool (aggregator at $($cacheHost.Trim()))" })
         }
     } else {
-        Write-Verbose 'Get-DownloadAgentEndpointCandidate: no caching-proxy address known, so no aggregator to ask.'
+        Write-Verbose 'Get-DownloadAgentEndpointCandidate: no caching proxy address known, so no aggregator to ask.'
     }
 
     $normalized = [System.Collections.Generic.List[hashtable]]::new()
@@ -357,15 +357,15 @@ function Get-DownloadAgentEndpointCandidate {
 function Resolve-DownloadAgentEndpoint {
     <#
     .SYNOPSIS
-        Base URL of a healthy download-agent service, or '' when there is none.
+        Base URL of a healthy download agent, or '' when there is none.
     .DESCRIPTION
         The discovery ladder, nearest first:
 
           1. $env:YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE -- the operator pin;
-          2. an agent VM on this host, via the driver's Get-VMIp (feature-detected,
+          2. an agent VM on this host, via the driver's Get-VMIP (feature-detected,
              because a caller outside a cycle may have loaded no driver);
           3. the pool's own record, read from the aggregator inside the
-             caching-proxy VM.
+             cache VM.
 
         Every candidate is /healthz-probed before it is accepted, so an address
         that outlived its service is discarded rather than believed. Every
@@ -773,7 +773,7 @@ function Request-DownloadAgentImage {
     $result = @{
         outcome = 'unavailable'; filename = ''; sourceUrl = ''
         byteCount = [int64]0; lastModified = ''; sha256 = ''; error = ''
-        unavailableReason = ''; manualFallbackFolder = ''
+        unavailableReason = ''; manualFallbackFolder = ''; imageStorageMode = ''; unsupported = $false
     }
 
     $base = ConvertTo-DownloadAgentBaseUrl -Address $BaseUrl
@@ -799,6 +799,7 @@ function Request-DownloadAgentImage {
             -LocalByteCount $LocalByteCount -LocalSha256 $LocalSha256
         $status = [int]$answer.Status
         $body = $answer.Body
+        if ($body.imageStorageMode -cin 'local', 'nas') { $result.imageStorageMode = [string]$body.imageStorageMode }
 
         if ($status -eq 0) {
             $result.error = "the agent at $base could not be reached: $($answer.Error)"
@@ -806,6 +807,7 @@ function Request-DownloadAgentImage {
         }
         if ($status -eq 404) {
             $result.error = "the agent serves no $identity (HTTP 404)"
+            $result.unsupported = $body.reason -ceq 'unsupported-image'
             Copy-DownloadAgentUnavailableDetail -Result $result -Uri (Get-DownloadAgentImageUri -BaseUrl $base `
                 -HostType $pool -ImageKey $ImageKey -Arch $Arch -Variant $Variant)
             return $result
@@ -856,6 +858,7 @@ function Request-DownloadAgentImage {
 
         $remaining = ($deadline - [datetime]::UtcNow).TotalSeconds
         if ($remaining -le 0) {
+            if ($result.imageStorageMode -eq 'nas') { $result.outcome = 'pending' }
             $result.error = "the agent was still downloading $identity after $DeadlineSeconds second(s)"
             return $result
         }

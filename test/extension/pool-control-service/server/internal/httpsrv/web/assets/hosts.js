@@ -13,7 +13,7 @@
   var hosts = [];
   var hostnamesVisible = false;
   // Each host's own account of itself from /api/hosts/facts -- hardware and the
-  // two repository columns -- keyed the way rows are: host id when there is
+  // two repository columns -- keyed the way rows are: host ID when there is
   // one, address otherwise. Fetched at page load and on the header Refresh
   // only: the countdown's periodic reload re-reads the host LIST, but hardware
   // changes on the scale of an upgrade and a repository on the scale of a
@@ -224,7 +224,7 @@
     return v > 0 ? v : null;
   }
 
-  // When the host's resident runner started, in ms; null, which the sort ranks
+  // When the host's outer runner started, in ms; null, which the sort ranks
   // last, when it has not reported.
   function runnerStarted(h) {
     var f = facts[factKey(h)];
@@ -233,7 +233,7 @@
     return isNaN(at) ? null : at;
   }
 
-  // The commit the host's resident runner loaded, and since when: a runner keeps
+  // The commit the host's outer runner loaded, and since when: a runner keeps
   // that code until it restarts. The full commit is the title, a reading aid
   // beside the short one the cell shows; why a host shows none is explained by
   // keyboard and touch too.
@@ -398,7 +398,7 @@
       });
     });
 
-    // Pool membership is recorded against a host id, so a discovered host that
+    // Pool membership is recorded against a host ID, so a discovered host that
     // has not reported one cannot be put in a pool yet -- the picker says so
     // rather than failing on the far side of a confirm dialog.
     if (!h.hostId) {
@@ -526,7 +526,7 @@
   document.getElementById('show-hostnames').addEventListener('click', function () {
     Y.unlock().then(function (ok) { if (ok) { load(); } });
   });
-  // Header version + host id and the footer bar; its countdown re-reads the host
+  // Header version + host ID and the footer bar; its countdown re-reads the host
   // list rather than reloading, so a pending pool choice in a row survives. The
   // countdown deliberately does NOT re-fetch hardware facts (see `facts`).
   var chrome = Y.initChrome({ refresh: function () { load({ quiet: true }); } });

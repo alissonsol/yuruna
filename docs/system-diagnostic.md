@@ -1,6 +1,8 @@
 <a id="423ef7f5-0001"></a>
 
-# Get-SystemDiagnostic -- design and per-section rationale
+<a id="get-systemdiagnostic----design-and-per-section-rationale"></a>
+
+# System diagnostics
 
 [`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1)
 is a read-only diagnostic dump invoked from the host (and pulled
@@ -46,13 +48,13 @@ in-process. Three patterns keep `Get-SystemDiagnostic` bounded.
 
 ### Invoke-WithDeadline
 
-Runs a scriptblock in a background job with `Wait-Job -Timeout`. On
+Runs a script block in a background job with `Wait-Job -Timeout`. On
 timeout, returns `@{ TimedOut = $true; Output = $null; ExitCode = -1 }`.
 
 - Captured variables must flow through `-ArgumentList`, NOT the
-  scriptblock closure: `Start-Job` runs the block in a fresh
+  script block closure: `Start-Job` runs the block in a fresh
   runspace, so `$using:` / lexical scope are not honored.
-- Child-process exit code only flows back if the scriptblock emits
+- Child-process exit code only flows back if the script block emits
   it explicitly (parent-scope `$LASTEXITCODE` is unrelated to the
   job's runspace); callers that care must include `$LASTEXITCODE`
   in their block's final pipeline and recover it from `$Output`.
@@ -87,7 +89,7 @@ fires:
 When cloud-init has installed an HTTP egress lock + proxy env vars
 (`https_proxy`, `http_proxy`), direct TCP/443 to public IPs is
 typically REJECTed by the same egress firewall. Connectivity probes
-detect the env-configured proxy and report end-to-end round-trip via
+detect the env-configured proxy and report end-to-end round trip via
 HTTP CONNECT (single TCP to proxy + tunnel-setup reply from the
 upstream target). The reply timing approximates
 `client -> proxy + proxy -> target` without a full TLS handshake,
@@ -300,7 +302,7 @@ minutes of dnsmasq transactions.
 
 Read-only by construction -- a section that could define, start or
 destroy a network could cause the outage it was run to explain. It
-retries through the non-interactive sudo prefix when `virsh` cannot
+retries through the noninteractive sudo prefix when `virsh` cannot
 reach `qemu:///system`, because an account outside the `libvirt` group
 must not be reported as a host without libvirt: that is the wrong
 answer AND the one that stops the reader from looking.
@@ -316,7 +318,7 @@ beside the failure diagnostics; see
 Both journal windows -- the error list in RECENT SYSTEM EVENTS and the
 `journalctl -xe` tail in HOST DETAIL -- are finite, and the harness
 writes to the journal on a timer whenever a cycle is running: an
-apparmor profile reload per console frame captured, a libvirt
+AppArmor profile reload per console frame captured, a libvirt
 guest-agent error per guest address lookup on an image that ships no
 agent, a compile record per child `pwsh`, an IPC-listener record per
 `pwsh` teardown. Unfiltered, a 100-line tail of a busy host is entirely
@@ -331,7 +333,7 @@ was given -- suppression is never for hiding what the journal said --
 but counts only the entries the harness did not write when deciding
 whether to raise a problem.
 
-apparmor is matched on `STATUS` only. A profile load is bookkeeping; a
+AppArmor is matched on `STATUS` only. A profile load is bookkeeping; a
 `DENIED` line is a fault, and is exactly what a reader of this section
 is looking for.
 
@@ -426,7 +428,7 @@ non-localhost `registryLocation`. The orphan check matches on the
 
 ## Crash evidence on a Linux host
 
-A KVM host whose operating system froze is diagnosed after it restarts, from
+A KVM host whose OS froze is diagnosed after it restarts, from
 what the test runner's account can read. That account usually has no
 passwordless sudo, so every privileged probe in this report runs unelevated
 there. These parts of the report keep the evidence a freeze leaves within that
@@ -632,7 +634,7 @@ automatic reset.
 New Ubuntu and Amazon Linux seeds keep the journal across boots with 32 MiB
 disk and 8 MiB runtime caps, a 256 MiB free-space reserve, and 30-second sync.
 They do not forward kernel output onto the OCR console. With
-`testCycle.stopOnFailure: true`, the runner writes a durable
+`cycle.stopOnFailure: true`, the runner writes a durable
 `runtime/diagnostic-preserve.json` before failure capture, and pauses before
 recovery, repair, or another VM dispatch. Runner shutdown preserves the hold.
 Remove this marker from the configured runtime directory or explicitly set
@@ -646,6 +648,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

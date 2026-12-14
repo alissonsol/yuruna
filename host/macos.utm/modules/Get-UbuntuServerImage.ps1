@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422ef6fd-7932-4b4f-914a-157316240cb6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,8 +47,8 @@ if (-not $IsMacOS) {
 # The supported Apple Silicon host consumes the arm64 live-server ISO.
 $hostArch = 'arm64'
 
-# --- REGION: Configuration
-$downloadDir = "$HOME/yuruna/image/ubuntu.env"
+# --- REGION: Resolve the image directory
+$downloadDir = "$HOME/.yuruna/image/ubuntu.env"
 
 # --- REGION: Import host modules
 # The host wrapper supplies cache discovery to the shared image pipeline.

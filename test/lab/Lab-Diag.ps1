@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b17423-c407-4384-96bd-8aa338c885ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,9 +22,9 @@
 .DESCRIPTION
     See https://yuruna.link/42010605-0071.
 .PARAMETER LabToken
-    The 6-character code from the Yuruna hosts dashboard's Lab token tile.
+    The lab token from the Yuruna hosts dashboard's Lab token tile.
 .PARAMETER CachingProxyService
-    Address of the caching-proxy service whose dashboard showed the code. When
+    Address of the caching proxy whose dashboard showed the code. When
     omitted, the same resolution Set-LabToken uses is applied.
 .PARAMETER TimeoutSeconds
     Per-request deadline for the exchange.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a09e37-5c84-4b16-9d72-38ef61c0a4d5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -889,7 +889,7 @@ Describe 'operator display formats follow the selected locale' {
             $text | Should -BeExactly 'Uptime       : 1.3 hours'
             $text | Should -Not -Match '1,3'
             Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
-            $memory = Get-ServiceVmMemoryVerdict -Service @([pscustomobject]@{ Name = 'caching-proxy'; MemoryMb = 4096 }) -HostMemoryMb 32768
+            $memory = Get-ServiceVMMemoryVerdict -Service @([pscustomobject]@{ Name = 'caching-proxy'; MemoryMb = 4096 }) -HostMemoryMb 32768
             $memory.Message | Should -Match '32\.0 GB; the 1 service VM this run starts commits 4\.0 GB'
             $memory.Message | Should -Not -Match '32,0|4,0'
 

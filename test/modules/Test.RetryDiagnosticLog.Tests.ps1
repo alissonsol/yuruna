@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cb39b2-5a81-409a-936f-4fd0ad06b7e3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -399,12 +399,12 @@ Describe 'Write-YurunaToolLogSection writes one section in one append' {
 
     It 'throws when the caller asked for errors to stop' {
         $missing = Join-Path $TestDrive ('absent-' + [guid]::NewGuid().ToString('N'))
-        $errorId = ''
+        $errorID = ''
         try { Write-YurunaToolLogSection -LogFile (Join-Path $missing 'tool.stderr.log') -Header '== tool (exit=0) ==' -Line @('one') -ErrorAction Stop }
-        catch { $errorId = [string]$_.FullyQualifiedErrorId }
+        catch { $errorID = [string]$_.FullyQualifiedErrorId }
         # The error has to be the append's own, so a throw for any other reason
         # -- the command not resolving, a parameter not binding -- fails here.
-        Assert-Match 'AddContentCommand$' $errorId 'the caller must be stopped by the append itself'
+        Assert-Match 'AddContentCommand$' $errorID 'the caller must be stopped by the append itself'
     }
 
     Context 'called from another module, as the publishers call it' {
@@ -434,10 +434,10 @@ Describe 'Write-YurunaToolLogSection writes one section in one append' {
 
         It 'stops the caller on a log that cannot be written when the caller''s own preference is Stop' {
             $missing = Join-Path $TestDrive ('absent-' + [guid]::NewGuid().ToString('N'))
-            $errorId = ''
+            $errorID = ''
             try { $null = Invoke-FixtureAppend -Path (Join-Path $missing 'tool.stderr.log') -Preference 'Stop' }
-            catch { $errorId = [string]$_.FullyQualifiedErrorId }
-            Assert-Match 'AddContentCommand$' $errorId 'the caller must be stopped by the append itself'
+            catch { $errorID = [string]$_.FullyQualifiedErrorId }
+            Assert-Match 'AddContentCommand$' $errorID 'the caller must be stopped by the append itself'
         }
 
         It 'lets the caller go on, with <Records> error record(s), when the caller''s own preference is <Preference>' -ForEach @(

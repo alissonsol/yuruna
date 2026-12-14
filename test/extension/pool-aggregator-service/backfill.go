@@ -726,7 +726,7 @@ func (b *backfiller) backfillCycles(ctx context.Context, h activeHost, hs *backf
 			continue
 		}
 		rec := reconstructCycle(cf, data)
-		recKey := cycleKey(rec.CycleStartUtc)
+		recKey := cycleKey(rec.CycleStartTimeUTC)
 		if !terminal[recKey] {
 			if err := b.pushAll(ctx, cycleLinePayloads(h, cf.Identity, rec, !streams[recKey])); err != nil {
 				if !isLokiRefusal(err) {

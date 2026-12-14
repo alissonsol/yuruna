@@ -24,7 +24,7 @@ var ErrFull = errors.New("loki outbox is full")
 
 // Outbox limits. A day of a busy pool's lines fits well inside them; past them
 // Loki has been away long enough that refusing new lines, rather than growing
-// without bound on the proxy VM, is the right failure.
+// without bound on the cache VM, is the right failure.
 const (
 	DefaultMaxItems       = 20000
 	DefaultMaxBytes       = 256 << 20

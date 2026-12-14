@@ -70,9 +70,9 @@ the runner and restart without `-logLevel` to release the override.
 ## Propagation across pwsh boundaries
 
 Child pwsh processes (the outer -> inner spawn, sequence engine
-sub-processes, `Debug-TestSequence` standalone) inherit `$env:YURUNA_LOG_LEVEL`
-but NOT PowerShell preference variables. The resident runner and the
-per-cycle process resolve the level themselves (`-logLevel`, else the
+subprocesses, `Debug-TestSequence` standalone) inherit `$env:YURUNA_LOG_LEVEL`
+but NOT PowerShell preference variables. The outer runner and the
+cycle worker resolve the level themselves (`-logLevel`, else the
 config's `logLevel`) before they start anything, so the watchdog job, the
 pool notifier and the runner's workers (`Invoke-StartCycleWorker`,
 `Invoke-HostDiagnosticWorker`, `Invoke-PoolStorageDrain`,
@@ -187,6 +187,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

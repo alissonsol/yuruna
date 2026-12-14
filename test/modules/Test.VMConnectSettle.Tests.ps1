@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b856ad-722d-46a1-b7fb-0b117cf1cfdb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,7 +64,7 @@ Describe 'the vmconnect launch sites and the settle function (static, every plat
             -Because 'the poll already tolerates a vmconnect that has not started yet'
     }
     It 'resolves one observation at a time through Get-VMConnectWindowState' {
-        $functionAst = Get-YurunaTestFunctionAst -Path $script:ModulePath -Name 'Resolve-VMConnectAnotherUserDialog'
+        $functionAst = Get-YurunaTestFunctionAst -Path $script:ModulePath -FunctionName 'Resolve-VMConnectAnotherUserDialog'
         $functionAst | Should -Not -BeNullOrEmpty
         $functionAst.Extent.Text | Should -Match 'Get-VMConnectWindowState'
     }
@@ -81,7 +81,7 @@ if ($IsWindows) {
                 [CmdletBinding()]
                 [OutputType([string])]
                 param([Parameter(Mandatory)][string]$Name)
-                $found = Get-YurunaTestFunctionAst -Path $script:ModulePath -Name $Name
+                $found = Get-YurunaTestFunctionAst -Path $script:ModulePath -FunctionName $Name
                 if (-not $found) { return '' }
                 return $found.Extent.Text
             }

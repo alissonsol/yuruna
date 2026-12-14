@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d3bc19-cf65-4604-a69f-39ddfab7231d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -8,6 +8,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Verify retained host evidence, counter availability, and process deadlines.
@@ -122,13 +123,13 @@ Describe 'durable bounded host evidence' {
     }
     It 'bounds a stuck native probe and retains output produced before timeout' {
         $watch=[Diagnostics.Stopwatch]::StartNew()
-        $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-Command','Write-Output evidence; Start-Sleep -Seconds 30') -TimeoutSeconds 1
+        $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoProfile','-Command','Write-Output evidence; Start-Sleep -Seconds 30') -TimeoutSeconds 1
         $watch.Elapsed.TotalSeconds | Should -BeLessThan 5
         $result.Status | Should -Be 'timeout'
         $result.Output | Should -Match 'evidence'
     }
     It 'passes diagnostic text over standard input without shell quoting' {
-        $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-Command','[Console]::In.ReadToEnd()') -InputText 'literal $value and `ticks'
+        $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoProfile','-Command','[Console]::In.ReadToEnd()') -InputText 'literal $value and `ticks'
         $result.ExitCode | Should -Be 0
         $result.Output.Trim() | Should -Be 'literal $value and `ticks'
     }
@@ -186,11 +187,11 @@ Describe 'host-sample evidence stays small' {
         # Invoke-YurunaHostSampling returns before this write on a non-Windows
         # host, so the write statement is read from source instead of driven
         # end to end.
-        $functionAst=Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.HostSampling.psm1') -Name 'Invoke-YurunaHostSampling'
+        $functionAst=Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.HostSampling.psm1') -FunctionName 'Invoke-YurunaHostSampling'
         $functionAst.Extent.Text | Should -Match "ConvertTo-Json -Depth 8 -Compress \| Set-Content -LiteralPath \(Join-Path \`$Directory 'counter-inventory\.json'\)"
     }
     It 'trims a segment without an object-array range allocation' {
-        $functionAst=Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.HostSampling.psm1') -Name 'Save-YurunaHostSampleSnapshot'
+        $functionAst=Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.HostSampling.psm1') -FunctionName 'Save-YurunaHostSampleSnapshot'
         $rangeOverBytes=@($functionAst.FindAll({
                     param($n)
                     $n -is [Management.Automation.Language.BinaryExpressionAst] -and
@@ -276,7 +277,7 @@ Describe 'VM resource configuration evidence' {
     }
     AfterAll { if ($script:HyperVSamplingStub) { Remove-Module $script:HyperVSamplingStub -Force } }
     It 'retains processor policy and dynamic-memory bounds including valid zero and false values' {
-        $result=Get-YurunaHostVmSnapshot
+        $result=Get-YurunaHostVMSnapshot
         $result.Status | Should -Be 'present'
         $result.RunningCount | Should -Be 1
         $result.VMs[0].Processor.Status | Should -Be 'present'
@@ -287,7 +288,7 @@ Describe 'VM resource configuration evidence' {
     }
     It 'preserves the VM census and independent memory evidence when processor querying fails' {
         Mock -ModuleName Test.HostSampling -CommandName 'Hyper-V\Get-VMProcessor' -RemoveParameterType 'VM' { throw 'access denied' }
-        $result=Get-YurunaHostVmSnapshot
+        $result=Get-YurunaHostVMSnapshot
         $result.RunningCount | Should -Be 1
         $result.VMs[0].Processor.Status | Should -Be 'absent'
         $result.VMs[0].Processor.Reason | Should -Match 'access denied'
@@ -295,7 +296,7 @@ Describe 'VM resource configuration evidence' {
     }
     It 'names unsupported configuration properties instead of reporting them as zero' {
         Mock -ModuleName Test.HostSampling -CommandName 'Hyper-V\Get-VMMemory' -RemoveParameterType 'VM' { [pscustomobject]@{DynamicMemoryEnabled=$false; Startup=4GB} }
-        $result=Get-YurunaHostVmSnapshot
+        $result=Get-YurunaHostVMSnapshot
         $result.VMs[0].Memory.Status | Should -Be 'partial'
         $result.VMs[0].Memory.UnavailableProperties | Should -Contain 'Buffer'
         $result.VMs[0].Memory.Values.Buffer | Should -BeNullOrEmpty
@@ -303,7 +304,7 @@ Describe 'VM resource configuration evidence' {
 }
 Describe 'guest livelock verdict from host samples' {
     BeforeAll {
-        $script:LivelockVm = 'test-guest.ubuntu.server.26-01'
+        $script:LivelockVM = 'test-guest.ubuntu.server.26-01'
         $script:LivelockNow = [datetime]::new(2026, 10, 6, 17, 39, 30, [DateTimeKind]::Utc)
         # One reading per sampler interval, newest last, ending at $script:LivelockNow.
         function New-RunSampleSeries {
@@ -312,7 +313,7 @@ Describe 'guest livelock verdict from host samples' {
             param([int]$Count, [scriptblock]$Processors, [int]$IntervalSeconds = 15)
             foreach ($index in 0..($Count - 1)) {
                 $utc = $script:LivelockNow.AddSeconds(-$IntervalSeconds * ($Count - 1 - $index))
-                [pscustomobject]@{ Utc = $utc; VMs = @{ $script:LivelockVm = (& $Processors $index) } }
+                [pscustomobject]@{ Utc = $utc; VMs = @{ $script:LivelockVM = (& $Processors $index) } }
             }
         }
         function New-Processor {
@@ -326,7 +327,7 @@ Describe 'guest livelock verdict from host samples' {
     }
     It 'calls a guest livelocked once every processor stays pinned for the whole window' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 4.8 -Hypervisor 94.1) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'livelocked'
         $verdict.LivelockedSeconds | Should -Be 300
         $verdict.VirtualProcessors | Should -Be 1
@@ -337,7 +338,7 @@ Describe 'guest livelock verdict from host samples' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 7.7 -Hypervisor 91.2) } })
         $powerOff = $script:LivelockNow.AddSeconds(15)
         $samples += [pscustomobject]@{ Utc = $powerOff; VMs = @{}; Running = @{} }
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow.AddSeconds(20)
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow.AddSeconds(20)
         $verdict.Verdict | Should -Be 'not-livelocked'
         $verdict.LivelockedSeconds | Should -Be 0
         $verdict.NewestSampleUtc | Should -Be $powerOff.ToString('o') -Because 'the power-off listing is the newest word on the guest'
@@ -347,58 +348,58 @@ Describe 'guest livelock verdict from host samples' {
         $powerOff = $script:LivelockNow.AddSeconds(15)
         $samples = @($previous) + [pscustomobject]@{ Utc = $powerOff; VMs = @{}; Running = @{} }
         foreach ($index in 1..21) {
-            $samples += [pscustomobject]@{ Utc = $powerOff.AddSeconds(15 * $index); VMs = @{ $script:LivelockVm = @{ '0' = (New-Processor -Guest 7.7 -Hypervisor 91.2) } } }
+            $samples += [pscustomobject]@{ Utc = $powerOff.AddSeconds(15 * $index); VMs = @{ $script:LivelockVM = @{ '0' = (New-Processor -Guest 7.7 -Hypervisor 91.2) } } }
         }
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $powerOff.AddSeconds(320)
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $powerOff.AddSeconds(320)
         $verdict.Verdict | Should -Be 'livelocked'
         $verdict.LivelockedSeconds | Should -Be 300 -Because 'the 600 seconds before the power cycle must not count toward the new boot'
     }
     It 'keeps the run across a failed counter read while the host lists the guest as running' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 7.7 -Hypervisor 91.2) } })
-        $samples[10] = [pscustomobject]@{ Utc = $samples[10].Utc; VMs = @{}; Running = @{ $script:LivelockVm = $true } }
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $samples[10] = [pscustomobject]@{ Utc = $samples[10].Utc; VMs = @{}; Running = @{ $script:LivelockVM = $true } }
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'livelocked' -Because 'a counter read that failed is a hole in the recording, not a power cycle'
         $verdict.LivelockedSeconds | Should -Be 300
     }
     It 'still ends the run when failed reads leave a hole past the gap limit' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 7.7 -Hypervisor 91.2) } })
-        foreach ($index in 9..11) { $samples[$index] = [pscustomobject]@{ Utc = $samples[$index].Utc; VMs = @{}; Running = @{ $script:LivelockVm = $true } } }
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        foreach ($index in 9..11) { $samples[$index] = [pscustomobject]@{ Utc = $samples[$index].Utc; VMs = @{}; Running = @{ $script:LivelockVM = $true } } }
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'not-livelocked'
         $verdict.LivelockedSeconds | Should -Be 120 -Because 'the 60 seconds without readings exceed the 45 second gap limit'
     }
     It 'refuses to judge when the newest listing of a stopped VM is too old' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 7.7 -Hypervisor 91.2) } })
         $samples += [pscustomobject]@{ Utc = $script:LivelockNow.AddSeconds(15); VMs = @{}; Running = @{} }
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow.AddMinutes(10)
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow.AddMinutes(10)
         $verdict.Verdict | Should -Be 'unavailable' -Because 'a power-off seen ten minutes ago says nothing about the guest now'
     }
     It 'judges only the readings at or after Since' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 4.8 -Hypervisor 94.1) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow -Since $script:LivelockNow.AddSeconds(-120)
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow -Since $script:LivelockNow.AddSeconds(-120)
         $verdict.Verdict | Should -Be 'not-livelocked'
         $verdict.LivelockedSeconds | Should -Be 120
     }
     It 'reads Since as an instant whatever Kind the caller passed' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 4.8 -Hypervisor 94.1) } })
         $local = $script:LivelockNow.AddSeconds(-120).ToLocalTime()
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow -Since $local
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow -Since $local
         $verdict.LivelockedSeconds | Should -Be 120 -Because 'the host time zone must not move the bound'
     }
     It 'reports unavailable when no reading for the VM falls after Since' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 4.8 -Hypervisor 94.1) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow -Since $script:LivelockNow.AddSeconds(30)
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow -Since $script:LivelockNow.AddSeconds(30)
         $verdict.Verdict | Should -Be 'unavailable'
     }
     It 'keeps a pinned run shorter than the window below the verdict' {
         $samples = @(New-RunSampleSeries -Count 10 -Processors { @{ '0' = (New-Processor -Guest 5 -Hypervisor 94) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'not-livelocked'
         $verdict.LivelockedSeconds | Should -Be 135
     }
     It 'does not count a processor parked in a spin wait while another works' {
         $samples = @(New-RunSampleSeries -Count 30 -Processors { @{ '0' = (New-Processor -Guest 7 -Hypervisor 91); '1' = (New-Processor -Guest 66 -Hypervisor 33 -Intercepts 1200000) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'not-livelocked'
         $verdict.LivelockedSeconds | Should -Be 0
         $verdict.ProcessorWindow.SampleCount | Should -Be 21
@@ -423,7 +424,7 @@ Describe 'guest livelock verdict from host samples' {
                    '1' = (New-Processor -Guest 7 -Hypervisor 91 -Intercepts 3530000 -Cause @{ 'External Interrupts/sec' = 3529000 }) }
             }
         })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'not-livelocked' -Because 'one processor at a time is never the all-processor predicate'
         $window = $verdict.ProcessorWindow
         $vp1 = $window.Processors | Where-Object Processor -EQ '1'
@@ -437,7 +438,7 @@ Describe 'guest livelock verdict from host samples' {
     }
     It 'leaves a quiet guest unflagged' {
         $samples = @(New-RunSampleSeries -Count 5 -Processors { @{ '0' = (New-Processor -Guest 30 -Hypervisor 5 -Intercepts 20000) } })
-        $window = (Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow).ProcessorWindow
+        $window = (Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow).ProcessorWindow
         $window.Processors[0].Stormed | Should -BeFalse
         $window.Processors[0].HypervisorShare | Should -BeLessThan 0.2
         @($window.StormedProcessors).Count | Should -Be 0
@@ -452,7 +453,7 @@ Describe 'guest livelock verdict from host samples' {
             @{ '0'=$vp }
         })
         $samples[-1] | Add-Member CounterCapabilities @([pscustomobject]@{ Counter='SMC Instructions/sec'; Status='absent'; Reason='not published' })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $vp = $verdict.ProcessorWindow.Processors[0]
         $vp.Counters['% Hypervisor Run Time'].Average | Should -Be 33
         $vp.Counters['% Hypervisor Run Time'].SampleCount | Should -Be 2
@@ -469,7 +470,7 @@ Describe 'guest livelock verdict from host samples' {
             $causes['Hypercalls/sec'] = 100.0
             @{ '0'=(New-Processor -Guest 66 -Hypervisor 33 -Intercepts 1200000 -Cause $causes) }
         })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'not-livelocked'
         $verdict.ProcessorWindow.Processors[0].UnaccountedEstimatePerSecond | Should -Be 1199900
         $verdict.ProcessorWindow.Processors[0].ResidualSampleCount | Should -Be 3
@@ -487,14 +488,14 @@ Describe 'guest livelock verdict from host samples' {
                 [pscustomobject]@{ Counter='MSR Accesses/sec'; Status='absent'; Reason='not published' },
                 [pscustomobject]@{ Counter='IO Instructions/sec'; Status='absent'; Reason='not published' })
         }
-        $vp = (Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow).ProcessorWindow.Processors[0]
+        $vp = (Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow).ProcessorWindow.Processors[0]
         $vp.UnaccountedEstimatePerSecond | Should -Be 1200000
         $vp.ResidualUnavailableCounters | Should -Contain 'MSR Accesses/sec'
         $vp.Counters['MSR Accesses/sec'].Status | Should -Be unavailable
     }
     It 'does not count a healthy installer that shares its time with the hypervisor' {
         $samples = @(New-RunSampleSeries -Count 30 -Processors { @{ '0' = (New-Processor -Guest 27 -Hypervisor 71 -Intercepts 2690000) } })
-        (Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow).Verdict | Should -Be 'not-livelocked'
+        (Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow).Verdict | Should -Be 'not-livelocked'
     }
     It 'neither extends nor ends the run on an over-range reading, and judges the share of busy time' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors {
@@ -503,7 +504,7 @@ Describe 'guest livelock verdict from host samples' {
             elseif ($index -eq 12) { @{ '0' = (New-Processor -Guest 3.8 -Hypervisor 83) } }
             else { @{ '0' = (New-Processor -Guest 5 -Hypervisor 94) } }
         })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'livelocked' -Because 'a dip that keeps the hypervisor at 96% of the busy time is the same trap storm'
         $verdict.SampleCount | Should -Be 20
     }
@@ -511,19 +512,19 @@ Describe 'guest livelock verdict from host samples' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 5 -Hypervisor 94) } })
         # Two minutes with no readings between the older half and the newer.
         foreach ($sample in $samples[0..10]) { $sample.Utc = $sample.Utc.AddSeconds(-120) }
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.Verdict | Should -Be 'not-livelocked'
         $verdict.LivelockedSeconds | Should -Be 135
     }
     It 'refuses to judge from a stale recording or one without the VM' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 5 -Hypervisor 94) } })
-        (Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow.AddMinutes(10)).Verdict | Should -Be 'unavailable'
-        (Get-YurunaVmLivelockVerdict -VMName 'another-vm' -Sample $samples -NowUtc $script:LivelockNow).Verdict | Should -Be 'unavailable'
-        (Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample @() -NowUtc $script:LivelockNow).Verdict | Should -Be 'unavailable'
+        (Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow.AddMinutes(10)).Verdict | Should -Be 'unavailable'
+        (Get-YurunaVMLivelockVerdict -VMName 'another-vm' -Sample $samples -NowUtc $script:LivelockNow).Verdict | Should -Be 'unavailable'
+        (Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample @() -NowUtc $script:LivelockNow).Verdict | Should -Be 'unavailable'
     }
     It 'names the intercept the processors were taking' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 5 -Hypervisor 94 -Cause @{ 'SysReg Accesses/sec' = 3600000; 'Hypercalls/sec' = 1200; 'Other Intercepts/sec' = 0 }) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.DominantIntercept | Should -Be 'SysReg Accesses/sec'
         @($verdict.InterceptBreakdown.Keys)[0] | Should -Be 'SysReg Accesses/sec'
     }
@@ -540,20 +541,20 @@ Describe 'guest livelock verdict from host samples' {
         # breakdown that stopped at its own cause list would read as "nothing
         # was trapping", which is the opposite of what the host measured.
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 7.6 -Hypervisor 91.3 -Intercepts 3392205 -Cause @{ 'SysReg Accesses/sec' = 0; 'Hypercalls/sec' = 0; 'Other Intercepts/sec' = 0 }) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.DominantIntercept | Should -Be 'Unaccounted/sec'
         $verdict.InterceptBreakdown['Unaccounted/sec'] | Should -Be 3392205
         @($verdict.InterceptBreakdown.Keys)[0] | Should -Be 'Unaccounted/sec' -Because 'the breakdown must rank Unaccounted/sec by its actual size, not always trail it'
     }
     It 'omits Unaccounted/sec when the named causes explain the whole total' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 5 -Hypervisor 94 -Intercepts 100000 -Cause @{ 'SysReg Accesses/sec' = 100000 }) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         $verdict.InterceptBreakdown.Contains('Unaccounted/sec') | Should -BeFalse
         $verdict.DominantIntercept | Should -Be 'SysReg Accesses/sec'
     }
     It 'ranks a partial gap alongside the named causes instead of always trailing them' {
         $samples = @(New-RunSampleSeries -Count 21 -Processors { @{ '0' = (New-Processor -Guest 5 -Hypervisor 94 -Intercepts 1000000 -Cause @{ 'SysReg Accesses/sec' = 300000; 'Hypercalls/sec' = 50000 }) } })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:LivelockVm -Sample $samples -NowUtc $script:LivelockNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:LivelockVM -Sample $samples -NowUtc $script:LivelockNow
         # 1,000,000 total - 350,000 named = 650,000 unaccounted: the largest share.
         $verdict.DominantIntercept | Should -Be 'Unaccounted/sec'
         $verdict.InterceptBreakdown['Unaccounted/sec'] | Should -Be 650000
@@ -581,7 +582,7 @@ Describe 'reading the live host recording' {
                 )
             }
         }
-        function New-VmListing {
+        function New-VMListing {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test helper: builds an in-memory fixture; changes no state.')]
             param([string]$State)
@@ -592,7 +593,7 @@ Describe 'reading the live host recording' {
     It 'returns $null, not a verdict, on a host that keeps no recording' {
         $runtime = Join-Path $TestDrive 'no-recording'
         $null = New-Item -ItemType Directory $runtime -Force
-        Get-YurunaVmLivelockState -VMName 'test-guest.ubuntu.server.26-01' -RuntimeDirectory $runtime | Should -BeNullOrEmpty
+        Get-YurunaVMLivelockState -VMName 'test-guest.ubuntu.server.26-01' -RuntimeDirectory $runtime | Should -BeNullOrEmpty
     }
     It 'maps localized counters, skips root processors, and reads only what was appended' {
         $runtime = Join-Path $TestDrive 'recording'
@@ -601,15 +602,15 @@ Describe 'reading the live host recording' {
         @{ Directory = $directory } | ConvertTo-Json | Set-Content (Join-Path $runtime 'host-sampling.current.json')
         $start = [datetime]::UtcNow.AddSeconds(-330)
         foreach ($index in 0..10) { Write-YurunaHostSampleRecord -Directory $directory -Record (New-RecordingRecord -Utc $start.AddSeconds(15 * $index) -Guest 5 -Hypervisor 94) }
-        $first = @(Read-YurunaHostVmRunSample -RuntimeDirectory $runtime)
+        $first = @(Read-YurunaHostVMRunSample -RuntimeDirectory $runtime)
         $first.Count | Should -Be 11
         $first[0].VMs.Keys | Should -Be @('test-guest.ubuntu.server.26-01')
         $first[0].VMs['test-guest.ubuntu.server.26-01']['0']['% Hypervisor Run Time'] | Should -Be 94
         foreach ($index in 11..22) { Write-YurunaHostSampleRecord -Directory $directory -Record (New-RecordingRecord -Utc $start.AddSeconds(15 * $index) -Guest 5 -Hypervisor 94) }
         # A record the sampler is still writing is left for the next read.
         [IO.File]::AppendAllText((Join-Path $directory 'samples.000000.ndjson'), '{"Kind":"sample","Utc":')
-        @(Read-YurunaHostVmRunSample -RuntimeDirectory $runtime).Count | Should -Be 23
-        $verdict = Get-YurunaVmLivelockState -VMName 'TEST-GUEST.ubuntu.server.26-01' -RuntimeDirectory $runtime
+        @(Read-YurunaHostVMRunSample -RuntimeDirectory $runtime).Count | Should -Be 23
+        $verdict = Get-YurunaVMLivelockState -VMName 'TEST-GUEST.ubuntu.server.26-01' -RuntimeDirectory $runtime
         $verdict.Verdict | Should -Be 'livelocked' -Because 'PDH lowercases instance names, so the VM name must match regardless of case'
     }
     It 'keeps a power-off sample, so the reading after it starts a new run' {
@@ -619,20 +620,20 @@ Describe 'reading the live host recording' {
         @{ Directory = $directory } | ConvertTo-Json | Set-Content (Join-Path $runtime 'host-sampling.current.json')
         $start = [datetime]::UtcNow.AddSeconds(-40)
         $before = New-RecordingRecord -Utc $start -Guest 5 -Hypervisor 94
-        $before.Vm = New-VmListing -State 'Running'
+        $before.Vm = New-VMListing -State 'Running'
         # As the sampler writes a powered-off guest: host rows only, the VM listed Off.
         $off = New-RecordingRecord -Utc $start.AddSeconds(15) -Guest 5 -Hypervisor 94
         $off.Counters = @($off.Counters | Where-Object Instance -EQ 'root vp 0')
-        $off.Vm = New-VmListing -State 'Off'
+        $off.Vm = New-VMListing -State 'Off'
         $after = New-RecordingRecord -Utc $start.AddSeconds(30) -Guest 5 -Hypervisor 94
-        $after.Vm = New-VmListing -State 'Running'
+        $after.Vm = New-VMListing -State 'Running'
         foreach ($record in @($before, $off, $after)) { Write-YurunaHostSampleRecord -Directory $directory -Record $record }
-        $samples = @(Read-YurunaHostVmRunSample -RuntimeDirectory $runtime)
+        $samples = @(Read-YurunaHostVMRunSample -RuntimeDirectory $runtime)
         $samples.Count | Should -Be 3
         $samples[1].VMs -is [hashtable] | Should -BeTrue
         $samples[1].VMs.Count | Should -Be 0
         $samples[1].Running.ContainsKey('test-guest.ubuntu.server.26-01') | Should -BeFalse
-        (Get-YurunaVmLivelockState -VMName 'test-guest.ubuntu.server.26-01' -RuntimeDirectory $runtime).LivelockedSeconds | Should -Be 0 -Because 'the reading after the power-off belongs to a new boot'
+        (Get-YurunaVMLivelockState -VMName 'test-guest.ubuntu.server.26-01' -RuntimeDirectory $runtime).LivelockedSeconds | Should -Be 0 -Because 'the reading after the power-off belongs to a new boot'
     }
     It 'keeps a failed counter read inside the run while the guest is listed as running' {
         $runtime = Join-Path $TestDrive 'failed-read'
@@ -641,33 +642,33 @@ Describe 'reading the live host recording' {
         @{ Directory = $directory } | ConvertTo-Json | Set-Content (Join-Path $runtime 'host-sampling.current.json')
         $start = [datetime]::UtcNow.AddSeconds(-40)
         $before = New-RecordingRecord -Utc $start -Guest 5 -Hypervisor 94
-        $before.Vm = New-VmListing -State 'Running'
+        $before.Vm = New-VMListing -State 'Running'
         # As PDH reports invalid data: every virtual-processor row kept, none of them present.
         $failed = New-RecordingRecord -Utc $start.AddSeconds(15) -Guest 5 -Hypervisor 94
         $failed.Counters = @($failed.Counters | ForEach-Object {
             if ($_.Instance -like '*:hv vp *') { [pscustomobject]@{ Path = $_.Path; Instance = $_.Instance; Status = 'absent'; Value = $null } } else { $_ }
         })
-        $failed.Vm = New-VmListing -State 'Running'
+        $failed.Vm = New-VMListing -State 'Running'
         $after = New-RecordingRecord -Utc $start.AddSeconds(30) -Guest 5 -Hypervisor 94
-        $after.Vm = New-VmListing -State 'Running'
+        $after.Vm = New-VMListing -State 'Running'
         foreach ($record in @($before, $failed, $after)) { Write-YurunaHostSampleRecord -Directory $directory -Record $record }
-        $samples = @(Read-YurunaHostVmRunSample -RuntimeDirectory $runtime)
+        $samples = @(Read-YurunaHostVMRunSample -RuntimeDirectory $runtime)
         $samples.Count | Should -Be 3
         $samples[1].VMs.Count | Should -Be 0
         $samples[1].Running.ContainsKey('test-guest.ubuntu.server.26-01') | Should -BeTrue
-        (Get-YurunaVmLivelockState -VMName 'test-guest.ubuntu.server.26-01' -RuntimeDirectory $runtime).LivelockedSeconds | Should -Be 30 -Because 'a failed read while the guest runs is a hole, not a power cycle'
+        (Get-YurunaVMLivelockState -VMName 'test-guest.ubuntu.server.26-01' -RuntimeDirectory $runtime).LivelockedSeconds | Should -Be 30 -Because 'a failed read while the guest runs is a hole, not a power cycle'
     }
     It 'records no listing when Get-VM failed, so the sample cannot end a run' {
         $record = New-RecordingRecord -Utc ([datetime]::UtcNow) -Guest 5 -Hypervisor 94
         $record.Vm = @{ Status = 'absent'; RunningCount = $null; VMs = @(); Reason = 'Hyper-V module unavailable' }
-        (ConvertTo-YurunaVmRunSample -Record $record).Running | Should -BeNullOrEmpty
-        (ConvertTo-YurunaVmRunSample -Record (New-RecordingRecord -Utc ([datetime]::UtcNow) -Guest 5 -Hypervisor 94)).Running | Should -BeNullOrEmpty
+        (ConvertTo-YurunaVMRunSample -Record $record).Running | Should -BeNullOrEmpty
+        (ConvertTo-YurunaVMRunSample -Record (New-RecordingRecord -Utc ([datetime]::UtcNow) -Guest 5 -Hypervisor 94)).Running | Should -BeNullOrEmpty
     }
 }
 
 Describe 'a processor the guest kernel stopped servicing' {
     BeforeAll {
-        $script:QuietVm = 'test-guest.ubuntu.server.26-01'
+        $script:QuietVM = 'test-guest.ubuntu.server.26-01'
         $script:QuietNow = [datetime]::new(2026, 10, 28, 4, 30, 0, [DateTimeKind]::Utc)
         # One reading per 15-second interval, newest last. Each processor gives
         # its cooked run-time split and the raw virtual-interrupt count the
@@ -684,8 +685,8 @@ Describe 'a processor the guest kernel stopped servicing' {
                     $cooked[$id] = $readings[$id].Reading
                     $raw[$id] = @{ 'Virtual Interrupts/sec' = [pscustomobject]@{ Count = [double]$readings[$id].Count; Ticks = [double]$utc.Ticks } }
                 }
-                if ($NoRaw) { [pscustomobject]@{ Utc = $utc; VMs = @{ $script:QuietVm = $cooked } } }
-                else { [pscustomobject]@{ Utc = $utc; VMs = @{ $script:QuietVm = $cooked }; RawCounters = @{ $script:QuietVm = $raw } } }
+                if ($NoRaw) { [pscustomobject]@{ Utc = $utc; VMs = @{ $script:QuietVM = $cooked } } }
+                else { [pscustomobject]@{ Utc = $utc; VMs = @{ $script:QuietVM = $cooked }; RawCounters = @{ $script:QuietVM = $raw } } }
             }
         }
         function New-QuietProcessor {
@@ -697,7 +698,7 @@ Describe 'a processor the guest kernel stopped servicing' {
         }
         function Get-QuietWindow {
             param([object[]]$Samples)
-            (Get-YurunaVmLivelockVerdict -VMName $script:QuietVm -Sample $Samples -NowUtc $script:QuietNow).ProcessorWindow
+            (Get-YurunaVMLivelockVerdict -VMName $script:QuietVM -Sample $Samples -NowUtc $script:QuietNow).ProcessorWindow
         }
     }
     It 'times a stormed processor that took no interrupt while its sibling spins on its tick' {
@@ -707,7 +708,7 @@ Describe 'a processor the guest kernel stopped servicing' {
             @{ '0' = (New-QuietProcessor -Guest 7.6 -Hypervisor 91.5 -Intercepts 3390000 -Count (3000 * [math]::Min($index, 3)))
                '1' = (New-QuietProcessor -Guest 66 -Hypervisor 33 -Intercepts 1280000 -Count (15000 * $index)) }
         })
-        $verdict = Get-YurunaVmLivelockVerdict -VMName $script:QuietVm -Sample $samples -NowUtc $script:QuietNow
+        $verdict = Get-YurunaVMLivelockVerdict -VMName $script:QuietVM -Sample $samples -NowUtc $script:QuietNow
         $verdict.Verdict | Should -Be 'not-livelocked' -Because 'the all-processor predicate does not change'
         $vp0 = $verdict.ProcessorWindow.Processors | Where-Object Processor -EQ '0'
         $vp1 = $verdict.ProcessorWindow.Processors | Where-Object Processor -EQ '1'
@@ -761,7 +762,7 @@ Describe 'a processor the guest kernel stopped servicing' {
             Counters = @([pscustomobject]@{ Path = "\\host\hyper-v hypervisor virtual processor($instance)\virtual interrupts/sec"; Instance = $instance
                 Status = 'present'; Value = 1038.9; RawValue = 97995; SecondValue = 2638068195934 })
         }
-        $sample = ConvertTo-YurunaVmRunSample -Record $record
+        $sample = ConvertTo-YurunaVMRunSample -Record $record
         $sample.VMs['test-guest.ubuntu.server.26-01']['0']['Virtual Interrupts/sec'] | Should -Be 1038.9
         $pair = $sample.RawCounters['test-guest.ubuntu.server.26-01']['0']['Virtual Interrupts/sec']
         $pair.Count | Should -Be 97995

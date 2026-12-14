@@ -15,7 +15,7 @@ description: >
   `workload.<guestKey>.<vm>.<scenario>.yml` -- e.g.
   `workload.guest.ubuntu.server.24.amisad-core.s001.fulfillment.yml`: the guest
   key it runs on, then the VM the scenario targets, then the scenario itself.
-  The name is a lookup key, not just a label: `resource:` prerequisites and
+  The name is a lookup key, not just a label: `guestPrerequisites:` prerequisites and
   orchestration `sequence:` steps reference sequences by this name, so renaming
   a file breaks every chain that names it (`sequenceGuid` is what survives a
   rename, for perf analytics).
@@ -30,11 +30,11 @@ description: >
   in an orchestration sequence rather than relying on the numbering.
 
 type: object
-# A guest sequence declares a `keystrokeMechanism`, a `resource:` prerequisite
+# A guest sequence declares a `keystrokeMechanism`, a `guestPrerequisites:` prerequisite
 # chain, and ordered `component:` + `workload:` action lists. The legacy
 # `baseline:` key and flat top-level `steps:` list were removed; either
 # one is rejected at load with a migration error.
-required: [description, keystrokeMechanism, resource]
+required: [description, keystrokeMechanism, guestPrerequisites]
 additionalProperties: false
 
 properties:
@@ -74,11 +74,11 @@ properties:
     type: object
     additionalProperties: { type: string }
 
-  resource:
+  guestPrerequisites:
     type: object
     description: >
-      Per-guest-OS prerequisite chain -- the sequence(s) run as the `resource`
-      ahead of this one (reinforces the resource/component/workload verification
+      Per-guest-OS dependency chain -- the sequence(s) run as the `guestPrerequisites`
+      ahead of this one (reinforces the guestPrerequisites/component/workload verification
       mindset). Each key is a guest OS identifier (e.g. "ubuntu.server.24"); each
       value is an ordered list of sequence names (no extension, no folder).
     minProperties: 1
@@ -101,7 +101,7 @@ properties:
     type: object
     description: >
       Declares that this sequence is a CONSUMER of a disk snapshot
-      produced by an earlier sequence in its `resource:` chain. Two
+      produced by an earlier sequence in its `guestPrerequisites:` chain. Two
       effects on the runner:
 
       1. VM-name override. The runtime VM name becomes `id` (instead of
@@ -110,7 +110,7 @@ properties:
          the start makes that rename a no-op on the cold path and lets
          the warm path target the persisted VM directly.
 
-      2. Chain skip. Before walking the resource chain, the runner
+      2. Chain skip. Before walking the dependency chain, the runner
          probes the host for snapshot id on VM id. Hit -> skip every
          prereq sequence and run only this top-level (the first
          `loadDiskSnapshot` reverts the disk). Miss -> walk the full
@@ -132,7 +132,7 @@ properties:
         type: string
         description: >
           Snapshot id produced by the terminal `saveDiskSnapshot` of
-          the resource chain. Must match exactly -- the runner uses
+          the dependency chain. Must match exactly -- the runner uses
           this both as the snapshot lookup key AND as the persisted
           VM name (the chain's saveDiskSnapshot renames to this id).
 
@@ -249,11 +249,11 @@ $defs:
         # actions.schema.yml and to the keys of test/sequences/actions.yml by
         # test/modules/Test.SequenceCatalogParity.Tests.ps1.
         enum:
-          - break
+          - breakpoint
           - callExtension
           - fetchAndExecute
           - inputText
-          - inputTextAndEnter
+          - typeTextAndPressEnter
           - loadDiskSnapshot
           - recoverFromSnapshot
           - networkRelease
@@ -270,7 +270,6 @@ $defs:
           - stopVm
           - takeScreenshot
           - tapOn
-          - typeAndEnter           # deprecated alias for inputTextAndEnter
           - waitForAndEnter
           - waitForSeconds
           - waitForText
@@ -367,7 +366,7 @@ $defs:
 
       - if:
           properties:
-            action: { enum: [inputTextAndEnter, typeAndEnter] }
+            action: { const: typeTextAndPressEnter }
         then:
           required: [text]
           properties:
@@ -441,7 +440,7 @@ $defs:
                 Name of the snapshot to restore when an earlier step of the
                 sequence has failed.
 
-      - if: { properties: { action: { const: break } } }
+      - if: { properties: { action: { const: breakpoint } } }
         then:
           properties:
             reason:
@@ -456,7 +455,7 @@ $defs:
                 file and the status UI. It is a label only: it does NOT
                 trigger a snapshot restore, even when it happens to match
                 a real snapshot name (e.g. the workload's requiresSnapshot
-                / loadDiskSnapshot id). A plain break pauses and, on
+                / loadDiskSnapshot id). A plain breakpoint pauses and, on
                 Continue, resumes in place -- the usual breakpoint
                 semantics. Set restoreOnContinue to opt into a restore.
             restoreOnContinue:
@@ -465,7 +464,7 @@ $defs:
                 When true AND `id` names an existing snapshot, clicking
                 "Continue" in the status UI calls Restore-VMDiskSnapshot
                 -Id <id> followed by Start-VM before resuming (a one-click
-                "rewind to checkpoint + continue" workflow, e.g. a break
+                "rewind to checkpoint + continue" workflow, e.g. a breakpoint
                 paired with a prior saveDiskSnapshot -Id <same>). Default
                 false: Continue resumes in place. Manual marker-file
                 delete always resumes in place regardless of this flag.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423e089a-1db3-4c9e-9470-56b8ea08d48b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     environment check that keeps a real cycle from paying for it.
 .DESCRIPTION
     The composed-loop chaos cases that fire these points inside the real
-    resident, cycle process and inner live in Test.RunnerThreeProcess, whose
+    resident, cycle worker and inner live in Test.RunnerThreeProcess, whose
     chain harness they need.
     Run: Invoke-Pester -Path test/modules/Test.FaultInjection.Tests.ps1
 #>
@@ -95,7 +95,7 @@ Describe 'each fault point sits where its name says' {
     }
 
     It 'fires <Point> in <File>, behind the environment check' -TestCases @(
-        @{ Point = 'cycle-import'; File = 'modules/Invoke-TestCycleRunner.ps1' }
+        @{ Point = 'cycle-import'; File = 'modules/Invoke-CycleWorker.ps1' }
         @{ Point = 'inner-import'; File = 'modules/Invoke-TestRunnerInnerLoop.ps1' }
         @{ Point = 'before-inner-pid'; File = 'modules/Invoke-TestRunnerInnerLoop.ps1' }
         @{ Point = 'step-heartbeat'; File = 'modules/Test.RunnerHeartbeat.psm1' }
@@ -113,10 +113,10 @@ Describe 'each fault point sits where its name says' {
     It 'fires before-inner-pid before the inner records itself, capture before each screen capture, and ledger-read inside the reader every ledger read passes through' {
         $inner = [IO.File]::ReadAllText((Join-Path $script:TestRoot 'modules/Invoke-TestRunnerInnerLoop.ps1'))
         Assert-True ($inner.IndexOf("-Name 'before-inner-pid'") -lt $inner.IndexOf('$innerPidWritten = Write-YurunaStateFile -Path $InnerPidFile')) 'before inner.pid'
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.SequenceEngine.psm1') -Name 'Wait-ForText'
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.SequenceEngine.psm1') -FunctionName 'Wait-ForText'
         $body = $fn.Body.Extent.Text
         Assert-True ($body.IndexOf("-Name 'capture'") -lt $body.IndexOf('$captured = Get-VMScreenshot')) 'before the capture'
-        $ledger = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RecoveryLedger.psm1') -Name 'Read-RecoveryLedgerEntry'
+        $ledger = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RecoveryLedger.psm1') -FunctionName 'Read-RecoveryLedgerEntry'
         Assert-True ($ledger.Body.Extent.Text.Contains("-Name 'ledger-read'")) 'ledger-read sits in the one reader every ledger read passes through'
     }
 }

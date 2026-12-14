@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b151d1-856e-48cb-8f07-88010f773bcb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -204,7 +204,7 @@ Describe 'the entry points that do not answer like the others' {
         # the whole stream, so one line of prose ahead of the document fails the
         # parse on its first character and the pass-through never fires.
         $script = Join-Path $script:RepoRoot 'automation/Check-DependencyVersion.ps1'
-        $pwshPath = (Get-Process -Id $PID).Path
+        $pwshPath = (Get-Process -ID $PID).Path
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
         $run = Invoke-BoundedNativeCommand -FilePath $pwshPath -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $script, '-AsJson') -TimeoutSeconds 30
         if (-not (Test-BoundedNativeResultComplete $run)) { Set-ItResult -Skipped -Because 'dependency emitter could not finish its network checks within 30 seconds'; return }
@@ -347,7 +347,7 @@ Describe 'the server passes only what an entry point can bind' {
         $run = Invoke-McpEntryPoint -Script 'Test-Configuration.ps1' `
             -ScriptArgument @('-ConfigFile', '/tmp/nowhere.yml')
         try {
-            Assert-NotEqual -Expected 0 -Actual $run.ExitCode `
+            Assert-NotEqual -ExcludedValue 0 -Actual $run.ExitCode `
                 -Because 'a script without [CmdletBinding()] would otherwise swallow it and exit 0'
             Assert-Match 'declares no parameter named' $run.Stderr 'the refusal has to name what could not bind'
             Assert-Match 'ConfigFile' $run.Stderr 'and which argument it was'
@@ -378,10 +378,23 @@ Describe 'the server passes only what an entry point can bind' {
     It 'still passes an argument the entry point does declare' {
         $run = Invoke-McpEntryPoint -Script 'Test-Configuration.ps1' -ScriptArgument @('-logLevel', 'Error')
         try {
-            Assert-NotEqual -Expected 126 -Actual $run.ExitCode 'a declared parameter must not be refused'
+            Assert-NotEqual -ExcludedValue 126 -Actual $run.ExitCode 'a declared parameter must not be refused'
         } finally {
             if ($run.TranscriptPath) { Remove-Item -LiteralPath $run.TranscriptPath -Force -ErrorAction SilentlyContinue }
         }
+    }
+
+    It 'binds host aliases by name, position and pipeline property without touching the hosts file' {
+        $path = Join-Path $script:RepoRoot 'automation/Set-HostAlias.ps1'
+        # Exercise the real binder without running the elevated begin and process blocks.
+        $declaration = (Get-YurunaTestFileAst -Path $path).ParamBlock.Extent.Text
+        $bind = [scriptblock]::Create($declaration + "`n" + 'process { "$Hostname=$IPAddress" }')
+        Assert-Equal 'web.test=192.0.2.5' (& $bind -Hostname web.test -IPAddress 192.0.2.5)
+        Assert-Equal 'cache.test=::1' (& $bind cache.test ::1)
+        $record = [pscustomobject]@{ Hostname = 'mirror.test'; IPAddress = '192.0.2.6' }
+        Assert-Equal 'mirror.test=192.0.2.6' ($record | & $bind)
+        $unbound = @(Get-UnboundParameterName -ScriptPath $path -Argument @('-Hostname', '-IPAddress', '-ComputerName'))
+        Assert-Equal 'ComputerName' ($unbound -join ',')
     }
 
     It 'answers exactly as the PowerShell binder does' {
@@ -400,7 +413,7 @@ Describe 'the server passes only what an entry point can bind' {
             @{ Script = 'Test-Configuration.ps1'; Name = 'Confirm' }
             @{ Script = 'Test-Configuration.ps1'; Name = 'ProgressAction' }
             @{ Script = 'Test-Configuration.ps1'; Name = 'NoSuchThing' }
-            @{ Script = 'Set-HostAlias.ps1'; Name = 'C' }                  # ComputerName, not Confirm
+            @{ Script = 'Set-HostAlias.ps1'; Name = 'H' }                  # Hostname
             @{ Script = 'Set-HostAlias.ps1'; Name = 'I' }                  # IPAddress, not InformationAction
             @{ Script = 'Set-HostAlias.ps1'; Name = 'Verbose' }            # advanced: common set exists
             @{ Script = 'Set-HostAlias.ps1'; Name = 'W' }                  # ambiguous among common names

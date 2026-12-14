@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a250bd-06e8-40d3-8cee-cc9f04e23650
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@
     Justification = 'The service readiness parts this script runs in its scope dot-source it.')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'decideServiceStartOutcome',
     Justification = 'The service readiness parts this script runs in its scope dot-source it.')]
-[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'vmIp',
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'vmIP',
     Justification = 'Set by a shared readiness step for the part that dot-sources it.')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'ipWaitSeconds',
     Justification = 'Set by a shared readiness step for the part that dot-sources it.')]
@@ -81,7 +81,7 @@ if (-not $PSCmdlet.ShouldProcess($VMName, 'Start or rebuild the service VM and c
 # What differs between the three services before their readiness phases. The
 # stash start sets the session's information and progress preferences, which
 # the module functions it calls then follow; the other two set only their own
-# scope's. Pool-control and download-agent need the runtime directory from the
+# scope's. Pool control and download agent need the runtime directory from the
 # withdrawal before a rebuild on, so a missing one stops them early; stash
 # initializes it right before its readiness probe and goes on without it.
 $serviceProfile = @{
@@ -90,8 +90,8 @@ $serviceProfile = @{
         ElevationRemedy = 'Re-launch PowerShell as Administrator and run this script again.'
         StorageUnconfigured = @'
 requires the stash storage to be configured (isolated from the pool):
-set networkStorage.stashStorageNetworkPath / stashStorageNetworkUser / stashStorageLocalPath in
-config/current/test.config.yml and Set-Password the stashStorageNetworkUser. See docs/test-config.md.
+set networkStorage.stashStorageNetworkPath / stashStorageSmbAccount / stashStorageMountPoint in
+config/current/test.config.yml and Set-Password the stashStorageSmbAccount. See docs/test-config.md.
 '@
         CredentialImpact = @'
 The stash-service VM mounts the stash share with this account; without a stored credential the
@@ -108,8 +108,8 @@ NOT persist to the stash share until this is fixed.
         ElevationRemedy = 'Re-launch PowerShell as Administrator, or use -HostSideProof (no VM, no elevation).'
         StorageUnconfigured = @'
 requires the pool storage to be configured:
-set networkStorage.poolStorageNetworkPath / poolStorageNetworkUser / poolStorageLocalPath in
-config/current/test.config.yml and Set-Password the poolStorageNetworkUser. See docs/test-config.md
+set networkStorage.poolStorageNetworkPath / poolStorageSmbAccount / poolStorageMountPoint in
+config/current/test.config.yml and Set-Password the poolStorageSmbAccount. See docs/test-config.md
 and the Pool control service section of docs/pool-admin.md.
 '@
         CredentialImpact = @'
@@ -126,19 +126,16 @@ Bringing the VM up anyway: the daemon will START but persist NOTHING until this 
         ElevationRemedy = 'Re-launch PowerShell as Administrator and run this script again.'
         StorageUnconfigured = @'
 requires the pool storage to be configured:
-set networkStorage.poolStorageNetworkPath / poolStorageNetworkUser / poolStorageLocalPath in
-config/current/test.config.yml and Set-Password the poolStorageNetworkUser. See docs/test-config.md
+set networkStorage.poolStorageNetworkPath / poolStorageSmbAccount / poolStorageMountPoint in
+config/current/test.config.yml and Set-Password the poolStorageSmbAccount. See docs/test-config.md
 and docs/download-agent.md.
 '@
         CredentialImpact = @'
-The download-agent-service VM mounts the pool share with this account; without a stored
-credential the VM seed bakes an auto-generated value the NAS rejects (cifs mount
-error(13)), so the image pool never mounts. Store the real NAS password first, then re-run:
+The download-agent-service VM uses this pool account for its per-lab audit state.
+Store the pool NAS password first, then re-run:
 '@
         MountConsequence = @'
-Bringing the VM up anyway: the daemon will START but serve an EMPTY pool -- every ensure
-answers 'pool-unavailable' and hosts fall back to downloading for themselves -- until this
-is fixed.
+Bringing the VM up anyway. Audit persistence is unavailable until the pool share mounts.
 '@
     }
 }[$ServiceKey]
@@ -240,10 +237,10 @@ Import-Module (Join-Path $ModulesDir 'Test.Config.psm1')      -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.PoolStorage.psm1') -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.Extension.psm1')   -Global -Force
 $null = @(Import-Extension -Area 'authentication' -RequireSingle)
-$tcPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+$tcPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
 $tc = $null
 if (Test-Path -LiteralPath $tcPath) {
-    try { $tc = Get-YurunaConfigContent -Id test-config -Path $tcPath -RepoRoot $RepoRoot } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
+    try { $tc = Get-YurunaConfigContent -ID test-config -Path $tcPath -RepoRoot $RepoRoot } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
 }
 $storageKind = $serviceProfile.Storage
 $storageCfg = $null
@@ -269,12 +266,37 @@ See docs/test-config.md (networkStorage credentials).
 "@ -ErrorAction Continue
     exit $ExitFailure
 }
-# Soft gate: a credential IS stored -- verify it actually AUTHENTICATES to the
-# share. WARNING, not a hard stop: each daemon runs without its share (stash
-# buffers uploads locally, pool-control persists nothing, download-agent serves
-# an empty pool), and the NAS may merely be transiently unreachable.
+# The images binding uses a separate credential and is checked in the guest.
+# A Syzygy host does not need to leave the shared NAS mounted to run its agent.
+if ($ServiceKey -eq 'download-agent') {
+    $imagesCfg = $null
+    $imagesCredentialReady = $false
+    try {
+        $imagesCfg = Get-YurunaImagesStorageConfig -Config $tc
+        if ($imagesCfg) {
+            $imagesCredentialReady = if ($imagesCfg.SharedNas) {
+                -not [string]::IsNullOrEmpty((Get-VaultSecret -VaultKey $imagesCfg.CredentialKey))
+            } else {
+                Test-PoolStorageStoredCredential -Config $imagesCfg
+            }
+        }
+    } catch {
+        Write-Error "$startName could not read image storage: $($_.Exception.Message)" -ErrorAction Continue
+        exit $ExitFailure
+    }
+    if (-not $imagesCfg) {
+        Write-Error "$startName requires the images share. Run Start-Syzygy.ps1 to configure it." -ErrorAction Continue
+        exit $ExitFailure
+    }
+    if (-not $imagesCredentialReady) {
+        Write-Error "The images share '$($imagesCfg.NetworkPath)' has no stored credential for '$($imagesCfg.NetworkUser)'. Run Start-Syzygy.ps1 to configure it." -ErrorAction Continue
+        exit $ExitFailure
+    }
+}
+# Check access to the existing tier. A transient SMB outage does not keep
+# these daemons from providing diagnostics.
 if (Connect-YurunaPoolStorage -Config $storageCfg -Confirm:$false) {
-    Write-Verbose "$storageKind storage pre-flight OK (networkUser='$($storageCfg.NetworkUser)'; credential authenticates)."
+    Write-Verbose "$storageKind storage preflight OK (networkUser='$($storageCfg.NetworkUser)'; credential authenticates)."
 } else {
     # Report the reason the mount RECORDED, and prescribe from it. A mount that
     # sudo refused never reaches the NAS, so naming the credential there sends
@@ -302,9 +324,9 @@ $remedy
 # See https://yuruna.link/42e220c4-0008
 $hostFolder = Get-HostFolder $HostType
 $guestDir   = Join-Path -Path $RepoRoot -ChildPath $hostFolder -AdditionalChildPath $guestKey
-$newVm      = Join-Path $guestDir 'New-VM.ps1'
-if (-not (Test-Path -LiteralPath $newVm)) {
-    Write-Error "New-VM.ps1 not found for $HostType at $newVm" -ErrorAction Continue
+$newVM      = Join-Path $guestDir 'New-VM.ps1'
+if (-not (Test-Path -LiteralPath $newVM)) {
+    Write-Error "New-VM.ps1 not found for $HostType at $newVM" -ErrorAction Continue
     exit $ExitFailure
 }
 
@@ -348,9 +370,9 @@ $adoption = if ($ForceRebuild) {
 } elseif ($rebuildForUtmMode) {
     [pscustomobject]@{ Decision = 'rebuild'; Reason = "UTM network mode $previousUtmMode -> $requestedUtmMode"; Address = '' }
 } else {
-    Resolve-YurunaServiceVmAdoption -VMName $VMName -Port 80 -GuestKey $guestKey -User $guestUser -SourceCheck {
+    Resolve-YurunaServiceVMAdoption -VMName $VMName -Port 80 -GuestKey $guestKey -User $guestUser -SourceCheck {
         param($Address)
-        $deployed = Test-ServiceVmFrameworkSource -Address $Address -Port 80 -GuestKey $guestKey -User $guestUser -Expected $frameworkExpected
+        $deployed = Test-ServiceVMFrameworkSource -Address $Address -Port 80 -GuestKey $guestKey -User $guestUser -Expected $frameworkExpected
         -not ($deployed.Verified -and -not $deployed.Matches -and -not $AllowMirrorSource)
     }
 }
@@ -364,42 +386,42 @@ if ($adoption.Decision -ne 'rebuild') {
     # are still in place; only an accepted plan withdraws the advertisement and
     # lets the builder tear down the prior VM, create the new one, and
     # (Hyper-V + KVM) start it. UTM only builds the bundle;
-    # Invoke-YurunaServiceVmBuild registers and starts it.
+    # Invoke-YurunaServiceVMBuild registers and starts it.
     Write-Verbose "== Bringing up '$VMName' on $HostType ($($adoption.Reason)) =="
-    $plan = Test-YurunaServiceVmBuildPlan -BuilderPath $newVm -VMName $VMName -AllowPseudoLocale:$AllowPseudoLocale
+    $plan = Test-YurunaServiceVMBuildPlan -BuilderPath $newVM -VMName $VMName -AllowPseudoLocale:$AllowPseudoLocale
     if (-not $plan.Ok) { Write-Error $plan.Error -ErrorAction Continue; exit $ExitFailure }
     # A stash start has no runtime directory yet; the withdrawal then resolves it.
-    [void](Remove-YurunaServiceVmAdvertisement -Area $Area -HostType $HostType -RepoRoot $RepoRoot -RuntimeDir $runtimeDir -Confirm:$false)
+    [void](Remove-YurunaServiceVMAdvertisement -ExtensionArea $Area -HostPlatform $HostType -RepoRoot $RepoRoot -RuntimeDir $runtimeDir -Confirm:$false)
     if ($rebuildForUtmMode -and $previousUtmMode -eq 'Shared') {
         # A bridged replacement serves on its own address. Retire the old
         # host listeners before the Shared lease can go to another VM.
         [void](Remove-PortMap -Owner $Area -Confirm:$false)
     }
-    $build = Invoke-YurunaServiceVmBuild -BuilderPath $newVm -HostType $HostType -VMName $VMName -OperationContext $serviceOp -AllowPseudoLocale:$AllowPseudoLocale -Confirm:$false
+    $build = Invoke-YurunaServiceVMBuild -BuilderPath $newVM -HostType $HostType -VMName $VMName -OperationContext $serviceOp -AllowPseudoLocale:$AllowPseudoLocale -Confirm:$false
     if (-not $build.Ok) { Write-Error $build.Error -ErrorAction Continue; exit $build.ExitCode }
     $buildDegraded = @($build.Degraded)
 }
 
 # --- REGION: Shared readiness steps
-# The pool-control and download-agent parts run the same steps around their
+# The pool control and download agent parts run the same steps around their
 # readiness probe, and every part decides its outcome the same way. The steps
 # live here once, as script blocks a part dot-sources in this scope where it
-# runs them, so the variables a step reads and sets ($vmIp, $endpoint,
+# runs them, so the variables a step reads and sets ($vmIP, $endpoint,
 # $verdict, ...) are the part's own; a part hands a step what differs through
 # those variables, such as the forwarder re-point in $repointForwarder.
 # See https://yuruna.link/42e220c4-0008
-$resolveServiceVmAddress = {
+$resolveServiceVMAddress = {
     # The address the hypervisor reports is where the part's host forward
     # and readiness wait start. None within the wait is not a boot failure:
     # the VM is running, so the part asks the guest itself, and the seconds
     # spent here are what its messages and a recovered endpoint report.
     Import-Module (Join-Path $ModulesDir 'Test.Ssh.psm1') -Global -Force
     $ipWaitStart = (Get-Date)
-    $vmIp = try { Wait-VMIp -VMName $VMName -TimeoutSeconds 120 } catch { Write-Verbose "Wait-VMIp: $($_.Exception.Message)"; $null }
+    $vmIP = try { Wait-VMIP -VMName $VMName -TimeoutSeconds 120 } catch { Write-Verbose "Wait-VMIP: $($_.Exception.Message)"; $null }
     $ipWaitSeconds = [int]((Get-Date) - $ipWaitStart).TotalSeconds
 }
 # See https://yuruna.link/4220a755-0046
-$recoverServiceVmAddress = {
+$recoverServiceVMAddress = {
     # A wait that ended without the daemon answering looks for the guest by a
     # route the wait could not use; a guest found serving there is adopted at
     # that address, and the host forward is re-pointed to it. The probe is
@@ -407,27 +429,27 @@ $recoverServiceVmAddress = {
     # spent its whole budget, and it is confirming a listener that either
     # answers within a few polls or was never there.
     $recoveryProbeSeconds = 60
-    $recoveredIp = ''
-    if ((Get-ServiceVmReadinessVerdict -Endpoint $endpoint).IsFailure) {
-        $recovery = Confirm-ServiceVmAtRecoveredAddress -VMName $VMName -Port 80 -KnownAddress ([string]$vmIp) -TimeoutSeconds $recoveryProbeSeconds
-        $recoveredIp = [string]$recovery.Address
+    $recoveredIP = ''
+    if ((Get-ServiceVMReadinessVerdict -Endpoint $endpoint).IsFailure) {
+        $recovery = Confirm-ServiceVMAtRecoveredAddress -VMName $VMName -Port 80 -KnownAddress ([string]$vmIP) -TimeoutSeconds $recoveryProbeSeconds
+        $recoveredIP = [string]$recovery.Address
         Write-Verbose "  $($recovery.Summary)."
         if ($recovery.Ready) {
-            $vmIp = $recoveredIp
-            $endpoint = New-ServiceVmRecoveredEndpoint -Endpoint $endpoint -Address $recoveredIp -WaitedSeconds $ipWaitSeconds
-            & $repointForwarder $recoveredIp
+            $vmIP = $recoveredIP
+            $endpoint = New-ServiceVMRecoveredEndpoint -Endpoint $endpoint -Address $recoveredIP -WaitedSeconds $ipWaitSeconds
+            & $repointForwarder $recoveredIP
         }
     }
 }
 # See https://yuruna.link/42fffc2c-0013
-$reportServiceVmSource = {
+$reportServiceVMSource = {
     # The daemon is serving, so this is the first point where the framework it
     # was built from can be answered from evidence rather than prediction. It
     # is read before anything is published, so a refused build is never
     # advertised.
     $sourceAccepted = $true
     if ($daemonReady) {
-        $sourceAccepted = Assert-ServiceVmFrameworkSource -Address ([string]$vmIp) -Port 80 `
+        $sourceAccepted = Assert-ServiceVMFrameworkSource -Address ([string]$vmIP) -Port 80 `
             -GuestKey $guestKey -User $guestUser -Expected $frameworkExpected -ServiceLabel $Area `
             -AllowMirrorSource:$AllowMirrorSource
     }

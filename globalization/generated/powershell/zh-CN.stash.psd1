@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e6e6e6-8676-59f0-7784-9fe1dbade78c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@
     'stash.api_invalid_json_body' = 'JSON正文无效'
     'stash.api_invalid_stash_path' = '存储服务路径无效'
     'stash.api_large_text_busy' = '另一段大文本正在存储，请稍后重试'
-    'stash.api_no_stashes_given' = '未提供存储服务'
+    'stash.api_no_stashes_given' = '未提供暂存条目'
     'stash.api_not_an_archive' = '不是归档文件'
     'stash.api_not_found' = '未找到'
     'stash.api_nothing_to_store_provide_text_or_files' = '没有可存储的内容：请提供文本或文件'
@@ -39,10 +39,10 @@
     'stash.api_open_uploads' = '打开上传文件'
     'stash.api_resolve_failed' = '无法查找该 stash；原因请查看服务日志'
     'stash.api_search_failed' = '无法搜索 stash 索引；原因请查看服务日志'
-    'stash.api_stash_not_found' = '未找到存储服务'
+    'stash.api_stash_not_found' = '未找到暂存条目'
     'stash.api_stat_artifact' = '获取制品状态'
     'stash.api_too_many_files_in_one_upload' = '单次上传的文件过多'
-    'stash.api_too_many_stashes_in_one_request' = '单次请求的存储服务过多'
+    'stash.api_too_many_stashes_in_one_request' = '单次请求的暂存条目过多'
     'stash.api_uploads_busy' = '同时接收的上传过多，请稍后重试'
     'stash.archive' = '压缩包'
     'stash.archive_contents' = '归档内容'
@@ -92,7 +92,7 @@
             'trust' = 'external'
         }
     )
-    'stash.create_stash' = '创建存储服务'
+    'stash.create_stash' = '创建暂存条目'
     'stash.created' = '创建时间'
     'stash.delete' = '删除'
     'stash.delete_failed_for_value1_value2' = @(
@@ -122,7 +122,7 @@
     'stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432' = ' 删除功能不可用：此服务未配置池聚合器，因此无法验证实验室令牌。'
     'stash.delete_selected' = '删除所选项'
     'stash.delete_stash_value1' = @(
-        '删除存储服务'
+        '删除暂存条目 '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -130,34 +130,34 @@
         }
     )
     'stash.delete_stash_value1_this_cannot_be_undone' = @(
-        '将删除存储服务'
+        '删除暂存条目 '
         @{
             'arg' = 'value1'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '，此操作无法撤销。是否继续？'
+        '？此操作无法撤销。'
     )
     'stash.delete_stash_value1_value2_value3_this_cannot_be_undone' = @(
-        '将删除存储服务'
+        '删除暂存条目 '
         @{
             'arg' = 'value1'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '（'
+        ' ('
         @{
             'arg' = 'value2'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '，'
+        ', '
         @{
             'arg' = 'value3'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '），此操作无法撤销。是否继续？'
+        ')？此操作无法撤销。'
     )
     'stash.delete_value1_this_cannot_be_undone' = @(
         '将删除'
@@ -193,19 +193,18 @@
         'selector' = 'count'
         'variants' = @{
             'other' = @(
-                '共'
                 @{
                     'arg' = 'count'
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                '个存储服务（显示'
+                ' 个暂存条目（显示 '
                 @{
                     'arg' = 'shown'
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                '个）'
+                ' 个）'
             )
         }
     }
@@ -223,8 +222,8 @@
     'stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_' = ' 已锁定——请使用上方的实验室令牌解锁操作，或从Yuruna宿主机仪表板打开此页面。'
     'stash.menu' = '菜单'
     'stash.name' = '名称'
-    'stash.new_stash' = '新建存储服务'
-    'stash.new_stash_yuruna_stash' = '新建存储服务——Yuruna Stash'
+    'stash.new_stash' = '新建暂存条目'
+    'stash.new_stash_yuruna_stash' = '新建暂存条目 — Yuruna 暂存区'
     'stash.no_inline_preview_for_this_type_download_to_view' = '此类型不支持内嵌预览（请下载后查看）。'
     'stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a' = @(
         '未配置池聚合器，因此无法验证实验室令牌，也无法删除此处的任何内容。请在守护进程中设置'
@@ -260,11 +259,11 @@
         '接收'
     )
     'stash.refresh' = '刷新'
-    'stash.rescan_the_stash_share_for_other_hosts_stashes' = '重新扫描存储服务共享目录，查找其他宿主机的存储服务'
+    'stash.rescan_the_stash_share_for_other_hosts_stashes' = '重新扫描暂存区以查找其他宿主机的暂存条目'
     'stash.scp_path' = 'SCP路径'
     'stash.search_id_filename_user_path' = '搜索标识符、文件名、用户、路径……'
     'stash.select_stash_value1' = @(
-        '选择存储服务'
+        '选择暂存条目 '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -281,7 +280,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                '个存储服务'
+                ' 个暂存条目'
             )
         }
     }
@@ -289,12 +288,12 @@
     'stash.six_character_lab_token_from_the_dashboard' = '仪表板上的六字符实验室令牌'
     'stash.size' = '大小'
     'stash.source' = '来源'
-    'stash.stash' = '存储服务'
-    'stash.stash_not_found' = '未找到存储服务。'
-    'stash.stash_text_preview' = '存储服务文本预览'
-    'stash.stash_yuruna_stash' = '存储服务——Yuruna Stash'
-    'stash.stashes' = '存储服务'
-    'stash.stashes_yuruna_stash' = '存储服务——Yuruna Stash'
+    'stash.stash' = '暂存条目'
+    'stash.stash_not_found' = '未找到暂存条目。'
+    'stash.stash_text_preview' = '暂存条目文本预览'
+    'stash.stash_yuruna_stash' = '暂存条目 — Yuruna 暂存区'
+    'stash.stashes' = '暂存条目'
+    'stash.stashes_yuruna_stash' = '暂存条目 — Yuruna 暂存区'
     'stash.state_archive' = '归档'
     'stash.state_audio' = '音频'
     'stash.state_complete' = '已完成'
@@ -318,7 +317,7 @@
     'stash.unlock_actions_to_delete' = '解锁操作以删除'
     'stash.unnamed' = '（未命名）'
     'stash.upload_file_s' = '上传文件'
-    'stash.upload_stash' = '上传存储服务'
+    'stash.upload_stash' = '上传暂存条目'
     'stash.user' = '用户'
     'stash.value1_malformed_permalink' = @(
         @{
@@ -366,6 +365,6 @@
     )
     'stash.video' = '视频'
     'stash.web' = '网页'
-    'stash.yuruna_stash' = 'Yuruna Stash（存储服务）'
-    'stash.yuruna_stash_service' = 'Yuruna stash service（存储服务）'
+    'stash.yuruna_stash' = 'Yuruna 暂存区'
+    'stash.yuruna_stash_service' = 'Yuruna 存储服务'
 }

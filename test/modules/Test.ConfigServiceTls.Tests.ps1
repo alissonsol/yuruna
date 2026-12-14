@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b2a26c-2f83-45a5-9ea1-2968fe3e40d9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Exercise the config service's actual TLS accept loop with disposable host
+    Exercise the configuration service's actual TLS accept loop with disposable host
     CAs and guest certificates on an ephemeral loopback port.
 #>
 
@@ -27,20 +27,26 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:Work = New-YurunaTestTempDir -Prefix 'yrn-config-tls'
     $script:SavedRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
-    $script:CaModule = Join-Path $here 'Test.ConfigServiceCA.psm1'
-    Import-Module $script:CaModule -Force -DisableNameChecking
+    $script:CAModule = Join-Path $here 'Test.ConfigServiceCA.psm1'
+    Import-Module $script:CAModule -Force -DisableNameChecking
     $env:YURUNA_RUNTIME_DIR = Join-Path $script:Work 'trusted'
     $null = [IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
     $null = Initialize-YurunaConfigCA -Confirm:$false
     $null = New-YurunaConfigServerCertificate -Confirm:$false
-    $script:CaPath = Join-Path $env:YURUNA_RUNTIME_DIR 'host-config-ca/ca.crt'
+    $script:CAPath = Join-Path $env:YURUNA_RUNTIME_DIR 'host-config-ca/ca.crt'
     $script:TrustedRuntime = $env:YURUNA_RUNTIME_DIR
-    $trusted = New-YurunaConfigClientCertificate -SubjectName 'fixture-client' -HostId '42deadbeefdeadbeefdeadbeefdead01'
+    $trusted = New-YurunaConfigClientCertificate -SubjectName 'fixture-client' -HostID '42deadbeefdeadbeefdeadbeefdead01'
     [IO.File]::WriteAllText((Join-Path $script:Work 'client.crt'), $trusted.CertificatePem)
     [IO.File]::WriteAllText((Join-Path $script:Work 'client.key'), $trusted.PrivateKeyPem)
+    $agentSeed = Get-YurunaConfigServiceSeedMaterial -VMName 'fixture-agent' -DownloadAgent
+    [IO.File]::WriteAllBytes((Join-Path $script:Work 'agent.crt'), [Convert]::FromBase64String($agentSeed.ClientCertBase64))
+    [IO.File]::WriteAllBytes((Join-Path $script:Work 'agent.key'), [Convert]::FromBase64String($agentSeed.ClientKeyBase64))
+    $namedLikeRole = New-YurunaConfigClientCertificate -SubjectName 'download-agent.config-client.yuruna.invalid'
+    [IO.File]::WriteAllText((Join-Path $script:Work 'role-name.crt'), $namedLikeRole.CertificatePem)
+    [IO.File]::WriteAllText((Join-Path $script:Work 'role-name.key'), $namedLikeRole.PrivateKeyPem)
     $env:YURUNA_RUNTIME_DIR = Join-Path $script:Work 'foreign'
     $null = [IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
-    $foreign = New-YurunaConfigClientCertificate -SubjectName 'foreign-client' -HostId '42deadbeefdeadbeefdeadbeefdead02'
+    $foreign = New-YurunaConfigClientCertificate -SubjectName 'foreign-client' -HostID '42deadbeefdeadbeefdeadbeefdead02'
     [IO.File]::WriteAllText((Join-Path $script:Work 'foreign.crt'), $foreign.CertificatePem)
     [IO.File]::WriteAllText((Join-Path $script:Work 'foreign.key'), $foreign.PrivateKeyPem)
     $env:YURUNA_RUNTIME_DIR = $script:TrustedRuntime
@@ -104,7 +110,7 @@ namespace Yuruna.Test {
     // "listening" line marks it ready and its exit code and output explain a
     // child that never got there.
     public sealed class ServeChild {
-        static readonly Regex Listening = new Regex(@"config service listening \(mTLS\) on \S+:(\d+)");
+        static readonly Regex Listening = new Regex(@"configuration service listening \(mTLS\) on \S+:(\d+)");
         readonly object gate = new object();
         readonly StringBuilder output = new StringBuilder();
         readonly StringBuilder errors = new StringBuilder();
@@ -205,7 +211,7 @@ Import-Module $ModulePath -Force -DisableNameChecking
     [IO.File]::WriteAllText($childPath, $childText)
     $started = Start-ServeChild -NewStartInfo {
         $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
-        foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $childPath, '-ModulePath', $script:CaModule,
+        foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $childPath, '-ModulePath', $script:CAModule,
                 '-ListenPort', [string](Get-YurunaTestFreePort), '-FixtureRoot', $script:Work)) { $psi.ArgumentList.Add($arg) }
         $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
         @{ StartInfo = $psi }
@@ -224,9 +230,9 @@ AfterAll {
     Remove-YurunaTestTempDir $script:Work
 }
 
-Describe 'config service validates its private host CA during the TLS handshake' {
+Describe 'configuration service validates its private host CA during the TLS handshake' {
     It 'serves a guest certificate signed by this host without system trust installation' {
-        $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CaPath,
+        $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CAPath,
             (Join-Path $script:Work 'client.crt'), (Join-Path $script:Work 'client.key'))
         Assert-Match '^HTTP/1.1 200 OK' $response
         Assert-Match '\r\n\r\nok$' $response
@@ -235,7 +241,7 @@ Describe 'config service validates its private host CA during the TLS handshake'
     It 'refuses certificates from a foreign host CA' {
         $response = ''
         try {
-            $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CaPath,
+            $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CAPath,
                 (Join-Path $script:Work 'foreign.crt'), (Join-Path $script:Work 'foreign.key'))
         } catch { $response = '' }
         Assert-False ($response -match '200 OK') 'an unrelated CA cannot authorize a guest'
@@ -243,20 +249,20 @@ Describe 'config service validates its private host CA during the TLS handshake'
 
     It 'refuses clients that present no certificate' {
         $response = ''
-        try { $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CaPath, '', '') }
+        try { $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CAPath, '', '') }
         catch { $response = '' }
         Assert-False ($response -match '200 OK') 'the TLS route requires an authenticated guest'
     }
 
     It 'continues serving legitimate guests after rejected handshakes' {
         Assert-False $script:Server.HasExited
-        $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CaPath,
+        $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CAPath,
             (Join-Path $script:Work 'client.crt'), (Join-Path $script:Work 'client.key'))
         Assert-Match '^HTTP/1.1 200 OK' $response
     }
 }
 
-Describe 'the config service launcher recognizes only a service a newly seeded guest accepts' {
+Describe 'the configuration service launcher recognizes only a service a newly seeded guest accepts' {
     # A service left running from a removed runtime tree keeps the port with
     # that tree's CA; the launcher must not take it for the service it starts.
     BeforeEach { $script:SavedEachRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR' }
@@ -282,7 +288,7 @@ Describe 'the config service launcher recognizes only a service a newly seeded g
     }
 }
 
-Describe 'the config service launcher takes over from a service left by a removed runtime tree' {
+Describe 'the configuration service launcher takes over from a service left by a removed runtime tree' {
     # The launcher's own regions run here against real serve loops: the one the
     # suite started (minted from the trusted tree) and an earlier service of the
     # same tree that no PID file records. The launcher's current tree is the
@@ -315,7 +321,7 @@ Import-Module $ModulePath -Force -DisableNameChecking
             param()
             $started = Start-ServeChild -NewStartInfo {
                 $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
-                foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $script:OrphanPath, '-Serve', '-ModulePath', $script:CaModule,
+                foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $script:OrphanPath, '-Serve', '-ModulePath', $script:CAModule,
                         '-ListenPort', [string](Get-YurunaTestFreePort), '-FixtureRoot', $script:Work)) { $psi.ArgumentList.Add($arg) }
                 $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
                 @{ StartInfo = $psi }
@@ -338,7 +344,7 @@ Import-Module $ModulePath -Force -DisableNameChecking
     BeforeEach { $script:SavedEachRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR' }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedEachRuntime }
 
-    It 'leaves the config service of another checkout running, and names it' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
+    It 'leaves the configuration service of another checkout running, and names it' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
         # Each tree has its own CA, and its service serves its own guests.
         $env:YURUNA_RUNTIME_DIR = $script:CurrentRuntime
         $RuntimeDir = $script:CurrentRuntime
@@ -353,7 +359,7 @@ Import-Module $ModulePath -Force -DisableNameChecking
         $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
         Start-Sleep -Milliseconds 500
         $script:Orphan.HasExited | Should -BeFalse -Because 'a service of another tree is not this tree''s orphan'
-        $output -join "`n" | Should -Match "PID $($script:Orphan.Id), the config service of another checkout or worktree: .*old-tree"
+        $output -join "`n" | Should -Match "PID $($script:Orphan.Id), Start-ConfigService\.ps1 -Serve from another checkout or worktree: .*old-tree"
         $script:Health | Should -BeFalse
     }
 
@@ -372,7 +378,7 @@ Import-Module $ModulePath -Force -DisableNameChecking
         $script:Orphan.WaitForExit(10000) | Should -BeTrue -Because "the earlier service holds the port with a CA no new guest trusts: $output"
         (Resolve-YurunaConfigPortHolder -Port $script:OrphanPort -ScriptPath $script:OrphanPath -Confirm:$false).Status | Should -Be 'Free'
         $script:Health | Should -BeNullOrEmpty -Because 'the launch continues instead of reporting the service down'
-        $output -join "`n" | Should -Match "Stopped a config service that no PID file recorded on :$($script:OrphanPort) \(PID $($script:Orphan.Id)\)" -Because 'a stale service of this tree is the fault behind a guest without its share'
+        $output -join "`n" | Should -Match "Stopped a configuration service that no PID file recorded on :$($script:OrphanPort) \(PID $($script:Orphan.Id)\)" -Because 'a stale service of this tree is the fault behind a guest without its share'
     }
 
     It 'keeps the recorded service while it passes the guests'' handshake' {
@@ -410,7 +416,7 @@ Import-Module $ModulePath -Force -DisableNameChecking
         $region = (& $script:LauncherRegion '# --- REGION: Check for an existing server' '# --- REGION: Mint the CA and the server leaf').Replace('$PSCommandPath', "'$($script:OrphanPath)'")
         $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
         $stale.WaitForExit(10000) | Should -BeTrue -Because "a recorded service no new guest can verify is replaced: $output"
-        $output -join "`n" | Should -Match "The config service \(pid $($stale.Id)\) on :$Port does not pass the guests' handshake"
+        $output -join "`n" | Should -Match "The configuration service \(pid $($stale.Id)\) on :$Port does not pass the guests' handshake"
         Test-Path -LiteralPath $PidFile | Should -BeFalse
         $script:Health | Should -BeNullOrEmpty -Because 'the launch continues'
     }
@@ -431,7 +437,7 @@ Import-Module $ModulePath -Force -DisableNameChecking
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
         $clock.Elapsed.TotalSeconds | Should -BeLessThan 10 -Because 'a dead child is not waited for to the 30 s deadline'
-        $output -join "`n" | Should -Match "config service process exited before it served on :$Port"
+        $output -join "`n" | Should -Match "configuration service process exited before it served on :$Port"
         $script:Health | Should -BeFalse
         $proc.Dispose()
     }
@@ -452,14 +458,14 @@ Import-Module $ModulePath -Force -DisableNameChecking
         $null = $RuntimeDir, $Port, $launchFailedEarly, $bgPidInt, $proc # Read by the launcher region.
         $region = (& $script:LauncherRegion '# --- REGION: Verify server started' '').Replace('$script:ConfigServiceReadyTimeoutSeconds', '2')
         $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
-        $output -join "`n" | Should -Not -Match 'config service up' -Because 'a guest seeded from the current CA could not fetch from it'
+        $output -join "`n" | Should -Not -Match 'configuration service up' -Because 'a guest seeded from the current CA could not fetch from it'
         $script:Health | Should -BeFalse
         Assert-False $script:Server.HasExited 'the readiness check must not disturb the listener it probes'
     }
 }
 
 
-Describe 'config service entry point uses the inherited configuration' {
+Describe 'configuration service entry point uses the inherited configuration' {
     BeforeAll {
         $script:EntryRoot = Join-Path $script:Work 'entrypoint'
         $repo = Get-YurunaTestRepoRoot -SuiteDirectory $PSScriptRoot
@@ -481,26 +487,30 @@ Describe 'config service entry point uses the inherited configuration' {
         Copy-Item -LiteralPath (Join-Path $repo 'globalization/manifests/catalog-set.json') -Destination (Join-Path $script:EntryRoot 'globalization/manifests')
         Copy-Item -LiteralPath (Join-Path $repo 'test/service/Start-ConfigService.ps1') -Destination (Join-Path $script:EntryRoot 'test/service')
         Copy-Item -LiteralPath (Join-Path $repo 'test/extension/authentication/default.psm1') -Destination (Join-Path $script:EntryRoot 'test/extension/authentication')
-        Copy-Item -LiteralPath (Get-YurunaConfigPath -Id 'extension:authentication' -Template -RepoRoot $repo) -Destination (Join-Path $script:EntryRoot 'config/template')
-        [IO.File]::WriteAllText((Get-YurunaConfigPath -Id users -Template -RepoRoot $script:EntryRoot), "users: {}
+        Copy-Item -LiteralPath (Get-YurunaConfigPath -ID 'extension:authentication' -Template -RepoRoot $repo) -Destination (Join-Path $script:EntryRoot 'config/template')
+        [IO.File]::WriteAllText((Get-YurunaConfigPath -ID users -Template -RepoRoot $script:EntryRoot), "users: {}
 ")
-        [IO.File]::WriteAllText((Get-YurunaConfigPath -Id users -RepoRoot $script:EntryRoot), "users: {}
+        [IO.File]::WriteAllText((Get-YurunaConfigPath -ID users -RepoRoot $script:EntryRoot), "users: {}
 ")
-        [IO.File]::WriteAllText((Get-YurunaConfigPath -Id vault -RepoRoot $script:EntryRoot), @'
+        $imagesIdentity = [Text.Encoding]::UTF8.GetBytes("127.0.0.1`nfixture-default")
+        $imagesKey = 'smb.images.' + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($imagesIdentity)).ToLowerInvariant()
+        [IO.File]::WriteAllText((Get-YurunaConfigPath -ID vault -RepoRoot $script:EntryRoot), @"
 users:
   fixture-default:
     password: fixture-value
   fixture-selected:
     password: fixture-value
-'@)
+  ${imagesKey}:
+    password: scoped-fixture-value
+"@)
     }
 
-    It 'serves <ExpectedUser> when <Case>' -ForEach @(
+    It 'serves <ExpectedUser> and scopes the images credential when <Case>' -ForEach @(
         @{ Case='the inherited file selects the port'; Inherit=$true; ExplicitPort=$false; ExpectedUser='fixture-selected' },
         @{ Case='an explicit port accompanies the inherited file'; Inherit=$true; ExplicitPort=$true; ExpectedUser='fixture-selected' },
         @{ Case='no inherited configuration is set'; Inherit=$false; ExplicitPort=$false; ExpectedUser='fixture-default' }
     ) {
-        $defaultPath = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $script:EntryRoot
+        $defaultPath = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $script:EntryRoot
         $selectedPath = Join-Path $script:Work 'selected.config.yml'
         $started = Start-ServeChild -NewStartInfo {
             $defaultPort = Get-YurunaTestFreePort
@@ -513,10 +523,13 @@ users:
 networkStorage:
 " +
                     "  poolStorageNetworkPath: //127.0.0.1/fixture
-  poolStorageNetworkUser: $($setting.User)
+  poolStorageSmbAccount: $($setting.User)
 " +
-                    "  poolStorageLocalPath: /tmp/fixture-pool
-configService:
+                    "  poolStorageMountPoint: /tmp/fixture-pool
+  imagesStorageNetworkPath: //127.0.0.1/images-fixture/yuruna.images
+  imagesStorageNetworkUser: fixture-default
+  imagesStorageLocalPath: /tmp/fixture-images
+configurationService:
   port: $($setting.Port)
 "))
             }
@@ -536,11 +549,24 @@ configService:
             # The service names the port it bound, so a listener on the other
             # configured port cannot pass for it.
             $started.Port | Should -Be $started.Start.ExpectedPort
-            $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($started.Port, $script:CaPath,
+            $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($started.Port, $script:CAPath,
                 (Join-Path $script:Work 'client.crt'), (Join-Path $script:Work 'client.key'), '/v1/nas/pool')
             $response | Should -Match '^HTTP/1.1 200 OK'
             $payload = ($response -split "`r`n`r`n", 2)[1] | ConvertFrom-Json
             $payload.username | Should -BeExactly $ExpectedUser
+            foreach ($unscoped in 'client', 'role-name') {
+                $refused = [Yuruna.Test.ConfigTlsProbe]::Exchange($started.Port, $script:CAPath,
+                    (Join-Path $script:Work "$unscoped.crt"), (Join-Path $script:Work "$unscoped.key"), '/v1/nas/images')
+                $refused | Should -Match '^HTTP/1.1 403 Forbidden'
+                $refused | Should -Not -Match 'fixture-value'
+            }
+            $imagesResponse = [Yuruna.Test.ConfigTlsProbe]::Exchange($started.Port, $script:CAPath,
+                (Join-Path $script:Work 'agent.crt'), (Join-Path $script:Work 'agent.key'), '/v1/nas/images')
+            $imagesResponse | Should -Match '^HTTP/1.1 200 OK'
+            $imagesPayload = ($imagesResponse -split "`r`n`r`n", 2)[1] | ConvertFrom-Json
+            $imagesPayload.networkPath | Should -BeExactly '//127.0.0.1/images-fixture/yuruna.images'
+            $imagesPayload.username | Should -BeExactly 'fixture-default'
+            $imagesPayload.password | Should -BeExactly 'scoped-fixture-value'
         } finally {
             if (-not $server.HasExited) { $server.Kill(); $null = $server.WaitForExit(10000) }
             $server.Dispose()

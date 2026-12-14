@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42000a1f-befc-4d18-abeb-86563a85b9be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.CriticalRecord.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.HostOperationJournal.psm1') -Force -Global -DisableNameChecking
     $script:Entry = Join-Path $script:RepoRoot 'test/lab/Invoke-HostRepair.ps1'
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     $script:UserName = [Environment]::UserName
     $script:NativeHostType = if ($IsMacOS) { 'host.macos.utm' } else { 'host.ubuntu.kvm' }
     $script:Created = [System.Collections.Generic.List[string]]::new()
@@ -54,8 +54,8 @@ BeforeAll {
 
     $gate = @{ State = 'open' }
     ${function:global:Get-YurunaRunnerGateState} = {
-        param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-        $null = $RuntimeDir, $TokenId, $PrivateRoot
+        param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+        $null = $RuntimeDir, $TokenID, $PrivateRoot
         [pscustomobject]@{ State = $gate.State; RequestId = $null; Generation = ''; Reason = 'test' }
     }.GetNewClosure()
 
@@ -91,7 +91,7 @@ BeforeAll {
             }
         }
         $config = Join-Path $layout.work 'test.config.yml'
-        [IO.File]::WriteAllText($config, "testCycle: {}`nhostService:`n  enabled: false`n")
+        [IO.File]::WriteAllText($config, "cycle: {}`nhostService:`n  enabled: false`n")
         $environment = @{
             HOME = $layout.home; YURUNA_RUNTIME_DIR = $layout.runtime; YURUNA_LOG_DIR = $layout.log; TMPDIR = $layout.tmp
             XDG_CACHE_HOME = $layout.'pwsh-cache'; XDG_DATA_HOME = $layout.'pwsh-data'; XDG_CONFIG_HOME = $layout.'pwsh-config'
@@ -173,7 +173,7 @@ BeforeAll {
             Justification = 'Test fixture: writes a configuration snapshot envelope into a scratch runtime.')]
         param([string]$Runtime, [string]$Source)
         $name = '.test.config.snapshot.' + [Guid]::NewGuid().ToString('N').Substring(0, 12) + '.json'
-        $body = @{ sourcePath = $Source; publisherPid = 1; config = @{ testCycle = @{}; hostService = @{ enabled = $false } } } | ConvertTo-Json -Depth 5 -Compress
+        $body = @{ sourcePath = $Source; publisherPid = 1; config = @{ cycle = @{}; hostService = @{ enabled = $false } } } | ConvertTo-Json -Depth 5 -Compress
         [IO.File]::WriteAllText((Join-Path $Runtime $name), $body)
     }
 }
@@ -202,7 +202,7 @@ foreach (`$row in @(Get-HostRepairRequiredCommand -HostType `$hostType)) {
     `$c = Get-Command `$row.Name -ErrorAction SilentlyContinue
     'ROW:{0}|{1}|{2}' -f `$row.Name, `$row.Module, `$(if (`$c) { `$c.Source } else { 'MISSING' })
 }
-`$config = Get-YurunaConfigContent -Id test-config -Path '$($fixture.Config)'
+`$config = Get-YurunaConfigContent -ID test-config -Path '$($fixture.Config)'
 'YAML:' + [bool]`$config['hostService']['enabled']
 "@
         $run = Invoke-EntryProcess -Fixture $fixture -Command $command
@@ -239,7 +239,7 @@ foreach (`$row in @(Get-HostRepairRequiredCommand -HostType `$hostType)) {
     It 'refuses an unknown or misspelled switch and changes nothing' {
         $fixture = New-EntryEnvironment
         $before = @(Get-TreeListing -Path $fixture.Home, $fixture.Runtime, $fixture.Log, $fixture.Tmp)
-        foreach ($arguments in @(@('-Tierr', 'restart'), @('-Bogus'), @('-RequestId', 'not-a-uuid'), @('-Force', '-RequestId', '4242aaaa-0000-4000-8000-000000000001'))) {
+        foreach ($arguments in @(@('-Tierr', 'restart'), @('-Bogus'), @('-RequestID', 'not-a-uuid'), @('-Force', '-RequestID', '4242aaaa-0000-4000-8000-000000000001'))) {
             $run = Invoke-EntryProcess -Fixture $fixture -Argument $arguments
             Assert-NotEqual 0 $run.ExitCode "arguments $($arguments -join ' ')"
         }
@@ -304,7 +304,7 @@ Describe 'configuration resolution' -Skip:$IsWindows {
         $fixture = New-EntryEnvironment
         $fixture.Environment.YURUNA_CONFIG_PATH = $fixture.Config
         $other = Join-Path $fixture.Work 'other.yml'
-        [IO.File]::WriteAllText($other, "testCycle: {}`n")
+        [IO.File]::WriteAllText($other, "cycle: {}`n")
         Add-EntryEnvelope -Runtime $fixture.Runtime -Source $other
         Add-EntryEnvelope -Runtime $fixture.Runtime -Source $fixture.Config
         $preview = Get-PreviewPlan -Fixture $fixture
@@ -332,7 +332,7 @@ Describe 'configuration resolution' -Skip:$IsWindows {
 }
 
 Describe 'the libvirt group relaunch' {
-    It 'relaunches once through sg, forwarding the budget ticks and every array element, and exits with the child''s code' {
+    It 'relaunches once through sg, forwarding the budget ticks and every array element, and exits with the child''s code' -Tag 'Host:linux' {
         if (-not $IsLinux) { Set-ItResult -Skipped -Because 'libvirt group relaunch is a Linux-only entry-point branch'; return }
         $fixture = New-EntryEnvironment
         $counter = Join-Path $fixture.Work 'sg.count'
@@ -340,7 +340,7 @@ Describe 'the libvirt group relaunch' {
         Write-Executable -Path (Join-Path $fixture.Bin 'getent') -Body "if [ `"`$1 `$2`" = 'group libvirt' ]; then echo 'libvirt:x:999:$($script:UserName)'; exit 0; fi`nexec /usr/bin/getent `"`$@`"`n"
         Write-Executable -Path (Join-Path $fixture.Bin 'sg') -Body "echo 1 >> '$counter'`nexec bash -c `"`$3`"`n"
         $tick = [Environment]::TickCount64 + 600000
-        $command = "& '$($script:Entry)' -ConfigPath '$($fixture.Config)' -RestoreServiceVmName 'yuruna-a','yuruna-b' -DeadlineTickMs $tick; exit `$LASTEXITCODE"
+        $command = "& '$($script:Entry)' -ConfigPath '$($fixture.Config)' -RestoreServiceVMName 'yuruna-a','yuruna-b' -DeadlineTickMs $tick; exit `$LASTEXITCODE"
         $run = Invoke-EntryProcess -Fixture $fixture -Command $command
         Assert-Equal 0 $run.ExitCode 'the parent exits with the relaunched child''s code'
         Assert-Equal 1 @(Get-Content -LiteralPath $counter).Count 'exactly one relaunch'
@@ -386,16 +386,16 @@ Describe 'serialization and crash recovery' -Skip:$IsWindows {
 
     It 'refuses a host update''s request id before any claim, naming its release command' {
         $fixture = New-EntryEnvironment
-        $id = New-YurunaHostOperationRequestId
+        $id = New-YurunaHostOperationRequestID
         & (Get-Module Test.HostOperationJournal) { param($h) $script:HostOperationHomePath = $h } $fixture.Home
         try {
-            $admission = Request-HostUpdateAdmission -RequestId $id -Channel listener -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType -Confirm:$false
+            $admission = Request-HostUpdateAdmission -RequestID $id -Channel listener -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType -Confirm:$false
             Assert-Equal 'queued' $admission.Decision
         } finally {
             & (Get-Module Test.HostOperationJournal) { $script:HostOperationHomePath = $null }
         }
         $before = ConvertTo-Json -InputObject (Read-EntryJournal -Fixture $fixture) -Depth 12 -Compress
-        $run = Invoke-EntryProcess -Fixture $fixture -Argument @('-RequestId', $id)
+        $run = Invoke-EntryProcess -Fixture $fixture -Argument @('-RequestID', $id)
         Assert-Equal 1 $run.ExitCode
         Assert-Match ([regex]::Escape("Invoke-HostUpdate.ps1 -Release $id")) $run.Output
         Assert-Equal $before (ConvertTo-Json -InputObject (Read-EntryJournal -Fixture $fixture) -Depth 12 -Compress) 'the journal is untouched'
@@ -408,22 +408,22 @@ Describe 'serialization and crash recovery' -Skip:$IsWindows {
         try {
             $lock = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
             try {
-                $id = New-YurunaHostOperationRequestId
-                $worker = @{ pid = $PID; startTimeUnixMs = [DateTimeOffset]::new((Get-Process -Id $PID).StartTime).ToUnixTimeMilliseconds(); ownerId = [string](Get-YurunaCurrentOwnerId).OwnerId; parent = $null }
-                $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $id -Policy @{ Tier = 'restart' } -Worker $worker -RuntimeDir $fixture.Runtime `
+                $id = New-YurunaHostOperationRequestID
+                $worker = @{ pid = $PID; startTimeUnixMs = [DateTimeOffset]::new((Get-Process -ID $PID).StartTime).ToUnixTimeMilliseconds(); ownerId = [string](Get-YurunaCurrentOwnerID).OwnerId; parent = $null }
+                $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker $worker -RuntimeDir $fixture.Runtime `
                     -RepoRoot $script:RepoRoot -HostType $script:NativeHostType -Context @{ configPath = $fixture.Config } -Confirm:$false
                 Assert-True $claim.Accepted $claim.Reason
-                $null = Save-HostRepairRecoveryRecord -RequestId $id -Generation $claim.Generation -Recovery @{ configPath = (Join-Path $fixture.Work 'gone.yml') } `
+                $null = Save-HostRepairRecoveryRecord -RequestID $id -Generation $claim.Generation -Recovery @{ configPath = (Join-Path $fixture.Work 'gone.yml') } `
                     -Obligation @(@{ id = 'listener'; kind = 'listener'; target = 'listener' }) -Confirm:$false
-                $null = Set-HostRepairObligationState -RequestId $id -Generation $claim.Generation -ObligationId @('listener') -State armed -Confirm:$false
-                $null = Complete-HostRepairAttempt -RequestId $id -Generation $claim.Generation -Verdict 'partial' -Mutated $true -ReasonCode @() -RungResult @() -Confirm:$false
+                $null = Set-HostRepairObligationState -RequestID $id -Generation $claim.Generation -ObligationID @('listener') -State armed -Confirm:$false
+                $null = Complete-HostRepairAttempt -RequestID $id -Generation $claim.Generation -Verdict 'partial' -Mutated $true -ReasonCode @() -RungResult @() -Confirm:$false
             } finally { Exit-YurunaSingleFlightLock -Lock $lock }
         } finally {
             & (Get-Module Test.HostOperationJournal) { $script:HostOperationHomePath = $null }
         }
         Add-EntryEnvelope -Runtime $fixture.Runtime -Source $fixture.Config
         $other = Join-Path $fixture.Work 'other.yml'
-        [IO.File]::WriteAllText($other, "testCycle: {}`n")
+        [IO.File]::WriteAllText($other, "cycle: {}`n")
         Add-EntryEnvelope -Runtime $fixture.Runtime -Source $other
         $resume = Invoke-EntryProcess -Fixture $fixture -Argument @('-Resume')
         Assert-Equal 1 $resume.ExitCode 'a retry needs its recorded configuration, which is gone'
@@ -439,26 +439,26 @@ Describe 'serialization and crash recovery' -Skip:$IsWindows {
         $fixture = New-EntryEnvironment
         & (Get-Module Test.HostOperationJournal) { param($h) $script:HostOperationHomePath = $h } $fixture.Home
         try {
-            $id = New-YurunaHostOperationRequestId
-            $admitted = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType `
+            $id = New-YurunaHostOperationRequestID
+            $admitted = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType `
                 -Context @{ configPath = $fixture.Config } -Confirm:$false
             Assert-Equal 'spawn' $admitted.Decision
             $short = Start-Process -FilePath $script:Pwsh -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep 3') -PassThru
             $script:Spawned.Add($short)
             $hop = @{ YURUNA_DETACH_HOP_PID = "$($short.Id)"; YURUNA_DETACH_HOP_START = "$([DateTimeOffset]::new($short.StartTime).ToUnixTimeMilliseconds())" }
-            $run = Invoke-EntryProcess -Fixture $fixture -Argument @('-RequestId', $id) -ExtraEnvironment $hop
+            $run = Invoke-EntryProcess -Fixture $fixture -Argument @('-RequestID', $id) -ExtraEnvironment $hop
             Assert-Equal 0 $run.ExitCode
             Assert-True $short.HasExited 'the worker claimed only after its launcher exited'
-            Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestId $id)['state']
-            $second = New-YurunaHostOperationRequestId
-            $null = Request-HostRepairAdmission -RequestId $second -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType `
+            Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestID $id)['state']
+            $second = New-YurunaHostOperationRequestID
+            $null = Request-HostRepairAdmission -RequestID $second -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType `
                 -Context @{ configPath = $fixture.Config } -Confirm:$false
             $long = Start-Process -FilePath $script:Pwsh -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep 120') -PassThru
             $script:Spawned.Add($long)
             $hop = @{ YURUNA_DETACH_HOP_PID = "$($long.Id)"; YURUNA_DETACH_HOP_START = "$([DateTimeOffset]::new($long.StartTime).ToUnixTimeMilliseconds())" }
-            $timeout = Invoke-EntryProcess -Fixture $fixture -Argument @('-RequestId', $second, '-PreAdmissionDeadlineTickMs', "$([Environment]::TickCount64 + 8000)") -ExtraEnvironment $hop
+            $timeout = Invoke-EntryProcess -Fixture $fixture -Argument @('-RequestID', $second, '-PreAdmissionDeadlineTickMs', "$([Environment]::TickCount64 + 8000)") -ExtraEnvironment $hop
             Assert-Equal 1 $timeout.ExitCode
-            Assert-Equal 'queued' (Read-YurunaHostRepairRequest -RequestId $second)['state'] 'the request stays queued for a retry'
+            Assert-Equal 'queued' (Read-YurunaHostRepairRequest -RequestID $second)['state'] 'the request stays queued for a retry'
             $long.Kill()
         } finally {
             & (Get-Module Test.HostOperationJournal) { $script:HostOperationHomePath = $null }

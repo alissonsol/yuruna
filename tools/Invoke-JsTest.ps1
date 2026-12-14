@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e621ac-ad54-49e2-8681-64687c21a8c8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@
     directory is irrelevant here: each file is invoked by absolute path.
 
     Discovery uses Git's tracked and untracked, non-ignored candidate set rather
-    than a filesystem walk. An ignored scratch copy or nested checkout cannot
+    than a file system walk. An ignored scratch copy or nested checkout cannot
     slip in, while a new *.test.js is covered before its first commit.
 
     A run that could not happen is reported as SKIPPED, never as success: on a

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fa11cf-0b8e-4cd0-886d-508a27923c57
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,7 +76,7 @@ function New-PlannerFixture {
     @"
 description: test install
 keystrokeMechanism: gui
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
   windows.11: []
 variables:
@@ -116,7 +116,7 @@ steps:
     @"
 description: guest workload
 keystrokeMechanism: gui
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 workload: []
 "@ | Set-Content (Join-Path $seqDir 'install.yml')
@@ -168,14 +168,14 @@ Describe 'Select-RunnableGuestList (folder AND capability AND compat, stable ord
     }
 }
 
-Describe 'Get-TestVMName -HostId (guest key verbatim; HostId-scoped on pool)' {
+Describe 'Get-TestVMName -HostID (guest key verbatim; HostId-scoped on pool)' {
     It 'carries the guest key through verbatim when HostId is absent/empty' {
         $single = Get-TestVMName -GuestKey 'guest.ubuntu.server.24'
         Assert-Equal -Expected 'test-guest.ubuntu.server.24-01' -Actual $single -Because 'guest key verbatim + ordinal'
-        Assert-Equal -Expected $single -Actual (Get-TestVMName -GuestKey 'guest.ubuntu.server.24' -HostId '') -Because 'empty HostId == single-host'
+        Assert-Equal -Expected $single -Actual (Get-TestVMName -GuestKey 'guest.ubuntu.server.24' -HostID '') -Because 'empty HostId == single-host'
     }
     It 'inserts an 8-char alphanumeric host segment when HostId is set' {
-        $n = Get-TestVMName -GuestKey 'guest.ubuntu.server.24' -HostId '42abcdef0123456789abcdef01234567'
+        $n = Get-TestVMName -GuestKey 'guest.ubuntu.server.24' -HostID '42abcdef0123456789abcdef01234567'
         Assert-Equal -Expected 'test-guest.ubuntu.server.24-42abcdef-01' -Actual $n -Because 'HostId-scoped'
         Assert-True ($n -match '^[A-Za-z0-9.\-]+$') 'name is validator-safe (alnum/dot/hyphen)'
     }
@@ -343,12 +343,12 @@ Describe 'Write-YurunaPoolManifest repositories contract' {
             '{"poolId":"default"}' | Set-Content $path
             $pool = [ordered]@{ poolId='default'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=[ordered]@{ frameworkUrl='https://x/f'; projectUrl='https://x/p' } }
             $warnings = $null
-            $written = Write-YurunaPoolManifest -Pool $pool -AutoEnrollTargetPoolId 'default' -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+            $written = Write-YurunaPoolManifest -Pool $pool -AutoEnrollTargetPoolID 'default' -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
             Assert-False $written 'no manifest is written for the target pool'
             Assert-False (Test-Path $path) 'a stale manifest is removed, so the host keeps its own repositories'
             Assert-Equal -Expected 1 -Actual @($warnings).Count -Because 'the ignored repositories are reported once'
             Assert-True ("$($warnings[0])".Contains('default')) 'the warning names the pool'
-            Assert-True (Write-YurunaPoolManifest -Pool $pool -AutoEnrollTargetPoolId 'other' -Confirm:$false) 'the same pool is honored when it is not the target'
+            Assert-True (Write-YurunaPoolManifest -Pool $pool -AutoEnrollTargetPoolID 'other' -Confirm:$false) 'the same pool is honored when it is not the target'
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment; Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'is read under the same key by the inner runner' {

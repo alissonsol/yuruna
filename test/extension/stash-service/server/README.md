@@ -1,4 +1,4 @@
-# stash service -- Go daemon (`stash-service`)
+# Stash service -- Go daemon (`stash-service`)
 
 A single static binary with TWO listeners:
 
@@ -49,7 +49,7 @@ Pure Go (the SQLite driver is [`modernc.org/sqlite`](https://pkg.go.dev/modernc.
 not the CGo one), so the build needs only `golang-go`. `go.sum` is
 committed, so do NOT run `go mod tidy` (it needs the network to recompute
 the graph); `go build` verifies against `go.sum` and fetches modules
-through the caching-proxy-service:
+through the caching proxy:
 
 ```bash
 sudo apt-get install -y golang-go libcap2-bin
@@ -98,7 +98,7 @@ sudo systemctl disable --now ssh
 # 2. Allow non-root binding of port 22 (or run the daemon as root).
 sudo setcap 'cap_net_bind_service=+ep' /usr/local/bin/stash-service
 
-# 3. Launch. --share-folder (the mounted stash share, <stashStorageLocalPath>/stash/<hostId>)
+# 3. Launch. --share-folder (the mounted stash storage, <stashStorageMountPoint>/stash/<hostId>)
 #    is required; the metadata index and offline buffer default to
 #    /var/lib/stash-service/{metadata,buffer} on the VM's local disk.
 /usr/local/bin/stash-service --share-folder /mnt/ystash-nas/stash/<hostId>
@@ -155,8 +155,8 @@ view, delete). The JSON API it consumes:
 | POST | `/api/login` | exchange the dashboard's 6-character Lab token for a session |
 | POST | `/api/unlock-proof` | exchange a dashboard control proof for a session |
 | POST | `/api/refresh` | force a pool-index rescan |
-| GET | `/api/host?host=<id>` | best-effort hostId->stash-UI resolution (pool-aggregator-service) |
-| GET | `/api/hostinfo` | host id, version, this daemon's own IPs |
+| GET | `/api/host?host=<id>` | best-effort resolution of a host ID to its stash UI through the pool aggregator |
+| GET | `/api/hostinfo` | host ID, version, this daemon's own IPs |
 | GET | `/api/share` | whether the stash folder sits on the network share (`mounted`), read from the mount table |
 | GET | `/v/{id}` | short URL: 302 to the canonical `/s/{hostId}/{y}/{m}/{d}/{id}` permalink |
 | GET | `/{id}` | the same redirect without the prefix, so `http://yuruna-stash-service/h775` opens the stash. A single-segment wildcard and the catch-all of last resort: every literal route above is more specific and still wins, and a segment that is not an id 404s |
@@ -169,7 +169,7 @@ and `--presence-interval` (`2m`, `0` disables) for the presence beacon
 (see "Presence beacon" below). It must stay under the aggregator's five-minute extension health
 grace: a re-announce is also how a renumbered service reports its new address.
 `--allowed-host-names` (empty) is a comma list of names the UI answers to in
-the `Host` header besides any address, this VM's host name and `localhost`; a
+the `Host` header besides any address, this VM's hostname and `localhost`; a
 request naming another host is refused with `421`. The bring-up passes the names
 the building host baked into the seed
 ([vmStart.serviceHostNames](../../../../docs/test-config.md#42b11c32-0015)).
@@ -204,7 +204,7 @@ show `vdev`.
 With `--aggregator-url` + `--host-id` set (the bring-up bakes both from the
 host seed), the daemon POSTs `<aggregator>/announce` at startup, every
 `--presence-interval`, and (best-effort, `active:false`) at shutdown. This
-keeps the pool dashboard's **Extension hosts** row alive **without the owning
+keeps the Yuruna hosts dashboard's **Extension hosts** row alive **without the owning
 host's host service**: the registration path goes dark whenever that server
 is down (routinely, after a host reboot), while this VM auto-restarts and
 keeps serving. The announce carries only the host's `hostId` + this UI's
@@ -244,7 +244,7 @@ Coverage focuses on the pure-logic bits:
 - `internal/id/id_test.go` -- per-day uniqueness, on-disk scan picks up
   pre-existing IDs incl. sidecars (restart safety), and the index check that
   keeps an ID an older day's row still owns out of a later day's draws.
-- `internal/meta/` -- sidecar write -> reimage rebuild round-trip;
+- `internal/meta/` -- sidecar write -> reimage rebuild round trip;
   buffered lifecycle (UpdateOnComplete preserves the flag);
   a duplicate ID is reported as such and a schema violation is not.
 - `internal/sshsrv/` -- the redraw ladder that keeps an upload alive when an
@@ -259,7 +259,7 @@ Coverage focuses on the pure-logic bits:
   `beacon` covers the hello/periodic/goodbye lifecycle, catch-up retry until the
   first success, and the https->http downgrade only on transport errors;
   `pool` is the aggregator read behind the remote-stash deep-link.
-- `internal/httpsrv/` -- create->list->get->raw->delete round-trip, the delete
+- `internal/httpsrv/` -- create->list->get->raw->delete round trip, the delete
   gate (locked/unlocked/unconfigured), cross-host delete on the share, bulk
   delete with partial failure, the reconcile predicate (including the
   offline-share case that must prune nothing), pool-wide remote-sidecar
@@ -297,6 +297,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426e19c5-9718-4a13-b5d3-7b13bd7d1d65
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -184,7 +184,7 @@ Describe 'Invoke-WithYurunaRetry -SucceedWhen (a failure that completes an earli
     It 'is never consulted about an attempt the deadline stopped' {
         $r = Invoke-WithYurunaRetry -Label 'test-stopped' -MaxAttempts 2 -TimeoutSeconds 1 `
              -InitialDelaySeconds 1 -MaxDelaySeconds 1 -JitterFraction 0 `
-             -ScriptBlock { $script:runs++; & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -Command 'Start-Sleep -Seconds 60' } `
+             -ScriptBlock { $script:runs++; & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -Command 'Start-Sleep -Seconds 60' } `
              -SucceedWhen { param($info) $script:asked.Add($info); $true } 3>$null
         Assert-False $r.Success
         Assert-True $r.TimedOut

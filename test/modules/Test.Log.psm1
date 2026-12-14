@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429770ab-d272-43a0-985e-672863545e2c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 # See https://yuruna.link/4213a0b3-0099
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-    Justification = 'global:__YurunaLogFile is the cross-module log-file handle read by Yuruna.Log.psm1; global:__YurunaCycleFolder is the cycle folder path read by failure / diagnostics handlers; global:__YurunaCycleStartUtc is the stable per-cycle correlation key stamped on every NDJSON event by Write-CycleNdjsonEvent; global:__YurunaRunId is the per-runner-process GUID stamped on every NDJSON event so a multi-host pool consumer can join (runId, cycleStartUtc) to identify a specific cycle on a specific host. All four are intentionally process-wide.')]
+    Justification = 'global:__YurunaLogFile is the cross-module log-file handle read by Yuruna.Log.psm1; global:__YurunaCycleFolder is the cycle folder path read by failure / diagnostics handlers; global:__YurunaCycleStartTimeUtc is the stable per-cycle correlation key stamped on every NDJSON event by Write-CycleNdjsonEvent; global:__YurunaRunId is the per-runner-process GUID stamped on every NDJSON event so a multi-host pool consumer can join (runId, cycleStartTimeUtc) to identify a specific cycle on a specific host. All four are intentionally process-wide.')]
 param()
 
 # Per-runner-process correlation ID. Generated once at module load and
@@ -28,8 +28,8 @@ param()
 # get their own GUIDs because each starts with a fresh global scope.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 if (-not (Get-Variable -Name '__YurunaRunId' -Scope Global -ErrorAction SilentlyContinue) -or
-    -not $global:__YurunaRunId) {
-    $global:__YurunaRunId = [Guid]::NewGuid().ToString()
+    -not $global:__YurunaRunID) {
+    $global:__YurunaRunID = [Guid]::NewGuid().ToString()
 }
 
 # --- REGION: Cycle-log rotation policy
@@ -52,7 +52,7 @@ function Get-CycleFolderIdentity {
 
           `<base>.incomplete`        in progress (set by Start-LogFile)
           `<base>`                   clean close (set by Stop-LogFile rename)
-          `<base>.aborted.<UTC>`     boot-detected crash (set by boot-recovery sweep)
+          `<base>.aborted.<UTC>`     boot-detected crash (set by startup recovery)
 
         Every NDJSON event records `cycleFolder` as the bare `<base>` --
         the cycle's identity, not its transient location -- so a
@@ -84,7 +84,7 @@ function Get-CycleFailureIndexIdentity {
         Justification = 'global:__YurunaRunId is the per-run identity Start-LogFile stamps on events; read here only.')]
     param()
     if ($env:YURUNA_CYCLE_GENERATION) { return [string]$env:YURUNA_CYCLE_GENERATION }
-    if ($global:__YurunaRunId) { return "run:$($global:__YurunaRunId)" }
+    if ($global:__YurunaRunID) { return "run:$($global:__YurunaRunID)" }
     return ''
 }
 
@@ -112,14 +112,14 @@ function Add-CycleFailureIndexRow {
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'global:__YurunaCycleStartUtc is the cycle start Start-LogFile publishes; read here only.')]
+        Justification = 'global:__YurunaCycleStartTimeUtc is the cycle start Start-LogFile publishes; read here only.')]
     param([Parameter(Mandatory)][string]$LogDir)
     $identity = Get-CycleFailureIndexIdentity
     $src = Join-Path $LogDir 'last_failure.json'
     if (-not $identity -or -not (Test-Path -LiteralPath $src -PathType Leaf)) { return $false }
     try {
-        if ($global:__YurunaCycleStartUtc) {
-            $cycleStart = [datetime]::Parse([string]$global:__YurunaCycleStartUtc, [Globalization.CultureInfo]::InvariantCulture,
+        if ($global:__YurunaCycleStartTimeUtc) {
+            $cycleStart = [datetime]::Parse([string]$global:__YurunaCycleStartTimeUtc, [Globalization.CultureInfo]::InvariantCulture,
                 [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal)
             if ([IO.File]::GetLastWriteTimeUtc($src) -lt $cycleStart.AddSeconds(-2)) { return $false }
         }
@@ -283,35 +283,35 @@ function Format-CycleFolderBaseName {
     Single source of truth for the format so Start-LogFile, the per-guest
     folder helper, and the dashboard JS all produce identical strings.
     The 4th segment is the stable per-host hostId (runtime/host.uuid), NOT
-    the hostname: the cycleFolder name surfaces in the pool-aggregator service's
+    the hostname: the cycleFolder name surfaces in the pool aggregator's
     cycleFolderUrl (the dashboard deep-link + /api/v1/pool-status), which
     must stay hostname-free so the unauthenticated pool view discloses no
-    hostnames. CycleNumber is zero-padded to 6 digits per spec; CycleStartUtc is
+    hostnames. CycleNumber is zero-padded to 6 digits per spec; CycleStartTimeUtc is
     parsed as an ISO-8601 UTC timestamp and split into date + time-with-
     dashes (colons can't appear in filenames on Windows/macOS volumes).
 #>
     [OutputType([string])]
     param(
         [Parameter(Mandatory)] [int]$CycleNumber,
-        [Parameter(Mandatory)] [string]$CycleStartUtc,
+        [Parameter(Mandatory)] [string]$CycleStartTimeUtc,
         # Optional: empty/missing yields the 'unknown-host' placeholder
         # below. A Mandatory string param would REJECT an empty string,
         # which a one-shot caller with no host identity legitimately
         # produces -- and would throw mid-cycle in Start-LogFile.
-        [string]$HostId = ''
+        [string]$HostID = ''
     )
     $padded = '{0:D6}' -f $CycleNumber
-    # CycleStartUtc is "2026-05-11T16:24:39Z" -- index 0..9 is the date,
+    # CycleStartTimeUtc is "2026-05-11T16:24:39Z" -- index 0..9 is the date,
     # index 11..18 is HH:mm:ss. Defensive .Length checks so a caller
     # passing a non-ISO timestamp (Debug-TestSequence.ps1 one-shots) still
     # yields a usable folder name with whatever the substring produces.
-    $cycleDate = if ($CycleStartUtc.Length -ge 10) { $CycleStartUtc.Substring(0,10) } else { 'unknown-date' }
-    $cycleTime = if ($CycleStartUtc.Length -ge 19) { ($CycleStartUtc.Substring(11,8) -replace ':','-') } else { 'unknown-time' }
+    $cycleDate = if ($CycleStartTimeUtc.Length -ge 10) { $CycleStartTimeUtc.Substring(0,10) } else { 'unknown-date' }
+    $cycleTime = if ($CycleStartTimeUtc.Length -ge 19) { ($CycleStartTimeUtc.Substring(11,8) -replace ':','-') } else { 'unknown-time' }
     # 4th segment: the opaque hostId (keeps the name hostname-free). The
     # 'unknown-host' placeholder only applies to a one-shot caller with no
     # host identity established; it preserves the 4-segment shape that the
     # rotation/recovery patterns (^\d{6}\..+\..+\..+) require.
-    $hostSeg = if ([string]::IsNullOrWhiteSpace($HostId)) { 'unknown-host' } else { $HostId }
+    $hostSeg = if ([string]::IsNullOrWhiteSpace($HostID)) { 'unknown-host' } else { $HostID }
     return "$padded.$cycleDate.$cycleTime.$hostSeg"
 }
 
@@ -500,7 +500,7 @@ function Start-LogFile {
     [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory)] [string]$TestRoot,
-        [Parameter(Mandatory)] [string]$CycleStartUtc,
+        [Parameter(Mandatory)] [string]$CycleStartTimeUtc,
         [Parameter(Mandatory)] [string]$Hostname,
         # Monotonic cycle counter (1, 2, 3, ...). Defaults to 0 for
         # callers without cycle context (Debug-TestSequence.ps1); the
@@ -526,12 +526,12 @@ function Start-LogFile {
     # The cycleFolder name carries the opaque hostId (hostname-free; see
     # Format-CycleFolderBaseName), resolved from the runner-set global with a
     # fresh-read fallback so one-shot drivers still produce a usable name.
-    $folderHostId = if ($global:__YurunaHostId) {
-        [string]$global:__YurunaHostId
-    } elseif (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue) {
-        [string](Get-YurunaHostId)
+    $folderHostID = if ($global:__YurunaHostID) {
+        [string]$global:__YurunaHostID
+    } elseif (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue) {
+        [string](Get-YurunaHostID)
     } else { '' }
-    $cycleBase = Format-CycleFolderBaseName -CycleNumber $CycleNumber -CycleStartUtc $CycleStartUtc -HostId $folderHostId
+    $cycleBase = Format-CycleFolderBaseName -CycleNumber $CycleNumber -CycleStartTimeUtc $CycleStartTimeUtc -HostID $folderHostID
     # See https://yuruna.link/4213a0b3-009a
     $cycleFolder = Join-Path $logDir "$cycleBase.incomplete"
     $logFile = Join-Path $cycleFolder "$cycleBase.html"
@@ -540,14 +540,14 @@ function Start-LogFile {
             New-Item -ItemType Directory -Path $cycleFolder -Force | Out-Null
         }
         # Cycle-folder lifecycle marker. A `.incomplete` sidecar file
-        # inside the cycle folder carries the cycleStartUtc / pid / startedAtUtc
-        # for the boot-recovery sweep. Layers with the folder-name
+        # inside the cycle folder carries the cycleStartTimeUtc / pid / startedAtUtc
+        # for the startup recovery. Layers with the folder-name
         # suffix: the folder name signals "in progress / clean close /
         # aborted" at a glance; the marker file carries the forensic
-        # detail (which pid, which cycleStartUtc).
+        # detail (which pid, which cycleStartTimeUtc).
         $incompleteMarker = Join-Path $cycleFolder '.incomplete'
         $markerPayload = [ordered]@{
-            cycleStartUtc      = [string]$CycleStartUtc
+            cycleStartTimeUtc      = [string]$CycleStartTimeUtc
             cycleNumber  = [int]$CycleNumber
             cycleFolder  = $cycleBase
             startedAtUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
@@ -556,7 +556,7 @@ function Start-LogFile {
         }
         # Atomic write via the shared state-file helper. Best-effort
         # by design: if the marker can't land, the cycle still
-        # proceeds -- worst case the boot-recovery sweep won't see
+        # proceeds -- worst case the startup recovery won't see
         # this cycle as crashed, which is the safe direction (a
         # cleanly-finished cycle that lost its marker write looks
         # the same as one that never started).
@@ -567,7 +567,7 @@ function Start-LogFile {
                 $markerJson = $markerPayload | ConvertTo-Json -Compress
                 [System.IO.File]::WriteAllText($incompleteMarker, $markerJson, [System.Text.UTF8Encoding]::new($false))
             } catch {
-                Write-Verbose "Could not write $incompleteMarker (non-fatal): $($_.Exception.Message)"
+                Write-Verbose "Could not write $incompleteMarker (nonfatal): $($_.Exception.Message)"
             }
         }
         # HTML preamble (shared with the nested transcript, see Get-YurunaLogPreamble).
@@ -582,7 +582,7 @@ function Start-LogFile {
         # See https://yuruna.link/4213a0b3-009b
         $global:__YurunaCycleIdentity = Get-CycleFolderIdentity -Path $cycleFolder
         # See https://yuruna.link/4213a0b3-009c
-        $global:__YurunaCycleStartUtc = [string]$CycleStartUtc
+        $global:__YurunaCycleStartTimeUtc = [string]$CycleStartTimeUtc
         # Fallback: import the proxy module if not already loaded
         if (-not (Get-Module Yuruna.Log)) {
             $repoRoot = Split-Path -Parent (Split-Path -Parent $TestRoot)
@@ -615,7 +615,7 @@ function Start-LogFile {
         $cycleStartEvent = @{
             timestamp    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
             event        = 'cycle_start'
-            cycleStartUtc      = [string]$CycleStartUtc
+            cycleStartTimeUtc      = [string]$CycleStartTimeUtc
             cycleNumber  = [int]$CycleNumber
             cycleFolder  = $cycleBase
             hostname     = [string]$Hostname
@@ -1105,16 +1105,16 @@ function Stop-LogFile {
                 try {
                     Import-Module (Join-Path $PSScriptRoot 'Test.HostAddressBeacon.psm1') -Force -DisableNameChecking -ErrorAction Stop
                 } catch {
-                    Write-Verbose "Stop-LogFile: host-address beacon module unavailable -- $($_.Exception.Message)"
+                    Write-Verbose "Stop-LogFile: host address beacon module unavailable -- $($_.Exception.Message)"
                 }
             }
             $runtimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR }
                           else { Join-Path (Split-Path -Parent $PSScriptRoot) 'status' -AdditionalChildPath 'runtime' }
             if ((Get-Command Get-HostAddressChangeCount -ErrorAction SilentlyContinue) -and
-                $global:__YurunaCycleStartUtc) {
+                $global:__YurunaCycleStartTimeUtc) {
                 try {
                     $addressChanges = Get-HostAddressChangeCount -RuntimeDir $runtimeDir `
-                        -StartUtc ([datetime]::Parse($global:__YurunaCycleStartUtc).ToUniversalTime()) `
+                        -StartUtc ([datetime]::Parse($global:__YurunaCycleStartTimeUtc).ToUniversalTime()) `
                         -EndUtc ([datetime]::UtcNow)
                 } catch {
                     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_25e7f69aa1bb6dd3' -Arguments @{ message = "$($_.Exception.Message)" })
@@ -1135,10 +1135,10 @@ function Stop-LogFile {
                 # get here have nothing in common: no record to read is a beacon
                 # that never ran or wrote elsewhere, while no cycle-start stamp
                 # is this module's own state missing.
-                $why = if (-not $global:__YurunaCycleStartUtc) {
+                $why = if (-not $global:__YurunaCycleStartTimeUtc) {
                     'no cycle-start timestamp was recorded, so there is no window to count inside'
                 } elseif (-not (Get-Command Get-HostAddressChangeCount -ErrorAction SilentlyContinue)) {
-                    'the host-address beacon module could not be loaded'
+                    'the host address beacon module could not be loaded'
                 } else {
                     "no address record exists at '$(Join-Path $runtimeDir 'hostaddress.changes.ndjson')' -- the beacon writes it, and it runs with the test runner"
                 }
@@ -1205,8 +1205,8 @@ function Stop-LogFile {
                     try {
                         $remRecord = Get-Content -LiteralPath $srcRemediation -Raw -ErrorAction Stop |
                             ConvertFrom-Json -ErrorAction Stop
-                        $remediationIsThisRun = ($remRecord.runId -and $global:__YurunaRunId -and
-                            ([string]$remRecord.runId -eq [string]$global:__YurunaRunId))
+                        $remediationIsThisRun = ($remRecord.runId -and $global:__YurunaRunID -and
+                            ([string]$remRecord.runId -eq [string]$global:__YurunaRunID))
                     } catch {
                         Write-Verbose "Stop-LogFile: could not read last_remediation.json to check its run stamp: $($_.Exception.Message)"
                     }
@@ -1282,7 +1282,7 @@ function Stop-LogFile {
         }
         $global:__YurunaLogFile = $null
         $global:__YurunaCycleFolder = $null
-        $global:__YurunaCycleStartUtc = $null
+        $global:__YurunaCycleStartTimeUtc = $null
         $global:__YurunaCycleIdentity = $null
     }
 }
@@ -1297,7 +1297,7 @@ function Start-NestedLogFile {
         A nested Debug-TestSequence (a host-action stage re-entering Debug-TestSequence.ps1
         in a child pwsh) writes its detailed transcript to
         <rootCycleFolder>/nested/<safeNodeId>/<safeNodeId>.html and sets the same
-        $global:__YurunaLogFile / __YurunaCycleFolder / __YurunaCycleStartUtc handles
+        $global:__YurunaLogFile / __YurunaCycleFolder / __YurunaCycleStartTimeUtc handles
         the Yuruna.Log tee + per-guest helpers read -- so the child's Write-*
         output and per-guest artifacts land under its own sub-folder. It does
         NOT rotate, allocate a cycle number, emit cycle_start, or set the
@@ -1307,10 +1307,10 @@ function Start-NestedLogFile {
         Absolute path of the owner's cycle folder (from the inherited
         cycle-context handle). Its mid-cycle `.incomplete` suffix is tolerated;
         the flipped (bare/renamed) variant is tried as a fallback.
-    .PARAMETER NodeId
+    .PARAMETER NodeID
         The nested node id (path-derived). Sanitized into a folder-safe leaf.
-    .PARAMETER CycleStartUtc
-        The owner's cycleStartUtc, stamped on this process's NDJSON events.
+    .PARAMETER CycleStartTimeUtc
+        The owner's cycleStartTimeUtc, stamped on this process's NDJSON events.
     .OUTPUTS
         [pscustomobject] @{ LogFile; CycleFolder; LogRel } where LogRel is the
         transcript path RELATIVE to the cycle folder (forward-slash), for the
@@ -1320,8 +1320,8 @@ function Start-NestedLogFile {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$RootCycleFolder,
-        [Parameter(Mandatory)][string]$NodeId,
-        [string]$CycleStartUtc = ''
+        [Parameter(Mandatory)][string]$NodeID,
+        [string]$CycleStartTimeUtc = ''
     )
     # Resolve the on-disk cycle folder: the owner may already have renamed
     # <base>.incomplete -> <base>, so try the given path then the flipped suffix.
@@ -1330,7 +1330,7 @@ function Start-NestedLogFile {
         $alt = if ($root -match '\.incomplete$') { $root -replace '\.incomplete$', '' } else { "$root.incomplete" }
         if (Test-Path -LiteralPath $alt) { $root = $alt }
     }
-    $safe    = ($NodeId -replace '[^A-Za-z0-9._-]', '_')
+    $safe    = ($NodeID -replace '[^A-Za-z0-9._-]', '_')
     $logRel  = "nested/$safe/$safe.html"
     $nestedFolder = Join-Path $root (Join-Path 'nested' $safe)
     $logFile = Join-Path $nestedFolder "$safe.html"
@@ -1345,7 +1345,7 @@ function Start-NestedLogFile {
         # already imported by the child's Debug-TestSequence entry point.
         $global:__YurunaLogFile     = $logFile
         $global:__YurunaCycleFolder = $nestedFolder
-        $global:__YurunaCycleStartUtc     = [string]$CycleStartUtc
+        $global:__YurunaCycleStartTimeUtc     = [string]$CycleStartTimeUtc
         # Identity stays the OWNER's. Events written from here land in the
         # nested folder, but they describe work done inside the owner's
         # cycle and must join to it -- stamping them with this sub-run's
@@ -1377,7 +1377,7 @@ function Stop-NestedLogFile {
     }
     $global:__YurunaLogFile     = $null
     $global:__YurunaCycleFolder = $null
-    $global:__YurunaCycleStartUtc     = $null
+    $global:__YurunaCycleStartTimeUtc     = $null
     $global:__YurunaCycleIdentity = $null
 }
 
@@ -1480,24 +1480,24 @@ function Write-CycleNdjsonEvent {
             Get-CycleFolderIdentity -Path $cycleFolder
         }
     }
-    if (-not $EventRecord.Contains('cycleStartUtc') -and $global:__YurunaCycleStartUtc) {
-        $EventRecord['cycleStartUtc'] = [string]$global:__YurunaCycleStartUtc
+    if (-not $EventRecord.Contains('cycleStartTimeUtc') -and $global:__YurunaCycleStartTimeUtc) {
+        $EventRecord['cycleStartTimeUtc'] = [string]$global:__YurunaCycleStartTimeUtc
     }
-    # runId stamps the per-runner-process GUID. With (runId, cycleStartUtc)
+    # runId stamps the per-runner-process GUID. With (runId, cycleStartTimeUtc)
     # a multi-host pool consumer joins events back to a specific cycle
     # on a specific host without parsing folder leaf names or relying
     # on hostname collisions across the pool.
-    if (-not $EventRecord.Contains('runId') -and $global:__YurunaRunId) {
-        $EventRecord['runId'] = [string]$global:__YurunaRunId
+    if (-not $EventRecord.Contains('runId') -and $global:__YurunaRunID) {
+        $EventRecord['runId'] = [string]$global:__YurunaRunID
     }
     # hostId stamps the STABLE per-host identity (persisted in runtime/host.uuid;
     # distinct from hostname, which can collide/rename across a pool). With
-    # (hostId, runId, cycleStartUtc) a pool consumer joins events to a cycle on a
+    # (hostId, runId, cycleStartTimeUtc) a pool consumer joins events to a cycle on a
     # specific host without trusting hostname uniqueness. Set on $global at the
-    # process entry point (Get-YurunaHostId), so this mirrors the runId stamp:
+    # process entry point (Get-YurunaHostID), so this mirrors the runId stamp:
     # conditional, and a no-op when unset (standalone Debug-TestSequence, tests).
-    if (-not $EventRecord.Contains('hostId') -and $global:__YurunaHostId) {
-        $EventRecord['hostId'] = [string]$global:__YurunaHostId
+    if (-not $EventRecord.Contains('hostId') -and $global:__YurunaHostID) {
+        $EventRecord['hostId'] = [string]$global:__YurunaHostID
     }
     try {
         $json = $EventRecord | ConvertTo-Json -Compress -Depth 12
@@ -1622,7 +1622,7 @@ function Enter-PendingCycleEventLock {
     .SYNOPSIS
         Take the cross-process lock that serializes every change to the pending queue.
     .DESCRIPTION
-        The outer runner adds events while a cycle process may be draining them,
+        The outer runner adds events while a cycle worker may be draining them,
         and each change is a whole-document read and replace. The lock is a
         held-open file beside the queue, so the system releases it with a
         process that dies holding it. The lock and atomic-write helpers are
@@ -2078,7 +2078,7 @@ function Add-PendingRunnerAttemptFault {
             if ($runnerQueued -cnotcontains $candidate.Generation -and -not $carried.Contains($candidate.Generation)) {
                 $entry = $candidate.Entry
                 $startedAt = ConvertFrom-RunnerAttemptTime -Value $entry['startedAtUtc']
-                $eventIdBytes = [byte[]]@([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('runner_fault:' + $candidate.Generation))[0..15])
+                $eventIDBytes = [byte[]]@([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('runner_fault:' + $candidate.Generation))[0..15])
                 $faultEvent = @{
                     timestamp             = $candidate.FinishedAtUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
                     event                 = 'runner_fault'
@@ -2092,7 +2092,7 @@ function Add-PendingRunnerAttemptFault {
                     recordPath            = [string]$entry['recordPath']
                     transcriptPath        = [string]$entry['transcriptPath']
                     recordedAt            = $candidate.FinishedAtUtc.ToString('o')
-                    eventId               = [guid]::new($eventIdBytes).ToString()
+                    eventId               = [guid]::new($eventIDBytes).ToString()
                 }
                 if (-not (Add-PendingCycleEvent -EventRecord $faultEvent -RuntimeDir $RuntimeDir -InTimeOrder)) {
                     Write-Verbose "Add-PendingRunnerAttemptFault: the fault of attempt '$($candidate.Generation)' was not queued; the next cycle tries again."

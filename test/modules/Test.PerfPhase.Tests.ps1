@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4200f649-efda-4869-a307-3b20e9e7843e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -121,7 +121,7 @@ Describe 'the poll loop of a wait reaches the step row' {
         $script:RowsFile = Join-Path $TestDrive "rows-$([guid]::NewGuid().ToString('n')).jsonl"
         & (Get-Module Test.Perf) {
             param($File)
-            $script:Cycle = @{ cycleStartUtc = '2026-10-26T00:00:00Z'; cycleFile = $File }
+            $script:Cycle = @{ cycleStartTimeUtc = '2026-10-26T00:00:00Z'; cycleFile = $File }
             $script:Sequence = $null; $script:Guest = $null; $script:WaitPoll = $null
         } $script:RowsFile
         $null = Set-PerfSequenceContext -SequenceName 'wait' -Confirm:$false
@@ -154,7 +154,7 @@ Describe 'the poll loop of a wait reaches the step row' {
     }
 
     It 'is fed from the top of Wait-ForText''s poll loop' {
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.SequenceEngine.psm1') -Name 'Wait-ForText'
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.SequenceEngine.psm1') -FunctionName 'Wait-ForText'
         $loop = $fn.Body.Find({ param($n) $n -is [System.Management.Automation.Language.WhileStatementAst] }, $true)
         Assert-NotNull $loop 'the poll loop'
         Assert-True ((Get-YurunaTestCommandCallCount -Ast $loop -CommandName 'Add-PerfWaitPoll') -ge 1) 'each pass is counted'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42eaea2f-4195-47c6-a397-402234a8930f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,12 +32,12 @@ $script:GuidPattern      = '^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12
 $script:GuidLinePattern  = '^\s*(?:@?REM\s+)?[^\sA-Za-z0-9]*\s*GUID:\s*(?<value>[^\s*]+?)\s*(?:\*/|-->|\*@)?\s*$'
 $script:SequenceGuidPattern = '^sequenceGuid:\s*[''"]?(?<value>[^''"\s#]+)'
 $script:PsInfoGuidPattern = '^\s*\.GUID\s+(?<value>\S+)'
-# The sequence loader treats a document with a top-level resource: map as a
+# The sequence loader treats a document with a top-level guestPrerequisites: map as a
 # guest sequence, and keystrokeMechanism: belongs to the guest schema alone;
 # either key at the top level of a YAML file marks the one sequence kind
 # sequenceGuid names. Other hash-comment formats are never asked: a Python
-# annotation can open a line with "resource:" too.
-$script:GuestSequencePattern = '^(?:resource|keystrokeMechanism):(?:\s|$)'
+# annotation can open a line with "guestPrerequisites:" too.
+$script:GuestSequencePattern = '^(?:guestPrerequisites|keystrokeMechanism):(?:\s|$)'
 
 function Get-SourceHeaderPattern {
     <#

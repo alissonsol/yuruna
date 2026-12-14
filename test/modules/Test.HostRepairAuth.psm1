@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e8622b-95b2-4be6-8609-d3f74ffc4bd0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -80,8 +80,8 @@ $script:HostRepairRemoteQualified = @{ linux = $true; macos = $false; windows = 
 
 # .NET regular expressions anchor with \A and \z: '$' also matches before a
 # final newline, which would let a line break ride inside an identifier.
-$script:HostRepairHostIdPattern = '\A[0-9a-f]{32}\z'
-$script:HostOperationRequestIdPattern = '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z'
+$script:HostRepairHostIDPattern = '\A[0-9a-f]{32}\z'
+$script:HostOperationRequestIDPattern = '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z'
 $script:HostRepairUnixPattern = '\A(0|[1-9][0-9]{0,18})\z'
 $script:HostRepairVersionPattern = '\Ayrp[0-9]+\z'
 $script:HostRepairBase64UrlPattern = '\A[A-Za-z0-9_-]+\z'
@@ -130,15 +130,15 @@ function Get-HostRepairHmac {
     finally { $hmac.Dispose() }
 }
 
-function ConvertTo-HostRepairCanonicalHostId {
+function ConvertTo-HostRepairCanonicalHostID {
     # Lowercase with dashes removed: the dashed rendering dashboards show and
-    # the bare form hosts write name the same host. '' when not a host id.
+    # the bare form hosts write name the same host. '' when not a host ID.
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowNull()][AllowEmptyString()][string]$HostId)
-    if ([string]::IsNullOrEmpty($HostId)) { return '' }
-    $c = $HostId.Replace('-', '').ToLowerInvariant()
-    if ($c -cmatch $script:HostRepairHostIdPattern) { return $c }
+    param([AllowNull()][AllowEmptyString()][string]$HostID)
+    if ([string]::IsNullOrEmpty($HostID)) { return '' }
+    $c = $HostID.Replace('-', '').ToLowerInvariant()
+    if ($c -cmatch $script:HostRepairHostIDPattern) { return $c }
     return ''
 }
 
@@ -176,7 +176,7 @@ function Get-HostRepairPlatform {
 }
 
 # --- REGION: Identity and proof
-function Test-YurunaHostOperationRequestId {
+function Test-YurunaHostOperationRequestID {
     <#
     .SYNOPSIS
         True when RequestId is a canonical lowercase UUID in the 8-4-4-4-12
@@ -185,15 +185,15 @@ function Test-YurunaHostOperationRequestId {
         One spelling per request is what keeps a retry from ever becoming a
         second request: an uppercase, braced or undashed form of the same
         GUID is refused rather than normalized.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The value to check; empty is simply not valid.
     .OUTPUTS
         [bool]
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][AllowEmptyString()][string]$RequestId)
-    return $RequestId -cmatch $script:HostOperationRequestIdPattern
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$RequestID)
+    return $RequestID -cmatch $script:HostOperationRequestIDPattern
 }
 
 function Get-YurunaHostRepairHostKey {
@@ -203,12 +203,12 @@ function Get-YurunaHostRepairHostKey {
     .DESCRIPTION
         HMAC-SHA256(authority, "yuruna-host-repair|host-key|v1|" + hostId).
         Each host holds only its own derived key. Derivation accepts any
-        non-empty authority (the golden vector uses a short one); the 32-byte
+        nonempty authority (the golden vector uses a short one); the 32-byte
         floor is enforced where an authority is loaded.
     .PARAMETER AuthorityKey
         The signing authority bytes.
-    .PARAMETER HostId
-        The canonical 32-hex host id.
+    .PARAMETER HostID
+        The canonical 32-hex host ID.
     .OUTPUTS
         [byte[]] -- cast the result with [byte[]]; never capture it with @().
     #>
@@ -218,15 +218,15 @@ function Get-YurunaHostRepairHostKey {
     [OutputType([byte[]])]
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][byte[]]$AuthorityKey,
-        [Parameter(Mandatory)][AllowEmptyString()][string]$HostId
+        [Parameter(Mandatory)][AllowEmptyString()][string]$HostID
     )
     if ($AuthorityKey.Length -eq 0) {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.host_repair_auth_invalid_claim' -Arguments @{ field = 'authority' })
     }
-    if ($HostId -cnotmatch $script:HostRepairHostIdPattern) {
+    if ($HostID -cnotmatch $script:HostRepairHostIDPattern) {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.host_repair_auth_invalid_claim' -Arguments @{ field = 'hostId' })
     }
-    [byte[]]$key = Get-HostRepairHmac -Key $AuthorityKey -Message ($script:HostRepairHostKeyLabel + $HostId)
+    [byte[]]$key = Get-HostRepairHmac -Key $AuthorityKey -Message ($script:HostRepairHostKeyLabel + $HostID)
     return , $key
 }
 
@@ -276,9 +276,9 @@ function New-YurunaHostRepairProof {
         this: pool-control mints proofs from its provisioned authority.
     .PARAMETER HostKey
         The host verifier key bytes.
-    .PARAMETER HostId
-        Canonical 32-hex host id.
-    .PARAMETER RequestId
+    .PARAMETER HostID
+        Canonical 32-hex host ID.
+    .PARAMETER RequestID
         Canonical lowercase UUID.
     .PARAMETER Tier
         restart or full.
@@ -297,8 +297,8 @@ function New-YurunaHostRepairProof {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][byte[]]$HostKey,
-        [Parameter(Mandatory)][string]$HostId,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$HostID,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Tier,
         [Parameter(Mandatory)][string]$MaxRung,
         [Parameter(Mandatory)][long]$IssuedUnixSeconds,
@@ -306,17 +306,17 @@ function New-YurunaHostRepairProof {
     )
     $bad = $null
     if ($HostKey.Length -eq 0) { $bad = 'hostKey' }
-    elseif ($HostId -cnotmatch $script:HostRepairHostIdPattern) { $bad = 'hostId' }
-    elseif (-not (Test-YurunaHostOperationRequestId -RequestId $RequestId)) { $bad = 'requestId' }
+    elseif ($HostID -cnotmatch $script:HostRepairHostIDPattern) { $bad = 'hostId' }
+    elseif (-not (Test-YurunaHostOperationRequestID -RequestID $RequestID)) { $bad = 'requestId' }
     elseif ($script:HostRepairTiers -cnotcontains $Tier) { $bad = 'tier' }
     elseif (-not (Test-HostRepairRung -Name $MaxRung)) { $bad = 'maxRung' }
     elseif ($IssuedUnixSeconds -lt 0 -or $ExpiryUnixSeconds -lt 0) { $bad = 'instant' }
     if ($bad) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_repair_auth_invalid_claim' -Arguments @{ field = $bad }) }
     $iat = $IssuedUnixSeconds.ToString([Globalization.CultureInfo]::InvariantCulture)
     $exp = $ExpiryUnixSeconds.ToString([Globalization.CultureInfo]::InvariantCulture)
-    $message = $script:HostRepairProofLabel + (@($HostId, $RequestId, $Tier, $MaxRung, $iat, $exp) -join '|')
+    $message = $script:HostRepairProofLabel + (@($HostID, $RequestID, $Tier, $MaxRung, $iat, $exp) -join '|')
     $mac = ConvertTo-HostRepairBase64Url -Bytes ([byte[]](Get-HostRepairHmac -Key $HostKey -Message $message))
-    return (@($script:HostRepairProofVersion, $HostId, $RequestId, $Tier, $MaxRung, $iat, $exp, $mac) -join '.')
+    return (@($script:HostRepairProofVersion, $HostID, $RequestID, $Tier, $MaxRung, $iat, $exp, $mac) -join '.')
 }
 
 function Test-YurunaHostRepairProof {
@@ -339,9 +339,9 @@ function Test-YurunaHostRepairProof {
         This host's verifier key; null or empty makes every proof invalid.
     .PARAMETER Wire
         The X-Yuruna-Repair-Proof header value.
-    .PARAMETER HostId
+    .PARAMETER HostID
         This host's own id.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request id from the body.
     .PARAMETER Tier
         The tier from the body.
@@ -363,8 +363,8 @@ function Test-YurunaHostRepairProof {
     param(
         [Parameter(Mandatory)][AllowNull()][AllowEmptyCollection()][byte[]]$HostKey,
         [Parameter(Mandatory)][AllowNull()][AllowEmptyString()][string]$Wire,
-        [Parameter(Mandatory)][AllowEmptyString()][string]$HostId,
-        [Parameter(Mandatory)][AllowEmptyString()][string]$RequestId,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$HostID,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$RequestID,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Tier,
         [Parameter(Mandatory)][AllowEmptyString()][string]$MaxRung,
         [Parameter(Mandatory)][long]$NowUnixSeconds,
@@ -396,8 +396,8 @@ function Test-YurunaHostRepairProof {
     $iat = ConvertFrom-HostRepairUnix -Text $f[5]
     $exp = ConvertFrom-HostRepairUnix -Text $f[6]
     [byte[]]$given = ConvertFrom-HostRepairBase64Url -Text $f[7]
-    if ($f[1] -cnotmatch $script:HostRepairHostIdPattern -or
-        -not (Test-YurunaHostOperationRequestId -RequestId $f[2]) -or
+    if ($f[1] -cnotmatch $script:HostRepairHostIDPattern -or
+        -not (Test-YurunaHostOperationRequestID -RequestID $f[2]) -or
         $script:HostRepairTiers -cnotcontains $f[3] -or
         -not (Test-HostRepairRung -Name $f[4]) -or
         $null -eq $iat -or $null -eq $exp -or $null -eq $given -or $given.Length -ne 32) {
@@ -409,12 +409,12 @@ function Test-YurunaHostRepairProof {
     if (-not [System.Security.Cryptography.CryptographicOperations]::FixedTimeEquals([byte[]]$expected, [byte[]]$given)) {
         return (& $verdict 'repair_proof_invalid' $f $iat $exp)
     }
-    if ($f[1] -cne (ConvertTo-HostRepairCanonicalHostId -HostId $HostId)) { return (& $verdict 'repair_proof_host_mismatch' $f $iat $exp) }
-    if ($f[2] -cne $RequestId) { return (& $verdict 'repair_proof_request_mismatch' $f $iat $exp) }
+    if ($f[1] -cne (ConvertTo-HostRepairCanonicalHostID -HostID $HostID)) { return (& $verdict 'repair_proof_host_mismatch' $f $iat $exp) }
+    if ($f[2] -cne $RequestID) { return (& $verdict 'repair_proof_request_mismatch' $f $iat $exp) }
     if ($f[3] -cne $Tier -or $f[4] -cne $MaxRung) { return (& $verdict 'repair_proof_policy_mismatch' $f $iat $exp) }
     if ($exp -le $iat -or ($exp - $iat) -gt $MaxLifetimeSeconds) { return (& $verdict 'repair_proof_lifetime_invalid' $f $iat $exp) }
     # Clamped so the differences cannot overflow: both instants are
-    # non-negative, so neither subtraction leaves the Int64 range.
+    # nonnegative, so neither subtraction leaves the Int64 range.
     $now = [Math]::Max([long]0, $NowUnixSeconds)
     $skew = [long][Math]::Max(0, $SkewSeconds)
     if ($iat -gt $now -and ($iat - $now) -gt $skew) { return (& $verdict 'repair_proof_not_yet_valid' $f $iat $exp) }
@@ -531,7 +531,7 @@ function ConvertFrom-HostRepairHostKeyLine {
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
     $f = $Text.Split('.')
-    if ($f.Count -ne 3 -or $f[0] -cne $script:HostRepairHostKeyPrefix -or $f[1] -cnotmatch $script:HostRepairHostIdPattern) { return $null }
+    if ($f.Count -ne 3 -or $f[0] -cne $script:HostRepairHostKeyPrefix -or $f[1] -cnotmatch $script:HostRepairHostIDPattern) { return $null }
     [byte[]]$b = ConvertFrom-HostRepairBase64Url -Text $f[2]
     if ($null -eq $b -or $b.Length -ne $script:HostRepairSecretBytes) { return $null }
     return @{ HostId = $f[1]; Key = $b }
@@ -547,7 +547,7 @@ function Read-YurunaHostRepairVerifierKey {
         symbolic link or reparse point, a file other users can access (Unix
         mode bits; Windows ACL), an oversize or malformed file, and a key
         derived for another host. Never throws.
-    .PARAMETER HostId
+    .PARAMETER HostID
         This host's id; empty reports host_id_unavailable.
     .PARAMETER PrivateRoot
         Override the private root.
@@ -559,11 +559,11 @@ function Read-YurunaHostRepairVerifierKey {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][AllowEmptyString()][string]$HostId,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$HostID,
         [string]$PrivateRoot
     )
     $result = { param([string]$State, [string]$Reason) @{ State = $State; Reason = $Reason; Key = $null; KeyTag = '' } }
-    $canonical = ConvertTo-HostRepairCanonicalHostId -HostId $HostId
+    $canonical = ConvertTo-HostRepairCanonicalHostID -HostID $HostID
     if (-not $canonical) { return (& $result 'invalid' 'host_id_unavailable') }
     $path = Get-YurunaHostRepairVerifierKeyPath -PrivateRoot $PrivateRoot
     if (-not $path) { return (& $result 'invalid' 'key_unreadable') }
@@ -617,7 +617,7 @@ function Get-YurunaHostRepairRemoteState {
     .SYNOPSIS
         The remote-repair summary a host advertises: provisioned, missing,
         invalid or unqualified. Carries no key material.
-    .PARAMETER HostId
+    .PARAMETER HostID
         This host's id.
     .PARAMETER PrivateRoot
         Override the private root.
@@ -630,7 +630,7 @@ function Get-YurunaHostRepairRemoteState {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][AllowEmptyString()][string]$HostId,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$HostID,
         [string]$PrivateRoot,
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform
     )
@@ -638,7 +638,7 @@ function Get-YurunaHostRepairRemoteState {
     if ($Platform) { $qualify['Platform'] = $Platform }
     $qualification = Get-YurunaHostRepairRemoteQualification @qualify
     if (-not $qualification.Qualified) { return @{ Remote = 'unqualified'; Reason = $qualification.Reason; KeyTag = '' } }
-    $key = Read-YurunaHostRepairVerifierKey -HostId $HostId -PrivateRoot $PrivateRoot
+    $key = Read-YurunaHostRepairVerifierKey -HostID $HostID -PrivateRoot $PrivateRoot
     switch ($key.State) {
         'provisioned' { return @{ Remote = 'provisioned'; Reason = 'ok'; KeyTag = $key.KeyTag } }
         'missing' { return @{ Remote = 'missing'; Reason = $key.Reason; KeyTag = '' } }
@@ -659,12 +659,12 @@ function Test-YurunaHostRepairAuthorization {
         proof verdict of Test-YurunaHostRepairProof with a 60-second skew and
         a 300-second maximum lifetime. Reads the clock once, only when
         NowUnixSeconds is omitted. Never throws: any exception, and a HostId
-        that is not a host id, is repair_verifier_failed.
+        that is not a host ID, is repair_verifier_failed.
     .PARAMETER ProofWire
         The X-Yuruna-Repair-Proof header value.
-    .PARAMETER HostId
+    .PARAMETER HostID
         This host's own id.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The body's request id.
     .PARAMETER Tier
         The body's tier.
@@ -684,8 +684,8 @@ function Test-YurunaHostRepairAuthorization {
     [OutputType([hashtable])]
     param(
         [AllowNull()][AllowEmptyString()][string]$ProofWire,
-        [AllowEmptyString()][string]$HostId = '',
-        [AllowEmptyString()][string]$RequestId = '',
+        [AllowEmptyString()][string]$HostID = '',
+        [AllowEmptyString()][string]$RequestID = '',
         [AllowEmptyString()][string]$Tier = '',
         [AllowEmptyString()][string]$MaxRung = '',
         [Nullable[long]]$NowUnixSeconds,
@@ -698,7 +698,7 @@ function Test-YurunaHostRepairAuthorization {
         if ($Platform) { $qualify['Platform'] = $Platform }
         if (-not (Get-YurunaHostRepairRemoteQualification @qualify).Qualified) { return (& $refuse 'repair_remote_unqualified') }
         if ($Tier -cne 'restart' -or -not (Test-HostRepairRung -Name $MaxRung -Remote)) { return (& $refuse 'repair_tier_not_remote') }
-        $key = Read-YurunaHostRepairVerifierKey -HostId $HostId -PrivateRoot $PrivateRoot
+        $key = Read-YurunaHostRepairVerifierKey -HostID $HostID -PrivateRoot $PrivateRoot
         # Without its own canonical id the listener can judge no proof at all;
         # that is its failure, and blaming the installed key would send the
         # operator to reinstall a key that is fine.
@@ -706,7 +706,7 @@ function Test-YurunaHostRepairAuthorization {
         if ($key.State -ceq 'missing') { return (& $refuse 'repair_remote_unprovisioned') }
         if ($key.State -cne 'provisioned') { return (& $refuse 'repair_remote_key_invalid') }
         $now = if ($null -ne $NowUnixSeconds) { [long]$NowUnixSeconds } else { [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
-        $proof = Test-YurunaHostRepairProof -HostKey ([byte[]]$key.Key) -Wire $ProofWire -HostId $HostId -RequestId $RequestId `
+        $proof = Test-YurunaHostRepairProof -HostKey ([byte[]]$key.Key) -Wire $ProofWire -HostID $HostID -RequestID $RequestID `
             -Tier $Tier -MaxRung $MaxRung -NowUnixSeconds $now -SkewSeconds $script:HostRepairSkewSeconds `
             -MaxLifetimeSeconds $script:HostRepairMaxLifetimeSeconds
         return @{
@@ -785,9 +785,9 @@ function Test-YurunaHostUpdateProof {
         invalid.
     .PARAMETER Wire
         The X-Yuruna-Update-Proof header value.
-    .PARAMETER HostId
+    .PARAMETER HostID
         This host's own id.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request id from the body.
     .PARAMETER Scope
         The effective scope.
@@ -810,8 +810,8 @@ function Test-YurunaHostUpdateProof {
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$PublicKeyText,
         [Parameter(Mandatory)][AllowNull()][AllowEmptyString()][string]$Wire,
-        [Parameter(Mandatory)][AllowEmptyString()][string]$HostId,
-        [Parameter(Mandatory)][AllowEmptyString()][string]$RequestId,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$HostID,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$RequestID,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Scope,
         [Parameter(Mandatory)][int]$DrainSeconds,
         [AllowNull()][AllowEmptyString()][string]$ExpectCommit = '',
@@ -835,8 +835,8 @@ function Test-YurunaHostUpdateProof {
     [byte[]]$signature = ConvertFrom-HostRepairBase64Url -Text $f[8]
     $drain = 0
     $drainValid = $f[4] -cmatch $script:HostUpdateDrainPattern -and [int]::TryParse($f[4], [ref]$drain) -and $drain -ge 60 -and $drain -le 21600
-    if ($f[1] -cnotmatch $script:HostRepairHostIdPattern -or
-        -not (Test-YurunaHostOperationRequestId -RequestId $f[2]) -or
+    if ($f[1] -cnotmatch $script:HostRepairHostIDPattern -or
+        -not (Test-YurunaHostOperationRequestID -RequestID $f[2]) -or
         $script:HostUpdateScopes -cnotcontains $f[3] -or -not $drainValid -or
         ($f[5] -cne '' -and $f[5] -cnotmatch $script:HostUpdateCommitPattern) -or
         $null -eq $iat -or $null -eq $exp -or $null -eq $signature -or $signature.Length -eq 0) {
@@ -856,8 +856,8 @@ function Test-YurunaHostUpdateProof {
     } finally { $rsa.Dispose() }
     if (-not $signed) { return (& $verdict 'update_proof_invalid' $iat $exp) }
     $commit = if ($ExpectCommit) { $ExpectCommit } else { '' }
-    if ($f[1] -cne (ConvertTo-HostRepairCanonicalHostId -HostId $HostId)) { return (& $verdict 'update_proof_host_mismatch' $iat $exp) }
-    if ($f[2] -cne $RequestId) { return (& $verdict 'update_proof_request_mismatch' $iat $exp) }
+    if ($f[1] -cne (ConvertTo-HostRepairCanonicalHostID -HostID $HostID)) { return (& $verdict 'update_proof_host_mismatch' $iat $exp) }
+    if ($f[2] -cne $RequestID) { return (& $verdict 'update_proof_request_mismatch' $iat $exp) }
     if ($f[3] -cne $Scope -or $drain -ne $DrainSeconds -or $f[5] -cne $commit) { return (& $verdict 'update_proof_policy_mismatch' $iat $exp) }
     if ($exp -le $iat -or ($exp - $iat) -gt $MaxLifetimeSeconds) { return (& $verdict 'update_proof_lifetime_invalid' $iat $exp) }
     $now = [Math]::Max([long]0, $NowUnixSeconds)
@@ -1022,9 +1022,9 @@ function Test-YurunaHostUpdateAuthorization {
         omitted. Never throws: any exception is update_verifier_failed.
     .PARAMETER ProofWire
         The X-Yuruna-Update-Proof header value.
-    .PARAMETER HostId
+    .PARAMETER HostID
         This host's own id.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The body's request id.
     .PARAMETER Scope
         The effective scope.
@@ -1043,8 +1043,8 @@ function Test-YurunaHostUpdateAuthorization {
     [OutputType([hashtable])]
     param(
         [AllowNull()][AllowEmptyString()][string]$ProofWire,
-        [AllowEmptyString()][string]$HostId = '',
-        [AllowEmptyString()][string]$RequestId = '',
+        [AllowEmptyString()][string]$HostID = '',
+        [AllowEmptyString()][string]$RequestID = '',
         [AllowEmptyString()][string]$Scope = '',
         [int]$DrainSeconds = 0,
         [AllowNull()][AllowEmptyString()][string]$ExpectCommit = '',
@@ -1056,9 +1056,9 @@ function Test-YurunaHostUpdateAuthorization {
         $record = Read-YurunaPoolControlRecord -PrivateRoot $PrivateRoot
         if ($record.State -ceq 'missing') { return (& $refuse 'update_remote_unprovisioned') }
         if ($record.State -cne 'provisioned') { return (& $refuse 'update_remote_invalid') }
-        if (-not (ConvertTo-HostRepairCanonicalHostId -HostId $HostId)) { return (& $refuse 'update_verifier_failed') }
+        if (-not (ConvertTo-HostRepairCanonicalHostID -HostID $HostID)) { return (& $refuse 'update_verifier_failed') }
         $now = if ($null -ne $NowUnixSeconds) { [long]$NowUnixSeconds } else { [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
-        $proof = Test-YurunaHostUpdateProof -PublicKeyText ([string]$record.PublicKey) -Wire $ProofWire -HostId $HostId -RequestId $RequestId `
+        $proof = Test-YurunaHostUpdateProof -PublicKeyText ([string]$record.PublicKey) -Wire $ProofWire -HostID $HostID -RequestID $RequestID `
             -Scope $Scope -DrainSeconds $DrainSeconds -ExpectCommit $ExpectCommit -NowUnixSeconds $now `
             -SkewSeconds $script:HostRepairSkewSeconds -MaxLifetimeSeconds $script:HostRepairMaxLifetimeSeconds
         return @{ Authorized = [bool]$proof.Valid; Reason = [string]$proof.Reason; HttpStatus = $(if ($proof.Valid) { 200 } else { 403 }) }
@@ -1101,7 +1101,7 @@ function Write-HostRepairSecretFile {
                             [System.Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'Allow'))
                     Set-Acl -LiteralPath $temps[$i] -AclObject $acl -ErrorAction Stop -WhatIf:$false -Confirm:$false
                 }
-                # A filesystem that ignores the requested mode would otherwise
+                # A file system that ignores the requested mode would otherwise
                 # receive the secret readable by others.
                 if (-not (Test-HostRepairPrivateFileMode -Path $temps[$i])) { throw [System.IO.IOException]::new('mode') }
                 $bytes = [System.Text.Encoding]::ASCII.GetBytes($Line[$i] + "`n")
@@ -1251,7 +1251,7 @@ function ConvertTo-YurunaHostRepairHostKeyLine {
         Install-YurunaHostRepairVerifierKey reads, so a caller that derives a
         key itself never spells the format a second time. The line is secret
         material; write it only to an owner-only file.
-    .PARAMETER HostId
+    .PARAMETER HostID
         The host's id, dashed or bare.
     .PARAMETER Key
         The 32-byte host verifier key.
@@ -1261,10 +1261,10 @@ function ConvertTo-YurunaHostRepairHostKeyLine {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][AllowEmptyString()][string]$HostId,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$HostID,
         [Parameter(Mandatory)][AllowEmptyCollection()][byte[]]$Key
     )
-    $canonical = ConvertTo-HostRepairCanonicalHostId -HostId $HostId
+    $canonical = ConvertTo-HostRepairCanonicalHostID -HostID $HostID
     if (-not $canonical) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_repair_auth_invalid_claim' -Arguments @{ field = 'hostId' }) }
     if ($Key.Length -ne $script:HostRepairSecretBytes) {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.host_repair_auth_invalid_claim' -Arguments @{ field = 'hostKey' })
@@ -1284,7 +1284,7 @@ function Export-YurunaHostRepairHostKey {
         the key.
     .PARAMETER AuthorityDirectory
         The authority directory.
-    .PARAMETER HostId
+    .PARAMETER HostID
         The destination host's id (dashed or bare).
     .PARAMETER OutputPath
         The file to create.
@@ -1295,10 +1295,10 @@ function Export-YurunaHostRepairHostKey {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$AuthorityDirectory,
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$HostId,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$HostID,
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$OutputPath
     )
-    $canonical = ConvertTo-HostRepairCanonicalHostId -HostId $HostId
+    $canonical = ConvertTo-HostRepairCanonicalHostID -HostID $HostID
     if (-not $canonical) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_repair_auth_invalid_claim' -Arguments @{ field = 'hostId' }) }
     $record = { param([bool]$Written, [string]$Reason, [string]$KeyTag)
         [pscustomobject]@{ Written = $Written; Reason = $Reason; HostId = $canonical; KeyTag = $KeyTag; Path = $OutputPath } }
@@ -1306,12 +1306,12 @@ function Export-YurunaHostRepairHostKey {
         return (& $record $false 'exists' '')
     }
     $authority = Read-YurunaHostRepairAuthority -Directory $AuthorityDirectory
-    [byte[]]$key = Get-YurunaHostRepairHostKey -AuthorityKey ([byte[]]$authority.Authority) -HostId $canonical
+    [byte[]]$key = Get-YurunaHostRepairHostKey -AuthorityKey ([byte[]]$authority.Authority) -HostID $canonical
     $tag = Get-YurunaHostRepairKeyTag -Key $key
     if (-not $PSCmdlet.ShouldProcess($OutputPath, (Format-YurunaOperatorMessage -Key 'runner.host_repair_auth_action_export_host_key' -Arguments @{ hostId = $canonical }))) {
         return (& $record $false 'preview' $tag)
     }
-    Write-HostRepairSecretFile -Path $OutputPath -Line (ConvertTo-YurunaHostRepairHostKeyLine -HostId $canonical -Key $key)
+    Write-HostRepairSecretFile -Path $OutputPath -Line (ConvertTo-YurunaHostRepairHostKeyLine -HostID $canonical -Key $key)
     return (& $record $true 'ok' $tag)
 }
 
@@ -1328,7 +1328,7 @@ function Install-YurunaHostRepairVerifierKey {
         creates it only for the real run.
     .PARAMETER KeyText
         The key line (one trailing line terminator is ignored).
-    .PARAMETER HostId
+    .PARAMETER HostID
         This host's id.
     .PARAMETER PrivateRoot
         The resolved private root.
@@ -1341,11 +1341,11 @@ function Install-YurunaHostRepairVerifierKey {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$KeyText,
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$HostId,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$HostID,
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$PrivateRoot,
         [string]$SourcePath = 'KeyText'
     )
-    $canonical = ConvertTo-HostRepairCanonicalHostId -HostId $HostId
+    $canonical = ConvertTo-HostRepairCanonicalHostID -HostID $HostID
     if (-not $canonical) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_repair_auth_invalid_claim' -Arguments @{ field = 'hostId' }) }
     $text = $KeyText
     if ($text.EndsWith("`r`n", [StringComparison]::Ordinal)) { $text = $text.Substring(0, $text.Length - 2) }
@@ -1602,7 +1602,7 @@ function Remove-YurunaPoolControlRecord {
 }
 
 Export-ModuleMember -Function `
-    Test-YurunaHostOperationRequestId, Get-YurunaHostRepairHostKey, Get-YurunaHostRepairKeyTag, Get-YurunaHostRepairAuthorityTag, `
+    Test-YurunaHostOperationRequestID, Get-YurunaHostRepairHostKey, Get-YurunaHostRepairKeyTag, Get-YurunaHostRepairAuthorityTag, `
     New-YurunaHostRepairProof, Test-YurunaHostRepairProof, Get-YurunaHostRepairVerifierKeyPath, Read-YurunaHostRepairVerifierKey, `
     Get-YurunaHostRepairRemoteQualification, Get-YurunaHostRepairRemoteState, Test-YurunaHostRepairAuthorization, `
     New-YurunaHostRepairAuthority, Read-YurunaHostRepairAuthority, ConvertTo-YurunaHostRepairHostKeyLine, Export-YurunaHostRepairHostKey, `

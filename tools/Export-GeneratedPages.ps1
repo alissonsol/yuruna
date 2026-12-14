@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42df925f-3353-4a16-aae2-7e8a097c522c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -458,9 +458,9 @@ Full transcript: http://192.168.7.44/log/000200.2026-08-19.08-20-48.422dd0cac87e
         param($Text)
         $script:__capturedBody = $null
         function Get-YurunaConfigValue {
-            param([string]$Id, [string]$Key, [string]$Path, [string]$RepoRoot, [switch]$ResolveSecret)
+            param([string]$ID, [string]$Key, [string]$Path, [string]$RepoRoot, [switch]$ResolveSecret)
             $null = $Path, $RepoRoot
-            if ($Id -ne 'transports' -or $Key -ne 'transports.resend.apiKey' -or -not $ResolveSecret) {
+            if ($ID -ne 'transports' -or $Key -ne 'transports.resend.apiKey' -or -not $ResolveSecret) {
                 throw 'Unexpected configuration lookup while exporting the notification fixture.'
             }
             [pscustomobject]@{ Value = 're_fixture' }
@@ -573,7 +573,7 @@ $populatedStatus = @'
   "host": "host.ubuntu.kvm",
   "hostname": "lab-host-01",
   "hostId": "426d17ef0b88426b922180dad1a9e921",
-  "cycleStartUtc": "2026-10-20T08:00:00Z",
+  "cycleStartTimeUtc": "2026-10-20T08:00:00Z",
   "startedAt": "2026-10-20T08:00:00Z",
   "finishedAt": null,
   "overallStatus": "running",
@@ -624,19 +624,19 @@ $populatedStatus = @'
   ],
   "nested": {},
   "history": [
-    { "cycleStartUtc": "2026-10-20T06:00:00Z", "startedAt": "2026-10-20T06:00:00Z", "finishedAt": "2026-10-20T06:41:12Z", "totalDurationSeconds": 2472,
+    { "cycleStartTimeUtc": "2026-10-20T06:00:00Z", "startedAt": "2026-10-20T06:00:00Z", "finishedAt": "2026-10-20T06:41:12Z", "totalDurationSeconds": 2472,
       "overallStatus": "fail", "host": "host.ubuntu.kvm", "hostname": "lab-host-01",
       "gitCommits": [ { "sha": "0123456789", "repoUrl": "https://example.test/framework" } ],
       "cycleFolderUrl": "log/000213.2026-10-20.06-00-00.426d17ef0b88426b922180dad1a9e921/",
       "guestSummary": { "guest.ubuntu.server.26": { "status": "pass" }, "guest.windows.11": { "status": "fail" } },
       "sequenceSummary": [ { "name": "workload.guest.ubuntu.server.26.k8s.website", "status": "pass" }, { "name": "workload.guest.windows.11", "status": "fail" } ] },
-    { "cycleStartUtc": "2026-10-20T04:00:00Z", "startedAt": "2026-10-20T04:00:00Z", "finishedAt": "2026-10-20T04:28:44Z", "totalDurationSeconds": 1724,
+    { "cycleStartTimeUtc": "2026-10-20T04:00:00Z", "startedAt": "2026-10-20T04:00:00Z", "finishedAt": "2026-10-20T04:28:44Z", "totalDurationSeconds": 1724,
       "overallStatus": "pass", "host": "host.ubuntu.kvm", "hostname": "lab-host-01",
       "gitCommits": [ { "sha": "fedcba9876", "repoUrl": "https://example.test/framework" } ],
       "cycleFolderUrl": "log/000212.2026-10-20.04-00-00.426d17ef0b88426b922180dad1a9e921/",
       "guestSummary": { "guest.ubuntu.server.26": { "status": "pass" }, "guest.windows.11": { "status": "pass" } },
       "sequenceSummary": [ { "name": "workload.guest.ubuntu.server.26.k8s.website", "status": "pass" }, { "name": "workload.guest.windows.11", "status": "pass" } ] },
-    { "cycleStartUtc": "2026-10-20T02:00:00Z", "startedAt": "2026-10-20T02:00:00Z", "finishedAt": "2026-10-20T02:03:10Z", "totalDurationSeconds": 190,
+    { "cycleStartTimeUtc": "2026-10-20T02:00:00Z", "startedAt": "2026-10-20T02:00:00Z", "finishedAt": "2026-10-20T02:03:10Z", "totalDurationSeconds": 190,
       "overallStatus": "aborted", "host": "host.ubuntu.kvm", "hostname": "lab-host-01",
       "gitCommits": [ { "sha": "fedcba9876", "repoUrl": "https://example.test/framework" } ],
       "cycleFolderUrl": "log/000211.2026-10-20.02-00-00.426d17ef0b88426b922180dad1a9e921/",
@@ -650,7 +650,7 @@ $populatedPerf = @'
   "generatedAtUtc": "2026-10-20T08:14:00Z",
   "sequences": {
     "workload.guest.ubuntu.server.26.k8s.website": [
-      { "sequenceInvocationId": "4a1b2c3d-0001", "cycleStartUtc": "2026-10-20T04:00:00Z", "cycleStartedAtUtc": "2026-10-20T04:00:00Z",
+      { "sequenceInvocationId": "4a1b2c3d-0001", "cycleStartTimeUtc": "2026-10-20T04:00:00Z", "cycleStartedAtUtc": "2026-10-20T04:00:00Z",
         "invocationStartedAtUtc": "2026-10-20T04:00:05Z", "vmName": "test-guest.ubuntu.server.26-01",
         "durationMs": 806000, "stepCount": 3, "failCount": 0, "retryFailureCount": 0,
         "steps": [
@@ -659,7 +659,7 @@ $populatedPerf = @'
             "checkpoints": [ { "name": "packages", "offsetMs": 20000 }, { "name": "kubernetes", "offsetMs": 140000 }, { "name": "website", "offsetMs": 300000 } ] },
           { "name": "verify", "kind": "httpCheck", "startedMs": 803000, "endedMs": 807000, "durationMs": 4000, "outcome": "pass" }
         ] },
-      { "sequenceInvocationId": "4a1b2c3d-0002", "cycleStartUtc": "2026-10-20T06:00:00Z", "cycleStartedAtUtc": "2026-10-20T06:00:00Z",
+      { "sequenceInvocationId": "4a1b2c3d-0002", "cycleStartTimeUtc": "2026-10-20T06:00:00Z", "cycleStartedAtUtc": "2026-10-20T06:00:00Z",
         "invocationStartedAtUtc": "2026-10-20T06:00:05Z", "vmName": "test-guest.ubuntu.server.26-01",
         "durationMs": 851000, "stepCount": 3, "failCount": 0, "retryFailureCount": 1,
         "steps": [
@@ -670,7 +670,7 @@ $populatedPerf = @'
         ] }
     ],
     "workload.guest.windows.11": [
-      { "sequenceInvocationId": "5b2c3d4e-0001", "cycleStartUtc": "2026-10-20T06:00:00Z", "cycleStartedAtUtc": "2026-10-20T06:00:00Z",
+      { "sequenceInvocationId": "5b2c3d4e-0001", "cycleStartTimeUtc": "2026-10-20T06:00:00Z", "cycleStartedAtUtc": "2026-10-20T06:00:00Z",
         "invocationStartedAtUtc": "2026-10-20T06:00:05Z", "vmName": "test-guest.windows.11-01",
         "durationMs": 1800000, "stepCount": 1, "failCount": 1, "retryFailureCount": 0, "diagnosticIncompleteCount": 1,
         "steps": [

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42c18f3d-326c-467e-a500-0668e518bf56
@@ -30,7 +30,7 @@ YURUNA_DIR="${YURUNA_DIR:-$HOME/git/yuruna}"
 # no status folder or recovery capsule touched, no baseline reset, and elevation
 # that must already be there. The step that runs it reads the marker below
 # before it starts this file, because an older copy ignores the switch and would
-# run an attended install. --request-id and --attempt go into the result record,
+# run an attended install. --request-id and --attempt go into the installation result,
 # which the step matches to its own attempt.
 # shellcheck disable=SC2034 # read from this file's text by the install step
 YURUNA_UNATTENDED_PROTOCOL_VERSION=1
@@ -82,16 +82,36 @@ warn() { printf '\033[1;33m!! \033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mXX \033[0m %s\n' "$*" >&2; exit 1; }
 # Every sudo password ask is yellow and says why root is needed: a bare
 # "Password:" reads as a question about some other account, or as a hang.
-sudo_notice() { printf '\033[1;33m==> %s\033[0m\n' "$*"; }
+sudo_notice() {
+  local border='  +---------------------------------------------------------------+' reason prefix line
+  printf '\n\033[1;33m%s\n' "$border"
+  printf '  | %-61s |\n' 'This script needs sudo for:'
+  for reason in "$@"; do
+    prefix='    * '
+    while [[ -n "$reason" ]]; do
+      # Wrap at a space when possible. A long path still needs every character.
+      line=${reason:0:55}
+      if (( ${#reason} > 55 )) && [[ ${reason:55:1} != ' ' && "$line" == *' '* ]]; then
+        line=${line% *}
+      fi
+      printf '  | %s%-55s |\n' "$prefix" "$line"
+      reason=${reason:${#line}}
+      reason=${reason# }
+      prefix='      '
+    done
+  done
+  printf '  | %-61s |\n' 'If prompted, enter your login password on this machine.'
+  printf '%s\033[0m\n\n' "$border"
+}
 yuruna_sudo_prompt() { printf '\033[33m[sudo] Administrator rights are needed to %s. Login password for %%u on this machine: \033[0m' "$1"; }
-# The prompt any sudo this run starts without -p shows, Homebrew's included.
+# sudo uses this prompt when its caller does not supply -p.
 SUDO_PROMPT="$(yuruna_sudo_prompt 'run the step in progress')"
 export SUDO_PROMPT
-# A failure whose cause the result record names with a token of its own.
+# A failure whose cause the installation result names with a token of its own.
 refuse() { YURUNA_RESULT_REASON="$1"; shift; die "$@"; }
 
 # --- REGION: Deferred issues
-# Every non-fatal problem is recorded here as well as printed where it happens:
+# Every nonfatal problem is recorded here as well as printed where it happens:
 # hundreds of lines scroll past, and the closing summary is what survives.
 # Nothing here stops the run, but a problem must not pass unmentioned either.
 YURUNA_ISSUES=()
@@ -122,16 +142,19 @@ report_not_performed() {
   for item in ${YURUNA_NOT_PERFORMED[@]+"${YURUNA_NOT_PERFORMED[@]}"}; do log "  $item"; done
 }
 
-# --- REGION: https://yuruna.link/429fb30b-0003
+# --- REGION: Installation log
+# See https://yuruna.link/429fb30b-0003
 if [[ -z "${YURUNA_INSTALL_LOG:-}" ]]; then
-  _yuruna_log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/yuruna/logs"
-  mkdir -p "$_yuruna_log_dir" 2>/dev/null || _yuruna_log_dir="${TMPDIR:-/tmp}"
-  YURUNA_INSTALL_LOG="$_yuruna_log_dir/ubuntu.kvm.install.$(date +%Y%m%d-%H%M%S).log"
+  YURUNA_INSTALL_LOG=""
+  _yuruna_log_dir="$HOME/.yuruna/logs"
+  if mkdir -p "$_yuruna_log_dir" 2>/dev/null; then
+    YURUNA_INSTALL_LOG="$_yuruna_log_dir/ubuntu.kvm.install.$(date +%Y%m%d-%H%M%S).log"
+  fi
 fi
 export YURUNA_INSTALL_LOG
 _yuruna_tee_pid=""
 _yuruna_logfifo="$(mktemp -u 2>/dev/null || echo "${TMPDIR:-/tmp}/yuruna-logfifo.$$")"
-if mkfifo "$_yuruna_logfifo" 2>/dev/null; then
+if [[ -n "$YURUNA_INSTALL_LOG" ]] && mkfifo "$_yuruna_logfifo" 2>/dev/null; then
   tee -a "$YURUNA_INSTALL_LOG" < "$_yuruna_logfifo" &
   _yuruna_tee_pid=$!
   exec > "$_yuruna_logfifo" 2>&1
@@ -146,10 +169,10 @@ _yuruna_flush_log() {
   fi
 }
 if [[ -n "$_yuruna_tee_pid" ]]; then
-  log "Install log: $YURUNA_INSTALL_LOG"
+  log "Installation log: $YURUNA_INSTALL_LOG"
   log "  (inspect this file if the installer stops midway)"
 else
-  warn "Could not create an install log file; output goes to this terminal only."
+  warn "Could not create an installation log file; output goes to this terminal only."
 fi
 
 # --- REGION: https://yuruna.link/4220a755-001e
@@ -228,16 +251,8 @@ yuruna_cleanup_tmp_paths() {
   done
   YURUNA_TMP_PATHS=()
 }
-# --- REGION: Machine-readable outcome
-# One JSON record of how the run ended, at a fixed path and beside the log, so a
-# caller (automation, a nested host) reads the outcome instead of parsing the
-# closing text: outcome succeeded | succeeded-with-issues | failed, the exit code,
-# the last step, every deferred issue, the installed VERSION and the log path.
-# Best-effort: it runs from the EXIT trap and never changes the exit code.
-# The record also names the host update's request and attempt, whether the run
-# was unattended, the reason token of a failure, a PowerShell that the run
-# moved to another version (pwshUpgrade), which an unattended caller acts on,
-# and the remark tokens of known conditions the run went on past (remarks).
+# --- REGION: Machine-readable installation result
+# See https://yuruna.link/429fb30b-001f
 yuruna_json_string() {
   # A character loop rather than ${s//...}: bash 3.2 (macOS) and 5.x treat a
   # backslash in a pattern replacement differently, while double-quote escaping
@@ -268,7 +283,7 @@ yuruna_pwsh_version() {
 }
 YURUNA_PWSH_BEFORE=""
 if (( YURUNA_UNATTENDED )); then YURUNA_PWSH_BEFORE="$(yuruna_pwsh_version)"; fi
-write_install_result() {
+write_installation_result() {
   local rc="$1" installer="$2" outcome dir file issues_json="" issue remarks_json="" remark version="" reason="null" upgrade="null" after="" attempt="null" unattended=false
   if [[ "$rc" -ne 0 ]]; then
     outcome="failed"
@@ -301,7 +316,7 @@ write_install_result() {
     fi
   fi
   if [[ -n "${YURUNA_REQUEST_ATTEMPT:-}" ]]; then attempt="$YURUNA_REQUEST_ATTEMPT"; fi
-  dir="${XDG_STATE_HOME:-$HOME/.local/state}/yuruna"
+  dir="$HOME/.yuruna"
   mkdir -p "$dir" 2>/dev/null || return 0
   file="$dir/install-result.json"
   if printf '{"schema":1,"installer":%s,"version":%s,"outcome":"%s","exitCode":%d,"step":%s,"issues":[%s],"log":%s,"finishedUtc":"%s","requestId":%s,"attempt":%s,"unattended":%s,"reason":%s,"pwshUpgrade":%s,"restartRequired":false,"remarks":[%s]}\n' \
@@ -324,7 +339,7 @@ yuruna_install_cleanup() {
     printf '   command : %s\n' "$command" >&2
     printf '   log     : %s\n' "${YURUNA_INSTALL_LOG:-<none>}" >&2
   fi
-  write_install_result "$rc" "ubuntu.kvm"
+  write_installation_result "$rc" "ubuntu.kvm"
   _yuruna_flush_log
 }
 trap yuruna_install_cleanup EXIT
@@ -617,7 +632,7 @@ yuruna_prime_sudo() {
 # run half-done: by now the runner is stopped and the checkout updated.
 yuruna_elevate_late() {
   yuruna_holds_sudo && return 0
-  sudo_notice "This step needs administrator rights (sudo): $*"
+  sudo_notice "$*"
   yuruna_prime_sudo
 }
 
@@ -675,13 +690,12 @@ collect_required_steps() {
 if (( YURUNA_UNATTENDED )); then
   yuruna_prime_sudo
 elif (( YURUNA_ALL_USERS )); then
-  sudo_notice "All users (--all-users): every machine-level step runs, on one sudo authorization asked for now"
+  sudo_notice "All users (--all-users): run every machine-level step"
   yuruna_prime_sudo || { rc=$?; (( rc == 2 )) && yuruna_refuse_cannot_elevate; die "sudo did not authorize this run; --all-users needs root for apt-get, usermod and the libvirt services."; }
 else
   collect_required_steps
   if (( ${#YURUNA_REQUIRED_STEPS[@]} )); then
-    sudo_notice "This run needs administrator rights (sudo), asked for once, now, for:"
-    for _yuruna_step_text in "${YURUNA_REQUIRED_STEPS[@]}"; do sudo_notice "  - $_yuruna_step_text"; done
+    sudo_notice "${YURUNA_REQUIRED_STEPS[@]}"
     yuruna_prime_sudo || { rc=$?; (( rc == 2 )) && yuruna_refuse_cannot_elevate; die "sudo did not authorize this run; the steps listed above need root."; }
   else
     log "No administrator rights are needed for this run's own steps; upgrades of installed packages are listed at the end (--all-users performs them)"
@@ -1454,7 +1468,7 @@ fi
 # --- REGION: virt-manager
 # The operator's libvirt GUI, in its own apt call WITH Recommends: its console widgets
 # live in typelibs it only Recommends, so without them it lists domains but cannot open
-# any. Non-fatal: the harness drives consoles through virt-viewer.
+# any. Nonfatal: the harness drives consoles through virt-viewer.
 # See https://yuruna.link/4213a0b3-01b6
 if yuruna_holds_sudo; then
   log "Installing virt-manager (with recommends, so its console works)"
@@ -2009,14 +2023,8 @@ if yuruna_holds_sudo; then
   ensure_default_network
 fi
 
-# --- REGION: Preserve test/status runtime state
+# --- REGION: Preserve checkout state
 # See https://yuruna.link/429fb30b-0012
-# The test/status subfolders hold this host's runtime state: cycle history, logs,
-# perf, extension state, captures and SSH keys. config/current and vault/current
-# hold its settings and credentials, and config/previous and vault/previous
-# their earlier versions. git ignores all of these folders, so an update in
-# place leaves them where they are; only a re-clone starts without them, and
-# carry_test_status moves them in from the checkout moved aside.
 TEST_STATUS_SUBDIRS=(runtime perf log extension captures ssh)
 CONFIG_STORE_SUBDIRS=(config/current config/previous vault/current vault/previous)
 
@@ -2078,18 +2086,11 @@ unique_backup_path() {
   printf '%s\n' "$candidate"
 }
 
-# Moves the test/status runtime state and the configuration stores from the
-# checkout at $1 into the fresh clone at $YURUNA_DIR. The checkout at $1 sits
-# beside $YURUNA_DIR, so each move is a rename on the same file system: it needs
-# no free space and takes no time, however large the cycle history is, where a
-# copy needs room for all of it a second time. git ignores test/status/*/ and
-# the current and previous folders under config/ and vault/, so the clone has
-# none of these folders; one that is there anyway is left alone, because `mv`
-# onto a directory would move the folder inside it. A folder that does not move
-# stays at $1.
+# --- REGION: carry_test_status
+# See https://yuruna.link/429fb30b-0012
 carry_test_status() {
   local from="$1" dst="$YURUNA_DIR" sub destination
-  local -a state_paths=()
+  local -a state_paths=(host-data)
   if [[ -d "$from/test/status" ]]; then
     log "Moving test/status runtime state from $1"
     for sub in "${TEST_STATUS_SUBDIRS[@]}"; do state_paths+=("test/status/$sub"); done

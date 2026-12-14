@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b4865f-6a1d-415a-a630-1e2183bca862
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Pester coverage for Get-YurunaHostId (Test.YurunaDir.psm1): the stable
+    Pester coverage for Get-YurunaHostID (Test.YurunaDir.psm1): the stable
     per-host pool identity persisted in runtime/host.uuid (Phase 0 of the
     multi-host pool harness, docs/opportunities.md).
 .DESCRIPTION
@@ -59,12 +59,12 @@ function Remove-RuntimeFixture {
 
 }
 
-Describe 'Get-YurunaHostId' {
+Describe 'Get-YurunaHostID' {
 
     It 'generates a 42-prefixed 32-char id and persists it to host.uuid' {
         $fx = New-RuntimeFixture
         try {
-            $id = Get-YurunaHostId
+            $id = Get-YurunaHostID
             Assert-True ($id -match '^42[0-9a-fA-F]{30}$') "id shape: $id"
             $onDisk = ([System.IO.File]::ReadAllText((Join-Path $fx.Tmp 'host.uuid'))).Trim()
             Assert-Equal -Expected $id -Actual $onDisk -Because 'persisted value matches the returned id'
@@ -74,8 +74,8 @@ Describe 'Get-YurunaHostId' {
     It 'is stable: a second call returns the same persisted id' {
         $fx = New-RuntimeFixture
         try {
-            $a = Get-YurunaHostId
-            $b = Get-YurunaHostId
+            $a = Get-YurunaHostID
+            $b = Get-YurunaHostID
             Assert-Equal -Expected $a -Actual $b -Because 'host id is stable across calls'
         } finally { Remove-RuntimeFixture -Fixture $fx }
     }
@@ -85,10 +85,10 @@ Describe 'Get-YurunaHostId' {
         try {
             $file = Join-Path $fx.Tmp 'host.uuid'
             [System.IO.File]::WriteAllBytes($file, [byte[]]@())
-            Get-YurunaHostId | Should -BeNullOrEmpty -Because 'a claim that has just been created may still be about to write its id'
+            Get-YurunaHostID | Should -BeNullOrEmpty -Because 'a claim that has just been created may still be about to write its id'
             (Get-Item -LiteralPath $file).Length | Should -Be 0
             (Get-Item -LiteralPath $file).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(-10)
-            $id = Get-YurunaHostId
+            $id = Get-YurunaHostID
             $id | Should -Match '^42[0-9a-fA-F]{30}$'
             ([System.IO.File]::ReadAllText($file)).Trim() | Should -BeExactly $id
         } finally { Remove-RuntimeFixture -Fixture $fx }
@@ -99,18 +99,18 @@ Describe 'Get-YurunaHostId' {
         try {
             $seed = '42' + ('a' * 30)
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'host.uuid'), $seed, [System.Text.UTF8Encoding]::new($false))
-            Assert-Equal -Expected $seed -Actual (Get-YurunaHostId) -Because 'reads the existing file, does not regenerate'
+            Assert-Equal -Expected $seed -Actual (Get-YurunaHostID) -Because 'reads the existing file, does not regenerate'
         } finally { Remove-RuntimeFixture -Fixture $fx }
     }
 }
 
-Describe 'Format-YurunaHostId (the spelling a full id is shown in)' {
+Describe 'Format-YurunaHostID (the spelling a full id is shown in)' {
 
     It 'renders a minted id 8-4-4-4-12' {
         $fx = New-RuntimeFixture
         try {
-            $id = Get-YurunaHostId
-            $shown = Format-YurunaHostId -HostId $id
+            $id = Get-YurunaHostID
+            $shown = Format-YurunaHostID -HostID $id
             Assert-True ($shown -match '^42[0-9a-f]{6}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') "shown: $shown"
             Assert-Equal -Expected $id -Actual ($shown -replace '-', '') -Because 'the dashes are the only difference from the stored key'
         } finally { Remove-RuntimeFixture -Fixture $fx }
@@ -121,7 +121,7 @@ Describe 'Format-YurunaHostId (the spelling a full id is shown in)' {
         # this function's to reinterpret; both must survive a render untouched, or
         # a caller that renders every id it shows would corrupt them.
         foreach ($v in @('42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071', 'stash-vm-01', '4253419c', '')) {
-            Assert-Equal -Expected $v -Actual (Format-YurunaHostId -HostId $v) -Because "passes through [$v]"
+            Assert-Equal -Expected $v -Actual (Format-YurunaHostID -HostID $v) -Because "passes through [$v]"
         }
     }
 
@@ -130,11 +130,11 @@ Describe 'Format-YurunaHostId (the spelling a full id is shown in)' {
         # what Format shows must be what ConvertTo accepts, or a pasted id is refused.
         Import-Module (Join-Path $here 'Test.PoolAdmin.psm1') -Force -DisableNameChecking -ErrorAction SilentlyContinue
         $id = '42abcdef0123456789abcdef01234567'
-        Assert-Equal -Expected $id -Actual (ConvertTo-YurunaHostId -Value (Format-YurunaHostId -HostId $id)) -Because 'shown form is accepted back'
+        Assert-Equal -Expected $id -Actual (ConvertTo-YurunaHostID -Value (Format-YurunaHostID -HostID $id)) -Because 'shown form is accepted back'
     }
 }
 
-Describe 'Get-YurunaHostId keys a host on its hardware, not on chance' {
+Describe 'Get-YurunaHostID keys a host on its hardware, not on chance' {
 
     It 'derives the id its hardware implies rather than a random one' {
         # A host mints its id into the runtime dir, so anything that takes that
@@ -153,7 +153,7 @@ Describe 'Get-YurunaHostId keys a host on its hardware, not on chance' {
         }
         $fx = New-RuntimeFixture
         try {
-            Assert-Equal $seed (Get-YurunaHostId) 'a fresh runtime dir did not adopt the hardware-derived id'
+            Assert-Equal $seed (Get-YurunaHostID) 'a fresh runtime dir did not adopt the hardware-derived id'
         } finally { Remove-RuntimeFixture -Fixture $fx }
     }
 
@@ -163,10 +163,10 @@ Describe 'Get-YurunaHostId keys a host on its hardware, not on chance' {
         # yield two identities.
         $first = $null
         $fx = New-RuntimeFixture
-        try { $first = Get-YurunaHostId } finally { Remove-RuntimeFixture -Fixture $fx }
+        try { $first = Get-YurunaHostID } finally { Remove-RuntimeFixture -Fixture $fx }
         $second = $null
         $fx = New-RuntimeFixture
-        try { $second = Get-YurunaHostId } finally { Remove-RuntimeFixture -Fixture $fx }
+        try { $second = Get-YurunaHostID } finally { Remove-RuntimeFixture -Fixture $fx }
         if (-not $first) { Set-ItResult -Skipped -Because 'the runtime dir was unwritable, so no id could be persisted' }
         # Where no hardware key is readable the id IS random, and saying so is
         # more honest than asserting a stability this host cannot offer.
@@ -184,7 +184,7 @@ Describe 'Get-YurunaHostId keys a host on its hardware, not on chance' {
         try {
             $existing = '42deadbeefdeadbeefdeadbeefdeadb'
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'host.uuid'), $existing)
-            Assert-Equal $existing (Get-YurunaHostId) 'a persisted id was not adopted'
+            Assert-Equal $existing (Get-YurunaHostID) 'a persisted id was not adopted'
         } finally { Remove-RuntimeFixture -Fixture $fx }
     }
 
@@ -198,7 +198,7 @@ Describe 'Get-YurunaHostId keys a host on its hardware, not on chance' {
         try {
             foreach ($i in 1..2) {
                 $fx = New-RuntimeFixture
-                try { $ids += [string](Get-YurunaHostId) } finally { Remove-RuntimeFixture -Fixture $fx }
+                try { $ids += [string](Get-YurunaHostID) } finally { Remove-RuntimeFixture -Fixture $fx }
             }
         } finally { Restore-YurunaTestEnvironment -Saved $prevSeed }
         foreach ($id in $ids) { Assert-True ($id -match '^42[0-9a-fA-F]{30}$') "id shape under the override: $id" }
@@ -215,7 +215,7 @@ Describe 'Get-YurunaHostId keys a host on its hardware, not on chance' {
         } catch { Set-ItResult -Skipped -Because "Test.Perf did not load: $($_.Exception.Message)" }
         $fromDir = $null
         $fx = New-RuntimeFixture
-        try { $fromDir = Get-YurunaHostId } finally { Remove-RuntimeFixture -Fixture $fx }
+        try { $fromDir = Get-YurunaHostID } finally { Remove-RuntimeFixture -Fixture $fx }
         $fromPerf = $null
         $fx = New-RuntimeFixture
         try { $fromPerf = Get-PerfHostUuid } finally { Remove-RuntimeFixture -Fixture $fx }

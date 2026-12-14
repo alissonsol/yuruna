@@ -87,8 +87,8 @@ const DataptBRrunner = `{
     },
     " registros do runner que não pôde provar que estavam obsoletos."
   ],
-  "runner.bump_ca_create_action": "Criar a CA de ssl-bump do proxy de cache que este hospedeiro mantém entre reconstruções do proxy",
-  "runner.bump_ca_unavailable": "Nenhuma CA de ssl-bump do proxy de cache pôde ser lida ou criada no estado privado deste hospedeiro; o proxy não é construído sem ela.",
+  "runner.bump_ca_create_action": "Criar a CA do proxy mantida neste hospedeiro entre reconstruções do proxy",
+  "runner.bump_ca_unavailable": "Este hospedeiro não conseguiu ler nem criar a CA do proxy no armazenamento privado. A criação do proxy de cache requer essa CA.",
   "runner.bump_ca_unreadable": [
     "A CA do proxy de cache guardada em ",
     {
@@ -166,6 +166,24 @@ const DataptBRrunner = `{
       "trust": "internal"
     },
     " mostra o resultado quando o zot estiver instalado, e\n    test/Test-CachingProxyService.ps1 o verifica neste hospedeiro."
+  ],
+  "runner.caching_proxy_config_disabled": "O serviço de configuração está desativado em test.config.yml. A VM de cache não tem uma senha do NAS armazenada e não pode obter a credencial de ypool-nas para a replicação do grupo.",
+  "runner.caching_proxy_config_unavailable": "A VM de cache precisa do serviço de configuração para obter a credencial de ypool-nas para a replicação do grupo. Verifique os avisos acima e o arquivo config-server.err no diretório de execução. Corrija o serviço e execute Start-CachingProxyServiceVM.ps1 novamente. Para criar a VM sem o serviço, defina configurationService.enabled=false.",
+  "runner.caching_proxy_syzygy_port": "encerrar um processo de root que ainda esteja escutando na porta do serviço Syzygy",
+  "runner.caching_proxy_vm_build_started": [
+    "Criando a VM de cache '",
+    {
+      "arg": "vmName",
+      "type": "identifier",
+      "trust": "external"
+    },
+    "' em ",
+    {
+      "arg": "hostType",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ". O painel será verificado após a criação da VM e a inicialização do convidado."
   ],
   "runner.capability_gate_host_command_missing": "  As sequências executam comandos que não existem neste hospedeiro:",
   "runner.capability_gate_host_command_remedy": "  Instale neste hospedeiro os comandos ausentes ou retire dos YAMLs de sequência do ciclo as etapas que os executam.",
@@ -335,7 +353,7 @@ const DataptBRrunner = `{
       "type": "integer",
       "trust": "internal"
     },
-    " porque a validação da configuração falhou. Nenhum novo ciclo de testes foi iniciado. Corrija a configuração antes de tentar novamente."
+    " porque a validação da configuração falhou. Nenhum novo ciclos foi iniciado. Corrija a configuração antes de tentar novamente."
   ],
   "runner.config_invalid_secret_warning": [
     {
@@ -542,7 +560,7 @@ const DataptBRrunner = `{
       "type": "integer",
       "trust": "internal"
     },
-    " atingiu testCycle.maxCycleSeconds (",
+    " atingiu cycle.maxCycleSeconds (",
     {
       "arg": "ceilingSeconds",
       "type": "integer",
@@ -563,7 +581,7 @@ const DataptBRrunner = `{
       "type": "integer",
       "trust": "internal"
     },
-    " execução(ões); seu teto sobe de testCycle.maxCycleSeconds (",
+    " execução(ões); seu teto sobe de cycle.maxCycleSeconds (",
     {
       "arg": "configuredSeconds",
       "type": "integer",
@@ -1056,11 +1074,11 @@ const DataptBRrunner = `{
       "trust": "external"
     }
   ],
-  "runner.git_mirror_token_invalid": "O token do GitHub contém caracteres não suportados. Nada foi armazenado. Execute novamente e cole somente o token ou pressione Enter para manter a autenticação atual.",
-  "runner.git_mirror_token_notice": "O token do GitHub é opcional. Pressione Enter para manter a autenticação atual. Fornecer um token reconstrói o proxy de cache para aplicá-lo, mesmo que este hospedeiro já armazene o mesmo token. A reconstrução leva cerca de 15 minutos e descarta o cache aquecido. A entrada fica oculta.",
-  "runner.git_mirror_token_prepare": "Solicitar um token opcional do GitHub e armazenar um valor fornecido explicitamente",
-  "runner.git_mirror_token_prompt": "Token opcional do GitHub (Enter mantém a autenticação atual)",
-  "runner.git_mirror_token_provider_failed": "Não foi possível configurar o token opcional do GitHub. Verifique o provedor de autenticação e as permissões do cofre e execute novamente. O proxy não deve ser reconstruído até que a configuração do token seja concluída com sucesso.",
+  "runner.git_mirror_token_invalid": "O PAT do espelho Git contém caracteres não suportados. Nada foi armazenado. Execute novamente e cole somente o token ou pressione Enter para manter a autenticação atual.",
+  "runner.git_mirror_token_notice": "O PAT do espelho Git é opcional. Pressione Enter para manter a autenticação atual. Fornecer um token reconstrói o proxy de cache para aplicá-lo, mesmo que este hospedeiro já armazene o mesmo token. A reconstrução leva cerca de 15 minutos e descarta o cache aquecido. A entrada fica oculta.",
+  "runner.git_mirror_token_prepare": "Solicitar um PAT opcional do espelho Git e armazenar um valor fornecido explicitamente",
+  "runner.git_mirror_token_prompt": "PAT opcional do espelho Git (Enter mantém a autenticação atual)",
+  "runner.git_mirror_token_provider_failed": "Não foi possível configurar o PAT opcional do espelho Git. Verifique o provedor de autenticação e as permissões do cofre e execute novamente. O proxy não deve ser reconstruído até que a configuração do token seja concluída com sucesso.",
   "runner.git_mirror_token_replace_stored": [
     "github-mirror-token (",
     {
@@ -1697,7 +1715,7 @@ const DataptBRrunner = `{
     "."
   ],
   "runner.host_repair_auto_knob_invalid": [
-    "testCycle.autoRepairAfterStalls é '",
+    "cycle.automaticHostRepairStallThreshold é '",
     {
       "arg": "value",
       "type": "text",
@@ -1742,13 +1760,13 @@ const DataptBRrunner = `{
     "] o reparo automático corrigiu o hospedeiro; o próximo ciclo começa sem a pausa de falha."
   ],
   "runner.host_repair_auto_pool_key_retired": [
-    "A configuração do grupo define a chave aposentada config.testCycle.autoRefreshAfterStalls (",
+    "A configuração do grupo define a chave aposentada config.cycle.autoRefreshAfterStalls (",
     {
       "arg": "value",
       "type": "detail",
       "trust": "external"
     },
-    "); ela não é mais lida. Defina config.testCycle.autoRepairAfterStalls no repositório do grupo em vez dela."
+    "); ela não é mais lida. Defina config.cycle.automaticHostRepairStallThreshold no repositório do grupo em vez dela."
   ],
   "runner.host_repair_auto_queued_revoked": [
     "[ciclo externo ",
@@ -1808,7 +1826,7 @@ const DataptBRrunner = `{
       "type": "token",
       "trust": "internal"
     },
-    " não é retomado enquanto autoRepairAfterStalls for 0. Uma solicitação não reivindicada expira sozinha; conclua uma já iniciada com test/lab/Invoke-HostRepair.ps1 -Resume."
+    " não é retomado enquanto automaticHostRepairStallThreshold for 0. Uma solicitação não reivindicada expira sozinha; conclua uma já iniciada com test/lab/Invoke-HostRepair.ps1 -Resume."
   ],
   "runner.host_repair_auto_resuming": [
     "[ciclo externo ",
@@ -1864,7 +1882,7 @@ const DataptBRrunner = `{
     },
     "); o hipervisor pode ser reiniciado, e os serviços afetados são restaurados depois."
   ],
-  "runner.host_repair_auto_threshold_raised": "'testCycle.autoRepairAfterStalls' é 1; o executor precisa do timeout em pelo menos dois ciclos e o trata como 2.",
+  "runner.host_repair_auto_threshold_raised": "'cycle.automaticHostRepairStallThreshold' é 1; o executor precisa do timeout em pelo menos dois ciclos e o trata como 2.",
   "runner.host_repair_auto_unavailable": [
     "[ciclo externo ",
     {
@@ -1881,7 +1899,7 @@ const DataptBRrunner = `{
     "); o executor registra a evidência e não age sobre ela. Execute test/lab/Invoke-HostRepair.ps1 localmente se o hipervisor precisar de reparo."
   ],
   "runner.host_repair_auto_unavailable_on_host": [
-    "'testCycle.autoRepairAfterStalls' é ",
+    "'cycle.automaticHostRepairStallThreshold' é ",
     {
       "arg": "value",
       "type": "integer",
@@ -1896,7 +1914,7 @@ const DataptBRrunner = `{
     "); o executor registra a evidência e não age sobre ela."
   ],
   "runner.host_repair_auto_value_not_integer": [
-    "'testCycle.autoRepairAfterStalls' é '",
+    "'cycle.automaticHostRepairStallThreshold' é '",
     {
       "arg": "value",
       "type": "text",
@@ -3235,7 +3253,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "' não tem uma chave de sistema operacional em 'resource:'; não é uma sequência executável de convidado."
+    "' não tem uma chave de sistema operacional em 'guestPrerequisites:'; não é uma sequência executável de convidado."
   ],
   "runner.kvm_pointer_button_held": [
     "Ponteiro KVM em '",
@@ -3441,7 +3459,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.max_cycle_seconds_invalid": [
-    "testCycle.maxCycleSeconds é '",
+    "cycle.maxCycleSeconds é '",
     {
       "arg": "v",
       "type": "detail",
@@ -3881,7 +3899,7 @@ const DataptBRrunner = `{
   "runner.operator_00b29d459cc0c2c0": "(sem texto reconhecido)",
   "runner.operator_00c73542efa24411": "iniciar o serviço do hospedeiro e confirmar runtime/hostaddress.changes.ndjson aparece; veja docs/network.md, 'Host address stability'.",
   "runner.operator_00d3aca89d9237fa": [
-    "Serviço de cache-proxy: ",
+    "Proxy de cache: ",
     {
       "arg": "newVmProxy",
       "type": "detail",
@@ -3931,7 +3949,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_017062b3512faede": [
-    "Serviço de cache-proxy ainda não acessível em ",
+    "Proxy de cache ainda não acessível em ",
     {
       "arg": "guestKey",
       "type": "detail",
@@ -4177,7 +4195,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_05564109830bf14c": [
-    "Serviço de cache-proxy: detectado, mapa do porto diferido -- escrito em ",
+    "Proxy de cache: detectado, mapa do porto diferido -- escrito em ",
     {
       "arg": "cachingProxyServiceFile",
       "type": "detail",
@@ -4567,7 +4585,7 @@ const DataptBRrunner = `{
     ")."
   ],
   "runner.operator_0c010045ce278885": "UTM.app instalado.",
-  "runner.operator_0c04aa1d42c0413b": "'testCycle.stopOnFailure' não set -- o padrão é false (continua ao falhar).",
+  "runner.operator_0c04aa1d42c0413b": "'cycle.stopOnFailure' não set -- o padrão é false (continua ao falhar).",
   "runner.operator_0c0632bc212704dc": "Já está preso.",
   "runner.operator_0c2563432acd6897": [
     "Armazenamento de laboratório local criado, mas o compartilhamento ",
@@ -4851,7 +4869,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " s (testCycle.stepTimeoutSeconds; ",
+    " s (cycle.stepTimeoutSeconds; ",
     {
       "arg": "stepTimeoutSecondsDefault2",
       "type": "detail",
@@ -5260,7 +5278,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    ".\nSem eles a conversão deixaria as senhas que esta máquina cunhava para as ações que servia ITSELF -- que o laboratório\no armazenamento nunca viu -- e o mount falharia mais tarde com um erro de credencial.\nInscrição em primeiro lugar: teste pwsh/lab/Set-LabToken.ps1 -LabToken <code from the Yuruna hosts dashboard>\nou passe a chave bruta: -InternalAuthKey '<value>'"
+    ".\nSem eles a conversão deixaria as senhas que esta máquina cunhava para as ações que servia ITSELF -- que o laboratório\no armazenamento nunca viu -- e o mount falharia mais tarde com um erro de credencial.\nInscrição em primeiro lugar: teste pwsh/lab/Set-LabToken.ps1 -LabToken <code from the Yuruna hosts dashboard>\nou passe a chave bruta: -InternalAuthenticationKey '<value>'"
   ],
   "runner.operator_12e2dd1dd8779580": [
     "-SetHostProxy lançado: ",
@@ -5356,7 +5374,7 @@ const DataptBRrunner = `{
     "h, sem intervalo fixo -- compatível com reinicializações ou eventos de link. O caminho de descoberta absorve isso."
   ],
   "runner.operator_13c098483d4f4c49": "powershell-yaml não está instalado: users.yml será verificado por varredura de texto",
-  "runner.operator_13eefd852d733d69": "O hipervisor corre como você e não pode alcançá-los, então eles são peso morto.",
+  "runner.operator_13eefd852d733d69": "    A execução normal usa o diretório pessoal do operador.",
   "runner.operator_13f62b2ffa686ec3": [
     "[break/continuar] Restore-VMDiskSnapshot lançado: ",
     {
@@ -6013,7 +6031,7 @@ const DataptBRrunner = `{
     },
     "."
   ],
-  "runner.operator_1d66dd0d87cb6777": "Serviço de cache-proxy: detectado (mapa do porto falhou)",
+  "runner.operator_1d66dd0d87cb6777": "Proxy de cache: detectado (mapa do porto falhou)",
   "runner.operator_1da81121991fa2bf": "Um novo host.uuid será cunhado no primeiro ciclo.",
   "runner.operator_1dafa4accdcc7f53": [
     "Moveu a( s) janela( s) ",
@@ -6231,7 +6249,6 @@ const DataptBRrunner = `{
     "); não publicado por um armazenamento local"
   ],
   "runner.operator_21045e9951574fe7": "Um novo host.uuid será criado no primeiro ciclo.",
-  "runner.operator_212e789fdf43dbc6": "sugestão abaixo está nele. Uma parte do pool cresce sem limite",
   "runner.operator_213409dfa7d92529": "Lançar uma janela PowerShell elevada (UAC solicitará o consentimento).",
   "runner.operator_21416a6b53e4ffb2": "As configurações de bloqueio de tela / exibição de sono irão em branco o display VM.",
   "runner.operator_214ed60f2015cca4": [
@@ -7180,7 +7197,7 @@ const DataptBRrunner = `{
     },
     "' mas não foi possível verificar a senha com 'dscl . -authonly'."
   ],
-  "runner.operator_2c4a16c1859a7c76": "networkStorage.moveLogsToPoolStorage é verdadeiro, mas poolStorageNetworkPath/poolStorageNetworkUser/poolStorageLocalPath não está todo definido; arquivamento desabilitado.",
+  "runner.operator_2c4a16c1859a7c76": "networkStorage.moveLogsToPoolStorage é verdadeiro, mas poolStorageNetworkPath/poolStorageSmbAccount/poolStorageMountPoint não está todo definido; arquivamento desabilitado.",
   "runner.operator_2c61a83be908ec75": [
     "Aplicação dos clones: as telas ainda estão EXTENDIDOS, não são duplicados (",
     {
@@ -7447,7 +7464,7 @@ const DataptBRrunner = `{
   "runner.operator_2ec80e33b40cafb3": [
     "Execução aninhada: anexando ao ciclo ",
     {
-      "arg": "cycleStartUtc",
+      "arg": "cycleStartTimeUtc",
       "type": "detail",
       "trust": "external"
     },
@@ -7568,7 +7585,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_316bf9d86a026e18": "Token do laboratório aceito; armazenando a chave de autenticação interna no cofre desta máquina.",
   "runner.operator_3172f88b4ea9f8eb": [
-    "Não foi possível obter o certificado CA do serviço de cache-proxy após a tentativa(s) ",
+    "Não foi possível obter o certificado CA do proxy de cache após a tentativa(s) ",
     {
       "arg": "attempts",
       "type": "detail",
@@ -7663,7 +7680,7 @@ const DataptBRrunner = `{
   "runner.operator_3263486b5384197b": "O UTM.app sai com sua última janela (com.utmapp.UTM KeepRunningAfterLastWindowClosed não está definido como 1); fechar uma janela VM suspenderia cada VM em execução.",
   "runner.operator_3282d26b2446f352": "sshpass não no PATH",
   "runner.operator_32de3de6b68e1ac1": [
-    "Serviço de cache-proxy: manter mapas de portas existentes (YURUNA CACHING PROXY SERVICE IP '",
+    "Proxy de cache: manter mapas de portas existentes (YURUNA CACHING PROXY SERVICE IP '",
     {
       "arg": "envCacheIp",
       "type": "detail",
@@ -7814,7 +7831,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_351815477959e7b4": "Certifique-se de que o cicloGuestDataFolder existe",
   "runner.operator_353411c243b6e1c7": [
-    "testCycle.stepTimeoutSeconds é '",
+    "cycle.stepTimeoutSeconds é '",
     {
       "arg": "v",
       "type": "detail",
@@ -8187,7 +8204,7 @@ const DataptBRrunner = `{
     " base64 chars, comprimida por gzip),"
   ],
   "runner.operator_39426f6aa7b04537": [
-    "Serviço de cache-proxy: ",
+    "Proxy de cache: ",
     {
       "arg": "linkedDetected",
       "type": "detail",
@@ -8591,7 +8608,7 @@ const DataptBRrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_3ee74fe8c9b60225": "pool.enabled é true, mas pool.configurationGitUrl está vazio; a sincronização da configuração do grupo foi desativada.",
+  "runner.operator_3ee74fe8c9b60225": "pool.enabled é true, mas pool.configurationRepositoryUrl está vazio; a sincronização da configuração do grupo foi desativada.",
   "runner.operator_3ef003e468ca0535": [
     "[3/3] já existe um cofre de laboratório em ",
     {
@@ -8684,7 +8701,7 @@ const DataptBRrunner = `{
     },
     ") ..."
   ],
-  "runner.operator_3f91d27857293eb6": "  3. Inicie o serviço pool-control; ele disponibiliza o repositório de configuração, e essa URL passa a ser pool.configurationGitUrl.",
+  "runner.operator_3f91d27857293eb6": "  3. Inicie o serviço pool-control; ele disponibiliza o repositório de configuração, e essa URL passa a ser pool.configurationRepositoryUrl.",
   "runner.operator_3f965b8f770b8f1a": "já carrega ainda se aplica -- esta execução não mudou nada.",
   "runner.operator_3fa87fe4f05bcb17": [
     "[ciclo externo ",
@@ -8787,13 +8804,13 @@ const DataptBRrunner = `{
   "runner.operator_40eeaa317b25e65f": "Arquivo de estado Atomic JSON",
   "runner.operator_411c032a04bd8374": "armazenamento completo",
   "runner.operator_413f257dbbf2120b": [
-    "Não foi possível preencher pool.configurationGitUrl (",
+    "Não foi possível preencher pool.configurationRepositoryUrl (",
     {
       "arg": "message",
       "type": "detail",
       "trust": "external"
     },
-    "); o token foi armazenado. Defina pool.enabled/pool.configurationGitUrl manualmente para ingressar no grupo."
+    "); o token foi armazenado. Defina pool.enabled/pool.configurationRepositoryUrl manualmente para ingressar no grupo."
   ],
   "runner.operator_4154b8f8b4c44fe5": [
     "[2/3] repositório pool-configuration existente adotado: ",
@@ -8810,7 +8827,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_416973ff9c4b82f2": [
-    "pool.configurationGitUrl já está definido (",
+    "pool.configurationRepositoryUrl já está definido (",
     {
       "arg": "existingUrl",
       "type": "detail",
@@ -9464,7 +9481,7 @@ const DataptBRrunner = `{
     "s)."
   ],
   "runner.operator_4a1078b8b01b3640": [
-    "Nenhum serviço de cache-proxy respondeu em :",
+    "Nenhum proxy de cache respondeu em :",
     {
       "arg": "aggregatorPort",
       "type": "detail",
@@ -9842,7 +9859,7 @@ const DataptBRrunner = `{
     " para vincular."
   ],
   "runner.operator_4e4329f6b3a6f23d": [
-    "Serviço de cache-proxy: não detectado -- gravado em ",
+    "Proxy de cache: não detectado -- gravado em ",
     {
       "arg": "cachingProxyServiceFile",
       "type": "detail",
@@ -10030,7 +10047,7 @@ const DataptBRrunner = `{
   "runner.operator_5080fa98b3c9b51c": [
     "Não foi possível abrir o repositório de configuração (",
     {
-      "arg": "configurationGitUrl",
+      "arg": "configurationRepositoryUrl",
       "type": "detail",
       "trust": "external"
     },
@@ -10390,7 +10407,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_55110b53e7e30cf1": "não construído sobre esta máquina",
   "runner.operator_55420bdecd564874": "Desativar (sysadminctl -screenLock off)",
-  "runner.operator_554a120b73560a96": "[Invoke-TestProject] Passo 3: executando um ciclo do executor por meio de Invoke-TestCycleRunner.",
+  "runner.operator_554a120b73560a96": "[Invoke-TestProject] Passo 3: executando um ciclo do executor por meio de Invoke-CycleWorker.",
   "runner.operator_55583f4e86287622": [
     "Texto '",
     {
@@ -10875,7 +10892,7 @@ const DataptBRrunner = `{
   "runner.operator_5a576784a1b51113": "O caminho do disco rígido virtual Hyper-V não pôde ser lido, então nada pode ser dito sobre o que filtra.",
   "runner.operator_5a5cc38a18508944": "e o repositório pool-configuration sob a raiz de armazenamento permanecem exatamente como estão;",
   "runner.operator_5acc85b3d32caa00": [
-    "[break] resumido automaticamente após o relógio de parede ",
+    "[breakpoint] resumido automaticamente após o relógio de parede ",
     {
       "arg": "breakMaxSeconds",
       "type": "detail",
@@ -11051,7 +11068,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_5c7b9da45b618812": "Captura uma imagem do lado da máquina e persiste.",
-  "runner.operator_5c7f305d982ab7e1": "□ Você será solicitado para sua senha ONCE, abaixo.",
+  "runner.operator_5c7f305d982ab7e1": "Sua senha será solicitada UMA ÚNICA VEZ, abaixo.",
   "runner.operator_5ca81891b9af15c2": [
     "Registrado a isenção de loopback, mas não foi possível reiniciar o serviço do servidor (",
     {
@@ -11313,7 +11330,7 @@ const DataptBRrunner = `{
   "runner.operator_5e931217fd513630": [
     "O repositório pool-configuration (",
     {
-      "arg": "configurationGitUrl",
+      "arg": "configurationRepositoryUrl",
       "type": "detail",
       "trust": "external"
     },
@@ -11691,7 +11708,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_62bdb0bb034f5e01": "o serviço publica colecionadores este host não pede",
   "runner.operator_62f77591834076f9": [
-    "O processo de ciclo de teste terminou ",
+    "O processo de ciclo terminou ",
     {
       "arg": "exitCode",
       "type": "detail",
@@ -11973,7 +11990,7 @@ const DataptBRrunner = `{
     },
     " Veja o link e o caminho da renovação, não na identidade DHCP."
   ],
-  "runner.operator_677303e3823afe8d": "'testCycle.autoRepairAfterStalls' não está definido -- padrão para 0 (reparo automático do hospedeiro desabilitado).",
+  "runner.operator_677303e3823afe8d": "'cycle.automaticHostRepairStallThreshold' não está definido -- padrão para 0 (reparo automático do hospedeiro desabilitado).",
   "runner.operator_67a649b2f9792d49": [
     "Falha ao instalar o ",
     {
@@ -12248,7 +12265,7 @@ const DataptBRrunner = `{
   "runner.operator_6a59b18694397dbf": [
     "Sincronização do grupo: não foi possível acessar o repositório de configuração (",
     {
-      "arg": "configurationGitUrl",
+      "arg": "configurationRepositoryUrl",
       "type": "detail",
       "trust": "external"
     },
@@ -12476,7 +12493,7 @@ const DataptBRrunner = `{
     "' não resolve mais para um caminho; suas variáveis são retiradas da cascata."
   ],
   "runner.operator_6d7d25b104033455": [
-    "Serviço de cache-proxy: ",
+    "Proxy de cache: ",
     {
       "arg": "cachingProxyUrl",
       "type": "detail",
@@ -12946,13 +12963,13 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_74909a37781500c7": [
-    "NOTA: esta máquina tem apenas a unidade do sistema (",
+    "A raiz de armazenamento sugerida para o laboratório fica na unidade do sistema (",
     {
       "arg": "systemDrive",
       "type": "detail",
       "trust": "external"
     },
-    "), assim que o"
+    "). Os arquivos do pool podem ocupar toda a unidade. Use um NAS se a capacidade da unidade do sistema for limitada."
   ],
   "runner.operator_74ab27201629f72c": "Contador não encontrado neste inventário de máquinas.",
   "runner.operator_74af72f98d8ae98f": [
@@ -13088,7 +13105,7 @@ const DataptBRrunner = `{
   "runner.operator_76a1965f795c7fff": "ver docs/network.md, «Pinning the host address».",
   "runner.operator_76a64f58ea384d2f": "A troca funciona a partir desta máquina. Se o Set-LabToken ainda falhar aqui, a diferença é no que faz Depois da troca -- execute-a com -Verbose e compare.",
   "runner.operator_76d8c741d7d223ad": [
-    "Serviço de cache-proxy: YURUNA CACHING PROXY SERVICE IP (",
+    "Proxy de cache: YURUNA CACHING PROXY SERVICE IP (",
     {
       "arg": "vmIp",
       "type": "detail",
@@ -13488,7 +13505,7 @@ const DataptBRrunner = `{
     "; portanto, não há utmctl para vincular. Instale-o: brew install --cask utm (ou https://mac.getutm.app)."
   ],
   "runner.operator_7b24fa88b4b5c43b": [
-    "Serviço de cache-proxy: detectado, o mapa do porto falhou -- escrito em ",
+    "Proxy de cache: detectado, o mapa do porto falhou -- escrito em ",
     {
       "arg": "cachingProxyServiceFile",
       "type": "detail",
@@ -13575,7 +13592,7 @@ const DataptBRrunner = `{
     },
     "' ..."
   ],
-  "runner.operator_7baf67dc0d2b3c7e": "Nenhum endereço de serviço de cache-proxy é conhecido, então não há nenhum agregador de pool para perguntar -- este host resolve serviços de extensão localmente (ou apenas por pino).",
+  "runner.operator_7baf67dc0d2b3c7e": "Nenhum endereço de proxy de cache é conhecido, então não há nenhum agregador de pool para perguntar -- este host resolve serviços de extensão localmente (ou apenas por pino).",
   "runner.operator_7bb3da38a5d7e7db": [
     "networkStorage pool: não foi possível medir espaço livre em '",
     {
@@ -13600,7 +13617,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_7be731c96153c9cd": [
-    "[break] Retomado (via ",
+    "[breakpoint] Retomado (via ",
     {
       "arg": "resumedVia",
       "type": "detail",
@@ -13672,7 +13689,7 @@ const DataptBRrunner = `{
   "runner.operator_7d60c40c2ee69f28": [
     "Associação: não foi possível abrir o repositório de configuração (",
     {
-      "arg": "configurationGitUrl",
+      "arg": "configurationRepositoryUrl",
       "type": "detail",
       "trust": "external"
     },
@@ -13760,7 +13777,7 @@ const DataptBRrunner = `{
     },
     "] prestes a invocar o pwsh interno"
   ],
-  "runner.operator_7dd0aa845d3a93ea": "Nenhuma URL de repositório de configuração. Passe -ConfigurationGitUrl ou defina pool.configurationGitUrl em test.config.yml.",
+  "runner.operator_7dd0aa845d3a93ea": "Nenhuma URL de repositório de configuração. Passe -ConfigurationGitUrl ou defina pool.configurationRepositoryUrl em test.config.yml.",
   "runner.operator_7dd6240c15d45471": "requer compatibilidade com o bootstrap e portas de recuperação de pacotes assinadas/auto-suficientes da secção 9; ainda não construídas",
   "runner.operator_7def89dc77aaa4db": [
     "Não foi possível gravar a captura de pré-automatização para ",
@@ -14028,7 +14045,7 @@ const DataptBRrunner = `{
   "runner.operator_811a9975fa1a2df7": [
     "Abrir o clone da configuração do grupo em ",
     {
-      "arg": "configurationGitUrl",
+      "arg": "configurationRepositoryUrl",
       "type": "detail",
       "trust": "external"
     }
@@ -14468,7 +14485,7 @@ const DataptBRrunner = `{
     },
     "' está em execução."
   ],
-  "runner.operator_874c18fbb1148415": "nenhum endereço de serviço de cache-proxy conhecido; pulou",
+  "runner.operator_874c18fbb1148415": "nenhum endereço de proxy de cache conhecido; pulou",
   "runner.operator_8757c94f54a9c89f": "atraso de logout automático",
   "runner.operator_876516faaf16bac3": "ConvertFrom-Yaml indisponível",
   "runner.operator_87723d817eb7fefc": "ter todo o arquivo re-validado como YAML em futuras execuções.",
@@ -14512,7 +14529,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_87e7326472d5d6bd": [
-    "[break] ignorando o tempo de intervalo não numérico '",
+    "[breakpoint] ignorando o tempo de intervalo não numérico '",
     {
       "arg": "breakMaxRaw",
       "type": "detail",
@@ -14541,7 +14558,7 @@ const DataptBRrunner = `{
   "runner.operator_883feeb4c5f702cc": [
     "Início do ciclo: ",
     {
-      "arg": "cycleStartUtc",
+      "arg": "cycleStartTimeUtc",
       "type": "detail",
       "trust": "external"
     }
@@ -14698,7 +14715,7 @@ const DataptBRrunner = `{
     "' para definir o RemoteSigned no primeiro login"
   ],
   "runner.operator_8ad9793072ea0223": [
-    "[break] Pausado no passo ",
+    "[breakpoint] Pausado no passo ",
     {
       "arg": "stepNum",
       "type": "detail",
@@ -14782,7 +14799,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_8b6dfab5319382eb": "Em seguida, reinicie o terminal e repita o teste.",
   "runner.operator_8b6ee3aa9ee2accc": [
-    "Serviço de cache-proxy: detectado, mapa da porta OK, painel=",
+    "Proxy de cache: detectado, mapa da porta OK, painel=",
     {
       "arg": "dashboardUrl",
       "type": "detail",
@@ -15013,7 +15030,7 @@ const DataptBRrunner = `{
   "runner.operator_8e1fecaef8f3a24e": [
     "Início do ciclo: ",
     {
-      "arg": "cycleStartUtc",
+      "arg": "cycleStartTimeUtc",
       "type": "detail",
       "trust": "external"
     }
@@ -15042,7 +15059,7 @@ const DataptBRrunner = `{
     },
     "..."
   ],
-  "runner.operator_8e8fecb6ffc7d3d6": "test.config.yml não foi encontrado; pool.configurationGitUrl não foi preenchido. Execute novamente após Sync-HostConfiguration.ps1 para ingressar no grupo do laboratório.",
+  "runner.operator_8e8fecb6ffc7d3d6": "test.config.yml não foi encontrado; pool.configurationRepositoryUrl não foi preenchido. Execute novamente após Sync-HostConfiguration.ps1 para ingressar no grupo do laboratório.",
   "runner.operator_8e99318e4c9efaea": [
     {
       "arg": "label",
@@ -15569,7 +15586,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_93d8c93707d2b133": "OCR-locate um padrão em seguida, clique em seu retângulo na tela.",
   "runner.operator_93d9eec8ac1ddbb1": "o comando que recupera esse disco é impresso no final para você executar.",
-  "runner.operator_93ef9f12e66f06e9": "pool.enabled = false e pool.configurationGitUrl está vazio -- a sincronização da configuração do grupo está desativada (opcional). Preencha configurationGitUrl para validar o repositório antes de ativar.",
+  "runner.operator_93ef9f12e66f06e9": "pool.enabled = false e pool.configurationRepositoryUrl está vazio -- a sincronização da configuração do grupo está desativada (opcional). Preencha configurationRepositoryUrl para validar o repositório antes de ativar.",
   "runner.operator_94158729db31acff": "não foi possível enumerar ambas as árvores",
   "runner.operator_941d097378241f81": [
     "Não foi possível gravar ",
@@ -15809,7 +15826,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    ". O ciclo continua; os portões de cache-proxy e stash abaixo reportam o que é alcançável."
+    ". O ciclo continua; os portões de proxy de cache e stash abaixo reportam o que é alcançável."
   ],
   "runner.operator_96c44416adfc3cc0": "Instale-o mais tarde com: Install-Module powershell-yaml -Scope CurrentUser",
   "runner.operator_973f6ff9d38d0fc8": [
@@ -15867,7 +15884,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    ". Defina vmStart.cachingProxyIp ou $Env:YURUNA_CACHING_PROXY_SERVICE_IP, ou passe -CacheIp para fazer a verificação remota."
+    ". Defina vmStart.cachingProxyIPAddress ou $Env:YURUNA_CACHING_PROXY_SERVICE_IP, ou passe -CacheIp para fazer a verificação remota."
   ],
   "runner.operator_978de504882c7705": [
     "Armazenou a credencial SMB no cofre em '",
@@ -16359,7 +16376,6 @@ const DataptBRrunner = `{
   "runner.operator_9d268a451a73a838": "Passe o caminho da variante explicitamente para corresponder ao comportamento do corredor.",
   "runner.operator_9d3a2ae3fb5cec6d": "Clone do projeto: ignorado (-NoProjectClone); reutilizando o <RepoRoot>/project existente.",
   "runner.operator_9d62f276492b34f0": "Estado do recurso específico da máquina",
-  "runner.operator_9d6fc2cc7c948ae2": "(pruning hospedeiros aposentados é manual), e uma unidade completa do sistema leva",
   "runner.operator_9d70cd3adcc52aa8": "test.config.yml já carrega cada campo de schema atual em ordem canônica; nada a mudar.",
   "runner.operator_9d7be750017c3720": [
     "VM renomeado mid-chain: '",
@@ -16471,7 +16487,7 @@ const DataptBRrunner = `{
     ". A conta É um administrador de máquina local:"
   ],
   "runner.operator_9f9c9f6b7eefac8d": [
-    "Serviço de cache-proxy acessível novamente em ",
+    "Proxy de cache acessível novamente em ",
     {
       "arg": "guestKey",
       "type": "detail",
@@ -16913,7 +16929,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_a551655b57821d09": "Envio de notificação do Send-YurunaNotification concluído sem erro.",
   "runner.operator_a565ade81af18324": [
-    "'testCycle.recentDisplayCount' é ",
+    "'cycle.recentDisplayCount' é ",
     {
       "arg": "rdc",
       "type": "detail",
@@ -17078,7 +17094,7 @@ const DataptBRrunner = `{
   "runner.operator_a6e937a984ef59bc": "aberto antes da concessão manter a lista com a qual começou.",
   "runner.operator_a700f6f3be44e1c2": "O Sync-MacHostClock só é suportado no macOS.",
   "runner.operator_a7167078df8a485b": [
-    "Colocou esta máquina ao proxy do laboratório: vmStart.cachingProxyIp = ",
+    "Colocou esta máquina ao proxy do laboratório: vmStart.cachingProxyIPAddress = ",
     {
       "arg": "proxyAddress",
       "type": "detail",
@@ -17186,13 +17202,13 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "' não tem 'resource:' chave OS no ",
+    "' não tem 'guestPrerequisites:' chave OS no ",
     {
       "arg": "sequencePath",
       "type": "detail",
       "trust": "external"
     },
-    ". Adicione um bloco 'resource:' (por exemplo, 'resource: { amazon.linux.2023: [start.guest.amazon.linux.2023] }) ou passe -GuestKey explicitamente."
+    ". Adicione um bloco 'guestPrerequisites:' (por exemplo, 'guestPrerequisites: { amazon.linux.2023: [start.guest.amazon.linux.2023] }) ou passe -GuestKey explicitamente."
   ],
   "runner.operator_a8bdd8fe43f4954f": "test.config.yml (ou esvaziá-lo para usar o projeto na árvore).",
   "runner.operator_a8da3c2cf2b9b4d2": [
@@ -17414,7 +17430,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " (testCycle.preambleTimeoutSeconds; ",
+    " (cycle.preambleTimeoutSeconds; ",
     {
       "arg": "preambleTimeoutSecondsDefault",
       "type": "detail",
@@ -17623,8 +17639,8 @@ const DataptBRrunner = `{
     ". Obtenha sua chave de API no https://resend.com/api-keys"
   ],
   "runner.operator_af02ae2f4290672d": "Os itens dos hosts não foram escritos, então os nomes do networkStorage ainda se resolvem em seus endereços anteriores e os compartilhamentos do laboratório não serão montados. Execute novamente esta sincronização assim que a elevação tiver sucesso, ou adicione os itens manualmente.",
-  "runner.operator_af08cdf0a2ea5eb0": "registro do pool: este agregador antecede a listagem por serviço; apenas as áreas que ele resolve são relatadas. Reconstrua o serviço de cache-proxy VM para ver registros recusados aqui.",
-  "runner.operator_af0aca34836ac8bb": "pool.enabled é true, mas pool.configurationGitUrl está vazio -- o executor não pode buscar a configuração. Defina a URL do repositório bare na LAN. Veja docs/pool-storage.md.",
+  "runner.operator_af08cdf0a2ea5eb0": "registro do pool: este agregador antecede a listagem por serviço; apenas as áreas que ele resolve são relatadas. Reconstrua o proxy de cache VM para ver registros recusados aqui.",
+  "runner.operator_af0aca34836ac8bb": "pool.enabled é true, mas pool.configurationRepositoryUrl está vazio -- o executor não pode buscar a configuração. Defina a URL do repositório bare na LAN. Veja docs/pool-storage.md.",
   "runner.operator_af33f0960f92ab46": [
     "A sequência ",
     {
@@ -18004,7 +18020,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_b489eb84ebf27ffb": [
-    "[break] Pausado no passo ",
+    "[breakpoint] Pausado no passo ",
     {
       "arg": "stepNum",
       "type": "detail",
@@ -18141,7 +18157,7 @@ const DataptBRrunner = `{
     " Start-GuestOS: PASS"
   ],
   "runner.operator_b5e4a53c200e2211": [
-    "pool.configurationGitUrl apontou para um endereço de cache-proxy anterior (",
+    "pool.configurationRepositoryUrl apontou para um endereço de proxy de cache anterior (",
     {
       "arg": "existingUrl",
       "type": "detail",
@@ -18222,7 +18238,7 @@ const DataptBRrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_b718a7ce08dcb47b": "Nenhum endereço de serviço de cache-proxy dado; não pode chegar ao laboratório.",
+  "runner.operator_b718a7ce08dcb47b": "Nenhum endereço de proxy de cache dado; não pode chegar ao laboratório.",
   "runner.operator_b72b045131679bb8": [
     "Não foi possível apagar a conta local '",
     {
@@ -18232,7 +18248,7 @@ const DataptBRrunner = `{
     },
     "'; remova-a da Configuração do Sistema > Usuários & Grupos."
   ],
-  "runner.operator_b752ee38cb8d2c81": "associação: nenhum pool.configurationGitUrl (e nenhum -ConfigurationGitUrl) -- removeu apenas os registros do NAS; os membros do pool não foram tocados.",
+  "runner.operator_b752ee38cb8d2c81": "associação: nenhum pool.configurationRepositoryUrl (e nenhum -ConfigurationGitUrl) -- removeu apenas os registros do NAS; os membros do pool não foram tocados.",
   "runner.operator_b767a43bc1c25bbd": [
     "[ciclo externo ",
     {
@@ -18331,7 +18347,7 @@ const DataptBRrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_b89f268b331febff": "'testCycle.recentDisplayCount' não definido -- padrão para 30.",
+  "runner.operator_b89f268b331febff": "'cycle.recentDisplayCount' não definido -- padrão para 30.",
   "runner.operator_b8c9d8a96559ab86": [
     "* o(s) compartilhamento(s) SMB ",
     {
@@ -18353,7 +18369,7 @@ const DataptBRrunner = `{
   "runner.operator_b8e126357db609a2": [
     "Novo repositório pool-configuration inicializado em ",
     {
-      "arg": "configurationGitUrl",
+      "arg": "configurationRepositoryUrl",
       "type": "detail",
       "trust": "external"
     },
@@ -18410,7 +18426,7 @@ const DataptBRrunner = `{
     },
     " -- Os clientes da LAN vão parar. Execute host\\windows.hyper-v\\Enable-TestAutomation.ps1 (elevado)."
   ],
-  "runner.operator_b972004ea843b4d2": "Imagens base e pacotes de VM uma execução sudo anterior escreveu na casa do root.",
+  "runner.operator_b972004ea843b4d2": "    Uma execução com sudo gravou esses arquivos no diretório pessoal do root.",
   "runner.operator_b97592c6253dde56": "esta máquina já não executa o serviço que o marcador anuncia",
   "runner.operator_b995254a51c06d12": [
     "Wait-ForText: ",
@@ -18940,7 +18956,7 @@ const DataptBRrunner = `{
     "; networkStorage check pulou."
   ],
   "runner.operator_c1879a78e88f9d94": "== Teste de Tesseract OCR ==",
-  "runner.operator_c194a20f14fba4b7": "O cache-proxy / stash / pool-control / download-agent VMs (re-run with -StopServices to stop them)",
+  "runner.operator_c194a20f14fba4b7": "As VMs do cache, do serviço de stash, do controle do grupo e do agente de download (execute novamente com -StopServices para pará-las)",
   "runner.operator_c19cd351b2c3776c": [
     "Não foi possível remover completamente a exibição virtual para '",
     {
@@ -19541,7 +19557,7 @@ const DataptBRrunner = `{
     },
     "'."
   ],
-  "runner.operator_c88e562e75b59971": "□ Este script precisa de sudo para:",
+  "runner.operator_c88e562e75b59971": "Este script precisa de sudo para:",
   "runner.operator_c8a1299ffd87dc6f": [
     "networkStorage server '",
     {
@@ -19565,7 +19581,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_c8aeb93b7e2037f2": "O serviço Hyper-V (vmms) já está em execução.",
   "runner.operator_c8d5e682839053d0": [
-    "testCycle.preambleTimeoutSeconds é '",
+    "cycle.preambleTimeoutSeconds é '",
     {
       "arg": "v",
       "type": "detail",
@@ -19703,7 +19719,7 @@ const DataptBRrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_ca0c975d4a14592a": "Nenhum endereço de serviço de cache-proxy é conhecido neste host, então não há nada para empurrar.\nQualquer um destes dá ao script um alvo:\n* passar diretamente: pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n* set vmStart.cachingProxyIp in config/current/test.config.yml (persistente), ou\n* exportar YURUNA CACHING PROXY SERVICE IP=<ip> para esta sessão, ou\n* construir um proxy aqui com test/service/Start-CachingProxyServiceVM.ps1.",
+  "runner.operator_ca0c975d4a14592a": "Nenhum endereço de proxy de cache é conhecido neste host, então não há nada para empurrar.\nQualquer um destes dá ao script um alvo:\n* passar diretamente: pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n* set vmStart.cachingProxyIPAddress in config/current/test.config.yml (persistente), ou\n* exportar YURUNA CACHING PROXY SERVICE IP=<ip> para esta sessão, ou\n* construir um proxy aqui com test/service/Start-CachingProxyServiceVM.ps1.",
   "runner.operator_ca23e4cc60d56e37": [
     "Tipo de máquina: ",
     {
@@ -19746,7 +19762,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_cb7ed2ca1a47c653": "2a. carimbar o banner da marca no candidato do próprio proxy /etc/yuruna/brand.env, exatamente como o brander faz,",
-  "runner.operator_cb9b171ea807c530": "Endereço de serviço de cache-proxy (a máquina cujo painel mostra o token Lab)",
+  "runner.operator_cb9b171ea807c530": "Endereço de proxy de cache (a máquina cujo painel mostra o token Lab)",
   "runner.operator_cbacfa5c4ab203be": "resposta para Administrador / sudo -- run from the repo root:",
   "runner.operator_cbeb78ddd2cd7816": [
     "Nenhum armazenamento de grupo no ",
@@ -19755,7 +19771,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " -- networkStorage.poolStorageNetworkPath / poolStorageNetworkUser / poolStorageLocalPath deve ser definido para localizar os registros NAS do host."
+    " -- networkStorage.poolStorageNetworkPath / poolStorageSmbAccount / poolStorageMountPoint deve ser definido para localizar os registros NAS do host."
   ],
   "runner.operator_cc161913a057897a": [
     "Não foi possível processar o ",
@@ -20259,7 +20275,7 @@ const DataptBRrunner = `{
     "); procedendo com tentativa de restauração."
   ],
   "runner.operator_d1a8b606d415b200": [
-    "Serviço de cache-proxy: configurado no ",
+    "Proxy de cache: configurado no ",
     {
       "arg": "configuredCacheIp",
       "type": "detail",
@@ -20303,7 +20319,7 @@ const DataptBRrunner = `{
     "/api/v1/lab-token ..."
   ],
   "runner.operator_d24bb1160e14f86a": [
-    "vmStart.cachingProxyIp já nomeia ",
+    "vmStart.cachingProxyIPAddress já nomeia ",
     {
       "arg": "proxyAddress",
       "type": "detail",
@@ -20322,7 +20338,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_d2c6af70339c9e86": "Sequências de referência das acções de E/S da máquina esta máquina não tem infraestrutura para:",
   "runner.operator_d2c7267220080f85": [
-    "Não foi possível persistir vmStart.cachingProxyIp (",
+    "Não foi possível persistir vmStart.cachingProxyIPAddress (",
     {
       "arg": "message",
       "type": "detail",
@@ -20357,7 +20373,6 @@ const DataptBRrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_d326284fec834a78": "Toda a máquina está desligada, não só o laboratório.",
   "runner.operator_d3562959a11587fe": "UTM é sandboxed, então as configurações que o mantêm acordado e vivo após sua última janela ao vivo em seu recipiente ao invés de em ~/Library/Preferences, e o macOS gates um acesso a dados de outro recipiente. ` + "`" + `defaults` + "`" + ` não pode ler nem escrever com.utmapp.UTM -- ambas as chamadas falham com \"Não foi possível escrever domínio ...; saindo\" -- então os botões do App Nap e da última janela não podem ser aplicados, e o Rename-VM não pode editar UTM's Lista de registros.",
   "runner.operator_d36520d366e5684b": [
     "Ponte DHCP identidade: ",
@@ -20444,7 +20459,7 @@ const DataptBRrunner = `{
   "runner.operator_d3e602c92cee0b04": "Autorização de acessibilidade não concedida para este terminal -- Os cliques do CGEventPost serão deixados em silêncio.",
   "runner.operator_d43ef9ad8699ec93": "A senha do bloqueio da tela já está desactivada.",
   "runner.operator_d44064f7e7fd1609": "Mover os registros para o armazenamento do pool (deletar a pasta local após o arquivamento)?",
-  "runner.operator_d451371262f4e3e2": "Nenhum serviço de cache-proxy este nome da máquina respondeu em : 9400; pass -CachingProxyService <address>.",
+  "runner.operator_d451371262f4e3e2": "Nenhum proxy de cache este nome da máquina respondeu em : 9400; pass -CachingProxyService <address>.",
   "runner.operator_d45436b6c49fe8e7": [
     "Visualização virtual ",
     {
@@ -20903,7 +20918,7 @@ const DataptBRrunner = `{
   "runner.operator_d9c25172b9533b74": [
     "Inicializar o ciclo de perf ",
     {
-      "arg": "cycleStartUtc",
+      "arg": "cycleStartTimeUtc",
       "type": "detail",
       "trust": "external"
     }
@@ -21577,7 +21592,7 @@ const DataptBRrunner = `{
     "' para o console e observando para que seja consumido."
   ],
   "runner.operator_e178d69f96491585": [
-    "Ingresso no grupo do laboratório concluído: pool.enabled = true, pool.configurationGitUrl = ",
+    "Ingresso no grupo do laboratório concluído: pool.enabled = true, pool.configurationRepositoryUrl = ",
     {
       "arg": "configurationUrl",
       "type": "detail",
@@ -21765,7 +21780,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " respondeu em /healthz, mas nenhuma configuração aponta para ele; portanto, a URL de inicialização ainda está vazia. Defina vmStart.cachingProxyIp (ou $env:YURUNA_CACHING_PROXY_SERVICE_IP) como ",
+    " respondeu em /healthz, mas nenhuma configuração aponta para ele; portanto, a URL de inicialização ainda está vazia. Defina vmStart.cachingProxyIPAddress (ou $env:YURUNA_CACHING_PROXY_SERVICE_IP) como ",
     {
       "arg": "proxyAddress",
       "type": "detail",
@@ -21975,7 +21990,7 @@ const DataptBRrunner = `{
     ")"
   ],
   "runner.operator_e570e17e3efedc2a": "Limpar todas as ações",
-  "runner.operator_e5743a075034e8df": "Nenhum serviço de cache-proxy os nomes desta máquina responderam em : 9400 (e o promting está desativado); pass -CachingProxyService <address>.",
+  "runner.operator_e5743a075034e8df": "Nenhum proxy de cache os nomes desta máquina responderam em : 9400 (e o promting está desativado); pass -CachingProxyService <address>.",
   "runner.operator_e597192263582942": "test.runner.yml mistura uma sequência de orquestração com sequências por pessoa; que não é suportada em um ciclo. Divida-as em configurações de corredor separadas.",
   "runner.operator_e5e2b6cb5e0446ce": [
     "Falha na consulta de funcionalidades do DISM Hyper-V: ",
@@ -22375,7 +22390,7 @@ const DataptBRrunner = `{
     "' caminho restaurado. Limpar o banner degradado e re-advertised o host."
   ],
   "runner.operator_ec3512ec6f251482": [
-    "não foi possível verificar se o root tem sua própria árvore de yuruna no ",
+    "Não foi possível verificar se há diretórios de runtime do Yuruna pertencentes ao root em ",
     {
       "arg": "target",
       "type": "detail",
@@ -22519,10 +22534,10 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "', mas esta máquina não tem nenhuma chave de autenticação interna para desbloqueá-la; passe -InternalAuthKey, ou insira esta máquina com o token Lab do painel (pwsh ensaio/lab/Set-LabToken.ps1 -LabToken <dashboard-code>)."
+    "', mas esta máquina não tem nenhuma chave de autenticação interna para desbloqueá-la; passe -InternalAuthenticationKey, ou insira esta máquina com o token Lab do painel (pwsh ensaio/lab/Set-LabToken.ps1 -LabToken <dashboard-code>)."
   ],
   "runner.operator_edce2aba41f4ffee": [
-    "Serviço de cache-proxy perdido em ",
+    "Proxy de cache perdido em ",
     {
       "arg": "guestKey",
       "type": "detail",
@@ -22699,7 +22714,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    ". Cadastre este host (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>) ou passe -InternalAuthKey."
+    ". Cadastre este host (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>) ou passe -InternalAuthenticationKey."
   ],
   "runner.operator_ef4dd40477e237ea": [
     "A contagem de arquivos difere: fonte ",
@@ -23832,7 +23847,7 @@ const DataptBRrunner = `{
     },
     "' (cada host pertence a no máximo um grupo)."
   ],
-  "runner.operator_fe40f9dec8593d1a": "Serviço de cache-proxy: não detectado (os convidados vão baixar diretamente do Ubuntu mirrors)",
+  "runner.operator_fe40f9dec8593d1a": "Proxy de cache: não detectado (os convidados vão baixar diretamente do Ubuntu mirrors)",
   "runner.operator_fe5a00f1761237fd": [
     "métricas de host: exportador instalado em '",
     {
@@ -24018,7 +24033,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_ffc71b673ec1b46f": "acima mantém o diretório home.",
   "runner.operator_ffcbfaedf4c6f6c3": [
-    "a própria árvore yuruna da raiz existe em ",
+    "Diretório de runtime do Yuruna pertencente ao root em ",
     {
       "arg": "target",
       "type": "detail",
@@ -24026,7 +24041,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_ffda3e4cb15ba9b3": "Nenhum prefixo de nome VM utilizável: -Prefix resolvido para nada. Passe um prefixo explícito (um prefixo vazio corresponderia a cada VM na máquina).",
-  "runner.operator_ffdf0ec57b7c1018": "networkStorage stash* não completamente definido -- o serviço de stash está desligado (opcional). Defina stashStorageNetworkPath / stashStorageNetworkUser / stashStorageLocalPath para habilitá-lo.",
+  "runner.operator_ffdf0ec57b7c1018": "networkStorage stash* não completamente definido -- o serviço de stash está desligado (opcional). Defina stashStorageNetworkPath / stashStorageSmbAccount / stashStorageMountPoint para habilitá-lo.",
   "runner.operator_fff1ea06a82dafb8": [
     "netsh winhttp show proxy falhou: ",
     {
@@ -24037,7 +24052,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_fff495323f51f508": "Windows.Media.Ocr está instalado em cada máquina do Windows, mas:",
   "runner.operator_fffaa1debcc46863": [
-    "'testCycle.autoRepairAfterStalls' é ",
+    "'cycle.automaticHostRepairStallThreshold' é ",
     {
       "arg": "arasVal",
       "type": "detail",
@@ -24240,7 +24255,7 @@ const DataptBRrunner = `{
   "runner.pool_configuration_store_unusable": [
     "O repositório pool-configuration (",
     {
-      "arg": "configurationGitUrl",
+      "arg": "configurationRepositoryUrl",
       "type": "detail",
       "trust": "external"
     },
@@ -24561,7 +24576,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " e então executar um ciclo de teste"
+    " e então executar um ciclo"
   ],
   "runner.project_cycle_degraded": [
     "  Ciclo DEGRADADO: nada falhou, mas um convidado planejado foi pulado. Veja ",
@@ -24900,6 +24915,21 @@ const DataptBRrunner = `{
       "trust": "internal"
     },
     "), então essa CA não é confiável."
+  ],
+  "runner.proxy_ca_syzygy_key_mismatch": [
+    "O proxy está pronto. O registro de confiança na CA falhou em ",
+    {
+      "arg": "hosts",
+      "type": "detail",
+      "trust": "external"
+    },
+    " (HTTP 403) porque as chaves do laboratório são diferentes. As configurações dos hospedeiros permanecem inalteradas. Em cada hospedeiro afetado que pertence a este laboratório, execute pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService ",
+    {
+      "arg": "cacheHost",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " -BounceHostService com o token atual do laboratório exibido no painel. Depois, execute novamente pwsh test/lab/Start-Syzygy.ps1 neste hospedeiro que criou o proxy."
   ],
   "runner.readiness_ack_remove_action": "Remover uma confirmação de prontidão da transferência obsoleta",
   "runner.readiness_ack_write_action": "Gravar a confirmação de prontidão da transferência",
@@ -26876,7 +26906,7 @@ const DataptBRrunner = `{
     }
   ],
   "runner.syzygy_github_token_replaced": [
-    "repositories.ghToken: <set> -> <set> (valor anterior preservado na entrada '",
+    "repositories.gitHubToken: <set> -> <set> (valor anterior preservado na entrada '",
     {
       "arg": "entry",
       "type": "identifier",
@@ -26891,7 +26921,7 @@ const DataptBRrunner = `{
       "type": "identifier",
       "trust": "internal"
     },
-    " e depois defina repositories.ghToken como vault:",
+    " e depois defina repositories.gitHubToken como vault:",
     {
       "arg": "entry",
       "type": "identifier",
@@ -26904,6 +26934,56 @@ const DataptBRrunner = `{
       "trust": "external"
     },
     "."
+  ],
+  "runner.syzygy_pool_mount_reconnecting": [
+    "A montagem do grupo no Linux em '",
+    {
+      "arg": "localPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    "', para '",
+    {
+      "arg": "networkPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    "', retornou um identificador de arquivo obsoleto. Reconectando para tentar mais uma vez."
+  ],
+  "runner.syzygy_pool_mount_refresh_failed": [
+    "Não foi possível reconectar '",
+    {
+      "arg": "networkPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    "' em '",
+    {
+      "arg": "localPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    "': ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "runner.syzygy_pool_mount_retry_failed": [
+    "A criação do grupo voltou a falhar após reconectar '",
+    {
+      "arg": "networkPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    "' em '",
+    {
+      "arg": "localPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    "' e tentar mais uma vez."
   ],
   "runner.syzygy_service_not_ready": [
     "O processo do serviço Syzygy foi iniciado, mas a porta ",
@@ -26936,6 +27016,27 @@ const DataptBRrunner = `{
     ")."
   ],
   "runner.syzygy_service_stop_hint": "Parar com: .\\service\\Stop-SyzygyService.ps1",
+  "runner.syzygy.images_account": "Conta do NAS para imagens",
+  "runner.syzygy.images_manual_delete": "Exclua a pasta manualmente no servidor NAS ou pelo compartilhamento de rede.",
+  "runner.syzygy.images_password": [
+    "Senha do NAS para '",
+    {
+      "arg": "account",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "'"
+  ],
+  "runner.syzygy.images_retained": [
+    "A pasta de imagens compartilhadas em ",
+    {
+      "arg": "networkPath",
+      "type": "detail",
+      "trust": "internal"
+    },
+    " será mantida."
+  ],
+  "runner.syzygy.images_share": "Diretório pai no NAS para imagens",
   "runner.tapon_argument_invalid": [
     "O tapOn não pode ser executado: ",
     {
@@ -27310,7 +27411,7 @@ const DataptBRrunner = `{
       "type": "integer",
       "trust": "internal"
     },
-    " s antes da primeira etapa), e testCycle.maxCycleSeconds continua a limitá-lo (",
+    " s antes da primeira etapa), e cycle.maxCycleSeconds continua a limitá-lo (",
     {
       "arg": "ceilingSeconds",
       "type": "integer",

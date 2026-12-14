@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b2fd46-f55d-409b-bf93-6b7dbb5f5595
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,15 +18,15 @@
 
 <#
 .SYNOPSIS
-    Pins the ways the resident runner keeps a host cycling without an
+    Pins the ways the outer runner keeps a host cycling without an
     operator: it survives an exception that escapes its loop, it pulls the
     framework itself when cycle processes keep dying before they can, it stops
-    a cycle process whose working time outlives its ceiling, and it applies the
+    a cycle worker whose working time outlives its ceiling, and it applies the
     step watchdog's bounds itself when that watchdog stands down.
 .DESCRIPTION
     Each mechanism exists because the layer below it can fail silently: a
     config read during the failure pause used to end the runner, a commit that
-    broke the cycle process's imports used to stop every later pull, and a
+    broke the cycle worker's imports used to stop every later pull, and a
     watchdog that stood down used to leave the cycle with no bound at all. The
     loop cases drive the real Invoke-RunnerOuterLoop with a faked dispatch; the
     ceiling case spawns a real process tree and checks that a grandchild dies.
@@ -64,8 +64,8 @@ function Get-RescueState {
 }
 
 function Test-ProcessAlive {
-    param([int]$ProcessId)
-    return [bool](Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)
+    param([int]$ProcessID)
+    return [bool](Get-Process -ID $ProcessID -ErrorAction SilentlyContinue)
 }
 }
 
@@ -139,7 +139,7 @@ Describe 'Invoke-RunnerOuterSupervisor' {
         $script:Calls = 0
         $loop = { param($S) $script:Calls++; if ($script:Calls -eq 1) { throw 'boom' }; $S.ShutdownState['Requested'] = $true }
         Invoke-RunnerOuterSupervisor -State $state -Loop $loop
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Stop-YurunaProcessTree -Times 1 -Exactly -ParameterFilter { $ProcessId -eq 424242 }
+        Should -Invoke -ModuleName Test.RunnerOuterLoop Stop-YurunaProcessTree -Times 1 -Exactly -ParameterFilter { $ProcessID -eq 424242 }
     }
     It 'continues the cycle numbering after re-entering the real loop, so no generation repeats' {
         $state = Get-RescueState -ConfigPath $script:Config
@@ -294,22 +294,22 @@ Describe 'Get-OuterMaxCycleSeconds' {
         @{ Value = 'six-hours'; Expected = 21600 }
     ) {
         param($Value, $Expected)
-        Set-Content -LiteralPath $script:Config -Value "testCycle:`n  maxCycleSeconds: $Value`n" -Encoding utf8
+        Set-Content -LiteralPath $script:Config -Value "cycle:`n  maxCycleSeconds: $Value`n" -Encoding utf8
         Get-OuterMaxCycleSeconds -ConfigPath $script:Config -DefaultSeconds 21600 | Should -Be $Expected
     }
     It 'uses the default when the key is absent' {
-        Set-Content -LiteralPath $script:Config -Value "testCycle:`n  stepTimeoutSeconds: 3600`n" -Encoding utf8
+        Set-Content -LiteralPath $script:Config -Value "cycle:`n  stepTimeoutSeconds: 3600`n" -Encoding utf8
         Get-OuterMaxCycleSeconds -ConfigPath $script:Config -DefaultSeconds 21600 | Should -Be 21600
     }
     It 'is a key of the tracked template, so cycle-start reconciliation keeps it' {
         $root = Get-YurunaTestRepoRoot -SuiteDirectory $PSScriptRoot
-        $templatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $root -Template
+        $templatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $root -Template
         $template = Get-Content -Raw -LiteralPath $templatePath | ConvertFrom-Yaml
-        $template['testCycle']['maxCycleSeconds'] | Should -Be 21600
+        $template['cycle']['maxCycleSeconds'] | Should -Be 21600
     }
 }
 
-Describe 'The resident stops a cycle process at testCycle.maxCycleSeconds' -Skip:$IsWindows {
+Describe 'The resident stops a cycle process at cycle.maxCycleSeconds' -Skip:$IsWindows {
     BeforeEach {
         $script:Dir = New-YurunaTestTempDir -Prefix 'ceil'
         $script:SavedRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
@@ -327,14 +327,14 @@ Start-Sleep -Seconds 300
         Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
         $script:Generation = ('d' * 32) + ':3'
         $script:State = @{
-            CycleScript = $script:CycleScript; PwshExe = (Get-Process -Id $PID).Path; ShutdownState = @{ Requested = $false }
+            CycleScript = $script:CycleScript; PwshExe = (Get-Process -ID $PID).Path; ShutdownState = @{ Requested = $false }
             CycleGeneration = $script:Generation; MaxCycleSecondsDefault = 3
         }
     }
     AfterEach {
         if (Test-Path -LiteralPath $script:GrandchildFile) {
             $grandchild = [int](Get-Content -Raw -LiteralPath $script:GrandchildFile)
-            Stop-Process -Id $grandchild -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID $grandchild -Force -ErrorAction SilentlyContinue
         }
         Restore-YurunaTestEnvironment -Saved $script:SavedRuntime
         Remove-YurunaTestTempDir $script:Dir
@@ -348,8 +348,8 @@ Start-Sleep -Seconds 300
         Test-Path -LiteralPath $script:GrandchildFile | Should -BeTrue -Because 'the fixture started its grandchild before the ceiling'
         $grandchild = [int](Get-Content -Raw -LiteralPath $script:GrandchildFile)
         $deadline = [datetime]::UtcNow.AddSeconds(5)
-        while ((Test-ProcessAlive -ProcessId $grandchild) -and [datetime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
-        Test-ProcessAlive -ProcessId $grandchild | Should -BeFalse -Because 'a ceiling stop reaches below the direct children'
+        while ((Test-ProcessAlive -ProcessID $grandchild) -and [datetime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
+        Test-ProcessAlive -ProcessID $grandchild | Should -BeFalse -Because 'a ceiling stop reaches below the direct children'
         $kill = Get-Content -Raw -LiteralPath (Join-Path $script:Dir 'runner.watchdog-kill.json') | ConvertFrom-Json
         $kill.failureClass | Should -Be 'cycle_killed'
         $kill.attemptGeneration | Should -Be $script:Generation
@@ -357,7 +357,7 @@ Start-Sleep -Seconds 300
         $fault.FailureClass | Should -Be 'cycle_killed'
     }
     It 'maps a ceiling stop to an aborted cycle_killed recovery result' {
-        $result = ConvertTo-RunnerRecoveryResult -Dispatch ([pscustomobject]@{ Outcome = 'outcome-unrecorded'; ExitCode = 137; OutcomeReason = 'cycle-ceiling'; OutcomeDetail = 'reached testCycle.maxCycleSeconds' }) `
+        $result = ConvertTo-RunnerRecoveryResult -Dispatch ([pscustomobject]@{ Outcome = 'outcome-unrecorded'; ExitCode = 137; OutcomeReason = 'cycle-ceiling'; OutcomeDetail = 'reached cycle.maxCycleSeconds' }) `
             -CycleGeneration $script:Generation -LogDir $script:Dir -RuntimeDir $script:Dir
         $result['outcome'] | Should -Be 'aborted'
         $result['failureClass'] | Should -Be 'cycle_killed'
@@ -385,7 +385,7 @@ Start-Sleep -Seconds 300
     It 'raises the ceiling to two step timeouts for each run the cycle plans' {
         Set-Content -LiteralPath $script:CycleScript -Encoding utf8 -Value @"
 param([int]`$Cycle, [string]`$CycleGeneration)
-`$doc = [ordered]@{ cycleStartUtc = [DateTime]::UtcNow.AddSeconds(1).ToString('o'); guests = @(@{ guestKey = 'a' }, @{ guestKey = 'b' }, @{ guestKey = 'c' }) }
+`$doc = [ordered]@{ cycleStartTimeUtc = [DateTime]::UtcNow.AddSeconds(1).ToString('o'); guests = @(@{ guestKey = 'a' }, @{ guestKey = 'b' }, @{ guestKey = 'c' }) }
 Set-Content -LiteralPath (Join-Path '$($script:Dir)' 'status.json') -Value (`$doc | ConvertTo-Json -Depth 4)
 Start-Sleep -Seconds 300
 "@
@@ -416,7 +416,7 @@ Describe 'The resident guards a cycle whose step watchdog stood down' -Skip:$IsW
         Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
         $script:Generation = ('e' * 32) + ':4'
         $script:State = @{
-            CycleScript = $script:CycleScript; PwshExe = (Get-Process -Id $PID).Path; ShutdownState = @{ Requested = $false }
+            CycleScript = $script:CycleScript; PwshExe = (Get-Process -ID $PID).Path; ShutdownState = @{ Requested = $false }
             CycleGeneration = $script:Generation; MaxCycleSecondsDefault = 60; StepTimeoutSecondsDefault = 2
         }
         # A cycle whose watchdog stood down, holding a grandchild, whose heartbeat
@@ -435,7 +435,7 @@ Start-Sleep -Seconds 300
     }
     AfterEach {
         if (Test-Path -LiteralPath $script:GrandchildFile) {
-            Stop-Process -Id ([int](Get-Content -Raw -LiteralPath $script:GrandchildFile)) -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID ([int](Get-Content -Raw -LiteralPath $script:GrandchildFile)) -Force -ErrorAction SilentlyContinue
         }
         Restore-YurunaTestEnvironment -Saved $script:SavedRuntime
         Remove-YurunaTestTempDir $script:Dir
@@ -452,8 +452,8 @@ Start-Sleep -Seconds 300
         $watch.Elapsed.TotalSeconds | Should -BeLessThan 30 -Because 'the step bound, not the 60-second ceiling, ended the cycle'
         $grandchild = [int](Get-Content -Raw -LiteralPath $script:GrandchildFile)
         $deadline = [datetime]::UtcNow.AddSeconds(5)
-        while ((Test-ProcessAlive -ProcessId $grandchild) -and [datetime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
-        Test-ProcessAlive -ProcessId $grandchild | Should -BeFalse -Because 'the stop reaches below the direct children'
+        while ((Test-ProcessAlive -ProcessID $grandchild) -and [datetime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
+        Test-ProcessAlive -ProcessID $grandchild | Should -BeFalse -Because 'the stop reaches below the direct children'
         $kill = Get-Content -Raw -LiteralPath (Join-Path $script:Dir 'runner.watchdog-kill.json') | ConvertFrom-Json
         $kill.failureClass | Should -Be 'wait_timeout'
         $kill.attemptGeneration | Should -Be $script:Generation
@@ -520,11 +520,11 @@ Describe 'Cycle ceiling and guard helpers' {
         $spawned = [datetime]::UtcNow
         $status = Join-Path $script:Dir 'status.json'
         Get-OuterCyclePlannedRunCount -RuntimeDir $script:Dir -SpawnedAtUtc $spawned | Should -Be 0 -Because 'no plan is published yet'
-        Set-Content -LiteralPath $status -Value (@{ cycleStartUtc = $spawned.AddMinutes(-30).ToString('o'); guests = @(@{}, @{}) } | ConvertTo-Json)
+        Set-Content -LiteralPath $status -Value (@{ cycleStartTimeUtc = $spawned.AddMinutes(-30).ToString('o'); guests = @(@{}, @{}) } | ConvertTo-Json)
         Get-OuterCyclePlannedRunCount -RuntimeDir $script:Dir -SpawnedAtUtc $spawned | Should -Be 0 -Because 'the last cycle''s plan is not this one''s'
-        Set-Content -LiteralPath $status -Value '{"cycleStartUtc": "'
+        Set-Content -LiteralPath $status -Value '{"cycleStartTimeUtc": "'
         Get-OuterCyclePlannedRunCount -RuntimeDir $script:Dir -SpawnedAtUtc $spawned | Should -Be 0 -Because 'a half-written record is no plan'
-        Set-Content -LiteralPath $status -Value (@{ cycleStartUtc = $spawned.AddSeconds(5).ToString('o'); guests = @(@{}, @{}, @{}) } | ConvertTo-Json)
+        Set-Content -LiteralPath $status -Value (@{ cycleStartTimeUtc = $spawned.AddSeconds(5).ToString('o'); guests = @(@{}, @{}, @{}) } | ConvertTo-Json)
         Get-OuterCyclePlannedRunCount -RuntimeDir $script:Dir -SpawnedAtUtc $spawned | Should -Be 3
     }
     It 'reads a hold from <Name>' -TestCases @(

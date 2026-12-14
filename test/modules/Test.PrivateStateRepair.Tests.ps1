@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d5c8e4-fc67-48d0-a8eb-71baa6f478be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -62,7 +62,7 @@ Describe 'Startup private-state permission recovery' {
             if ($roots.Count -eq 0) { throw 'unexpected resolver call' }
             $roots.Dequeue()
         }.GetNewClosure()
-        Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerId {
+        Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerID {
             [pscustomobject]@{ Resolved = $true; OwnerId = '1001'; PrimaryGroupId = '1002'; IsRoot = $false }
         }
         Mock -ModuleName Test.PrivateStateRepair Resolve-YurunaCanonicalPath {
@@ -262,7 +262,7 @@ Describe 'Startup private-state permission recovery' {
         @{ Resolved = $true; Uid = 'unknown'; Gid = '1002' }
         @{ Resolved = $true; Uid = '1001'; Gid = 'unknown' }
     ) {
-        Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerId {
+        Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerID {
             [pscustomobject]@{ Resolved = $Resolved; OwnerId = $Uid; PrimaryGroupId = $Gid; IsRoot = $false }
         }.GetNewClosure()
         $result = Repair-YurunaStartupPrivateState -AllowPrompt -Confirm:$false
@@ -455,14 +455,14 @@ Describe 'Startup lock metadata inspection' {
 
     It 'refuses a lock belonging to another user before checking its permissions' {
         [IO.File]::WriteAllText((Join-Path $script:LockRoot 'host-service.fixture.start.lock'), 'existing generation')
-        Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '1001' } }
-        Mock -ModuleName Test.PrivateStateRepair Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '0' } }
+        Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '1001' } }
+        Mock -ModuleName Test.PrivateStateRepair Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '0' } }
         $result = & (Get-Module Test.PrivateStateRepair) { param($value) Test-YurunaStartupLockAccess -RootPath $value } $script:LockRoot
         $result | Should -Be $false
     }
 
     It 'refuses an unreadable current identity' {
-        Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerId { [pscustomobject]@{ Resolved = $false; OwnerId = $null } }
+        Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $false; OwnerId = $null } }
         $result = & (Get-Module Test.PrivateStateRepair) { param($value) Test-YurunaStartupLockAccess -RootPath $value } $script:LockRoot
         $result | Should -Be $false
     }

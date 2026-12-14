@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a15892-c9f1-4438-9c35-d19e6ba7c2cc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -361,18 +361,18 @@ function Get-TestVMName {
     param(
         [Parameter(Mandatory)] [string]$GuestKey,
         [string]$Prefix = "test-",
-        [string]$HostId
+        [string]$HostID
     )
     $stem = $GuestKey
     # Pool: an 8-hex HostId segment scopes the VM name to this host so
     # multiple pool members on a SHARED store never collide. ABSENT (legacy /
     # single-host) -> byte-identical to the old name. The segment is alphanumeric,
     # satisfying the per-host New-VM.ps1 name validator.
-    if ([string]::IsNullOrWhiteSpace($HostId)) {
+    if ([string]::IsNullOrWhiteSpace($HostID)) {
         $vmName = "${Prefix}${stem}-01"
     }
     else {
-        $h = ($HostId -replace '[^0-9A-Za-z]', '')
+        $h = ($HostID -replace '[^0-9A-Za-z]', '')
         if ($h.Length -gt 8) { $h = $h.Substring(0, 8) }
         $vmName = "${Prefix}${stem}-${h}-01"
     }
@@ -423,7 +423,7 @@ function Assert-Elevation {
 function Test-HostRequirement {
     <#
     .SYNOPSIS
-        Fast, run-anywhere pre-flight. Returns $true only when the
+        Fast, run-anywhere preflight. Returns $true only when the
         absolute minimum needed to call this host's VM cmdlets is in
         place (Administrator on Windows + vmms running, virsh + /dev/kvm
         on Ubuntu, utmctl + UTM.app on macOS). On failure, prints
@@ -459,7 +459,7 @@ function Test-HostRequirement {
 
     # Registry-backed dispatch: each platform sibling
     # (Test.HostCondition.{Mac,Windows,Linux}.psm1) registers a
-    # Test-*HostMinimum scriptblock that runs the quick check below.
+    # Test-*HostMinimum script block that runs the quick check below.
     # Adding a new host is one Register-HostConditionProvider call;
     # nothing here changes.
     if (-not (Get-Command Get-HostConditionProvider -ErrorAction SilentlyContinue)) {

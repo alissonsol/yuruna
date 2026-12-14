@@ -16,11 +16,11 @@ operators a keyboard reference, and tells contributors which gates to run.
 
 | Surface | Where it lives |
 |---|---|
-| pool-control service UI (5 pages) | [`test/extension/pool-control-service/.../web/`](../test/extension/pool-control-service/server/internal/httpsrv/web/) |
-| download-agent service UI (2 pages) | [`test/extension/download-agent-service/.../web/`](../test/extension/download-agent-service/server/internal/httpsrv/web/) |
+| pool control service UI (5 pages) | [`test/extension/pool-control-service/.../web/`](../test/extension/pool-control-service/server/internal/httpsrv/web/) |
+| download agent UI (2 pages) | [`test/extension/download-agent-service/.../web/`](../test/extension/download-agent-service/server/internal/httpsrv/web/) |
 | stash service UI | [`test/extension/stash-service/.../web/`](../test/extension/stash-service/server/internal/httpsrv/web/) |
-| caching-proxy-service UI | [`test/extension/caching-proxy-service/ui.go`](../test/extension/caching-proxy-service/ui.go) |
-| caching-proxy-parser service UI | [`test/extension/caching-proxy-parser-service/parse.go`](../test/extension/caching-proxy-parser-service/parse.go) |
+| caching proxy UI | [`test/extension/caching-proxy-service/ui.go`](../test/extension/caching-proxy-service/ui.go) |
+| Squid access log parser UI | [`test/extension/caching-proxy-parser-service/parse.go`](../test/extension/caching-proxy-parser-service/parse.go) |
 | status pages (5) | [`test/status/`](../test/status/) |
 | Provisioned Grafana dashboards (3) | [`host/vmconfig/caching-proxy-service.base.user-data`](../host/vmconfig/caching-proxy-service.base.user-data) |
 | Per-cycle HTML transcript | [`test/modules/Test.Log.psm1`](../test/modules/Test.Log.psm1), [`automation/Yuruna.Log.psm1`](../automation/Yuruna.Log.psm1) |
@@ -81,7 +81,7 @@ plots is also reachable as a tool call with declared units:
 | the pool board | `pool_status`, `pool_stats`, `pool_extension_hosts` |
 | the incident and health tiles | `pool_incidents`, `pool_health` |
 | the state timeline's click destinations | `pool_cycle_links` |
-| the caching-proxy panels | `caching_proxy_status`, `caching_proxy_switches` |
+| the caching proxy panels | `caching_proxy_status`, `caching_proxy_switches` |
 | the "Recent 100 requests" log panel | `caching_proxy_recent_requests` |
 | the stash and image tables | `stash_list`, `download_agent_images` |
 
@@ -172,7 +172,7 @@ operable with `Enter` or `Space`. The specifics worth knowing:
 | Read why a value needs attention (pool hosts: control state, repository access, a re-keyed host) | `Tab` to the dotted-underlined value, or to the `?` button beside a link, then `Enter` or `Space` |
 
 **Hover text is never the only copy.** A tooltip reaches only a mouse that
-hovers; a keyboard never reaches it and a touch screen has no hover. Where a
+hovers; a keyboard never reaches it and a touchscreen has no hover. Where a
 tooltip carries something an operator acts on -- what to fix, or what a chart
 bar measured -- the same text is also reachable by focus and by a tap: a
 plain value becomes a button that shows the text beside it, a link keeps its
@@ -254,7 +254,7 @@ Two gates cover the shipped surfaces. Both run without network access and
 neither needs `node`.
 
 **[`tools/Invoke-A11yCheck.ps1`](../tools/Invoke-A11yCheck.ps1)** drives the
-installed Chrome over the DevTools Protocol, and Firefox over WebDriver BiDi
+installed Chrome over the Chrome DevTools Protocol, and Firefox over WebDriver BiDi
 where Firefox is installed, and measures what a browser paints:
 composited text contrast, non-text contrast, reflow, target size, focusable
 `aria-hidden`, dangling ARIA references, duplicate ids and empty accessible
@@ -336,6 +336,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

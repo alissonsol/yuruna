@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429aa9e5-4b47-42a5-adc9-b48244e14f6a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,7 +38,7 @@ BeforeAll {
     $script:DiagnosticPath = Join-Path $script:RepoRoot 'automation/Get-SystemDiagnostic.ps1'
     $script:EmbedTool = Join-Path $script:RepoRoot 'tools/Update-SystemDiagnosticText.ps1'
     $script:CatalogRoot = Join-Path $script:RepoRoot 'globalization/generated/powershell'
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     # Captured before any Mock: a filtered mock alone fails the calls its
     # filter does not match, and this suite relies on the real command there.
     $script:RealGetCommand = Get-Command Get-Command -CommandType Cmdlet
@@ -339,7 +339,7 @@ Describe 'parser-free configuration path parity' {
         $expected = Join-Path $script:FixtureRepo 'config/current/test.config.yml'
         foreach ($path in @('', (Join-Path $script:FixtureRepo 'test/test.config.yml'))) {
             $env:YURUNA_CONFIG_PATH = $path
-            (Get-YurunaConfigPath -Id test-config -RepoRoot $script:FixtureRepo) | Should -BeExactly $expected
+            (Get-YurunaConfigPath -ID test-config -RepoRoot $script:FixtureRepo) | Should -BeExactly $expected
             (Get-DiagnosticConfigPath -ModuleRoot $script:FixtureRepo) | Should -BeExactly $expected
             (& $script:OperatorAdapter { param($root) Get-OperatorConfigPath -ModuleRoot $root } $script:FixtureRepo) |
                 Should -BeExactly $expected
@@ -351,7 +351,7 @@ Describe 'parser-free configuration path parity' {
         $env:YURUNA_ROOT = $script:FixtureRepo
         foreach ($path in @('', (Join-Path $script:FixtureRoot 'external.yml'))) {
             $env:YURUNA_CONFIG_PATH = $path
-            $expected = Get-YurunaConfigPath -Id test-config -RepoRoot $script:FixtureRepo
+            $expected = Get-YurunaConfigPath -ID test-config -RepoRoot $script:FixtureRepo
             (Get-DiagnosticConfigPath -ModuleRoot $snapshot) | Should -BeExactly $expected
             (& $script:OperatorAdapter { param($root) Get-OperatorConfigPath -ModuleRoot $root } $snapshot) |
                 Should -BeExactly $expected
@@ -378,7 +378,7 @@ Describe 'parser-free configuration path parity' {
         [IO.File]::WriteAllText((Join-Path $script:FixtureRepo 'test/test.config.yml'), 'language: he-IL')
         $env:YURUNA_CONFIG_PATH = Join-Path $alias 'test.config.yml'
         $expected = Join-Path $script:FixtureRepo 'config/current/test.config.yml'
-        (Get-YurunaConfigPath -Id test-config -RepoRoot $script:FixtureRepo) | Should -BeExactly $expected
+        (Get-YurunaConfigPath -ID test-config -RepoRoot $script:FixtureRepo) | Should -BeExactly $expected
         (Get-DiagnosticConfigPath -ModuleRoot $script:FixtureRepo) | Should -BeExactly $expected
         (& $script:OperatorAdapter { param($root) Get-OperatorConfigPath -ModuleRoot $root } $script:FixtureRepo) |
             Should -BeExactly $expected
@@ -766,7 +766,7 @@ Describe 'standalone native stream and descendant safety' {
         $script:TreeFixture = Join-Path $TestDrive 'tree-fixture.ps1'
         @'
 param([string]$PidPath, [switch]$ParentExits)
-$info = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+$info = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
 $info.UseShellExecute = $false
 $info.CreateNoWindow = $true
 foreach ($argument in @('-NoProfile', '-Command', 'Start-Sleep -Seconds 60')) { [void]$info.ArgumentList.Add($argument) }
@@ -799,8 +799,8 @@ if (-not $ParentExits) { Start-Sleep -Seconds 60 }
             $r.TimedOut | Should -BeTrue
             $r.KillFailed | Should -BeFalse
             $r.StdOut | Should -Match 'parent-prefix'
-            $childId = [int][IO.File]::ReadAllText($pidPath)
-            $child = Get-Process -Id $childId -ErrorAction SilentlyContinue
+            $childID = [int][IO.File]::ReadAllText($pidPath)
+            $child = Get-Process -ID $childID -ErrorAction SilentlyContinue
             if ($child) {
                 # The kill reaches the child at once, but the kernel finishes
                 # its exit on its own schedule, later on a busy host. The claim
@@ -810,7 +810,7 @@ if (-not $ParentExits) { Start-Sleep -Seconds 60 }
             }
         } finally {
             if (Test-Path -LiteralPath $pidPath) {
-                $child = Get-Process -Id ([int][IO.File]::ReadAllText($pidPath)) -ErrorAction SilentlyContinue
+                $child = Get-Process -ID ([int][IO.File]::ReadAllText($pidPath)) -ErrorAction SilentlyContinue
                 if ($child -and -not $child.HasExited) { $child.Kill($true) }
             }
         }
@@ -827,7 +827,7 @@ if (-not $ParentExits) { Start-Sleep -Seconds 60 }
             $r.StdOut | Should -Match 'parent-prefix'
         } finally {
             if (Test-Path -LiteralPath $pidPath) {
-                $child = Get-Process -Id ([int][IO.File]::ReadAllText($pidPath)) -ErrorAction SilentlyContinue
+                $child = Get-Process -ID ([int][IO.File]::ReadAllText($pidPath)) -ErrorAction SilentlyContinue
                 if ($child -and -not $child.HasExited) { $child.Kill($true) }
             }
         }

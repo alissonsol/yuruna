@@ -91,7 +91,7 @@
       "surface": "screen",
       "steps": [
         {
-          "action": "inputTextAndEnter",
+          "action": "typeTextAndPressEnter",
           "text": "ls -la /tmp",
           "description": "type 'ls -la /tmp' and press Enter",
           "fromStep": "type 'ls -la /tmp' and press Enter"
@@ -103,7 +103,7 @@
       "surface": "screen",
       "steps": [
         {
-          "action": "inputTextAndEnter",
+          "action": "typeTextAndPressEnter",
           "text": "${ext:authentication.GetPassword(${username})}",
           "sensitive": true,
           "description": "type secret *** and press Enter",
@@ -117,7 +117,7 @@
       "description": "Type 'hunter2 x' (hunter2 x) for ${ext:a.B()} now",
       "steps": [
         {
-          "action": "inputTextAndEnter",
+          "action": "typeTextAndPressEnter",
           "text": "hunter2 x",
           "sensitive": true,
           "description": "Type *** (***) for *** now",
@@ -130,7 +130,7 @@
       "surface": "screen",
       "steps": [
         {
-          "action": "inputTextAndEnter",
+          "action": "typeTextAndPressEnter",
           "text": "${ext:x.Y()}",
           "description": "type *** and press Enter",
           "fromStep": "type *** and press Enter"

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422d4ab8-65fc-c85d-47c1-57e5e7f4dddd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 # locale: he-IL  domain: status
 
 @{
-    'status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy' = 'מחזור פועל כעת. המכונות הווירטואליות שבפעולה יוסרו תחילה. התהליך אינו מיידי: לכל מכונה פועלת ניתנות עד ~30 שניות לכיבוי (macOS⁦/UTM⁩ הוא האיטי ביותר), ולכן כשכמה מכונות פועלות, המחזור החדש עשוי להתחיל רק כעבור דקה או שתיים. לשמור את התצורה, לבטל את המחזור הפועל ולהתחיל מחזור חדש?'
+    'status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy' = 'לשמור את התצורה, לבטל את המחזור הנוכחי ולהתחיל מחזור חדש? לכל מכונה וירטואלית יינתנו כ־30 שניות לכיבוי לפני ההסרה. אם יש כמה מכונות, התהליך עשוי להימשך דקה או שתיים, במיוחד ב־macOS/UTM.'
     'status.add_item' = '+ הוספת פריט'
     'status.add_item_all_guests_added' = '+ הוספת פריט (כל האורחים נוספו)'
     'status.aggregate_summary' = @{
@@ -218,7 +218,7 @@
     'status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf' = 'שיטת הבקשה אינה מותרת; שלחו את גוף נקודת הביקורת באמצעות POST'
     'status.api_method_not_allowed_post_the_dump_body_fa73866b' = 'שיטת הבקשה אינה מותרת; שלחו את גוף ההיטל באמצעות POST'
     'status.api_no_break_active_bc29bdab' = 'אין הפסקה פעילה'
-    'status.api_no_caching_proxy_service_ca_resolvable_f924b0aa' = 'לא ניתן לאתר רשות אישורים עבור caching-proxy-service'
+    'status.api_no_caching_proxy_service_ca_resolvable_f924b0aa' = 'לא ניתן לאתר רשות אישורים עבור שרת מתווך עם מטמון'
     'status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2' = @(
         'מחזור '
         @{
@@ -350,9 +350,9 @@
     )
     'status.banner_stopped' = 'מריץ הבדיקות נעצר'
     'status.banner_unguarded' = 'בדיקה מתבצעת ללא ה-watchdog של השלבים; רכיב ההרצה מגביל את המחזור הזה במקומו'
-    'status.cache_caching_proxy_service_306beb37' = 'שירות מתווך עם מטמון:'
+    'status.cache_caching_proxy_service_306beb37' = 'שרת מתווך עם מטמון:'
     'status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d' = @(
-        'שירות מתווך עם מטמון: מוגדר בכתובת '
+        'שרת מתווך עם מטמון: מוגדר בכתובת '
         @{
             'arg' = 'address'
             'type' = 'detail'
@@ -360,9 +360,9 @@
         }
         ', אינו מגיב'
     )
-    'status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf' = 'שירות מתווך עם מטמון: זוהה (מיפוי היציאות נכשל)'
-    'status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937' = 'שירות מתווך עם מטמון: זוהה (מיפוי היציאות בבעלות תהליך הקמה)'
-    'status.cache_caching_proxy_service_not_detected_eeb2edfb' = 'שירות מתווך עם מטמון: לא זוהה'
+    'status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf' = 'שרת מתווך עם מטמון: זוהה (מיפוי היציאות נכשל)'
+    'status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937' = 'שרת מתווך עם מטמון: זוהה (מיפוי היציאות בבעלות תהליך הקמה)'
+    'status.cache_caching_proxy_service_not_detected_eeb2edfb' = 'שרת מתווך עם מטמון: לא זוהה'
     'status.cache_detected_b96da48a' = 'זוהה'
     'status.caching_proxy_test_endpoint_unavailable_value1' = @(
         'נקודת הקצה לבדיקת המתווך עם המטמון אינה זמינה: '
@@ -394,18 +394,21 @@
     'status.config_field_alwaysredownload' = 'הורדה מחדש תמיד (alwaysRedownload)'
     'status.config_field_apikey' = 'מפתח API'
     'status.config_field_armwindowhours' = 'חלון דריכה בשעות'
-    'status.config_field_autoremediation' = 'תיקון אוטומטי (autoRemediation)'
-    'status.config_field_autorepairafterstalls' = 'תיקון אוטומטי לאחר תקיעות (autoRepairAfterStalls)'
+    'status.config_field_automaticrepair_enabled' = 'הפעלת תיקון אוטומטי של המחזור'
+    'status.config_field_autoremediation' = 'תיקון אוטומטי'
+    'status.config_field_autorepairafterstalls' = 'סף תקיעות לתיקון אוטומטי של המארח'
     'status.config_field_autoseed' = 'הזנה ראשונית אוטומטית'
     'status.config_field_bootdelayseconds' = 'השהיית אתחול בשניות (bootDelaySeconds)'
-    'status.config_field_cachingproxyip' = 'כתובת IP של שרת מתווך עם מטמון (cachingProxyIp)'
-    'status.config_field_chardelayms' = 'השהיה בין תווים באלפיות שנייה (charDelayMs)'
+    'status.config_field_cachingproxyip' = 'כתובת IP של שרת מתווך עם מטמון'
+    'status.config_field_chardelayms' = 'השהיה בין תווים'
     'status.config_field_cleanupvmnameprefixes' = 'קידומות שמות של מכונות וירטואליות לניקוי (cleanupVmNamePrefixes)'
-    'status.config_field_configservice' = 'שירות תצורה (configService)'
-    'status.config_field_configurationgitpath' = 'נתיב מאגר Git של התצורה'
-    'status.config_field_configurationgiturl' = 'כתובת URL של Git עבור הכוונה'
+    'status.config_field_configservice' = 'שירות התצורה'
+    'status.config_field_configurationgitpath' = 'נתיב מאגר התצורה של המאגר'
+    'status.config_field_configurationgiturl' = 'כתובת מאגר התצורה של המאגר'
+    'status.config_field_configurationservice_enabled' = 'הפעלת שירות התצורה'
     'status.config_field_corporate' = 'זהות ארגונית'
     'status.config_field_createdutc' = 'מועד יצירה (UTC)'
+    'status.config_field_cycle' = 'מחזור'
     'status.config_field_cycledelayseconds' = 'השהיה בין מחזורים בשניות (cycleDelaySeconds)'
     'status.config_field_discoveryintervalseconds' = 'מרווח גילוי בשניות (discoveryIntervalSeconds)'
     'status.config_field_domain' = 'תחום'
@@ -416,10 +419,12 @@
     'status.config_field_frameworkurl' = 'כתובת URL של המסגרת (frameworkUrl)'
     'status.config_field_freshnessseconds' = 'משך עדכניות בשניות (freshnessSeconds)'
     'status.config_field_fromemail' = 'כתובת הדוא״ל של השולח'
-    'status.config_field_ghtoken' = 'אסימון GitHub (ghToken)'
+    'status.config_field_ghtoken' = 'אסימון GitHub'
     'status.config_field_guestquarantine' = 'בידוד אורח (guestQuarantine)'
     'status.config_field_guestsequence' = 'רצף אורחים (guestSequence)'
-    'status.config_field_hostservice' = 'שירות מארח (hostService)'
+    'status.config_field_hostservice' = 'שירות המארח'
+    'status.config_field_hostservice_enabled' = 'הפעלת שירות המארח'
+    'status.config_field_hostservice_port' = 'יציאת שירות המארח'
     'status.config_field_lab' = 'מעבדה'
     'status.config_field_labhealth' = 'תקינות המעבדה (labHealth)'
     'status.config_field_language' = 'שפה (language)'
@@ -428,7 +433,7 @@
     'status.config_field_localosuser' = 'משתמש מערכת ההפעלה המקומית'
     'status.config_field_loglevel' = 'רמת רישום (logLevel)'
     'status.config_field_maxattempts' = 'מספר ניסיונות מרבי (maxAttempts)'
-    'status.config_field_maxattemptspercycle' = 'מספר ניסיונות מרבי למחזור (maxAttemptsPerCycle)'
+    'status.config_field_maxattemptspercycle' = 'מספר מרבי של ניסיונות תיקון'
     'status.config_field_maxholdattempts' = 'מספר מרבי של ניסיונות החזקה'
     'status.config_field_minintervalseconds' = 'מרווח מזערי בשניות (minIntervalSeconds)'
     'status.config_field_movelogstopoolstorage' = 'העברת יומנים לאחסון המאגר (moveLogsToPoolStorage)'
@@ -437,18 +442,18 @@
     'status.config_field_notification' = 'הודעה (notification)'
     'status.config_field_perflog' = 'יומן ביצועים (perfLog)'
     'status.config_field_pollseconds' = 'מרווח תשאול בשניות (pollSeconds)'
-    'status.config_field_pool' = 'מאגר (pool)'
+    'status.config_field_pool' = 'מאגר'
     'status.config_field_poolpath' = 'נתיב המאגר'
-    'status.config_field_poolstoragelocalpath' = 'נתיב מקומי לאחסון המאגר (poolStorageLocalPath)'
-    'status.config_field_poolstoragenetworkpath' = 'נתיב רשת לאחסון המאגר (poolStorageNetworkPath)'
-    'status.config_field_poolstoragenetworkuser' = 'משתמש רשת לאחסון המאגר (poolStorageNetworkUser)'
+    'status.config_field_poolstoragelocalpath' = 'נקודת עיגון לאחסון המאגר'
+    'status.config_field_poolstoragenetworkpath' = 'נתיב רשת לאחסון המאגר'
+    'status.config_field_poolstoragenetworkuser' = 'חשבון SMB לאחסון המאגר'
     'status.config_field_port' = 'יציאה (port)'
     'status.config_field_preambletimeoutseconds' = 'זמן קצוב למבוא בשניות'
     'status.config_field_prefetchleadseconds' = 'זמן הקדמה לשליפה מראש בשניות (prefetchLeadSeconds)'
     'status.config_field_projecturl' = 'כתובת URL של הפרויקט (projectUrl)'
     'status.config_field_pulltimeoutseconds' = 'זמן קצוב למשיכה בשניות (pullTimeoutSeconds)'
     'status.config_field_recentdisplaycount' = 'מספר פריטים אחרונים להצגה (recentDisplayCount)'
-    'status.config_field_refreshseconds' = 'מרווח רענון בשניות (refreshSeconds)'
+    'status.config_field_refreshseconds' = 'מרווח רענון של תמונת המכונה הווירטואלית'
     'status.config_field_repositories' = 'מאגרי קוד (repositories)'
     'status.config_field_require' = 'דרישה'
     'status.config_field_resend' = 'Resend'
@@ -461,15 +466,14 @@
     'status.config_field_skipcycles' = 'דילוג על מחזורים (skipCycles)'
     'status.config_field_starttimeoutseconds' = 'זמן קצוב להתחלה בשניות (startTimeoutSeconds)'
     'status.config_field_stashpath' = 'נתיב האחסון'
-    'status.config_field_stashstoragelocalpath' = 'נתיב מקומי למאגר אחסון (stashStorageLocalPath)'
-    'status.config_field_stashstoragenetworkpath' = 'נתיב רשת למאגר אחסון (stashStorageNetworkPath)'
-    'status.config_field_stashstoragenetworkuser' = 'משתמש רשת למאגר אחסון (stashStorageNetworkUser)'
-    'status.config_field_steptimeoutseconds' = 'זמן קצוב לשלב בשניות (stepTimeoutSeconds)'
-    'status.config_field_stoponfailure' = 'עצירה בעת כשל (stopOnFailure)'
+    'status.config_field_stashstoragelocalpath' = 'נקודת עיגון למאגר האחסון'
+    'status.config_field_stashstoragenetworkpath' = 'נתיב רשת למאגר האחסון'
+    'status.config_field_stashstoragenetworkuser' = 'חשבון SMB למאגר האחסון'
+    'status.config_field_steptimeoutseconds' = 'זמן קצוב לשלב'
+    'status.config_field_stoponfailure' = 'עצירת המחזור במקרה של כשל'
     'status.config_field_strict' = 'דרישת משתמשים מוצהרים'
     'status.config_field_subscribers' = 'מנויים'
     'status.config_field_successesbeforerearm' = 'הצלחות לפני דריכה מחדש'
-    'status.config_field_testcycle' = 'מחזור בדיקה (testCycle)'
     'status.config_field_testvmnameprefix' = 'קידומת לשם מכונה וירטואלית לבדיקה (testVmNamePrefix)'
     'status.config_field_timeoutseconds' = 'זמן קצוב בשניות (timeoutSeconds)'
     'status.config_field_transport' = 'תעבורה'
@@ -504,7 +508,7 @@
     )
     'status.config_override_launch_record' = 'רשומת ההפעלה של המריץ'
     'status.config_override_pool_manifest' = 'מניפסט המאגר'
-    'status.config_pool_overlays_hidden' = 'שינויי ההגדרות של המאגר עבור testCycle אינם מוצגים כאן.'
+    'status.config_pool_overlays_hidden' = 'שינויי ההגדרות של המאגר עבור cycle אינם מוצגים כאן.'
     'status.config_read_only' = 'לקריאה בלבד'
     'status.config_reload_edits' = '1 טעינה מחדש ומחיקת העריכות שלי'
     'status.config_reload_required' = 'טענו מסמך זה מחדש לפני שמירה נוספת.'
@@ -647,13 +651,13 @@
     'status.control_verifier_unavailable' = 'ה־host service של מארח זה לא הצליח לטעון את מאמת האסימונים שלו (בדקו את test⁦/status/runtime/server.err⁩ במארח).'
     'status.could_not_check_the_cycle_folder_first' = 'לא ניתן היה לבדוק תחילה את תיקיית המחזור. '
     'status.could_not_determine_runner_status_value1_save_and_start_cycle_any' = @(
-        'לא ניתן היה לקבוע את מצב רכיב ההרצה ('
+        'מצב המריץ אינו ידוע ('
         @{
             'arg' = 'value1'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '). מכונות וירטואליות שפועלות כעת (אם ישנן) יוסרו תחילה -- עד כ־30 שניות לכל מכונה פועלת (macOS⁦/UTM⁩ הוא האיטי ביותר), ולכן תחילת המחזור החדש עשויה להתעכב בדקה או שתיים. לשמור ולהתחיל מחזור בכל זאת?'
+        '). לשמור ולהתחיל מחזור בכל זאת? לכל מכונה וירטואלית יינתנו כ־30 שניות לכיבוי לפני ההסרה. אם יש כמה מכונות, התהליך עשוי להימשך דקה או שתיים, במיוחד ב־macOS/UTM.'
     )
     'status.could_not_load_aggregates_value1' = @(
         'לא ניתן היה לטעון נתונים מצטברים: '
@@ -793,7 +797,7 @@
     'status.empty_array' = '(מערך ריק)'
     'status.empty_object' = '(אובייקט ריק)'
     'status.empty_value' = '(ריק)'
-    'status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi' = 'הזינו כתובת IP תקינה כדי לבדוק קישוריות מהמארח אל caching-proxy-service.'
+    'status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi' = 'הזינו כתובת IP תקינה כדי לבדוק קישוריות מהמארח אל שרת מתווך עם מטמון.'
     'status.enum_invalid' = @(
         @{
             'arg' = 'value'
@@ -1902,7 +1906,7 @@
             )
         }
     }
-    'status.leave_the_field_to_test_caching_proxy_service_from_host' = 'צאו מהשדה כדי לבדוק את שירות caching-proxy מהמארח.'
+    'status.leave_the_field_to_test_caching_proxy_service_from_host' = 'צאו מהשדה כדי לבדוק את שרת מתווך עם מטמון מהמארח.'
     'status.loaded' = 'נטען:'
     'status.loading' = 'בטעינה…'
     'status.loading_47d2a515' = 'בטעינה...'
@@ -1999,7 +2003,7 @@
     'status.no_data' = '(אין נתונים)'
     'status.no_ip_set_nothing_to_test' = 'לא הוגדרה כתובת IP — אין מה לבדוק.'
     'status.no_output' = '(אין פלט)'
-    'status.no_perf_data_yet_run_at_least_one_test_cycle' = 'אין עדיין נתוני ביצועים — הריצו לפחות מחזור בדיקה אחד.'
+    'status.no_perf_data_yet_run_at_least_one_cycle' = 'אין עדיין נתוני ביצועים — הריצו לפחות מחזור אחד.'
     'status.no_test_data_yet' = 'אין עדיין נתוני בדיקה'
     'status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected' = 'כתובת IPv4 או IPv6 לא תקינה. השמירה תידחה.'
     'status.not_a_valid_ipv4_or_ipv6_address_test_skipped' = 'כתובת IPv4 או IPv6 לא תקינה — הבדיקה דולגה.'
@@ -2064,7 +2068,7 @@
     'status.pill_start_guestos' = 'הפעלת מערכת ההפעלה'
     'status.pill_start_guestworkload' = 'עומס עבודה'
     'status.preflight_failed' = 'בדיקה מקדימה נכשלה'
-    'status.process_environment_value_the_host_service_inherited_at_startup' = 'ערך מסביבת התהליך שירש host service בעת ההפעלה. לקריאה בלבד כאן; משמש רק כמקור חלופי: בתחילת המחזור נבדק תחילה השדה ⁦vmStart.cachingProxyIp⁩ שלעיל, והוא מקבל עדיפות כשמתקבלת תשובה דרך :3128 שלו. ייצאו ערך זה במעטפת שמפעילה את ⁦Start-TestRunner.ps1⁩ עבור מארחים ששדה התצורה שלהם ריק.'
+    'status.process_environment_value_the_host_service_inherited_at_startup' = 'ערך חלופי לקריאה בלבד מסביבת שירות המארח. בתחילת המחזור יש עדיפות ל־vmStart.cachingProxyIPAddress אם יציאה 3128 מגיבה. יש לייצא את הערך במעטפת שמפעילה את Start-TestRunner.ps1.'
     'status.quarantine_pinned' = @(
         'הועבר לבידוד לאחר כשלים חוזרים מאותו סוג (יידלג עד לשינוי חדש במאגר; מקובע בגרסה '
         @{
@@ -2092,16 +2096,16 @@
     )
     'status.resume' = 'המשיכו'
     'status.resume_in_place' = 'המשיכו את הרצף ממצבו הנוכחי (ללא שחזור תמונת מצב)'
-    'status.run_command1_to_start_a_test_cycle' = @(
+    'status.run_command1_to_start_a_cycle' = @(
         'הריצו את '
         @{
             'arg' = 'command1'
             'type' = 'token'
             'trust' = 'internal'
         }
-        ' כדי להתחיל מחזור בדיקה.'
+        ' כדי להתחיל מחזור.'
     )
-    'status.run_start_testrunner_ps1_to_start_a_test_cycle' = 'הריצו את ⁦Start-TestRunner.ps1⁩ כדי להתחיל מחזור בדיקה.'
+    'status.run_start_testrunner_ps1_to_start_a_cycle' = 'הריצו את ⁦Start-TestRunner.ps1⁩ כדי להתחיל מחזור.'
     'status.runner_attempt_failed' = @(
         'ניסיון ההרצה נכשל: '
         @{
@@ -2118,7 +2122,7 @@
             'trust' = 'external'
         }
     )
-    'status.runner_attempts_description' = 'כישלונות מתוך 20 ניסיונות ההרצה האחרונים נשמרים כאן לאחר ההתאוששות, וכך גם עד 30 כישלונות ישנים יותר שלאחריהם ניסיון מאוחר יותר עבר בהצלחה. כישלונות בבדיקה המקדימה מתרחשים לפני תחילת מחזור בדיקות חדש.'
+    'status.runner_attempts_description' = 'מוצגים כשלים מ־20 ניסיונות ההרצה האחרונים ועד 30 כשלים ישנים יותר שאחריהם הייתה הצלחה. בדיקות מקדימות מתבצעות לפני תחילת המחזור.'
     'status.runner_attempts_empty' = 'אין כישלונות שמורים של ניסיונות הרצה.'
     'status.runner_attempts_title' = 'כישלונות בניסיונות הרצה'
     'status.runner_attempts_unavailable' = 'היסטוריית ניסיונות ההרצה אינה זמינה.'
@@ -2147,7 +2151,7 @@
         }
         '.'
     )
-    'status.runner_resident_unreported' = 'המריץ הקבוע לא דיווח על הקומיט ועל שעת ההפעלה שלו. מריץ שהופעל לפני שדיווח זה היה קיים ידווח עליהם לאחר ההפעלה מחדש הבאה שלו.'
+    'status.runner_resident_unreported' = 'המריץ החיצוני טרם דיווח על מזהה הגרסה ושעת ההתחלה. מריצים ישנים מדווחים על שניהם בהפעלה מחדש.'
     'status.save' = 'שמרו'
     'status.save_and_start_cycle' = 'שמרו והתחילו מחזור'
     'status.save_and_start_cycle_failed_value1' = @(
@@ -2271,13 +2275,13 @@
         ' שניות; בדקו את המארח.'
     )
     'status.start_cycle_not_spawned' = @(
-        'התבקשה התחלה מחדש של המחזור, אך לא ניתן היה לאמת את מצב תהליך ההרצה, ולכן לא הופעל תהליך הרצה נוסף ('
+        'מצב המריץ אינו ידוע ('
         @{
             'arg' = 'reason'
             'type' = 'identifier'
             'trust' = 'external'
         }
-        '). תהליך הרצה פעיל מתחיל מחדש את המחזור שלו; אם אין תהליך פעיל, הפעילו אותו במארח.'
+        '). כדי למנוע הפעלת מריץ נוסף התבקשה רק הפעלה מחדש של המחזור. אם אין מריץ פעיל, הפעילו אותו במארח.'
     )
     'status.start_cycle_queued' = 'הבקשה להתחלת מחזור התקבלה; מתבצעת עצירה של מכונות וירטואליות פעילות והפעלת תהליך ההרצה...'
     'status.start_cycle_runner_started' = 'תהליך ההרצה הופעל'

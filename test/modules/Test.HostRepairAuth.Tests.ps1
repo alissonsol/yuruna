@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425947a5-2f05-4cc4-9b4d-22107bbf34be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ BeforeAll {
     $vectorPath = [IO.Path]::Combine($script:RepoRoot, 'test', 'extension', 'extension-sdk', 'hostrepair', 'testdata', 'vectors.json')
     $script:Vectors = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($vectorPath))
     $script:Authority = [Text.Encoding]::UTF8.GetBytes($script:Vectors.versioned.authorityText)
-    [byte[]]$script:GoldenKey = Get-YurunaHostRepairHostKey -AuthorityKey $script:Authority -HostId $script:Vectors.versioned.hostId
+    [byte[]]$script:GoldenKey = Get-YurunaHostRepairHostKey -AuthorityKey $script:Authority -HostID $script:Vectors.versioned.hostId
     $script:GoldenHost = $script:Vectors.versioned.hostId
     $script:GoldenRequest = $script:Vectors.versioned.requestId
     # The child reports its physical working directory, and macOS reaches the
@@ -174,7 +174,7 @@ BeforeAll {
             [void][IO.Directory]::CreateDirectory($path)
         }
         $psi = [Diagnostics.ProcessStartInfo]::new()
-        $psi.FileName = (Get-Process -Id $PID).Path
+        $psi.FileName = (Get-Process -ID $PID).Path
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
@@ -216,11 +216,11 @@ BeforeAll {
         [CmdletBinding()]
         [OutputType([string])]
         param(
-            [Parameter(Mandatory)][string]$KeyPem, [Parameter(Mandatory)][string]$HostId, [Parameter(Mandatory)][string]$RequestId,
+            [Parameter(Mandatory)][string]$KeyPem, [Parameter(Mandatory)][string]$HostID, [Parameter(Mandatory)][string]$RequestID,
             [string]$Scope = 'restart', [int]$DrainSeconds = 7200, [string]$ExpectCommit = '',
             [Parameter(Mandatory)][long]$Iat, [Parameter(Mandatory)][long]$Exp
         )
-        $fields = @($HostId, $RequestId, $Scope, "$DrainSeconds", $ExpectCommit, "$Iat", "$Exp")
+        $fields = @($HostID, $RequestID, $Scope, "$DrainSeconds", $ExpectCommit, "$Iat", "$Exp")
         $rsa = [Security.Cryptography.RSA]::Create()
         try {
             $rsa.ImportFromPem($KeyPem)
@@ -231,7 +231,7 @@ BeforeAll {
     }
 
     function Set-TestRecordFile {
-        # Writes a pool-control record with an explicit Unix mode.
+        # Writes a pool control service record with an explicit Unix mode.
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: writes a file under this suite''s own temp root.')]
         [CmdletBinding()]
@@ -309,7 +309,7 @@ Describe 'shared golden vectors reproduce in PowerShell' {
 
     It 'mints the golden wire byte for byte' {
         $v = $script:Vectors.versioned
-        $wire = New-YurunaHostRepairProof -HostKey $script:GoldenKey -HostId $v.hostId -RequestId $v.requestId -Tier $v.tier `
+        $wire = New-YurunaHostRepairProof -HostKey $script:GoldenKey -HostID $v.hostId -RequestID $v.requestId -Tier $v.tier `
             -MaxRung $v.maxRung -IssuedUnixSeconds $v.issuedUnix -ExpiryUnixSeconds $v.expiryUnix
         Assert-True ($wire -ceq $v.wire) "wire mismatch: $wire"
     }
@@ -334,26 +334,26 @@ Describe 'the shared verdict table through Test-YurunaHostRepairProof' {
             'empty' { [byte[]]@() }
             'authority' { $script:Authority }
         }
-        $r = Test-YurunaHostRepairProof -HostKey $key -Wire $Wire -HostId $HostId -RequestId $RequestId -Tier $Tier -MaxRung $MaxRung `
+        $r = Test-YurunaHostRepairProof -HostKey $key -Wire $Wire -HostID $HostID -RequestID $RequestID -Tier $Tier -MaxRung $MaxRung `
             -NowUnixSeconds $NowUnix -SkewSeconds 60
         Assert-Equal -Expected $Want -Actual $r.Reason
         Assert-Equal -Expected ($Want -ceq 'ok') -Actual $r.Valid
         if ($r.Valid) {
-            Assert-True ($r.HostId -ceq $HostId -and $r.RequestId -ceq $RequestId -and $r.MaxRung -ceq $MaxRung) 'accepted claims'
+            Assert-True ($r.HostId -ceq $HostID -and $r.RequestId -ceq $RequestID -and $r.MaxRung -ceq $MaxRung) 'accepted claims'
         }
     }
 
     It 'never throws on a null key or a null wire' {
-        $r = Test-YurunaHostRepairProof -HostKey $null -Wire $null -HostId '' -RequestId '' -Tier '' -MaxRung '' -NowUnixSeconds 0 -SkewSeconds 60
+        $r = Test-YurunaHostRepairProof -HostKey $null -Wire $null -HostID '' -RequestID '' -Tier '' -MaxRung '' -NowUnixSeconds 0 -SkewSeconds 60
         Assert-Equal -Expected 'repair_proof_missing' -Actual $r.Reason
-        $r = Test-YurunaHostRepairProof -HostKey $null -Wire $script:Vectors.versioned.wire -HostId $script:GoldenHost -RequestId $script:GoldenRequest `
+        $r = Test-YurunaHostRepairProof -HostKey $null -Wire $script:Vectors.versioned.wire -HostID $script:GoldenHost -RequestID $script:GoldenRequest `
             -Tier 'restart' -MaxRung 'start-if-stopped' -NowUnixSeconds 1899999880 -SkewSeconds 60
         Assert-Equal -Expected 'repair_proof_invalid' -Actual $r.Reason
     }
 
     It 'accepts a dashed spelling of its own host id' {
         $dashed = '42aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
-        $r = Test-YurunaHostRepairProof -HostKey $script:GoldenKey -Wire $script:Vectors.versioned.wire -HostId $dashed -RequestId $script:GoldenRequest `
+        $r = Test-YurunaHostRepairProof -HostKey $script:GoldenKey -Wire $script:Vectors.versioned.wire -HostID $dashed -RequestID $script:GoldenRequest `
             -Tier 'restart' -MaxRung 'start-if-stopped' -NowUnixSeconds 1899999880 -SkewSeconds 60
         Assert-Equal -Expected 'ok' -Actual $r.Reason
     }
@@ -363,8 +363,8 @@ Describe 'the repair proof and the legacy control proof cannot be confused' {
     It 'the legacy verifier refuses the repair wire, and the repair verifier the legacy wire' {
         Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
         Assert-False (Test-YurunaControlProof -Token $script:Vectors.legacy.token -Wire $script:Vectors.versioned.wire) 'legacy verifier accepted a repair proof'
-        $r = Test-YurunaHostRepairProof -HostKey $script:GoldenKey -Wire $script:Vectors.legacy.wire -HostId $script:GoldenHost `
-            -RequestId $script:GoldenRequest -Tier 'restart' -MaxRung 'start-if-stopped' -NowUnixSeconds $script:Vectors.legacy.verifyAtUnix -SkewSeconds 60
+        $r = Test-YurunaHostRepairProof -HostKey $script:GoldenKey -Wire $script:Vectors.legacy.wire -HostID $script:GoldenHost `
+            -RequestID $script:GoldenRequest -Tier 'restart' -MaxRung 'start-if-stopped' -NowUnixSeconds $script:Vectors.legacy.verifyAtUnix -SkewSeconds 60
         Assert-Equal -Expected 'repair_proof_malformed' -Actual $r.Reason
     }
 }
@@ -406,7 +406,7 @@ Describe 'the verifier reads no clock and compares in constant time' {
 Describe 'Read-YurunaHostRepairVerifierKey' {
     It 'reports a missing key' {
         $root = New-TestPrivateRoot
-        $r = Read-YurunaHostRepairVerifierKey -HostId $script:GoldenHost -PrivateRoot $root
+        $r = Read-YurunaHostRepairVerifierKey -HostID $script:GoldenHost -PrivateRoot $root
         Assert-Equal -Expected 'missing' -Actual $r.State
         Assert-Equal -Expected 'absent' -Actual $r.Reason
         Assert-Null $r.Key
@@ -415,7 +415,7 @@ Describe 'Read-YurunaHostRepairVerifierKey' {
     It 'reads a valid key as provisioned with the golden key tag' {
         $root = New-TestPrivateRoot
         $null = Set-TestKeyFile -Root $root -Content ((Get-TestGoldenKeyLine) + "`n")
-        $r = Read-YurunaHostRepairVerifierKey -HostId $script:GoldenHost -PrivateRoot $root
+        $r = Read-YurunaHostRepairVerifierKey -HostID $script:GoldenHost -PrivateRoot $root
         Assert-Equal -Expected 'provisioned' -Actual $r.State
         Assert-True ($r.KeyTag -ceq $script:Vectors.versioned.keyTag) 'golden key tag'
         Assert-Equal -Expected (ConvertTo-TestBase64Url -Bytes $script:GoldenKey) -Actual (ConvertTo-TestBase64Url -Bytes ([byte[]]$r.Key))
@@ -432,7 +432,7 @@ Describe 'Read-YurunaHostRepairVerifierKey' {
         $line = Get-TestGoldenKeyLine
         $text = $Content.Replace('LINE', $line).Replace('OTHER', $line.Replace($script:GoldenHost, '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'))
         $null = Set-TestKeyFile -Root $root -Content $text
-        $r = Read-YurunaHostRepairVerifierKey -HostId $script:GoldenHost -PrivateRoot $root
+        $r = Read-YurunaHostRepairVerifierKey -HostID $script:GoldenHost -PrivateRoot $root
         Assert-Equal -Expected 'invalid' -Actual $r.State
         Assert-Equal -Expected $Want -Actual $r.Reason
         Assert-Null $r.Key
@@ -441,7 +441,7 @@ Describe 'Read-YurunaHostRepairVerifierKey' {
     It 'refuses a key file other users can read' -Skip:$IsWindows {
         $root = New-TestPrivateRoot
         $null = Set-TestKeyFile -Root $root -Content (Get-TestGoldenKeyLine) -Mode '644'
-        $r = Read-YurunaHostRepairVerifierKey -HostId $script:GoldenHost -PrivateRoot $root
+        $r = Read-YurunaHostRepairVerifierKey -HostID $script:GoldenHost -PrivateRoot $root
         Assert-Equal -Expected 'key_permissions_open' -Actual $r.Reason
     }
 
@@ -459,7 +459,7 @@ Describe 'Read-YurunaHostRepairVerifierKey' {
         foreach ($rule in (Get-Acl -LiteralPath $path -ErrorAction Stop).Access) {
             Assert-Equal -Expected $identity -Actual $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
         }
-        Assert-Equal -Expected 'provisioned' -Actual (Read-YurunaHostRepairVerifierKey -HostId $script:GoldenHost -PrivateRoot $root).State
+        Assert-Equal -Expected 'provisioned' -Actual (Read-YurunaHostRepairVerifierKey -HostID $script:GoldenHost -PrivateRoot $root).State
     }
 
     It 'refuses a Windows key file with a foreign reader' -Skip:(-not $IsWindows) {
@@ -469,29 +469,29 @@ Describe 'Read-YurunaHostRepairVerifierKey' {
         $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
             [Security.Principal.SecurityIdentifier]::new('S-1-5-32-545'), 'Read', 'Allow'))
         Set-Acl -LiteralPath $path -AclObject $acl -ErrorAction Stop -WhatIf:$false -Confirm:$false
-        Assert-Equal -Expected 'key_permissions_open' -Actual (Read-YurunaHostRepairVerifierKey -HostId $script:GoldenHost -PrivateRoot $root).Reason
+        Assert-Equal -Expected 'key_permissions_open' -Actual (Read-YurunaHostRepairVerifierKey -HostID $script:GoldenHost -PrivateRoot $root).Reason
     }
 
     It 'refuses a key file that is a symbolic link, and a root that is one' -Skip:$IsWindows {
         $root = New-TestPrivateRoot
         $target = Set-TestKeyFile -Root (New-TestPrivateRoot) -Content (Get-TestGoldenKeyLine)
         $null = New-Item -ItemType SymbolicLink -Path ([IO.Path]::Combine($root, 'remote-verifier.key')) -Target $target
-        Assert-Equal -Expected 'key_reparse_point' -Actual (Read-YurunaHostRepairVerifierKey -HostId $script:GoldenHost -PrivateRoot $root).Reason
+        Assert-Equal -Expected 'key_reparse_point' -Actual (Read-YurunaHostRepairVerifierKey -HostID $script:GoldenHost -PrivateRoot $root).Reason
 
         $realRoot = New-TestPrivateRoot
         $null = Set-TestKeyFile -Root $realRoot -Content (Get-TestGoldenKeyLine)
         $linkRoot = [IO.Path]::Combine($script:TempRoot, 'link-' + [Guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType SymbolicLink -Path $linkRoot -Target $realRoot
-        Assert-Equal -Expected 'key_reparse_point' -Actual (Read-YurunaHostRepairVerifierKey -HostId $script:GoldenHost -PrivateRoot $linkRoot).Reason
+        Assert-Equal -Expected 'key_reparse_point' -Actual (Read-YurunaHostRepairVerifierKey -HostID $script:GoldenHost -PrivateRoot $linkRoot).Reason
     }
 
     It 'reports an unknown host id as host_id_unavailable' {
         $root = New-TestPrivateRoot
         $null = Set-TestKeyFile -Root $root -Content (Get-TestGoldenKeyLine)
         foreach ($id in @('', 'not-a-host', '42AA')) {
-            Assert-Equal -Expected 'host_id_unavailable' -Actual (Read-YurunaHostRepairVerifierKey -HostId $id -PrivateRoot $root).Reason
+            Assert-Equal -Expected 'host_id_unavailable' -Actual (Read-YurunaHostRepairVerifierKey -HostID $id -PrivateRoot $root).Reason
         }
-        Assert-Equal -Expected 'provisioned' -Actual (Read-YurunaHostRepairVerifierKey -HostId '42AAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA' -PrivateRoot $root).State
+        Assert-Equal -Expected 'provisioned' -Actual (Read-YurunaHostRepairVerifierKey -HostID '42AAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA' -PrivateRoot $root).State
     }
 }
 
@@ -504,7 +504,7 @@ Describe 'Test-YurunaHostRepairAuthorization' {
             [OutputType([hashtable])]
             param([AllowEmptyString()][string]$Wire, [string]$Tier = 'restart', [string]$MaxRung = 'start-if-stopped',
                 [string]$Root = $script:AuthRoot, [string]$Platform = 'linux', [long]$Now = 1899999880)
-            return (Test-YurunaHostRepairAuthorization -ProofWire $Wire -HostId $script:GoldenHost -RequestId $script:GoldenRequest `
+            return (Test-YurunaHostRepairAuthorization -ProofWire $Wire -HostID $script:GoldenHost -RequestID $script:GoldenRequest `
                     -Tier $Tier -MaxRung $MaxRung -NowUnixSeconds $Now -PrivateRoot $Root -Platform $Platform)
         }
     }
@@ -547,7 +547,7 @@ Describe 'Test-YurunaHostRepairAuthorization' {
 
     It 'reports a host id the listener cannot supply as its own failure, not as a bad key' {
         foreach ($id in @('', 'not-a-host', '42AA')) {
-            $r = Test-YurunaHostRepairAuthorization -ProofWire $script:Vectors.versioned.wire -HostId $id -RequestId $script:GoldenRequest `
+            $r = Test-YurunaHostRepairAuthorization -ProofWire $script:Vectors.versioned.wire -HostID $id -RequestID $script:GoldenRequest `
                 -Tier restart -MaxRung start-if-stopped -NowUnixSeconds 1899999880 -PrivateRoot $script:AuthRoot -Platform linux
             Assert-False $r.Authorized "host id '$id'"
             Assert-Equal -Expected 'repair_verifier_failed' -Actual $r.Reason
@@ -557,11 +557,11 @@ Describe 'Test-YurunaHostRepairAuthorization' {
 
     It 'refuses proofs minted from the lab key, as a host key or as an authority' {
         $labKey = [Text.Encoding]::UTF8.GetBytes('the-shared-internal-auth-key-from-the-lab-token-exchange')
-        $asHostKey = New-YurunaHostRepairProof -HostKey $labKey -HostId $script:GoldenHost -RequestId $script:GoldenRequest -Tier restart `
+        $asHostKey = New-YurunaHostRepairProof -HostKey $labKey -HostID $script:GoldenHost -RequestID $script:GoldenRequest -Tier restart `
             -MaxRung start-if-stopped -IssuedUnixSeconds 1899999880 -ExpiryUnixSeconds 1900000000
         Assert-Equal -Expected 'repair_proof_invalid' -Actual (Invoke-TestAuthorization -Wire $asHostKey).Reason
-        [byte[]]$derived = Get-YurunaHostRepairHostKey -AuthorityKey $labKey -HostId $script:GoldenHost
-        $asAuthority = New-YurunaHostRepairProof -HostKey $derived -HostId $script:GoldenHost -RequestId $script:GoldenRequest -Tier restart `
+        [byte[]]$derived = Get-YurunaHostRepairHostKey -AuthorityKey $labKey -HostID $script:GoldenHost
+        $asAuthority = New-YurunaHostRepairProof -HostKey $derived -HostID $script:GoldenHost -RequestID $script:GoldenRequest -Tier restart `
             -MaxRung start-if-stopped -IssuedUnixSeconds 1899999880 -ExpiryUnixSeconds 1900000000
         Assert-Equal -Expected 'repair_proof_invalid' -Actual (Invoke-TestAuthorization -Wire $asAuthority).Reason
         Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
@@ -571,12 +571,12 @@ Describe 'Test-YurunaHostRepairAuthorization' {
 
     It 'reads the clock when no instant is given' {
         $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-        $fresh = New-YurunaHostRepairProof -HostKey $script:GoldenKey -HostId $script:GoldenHost -RequestId $script:GoldenRequest -Tier restart `
+        $fresh = New-YurunaHostRepairProof -HostKey $script:GoldenKey -HostID $script:GoldenHost -RequestID $script:GoldenRequest -Tier restart `
             -MaxRung start-if-stopped -IssuedUnixSeconds $now -ExpiryUnixSeconds ($now + 120)
-        $r = Test-YurunaHostRepairAuthorization -ProofWire $fresh -HostId $script:GoldenHost -RequestId $script:GoldenRequest -Tier restart `
+        $r = Test-YurunaHostRepairAuthorization -ProofWire $fresh -HostID $script:GoldenHost -RequestID $script:GoldenRequest -Tier restart `
             -MaxRung start-if-stopped -PrivateRoot $script:AuthRoot -Platform linux
         Assert-True $r.Authorized "fresh proof: $($r.Reason)"
-        Assert-False (Test-YurunaHostRepairAuthorization -ProofWire $script:Vectors.versioned.wire -HostId $script:GoldenHost -RequestId $script:GoldenRequest `
+        Assert-False (Test-YurunaHostRepairAuthorization -ProofWire $script:Vectors.versioned.wire -HostID $script:GoldenHost -RequestID $script:GoldenRequest `
                 -Tier restart -MaxRung start-if-stopped -PrivateRoot $script:AuthRoot -Platform linux).Authorized 'a proof expired against the real clock'
     }
 
@@ -596,8 +596,8 @@ Describe 'remote qualification and state' {
         Assert-Equal -Expected ($expected -eq 'linux') -Actual $q.Qualified
         $root = New-TestPrivateRoot
         $null = Set-TestKeyFile -Root $root -Content (Get-TestGoldenKeyLine)
-        $state = Get-YurunaHostRepairRemoteState -HostId $script:GoldenHost -PrivateRoot $root
-        $auth = Test-YurunaHostRepairAuthorization -ProofWire $script:Vectors.versioned.wire -HostId $script:GoldenHost -RequestId $script:GoldenRequest `
+        $state = Get-YurunaHostRepairRemoteState -HostID $script:GoldenHost -PrivateRoot $root
+        $auth = Test-YurunaHostRepairAuthorization -ProofWire $script:Vectors.versioned.wire -HostID $script:GoldenHost -RequestID $script:GoldenRequest `
             -Tier restart -MaxRung start-if-stopped -NowUnixSeconds 1899999880 -PrivateRoot $root
         if ($IsLinux) {
             Assert-Equal -Expected 'provisioned' -Actual $state.Remote
@@ -619,14 +619,14 @@ Describe 'remote qualification and state' {
 
     It 'summarizes the key without key material' {
         $root = New-TestPrivateRoot
-        Assert-Equal -Expected 'missing' -Actual (Get-YurunaHostRepairRemoteState -HostId $script:GoldenHost -PrivateRoot $root -Platform linux).Remote
+        Assert-Equal -Expected 'missing' -Actual (Get-YurunaHostRepairRemoteState -HostID $script:GoldenHost -PrivateRoot $root -Platform linux).Remote
         $null = Set-TestKeyFile -Root $root -Content (Get-TestGoldenKeyLine)
-        $s = Get-YurunaHostRepairRemoteState -HostId $script:GoldenHost -PrivateRoot $root -Platform linux
+        $s = Get-YurunaHostRepairRemoteState -HostID $script:GoldenHost -PrivateRoot $root -Platform linux
         Assert-Equal -Expected 'provisioned' -Actual $s.Remote
         Assert-True ($s.KeyTag -ceq $script:Vectors.versioned.keyTag) 'key tag'
         Assert-False ($s.ContainsKey('Key')) 'the summary carries no key'
-        Assert-Equal -Expected 'unqualified' -Actual (Get-YurunaHostRepairRemoteState -HostId $script:GoldenHost -PrivateRoot $root -Platform macos).Remote
-        Assert-Equal -Expected 'invalid' -Actual (Get-YurunaHostRepairRemoteState -HostId '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -PrivateRoot $root -Platform linux).Remote
+        Assert-Equal -Expected 'unqualified' -Actual (Get-YurunaHostRepairRemoteState -HostID $script:GoldenHost -PrivateRoot $root -Platform macos).Remote
+        Assert-Equal -Expected 'invalid' -Actual (Get-YurunaHostRepairRemoteState -HostID '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -PrivateRoot $root -Platform linux).Remote
     }
 }
 
@@ -669,41 +669,41 @@ Describe 'provisioning: authority, export, install, remove' {
         $dir = [IO.Path]::Combine($script:TempRoot, 'auth-' + [Guid]::NewGuid().ToString('N'))
         $null = New-YurunaHostRepairAuthority -Directory $dir -Confirm:$false
         $out = [IO.Path]::Combine($script:TempRoot, 'export-' + [Guid]::NewGuid().ToString('N') + '.key')
-        $e = Export-YurunaHostRepairHostKey -AuthorityDirectory $dir -HostId '42CCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC' -OutputPath $out -Confirm:$false
+        $e = Export-YurunaHostRepairHostKey -AuthorityDirectory $dir -HostID '42CCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC' -OutputPath $out -Confirm:$false
         Assert-True $e.Written 'written'
         Assert-Equal -Expected '42cccccccccccccccccccccccccccccc' -Actual $e.HostId
         if (-not $IsWindows) { Assert-Equal -Expected 384 -Actual (Get-TestUnixMode -Path $out) 'export mode 0600' }
         $line = [IO.File]::ReadAllText($out)
         Assert-False (($e | ConvertTo-Json -Compress).Contains($line.Trim().Split('.')[2])) 'the record carries the key'
-        $again = Export-YurunaHostRepairHostKey -AuthorityDirectory $dir -HostId '42cccccccccccccccccccccccccccccc' -OutputPath $out -Confirm:$false
+        $again = Export-YurunaHostRepairHostKey -AuthorityDirectory $dir -HostID '42cccccccccccccccccccccccccccccc' -OutputPath $out -Confirm:$false
         Assert-Equal -Expected 'exists' -Actual $again.Reason
 
         $root = New-TestPrivateRoot
-        $i = Install-YurunaHostRepairVerifierKey -KeyText $line -HostId '42cccccccccccccccccccccccccccccc' -PrivateRoot $root -Confirm:$false
+        $i = Install-YurunaHostRepairVerifierKey -KeyText $line -HostID '42cccccccccccccccccccccccccccccc' -PrivateRoot $root -Confirm:$false
         Assert-True $i.Installed 'installed'
         Assert-Equal -Expected $e.KeyTag -Actual $i.KeyTag
         if (-not $IsWindows) { Assert-Equal -Expected 384 -Actual (Get-TestUnixMode -Path $i.Path) 'installed mode 0600' }
-        $state = Get-YurunaHostRepairRemoteState -HostId '42cccccccccccccccccccccccccccccc' -PrivateRoot $root -Platform linux
+        $state = Get-YurunaHostRepairRemoteState -HostID '42cccccccccccccccccccccccccccccc' -PrivateRoot $root -Platform linux
         Assert-Equal -Expected 'provisioned' -Actual $state.Remote
         Assert-Equal -Expected $e.KeyTag -Actual $state.KeyTag
 
         # A proof minted from the same authority verifies against the installed key.
         [byte[]]$authority = (Read-YurunaHostRepairAuthority -Directory $dir).Authority
-        [byte[]]$hostKey = Get-YurunaHostRepairHostKey -AuthorityKey $authority -HostId '42cccccccccccccccccccccccccccccc'
-        $wire = New-YurunaHostRepairProof -HostKey $hostKey -HostId '42cccccccccccccccccccccccccccccc' -RequestId $script:GoldenRequest -Tier restart `
+        [byte[]]$hostKey = Get-YurunaHostRepairHostKey -AuthorityKey $authority -HostID '42cccccccccccccccccccccccccccccc'
+        $wire = New-YurunaHostRepairProof -HostKey $hostKey -HostID '42cccccccccccccccccccccccccccccc' -RequestID $script:GoldenRequest -Tier restart `
             -MaxRung reclaim -IssuedUnixSeconds 1899999880 -ExpiryUnixSeconds 1900000000
-        $auth = Test-YurunaHostRepairAuthorization -ProofWire $wire -HostId '42cccccccccccccccccccccccccccccc' -RequestId $script:GoldenRequest `
+        $auth = Test-YurunaHostRepairAuthorization -ProofWire $wire -HostID '42cccccccccccccccccccccccccccccc' -RequestID $script:GoldenRequest `
             -Tier restart -MaxRung reclaim -NowUnixSeconds 1899999900 -PrivateRoot $root -Platform linux
         Assert-True $auth.Authorized "round trip: $($auth.Reason)"
     }
 
     It 'refuses to install a key for another host or a malformed key' {
         $root = New-TestPrivateRoot
-        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostId '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -PrivateRoot $root -Confirm:$false } `
+        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostID '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -PrivateRoot $root -Confirm:$false } `
             'KEY:exceptions\.host_repair_auth_host_id_mismatch'
-        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText 'yrpa1.x' -HostId $script:GoldenHost -PrivateRoot $root -Confirm:$false } `
+        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText 'yrpa1.x' -HostID $script:GoldenHost -PrivateRoot $root -Confirm:$false } `
             'KEY:exceptions\.host_repair_auth_key_malformed'
-        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostId $script:GoldenHost -PrivateRoot ([IO.Path]::Combine($root, 'absent')) -Confirm:$false } `
+        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostID $script:GoldenHost -PrivateRoot ([IO.Path]::Combine($root, 'absent')) -Confirm:$false } `
             'KEY:exceptions\.host_repair_auth_private_root_unavailable'
         Assert-False ([IO.File]::Exists([IO.Path]::Combine($root, 'remote-verifier.key'))) 'nothing was written'
     }
@@ -711,18 +711,18 @@ Describe 'provisioning: authority, export, install, remove' {
     It 'refuses a private root that is a link, previewed or not' -Skip:$IsWindows {
         $link = [IO.Path]::Combine($script:TempRoot, 'root-link-' + [Guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType SymbolicLink -Path $link -Target (New-TestPrivateRoot)
-        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostId $script:GoldenHost -PrivateRoot $link -WhatIf } `
+        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostID $script:GoldenHost -PrivateRoot $link -WhatIf } `
             'KEY:exceptions\.host_repair_auth_private_root_unavailable'
-        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostId $script:GoldenHost -PrivateRoot $link -Confirm:$false } `
+        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostID $script:GoldenHost -PrivateRoot $link -Confirm:$false } `
             'KEY:exceptions\.host_repair_auth_private_root_unavailable'
         Assert-False ([IO.File]::Exists([IO.Path]::Combine($link, 'remote-verifier.key'))) 'a key was written through the link'
     }
 
     It 'encodes a host key line that the verifier reads back, as the golden vector spells it' {
-        Assert-True ((ConvertTo-YurunaHostRepairHostKeyLine -HostId $script:GoldenHost -Key $script:GoldenKey) -ceq (Get-TestGoldenKeyLine)) 'golden line'
-        Assert-True ((ConvertTo-YurunaHostRepairHostKeyLine -HostId '42AAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA' -Key $script:GoldenKey) -ceq (Get-TestGoldenKeyLine)) 'dashed id'
-        Assert-Throw { ConvertTo-YurunaHostRepairHostKeyLine -HostId 'not-a-host' -Key $script:GoldenKey } 'KEY:exceptions\.host_repair_auth_invalid_claim'
-        Assert-Throw { ConvertTo-YurunaHostRepairHostKeyLine -HostId $script:GoldenHost -Key ([byte[]]::new(16)) } 'KEY:exceptions\.host_repair_auth_invalid_claim'
+        Assert-True ((ConvertTo-YurunaHostRepairHostKeyLine -HostID $script:GoldenHost -Key $script:GoldenKey) -ceq (Get-TestGoldenKeyLine)) 'golden line'
+        Assert-True ((ConvertTo-YurunaHostRepairHostKeyLine -HostID '42AAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA' -Key $script:GoldenKey) -ceq (Get-TestGoldenKeyLine)) 'dashed id'
+        Assert-Throw { ConvertTo-YurunaHostRepairHostKeyLine -HostID 'not-a-host' -Key $script:GoldenKey } 'KEY:exceptions\.host_repair_auth_invalid_claim'
+        Assert-Throw { ConvertTo-YurunaHostRepairHostKeyLine -HostID $script:GoldenHost -Key ([byte[]]::new(16)) } 'KEY:exceptions\.host_repair_auth_invalid_claim'
         $scriptText = [IO.File]::ReadAllText($script:ScriptPath)
         foreach ($spelling in @("'yrpk1", 'ToBase64String')) {
             Assert-False ($scriptText.Contains($spelling)) "the operator script spells the key encoding itself ($spelling)"
@@ -737,8 +737,8 @@ Describe 'provisioning: authority, export, install, remove' {
 
         $root = New-TestPrivateRoot
         $keyPath = Set-TestKeyFile -Root $root -Content ((Get-TestGoldenKeyLine) + "`n")
-        $other = ConvertTo-YurunaHostRepairHostKeyLine -HostId $script:GoldenHost -Key ([byte[]]::new(32))
-        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText $other -HostId $script:GoldenHost -PrivateRoot $root -Confirm:$false } 'KEY:exceptions\.host_repair_auth_key_write_failed'
+        $other = ConvertTo-YurunaHostRepairHostKeyLine -HostID $script:GoldenHost -Key ([byte[]]::new(32))
+        Assert-Throw { Install-YurunaHostRepairVerifierKey -KeyText $other -HostID $script:GoldenHost -PrivateRoot $root -Confirm:$false } 'KEY:exceptions\.host_repair_auth_key_write_failed'
         Assert-True ([IO.File]::ReadAllText($keyPath) -ceq ((Get-TestGoldenKeyLine) + "`n")) 'the installed key changed'
         Assert-Equal -Expected 1 -Actual @([IO.Directory]::GetFileSystemEntries($root)).Count 'files left in the private root'
     }
@@ -812,23 +812,23 @@ Describe 'provisioning: authority, export, install, remove' {
         $real = [IO.Path]::Combine($script:TempRoot, 'auth-' + [Guid]::NewGuid().ToString('N'))
         $null = New-YurunaHostRepairAuthority -Directory $real -Confirm:$false
         $out = [IO.Path]::Combine($script:TempRoot, 'whatif-' + [Guid]::NewGuid().ToString('N') + '.key')
-        Assert-Equal -Expected 'preview' -Actual (Export-YurunaHostRepairHostKey -AuthorityDirectory $real -HostId $script:GoldenHost -OutputPath $out -WhatIf).Reason
+        Assert-Equal -Expected 'preview' -Actual (Export-YurunaHostRepairHostKey -AuthorityDirectory $real -HostID $script:GoldenHost -OutputPath $out -WhatIf).Reason
         Assert-False ([IO.File]::Exists($out)) 'the preview exported a key'
 
         $root = New-TestPrivateRoot
-        Assert-Equal -Expected 'preview' -Actual (Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostId $script:GoldenHost -PrivateRoot $root -WhatIf).Reason
+        Assert-Equal -Expected 'preview' -Actual (Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostID $script:GoldenHost -PrivateRoot $root -WhatIf).Reason
         Assert-False ([IO.File]::Exists([IO.Path]::Combine($root, 'remote-verifier.key'))) 'the preview installed a key'
 
         # The real run creates the root after the preview would have looked.
         $notYet = [IO.Path]::Combine($script:TempRoot, 'not-yet-' + [Guid]::NewGuid().ToString('N'), '.yuruna', 'host-repair')
-        Assert-Equal -Expected 'preview' -Actual (Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostId $script:GoldenHost -PrivateRoot $notYet -WhatIf).Reason
+        Assert-Equal -Expected 'preview' -Actual (Install-YurunaHostRepairVerifierKey -KeyText (Get-TestGoldenKeyLine) -HostID $script:GoldenHost -PrivateRoot $notYet -WhatIf).Reason
         Assert-False ([IO.Directory]::Exists($notYet)) 'the preview created the private root'
 
         $null = Set-TestKeyFile -Root $root -Content (Get-TestGoldenKeyLine)
         Assert-False (Remove-YurunaHostRepairVerifierKey -PrivateRoot $root -WhatIf).Removed 'the preview removed the key'
         Assert-True ([IO.File]::Exists([IO.Path]::Combine($root, 'remote-verifier.key'))) 'the key is still there'
         Assert-True (Remove-YurunaHostRepairVerifierKey -PrivateRoot $root -Confirm:$false).Removed 'removed'
-        Assert-Equal -Expected 'missing' -Actual (Get-YurunaHostRepairRemoteState -HostId $script:GoldenHost -PrivateRoot $root -Platform linux).Remote
+        Assert-Equal -Expected 'missing' -Actual (Get-YurunaHostRepairRemoteState -HostID $script:GoldenHost -PrivateRoot $root -Platform linux).Remote
         Assert-False (Remove-YurunaHostRepairVerifierKey -PrivateRoot $root -Confirm:$false).Removed 'removing an absent key reports nothing removed'
     }
 }
@@ -918,11 +918,11 @@ Describe 'Set-HostRepairCredential.ps1 in a child process' {
         $outputs += $r.StdOut + $r.StdErr
 
         $exported = [IO.Path]::Combine($script:TempRoot, 'child-export-' + [Guid]::NewGuid().ToString('N') + '.key')
-        $r = Invoke-TestCredentialScript -Argument @('-ExportHostKey', '-HostId', $script:ChildHost, '-OutputPath', $exported) -HomeDirectory $script:ChildHome -RuntimeDirectory $script:ChildRuntime
+        $r = Invoke-TestCredentialScript -Argument @('-ExportHostKey', '-HostID', $script:ChildHost, '-OutputPath', $exported) -HomeDirectory $script:ChildHome -RuntimeDirectory $script:ChildRuntime
         Assert-Equal -Expected 0 -Actual $r.ExitCode 'Export exit code'
         Assert-True ([IO.File]::Exists($exported)) 'the key file'
         $outputs += $r.StdOut + $r.StdErr
-        $r = Invoke-TestCredentialScript -Argument @('-ExportHostKey', '-HostId', $script:ChildHost, '-OutputPath', $exported) -HomeDirectory $script:ChildHome -RuntimeDirectory $script:ChildRuntime
+        $r = Invoke-TestCredentialScript -Argument @('-ExportHostKey', '-HostID', $script:ChildHost, '-OutputPath', $exported) -HomeDirectory $script:ChildHome -RuntimeDirectory $script:ChildRuntime
         Assert-Equal -Expected 1 -Actual $r.ExitCode 'an export over an existing file'
 
         $r = Invoke-TestCredentialScript -Argument @('-InstallHostKey', '-KeyPath', $exported) -HomeDirectory $script:ChildHome -RuntimeDirectory $script:ChildRuntime
@@ -937,7 +937,7 @@ Describe 'Set-HostRepairCredential.ps1 in a child process' {
         $r = Invoke-TestCredentialScript -Argument @('-InstallHostKey', '-KeyPath', $exported) -HomeDirectory $script:ChildHome -RuntimeDirectory $script:ChildRuntime
         Assert-Equal -Expected 0 -Actual $r.ExitCode 'Install exit code'
         $outputs += $r.StdOut + $r.StdErr
-        Assert-Equal -Expected 'provisioned' -Actual (Get-YurunaHostRepairRemoteState -HostId $script:ChildHost -PrivateRoot $script:ChildPrivateRoot -Platform linux).Remote
+        Assert-Equal -Expected 'provisioned' -Actual (Get-YurunaHostRepairRemoteState -HostID $script:ChildHost -PrivateRoot $script:ChildPrivateRoot -Platform linux).Remote
 
         $r = Invoke-TestCredentialScript -Argument @('-InstallHostKey', '-AuthorityDirectory', $script:ChildAuthorityDir) -HomeDirectory $script:ChildHome -RuntimeDirectory $script:ChildRuntime
         Assert-Equal -Expected 0 -Actual $r.ExitCode 'InstallFromAuthority exit code'
@@ -999,7 +999,7 @@ Describe 'rung vocabulary parity' {
         $goNames = @([regex]::Matches($m.Groups[1].Value, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
         Assert-Equal -Expected ($declaredNames -join ',') -Actual ($moduleNames -join ',') 'module vs declaration'
         Assert-Equal -Expected ($declaredNames -join ',') -Actual ($goNames -join ',') 'Go vs declaration'
-        $remote = @($moduleNames | Where-Object { (Test-YurunaHostRepairAuthorization -ProofWire '' -HostId $script:GoldenHost -Tier restart -MaxRung $_ -Platform linux -PrivateRoot (New-TestPrivateRoot)).Reason -ne 'repair_tier_not_remote' })
+        $remote = @($moduleNames | Where-Object { (Test-YurunaHostRepairAuthorization -ProofWire '' -HostID $script:GoldenHost -Tier restart -MaxRung $_ -Platform linux -PrivateRoot (New-TestPrivateRoot)).Reason -ne 'repair_tier_not_remote' })
         Assert-Equal -Expected (($declaredNames[0..4]) -join ',') -Actual ($remote -join ',') 'the remote set is Order 0 through 4'
     }
 }
@@ -1007,7 +1007,7 @@ Describe 'rung vocabulary parity' {
 Describe 'the shared yup1 verdict table through Test-YurunaHostUpdateProof' {
     It '<Name> -> <Want>' -ForEach $script:UpdateVectorCases {
         $key = if ($KeyName -ceq 'golden') { $script:UpdateVectors.publicKey } else { '' }
-        $r = Test-YurunaHostUpdateProof -PublicKeyText $key -Wire $Wire -HostId $HostId -RequestId $RequestId -Scope $Scope `
+        $r = Test-YurunaHostUpdateProof -PublicKeyText $key -Wire $Wire -HostID $HostID -RequestID $RequestID -Scope $Scope `
             -DrainSeconds $DrainSeconds -ExpectCommit $ExpectCommit -NowUnixSeconds $NowUnix `
             -SkewSeconds $script:UpdateVectors.skewSeconds -MaxLifetimeSeconds $script:UpdateVectors.maxLifetimeSeconds
         Assert-StringEqual -Expected $Want -Actual $r.Reason
@@ -1016,19 +1016,19 @@ Describe 'the shared yup1 verdict table through Test-YurunaHostUpdateProof' {
 
     It 'signs the reference wire byte for byte, so the fixtures below sign as pool-control does' {
         $c = $script:UpdateVectors.claims
-        $wire = Get-TestUpdateWire -KeyPem $script:UpdateKeyPem -HostId $c.hostId -RequestId $c.requestId -Scope $c.scope `
+        $wire = Get-TestUpdateWire -KeyPem $script:UpdateKeyPem -HostID $c.hostId -RequestID $c.requestId -Scope $c.scope `
             -DrainSeconds $c.drainSeconds -ExpectCommit $c.expectCommit -Iat $c.iat -Exp $c.exp
         Assert-StringEqual -Expected $script:UpdateVectors.wire -Actual $wire
     }
 
     It 'never throws on a null wire or a key that is not a key' {
         foreach ($key in @('', 'yupk1.AAAA', 'yrpk1.x.y', ($script:UpdateVectors.publicKey + '='))) {
-            $r = Test-YurunaHostUpdateProof -PublicKeyText $key -Wire $script:UpdateVectors.wire -HostId $script:UpdateVectors.claims.hostId `
-                -RequestId $script:UpdateVectors.claims.requestId -Scope restart -DrainSeconds 7200 -ExpectCommit $script:UpdateVectors.claims.expectCommit `
+            $r = Test-YurunaHostUpdateProof -PublicKeyText $key -Wire $script:UpdateVectors.wire -HostID $script:UpdateVectors.claims.hostId `
+                -RequestID $script:UpdateVectors.claims.requestId -Scope restart -DrainSeconds 7200 -ExpectCommit $script:UpdateVectors.claims.expectCommit `
                 -NowUnixSeconds $script:UpdateVectors.claims.iat -SkewSeconds 60
             Assert-StringEqual -Expected 'update_proof_invalid' -Actual $r.Reason "key '$key'"
         }
-        $r = Test-YurunaHostUpdateProof -PublicKeyText $script:UpdateVectors.publicKey -Wire $null -HostId '' -RequestId '' -Scope '' -DrainSeconds 0 -NowUnixSeconds 0 -SkewSeconds 60
+        $r = Test-YurunaHostUpdateProof -PublicKeyText $script:UpdateVectors.publicKey -Wire $null -HostID '' -RequestID '' -Scope '' -DrainSeconds 0 -NowUnixSeconds 0 -SkewSeconds 60
         Assert-StringEqual -Expected 'update_proof_missing' -Actual $r.Reason
     }
 }
@@ -1128,8 +1128,8 @@ Describe 'Test-YurunaHostUpdateAuthorization' {
     }
 
     It 'admits a proof signed by the record''s key for exactly this request' {
-        $wire = Get-TestUpdateWire -KeyPem $script:UpdateKeyPem -HostId $script:UpHost -RequestId $script:UpRequest -Iat $script:UpNow -Exp ($script:UpNow + 120)
-        $r = Test-YurunaHostUpdateAuthorization -ProofWire $wire -HostId $script:UpHost -RequestId $script:UpRequest -Scope restart -DrainSeconds 7200 `
+        $wire = Get-TestUpdateWire -KeyPem $script:UpdateKeyPem -HostID $script:UpHost -RequestID $script:UpRequest -Iat $script:UpNow -Exp ($script:UpNow + 120)
+        $r = Test-YurunaHostUpdateAuthorization -ProofWire $wire -HostID $script:UpHost -RequestID $script:UpRequest -Scope restart -DrainSeconds 7200 `
             -NowUnixSeconds $script:UpNow -PrivateRoot $script:UpRoot
         Assert-True $r.Authorized $r.Reason
         Assert-Equal -Expected 200 -Actual $r.HttpStatus
@@ -1146,7 +1146,7 @@ Describe 'Test-YurunaHostUpdateAuthorization' {
         @{ Name = 'no proof'; Want = 'update_proof_missing'; Case = 'noproof' }
     ) {
         $root = $script:UpRoot
-        $hostId = $script:UpHost
+        $hostID = $script:UpHost
         $request = $script:UpRequest
         $scope = 'restart'
         $now = $script:UpNow
@@ -1154,14 +1154,14 @@ Describe 'Test-YurunaHostUpdateAuthorization' {
         switch ($Case) {
             'norecord' { $root = New-TestPrivateRoot }
             'badrecord' { $root = New-TestPrivateRoot; $null = Set-TestRecordFile -Root $root -Content '{}' }
-            'nohost' { $hostId = '' }
+            'nohost' { $hostID = '' }
             'otherkey' { $pem = $script:OtherKeyPem }
             'otherrequest' { $request = '1c7a4d3f-9b62-4e1f-8a5d-3e8b2f7c6da1' }
             'otherscope' { $scope = 'full' }
             'expired' { $now = $script:UpNow + 181 }
         }
-        $wire = if ($Case -ceq 'noproof') { '' } else { Get-TestUpdateWire -KeyPem $pem -HostId $script:UpHost -RequestId $script:UpRequest -Iat $script:UpNow -Exp ($script:UpNow + 120) }
-        $r = Test-YurunaHostUpdateAuthorization -ProofWire $wire -HostId $hostId -RequestId $request -Scope $scope -DrainSeconds 7200 -NowUnixSeconds $now -PrivateRoot $root
+        $wire = if ($Case -ceq 'noproof') { '' } else { Get-TestUpdateWire -KeyPem $pem -HostID $script:UpHost -RequestID $script:UpRequest -Iat $script:UpNow -Exp ($script:UpNow + 120) }
+        $r = Test-YurunaHostUpdateAuthorization -ProofWire $wire -HostID $hostID -RequestID $request -Scope $scope -DrainSeconds 7200 -NowUnixSeconds $now -PrivateRoot $root
         Assert-False $r.Authorized
         Assert-StringEqual -Expected $Want -Actual $r.Reason
         Assert-Equal -Expected 403 -Actual $r.HttpStatus
@@ -1193,8 +1193,8 @@ Describe 'host update provisioning' {
         Assert-True $installed.Installed
         Assert-StringEqual -Expected 'http://192.0.2.10' -Actual $installed.PoolControl
         if (-not $IsWindows) { Assert-Equal -Expected 384 -Actual (Get-TestUnixMode -Path $installed.Path) 'the record is 0600' }
-        $wire = Get-TestUpdateWire -KeyPem $pem -HostId $script:GoldenHost -RequestId $script:GoldenRequest -Iat 1900000000 -Exp 1900000120
-        $auth = Test-YurunaHostUpdateAuthorization -ProofWire $wire -HostId $script:GoldenHost -RequestId $script:GoldenRequest -Scope restart `
+        $wire = Get-TestUpdateWire -KeyPem $pem -HostID $script:GoldenHost -RequestID $script:GoldenRequest -Iat 1900000000 -Exp 1900000120
+        $auth = Test-YurunaHostUpdateAuthorization -ProofWire $wire -HostID $script:GoldenHost -RequestID $script:GoldenRequest -Scope restart `
             -DrainSeconds 7200 -NowUnixSeconds 1900000000 -PrivateRoot $root
         Assert-True $auth.Authorized $auth.Reason
 
@@ -1202,8 +1202,8 @@ Describe 'host update provisioning' {
         Assert-True ($rotated.Created -and $rotated.Rotated)
         Assert-False ($rotated.KeyTag -ceq $r.KeyTag) 'a rotation kept the old key'
         Assert-StringEqual -Expected 'update_proof_invalid' -Actual (Test-YurunaHostUpdateAuthorization -ProofWire (Get-TestUpdateWire -KeyPem ([IO.File]::ReadAllText($r.KeyPath)) `
-                    -HostId $script:GoldenHost -RequestId $script:GoldenRequest -Iat 1900000000 -Exp 1900000120) -HostId $script:GoldenHost `
-                -RequestId $script:GoldenRequest -Scope restart -DrainSeconds 7200 -NowUnixSeconds 1900000000 -PrivateRoot $root).Reason
+                    -HostID $script:GoldenHost -RequestID $script:GoldenRequest -Iat 1900000000 -Exp 1900000120) -HostID $script:GoldenHost `
+                -RequestID $script:GoldenRequest -Scope restart -DrainSeconds 7200 -NowUnixSeconds 1900000000 -PrivateRoot $root).Reason
     }
 
     It 'refuses a URL or a key it cannot use, and writes nothing' {
@@ -1233,7 +1233,7 @@ Describe 'host update provisioning' {
     }
 }
 
-Describe 'the pool-control record keeps the operator''s values' {
+Describe 'the pool control service record keeps the operator''s values' {
     It 'reports nothing for the same values and leaves the record as it was' {
         $root = New-TestPrivateRoot
         $seeded = Get-TestRecordText -PoolControl 'http://192.0.2.77:9090/pool'
@@ -1296,7 +1296,7 @@ Describe 'Set-HostRepairCredential host update modes' {
 
         $r = Invoke-TestCredentialScript -Argument @('-AuthorityDirectory', $script:UpAuthority) -HomeDirectory $script:UpChildHome -RuntimeDirectory $script:UpChildRuntime
         Assert-Equal -Expected 0 -Actual $r.ExitCode "status: $($r.StdErr)"
-        Assert-Match 'provisioned \(ok; pool-control http://192\.0\.2\.88' $r.StdOut
+        Assert-Match 'provisioned \(ok; pool control service http://192\.0\.2\.88' $r.StdOut
         Assert-Match 'signing key present' $r.StdOut
 
         $r = Invoke-TestCredentialScript -Argument @('-RemovePoolControlRecord') -HomeDirectory $script:UpChildHome -RuntimeDirectory $script:UpChildRuntime

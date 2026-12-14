@@ -1,7 +1,7 @@
 # macOS UTM Host Setup - Nerd-Level Details
 
 The one-line installer in [macOS UTM ...](README.md) automates the steps
-below. This walk-through reproduces them by hand for audit / learning.
+below. This walkthrough reproduces them by hand for audit / learning.
 
 ## 1) Install Homebrew
 
@@ -63,15 +63,15 @@ comment in its `config.plist.template`.
 
 ### Per-VM VNC port architecture
 
-A hardcoded `-vnc 127.0.0.1:0` (TCP 5900) on every VM would let the
+A hard-coded `-vnc 127.0.0.1:0` (TCP 5900) on every VM would let the
 capture path silently grab whichever QEMU bound 5900 first, so a stale
 VM could hijack a screenshot meant for another. The harness therefore
 derives a unique display number from the VM name:
 
-- Producer: each guest's `New-VM.ps1` imports `Get-VncDisplayForVm`
+- Producer: each guest's `New-VM.ps1` imports `Get-VncDisplayForVM`
   and substitutes `__VNC_DISPLAY__` (10..89, port 5910..5989) into its
   `config.plist.template`.
-- Consumers: `Get-UtmScreenshot` and `Connect-VNC` (in
+- Consumers: `Get-UtmScreenshot` and `Connect-Vnc` (in
   [`Yuruna.Host.psm1`](modules/Yuruna.Host.psm1)
   and [`Test.SequenceEngine.psm1`](../../test/modules/Test.SequenceEngine.psm1))
   call the same helper.
@@ -95,14 +95,14 @@ captures via `screencapture -l <windowID>`; the
 windowID lookup uses `kCGWindowListOptionAll` to find UTM windows on
 other Spaces, and `Enable-TestAutomation.ps1` flips
 `AppleSpacesSwitchOnActivation` so UTM activation doesn't yank the
-view across Spaces. AVF keystrokes still take focus -- for the cleanest
+view across Spaces. Keystrokes sent through the Apple Virtualization framework still take focus -- for the cleanest
 cross-Space behavior, right-click UTM in the Dock -> Options -> Assign
 To -> All Desktops.
 
 ## 5) Disable Display Sleep and Screen Lock
 
 When the display blanks, UTM captures return black and OCR fails. The
-helper disables display sleep, screen-saver idle, and the screen-lock
+helper disables display sleep, screensaver idle, and the screen-lock
 password requirement via `pmset` and `defaults`. It also sets
 `disablesleep`, so a MacBook host keeps running its cycle with the lid
 closed instead of suspending every guest:
@@ -128,12 +128,14 @@ $EDITOR config/current/test.config.yml
 open -a UTM      # surfaces any first-run dialogs
 ```
 
-## 8) Optional: Squid cache VM
+<a id="8-optional-squid-cache-vm"></a>
 
-See [Hosts -- ...](../README.md#optional-squid-cache-vm) and
+## 8) Optional: cache VM
+
+See [Hosts -- ...](../README.md#optional-cache-vm) and
 [Caching](../../docs/caching.md). After provision,
 double-click
-`~/yuruna/guest.nosync/yuruna-caching-proxy-service.utm` to register
+`~/.yuruna/guest.nosync/yuruna-caching-proxy-service.utm` to register
 the bundle with UTM and start the VM.
 
 ## 9) Run the Test Harness
@@ -148,6 +150,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

@@ -3,13 +3,54 @@
   "domain": "download",
   "locale": "en-US",
   "messages": {
+    "download.catalog_pending": {
+      "message": "The agent has been reading the image catalog for {seconds} s. If the delay continues, check the Images share.",
+      "description": "Download pool catalog delay or request failure. Keep the API path unchanged.",
+      "lifecycle": "active",
+      "placeholders": {
+        "seconds": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 15
+        }
+      }
+    },
+    "download.catalog_refresh_pending": {
+      "message": "Reading image storage for {seconds} s. Showing the last catalog from {time}.",
+      "description": "Download pool catalog delay or request failure. Keep the API path unchanged.",
+      "lifecycle": "active",
+      "placeholders": {
+        "seconds": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 15
+        },
+        "time": {
+          "type": "detail",
+          "trust": "external",
+          "example": "12:03"
+        }
+      }
+    },
+    "download.catalog_request_failed": {
+      "message": "Could not load the image catalog from /api/v1/images. {detail}",
+      "description": "Download pool catalog delay or request failure. Keep the API path unchanged.",
+      "lifecycle": "active",
+      "placeholders": {
+        "detail": {
+          "type": "detail",
+          "trust": "external",
+          "example": "HTTP 503"
+        }
+      }
+    },
     "download.diagnostics_yuruna_download_agent": {
-      "message": "Diagnostics — Yuruna Download Agent",
+      "message": "Diagnostics — Yuruna download agent",
       "description": "Visible text in test/extension/download-agent-service/server/internal/httpsrv/web/diagnostics.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
     "download.yuruna_download_agent": {
-      "message": "Yuruna Download Agent",
+      "message": "Yuruna download agent",
       "description": "Visible text in test/extension/download-agent-service/server/internal/httpsrv/web/diagnostics.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -169,7 +210,7 @@
       "lifecycle": "active"
     },
     "download.download_pool_yuruna_download_agent": {
-      "message": "Download pool — Yuruna Download Agent",
+      "message": "Download pool — Yuruna download agent",
       "description": "Visible text in test/extension/download-agent-service/server/internal/httpsrv/web/index.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -1005,6 +1046,23 @@
       "description": "Complete operator-facing browser instruction or status line. Named arguments are data; links and protocol identifiers are kept separate from translated prose.",
       "lifecycle": "active",
       "message": "Copy the downloaded file into the destination folder."
+    },
+    "download.backup_eligible_at": {
+      "description": "When a second Syzygy is first allowed to download the same shared NAS image.",
+      "lifecycle": "active",
+      "message": "A backup download can start at {time}.",
+      "placeholders": {
+        "time": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "download.shared_images_manual_delete": {
+      "description": "Refusal to delete or prune completed shared NAS images through the service.",
+      "lifecycle": "active",
+      "message": "Delete completed shared images manually on the NAS."
     },
     "download.next_scan": {
       "description": "Complete operator-facing browser instruction or status line. Named arguments are data; links and protocol identifiers are kept separate from translated prose.",

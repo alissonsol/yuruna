@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422d18ba-e16c-4e00-929c-adfa86bc8abe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin
+.TAGS yuruna pool administrator
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,23 +18,23 @@
 
 <#
 .SYNOPSIS
-    Delete a pool from the LAN pool-configuration store (pools.yml).
+    Delete a pool from the LAN pool configuration repository (pools.yml).
 .DESCRIPTION
-    Pool admin CLI. Removes the pool with -PoolId. Refuses to delete a pool that
+    Pool administrator CLI. Removes the pool with -PoolID. Refuses to delete a pool that
     still has members unless -Force is given, so a host is never silently
     orphaned from a pool it thinks it is in. Schema-validates, then commits +
     pushes. Runners PULL this configuration read-only. See docs/pool-admin.md.
-.PARAMETER PoolId
-    Pool id to delete.
+.PARAMETER PoolID
+    Pool ID to delete.
 .PARAMETER Force
     Delete even when the pool still has members[].
 .EXAMPLE
-    ./Remove-Pool.ps1 -PoolId lab
+    ./Remove-Pool.ps1 -PoolID lab
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [Parameter(Mandatory)][string]$PoolId,
+    [Parameter(Mandatory)][string]$PoolID,
     [switch]$Force,
     [string]$ConfigurationGitUrl,
     [string]$ConfigurationDir
@@ -72,22 +72,22 @@ if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFa
 
 # --- REGION: Apply the change
 $doc  = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
-$pool = Get-YurunaPoolFromDoc -Doc $doc -PoolId $PoolId
+$pool = Get-YurunaPoolFromDoc -Doc $doc -PoolID $PoolID
 if (-not $pool) {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9dad0192303cf1bf' -Arguments @{ poolId = "$PoolId" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9dad0192303cf1bf' -Arguments @{ poolId = "$PoolID" }) -InformationAction Continue
     exit $ExitOk
 }
 $members = @($pool['members'])
 if ($members.Count -gt 0 -and -not $Force) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_72dd796e6196e3b1' -Arguments @{ poolId = "$PoolId"; count = "$($members.Count)" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_72dd796e6196e3b1' -Arguments @{ poolId = "$PoolID"; count = "$($members.Count)" }) -ErrorAction Continue
     exit $ExitFailure
 }
 
-$doc['pools'] = @(@($doc['pools']) | Where-Object { -not (($_ -is [System.Collections.IDictionary]) -and ([string]$_['poolId'] -eq $PoolId)) })
+$doc['pools'] = @(@($doc['pools']) | Where-Object { -not (($_ -is [System.Collections.IDictionary]) -and ([string]$_['poolId'] -eq $PoolID)) })
 
 # --- REGION: Save, commit and push
-$pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: delete $PoolId" -Confirm:$false
+$pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: delete $PoolID" -Confirm:$false
 if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFailure }
 
-Write-Information "Pool '$PoolId' deleted." -InformationAction Continue
+Write-Information "Pool '$PoolID' deleted." -InformationAction Continue
 exit $ExitOk

@@ -2,7 +2,7 @@
 // Copyright (c) 2019-2026 by Alisson Sol et al.
 // GUID: 421e29ec-2531-4d66-8dfb-105d11d500e5
 
-// Package httpsrv serves the download-agent service UI and the JSON API behind
+// Package httpsrv serves the download agent UI and the JSON API behind
 // it. It mirrors the pool-control-service httpsrv (static page + strict CSP, all
 // dynamic data over /api/*) and the stash-service large-artifact idiom: no
 // Read/Write timeout, because a generation is routinely multiple gigabytes and a
@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	"download-agent-service/internal/imagestore"
@@ -26,8 +27,7 @@ import (
 // ImageAPI is the pool surface the handlers call; imagestore.Agent satisfies it
 // and tests inject a fake.
 type ImageAPI interface {
-	PoolAvailable() bool
-	Status(now time.Time) imagestore.Status
+	StatusWithTotals(now time.Time, totals imagestore.Totals) imagestore.Status
 	Catalog(now time.Time) ([]imagestore.CatalogEntry, imagestore.Totals)
 	Entry(now time.Time, id imagestore.ImageID) (imagestore.CatalogEntry, bool)
 	Ensure(now time.Time, id imagestore.ImageID, fp imagestore.Fingerprint) imagestore.EnsureResult
@@ -82,6 +82,10 @@ type Server struct {
 	hostCheck *hostcheck.Check
 	httpSrv   *http.Server
 	started   time.Time
+
+	catalogMu sync.Mutex
+	reading   *catalogRead
+	last      *catalogRead
 }
 
 // New builds a Server.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c62d9b-08f7-4e13-a5c4-91b7de306f28
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
 .DESCRIPTION
     The sidecar's `class` is what a consumer groups and counts by, so it is a
     machine contract even though it sits beside prose. Every call must supply
-    that value explicitly. Deriving it from a leading upper-case word makes the
+    that value explicitly. Deriving it from a leading uppercase word makes the
     sentence the contract: reword the message and the class changes, translate
     it and the class disappears.
 

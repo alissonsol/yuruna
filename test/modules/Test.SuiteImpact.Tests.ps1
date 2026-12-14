@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f9ba9c-c42d-40ac-831a-41f654880e31
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,7 +35,7 @@ BeforeAll {
     $here = Split-Path -Parent $PSCommandPath
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     # A candidate must answer --version: the Windows Store alias for python3
     # resolves as an application yet exits 9009 without running anything. The
     # runner itself records only with python3, on Linux.

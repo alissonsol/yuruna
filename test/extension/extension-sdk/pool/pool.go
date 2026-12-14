@@ -2,7 +2,7 @@
 // Copyright (c) 2019-2026 by Alisson Sol et al.
 // GUID: 42eed439-3d40-4cf7-b938-ff1f4a5d4e4a
 
-// Package pool is the client for the pool-aggregator service. See
+// Package pool is the client for the pool aggregator. See
 // ../../../../docs/extensions-api.md#2-the-go-sdk----talking-to-the-pool-and-gating-writes
 // for the TLS, sanitization and fallback decisions every call carries. -- pool.go
 package pool
@@ -34,7 +34,7 @@ const (
 const (
 	// DefaultTimeout bounds one aggregator call. A consumer usually sits in
 	// front of something a person is waiting for (a page render, a cycle
-	// pre-flight), so an aggregator that accepts a connection and then says
+	// preflight), so an aggregator that accepts a connection and then says
 	// nothing must not be able to wedge it.
 	DefaultTimeout = 10 * time.Second
 
@@ -240,7 +240,7 @@ const hostTypePrefix = "host."
 
 var (
 	// ErrNotConfigured means no aggregator URL was supplied. A host with no
-	// caching-proxy service has no aggregator to ask and no pool: that is a
+	// caching proxy has no aggregator to ask and no pool: that is a
 	// normal state, not a fault, and it is reported rather than guessed around.
 	ErrNotConfigured = errors.New("pool aggregator address unset")
 
@@ -269,7 +269,7 @@ type Options struct {
 	HTTPClient *http.Client
 }
 
-// Client reads the pool-aggregator service.
+// Client reads the pool aggregator.
 type Client struct {
 	base     string
 	client   *http.Client
@@ -328,14 +328,25 @@ func (c *Client) Healthz(ctx context.Context) error {
 	return err
 }
 
+// SyzygyNAS lists the only storage settings published by /api/v1/syzygy.
+// The builder and the landing page share this wire format.
+type SyzygyNAS struct {
+	PoolParentDirectory   string `json:"poolParentDirectory"`
+	PoolAccount           string `json:"poolAccount"`
+	StashParentDirectory  string `json:"stashParentDirectory"`
+	StashAccount          string `json:"stashAccount"`
+	ImagesParentDirectory string `json:"imagesParentDirectory"`
+	ImagesAccount         string `json:"imagesAccount"`
+}
+
 // HostStatus is the host's own status.json as the aggregator last read it;
 // absent (nil on the Host) when that host was unreachable at poll time.
 type HostStatus struct {
 	HostID string `json:"hostId"`
 	// Host is the host type in its prefixed form, e.g. "host.windows.hyper-v".
-	Host          string `json:"host"`
-	OverallStatus string `json:"overallStatus"`
-	CycleStartUTC string `json:"cycleStartUtc"`
+	Host              string `json:"host"`
+	OverallStatus     string `json:"overallStatus"`
+	CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
 }
 
 // Host is one discovered pool member, keyed by the stable hostId. The pool view
@@ -343,7 +354,7 @@ type HostStatus struct {
 type Host struct {
 	HostID         string `json:"hostId"`
 	CurrentIP      string `json:"currentIp"`
-	BaseURL        string `json:"baseUrl"`
+	HostBaseURL    string `json:"baseUrl"`
 	Reachable      bool   `json:"reachable"`
 	LastSeenUnixMs int64  `json:"lastSeenUnixMs"`
 	Version        string `json:"version"`
@@ -358,11 +369,11 @@ type Host struct {
 	// ExtensionTargets the deep-link it advertises for each.
 	ActiveExtensions []string          `json:"activeExtensions"`
 	ExtensionTargets map[string]string `json:"extensionTargets"`
-	// StashBaseURL is the stash-service address the pool resolves for this host,
+	// StashServiceBaseURL is the stash-service address the pool resolves for this host,
 	// through the same source merge the dashboard and /go/stash use.
-	StashBaseURL    string      `json:"stashBaseUrl"`
-	PreviousHostIDs []string    `json:"previousHostIds,omitempty"`
-	Status          *HostStatus `json:"status"`
+	StashServiceBaseURL string      `json:"stashBaseUrl"`
+	PreviousHostIDs     []string    `json:"previousHostIds,omitempty"`
+	Status              *HostStatus `json:"status"`
 }
 
 // HostType is the host type with the "host." prefix stripped
@@ -429,8 +440,8 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	// is not one either consumer can use.
 	for i := range s.Hosts {
 		s.Hosts[i].Repair = s.Hosts[i].Repair.Normalized()
-		s.Hosts[i].BaseURL = SanitizeBaseURL(s.Hosts[i].BaseURL)
-		s.Hosts[i].StashBaseURL = SanitizeBaseURL(s.Hosts[i].StashBaseURL)
+		s.Hosts[i].HostBaseURL = SanitizeBaseURL(s.Hosts[i].HostBaseURL)
+		s.Hosts[i].StashServiceBaseURL = SanitizeBaseURL(s.Hosts[i].StashServiceBaseURL)
 		for area, target := range s.Hosts[i].ExtensionTargets {
 			if clean := SanitizeBaseURL(target); clean != "" {
 				s.Hosts[i].ExtensionTargets[area] = clean
@@ -529,8 +540,8 @@ func (c *Client) ExtensionTarget(ctx context.Context, hostID, area string) strin
 		return ""
 	}
 	if h, ok := s.Host(hostID); ok {
-		if area == stashArea && h.StashBaseURL != "" {
-			return h.StashBaseURL
+		if area == stashArea && h.StashServiceBaseURL != "" {
+			return h.StashServiceBaseURL
 		}
 		if target := h.ExtensionTargets[area]; target != "" {
 			return target

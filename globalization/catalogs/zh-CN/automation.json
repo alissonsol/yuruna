@@ -160,10 +160,6 @@
       "sourceHash": "c483e577190e418b9a75f5e363bd380afb8eb1efd93e9c6ab39f4500c192f7ac",
       "message": "    判定：{verdict}"
     },
-    "automation.operator_7a6f4736fc5e969c": {
-      "sourceHash": "84a8e7eb2fc4cba462cc9f723c295e678e0d376024065c6bb7fe94d52ce050e7",
-      "message": "      在另一个驱动器上。"
-    },
     "automation.operator_7a8a2cc13729acb4": {
       "sourceHash": "ececc10e4ccba3b211bd7f2400f56da568dc46e691dfb03ebbb81cc4929d371d",
       "message": "docker-generic身份验证器：设置YURUNA_REGISTRY_USERNAME和YURUNA_REGISTRY_PASSWORD环境变量，以启用对'{registryHost}'的登录。"
@@ -483,8 +479,9 @@
       "message": "    管理操作系统的虚拟网卡：存在（{join}）ipv4={ipText}"
     },
     "automation.operator_9aae0dfbbf78d36e": {
-      "sourceHash": "e8153699b9566a9e4b72ac1bb1ae4b806bf38b8c088c59383acdb2fbea212463",
-      "message": "  2. 使用--auto-enroll启动pool-control守护进程"
+      "sourceHash": "dfc830a8ea9a921ab9f6e30680a054223b2b3a238948e0b19eb934d437fed27a",
+      "message": "  2. 使用--auto-enroll启动pool-control守护进程",
+      "origin": "machine"
     },
     "automation.operator_9afc6dc3fd49c033": {
       "sourceHash": "03aa7501140417322cd76d28b6113905a9e0c4fb5f0dcf48d3dbb313873d7f80",
@@ -623,8 +620,8 @@
       "message": "文件中globalVariables和组件级别的buildCommand均不能为null或空：{componentsFile}"
     },
     "automation.operator_12ce8eb88f3b2110": {
-      "sourceHash": "832db82c902d9e89cfa3cd1c57f8e1bb5e8f7f6ee6ca41a282a2dc29fba7298d",
-      "message": "注意：本机只有系统驱动器（{systemDrive}），因此实验室的"
+      "sourceHash": "1ba3e2bae4fbeaba3f32a8c87b519714c297c9de678767875806a322c673736b",
+      "message": "建议的实验室存储根目录位于系统驱动器（{systemDrive}）。资源池归档可能占满该驱动器。如果系统驱动器空间有限，请使用 NAS 存储。"
     },
     "automation.operator_13047337e502a109": {
       "sourceHash": "e882400a2ce67cdd3f86354120ea7611d6b9d293aae97a14a14a8ef02aced365",
@@ -981,8 +978,9 @@
       "message": "LINUX：dmesg显示{count}次内存不足终止事件——内存压力已导致进程被终止。请查看dmesg了解详情。"
     },
     "automation.operator_5fda31960d8c149a": {
-      "sourceHash": "54aa74d04193fca07fc26ae6733d49db57450cf9c62fb761ffce5207cac9e2fa",
-      "message": "df -P（本地文件系统，POSIX 1K块格式）"
+      "sourceHash": "9e9abba2d122985925860be1a20404638e006efab4cd9c034065f11d52d48411",
+      "message": "df -P（本地文件系统，POSIX 1K块格式）",
+      "origin": "machine"
     },
     "automation.operator_60108482ffac31eb": {
       "sourceHash": "10c838e9307482feff5b681f218842d18b7957c59e3fb5c2cfded521b9b4605a",
@@ -2280,10 +2278,6 @@
       "sourceHash": "5c4710e87d6ed02e42003469f6d1bc559a7b1aa73559d8af860327b110ac924a",
       "message": "耗时排名（前20项）："
     },
-    "automation.operator_e3409ddcbcaf5655": {
-      "sourceHash": "de9d2c7fc5d987dce2fa2f8a16c69f14ad77fd9bac59dfa0cb5251d6190e95fd",
-      "message": "      不仅限于实验室。请在应答文件中设置storage.localRoot以指定其存放位置"
-    },
     "automation.operator_e342099ae5f2fc9f": {
       "sourceHash": "9f2c82d1bdd8e42cdd6bbfeef262c501bad379b1918f060068841e4956fcfc20",
       "message": "    绑定的网卡：（此宿主机上不存在指定名称的适配器）"
@@ -2512,10 +2506,6 @@
       "sourceHash": "187229e97778dcb3217cdcc4be35799776b9c631315c82c3fab8e8a40c04828b",
       "message": "在重新构建完成之前，fetch-and-execute.sh会静默回退"
     },
-    "automation.operator_43fd2598d28c6a0d": {
-      "sourceHash": "b188b07e72c6f962ccba62556c8d2f97fb447cdd5c4ae97583b0ea3052eb55a7",
-      "message": "      存储放在其上。池共享会无限增长（清理已退役的"
-    },
     "automation.operator_70a25bee43fda5e2": {
       "sourceHash": "511182277d7bc1dd4b3408576108d78be0a196f88f80f12509ba6af55ca8276a",
       "message": "tofu output -json为资源“{resourceName}”返回了{}——应用成功，但每个输出块的计算结果均为空。{templateFolder}下的null_resource预配器几乎可以确定已静默失败（无退出代码、无标准输出）。请检查{tofuLogFile}和{templateFolder}中的预配器脚本。"
@@ -2543,10 +2533,6 @@
     "automation.operator_9ee6bb00d3a4a86f": {
       "sourceHash": "a5ca0f376a103cc19832cc3d9f51be9b728634571aa831a3bd59b3959894b4b6",
       "message": "{answerFile}包含此脚本不读取的节：{join}。预期为：{join2}。"
-    },
-    "automation.operator_9f3473ece2877e46": {
-      "sourceHash": "3a664b00f9c92c8ea00d7bdec9501bae20d8049099cbd47380ebb43c3db77f42",
-      "message": "      宿主机需手动完成），系统盘写满会导致整台机器宕机，"
     },
     "automation.operator_a0085d33a3129918": {
       "sourceHash": "638e4fbc7c95e2b42b7e7e54ed059ccf3637896b9e6942608cec68fcfd74b037",
@@ -2717,8 +2703,9 @@
       "message": "  -> 交换空间已启用。Kubernetes要求禁用交换空间："
     },
     "automation.operator_acfdc6c69e5739b9": {
-      "sourceHash": "ecdc3ea1c828401838fb204a7c810930cb568f14e20d29b2d0c9073989d0798c",
-      "message": "运行时预检失败；未部署任何工作负载。"
+      "sourceHash": "bdfe444aad70bf631856961a177a2bd6ca4064280ad8412ce815784bba46685f",
+      "message": "运行时预检失败；未部署任何工作负载。",
+      "origin": "machine"
     },
     "automation.operator_ad4c01d36493a583": {
       "sourceHash": "2fc12c3417e70893a5ed3e74b52a7ae6d8db8bbb87735e356feca5359379c5ac",
@@ -2942,12 +2929,14 @@
       "message": "在宿主机上重建客户机虚拟机："
     },
     "automation.system_diagnostic_registry_images_refused": {
-      "sourceHash": "e88f678654789eace45ac8d42b67667a8be121d0be4246bcab1116422ce93b6c",
-      "message": "REGISTRY：客户机拉取的{set}集合共有{total}个镜像，缓存拒绝了其中{refused}个（HTTP {statuses}）。拒绝是缓存给出的答复，而不是正在进行的复制：在原因修复之前，每个请求这些镜像的客户机都会再次得到同样的答复。zot的同步日志会说明原因，见缓存健康仪表板中的“Sync / upstream lines”面板。"
+      "sourceHash": "503266271d8a8efcd64233187591fdc19359e895cb30f4e125d0164802ce61dc",
+      "message": "REGISTRY：客户机拉取的{set}集合共有{total}个镜像，缓存拒绝了其中{refused}个（HTTP {statuses}）。拒绝是缓存给出的答复，而不是正在进行的复制：在原因修复之前，每个请求这些镜像的客户机都会再次得到同样的答复。zot的同步日志会说明原因，见缓存健康仪表板中的“Sync / upstream lines”面板。",
+      "origin": "machine"
     },
     "automation.system_diagnostic_registry_images_refused_status_unknown": {
-      "sourceHash": "507f812c9edd94b8771a86180ef34d3e0cfd9ad95191b57724a260a081728ee9",
-      "message": "REGISTRY：客户机拉取的{set}集合共有{total}个镜像，缓存拒绝了其中{refused}个。拒绝是缓存给出的答复，而不是正在进行的复制：在原因修复之前，每个请求这些镜像的客户机都会再次得到同样的答复。zot的同步日志会说明原因，见缓存健康仪表板中的“Sync / upstream lines”面板。"
+      "sourceHash": "afeabcc718c0537004821a9735991db9803688913ebafe2b87204ce0e190dd28",
+      "message": "REGISTRY：客户机拉取的{set}集合共有{total}个镜像，缓存拒绝了其中{refused}个。拒绝是缓存给出的答复，而不是正在进行的复制：在原因修复之前，每个请求这些镜像的客户机都会再次得到同样的答复。zot的同步日志会说明原因，见缓存健康仪表板中的“Sync / upstream lines”面板。",
+      "origin": "machine"
     },
     "automation.runtime_ipc_remove_action": {
       "sourceHash": "b9d07ee417d0de3137636d7e87e607f8c92421dbdd515a5d5a3c71691153b643",

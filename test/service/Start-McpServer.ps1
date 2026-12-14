@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42483736-4c90-4f3e-b602-9b7c1511b13e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,44 +20,11 @@
 .SYNOPSIS
     Serve the core framework's entry points over MCP on stdio.
 .DESCRIPTION
-    The five Go daemons mount MCP on an HTTP port because a pool reaches them
-    over the network. The core framework is different: it is a set of scripts an
-    operator runs on their own machine, so its MCP server runs FOREGROUND on
-    stdin/stdout and is started by whatever client wants it.
-
-    That transport is also the whole trust model. This server has no listener,
-    no token and no gate: a process reading one operator's stdin was started by
-    that operator, and it can do exactly what they can already do by typing the
-    same command. Adding a credential here would protect nothing and imply a
-    boundary that does not exist. It is why this file must never grow a
-    -Listen parameter -- see https://yuruna.link/42fffc2c-0011.
-
-    Each tool shells out to the entry point rather than dot-sourcing it. That is
-    deliberate: these scripts set preferences, write transcripts and call exit,
-    and running them in-process would let one tool's `exit` end the server and
-    one tool's $ErrorActionPreference outlive it.
-
-    THE RESULT SEMANTICS ARE NOT UNIFORM, and pretending they are is how a
-    caller learns the wrong thing:
-
-      - Test-Runtime has no exit statement at all. Its verdict is a boolean
-        emitted as the LAST pipeline object, so $LASTEXITCODE says nothing.
-      - Get-SystemDiagnostic always exits 0. Its problems live in the prose
-        summary and in class-tagged JSON records, so exit code 0 means "the
-        report was produced", never "nothing is wrong".
-      - Check-DependencyVersion is the one native JSON emitter (-AsJson), so
-        its output is passed through rather than re-wrapped.
-      - Set-Component, Set-Resource, Set-Workload, Invoke-Clear and the two
-        Test-* gates exit non-zero on failure and write a transcript; the
-        transcript pointer is the useful half of a failure, so it is returned.
-      - ANY of them can also sign off with a bare boolean and exit 0.
-        Test-Configuration takes an early `return $false` when the root set
-        will not resolve, and at top level that EMITS False while exiting 0 --
-        so a trailing False is read as the verdict whatever the exit code
-        says. Trusting the code there reports a gate that never ran as a pass.
-      - Set-HostAlias has NEITHER an exit statement nor a transcript. A thrown
-        error is the only failure signal it gives, so that is what is used.
-
+    Serve one client over stdio without a network listener or a separate
+    credential. Run each automation script in a child process and interpret
+    its result according to that entry point's contract.
+    See https://yuruna.link/42fffc2c-0011
+    See https://yuruna.link/42e220c4-0019
 .PARAMETER RepoRoot
     Repository root. Defaults to the enlistment this script lives in.
 .EXAMPLE
@@ -72,6 +39,7 @@ param(
     [string]$RepoRoot
 )
 
+# --- REGION: Initialize service runtime
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 
 $ErrorActionPreference = 'Stop'
@@ -81,7 +49,8 @@ $script:RepoRoot      = $RepoRoot
 $script:AutomationDir = Join-Path $RepoRoot 'automation'
 $script:ProtocolVersion = '2025-06-18'
 
-# --- REGION: https://yuruna.link/42fffc2c-000f
+# --- REGION: Get-McpServerVersion
+# See https://yuruna.link/42fffc2c-000f
 function Get-McpServerVersion {
     <#
     .SYNOPSIS
@@ -105,21 +74,9 @@ function Get-UnboundParameterName {
     .SYNOPSIS
         The named arguments a script cannot bind, out of the ones about to be passed.
     .DESCRIPTION
-        Asks PowerShell's own binder rather than reimplementing it. ResolveParameter
-        applies the real rules -- an exact name, an unambiguous abbreviation, a
-        declared parameter winning over a common one of the same prefix, and the
-        common set existing only for a script that declares [CmdletBinding()] -- and
-        throws when a name binds to nothing or to more than one thing.
-
-        Reimplementing those rules is what this function used to do, and it got them
-        wrong in both directions at once: it invented ambiguity between a declared
-        name and a common one, and it granted common parameters to the eight entry
-        points that declare no [CmdletBinding()] and therefore have none.
-
-        Reading the script rather than trying the call is the point: a script
-        without [CmdletBinding()] reports nothing at all for an unknown name. It
-        absorbs it into $args and runs against defaults, so there is no failure to
-        observe afterwards.
+        Ask PowerShell's binder which arguments the script accepts before a
+        simple script can silently collect unknown names in $args.
+        See https://yuruna.link/42e220c4-0019
     .OUTPUTS
         [string[]] the argument names that the script cannot bind.
     #>
@@ -158,18 +115,9 @@ function Invoke-McpEntryPoint {
     .SYNOPSIS
         Runs one automation entry point as a child pwsh and returns what it did.
     .DESCRIPTION
-        A child process, not a dot-source: these scripts call exit and set
-        preferences, either of which would reach the server if they shared its
-        process.
-
-        Both streams are captured. stdout is the answer; stderr is kept because a
-        failure's cause is routinely only there, and a caller shown an exit code
-        with no message has to go and re-run the command by hand to learn anything.
-        The transcript is named before the run rather than looked for afterwards.
-        An entry point that writes one records it where YURUNA_TRANSCRIPT_PATH says,
-        so the pointer this returns is something the server decided, not something
-        it recognized in the child's output. What the child printed stays what a
-        person reads.
+        Capture both streams and the transcript path in a separate process
+        so a script's exit and preference changes cannot affect the server.
+        See https://yuruna.link/42e220c4-0019
     .OUTPUTS
         [hashtable] ExitCode, Stdout, Stderr, TranscriptPath.
     #>
@@ -197,7 +145,7 @@ function Invoke-McpEntryPoint {
         'yuruna-mcp-' + [Guid]::NewGuid().ToString('n') + '.transcript.txt')
     $priorTranscript = $env:YURUNA_TRANSCRIPT_PATH
     try {
-        $pwsh = (Get-Process -Id $PID).Path
+        $pwsh = (Get-Process -ID $PID).Path
         if (-not $pwsh) { $pwsh = 'pwsh' }
         $argv = @('-NoProfile', '-NonInteractive', '-File', $path) + $ScriptArgument
         # Start-Process hands the child this process's environment, so the name
@@ -249,20 +197,21 @@ function Invoke-McpEntryPoint {
     }
 }
 
-<#
-.SYNOPSIS
-    The tool table: every core entry point this server exposes.
-.DESCRIPTION
-    ReadOnly is a claim about the script, not a convenience. The three Test-*
-    gates and the two reporters change nothing an operator could observe later;
-    everything else writes configuration or deletes state.
-
-    Destructive is narrower still: only Invoke-Clear discards something that
-    calling it again cannot bring back.
-.OUTPUTS
-    [object[]]
-#>
+# --- REGION: Get-McpToolTable
 function Get-McpToolTable {
+    <#
+    .SYNOPSIS
+        The tool table: every core entry point this server exposes.
+    .DESCRIPTION
+        ReadOnly is a claim about the script, not a convenience. The three Test-*
+        gates and the two reporters change nothing an operator could observe later;
+        everything else writes configuration or deletes state.
+
+        Destructive is narrower still: only Invoke-Clear discards something that
+        calling it again cannot bring back.
+    .OUTPUTS
+        [object[]]
+    #>
     [CmdletBinding()]
     [OutputType([object[]])]
     param()
@@ -296,16 +245,17 @@ function Get-McpToolTable {
     )
 }
 
-<#
-.SYNOPSIS
-    Turns an entry point's run into the result a tool reports.
-.DESCRIPTION
-    One place decides what "it worked" means, so the three different answers the
-    entry points give cannot each grow their own reader.
-.OUTPUTS
-    [hashtable]
-#>
+# --- REGION: ConvertTo-McpToolResult
 function ConvertTo-McpToolResult {
+    <#
+    .SYNOPSIS
+        Turns an entry point's run into the result a tool reports.
+    .DESCRIPTION
+        One place decides what "it worked" means, so the three different answers the
+        entry points give cannot each grow their own reader.
+    .OUTPUTS
+        [hashtable]
+    #>
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
@@ -315,11 +265,8 @@ function ConvertTo-McpToolResult {
     $stdout = "$($Run.Stdout)"
     $stderr = "$($Run.Stderr)"
 
-    # A bare boolean as the LAST thing on stdout is a verdict, whatever the exit
-    # code says. Three of these scripts can take an early `return $false` at top
-    # level -- Test-Configuration does it when the root set will not resolve --
-    # and at top level that EMITS False and exits 0. Reading such a run by exit
-    # code alone reports a validation that never happened as a pass.
+    # A top-level return can print False and still exit zero.
+    # See https://yuruna.link/42e220c4-0019
     $lines   = @($stdout -split "`r?`n" | Where-Object { $_.Trim() })
     $verdict = if ($lines.Count) { $lines[-1].Trim() } else { '' }
     $boolVerdict = $verdict -match '^(True|False)$'
@@ -336,7 +283,7 @@ function ConvertTo-McpToolResult {
     switch ($Tool.Name) {
         'yuruna_test_runtime' {
             # No exit statement anywhere in the script: the verdict is the last
-            # non-empty line it printed. Reading $LASTEXITCODE here would report
+            # nonempty line it printed. Reading $LASTEXITCODE here would report
             # success for every run, including a failing one.
             $ok = $verdict -match '^(True|true)$'
             return @{ ok = $ok; verdict = $verdict; output = $stdout; stderr = $stderr
@@ -374,10 +321,6 @@ function ConvertTo-McpToolResult {
         }
     }
 
-    # The ordinary shape: the exit code decides, UNLESS the script signed off
-    # with a bare boolean -- an early `return $false` at top level emits that
-    # and exits 0, and trusting the code there reports a gate that never ran as
-    # a pass.
     $ok = ($Run.ExitCode -eq 0)
     $result = @{ ok = $ok; exitCode = $Run.ExitCode; output = $stdout; stderr = $stderr }
     if ($boolVerdict -and $verdict -match '^False$') {
@@ -396,13 +339,14 @@ function ConvertTo-McpToolResult {
     return $result
 }
 
-<#
-.SYNOPSIS
-    Answers one JSON-RPC request. Returns $null for a notification.
-.OUTPUTS
-    [hashtable] or $null
-#>
+# --- REGION: Invoke-McpMethod
 function Invoke-McpMethod {
+    <#
+    .SYNOPSIS
+        Answers one JSON-RPC request. Returns $null for a notification.
+    .OUTPUTS
+        [hashtable] or $null
+    #>
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][object]$Request)
@@ -455,17 +399,18 @@ function Invoke-McpMethod {
     return @{ jsonrpc = '2.0'; id = $id; error = @{ code = -32601; message = (Format-YurunaOperatorMessage -Key 'runner.mcp_unknown_method' -Arguments @{ method = $Request.method }) } }
 }
 
-<#
-.SYNOPSIS
-    Reads newline-delimited JSON-RPC from a reader and writes replies to stdout.
-.DESCRIPTION
-    Separated from the process wiring so the golden tests drive the same loop
-    the operator does, instead of a restatement of it.
-
-    Nothing but a JSON-RPC frame may reach stdout: the client parses that stream
-    and a stray Write-Host would corrupt the session. Diagnostics go to stderr.
-#>
+# --- REGION: Invoke-McpLoop
 function Invoke-McpLoop {
+    <#
+    .SYNOPSIS
+        Reads newline-delimited JSON-RPC from a reader and writes replies to stdout.
+    .DESCRIPTION
+        Separated from the process wiring so the golden tests drive the same loop
+        the operator does, instead of a restatement of it.
+
+        Nothing but a JSON-RPC frame may reach stdout: the client parses that stream
+        and a stray Write-Host would corrupt the session. Diagnostics go to stderr.
+    #>
     [CmdletBinding()]
     [OutputType([void])]
     param(
@@ -495,7 +440,8 @@ function Invoke-McpLoop {
     }
 }
 
-# Dot-sourced by the suite to reach the functions above without serving.
+# --- REGION: Serve MCP over stdio
+# Dot-sourcing lets the suites exercise the loop without starting a server.
 if ($env:YURUNA_MCP_SERVER_NO_RUN -eq '1') { return }
 
 Invoke-McpLoop -Reader ([Console]::In) -Writer ([Console]::Out)

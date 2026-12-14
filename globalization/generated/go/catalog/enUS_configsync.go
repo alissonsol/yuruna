@@ -214,7 +214,7 @@ const DataenUSconfigsync = `{
     ", then re-run this sync."
   ],
   "configsync.operator_21a32e8df2354bc6": [
-    "A Lab token was entered, but no caching-proxy service this host names answered on :9400, so it cannot be redeemed here. Enroll separately and re-run this sync: pwsh test/lab/Set-LabToken.ps1 -LabToken ",
+    "A Lab token was entered, but no caching proxy this host names answered on :9400, so it cannot be redeemed here. Enroll separately and re-run this sync: pwsh test/lab/Set-LabToken.ps1 -LabToken ",
     {
       "arg": "code",
       "type": "detail",
@@ -261,7 +261,7 @@ const DataenUSconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    "). Check the caching-proxy-service address and that the pool-aggregator service is running on it."
+    "). Check the caching proxy address and that the pool aggregator is running on it."
   ],
   "configsync.operator_259ae96e9169d2f6": "would store the operator-entered credential",
   "configsync.operator_265250e5e60166b6": [
@@ -612,7 +612,7 @@ const DataenUSconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    " has the lab-token exchange disabled (rotation off, or the proxy holds no internal authentication key). Rebuild the caching-proxy service from a host that holds the token, or check the pool-aggregator service flags."
+    " has the lab-token exchange disabled (rotation off, or the proxy holds no internal authentication key). Rebuild the caching proxy from a host that holds the token, or check the pool aggregator flags."
   ],
   "configsync.operator_cb757afbb07cffde": "Internal authentication key -- or the dashboard's 6-character Lab token, which is redeemed for it (Enter to skip)",
   "configsync.operator_d065ed41fc7b982c": [

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42889aa3-3572-45cd-81f3-ebde682b78e1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,33 +19,11 @@
     The Windows host controller shim: starts the host controller from a
     private snapshot and starts it again when it ends.
 .DESCRIPTION
-    Deployed by Enable-TestAutomation as <controller root>\shim.ps1 and run
-    by the scheduled task "Yuruna Host Controller" under Windows PowerShell
-    5.1, the shell Windows always has and no installer replaces. It is the
-    one layer no host update replaces, so it reads nothing but the
-    controller root, stays 7-bit ASCII, and uses nothing PowerShell 7 added:
-      current    current=<hash>, previous=<hash>, checkout=<path>
-      rejected   hashes given up on, one per line
-      versions\<hash>\ok   created by a controller of that snapshot that started
-      stop       present: end the controller and exit (Disable-TestAutomation)
-
-    Controller exits:
-      75        start the current snapshot again at once
-      76        another controller holds the lock: wait 30 s, not a death
-      77        upgrade PowerShell: run the installer named in
-                pwsh-upgrade.request, bounded at 1200 s, write
-                pwsh-upgrade.result, then start the controller at once,
-                whatever the upgrade did
-      anything  start again after 10 s, doubling to 60 s, back to 10 s after
-                a run of five minutes; three deaths in a row of a snapshot
-                that never created ok reject that snapshot
-
-    The controller is started with Process.Start and the shim waits on that
-    one process: Start-Process -Wait would wait for every descendant, and
-    the listener and the runner a controller starts live for weeks. A stop
-    ends the controller process alone, as if it had been killed, and waits
-    at most 30 s; a step child it started runs on to its own bound, and the
-    next controller continues from the journal.
+    The scheduled task runs this file under Windows PowerShell 5.1. Keep it
+    ASCII and self-contained so it can restart the controller from a private
+    snapshot even while PowerShell 7 or the checkout is being replaced.
+    A stop file ends the controller alone. Exit 77 requests a PowerShell upgrade.
+    See https://yuruna.link/42f909ad-002b
 .PARAMETER ControllerRoot
     The controller root; the shim's own folder by default.
 .PARAMETER PwshPath
@@ -278,6 +256,7 @@ function Invoke-Shim {
     $deathHash = ''
     while ($true) {
         if (Test-ShimStop) { Write-ShimLog 'stop: exiting'; return }
+        # --- REGION: Select the controller snapshot
         $state = Read-ShimCurrent
         $hash = $state.Current
         if (-not (Test-ShimUsable $hash)) {
@@ -294,6 +273,7 @@ function Invoke-Shim {
             if (Wait-ShimPause 60) { return }
             continue
         }
+        # --- REGION: Start the controller
         $pwsh = Resolve-ShimPwsh
         if (-not $pwsh) {
             Write-ShimLog 'pwsh.exe not found; looking again in 60 s'
@@ -306,6 +286,7 @@ function Invoke-Shim {
         $start = Get-ShimEpoch
         $run = Invoke-ShimProcess -FilePath $pwsh -Arguments $arguments -Environment @{ YURUNA_HOST_CONTROLLER_LOG = (Join-Path $script:Root 'controller.log') }
         if ($run.Stopped) { Write-ShimLog 'stop: exiting'; return }
+        # --- REGION: Handle the controller exit
         $code = $run.Code
         if ($code -eq 75) { $delay = 10; $deaths = 0; continue }
         if ($code -eq 76) {
@@ -319,6 +300,7 @@ function Invoke-Shim {
             $deaths = 0
             continue
         }
+        # --- REGION: Retry or reject the snapshot
         if (((Get-ShimEpoch) - $start) -ge 300) { $delay = 10; $deaths = 0 }
         if ([System.IO.File]::Exists((Join-Path (Join-Path (Join-Path $script:Root 'versions') $hash) 'ok'))) {
             $deaths = 0

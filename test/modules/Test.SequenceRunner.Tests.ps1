@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b4e120-ffe3-4090-9478-c0444af48a73
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -72,15 +72,8 @@ function Get-FunctionWriteOutputCount {
     return @($writeOutputs).Count
 }
 
-# Find the argument expression passed to a named parameter of the (single)
-# Invoke-TestSequenceChain call in a script, handling both `-P $x` (space) and
-# `-P:$x` (colon) forms.
-#
-# This helper, Get-FunctionText and the $script:planText fixture below all sit above the
-# first Describe: file-level code only executes as far as the first Describe on
-# the run pass, and a Describe body is evaluated during discovery with its scope
-# discarded before any It runs. A helper or fixture declared after the first
-# Describe -- or inside one -- is therefore unresolvable from an It body.
+# Accept both `-P $x` and `-P:$x` when inspecting a chain call.
+# See https://yuruna.link/42e220c4-0014
 function Get-CallArgumentAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.Ast])]
@@ -98,7 +91,7 @@ function Get-FunctionText {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$FunctionName)
-    $found = Get-YurunaTestFunctionAst -Path $Path -Name $FunctionName
+    $found = Get-YurunaTestFunctionAst -Path $Path -FunctionName $FunctionName
     if (-not $found) { throw "Function $FunctionName not found in $Path" }
     return $found.Extent.Text
 }
@@ -266,8 +259,8 @@ Describe 'Write-SequenceCompletionSidecar' {
         $folder = Join-Path $TestDrive 'completion'
         $null = New-Item -ItemType Directory -Path $folder -Force
         $path = Join-Path $folder 'r0001.completion.json'
-        $written = Write-SequenceCompletionSidecar -Path $path -InvocationId 'f00dfeedf00dfeedf00dfeedf00dfeed' -SequenceName 'workload.guest.ubuntu.server.24' `
-            -Outcome 'fail' -Reason "chain 'x' (StartStep=3)" -FinishedVmName 'test-guest.ubuntu.server.24-01'
+        $written = Write-SequenceCompletionSidecar -Path $path -InvocationID 'f00dfeedf00dfeedf00dfeedf00dfeed' -SequenceName 'workload.guest.ubuntu.server.24' `
+            -Outcome 'fail' -Reason "chain 'x' (StartStep=3)" -FinishedVMName 'test-guest.ubuntu.server.24-01'
         Assert-True ($written -eq $true) "the write answered '$written'"
         $record = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($path)) -AsHashtable -DateKind String
         Assert-StringEqual 'schema,invocationId,sequenceName,outcome,reason,finishedVmName,completedAtUtc' (@($record.Keys) -join ',')
@@ -282,7 +275,7 @@ Describe 'Write-SequenceCompletionSidecar' {
 
     It 'Write-SequenceCompletionSidecar writes nothing and returns $false without its folder' {
         $path = Join-Path (Join-Path $TestDrive 'no-such-folder') 'r0002.completion.json'
-        $written = Write-SequenceCompletionSidecar -Path $path -InvocationId 'id' -Outcome 'pass'
+        $written = Write-SequenceCompletionSidecar -Path $path -InvocationID 'id' -Outcome 'pass'
         Assert-True ($written -eq $false) "the write answered '$written'"
         Assert-False (Test-Path -LiteralPath (Split-Path -Parent $path)) 'the folder was created'
     }

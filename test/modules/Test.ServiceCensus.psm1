@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422e4da5-c4d3-416f-8529-84b6ec995443
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -82,7 +82,7 @@ function Get-ServiceCensusProcessStart {
     [CmdletBinding()]
     [OutputType([long])]
     param()
-    $start = Get-YurunaProcessStartUtc -ProcessId $PID
+    $start = Get-YurunaProcessStartUtc -ProcessID $PID
     if ($null -eq $start) { return [long]0 }
     return [DateTimeOffset]::new($start).ToUnixTimeMilliseconds()
 }
@@ -406,7 +406,7 @@ function Invoke-ServiceCensusMutation {
     .SYNOPSIS
         Read-modify-write the census under its merge lock.
     .DESCRIPTION
-        The mutation scriptblock is called as & $Mutation $State $Output $Argument
+        The mutation script block is called as & $Mutation $State $Output $Argument
         and returns $true when it changed something worth writing; it may set
         $Output.Output to hand a value back. A census that cannot be read as
         a valid record is never overwritten: losing an operator's stop intent
@@ -1056,13 +1056,13 @@ function Test-ServiceIntentOwnerAlive {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [long]$ProcessId,
+        [long]$ProcessID,
         [long]$ProcessStartUnixMs
     )
-    if ($ProcessId -le 0 -or $ProcessId -gt [int]::MaxValue) { return $false }
+    if ($ProcessID -le 0 -or $ProcessID -gt [int]::MaxValue) { return $false }
     $process = $null
     try {
-        $process = [System.Diagnostics.Process]::GetProcessById([int]$ProcessId)
+        $process = [System.Diagnostics.Process]::GetProcessById([int]$ProcessID)
     } catch {
         return $false
     }
@@ -1101,7 +1101,7 @@ function Format-ServiceOperationBusyDetail {
         if ($null -eq $candidate) { continue }
         if ([long]$candidate.generation -eq $Exclude) { continue }
         if ([string]$candidate.result -ne 'pending') { continue }
-        if (-not (Test-ServiceIntentOwnerAlive -ProcessId ([long]$candidate.pid) -ProcessStartUnixMs ([long]$candidate.processStartUnixMs))) { continue }
+        if (-not (Test-ServiceIntentOwnerAlive -ProcessID ([long]$candidate.pid) -ProcessStartUnixMs ([long]$candidate.processStartUnixMs))) { continue }
         return ('operation={0} script={1} pid={2}' -f $candidate.operation, $candidate.script, $candidate.pid)
     }
     return 'unrecorded'
@@ -1645,7 +1645,7 @@ function Get-ServiceCensusRosterRow {
                 })
         }
     }
-    $hardCoded = if ($UseDefaultHardCoded) { @(Get-YurunaServiceVmName) } else { @($HardCodedName | Where-Object { $_ }) }
+    $hardCoded = if ($UseDefaultHardCoded) { @(Get-YurunaServiceVMName) } else { @($HardCodedName | Where-Object { $_ }) }
     $rows = [ordered]@{}
     $disagreement = [System.Collections.Generic.List[string]]::new()
     foreach ($row in $manifestRows) {
@@ -1678,7 +1678,7 @@ function Read-CachingProxyAdvertisedAddress {
         The caching proxy's persisted ipAddress, read by line from
         <RuntimeDir>/yuruna-caching-proxy-service.yml, or ''.
     .DESCRIPTION
-        A line read, not a YAML parse and not the caching-proxy module's own
+        A line read, not a YAML parse and not the caching proxy module's own
         reader: that reader creates the runtime directory, and this runs in
         read-only capture paths.
     #>
@@ -1757,7 +1757,7 @@ function Get-ServiceCensusHostKind {
     return ''
 }
 
-function Get-YurunaServiceVmIdentitySet {
+function Get-YurunaServiceVMIdentitySet {
     <#
     .SYNOPSIS
         The deployed identity of every managed service: which key, which VM
@@ -1905,9 +1905,9 @@ function Get-YurunaServiceVmIdentitySet {
 
         $advertised = [pscustomobject]@{ Address = ''; Port = 0; Url = ''; Origin = 'none' }
         if ($key -eq 'caching-proxy') {
-            $cacheIp = Read-CachingProxyAdvertisedAddress -RuntimeDir $RuntimeDir
-            if ($cacheIp) {
-                $advertised = [pscustomobject]@{ Address = $cacheIp; Port = [int]$base.HealthPort; Url = ''; Origin = 'cp-state' }
+            $cacheIP = Read-CachingProxyAdvertisedAddress -RuntimeDir $RuntimeDir
+            if ($cacheIP) {
+                $advertised = [pscustomobject]@{ Address = $cacheIP; Port = [int]$base.HealthPort; Url = ''; Origin = 'cp-state' }
             }
         } elseif ($identity.MarkerPresent -and $identity.BaseUrl) {
             $advertised = ConvertTo-ServiceCensusEndpoint -Url ([string]$identity.BaseUrl) -DefaultPort ([int]$base.HealthPort) -Origin 'marker'
@@ -1941,7 +1941,7 @@ function Get-YurunaServiceVmIdentitySet {
         $addressCommand = Get-Command -Name 'Get-VMPassiveAddress' -ErrorAction SilentlyContinue
         if ($contextCommand -and $addressCommand) {
             $passive = $null
-            try { $passive = & $contextCommand -Deadline $resolveDeadline } catch { Write-Verbose "Get-YurunaServiceVmIdentitySet: passive context: $($_.Exception.Message)" }
+            try { $passive = & $contextCommand -Deadline $resolveDeadline } catch { Write-Verbose "Get-YurunaServiceVMIdentitySet: passive context: $($_.Exception.Message)" }
             if ($passive) {
                 foreach ($row in $rows) {
                     if ($row.HostingMode -ne 'vm' -or $row.Ambiguity -eq 'invalid-name') { continue }
@@ -1953,7 +1953,7 @@ function Get-YurunaServiceVmIdentitySet {
                         $row.Provider.NetworkMode = [string]$found.NetworkMode
                         $row.Provider.Verified = [bool]($found.BundlePath -and $found.BundleMac)
                     } catch {
-                        Write-Verbose "Get-YurunaServiceVmIdentitySet: passive address for '$($row.VMName)': $($_.Exception.Message)"
+                        Write-Verbose "Get-YurunaServiceVMIdentitySet: passive address for '$($row.VMName)': $($_.Exception.Message)"
                     }
                 }
             }
@@ -1967,7 +1967,7 @@ function Get-YurunaServiceVmIdentitySet {
                     $row.ForwardersCaptured = $true
                 }
             } catch {
-                Write-Verbose "Get-YurunaServiceVmIdentitySet: forwarder capture: $($_.Exception.Message)"
+                Write-Verbose "Get-YurunaServiceVMIdentitySet: forwarder capture: $($_.Exception.Message)"
             }
         }
     }
@@ -2022,9 +2022,9 @@ function Invoke-YurunaServiceCensusTick {
     .PARAMETER UserName
         Test seam: the account name to judge root by.
     .PARAMETER Roster
-        Test seam passed to Get-YurunaServiceVmIdentitySet.
+        Test seam passed to Get-YurunaServiceVMIdentitySet.
     .PARAMETER HardCodedName
-        Test seam passed to Get-YurunaServiceVmIdentitySet.
+        Test seam passed to Get-YurunaServiceVMIdentitySet.
     .OUTPUTS
         [pscustomobject] @{ Ran; Merged; Reason ok|lock-busy|root-unavailable|
         running-as-root|census-corrupt|census-unreadable|budget-exhausted|
@@ -2079,7 +2079,7 @@ function Invoke-YurunaServiceCensusTick {
         $identityArguments = @{ RuntimeDir = $RuntimeDir; Census = $census; NowUnixMs = $NowUnixMs }
         if ($PSBoundParameters.ContainsKey('Roster')) { $identityArguments.Roster = $Roster }
         if ($PSBoundParameters.ContainsKey('HardCodedName')) { $identityArguments.HardCodedName = $HardCodedName }
-        $identity = Get-YurunaServiceVmIdentitySet @identityArguments
+        $identity = Get-YurunaServiceVMIdentitySet @identityArguments
         $rows = @($identity.Rows | Where-Object { $_.HostingMode -in @('vm', 'host-process') -and $_.Ambiguity -ne 'invalid-name' })
 
         $contextCommand = Get-Command -Name 'Get-VMPassiveAddressContext' -ErrorAction SilentlyContinue
@@ -2279,4 +2279,4 @@ function Invoke-YurunaServiceCensusTick {
 Export-ModuleMember -Function Get-YurunaServiceCensusCapability, Read-YurunaServiceCensus, Get-YurunaServiceIntent, `
     Update-YurunaServiceCensusObservation, Enter-YurunaServiceOperationLockSet, Exit-YurunaServiceOperationLockSet, `
     Test-YurunaServiceOperationLockContext, Enter-YurunaServiceOperation, Test-YurunaServiceOperationCurrent, `
-    Exit-YurunaServiceOperation, Get-YurunaServiceVmIdentitySet, Invoke-YurunaServiceCensusTick
+    Exit-YurunaServiceOperation, Get-YurunaServiceVMIdentitySet, Invoke-YurunaServiceCensusTick

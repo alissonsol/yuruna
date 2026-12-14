@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42232e7d-243f-4edf-aef2-ae7c93b7b9c3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service
+.TAGS yuruna download agent extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -66,7 +66,7 @@ try {
     exit 1
 }
 Write-Verbose (Format-YurunaOperatorMessage -Key 'host.operator_2dfa662521f0753f' -Arguments @{ downloadDir = "$($image.DownloadDir)" })
-if (-not (Save-UbuntuExtensionImage -Image $image -Verbose:($VerbosePreference -ne 'SilentlyContinue'))) {
+if (-not (Save-UbuntuExtensionImage -Image $image -ServiceBootstrap -Verbose:($VerbosePreference -ne 'SilentlyContinue'))) {
     exit 1
 }
 

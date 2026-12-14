@@ -5,12 +5,15 @@
 #vim:syntax=yaml
 # --- REGION: autoinstall
 autoinstall:
+  # --- REGION: version
   version: 1
   # --- REGION: apt
   # See https://yuruna.link/429f3d06-000a
   # See https://yuruna.link/429f3d06-000b
 APT_PROXY_BLOCK_PLACEHOLDER
+  # --- REGION: locale
   locale: en_US.UTF-8
+  # --- REGION: keyboard
   keyboard:
     layout: us
   # --- REGION: packages
@@ -43,6 +46,7 @@ APT_PROXY_BLOCK_PLACEHOLDER
     ssh:
       emit_keys_to_console: false
   # See https://yuruna.link/429f3d06-0011
+  # --- REGION: interactive-sections
   interactive-sections: []
 # === YURUNA_OVERLAY_SHUTDOWN ===
 # === YURUNA_OVERLAY_EARLY_COMMANDS ===
@@ -334,21 +338,23 @@ APT_PROXY_BLOCK_PLACEHOLDER
     - mkdir -p /target/etc/yuruna
     - |
       cat > /target/etc/yuruna/host.env << 'EOF'
+      YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
       YURUNA_HOST_SERVICE_IP=YURUNA_HOST_SERVICE_IP_PLACEHOLDER
       YURUNA_HOST_SERVICE_PORT=YURUNA_HOST_SERVICE_PORT_PLACEHOLDER
+      YURUNA_CACHING_PROXY_SERVICE_IP=YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER
+      YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
       YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
       YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
       YURUNA_FRAMEWORK_URL=YURUNA_FRAMEWORK_URL_PLACEHOLDER
       YURUNA_PROJECT_URL=YURUNA_PROJECT_URL_PLACEHOLDER
-      YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
-      YURUNA_CACHING_PROXY_SERVICE_IP=YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER
-      YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
       EOF
-    # The host's guest-channel key: host-locate and fetch-and-execute accept a
-    # host service only when it proves this key; empty leaves them unverified.
+    # --- REGION: Guest-channel key
+    # See https://yuruna.link/42fa6f45-0006
+    # An empty key leaves host discovery probes unverified.
     - |
       printf '%s\n' 'YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER' > /target/etc/yuruna/guest-channel.key
       chmod 0644 /target/etc/yuruna/guest-channel.key
+    # --- REGION: Host alias
     - |
       grep -q yuruna-host /target/etc/hosts || \
         echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yuruna-host" >> /target/etc/hosts
@@ -435,8 +441,7 @@ APT_PROXY_BLOCK_PLACEHOLDER
       EOF
       curtin in-target --target=/target -- systemctl enable yuruna-dhcp-release.service || true
     # --- REGION: https://yuruna.link/42fa6f45-000c
-    # git does NOT read GH_TOKEN (a gh(1) convention); without this GIT_ASKPASS shim a private
-    # clone hangs on a username prompt -- "Private repositories" in the REGION topic above.
+    # Git needs an askpass helper to use GH_TOKEN without prompting.
     - |
       cat > /target/usr/local/lib/yuruna/git-askpass.sh << 'EOF'
       #!/bin/sh
@@ -452,9 +457,9 @@ APT_PROXY_BLOCK_PLACEHOLDER
       esac
       EOF
       chmod 0755 /target/usr/local/lib/yuruna/git-askpass.sh
-    # The URL-scoped helper is git's own way to keep a credential to one host:
-    # git consults it for https://github.com remotes only. The askpass shim above
-    # stays for a git that reaches the prompt anyway.
+    # --- REGION: GitHub credential helper
+    # See https://yuruna.link/42fa6f45-000c
+    # Scope the helper to GitHub. Askpass covers any remaining prompts.
     - |
       cat > /target/usr/local/lib/yuruna/git-credential-github << 'EOF'
       #!/bin/sh
@@ -626,7 +631,7 @@ APT_PROXY_BLOCK_PLACEHOLDER
           capture_probe 'target mount tree' findmnt --submounts --target /target \
               --output TARGET,SOURCE,FSTYPE,OPTIONS,PROPAGATION
           capture_probe 'mount namespaces' lsns --type mnt --output NS,NPROCS,PID,USER
-          # fuser/lsof can include other bind mounts of the same filesystem;
+          # fuser/lsof can include other bind mounts of the same file system;
           # correlate these candidates with mount IDs and /proc references.
           capture_probe 'filesystem users of /target/run (requires a mountpoint)' fuser -vmM /target/run
           capture_probe 'open files on the /target/run filesystem' lsof -nP +f -- /target/run

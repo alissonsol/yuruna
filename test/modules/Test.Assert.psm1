@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423d6743-1531-4ed7-b6b3-7d5bf06035c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,12 +48,6 @@
     rather than being folded into Assert-Equal: a suite comparing two collections
     through the coercing helper passes today and would begin failing under value
     semantics, for a reason that has nothing to do with the code under test.
-
-    Parameter ALIASES carry the historical spellings (-Value for -Actual,
-    -Expected for -NotExpected, -Action for -Script, -Findings for -Finding).
-    That is deliberate: it lets ~2,800 existing call sites keep working
-    untouched, so the migration is "delete the local copy, import this" rather
-    than a rewrite of every assertion in the repo.
 
     Assertions throw rather than using Pester's Should. The suites were written
     that way so they also run as plain scripts, and preserving it keeps the
@@ -127,11 +121,11 @@ function Assert-NotEqual {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Position = 0)][Alias('Expected')]$NotExpected,
+        [Parameter(Position = 0)]$ExcludedValue,
         [Parameter(Position = 1)]$Actual,
         [Parameter(Position = 2)][string]$Because = ''
     )
-    if ($NotExpected -eq $Actual) { throw "Expected NOT [$NotExpected]. $Because" }
+    if ($ExcludedValue -eq $Actual) { throw "Expected NOT [$ExcludedValue]. $Because" }
 }
 
 function Assert-Null {
@@ -141,10 +135,10 @@ function Assert-Null {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Position = 0)][Alias('Value')]$Actual,
+        [Parameter(Position = 0)]$ActualValue,
         [Parameter(Position = 1)][string]$Because = ''
     )
-    if ($null -ne $Actual) { throw "Expected null, got [$Actual]. $Because" }
+    if ($null -ne $ActualValue) { throw "Expected null, got [$ActualValue]. $Because" }
 }
 
 function Assert-NotNull {
@@ -154,10 +148,10 @@ function Assert-NotNull {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Position = 0)][Alias('Value')]$Actual,
+        [Parameter(Position = 0)]$ActualValue,
         [Parameter(Position = 1)][string]$Because = ''
     )
-    if ($null -eq $Actual) { throw "Expected a value, got null. $Because" }
+    if ($null -eq $ActualValue) { throw "Expected a value, got null. $Because" }
 }
 
 function Assert-Match {
@@ -177,18 +171,18 @@ function Assert-Match {
 function Assert-Throw {
     <#
     .SYNOPSIS
-    Fails unless the scriptblock throws, optionally requiring the message to
+    Fails unless the script block throws, optionally requiring the message to
     match a pattern.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Position = 0)][Alias('Action')][scriptblock]$Script,
+        [Parameter(Position = 0)][scriptblock]$ScriptBlock,
         [Parameter(Position = 1)][string]$Match = '',
         [Parameter(Position = 2)][string]$Because = ''
     )
     $threw = $false
     try {
-        & $Script
+        & $ScriptBlock
     } catch {
         $threw = $true
         if ($Match -and ($_.Exception.Message -notmatch $Match)) {
@@ -201,14 +195,14 @@ function Assert-Throw {
 function Assert-NoFinding {
     <#
     .SYNOPSIS
-    Fails when a collected finding list is non-empty, reporting every entry.
+    Fails when a collected finding list is nonempty, reporting every entry.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Position = 0)][AllowNull()][Alias('Findings')][string[]]$Finding,
+        [Parameter(Position = 0)][AllowNull()][string[]]$Findings,
         [Parameter(Position = 1)][string]$Because = ''
     )
-    $list = @($Finding | Where-Object { $_ })
+    $list = @($Findings | Where-Object { $_ })
     if ($list.Count -gt 0) { throw ("$Because`n  " + ($list -join "`n  ")) }
 }
 
@@ -386,12 +380,12 @@ function Save-YurunaTestGlobal {
     Snapshots the $global:__Yuruna* channels a test is about to change, telling
     an absent variable from one that holds $null.
     .DESCRIPTION
-    The entry points publish the host id, run id, cycle folder, log file and
+    The entry points publish the host ID, run id, cycle folder, log file and
     cycle start to the modules through $global:__Yuruna* variables. Seventeen
     suites set them by hand in four forms -- direct assignment, Set-Variable,
     Remove-Variable and fixture pairs of their own -- and most never put the
     previous value back, so a later block in the same process ran with an
-    earlier test's cycle folder or host id. Pair this with
+    earlier test's cycle folder or host ID. Pair this with
     Restore-YurunaTestGlobal in the matching teardown.
     #>
     [CmdletBinding()]
@@ -505,10 +499,10 @@ function Get-YurunaTestFunctionAst {
     param(
         [Parameter(Mandatory, Position = 0, ParameterSetName = 'Path')][string]$Path,
         [Parameter(Mandatory, ParameterSetName = 'Ast')][Management.Automation.Language.Ast]$Ast,
-        [Parameter(Mandatory, Position = 1)][Alias('FunctionName')][string]$Name
+        [Parameter(Mandatory, Position = 1)][string]$FunctionName
     )
     if ($PSCmdlet.ParameterSetName -eq 'Path') { $Ast = Get-YurunaTestFileAst -Path $Path }
-    $wanted = $Name
+    $wanted = $FunctionName
     $ast.FindAll({
             param($n)
             $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $wanted
@@ -536,7 +530,7 @@ function Get-YurunaTestCommandCallCount {
     [OutputType([int])]
     param(
         [Parameter(Mandatory, Position = 0)][Management.Automation.Language.Ast]$Ast,
-        [Parameter(Mandatory, Position = 1)][Alias('Name')][string]$CommandName
+        [Parameter(Mandatory, Position = 1)][string]$CommandName
     )
     $wanted = $CommandName
     @($Ast.FindAll({
@@ -891,13 +885,13 @@ function Enter-YurunaTestHome {
     and from USERPROFILE on Windows. This rebinds the variable in the global
     scope, where every module reads it, and sets both environment entries, so
     a child process derives the same home. A path that starts with ~ resolves
-    through the FileSystem provider's own home, not through $HOME, so that
+    through the File system provider's own home, not through $HOME, so that
     moves too. Call it in the suite's top-level BeforeAll before importing a
     module that reads $HOME as it loads, and hand the result to
     Exit-YurunaTestHome in the top-level AfterAll.
     .OUTPUTS
     [pscustomobject] @{ Path; Home; ProviderHome; Environment }: the scratch
-    home, the previous $HOME, the previous FileSystem provider home and the
+    home, the previous $HOME, the previous File system provider home and the
     saved environment entries.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -920,7 +914,7 @@ function Enter-YurunaTestHome {
 function Exit-YurunaTestHome {
     <#
     .SYNOPSIS
-    Undoes Enter-YurunaTestHome: $HOME, the FileSystem provider home, HOME
+    Undoes Enter-YurunaTestHome: $HOME, the File system provider home, HOME
     and USERPROFILE get their previous values back and the scratch home is
     removed.
     #>
@@ -1031,8 +1025,8 @@ function Stop-YurunaTestBrowserProfile {
             $running = @(& ps -eo 'pid=,args=' 2>$null | ForEach-Object {
                     if ("$_" -match '^\s*(\d+)\s+(.*)$' -and [int]$Matches[1] -ne $PID -and $Matches[2] -match $ownedArg) { [int]$Matches[1] }
                 })
-            foreach ($processId in $running) {
-                try { Stop-Process -Id $processId -Force -ErrorAction Stop; $stopped++ } catch { $null = $_ }
+            foreach ($processID in $running) {
+                try { Stop-Process -ID $processID -Force -ErrorAction Stop; $stopped++ } catch { $null = $_ }
             }
             if ($running.Count) { Start-Sleep -Milliseconds 200 }
         } while ($running.Count -and [DateTime]::UtcNow -lt $deadline)
@@ -1050,7 +1044,7 @@ function Stop-YurunaTestBrowserProfile {
                 Where-Object { [string]$_.CommandLine -match $owned })
         foreach ($candidate in $running) {
             # One that exits between the listing and the stop is already what was wanted.
-            try { Stop-Process -Id $candidate.ProcessId -Force -ErrorAction Stop; $stopped++ } catch { $null = $_ }
+            try { Stop-Process -ID $candidate.ProcessId -Force -ErrorAction Stop; $stopped++ } catch { $null = $_ }
         }
         if ($running.Count) { Start-Sleep -Milliseconds 200 }
     } while ($running.Count -and [DateTime]::UtcNow -lt $deadline)
@@ -1176,11 +1170,11 @@ function Get-YurunaTestBrowserDomCdp {
             return ($builder.ToString() | ConvertFrom-Json)
         }.GetNewClosure()
         $send = {
-            param([string]$Method, [hashtable]$Params = @{}, [string]$SessionId)
+            param([string]$Method, [hashtable]$Params = @{}, [string]$SessionID)
             $state.Id++
             $want = $state.Id
             $message = @{ id = $want; method = $Method; params = $Params }
-            if ($SessionId) { $message.sessionId = $SessionId }
+            if ($SessionID) { $message.sessionId = $SessionID }
             $bytes = [Text.Encoding]::UTF8.GetBytes(($message | ConvertTo-Json -Depth 8 -Compress))
             $null = $socket.SendAsync([ArraySegment[byte]]::new($bytes), [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(15000)
             while ($true) {
@@ -1249,7 +1243,7 @@ function Invoke-YurunaTestBrowserResult {
     #>
     [CmdletBinding()]
     [OutputType([Text.RegularExpressions.Match])]
-    param([Parameter(Mandatory)][string]$Browser, [Parameter(Mandatory)][string]$Path, [string]$ElementId = 'out')
+    param([Parameter(Mandatory)][string]$Browser, [Parameter(Mandatory)][string]$Path, [string]$ElementID = 'out')
     Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
     $browserProfile = New-YurunaTestTempDir -Prefix 'yuruna-browser-profile'
     try {
@@ -1259,11 +1253,11 @@ function Invoke-YurunaTestBrowserResult {
             # there. On macOS, Chrome never finishes --dump-dom when it is given a fresh
             # --user-data-dir, so the DOM is read over DevTools on both.
             $dom = Get-YurunaTestBrowserDomCdp -Browser $Browser -Url $url -ProfileDir $browserProfile
-            return [regex]::Match($dom, '(?s)<pre id="' + [regex]::Escape($ElementId) + '">(.*?)</pre>')
+            return [regex]::Match($dom, '(?s)<pre id="' + [regex]::Escape($ElementID) + '">(.*?)</pre>')
         }
         $result = Invoke-BoundedNativeCommand -FilePath $Browser -ArgumentList @('--headless', '--disable-gpu', '--no-sandbox', "--user-data-dir=$browserProfile", '--virtual-time-budget=5000', '--dump-dom', $url) -TimeoutSeconds 30
         if (-not (Test-BoundedNativeResultComplete $result) -or $result.ExitCode -ne 0) { throw "Browser render failed: $($result.StdErr)" }
-        return [regex]::Match($result.StdOut, '(?s)<pre id="' + [regex]::Escape($ElementId) + '">(.*?)</pre>')
+        return [regex]::Match($result.StdOut, '(?s)<pre id="' + [regex]::Escape($ElementID) + '">(.*?)</pre>')
     } finally {
         $null = Stop-YurunaTestBrowserProfile -Browser $Browser -ProfileDir $browserProfile
         Remove-YurunaTestTempDir $browserProfile -Attempts 10

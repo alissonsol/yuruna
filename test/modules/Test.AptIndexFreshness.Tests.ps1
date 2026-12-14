@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4245d8ae-72c4-4ea3-87f6-c420ac0eb0f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,6 +56,18 @@ BeforeAll {
 }
 
 Describe 'yuruna.conf answers mutable apt metadata from the origin' {
+    It 'allows a refresh by removing just the offline drop-in after prewarm' {
+        $seed = $script:seedLines -join "`n"
+        $dropIn = [regex]::Match($seed, "(?ms)^    cat > /etc/squid/conf\.d/yuruna-offline\.conf << 'EOF'\n(?<body>.*?)^    EOF\n  - squid -k reconfigure$")
+        $dropIn.Success | Should -BeTrue
+        $prewarmEnd = $seed.IndexOf('  - rm -f /etc/apt/apt.conf.d/99yuruna-prewarm-proxy')
+        $prewarmEnd | Should -BeGreaterThan 0
+        $dropIn.Index | Should -BeGreaterThan $prewarmEnd
+        $directive = '(?m)^\s*offline_mode\s+on\s*$'
+        $dropIn.Groups['body'].Value | Should -Match $directive
+        [regex]::Matches($script:squidConf, $directive).Count | Should -Be 0 -Because 'deleting the drop-in must restore revalidation'
+    }
+
     It 'denies cache hits for dists/ metadata and keeps by-hash content cached' {
         $script:squidConf | Should -Match '(?m)^acl yuruna_apt_index urlpath_regex -i /dists/ '
         $script:squidConf | Should -Match '(?m)^acl yuruna_apt_index .*\(InRelease\|Release\|Release\\\.gpg\)\$'

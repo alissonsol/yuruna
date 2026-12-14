@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fa8d36-e7cb-4b28-93b8-d483c23cdcb4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,7 +56,7 @@ Import-Module (Join-Path $here 'Test.Extension.psm1') -Force -Global -DisableNam
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
 
-# The three areas whose default.psm1 ships a reachability pre-flight, paired
+# The three areas whose default.psm1 ships a reachability preflight, paired
 # with the verb each one exports for it.
 $script:HostProbeArea = [ordered]@{
     'stash-service'          = 'Test-StashServiceHost'
@@ -64,7 +64,7 @@ $script:HostProbeArea = [ordered]@{
     'download-agent-service' = 'Test-DownloadAgentServiceHost'
 }
 
-# Authority forms a caller can hand a pre-flight, and the URL each must
+# Authority forms a caller can hand a preflight, and the URL each must
 # produce. host:port is the UTM Shared-NAT forward; the bare IPv6 literal is
 # the only form that needs brackets added; the bracketed one is already a legal
 # authority and must survive untouched.
@@ -78,7 +78,7 @@ $script:AuthorityCase = [ordered]@{
 function Get-AreaProbeUrl {
     <#
     .SYNOPSIS
-        The URL an area's host pre-flight actually requested for one address.
+        The URL an area's host preflight actually requested for one address.
     .DESCRIPTION
         Invokes the command through its own module object rather than by name.
         Every area ships its implementation as `default.psm1`, so all seven
@@ -143,7 +143,7 @@ Describe 'every shipped extension area' {
         $areas = @(Get-ExtensionAreaName)
         Assert-True ($areas.Count -ge 7) "expected the shipped areas, found $($areas.Count)"
         foreach ($area in $areas) {
-            $config = Get-YurunaConfigPath -Id "extension:$area" -RepoRoot $script:RepoRoot -Template
+            $config = Get-YurunaConfigPath -ID "extension:$area" -RepoRoot $script:RepoRoot -Template
             $docJson = Get-Content -Raw -LiteralPath $config | ConvertFrom-Yaml -Ordered | ConvertTo-Json -Depth 32
             $valid = $false
             $reason = ''
@@ -197,7 +197,7 @@ Describe 'every declared beacon cadence' {
         $unit = @{ ns = 1e-9; us = 1e-6; ms = 1e-3; s = 1; m = 60; h = 3600 }
         $checked = 0
         foreach ($area in (Get-ExtensionAreaName)) {
-            $config = Get-YurunaConfigPath -Id "extension:$area" -RepoRoot $script:RepoRoot -Template
+            $config = Get-YurunaConfigPath -ID "extension:$area" -RepoRoot $script:RepoRoot -Template
             $text = Get-Content -Raw -LiteralPath $config
             if ($text -notmatch '(?m)^\s*beaconInterval:\s*([0-9]+)([a-z]+)\s*$') { continue }
             $checked++

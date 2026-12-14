@@ -23,11 +23,11 @@ properties:
       # Held equal to the registered verbs and to the action enum of
       # sequence.schema.yml by test/modules/Test.SequenceCatalogParity.Tests.ps1.
       enum:
-        - break
+        - breakpoint
         - callExtension
         - fetchAndExecute
         - inputText
-        - inputTextAndEnter
+        - typeTextAndPressEnter
         - loadDiskSnapshot
         - recoverFromSnapshot
         - networkRelease
@@ -44,7 +44,6 @@ properties:
         - stopVm
         - takeScreenshot
         - tapOn
-        - typeAndEnter
         - waitForAndEnter
         - waitForSeconds
         - waitForText

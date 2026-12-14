@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42131309-1c41-47e3-a6f7-4eec70770d25
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Execute checked-in mirror recipes on an explicitly disposable native host.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422a68fe-a953-4858-a4d5-e3de9fbbbaf8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,7 +51,7 @@ Import-Module (Join-Path $here 'Test.EventSchema.psm1')     -Force -DisableNameC
 Import-Module (Join-Path $here 'Test.LogLevel.psm1')        -Force -DisableNameChecking -Global
 # -Global: the runner resolves these two through the global command table, and
 # an InModuleScope body falls back to the global session state -- not to this
-# file's. Without -Global, Resolve-CleanupVmNamePrefix / Get-TestVMName are
+# file's. Without -Global, Resolve-CleanupVMNamePrefix / Get-TestVMName are
 # invisible from inside the module under test.
 Import-Module (Join-Path $here 'Test.Config.psm1')          -Force -DisableNameChecking -Global
 Import-Module (Join-Path $here 'Test.HostDetection.psm1')   -Force -DisableNameChecking -Global
@@ -184,7 +184,7 @@ function Get-InnerCycleControlFlow {
 # collaborators stubbed (host-contract commands are unresolved in a unit run, so global
 # stubs resolve; the two module-internal collaborators that do real I/O are Mocked).
 # Returns the carried-back iteration bag plus the teardown call count.
-function Invoke-NewVmFailureIteration {
+function Invoke-NewVMFailureIteration {
     param([bool]$StopOnFailure)
     $tmp = New-YurunaTestTempDir -Prefix 'yrn-gpi'
     $oldLogDir = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR'; $env:YURUNA_LOG_DIR = $tmp
@@ -260,31 +260,20 @@ function Invoke-NewVmFailureIteration {
 # quarantine fold and the break/continue relay. Lifted so the scenarios below
 # run the production statement, whatever its shape, instead of a copy of it.
 function Get-GuestDispatchForeach {
-    $cycle = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -Name 'Invoke-RunnerInnerCycle'
+    $cycle = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -FunctionName 'Invoke-RunnerInnerCycle'
     $loops = @($cycle.FindAll({ param($n) $n -is [System.Management.Automation.Language.ForEachStatementAst] }, $true) |
-            Where-Object { (Get-YurunaTestCommandCallCount -Ast $_ -Name 'Invoke-GuestProvisionIteration') -gt 0 })
+            Where-Object { (Get-YurunaTestCommandCallCount -Ast $_ -CommandName 'Invoke-GuestProvisionIteration') -gt 0 })
     if ($loops.Count -ne 1) { throw "expected exactly 1 guest-dispatch foreach, found $($loops.Count)" }
     return $loops[0]
 }
 
-# Runs guests through the production guest foreach, the real
-# Invoke-GuestProvisionIteration and the real Complete-GuestStepFailure. The
-# host contract, the status sinks, the quarantine gate and fold and the two
-# stage runners are global stand-ins that log each call. A stage that fails
-# does what a failed sequence does: it writes the record at the log root and
-# mirrors it through the real Copy-CycleFailureRecord. The record readers are
-# the real ones (Test.WarmResume; Get-FailureEventData lifted from Test.Notify,
-# so its extension loader stays out of this process).
-#
-# A stage plan holds one entry per call, in call order: 'pass'; a step number
-# (the stage ends on a wedged guest kernel at that step); @{ Step; Class } (it
-# ends with that class); 'norecord' (it fails after its sequence started, with
-# no record); 'early' (it fails before its sequence started, so the log root is
-# not cleared). Calls past the end of the plan pass.
+# --- REGION: Invoke-GuestRebuildScenario
+# See https://yuruna.link/42e220c4-0014
+# An early failure leaves prior logs in place. A started sequence clears them.
 function Invoke-GuestRebuildScenario {
     param(
-        [object[]]$StartOs = @(), [object[]]$Workload = @(), [int]$NewVmFailsOn = 0,
-        [string]$RecordVmName = '', [string]$InnerFailureClass = '',
+        [object[]]$StartOs = @(), [object[]]$Workload = @(), [int]$NewVMFailsOn = 0,
+        [string]$RecordVMName = '', [string]$InnerFailureClass = '',
         [bool]$StopOnFailure = $false, [switch]$PriorFailure, [switch]$UnreadableRecord,
         [ValidateSet('', 'own-stale', 'root-stale', 'own-fresh')][string]$SeedRecord = '',
         [switch]$ShutdownAtTeardown, [switch]$TeardownThrows, [switch]$RealTeardown,
@@ -294,10 +283,10 @@ function Invoke-GuestRebuildScenario {
     $log = Join-Path $tmp 'log'; $cycle = Join-Path $log 'cycle'; $runtime = Join-Path $tmp 'runtime'
     $null = New-Item -ItemType Directory -Path $cycle, $runtime -Force
     $savedEnv = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR', 'YURUNA_RUNTIME_DIR', 'YURUNA_CYCLE_GENERATION'
-    $savedGlobal = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaCycleStartUtc'
+    $savedGlobal = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaCycleStartTimeUtc'
     try {
         $env:YURUNA_LOG_DIR = $log; $env:YURUNA_RUNTIME_DIR = $runtime; $env:YURUNA_CYCLE_GENERATION = [guid]::NewGuid().ToString('N')
-        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycle } -Remove '__YurunaCycleStartUtc'
+        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycle } -Remove '__YurunaCycleStartTimeUtc'
         Import-Module (Join-Path $PSScriptRoot 'Test.Log.psm1') -Force -Global -DisableNameChecking
         Import-Module (Join-Path $PSScriptRoot 'Test.WarmResume.psm1') -Force -Global -DisableNameChecking
         if ($RealTeardown) {
@@ -315,9 +304,9 @@ function Invoke-GuestRebuildScenario {
         $global:__gr = @{
             Calls = [System.Collections.Generic.List[string]]::new(); SeenAtNewVm = [System.Collections.Generic.List[hashtable]]::new()
             Count = @{ 'New-VM' = 0; 'Start-GuestOS' = 0; 'Start-GuestWorkload' = 0 }
-            Plan = @{ 'Start-GuestOS' = $StartOs; 'Start-GuestWorkload' = $Workload }; NewVmFailsOn = $NewVmFailsOn
+            Plan = @{ 'Start-GuestOS' = $StartOs; 'Start-GuestWorkload' = $Workload }; NewVmFailsOn = $NewVMFailsOn
             Sequence = @{ 'Start-GuestOS' = 'start.guest.fixture'; 'Start-GuestWorkload' = 'workload.guest.fixture' }
-            RecordVmName = $RecordVmName; InnerFailureClass = $InnerFailureClass; UnreadableRecord = [bool]$UnreadableRecord
+            RecordVmName = $RecordVMName; InnerFailureClass = $InnerFailureClass; UnreadableRecord = [bool]$UnreadableRecord
             StopOnFailure = $StopOnFailure; PriorFailure = [bool]$PriorFailure; TeardownThrows = [bool]$TeardownThrows
             ShutdownAtTeardown = [bool]$ShutdownAtTeardown; Shutdown = @{ Requested = $false }
             GuestList = $GuestList; DirectBag = $DirectBag; Log = $log; Cycle = $cycle
@@ -339,7 +328,7 @@ function Invoke-GuestRebuildScenario {
             [IO.File]::SetLastWriteTimeUtc($seeded, [datetime]::UtcNow.AddHours($(if ($SeedRecord -eq 'own-fresh') { 1 } else { -1 })))
         }
 
-        $reader = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.Notify.psm1') -Name 'Get-FailureEventData'
+        $reader = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.Notify.psm1') -FunctionName 'Get-FailureEventData'
         . ([scriptblock]::Create('function global:Get-FailureEventData ' + $reader.Body.Extent.Text))
 
         function global:Invoke-GuestRebuildStage {
@@ -357,14 +346,14 @@ function Invoke-GuestRebuildScenario {
             if ($wedgeStep -gt 0 -or [string]$entry -ne 'early') { Remove-Item -LiteralPath $root -Force -ErrorAction SilentlyContinue }
             if ($wedgeStep -gt 0) {
                 $class = if ($entry -is [System.Collections.IDictionary]) { [string]$entry.Class } else { 'guest_kernel_stalled' }
-                $recordVm = if ($global:__gr.RecordVmName) { $global:__gr.RecordVmName } else { $VMName }
+                $recordVM = if ($global:__gr.RecordVmName) { $global:__gr.RecordVmName } else { $VMName }
                 $record = [ordered]@{ schemaVersion = 2; failureClass = $class; innerFailureClass = $global:__gr.InnerFailureClass; severity = 'hard'; reason = 'step'
-                    sequenceName = $global:__gr.Sequence[$Stage]; stepNumber = $wedgeStep; vmName = $recordVm; guestKey = $GuestKey
+                    sequenceName = $global:__gr.Sequence[$Stage]; stepNumber = $wedgeStep; vmName = $recordVM; guestKey = $GuestKey
                     repro = @{ resumeFromStep = $wedgeStep } }
                 [IO.File]::WriteAllText($root, ($record | ConvertTo-Json -Depth 5))
                 $null = Copy-CycleFailureRecord -LogDir $env:YURUNA_LOG_DIR
                 if ($global:__gr.UnreadableRecord) {
-                    [IO.File]::WriteAllText((Join-Path (Join-Path $global:__gr.Cycle $recordVm) 'last_failure.json'), '{ "failureClass": "guest_kernel_st')
+                    [IO.File]::WriteAllText((Join-Path (Join-Path $global:__gr.Cycle $recordVM) 'last_failure.json'), '{ "failureClass": "guest_kernel_st')
                 }
             }
             return @{ success = $false; skipped = $false; errorMessage = "$Stage failed on call $call" }
@@ -419,7 +408,7 @@ function Invoke-GuestRebuildScenario {
                 Justification = 'Stub mirrors the status signature the failure tail binds by name; the test reads the class, sequence and step.')]
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
                 Justification = '-Confirm is a plain pass-through switch in the signature being mirrored.')]
-            param($FailureClass, $Severity, $StepNumber, $SequenceName, $ReproCommand, $RelPath, $GuestKey, $StepName, $ErrorMessage, $VmName,
+            param($FailureClass, $Severity, $StepNumber, $SequenceName, $ReproCommand, $RelPath, $GuestKey, $StepName, $ErrorMessage, $VMName,
                 $InnerFailureClass, $ClassificationSource, $Reason, [switch]$Confirm)
             $global:__gr.Summaries.Add(@{ FailureClass = $FailureClass; SequenceName = $SequenceName; StepNumber = $StepNumber; StepName = $StepName })
             $global:__gr.Calls.Add("summary:$FailureClass")
@@ -430,7 +419,7 @@ function Invoke-GuestRebuildScenario {
                 Justification = '-Confirm is a plain pass-through switch in the signature being mirrored.')]
             param($VMName, [switch]$Confirm) $null = $Confirm; $global:__gr.Calls.Add("pin-reset:$VMName") }
         function global:Update-GuestNeighborCache { param($VMName) $null = $VMName }
-        function global:Wait-VMIp { param($VMName, $TimeoutSeconds, $PollSeconds, $StableForSeconds) $null = $VMName, $TimeoutSeconds, $PollSeconds, $StableForSeconds; '' }
+        function global:Wait-VMIP { param($VMName, $TimeoutSeconds, $PollSeconds, $StableForSeconds) $null = $VMName, $TimeoutSeconds, $PollSeconds, $StableForSeconds; '' }
         function global:Wait-VMRunning { param($VMName, $TimeoutSeconds) $null = $VMName, $TimeoutSeconds; $true }
         function global:Clear-HyperVKeyboard { $global:__gr.Calls.Add('keyboard-forgotten') }
         function global:Clear-ProvenGuestAddress {
@@ -453,8 +442,8 @@ function Invoke-GuestRebuildScenario {
             param($RuntimeDir, $GuestKey, $GitCommit, $ProjectGitCommit) $null = $RuntimeDir, $GitCommit, $ProjectGitCommit
             $global:__gr.Calls.Add("gate:$GuestKey"); @{ Skip = $false; Reason = '' } }
         function global:Register-GuestQuarantineOutcome {
-            param($RuntimeDir, $GuestKey, $Outcome, $FailureClass, $VmName, $GitCommit, $ProjectGitCommit, $HostType, $FailuresToQuarantine, $SkipCycles)
-            $null = $RuntimeDir, $VmName, $GitCommit, $ProjectGitCommit, $HostType, $FailuresToQuarantine, $SkipCycles
+            param($RuntimeDir, $GuestKey, $Outcome, $FailureClass, $VMName, $GitCommit, $ProjectGitCommit, $HostType, $FailuresToQuarantine, $SkipCycles)
+            $null = $RuntimeDir, $VMName, $GitCommit, $ProjectGitCommit, $HostType, $FailuresToQuarantine, $SkipCycles
             $global:__gr.Calls.Add("outcome:${GuestKey}=$Outcome$(if ($FailureClass) { ":$FailureClass" })"); @{ NewlyQuarantined = $false } }
         function global:New-InfraFailureRecord {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
@@ -479,7 +468,7 @@ function Invoke-GuestRebuildScenario {
                 Justification = '-Confirm is a plain pass-through switch in the host-contract signature being mirrored.')]
             param($VMName, [switch]$Confirm) $null = $VMName, $Confirm }
         function global:Get-VMState { param($VMName) $null = $VMName; 'absent' }
-        function global:Get-VMIp { param($VMName) $null = $VMName; '192.0.2.20' }
+        function global:Get-VMIP { param($VMName) $null = $VMName; '192.0.2.20' }
         function global:Invoke-GuestDhcpRelease { param($VMName, $GuestKey) $null = $VMName, $GuestKey; $false }
         if (-not $RealTeardown) {
             function global:Remove-GuestVMQuietly {
@@ -503,7 +492,7 @@ function Invoke-GuestRebuildScenario {
             Mock Sync-RunnerStepConfig {}
             Mock Write-CycleHostNetworkReclassification {}
             # The runner imports this helper itself, so only a mock reaches it.
-            Mock Set-DiagnosticVmPreservation { $global:__gr.Calls.Add("preserve:$VMName"); $true }
+            Mock Set-DiagnosticVMPreservation { $global:__gr.Calls.Add("preserve:$VMName"); $true }
             $script:PoolCycle = $false; $script:CyclePlan = $null
             # The names the lifted statement reads and writes in Invoke-RunnerInnerCycle.
             $GuestList = $global:__gr.GuestList; $VMNames = @{ g1 = 'vm1'; g2 = 'vm2' }
@@ -557,10 +546,10 @@ function Invoke-GuestRebuildScenario {
         Remove-Item -Path Function:\Get-FailureEventData, Function:\Invoke-GuestRebuildStage, Function:\New-VM, Function:\Start-VM, Function:\Start-GuestOS,
             Function:\Start-GuestWorkload, Function:\Set-StepStatus, Function:\Set-GuestStatus, Function:\Set-GuestVMName, Function:\Set-GuestFailureArtifact,
             Function:\Set-GuestQuarantine, Function:\Set-LastFailureSummary, Function:\Get-GuestProvenance, Function:\Reset-GuestHostKeyPin,
-            Function:\Update-GuestNeighborCache, Function:\Wait-VMIp, Function:\Wait-VMRunning,
+            Function:\Update-GuestNeighborCache, Function:\Wait-VMIP, Function:\Wait-VMRunning,
             Function:\Clear-HyperVKeyboard, Function:\Clear-ProvenGuestAddress, Function:\Send-YurunaDegradation, Function:\Invoke-GuestQuarantineGate,
             Function:\Register-GuestQuarantineOutcome, Function:\New-InfraFailureRecord, Function:\Write-YurunaStateFile, Function:\Send-CycleEventSafely,
-            Function:\Stop-VM, Function:\Remove-VM, Function:\Get-VMState, Function:\Get-VMIp, Function:\Invoke-GuestDhcpRelease,
+            Function:\Stop-VM, Function:\Remove-VM, Function:\Get-VMState, Function:\Get-VMIP, Function:\Invoke-GuestDhcpRelease,
             Function:\Remove-GuestVMQuietly -ErrorAction SilentlyContinue
         Remove-Module Test.WarmResume, Test.Log -Force -ErrorAction SilentlyContinue
         # The suite itself loads this module (through Test.HostDetection), and
@@ -636,9 +625,9 @@ Describe 'Get-RunnerReloadableConfig' {
     }
     It 'reads operator values and coerces strings to int' {
         $cfg = @{
-            testCycle = @{ stopOnFailure = $true; cycleDelaySeconds = '45' }
+            cycle = @{ stopOnFailure = $true; cycleDelaySeconds = '45' }
             vmStart   = @{ startTimeoutSeconds = '200'; bootDelaySeconds = 9 }
-            vmImage   = @{ refreshSeconds = 6 }
+            vmImage   = @{ refreshIntervalSeconds = 6 }
         }
         $r = Get-RunnerReloadableConfig -Config $cfg -CycleDelaySecondsFallback 30
         Assert-Equal -Expected $true -Actual $r.StopOnFailure -Because 'operator StopOnFailure'
@@ -659,7 +648,7 @@ Describe 'Get-RunnerReloadableConfig' {
         Assert-Equal -Expected 5     -Actual $r.GuestQuarantineSkipCycles -Because 'default skipCycles'
     }
     It 'honors an operator-disabled quarantine block and coerces its thresholds' {
-        $cfg = @{ testCycle = @{ guestQuarantine = @{ enabled = $false; failuresToQuarantine = '2'; skipCycles = '10' } } }
+        $cfg = @{ cycle = @{ guestQuarantine = @{ enabled = $false; failuresToQuarantine = '2'; skipCycles = '10' } } }
         $r = Get-RunnerReloadableConfig -Config $cfg -CycleDelaySecondsFallback 30
         Assert-Equal -Expected $false -Actual $r.GuestQuarantineEnabled -Because 'operator disabled quarantine'
         Assert-Equal -Expected 2      -Actual $r.GuestQuarantineFailures -Because 'operator failuresToQuarantine (int-coerced)'
@@ -671,7 +660,7 @@ Describe 'Get-RunnerReloadableConfig' {
         Assert-Equal -Expected 2     -Actual $r.WarmResumeMaxAttempts -Because 'default maxAttempts'
     }
     It 'honors an operator-disabled warm-resume block and coerces maxAttempts' {
-        $cfg = @{ testCycle = @{ warmResume = @{ enabled = $false; maxAttempts = '3' } } }
+        $cfg = @{ cycle = @{ warmResume = @{ enabled = $false; maxAttempts = '3' } } }
         $r = Get-RunnerReloadableConfig -Config $cfg -CycleDelaySecondsFallback 30
         Assert-Equal -Expected $false -Actual $r.WarmResumeEnabled -Because 'operator disabled warm-resume'
         Assert-Equal -Expected 3      -Actual $r.WarmResumeMaxAttempts -Because 'operator maxAttempts (int-coerced)'
@@ -691,7 +680,7 @@ Describe 'New-RunnerConfigState' {
 
 Describe 'Sync-RunnerCycleConfig' {
     It 'resolves knobs from a real file and mutates $State by reference' {
-        $yaml = "testCycle:`n  stopOnFailure: true`n  cycleDelaySeconds: 55`nvmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 20`nvmImage:`n  refreshSeconds: 12`n"
+        $yaml = "cycle:`n  stopOnFailure: true`n  cycleDelaySeconds: 55`nvmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 20`nvmImage:`n  refreshIntervalSeconds: 12`n"
         $p = New-TempConfigFile -Content $yaml
         try {
             $s = New-RunnerConfigState -CmdLineLogLevel $null -CycleDelaySecondsFallback 30
@@ -759,7 +748,7 @@ Describe 'Sync-RunnerCycleConfig' {
         $p = New-TempConfigFile -Content "just-a-scalar-string"
         try {
             $s = New-RunnerConfigState -CmdLineLogLevel $null -CycleDelaySecondsFallback 30
-            $prior = @{ testCycle = @{ cycleDelaySeconds = 48 } }
+            $prior = @{ cycle = @{ cycleDelaySeconds = 48 } }
             $s.Config = $prior
             $status = Sync-RunnerCycleConfig -State $s -ConfigPath $p
             Assert-Equal -Expected 'nondict' -Actual $status -Because 'scalar config -> nondict'
@@ -868,7 +857,7 @@ Describe 'gitCommits array-shape (double-wrap regression guard)' {
     # so a one-element list does not unroll -- the helper already hands back an
     # array. The status doc's gitCommits must be a FLAT array of {sha,repoUrl}
     # ([{...},{...}]); a nested array ([[{...}]]) is rejected by the status schema
-    # reader and by the pool-aggregator service (json: cannot unmarshal array into the
+    # reader and by the pool aggregator (json: cannot unmarshal array into the
     # gitCommits struct), which then cannot parse the whole status.json and drops
     # the host from the pool view. Guards the array-double-wrap trap class.
     It 'New-CycleGitCommitList assigned directly yields a flat array of {sha,repoUrl}' {
@@ -1033,7 +1022,7 @@ Describe 'Cycle VM naming strategy (one naming prefix vs many sweep prefixes)' {
                 testVmNamePrefix      = 'test-'
                 cleanupVmNamePrefixes = @('amisad-', 'test-')
             } }
-            $strategy = Resolve-CycleVmNamingStrategy -Config $cfg -IsPoolCycle $false -HostId ''
+            $strategy = Resolve-CycleVMNamingStrategy -Config $cfg -IsPoolCycle $false -HostID ''
             if ($strategy.Prefix -isnot [string]) {
                 throw "Prefix must be a single string, got [$($strategy.Prefix.GetType().Name)]"
             }
@@ -1052,8 +1041,8 @@ Describe 'Cycle VM naming strategy (one naming prefix vs many sweep prefixes)' {
                 testVmNamePrefix      = 'test-'
                 cleanupVmNamePrefixes = @('amisad-', 'test-')
             } }
-            $strategy = Resolve-CycleVmNamingStrategy -Config $cfg -IsPoolCycle $false -HostId ''
-            $map = New-CycleVmNameMap -GuestList @('ubuntu2404') -Prefix $strategy.Prefix -HostId $strategy.PoolHostId
+            $strategy = Resolve-CycleVMNamingStrategy -Config $cfg -IsPoolCycle $false -HostID ''
+            $map = New-CycleVMNameMap -GuestList @('ubuntu2404') -Prefix $strategy.Prefix -HostID $strategy.PoolHostId
             if ($map['ubuntu2404'] -ne 'test-ubuntu2404-01') {
                 throw "expected 'test-ubuntu2404-01', got '$($map['ubuntu2404'])'"
             }
@@ -1065,7 +1054,7 @@ Describe 'Cycle VM naming strategy (one naming prefix vs many sweep prefixes)' {
             'the cycle-start sweep must get every disposable prefix, not just the naming one'
         Assert-True ($src -match 'Remove-CycleTeardownOrphanVM\s+.*-Prefix\s+\$_sweepPrefixes') `
             'the teardown sweep must get every disposable prefix, not just the naming one'
-        Assert-True ($src -match 'New-CycleVmNameMap\s+-GuestList\s+\$GuestList\s+-Prefix\s+\$Prefix\b') `
+        Assert-True ($src -match 'New-CycleVMNameMap\s+-GuestList\s+\$GuestList\s+-Prefix\s+\$Prefix\b') `
             'the name composer must get the single naming prefix, never the sweep list'
     }
 }
@@ -1085,7 +1074,7 @@ Describe 'Get-GitHubConnectivityDiagnostic' {
             if ($r.DnsOk -isnot [bool]) { throw 'DnsOk not [bool]' }
             if ($r.TcpOk -isnot [bool]) { throw 'TcpOk not [bool]' }
             if ($null -eq $r.Message) { throw 'Message is null' }
-            # Message is empty only when both probes pass; non-empty otherwise.
+            # Message is empty only when both probes pass; nonempty otherwise.
             if (($r.DnsOk -and $r.TcpOk) -and $r.Message -ne '') { throw "Message should be empty on success: '$($r.Message)'" }
             if ((-not ($r.DnsOk -and $r.TcpOk)) -and $r.Message -eq '') { throw 'Message should describe the failing probe' }
         }
@@ -1143,7 +1132,7 @@ Describe 'Write-CycleInfraFailure' {
                 Justification = 'Stub mirrors the -Global summary-sink signature bound by name; it deliberately swallows the call so no summary file is written.')]
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
                 Justification = '-Confirm is a plain pass-through switch in the real builder signature being mirrored; SupportsShouldProcess would add a real confirmation prompt and hang the unattended run.')]
-            param($FailureClass, $Severity, $SequenceName, $GuestKey, $StepName, $ErrorMessage, $VmName, [switch]$Confirm)
+            param($FailureClass, $Severity, $SequenceName, $GuestKey, $StepName, $ErrorMessage, $VMName, [switch]$Confirm)
         }
         try {
             InModuleScope Test.RunnerInnerLoop {
@@ -1283,7 +1272,7 @@ Describe 'Write-CycleInfraFailure' {
         @{ Case = 'a host action that named no VM'; StageVm = ''; ExpectedVm = 'test-guest.ubuntu.server.24-01' },
         @{ Case = 'a stage that named its own VM'; StageVm = 'stage-vm'; ExpectedVm = 'stage-vm' }
     ) {
-        param($Case, $StageVm, $ExpectedVm)
+        param($Case, $StageVM, $ExpectedVM)
         $null = $Case
         # Every lab stage's VM shares one name and one start sequence, so the
         # nested run is what tells the pool which stage failed, and the step
@@ -1315,18 +1304,18 @@ Describe 'Write-CycleInfraFailure' {
         }
         function global:Send-CycleEventSafely { param($EventRecord) $global:__InfraEventSent = $EventRecord }
         try {
-            InModuleScope Test.RunnerInnerLoop -Parameters @{ StageVm = $StageVm } {
-                param($StageVm)
+            InModuleScope Test.RunnerInnerLoop -Parameters @{ StageVm = $StageVM } {
+                param($StageVM)
                 $prior = $script:GuestIterationStartedUtc
                 try {
                     # An orchestration cycle runs no guest iteration.
                     $script:GuestIterationStartedUtc = $null
-                    Write-CycleInfraFailure -Stage 'initialize-lab' -FailureClass 'pattern_matched_failure' -GuestKey '(orchestration)' -VMName $StageVm -HostType 'host.test' `
+                    Write-CycleInfraFailure -Stage 'initialize-lab' -FailureClass 'pattern_matched_failure' -GuestKey '(orchestration)' -VMName $StageVM -HostType 'host.test' `
                         -SinceUtc ([datetime]::UtcNow.AddMinutes(-5))
                 } finally { $script:GuestIterationStartedUtc = $prior }
             }
             $sent = $global:__InfraEventSent
-            $sent['vmName'] | Should -Be $ExpectedVm -Because 'a VM the stage named itself is kept'
+            $sent['vmName'] | Should -Be $ExpectedVM -Because 'a VM the stage named itself is kept'
             $sent['sequenceName'] | Should -Be 'start.guest.ubuntu.server.24'
             $sent['action'] | Should -Be $action
             $sent['actionVerb'] | Should -Be 'initialize-lab' -Because 'the stage stays named'
@@ -1453,7 +1442,7 @@ Describe 'Write-CycleInfraFailure' {
                 Justification = 'Stub mirrors the -Global summary-sink signature bound by name; it deliberately swallows the call so no summary file is written.')]
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
                 Justification = '-Confirm is a plain pass-through switch in the real builder signature being mirrored; SupportsShouldProcess would add a real confirmation prompt and hang the unattended run.')]
-            param($FailureClass, $Severity, $SequenceName, $GuestKey, $StepName, $ErrorMessage, $VmName, [switch]$Confirm)
+            param($FailureClass, $Severity, $SequenceName, $GuestKey, $StepName, $ErrorMessage, $VMName, [switch]$Confirm)
         }
         try {
             InModuleScope Test.RunnerInnerLoop {
@@ -1512,7 +1501,7 @@ Describe 'Write-CycleInfraFailure' {
                 Justification = 'Stub mirrors the -Global summary-sink signature bound by name; it deliberately swallows the call so no summary file is written.')]
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
                 Justification = '-Confirm is a plain pass-through switch in the real builder signature being mirrored; SupportsShouldProcess would add a real confirmation prompt and hang the unattended run.')]
-            param($FailureClass, $Severity, $SequenceName, $GuestKey, $StepName, $ErrorMessage, $VmName, [switch]$Confirm)
+            param($FailureClass, $Severity, $SequenceName, $GuestKey, $StepName, $ErrorMessage, $VMName, [switch]$Confirm)
         }
         try {
             [System.IO.File]::WriteAllText((Join-Path $tmp 'last_failure.json'), '{"guestKey":"guest.engine"}')
@@ -1657,7 +1646,7 @@ Describe 'Invoke-RunnerBootstrapFailureGate (shared bootstrap-failure gating)' {
         function global:Send-CycleFailureNotification {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                 Justification = 'Stub mirrors the Send-CycleFailureNotification signature the gate binds by name; only the recorded subset is asserted, but dropping a parameter breaks the call.')]
-            param($HostType, $SubjectSuffix, $GuestKey, $StepName, $ErrorMessage, $CycleStartUtc, $GitCommit, $DefaultFailureClass, $DefaultSeverity)
+            param($HostType, $SubjectSuffix, $GuestKey, $StepName, $ErrorMessage, $CycleStartTimeUtc, $GitCommit, $DefaultFailureClass, $DefaultSeverity)
             $global:__gateNotifyCount++
             $global:__gateNotifyArgs = @{ SubjectSuffix = $SubjectSuffix; FailureClass = $DefaultFailureClass; ErrorMessage = $ErrorMessage; GitCommit = $GitCommit }
         }
@@ -1682,7 +1671,7 @@ Describe 'Invoke-RunnerBootstrapFailureGate (shared bootstrap-failure gating)' {
         function global:Send-CycleFailureNotification {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                 Justification = 'Stub mirrors the Send-CycleFailureNotification signature the gate binds by name; this case asserts only the call COUNT, but dropping a parameter breaks the call.')]
-            param($HostType, $SubjectSuffix, $GuestKey, $StepName, $ErrorMessage, $CycleStartUtc, $GitCommit, $DefaultFailureClass, $DefaultSeverity)
+            param($HostType, $SubjectSuffix, $GuestKey, $StepName, $ErrorMessage, $CycleStartTimeUtc, $GitCommit, $DefaultFailureClass, $DefaultSeverity)
             $global:__gateNotifyCount++
         }
         try {
@@ -1704,7 +1693,7 @@ Describe 'Invoke-RunnerBootstrapFailureGate (shared bootstrap-failure gating)' {
         function global:Send-CycleFailureNotification {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                 Justification = 'Stub mirrors the Send-CycleFailureNotification signature the gate binds by name; this case asserts only the call COUNT, but dropping a parameter breaks the call.')]
-            param($HostType, $SubjectSuffix, $GuestKey, $StepName, $ErrorMessage, $CycleStartUtc, $GitCommit, $DefaultFailureClass, $DefaultSeverity)
+            param($HostType, $SubjectSuffix, $GuestKey, $StepName, $ErrorMessage, $CycleStartTimeUtc, $GitCommit, $DefaultFailureClass, $DefaultSeverity)
             $global:__gateNotifyCount++
         }
         try {
@@ -1734,22 +1723,9 @@ Describe 'Invoke-RunnerBootstrapFailureGate (shared bootstrap-failure gating)' {
 }
 
 Describe 'Inner-cycle control-flow shape (guest dispatch + single-pass invariant)' {
-    # The cycle body runs once via do{...}while($false); the per-guest work is a named
-    # helper (Invoke-GuestProvisionIteration) dispatched from a thin foreach. These
-    # counts are a deliberate golden -- bump them CONSCIOUSLY when adding/removing an
-    # early exit or a step-failure arm. The helper signals the caller through
-    # $IterState.Control instead of a break/continue that would (wrongly) return from
-    # the whole cycle; these assertions pin that discipline.
+    # Count cycle exits separately from guest decisions relayed through $IterState.Control.
+    # See https://yuruna.link/42e220c4-0014
     It 'runs the cycle body once via do{...}while($false): 20 unlabeled breaks, 0 continues' {
-        # Three of the twenty are the runner gate sites (cycle start,
-        # before the pull, before the cycle-start VM sweep): each ends the
-        # cycle before any change while a host operation holds the runner. One
-        # more is the hypervisor control gate, which ends the cycle before any
-        # guest when the hypervisor no longer acts on lifecycle verbs, and one
-        # the OCR known-answer read, which ends it when no engine can read.
-        # Storage admission also ends the attempt before cycle accounting can
-        # start. Reconciliation ends the cycle when it drops a populated value
-        # after saving the previous configuration for recovery.
         $f = Get-InnerCycleControlFlow -Psm1Path (Join-Path $here 'Test.RunnerInnerLoop.psm1')
         Assert-True ($f.DoWhileBreaks -eq 20) "do/while must have 20 break arms, found $($f.DoWhileBreaks)"
         Assert-True ($f.DoWhileContinues -eq 0) "do/while must have 0 continue arms (a continue would re-run the single-pass body), found $($f.DoWhileContinues)"
@@ -1798,7 +1774,7 @@ Describe 'Inner-cycle status-document lifetime (the orchestration-cycle window)'
         $src = Get-Content -LiteralPath (Join-Path $here 'Test.RunnerInnerLoop.psm1') -Raw
         # The guests the quarantine skips fetch nothing, so they do not count
         # toward the guests that make a stamp true; with none skipped the guard
-        # is a non-empty guest list.
+        # is a nonempty guest list.
         Assert-True ($src -match 'if\s*\(\s*\$OverallPassed\s+-and\s+\$GuestList\.Count\s+-gt\s+\$quarantineSkipGuests\.Count\s*\)') `
             'Set-LastGetImageTime must be gated on a guest that fetched an image'
         Assert-True ($src -notmatch 'if\s*\(\s*\$OverallPassed\s*\)\s*\{\s*\r?\n\s*Set-LastGetImageTime') `
@@ -1830,7 +1806,7 @@ Describe 'Inner-cycle guest-iteration failure-path invariants (carry-back + arti
         }
         $failure = $ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Complete-GuestStepFailure'}, $true).Extent.Text
         $stopExit = $failure.LastIndexOf('if ($StopOnFailure)')
-        Assert-True ($failure.IndexOf('Set-DiagnosticVmPreservation') -lt $failure.IndexOf('Copy-FailureArtifactsToStatusLog')) 'arm durable preservation before diagnostic capture can fail'
+        Assert-True ($failure.IndexOf('Set-DiagnosticVMPreservation') -lt $failure.IndexOf('Copy-FailureArtifactsToStatusLog')) 'arm durable preservation before diagnostic capture can fail'
         Assert-True ($failure.IndexOf('Copy-FailureArtifactsToStatusLog') -lt $stopExit) 'copy evidence before either exit'
         Assert-True ($stopExit -lt $failure.IndexOf('Remove-GuestVMQuietly')) 'leave the failed guest for stopOnFailure investigation'
         Assert-True ($failure.Contains("`$IterState.Control = 'break'") -and $failure.Contains("`$IterState.Control = 'continue'")) 'both paths carry their control result back'
@@ -1845,9 +1821,9 @@ Describe 'Invoke-GuestProvisionIteration failure dispatch (runtime -- the paths 
     # I/O are Mocked). It asserts the control signal, the carried-back failure fields,
     # and the teardown asymmetry: stopOnFailure=true leaves the VM for
     # investigation (pre-cleanup only), false tears it down before the next guest.
-    # The driver itself is Invoke-NewVmFailureIteration, defined at file scope above.
+    # The driver itself is Invoke-NewVMFailureIteration, defined at file scope above.
     It 'New-VM failure + stopOnFailure=true signals break, carries the failure back, leaves the VM' {
-        $o = Invoke-NewVmFailureIteration -StopOnFailure $true
+        $o = Invoke-NewVMFailureIteration -StopOnFailure $true
         Assert-True ($o.Iter.Control -eq 'break') "expected Control=break, got $($o.Iter.Control)"
         Assert-True ($o.Iter.OverallPassed -eq $false) 'OverallPassed must carry back false'
         Assert-True ($o.Iter.FailedStep -eq 'New-VM') "FailedStep must be New-VM, got $($o.Iter.FailedStep)"
@@ -1855,7 +1831,7 @@ Describe 'Invoke-GuestProvisionIteration failure dispatch (runtime -- the paths 
         Assert-True ($o.Rm -eq 1) "stopOnFailure=true must NOT tear down (pre-cleanup only); Remove-GuestVMQuietly calls=$($o.Rm)"
     }
     It 'New-VM failure + stopOnFailure=false signals continue and tears the VM down' {
-        $o = Invoke-NewVmFailureIteration -StopOnFailure $false
+        $o = Invoke-NewVMFailureIteration -StopOnFailure $false
         Assert-True ($o.Iter.Control -eq 'continue') "expected Control=continue, got $($o.Iter.Control)"
         Assert-True ($o.Iter.OverallPassed -eq $false) 'OverallPassed must carry back false'
         Assert-True ($o.Iter.FailedStep -eq 'New-VM') "FailedStep must be New-VM, got $($o.Iter.FailedStep)"
@@ -1953,7 +1929,7 @@ Describe 'A guest whose kernel wedged is built again once in the same cycle' {
     }
 
     It 'files a rebuilt guest that cannot be built as its own failure, on disk and in the index' {
-        $o = Invoke-GuestRebuildScenario -StartOs 7 -NewVmFailsOn 2
+        $o = Invoke-GuestRebuildScenario -StartOs 7 -NewVMFailsOn 2
         Assert-Equal -Expected 2 -Actual $o.NewVm
         Assert-False $o.State.OverallPassed
         Assert-Equal -Expected 'New-VM' -Actual $o.State.FailedStep
@@ -2061,7 +2037,7 @@ Describe 'Guest rebuild dispatch shape (the loop repeats the iteration and nothi
         Assert-Equal -Expected "`$guestIterState.Control -eq 'rebuild'" -Actual $loop.Condition.Extent.Text
         Assert-Equal -Expected 1 -Actual $loop.Body.Statements.Count -Because 'the loop holds the iteration''s try/finally and nothing else'
         Assert-True ($loop.Body.Statements[0] -is [System.Management.Automation.Language.TryStatementAst]) 'the carry-back runs after every run of the iteration'
-        Assert-Equal -Expected 1 -Actual (Get-YurunaTestCommandCallCount -Ast $loop -Name 'Invoke-GuestProvisionIteration')
+        Assert-Equal -Expected 1 -Actual (Get-YurunaTestCommandCallCount -Ast $loop -CommandName 'Invoke-GuestProvisionIteration')
         $escapes = @($loop.FindAll({ param($n) $n -is [System.Management.Automation.Language.BreakStatementAst] -or $n -is [System.Management.Automation.Language.ContinueStatementAst] }, $true))
         Assert-Equal -Expected 0 -Actual $escapes.Count -Because 'the loop ends on the control value alone'
     }
@@ -2074,8 +2050,8 @@ Describe 'Guest rebuild dispatch shape (the loop repeats the iteration and nothi
         Assert-Equal -Expected 1 -Actual $script:RebuildLoops.Count
         $loop = $script:RebuildLoops[0]
         foreach ($name in 'Invoke-GuestQuarantineGate', 'Register-GuestQuarantineOutcome') {
-            Assert-Equal -Expected 0 -Actual (Get-YurunaTestCommandCallCount -Ast $loop -Name $name) -Because "$name runs once per guest"
-            Assert-True ((Get-YurunaTestCommandCallCount -Ast $script:GuestForeach -Name $name) -ge 1) "$name is still in the guest foreach"
+            Assert-Equal -Expected 0 -Actual (Get-YurunaTestCommandCallCount -Ast $loop -CommandName $name) -Because "$name runs once per guest"
+            Assert-True ((Get-YurunaTestCommandCallCount -Ast $script:GuestForeach -CommandName $name) -ge 1) "$name is still in the guest foreach"
         }
         $bags = @($script:GuestForeach.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$guestIterState' }, $true))
         Assert-Equal -Expected 1 -Actual $bags.Count
@@ -2084,7 +2060,7 @@ Describe 'Guest rebuild dispatch shape (the loop repeats the iteration and nothi
     }
 
     It 'defers the failure before any status write and asks for the rebuild only after the teardown returned' {
-        $failure = (Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RunnerInnerLoop.psm1') -Name 'Complete-GuestStepFailure').Extent.Text
+        $failure = (Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RunnerInnerLoop.psm1') -FunctionName 'Complete-GuestStepFailure').Extent.Text
         $decided = $failure.IndexOf('$rebuild =')
         Assert-True ($decided -ge 0 -and $decided -lt $failure.IndexOf('Set-StepStatus')) 'the decision precedes the first status write'
         $asked = $failure.IndexOf("`$IterState.Control = 'rebuild'")
@@ -2105,7 +2081,7 @@ Describe 'Get-Image and the guest quarantine' {
         # branch. Lifted by those two anchors, so whatever the stage prepares before it
         # fetches runs too.
         function Get-GetImageStageText {
-            $cycle = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -Name 'Invoke-RunnerInnerCycle'
+            $cycle = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -FunctionName 'Invoke-RunnerInnerCycle'
             $stage = $cycle.Find({ param($n) $n -is [System.Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '$needGetImage' }, $true)
             if (-not $stage) { throw 'no Get-Image stage found' }
             $statements = @($stage.Parent.Statements)
@@ -2408,7 +2384,7 @@ Describe 'The cycle reports the guest set it resolved, not the fallback key' {
         }
 
         It 'never logs credentials even when YAML parsing fails' {
-            foreach ($text in @("repositories:`n  ghToken: PRIVATE_FIXTURE_TOKEN`nsecrets:`n  secret: PRIVATE_FIXTURE_SECRET", "secrets: [PRIVATE_FIXTURE_SECRET")) {
+            foreach ($text in @("repositories:`n  gitHubToken: PRIVATE_FIXTURE_TOKEN`nsecrets:`n  secret: PRIVATE_FIXTURE_SECRET", "secrets: [PRIVATE_FIXTURE_SECRET")) {
                 Set-Content -LiteralPath $script:Cfg -Value $text
                 $out = @(InModuleScope Test.RunnerInnerLoop -Parameters @{ p = $script:Cfg } {
                     param($p) Write-CycleConfigLog -ConfigPath $p 3>&1
@@ -2441,14 +2417,14 @@ Describe 'The cycle reports the guest set it resolved, not the fallback key' {
 
 Describe 'Runner config and exit safety' {
     It 'keeps the last usable configuration when an edit temporarily empties the file' {
-        $path = New-TempConfigFile -Content "testCycle:`n  recentDisplayCount: 17`n  guestQuarantine:`n    enabled: false`n"
+        $path = New-TempConfigFile -Content "cycle:`n  recentDisplayCount: 17`n  guestQuarantine:`n    enabled: false`n"
         try {
             $state = New-RunnerConfigState -CycleDelaySecondsFallback 0
             Sync-RunnerStepConfig -State $state -ConfigPath $path
             Assert-False $state.GuestQuarantineEnabled
             Set-Content -LiteralPath $path -Value ' ' -NoNewline
             Assert-Equal 'failed' (Sync-RunnerCycleConfig -State $state -ConfigPath $path)
-            Assert-Equal 17 $state.Config.testCycle.recentDisplayCount
+            Assert-Equal 17 $state.Config.cycle.recentDisplayCount
             Assert-False $state.GuestQuarantineEnabled
         } finally { Remove-Item -LiteralPath $path -Force }
     }
@@ -2463,10 +2439,10 @@ Describe 'Runner config and exit safety' {
     }
     It 'retains a useful history limit for missing, empty and invalid configurations' {
         InModuleScope Test.RunnerInnerLoop {
-            foreach ($config in @($null, @{}, @{testCycle=@{}}, @{testCycle=@{recentDisplayCount=0}}, @{testCycle=@{recentDisplayCount=-1}}, @{testCycle=@{recentDisplayCount='bad'}})) {
+            foreach ($config in @($null, @{}, @{cycle=@{}}, @{cycle=@{recentDisplayCount=0}}, @{cycle=@{recentDisplayCount=-1}}, @{cycle=@{recentDisplayCount='bad'}})) {
                 Assert-Equal 30 (Get-RunnerHistoryLimit -Config $config)
             }
-            Assert-Equal 17 (Get-RunnerHistoryLimit -Config @{testCycle=@{recentDisplayCount=17}})
+            Assert-Equal 17 (Get-RunnerHistoryLimit -Config @{cycle=@{recentDisplayCount=17}})
         }
     }
     It 'refreshes the watchdog heartbeat on each inter-cycle delay tick' {
@@ -2652,7 +2628,7 @@ Describe 'A failure record carries the fields its class handler quotes' {
                 Justification = 'Stub mirrors the -Global summary-sink signature bound by name.')]
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
                 Justification = '-Confirm is a plain pass-through switch in the signature being mirrored.')]
-            param($FailureClass, $Severity, $SequenceName, $GuestKey, $StepName, $ErrorMessage, $VmName, $ClassificationSource, $Reason, [switch]$Confirm)
+            param($FailureClass, $Severity, $SequenceName, $GuestKey, $StepName, $ErrorMessage, $VMName, $ClassificationSource, $Reason, [switch]$Confirm)
         }
         Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Global -DisableNameChecking
         $script:SavedLogDir = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR'
@@ -2828,7 +2804,7 @@ Describe 'A cycle that failed nothing but skipped a planned guest is degraded' {
 Describe 'The sweep on the host-network refusal path' {
     BeforeAll {
         # The gate lives in Invoke-CycleHostNetworkGate; the entry script only calls it.
-        $script:InnerScriptAst = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -Name 'Invoke-CycleHostNetworkGate'
+        $script:InnerScriptAst = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -FunctionName 'Invoke-CycleHostNetworkGate'
     }
     It 'runs once per loss, in a bounded process of its own' {
         $commands = @($script:InnerScriptAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))
@@ -2889,7 +2865,7 @@ Describe 'The capability gate refuses a plan whose steps need a missing host com
         $script:HostCommandPlanRoot = New-YurunaTestTempDir -Prefix 'yrn-gate-plan'
         $script:HostCommandPlan = Join-Path $script:HostCommandPlanRoot 'workload.fixture.ssh.yml'
         [IO.File]::WriteAllText($script:HostCommandPlan, @'
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 component:
   - action: waitForSeconds
@@ -2898,7 +2874,7 @@ component:
     command: "true"
 '@)
         # The refusal branch of the cycle's capability gate, run on its own.
-        $gate = (Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RunnerInnerLoop.psm1') -Name 'Invoke-RunnerInnerCycle').Find({ param($n)
+        $gate = (Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RunnerInnerLoop.psm1') -FunctionName 'Invoke-RunnerInnerCycle').Find({ param($n)
                 $n -is [System.Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '-not $cap.supported' }, $true)
         $body = $gate.Clauses[0].Item2.Extent.Text
         $script:CapabilityRefusal = $body.Substring(1, $body.Length - 2)
@@ -2951,14 +2927,14 @@ Describe 'The capability gate refuses a plan whose steps need a missing OCR engi
         $script:OcrEnginePlanRoot = New-YurunaTestTempDir -Prefix 'yrn-gate-engine'
         $script:OcrEnginePlan = Join-Path $script:OcrEnginePlanRoot 'workload.fixture.tapon.yml'
         [IO.File]::WriteAllText($script:OcrEnginePlan, @'
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 workload:
   - action: tapOn
     label: Next
 '@)
         # The refusal branch of the cycle's capability gate, run on its own.
-        $gate = (Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RunnerInnerLoop.psm1') -Name 'Invoke-RunnerInnerCycle').Find({ param($n)
+        $gate = (Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RunnerInnerLoop.psm1') -FunctionName 'Invoke-RunnerInnerCycle').Find({ param($n)
                 $n -is [System.Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '-not $cap.supported' }, $true)
         $body = $gate.Clauses[0].Item2.Extent.Text
         $script:OcrEngineRefusal = $body.Substring(1, $body.Length - 2)
@@ -3021,7 +2997,7 @@ Describe 'The cycle-start host diagnostic of a cycle the runner opens' {
             Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycle }
             $result = InModuleScope Test.RunnerInnerLoop -Parameters @{ Repo = $repo } {
                 param($Repo)
-                $output = @(Start-CycleHostDiagnostic -RepoRoot $Repo -CycleStartUtc '2026-01-01T00:00:00Z' -HostType 'host.ubuntu.kvm' `
+                $output = @(Start-CycleHostDiagnostic -RepoRoot $Repo -CycleStartTimeUtc '2026-01-01T00:00:00Z' -HostType 'host.ubuntu.kvm' `
                         -Hostname 'fixture' -GitCommit 'framework-sha' -ProjectGitCommit '' -InformationVariable reported 6>$null)
                 @{
                     Output   = $output
@@ -3291,7 +3267,7 @@ Describe 'The cycle-start sweep records each leftover VM before deleting it' {
         $logDir = Join-Path $root 'status/log'
         $null = New-Item -ItemType Directory -Path $logDir -Force
         $savedLogDir = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR'
-        $savedLogGlobals = Save-YurunaTestGlobal -Name '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartUtc'
+        $savedLogGlobals = Save-YurunaTestGlobal -Name '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartTimeUtc'
         $env:YURUNA_LOG_DIR = $logDir
         Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $null }
         # The real queue and stream writers, not the stand-in event sink.
@@ -3308,14 +3284,14 @@ Describe 'The cycle-start sweep records each leftover VM before deleting it' {
             $queue.events[0].event | Should -BeExactly 'leftover_vms_found'
             $queue.events[0].leftoverVmCount | Should -Be 1
 
-            $null = Start-LogFile -TestRoot $root -CycleStartUtc '2026-01-02T03:05:00Z' -Hostname 'fixture-host' -CycleNumber 7 -Confirm:$false
+            $null = Start-LogFile -TestRoot $root -CycleStartTimeUtc '2026-01-02T03:05:00Z' -Hostname 'fixture-host' -CycleNumber 7 -Confirm:$false
             $opened = @(Get-ChildItem -LiteralPath $logDir -Directory -Filter '*.incomplete')
             $opened.Count | Should -Be 1
             (Test-Path -LiteralPath (Join-Path $opened[0].FullName 'leftover-vms.json')) | Should -BeFalse
             $stream = @(Get-Content -LiteralPath (Join-Path $opened[0].FullName 'cycle.events.ndjson') | ForEach-Object { $_ | ConvertFrom-Json -AsHashtable -DateKind String })
             @($stream | ForEach-Object { $_.event }) | Should -Be @('leftover_vms_found', 'cycle_start')
             $stream[0].cycleFolder | Should -BeExactly $stream[1].cycleFolder
-            $stream[0].cycleStartUtc | Should -BeExactly '2026-01-02T03:05:00Z'
+            $stream[0].cycleStartTimeUtc | Should -BeExactly '2026-01-02T03:05:00Z'
             $stream[0].leftoverVms[0].state | Should -BeExactly 'shut off'
             @(Test-CycleEventSchema -Record $stream[0]).Count | Should -Be 0
         } finally {
@@ -3352,7 +3328,7 @@ Describe 'The cycle-start sweep records each leftover VM before deleting it' {
             $global:__leftoverRaw['test-aborted-1'] = $Before
             $global:__leftoverStopWord = $StopWord
             Set-LeftoverDriverStub $Reader $script:LeftoverReader[$Reader]
-            $admission = Invoke-HostVmAdmission -HostType 'host.fixture' -ProbeDelaySeconds 0 -RuntimeDir $env:YURUNA_RUNTIME_DIR 6>$null
+            $admission = Invoke-HostVMAdmission -HostType 'host.fixture' -ProbeDelaySeconds 0 -RuntimeDir $env:YURUNA_RUNTIME_DIR 6>$null
             $admission.State | Should -Be 'clear'
             Invoke-LeftoverSweep
 

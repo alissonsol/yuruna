@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424d0135-9a4f-40da-a735-010d52f5a269
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,7 +98,7 @@ BeforeAll {
         $module = $script:ModulePath.Replace("'", "''")
         $body = @"
 Import-Module '$module' -DisableNameChecking
-`$null = Write-YurunaDetachedHandshake -RequestId 'req-7' -Attempt 2
+`$null = Write-YurunaDetachedHandshake -RequestID 'req-7' -Attempt 2
 `$prompt = try { `$null = Read-Host 'answer'; 'returned' } catch { 'refused' }
 `$stdinText = [Console]::In.ReadToEnd()
 [ordered]@{
@@ -160,9 +160,9 @@ Describe 'Start-YurunaDetachedProcess -- POSIX detach with a real stand-in worke
         Assert-True $r.Launched "launched ($($r.Reason) $($r.Detail))"
         Assert-Equal -Expected 'launched' -Actual $r.Reason
         Assert-True ($r.FinalPid -gt 0) 'the final worker PID, not the launcher, is reported'
-        Assert-NotEqual -Expected $r.LauncherPid -Actual $r.FinalPid
+        Assert-NotEqual -ExcludedValue $r.LauncherPid -Actual $r.FinalPid
         Assert-Equal -Expected $r.FinalPid -Actual ([int]$r.Handshake.pid) -Because 'the handshake was written by the worker itself'
-        $verified = Read-YurunaDetachedHandshake -Path $handshake -ExpectedRequestId 'req-7' -ExpectedAttempt 2
+        $verified = Read-YurunaDetachedHandshake -Path $handshake -ExpectedRequestID 'req-7' -ExpectedAttempt 2
         Assert-True $verified.Valid "the live worker matches its handshake ($($verified.Reason))"
         Assert-True (Wait-TestFile -Path (Join-Path $private 'observed.json')) 'the worker reported what it saw'
         $seen = Get-Content -LiteralPath (Join-Path $private 'observed.json') -Raw | ConvertFrom-Json
@@ -262,7 +262,7 @@ Describe 'Start-YurunaDetachedProcess -- POSIX detach with a real stand-in worke
 }
 
 Describe 'The POSIX launcher body' {
-    It 'passes shellcheck at warning severity' -Skip:($IsWindows -or -not (Get-Command shellcheck -CommandType Application -ErrorAction SilentlyContinue)) {
+    It 'passes shellcheck at warning severity' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not (Get-Command shellcheck -CommandType Application -ErrorAction SilentlyContinue)) {
         $body = InModuleScope Test.InnerSpawn { $script:DetachShellBody }
         Assert-Match -Pattern 'nohup "\$@"' -Actual $body
         $file = Join-Path (New-PrivateDir) 'detach-body.sh'
@@ -283,12 +283,12 @@ Describe 'Get-YurunaDetachProcessIdentity bounds its ps by the caller''s deadlin
             @{ Started = $true; ExitCode = 0; StdOut = '  1   42  501'; StdErr = ''; TimedOut = $false; DeadlineExhausted = $false; Truncated = $false }
         }
         Mock -ModuleName Test.InnerSpawn Test-BoundedNativeResultComplete { $true }
-        $bounded = InModuleScope Test.InnerSpawn { Get-YurunaDetachProcessIdentity -ProcessId $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 3000) }
+        $bounded = InModuleScope Test.InnerSpawn { Get-YurunaDetachProcessIdentity -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 3000) }
         Assert-Equal -Expected 1 -Actual $script:PsCalls.Count
         Assert-True ($script:PsCalls[0].TimeoutSeconds -le 3) "timeout $($script:PsCalls[0].TimeoutSeconds) s stays inside the 3 s deadline"
         Assert-True $script:PsCalls[0].HasDeadline 'the deadline itself is passed down'
         Assert-Equal -Expected 42 -Actual $bounded.ProcessGroupId
-        $spent = InModuleScope Test.InnerSpawn { Get-YurunaDetachProcessIdentity -ProcessId $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 0) }
+        $spent = InModuleScope Test.InnerSpawn { Get-YurunaDetachProcessIdentity -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 0) }
         Assert-Equal -Expected 1 -Actual $script:PsCalls.Count -Because 'a spent deadline runs no ps'
         Assert-Null $spent.ProcessGroupId
     }
@@ -391,7 +391,7 @@ if ($IsWindows) {
                 -WorkingDirectory $script:Work -StdOutPath (Join-Path $private 'out.txt') -StdErrPath (Join-Path $private 'err.txt') `
                 -PrivateDirectory $private -HandshakePath $handshake -WaitForHandshakeMilliseconds 60000 -Confirm:$false
             Assert-True $r.Launched "launched ($($r.Reason) $($r.Detail))"
-            Assert-NotEqual -Expected $r.LauncherPid -Actual $r.FinalPid
+            Assert-NotEqual -ExcludedValue $r.LauncherPid -Actual $r.FinalPid
             $ack = @(Get-ChildItem -LiteralPath $private -Filter '*.hop.json.ack.json')[0]
             Assert-NotNull $ack
             Assert-Equal -Expected $r.FinalPid -Actual ([int]$r.Handshake.pid)
@@ -412,29 +412,29 @@ Describe 'Read-YurunaDetachedHandshake and Wait-YurunaDetachedHopExit' {
         function Write-TestHandshake {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: writes a handshake file under the suite temp dir.')]
-            param([int]$ProcessId, $Start, [string]$RequestId = 'r1', [int]$Attempt = 1)
+            param([int]$ProcessID, $Start, [string]$RequestID = 'r1', [int]$Attempt = 1)
             $path = Join-Path $script:HsDir ('hs-' + [guid]::NewGuid().ToString('N') + '.json')
-            [ordered]@{ schemaVersion = 1; pid = $ProcessId; startTimeUnixMs = $Start; requestId = $RequestId; attempt = $Attempt } |
+            [ordered]@{ schemaVersion = 1; pid = $ProcessID; startTimeUnixMs = $Start; requestId = $RequestID; attempt = $Attempt } |
                 ConvertTo-Json | Set-Content -LiteralPath $path -Encoding utf8NoBOM
             return $path
         }
-        $script:OwnStart = ([DateTimeOffset](Get-Process -Id $PID).StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
+        $script:OwnStart = ([DateTimeOffset](Get-Process -ID $PID).StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
     }
 
     It 'verifies the exact tuple and names each mismatch' {
-        Assert-True (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessId $PID -Start $script:OwnStart) -ExpectedRequestId 'r1' -ExpectedAttempt 1).Valid 'this live process'
-        Assert-Equal -Expected 'missing' -Actual (Read-YurunaDetachedHandshake -Path (Join-Path $script:HsDir 'none.json') -ExpectedRequestId 'r1').Reason
+        Assert-True (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessID $PID -Start $script:OwnStart) -ExpectedRequestID 'r1' -ExpectedAttempt 1).Valid 'this live process'
+        Assert-Equal -Expected 'missing' -Actual (Read-YurunaDetachedHandshake -Path (Join-Path $script:HsDir 'none.json') -ExpectedRequestID 'r1').Reason
         $bad = Join-Path $script:HsDir 'bad.json'
         Set-Content -LiteralPath $bad -Value '{not json' -Encoding utf8NoBOM
-        Assert-Equal -Expected 'unreadable' -Actual (Read-YurunaDetachedHandshake -Path $bad -ExpectedRequestId 'r1').Reason
-        Assert-Equal -Expected 'request-mismatch' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessId $PID -Start $script:OwnStart -RequestId 'other') -ExpectedRequestId 'r1').Reason
-        Assert-Equal -Expected 'attempt-mismatch' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessId $PID -Start $script:OwnStart) -ExpectedRequestId 'r1' -ExpectedAttempt 5).Reason
-        Assert-Equal -Expected 'start-mismatch' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessId $PID -Start ($script:OwnStart - 60000)) -ExpectedRequestId 'r1').Reason
+        Assert-Equal -Expected 'unreadable' -Actual (Read-YurunaDetachedHandshake -Path $bad -ExpectedRequestID 'r1').Reason
+        Assert-Equal -Expected 'request-mismatch' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessID $PID -Start $script:OwnStart -RequestID 'other') -ExpectedRequestID 'r1').Reason
+        Assert-Equal -Expected 'attempt-mismatch' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessID $PID -Start $script:OwnStart) -ExpectedRequestID 'r1' -ExpectedAttempt 5).Reason
+        Assert-Equal -Expected 'start-mismatch' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessID $PID -Start ($script:OwnStart - 60000)) -ExpectedRequestID 'r1').Reason
         $dead = Start-Process -FilePath $script:Pwsh -ArgumentList '-NoProfile', '-Command', 'exit 0' -PassThru
         $dead.WaitForExit()
-        Assert-Equal -Expected 'process-absent' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessId $dead.Id -Start $script:OwnStart) -ExpectedRequestId 'r1').Reason
+        Assert-Equal -Expected 'process-absent' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessID $dead.Id -Start $script:OwnStart) -ExpectedRequestID 'r1').Reason
         $incomplete = [pscustomobject]@{ Complete = $false; Rows = @() }
-        Assert-Equal -Expected 'identity-unknown' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessId 999999 -Start 1) -ExpectedRequestId 'r1' -ProcessTable $incomplete).Reason
+        Assert-Equal -Expected 'identity-unknown' -Actual (Read-YurunaDetachedHandshake -Path (Write-TestHandshake -ProcessID 999999 -Start 1) -ExpectedRequestID 'r1' -ProcessTable $incomplete).Reason
     }
 
     It 'reads no hop as exited, times out on a live hop, and detects a recycled hop PID' {

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424573db-29bc-4e57-8b79-371b47df0dd3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service ast pester
+.TAGS yuruna download agent extension service ast pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Structural (AST) guards on the download-agent service lifecycle entry
+    Structural (AST) guards on the download agent lifecycle entry
     points: Start-DownloadAgentServiceVM.ps1 and Stop-DownloadAgentServiceVM.ps1.
 .DESCRIPTION
     Both scripts run top-to-bottom with `exit` and heavy I/O (hypervisor calls,
@@ -82,7 +82,7 @@ function Get-CommandCall {
     param($Ast, [string]$Name)
     # Bind to a local so the parameter is referenced in the function body itself
     # (the closure below captures it, but PSReviewUnusedParameter cannot see a
-    # use that only occurs inside a scriptblock handed to another command).
+    # use that only occurs inside a script block handed to another command).
     $wanted = $Name
     @($Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq $wanted }, $true))
 }
@@ -172,12 +172,12 @@ Describe 'Download-agent lifecycle entry points honor the entry-point contract' 
 Describe 'Start-DownloadAgentServiceVM.ps1 waits for the daemon before it advertises one' {
     It 'polls the real port inside a wall-clock deadline loop' {
         $ast = Get-YurunaServiceStartAst -Path $script:startAgent
-        $waits = @(Get-CommandCall -Ast $ast -Name 'Wait-YurunaServiceVmDaemon')
+        $waits = @(Get-CommandCall -Ast $ast -Name 'Wait-YurunaServiceVMDaemon')
         Assert-True ($waits.Count -ge 1) 'the readiness wait goes through the shared daemon waiter'
         Assert-True ((Get-NamedArgumentText -CommandAst $waits[0] -ParameterName 'Port') -eq '80') 'the wait targets the daemon port :80'
         Assert-True ((Get-NamedArgumentText -CommandAst $waits[0] -ParameterName 'TimeoutSeconds') -eq '$readyTimeoutSeconds') 'the wait is bounded by the resolved budget'
         $engine = Get-ScriptAst (Join-Path $testDir 'modules/Test.VMUtility.psm1')
-        $waiter = $engine.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Wait-YurunaServiceVmEndpoint' }, $true)
+        $waiter = $engine.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Wait-YurunaServiceVMEndpoint' }, $true)
         Assert-True ($null -ne $waiter) 'the shared endpoint waiter exists'
         $deadlineLoops = @(Get-WhileStatement -Ast $waiter | Where-Object { $_.Condition.Extent.Text -match '\$deadline' })
         Assert-True ($deadlineLoops.Count -ge 1) 'the readiness wait is a while loop bounded by a wall-clock $deadline (not an iteration counter)'
@@ -189,7 +189,7 @@ Describe 'Start-DownloadAgentServiceVM.ps1 waits for the daemon before it advert
         $ast = Get-YurunaServiceStartAst -Path $script:startAgent
         $sshCalls = @(Get-CommandCall -Ast $ast -Name 'Invoke-GuestSsh')
         Assert-True ($sshCalls.Count -ge 1) "the guest is asked for the failure diagnostics; found $($sshCalls.Count)"
-        $waits = @(Get-CommandCall -Ast $ast -Name 'Wait-YurunaServiceVmDaemon')
+        $waits = @(Get-CommandCall -Ast $ast -Name 'Wait-YurunaServiceVMDaemon')
         Assert-True ((Get-NamedArgumentText -CommandAst $waits[0] -ParameterName 'GuestKey') -match 'guest\.download-agent-service') 'and the wait itself is given the guest to ask'
         $listenerProbe = @(Get-StringLiteralExtent -Ast $ast | Where-Object { $_ -match 'ss -ltn' })
         Assert-True ($listenerProbe.Count -ge 1) 'an in-guest `ss -ltn` listener probe literal is present'
@@ -210,7 +210,7 @@ Describe 'Start-DownloadAgentServiceVM.ps1 waits for the daemon before it advert
         Assert-True ((@($verdictAssignments | ForEach-Object { $_.Right.Extent.Text })) -contains '$false') 'the verdict starts $false, so every path that never probed publishes inactive'
         $fromVerdict = @($verdictAssignments | Where-Object { $_.Right.Extent.Text -match '\$verdict\.Outcome' })
         Assert-True ($fromVerdict.Count -ge 1) 'only the readiness verdict can set it true'
-        Assert-True ((Get-CommandCall -Ast $ast -Name 'Get-ServiceVmReadinessVerdict').Count -ge 1) 'the verdict is computed from the wait result'
+        Assert-True ((Get-CommandCall -Ast $ast -Name 'Get-ServiceVMReadinessVerdict').Count -ge 1) 'the verdict is computed from the wait result'
     }
 
     It 'publishes the Shared-NAT-aware address and refreshes the registration' {
@@ -219,7 +219,7 @@ Describe 'Start-DownloadAgentServiceVM.ps1 waits for the daemon before it advert
         Assert-True ($resolves.Count -ge 1) 'the published address goes through the Shared-NAT-aware resolver'
         Assert-True ((Get-NamedArgumentText -CommandAst $resolves[0] -ParameterName 'NetworkMode') -eq '$bundleMode') 'the resolver is told the bundle''s real network mode'
         $markerWrites = @(Get-CommandCall -Ast $ast -Name 'Write-DownloadAgentServiceMarker')
-        Assert-True ((Get-NamedArgumentText -CommandAst $markerWrites[0] -ParameterName 'BaseUrl') -eq '$downloadAgentServiceBaseUrl') 'the resolved URL is what the marker publishes'
+        Assert-True ((Get-NamedArgumentText -CommandAst $markerWrites[0] -ParameterName 'BaseUrl') -eq '$downloadAgentBaseUrl') 'the resolved URL is what the marker publishes'
         Assert-True ((Get-CommandCall -Ast $ast -Name 'Write-HostRegistrationRecord').Count -ge 1) 'the registration is refreshed so the aggregator sees the marker within one poll'
 
         # The forward has to be installed before the address that names it is
@@ -243,21 +243,21 @@ Describe 'Start-DownloadAgentServiceVM.ps1 waits for the daemon before it advert
         Assert-True ($syzygyEnsure -ge 0) 'the Syzygy service is ensured'
         # The child build goes through the shared builder invocation, once, with the exact VM name and the
         # explicit opt-in pseudo-locale switch.
-        $builds = @(Get-CommandCall -Ast $ast -Name 'Invoke-YurunaServiceVmBuild')
+        $builds = @(Get-CommandCall -Ast $ast -Name 'Invoke-YurunaServiceVMBuild')
         Assert-Equal 1 $builds.Count 'the VM is built by exactly one shared builder invocation'
-        Assert-Equal '$newVm' (Get-NamedArgumentText -CommandAst $builds[0] -ParameterName 'BuilderPath') 'the shared builder runs the selected New-VM script'
+        Assert-Equal '$newVM' (Get-NamedArgumentText -CommandAst $builds[0] -ParameterName 'BuilderPath') 'the shared builder runs the selected New-VM script'
         Assert-Equal '$VMName' (Get-NamedArgumentText -CommandAst $builds[0] -ParameterName 'VMName') 'with the exact VM name'
         Assert-True ($builds[0].Extent.Text -match '-AllowPseudoLocale:\$AllowPseudoLocale') 'pseudo locale forwarding must remain explicitly opt-in'
-        $newVmOffset = Get-FirstCallOffset -Ast $ast -Name 'Invoke-YurunaServiceVmBuild'
-        Assert-True ($storageGate -lt $newVmOffset) 'the storage gate runs before the VM is built'
-        Assert-True ($syzygyEnsure -lt $newVmOffset) 'the Syzygy service is up before the guest first boots'
-        Assert-True ((Get-FirstCallOffset -Ast $ast -Name 'Wait-VMIp') -gt $newVmOffset) 'the address wait follows the build'
+        $newVMOffset = Get-FirstCallOffset -Ast $ast -Name 'Invoke-YurunaServiceVMBuild'
+        Assert-True ($storageGate -lt $newVMOffset) 'the storage gate runs before the VM is built'
+        Assert-True ($syzygyEnsure -lt $newVMOffset) 'the Syzygy service is up before the guest first boots'
+        Assert-True ((Get-FirstCallOffset -Ast $ast -Name 'Wait-VMIP') -gt $newVMOffset) 'the address wait follows the build'
     }
 }
 
 Describe 'Stop-DownloadAgentServiceVM.ps1 retracts the claim before it destroys the VM' {
     It 'removes the marker and republishes the registration ahead of every teardown call' {
-        # The teardown order lives in the shared stop script; the download-agent wrapper only names the service.
+        # The teardown order lives in the shared stop script; the download agent wrapper only names the service.
         $ast = Get-ScriptAst (Join-Path (Split-Path -Parent $script:stopAgent) 'Stop-ExtensionService.ps1')
         $markerRemoval = Get-FirstCallOffset -Ast $ast -Name 'Remove-ExtensionServiceMarker'
         Assert-True ($markerRemoval -ge 0) 'the marker is removed through the module helper'

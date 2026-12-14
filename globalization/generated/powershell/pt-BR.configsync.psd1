@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421a00db-6a8c-407e-7559-b4d0f0043856
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -271,7 +271,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '). Verifique o endereço de cache-proxy-service e que o serviço pool-agregator está rodando nele.'
+        '). Verifique o endereço de proxy de cache-service e que o serviço pool-agregator está rodando nele.'
     )
     'configsync.operator_259ae96e9169d2f6' = 'Armazenaria a credencial inserida no operador'
     'configsync.operator_265250e5e60166b6' = @(
@@ -623,7 +623,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' tem a troca lab-token desabilitada (rotação desligada, ou o proxy não possui nenhuma chave de autenticação interna). Reconstruir o serviço de cache-proxy de uma máquina que mantém o token, ou verificar o agregador de grupo Bandeiras de serviço.'
+        ' tem a troca lab-token desabilitada (rotação desligada, ou o proxy não possui nenhuma chave de autenticação interna). Reconstruir o proxy de cache de uma máquina que mantém o token, ou verificar o agregador de grupo Bandeiras de serviço.'
     )
     'configsync.operator_cb757afbb07cffde' = 'Chave de autenticação interna -- ou token Lab de 6 caracteres do painel, que é resgatado para ele (Enter para pular)'
     'configsync.operator_d065ed41fc7b982c' = @(

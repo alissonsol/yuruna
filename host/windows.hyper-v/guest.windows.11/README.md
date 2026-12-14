@@ -1,9 +1,9 @@
 # Windows 11 guest on Windows Hyper-V host
 
-> Common setup pattern: see [Guest Image Setup](../../../docs/guest-image-setup.md).
+> Common setup pattern: see [Guest image setup](../../../docs/guest-image-setup.md).
 > This file documents only what's HOST/GUEST-specific.
 
-Minimal commands. Walk-through: [Windows 11 guest on Windows Hyper-V host -- Nerd-Level Details](read.more.md). Cross-host
+Minimal commands. Walkthrough: [Windows 11 guest on Windows Hyper-V host -- Nerd-Level Details](read.more.md). Cross-host
 concepts: [Hosts -- ...](../../README.md).
 
 ## One-time
@@ -56,6 +56,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

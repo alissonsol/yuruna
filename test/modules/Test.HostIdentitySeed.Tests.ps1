@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420a4a34-c1ef-485b-9c87-3ba17e1a4250
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -50,7 +50,7 @@ Describe 'Shared lazy host identity policy' {
     }
 
     It 'gives both identity writers the same seed and retains a persisted id' {
-        foreach ($command in 'Get-PerfHostUuid', 'Get-YurunaHostId') {
+        foreach ($command in 'Get-PerfHostUuid', 'Get-YurunaHostID') {
             $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive $command
             & $command | Should -Be '42abcdef0123456789abcdef01234567'
             $file = Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'
@@ -65,7 +65,7 @@ Describe 'Shared lazy host identity policy' {
         $seed = Save-YurunaTestEnvironment -Name 'YURUNA_HOST_ID_SEED'
         $env:YURUNA_HOST_ID_SEED = 'random'
         try {
-            Resolve-SeededHostId | Should -BeNullOrEmpty
+            Resolve-SeededHostID | Should -BeNullOrEmpty
             (& $script:SeedModule { $script:SeedCalls }) | Should -Be $calls
         } finally { Restore-YurunaTestEnvironment -Saved $seed }
     }
@@ -73,9 +73,9 @@ Describe 'Shared lazy host identity policy' {
     It 'allows random fallback if hardware derivation throws' {
         & $script:SeedModule { $script:SeedFails = $true }
         try {
-            Resolve-SeededHostId | Should -BeNullOrEmpty
+            Resolve-SeededHostID | Should -BeNullOrEmpty
             $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive 'unavailable'
-            Get-YurunaHostId | Should -Match '^42[0-9a-f]{30}$'
+            Get-YurunaHostID | Should -Match '^42[0-9a-f]{30}$'
         } finally { & $script:SeedModule { $script:SeedFails = $false } }
     }
 }

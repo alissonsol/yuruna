@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428e0703-5bdd-4015-97de-34d603a5a9ef
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -261,7 +261,7 @@ Describe 'the repository settings' {
         $lint = Join-Path $script:RepoRoot 'tools/Invoke-Lint.ps1'
         Push-Location -LiteralPath $TestDrive
         try {
-            $output = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $lint -Path $script:Probe 2>&1 | Out-String
+            $output = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $lint -Path $script:Probe 2>&1 | Out-String
             $code = $LASTEXITCODE
         } finally { Pop-Location }
         $output | Should -Match "settings-probe\.ps1:1:\d+\s+$([regex]::Escape($script:RuleName))\s"

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424172ec-4eb5-4f43-940c-db4e56e38739
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,4 +28,5 @@
 [CmdletBinding(SupportsShouldProcess)]
 param()
 
+# --- REGION: Dispatch the service operation
 & (Join-Path $PSScriptRoot 'Stop-HostService.ps1') -Role Syzygy @PSBoundParameters

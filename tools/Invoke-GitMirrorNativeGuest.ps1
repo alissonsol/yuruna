@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424d8a56-b48d-45fb-82a4-dcd615a7bce8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Exercise shipping guest materialization over an authenticated disposable guest.
@@ -74,8 +75,8 @@ try {
         }
         $module = Import-Module (Join-Path $seedRoot 'automation/Yuruna.GuestSeed.psm1') -Force -PassThru -DisableNameChecking
         $seed = & $module { param($source, $mirror)
-            New-WindowsGuestBootstrap -RepoRoot $source -HostServiceIp 127.0.0.1 `
-                -HostServicePort 1 -HostId qualification -CachingProxyIp $mirror `
+            New-WindowsGuestBootstrap -RepoRoot $source -HostServiceIP 127.0.0.1 `
+                -HostServicePort 1 -HostID qualification -CachingProxyIP $mirror `
                 -FrameworkUrl https://github.com/alissonsol/yuruna.git -ProjectUrl '' -GhToken ''
         } $seedRoot $MirrorAddress
         $environment = [regex]::Match($seed.Files['yuruna-bootstrap.ps1'], '(?ms)^\s*YURUNA_HOST_ID=.*?^(?="@)')

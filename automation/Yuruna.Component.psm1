@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42eaea7b-b54f-495c-bbdc-838c8758fced
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.VariableExpansion.psm1') -Global 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Component.Registry.psm1') -Global -Force
 # Protect-YurunaSecretText: the one redaction rule every deployment phase logs through.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
-# The deploy phase ledger: a retry after the workloads phase failed reuses this
+# The deployment phase ledger: a retry after the workloads phase failed reuses this
 # phase's pass when its inputs are unchanged and its images are still pushed.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeployLedger.psm1') -Global -Force
 Remove-Item Env:DOCKER_BUILDKIT -Force -ErrorAction SilentlyContinue
@@ -94,7 +94,7 @@ function Test-ComponentImagePresent {
 
 <#
 .SYNOPSIS
-    Publish the components of a configuration through the deploy phase ledger.
+    Publish the components of a configuration through the deployment phase ledger.
 .DESCRIPTION
     The inputs are components.yml, resources.output.yml and the project's
     components folder; a retry after the workloads phase failed reuses an
@@ -134,7 +134,7 @@ function Invoke-ComponentListPublish {
     )
 
     # --- REGION: https://yuruna.link/42d69dfa-003d
-    # Split the inner scriptblock's pipeline: hashtables become the manifest
+    # Split the inner script block's pipeline: hashtables become the manifest
     # (via $state, which the ForEach-Object child scope can mutate), and every
     # other line routes to the host via Out-Default so phase output
     # cannot array-wrap the manifest returned to callers.
@@ -349,10 +349,10 @@ exit $code
             if ($outcome -eq 'completed') { $outcome = 'evidence_failed' }
             Write-ComponentRecord "[phase error] $($_.Exception.Message)"
         } finally {
-            $processId = if ($native) { $native.ProcessId } else { 0 }
+            $processID = if ($native) { $native.ProcessId } else { 0 }
             $killFailed = if ($native) { $native.KillFailed } else { $false }
             try {
-                Write-ComponentRecord "`n== [$Phase] phase=end utc=$([DateTime]::UtcNow.ToString('o')) pid=$processId exit=$rc outcome=$outcome killFailed=$killFailed elapsedMs=$($phaseWatch.ElapsedMilliseconds) =="
+                Write-ComponentRecord "`n== [$Phase] phase=end utc=$([DateTime]::UtcNow.ToString('o')) pid=$processID exit=$rc outcome=$outcome killFailed=$killFailed elapsedMs=$($phaseWatch.ElapsedMilliseconds) =="
             } finally {
                 try { Set-Content -LiteralPath $dockerRcFile -Value $rc -NoNewline }
                 finally {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42dd4c19-b2ea-45c5-930f-d248ded193bb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Guards the two link answers in Test.HostGit.psm1:
     Resolve-GitRepositoryWebUrl -- every valid clone source (https, ssh://,
     scp-like, or a local clone path) resolves to the browser-routable https URL
-    the status page and pool dashboard need for their <repoUrl>/commit/<sha>
+    the status page and Yuruna hosts dashboard need for their <repoUrl>/commit/<sha>
     deep-links, and non-resolvable inputs return $null instead of a broken link
     base -- and Resolve-GitRemoteLink, the one remote value as somewhere a
     browser can be pointed.
@@ -29,7 +29,7 @@
     The gitCommits[].repoUrl field is only linkable when it is http(s); a host
     whose repositories.projectUrl is a local clone path (or an ssh remote)
     otherwise renders its project commit as plain text on both the host status
-    page and the pool dashboard's Commit column. Behavioral tests cover the
+    page and the Yuruna hosts dashboard's Commit column. Behavioral tests cover the
     string rewrites plus the local-path origin walk (real temp git repos) and
     the origin-cycle hop cap.
 

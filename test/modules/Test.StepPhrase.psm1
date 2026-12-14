@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429fd4b0-8b00-4ec2-bb5e-d495a36950c5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,7 +37,7 @@ $script:StepPhraseIntegerPattern = '^(0|[1-9][0-9]{0,8})$'
 $script:StepPhraseSentencePattern = '^[A-Za-z][A-Za-z0-9-]*( ([A-Za-z][A-Za-z0-9-]*|<[A-Za-z][A-Za-z0-9]*(:(secret|int|key))?>)){0,11}$'
 $script:StepPhraseSlotPattern = '^<([A-Za-z][A-Za-z0-9]*)(?::(secret|int|key))?>$'
 $script:StepPhraseReferencePattern = '<([A-Za-z][A-Za-z0-9]*)>'
-$script:StepPhraseIdPattern = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+$script:StepPhraseIDPattern = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
 
 function New-StepPhraseException {
     <# .SYNOPSIS
@@ -60,7 +60,7 @@ function Read-StepPhraseExpression {
         Return the index after the ${...} expression that starts at -Index.
     .DESCRIPTION
         Checks balance only: `$$` is skipped, `${` and `(` open, `}` and `)`
-        must close the innermost opener. Every other character, white space
+        must close the innermost opener. Every other character, whitespace
         included, belongs to the expression.
     #>
     [CmdletBinding()]
@@ -99,7 +99,7 @@ function ConvertTo-StepPhraseToken {
     .DESCRIPTION
         Writes one [pscustomobject] per token (Kind, Value, Source,
         HasExpression, Start) to the output stream; callers read the result
-        as @(...). A ${...} expression is one part of a word, white space
+        as @(...). A ${...} expression is one part of a word, whitespace
         inside it included. Errors name the 1-based character position and
         never the sentence.
     #>
@@ -322,7 +322,7 @@ function Get-StepPhraseLibrary {
                 param([string]$Reason, [string]$Detail)
                 New-StepPhraseException -Key 'runner.step_phrase_library_invalid' -Arguments @{ file = "$libraryFile"; reason = $Reason; phrase = "$id"; detail = "$Detail" }
             }
-            if ($id -cnotmatch $script:StepPhraseIdPattern) { throw (& $invalid 'phrase-id' $id) }
+            if ($id -cnotmatch $script:StepPhraseIDPattern) { throw (& $invalid 'phrase-id' $id) }
             if ($definition -isnot [Collections.IDictionary]) { throw (& $invalid 'phrase-shape' 'not-a-map') }
             $extra = @($definition.Keys | ForEach-Object { [string]$_ } | Where-Object { $_ -cnotin 'sentence', 'screen', 'page' })
             if ($extra.Count -gt 0) { throw (& $invalid 'phrase-shape' ($extra -join ', ')) }

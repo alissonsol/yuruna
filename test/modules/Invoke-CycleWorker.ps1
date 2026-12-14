@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b78fbd-8036-4aa8-93eb-161e72bdba4a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Run exactly ONE test cycle, then exit. Spawned fresh by Start-TestRunner.ps1.
+    Run exactly ONE cycle, then exit. Spawned fresh by Start-TestRunner.ps1.
 
 .DESCRIPTION
     This is the volatile half of the runner. Everything that changes when the inner
@@ -31,7 +31,7 @@
     own code resident and would otherwise keep running whatever it parsed at
     startup, so an update would need a runner restart to take effect.
     Start-TestRunner.ps1 keeps only what must not be redone per cycle: the
-    single-instance pidfile, the boot-recovery sweep, the runner state machine, and
+    single-instance pidfile, the startup recovery, the runner state machine, and
     the Ctrl+C subscription.
 
     The operator never invokes this directly.
@@ -83,7 +83,7 @@
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-    Justification = '$global:__YurunaHostId is the cross-host pool-identity channel; set at script top so NDJSON events + status.json carry hostId for pool joins.')]
+    Justification = '$global:__YurunaHostID is the cross-host pool-identity channel; set at script top so NDJSON events + status.json carry hostId for pool joins.')]
 [CmdletBinding()]
 param(
     [int]$Cycle = 1,
@@ -109,7 +109,7 @@ $TestRoot   = $paths.TestRoot
 $RepoRoot   = $paths.RepoRoot
 $ModulesDir = $paths.ModulesDir
 $ConfigPath = $paths.ConfigPath
-$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
+$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 
 $InnerScript = Join-Path $ModulesDir 'Invoke-TestRunnerInnerLoop.ps1'
 if (-not (Test-Path -LiteralPath $InnerScript)) {
@@ -124,7 +124,7 @@ if (-not (Test-Path -LiteralPath $InnerScript)) {
 Initialize-YurunaEntryPointModuleSet -For Outer -ModulesDir $ModulesDir
 # -logLevel, else test.config.yml's logLevel, for this process and the watchdog
 # job and workers it starts (published in YURUNA_LOG_LEVEL).
-$cycleConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
+$cycleConfig = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
 $null = Resolve-LogLevel -CmdLineLevel $(if ($PSBoundParameters.ContainsKey('logLevel')) { $logLevel }) `
     -ConfigLevel $(if ($cycleConfig -is [System.Collections.IDictionary]) { [string]$cycleConfig['logLevel'] })
 # Chaos tests only (Test.FaultInjection): a fault once the module set loaded.
@@ -135,7 +135,7 @@ if ($env:YURUNA_FAULT_POINTS) { Import-Module (Join-Path $PSScriptRoot 'Test.Fau
 # idempotent and keeps this script runnable on its own for diagnosis.
 $null = Initialize-YurunaRuntimeDir
 $null = Initialize-YurunaLogDir
-$global:__YurunaHostId = Get-YurunaHostId
+$global:__YurunaHostID = Get-YurunaHostID
 
 # NOT done here, deliberately, because each is once-per-runner and re-running it
 # per cycle is actively harmful: the single-instance pidfile dance (a child would
@@ -169,12 +169,12 @@ foreach ($n in @('YURUNA_CACHING_PROXY_SERVICE_IP','YURUNA_RUNTIME_DIR','YURUNA_
 # A preflight token is honored only after it validates for this process: its
 # parent must be the recorded, live runner. An invalid one is not an ordinary
 # cycle either -- the cycle reports gate-held and the runner re-decides.
-$handoffTokenId = [string]$env:YURUNA_HANDOFF_TOKEN
-$handoffPreflightRequested = ($env:YURUNA_HANDOFF_PREFLIGHT -eq '1') -and [bool]$handoffTokenId
+$handoffTokenID = [string]$env:YURUNA_HANDOFF_TOKEN
+$handoffPreflightRequested = ($env:YURUNA_HANDOFF_PREFLIGHT -eq '1') -and [bool]$handoffTokenID
 $handoffPreflight = $null
-if ($handoffPreflightRequested -and $handoffTokenId -match '^[0-9a-f]{32}$' -and
+if ($handoffPreflightRequested -and $handoffTokenID -match '^[0-9a-f]{32}$' -and
     (Get-Command Test-YurunaRunnerHandoffToken -ErrorAction SilentlyContinue)) {
-    $checked = Test-YurunaRunnerHandoffToken -TokenId $handoffTokenId -Role cycle -RuntimeDir $env:YURUNA_RUNTIME_DIR
+    $checked = Test-YurunaRunnerHandoffToken -TokenID $handoffTokenID -Role cycle -RuntimeDir $env:YURUNA_RUNTIME_DIR
     if ($checked.Valid) { $handoffPreflight = $checked }
 }
 if (-not $handoffPreflight) {
@@ -182,7 +182,7 @@ if (-not $handoffPreflight) {
     Remove-Item -LiteralPath 'Env:YURUNA_HANDOFF_TOKEN' -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath 'Env:YURUNA_HANDOFF_PREFLIGHT' -ErrorAction SilentlyContinue
 }
-$handoffBarrierRequestId = if ($env:YURUNA_HANDOFF_BARRIER) { [string]$env:YURUNA_HANDOFF_BARRIER } else { $null }
+$handoffBarrierRequestID = if ($env:YURUNA_HANDOFF_BARRIER) { [string]$env:YURUNA_HANDOFF_BARRIER } else { $null }
 
 # --- REGION: Run one cycle
 # See https://yuruna.link/4213a0b3-0013
@@ -198,12 +198,12 @@ $cycleState = @{
     TestRoot                  = $TestRoot
     CycleGeneration           = if ($CycleGeneration) { $CycleGeneration } else { $null }
     HandoffPreflightRequested = [bool]$handoffPreflightRequested
-    HandoffPreflightTokenId   = if ($handoffPreflight) { $handoffTokenId } else { $null }
+    HandoffPreflightTokenId   = if ($handoffPreflight) { $handoffTokenID } else { $null }
     HandoffPreflightPurpose   = if ($handoffPreflight) { [string]$handoffPreflight.Purpose } else { $null }
     HandoffPreflightRequestId = if ($handoffPreflight) { [string]$handoffPreflight.RequestId } else { $null }
-    HandoffBarrierRequestId   = $handoffBarrierRequestId
+    HandoffBarrierRequestId   = $handoffBarrierRequestID
 }
-# The same timing defaults the resident runner uses, from the one table: this
+# The same timing defaults the outer runner uses, from the one table: this
 # process arms the step watchdog, so a copy of its own would be the one that
 # counts while the resident's banner showed another.
 $tunable = Get-RunnerTunableDefault

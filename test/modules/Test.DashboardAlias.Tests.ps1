@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4252ca7f-dcdd-4cf0-893b-f8d1bb64deb4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,8 +63,8 @@ foreach ($wanted in @('Test-DashboardAlias', 'Write-DashboardHint')) {
 # information stream and the run log. Capturing the stream is enough here, and
 # it keeps the test out of the log file.
 function Get-HintLine {
-    param([string]$ProxyIp, [string]$AliasName = '')
-    $out = Write-DashboardHint -ProxyIp $ProxyIp -AliasName $AliasName 6>&1
+    param([string]$ProxyIP, [string]$AliasName = '')
+    $out = Write-DashboardHint -ProxyIP $ProxyIP -AliasName $AliasName 6>&1
     return @($out | ForEach-Object { [string]$_ })
 }
 function Write-SetupMessage { param([Parameter(Position = 0)][AllowEmptyString()][string]$Message = '') Write-Information $Message }
@@ -88,7 +88,7 @@ Describe 'the dashboard alias is only offered once it resolves' {
         # A name no resolver knows is the ordinary state on a lab, and on a
         # standalone run whose alias step has not happened yet.
         Assert-Equal -Expected $false `
-            -Actual (Test-DashboardAlias -Name 'yuruna-dash-does-not-exist.invalid' -ProxyIp '10.0.0.9') `
+            -Actual (Test-DashboardAlias -Name 'yuruna-dash-does-not-exist.invalid' -ProxyIP '10.0.0.9') `
             -Because 'an unresolvable name must be a plain false, not a throw'
     }
 
@@ -97,7 +97,7 @@ Describe 'the dashboard alias is only offered once it resolves' {
                 @{ Name = ''; Ip = '10.0.0.9' },
                 @{ Name = 'yuruna-dash'; Ip = '' },
                 @{ Name = ''; Ip = '' })) {
-            Assert-Equal -Expected $false -Actual (Test-DashboardAlias -Name $case.Name -ProxyIp $case.Ip) `
+            Assert-Equal -Expected $false -Actual (Test-DashboardAlias -Name $case.Name -ProxyIP $case.Ip) `
                 -Because "Name='$($case.Name)' ProxyIp='$($case.Ip)' cannot be a match"
         }
     }
@@ -106,12 +106,12 @@ Describe 'the dashboard alias is only offered once it resolves' {
         # localhost is the one name every platform resolves without a hosts-file
         # edit, so the match logic is exercised without touching a root-owned
         # file from a test.
-        Assert-True (Test-DashboardAlias -Name 'localhost' -ProxyIp '127.0.0.1') `
+        Assert-True (Test-DashboardAlias -Name 'localhost' -ProxyIP '127.0.0.1') `
             'localhost resolves to 127.0.0.1 on every supported platform'
     }
 
     It 'answers false when the name resolves somewhere else' {
-        Assert-Equal -Expected $false -Actual (Test-DashboardAlias -Name 'localhost' -ProxyIp '10.99.99.99') `
+        Assert-Equal -Expected $false -Actual (Test-DashboardAlias -Name 'localhost' -ProxyIP '10.99.99.99') `
             -Because 'a stale alias pointing at a rebuilt VM must not read as a match'
     }
 }
@@ -119,7 +119,7 @@ Describe 'the dashboard alias is only offered once it resolves' {
 Describe 'the dashboard URL setup prints' {
 
     It 'prints the address alone when no alias was published' {
-        $lines = Get-HintLine -ProxyIp '10.0.0.9'
+        $lines = Get-HintLine -ProxyIP '10.0.0.9'
         $url = @($lines | Where-Object { $_ -match 'dashboard:' })
         Assert-Equal -Expected 1 -Actual $url.Count -Because 'exactly one dashboard line'
         Assert-True ($url[0] -match 'http://10\.0\.0\.9:3000/d/yuruna-pool/yuruna-hosts') `
@@ -129,7 +129,7 @@ Describe 'the dashboard URL setup prints' {
     }
 
     It 'leads with the alias and keeps the address alongside it' {
-        $lines = Get-HintLine -ProxyIp '10.0.0.9' -AliasName 'yuruna-dash'
+        $lines = Get-HintLine -ProxyIP '10.0.0.9' -AliasName 'yuruna-dash'
         $lead = @($lines | Where-Object { $_ -match 'dashboard:' })
         Assert-Equal -Expected 1 -Actual $lead.Count -Because 'exactly one dashboard line'
         Assert-True ($lead[0] -match 'http://yuruna-dash:3000/d/yuruna-pool/yuruna-hosts') `
@@ -144,7 +144,7 @@ Describe 'the dashboard URL setup prints' {
         # Grafana is on :3000 and Apache owns :80 there, serving the CA certs a
         # guest installer fetches. A portless URL would reach Apache and 404.
         $findings = @()
-        foreach ($lines in @((Get-HintLine -ProxyIp '10.0.0.9'), (Get-HintLine -ProxyIp '10.0.0.9' -AliasName 'yuruna-dash'))) {
+        foreach ($lines in @((Get-HintLine -ProxyIP '10.0.0.9'), (Get-HintLine -ProxyIP '10.0.0.9' -AliasName 'yuruna-dash'))) {
             foreach ($l in @($lines | Where-Object { $_ -match '/d/yuruna-pool/yuruna-hosts' })) {
                 if ($l -notmatch ':3000/d/') { $findings += "dashboard URL without :3000 -- $l" }
             }
@@ -153,7 +153,7 @@ Describe 'the dashboard URL setup prints' {
     }
 
     It 'says nothing at all without a proxy address' {
-        Assert-Equal -Expected 0 -Actual (Get-HintLine -ProxyIp '').Count `
+        Assert-Equal -Expected 0 -Actual (Get-HintLine -ProxyIP '').Count `
             -Because 'no proxy means no dashboard to point at'
     }
 }
@@ -172,20 +172,20 @@ Describe 'setup.ps1 publishes the alias where the proxy address is settled' {
 
     It 'writes it only on a standalone run' {
         # A lab beacon's proxy is shared, and the other machines reach it through
-        # vmStart.cachingProxyIp rather than a name each would have to publish.
+        # vmStart.cachingProxyIPAddress rather than a name each would have to publish.
         Assert-True ($script:SetupSource -match '(?s)if \(-not \$isLab\) \{\s*\r?\n\s*\[void\]\(Invoke-SetupStep -Name "Point the \$Script:DashboardAliasName alias') `
             'the alias step must be gated on a standalone run'
     }
 
     It 'writes it from the same proxy address the config key is set from' {
         # One freshly-read proxy state behind both, so the hosts entry and
-        # vmStart.cachingProxyIp cannot come to disagree about where the proxy is.
-        $configAt = $script:SetupSource.IndexOf('Set-CachingProxyGitMirrorEnrollment -ConfigPath $ConfigPath -ProxyIp $proxyIp')
-        $aliasAt  = $script:SetupSource.IndexOf('Set-YurunaHostAlias -RepoRoot $RepoRoot -Name @($Script:DashboardAliasName) -IPAddress $proxyIp')
-        Assert-True ($configAt -gt 0) 'the cachingProxyIp write must still exist'
-        Assert-True ($aliasAt -gt 0) 'the alias must be written from $proxyIp'
+        # vmStart.cachingProxyIPAddress cannot come to disagree about where the proxy is.
+        $configAt = $script:SetupSource.IndexOf('Set-CachingProxyGitMirrorEnrollment -ConfigPath $ConfigPath -ProxyIP $proxyIP')
+        $aliasAt  = $script:SetupSource.IndexOf('Set-YurunaHostAlias -RepoRoot $RepoRoot -Name @($Script:DashboardAliasName) -IPAddress $proxyIP')
+        Assert-True ($configAt -gt 0) 'the cachingProxyIPAddress write must still exist'
+        Assert-True ($aliasAt -gt 0) 'the alias must be written from $proxyIP'
         Assert-True ($aliasAt -gt $configAt) `
-            'the alias step must follow the config write, where $proxyIp is already settled'
+            'the alias step must follow the config write, where $proxyIP is already settled'
     }
 
     It 'reuses the shared elevated alias writer rather than editing the hosts file itself' {

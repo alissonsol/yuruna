@@ -285,7 +285,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $Repo 'test/modules/Test.PoolSync.psm1') -DisableNameChecking
 Import-Module powershell-yaml
 $env:YURUNA_RUNTIME_DIR = $Runtime
-$cfg = @{ pool = @{ enabled = $true; configurationGitUrl = $Url; localClonePath = (Join-Path $Runtime 'clone') } }
+$cfg = @{ pool = @{ enabled = $true; configurationRepositoryUrl = $Url; localClonePath = (Join-Path $Runtime 'clone') } }
 $pool = Sync-YurunaPoolConfiguration -Config $cfg -HostId '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 if (-not $pool) { throw 'No pool configuration was received' }
 $pool.configuredState | ConvertTo-Json -Compress

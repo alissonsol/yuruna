@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 427b713e-587a-40e3-8a51-d9585e71a372
@@ -37,10 +37,8 @@ export YURUNA_DNF_STALL_TIMEOUT_SECONDS=0
 # --- REGION: Install Node.js
 echo ""
 echo -e "\e[1;36m==== Node.js ====\e[0m"
-# Install the manifest-pinned Node.js major (YURUNA_NODE_MAJOR); n8n needs a current LTS.
-# Write NodeSource's repository for that major the way its setup script writes it,
-# with the signing key checked against its pinned fingerprint instead of piping that
-# unverified script to a root shell. dnf then verifies every package against the key.
+# See https://yuruna.link/4220a755-0008
+# Verify the NodeSource key before trusting packages for the pinned Node.js major.
 command -v gpg >/dev/null 2>&1 || dnf_retry sudo dnf install -y gnupg2
 _ns_key="$(mktemp)"
 trap 'rm -f -- "${_ns_key:-}"' EXIT
@@ -53,6 +51,7 @@ rm -f -- "$_ns_key"
 sudo rpm --import /etc/pki/rpm-gpg/nodesource.asc
 sudo rm -f /etc/yum.repos.d/nodesource*.repo
 sudo tee /etc/yum.repos.d/nodesource-nodejs.repo > /dev/null <<EOF
+# --- REGION: [nodesource-nodejs]
 [nodesource-nodejs]
 name=Node.js Packages for Linux RPM based distros - ${ARCH}
 baseurl=https://rpm.nodesource.com/pub_${YURUNA_NODE_MAJOR}.x/nodistro/nodejs/${ARCH}
@@ -68,8 +67,7 @@ dnf_retry sudo dnf -y install nodejs
 echo ""
 echo -e "\e[1;36m==== n8n ====\e[0m"
 sudo npm install -g n8n
-# The NodeSource RPM puts node and npm under /usr, so the global n8n link already
-# sits on the default PATH and no command-exposure step follows.
+# The NodeSource RPM puts global npm commands on the default PATH.
 # See https://yuruna.link/4213a0b3-0194
 
 # --- REGION: Installation summary

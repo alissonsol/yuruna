@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d5a706-d0d1-4156-aee4-d0f84a00a06d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -94,11 +94,11 @@ BeforeAll {
             RepoRoot           = $root
             TestRoot           = (Join-Path $root 'test')
             SequencesDir       = $sequences
-            ConfigPath         = (Get-YurunaConfigPath -Id test-config -RepoRoot $root -Default)
+            ConfigPath         = (Get-YurunaConfigPath -ID test-config -RepoRoot $root -Default)
             Config             = @{}
             RuntimeDir         = $runtime
             StatusPath         = (Join-Path $runtime 'status.json')
-            CycleStartUtc      = $null
+            CycleStartTimeUtc      = $null
             CycleNumber        = $null
             CycleFolder        = $null
             SourceSequence     = ''
@@ -142,7 +142,7 @@ BeforeAll {
     function Get-SentenceFixtureStep {
         <#
         .SYNOPSIS
-            An authored sentence step: step, on, the timeout when given, description.
+            An authored step sentence: step, on, the timeout when given, description.
         #>
         param([Parameter(Mandatory)][string]$Sentence, [Parameter(Mandatory)][string]$Intent, [long]$Timeout = 0)
         $authored = [ordered]@{ step = $Sentence; on = 'screen' }
@@ -269,7 +269,7 @@ Describe 'the name, the folder and the resource list' {
         $result = Invoke-FixtureSave -Session $session -Suffix 'two-prerequisites' -Prerequisite @('start.guest.ubuntu.server.24', 'workload.guest.ubuntu.server.24')
         Assert-True ($result.ok -eq $true) "the save was refused with $($result.error.code)"
         $text = [IO.File]::ReadAllText($result.absolutePath)
-        Assert-True ($text.Contains("resource:`n  ubuntu.server.24:`n    - `"start.guest.ubuntu.server.24`"`n    - `"workload.guest.ubuntu.server.24`"`n", [StringComparison]::Ordinal)) $text
+        Assert-True ($text.Contains("guestPrerequisites:`n  ubuntu.server.24:`n    - `"start.guest.ubuntu.server.24`"`n    - `"workload.guest.ubuntu.server.24`"`n", [StringComparison]::Ordinal)) $text
         Assert-True ($text.Contains("`nkeystrokeMechanism: gui`n", [StringComparison]::Ordinal)) 'a name without .ssh is not gui'
         $ssh = Invoke-FixtureSave -Session $session -Suffix 'remote.ssh'
         Assert-True ($ssh.ok -eq $true) "the ssh save was refused with $($ssh.error.code)"
@@ -326,8 +326,8 @@ sequenceRevision: 1
 description: "Ubuntu Server 24.04: log in and confirm the web server is active."
 keystrokeMechanism: gui
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   ubuntu.server.24:
     - "start.guest.ubuntu.server.24"
 variables:
@@ -437,7 +437,7 @@ Describe 'a saved file as the gates and the runner read it' {
     It 'the saved file reads through Read-SequenceFile and plans through Resolve-NamedSequenceChain' {
         Assert-True ($script:GateResult.ok -eq $true) "the save was refused with $($script:GateResult.error.code)"
         $read = Read-SequenceFile -Path $script:GateResult.absolutePath -NoCache
-        Assert-True ($read.Contains('baseline') -and $read.baseline.Contains('ubuntu.server.24')) 'the file has no chain for the OS key'
+        Assert-True ($read.Contains('guestPrerequisites') -and $read.guestPrerequisites.Contains('ubuntu.server.24')) 'the file has no chain for the OS key'
         $chain = Resolve-NamedSequenceChain -RepoRoot $script:GateSession.RepoRoot -SequencesDir $script:GateSession.SequencesDir -HostType 'host.ubuntu.kvm' `
             -SequenceName 'workload.guest.ubuntu.server.24.gate-check' -OsKey 'ubuntu.server.24'
         Assert-StringEqual 'start.guest.ubuntu.server.24,workload.guest.ubuntu.server.24.gate-check' (@($chain.fullChain) -join ',')
@@ -462,7 +462,7 @@ Describe 'a saved file as the gates and the runner read it' {
         $exemptions = Join-Path $TestDrive 'metadata-exemptions.json'
         [IO.File]::WriteAllText($exemptions, '{ "schema": "yuruna.source-metadata/v1" }')
         $tool = Join-Path $script:FrameworkRoot 'tools/Test-SourceMetadata.ps1'
-        $output = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $tool -Staged -Root $repository -ExemptionsPath $exemptions 2>&1 | ForEach-Object { [string]$_ } | Out-String
+        $output = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $tool -Staged -Root $repository -ExemptionsPath $exemptions 2>&1 | ForEach-Object { [string]$_ } | Out-String
         Assert-Equal 0 $LASTEXITCODE $output
     }
 
@@ -475,7 +475,7 @@ Describe 'a saved file as the gates and the runner read it' {
     It 'has the region lines Test.SourceConsistency.Tests.ps1 requires' {
         $lines = $script:GateText.Split("`n")
         Assert-Equal 3 @($lines | Where-Object { $_.StartsWith('# --- REGION:') }).Count
-        foreach ($key in 'resource', 'component', 'workload') {
+        foreach ($key in 'guestPrerequisites', 'component', 'workload') {
             $at = [array]::FindIndex($lines, [Predicate[string]] { param($line) $line -match "^${key}:" })
             Assert-True ($at -gt 0) "no top-level $key"
             Assert-StringEqual "# --- REGION: $key" $lines[$at - 1]

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42566df9-1f3e-a604-b789-3ec5dfc0e347
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -196,7 +196,7 @@
     'remediation.operator_229beccf1c8615fb' = 'Register built-in recovery handlers'
     'remediation.operator_25ef3aa3a8d0b7fb' = 'Address that underlying failure'
     'remediation.operator_26c6f6da9a72b538' = 'Review last_failure.json + manifest.json + cycle.events.ndjson'
-    'remediation.operator_26e79b3ecf42c48e' = 'Disconnect-VNC for the affected VM'
+    'remediation.operator_26e79b3ecf42c48e' = 'Disconnect-Vnc for the affected VM'
     'remediation.operator_2ad54514c8ca7909' = 'Test.Remediation registry'
     'remediation.operator_2aed02135c2ad75f' = 'Check the NETWORK section of the guest diagnostic for stalled or slow package-mirror origins'
     'remediation.operator_2b9a82d1d78b3138' = @(
@@ -628,7 +628,7 @@
     )
     'remediation.operator_d7f954ed2c939cf9' = 'Inspect the framework + project repo working trees for divergence or local edits'
     'remediation.operator_d9a4a3e89d4a670b' = 'If reconnect fails twice, fall through to operator_intervention_required'
-    'remediation.operator_daf1c9bf1f1bad50' = 'Delete old cycle archives on the share under hosts/<hostId>/test-cycles/ -- they are immutable folders, so removing whole ones is safe'
+    'remediation.operator_daf1c9bf1f1bad50' = 'Delete old cycle archives on the share under hosts/<hostId>/cycles/ -- they are immutable folders, so removing whole ones is safe'
     'remediation.operator_db0130b0bf3d4958' = 'Back off, then re-run the failing step (the guest install scripts are idempotent)'
     'remediation.operator_dcc4abf58182f0f3' = @(
         'Handler threw: '
@@ -700,7 +700,7 @@
         ': the snapshot subsystem itself is broken. Auto-recovery cannot proceed without a working restore primitive.'
     )
     'remediation.operator_efc4491d25c27bc3' = "  Refusing to start so the cycle does not run without its status dashboard / breakpoint controls.`n  Resolve by stopping that process (it may belong to another user), or set a different`n  hostService.port in config/current/test.config.yml and rerun."
-    'remediation.operator_f0a29d5f6e38b4ec' = 'To run without it, pin an address with $env:YURUNA_EXTENSION_HOST_<AREA>, or set testCycle.labHealth.enabled to false to stop holding for any service'
+    'remediation.operator_f0a29d5f6e38b4ec' = 'To run without it, pin an address with $env:YURUNA_EXTENSION_HOST_<AREA>, or set cycle.labHealth.enabled to false to stop holding for any service'
     'remediation.operator_f0fd4b357ed63f38' = 'Confirm the prior cycle freed host CPU / memory (no orphaned VM holding resources)'
     'remediation.operator_f170c655d3aa9ec7' = 'If the failure repeats, capture screen+OCR artifacts under the cycle folder and pause for inspection'
     'remediation.operator_f279084b2eb96f2c' = 'Or set the pool''s project URL to a repository every member can read'

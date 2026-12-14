@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b5c288-370d-4abd-9a24-488e540acb2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ $script:Driver = Join-Path (Get-YurunaTestRepoRoot -SuiteDirectory $here) 'host/
 $script:Lifted = @{}
 foreach ($name in 'Get-HostMemoryStatus', 'Format-HostMemoryStatus', 'Test-HostResourceExhaustionError',
                   'Get-HyperVVMStartupMemory', 'Wait-HostMemoryHeadroom', 'Start-HyperVVM') {
-    $fn = Get-YurunaTestFunctionAst -Path $script:Driver -Name $name
+    $fn = Get-YurunaTestFunctionAst -Path $script:Driver -FunctionName $name
     if (-not $fn) { throw "$name is not defined in $script:Driver" }
     $script:Lifted[$name] = $fn.Extent.Text
 }
@@ -257,7 +257,7 @@ function Invoke-StartCase {
     }
     . ([scriptblock]::Create($script:Lifted['Get-HyperVVMStartupMemory']))
     . ([scriptblock]::Create($script:Lifted['Wait-HostMemoryHeadroom']))
-    $errorCodeFunction = Get-YurunaTestFunctionAst -Path $script:Driver -Name 'Get-HyperVStorageErrorCode'
+    $errorCodeFunction = Get-YurunaTestFunctionAst -Path $script:Driver -FunctionName 'Get-HyperVStorageErrorCode'
     if ($errorCodeFunction) { . ([scriptblock]::Create($errorCodeFunction.Extent.Text)) }
     . ([scriptblock]::Create($script:Lifted['Start-HyperVVM']))
 
@@ -305,7 +305,7 @@ Describe 'a refusal for want of system resources is recognized by its number' {
     }
 
     It 'rests the text fallback on the code alone, not on the sentence around it' {
-        $body = (Get-YurunaTestFunctionAst -Path $script:Driver -Name 'Test-HostResourceExhaustionError').Extent.Text
+        $body = (Get-YurunaTestFunctionAst -Path $script:Driver -FunctionName 'Test-HostResourceExhaustionError').Extent.Text
         $comparisons = [regex]::Matches($body, "-match\s+'(?<pattern>[^']*)'")
         Assert-True ($comparisons.Count -ge 1) 'the classifier must keep a rendered-text fallback'
         foreach ($comparison in $comparisons) {
@@ -320,7 +320,7 @@ Describe 'a refusal for want of system resources is recognized by its number' {
 
 Describe 'the host states its own memory position' {
 
-    It 'reads commit, and the reading is internally consistent' {
+    It 'reads commit, and the reading is internally consistent' -Tag 'Host:windows' {
         if (-not $IsWindows) {
             Set-ItResult -Skipped -Because 'the counters read here are the Windows ones; the driver is the Windows host driver'
             return
@@ -521,7 +521,7 @@ Describe 'the driver publishes what the runner and the record builder call' {
 
 Describe 'VM storage admission measures the target volumes and incremental allocation' {
     BeforeAll {
-        $capacityAst = Get-YurunaTestFunctionAst -Path $script:Driver -Name 'Test-VMStorageCapacity'
+        $capacityAst = Get-YurunaTestFunctionAst -Path $script:Driver -FunctionName 'Test-VMStorageCapacity'
         if ($capacityAst) { $script:CapacityFunction = $capacityAst.Extent.Text }
         function Invoke-StorageCase {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Fixture parameters are consumed by local probe stand-ins.')]
@@ -655,7 +655,7 @@ Describe 'VM storage admission measures the target volumes and incremental alloc
 
 Describe 'VM storage requirements credit only allocated runtime bytes' {
     BeforeAll {
-        $script:RequirementFunction = (Get-YurunaTestFunctionAst -Path $script:Driver -Name 'Get-HyperVVMStorageRequirement').Extent.Text
+        $script:RequirementFunction = (Get-YurunaTestFunctionAst -Path $script:Driver -FunctionName 'Get-HyperVVMStorageRequirement').Extent.Text
         function Invoke-RequirementCase {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Module-qualified Hyper-V stand-ins must use the exact production command names.')]
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Fixture parameters are consumed by local probe stand-ins.')]
@@ -735,7 +735,7 @@ Describe 'VM storage requirements credit only allocated runtime bytes' {
 
 Describe 'disk-full classification is independent of language and exception wrapping' {
     BeforeAll {
-        . ([scriptblock]::Create((Get-YurunaTestFunctionAst -Path $script:Driver -Name 'Get-HyperVStorageErrorCode').Extent.Text))
+        . ([scriptblock]::Create((Get-YurunaTestFunctionAst -Path $script:Driver -FunctionName 'Get-HyperVStorageErrorCode').Extent.Text))
     }
     It 'recognizes a nested disk-full HRESULT and localized numeric messages' {
         $inner = [Runtime.InteropServices.COMException]::new('fixture', -2147024784)
@@ -754,7 +754,7 @@ Describe 'disk-full classification is independent of language and exception wrap
 Describe 'storage readers preserve unavailable and missing-file evidence' {
     BeforeAll {
         foreach ($name in 'Initialize-HyperVStorageNativeLibrary', 'Get-HyperVStorageFile') {
-            . ([scriptblock]::Create((Get-YurunaTestFunctionAst -Path $script:Driver -Name $name).Extent.Text))
+            . ([scriptblock]::Create((Get-YurunaTestFunctionAst -Path $script:Driver -FunctionName $name).Extent.Text))
         }
     }
     It 'loads the architecture-neutral Windows API declarations idempotently without calling Windows' {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42dda961-f475-4e81-85a3-3bc00118dd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for the pure (no-I/O) parts of Test.LocalLabStorage.psm1:
-    data-drive selection, the per-platform default root, the tier descriptor,
+    the default backing root, the tier descriptor, the parent access needed by local shares,
     the generated Samba config, the smb.conf include edit, and the
     BackConnectionHostNames merge. The OS calls (accounts, shares, registry,
     mount) are integration-verified, since they mutate the host.
@@ -43,35 +43,36 @@ function Get-TestTier {
 
 }
 
-Describe 'Select-LocalLabStorageDataDrive' {
-    It 'prefers the first fixed drive that is not the system drive' {
-        Assert-Equal 'D:' (Select-LocalLabStorageDataDrive -Drive @('C:', 'D:', 'E:') -SystemDrive 'C:')
+Describe 'Get-LocalLabStorageDefaultRoot' {
+    It 'places new local lab storage within the selected checkout' {
+        $checkout = Join-Path $TestDrive 'an-operator-checkout'
+        Get-LocalLabStorageDefaultRoot -RepoRoot $checkout | Should -BeExactly (Join-Path $checkout 'host-data/lab-storage')
+        Test-Path -LiteralPath $checkout | Should -BeFalse -Because 'the default lookup does not create directories'
     }
-    It 'falls back to the system drive when it is the only one' {
-        Assert-Equal 'C:' (Select-LocalLabStorageDataDrive -Drive @('C:') -SystemDrive 'C:')
-    }
-    It 'falls back to the system drive when no drive is reported' {
-        Assert-Equal 'C:' (Select-LocalLabStorageDataDrive -Drive @() -SystemDrive 'C:')
-    }
-    It 'treats a trailing separator and case as the same drive' {
-        # $env:SystemDrive is 'C:' while a volume can be reported as 'c:\'; without
-        # normalization the system drive would be picked as if it were a data drive.
-        Assert-Equal 'D:' (Select-LocalLabStorageDataDrive -Drive @('c:\', 'D:') -SystemDrive 'C:')
+    It 'keeps the default <Kind> share inside its lab folder' -ForEach @(
+        @{ Kind = 'pool' }
+        @{ Kind = 'stash' }
+        @{ Kind = 'images' }
+    ) {
+        $checkout = Join-Path $TestDrive 'host checkout'
+        $root = Get-LocalLabStorageDefaultRoot -RepoRoot $checkout
+        $tier = New-LocalLabStorageTier -Kind $Kind -Root $root -LabFolder 'syzygy/example' `
+            -Account "yuruna-$Kind" -Server "$Kind-server" -FolderName "yuruna.$Kind" -ShareName "yuruna.$Kind" `
+            -Platform (Get-LocalLabStoragePlatform) -DriveLetter 'w:'
+        $expected = Join-Path -Path $root -ChildPath 'syzygy' -AdditionalChildPath @('example', "yuruna.$Kind")
+        $tier.FolderPath | Should -BeExactly $expected
+        $tier.ShareName | Should -BeExactly "yuruna.$Kind"
+        $tier.Account | Should -BeExactly "yuruna-$Kind"
     }
 }
 
-Describe 'Get-LocalLabStorageDefaultRoot' {
-    It 'suggests /srv/yuruna on Ubuntu' {
-        Assert-Equal '/srv/yuruna' (Get-LocalLabStorageDefaultRoot -Platform 'linux')
-    }
-    It 'suggests /Users/Shared/yuruna on macOS' {
-        Assert-Equal '/Users/Shared/yuruna' (Get-LocalLabStorageDefaultRoot -Platform 'macos')
-    }
-    It 'suggests the data drive on Windows' {
-        Assert-Equal 'D:\Shares\yuruna' (Get-LocalLabStorageDefaultRoot -Platform 'windows' -DataDrive 'D:')
-    }
-    It 'falls back to C: when no Windows drive is supplied' {
-        Assert-Equal 'C:\Shares\yuruna' (Get-LocalLabStorageDefaultRoot -Platform 'windows' -DataDrive '')
+Describe 'Get-LocalLabStorageSharePath' {
+    It 'explains why the Linux share inventory needs sudo' {
+        Mock Invoke-YurunaSudo -ModuleName Test.LocalLabStorage { @{ ExitCode = 0; Output = "[pool]`npath = /srv/pool" } }
+        Get-LocalLabStorageSharePath -ShareName pool -Platform linux | Should -Be '/srv/pool'
+        Should -Invoke Invoke-YurunaSudo -ModuleName Test.LocalLabStorage -Times 1 -Exactly -ParameterFilter {
+            ($Argument -join ' ') -eq 'testparm -s' -and $Reason -match 'list the SMB shares'
+        }
     }
 }
 
@@ -96,7 +97,7 @@ Describe 'New-LocalLabStorageTier' {
     It 'composes the macOS mount point under the operator home' {
         $t = Get-TestTier -Platform 'macos' -Root '/Users/Shared/yuruna'
         Assert-Equal '/Users/Shared/yuruna/yuruna.pool' $t.FolderPath
-        Assert-Equal '~/Shares/ypool-nas' $t.LocalPath
+        Assert-Equal '~/.yuruna/mounts/pool/ypool-nas' $t.LocalPath
     }
     It 'composes Windows paths with backslashes regardless of the running host' {
         # Join-Path would use the RUNNING platform's separator, so a Windows tier
@@ -121,6 +122,79 @@ Describe 'New-LocalLabStorageTier' {
     }
 }
 
+Describe 'Set-LocalLabStorageFolderAccess' {
+    BeforeEach {
+        $parent = Join-Path $TestDrive 'private parent'
+        $folder = Join-Path -Path $parent -ChildPath 'checkout' -AdditionalChildPath @('lab', 'yuruna.pool')
+        $null = New-Item -Path $folder -ItemType Directory -Force
+        $script:restrictedParent = (Resolve-YurunaCanonicalPath -Path $parent).Path
+        $script:tier = [pscustomobject]@{ Account = 'yuruna-pool'; FolderPath = $folder }
+        $script:storagePlatform = 'linux'
+        $script:searchGranted = $false
+        $script:refuseSearchGrant = $false
+        $script:localStorageCalls = [Collections.Generic.List[string]]::new()
+        Mock -ModuleName Test.LocalLabStorage Get-LocalLabStoragePlatform { $script:storagePlatform }
+        Mock -ModuleName Test.LocalLabStorage Invoke-LocalLabStorageNative {
+            $script:localStorageCalls.Add(($ArgumentList -join '|'))
+            if ($ArgumentList[0] -eq '-u' -and $ArgumentList[-1] -eq $script:restrictedParent -and -not $script:searchGranted) {
+                return @{ ExitCode = 1 }
+            }
+            if ($ArgumentList[0] -in 'setfacl', 'chmod' -and $ArgumentList[-1] -eq $script:restrictedParent) {
+                $script:searchGranted = -not $script:refuseSearchGrant
+            }
+            return @{ ExitCode = 0 }
+        }
+    }
+
+    It 'grants only search access on the inaccessible ancestor on <Platform>' -ForEach @(
+        @{ Platform = 'linux'; Command = 'setfacl|-m|u:yuruna-pool:--x' }
+        @{ Platform = 'macos'; Command = 'chmod|+a|user:yuruna-pool allow search' }
+    ) {
+        $script:storagePlatform = $Platform
+        Set-LocalLabStorageFolderAccess -Tier $script:tier -GrantParentSearch -Confirm:$false | Should -BeTrue
+        $expected = "$Command|$script:restrictedParent"
+        @($script:localStorageCalls | Where-Object { $_ -match 'setfacl|allow search\|' -and $_ -notlike '*file_inherit*' }) | Should -BeExactly @($expected)
+        @($script:localStorageCalls -like "-u|yuruna-pool|test|-x|$script:restrictedParent") | Should -HaveCount 2
+    }
+
+    It 'does not replace an existing effective search grant' {
+        $script:searchGranted = $true
+        Set-LocalLabStorageFolderAccess -Tier $script:tier -GrantParentSearch -Confirm:$false | Should -BeTrue
+        @($script:localStorageCalls -like 'setfacl|*') | Should -HaveCount 0
+    }
+
+    It 'reports the blocked ancestor and account when a search grant does not take effect' {
+        $script:refuseSearchGrant = $true
+        { Set-LocalLabStorageFolderAccess -Tier $script:tier -GrantParentSearch -Confirm:$false } |
+            Should -Throw "*yuruna-pool*cannot traverse*private parent*"
+        @($script:localStorageCalls -like 'chgrp|*') | Should -HaveCount 0
+    }
+
+    It 'leaves parent access for an independently configured root alone' {
+        Set-LocalLabStorageFolderAccess -Tier $script:tier -Confirm:$false | Should -BeTrue
+        @($script:localStorageCalls -like '-u|*') | Should -HaveCount 0
+    }
+
+    It 'does not grant a storage account access to the private state directory' {
+        $script:canonicalShare = (Resolve-YurunaCanonicalPath -Path $script:tier.FolderPath).Path
+        Mock -ModuleName Test.LocalLabStorage Resolve-YurunaCanonicalPath {
+            [pscustomobject]@{ Resolved = $true; Path = $script:canonicalShare }
+        }
+        Mock -ModuleName Test.LocalLabStorage Resolve-YurunaCanonicalPath {
+            [pscustomobject]@{ Resolved = $true; Path = $script:restrictedParent }
+        } -ParameterFilter { $Path -eq (Join-Path $HOME '.yuruna') }
+        { Set-LocalLabStorageFolderAccess -Tier $script:tier -GrantParentSearch -Confirm:$false } |
+            Should -Throw '*cannot traverse the private state directory*'
+        @($script:localStorageCalls -like 'setfacl|*') | Should -HaveCount 0
+    }
+
+    It 'keeps Windows storage access confined to the published directory' {
+        $script:storagePlatform = 'windows'
+        Set-LocalLabStorageFolderAccess -Tier $script:tier -GrantParentSearch -Confirm:$false | Should -BeTrue
+        $script:localStorageCalls | Should -BeExactly @("$($script:tier.FolderPath)|/grant|yuruna-pool:(OI)(CI)M")
+    }
+}
+
 Describe 'Set-LocalLabStorageConfigValue for a namespaced lab' {
     It 'persists the namespace and local parent, preserving the project URL and the existing move setting' {
         Import-Module powershell-yaml
@@ -131,7 +205,7 @@ networkStorage:
   labFolder: syzygy/previous
   labStorageRoot: /previous
   moveLogsToPoolStorage: true
-  poolStorageLocalPath: /mnt/operator-pool
+  poolStorageMountPoint: /mnt/operator-pool
 '@ | Set-Content -LiteralPath $cfg
         $original = [IO.File]::ReadAllText($cfg)
         $messages = @()
@@ -144,7 +218,7 @@ networkStorage:
         $doc.networkStorage.labFolder | Should -BeExactly 'syzygy/ubuntu'
         $doc.networkStorage.labStorageRoot | Should -BeExactly '/srv/yuruna'
         $doc.networkStorage.moveLogsToPoolStorage | Should -BeTrue
-        $doc.networkStorage.poolStorageLocalPath | Should -BeExactly '/mnt/operator-pool'
+        $doc.networkStorage.poolStorageMountPoint | Should -BeExactly '/mnt/operator-pool'
         ($messages -join "`n") | Should -Match 'networkStorage\.labFolder: syzygy/previous -> syzygy/ubuntu'
         ($messages -join "`n") | Should -Match 'networkStorage\.labStorageRoot: /previous -> /srv/yuruna'
         $history = @(Get-ChildItem -LiteralPath "$cfg.previous" -Filter '*-lab-storage.yml' -File)

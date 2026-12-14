@@ -302,7 +302,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_26e79b3ecf42c48e": {
-      "message": "Disconnect-VNC for the affected VM",
+      "message": "Disconnect-Vnc for the affected VM",
       "description": "Recovery guidance from test/modules/Test.Remediation.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -1128,7 +1128,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_daf1c9bf1f1bad50": {
-      "message": "Delete old cycle archives on the share under hosts/<hostId>/test-cycles/ -- they are immutable folders, so removing whole ones is safe",
+      "message": "Delete old cycle archives on the share under hosts/<hostId>/cycles/ -- they are immutable folders, so removing whole ones is safe",
       "description": "Recovery guidance from test/modules/Test.Remediation.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -1262,7 +1262,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_f0a29d5f6e38b4ec": {
-      "message": "To run without it, pin an address with $env:YURUNA_EXTENSION_HOST_<AREA>, or set testCycle.labHealth.enabled to false to stop holding for any service",
+      "message": "To run without it, pin an address with $env:YURUNA_EXTENSION_HOST_<AREA>, or set cycle.labHealth.enabled to false to stop holding for any service",
       "description": "Recovery guidance from test/modules/Test.Remediation.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -1549,7 +1549,7 @@
     },
     "remediation.guest_kernel_stalled_retry_reason": {
       "message": "a guest kernel that stopped making progress recovers only on a new boot, which the next attempt starts; these retries spend a daily budget of their own",
-      "description": "Reason the auto-remediation allow-list in test/modules/Test.Remediation.psm1 gives for retrying a guest_kernel_stalled failure unattended; shown to the operator beside the class name.",
+      "description": "Reason the automatic repair allowlist in test/modules/Test.Remediation.psm1 gives for retrying a guest_kernel_stalled failure unattended; shown to the operator beside the class name.",
       "lifecycle": "active"
     }
   }

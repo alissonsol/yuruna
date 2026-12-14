@@ -232,7 +232,7 @@ func TestHostInfoControlLabelNeverCarriesTheTag(t *testing.T) {
 	s := newPoolState("default", 8080)
 	s.authToken = token
 	hv := &hostView{HostId: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true, Control: controlReady}
-	hv.Status = &hostStatus{HostId: "4253419c", Host: "host.windows.hyper-v", CycleStartUtc: "c1", OverallStatus: "pass"}
+	hv.Status = &hostStatus{HostId: "4253419c", Host: "host.windows.hyper-v", CycleStartTimeUTC: "c1", OverallStatus: "pass"}
 	s.view().Hosts[hv.HostId] = hv
 	// A second host that was never asked: it must read "unknown", not inherit
 	// the first host's verdict and not silently read as un-enrolled.

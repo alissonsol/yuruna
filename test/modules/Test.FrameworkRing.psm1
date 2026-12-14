@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ac82f7-1138-43e6-bf39-f54ef6969713
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -60,12 +60,12 @@ function Read-YurunaPoolStateRecord {
 function Get-YurunaFrameworkRingRole {
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowNull()]$PoolState, [AllowEmptyString()][string]$HostId)
+    param([AllowNull()]$PoolState, [AllowEmptyString()][string]$HostID)
     if ($PoolState -isnot [System.Collections.IDictionary]) { return 'none' }
     $ring = $PoolState['frameworkRing']
     if ($ring -isnot [System.Collections.IDictionary] -or [string]::IsNullOrWhiteSpace([string]$PoolState['poolId'])) { return 'none' }
     $canaries = @($ring['canaryMembers'] | ForEach-Object { ([string]$_).ToLowerInvariant() })
-    if ($HostId -and $canaries -contains $HostId.ToLowerInvariant()) { return 'canary' }
+    if ($HostID -and $canaries -contains $HostID.ToLowerInvariant()) { return 'canary' }
     return 'follower'
 }
 
@@ -75,7 +75,7 @@ function Get-YurunaFrameworkRingRole {
 .DESCRIPTION
     An open read of the aggregator's framework-ring route, HTTPS first and then
     HTTP, with the TLS leaf unverified for the same reason as the other open pool
-    reads: the aggregator's certificate comes from the caching-proxy service's own
+    reads: the aggregator's certificate comes from the caching proxy's own
     CA. The answer only chooses among revisions the host's own trusted source
     already fetched (Resolve-GitRingRevision), so it is a selection, never a
     source of code.
@@ -138,14 +138,14 @@ function Resolve-YurunaFrameworkRingTarget {
     [CmdletBinding()]
     [OutputType([hashtable])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'Reads $global:__YurunaHostId, the identity channel the entry points set, to find this host among the canaries.')]
+        Justification = 'Reads $global:__YurunaHostID, the identity channel the entry points set, to find this host among the canaries.')]
     param(
         [string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
-        [string]$HostId = $global:__YurunaHostId,
+        [string]$HostID = $global:__YurunaHostID,
         [string]$BaseUrl
     )
     $state = Read-YurunaPoolStateRecord -RuntimeDir $RuntimeDir
-    $decision = @{ Role = (Get-YurunaFrameworkRingRole -PoolState $state -HostId $HostId); Revision = ''; Passes = 0; RequiredPasses = 0; Reason = ''; Detail = '' }
+    $decision = @{ Role = (Get-YurunaFrameworkRingRole -PoolState $state -HostID $HostID); Revision = ''; Passes = 0; RequiredPasses = 0; Reason = ''; Detail = '' }
     if ($decision.Role -ne 'follower') { return $decision }
     $ring = $state['frameworkRing']
     $required = 0
@@ -170,7 +170,7 @@ function Resolve-YurunaFrameworkRingTarget {
 .SYNOPSIS
     Persist the last ring decision to runtime/framework-ring.json.
 .DESCRIPTION
-    The failure-pause poll runs in the resident runner, the update in the cycle
+    The failure-pause poll runs in the outer runner, the update in the cycle
     process, so the record is how the poll learns that a qualifying revision was
     already held and need not wake the runner again. It also lets an operator see
     why a follower stayed where it is.

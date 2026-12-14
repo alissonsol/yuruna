@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4246d32b-8525-4736-8ed7-b3883787ca97
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,9 +54,9 @@ function New-ArchiveFixture {
     New-Item -ItemType Directory -Path $cycle -Force | Out-Null
     # The remediation archive matches on the run id, so a fixture without one
     # cannot tell "produced by this cycle" from "left by an earlier one".
-    $runId = [guid]::NewGuid().ToString()
-    Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycle; __YurunaLogFile = $null; __YurunaRunId = $runId }
-    return @{ Tmp = $tmp; Saved = $saved; Cycle = $cycle; Final = ($cycle -replace '\.incomplete$', ''); RunId = $runId }
+    $runID = [guid]::NewGuid().ToString()
+    Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycle; __YurunaLogFile = $null; __YurunaRunId = $runID }
+    return @{ Tmp = $tmp; Saved = $saved; Cycle = $cycle; Final = ($cycle -replace '\.incomplete$', ''); RunId = $runID }
 }
 
 # The cycle-folder handle is the mirror's default destination, so proving the
@@ -75,7 +75,7 @@ function Set-CycleStartHandle {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Test helper: sets an in-process handle; no system state.')]
     param([AllowEmptyString()][AllowNull()][string]$Value)
-    Set-YurunaTestGlobal -Value @{ __YurunaCycleStartUtc = $Value }
+    Set-YurunaTestGlobal -Value @{ __YurunaCycleStartTimeUtc = $Value }
 }
 
 function Restore-ArchiveFixture {
@@ -275,7 +275,7 @@ Describe 'Stop-LogFile last_failure.json archiving' {
 # the recovery decision read nothing, or a later guest's record.
 Describe 'The cycle failure index' {
     BeforeEach {
-        $script:SavedIndexEnv = @{ Generation = (Save-YurunaTestEnvironment -Name 'YURUNA_CYCLE_GENERATION'); Globals = (Save-YurunaTestGlobal -Name '__YurunaCycleStartUtc') }
+        $script:SavedIndexEnv = @{ Generation = (Save-YurunaTestEnvironment -Name 'YURUNA_CYCLE_GENERATION'); Globals = (Save-YurunaTestGlobal -Name '__YurunaCycleStartTimeUtc') }
         $env:YURUNA_CYCLE_GENERATION = ('a' * 32) + ':7'
         Set-CycleStartHandle -Value ([datetime]::UtcNow.AddMinutes(-1).ToString('o'))
         $script:WriteRoot = {
@@ -473,17 +473,17 @@ Describe 'Copy-CycleFailureRecord' {
 Describe 'Format-CycleFolderBaseName (hostname-free cycle folder)' {
 
     It 'uses the opaque hostId as the 4th segment, not the hostname' {
-        $name = Format-CycleFolderBaseName -CycleNumber 1058 -CycleStartUtc '2026-06-10T15:46:13Z' -HostId '4253419c1f0b45a08260f36a1521a857'
+        $name = Format-CycleFolderBaseName -CycleNumber 1058 -CycleStartTimeUtc '2026-06-10T15:46:13Z' -HostID '4253419c1f0b45a08260f36a1521a857'
         Assert-Equal -Expected '001058.2026-06-10.15-46-13.4253419c1f0b45a08260f36a1521a857' -Actual $name -Because 'hostId in the 4th segment, zero-padded cycle number'
     }
 
     It 'keeps the 4-segment shape the rotation/recovery patterns require' {
-        $name = Format-CycleFolderBaseName -CycleNumber 1 -CycleStartUtc '2026-06-10T15:46:13Z' -HostId '4253419c1f0b45a08260f36a1521a857'
+        $name = Format-CycleFolderBaseName -CycleNumber 1 -CycleStartTimeUtc '2026-06-10T15:46:13Z' -HostID '4253419c1f0b45a08260f36a1521a857'
         Assert-True ($name -match '^\d{6}\..+\..+\..+$') "must satisfy the recovery glob: $name"
     }
 
     It 'falls back to a placeholder (never empty / never the hostname) when no hostId is established' {
-        $name = Format-CycleFolderBaseName -CycleNumber 1 -CycleStartUtc '2026-06-10T15:46:13Z' -HostId ''
+        $name = Format-CycleFolderBaseName -CycleNumber 1 -CycleStartTimeUtc '2026-06-10T15:46:13Z' -HostID ''
         Assert-Equal -Expected '000001.2026-06-10.15-46-13.unknown-host' -Actual $name -Because 'empty hostId -> unknown-host placeholder'
         Assert-True ($name -match '^\d{6}\..+\..+\..+$') 'placeholder still satisfies the 4-segment pattern'
     }

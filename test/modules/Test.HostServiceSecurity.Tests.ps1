@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427642c0-6914-46fa-a327-c4a7e4ddc547
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -90,8 +90,8 @@ BeforeAll {
     $end = $script:ServerText.IndexOf('                $origLocal = $req.Url.LocalPath', $start, [StringComparison]::Ordinal)
     Assert-True ($start -ge 0 -and $end -gt $start) 'the file authorization block must exist'
     $dispatch = $script:ServerText.Substring($start, $end - $start) + "`n}`n"
-    $messageWriter = (Get-YurunaTestFunctionAst -Ast $ast -Name 'Send-StatusMessage').Extent.Text
-    $messageWriter += "`n" + ((@('Get-ServedSourceSet', 'Test-ServedSourceFile') | ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -Name $_).Extent.Text }) -join "`n")
+    $messageWriter = (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Send-StatusMessage').Extent.Text
+    $messageWriter += "`n" + ((@('Get-ServedSourceSet', 'Test-ServedSourceFile') | ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -FunctionName $_).Extent.Text }) -join "`n")
     $artifactAssignment = $ast.FindAll({
         param($node)
         $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$servedArtifacts'
@@ -116,19 +116,19 @@ $res.OutputStream.Dispose()
 '@)
 
     $configRouteStart = $script:ServerText.IndexOf('# --- REGION: /control/test-config:', [StringComparison]::Ordinal)
-    $getStart = $script:ServerText.IndexOf('$snapshot = Get-YurunaConfigDocument -Id test-config -RepoRoot $repoRoot -Path $testConfigFile', $configRouteStart, [StringComparison]::Ordinal)
+    $getStart = $script:ServerText.IndexOf('$snapshot = Get-YurunaConfigDocument -ID test-config -RepoRoot $repoRoot -Path $testConfigFile', $configRouteStart, [StringComparison]::Ordinal)
     $getEnd = $script:ServerText.IndexOf('$bytes = [System.Text.Encoding]::UTF8.GetBytes($json)', $getStart, [StringComparison]::Ordinal)
     Assert-True ($getStart -ge 0 -and $getEnd -gt $getStart) 'the config GET redaction must exist'
     $script:ReadView = [scriptblock]::Create('param([string]$testConfigFile); $repoRoot = Split-Path -Parent $testConfigFile; $res = @{ Headers = @{} }' + "`n" +
         $script:ServerText.Substring($getStart, $getEnd - $getStart) + "`nreturn @{ Body = `$json; ETag = `$res.Headers.ETag }")
-    $merge = (Get-YurunaTestFunctionAst -Ast $ast -Name 'Merge-StatusConfigDocument').Extent.Text
+    $merge = (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Merge-StatusConfigDocument').Extent.Text
     $script:MergeView = [scriptblock]::Create(@'
 param([string]$testConfigFile, [System.Collections.IDictionary]$parsedDoc)
 $repoRoot = Split-Path -Parent $testConfigFile
-$current = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $testConfigFile -NoCache -ThrowOnError
+$current = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile -NoCache -ThrowOnError
 '@ + "`n" + $merge + "`nMerge-StatusConfigDocument -Current `$current -Proposed `$parsedDoc")
     $writer = (@('Write-StatusConfigDocument', 'Get-StatusConfigProxyAddressError', 'Invoke-TestConfigWrite') | ForEach-Object {
-        (Get-YurunaTestFunctionAst -Ast $ast -Name $_).Extent.Text
+        (Get-YurunaTestFunctionAst -Ast $ast -FunctionName $_).Extent.Text
     }) -join "`n"
     $script:WriteView = [scriptblock]::Create(@'
 param([string]$testConfigFile, [System.Collections.IDictionary]$parsedDoc, [string]$IfMatch)
@@ -401,7 +401,7 @@ Describe 'status file authorization uses the resolved path' {
     }
 }
 
-# A deny list of names fails open for every file added under a name it did not
+# A denylist of names fails open for every file added under a name it did not
 # foresee. The repository mount now serves what git tracks or would track, so
 # an ignored file is refused whatever it is called.
 Describe 'the repository mount serves source files only' -Skip:(-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -415,15 +415,18 @@ Describe 'the repository mount serves source files only' -Skip:(-not (Get-Comman
         foreach ($dir in $script:GitRoots.Values) { $null = [IO.Directory]::CreateDirectory($dir) }
         $repo = $script:GitRoots.Repo
         function Write-Fixture { param([string]$Root, [string]$Relative) $file = Join-Path $Root $Relative; $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file)); [IO.File]::WriteAllText($file, 'synthetic-fixture') }
-        [IO.File]::WriteAllText((Join-Path $repo '.gitignore'), "test/test.config.yml`ntest/status/*/`nprivate/`nproject/`n*.secret`nproject-poc.tar.gz`n")
+        [IO.File]::WriteAllText((Join-Path $repo '.gitignore'), "test/test.config.yml`ntest/status/*/`n/host-data/`nprivate/`nproject/`n*.secret`nproject-poc.tar.gz`n")
         foreach ($relative in @('README.md', 'automation/fetch-and-execute.sh', 'test/status/index.html', 'test/status/yuruna.common.js',
                 'notes/new-script.sh', 'private/notes.txt', 'creds.secret', 'project-poc.tar.gz', 'test/test.config.yml',
                 'test/status/perf/row.jsonl', 'test/status/captures/shot.png', 'test/status/ssh/yuruna_ed25519.pub',
-                'test/status/handoff/edge.ip.txt', 'test/status/extension/authentication/users.yml', 'test/status/runtime/status.json')) {
+                'test/status/handoff/edge.ip.txt', 'test/status/extension/authentication/users.yml', 'test/status/runtime/status.json',
+                'host-data/vms/guest/seed.iso', 'host-data/lab-storage/yuruna.pool/archive.zip')) {
             Write-Fixture -Root $repo -Relative $relative
         }
         $null = & git -C $repo init -q 2>&1
         $null = & git -C $repo add README.md automation test/status/index.html test/status/yuruna.common.js .gitignore 2>&1
+        $null = & git -C $repo add -f host-data 2>&1
+        Assert-Equal 0 $LASTEXITCODE 'seed the protected directory in the Git source list'
         $project = Join-Path $repo 'project'
         foreach ($relative in @('poc/db/schema.sql', '.cache/token')) { Write-Fixture -Root $project -Relative $relative }
         [IO.File]::WriteAllText((Join-Path $project '.gitignore'), ".cache/`n")
@@ -443,6 +446,9 @@ Describe 'the repository mount serves source files only' -Skip:(-not (Get-Comman
         @{ Path = '/yuruna-repo/project/.cache/token'; Status = 403 }
         @{ Path = '/yuruna-repo/test/status/index.html'; Status = 200 }
         @{ Path = '/yuruna-repo/test/status/perf/row.jsonl'; Status = 403 }
+        @{ Path = '/yuruna-repo/host-data/'; Status = 403 }
+        @{ Path = '/yuruna-repo/host-data/vms/guest/seed.iso'; Status = 403 }
+        @{ Path = '/yuruna-repo/host-data/lab-storage/yuruna.pool/archive.zip'; Status = 403 }
         @{ Path = '/index.html'; Status = 200 }
         @{ Path = '/status/yuruna.common.js'; Status = 200 }
         @{ Path = '/perf/row.jsonl'; Status = 200 }
@@ -491,7 +497,7 @@ Describe 'control routes accept the scope that covers them' {
     }
     It 'hands the route''s scopes to the verifier' {
         $script:ServerText | Should -Match ([regex]::Escape('$ctlScope = $routeGuard.ProofScope'))
-        $script:ServerText | Should -Match ([regex]::Escape('Test-YurunaControlProof -Token $ctlToken -Wire $ctlWire -Audience (Get-ArchiveHostId) -AllowedScope $ctlScope'))
+        $script:ServerText | Should -Match ([regex]::Escape('Test-YurunaControlProof -Token $ctlToken -Wire $ctlWire -Audience (Get-ArchiveHostID) -AllowedScope $ctlScope'))
     }
 }
 
@@ -505,14 +511,14 @@ Describe 'the control gate verifies a proof with the key value its tag is made f
         $end = $script:ServerText.IndexOf('# --- REGION: /control/test-config', $start, [StringComparison]::Ordinal)
         Assert-True ($start -ge 0 -and $end -gt $start) 'the control gate must exist'
         $script:ControlGate = [scriptblock]::Create(@'
-param([AllowEmptyString()][string]$StoredKey, [string]$Wire, [string]$ListenerHostId, [string]$RemoteAddress = '192.0.2.10', [switch]$NoKey)
+param([AllowEmptyString()][string]$StoredKey, [string]$Wire, [string]$ListenerHostID, [string]$RemoteAddress = '192.0.2.10', [switch]$NoKey)
 $refusals = [System.Collections.Generic.List[string]]::new()
 function Import-Extension { param([string]$Area, [switch]$RequireSingle) $null = $Area, $RequireSingle }
 function Get-StatusControlRouteGuard { param($Path, $Method) $null = $Path, $Method; [pscustomobject]@{ RequiresHeader = $true; ProofScope = @() } }
 function Get-EffectiveUser { param([string]$LogicalUser) if (-not $NoKey -and $LogicalUser -eq 'internal-auth-key') { @{ vaultKey = 'internal-auth-key' } } }
 function Test-VaultEntry { param([string]$VaultKey) $null = $VaultKey; $true }
 function Get-Password { param([string]$Username) $null = $Username; $StoredKey }
-function Get-ArchiveHostId { $ListenerHostId }
+function Get-ArchiveHostID { $ListenerHostID }
 function Send-JsonError { param($Response, [int]$StatusCode, [string]$Json, $Request, [string]$Key, [hashtable]$Arguments, [string]$Reason) $null = $Response, $Json, $Request, $Key, $Arguments; $refusals.Add("$StatusCode|$Reason") }
 $headers = [System.Net.WebHeaderCollection]::new()
 $headers['X-Yuruna'] = '1'
@@ -569,15 +575,15 @@ $passed = $true
 Describe 'the configuration writer logs why it refused the proxy address' {
     BeforeAll {
         $ast = [Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$null)
-        $ipHelper = (Get-YurunaTestFunctionAst -Ast $ast -Name 'Get-StatusConfigProxyAddressError').Extent.Text
-        $start = $script:ServerText.IndexOf("`n    `$cacheIpErr = Get-StatusConfigProxyAddressError", [StringComparison]::Ordinal) + 1
+        $ipHelper = (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Get-StatusConfigProxyAddressError').Extent.Text
+        $start = $script:ServerText.IndexOf("`n    `$cacheIPErr = Get-StatusConfigProxyAddressError", [StringComparison]::Ordinal) + 1
         $end = $script:ServerText.IndexOf("`n    try {`n        Write-StatusConfigDocument", $start, [StringComparison]::Ordinal) + 1
         Assert-True ($start -gt 0 -and $end -gt $start) 'the proxy address check must exist'
         $script:ProxyAddressCheck = [scriptblock]::Create(@'
 param([System.Collections.IDictionary]$parsedDoc, [bool]$ValidAddress, [int]$ProxyPort)
 $logged = [Collections.Generic.List[string]]::new()
 $res = [pscustomobject]@{ StatusCode = 200 }
-function Test-IpAddress { param([string]$Address) $null = $Address; $ValidAddress }
+function Test-IPAddress { param([string]$Address) $null = $Address; $ValidAddress }
 function Get-CachingProxyServicePort { param([string]$Scheme) $null = $Scheme; $ProxyPort }
 function Write-ServerErr { param([string]$Message) $logged.Add($Message) }
 function Send-JsonError { param($Response, [int]$StatusCode, [string]$Json) $null = $Json; $Response.StatusCode = $StatusCode }
@@ -590,20 +596,20 @@ $outcome = Invoke-ProxyAddressCheck
 '@)
     }
     It 'logs and refuses an address that is not an IP address' {
-        $check = & $script:ProxyAddressCheck -parsedDoc @{ vmStart = @{ cachingProxyIp = 'not-an-ip' } } -ValidAddress $false -ProxyPort 3128
+        $check = & $script:ProxyAddressCheck -parsedDoc @{ vmStart = @{ cachingProxyIPAddress = 'not-an-ip' } } -ValidAddress $false -ProxyPort 3128
         $check.Status | Should -Be 400
         $check.Continued | Should -BeFalse
-        $check.Logged | Should -Contain "test-config write refused: vmStart.cachingProxyIp='not-an-ip' is not a valid IPv4 or IPv6 address"
+        $check.Logged | Should -Contain "test-config write refused: vmStart.cachingProxyIPAddress='not-an-ip' is not a valid IPv4 or IPv6 address"
     }
     It 'logs and refuses an address that does not answer on the proxy port' {
         $port = Get-YurunaTestFreePort
-        $check = & $script:ProxyAddressCheck -parsedDoc @{ vmStart = @{ cachingProxyIp = '127.0.0.1' } } -ValidAddress $true -ProxyPort $port
+        $check = & $script:ProxyAddressCheck -parsedDoc @{ vmStart = @{ cachingProxyIPAddress = '127.0.0.1' } } -ValidAddress $true -ProxyPort $port
         $check.Status | Should -Be 400
         $check.Continued | Should -BeFalse
-        @($check.Logged | Where-Object { $_ -ceq "test-config write refused: vmStart.cachingProxyIp='127.0.0.1' is not reachable on TCP :$port" }) | Should -HaveCount 1
+        @($check.Logged | Where-Object { $_ -ceq "test-config write refused: vmStart.cachingProxyIPAddress='127.0.0.1' is not reachable on TCP :$port" }) | Should -HaveCount 1
     }
     It 'logs nothing and goes on for <Case>' -ForEach @(
-        @{ Case = 'an empty proxy address'; Doc = @{ vmStart = @{ cachingProxyIp = '' } } }
+        @{ Case = 'an empty proxy address'; Doc = @{ vmStart = @{ cachingProxyIPAddress = '' } } }
         @{ Case = 'a document without vmStart'; Doc = @{ custom = 'keep' } }
     ) {
         $check = & $script:ProxyAddressCheck -parsedDoc $Doc -ValidAddress $true -ProxyPort 3128
@@ -621,7 +627,7 @@ Describe 'the configuration route logs each refusal it answers' {
     BeforeAll {
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$null)
         $listenerCode = (@('Write-ServerErr', 'ConvertTo-JsonEscapedString', 'Get-StatusMessageBytes', 'Send-JsonError', 'Send-JsonReply',
-                'Merge-StatusConfigDocument', 'Write-StatusConfigDocument', 'Get-StatusConfigProxyAddressError', 'Invoke-TestConfigWrite', 'Step-PendingRequestBody') | ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -Name $_).Extent.Text }) -join "`n"
+                'Merge-StatusConfigDocument', 'Write-StatusConfigDocument', 'Get-StatusConfigProxyAddressError', 'Invoke-TestConfigWrite', 'Step-PendingRequestBody') | ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -FunctionName $_).Extent.Text }) -join "`n"
         $start = $script:ServerText.IndexOf('# --- REGION: /control/test-config: read/write', [StringComparison]::Ordinal)
         $end = $script:ServerText.IndexOf('# --- REGION: /control/runtime-env', $start, [StringComparison]::Ordinal)
         Assert-True ($start -ge 0 -and $end -gt $start) 'the configuration route must exist'
@@ -631,7 +637,7 @@ Describe 'the configuration route logs each refusal it answers' {
 param([string]$FixtureDirectory, [string]$FixtureMethod, [long]$FixtureLength = -1, [byte[]]$FixtureBody, [string]$FixtureBodyStatus)
 $repoRoot = $FixtureDirectory
 $serverLogFile = Join-Path $FixtureDirectory 'server.err'
-$testConfigFile = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $FixtureDirectory
+$testConfigFile = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $FixtureDirectory
 function Resolve-PageLocale { param($AcceptLanguage) $null = $AcceptLanguage; [pscustomobject]@{ Tag = 'en-US' } }
 function Set-ResponseLocaleHeaders { param($Response, $Locale) $null = $Response, $Locale }
 function Format-CatalogMessage { param($Key, $Arguments, $Locale) $null = $Arguments, $Locale; [string]$Key }
@@ -667,7 +673,7 @@ if ($FixtureBodyStatus) {
             $directory = Join-Path $TestDrive ('route-' + [guid]::NewGuid().ToString('N'))
             $null = New-Item -ItemType Directory -Path $directory -Force
             if ($Config) {
-                $file = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $directory
+                $file = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $directory
                 $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
                 [IO.File]::WriteAllText($file, $Config)
             }
@@ -934,7 +940,7 @@ Describe 'shareable configuration credential dispatch' {
         $unknown = & $script:CredentialRoute $query '' unset ''
         $unknown.Status | Should -Be 404
         $unknown.Read | Should -HaveCount 0
-        $query.secret = 'test-config:repositories.ghToken'
+        $query.secret = 'test-config:repositories.gitHubToken'
         $reply = & $script:CredentialRoute $query '' unset ''
         $reply.Status | Should -Be 503
         $reply.Read | Should -HaveCount 1
@@ -954,7 +960,7 @@ Describe 'shareable configuration credential dispatch' {
         @{ State = 'set' }
     ) {
         $nonce = [Convert]::ToBase64String([byte[]](1..16))
-        $query = @{ secret = 'test-config:repositories.ghToken'; nonce = $nonce }
+        $query = @{ secret = 'test-config:repositories.gitHubToken'; nonce = $nonce }
         $query.proof = Get-ConfigSyncProof -Token 'fixture-auth-key' -User $query.secret -Nonce $nonce
         $reply = & $script:CredentialRoute $query 'fixture-auth-key' $State 'sensitive-fixture'
         $reply.Status | Should -Be 200
@@ -974,12 +980,12 @@ Describe 'the configuration document API' {
                 'Find-StatusConfigLeaf', 'Get-StatusConfigView', 'Test-StatusConfigUserEdit',
                 'Merge-StatusConfigDocument', 'Merge-StatusConfigPost', 'Get-StatusConfigProxyAddressError',
                 'Invoke-StatusConfigPost', 'Invoke-StatusConfigRoute'
-            ) | ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -Name $_).Extent.Text }) -join "`n"
+            ) | ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -FunctionName $_).Extent.Text }) -join "`n"
         Import-Module (Join-Path $PSScriptRoot 'Test.PoolAdmin.psm1') -DisableNameChecking
         $script:DocumentRoute = [scriptblock]::Create(@'
 param([string]$Root, [string]$Route, [string]$Method, [hashtable]$Headers = @{}, $Posted, [string]$SelectedPath)
 $repoRoot = $Root
-$testConfigFile = Get-YurunaConfigPath -Id test-config -Path $SelectedPath -RepoRoot $Root
+$testConfigFile = Get-YurunaConfigPath -ID test-config -Path $SelectedPath -RepoRoot $Root
 $req = [pscustomobject]@{ HttpMethod = $Method; ContentLength64 = -1; ContentEncoding = [Text.Encoding]::UTF8; Headers = $Headers }
 $res = [pscustomobject]@{ StatusCode = 200; ContentType = ''; Headers = [Net.WebHeaderCollection]::new(); Code = ''; Reason = ''; Json = '' }
 function Send-JsonError {
@@ -1004,11 +1010,11 @@ $res
         function New-StatusConfigFixture {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'This prepares only a disposable test case directory.')]
-            param([string]$Id, [string]$Yaml)
+            param([string]$ID, [string]$Yaml)
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             [void][IO.Directory]::CreateDirectory($root)
-            if ($Id) {
-                $path = Get-YurunaConfigPath -Id $Id -Default -RepoRoot $root
+            if ($ID) {
+                $path = Get-YurunaConfigPath -ID $ID -Default -RepoRoot $root
                 [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
                 [IO.File]::WriteAllText($path, $Yaml)
             }
@@ -1017,7 +1023,7 @@ $res
     }
 
     It 'lists only config document metadata and refuses vault and missing member ids' {
-        $root = New-StatusConfigFixture -Id test-config -Yaml 'setting: fixture'
+        $root = New-StatusConfigFixture -ID test-config -Yaml 'setting: fixture'
         $result = & $script:DocumentRoute $root 'control/config' 'GET'
         $result.StatusCode | Should -Be 200
         $rows = @($result.Json | ConvertFrom-Json -AsHashtable)
@@ -1041,22 +1047,22 @@ $res
     }
 
     It 'masks secrets, requires revisions, and keeps the posted marker out of storage' {
-        $root = New-StatusConfigFixture -Id test-config -Yaml @'
+        $root = New-StatusConfigFixture -ID test-config -Yaml @'
 guestSequence: [z-fixture, a-fixture]
 repositories:
-  ghToken: local-fixture-secret
+  gitHubToken: local-fixture-secret
   projectUrl: file:///operator/custom
   customOptions:
     custom.path: [z-first, a-second]
 '@
-        $templatePath = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $root
+        $templatePath = Get-YurunaConfigPath -ID test-config -Template -RepoRoot $root
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $templatePath))
         [IO.File]::WriteAllText($templatePath, @"
 # Configuration editor fixture
 setting: default
 guestSequence: []
 repositories:
-  ghToken: ''
+  gitHubToken: ''
   projectUrl: ''
 
 # Other template settings
@@ -1066,8 +1072,8 @@ lastSetting: default
         $read.StatusCode | Should -Be 200
         $read.Json | Should -Not -Match 'local-fixture-secret'
         $view = $read.Json | ConvertFrom-Json -AsHashtable
-        $view.document.repositories.ghToken.secret | Should -BeExactly 'set'
-        $view.readOnly.secrets['repositories.ghToken'].literal | Should -BeTrue
+        $view.document.repositories.gitHubToken.secret | Should -BeExactly 'set'
+        $view.readOnly.secrets['repositories.gitHubToken'].literal | Should -BeTrue
         $tag = $read.Headers['ETag']
         $tag | Should -BeExactly ('"' + $view.revision + '"')
         $view.document.setting = 'edited'
@@ -1081,40 +1087,40 @@ lastSetting: default
         $result = & $script:DocumentRoute $root 'control/config/test-config' 'POST' @{ 'If-Match' = $tag } $view.document
         $result.StatusCode | Should -Be 409
         $result.Reason | Should -BeExactly 'config_revision_conflict'
-        $saved = Get-YurunaConfigContent -Id test-config -RepoRoot $root -NoCache
-        $saved.repositories.ghToken | Should -BeExactly 'local-fixture-secret'
+        $saved = Get-YurunaConfigContent -ID test-config -RepoRoot $root -NoCache
+        $saved.repositories.gitHubToken | Should -BeExactly 'local-fixture-secret'
         $saved.repositories.projectUrl | Should -BeExactly 'file:///operator/custom'
         ($saved.repositories.customOptions.'custom.path' -join ',') | Should -BeExactly 'z-first,a-second'
         ($saved.guestSequence -join ',') | Should -BeExactly 'z-fixture,a-fixture'
         $saved.Contains('readOnly') | Should -BeFalse
         $saved.setting | Should -BeExactly 'edited'
         $saved.lastSetting | Should -BeExactly 'default'
-        $path = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
+        $path = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $root
         [IO.File]::ReadAllText($path) | Should -Match '(?m)^# Configuration editor fixture'
     }
 
     It 'masks the retired secret and preserves it through a documented save' {
         $stored = [guid]::NewGuid().ToString('N')
-        $root = New-StatusConfigFixture -Id test-config -Yaml "repositories:`n  ghToken: ''`n  GH_TOKEN: $stored`n"
-        $template = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $root
+        $root = New-StatusConfigFixture -ID test-config -Yaml "repositories:`n  gitHubToken: ''`n  GH_TOKEN: $stored`n"
+        $template = Get-YurunaConfigPath -ID test-config -Template -RepoRoot $root
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $template))
-        [IO.File]::WriteAllText($template, "# Configuration editor fixture`nsetting: default`nrepositories:`n  ghToken: ''`n")
+        [IO.File]::WriteAllText($template, "# Configuration editor fixture`nsetting: default`nrepositories:`n  gitHubToken: ''`n")
 
         $read = & $script:DocumentRoute $root 'control/config/test-config' 'GET'
         $read.StatusCode | Should -Be 200
         ($read.Json.Contains($stored)) | Should -BeFalse
         $view = $read.Json | ConvertFrom-Json -AsHashtable
         $view.document.repositories.Contains('GH_TOKEN') | Should -BeFalse
-        $view.document.repositories.ghToken.secret | Should -BeExactly 'set'
-        $hint = $view.readOnly.secrets['repositories.ghToken']
+        $view.document.repositories.gitHubToken.secret | Should -BeExactly 'set'
+        $hint = $view.readOnly.secrets['repositories.gitHubToken']
         $hint.literal | Should -BeTrue
         $hint.canSetReference | Should -BeFalse
 
         $view.document.setting = 'updated'
         $write = & $script:DocumentRoute $root 'control/config/test-config' 'POST' @{ 'If-Match' = $read.Headers['ETag'] } $view.document
         $write.StatusCode | Should -Be 200
-        $saved = Get-YurunaConfigDocument -Id test-config -RepoRoot $root -NoCache
-        ($saved.Content.repositories.ghToken -ceq $stored) | Should -BeTrue
+        $saved = Get-YurunaConfigDocument -ID test-config -RepoRoot $root -NoCache
+        ($saved.Content.repositories.gitHubToken -ceq $stored) | Should -BeTrue
         $saved.Content.repositories.Contains('GH_TOKEN') | Should -BeFalse
         $saved.Content.setting | Should -BeExactly 'updated'
         $saved.Text | Should -Match '(?m)^# Configuration editor fixture'
@@ -1130,7 +1136,7 @@ lastSetting: default
         $result = & $script:DocumentRoute $root 'control/config/transports' 'POST' @{ 'If-None-Match' = '*' } $body
         $result.StatusCode | Should -Be 200
         (& $script:DocumentRoute $root 'control/config/transports' 'POST' @{ 'If-None-Match' = '*' } $body).StatusCode | Should -Be 409
-        $saved = Get-YurunaConfigContent -Id transports -RepoRoot $root
+        $saved = Get-YurunaConfigContent -ID transports -RepoRoot $root
         $saved.transports.resend.apiKey | Should -BeExactly ''
         $saved.transports.resend.fromEmail | Should -BeExactly 'fixture@example.test'
     }
@@ -1154,13 +1160,13 @@ lastSetting: default
         $body.Remove('service')
         $result = & $script:DocumentRoute $root 'control/config/extension:notification' 'POST' @{ 'If-None-Match' = '*' } $body
         $result.StatusCode | Should -Be 200
-        $record = Get-YurunaConfigDocument -Id 'extension:notification' -RepoRoot $root
+        $record = Get-YurunaConfigDocument -ID 'extension:notification' -RepoRoot $root
         $record.OperatorContent.Keys | Should -HaveCount 1
         $record.Content.service.displayName | Should -BeExactly 'Fixture Service'
     }
 
     It 'checks the lab schema while allowing schema-valid identity fields to change' {
-        $root = New-StatusConfigFixture -Id 'lab:fixture' -Yaml "schemaVersion: 3`nlab:`n  name: fixture`n  createdUtc: '2025-01-01T00:00:00Z'`n"
+        $root = New-StatusConfigFixture -ID 'lab:fixture' -Yaml "schemaVersion: 3`nlab:`n  name: fixture`n  createdUtc: '2025-01-01T00:00:00Z'`n"
         $read = & $script:DocumentRoute $root 'control/config/lab:fixture' 'GET'
         $read.StatusCode | Should -Be 200
         $view = $read.Json | ConvertFrom-Json -AsHashtable
@@ -1170,11 +1176,11 @@ lastSetting: default
         $view.document.schemaVersion = 3
         $view.document.lab.name = 'renamed-fixture'
         (& $script:DocumentRoute $root 'control/config/lab:fixture' 'POST' $match $view.document).StatusCode | Should -Be 200
-        (Get-YurunaConfigContent -Id 'lab:fixture' -RepoRoot $root).lab.name | Should -BeExactly 'renamed-fixture'
+        (Get-YurunaConfigContent -ID 'lab:fixture' -RepoRoot $root).lab.name | Should -BeExactly 'renamed-fixture'
     }
 
     It 'keeps an existing user and its host-owned vault keys' {
-        $root = New-StatusConfigFixture -Id users -Yaml "users:`n  fixture:`n    vaultKey: local-fixture"
+        $root = New-StatusConfigFixture -ID users -Yaml "users:`n  fixture:`n    vaultKey: local-fixture"
         $read = & $script:DocumentRoute $root 'control/config/users' 'GET'
         $view = $read.Json | ConvertFrom-Json -AsHashtable
         $match = @{ 'If-Match' = $read.Headers['ETag'] }
@@ -1187,25 +1193,141 @@ lastSetting: default
         (& $script:DocumentRoute $root 'control/config/users' 'POST' $match $body).StatusCode | Should -Be 400
         $body.users.fixture.vaultKey = 'local-fixture'
         (& $script:DocumentRoute $root 'control/config/users' 'POST' $match $body).StatusCode | Should -Be 200
-        $saved = Get-YurunaConfigContent -Id users -RepoRoot $root
+        $saved = Get-YurunaConfigContent -ID users -RepoRoot $root
         $saved.users.fixture.vaultKey | Should -BeExactly 'local-fixture'
         $saved.users.fixture.localOsUser | Should -BeExactly 'fixture-user'
     }
 }
 
+Describe 'Syzygy dashboard NAS settings' {
+    BeforeAll {
+        $route = $ast.Find({ param($node)
+            $node -is [Management.Automation.Language.IfStatementAst] -and
+                $node.Clauses[0].Item1.Extent.Text -eq "`$syzygyPath -eq 'syzygy.json'"
+        }, $true)
+        $summary = Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Get-SyzygyNasSummary'
+        $script:SyzygyIdentity = [scriptblock]::Create(@'
+param($testConfigFile)
+$repoRoot = Split-Path -Parent $testConfigFile
+$serverHostType = 'host.ubuntu.kvm'
+$syzygyServiceName = 'yuruna-syzygy-service'
+$syzygyPath = 'syzygy.json'
+function Get-ArchiveHostID { '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }
+$req = @{ HttpMethod = 'GET' }
+$res = @{ Headers = @{}; OutputStream = [IO.MemoryStream]::new() }
+'@ + "`n" + $summary.Extent.Text + "`nforeach (`$one in 0) {`n" + $route.Extent.Text + "`n}`n" + @'
+[Text.Encoding]::UTF8.GetString($res.OutputStream.ToArray()) | ConvertFrom-Json -AsHashtable
+'@)
+        Set-Content -LiteralPath (Join-Path $TestDrive 'VERSION') -Value 'fixture'
+    }
+
+    It 'reports only the six saved NAS answers, including nested parents and the shared images root' {
+        $config = Join-Path $TestDrive 'saved.yml'
+        $saved = @'
+networkStorage:
+  labFolder: labs/green
+  poolStorageNetworkPath: '\\pool-nas\work\team space\labs\green\yuruna.pool'
+  poolStorageSmbAccount: 'LAB\custom-pool'
+  poolStorageMountPoint: '/mnt/private'
+  stashStorageNetworkPath: '//stash-nas/work/labs/green/yuruna.stash/'
+  stashStorageSmbAccount: 'custom-stash'
+  imagesStorageNetworkPath: '//images-nas/media/yuruna.images'
+  imagesStorageNetworkUser: 'custom-images'
+  imagesStorageLocalPath: '/mnt/private-images'
+  imagesStoragePassword: 'private-password'
+repositories:
+  gitHubToken: 'vault:private-token'
+'@
+        [IO.File]::WriteAllText($config, $saved)
+        foreach ($read in 1..2) {
+            $identity = & $script:SyzygyIdentity $config
+            $identity.imageStorageMode | Should -BeExactly 'nas'
+            $identity.nas.Count | Should -Be 6
+            $identity.nas.poolParentDirectory | Should -BeExactly '//pool-nas/work/team space'
+            $identity.nas.poolAccount | Should -BeExactly 'LAB\custom-pool'
+            $identity.nas.stashParentDirectory | Should -BeExactly '//stash-nas/work'
+            $identity.nas.stashAccount | Should -BeExactly 'custom-stash'
+            $identity.nas.imagesParentDirectory | Should -BeExactly '//images-nas/media'
+            $identity.nas.imagesAccount | Should -BeExactly 'custom-images'
+            ($identity | ConvertTo-Json) | Should -Not -Match 'private|vault:|labs/green'
+        }
+        [IO.File]::ReadAllText($config) | Should -BeExactly $saved
+    }
+
+    It 'omits a <Case> tier without removing the valid NAS settings' -ForEach @(
+        @{ Case = 'credential-bearing UNC'; Path = '//login:password@nas/share/lab/yuruna.pool'; Account = 'user' }
+        @{ Case = 'local path'; Path = '/mnt/share/lab/yuruna.pool'; Account = 'user' }
+        @{ Case = 'different LabFolder'; Path = '//nas/share/other/yuruna.pool'; Account = 'user' }
+        @{ Case = 'traversal'; Path = '//nas/share/../lab/yuruna.pool'; Account = 'user' }
+        @{ Case = 'vault reference'; Path = '//nas/share/lab/yuruna.pool'; Account = 'vault:private' }
+        @{ Case = 'missing account'; Path = '//nas/share/lab/yuruna.pool'; Account = '' }
+    ) {
+        $config = Join-Path $TestDrive 'incomplete.yml'
+        $storage = @{
+            labFolder = 'lab'; poolStorageNetworkPath = $Path; poolStorageSmbAccount = $Account
+            stashStorageNetworkPath = '//nas/work/lab/yuruna.stash'; stashStorageSmbAccount = 'stash-user'
+            imagesStorageNetworkPath = '//nas/media/lab/yuruna.images'; imagesStorageNetworkUser = 'invalid-images'
+        }
+        [IO.File]::WriteAllText($config, (@{ networkStorage = $storage } | ConvertTo-Yaml))
+        $identity = & $script:SyzygyIdentity $config
+        $identity.nas.Count | Should -Be 2
+        $identity.nas.stashParentDirectory | Should -BeExactly '//nas/work'
+        $identity.nas.stashAccount | Should -BeExactly 'stash-user'
+    }
+
+    It 'keeps local SMB paths and accounts out of the NAS summary' {
+        $config = Join-Path $TestDrive 'local.yml'
+        $storage = @{
+            labFolder = 'lab'; labStorageRoot = '/home/private/.yuruna'
+            poolStorageNetworkPath = '//host/yuruna.pool'; poolStorageSmbAccount = 'private-pool'
+            imagesStorageNetworkPath = '//host/yuruna.images'; imagesStorageNetworkUser = 'private-images'
+        }
+        [IO.File]::WriteAllText($config, (@{ networkStorage = $storage } | ConvertTo-Yaml))
+        $identity = & $script:SyzygyIdentity $config
+        $identity.imageStorageMode | Should -BeExactly 'local'
+        $identity.Contains('nas') | Should -BeFalse
+        ($identity | ConvertTo-Json) | Should -Not -Match 'private'
+    }
+}
+
 Describe 'configuration redaction preserves the cached and on-disk secrets' {
+    It 'advertises the image mode and keeps the Syzygy images binding out of the worker view' {
+        $config = Join-Path $script:Work 'images-roundtrip.yml'
+        @'
+networkStorage:
+  imagesStorageNetworkPath: '//nas/media/yuruna.images'
+  imagesStorageNetworkUser: 'private-images'
+  imagesStorageLocalPath: '/mnt/private-images'
+  single-download-limit: 2400
+setting: before
+'@ | Set-Content -LiteralPath $config
+        $reply = & $script:ReadView $config
+        $view = $reply.Body | ConvertFrom-Json -AsHashtable
+        $view.downloadAgentService.imageStorageMode | Should -BeExactly 'nas'
+        $view.networkStorage.Count | Should -Be 0
+        $view.setting = 'edited'
+        $merged = & $script:MergeView $config $view
+        [IO.File]::WriteAllText($config, ($merged | ConvertTo-Yaml))
+        $saved = Read-TestConfig -Path $config -NoCache -ThrowOnError
+        $saved.setting | Should -BeExactly 'edited'
+        $saved.networkStorage.imagesStorageNetworkPath | Should -BeExactly '//nas/media/yuruna.images'
+        $saved.networkStorage.imagesStorageNetworkUser | Should -BeExactly 'private-images'
+        $saved.networkStorage.imagesStorageLocalPath | Should -BeExactly '/mnt/private-images'
+        $saved.networkStorage['single-download-limit'] | Should -Be 2400
+    }
+
     It 'redacts the <Kind> in the response and preserves it on a UI save' -ForEach @(
         @{ Kind = 'literal'; Stored = 'fixture-github-literal' }
         @{ Kind = 'reference'; Stored = 'vault:fixture-github' }
     ) {
         $config = Join-Path $script:Work "roundtrip-$Kind.yml"
-        [IO.File]::WriteAllText($config, "repositories:`n  ghToken: $Stored`nsetting: before`nsecrets:`n  token: fixture-token`n  nested:`n    password: fixture-password`n")
+        [IO.File]::WriteAllText($config, "repositories:`n  gitHubToken: $Stored`nsetting: before`nsecrets:`n  token: fixture-token`n  nested:`n    password: fixture-password`n")
         $cached = Read-TestConfig -Path $config -ThrowOnError
         foreach ($iteration in 1..2) {
             $reply = & $script:ReadView $config
             $view = $reply.Body | ConvertFrom-Json -AsHashtable
-            $view.repositories.Contains('ghToken') | Should -BeFalse
-            $snapshot = Get-YurunaConfigDocument -Id test-config -RepoRoot $script:Work -Path $config
+            $view.repositories.Contains('gitHubToken') | Should -BeFalse
+            $snapshot = Get-YurunaConfigDocument -ID test-config -RepoRoot $script:Work -Path $config
             $reply.ETag | Should -BeExactly ('"' + $snapshot.Revision + '"')
             Assert-Equal 0 $view.secrets.Count 'the response never contains secrets'
             Assert-StringEqual 'fixture-token' $cached.secrets.token 'the shared cache stays intact'
@@ -1216,7 +1338,7 @@ Describe 'configuration redaction preserves the cached and on-disk secrets' {
         [IO.File]::WriteAllText($config, ($merged | ConvertTo-Yaml))
         $saved = Read-TestConfig -Path $config -NoCache -ThrowOnError
         Assert-StringEqual 'edited' $saved.setting
-        Assert-StringEqual $Stored $saved.repositories.ghToken
+        Assert-StringEqual $Stored $saved.repositories.gitHubToken
         Assert-StringEqual 'fixture-token' $saved.secrets.token
         Assert-StringEqual 'fixture-password' $saved.secrets.nested.password
     }
@@ -1228,9 +1350,9 @@ Describe 'configuration redaction preserves the cached and on-disk secrets' {
         $reply = & $script:ReadView $config
         $view = $reply.Body | ConvertFrom-Json -AsHashtable
         $view.repositories.Contains('GH_TOKEN') | Should -BeFalse
-        $view.repositories.ghToken = 'vault:other-entry'
+        $view.repositories.gitHubToken = 'vault:other-entry'
         (& $script:WriteView $config $view).Status | Should -Be 400
-        $view.repositories.Remove('ghToken') | Out-Null
+        $view.repositories.Remove('gitHubToken') | Out-Null
         $view.repositories.GH_TOKEN = 'posted-retired-value'
         $refusal = & $script:WriteView $config $view
         $refusal.Status | Should -Be 400
@@ -1239,8 +1361,8 @@ Describe 'configuration redaction preserves the cached and on-disk secrets' {
         $view.setting = 'updated'
         (& $script:WriteView $config $view $reply.ETag).Status | Should -Be 200
 
-        $saved = Get-YurunaConfigContent -Id test-config -RepoRoot $script:Work -Path $config -NoCache
-        ($saved.repositories.ghToken -ceq $stored) | Should -BeTrue
+        $saved = Get-YurunaConfigContent -ID test-config -RepoRoot $script:Work -Path $config -NoCache
+        ($saved.repositories.gitHubToken -ceq $stored) | Should -BeTrue
         $saved.repositories.Contains('GH_TOKEN') | Should -BeFalse
         $saved.setting | Should -BeExactly 'updated'
     }
@@ -1250,20 +1372,20 @@ Describe 'configuration redaction preserves the cached and on-disk secrets' {
         [IO.File]::WriteAllText($config, "repositories:`n  projectUrl: file:///operator/original`n")
         $reply = & $script:ReadView $config
         $posted = $reply.Body | ConvertFrom-Json -AsHashtable
-        $posted.repositories['ghToken'] = 'vault:bad entry'
+        $posted.repositories['gitHubToken'] = 'vault:bad entry'
         (& $script:WriteView $config $posted).Status | Should -Be 400
-        $posted.repositories['ghToken'] = 'vault:fixture-github'
+        $posted.repositories['gitHubToken'] = 'vault:fixture-github'
         (& $script:WriteView $config $posted $reply.ETag).Status | Should -Be 200
-        $posted.repositories['ghToken'] = 'literal-refused'
+        $posted.repositories['gitHubToken'] = 'literal-refused'
         $refusal = & $script:WriteView $config $posted
         $refusal.Status | Should -Be 400
         $refusal.Reports[0].text | Should -Not -Match 'literal-refused'
-        $posted.repositories['ghToken'] = @{ secret = 'set' }
+        $posted.repositories['gitHubToken'] = @{ secret = 'set' }
         $posted.repositories.projectUrl = 'file:///operator/updated'
         (& $script:WriteView $config $posted $reply.ETag).Status | Should -Be 409
         (& $script:WriteView $config $posted).Status | Should -Be 200
-        $saved = Get-YurunaConfigContent -Id test-config -RepoRoot $script:Work -Path $config -NoCache
-        $saved.repositories.ghToken | Should -BeExactly 'vault:fixture-github'
+        $saved = Get-YurunaConfigContent -ID test-config -RepoRoot $script:Work -Path $config -NoCache
+        $saved.repositories.gitHubToken | Should -BeExactly 'vault:fixture-github'
         $saved.repositories.projectUrl | Should -BeExactly 'file:///operator/updated'
     }
 
@@ -1300,7 +1422,7 @@ Describe 'control configuration writer preserves and validates mirror enrollment
         $script:MirrorDoc.repositories.mirror.mode = 'off'
         $result = & $script:WriteView $script:MirrorConfig $script:MirrorDoc
         $result.Status | Should -Be 200
-        $history = @(Get-YurunaConfigHistory -Id test-config -Path $script:MirrorConfig -RepoRoot $script:Work)
+        $history = @(Get-YurunaConfigHistory -ID test-config -Path $script:MirrorConfig -RepoRoot $script:Work)
         $history.Count | Should -Be 1
         [IO.File]::ReadAllText($history[0].Path) | Should -BeExactly $before
         [IO.File]::Exists("$script:MirrorConfig.backup") | Should -BeFalse
@@ -1318,7 +1440,7 @@ Describe 'control configuration writer preserves and validates mirror enrollment
         $posted = @{repositories=@{projectUrl='file:///operator/project.git'};secrets=@{};setting='edited'}
         $result = & $script:WriteView $config $posted
         $result.Status | Should -Be 200
-        $entries = @(Get-YurunaConfigHistory -Id test-config -Path $config -RepoRoot $script:Work)
+        $entries = @(Get-YurunaConfigHistory -ID test-config -Path $config -RepoRoot $script:Work)
         $entries.Count | Should -Be 1
         [IO.File]::ReadAllText($entries[0].Path) | Should -BeExactly $before
     }
@@ -1336,17 +1458,17 @@ Describe 'control configuration writer preserves and validates mirror enrollment
 Describe 'the control identity cache follows configuration revisions' {
     It 'observes changed vault bytes even when length and modification time stay the same' {
         $repoRoot = Join-Path $TestDrive 'control-revision'
-        $vault = Get-YurunaConfigPath -Id vault -RepoRoot $repoRoot
+        $vault = Get-YurunaConfigPath -ID vault -RepoRoot $repoRoot
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $vault))
         [IO.File]::WriteAllText($vault, "users:`n  fixture:`n    password: first`n")
         $stamp = [IO.File]::GetLastWriteTimeUtc($vault)
         $ast = [Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$null)
-        . ([scriptblock]::Create((Get-YurunaTestFunctionAst -Ast $ast -Name 'Get-ControlIdentityCached').Extent.Text))
+        . ([scriptblock]::Create((Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Get-ControlIdentityCached').Extent.Text))
         function Get-EffectiveUser { return $null }
         function Import-RouteModule { return $true }
         function Get-YurunaControlTag { param($Token) return "tag-$Token" }
         function Get-InternalAuthKeyValue {
-            return (Get-YurunaConfigContent -Id vault -RepoRoot $repoRoot).users.fixture.password
+            return (Get-YurunaConfigContent -ID vault -RepoRoot $repoRoot).users.fixture.password
         }
         try {
             (Get-ControlIdentityCached).Tag | Should -BeExactly 'tag-first'

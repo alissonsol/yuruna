@@ -433,7 +433,7 @@ func TestGoCycleFallsBackToTheLokiTransitionFeed(t *testing.T) {
 	folderB := "log/000123.2026-11-01.11-05-00." + hid + "/"
 	line := func(folder string, started, finished time.Time) string {
 		b, _ := json.Marshal(map[string]string{
-			"hostId": hid, "cycleStartUtc": started.Format(time.RFC3339), "overallStatus": "pass",
+			"hostId": hid, "cycleStartTimeUtc": started.Format(time.RFC3339), "overallStatus": "pass",
 			"startedAt": started.Format(time.RFC3339), "finishedAt": finished.Format(time.RFC3339),
 			"baseUrl": "http://192.0.2.10:8080", "cycleFolderUrl": folder,
 		})

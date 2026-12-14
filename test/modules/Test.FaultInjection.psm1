@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42962532-374f-4dd9-ac02-5dcd939d7a48
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Named fault points a chaos test can fire inside the composed runner.
 .DESCRIPTION
     The runner's recovery mechanisms are unit-tested one at a time with mocks;
-    a fault point lets a test drive the real loop -- resident, cycle process,
+    a fault point lets a test drive the real loop -- resident, cycle worker,
     inner -- through a fault at a known place and assert where it ends up.
 
     A point fires only when BOTH hold: YURUNA_FAULT_POINTS names it, and the
@@ -96,7 +96,7 @@ function Invoke-YurunaFaultPoint {
     }
     switch -CaseSensitive ($action) {
         'exit' { [Environment]::Exit(97) }
-        'kill' { Stop-Process -Id $PID -Force }
+        'kill' { Stop-Process -ID $PID -Force }
         'hang' {
             $seconds = 3600
             if ($env:YURUNA_FAULT_HANG_SECONDS) { $seconds = [int]$env:YURUNA_FAULT_HANG_SECONDS }

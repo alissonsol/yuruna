@@ -9,8 +9,8 @@ sequenceRevision: 3
 description: "Amazon Linux 2023: log in, install the Desktop package group."
 keystrokeMechanism: gui
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   amazon.linux.2023:
     - start.guest.amazon.linux.2023
 variables:
@@ -41,7 +41,7 @@ component:
 # --- REGION: workload
 workload:
   # See https://yuruna.link/42e220c4-0007
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     # Expand the marker only after success; the echoed command must not match it.
     text: 'sudo dnf groupinstall -y "Desktop" && echo DESKTOP_$(printf INSTALL)_DONE || echo DESKTOP_$(printf INSTALL)_FAILED'
     description: "GUI install"
@@ -53,7 +53,7 @@ workload:
     freshMatch: true
     description: "OCR: DESKTOP_INSTALL_DONE"
 
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: 'dnf list installed "*desktop*"'
     description: "Show installed desktop packages"
 

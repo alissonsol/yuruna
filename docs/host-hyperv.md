@@ -1,6 +1,8 @@
 <a id="42dc5bb9-0001"></a>
 
-# Windows Hyper-V host -- troubleshooting
+<a id="windows-hyper-v-host----troubleshooting"></a>
+
+# Windows Hyper-V host troubleshooting
 
 <a id="42dc5bb9-0002"></a>
 
@@ -215,7 +217,7 @@ were observed with Ubuntu 24.04, 26.04 and the ISO's HWE kernel.
 **Retained workaround:** the Ubuntu guests call `Disable-HyperVHeartbeatForLinuxGuest` at VM
 creation, which turns the Heartbeat integration service off on ARM64 and does
 nothing on AMD64. Nothing in the harness depends on that service --
-`Get-VMIp` resolves through KVP and ARP, and only the caching-proxy guest
+`Get-VMIP` resolves through KVP and ARP, and only the caching proxy guest
 reads the heartbeat, as one line of a readiness summary. A Windows guest is
 unaffected either way and keeps it.
 
@@ -277,7 +279,7 @@ limiter leaves the requested count unchanged.
 ### Distinguish external interrupts from hypercalls
 
 Total intercepts alone do not identify their source. The host sampler records
-`Total Intercepts/sec` and `Other Intercepts/sec` for guest virtual processors,
+`Total Intercepts/sec` and `Other Intercepts/sec` for guest vCPUs,
 plus `External Interrupts/sec` and `Hypercalls/sec` when the installed
 performance provider exposes them. Save these readings with the guest console
 and disk-latency readings. A VMBus stack or udev timeout alone does not identify
@@ -311,9 +313,9 @@ with the cooked value, so inspect those fields before averaging utilization.
 ### Budgeting a step on this host
 
 Two ceilings bound a step and they are not interchangeable. A sequence step's
-own `timeoutSeconds` fails that step and names it. `testCycle.stepTimeoutSeconds`
-is the outer watchdog: `runner.stepHeartbeat` is touched at the top of every
-step, and the outer runner kills the whole inner process when one step's
+own `timeoutSeconds` fails that step and names it. `cycle.stepTimeoutSeconds`
+is the step watchdog: `runner.stepHeartbeat` is touched at the top of every
+step, and the outer runner kills the whole inner runner when one step's
 heartbeat goes older than that. **Keep every step budget below the watchdog**,
 or a slow step costs an unattributed runner kill instead of a precise failure.
 
@@ -330,7 +332,7 @@ with `--no-install-recommends`:
 
 Host contention moves this by nearly 2x. A full clean run of the whole chain
 measured this step at 2828 s and passed, so the step is budgeted at 3000 s and
-`testCycle.stepTimeoutSeconds` ships at 3600 s to stay above it. The earlier
+`cycle.stepTimeoutSeconds` ships at 3600 s to stay above it. The earlier
 2700 s default would have killed that successful run a hundred seconds short
 of the end -- as a watchdog kill of the whole inner runner, which names
 nothing, rather than a failure naming the step.
@@ -363,11 +365,11 @@ reaches the host at least once a minute.
 the remediation names the wedged kernel instead of a package mirror. A wait
 that ended on either rule, or on the `livelocked` verdict, files the step as
 `guest_kernel_stalled` instead of `wait_timeout`. Unless
-`testCycle.stopOnFailure` is set or another failure of the cycle already
+`cycle.stopOnFailure` is set or another failure of the cycle already
 stands, the runner then removes the guest and builds it again once in the same
 cycle, and a cycle whose rebuilt guest passes is a pass. When the rebuilt guest
 fails with the class too, and
-`testCycle.autoRemediation.enabled` is on, the runner retries the cycle
+`cycle.automaticRepair.enabled` is on, the runner retries the cycle
 unattended on a runner-minute budget of its own (`RetryMinutesPerDay`, 180 in
 24 hours), so a host whose guests keep wedging does not spend the budget of
 real step timeouts, and once that budget is spent the usual failure pause runs
@@ -590,7 +592,7 @@ makes the next screenshot capture content; unplugging it makes captures go
 black again.
 
 **Cause:** Hyper-V's synthetic GPU on Windows hands the guest framebuffer
-to the host's Desktop Window Manager (DWM) for rendering. DWM is gated on
+to the host's DWM for rendering. DWM is gated on
 the host having an active display surface -- with no monitor detected DWM
 enters a low-power state and **stops painting the synthetic GPU's
 framebuffer**. Both code paths
@@ -667,7 +669,7 @@ down):
 
 1. **HDMI dummy plug** (~$5-10). Plugs into a physical port; Windows
    treats it as a real display and DWM keeps rendering. Survives
-   reboots, no driver install. Good for dedicated test machines.
+   reboots, no driver install. Good for dedicated test hosts.
 2. **Virtual display driver** -- the software equivalent of the dummy
    plug, installed by hand.
 3. **Keep an RDP session connected to the host** -- `mstsc` from any
@@ -881,13 +883,13 @@ Windows hosts publish `http://<host>:9182/metrics` with the collectors `cpu`,
 the `virtual_network_adapter` and `virtual_switch` Hyper-V sub-collectors
 publish `windows_net_*`, `windows_hyperv_virtual_network_adapter_*` and
 `windows_hyperv_virtual_switch_*`, which the proxy's Prometheus keeps: they
-are the only series in which a host uplink or virtual switch fault leaves a
+are the only series in which a host uplink or vSwitch fault leaves a
 trace, so a guest that blames the caching proxy can be checked against what
 its own adapter and switch were doing at that minute. The commit pair is
 `windows_memory_commit_limit` and `windows_memory_committed_bytes`. Installation
 and convergence request these collectors without making an unavailable exporter
 a cycle failure. The service is automatic and its TCP 9182 firewall rule is
-scoped to `vmStart.cachingProxyIp`, or `LocalSubnet` when no scrape address is
+scoped to `vmStart.cachingProxyIPAddress`, or `LocalSubnet` when no scrape address is
 configured. Convergence preserves unrelated service arguments and restores the
 prior command line if the changed service fails its readiness probe.
 
@@ -935,7 +937,7 @@ interrupts, memory intercept messages, and nested page faults. A processor
 trapping millions of times a second then names what it is trapping on.
 
 The inner runner reads the same recording to judge whether a guest is
-livelocked: every virtual processor of the VM at least 80% busy, with the
+livelocked: every vCPU of the VM at least 80% busy, with the
 hypervisor holding at least 88% of that time, in an unbroken run of samples.
 Healthy guests on the ARM64 lab host hold that shape for at most about half a
 minute, including a vCPU parked in a spin wait while its sibling works.
@@ -986,7 +988,7 @@ most four recordings retained. A supervisor ends collection after 45 seconds
 without a new record, or three sampling intervals when that is longer. Failed
 probes do not block guest execution. Failure diagnostics, explicit diagnostics,
 and cycle completion copy the bounded ring into the cycle's evidence before
-archiving; a killed inner process leaves the original runtime ring intact.
+archiving; a killed inner runner leaves the original runtime ring intact.
 
 Set `YURUNA_HOST_SAMPLING_DISABLED=1` to opt out, or
 `YURUNA_HOST_SAMPLE_INTERVAL_SECONDS` to choose 5 through 300 seconds. Compare a
@@ -1031,7 +1033,9 @@ The monitoring filter and its live-update command are documented in
 
 <a id="42dc5bb9-0011"></a>
 
-## A Hyper-V virtual switch that looks fine but is not bridging
+<a id="a-hyper-v-virtual-switch-that-looks-fine-but-is-not-bridging"></a>
+
+## A Hyper-V vSwitch that looks fine but is not bridging
 
 A Hyper-V vSwitch object outlives its uplink binding across a host reboot,
 so the switch still being defined is no evidence that it bridges anything.
@@ -1056,6 +1060,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

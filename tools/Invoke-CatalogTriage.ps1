@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4284df2f-52a5-4145-9114-1e901d60121e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -455,7 +455,7 @@ function Get-ScannedContextTag {
 }
 
 # --- REGION: Candidate extraction
-function Get-CandidateId {
+function Get-CandidateID {
     <#
     .SYNOPSIS
         The stable identity of one distinct literal inside one domain.
@@ -689,7 +689,7 @@ function Get-MessageKey {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$DomainName, [Parameter(Mandatory)][string]$Text)
-    return (Get-CatalogDomainName -DomainName $DomainName) + '.m' + (Get-CandidateId -DomainName $DomainName -Text $Text).Substring(0, 10)
+    return (Get-CatalogDomainName -DomainName $DomainName) + '.m' + (Get-CandidateID -DomainName $DomainName -Text $Text).Substring(0, 10)
 }
 
 # --- REGION: Start
@@ -759,7 +759,7 @@ foreach ($definition in $wanted) {
     }
     foreach ($text in @(Get-OrdinalOrder -Value @($scan.candidates.Keys))) {
         $entry = $scan.candidates[$text]
-        $id = Get-CandidateId -DomainName $name -Text $text
+        $id = Get-CandidateID -DomainName $name -Text $text
         $row.candidates++
 
         $disposition = ''

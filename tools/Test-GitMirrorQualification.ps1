@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420b7b98-2589-4376-880f-0fbafee4bca6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Validate native mirror evidence against independently measured release inputs.

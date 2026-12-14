@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42551ffa-1dbb-4832-a894-196282de212c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -131,12 +131,8 @@ function Get-YurunaRootOwnedRepoFile {
         wasting space, and an in-place overwrite of a root-owned file fails for
         the operator no matter how writable its directory is.
 
-        Both directories an unprivileged run writes into are scanned, because a
-        clean report for one of them is not a clean report for the machine:
-        test/status carries the json + yml a cycle rewrites every pass, and
-        install/ carries the answer file a guided run saves on its way out. A
-        scan narrower than what the run writes hands back an all-clear that the
-        very next permission error contradicts.
+        Scan cycle state, installer outputs, and checkout-local KVM artifacts.
+        Local SMB directories have separate service owners and permissions.
 
         One record per directory, so each carries the chown that clears it.
     .OUTPUTS
@@ -151,7 +147,7 @@ function Get-YurunaRootOwnedRepoFile {
     if (-not $find) { return $records.ToArray() }
     $user = Get-RootArtifactCurrentUser
 
-    foreach ($relative in @('test/status', 'install')) {
+    foreach ($relative in @('test/status', 'install', 'host-data/image', 'host-data/vms')) {
         $dir = Join-Path $RepoRoot $relative
         if (-not (Test-Path -LiteralPath $dir)) { continue }
         $r = Invoke-RootArtifactProcess -FilePath $find -ArgumentList @($dir, '-uid', '0')
@@ -216,7 +212,7 @@ function Get-YurunaRootOwnedListener {
 function Get-YurunaRootHomeArtifact {
     <#
     .SYNOPSIS
-        A record for root's own yuruna tree (base images + VM bundles), or $null.
+        Records for runtime directories created in root's home.
     .DESCRIPTION
         ADVISORY, not blocking. Nothing later fails because this exists -- the
         operator's own tree is used instead. It is reported because it is
@@ -230,39 +226,43 @@ function Get-YurunaRootHomeArtifact {
         defeat the check.
     #>
     [CmdletBinding()]
-    [OutputType([pscustomobject])]
+    [OutputType([pscustomobject[]])]
     param()
 
     $rootHome = Get-YurunaRootHomePath
-    if (-not $rootHome) { return $null }
-    $target = "$rootHome/yuruna"
+    if (-not $rootHome) { return }
+    $stateRoot = Join-Path $rootHome '.yuruna'
+    if ([IO.DirectoryInfo]::new($stateRoot).LinkTarget) { return }
+    $sudo = (Get-Command -CommandType Application -Name 'sudo' -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     # See https://yuruna.link/4213a0b3-00de
-    if (Test-Path -LiteralPath $target -ErrorAction SilentlyContinue) {
-        return New-RootArtifactRecord -Kind 'root-home' -Blocking $false `
+    if ($sudo -and -not (Test-Path -LiteralPath $stateRoot -PathType Container -ErrorAction SilentlyContinue)) {
+        $probe = Invoke-RootArtifactProcess -FilePath $sudo -ArgumentList @('-n', 'test', '-L', $stateRoot)
+        if (-not (Test-RootArtifactSudoAnswered -ExitCode $probe.ExitCode -StdErr $probe.StdErr)) {
+            return New-RootArtifactRecord -Kind 'root-home' -Blocking $false `
+                -Summary (Format-YurunaOperatorMessage -Key 'runner.operator_ec3512ec6f251482' -Arguments @{ target = "$stateRoot" }) `
+                -Detail @((Format-YurunaOperatorMessage -Key 'runner.operator_151603089ca04636'),
+                          (Format-YurunaOperatorMessage -Key 'runner.operator_02e17ac26c29d2cb')) `
+                -Remedy @("sudo ls -ld '$stateRoot'") `
+                -Items @()
+        }
+        if ($probe.ExitCode -ne 1) { return }
+    }
+    # The parent can also hold credentials and recovery state. A repair may
+    # remove only the runtime directories reported here.
+    foreach ($leaf in 'image', 'guest.nosync', 'portmap', 'netconsole') {
+        $target = Join-Path $stateRoot $leaf
+        if (-not (Test-Path -LiteralPath $target -PathType Container -ErrorAction SilentlyContinue)) {
+            if (-not $sudo) { continue }
+            $result = Invoke-RootArtifactProcess -FilePath $sudo -ArgumentList @('-n', 'test', '-d', $target)
+            if ($result.ExitCode -ne 0) { continue }
+        }
+        New-RootArtifactRecord -Kind 'root-home' -Blocking $false `
             -Summary (Format-YurunaOperatorMessage -Key 'runner.operator_ffcbfaedf4c6f6c3' -Arguments @{ target = "$target" }) `
             -Detail @((Format-YurunaOperatorMessage -Key 'runner.operator_b972004ea843b4d2'),
                       (Format-YurunaOperatorMessage -Key 'runner.operator_13eefd852d733d69')) `
             -Remedy @("sudo du -sh '$target'", "sudo rm -rf '$target'") `
             -Items @($target)
     }
-    $sudo = (Get-Command -CommandType Application -Name 'sudo' -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-    if (-not $sudo) { return $null }
-    $r = Invoke-RootArtifactProcess -FilePath $sudo -ArgumentList @('-n', 'test', '-d', $target)
-    if (-not (Test-RootArtifactSudoAnswered -ExitCode $r.ExitCode -StdErr $r.StdErr)) {
-        return New-RootArtifactRecord -Kind 'root-home' -Blocking $false `
-            -Summary (Format-YurunaOperatorMessage -Key 'runner.operator_ec3512ec6f251482' -Arguments @{ target = "$target" }) `
-            -Detail @((Format-YurunaOperatorMessage -Key 'runner.operator_151603089ca04636'),
-                      (Format-YurunaOperatorMessage -Key 'runner.operator_02e17ac26c29d2cb')) `
-            -Remedy @("sudo test -d '$target' && sudo du -sh '$target'") `
-            -Items @()
-    }
-    if ($r.ExitCode -ne 0) { return $null }
-    return New-RootArtifactRecord -Kind 'root-home' -Blocking $false `
-        -Summary (Format-YurunaOperatorMessage -Key 'runner.operator_ffcbfaedf4c6f6c3' -Arguments @{ target = "$target" }) `
-        -Detail @((Format-YurunaOperatorMessage -Key 'runner.operator_b972004ea843b4d2'),
-                  (Format-YurunaOperatorMessage -Key 'runner.operator_13eefd852d733d69')) `
-        -Remedy @("sudo du -sh '$target'", "sudo rm -rf '$target'") `
-        -Items @($target)
 }
 
 function Select-RootArtifactMountLine {
@@ -370,7 +370,7 @@ function Get-YurunaRootArtifact {
         Repository root, for the ownership scan of the directories a run writes.
     .PARAMETER Port
         Service ports to check for a foreign listener. Callers pass the CONFIGURED
-        hostService/configService ports so a checkout on a non-default port is
+        hostService/configurationService ports so a checkout on a non-default port is
         not checked against the wrong one.
     .OUTPUTS
         pscustomobject[] with Kind, Blocking, Summary, Detail, Remedy, Items.

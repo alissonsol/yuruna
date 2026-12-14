@@ -1,6 +1,8 @@
-# Pool admin
+<a id="pool-admin"></a>
 
-The whole pool-admin CLI -- everything that reads or writes a lab's pool
+# Pool administrator
+
+The pool administration CLI -- everything that reads or writes a lab's pool
 configuration store -- plus the sample configuration files under [`examples/`](examples/).
 
 | Script | Purpose |
@@ -18,18 +20,20 @@ configuration store -- plus the sample configuration files under [`examples/`](e
 | `Test-PoolConfiguration.ps1` | schema-validate `pools.yml` (+ `guests.compatibility.yml`) and enforce the one-pool-per-host invariant |
 | `Update-PoolConfigurationSchema.ps1` | migrate the configuration store to `pools.yml` schemaVersion 4 once; a re-run changes nothing |
 | `Convert-ToPoolWorker.ps1` | turn a standalone machine into a worker of an existing lab |
-| `Sync-PoolDashboardOnProxy.ps1` | push the canonical dashboard assets to the lab's caching-proxy-service |
-| `Sync-PoolHostMetricsOnProxy.ps1` | push host metrics configuration to the lab's caching-proxy-service |
+| `Sync-PoolDashboardOnProxy.ps1` | push the canonical dashboard assets to the lab's caching proxy |
+| `Sync-PoolHostMetricsOnProxy.ps1` | push host metrics configuration to the lab's caching proxy |
 
 ```
 pwsh test/pool/Test-PoolConfiguration.ps1
-pwsh test/pool/Set-PoolConfiguredState.ps1 -PoolId lab -State paused -ConfigurationGitUrl <writable-url>
+pwsh test/pool/Set-PoolConfiguredState.ps1 -PoolID lab -State paused -ConfigurationGitUrl <writable-url>
 ```
 
 Full command table, parameters and workflow:
-[Pool admin](../../docs/pool-admin.md).
+[Pool administration guide](../../docs/pool-admin.md).
 
-## The pool-control-service daemon shells out to these
+<a id="the-pool-control-service-daemon-shells-out-to-these"></a>
+
+## The pool control service shells out to these
 
 `test/extension/pool-control-service/` drives this CLI rather than
 reimplementing git + YAML + schema validation in Go. It carries each script
@@ -42,7 +46,7 @@ check that catches Go/PowerShell parameter drift, and a wrong path there
 makes that check *skip* rather than fail.
 
 The daemon is `go build`-ed inside its guest at VM bring-up, so a running
-pool-control-service VM keeps the paths it was built with until rebuilt.
+pool control VM keeps the paths it was built with until rebuilt.
 
 ## Cross-folder callers
 
@@ -64,6 +68,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

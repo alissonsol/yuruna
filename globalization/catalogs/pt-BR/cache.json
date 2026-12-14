@@ -12,13 +12,14 @@
       "message": "tamanho da 'cache' (KB)"
     },
     "cache.caching_proxy_service": {
-      "sourceHash": "b37bd6493292c2814dbe6f13a2b751449df074e2a641ea6caa44b4415b82c679",
-      "message": "Serviço de 'proxy' de cache"
+      "sourceHash": "75d1536d4beaca6785c036028138811e8d7de3ab42b069b8550b7f8b2719da59",
+      "message": "Proxy de cache",
+      "origin": "machine"
     },
     "cache.caching_proxy_service_value1": {
-      "sourceHash": "153e6241dc3124dbcbd3e9aac655d8e0adaa29d510456c4b898da713d11d20d7",
+      "sourceHash": "3f7a170905f49d90700bc8f6b5963f3e4a76e3a117dc8b9d8531567ad925fe30",
       "origin": "machine",
-      "message": "Serviço de 'proxy' de cache - {value1}"
+      "message": "Proxy de cache - {value1}"
     },
     "cache.caching_proxy_statistics": {
       "sourceHash": "1435e4057b263a92352a76a9685c9bf20e343b40317e8bd5042eff0ce2b1629b",
@@ -42,11 +43,13 @@
     },
     "cache.download_agent_control": {
       "sourceHash": "4e6e6076d152dd7e10fc057fa4c86c1b72a1ac3deb2a7d04a0ecbf8f7d583524",
-      "message": "Transferir o controlo do agente"
+      "message": "Controle do agente de download",
+      "origin": "machine"
     },
     "cache.download_agent_service": {
-      "sourceHash": "bee3e83ef03264fb9937978c6eeea5494dbc4ea65508fe0fbe3073761a369abb",
-      "message": "Serviço para baixar agentes"
+      "sourceHash": "33e2e9c7f2a5902499ce036e3cf2d3adffd613ce81d18f7f6ed548762f482558",
+      "message": "Agente de download",
+      "origin": "machine"
     },
     "cache.error": {
       "sourceHash": "0f9fa3d979bcac8a48800a8bc4ce6aed55665485b89d4ee03857ef52e86ec697",
@@ -58,7 +61,48 @@
     },
     "cache.extension_hosts": {
       "sourceHash": "caf4840f6364115444e9847418fea5d0f171c153c84b58326cca775c56a03411",
-      "message": "Máquinas de extensão"
+      "message": "Hospedeiros de extensão",
+      "origin": "machine"
+    },
+    "cache.storage": {
+      "sourceHash": "d6ae39132db460c8c400cdb801bbc6c0adf63abd9c44e56c440cb1377a23f090",
+      "origin": "machine",
+      "message": "Armazenamento"
+    },
+    "cache.pool_parent_directory": {
+      "sourceHash": "d73f4329a5a8b71aa894adf5a15a2a81e8dcc0def5df7aeea4f36295385dd0ac",
+      "origin": "machine",
+      "message": "Diretório pai do grupo no NAS:"
+    },
+    "cache.pool_account": {
+      "sourceHash": "224dfc39da7087fc0f6b59f252e68f4a2ead1e6dfe27194c34c5e81a99d5fd97",
+      "origin": "machine",
+      "message": "Conta do grupo no NAS:"
+    },
+    "cache.stash_parent_directory": {
+      "sourceHash": "49effc1ea5941d277ac38d202b1dc6a11167f583fdfa36398174b74f17c5f3c3",
+      "origin": "machine",
+      "message": "Diretório pai do stash no NAS:"
+    },
+    "cache.stash_account": {
+      "sourceHash": "0a27538db97fba5e68f7595db311609dee1ef8f32098d3a07c7ba47579783e96",
+      "origin": "machine",
+      "message": "Conta do stash no NAS:"
+    },
+    "cache.images_parent_directory": {
+      "sourceHash": "17348671612d05d1bc902aa533c9b5075b041c4f511fcd439d0833cb287cffe7",
+      "origin": "machine",
+      "message": "Diretório pai das imagens no NAS:"
+    },
+    "cache.images_account": {
+      "sourceHash": "5ff5ca3a523ab1f769d5e0ee2567d9dfb63a46cffc5251d960bd2662aee3f487",
+      "origin": "machine",
+      "message": "Conta das imagens no NAS:"
+    },
+    "cache.storage_unavailable": {
+      "sourceHash": "b24a0f1c676abbf83a9abb04644c847bdde2d905cd2547085726b4c1b3ebcc17",
+      "origin": "machine",
+      "message": "Indisponível"
     },
     "cache.file_descriptors": {
       "sourceHash": "9b21968160987da52ea2e17af20e769f8b48cacac0f1c57c2d97c814b61c49ae",
@@ -74,11 +118,13 @@
     },
     "cache.hosts_and_test_execution_progress": {
       "sourceHash": "cbba7a07b727f9226f11b5e0757eb5f97640cacce91ef6ce5c3c63762162792d",
-      "message": "Hosts e progresso na execução de testes"
+      "message": "Hospedeiros e progresso na execução dos testes",
+      "origin": "machine"
     },
     "cache.landing_caching_proxy_service": {
-      "sourceHash": "07c66844c2b0129107595341ad329b5d5baec164c51a57001c60cf65dbcf8803",
-      "message": "Serviço de cache-proxy"
+      "sourceHash": "7f4e7fd1c29a054563f1eaaabe6720044e56d5f91387eaef2bbd4c00e36d3e46",
+      "message": "Proxy de cache",
+      "origin": "machine"
     },
     "cache.landing_unavailable": {
       "sourceHash": "dc89b88a520bff37fdea01c1e8ae0d54b80a7de8078dc4954bf0b98629b3f382",
@@ -97,8 +143,9 @@
       "message": "Esta 'cache' está no modo não-upstream. O objeto abaixo não é armazenado localmente, e esta 'cache' não irá obtê-lo."
     },
     "cache.no_upstream_instruction": {
-      "sourceHash": "4ac9aa7faa848f3f16410382e57f5d0f41bf3cf56d92468cf5c8dd126a895ab3",
-      "message": "Para deixá-lo passar, execute {command} na VM caching-proxy, execute novamente a busca e ligue de novo."
+      "sourceHash": "9a1eed0a3210dcb694c9744bfbbd5f9f53687fb1bcc101bfa5098af63885e074",
+      "message": "Para deixá-lo passar, execute {command} na VM caching-proxy, execute novamente a busca e ligue de novo.",
+      "origin": "machine"
     },
     "cache.not_ok": {
       "sourceHash": "0c660c0067d64004ac223036112100ba599a90ca1d8399047c34232c2f98fe41",
@@ -129,8 +176,9 @@
       "message": "Pausar a atualização automática"
     },
     "cache.pool_control_service": {
-      "sourceHash": "3c818967c36187e2501a872dba0a1c5adabd02adae592f961e148e5dac00223e",
-      "message": "Serviço de controlo de grupos"
+      "sourceHash": "9d6558a75eba86d486343477eab37f1a27b2dd118a72a6ba366012336b3c2b9b",
+      "message": "Serviço de controle do grupo",
+      "origin": "machine"
     },
     "cache.prewarm_held": {
       "sourceHash": "2395023ad7ef2e692bb4a917b3f69f4bb4c2778b0c76a550452985dc417f173b",
@@ -177,8 +225,9 @@
       "message": "nenhum URL de registro configurado"
     },
     "cache.remote_mode_the_switches_are_readable_here_but_can_only_be_applie": {
-      "sourceHash": "9d3b62005aa4f619785309273d89855bf06afb40ad503ad18595afd4ce30abee",
-      "message": "Modo remoto: os interruptores são legíveis aqui, mas só podem ser aplicados pelo servidor na própria VM proxy."
+      "sourceHash": "4850132d25e795cd3f0b3dd388490f5c90f2a836e19d7e0e9cde421fcd4d21de",
+      "message": "Modo remoto: os interruptores são legíveis aqui, mas só podem ser aplicados pelo servidor na própria VM proxy.",
+      "origin": "machine"
     },
     "cache.repositories": {
       "sourceHash": "ec3030a0e6a0d105caa6872c715bbca9209541e25c1055eb26f1ac363d63ef96",
@@ -198,7 +247,8 @@
     },
     "cache.stash_service": {
       "sourceHash": "544e6b8fd4d65e0ef0601a616e3c8194322d68d3bf582e553972a53e52579eb4",
-      "message": "Serviço Stash"
+      "message": "Serviço de stash",
+      "origin": "machine"
     },
     "cache.statistics_summary": {
       "sourceHash": "15681bd9449c9f97942f4919408b5047ceefe3bf571db6bdc83c97bece15f321",
@@ -229,12 +279,14 @@
       "message": "sim"
     },
     "cache.yuruna_caching_proxy_service": {
-      "sourceHash": "884a2ec4e8691221a8874fcac851cef9550f7a9ab41be1e3c86915c5278012f3",
-      "message": "Serviço Yuruna caching-proxy"
+      "sourceHash": "aded8810cbd14e2ec5214210746e79943c4d54351e75c41027c3ce2afb04115a",
+      "message": "Painel do proxy de cache",
+      "origin": "machine"
     },
     "cache.yuruna_hosts": {
-      "sourceHash": "414963b4b2f3094343b2ca37b2eee00b65bb0b4528b16d693fcbdf864920303b",
-      "message": "Servidores Yuruna"
+      "sourceHash": "6fbcdc494a6192221f155a7c6c9f608064680bc0da1c6f5fe2160086f3c20b68",
+      "message": "Painel de hospedeiros do Yuruna",
+      "origin": "machine"
     },
     "cache.zot_official_grafana_id_20501": {
       "sourceHash": "bf56ee20570c949095ac4b46ea8012b0270f34ff86cdcc6907b14580d7713baf",

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e8a9c1-7b3d-4f5a-8e12-9c4b0d6a3e71
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna lab syzygy service vm
+.TAGS yuruna lab Syzygy service VM
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -54,7 +54,7 @@ if (-not (Assert-Elevation -HostType (Get-HostType))) { exit 1 }
 # --- REGION: Take the start's authorization before the wait
 # Resolve authorization and settings before the operator leaves the console.
 # sudo comes first because the settings review can mount a temporary NAS share.
-if (-not (Initialize-SudoCache -Reasons @('mount lab storage and start the Syzygy service VMs once the repository changes'))) {
+if (-not (Initialize-SudoCache -ShowWhenAuthorized -Reasons @('mount lab storage and start the Syzygy service VMs once the repository changes'))) {
     Write-Error 'sudo authorization was not granted, so the service VMs could not be started unattended. Nothing was changed.'
     exit 1
 }
@@ -119,7 +119,7 @@ Write-Host 'Running Start-Syzygy.ps1' -ForegroundColor Cyan
 $savedNonInteractive = $env:YURUNA_NONINTERACTIVE
 try {
     $env:YURUNA_NONINTERACTIVE = '1'
-    & (Get-Process -Id $PID).Path -NoProfile -File (Join-Path $PSScriptRoot 'Start-Syzygy.ps1')
+    & (Get-Process -ID $PID).Path -NoProfile -File (Join-Path $PSScriptRoot 'Start-Syzygy.ps1')
     $startExitCode = $LASTEXITCODE
 } finally {
     if ($null -eq $savedNonInteractive) { Remove-Item -LiteralPath Env:YURUNA_NONINTERACTIVE -ErrorAction SilentlyContinue } else { $env:YURUNA_NONINTERACTIVE = $savedNonInteractive }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4230f2fc-1a17-4a20-b766-368eff24c01c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@ $script:guestPaths = @(
 
 # The body of one write_files entry. The seed writes each as "  - path: <p>",
 # then "    content: |", then the body indented six spaces; the body ends at
-# the first non-empty line indented less.
+# the first nonempty line indented less.
 function Get-SeedFileBody {
     param([Parameter(Mandatory)][string]$Path)
     $lines = $script:seedLines
@@ -344,7 +344,7 @@ Describe 'The registry can store the Docker manifests the lab pulls' {
     }
 }
 
-Describe 'A warm run holds the platforms guests run, not only the index' -Skip:(-not $script:CanRunJq) {
+Describe 'A warm run holds the platforms guests run, not only the index' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunJq) {
     It 'asks for the tag, then for each guest platform child by digest, with ns=' {
         $run = Invoke-WarmOne
         $asked = @($run.CurlLog -split "`n" | Where-Object { $_ })
@@ -378,7 +378,7 @@ Describe 'A warm run holds the platforms guests run, not only the index' -Skip:(
     }
 }
 
-Describe 'The health page reports a refusal as a refusal' -Skip:(-not $script:CanRunBash) {
+Describe 'The health page reports a refusal as a refusal' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
     It 'names an error status as a refusal rather than a missed deadline' {
         $run = Invoke-Exporter -ManifestCode '503' -ManifestSeconds '0.150'
         $run.ExitCode | Should -Be 0
@@ -414,7 +414,7 @@ Describe 'The health page reports a refusal as a refusal' -Skip:(-not $script:Ca
     }
 }
 
-Describe 'The cache publishes its refusals for the diagnostic to read' -Skip:(-not $script:CanRunBash) {
+Describe 'The cache publishes its refusals for the diagnostic to read' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
     It 'publishes one series per set and status' {
         $rows = @("workload`tmirror.gcr.io/library/registry:2`t405`t0.100`tfailed") +
             @($script:k8sRefs | ForEach-Object { "k8s`tregistry.k8s.io/$_`t503`t0.100`tfailed" }) + $script:cniRows
@@ -444,7 +444,7 @@ Describe 'The cache publishes its refusals for the diagnostic to read' -Skip:(-n
     }
 }
 
-Describe 'A guest warms its own platform, not only the index' -Skip:(-not ($script:CanRunBash -and $null -ne (Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue))) {
+Describe 'A guest warms its own platform, not only the index' -Tag 'Host:linux,macos' -Skip:(-not ($script:CanRunBash -and $null -ne (Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue))) {
     It 'asks for its platform child after each tag, by digest and with ns=' {
         foreach ($path in $script:guestPaths) {
             $run = Invoke-GuestPlatformWarm -Path $path -Arch 'arm64'
@@ -474,7 +474,7 @@ Describe 'A guest warms its own platform, not only the index' -Skip:(-not ($scri
     }
 }
 
-Describe 'A guest reports a refused control plane as refused' -Skip:(-not $script:CanRunBash) {
+Describe 'A guest reports a refused control plane as refused' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
     It 'names the refusal and promises no warm re-run' {
         foreach ($path in $script:guestPaths) {
             $run = Invoke-GuestWarmPass -Path $path -Code '503' -CurlExit '0'
@@ -521,7 +521,7 @@ Describe 'A guest reports a refused control plane as refused' -Skip:(-not $scrip
     }
 }
 
-Describe 'The cache publishes its zot sync self-test' -Skip:(-not $script:CanRunBash) {
+Describe 'The cache publishes its zot sync self-test' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
     It 'puts the verdict right under liveness on the health page, and its series in zot-meta' {
         $prom = "# HELP yuruna_zot_selftest_available x`nyuruna_zot_selftest_available 1`nyuruna_zot_selftest_ok 0`n" +
             "yuruna_zot_selftest_probe_failed{image=`"registry.k8s.io/pause:3.10.2`",stage=`"tag`",status=`"503`",outcome=`"rejected`",compat=`"docker2s2`"} 1`n"
@@ -559,7 +559,7 @@ Describe 'The sync self-test names an incompatible zot release and how to fix it
     }
 }
 
-Describe 'The diagnostic names an incompatible zot release, and the fixes, in its problems summary' -Skip:(-not $script:CanRunBash) {
+Describe 'The diagnostic names an incompatible zot release, and the fixes, in its problems summary' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
     It 'reads the verdict the exporter passes on, and names the release, the image and the mode zot asks for' {
         $run = Invoke-Exporter -ManifestCode '200' -ManifestSeconds '0.050' -SelfTest @{ Prom = $script:selfTestProm.incompatible; Text = '' }
         $found = Get-DiagnosticZotProblem -MetricText $run.Meta

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423c6a1c-f359-436b-9533-31e9a82bfb68
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,12 +33,13 @@
                        PSScriptInfo block.
       guid             The file's GUID is well formed, starts with 42, and no
                        other tracked file declares it. PowerShell keeps it as
-                       .GUID in the PSScriptInfo block. Any other file carries
+                       the `.GUID` entry in the PSScriptInfo block. Any other
+                       file carries
                        a "GUID: 42..." line in its comment syntax directly
                        below the copyright line (blank lines and bare comment
                        markers between them do not count), except that a
                        sequence YAML is named by its top-level sequenceGuid
-                       alone. A guest sequence (a top-level resource: or
+                       alone. A guest sequence (a top-level guestPrerequisites: or
                        keystrokeMechanism: key) must use sequenceGuid; an
                        orchestration or host-action sequence, whose schema
                        has no sequenceGuid, takes the GUID line. A generated
@@ -465,7 +466,7 @@ function Get-GuidProblem {
         # GUID line has no identity there; the value moves, not the line.
         if ($Fact.LineGuid) {
             return @(ConvertTo-Problem -Rule 'guid' -Final `
-                    -Message 'is a guest sequence (a top-level resource: or keystrokeMechanism: key), which is named by a top-level sequenceGuid, not a GUID line' `
+                    -Message 'is a guest sequence (a top-level guestPrerequisites: or keystrokeMechanism: key), which is named by a top-level sequenceGuid, not a GUID line' `
                     -Fix @('Replace the GUID line with this top-level key, keeping its value:', "sequenceGuid: $($Fact.LineGuid)"))
         }
         return @(ConvertTo-Problem -Rule 'guid' -Message 'is a guest sequence with no top-level sequenceGuid' `

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42af9da1-899e-4918-9353-3045a08accdf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,7 +46,7 @@ BeforeAll {
     function Get-DiagnosticHelperDefinition {
         param([string[]]$Name)
         foreach ($helper in $Name) {
-            $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -Name $helper
+            $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -FunctionName $helper
             if (-not $definition) { throw "Get-SystemDiagnostic.ps1 no longer defines $helper." }
             [scriptblock]::Create($definition.Extent.Text)
         }
@@ -199,24 +199,24 @@ Describe 'Linux crash evidence helpers' {
             foreach ($helper in Get-DiagnosticHelperDefinition -Name 'Write-LinuxJournalAccess') { . $helper }
             # Stands in for id; a test sets the group database's answer.
             function id {
-                $script:IdCalls.Add(@($args))
-                return $script:IdAnswer
+                $script:IDCalls.Add(@($args))
+                return $script:IDAnswer
             }
         }
         BeforeEach {
-            $script:IdCalls = [System.Collections.Generic.List[object]]::new()
-            $script:IdAnswer = 'runner'
+            $script:IDCalls = [System.Collections.Generic.List[object]]::new()
+            $script:IDAnswer = 'runner'
         }
 
         It 'says so when journalctl --system answers' {
             $script:ProbeAnswer['journalctl'] = @{ Exit = 0; Lines = @('Nov 02 08:00:01 host systemd[1]: Started fixture.service.') }
             @(Write-LinuxJournalAccess -UserName 'runner') | Should -Be @('MSG|automation.system_diagnostic_journal_readable')
-            $script:IdCalls.Count | Should -Be 0
+            $script:IDCalls.Count | Should -Be 0
         }
 
         It 'names the account, journalctl''s reason and the fix when it does not' {
             $script:ProbeAnswer['journalctl'] = @{ Exit = 1; Lines = @('', 'No journal files were opened due to insufficient permissions.') }
-            $script:IdAnswer = 'runner sudo kvm libvirt'
+            $script:IDAnswer = 'runner sudo kvm libvirt'
             @(Write-LinuxJournalAccess -UserName 'runner') | Should -Be @(
                 'MSG|automation.system_diagnostic_journal_unreadable|detail=No journal files were opened due to insufficient permissions.|user=runner'
                 'MSG|automation.system_diagnostic_journal_grant|user=runner'
@@ -225,10 +225,10 @@ Describe 'Linux crash evidence helpers' {
 
         It 'asks for a new login session when the group database already lists the membership' {
             $script:ProbeAnswer['journalctl'] = @{ Exit = 1; Lines = @('No journal files were opened due to insufficient permissions.') }
-            $script:IdAnswer = 'runner kvm systemd-journal'
+            $script:IDAnswer = 'runner kvm systemd-journal'
             $out = @(Write-LinuxJournalAccess -UserName 'runner')
             $out[1] | Should -Be 'MSG|automation.system_diagnostic_journal_session_stale|user=runner'
-            $script:IdCalls[0] | Should -Be @('-nG', 'runner') -Because 'the process''s own group set is what is stale; the database is what a new login gets'
+            $script:IDCalls[0] | Should -Be @('-nG', 'runner') -Because 'the process''s own group set is what is stale; the database is what a new login gets'
         }
 
         It 'asks journalctl about the system journal alone, without its notices' {
@@ -593,8 +593,8 @@ esac
         foreach ($call in $calls) {
             $stubPid = [int]($call -split ' ')[0]
             $wait = [Diagnostics.Stopwatch]::StartNew()
-            while ((Get-Process -Id $stubPid -ErrorAction SilentlyContinue) -and $wait.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 100 }
-            Get-Process -Id $stubPid -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because "journalctl ($call) must not keep reading after the report has its lines"
+            while ((Get-Process -ID $stubPid -ErrorAction SilentlyContinue) -and $wait.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 100 }
+            Get-Process -ID $stubPid -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because "journalctl ($call) must not keep reading after the report has its lines"
         }
     }
 
@@ -746,7 +746,7 @@ Describe 'the PowerShell module snapshot' -Skip:(-not $IsLinux) {
             $env:XDG_DATA_HOME = $data
             $env:PSModulePath = $modules + [IO.Path]::PathSeparator + $env:PSModulePath
         }
-        $timeout = (Get-YurunaTestFunctionAst -Path $script:DiagPath -Name 'Write-DiagnosticModuleSnapshot').Body.ParamBlock.Parameters |
+        $timeout = (Get-YurunaTestFunctionAst -Path $script:DiagPath -FunctionName 'Write-DiagnosticModuleSnapshot').Body.ParamBlock.Parameters |
             Where-Object { $_.Name.VariablePath.UserPath -eq 'TimeoutSeconds' }
         $script:SnapshotDefaultSeconds = [int]$timeout.DefaultValue.SafeGetValue()
         # A module without a manifest is listed as version 0.0.
@@ -868,7 +868,7 @@ Describe 'the Linux crash evidence is wired into the report' {
         # The bounded runner is lifted under its own name: this Describe runs
         # the script for real, with stand-ins on PATH for sudo, dmesg and
         # journalctl only.
-        $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -Name 'Invoke-DiagnosticBoundedCommand'
+        $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -FunctionName 'Invoke-DiagnosticBoundedCommand'
         . ([scriptblock]::Create($definition.Extent.Text))
         $solo = Join-Path $TestDrive 'solo'
         $bin = Join-Path $TestDrive 'bin'
@@ -902,7 +902,7 @@ exit 0
         $saved = Save-YurunaTestEnvironment -Name 'PATH'
         try {
             $env:PATH = $bin + [IO.Path]::PathSeparator + $saved.PATH
-            $run = Invoke-DiagnosticBoundedCommand -FilePath (Get-Process -Id $PID).Path -TimeoutSeconds 300 -ArgumentList @(
+            $run = Invoke-DiagnosticBoundedCommand -FilePath (Get-Process -ID $PID).Path -TimeoutSeconds 300 -ArgumentList @(
                 '-NoProfile', '-NonInteractive', '-File', $copy, '-SkipDocker', '-SkipKube', '-SkipProjectGaps',
                 '-CheckoutRoot', (Join-Path $TestDrive 'no-checkout'))
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
@@ -933,7 +933,7 @@ exit 0
     }
 
     It 'finishes the report when the previous boot''s journal is huge and the module snapshot hangs' -Skip:(-not $IsLinux) {
-        $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -Name 'Invoke-DiagnosticBoundedCommand'
+        $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -FunctionName 'Invoke-DiagnosticBoundedCommand'
         . ([scriptblock]::Create($definition.Extent.Text))
         $solo = Join-Path $TestDrive 'huge-solo'
         $bin = Join-Path $TestDrive 'huge-bin'
@@ -971,7 +971,7 @@ exit 0
         try {
             $env:PATH = $bin + [IO.Path]::PathSeparator + $saved.PATH
             $env:XDG_DATA_HOME = $data
-            $run = Invoke-DiagnosticBoundedCommand -FilePath (Get-Process -Id $PID).Path -TimeoutSeconds 300 -ArgumentList @(
+            $run = Invoke-DiagnosticBoundedCommand -FilePath (Get-Process -ID $PID).Path -TimeoutSeconds 300 -ArgumentList @(
                 '-NoProfile', '-NonInteractive', '-File', $copy, '-SkipDocker', '-SkipKube', '-SkipProjectGaps',
                 '-CheckoutRoot', (Join-Path $TestDrive 'no-checkout'))
         } finally { Restore-YurunaTestEnvironment -Saved $saved }

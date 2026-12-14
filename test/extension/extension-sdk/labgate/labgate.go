@@ -67,7 +67,7 @@ const (
 	// then says nothing must not be able to wedge unlocking.
 	labTokenTimeout = 5 * time.Second
 
-	// maxLoginBody caps the unlock request body: it carries a 6-character code.
+	// maxLoginBody caps the unlock request body: it carries a lab token.
 	maxLoginBody = 4 << 10
 
 	// ReasonUnavailable is the machine-readable token for "the check itself
@@ -185,7 +185,7 @@ func New(opts Options) *Gate {
 			// aggregator listener is routinely plain HTTP or carries a leaf no
 			// guest trusts, so demanding a verifiable certificate would disable
 			// this gate outright. What crosses the wire is the rotating code the
-			// pool dashboard shows to anyone on the LAN who opens it (anonymous
+			// Yuruna hosts dashboard shows to anyone on the LAN who opens it (anonymous
 			// Grafana viewer), redeemable for a few minutes, and the reply is
 			// discarded unread. The aggregator's /metrics, which carries the
 			// same code, is served to its own machine only.
@@ -369,7 +369,7 @@ func (g *Gate) verify(ctx context.Context, code string) (Verdict, string) {
 // is signed by that token or it is not, and a round trip could only disagree by
 // being wrong. A service VM is normally NOT given that token -- nothing bakes
 // the file into its seed -- and then the aggregator that minted the proof is
-// asked, which is the same division of labor the 6-character code already
+// asked, which is the same division of labor the lab token already
 // follows: validation stays with the daemon that owns the secret.
 func (g *Gate) verifyProof(ctx context.Context, wire string) (Verdict, string) {
 	if g.bearer != "" {
@@ -533,7 +533,7 @@ func (g *Gate) HandleLogin(w http.ResponseWriter, r *http.Request) {
 //
 // A proof is strictly weaker than that code: it is minted for one visit, expires
 // in minutes, and cannot be redeemed for the lab auth token the way the
-// 6-character code can. The session it grants is the ordinary one, so what an
+// lab token can. The session it grants is the ordinary one, so what an
 // unlocked operator may do is unchanged.
 func (g *Gate) HandleProofUnlock(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)

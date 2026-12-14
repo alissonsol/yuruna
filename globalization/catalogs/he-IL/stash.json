@@ -20,8 +20,9 @@
       "message": "נתיב מאגר אחסון לא תקין"
     },
     "stash.api_no_stashes_given": {
-      "sourceHash": "82bc2a5b599796fdc015d5168f9cb28e1e8d15058a5fe00d74704b224241dfcb",
-      "message": "לא סופקו מאגרי אחסון"
+      "sourceHash": "4da23d5741c87c5e752a30c81c47b3a6af7a640f1bfb1fda13cc653b1e6125a3",
+      "message": "לא סופקו פריטים במאגר האחסון",
+      "origin": "machine"
     },
     "stash.api_not_an_archive": {
       "sourceHash": "0be4c47ec4ac498c6d888996df56ff82f685e2448b2c6fb4229c5a8d22ca4ef5",
@@ -48,8 +49,9 @@
       "message": "פתיחת העלאות"
     },
     "stash.api_stash_not_found": {
-      "sourceHash": "e1bbd266b514f6af02d4008f45c9b70058845ccc9291895d50c7107e6791f1d3",
-      "message": "מאגר האחסון לא נמצא"
+      "sourceHash": "2ec217b9306afb4978995048587698dec7895ec575d5b29d03fd5d4e7e4ce63d",
+      "message": "פריט במאגר האחסון לא נמצא",
+      "origin": "machine"
     },
     "stash.api_stat_artifact": {
       "sourceHash": "409f65e5f2a10505d17ff95252f4828f70ef2673db1833d8dfb7b22fcae94306",
@@ -60,8 +62,9 @@
       "message": "יותר מדי קבצים בהעלאה אחת"
     },
     "stash.api_too_many_stashes_in_one_request": {
-      "sourceHash": "1d9b1e0530054c24f61c9601213cdf2d9dce2e7eabbce14fc231ffbf67488b2a",
-      "message": "יותר מדי מאגרי אחסון בבקשה אחת"
+      "sourceHash": "75ec6e35bc7f821a41430ca74ab1b98d369ed048690836c0e0a7867e724feb52",
+      "message": "יותר מדי פריטים במאגר האחסון בבקשה אחת",
+      "origin": "machine"
     },
     "stash.archive_contents": {
       "sourceHash": "78cc41115706005b033fd530536b0865ca71d8760001f484870185828a71daa4",
@@ -96,8 +99,9 @@
       "message": "היצירה נכשלה: {value1}"
     },
     "stash.create_stash": {
-      "sourceHash": "a673c7c30adf1f34a88a890996f504a20a91a9f0d68c0aee2640ea96050dc811",
-      "message": "צרו מאגר אחסון"
+      "sourceHash": "321fe712499c57782bdd710ccdebd6e326fa6c5e64b93768f52f8234b8a14f9b",
+      "message": "יצירת פריט במאגר האחסון",
+      "origin": "machine"
     },
     "stash.delete": {
       "sourceHash": "01a4b9c41bc974721ca78c8975fb1eef4c2c46a0a9888695958e2649e5ac3d8c",
@@ -124,16 +128,19 @@
       "message": " המחיקה אינה זמינה: לא הוגדר לשירות זה רכיב צבירה של מאגר, ולכן לא ניתן לבדוק אסימון מעבדה."
     },
     "stash.delete_stash_value1": {
-      "sourceHash": "c11da36a14e93a5224969a00a68153f94732cd5af09b5fb9ea3c339698122da5",
-      "message": "מחקו את מאגר האחסון {value1}"
+      "sourceHash": "e0c151b87cd318ac092f899d21f5e92c37c1fca45fcc05e9445847e46e82f9bc",
+      "message": "מחיקת פריט במאגר האחסון {value1}",
+      "origin": "machine"
     },
     "stash.delete_stash_value1_this_cannot_be_undone": {
-      "sourceHash": "02d3fe251993b7578481a649806cfde87066caf0b4d5030f84e25bb79df5bea6",
-      "message": "מחיקת מאגר האחסון {value1} אינה ניתנת לביטול. למחוק?"
+      "sourceHash": "28ec0445e73a9a591165a359161c0b8ea28d33a7913dfd4d84665f7be08abfa8",
+      "message": "מחיקת פריט במאגר האחסון {value1}? לא ניתן לבטל פעולה זו.",
+      "origin": "machine"
     },
     "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": {
-      "sourceHash": "43d6772ecaa9aee2f440b25112f45aa158664fe6a475a21c3680d464c9a2eacf",
-      "message": "מחיקת מאגר האחסון {value1} ({value2}, {value3}) אינה ניתנת לביטול. למחוק?"
+      "sourceHash": "bc3ac0b7d80212f2b3b4733c15fef48bda39b42dc37f03345d4493cee4bc4270",
+      "message": "מחיקת פריט במאגר האחסון {value1} ({value2}, {value3})? לא ניתן לבטל פעולה זו.",
+      "origin": "machine"
     },
     "stash.delete_value1_this_cannot_be_undone": {
       "sourceHash": "b451d59d5146061634842a5e35a6d36e8d7ec3fe24cfeae93977a655389ca072",
@@ -164,14 +171,15 @@
       "message": "העלאה לא שלמה -- חלק מהבתים זמינים באמצעות ״הורידו״."
     },
     "stash.listed_count": {
-      "sourceHash": "31419789686b12fc51ed89d6bcd5943a4e7e3c389efa0ae0c928ab68046a5087",
+      "sourceHash": "2ae150a1196bfd12360d7375eb3322367f3904536082b8b867224d002f431dd0",
       "plural": {
         "variants": {
-          "one": "מאגר אחסון {count} (מוצגים {shown})",
-          "two": "{count} מאגרי אחסון (מוצגים {shown})",
-          "other": "{count} מאגרי אחסון (מוצגים {shown})"
+          "one": "{count} פריט במאגר האחסון (מוצגים {shown})",
+          "two": "{count} פריטים במאגר האחסון (מוצגים {shown})",
+          "other": "{count} פריטים במאגר האחסון (מוצגים {shown})"
         }
-      }
+      },
+      "origin": "machine"
     },
     "stash.loaded": {
       "sourceHash": "74b4d6fc3be9eda62c19e2b980a58ff24b97e67a99c61c3f9bde69c87a536207",
@@ -238,18 +246,20 @@
       "message": "נתיב SCP"
     },
     "stash.select_stash_value1": {
-      "sourceHash": "f7c6b4eccd2e8c31d0cfd9aee2f4fc509cc905470c593584522ee8b3ea992ebc",
-      "message": "בחרו את מאגר האחסון {value1}"
+      "sourceHash": "e9d33f42b9333f96c727062875a116c559d1d68cc86a6ff219dc0fb75137cbab",
+      "message": "בחירת פריט במאגר האחסון {value1}",
+      "origin": "machine"
     },
     "stash.selection_count": {
-      "sourceHash": "8c0ee902bfedeaaf3d78da9152fe52efaf0a5983a83c6da0970049d6ac1131aa",
+      "sourceHash": "2b67c075b23ea64008a07218e9fbb9c9e014c3e822aaa0ceb2c96e7207c54fab",
       "plural": {
         "variants": {
-          "one": "מאגר אחסון {count}",
-          "two": "{count} מאגרי אחסון",
-          "other": "{count} מאגרי אחסון"
+          "one": "{count} פריט במאגר האחסון",
+          "two": "{count} פריטים במאגר האחסון",
+          "other": "{count} פריטים במאגר האחסון"
         }
-      }
+      },
+      "origin": "machine"
     },
     "stash.short_link": {
       "sourceHash": "be47c89393ca46067afdf86e26c8be1cf8c6a8e2ef41b4bbca2bfd0a430dc90f",
@@ -260,20 +270,24 @@
       "message": "מקור"
     },
     "stash.stash": {
-      "sourceHash": "f3cf40f94e2ee9d8f68f311c1fbc3f9676a6bee4e947ecc83592d332d9bd5110",
-      "message": "מאגר אחסון"
+      "sourceHash": "e7aeae0a53b7610566a45d32b3cad7f06c20ea48807385efc6486a8cc3dad7c5",
+      "message": "פריט במאגר האחסון",
+      "origin": "machine"
     },
     "stash.stash_not_found": {
-      "sourceHash": "71fdb7147508f3a704dda5f87a95bd6015174d618af79374a49c3a31ee9824a3",
-      "message": "מאגר האחסון לא נמצא."
+      "sourceHash": "8f03af94db11d449da4a0643a06a4b51c6ae019ad4b43236fbd3d4daa2cf50b9",
+      "message": "הפריט לא נמצא במאגר האחסון.",
+      "origin": "machine"
     },
     "stash.stash_text_preview": {
-      "sourceHash": "73f3fbab86ec22922944df73cf7c98c895ee833fa155484cfa0788e09f6ae60a",
-      "message": "תצוגה מקדימה של הטקסט במאגר האחסון"
+      "sourceHash": "00a4f540c3f1eb7ea0ccbae741c2e68237c7f914a5ec5d55c82dcb341d910133",
+      "message": "תצוגה מקדימה של טקסט הפריט במאגר האחסון",
+      "origin": "machine"
     },
     "stash.stash_yuruna_stash": {
-      "sourceHash": "8ee87ddc70ad572f9b410b3bd5e7a5acfbe08199b9fc83812d1763dfc421c060",
-      "message": "מאגר אחסון — Yuruna Stash"
+      "sourceHash": "589669ee79f62e9aa6b5163fbd12b9572cfa8e8abd9292b9e4bacc1cba1cda84",
+      "message": "פריט במאגר האחסון — מאגר אחסון של Yuruna",
+      "origin": "machine"
     },
     "stash.state_archive": {
       "sourceHash": "5158620f6e6b1f5b29ad19ad3f15032eab9ffc823edcfdaeeaa27eb0e0022df8",
@@ -340,8 +354,9 @@
       "message": "(ללא שם)"
     },
     "stash.upload_stash": {
-      "sourceHash": "bb9526087e20363a8af0a4617e10428a698d86063bbf9a3d6dd3712bc300652b",
-      "message": "העלו מאגר אחסון"
+      "sourceHash": "1493df45b828b24039c0258dff52136cb3590b0fd5f8c502580ec7479258e972",
+      "message": "העלאת פריט למאגר האחסון",
+      "origin": "machine"
     },
     "stash.value1_malformed_permalink": {
       "sourceHash": "18433b1a6d010d008122991ee473fdb661a5337d4d794733c8471a16ad60f2c7",
@@ -436,12 +451,14 @@
       "message": "שם"
     },
     "stash.new_stash": {
-      "sourceHash": "13b49143cddc8c34d4f11ef66e488e9654820fe206d61e9d568a79ec9c0487c1",
-      "message": "מאגר אחסון חדש"
+      "sourceHash": "6f76ad7c344e9e9d043913d381bffc3bf6bfe9032217ac2e6d10684e25214905",
+      "message": "פריט חדש במאגר האחסון",
+      "origin": "machine"
     },
     "stash.new_stash_yuruna_stash": {
-      "sourceHash": "fa7534389860d01c4c3e48047dcacaee41a1ff6878a1c374f08e6350ffca7c35",
-      "message": "מאגר אחסון חדש — Yuruna Stash"
+      "sourceHash": "697ddcbaece9501c7aaa3fa6d56f5628b282a0eca3fe41010d7537c27ff7b60a",
+      "message": "פריט חדש במאגר האחסון — מאגר אחסון של Yuruna",
+      "origin": "machine"
     },
     "stash.notes_txt": {
       "sourceHash": "b12df6a12b650a19320ab8ca68cfe5035f10841bbbe731236c22e8abfbe65d41",
@@ -468,12 +485,14 @@
       "message": "רעננו"
     },
     "stash.rescan_the_stash_share_for_other_hosts_stashes": {
-      "sourceHash": "f7b585ae82bb76e38fd8e6132c5a1d311dadf87ba33d4f7cda47a840e02f3cfd",
-      "message": "סרקו מחדש את השיתוף של מאגר האחסון לאיתור מאגרי אחסון של מארחים אחרים"
+      "sourceHash": "c0898a91f7af0bef9701eab512a02d8d84b809b0dab39b15b45b8243a229b175",
+      "message": "סריקה חוזרת של מאגר האחסון לאיתור פריטים של מארחים אחרים",
+      "origin": "machine"
     },
     "stash.search_id_filename_user_path": {
-      "sourceHash": "81ea106b29495fed7e53409af3c58b54ca85927c61d0e2d16751ce6b0eb535ae",
-      "message": "חפשו מזהה, שם קובץ, משתמש, נתיב..."
+      "sourceHash": "5cde932774c85edf67d2c05abfdcf140d441bf457614966b291c9d7d7926a773",
+      "message": "חפשו מזהה, שם קובץ, משתמש, נתיב...",
+      "origin": "machine"
     },
     "stash.six_character_lab_token_from_the_dashboard": {
       "sourceHash": "d6cff4ea81c3a19cdd4b0fa3a4250b2db51a3b8e4d8710b5e04f1e2d3568a176",
@@ -484,12 +503,14 @@
       "message": "גודל"
     },
     "stash.stashes": {
-      "sourceHash": "5d294a5030752ca80b2d0efb7bdd239f1a39c2f066276f85949ffab7a2923365",
-      "message": "מאגרי אחסון"
+      "sourceHash": "b959d6fb354cd4deaca17dd41695aa0af10a9fbba378d35f5b42a199923ad77f",
+      "message": "פריטים במאגר האחסון",
+      "origin": "machine"
     },
     "stash.stashes_yuruna_stash": {
-      "sourceHash": "f87bd94c20a57ab0a39ed9ae37d278c7be9a61a56e5ffc9661909f1a83f67d87",
-      "message": "מאגרי אחסון — Yuruna Stash"
+      "sourceHash": "cf0afc1e31ce155a685e355ef1d5403012105395c5dc447e15f70345bdb553b5",
+      "message": "פריטים במאגר האחסון — מאגר אחסון של Yuruna",
+      "origin": "machine"
     },
     "stash.status": {
       "sourceHash": "b9eb7eefb22b3ba0705c239dba461e8e11e6e5f2f89577ed85fda78314835f77",
@@ -536,16 +557,19 @@
       "message": "מסמך PDF"
     },
     "stash.value1_yuruna_stash": {
-      "sourceHash": "22c9ceda57da289c71e42106054582c85241045b453a6095680ce98a0838792a",
-      "message": "{value1} -- מאגר אחסון Yuruna Stash"
+      "sourceHash": "f02d2b076811adc2d28b37971dd05c955c67743210394236cde31879c3a22922",
+      "message": "{value1} -- מאגר אחסון Yuruna Stash",
+      "origin": "machine"
     },
     "stash.yuruna_stash": {
-      "sourceHash": "174669c6ba2709efcd1bdeb918a3ced034ae7ade51430cafe5ca1a65f3816887",
-      "message": "מאגר אחסון Yuruna Stash"
+      "sourceHash": "ca0038e3a7a2cb0040e5437ac8f0278ccf2e7305b9ac25a319b083f2e3d32392",
+      "message": "מאגר אחסון של Yuruna",
+      "origin": "machine"
     },
     "stash.yuruna_stash_service": {
       "sourceHash": "03e2de1c6ebed2c471b069cf16b7ab6b3a52a2a501a658cf692bc437b5d20c18",
-      "message": "שירות Yuruna stash service"
+      "message": "שירות מאגר אחסון של Yuruna",
+      "origin": "machine"
     },
     "stash.api_large_text_busy": {
       "sourceHash": "9fae303d1dc73a579c935787a8546a6a423c033f799ecd1660d0a4321268bd9d",
@@ -560,20 +584,23 @@
       "message": "לא ניתן היה לחפש באינדקס ה-stash; יומן השירות מכיל את הסיבה"
     },
     "stash.api_resolve_failed": {
-      "sourceHash": "6e6bbb785739ed84e28c15942d1a269511dd1c0c996dfc7dfdcc665b089b2cf8",
-      "message": "לא ניתן היה לאתר את ה-stash; יומן השירות מכיל את הסיבה"
+      "sourceHash": "dda26c980aa7cb7b58303b3e967f0535b5102178fc400ef4c6f51f3448bad308",
+      "message": "לא ניתן היה לאתר את ה-stash; יומן השירות מכיל את הסיבה",
+      "origin": "machine"
     },
     "stash.api_open_archive_failed": {
       "sourceHash": "a7ff5f8ac8f02fc2d9e5acdf79733830db63c4f99aad2c08dd444e56a3f7fa22",
       "message": "לא ניתן היה לפתוח את הארכיון; יומן השירות מכיל את הסיבה"
     },
     "stash.api_create_failed": {
-      "sourceHash": "453e0d7591fc77c3eeefcfe2d9b8df4dcd77a58803cc15db8a6abbea7310693b",
-      "message": "לא ניתן היה לשמור את ה-stash; יומן השירות מכיל את הסיבה"
+      "sourceHash": "88404b8c4a574cb8a836cf0da2d3b4ca759eed6f56d049385aff7e630207c1fe",
+      "message": "לא ניתן היה לשמור את ה-stash; יומן השירות מכיל את הסיבה",
+      "origin": "machine"
     },
     "stash.api_delete_failed": {
-      "sourceHash": "fefd0d43a12f4eed2216633e1edc384748a69333dd11fa6e1a3ae7ee39bdaef2",
-      "message": "לא ניתן היה למחוק את ה-stash; יומן השירות מכיל את הסיבה"
+      "sourceHash": "c30d23b52c0ae0afd09be4757dbf17b3adb05c06e252e032cb125587dc191ba6",
+      "message": "לא ניתן היה למחוק את ה-stash; יומן השירות מכיל את הסיבה",
+      "origin": "machine"
     }
   }
 }

@@ -47,7 +47,7 @@ func ContentType(name string) string {
 }
 
 // Names lists the shared assets, sorted, for a service that wants to check what
-// it is serving without reaching into the filesystem.
+// it is serving without reaching into the file system.
 func Names() []string {
 	entries, err := assetFS.ReadDir("assets")
 	if err != nil {

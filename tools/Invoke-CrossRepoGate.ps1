@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c1f5b8-9a37-4e02-b6d4-5081e7c3a9f6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -441,7 +441,7 @@ function Invoke-ToolGateBatch {
         [Parameter(Mandatory)][ValidateRange(1, 86400)][int]$TimeoutSeconds,
         [switch]$ResultOnly
     )
-    $gatePowerShell = (Get-Process -Id $PID).Path
+    $gatePowerShell = (Get-Process -ID $PID).Path
     # A process started here inherits the process's directory, not the
     # session's location, which is where a relative path given to the gate
     # was meant from.
@@ -669,7 +669,7 @@ function Write-GateProgress {
     if ($script:StageTotal -gt 0) {
         $percent = [int](100 * [Math]::Min($script:StageIndex - 1, $script:StageTotal) / $script:StageTotal)
     }
-    Write-Progress -Id 1 -Activity "Cross-repository gate ($Mode)" -PercentComplete $percent -Status $status
+    Write-Progress -ID 1 -Activity "Cross-repository gate ($Mode)" -PercentComplete $percent -Status $status
 }
 
 function Get-GitCandidatePath {
@@ -1150,7 +1150,7 @@ if ($Stage -eq 'amisad-tests') {
     } else {
         $amisadXml = Join-Path ([IO.Path]::GetTempPath()) ('amisad-regression-' + [guid]::NewGuid().ToString('N') + '.xml')
         try {
-            $null = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File (Join-Path $RepoRoot 'tools/_InvokeOneSuite.ps1') `
+            $null = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File (Join-Path $RepoRoot 'tools/_InvokeOneSuite.ps1') `
                 -Suite $amisadSuite -Xml $amisadXml 2>&1
             if (-not (Test-Path -LiteralPath $amisadXml)) {
                 Add-Row -Gate 'amisad-tests' -State 'fail' -Detail 'the suite produced no result file'
@@ -1440,7 +1440,7 @@ if ($EvidencePath) {
     [IO.File]::WriteAllText($EvidencePath, $json, [Text.UTF8Encoding]::new($false))
 }
 
-if ($script:StageBarDrawn) { Write-Progress -Id 1 -Activity "Cross-repository gate ($Mode)" -Completed }
+if ($script:StageBarDrawn) { Write-Progress -ID 1 -Activity "Cross-repository gate ($Mode)" -Completed }
 
 if (-not $Quiet) {
     foreach ($r in $rows) {

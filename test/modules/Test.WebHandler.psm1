@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4282f2f0-9e32-4d56-aee8-eebcf054b7a1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -223,7 +223,7 @@ Register-SequenceAction -Name 'webOpen' -ReplaySafety 'state-changing' -HostIORe
             Write-Debug "      webOpen: $url"
             $entry = Get-GuestWebSession -VMName $c.VMName
             if ($null -eq $entry -or -not (Test-GuestWebSession -Session $entry).Alive) {
-                $open = Open-GuestWebSession -VMName $c.VMName -GuestKey $c.GuestKey -OwnerId ([string]$c.SequenceInvocationId) -DeadlineUtc $deadline -Effect $effect
+                $open = Open-GuestWebSession -VMName $c.VMName -GuestKey $c.GuestKey -OwnerID ([string]$c.SequenceInvocationId) -DeadlineUtc $deadline -Effect $effect
                 if (-not $open.Ok) { throw (New-WebFailureException -Kind $open.Kind -Detail $open.Detail) }
                 $entry = $open.Session
             }

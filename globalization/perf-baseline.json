@@ -233,8 +233,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/en-US.cache.js": {
-      "rawBytes": 4095,
-      "gzipBytes": 1643,
+      "rawBytes": 4613,
+      "gzipBytes": 1766,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/en-US.configsync.js": {
@@ -243,8 +243,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/en-US.download.js": {
-      "rawBytes": 13924,
-      "gzipBytes": 3651,
+      "rawBytes": 14682,
+      "gzipBytes": 3863,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/en-US.exceptions.js": {
@@ -308,8 +308,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/he-IL.cache.js": {
-      "rawBytes": 9308,
-      "gzipBytes": 2262,
+      "rawBytes": 10562,
+      "gzipBytes": 2424,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/he-IL.configsync.js": {
@@ -318,8 +318,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/he-IL.download.js": {
-      "rawBytes": 29052,
-      "gzipBytes": 4940,
+      "rawBytes": 30775,
+      "gzipBytes": 5195,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/he-IL.exceptions.js": {
@@ -383,8 +383,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/pt-BR.cache.js": {
-      "rawBytes": 4670,
-      "gzipBytes": 1925,
+      "rawBytes": 5235,
+      "gzipBytes": 2051,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/pt-BR.configsync.js": {
@@ -393,8 +393,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/pt-BR.download.js": {
-      "rawBytes": 15920,
-      "gzipBytes": 4377,
+      "rawBytes": 16810,
+      "gzipBytes": 4615,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/pt-BR.exceptions.js": {
@@ -458,8 +458,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/qps-Ploc.cache.js": {
-      "rawBytes": 10605,
-      "gzipBytes": 2493,
+      "rawBytes": 12068,
+      "gzipBytes": 2667,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/qps-Ploc.configsync.js": {
@@ -468,8 +468,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/qps-Ploc.download.js": {
-      "rawBytes": 32796,
-      "gzipBytes": 5231,
+      "rawBytes": 34839,
+      "gzipBytes": 5515,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/qps-Ploc.exceptions.js": {
@@ -533,8 +533,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/qps-Plocm.cache.js": {
-      "rawBytes": 11362,
-      "gzipBytes": 2546,
+      "rawBytes": 12942,
+      "gzipBytes": 2724,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/qps-Plocm.configsync.js": {
@@ -543,8 +543,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/qps-Plocm.download.js": {
-      "rawBytes": 34853,
-      "gzipBytes": 5334,
+      "rawBytes": 36961,
+      "gzipBytes": 5615,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/qps-Plocm.exceptions.js": {
@@ -608,8 +608,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/zh-CN.cache.js": {
-      "rawBytes": 5592,
-      "gzipBytes": 2181,
+      "rawBytes": 6258,
+      "gzipBytes": 2309,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/zh-CN.configsync.js": {
@@ -618,8 +618,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/zh-CN.download.js": {
-      "rawBytes": 17925,
-      "gzipBytes": 4639,
+      "rawBytes": 18912,
+      "gzipBytes": 4878,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "globalization/generated/browser/zh-CN.exceptions.js": {

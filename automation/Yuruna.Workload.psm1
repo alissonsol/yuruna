@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420897b3-ba3c-4550-ba93-63e8deebf8a9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
 # imports Workload only; -Global -Force so the import does not evict an
 # instance another module loaded.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeploymentKind.psm1') -Global -Force
-# The deploy phase ledger: the workloads phase passing ends a deployment's
+# The deployment phase ledger: the workloads phase passing ends a deployment's
 # run, and its failure is what lets a retry reuse the phases before it.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeployLedger.psm1') -Global -Force
 
@@ -147,7 +147,7 @@ function Invoke-WorkloadChartDeployment {
     }
 
     # --- REGION: https://yuruna.link/42d69dfa-003f
-    # Pre-flight: a process kill mid-upgrade leaves the release pending-*
+    # Preflight: a process kill mid-upgrade leaves the release pending-*
     # (helm's atomic rollback fires only on helm-detected failures), wedging
     # every later upgrade. Detect and clear it via rollback before installing.
     Write-Debug "Helm status probe for $installName"
@@ -178,15 +178,7 @@ function Invoke-WorkloadChartDeployment {
     }
 
     # --- REGION: https://yuruna.link/42d69dfa-0040
-    # One idempotent-and-atomic helm call: no uninstall/install race, and
-    # helm-detected failures auto-roll back. Non-zero exit is authoritative,
-    # and the output is ALSO scanned for "Error:" lines because helm can
-    # return 0 on post-render admission rejections; either signal aborts.
-    # A fetch that fails for a passing reason (a registry or chart repository
-    # that drops the connection) is retried, as the kubectl and helm tool
-    # deployments are; --atomic has rolled the failed attempt back, so the
-    # retry installs over the release as it was. Each attempt is one section
-    # of helm.stderr.log.
+    # Keep the upgrade atomic so a transient fetch failure can retry after rollback.
     Write-Debug "Helm upgrade --install --atomic $installName"
     $transientPattern = Get-YurunaTransientPattern
     $installBlock = { helm upgrade --install --atomic $installName . --debug *>&1 }.GetNewClosure()
@@ -227,7 +219,7 @@ function Invoke-WorkloadToolDeployment {
         Self-contained: pushes into the per-context work folder and pops
         it before every exit path. Resolves Invoke-DynamicExpression via
         Get-Command here (same module session state) so the GetNewClosure
-        scriptblock can invoke it via `& $dynExpr` after Yuruna.Retry runs
+        script block can invoke it via `& $dynExpr` after Yuruna.Retry runs
         the block in its own scope, which cannot see this module's private
         import by name.
         Reads $sw live so a failure manifest carries elapsed-at-failure ms.

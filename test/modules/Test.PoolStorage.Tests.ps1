@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42697c34-7060-4995-8ce1-baeb7bd4bbd6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -50,6 +50,51 @@ function Get-TestPoolConfig { param([string]$LocalPath = '/mnt/ypool-nas') [pscu
 # N cycles, oldest-first (zero-padded so lexical == chronological).
 function Get-NSeq { param([int]$N) 1..$N | ForEach-Object { '{0:D6}.d.t.h' -f $_ } }
 
+}
+
+Describe 'Get-YurunaImagesStorageConfig' {
+    BeforeEach {
+        $script:ImagesConfig = @{ networkStorage = @{
+                labFolder = 'labs/green'
+                imagesStorageNetworkPath = '//nas-a/media/yuruna.images'
+                imagesStorageNetworkUser = 'backup'
+                imagesStorageLocalPath = '/mnt/yuruna-images'
+            } }
+    }
+
+    It 'uses an authority-scoped vault credential and a three-hour default for NAS' {
+        $first = Get-YurunaImagesStorageConfig -Config $script:ImagesConfig
+        $script:ImagesConfig.networkStorage.imagesStorageNetworkPath = '\\nas-b\media\yuruna.images'
+        $second = Get-YurunaImagesStorageConfig -Config $script:ImagesConfig
+        $first.SharedNas | Should -BeTrue
+        $first.SingleDownloadLimit | Should -Be 10800
+        $first.CredentialKey | Should -Not -Be 'backup'
+        $second.CredentialKey | Should -Not -Be $first.CredentialKey
+    }
+
+    It 'keeps the local account and the selected limit' {
+        $script:ImagesConfig.networkStorage.labStorageRoot = '/srv/labs'
+        $script:ImagesConfig.networkStorage.imagesStorageNetworkPath = '//yimages-nas/yuruna.images'
+        $script:ImagesConfig.networkStorage.imagesStorageNetworkUser = 'yuruna-images'
+        $script:ImagesConfig.networkStorage['single-download-limit'] = 90
+        $result = Get-YurunaImagesStorageConfig -Config $script:ImagesConfig
+        $result.SharedNas | Should -BeFalse
+        $result.CredentialKey | Should -Be 'yuruna-images'
+        $result.SingleDownloadLimit | Should -Be 90
+    }
+
+    It 'rejects a nested NAS path, an overlapping LabFolder, and an invalid limit' {
+        $script:ImagesConfig.networkStorage.imagesStorageNetworkPath = '//nas-a/media/green/yuruna.images'
+        { Get-YurunaImagesStorageConfig -Config $script:ImagesConfig } | Should -Throw '*share root*'
+        $script:ImagesConfig.networkStorage.imagesStorageNetworkPath = '//nas-a/media/yuruna.images'
+        $script:ImagesConfig.networkStorage.labFolder = 'yuruna.images/green'
+        $script:ImagesConfig.networkStorage.poolStorageNetworkPath = '//NAS-A/media/yuruna.images/green/yuruna.pool'
+        { Get-YurunaImagesStorageConfig -Config $script:ImagesConfig } | Should -Throw '*overlap*'
+        $script:ImagesConfig.networkStorage['single-download-limit'] = 0
+        { Get-YurunaImagesStorageConfig -Config $script:ImagesConfig } | Should -Throw '*single-download-limit*'
+        $script:ImagesConfig.networkStorage['single-download-limit'] = 10800.0
+        { Get-YurunaImagesStorageConfig -Config $script:ImagesConfig } | Should -Throw '*single-download-limit*'
+    }
 }
 
 Describe 'Get-PoolStorageUncPath (SMB path normalization)' {
@@ -245,6 +290,17 @@ Describe 'Dismount-PoolStorageShare on Linux' {
         InModuleScope Test.PoolStorage { Remove-Variable -Name IsWindows, IsMacOS, IsLinux -Scope Script }
     }
 
+    It 'names temporary lab mounts when renewing authorization before dismounting' {
+        Mock Invoke-YurunaSudo -ModuleName Test.PoolStorage { @{ ExitCode = 0 } }
+        Mock Dismount-PoolStorageShare -ModuleName Test.PoolStorage { @{ Ok = $true } }
+        $mount = [pscustomobject]@{ LocalPath = '/mnt/fixture'; Mounted = $true }
+        Dismount-PoolStorageLabMount -Config $mount
+        $mount.Mounted | Should -BeFalse
+        Should -Invoke Invoke-YurunaSudo -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            ($Argument -join ' ') -eq '-v' -and $Reason -match 'temporary lab mounts'
+        }
+    }
+
     It 'reports a busy privileged unmount without retrying as an unprivileged user' {
         Mock Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage {
             if ($FilePath -eq 'sudo') {
@@ -261,6 +317,104 @@ Describe 'Dismount-PoolStorageShare on Linux' {
         Should -Invoke Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage -Times 0 -Exactly -ParameterFilter {
             $FilePath -eq 'umount'
         }
+    }
+}
+
+Describe 'Repair-YurunaPoolStorageMount' {
+    BeforeEach {
+        InModuleScope Test.PoolStorage { Set-Variable -Name IsLinux -Value $true -Scope Script }
+        $script:RefreshRuntime = New-YurunaTestTempDir -Prefix 'yuruna-refresh-mount'
+        $script:RefreshConfig = [pscustomobject]@{
+            NetworkPath = '//nas/work/lab/yuruna.pool'; NetworkUser = 'pool-user'; LocalPath = '/mnt/fixture-pool'
+        }
+        $script:RefreshMounts = @{
+            '/mnt/fixture-pool' = '//nas/work/lab/yuruna.pool'
+            '/mnt/fixture-stash' = '//nas/work/lab/yuruna.stash'
+        }
+        $script:RefreshOperations = [Collections.Generic.List[string]]::new()
+        Mock Get-PoolStorageRuntimeDirectory -ModuleName Test.PoolStorage { $script:RefreshRuntime }
+        Mock Test-PoolStorageMountEntry -ModuleName Test.PoolStorage { $script:RefreshMounts[$Config.LocalPath] -ceq $Config.NetworkPath }
+        Mock Get-PoolStorageTierMount -ModuleName Test.PoolStorage {
+            if ($script:RefreshMounts.ContainsKey($Config.LocalPath)) {
+                [pscustomobject]@{ Reason = 'mount-point' }
+            }
+        }
+        Mock Dismount-PoolStorageShare -ModuleName Test.PoolStorage {
+            $script:RefreshOperations.Add("release $MountPoint")
+            $script:RefreshMounts.Remove($MountPoint)
+            @{ Ok = $true; Busy = $false; Detail = '' }
+        }
+        Mock Connect-YurunaPoolStorage -ModuleName Test.PoolStorage {
+            $script:RefreshOperations.Add("mount $($Config.LocalPath)")
+            $script:RefreshMounts[$Config.LocalPath] = $Config.NetworkPath
+            $true
+        }
+    }
+
+    AfterEach {
+        InModuleScope Test.PoolStorage { Remove-Variable -Name IsLinux -Scope Script }
+        Remove-YurunaTestTempDir $script:RefreshRuntime
+    }
+
+    It 'releases and reconnects only the configured pool mount' {
+        $result = Repair-YurunaPoolStorageMount -Config $script:RefreshConfig -Confirm:$false
+
+        $result.Ok | Should -BeTrue
+        $result.Detail | Should -BeExactly ''
+        $script:RefreshOperations | Should -Be @('release /mnt/fixture-pool', 'mount /mnt/fixture-pool')
+        $script:RefreshMounts['/mnt/fixture-stash'] | Should -BeExactly '//nas/work/lab/yuruna.stash'
+    }
+
+    It 'keeps a mount that another live lease is using' {
+        Enter-PoolStorageMount -Config $script:RefreshConfig -Holder 'runner' -NoMount -Confirm:$false | Should -BeTrue
+        $result = Repair-YurunaPoolStorageMount -Config $script:RefreshConfig -Confirm:$false
+
+        $result.Ok | Should -BeFalse
+        $result.Detail | Should -BeLike '*runner*'
+        $script:RefreshOperations | Should -HaveCount 0
+    }
+
+    It 'leaves a different share at the configured mount point' {
+        $script:RefreshMounts['/mnt/fixture-pool'] = '//nas/work/another-lab/yuruna.pool'
+        $result = Repair-YurunaPoolStorageMount -Config $script:RefreshConfig -Confirm:$false
+
+        $result.Ok | Should -BeFalse
+        $result.Detail | Should -BeLike '*does not hold the configured pool share*'
+        $script:RefreshOperations | Should -HaveCount 0
+    }
+
+    It 'reports a busy unmount and does not reconnect over it' {
+        Mock Dismount-PoolStorageShare -ModuleName Test.PoolStorage {
+            @{ Ok = $false; Busy = $true; Detail = 'umount: target is busy' }
+        }
+        $result = Repair-YurunaPoolStorageMount -Config $script:RefreshConfig -Confirm:$false
+
+        $result.Ok | Should -BeFalse
+        $result.Detail | Should -BeLike '*target is busy*'
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 0 -Exactly
+    }
+
+    It 'leaves a mount that occupies the path after release' {
+        Mock Dismount-PoolStorageShare -ModuleName Test.PoolStorage {
+            $script:RefreshMounts[$MountPoint] = '//nas/work/another-lab/yuruna.pool'
+            @{ Ok = $true; Busy = $false; Detail = '' }
+        }
+        $result = Repair-YurunaPoolStorageMount -Config $script:RefreshConfig -Confirm:$false
+
+        $result.Ok | Should -BeFalse
+        $result.Detail | Should -BeLike '*still occupies*'
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 0 -Exactly
+    }
+
+    It 'reports a failed reconnect without exposing a password in the native detail' {
+        Mock Connect-YurunaPoolStorage -ModuleName Test.PoolStorage { $false }
+        Mock Get-PoolStorageLastMountError -ModuleName Test.PoolStorage { 'Cannot mount //pool-user:fixture-password@nas/work' }
+        $result = Repair-YurunaPoolStorageMount -Config $script:RefreshConfig -Confirm:$false
+
+        $result.Ok | Should -BeFalse
+        $result.Detail | Should -BeLike '*Cannot mount*//pool-user:***@nas/work*'
+        $result.Detail | Should -Not -BeLike '*fixture-password*'
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 1 -Exactly
     }
 }
 
@@ -823,6 +977,16 @@ namespace Yuruna {
                 $said | Should -Contain (Format-YurunaOperatorMessage -Key 'runner.operator_db4097cfaa3c91f0' -Arguments @{ networkPath = $share; localPath = 'X:' })
             }
         }
+        It 'returns the parent share rejection for the setup prompt without a second warning' {
+            Mock Invoke-PoolStorageBoundedScript -ModuleName Test.PoolStorage {
+                @{ TimedOut = $false; Result = $null; Error = 'Permission denied' }
+            } -ParameterFilter { "$ScriptBlock" -match 'New-SmbMapping' }
+            $records = @(Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword `
+                    -ProvisionLabFolder -Confirm:$false 3>&1 6>$null)
+            $records | Should -HaveCount 1
+            $records[0].ok | Should -BeFalse
+            $records[0].error | Should -BeExactly "Could not mount the parent share '//srv/work' to prepare 'lab/yuruna.pool'. Permission denied"
+        }
         It 'reports a temporary mapping it could not release once, as a release failure, and carries it for a later release' {
             Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
             [Yuruna.PoolStorageNetworkDrive]::CancelError = 2401
@@ -867,7 +1031,10 @@ namespace Yuruna {
             Mock Test-PoolStorageWriteProbe -ModuleName Test.PoolStorage { @{ Ok = $false; Error = 'Access is denied.' } }
             [Yuruna.PoolStorageNetworkDrive]::CancelResults.Enqueue(0)
             [Yuruna.PoolStorageNetworkDrive]::CancelError = 2401
-            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword -ProvisionLabFolder -Confirm:$false 3>$null 6>$null
+            $records = @(Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword `
+                    -ProvisionLabFolder -Confirm:$false 3>&1 6>$null)
+            $records | Should -HaveCount 1
+            $result = $records[0]
             $result.ok | Should -BeFalse
             $result.stage | Should -BeExactly ''
             $result.error | Should -BeLike "Could not verify the selected share '//srv/work/lab/yuruna.pool'.*Access is denied.*Could not release network drive 'X:'*"
@@ -992,7 +1159,7 @@ Describe 'Find-PoolStorageConflictingMount (same share, other point -> macOS "Fi
 
 Describe 'Get-YurunaPoolStorageConfig (feature on/off)' {
     It 'returns the object whenever the three paths are set -- the paths ARE the opt-in' {
-        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/ypool-nas' } }
+        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/mnt/ypool-nas' } }
         $r = Get-YurunaPoolStorageConfig -Config $cfg
         Assert-True ($null -ne $r) 'paths set -> archiving on'
         Assert-Equal -Expected $false -Actual $r.MoveLogs -Because 'absent moveLogsToPoolStorage -> copy mode'
@@ -1003,7 +1170,7 @@ Describe 'Get-YurunaPoolStorageConfig (feature on/off)' {
         # not archiving after an upgrade, with nothing in the config that still
         # means anything pointing at why.
         foreach ($legacy in @($true, $false)) {
-            $cfg = [ordered]@{ pool = [ordered]@{ networkReplicate = $legacy }; networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/ypool-nas' } }
+            $cfg = [ordered]@{ pool = [ordered]@{ networkReplicate = $legacy }; networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/mnt/ypool-nas' } }
             Assert-True ($null -ne (Get-YurunaPoolStorageConfig -Config $cfg)) "legacy networkReplicate=$legacy is ignored"
         }
     }
@@ -1013,7 +1180,7 @@ Describe 'Get-YurunaPoolStorageConfig (feature on/off)' {
         # read as ON.
         $mk = {
             param($v)
-            $ns = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/ypool-nas' }
+            $ns = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/mnt/ypool-nas' }
             if ($null -ne $v) { $ns['moveLogsToPoolStorage'] = $v }
             return [ordered]@{ networkStorage = $ns }
         }
@@ -1025,18 +1192,18 @@ Describe 'Get-YurunaPoolStorageConfig (feature on/off)' {
         }
     }
     It 'returns null when a path is empty even with moveLogsToPoolStorage true' {
-        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = ''; moveLogsToPoolStorage = $true } }
+        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = ''; moveLogsToPoolStorage = $true } }
         Assert-Null (Get-YurunaPoolStorageConfig -Config $cfg -WarningAction SilentlyContinue) 'incomplete -> still null'
     }
     It 'returns null when the networkStorage section is absent' {
         Assert-Null (Get-YurunaPoolStorageConfig -Config ([ordered]@{ hostService = [ordered]@{ port = 8080 } })) 'no section -> off'
     }
     It 'returns null when a required path is empty' {
-        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '' } }
+        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '' } }
         Assert-Null (Get-YurunaPoolStorageConfig -Config $cfg) 'empty localPath -> off'
     }
     It 'returns the trimmed config object when fully set' {
-        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = ' //srv/work '; poolStorageNetworkUser = ' yurunanet '; poolStorageLocalPath = ' /mnt/ypool-nas '; moveLogsToPoolStorage = $true } }
+        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = ' //srv/work '; poolStorageSmbAccount = ' yurunanet '; poolStorageMountPoint = ' /mnt/ypool-nas '; moveLogsToPoolStorage = $true } }
         $r = Get-YurunaPoolStorageConfig -Config $cfg
         Assert-True ($null -ne $r) 'object returned'
         Assert-Equal -Expected '//srv/work' -Actual $r.NetworkPath -Because 'networkPath trimmed'
@@ -1045,12 +1212,12 @@ Describe 'Get-YurunaPoolStorageConfig (feature on/off)' {
         Assert-True $r.MoveLogs 'moveLogsToPoolStorage true'
     }
     It 'expands a leading ~ in localPath to $HOME' {
-        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '~/Shares/ypool-nas' } }
+        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '~/Shares/ypool-nas' } }
         $r = Get-YurunaPoolStorageConfig -Config $cfg
         Assert-Equal -Expected (Join-Path $HOME 'Shares/ypool-nas') -Actual $r.LocalPath -Because '~ -> $HOME'
     }
     It 'leaves a non-tilde path untouched (a bare ~ in the middle is not expanded)' {
-        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/a~b' } }
+        $cfg = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//srv/work'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/mnt/a~b' } }
         $r = Get-YurunaPoolStorageConfig -Config $cfg
         Assert-Equal -Expected '/mnt/a~b' -Actual $r.LocalPath -Because 'mid-path ~ untouched'
     }
@@ -1074,25 +1241,25 @@ Describe 'Get-YurunaPoolStorageConfig (feature on/off)' {
 Describe 'Get-YurunaStashStorageConfig (isolated stash storage)' {
     It 'returns the stash record from networkStorage.stash* (independent of the pool)' {
         $cfg = [ordered]@{ networkStorage = [ordered]@{
-            poolStorageNetworkPath = '//srv/work/pool'; poolStorageNetworkUser = 'u-pool'; poolStorageLocalPath = 'y:'
-            stashStorageNetworkPath = ' //srv/work/stash '; stashStorageNetworkUser = ' u-stash '; stashStorageLocalPath = ' z: '
+            poolStorageNetworkPath = '//srv/work/pool'; poolStorageSmbAccount = 'u-pool'; poolStorageMountPoint = 'y:'
+            stashStorageNetworkPath = ' //srv/work/stash '; stashStorageSmbAccount = ' u-stash '; stashStorageMountPoint = ' z: '
         } }
         $r = Get-YurunaStashStorageConfig -Config $cfg
         Assert-True ($null -ne $r) 'object returned'
         Assert-Equal -Expected '//srv/work/stash' -Actual $r.NetworkPath -Because 'stashStorageNetworkPath trimmed'
-        Assert-Equal -Expected 'u-stash'           -Actual $r.NetworkUser -Because 'stashStorageNetworkUser trimmed'
-        Assert-Equal -Expected 'z:'                -Actual $r.LocalPath   -Because 'stashStorageLocalPath trimmed'
+        Assert-Equal -Expected 'u-stash'           -Actual $r.NetworkUser -Because 'stashStorageSmbAccount trimmed'
+        Assert-Equal -Expected 'z:'                -Actual $r.LocalPath   -Because 'stashStorageMountPoint trimmed'
         Assert-Equal -Expected $false              -Actual $r.MoveLogs    -Because 'the stash tier has no archiving mode'
     }
     It 'returns null when any stash field is unset' {
-        $cfg = [ordered]@{ networkStorage = [ordered]@{ stashStorageNetworkPath = '//srv/work/stash'; stashStorageNetworkUser = 'u-stash'; stashStorageLocalPath = '' } }
+        $cfg = [ordered]@{ networkStorage = [ordered]@{ stashStorageNetworkPath = '//srv/work/stash'; stashStorageSmbAccount = 'u-stash'; stashStorageMountPoint = '' } }
         Assert-Null (Get-YurunaStashStorageConfig -Config $cfg) 'incomplete -> null'
     }
     It 'returns null when networkStorage is absent' {
         Assert-Null (Get-YurunaStashStorageConfig -Config ([ordered]@{ hostService = [ordered]@{ port = 8080 } })) 'no section -> null'
     }
-    It 'expands a leading ~ in stashStorageLocalPath to $HOME' {
-        $cfg = [ordered]@{ networkStorage = [ordered]@{ stashStorageNetworkPath = '//srv/work/stash'; stashStorageNetworkUser = 'u'; stashStorageLocalPath = '~/Shares/stash' } }
+    It 'expands a leading ~ in stashStorageMountPoint to $HOME' {
+        $cfg = [ordered]@{ networkStorage = [ordered]@{ stashStorageNetworkPath = '//srv/work/stash'; stashStorageSmbAccount = 'u'; stashStorageMountPoint = '~/Shares/stash' } }
         $r = Get-YurunaStashStorageConfig -Config $cfg
         Assert-Equal -Expected (Join-Path $HOME 'Shares/stash') -Actual $r.LocalPath -Because '~ -> $HOME'
     }
@@ -1102,28 +1269,28 @@ Describe 'Test-PoolStorageLabFolderLocation (explicit configuration store inside
     BeforeAll {
         $script:LinuxLab = [ordered]@{ networkStorage = [ordered]@{
             labFolder = 'lab7'
-            poolStorageNetworkPath = '//ypool-nas/work/lab7/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/ypool-nas'
-            stashStorageNetworkPath = '//ystash-nas/work/lab7/yuruna.stash'; stashStorageNetworkUser = 'u'; stashStorageLocalPath = '/mnt/ystash-nas'
+            poolStorageNetworkPath = '//ypool-nas/work/lab7/yuruna.pool'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/mnt/ypool-nas'
+            stashStorageNetworkPath = '//ystash-nas/work/lab7/yuruna.stash'; stashStorageSmbAccount = 'u'; stashStorageMountPoint = '/mnt/ystash-nas'
         } }
         $script:WindowsLab = [ordered]@{ networkStorage = [ordered]@{
             labFolder = 'lab7'
-            poolStorageNetworkPath = '\\ypool-nas\work\lab7\yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = 'y:'
-            stashStorageNetworkPath = '\\ystash-nas\work\lab7\yuruna.stash'; stashStorageNetworkUser = 'u'; stashStorageLocalPath = 'z:'
+            poolStorageNetworkPath = '\\ypool-nas\work\lab7\yuruna.pool'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = 'y:'
+            stashStorageNetworkPath = '\\ystash-nas\work\lab7\yuruna.stash'; stashStorageSmbAccount = 'u'; stashStorageMountPoint = 'z:'
         } }
         $script:LocalLab = [ordered]@{ networkStorage = [ordered]@{
             labFolder = 'lab7'; labStorageRoot = '/srv/yuruna'
-            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/192.0.2.5'
+            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/mnt/192.0.2.5'
         } }
         $script:LocalWindowsLab = [ordered]@{ networkStorage = [ordered]@{
             labFolder = 'lab7'; labStorageRoot = 'D:\Yuruna\'
-            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = 'y:'
+            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = 'y:'
         } }
         $script:LocalLabNoRoot = [ordered]@{ networkStorage = [ordered]@{
             labFolder = 'lab7'
-            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/192.0.2.5'
+            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/mnt/192.0.2.5'
         } }
         $script:NoLabFolder = [ordered]@{ networkStorage = [ordered]@{
-            poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/ypool-nas'
+            poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/mnt/ypool-nas'
         } }
     }
 
@@ -1203,9 +1370,9 @@ Describe 'Test-PoolStorageLabFolderLocation (explicit configuration store inside
     }
 
     It 'folds the macOS /private prefix and expands a leading ~' {
-        $privateLab = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/var/root/Shares/ypool-nas' } }
+        $privateLab = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '/var/root/Shares/ypool-nas' } }
         Test-PoolStorageLabFolderLocation -Location '/private/var/root/Shares/ypool-nas/a.git' -Config $privateLab -PosixComparison Ordinal | Should -BeTrue
-        $homeLab = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '~/Shares/ypool-nas' } }
+        $homeLab = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageSmbAccount = 'u'; poolStorageMountPoint = '~/Shares/ypool-nas' } }
         Test-PoolStorageLabFolderLocation -Location '~/Shares/ypool-nas/pool-configuration.git' -Config $homeLab -PosixComparison Ordinal | Should -BeTrue
     }
 
@@ -1397,7 +1564,7 @@ Describe 'Get-PoolStorageSudoSpec (shared rule/file spec)' {
 }
 
 Describe 'Set-PoolStorageSudoers (interactive drop-in installer)' {
-    It 'is a no-op on non-Linux platforms (macOS/Windows mounts need no sudo)' {
+    It 'is a no-op on non-Linux platforms (macOS/Windows mounts need no sudo)' -Tag 'Host:macos,windows' {
         # This guard is specifically about the non-Linux path; on Linux the
         # behavior is environment-dependent (probe + ShouldProcess) and is
         # covered by the -WhatIf test below.
@@ -1567,7 +1734,8 @@ Describe 'noninteractive pool sudo repair uses existing authorization' -Skip:(-n
             if ($args -contains 'tee') { $script:PoolSudoInstalled = $true }
             $global:LASTEXITCODE = 0
         }
-        $r = Set-PoolStorageSudoers -User fixture -Confirm:$false
+        $r = Set-PoolStorageSudoers -User fixture -Confirm:$false -InformationVariable notice 6>$null
+        ($notice -join ' ') | Should -Match 'This script needs sudo for:.*yuruna-poolstorage'
         $r.Action | Should -Be 'installed'
         Should -Invoke sudo -ModuleName Test.PoolStorage -Times 3 -Exactly
         Should -Invoke sudo -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
@@ -1618,9 +1786,9 @@ Describe 'LabFolder share provisioning and migration' {
         $script:LabSavedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = Join-Path $fixture 'runtime'
         [void][IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
-        $hostId = '42' + ('9' * 30)
-        [IO.File]::WriteAllText((Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'), $hostId)
-        $script:LabExpectedTag = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($hostId))).ToLowerInvariant()
+        $hostID = '42' + ('9' * 30)
+        [IO.File]::WriteAllText((Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'), $hostID)
+        $script:LabExpectedTag = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($hostID))).ToLowerInvariant()
         [void][IO.Directory]::CreateDirectory((Join-Path $script:LabNasFixture 'yuruna.pool'))
         [IO.File]::WriteAllText((Join-Path $script:LabNasFixture 'yuruna.pool/history.txt'), 'lab data')
         Mock Initialize-PoolStorageLabMountAuthorization -ModuleName Test.PoolStorage {}
@@ -2024,20 +2192,20 @@ Describe 'Test-PoolStorageVaultDecision (loud-fail gate)' {
 Describe 'Get-PoolStorageHostFolderPath / Get-PoolStorageCycleRootPath (on-share layout)' {
     It 'puts the host root under hosts/, beside the info.`<hostId`>.yml registry records' {
         $cfg = Get-TestPoolConfig
-        Assert-Equal -Expected (Join-Path '/mnt/ypool-nas' (Join-Path 'hosts' '4212abc')) -Actual (Get-PoolStorageHostFolderPath -Config $cfg -HostId '4212abc') -Because 'host root = localPath/hosts/hostId'
+        Assert-Equal -Expected (Join-Path '/mnt/ypool-nas' (Join-Path 'hosts' '4212abc')) -Actual (Get-PoolStorageHostFolderPath -Config $cfg -HostID '4212abc') -Because 'host root = localPath/hosts/hostId'
     }
-    It 'puts archived cycles under the host root in test-cycles/' {
+    It 'puts archived cycles under the host root in cycles/' {
         $cfg = Get-TestPoolConfig
-        $expected = Join-Path '/mnt/ypool-nas' (Join-Path 'hosts' (Join-Path '4212abc' 'test-cycles'))
-        Assert-Equal -Expected $expected -Actual (Get-PoolStorageCycleRootPath -Config $cfg -HostId '4212abc') -Because 'cycle root = <hostRoot>/test-cycles'
+        $expected = Join-Path '/mnt/ypool-nas' (Join-Path 'hosts' (Join-Path '4212abc' 'cycles'))
+        Assert-Equal -Expected $expected -Actual (Get-PoolStorageCycleRootPath -Config $cfg -HostID '4212abc') -Because 'cycle root = <hostRoot>/cycles'
     }
     It 'keeps the cycle root a CHILD of the host root the gate pre-flights (no drift)' {
         # The gate creates/verifies the host root; the copy writes under the cycle
         # root. If these ever diverged the gate would pass against a folder the
         # real copy never touches.
         $cfg      = Get-TestPoolConfig
-        $hostRoot = Get-PoolStorageHostFolderPath -Config $cfg -HostId '4212abc'
-        $cycleRoot = Get-PoolStorageCycleRootPath -Config $cfg -HostId '4212abc'
+        $hostRoot = Get-PoolStorageHostFolderPath -Config $cfg -HostID '4212abc'
+        $cycleRoot = Get-PoolStorageCycleRootPath -Config $cfg -HostID '4212abc'
         Assert-Equal -Expected $hostRoot -Actual (Split-Path -Parent $cycleRoot) -Because 'host root is the cycle root parent'
     }
     It 'composes a bare Windows drive-letter localPath without a DriveNotFound throw' -Skip:(-not $IsWindows) {
@@ -2047,8 +2215,8 @@ Describe 'Get-PoolStorageHostFolderPath / Get-PoolStorageCycleRootPath (on-share
         # roots must compose by string so an unmounted drive letter still yields a
         # usable path instead of $null.
         $cfg = Get-TestPoolConfig -LocalPath 'y:'
-        Assert-Equal -Expected 'y:\hosts\4212abc' -Actual (Get-PoolStorageHostFolderPath -Config $cfg -HostId '4212abc') -Because 'bare drive -> y:\hosts\hostId'
-        Assert-Equal -Expected 'y:\hosts\4212abc\test-cycles' -Actual (Get-PoolStorageCycleRootPath -Config $cfg -HostId '4212abc') -Because 'bare drive -> cycle root'
+        Assert-Equal -Expected 'y:\hosts\4212abc' -Actual (Get-PoolStorageHostFolderPath -Config $cfg -HostID '4212abc') -Because 'bare drive -> y:\hosts\hostId'
+        Assert-Equal -Expected 'y:\hosts\4212abc\cycles' -Actual (Get-PoolStorageCycleRootPath -Config $cfg -HostID '4212abc') -Because 'bare drive -> cycle root'
     }
 }
 
@@ -2058,7 +2226,7 @@ Describe 'Initialize-PoolStorageHostFolder (-WhatIf is a no-I/O no-op)' {
         # before any mount/create, so the path is never brought into being.
         $fake = Join-Path ([System.IO.Path]::GetTempPath()) 'ypool-nas-whatif-should-not-exist'
         $cfg  = [pscustomobject]@{ Replicate = $true; NetworkPath = '//srv/work'; NetworkUser = 'u'; LocalPath = $fake }
-        $r = Initialize-PoolStorageHostFolder -Config $cfg -HostId '4212abc' -WhatIf
+        $r = Initialize-PoolStorageHostFolder -Config $cfg -HostID '4212abc' -WhatIf
         Assert-True (-not $r.ok) 'whatif -> not ok'
         Assert-True (-not (Test-Path -LiteralPath $fake)) 'whatif created nothing on disk'
     }

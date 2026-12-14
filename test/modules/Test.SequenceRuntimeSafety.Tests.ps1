@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a0d2cf-242d-40a3-a0db-67424cfde2ac
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,8 +56,8 @@ Describe 'sequence prerequisite cycles produce catchable plan failures' {
         $dir = Join-Path $root 'test/sequences'
         $null = New-Item -ItemType Directory -Path $dir -Force
         $next = if ($Shape -eq 'self') { 'a' } else { 'b' }
-        Set-Content -LiteralPath (Join-Path $dir 'a.yml') -Value "resource:`n  ubuntu: [$next]`ncomponent: []`nworkload: []"
-        Set-Content -LiteralPath (Join-Path $dir 'b.yml') -Value "resource:`n  ubuntu: [a]`ncomponent: []`nworkload: []"
+        Set-Content -LiteralPath (Join-Path $dir 'a.yml') -Value "guestPrerequisites:`n  ubuntu: [$next]`ncomponent: []`nworkload: []"
+        Set-Content -LiteralPath (Join-Path $dir 'b.yml') -Value "guestPrerequisites:`n  ubuntu: [a]`ncomponent: []`nworkload: []"
         $failure = $null
         try { $null = Resolve-NamedSequenceChain -RepoRoot $root -SequencesDir $dir -SequenceName a -OsKey ubuntu }
         catch { $failure = $_ }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42716d16-84b0-4329-82d3-c96aec139664
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -218,7 +218,7 @@ if ([string]::IsNullOrWhiteSpace($helmVersion)) {
     Write-Verbose "helm is runnable: $helmVersion"
 }
 
-# 5. mkcert -- installed, runnable, and its local CA present and non-empty
+# 5. mkcert -- installed, runnable, and its local CA present and nonempty
 Write-Verbose "Checking mkcert local CA..."
 $caRoot = Get-ToolProbeOutput -Name 'mkcert' -ToolArgs @('-CAROOT')
 if ([string]::IsNullOrWhiteSpace($caRoot)) {

@@ -1,6 +1,6 @@
 <a id="42e568c8-0001"></a>
 
-# Yuruna Architecture
+# Yuruna architecture
 
 Cross-cutting concepts every other doc links to rather than repeats.
 
@@ -139,7 +139,7 @@ successful update.
 One-liners (`irm ...$nc | iex`, `fetch-and-execute.sh`) read
 `YurunaCacheContent`. Unset -> cacheable URL. Set to a unique string
 (typically a datetime) -> fresh fetch. Full setup, persistence (`setx`,
-shell profiles), and the companion Squid VM:
+shell profiles), and the companion cache VM:
 [Caching](caching.md).
 
 <a id="42e568c8-0008"></a>
@@ -163,7 +163,7 @@ Before cloning on Windows:
 Every phase captures its tool calls to a stable pair of paths under
 `.yuruna/<cloud>/...` -- a `*.stderr.log` holding full stdout+stderr with a
 `== <cmd> (exit=N) ==` header, and a `*.rc` sidecar holding the last
-observed exit code -- so a post-mortem never depends on the transcript
+observed exit code -- so a postmortem never depends on the transcript
 surviving the run. `Get-SystemDiagnostic.ps1` is the consumer: it cross-checks
 each `*.rc` against in-cluster state to flag a silent success-without-effect
 (`helm.rc=0` but no helm releases).
@@ -175,7 +175,7 @@ Per-phase paths, the producer of each pair, and how the diagnostic reads them:
 
 ### Atomic resource work-folder staging
 
-`Set-Resource` (Yuruna.Resource.psm1) never edits a live resource work folder
+`Set-Resource` (Yuruna.Resource.psm1) never edits a live resource working directory
 in place. It copies the template to `<workFolder>.new`, carries the existing
 `.terraform`, lock file, plan file and `*.tfstate*` files into that staging
 directory, then moves the live folder to `<workFolder>.old` and moves `.new`
@@ -397,7 +397,9 @@ made for that entry, as it does for a component.
 
 <a id="42e568c8-0010"></a>
 
-### Deploy phase ledger
+<a id="deploy-phase-ledger"></a>
+
+### Deployment phase ledger
 
 The three phases run as three processes (`Set-Resource`, `Set-Component`,
 `Set-Workload`), so a deployment script run again after its workloads phase
@@ -450,7 +452,7 @@ quarter over the configured size, which is the origin of the ~1.24 overhead
 factor used when budgeting host capacity for the service fleet.
 
 What has to be left over once the service guests are resident is memory for
-the host operating system, the hypervisor's own process, and the harness
+the host OS, the hypervisor's own process, and the harness
 driving the run. A calibration run that left 7.3 GB free still had to hold
 about 1.9 GB of that in its memory compressor to stay up, which counts as
 already under reclaim pressure rather than comfortable -- so the reserve is
@@ -472,6 +474,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

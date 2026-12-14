@@ -2,7 +2,9 @@
 
 <a id="contornos-e-perguntas-frequentes-do-yuruna"></a>
 
-# Soluções alternativas e perguntas frequentes do Yuruna
+<a id="soluções-alternativas-e-perguntas-frequentes-do-yuruna"></a>
+
+# Soluções alternativas e perguntas frequentes
 
 Notas, perguntas frequentes e soluções alternativas do desenvolvimento,
 seguidas de solução de problemas por SO convidado. Problemas do lado do
@@ -69,7 +71,7 @@ está no `cluster.tf` do template de recurso. Veja também
 **`Error: can't find external program "pwsh"`** -- verifique se há
 PowerShell 7.0+ com `$PSVersionTable`. Instalação:
 <https://aka.ms/powershell>. Versões usadas nos testes:
-[Dependências de preflight](../operator.md#b2-preflight-dependencies).
+[Pré-requisitos do hospedeiro](../operator.md#42ad660e-0014).
 
 **PowerShell instalado para apenas um usuário** -- uma instalação por
 usuário (um MSI por usuário ou o pacote da Microsoft Store, ambos sob
@@ -405,6 +407,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.11
+Última revisão: 2026.12.13
 
 Voltar para [Yuruna](../../README.md)

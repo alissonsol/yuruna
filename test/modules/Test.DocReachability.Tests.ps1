@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d7f1b6-3c40-4e58-9a21-6b8d0f2a4c73
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -96,7 +96,7 @@ Describe 'the documentation link graph' {
             }
         }
         $orphans = @($docs | Where-Object { -not $seen.Contains($_) })
-        Assert-NoFinding -Finding $orphans `
+        Assert-NoFinding -Findings $orphans `
             -Because 'a document nothing links to is one nobody finds; link it, or delete it if it has no reader'
     }
 }

@@ -179,6 +179,18 @@ to No, and a Yes counts only after the operator also types the confirmation
 word `CONFIRM`, or its translation in the operator's locale. Any other answer
 declines the action.
 
+## Keep host runtime files in the Yuruna roots
+
+Put framework-owned files on pool hosts and Syzygy hosts under the Yuruna
+checkout (normally `~/git/yuruna`) or `~/.yuruna`. Use those roots for new
+runtime data, logs, caches, VM artifacts and local SMB share backing directories.
+Windows may use the storage paths required by Hyper-V for VM files.
+
+Use the operating system's facilities for mount points and system configuration.
+NAS share data follows its configured network location. Keep host-specific
+private state inaccessible to VM and SMB service accounts. Inside a VM, the
+guest or the project being tested defines its own file layout.
+
 ## Preserve standalone execution contracts
 
 When a script is designed to run as a single downloaded or copied file, keep
@@ -256,9 +268,17 @@ when the documented runner proves that the suite's inputs, toolchain and
 environment are unchanged since that pass; report how many suites it reused. A
 release runs every suite again and reuses no recorded pass.
 
+Keep every discovered fixture in the results and report all skips. Apply the
+skip limit for the host running the suite only to fixtures that host supports.
+Exclude a skip from the limit only when an explicit platform guard or host
+declaration shows that the fixture runs exclusively on other host types. A
+missing tool, unavailable service, insufficient privileges or an unexplained
+skip on a supported host counts against that host's limit. A baseline refresh
+must never turn exclusions for other hosts into spare allowance for this one.
+
 Never delete or weaken assertions, lower coverage baselines, disable gates or
-add skips just to obtain a passing result. Preserve documented platform skips;
-report unexpected skips, missing discovery/results and unavailable prerequisites.
+add skips just to obtain a passing result. Preserve documented platform skips.
+Report unexpected skips, missing discovery/results and unavailable prerequisites.
 If tests still fail (including pre-existing failures), cannot run, or clean code
 requires a decision beyond the task's scope, report the evidence and ask the
 operator for a human decision before declaring the work complete or proceeding

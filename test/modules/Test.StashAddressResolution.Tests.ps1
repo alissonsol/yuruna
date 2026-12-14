@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42393379-b183-472a-aafb-3e90a62215aa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@
     never the newest of a name, never a singleton, and never one whose
     address answers.
 
-    Throw-based assertions so the file runs under Pester 5+. Get-VMIp and Test-StashServiceHost are substituted, so no
+    Throw-based assertions so the file runs under Pester 5+. Get-VMIP and Test-StashServiceHost are substituted, so no
     VM, no network, and no macOS are required.
     Run: pwsh -NoProfile -File test/modules/Test.StashAddressResolution.Tests.ps1
 #>
@@ -69,7 +69,7 @@ function Get-MarkerUrl {
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$Dir)
-    return [string]((Get-Content -Raw -LiteralPath (Join-Path $Dir 'stash-service.json') | ConvertFrom-Json).stashBaseUrl)
+    return [string]((Get-Content -Raw -LiteralPath (Join-Path $Dir 'stash-service.json') | ConvertFrom-Json).stashServiceBaseUrl)
 }
 
 # Two same-named blocks a lookup cannot tell apart except by expiry, plus an
@@ -102,20 +102,20 @@ function Set-StashDiscovery {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
         Justification = 'Test fixture: the substitutes are called from inside a module, so their state has to live where both session states agree.')]
     [CmdletBinding()]
-    param([string[]]$IpAnswer = @(), [string[]]$Healthy = @())
-    $global:StashIpAnswer = $IpAnswer
+    param([string[]]$IPAnswer = @(), [string[]]$Healthy = @())
+    $global:StashIPAnswer = $IPAnswer
     $global:StashHealthy  = $Healthy
-    $global:StashIpCalls  = 0
+    $global:StashIPCalls  = 0
 
-    function Global:Get-VMIp {
+    function Global:Get-VMIP {
         [CmdletBinding()]
         [OutputType([string])]
         param([Parameter(Mandatory)][string]$VMName)
-        if ([string]::IsNullOrWhiteSpace($VMName)) { throw 'Get-VMIp was called without a VM name.' }
-        $global:StashIpCalls++
-        if ($global:StashIpAnswer.Count -eq 0) { return $null }
-        $index = [Math]::Min($global:StashIpCalls - 1, $global:StashIpAnswer.Count - 1)
-        return [string]$global:StashIpAnswer[$index]
+        if ([string]::IsNullOrWhiteSpace($VMName)) { throw 'Get-VMIP was called without a VM name.' }
+        $global:StashIPCalls++
+        if ($global:StashIPAnswer.Count -eq 0) { return $null }
+        $index = [Math]::Min($global:StashIPCalls - 1, $global:StashIPAnswer.Count - 1)
+        return [string]$global:StashIPAnswer[$index]
     }
 
     function Global:Test-StashServiceHost {
@@ -162,7 +162,7 @@ function New-PoolSegment {
 function Get-StashDiscoveryCallCount {
     <#
     .SYNOPSIS
-        How many times the substituted Get-VMIp has been asked since the last
+        How many times the substituted Get-VMIP has been asked since the last
         Set-StashDiscovery. A case asserts on this to show the poll did not
         stop on the first reply.
     #>
@@ -171,7 +171,7 @@ function Get-StashDiscoveryCallCount {
     [CmdletBinding()]
     [OutputType([int])]
     param()
-    return [int]$global:StashIpCalls
+    return [int]$global:StashIPCalls
 }
 
 }
@@ -200,7 +200,7 @@ Describe 'An address is confirmed before it is advertised' {
 
     It 'does not update a marker for a different guest with a preferred address' {
         Set-StashDiscovery -IpAnswer @('192.168.64.11') -Healthy @('192.168.64.11', '192.168.64.5')
-        $dir = New-MarkerDir -Json '{"active":true,"vmName":"yuruna-stash-9","stashBaseUrl":"http://192.168.64.9"}'
+        $dir = New-MarkerDir -Json '{"active":true,"vmName":"yuruna-stash-9","stashServiceBaseUrl":"http://192.168.64.9"}'
         $url = Update-StashServiceMarkerAddress -RuntimeDir $dir -VMName 'yuruna-stash-5' `
             -PreferredAddress '192.168.64.5' -PoolSegment (New-PoolSegment '192.168.64.1')
         Assert-True ($null -eq $url) 'the proof belongs to another guest'
@@ -211,7 +211,7 @@ Describe 'An address is confirmed before it is advertised' {
     It 'polls past a dead predecessor and publishes the live guest' {
         # The incident this exists for: a rebuilt VM has not taken its lease
         # yet, so the only block bearing its name is the previous
-        # incarnation's. Accepting the first non-empty reply spends the whole
+        # incarnation's. Accepting the first nonempty reply spends the whole
         # budget on tick one and advertises an address nothing answers.
         Set-StashDiscovery -IpAnswer @('192.168.64.11', '192.168.64.11', '192.168.64.5') -Healthy @('192.168.64.5')
         $dir = New-MarkerDir
@@ -259,7 +259,7 @@ Describe 'Only an address the rest of the lab can reach is advertised' {
 
     It 'withholds a healthy preferred address outside the pool-facing segment' {
         Set-StashDiscovery -IpAnswer @('192.168.7.11') -Healthy @('192.168.7.11', '192.168.64.5')
-        $dir = New-MarkerDir -Json '{"active":true,"vmName":"yuruna-stash-service","stashBaseUrl":"http://192.168.7.11"}'
+        $dir = New-MarkerDir -Json '{"active":true,"vmName":"yuruna-stash-service","stashServiceBaseUrl":"http://192.168.7.11"}'
         $url = Update-StashServiceMarkerAddress -RuntimeDir $dir -VMName 'yuruna-stash-service' `
             -PreferredAddress '192.168.64.5' -PoolSegment (New-PoolSegment '192.168.7.101') -WarningAction SilentlyContinue
         Assert-True ($null -eq $url) 'the verified address is host-private'
@@ -287,7 +287,7 @@ Describe 'Only an address the rest of the lab can reach is advertised' {
         # routable address already advertised. Leaving it in place would keep
         # feeding the pool an address it cannot reach.
         Set-StashDiscovery -IpAnswer @('192.168.64.5') -Healthy @('192.168.64.5')
-        $dir = New-MarkerDir -Json '{"active":true,"vmName":"yuruna-stash-service","stashBaseUrl":"http://192.168.7.217"}'
+        $dir = New-MarkerDir -Json '{"active":true,"vmName":"yuruna-stash-service","stashServiceBaseUrl":"http://192.168.7.217"}'
         $null = Update-StashServiceMarkerAddress -RuntimeDir $dir -PoolSegment (New-PoolSegment '192.168.7.101') `
             -WarningAction SilentlyContinue
         Assert-True ([string]::IsNullOrEmpty((Get-MarkerUrl $dir))) 'the stale advertisement is withdrawn'
@@ -317,7 +317,7 @@ Describe 'Superseded lease blocks are selected, and only those' {
     It 'agrees with the resolver about which block is live' {
         # A pruner that removed the block the resolver would have picked would
         # be worse than the duplication it set out to fix.
-        $live = Select-DhcpLeaseIpAddress -LeaseText $script:StaleLeaseText -Name @('yuruna-stash-service') -OnLinkVerdict { 'unknown' }
+        $live = Select-DhcpLeaseIPAddress -LeaseText $script:StaleLeaseText -Name @('yuruna-stash-service') -OnLinkVerdict { 'unknown' }
         $stale = @(Select-StaleDhcpLeaseBlock -LeaseText $script:StaleLeaseText -InUseVerdict { 'unknown' })
         Assert-True ($stale.IpAddress -notcontains $live) "the resolver's answer ($live) is never selected for removal"
     }
@@ -373,7 +373,7 @@ Describe 'Removal cuts whole blocks and nothing else' {
     It 'still resolves the live guest afterwards' {
         $stale = @(Select-StaleDhcpLeaseBlock -LeaseText $script:StaleLeaseText -InUseVerdict { 'unknown' })
         $after = Remove-DhcpLeaseBlockText -LeaseText $script:StaleLeaseText -Block $stale
-        $live = Select-DhcpLeaseIpAddress -LeaseText $after -Name @('yuruna-stash-service') -OnLinkVerdict { 'unknown' }
+        $live = Select-DhcpLeaseIPAddress -LeaseText $after -Name @('yuruna-stash-service') -OnLinkVerdict { 'unknown' }
         Assert-StringEqual -Expected '192.168.64.5' -Actual $live -Because 'pruning does not disturb resolution'
     }
 
@@ -405,7 +405,7 @@ Describe 'Removal cuts whole blocks and nothing else' {
 }
 
 AfterAll {
-Remove-Item -Path 'Function:\Get-VMIp' -ErrorAction SilentlyContinue
+Remove-Item -Path 'Function:\Get-VMIP' -ErrorAction SilentlyContinue
 Remove-Item -Path 'Function:\Test-StashServiceHost' -ErrorAction SilentlyContinue
 Remove-YurunaTestTempDir $StashTestHome
 }

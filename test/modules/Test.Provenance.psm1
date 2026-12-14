@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42abeebb-d197-4906-b1e6-91cfd0f2576a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 
 <#
 .SYNOPSIS
-    Reads a two-line base-image provenance sidecar written by Get-Image.ps1.
+    Reads a two-line image metadata file written by Get-Image.ps1.
 .DESCRIPTION
     Each Get-Image.ps1 writes a companion .txt next to the base image with:
       line 1: the ORIGINAL filename (as downloaded -- e.g. ubuntu-24.04.4-desktop-amd64.iso)

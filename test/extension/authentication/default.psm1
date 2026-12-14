@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4236c7a4-0e24-4a2c-beef-a19ebb5235fa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,11 +28,11 @@ $script:RepoRoot       = Split-Path -Parent (Split-Path -Parent (Split-Path -Par
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $script:VaultDir       = Join-Path -Path $script:RepoRoot -ChildPath 'test' `
                             -AdditionalChildPath 'status', 'extension', 'authentication'
-$script:VaultPath      = Get-YurunaConfigPath -Id vault -RepoRoot $script:RepoRoot
+$script:VaultPath      = Get-YurunaConfigPath -ID vault -RepoRoot $script:RepoRoot
 $script:LogPath        = Join-Path $script:VaultDir 'events.log'
 # Read-UsersConfig seeds the host's local mapping from the registered template.
-$script:UsersPath      = Get-YurunaConfigPath -Id users -RepoRoot $script:RepoRoot
-$script:UsersTemplate  = Get-YurunaConfigPath -Id users -Template -RepoRoot $script:RepoRoot
+$script:UsersPath      = Get-YurunaConfigPath -ID users -RepoRoot $script:RepoRoot
+$script:UsersTemplate  = Get-YurunaConfigPath -ID users -Template -RepoRoot $script:RepoRoot
 # Cached users.yml parse. Cleared by Reset-UsersConfigCache when callers
 # (Test-Config.ps1) want to re-read after editing the file.
 $script:UsersConfig    = $null
@@ -96,11 +96,11 @@ function Read-VaultUnlocked {
         if (-not (Test-Path -LiteralPath $Path -ErrorAction Stop)) {
             return [ordered]@{ users = [ordered]@{} }
         }
-        $content = Get-YurunaConfigContent -Id vault -Path $Path -RepoRoot $RepoRoot -ThrowOnError
+        $content = Get-YurunaConfigContent -ID vault -Path $Path -RepoRoot $RepoRoot -ThrowOnError
         if ($content.Count -eq 0) { return [ordered]@{ users = [ordered]@{} } }
         return $content
     } catch {
-        throw "Authentication vault '$Path' could not be read: $($_.Exception.GetBaseException().Message)"
+        throw "Host vault '$Path' could not be read: $($_.Exception.GetBaseException().Message)"
     }
 }
 
@@ -117,22 +117,22 @@ function Get-VaultSecret {
     )
 
     $key = $VaultKey
-    $path = Get-YurunaConfigPath -Id vault -RepoRoot $RepoRoot
-    Use-YurunaConfigLock -Id vault -Path $path -RepoRoot $RepoRoot -Action {
+    $path = Get-YurunaConfigPath -ID vault -RepoRoot $RepoRoot
+    Use-YurunaConfigLock -ID vault -Path $path -RepoRoot $RepoRoot -Action {
         $vault = Read-VaultUnlocked -Path $path -RepoRoot $RepoRoot
         $users = $vault['users']
         if ($null -eq $users) { return }
         if ($users -isnot [Collections.IDictionary]) {
-            throw "Authentication vault '$path' has an invalid users mapping."
+            throw "Host vault '$path' has an invalid users mapping."
         }
         if (-not $users.Contains($key)) { return }
         $credential = $users[$key]
         if ($credential -isnot [Collections.IDictionary]) {
-            throw "Authentication vault '$path' has an invalid credential."
+            throw "Host vault '$path' has an invalid credential."
         }
         $password = $credential['password']
         if ($null -ne $password -and $password -isnot [string]) {
-            throw "Authentication vault '$path' has an invalid password value."
+            throw "Host vault '$path' has an invalid password value."
         }
         return $password
     }
@@ -141,7 +141,7 @@ function Get-VaultSecret {
 # The caller holds the lock.
 function Write-VaultUnlocked {
     param([System.Collections.IDictionary]$Vault)
-    $null = Set-YurunaConfigDocument -Id vault -Path $script:VaultPath -RepoRoot $script:RepoRoot `
+    $null = Set-YurunaConfigDocument -ID vault -Path $script:VaultPath -RepoRoot $script:RepoRoot `
         -Content $Vault -Writer 'authentication-vault' -Confirm:$false
 }
 
@@ -177,7 +177,7 @@ function Merge-UsersTemplateEntry {
     if (-not (Test-Path -LiteralPath $script:UsersPath)) { return }
     if (-not (Test-Path -LiteralPath $script:UsersTemplate)) { return }
     try {
-        $merge = Update-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
+        $merge = Update-YurunaConfigDocument -ID users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
             -Writer 'authentication-template' -Confirm:$false
         if ($merge.Wrote -and $merge.Added) {
             Write-VaultEvent -EventName 'init' -Outcome 'ok' -Detail "users.yml gained template entries: $($merge.Added -join ', ')"
@@ -301,7 +301,7 @@ function Read-UsersConfig {
     if (-not $ReadOnly -and -not (Test-Path -LiteralPath $script:UsersPath)) {
         if (Test-Path -LiteralPath $script:UsersTemplate) {
             try {
-                $null = New-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
+                $null = New-YurunaConfigDocument -ID users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
                     -Writer 'authentication-bootstrap' -Confirm:$false
                 Write-VaultEvent -EventName 'init' -Outcome 'ok' -Detail 'users.yml bootstrapped from template'
             } catch {
@@ -317,7 +317,7 @@ function Read-UsersConfig {
         else { Test-Path -LiteralPath $path }
     if ($exists) {
         try {
-            $parsed = Get-YurunaConfigContent -Id users -Path $path -RepoRoot $script:RepoRoot -ThrowOnError
+            $parsed = Get-YurunaConfigContent -ID users -Path $path -RepoRoot $script:RepoRoot -ThrowOnError
             if ($ReadOnly -and $parsed.Contains('users') -and $parsed['users'] -isnot [System.Collections.IDictionary]) {
                 throw 'The user mapping is not an object with a users map.'
             }
@@ -388,7 +388,7 @@ function Repair-AuthenticationStateFile {
         throw 'config-parser-unavailable: powershell-yaml is required to repair authentication state.'
     }
     $cmdlet = $PSCmdlet
-    return @(Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+    return @(Use-YurunaConfigLock -ID vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $documents = [ordered]@{ vault = $script:VaultPath; users = $script:UsersPath }
         foreach ($id in $documents.Keys) {
             $path = $documents[$id]
@@ -518,7 +518,7 @@ function Get-EffectiveUser {
       'reused'   -- vault file was already present; left untouched
 #>
 function Initialize-VaultConnection {
-    Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+    Use-YurunaConfigLock -ID vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         # A probe that fails throws: read as absent, it would start an empty
         # vault over the existing one.
         if (Test-Path -LiteralPath $script:VaultPath -ErrorAction Stop) {
@@ -591,12 +591,12 @@ function Get-PasswordByVaultKey {
         [bool]$AutoGenerate = $true
     )
     $key = $VaultKey
-    # $LogicalUser and $AutoGenerate are consumed inside the -Action scriptblock
+    # $LogicalUser and $AutoGenerate are consumed inside the -Action script block
     # below via closure capture. PSReviewUnusedParameter doesn't follow
-    # scriptblock arguments back to the param block, so touch them here.
+    # script block arguments back to the param block, so touch them here.
     $null = $LogicalUser
     $null = $AutoGenerate
-    return (Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+    return (Use-YurunaConfigLock -ID vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $vault = Read-VaultUnlocked
         if (-not $vault.Contains('users')) { $vault.users = [ordered]@{} }
         if ($vault.users.Contains($key)) {
@@ -605,7 +605,7 @@ function Get-PasswordByVaultKey {
         }
         if (-not $AutoGenerate) {
             Write-VaultEvent -EventName 'get' -Outcome 'error' -Username $LogicalUser -Detail "vaultKey=$key missing; operator-supplied entry required"
-            throw "Authentication vault has no entry for key '$key' (resolved from logical user '$LogicalUser' via users.yml vaultKey). The vault NEVER auto-generates for an operator-supplied vaultKey -- populate vault.yml[users][$key].password manually with the real corporate password before re-running the cycle."
+            throw "Host vault has no entry for key '$key' (resolved from logical user '$LogicalUser' via users.yml vaultKey). The vault NEVER auto-generates for an operator-supplied vaultKey -- populate vault.yml[users][$key].password manually with the real corporate password before re-running the cycle."
         }
         $pw = New-RandomPassword
         $vault.users[$key] = [ordered]@{
@@ -628,7 +628,7 @@ function Get-Password {
     For a logical user X:
       * users.yml entry missing OR empty vaultKey      -> vault[X]
         (today's behavior: auto-generated on first reference)
-      * users.yml entry with non-empty vaultKey K      -> vault[K]
+      * users.yml entry with nonempty vaultKey K      -> vault[K]
         (NEVER auto-generated; throws if the operator hasn't pre-
         populated the entry, so a missing corporate password is a
         cycle-fatal error rather than a silent random-password mint)
@@ -665,10 +665,10 @@ function Get-Password {
         # Writers replace the vault atomically. A preview reads its snapshot
         # without creating mutex state, mapping files or audit records.
         try { $vault = Read-VaultUnlocked }
-        catch { throw 'Authentication vault could not be read as valid YAML.' }
+        catch { throw 'Host vault could not be read as valid YAML.' }
         if ($vault -isnot [System.Collections.IDictionary] -or
             ($vault.Contains('users') -and $vault.users -isnot [System.Collections.IDictionary])) {
-            throw 'Authentication vault does not contain a valid users map.'
+            throw 'Host vault does not contain a valid users map.'
         }
         # Set-Password writes the raw logical slot; a mapped getter can still
         # read another slot after that proposed write.
@@ -677,12 +677,12 @@ function Get-Password {
             $entry = $vault.users[$key]
             if ($entry -isnot [System.Collections.IDictionary] -or $entry['password'] -isnot [string] -or
                 [string]::IsNullOrEmpty($entry['password'])) {
-                throw "Authentication vault contains an unusable credential for key '$key'."
+                throw "Host vault contains an unusable credential for key '$key'."
             }
             return $entry['password']
         }
         if (-not $autoGen) {
-            throw "Authentication vault has no entry for key '$key' (resolved from logical user '$Username' via users.yml vaultKey)."
+            throw "Host vault has no entry for key '$key' (resolved from logical user '$Username' via users.yml vaultKey)."
         }
         return $null
     }
@@ -768,7 +768,7 @@ function Set-Password {
     )
     $user = $Username
     $pw   = $NewPassword
-    Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+    Use-YurunaConfigLock -ID vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $vault = Read-VaultUnlocked
         if (-not $vault.Contains('users')) { $vault.users = [ordered]@{} }
         # Carry the outgoing password into previousPassword before overwriting.
@@ -792,7 +792,7 @@ function Set-Password {
 
 <#
 .SYNOPSIS
-    Read-only: does vault.yml already hold a non-empty password under VaultKey?
+    Read-only: does vault.yml already hold a nonempty password under VaultKey?
 .DESCRIPTION
     Peeks the vault WITHOUT auto-generating or creating anything, so a caller can
     distinguish "a real credential is already stored" from "calling Get-Password
@@ -807,7 +807,7 @@ function Test-VaultEntry {
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$VaultKey)
     $key = $VaultKey
-    return (Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+    return (Use-YurunaConfigLock -ID vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $vault = Read-VaultUnlocked
         if (-not $vault.Contains('users')) { return $false }
         if (-not $vault.users.Contains($key)) { return $false }
@@ -833,10 +833,10 @@ function Get-StoredCredentialStatus {
     $configured = $false
     if ($mapping.vaultKey) {
         try { $vault = Read-VaultUnlocked }
-        catch { throw 'Authentication vault could not be read as valid YAML.' }
+        catch { throw 'Host vault could not be read as valid YAML.' }
         if ($vault -isnot [System.Collections.IDictionary] -or
             ($vault.Contains('users') -and $vault.users -isnot [System.Collections.IDictionary])) {
-            throw 'Authentication vault does not contain a valid users map.'
+            throw 'Host vault does not contain a valid users map.'
         }
         if ($vault.Contains('users')) {
             $entry = $vault.users[$mapping.vaultKey]
@@ -860,7 +860,7 @@ function Get-StoredCredentialStatus {
     host service) keeps its own cached copy until restarted, because
     Import-Extension skips re-import once a module is loaded.
 
-    A non-empty vaultKey is the switch that moves an operator-supplied
+    A nonempty vaultKey is the switch that moves an operator-supplied
     credential (e.g. internal-auth-key) off the auto-generate-junk path onto
     the operator-owned path Get-Password/Test-VaultEntry require.
 
@@ -881,7 +881,7 @@ function Set-UserVaultKey {
     # being replaced by a file that holds only this entry.
     $mappingRead = $false
     try {
-        $snapshot = Get-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot -NoCache
+        $snapshot = Get-YurunaConfigDocument -ID users -Path $script:UsersPath -RepoRoot $script:RepoRoot -NoCache
         $mappingRead = $true
     } catch {
         throw "Authentication user mapping '$($script:UsersPath)' could not be read: $($_.Exception.GetBaseException().Message)"
@@ -919,8 +919,8 @@ function Set-UserVaultKey {
     # goes on. $write then keeps the $null set first, never a same-named
     # variable of an outer scope, and the call records and reports no change.
     $write = $null
-    $write = Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
-        Set-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
+    $write = Use-YurunaConfigLock -ID vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+        Set-YurunaConfigDocument -ID users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
             -Content $doc -ExpectedRevision $snapshot.Revision -Writer 'authentication-vault-key' -Confirm:$false
     }
     if (-not $write.Wrote) { return $false }
@@ -953,11 +953,11 @@ function Remove-VaultEntry {
     # ShouldProcess is asked BEFORE the lock: a confirmation prompt waits on a
     # human, and the vault lock gives up on the named mutex after 30 s.
     if (-not $PSCmdlet.ShouldProcess("vault entry '$VaultKey'", 'Remove')) { return $false }
-    # Copied out of the param block because the scriptblock below closes over
+    # Copied out of the param block because the script block below closes over
     # the defining scope; static analysis does not follow that capture and
     # reads $VaultKey as unused.
     $key = $VaultKey
-    return (Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+    return (Use-YurunaConfigLock -ID vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $vault = Read-VaultUnlocked
         if (-not $vault.Contains('users')) { return $false }
         if (-not $vault.users.Contains($key)) { return $false }
@@ -979,7 +979,7 @@ function Remove-VaultEntry {
     vaultKey as permission to MINT a random credential under the logical name,
     so a retired entry left behind at vaultKey: "" turns every later resolve of
     that name into a silently auto-generated password -- the failure mode the
-    non-empty vaultKey exists to prevent.
+    nonempty vaultKey exists to prevent.
 
     A name still declared in users.yml.template comes back on the next
     Read-UsersConfig, which merges template-declared entries the runtime file
@@ -996,7 +996,7 @@ function Remove-UserEntry {
     # so the parse below reads the same file the module resolves against.
     $null = Read-UsersConfig
     try {
-        $snapshot = Get-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot -NoCache
+        $snapshot = Get-YurunaConfigDocument -ID users -Path $script:UsersPath -RepoRoot $script:RepoRoot -NoCache
     } catch {
         Write-Verbose "Authentication user mapping could not be read: $($_.Exception.Message)"
         return $false
@@ -1009,8 +1009,8 @@ function Remove-UserEntry {
     $doc['users'].Remove($LogicalUser)
     # A discarded write error still leaves no success result to audit.
     $write = $null
-    $write = Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
-        Set-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
+    $write = Use-YurunaConfigLock -ID vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+        Set-YurunaConfigDocument -ID users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
             -Content $doc -ExpectedRevision $snapshot.Revision -Writer 'authentication-remove-user' -Confirm:$false
     }
     if (-not $write.Wrote) { return $false }

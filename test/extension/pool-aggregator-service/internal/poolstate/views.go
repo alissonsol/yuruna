@@ -53,11 +53,11 @@ type HostView struct {
 	// capabilities.extensions (what it COULD run). Read from the host's
 	// registration record each poll; drives the dashboard's Extension hosts table.
 	// Registration-sourced, so the aggregator never mounts ystash-nas to discover
-	// stash services (no cross-host config service / NAS-credential dependency).
+	// stash services (no cross-host configuration service / NAS-credential dependency).
 	ActiveExtensions []string `json:"activeExtensions,omitempty"`
 	// ExtensionTargets maps an active extension area to the deep-link URL the host
 	// advertises for it (e.g. "stash-service" -> the stash-service VM's UI base URL the host
-	// resolved into its marker via Get-VMIp). Lets the dashboard's Extension cell
+	// resolved into its marker via Get-VMIP). Lets the dashboard's Extension cell
 	// /go/stash to the stash-service VM without the aggregator keeping an address store of its
 	// own. Registration-sourced like ActiveExtensions; empty until the host advertises
 	// one. Also exposed in /api/v1/pool-status for the stash UI's hostId->stashBaseUrl
@@ -257,9 +257,9 @@ type AnnounceView struct {
 	SourceIP string `json:"-"`
 }
 
-// SyzygyView is the Syzygy machine as this aggregator last read it: the
+// SyzygyView is the Syzygy host as this aggregator last read it: the
 // machine that builds the lab's service VMs, reached at the address the
-// caching-proxy VM's host.env names. The Syzygy service exposes no runner
+// cache VM's host.env names. The Syzygy service exposes no runner
 // state. Treating this view as a host row would invent a stopped runner,
 // count it against the pool gate, and add it to the scrape document. Only its
 // registration is shared with the hosts', through the extension merge, so the
@@ -281,6 +281,7 @@ type SyzygyView struct {
 	ConfiguredBaseURL string
 	LastSeenUnixMs    int64
 	LastError         string
+	NAS               *sdkpool.SyzygyNAS
 	ActiveExtensions  []string
 	ExtensionTargets  map[string]string
 }
@@ -322,7 +323,7 @@ type AddressFootprintView struct {
 	Observed time.Time
 }
 
-// RingFacts is revision -> hostId -> cycleStartUtc -> passed: the framework
+// RingFacts is revision -> hostId -> cycleStartTimeUtc -> passed: the framework
 // canary ring's record of each host's completed cycles. Recording is
 // idempotent, because every poll re-reads each host's whole recent history.
 type RingFacts map[string]map[string]map[string]bool

@@ -196,7 +196,7 @@ const DatazhCNaggregator = `{
   "aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce": "清除在此窗口内未刷新的自行通告扩展（POST /announce）；0表示禁用通告路由",
   "aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959": "按此间隔轮换仪表板的实验室连接令牌；0表示禁用实验室令牌磁贴和POST /api/v1/lab-token交换",
   "aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba": "用于发现池客户端IP的squid访问日志",
-  "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": "池共享在本机上的hosts/目录（例如，e.g. /mnt/ypool-nas/hosts）；通过 /archive/<hostId>/test-cycles/... 提供已归档的周期结果，并允许 /go/cycle 解析这些结果。留空将禁用这两项功能，完全不注册该路由",
+  "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": "池共享在本机上的hosts/目录（例如，e.g. /mnt/ypool-nas/hosts）；通过 /archive/<hostId>/cycles/... 提供已归档的周期结果，并允许 /go/cycle 解析这些结果。留空将禁用这两项功能，完全不注册该路由",
   "aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e": "TLS证书文件（PEM）；当-tls-cert和-tls-key均指定可读文件时，监听器使用HTTPS，否则使用明文HTTP",
   "aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018": "TLS私钥文件（PEM）；请参阅-tls-cert",
   "aggregator.help_trailing_window_for_the_n_failures_in_m_minutes_incide_60aa9aa2": "“M分钟内发生N次失败”事件规则的回溯窗口",

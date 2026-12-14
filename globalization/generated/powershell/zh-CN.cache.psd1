@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429e164d-036f-fa9b-34d3-582526361631
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,9 +21,9 @@
 @{
     'cache.assign_hosts_to_pools_and_pools_to_test_sequences' = '将宿主机分配到池，并将池分配到测试序列'
     'cache.cache_size_kb' = '缓存大小（KB）'
-    'cache.caching_proxy_service' = '缓存代理服务'
+    'cache.caching_proxy_service' = '缓存代理'
     'cache.caching_proxy_service_value1' = @(
-        '缓存代理服务 - '
+        '缓存代理 - '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -36,15 +36,17 @@
     'cache.community_zot_statistics' = '社区Zot统计信息'
     'cache.dashboards_may_demand_a_compatible_browser' = '仪表板（可能需要兼容的浏览器）'
     'cache.download_agent_control' = '下载代理控制'
-    'cache.download_agent_service' = '下载代理服务'
+    'cache.download_agent_service' = '下载代理'
     'cache.error' = '错误'
     'cache.everything_this_lab_serves_and_whether_it_is_reachable_right_now' = '此实验室提供的所有服务及其当前是否可访问。'
     'cache.extension_hosts' = '扩展宿主机'
     'cache.file_descriptors' = '文件描述符'
     'cache.flip_a_switch_post_api_switches_offline_on_true_with_the_internal' = '切换开关：以内部身份验证密钥作为持有者令牌，发送POST /api/switches/offline {"on":true}。'
     'cache.hit_ratio_5min' = '命中率（5min %）'
-    'cache.hosts_and_test_execution_progress' = '宿主机与测试执行进度'
-    'cache.landing_caching_proxy_service' = '缓存代理服务'
+    'cache.hosts_and_test_execution_progress' = '宿主机和测试执行进度'
+    'cache.images_account' = '镜像的 NAS 账户：'
+    'cache.images_parent_directory' = '镜像的 NAS 父目录：'
+    'cache.landing_caching_proxy_service' = '缓存代理'
     'cache.landing_unavailable' = @(
         @{
             'arg' = 'description'
@@ -72,7 +74,9 @@
     'cache.ok' = '正常'
     'cache.on' = '开启'
     'cache.pause_auto_refresh' = '暂停自动刷新'
+    'cache.pool_account' = '池的 NAS 账户：'
     'cache.pool_control_service' = '池控制服务'
+    'cache.pool_parent_directory' = '池的 NAS 父目录：'
     'cache.prewarm_held' = '预热已暂缓'
     'cache.prewarm_last_run' = '上次预热运行'
     'cache.reachable' = '可访问'
@@ -102,9 +106,13 @@
     'cache.repositories' = '仓库'
     'cache.requests' = '请求'
     'cache.resume_auto_refresh' = '恢复自动刷新'
+    'cache.stash_account' = '存储服务的 NAS 账户：'
     'cache.stash_inspection_and_creating' = '存储服务检查与创建'
+    'cache.stash_parent_directory' = '存储服务的 NAS 父目录：'
     'cache.stash_service' = '存储服务'
     'cache.statistics_summary' = '统计摘要'
+    'cache.storage' = '存储'
+    'cache.storage_unavailable' = '不可用'
     'cache.switches' = '开关'
     'cache.upstream_fetch_refused' = '从上游获取的请求被拒绝'
     'cache.uptime_s' = '运行时间（s）'
@@ -131,7 +139,7 @@
     )
     'cache.version' = '版本'
     'cache.yes' = '是'
-    'cache.yuruna_caching_proxy_service' = 'Yuruna缓存代理服务'
-    'cache.yuruna_hosts' = 'Yuruna宿主机'
+    'cache.yuruna_caching_proxy_service' = '缓存代理仪表板'
+    'cache.yuruna_hosts' = 'Yuruna 宿主机仪表板'
     'cache.zot_official_grafana_id_20501' = 'Zot（官方，Grafana ID 20501）'
 }

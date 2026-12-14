@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e6d9c8-1705-43a2-89f3-6013cc25bb54
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -597,7 +597,7 @@ Describe 'a sentence step runs through the engine without evaluating its secret 
             #>
             [CmdletBinding()]
             param([Parameter(Mandatory)][string]$Component)
-            $text = "description: sentence fixture`nkeystrokeMechanism: gui`nresource:`n  ubuntu.server.26: []`n" +
+            $text = "description: sentence fixture`nkeystrokeMechanism: gui`nguestPrerequisites:`n  ubuntu.server.26: []`n" +
                 "variables:`n  username: yuuser26`n  loginUser: yuuser26`ncomponent:`n$Component`n"
             [IO.File]::WriteAllText($script:SentenceSequence, $text)
         }

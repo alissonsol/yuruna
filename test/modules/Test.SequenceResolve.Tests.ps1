@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c94790-0880-4f88-b0b7-07f2de824904
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -303,16 +303,16 @@ Describe 'Resolve-SequencePath literal-path probing (Test-Path -LiteralPath)' {
     }
 }
 
-Describe 'ConvertTo-NormalizedSequence (F2 resource/component/workload bridge)' {
+Describe 'ConvertTo-NormalizedSequence' {
 
-    It 'aliases resource -> baseline and concatenates component ++ workload into steps' {
+    It 'preserves the guest prerequisite map and combines component and workload steps in order' {
         if (-not $script:yamlAvailable) { Set-ItResult -Skipped -Because 'powershell-yaml not installed'; return }
         $root = New-SnippetTestDir
         $seqPath = Join-Path $root 'seq.yml'
         Write-TextFile $seqPath @"
 description: t
 keystrokeMechanism: gui
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - start.guest.ubuntu.server.24
 component:
@@ -324,8 +324,8 @@ workload:
     waitPattern: "y"
 "@
         $seq = Read-SequenceFile -Path $seqPath -NoCache
-        Assert-True ($seq.Contains('baseline')) 'resource must be aliased onto baseline'
-        Assert-True ($seq.baseline.Contains('ubuntu.server.24')) 'baseline keeps the resource OS key'
+        Assert-False ($seq.Contains('baseline')) 'a prerequisite map does not declare a baseline snapshot'
+        Assert-Equal 'start.guest.ubuntu.server.24' $seq.guestPrerequisites['ubuntu.server.24'][0]
         Assert-Equal -Expected 2 -Actual (@($seq.steps).Count) -Because 'component (1) + workload (1) = 2 steps'
         Assert-Equal 'pressKey'        $seq.steps[0].action
         Assert-Equal 'fetchAndExecute' $seq.steps[1].action
@@ -345,7 +345,7 @@ prime:
         Write-TextFile $seqPath @"
 description: t
 keystrokeMechanism: gui
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - start.guest.ubuntu.server.24
 component:
@@ -367,7 +367,7 @@ workload:
         $seqPath = Join-Path $root 'seq.yml'
         Write-TextFile $seqPath @"
 description: t
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 workload:
   - action: pressKey
@@ -392,14 +392,29 @@ steps:
         Assert-Throw { Read-SequenceFile -Path $seqPath -NoCache } "Legacy 'baseline:' is no longer supported"
     }
 
-    It 'rejects top-level steps: on a guest (resource) sequence' {
+    It 'rejects the retired resource map instead of treating the guest as a host sequence' {
+        if (-not $script:yamlAvailable) { Set-ItResult -Skipped -Because 'powershell-yaml not installed'; return }
+        $seqPath = Join-Path (New-SnippetTestDir) 'seq.yml'
+        Write-TextFile $seqPath @"
+description: t
+keystrokeMechanism: gui
+resource:
+  ubuntu.server.24: []
+workload:
+  - action: pressKey
+    name: Enter
+"@
+        Assert-Throw { Read-SequenceFile -Path $seqPath -NoCache } "Legacy 'resource:' is no longer supported.*guestPrerequisites"
+    }
+
+    It 'rejects top-level steps: on a guest (guestPrerequisites) sequence' {
         if (-not $script:yamlAvailable) { Set-ItResult -Skipped -Because 'powershell-yaml not installed'; return }
         $root = New-SnippetTestDir
         $seqPath = Join-Path $root 'seq.yml'
         Write-TextFile $seqPath @"
 description: t
 keystrokeMechanism: gui
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 steps:
   - action: pressKey
@@ -408,7 +423,7 @@ steps:
         Assert-Throw { Read-SequenceFile -Path $seqPath -NoCache } "must not use top-level 'steps:'"
     }
 
-    It 'leaves an orchestration (steps, no resource) sequence untouched' {
+    It 'leaves an orchestration (steps, no guestPrerequisites) sequence untouched' {
         if (-not $script:yamlAvailable) { Set-ItResult -Skipped -Because 'powershell-yaml not installed'; return }
         $root = New-SnippetTestDir
         $seqPath = Join-Path $root 'seq.yml'
@@ -420,7 +435,7 @@ steps:
     sequence: something
 "@
         $seq = Read-SequenceFile -Path $seqPath -NoCache
-        Assert-True (-not $seq.Contains('resource')) 'no resource on an orchestration'
+        Assert-True (-not $seq.Contains('guestPrerequisites')) 'no guestPrerequisites on an orchestration'
         Assert-True (-not $seq.Contains('baseline')) 'no baseline synthesized for an orchestration'
         Assert-Equal 1 (@($seq.steps).Count)
         Assert-Equal 'InvokeTestSequence' $seq.steps[0].action
@@ -589,7 +604,7 @@ phrases:
   greet:
     sentence: "greet <name>"
     screen:
-      - action: inputTextAndEnter
+      - action: typeTextAndPressEnter
         text: "hello <name>"
       - action: waitForText
         pattern: "<name>"
@@ -640,7 +655,7 @@ phrases:
             [CmdletBinding()]
             [OutputType([string])]
             param([string]$Component = '', [string]$Workload = '', [string]$Extra = '')
-            $text = "description: t`nkeystrokeMechanism: gui`nresource:`n  ubuntu.server.26: []`n$Extra"
+            $text = "description: t`nkeystrokeMechanism: gui`nguestPrerequisites:`n  ubuntu.server.26: []`n$Extra"
             if ($Component) { $text += "component:`n$Component" }
             if ($Workload) { $text += "workload:`n$Workload" }
             return $text
@@ -680,7 +695,7 @@ phrases:
         Write-SentenceFile -Path $path -Content (Get-GuestSequenceText -Component "  - step: ""press Enter""`n" -Workload "  - step: ""greet Ann""`n")
         foreach ($read in 1, 2) {
             $steps = @((Read-SequenceFile -Path $path).steps)
-            Assert-StringEqual -Expected 'pressKey,inputTextAndEnter,waitForText' -Actual (@($steps | ForEach-Object { $_['action'] }) -join ',') -Because "read $read"
+            Assert-StringEqual -Expected 'pressKey,typeTextAndPressEnter,waitForText' -Actual (@($steps | ForEach-Object { $_['action'] }) -join ',') -Because "read $read"
             foreach ($step in $steps) { Assert-False $step.Contains('step') "read $read left a sentence entry" }
         }
     }
@@ -703,7 +718,7 @@ phrases:
 '@
         Write-SentenceFile -Path $path -Content (Get-GuestSequenceText -Component ($component + "`n"))
         $flat = @(Get-FlatAction -Step @((Read-SequenceFile -Path $path -NoCache).steps)) -join ','
-        Assert-StringEqual -Expected 'retry,pressKey,retry,waitForText,inputTextAndEnter,waitForText,pressKey,waitForSeconds' -Actual $flat
+        Assert-StringEqual -Expected 'retry,pressKey,retry,waitForText,typeTextAndPressEnter,waitForText,pressKey,waitForSeconds' -Actual $flat
     }
 
     It 'expands a snippet placed under stepsAfterVmRestart' {
@@ -746,7 +761,7 @@ phrases:
         Assert-StringEqual -Expected 'waitForSeconds' -Actual @((Read-SequenceFile -Path $toPage -NoCache).steps)[0]['action']
     }
 
-    It 'refuses a sentence in a document without resource' {
+    It 'refuses a sentence in a document without guestPrerequisites' {
         $root = New-SentenceRoot
         [IO.File]::WriteAllText((Join-Path $root 'test/sequences/_snippets.yml'), "prime:`n  - step: ""press Enter""`n")
         $direct = Join-Path $root 'test/sequences/orchestration.direct.yml'

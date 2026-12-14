@@ -31,11 +31,11 @@ var redactEventLine = feed.RedactEventLine
 type addressFootprintView = poolstate.AddressFootprintView
 
 // EventCursor tracks how far a host's current-cycle NDJSON event file has been
-// shipped to Loki, so a poll only forwards new lines. Reset when the cycleStartUtc
+// shipped to Loki, so a poll only forwards new lines. Reset when the cycleStartTimeUtc
 // changes (a new cycle = a new file).
 type EventCursor struct {
-	CycleStartUtc string
-	Offset        int64 // bytes of the events file already shipped
+	CycleStartTimeUTC string
+	Offset            int64 // bytes of the events file already shipped
 	// LastStamp is the Loki timestamp (Unix nanoseconds) of the last line shipped,
 	// which the next line without a timestamp of its own takes; 0 before the
 	// first, which takes the cycle's start.
@@ -47,7 +47,7 @@ type EventCursor struct {
 // past the per-host byte cursor to Loki under {pool,hostId,src=event}, each
 // stamped with the event's own timestamp, and a line without one with the
 // timestamp of the line before it in the file (feed.EventStamps). The cursor
-// resets when cycleStartUtc changes and advances only once the lines are held.
+// resets when cycleStartTimeUtc changes and advances only once the lines are held.
 // Best-effort and bounded; it never blocks the poll.
 // See https://yuruna.link/42c29d04-0018.
 func (s *Poller) TailEvents(client *http.Client, lokiURL, poolLabel, hostID, baseURL, cycleID, cycleFolderURL string, now time.Time) {
@@ -64,8 +64,8 @@ func (s *Poller) TailEvents(client *http.Client, lokiURL, poolLabel, hostID, bas
 		return
 	}
 	cur := s.eventCur[hostID]
-	if cur == nil || cur.CycleStartUtc != cycleID {
-		cur = &EventCursor{CycleStartUtc: cycleID}
+	if cur == nil || cur.CycleStartTimeUTC != cycleID {
+		cur = &EventCursor{CycleStartTimeUTC: cycleID}
 		s.eventCur[hostID] = cur
 	}
 	if cur.Offset > 0 {
@@ -223,9 +223,9 @@ type observedEvent struct {
 // nothing rewrites while the runner stays dead.
 // See https://yuruna.link/42c29d04-0025. Called under the view's lock.
 func runnerLostEvent(pool, hostID string, hv *poolstate.HostView, rs runnerStatus, st *hostStatus, now time.Time) (observedEvent, bool) {
-	start := st.CycleStartUtc
+	start := st.CycleStartTimeUTC
 	fields := map[string]any{"pid": rs.Pid, "runnerStartedUtc": nil, "signal": nil, "signalAtUtc": nil,
-		"hostRestarted": nil, "terminalProgram": nil, "sshSession": nil, "cycleStartUtc": nil, "cycleFolderUrl": nil}
+		"hostRestarted": nil, "terminalProgram": nil, "sshSession": nil, "cycleStartTimeUtc": nil, "cycleFolderUrl": nil}
 	if x := rs.LastExit; x != nil {
 		start = x.StartedUtc
 		fields["runnerStartedUtc"], fields["signal"], fields["signalAtUtc"] = x.StartedUtc, x.Signal, x.SignalAtUtc
@@ -237,7 +237,7 @@ func runnerLostEvent(pool, hostID string, hv *poolstate.HostView, rs runnerStatu
 	}
 	fields["episodeKey"] = key
 	if st.OverallStatus == "running" && st.CycleFolderUrl != "" {
-		fields["cycleStartUtc"], fields["cycleFolderUrl"] = st.CycleStartUtc, st.CycleFolderUrl
+		fields["cycleStartTimeUtc"], fields["cycleFolderUrl"] = st.CycleStartTimeUTC, st.CycleFolderUrl
 	}
 	hv.LostEpisode = key
 	return observedEvent{hostID: hostID, payload: feed.ObservedEventPayload(pool, hostID, "runner_lost", fields, now),

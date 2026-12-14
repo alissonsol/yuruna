@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a6bdf9-496a-46e5-9f44-7ae4c1d0e643
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -8,6 +8,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Capture bounded read-only host counters and configuration into one evidence ZIP.
@@ -31,7 +32,7 @@
     Existing guest account used with GuestAddress; no passwords are accepted.
 .PARAMETER Worker
     Internal dedicated sampler mode used by the outer runner and this script.
-.PARAMETER OwnerProcessId
+.PARAMETER OwnerProcessID
     Internal lifetime owner for a dedicated sampler process.
 .EXAMPLE
     pwsh automation/Collect-HostPerformance.ps1 -Phase prerequisite-packages
@@ -46,7 +47,7 @@ param(
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9.:%_-]*$')][string]$GuestAddress,
     [ValidatePattern('^[A-Za-z0-9_][A-Za-z0-9_.-]*$')][string]$GuestUser,
     [switch]$Worker,
-    [int]$OwnerProcessId = 0
+    [int]$OwnerProcessID = 0
 )
 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
@@ -58,7 +59,7 @@ Import-Module (Join-Path $PSScriptRoot '../test/modules/Test.HostSampling.psm1')
 $stagingOwned = -not $OutputDirectory
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-host-performance-' + [datetime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [guid]::NewGuid().ToString('N')) }
 if ($Worker) {
-    Invoke-YurunaHostSampling -Directory $OutputDirectory -DurationSeconds $DurationSeconds -IntervalSeconds $IntervalSeconds -OwnerProcessId $OwnerProcessId
+    Invoke-YurunaHostSampling -Directory $OutputDirectory -DurationSeconds $DurationSeconds -IntervalSeconds $IntervalSeconds -OwnerProcessID $OwnerProcessID
     return
 }
 if (($GuestAddress -and -not $GuestUser) -or ($GuestUser -and -not $GuestAddress)) { throw (Format-YurunaOperatorMessage -Key 'automation.operator_ee4c81412b67b1c2') }
@@ -88,9 +89,9 @@ try {
             } else { $traceInfo.Status='preserved'; $traceInfo.Reason=(Format-YurunaOperatorMessage -Key 'automation.operator_db72b63273de3023') }
         }
     }
-    $info = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+    $info = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
     $info.UseShellExecute=$false; $info.CreateNoWindow=$true
-    foreach ($arg in @('-NoLogo','-NoProfile','-NonInteractive','-File',$PSCommandPath,'-Worker','-OutputDirectory',$OutputDirectory,'-DurationSeconds',"$DurationSeconds",'-IntervalSeconds',"$IntervalSeconds",'-OwnerProcessId',"$PID")) { $info.ArgumentList.Add($arg) }
+    foreach ($arg in @('-NoLogo','-NoProfile','-NonInteractive','-File',$PSCommandPath,'-Worker','-OutputDirectory',$OutputDirectory,'-DurationSeconds',"$DurationSeconds",'-IntervalSeconds',"$IntervalSeconds",'-OwnerProcessID',"$PID")) { $info.ArgumentList.Add($arg) }
     $workerProcess = [Diagnostics.Process]::Start($info)
     $capture = [Diagnostics.Stopwatch]::StartNew()
     $progress = [Diagnostics.Stopwatch]::StartNew()

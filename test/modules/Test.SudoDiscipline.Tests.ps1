@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42737e44-4d56-4bc8-a429-c72432343f1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -561,12 +561,79 @@ Describe 'every sudo password ask is yellow and says why' {
         Assert-True ((Get-YurunaSudoPrompt).Contains('needed to run the step in progress.')) 'a default reason'
     }
 
+    It 'shows every reason in one yellow box with no password claim for held credentials' {
+        $reason = 'install /etc/sudoers.d/yuruna-host-update-access so the host can apply approved updates'
+        $records = @(Write-YurunaSudoNotice -Reasons @('mount lab storage', $reason) 6>&1)
+        $lines = @($records | ForEach-Object { $_.MessageData.Message })
+        Assert-Equal 2 @($lines | Where-Object { $_ -eq '  +---------------------------------------------------------------+' }).Count
+        Assert-Equal 2 @($lines | Where-Object { $_ -match '^  \| +\* ' }).Count
+        Assert-True (($lines -join ' ').Contains('This script needs sudo for:')) 'sudo heading'
+        Assert-True ((($lines -join ' ') -replace '\s*\|\s*\|\s*', ' ').Contains($reason)) 'long reasons wrap without losing text'
+        Assert-False (($lines -join ' ').Contains('prompted')) 'no password ask'
+        foreach ($record in $records) { Assert-Equal 'Yellow' "$($record.MessageData.ForegroundColor)" }
+        foreach ($line in $lines) { if ($line) { Assert-Equal 67 $line.Length $line } }
+    }
+
+    It 'keeps a one-off prompt in the sudo argument and escapes its reason in the box too' {
+        $prompt = Get-YurunaSudoPrompt -Reason "use 100% of`nthe drive for %u" -IncludeNotice
+        Assert-True ($prompt.Contains('This script needs sudo for:')) 'native prompt has the same heading'
+        Assert-Equal 2 ([regex]::Matches($prompt, 'use 100%% of the drive for %%u')).Count 'no prompt interpolation in either copy'
+        Assert-True ($prompt.Contains('Login password for %u on this machine:')) 'sudo still expands the login name'
+    }
+
+    It 'can prepare a sudo argument in a worker without a console' {
+        $worker = [PowerShell]::Create()
+        try {
+            $null = $worker.AddCommand('Import-Module').AddParameter('Name', (Join-Path $repoRoot 'automation/Yuruna.Common.psm1')).AddParameter('DisableNameChecking')
+            $null = $worker.AddStatement().AddCommand('Get-YurunaSudoPrompt').AddParameter('Reason', 'mount lab storage').AddParameter('IncludeNotice')
+            $prompt = $worker.Invoke() -join ''
+            Assert-Equal 0 $worker.Streams.Error.Count ($worker.Streams.Error -join ' ')
+            Assert-True ($prompt.Contains('* mount lab storage')) 'the reason survives a non-console host'
+        } finally { $worker.Dispose() }
+    }
+
+    It 'announces the attended start once even with a cached credential and stays silent for child runs' {
+        # Simulate a non-root account on either supported platform, independent
+        # of the account and operating system running the suite.
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/modules/Test.HostCondition.Mac.psm1')
+        $definition = $ast.Find({ param($n)
+            $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Initialize-SudoCache'
+        }, $true)
+        $source = $definition.Extent.Text.Replace('($IsLinux -or $IsMacOS)', '$true').Replace("(& '/usr/bin/id' -u 2>`$null)", "'501'")
+        . ([scriptblock]::Create($source))
+        function Test-YurunaCanPrompt { $env:YURUNA_NONINTERACTIVE -ne '1' }
+        $saved = Save-YurunaTestEnvironment -Name @('YURUNA_NONINTERACTIVE', 'YURUNA_SUDO_PRIMED')
+        try {
+            $env:YURUNA_NONINTERACTIVE = $env:YURUNA_SUDO_PRIMED = '0'
+            $script:WarmExit = 0
+            $warm = @(Initialize-SudoCache -ShowWhenAuthorized -Reasons @('mount lab storage') 6>&1)
+            Assert-True $warm[-1] 'cached credential'
+            Assert-True (($warm -join ' ').Contains('* mount lab storage')) 'warm terminal sees the reason'
+            Assert-False (($warm -join ' ').Contains('prompted')) 'no prompt promised'
+            Assert-Equal 1 @(Initialize-SudoCache -Reasons @('nested') 6>&1).Count 'ordinary warm call is silent'
+            $env:YURUNA_SUDO_PRIMED = '1'
+            Assert-Equal 1 @(Initialize-SudoCache -ShowWhenAuthorized -Reasons @('child') 6>&1).Count 'parent already explained'
+            $env:YURUNA_SUDO_PRIMED = '0'
+            $env:YURUNA_NONINTERACTIVE = '1'
+            $script:WarmExit = 1
+            $silent = @(Initialize-SudoCache -ShowWhenAuthorized -Reasons @('unattended') 6>&1)
+            Assert-Equal 1 $silent.Count
+            Assert-False $silent[0] 'no unattended authorization'
+            $env:YURUNA_NONINTERACTIVE = '0'
+            $cold = @(Initialize-SudoCache -ShowWhenAuthorized -Reasons @('mount lab storage') 6>&1)
+            Assert-True $cold[-1] 'authorized after asking'
+            Assert-True (($cold -join ' ').Contains('You will be prompted')) 'cold terminal sees the password notice'
+            Assert-Equal 1 @($script:SudoCalls | Where-Object { $_[0] -eq '-p' }).Count 'one prompt in all'
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
+    }
+
     It 'asks through Invoke-YurunaSudo with the caller''s reason, or the command it runs' {
         $saved = Save-YurunaTestEnvironment -Name @('YURUNA_NONINTERACTIVE')
         try {
             [Environment]::SetEnvironmentVariable('YURUNA_NONINTERACTIVE', $null)
             $null = Invoke-YurunaSudo -Argument @('sharing', '-l') -Reason 'list the SMB shares this Mac publishes'
             Assert-Equal '-p' $script:SudoArgs[0]
+            Assert-True ($script:SudoArgs[1].Contains('This script needs sudo for:')) 'the box appears only if sudo asks'
             Assert-True ($script:SudoArgs[1].Contains('needed to list the SMB shares this Mac publishes.')) "$($script:SudoArgs[1])"
             Assert-Equal 'sharing' $script:SudoArgs[2]
             $null = Invoke-YurunaSudo -Argument @('-E', '/usr/bin/tee', '/etc/hosts')
@@ -587,7 +654,11 @@ Describe 'every sudo password ask is yellow and says why' {
         $records = @(Request-YurunaSudoAuthorization -Reason 'stop the forwarder' -Notice @('line one', 'line two') 6>&1)
         $host6 = @($records | Where-Object { $_ -is [Management.Automation.InformationRecord] })
         $result = @($records | Where-Object { $_ -is [bool] })
-        Assert-Equal 'line one|line two' (($host6 | ForEach-Object { "$($_.MessageData.Message)" }) -join '|')
+        Assert-Equal 'line one|line two' (($host6[0..1] | ForEach-Object { "$($_.MessageData.Message)" }) -join '|')
+        $notice = ($host6 | ForEach-Object { $_.MessageData.Message }) -join '|'
+        Assert-True ($notice.Contains('This script needs sudo for:')) $notice
+        Assert-True ($notice.Contains('* stop the forwarder')) $notice
+        Assert-True ($notice.Contains('You will be prompted')) $notice
         foreach ($record in $host6) { Assert-Equal 'Yellow' "$($record.MessageData.ForegroundColor)" }
         Assert-Equal '-p' $script:SudoArgs[0]
         Assert-True ($script:SudoArgs[1].Contains('needed to stop the forwarder.')) "$($script:SudoArgs[1])"

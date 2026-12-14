@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ca3251-686b-4dc2-8cb3-c234aec016e5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $PSCommandPath
 $script:TestRoot = Split-Path -Parent $here
 $script:Sources = @{}
-foreach ($rel in 'Debug-TestSequence.ps1', 'Invoke-TestProject.ps1', 'modules/Invoke-TestRunnerInnerLoop.ps1', 'modules/Invoke-TestCycleRunner.ps1',
+foreach ($rel in 'Debug-TestSequence.ps1', 'Invoke-TestProject.ps1', 'modules/Invoke-TestRunnerInnerLoop.ps1', 'modules/Invoke-CycleWorker.ps1',
                  'modules/Test.RunnerInnerLoop.psm1', 'modules/Test.RunnerOuterLoop.psm1', 'modules/Test.Prelude.psm1') {
     $script:Sources[$rel] = Get-Content -LiteralPath (Join-Path $script:TestRoot $rel) -Raw
 }
@@ -64,7 +64,7 @@ Describe 'Every entry point goes through the shared steps' {
         @($calls | Where-Object { $_ -eq 'Invoke-CycleCheckoutStep' }).Count | Should -Be 1
         @($calls | Where-Object { $_ -eq 'Invoke-CycleAdmissionStep' }).Count | Should -Be 2 -Because 'one for an orchestration run and one for a guest run'
         $calls | Should -Not -Contain 'Update-ProjectClone'
-        $calls | Should -Not -Contain 'Invoke-HostVmAdmission'
+        $calls | Should -Not -Contain 'Invoke-HostVMAdmission'
     }
     It 'Debug-TestSequence records its typed result on every exit and leaves a nested run to its owner' {
         $text = $script:Sources['Debug-TestSequence.ps1']
@@ -86,7 +86,7 @@ Describe 'Every entry point goes through the shared steps' {
     It 'the inner runner asks admission through the step and exits with the step''s code' {
         $calls = Get-CommandName 'modules/Invoke-TestRunnerInnerLoop.ps1'
         $calls | Should -Contain 'Invoke-CycleAdmissionStep'
-        $calls | Should -Not -Contain 'Invoke-HostVmAdmission'
+        $calls | Should -Not -Contain 'Invoke-HostVMAdmission'
         $script:Sources['modules/Invoke-TestRunnerInnerLoop.ps1'] | Should -Match 'exit \$admissionStep\.ExitCode'
     }
     It 'the inner runner module takes its checkout and replay decisions from the steps' {
@@ -94,18 +94,18 @@ Describe 'Every entry point goes through the shared steps' {
         $calls | Should -Contain 'Invoke-CycleCheckoutStep'
         $calls | Should -Contain 'Resolve-CycleReplayStep'
         $calls | Should -Not -Contain 'Update-ProjectClone'
-        foreach ($inline in 'Get-WarmResumeRewindStep', 'Get-WarmResumeStepAction', 'Get-WarmResumeBoundarySnapshotId', 'Test-WarmResumeReplayIsSafe', 'Test-VMDiskSnapshot') {
+        foreach ($inline in 'Get-WarmResumeRewindStep', 'Get-WarmResumeStepAction', 'Get-WarmResumeBoundarySnapshotID', 'Test-WarmResumeReplayIsSafe', 'Test-VMDiskSnapshot') {
             $calls | Should -Not -Contain $inline -Because "the replay decision moved into Resolve-WarmResumeReplayPlan; $inline must not be called inline again"
         }
     }
     It 'the cycle process publishes its outcome through the contract module' {
-        $calls = Get-CommandName 'modules/Invoke-TestCycleRunner.ps1'
+        $calls = Get-CommandName 'modules/Invoke-CycleWorker.ps1'
         $calls | Should -Contain 'Publish-CycleOutcomeRecord'
         $calls | Should -Not -Contain 'Publish-OuterCycleOutcome'
     }
     It 'the outer loop reports and recovers through the contract and the ledger' {
         $calls = Get-CommandName 'modules/Test.RunnerOuterLoop.psm1'
-        foreach ($name in 'Read-CycleOutcomeRecord', 'Read-VmAdmissionRecord', 'ConvertTo-RunnerRecoveryResult', 'Write-RecoveryResult', 'Invoke-RecoveryForResult', 'Invoke-RecoveryAction', 'Complete-RecoveryFingerprint') {
+        foreach ($name in 'Read-CycleOutcomeRecord', 'Read-VMAdmissionRecord', 'ConvertTo-RunnerRecoveryResult', 'Write-RecoveryResult', 'Invoke-RecoveryForResult', 'Invoke-RecoveryAction', 'Complete-RecoveryFingerprint') {
             $calls | Should -Contain $name
         }
         $script:Sources['modules/Test.RunnerOuterLoop.psm1'] | Should -Not -Match 'remediationAutoSkips\s*=\s*0' -Because 'the retry budget lives in the ledger, which a restart does not reset'

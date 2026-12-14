@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d58adc-cab7-4fe8-b412-b22f9af0785c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@ BeforeAll {
     $script:RepoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
     Import-Module (Join-Path $script:RepoRoot 'host/Yuruna.Host.Contract.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.DriverSource.psm1') -Force -DisableNameChecking
-    $script:Contract = (Get-YurunaHostContractVerb) + @('Resolve-HostTag', 'Resolve-CacheHostIp', 'Save-CachedHttpUri')
+    $script:Contract = (Get-YurunaHostContractVerb) + @('Resolve-HostTag', 'Resolve-CacheHostIP', 'Save-CachedHttpUri')
     $script:ProviderSources = @{}
     foreach ($provider in 'windows.hyper-v', 'macos.utm', 'ubuntu.kvm') {
         # The whole driver, part files included where the root loads them.
@@ -106,6 +106,51 @@ Describe 'Shared host setup and helper boundaries' {
     }
 }
 
+Describe 'Test VM seed templates' {
+    BeforeAll {
+        Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
+    }
+
+    It 'rejects a missing <Guest> seed before replacing a VM on <Provider>' -ForEach @(
+        foreach ($provider in 'windows.hyper-v', 'macos.utm', 'ubuntu.kvm') {
+            foreach ($guest in 'ubuntu.server', 'amazon.linux.2023', 'windows.11') {
+                @{ Provider = $provider; Guest = $guest }
+            }
+        }
+    ) {
+        $builder = if ($Guest -eq 'ubuntu.server') { 'modules/New-UbuntuServerVM.ps1' } else { "guest.$Guest/New-VM.ps1" }
+        $source = [IO.File]::ReadAllText((Join-Path $script:RepoRoot "host/$Provider/$builder"))
+        $phase = [regex]::Match($source, '(?ms)^# --- REGION: Locate (?:cloud-init templates|Windows answer file)\r?\n.*?(?=^# --- REGION: )')
+        $phase.Success | Should -BeTrue
+        $phase.Index | Should -BeLessThan $source.IndexOf('# --- REGION: Seek the base image') -Because 'a missing seed must leave the existing VM and cached media alone'
+
+        # Execute only the lookup in a disposable guest folder, with the same
+        # layout the release wrappers supply to the shared Ubuntu builder.
+        $root = Join-Path $TestDrive "$Provider-$Guest"
+        $folder = Join-Path $root "host/$Provider/guest.$Guest"
+        $null = New-Item -ItemType Directory -Path $folder
+        $fixture = Join-Path $folder 'lookup.ps1'
+        [IO.File]::WriteAllText($fixture, '$GuestScriptRoot = $PSScriptRoot' + "`n" + $phase.Value + "exit 0`n")
+        if ($Guest -eq 'windows.11') {
+            $directory = Join-Path $folder 'vmconfig'
+            $names = @('autounattend.xml')
+        } else {
+            $directory = Join-Path $root 'host/vmconfig'
+            $overlay = @{ 'windows.hyper-v' = 'hyperv'; 'macos.utm' = 'utm'; 'ubuntu.kvm' = 'kvm' }[$Provider]
+            $names = @("$Guest.base.user-data", "$Guest.$overlay.overlay.yml", "$Guest.meta-data")
+        }
+        $null = New-Item -ItemType Directory -Path $directory
+        foreach ($name in $names) {
+            $failure = & $fixture 2>&1
+            $LASTEXITCODE | Should -Be 1
+            "$failure" | Should -Match ([regex]::Escape($name))
+            [IO.File]::WriteAllText((Join-Path $directory $name), 'fixture')
+        }
+        & $fixture
+        $LASTEXITCODE | Should -Be 0
+    }
+}
+
 Describe 'UTM shared service template' {
     It 'keeps all service hardware templates identical with sizing supplied by the builders' {
         $expected = $null
@@ -116,6 +161,91 @@ Describe 'UTM shared service template' {
             if ($null -eq $expected) { $expected = $text }
             $text | Should -BeExactly $expected -Because 'VM identity, memory, CPU and network values are injected by the common service builder'
         }
+    }
+}
+
+Describe 'Windows proxy forwarder state' {
+    BeforeAll {
+        # Exercise the provider on any host with a disposable home and a simulated worker.
+        foreach ($name in 'Get-HyperVPortMapPort', 'Get-WindowsForwarderDirectory', 'Get-WindowsForwarderPidPath', 'Get-WindowsForwarderPidPort',
+                'Start-WindowsCachingProxyServiceForwarder', 'Stop-WindowsCachingProxyServiceForwarder') {
+            $definition = $script:ProviderSources['windows.hyper-v'].Ast.Find({ param($node)
+                    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
+                }, $true)
+            $source = $definition.Extent.Text.Replace('$HOME', '$script:ForwarderHome').Replace('$IsWindows', '$true')
+            . ([scriptblock]::Create($source.Replace('Get-Process ', 'Get-FixtureProcess ').Replace('Stop-Process ', 'Invoke-FixtureStop ').Replace('Start-Process ', 'Invoke-FixtureStart ')))
+        }
+        function Get-CachingProxyServiceForwarderScriptPath { Join-Path $script:ForwarderHome 'Start-CachingProxyServiceForwarder.ps1' }
+        function Get-YurunaMappedPortFromFirewall { return ,@(3128, 8080) }
+        function Format-YurunaOperatorMessage { 'Forwarder fixture' }
+        function Get-FixtureProcess { $script:Worker }
+        function Invoke-FixtureStop { $script:Stopped = $true }
+        function Invoke-FixtureStart {
+            param($ArgumentList, $RedirectStandardInput, $RedirectStandardOutput, $RedirectStandardError)
+            $script:Launch = @($ArgumentList) + $RedirectStandardInput + $RedirectStandardOutput + $RedirectStandardError
+            throw 'End the fixture before the listener poll.'
+        }
+    }
+    BeforeEach {
+        $script:ForwarderHome = Join-Path $TestDrive "test home $(New-Guid)"
+        $script:CurrentDirectory = Join-Path $script:ForwarderHome '.yuruna/image/caching-proxy-service'
+        $legacy = Join-Path $script:ForwarderHome 'virtual/caching-proxy-service'
+        $null = New-Item -ItemType Directory -Path $legacy -Force
+        $workerScript = Get-CachingProxyServiceForwarderScriptPath
+        $null = New-Item -ItemType File -Path $workerScript
+        $legacyPid = Join-Path $legacy 'forwarder.3128.pid'
+        $legacyLog = Join-Path $legacy 'forwarder.3128.log'
+        $script:Worker = [pscustomobject]@{
+            ProcessName = 'pwsh'
+            CommandLine = '"C:\Program Files\PowerShell\7\pwsh.exe" -NoProfile -NoLogo -File "{0}" -CacheIP 192.0.2.5 -Port 3128 -VMPort 3128 -PidFile "{1}" -LogFile "{2}" -PrependProxyV1' -f $workerScript, $legacyPid, $legacyLog
+        }
+        $script:Stopped = $false
+        $script:Launch = @()
+    }
+    It 'writes all new process files under the same Yuruna root as UTM' {
+        $null = Start-WindowsCachingProxyServiceForwarder -Port 3128 -CacheIP '192.0.2.5' -WarningAction SilentlyContinue
+        foreach ($file in 'forwarder.3128.pid', 'forwarder.3128.log', 'forwarder.3128.stdout.log', 'forwarder.3128.stderr.log', 'stdin.empty') {
+            @($script:Launch | ForEach-Object { ([string]$_).Trim('"') }) | Should -Contain (Join-Path $script:CurrentDirectory $file)
+        }
+        Test-Path (Join-Path $script:CurrentDirectory 'stdin.empty') | Should -BeTrue
+        @(Get-ChildItem -LiteralPath $legacy).Count | Should -Be 0
+    }
+    It 'discovers both directories once per port and prefers the current PID file' {
+        $null = New-Item -ItemType Directory -Path $script:CurrentDirectory -Force
+        Set-Content -LiteralPath $legacyPid -Value 12345
+        Set-Content -LiteralPath (Join-Path $script:CurrentDirectory 'forwarder.3128.pid') -Value 0
+        Set-Content -LiteralPath (Join-Path $script:CurrentDirectory 'forwarder.3129.pid') -Value 0
+        Set-Content -LiteralPath (Join-Path $legacy 'forwarder.3130.pid') -Value 0
+        ((Get-WindowsForwarderPidPort | ForEach-Object { $_ } | Sort-Object) -join ',') | Should -BeExactly '3128,3129,3130'
+        $null = Stop-WindowsCachingProxyServiceForwarder -Port 3128 -Quiet
+        $script:Stopped | Should -BeFalse
+        Test-Path -LiteralPath $legacyPid | Should -BeTrue
+    }
+    It 'combines firewall and forwarder ports into a flat list for the port map plan' {
+        $null = New-Item -ItemType Directory -Path $script:CurrentDirectory -Force
+        Set-Content -LiteralPath $legacyPid -Value 12345
+        Set-Content -LiteralPath (Join-Path $script:CurrentDirectory 'forwarder.3129.pid') -Value 12346
+        ((Get-HyperVPortMapPort) -join ',') | Should -BeExactly '3128,3129,8080'
+    }
+    It 'can still stop the matching legacy worker' {
+        Set-Content -LiteralPath $legacyPid -Value 12345
+        $null = Stop-WindowsCachingProxyServiceForwarder -Port 3128 -Quiet
+        $script:Stopped | Should -BeTrue
+        Test-Path -LiteralPath $legacyPid | Should -BeFalse
+    }
+    It 'leaves an unrelated pwsh process alone when a PID has been reused' {
+        Set-Content -LiteralPath $legacyPid -Value 12345
+        $script:Worker.CommandLine = $script:Worker.CommandLine.Replace('-Port 3128', '-Port 3129')
+        $null = Stop-WindowsCachingProxyServiceForwarder -Port 3128 -Quiet
+        $script:Stopped | Should -BeFalse
+    }
+    It 'does not launch, stop or write state under WhatIf' {
+        Set-Content -LiteralPath $legacyPid -Value 12345
+        $null = Start-WindowsCachingProxyServiceForwarder -Port 3128 -CacheIP '192.0.2.5' -WhatIf
+        $script:Stopped | Should -BeFalse
+        $script:Launch.Count | Should -Be 0
+        Test-Path -LiteralPath $legacyPid | Should -BeTrue
+        Test-Path -LiteralPath $script:CurrentDirectory | Should -BeFalse
     }
 }
 
@@ -135,8 +265,8 @@ Describe 'Host contract signatures agree across providers' {
             'Stop-VMForce|Deadline'                         = 'UTM: a shared deadline across its utmctl stop and poll'
             'Add-PortMap|RuntimeDir'                        = 'Hyper-V: the runtime folder its port-map record lives in'
             'Remove-PortMap|RuntimeDir'                     = 'Hyper-V: the runtime folder its port-map record lives in'
-            'Get-GuestReachableHostIp|SettleTimeoutSeconds' = 'Hyper-V: a just-created External vSwitch needs time to take an address'
-            'Get-GuestReachableHostIp|NetworkMode'          = 'UTM: shared NAT and bridged guests reach the host at different addresses'
+            'Get-GuestReachableHostIP|SettleTimeoutSeconds' = 'Hyper-V: a just-created External vSwitch needs time to take an address'
+            'Get-GuestReachableHostIP|NetworkMode'          = 'UTM: shared NAT and bridged guests reach the host at different addresses'
             'Set-HostProxy|NetworkService'                  = 'UTM: macOS proxy settings are per network service'
             'Remove-HostProxy|NetworkService'               = 'UTM: macOS proxy settings are per network service'
             'Test-VirtualizationResponsive|Corroborate'     = 'UTM: the lifecycle-verb probe the pre-cycle gate asks for'

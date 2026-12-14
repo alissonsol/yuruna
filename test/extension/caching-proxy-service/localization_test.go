@@ -64,7 +64,7 @@ func TestGeneratedPageLocaleHeadersAndConditionalCache(t *testing.T) {
 	}
 }
 
-func TestLandingNegotiatesChineseAndHebrewDrafts(t *testing.T) {
+func TestLandingNegotiatesLocalizedDrafts(t *testing.T) {
 	prior := localizedPages()
 	defer func() { localizedPageStore = prior }()
 	pages, err := i18n.NewPages(catalog.Catalogs, catalog.BrowserCatalogs, catalog.BrowserKernel, "auto", false)
@@ -77,6 +77,7 @@ func TestLandingNegotiatesChineseAndHebrewDrafts(t *testing.T) {
 		header, locale, direction string
 		script                    *unicode.RangeTable
 	}{
+		{"pt-BR", "pt-BR", "ltr", unicode.Latin},
 		{"zh-CN", "zh-CN", "ltr", unicode.Han},
 		{"zh-Hans,pt-BR;q=0.8,en;q=0.5", "zh-CN", "ltr", unicode.Han},
 		{"he-IL", "he-IL", "rtl", unicode.Hebrew},
@@ -97,6 +98,13 @@ func TestLandingNegotiatesChineseAndHebrewDrafts(t *testing.T) {
 			}
 			if strings.Contains(body, "Everything this lab serves, and whether it is reachable right now.") || !strings.ContainsFunc(body, func(r rune) bool { return unicode.Is(tc.script, r) }) {
 				t.Fatal("landing page did not render the requested translation")
+			}
+			heading := pages.Catalog.Render("cache.storage", nil, tc.locale)
+			_, storage, found := strings.Cut(body, ">"+heading+"</h2>")
+			if !found || heading == "Storage" || !strings.ContainsFunc(heading, func(r rune) bool { return unicode.Is(tc.script, r) }) ||
+				strings.Contains(storage, "NAS account:") || strings.Contains(storage, "NAS parent directory") ||
+				strings.Count(storage, pages.Catalog.Render("cache.storage_unavailable", nil, tc.locale)) != 6 {
+				t.Fatal("storage heading, labels or unavailable values are not localized")
 			}
 		})
 	}

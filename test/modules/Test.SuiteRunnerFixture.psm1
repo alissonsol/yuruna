@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427dfb8c-82bb-4431-af76-61f416d968b1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -132,7 +132,7 @@ function Invoke-Runner {
     if ($ListOnly) { $argv += '-ListOnly' }
     if ($Filter) { $argv += @('-Filter', $Filter) }
     if ($Path) { $argv += @('-Path', $Path) }
-    $output = & (Get-Process -Id $PID).Path @argv 2>&1 | Out-String
+    $output = & (Get-Process -ID $PID).Path @argv 2>&1 | Out-String
     $rc = $LASTEXITCODE
     $output = ($output -replace '\e\[[0-9;?]*[A-Za-z]', '') -replace '[\x00-\x08\x0B\x0C\x0E-\x1F]', ''
     $resultFile = Join-Path $Root '.test-results/suite-results.json'

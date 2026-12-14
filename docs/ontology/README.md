@@ -3,25 +3,25 @@
 # Yuruna ontology
 
 The Yuruna ontology is the English vocabulary of Yuruna for translation,
-discovery, and configuration diagnosis. Each version is one self-contained OWL 2
-file with its own version IRI and namespaces, so two versions can be loaded into
-the same tools without their concepts merging. A concept in one version is not
-the same resource as its namespace-twin in another.
+discovery, and configuration diagnosis. It is one self-contained OWL 2 file
+with its own version IRI and namespaces. Only the current version is published:
+the next month's version replaces it. Every IRI carries the version, so a
+concept in one version is not the same resource as its namespace-twin in
+another, and a file loaded from an earlier version never merges with this one.
 
 | Version | Status | Guide | Ontology file | Version IRI |
 | --- | --- | --- | --- | --- |
-| 2026/11 | Current. Edits within the month are made in place. | [README](2026/11/README.md) | [yuruna.owl](2026/11/yuruna.owl) | `https://yuruna.com/ontology/2026/11/yuruna` |
-| 2026/10 | Frozen; superseded by 2026/11. | [README](2026/10/README.md) | [yuruna.owl](2026/10/yuruna.owl) | `https://yuruna.com/ontology/2026/10/yuruna` |
+| 2026/12 | Current. Edits within the month are made in place. | [README](2026/12/README.md) | [yuruna.owl](2026/12/yuruna.owl) | `https://yuruna.com/ontology/2026/12/yuruna` |
 
-The guide for each version explains the tools that open it (Protege, WebVOWL,
-and rdflib) and gives a runnable query. Start with the current version above.
+The guide explains the tools that open the ontology (Protege, WebVOWL, and
+rdflib) and gives a runnable query.
 
 <a id="425aed30-0005"></a>
 
 ## Diagrams
 
-The concepts of version 2026/11 are partitioned into namespaces under
-`https://yuruna.com/ontology/2026/11/`, one per area of computing. The base
+The concepts of version 2026/12 are partitioned into namespaces under
+`https://yuruna.com/ontology/2026/12/`, one per area of computing. The base
 namespace `y:` holds the upper categories every area shares -- `y:Entity`, its
 kinds `y:SystemElement`, `y:InformationArtifact`, `y:Process`, and
 `y:Situation`, and the generic categories and relations under them -- and the
@@ -71,28 +71,15 @@ y:SystemElement((y:SystemElement)) -- subClassOf --> y:Entity((y:Entity))
 
 | Namespace | Prefix | Classes | Holds | Diagrams |
 | --- | --- | ---: | --- | --- |
-| `https://yuruna.com/ontology/2026/11/yuruna#` | `y:` | 12 | The upper categories every area shares and the relations defined between them. | overview above |
-| `https://yuruna.com/ontology/2026/11/compute#` | `compute:` | 89 | The computing vocabulary: physical and virtual machines, hypervisors, operating systems, firmware, processors, memory, disks, images, snapshots, and guest provisioning. | [Compute](2026/11/diagrams/compute.md) |
-| `https://yuruna.com/ontology/2026/11/diagnostics#` | `diagnostics:` | 74 | The diagnostics vocabulary: incidents, failures and their classification, evidence, checks, recovery, telemetry, logs, metrics, dashboards, and alerts. | [Diagnostics](2026/11/diagrams/diagnostics.md) |
-| `https://yuruna.com/ontology/2026/11/network#` | `network:` | 176 | The networking vocabulary: protocols, interfaces, links, addressing, name resolution, routing, proxies and caches, and the network conditions, failures, and checks. | [Network system elements](2026/11/diagrams/network-elements.md), [Network information artifacts](2026/11/diagrams/network-information.md), [Network processes and situations](2026/11/diagrams/network-processes.md) |
-| `https://yuruna.com/ontology/2026/11/security#` | `security:` | 52 | The security vocabulary: credentials, secrets, authentication, certificates, trust, permissions, and the assessment views and conditions. | [Security](2026/11/diagrams/security.md) |
-| `https://yuruna.com/ontology/2026/11/software#` | `software:` | 109 | The software engineering vocabulary: artifacts, releases, container images and registries, configuration, deployment, Kubernetes resources, packages, localization, and documentation. | [Software delivery and configuration](2026/11/diagrams/software-delivery.md), [Software localization and documentation](2026/11/diagrams/software-localization.md) |
-| `https://yuruna.com/ontology/2026/11/storage#` | `storage:` | 42 | The storage vocabulary: filesystems, mounts, shares, pools, replication, archives, the stash, downloads, and content addressing. | [Storage](2026/11/diagrams/storage.md) |
-| `https://yuruna.com/ontology/2026/11/testing#` | `testing:` | 100 | The test automation vocabulary: the runner, its cycles, plans, sequences, steps, pool, console input and recognition, retries, and sequence failures. | [Testing](2026/11/diagrams/testing.md) |
-| `https://yuruna.com/ontology/2026/11/examples#` | `examples:` | 95 | The vocabulary of the example projects: the AmisAd matching and settlement example, and the yuruna-project examples with their Text-to-SQL agent and website. | [AmisAd example](2026/11/diagrams/examples-amisad.md), [yuruna-project examples](2026/11/diagrams/examples-yuruna-project.md) |
-
-The diagrams of the frozen version 2026/10 stay as they were drawn:
-[Compute](2026/10/diagrams/compute.md),
-[Diagnostics](2026/10/diagrams/diagnostics.md),
-[Network system elements](2026/10/diagrams/network-elements.md),
-[Network information artifacts](2026/10/diagrams/network-information.md),
-[Network processes and situations](2026/10/diagrams/network-processes.md),
-[Security](2026/10/diagrams/security.md),
-[Software delivery and configuration](2026/10/diagrams/software-delivery.md),
-[Software localization and documentation](2026/10/diagrams/software-localization.md),
-[Storage](2026/10/diagrams/storage.md), [Testing](2026/10/diagrams/testing.md),
-[AmisAd example](2026/10/diagrams/examples-amisad.md), and
-[yuruna-project examples](2026/10/diagrams/examples-yuruna-project.md).
+| `https://yuruna.com/ontology/2026/12/yuruna#` | `y:` | 12 | The upper categories every area shares and the relations defined between them. | overview above |
+| `https://yuruna.com/ontology/2026/12/compute#` | `compute:` | 89 | The computing vocabulary: physical machines, VMs, hypervisors, OSs, firmware, CPUs, RAM, disks, images, snapshots, and guest provisioning. | [Compute](2026/12/diagrams/compute.md) |
+| `https://yuruna.com/ontology/2026/12/diagnostics#` | `diagnostics:` | 74 | The diagnostics vocabulary: incidents, failures and their classification, evidence, checks, recovery, telemetry, logs, metrics, dashboards, and alerts. | [Diagnostics](2026/12/diagrams/diagnostics.md) |
+| `https://yuruna.com/ontology/2026/12/network#` | `network:` | 176 | The networking vocabulary: protocols, interfaces, links, addressing, name resolution, routing, proxies and caches, and the network conditions, failures, and checks. | [Network system elements](2026/12/diagrams/network-elements.md), [Network information artifacts](2026/12/diagrams/network-information.md), [Network processes and situations](2026/12/diagrams/network-processes.md) |
+| `https://yuruna.com/ontology/2026/12/security#` | `security:` | 52 | The security vocabulary: credentials, secrets, authentication, certificates, trust, permissions, and the assessment views and conditions. | [Security](2026/12/diagrams/security.md) |
+| `https://yuruna.com/ontology/2026/12/software#` | `software:` | 109 | The software engineering vocabulary: artifacts, releases, container images and registries, configuration, deployment, Kubernetes resources, packages, localization, and documentation. | [Software delivery and configuration](2026/12/diagrams/software-delivery.md), [Software localization and documentation](2026/12/diagrams/software-localization.md) |
+| `https://yuruna.com/ontology/2026/12/storage#` | `storage:` | 42 | The storage vocabulary: file systems, mounts, network shares, pools, replication, archives, the stash, downloads, and content addressing. | [Storage](2026/12/diagrams/storage.md) |
+| `https://yuruna.com/ontology/2026/12/testing#` | `testing:` | 100 | The test automation vocabulary: the runner, its cycles, plans, sequences, steps, pool, console input and recognition, retries, and sequence failures. | [Testing](2026/12/diagrams/testing.md) |
+| `https://yuruna.com/ontology/2026/12/examples#` | `examples:` | 95 | The vocabulary of the example projects: the AmisAd matching and settlement example, and the yuruna-project examples with their Text-to-SQL agent and website. | [AmisAd example](2026/12/diagrams/examples-amisad.md), [yuruna-project examples](2026/12/diagrams/examples-yuruna-project.md) |
 
 ---
 
@@ -100,6 +87,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna documentation](../README.md)

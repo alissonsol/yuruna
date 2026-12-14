@@ -4,60 +4,71 @@
   "locale": "he-IL",
   "messages": {
     "aggregator.announce_accepted_but_not_durably_recorded_retry": {
-      "sourceHash": "28e11da3eab77a55966409e0c0a5850ca92f66b5f8e347e2f7f89e3de22c8a46",
-      "message": "ההכרזה התקבלה אך לא נשמרה באחסון מתמיד; נסו שוב"
+      "sourceHash": "e883417ecf6bed678ae8731d9ad5b300ab3c1c9db14670ee85d0cb761b1155df",
+      "message": "ההכרזה התקבלה אך לא נשמרה באחסון מתמיד; נסו שוב",
+      "origin": "machine"
     },
     "aggregator.announce_accepted_but_not_recorded": {
-      "sourceHash": "df97bc4b61ef0be5f3d3aecb6066ef91438bafa35f38051f2242a68a59544068",
-      "message": "ההכרזה התקבלה אך לא נרשמה"
+      "sourceHash": "9171412f89ea9691088baef926d63d972e9d465918781bd15b4b938a6ed292da",
+      "message": "ההכרזה התקבלה אך לא נרשמה",
+      "origin": "machine"
     },
     "aggregator.announce_disabled": {
-      "sourceHash": "a1f913185568758cf0328bdf5c3f074d18867d4d6d8b57c8ae3d45d1388e41c7",
-      "message": "ההכרזה מושבתת"
+      "sourceHash": "d359efbc1c75b90c568590531d1be4fa1b7db3ca8ee0623e9fbdf5b4bfe46fe4",
+      "message": "ההכרזה מושבתת",
+      "origin": "machine"
     },
     "aggregator.announced_address_did_not_serve_status_json": {
-      "sourceHash": "16070538128f67633e0d1c06ca480fe30b919df4b1d79b3d0e496a6584629925",
-      "message": "הכתובת שפורסמה בהכרזה לא סיפקה את ⁦status.json⁩"
+      "sourceHash": "0b41f128e9529261f5c2bfb18b649b96f326af5ec3cf55afbbe21f7326981096",
+      "message": "הכתובת שפורסמה בהכרזה לא סיפקה את ⁦status.json⁩",
+      "origin": "machine"
     },
     "aggregator.announced_address_serves_a_different_hostid": {
-      "sourceHash": "753654746a1057bc8efbf057b73fab79325ac520006dc6f3819c74c0a1a8c03f",
-      "message": "הכתובת שפורסמה בהכרזה מספקת hostId אחר"
+      "sourceHash": "2e8fd58b3c884cbe3970fae46939a81d530cc5afb8416bda7635d742f2295ee9",
+      "message": "הכתובת שפורסמה בהכרזה מספקת hostId אחר",
+      "origin": "machine"
     },
     "aggregator.batch_mixes_multiple_hostids": {
-      "sourceHash": "ed461966de67425fb839a14b7dd341d5766fa614f8f3567f59b86bf986f05fcf",
-      "message": "האצווה מכילה כמה ערכי hostIds שונים"
+      "sourceHash": "fec16c2931ed63827247fa4b9a55c0e5490ba2b4964612508f623e0b0eded05a",
+      "message": "האצווה מכילה כמה ערכי hostIds שונים",
+      "origin": "machine"
     },
     "aggregator.control_proof_verification_disabled_this_aggregator_holds_no_inte": {
-      "sourceHash": "ce457b922f8ff318ec6e7f46dd111ddfc6991de6111622bc059dbca6df82f84e",
-      "message": "אימות הוכחת שליטה מושבת: למרכז הנתונים הזה אין מפתח אימות פנימי"
+      "sourceHash": "075fd7a9adf4eaef6ae2693dbaac6f197718f0679a697c9ea718fe339da81675",
+      "message": "אימות הוכחת שליטה מושבת: למרכז הנתונים הזה אין מפתח אימות פנימי",
+      "origin": "machine"
     },
     "aggregator.encode_failed": {
       "sourceHash": "42df79b2001a415e5664db11c31c67cb19bd894b6310eb9205673049f4f49902",
       "message": "הקידוד נכשל"
     },
     "aggregator.failed_to_encode_extension_hosts": {
-      "sourceHash": "e44f629f0b7891a966b0f78ad8e354eb95b1b2cba8d01a605c0102ee84f26a54",
-      "message": "קידוד מארחי ההרחבות נכשל"
+      "sourceHash": "9db3e0ecd3cdd2ceb3f8bf8edab942f3435a3d2a32ec9086d5841a93de4d24ad",
+      "message": "קידוד מארחי ההרחבות נכשל",
+      "origin": "machine"
     },
     "aggregator.failed_to_encode_pool_status": {
       "sourceHash": "6f3265353efe9c89066b92e42cd54b8aa2985f764720376dfaf346d6bc867b41",
       "message": "קידוד מצב המאגר נכשל"
     },
     "aggregator.failed_to_encode_result": {
-      "sourceHash": "d8dc777b2b91432b50fab98cd03e8b7b3440cf3c2d153b4a69aadcc1d2afeae9",
-      "message": "קידוד התוצאה נכשל"
+      "sourceHash": "a043be6d031319021412b6b243353863f4c0659ecd44a7393b1c95586e322179",
+      "message": "קידוד התוצאה נכשל",
+      "origin": "machine"
     },
     "aggregator.failed_to_encode_scrape_targets": {
       "sourceHash": "ef982563256dffbe48be9156547ed5eb540a53d255512911e16e83c063246035",
       "message": "קידוד יעדי איסוף המדדים נכשל"
     },
     "aggregator.failed_to_seal_the_token": {
-      "sourceHash": "7b19a4f2d5ee8dfe0f4ea1c26da67d4efe29a11ec11175cd550afa4ae7434aca",
-      "message": "איטום האסימון נכשל"
+      "sourceHash": "20da18b24021fbae1462c0d1a822c4f72217d288e48f5a99cf24d27d054d77e4",
+      "message": "איטום האסימון נכשל",
+      "origin": "machine"
     },
     "aggregator.forget_host_disabled_no_auth_token_configured": {
-      "sourceHash": "9d3b514c1b9c3cdafddc4b1625b83c2d1b81e03c3c17e403276e02965ddf0894",
-      "message": "forget-host מושבת (לא הוגדר אסימון אימות)"
+      "sourceHash": "a67c7a5d7733ff70c48fbcf863b44ca4c465bcefdf7ab4e09fed640fc8963866",
+      "message": "forget-host מושבת (לא הוגדר אסימון אימות)",
+      "origin": "machine"
     },
     "aggregator.help_address_to_listen_on_59add3f5": {
       "sourceHash": "d42b244f92bad708e0b5b4f7ce1360ae2bf2230864ab2a5af9cd41f3eb443453",
@@ -117,36 +128,43 @@
       "message": "חלון זמן לקישור אירועי תקלה בין מארחים (בכלל המאגר)"
     },
     "aggregator.host_not_known_to_the_pool": {
-      "sourceHash": "4a81a4f15427c8406b282249b81f9169b64f4f49f641ba73e387f7850ebcc7cd",
-      "message": "המארח אינו מוכר למאגר"
+      "sourceHash": "bdf417d54bfd20ecf875127cf1db7dbd9c3c4d85d692447f280c268b07e32837",
+      "message": "המארח אינו מוכר למאגר",
+      "origin": "machine"
     },
     "aggregator.hostid_must_be_a_42_prefixed_32_hex_id": {
-      "sourceHash": "e04457006f731e87d057eb65e4f5eb00c2d1f435e383a366ade573420e5979bd",
-      "message": "hostId חייב להיות מזהה בן 32 ספרות הקסדצימליות המתחיל ב-42"
+      "sourceHash": "c295c7870afba9a80478c537b2ffed0e28bde2dde0faf002d7e6ec04fd775364",
+      "message": "hostId חייב להיות מזהה בן 32 ספרות הקסדצימליות המתחיל ב-42",
+      "origin": "machine"
     },
     "aggregator.ingest_disabled": {
-      "sourceHash": "37536a81fc4cf8561946c6fa99571e63efcaaf58d1061b961d418541532b187e",
-      "message": "הקליטה מושבתת"
+      "sourceHash": "efc44665efaf2cc3456994118508b8ec2c55d2985e4c82c6409e7b923e839ad5",
+      "message": "הקליטה מושבתת",
+      "origin": "machine"
     },
     "aggregator.invalid_hostid": {
-      "sourceHash": "c680d8cc75d5f962a3e7a385e84e34ccb536944050895a29d1ab6c58b79ab318",
-      "message": "hostId אינו תקין"
+      "sourceHash": "c7ecf492ff3d99c2505a6336542ce1ff35f9194da867edafcdc13b1ded4b7293",
+      "message": "hostId אינו תקין",
+      "origin": "machine"
     },
     "aggregator.invalid_hostid_or_area": {
-      "sourceHash": "42e43a797f56e03728722f5bd7b25076cc39af1496543fd3e3e5419af867e4c7",
-      "message": "hostId או אזור אינם תקינים"
+      "sourceHash": "994eedb595e07e09d8a15033372a6aceeae55135701ee6fef50276f777c4b595",
+      "message": "hostId או אזור אינם תקינים",
+      "origin": "machine"
     },
     "aggregator.invalid_hostserviceport": {
-      "sourceHash": "7407d6c1039bfdc1cf8434d01928defe590120d3c646d04d6c0128fdf0f84734",
-      "message": "hostServicePort אינו תקין"
+      "sourceHash": "ab1fce852c8f4d9957d472ba49a54e9ce3dc93935eeeffe87a10921dc29de7de",
+      "message": "hostServicePort אינו תקין",
+      "origin": "machine"
     },
     "aggregator.invalid_target_address_detail": {
       "sourceHash": "0a34c21bf7ee52e3da88a6dd583e87ddb65dfcf6d511d17c4185e9c4b75b1244",
       "message": "כתובת היעד אינה תקינה: {detail}"
     },
     "aggregator.lab_token_exchange_disabled": {
-      "sourceHash": "a49a10585b8b8e3775e4b0187fb916e890f430141a70bce5a2c926c7b88d3bba",
-      "message": "החלפת אסימון מעבדה מושבתת"
+      "sourceHash": "ec5c2a2d940294c459c015deafbc0cccc481d61c2638132051f4e13a349c5713",
+      "message": "החלפת אסימון מעבדה מושבתת",
+      "origin": "machine"
     },
     "aggregator.log_archive_route_enabled_at_archive_from_value1_7b032a09": {
       "sourceHash": "9bee104e9d934cf4018f0fa895bdffce79a132fc6eefcc7446d4a6f0e1f23779",
@@ -277,84 +295,103 @@
       "message": "שאילתת loki נכשלה"
     },
     "aggregator.malformed_announce": {
-      "sourceHash": "6a8d2525162000381129e74e18d69d1e745ec21a634bd4e6fdf9dde54c24ad51",
-      "message": "מבנה ההכרזה אינו תקין"
+      "sourceHash": "88ebc5f5cc079296cb9747f434bb540f5682d54c5110247da91721f6d00c2bf1",
+      "message": "מבנה ההכרזה אינו תקין",
+      "origin": "machine"
     },
     "aggregator.malformed_request": {
-      "sourceHash": "954ecb300ddab86a17e209296e2cc61180c06523a50beda24dc7f5da42274fc8",
-      "message": "מבנה הבקשה אינו תקין"
+      "sourceHash": "9cc0786438c43ee6f72e78694e640e2e22de2e3fc97bc86a790522eddbe6e880",
+      "message": "מבנה הבקשה אינו תקין",
+      "origin": "machine"
     },
     "aggregator.method_not_allowed": {
-      "sourceHash": "ebda605cbc33d04d66e9b76d33134d031683594305440a3b842540c83606551d",
-      "message": "השיטה אינה מותרת"
+      "sourceHash": "8d9f26b206843f91ef0c7d65aa501a5995d0409046badd79c6604c894259b05e",
+      "message": "השיטה אינה מותרת",
+      "origin": "machine"
     },
     "aggregator.metrics_are_served_to_this_host_only": {
-      "sourceHash": "c039a666d1a830321c06f0e432571354eff6af786ab1a9819323dbcac9d1fcd2",
-      "message": "המדדים מסופקים למארח זה בלבד"
+      "sourceHash": "a34a7b66f86a6ee9651aeb3d7745b1cf9caa24a398f3da5f4955b94e5f6c4fc1",
+      "message": "המדדים מסופקים למארח זה בלבד",
+      "origin": "machine"
     },
     "aggregator.missing_host": {
-      "sourceHash": "20c4dcc4bf47746904c403c9c9e5bdf05eb294a8dc3e1a3236cf2dd1593fa17e",
-      "message": "חסר מארח"
+      "sourceHash": "f3726a24d734a4620a82949a013e5e664ec90657811fca197f54aeaa5e0da8c3",
+      "message": "חסר מארח",
+      "origin": "machine"
     },
     "aggregator.no_cycle_results_folder_for_that_host_at_that_time": {
-      "sourceHash": "6da4765db306f0c229513b979353003ad276c27aa306a0e6a32b4f6f95d7e373",
-      "message": "אין תיקיית תוצאות מחזורים עבור מארח זה במועד זה"
+      "sourceHash": "1ab5100e27852c4a39eaeb3a0c5faa768f40629d74313a604d44cee22c2916f9",
+      "message": "אין תיקיית תוצאות מחזורים עבור מארח זה במועד זה",
+      "origin": "machine"
     },
     "aggregator.no_live_host_for_that_extension_area": {
-      "sourceHash": "461ca30581939d85dc901928f709c9a9e66301176c23f0f4b47dd340102fa1b0",
-      "message": "אין מארח פעיל עבור אזור הרחבה זה"
+      "sourceHash": "f92efa2c98b98860f3fcfffd706b487a5607d4ab874c0d6c487763602c73218b",
+      "message": "אין מארח פעיל עבור אזור הרחבה זה",
+      "origin": "machine"
     },
     "aggregator.no_source_address": {
-      "sourceHash": "1e12df85a1e0343254976bbe61b6e0974e4367001542f474a5b77546f9115445",
-      "message": "אין כתובת מקור"
+      "sourceHash": "56edad598dc5b626d3a6b686b018216646cba6fc905ae2ffcd509e4dfd7df397",
+      "message": "אין כתובת מקור",
+      "origin": "machine"
     },
     "aggregator.payload_too_large_or_unreadable": {
-      "sourceHash": "2e385cef252be46ec050959a1801dbb347ba4d1288b76aa984c5a083b2e1ee44",
-      "message": "מטען הנתונים גדול מדי או אינו קריא"
+      "sourceHash": "883a6a1a04c779721893849ac7105dd000cefdedc6de15c419d36b10ca6f887a",
+      "message": "מטען הנתונים גדול מדי או אינו קריא",
+      "origin": "machine"
     },
     "aggregator.sender_identity_could_not_be_bound_undiscovered_ip_hostid_not_own": {
-      "sourceHash": "14c2e43e50752a7f797e6e88ee125816b578814e3b42f62f82239dfcf6c640ec",
-      "message": "לא ניתן היה לשייך את זהות השולח (כתובת IP שלא התגלתה, hostId שאינו שייך לכתובת IP זו, או שיוך שאינו חד-משמעי)"
+      "sourceHash": "1068b704777c39f44c2b0872710e692d8162c68460470700f430948722962f91",
+      "message": "לא ניתן היה לשייך את זהות השולח (כתובת IP שלא התגלתה, hostId שאינו שייך לכתובת IP זו, או שיוך שאינו חד-משמעי)",
+      "origin": "machine"
     },
     "aggregator.stash_target_not_known_to_the_pool": {
-      "sourceHash": "00d1239c0765ae0ce775860a2673f1af6a5785a9aa861fb564435cd0d683aefb",
-      "message": "יעד מאגר האחסון אינו מוכר למאגר"
+      "sourceHash": "b0284f54251f1081f2e4d57531e0ab002fe59cc9f363e101c213a1083d53fd3e",
+      "message": "יעד מאגר האחסון אינו מוכר למאגר",
+      "origin": "machine"
     },
     "aggregator.target_host_must_be_the_announcing_address": {
-      "sourceHash": "87a0d494719a8da7ee43c92dbee7594ae588b8c8ab919116148df3c45e43095d",
-      "message": "מארח היעד חייב להיות הכתובת שממנה נשלחת ההכרזה"
+      "sourceHash": "b20450c0d8baa9b6d810f6d1acbd75db7a87f162527edbab1f1251b0640a7d96",
+      "message": "מארח היעד חייב להיות הכתובת שממנה נשלחת ההכרזה",
+      "origin": "machine"
     },
     "aggregator.the_pool_share_is_not_mounted_on_this_machine": {
-      "sourceHash": "c9d0f9b00268a888cb43e743250ae7ae0b79aec6c22fe285fc2dc04bac3b10cd",
-      "message": "השיתוף של המאגר אינו מעוגן במכונה זו"
+      "sourceHash": "b171aa2b7d767a23cb57f7c98d6705c38a492acdff0713c6192bef8571b74f09",
+      "message": "השיתוף של המאגר אינו מעוגן במכונה זו",
+      "origin": "machine"
     },
     "aggregator.too_many_announced_extensions": {
-      "sourceHash": "94bf831b16057c0f049500047b7918c4a4d2f8f62788ed7f0745ba46726e44bb",
-      "message": "יותר מדי הרחבות שהוכרזו"
+      "sourceHash": "aba710c752d6daf7f7abed94d6a2d43c706f0fe0c88150b52a306d6f81a8c188",
+      "message": "יותר מדי הרחבות שהוכרזו",
+      "origin": "machine"
     },
     "aggregator.too_many_failed_attempts_retry_later": {
-      "sourceHash": "864c4ecfd01ab19856f30a0986e2e0f810b291f939adacaca1cfc870a02b58d9",
-      "message": "יותר מדי ניסיונות שנכשלו; נסו שוב מאוחר יותר"
+      "sourceHash": "12a8bb16af8dfc669d6eda309b44403f019095eb92137cf7343897cef5a3a568",
+      "message": "יותר מדי ניסיונות שנכשלו; נסו שוב מאוחר יותר",
+      "origin": "machine"
     },
     "aggregator.too_many_lines": {
-      "sourceHash": "7764bcfb6a87b2ae4fa698a137843e9931047170c815d6e2846a390b2f41c9d5",
-      "message": "יותר מדי שורות"
+      "sourceHash": "068ca0d2777c88e3f74488e5d4386948917453cb9b2afc1e571ac568abe186f8",
+      "message": "יותר מדי שורות",
+      "origin": "machine"
     },
     "aggregator.unauthorized": {
-      "sourceHash": "c40ccdf70ef49b7c58bdceba0d1d4e02e97351c141264a367e09e238a9e0fef1",
-      "message": "אין הרשאה"
+      "sourceHash": "be0db4dce661aba8742c8b80d31e09c5a26a87badb2c18bb004a0b83e732ed1a",
+      "message": "אין הרשאה",
+      "origin": "machine"
     },
     "aggregator.unknown_or_expired_lab_token": {
-      "sourceHash": "392773c444f25dfe7225e526089328018f126e380713b4b3a6263d80f4f6d71a",
-      "message": "אסימון המעבדה אינו מוכר או שתוקפו פג"
+      "sourceHash": "7b99a69509fbcd13930ff3717fb2bed4b863b3825be4737fc6a3bc0ade4686ae",
+      "message": "אסימון המעבדה אינו מוכר או שתוקפו פג",
+      "origin": "machine"
     },
     "aggregator.unsupported_range_use_1h_24h_7d_or_30d": {
       "sourceHash": "7defa866921ec655c312ea36bb59f1da615f6a9d4b28b9cbd206622e47923679",
       "message": "הטווח אינו נתמך; השתמשו ב-1h, 24h, 7d או 30d"
     },
     "aggregator.unusable_cycle_results_folder_for_that_host_at_that_time": {
-      "sourceHash": "c8f806233bbb5e5c197421ee5c4025c6a56e74f5bb76b0517cb3dcffe5add608",
-      "message": "תיקיית תוצאות המחזורים עבור מארח זה במועד זה אינה ניתנת לשימוש"
+      "sourceHash": "e6459f870dba2f8bb0a389257460f875b9b87b1dec4a8b27c2f81891bc34104d",
+      "message": "תיקיית תוצאות המחזורים עבור מארח זה במועד זה אינה ניתנת לשימוש",
+      "origin": "machine"
     },
     "aggregator.help_drop_a_host_from_the_pool_view_this_long_after_last_co_58ed8eb1": {
       "sourceHash": "7ea3d6028d8d0edc11b62ac5bb85cdc2e26d923dd80152a9ad2a3ec30b04aa1c",
@@ -377,28 +414,33 @@
       "message": "מרווח פעולות poll⁦/discover⁩"
     },
     "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": {
-      "sourceHash": "70bba51f00e692f2c67b7a757aaf6540e6e49a7c6159ab6b187c382dcfdbe8d0",
-      "message": "הספרייה hosts/ בשיתוף המאגר במחשב זה (⁦e.g⁩. ⁦/mnt/ypool-nas/hosts⁩); מגישה תוצאות מחזורים מהארכיון בנתיב ⁦/archive/⁩⁦<hostId>⁩⁦/test-cycles/...⁩ ומאפשרת לנתיב ⁦/go/cycle⁩ לאתר אותן. ערך ריק משבית את שניהם -- הנתיב אינו נרשם כלל"
+      "sourceHash": "53411e8e0909dd63747926ec000c54c7f7848b2b58804d5559a933e43e41a39b",
+      "message": "הספרייה hosts/ בשיתוף המאגר במחשב זה (⁦e.g⁩. ⁦/mnt/ypool-nas/hosts⁩); מגישה תוצאות מחזורים מהארכיון בנתיב ⁦/archive/⁩⁦<hostId>⁩⁦/cycles/...⁩ ומאפשרת לנתיב ⁦/go/cycle⁩ לאתר אותן. ערך ריק משבית את שניהם -- הנתיב אינו נרשם כלל",
+      "origin": "machine"
     },
     "aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e": {
       "sourceHash": "dd1351cb275480e134b9d5a6ebff6f2370bdd3c94f20119dd958e4637e57b17d",
       "message": "קובץ אישור TLS (PEM); כאשר גם -tls-cert וגם -tls-key מציינים קבצים קריאים, המאזין משתמש בפרוטוקול HTTPS, אחרת בפרוטוקול HTTP רגיל"
     },
     "aggregator.invalid_target_url": {
-      "sourceHash": "6e629ec7de521a7fc58b28a96c3dfcc103ec60d60aba8ea7a79208fad5cb5c69",
-      "message": "כתובת URL של היעד אינה תקינה"
+      "sourceHash": "9c8b7f64dcb74e5119ddb4d638c8da6f741d2379854f90f3076f0e7355edc044",
+      "message": "כתובת URL של היעד אינה תקינה",
+      "origin": "machine"
     },
     "aggregator.labtoken_must_be_6_lowercase_letters_digits": {
-      "sourceHash": "494a94369f4eb4ecbe3e93dd669f8ef4549c16739f8f7d77f49467b9631d8fc1",
-      "message": "labToken חייב להכיל 6 תווים מסוג lowercase letters⁦/digits⁩ (אותיות קטנות או ספרות)"
+      "sourceHash": "88174559d10a8be78289a85fe12324da1eac37feb8daa01ab9595ec844fb4585",
+      "message": "labToken חייב להכיל 6 תווים מסוג lowercase letters⁦/digits⁩ (אותיות קטנות או ספרות)",
+      "origin": "machine"
     },
     "aggregator.log_internal_auth_key_read_from_value1_rebuild_this_proxy__c326800d": {
-      "sourceHash": "63605df585d58fa8be87e8b762bfc680341816d48b1ef76c1a69b9c92df18c47",
-      "message": "מפתח אימות פנימי נקרא מתוך {value1}; בנו מחדש שרת מתווך זה כדי להעביר אותו אל {value2}"
+      "sourceHash": "aab0edaac049631c7076c45b901dd9fc6d078707861fb6e05eaa4ff71187e569",
+      "message": "מפתח אימות פנימי נקרא מתוך {value1}; בנו מחדש שרת מתווך זה כדי להעביר אותו אל {value2}",
+      "origin": "machine"
     },
     "aggregator.log_tls_cert_tls_key_set_but_not_both_readable_non_empty_s_f5dfa9e3": {
-      "sourceHash": "8dfff9e58cba486960ecd0eab07f768518f88bed1f028a822371858ceabdc176",
-      "message": "tls-cert⁦/tls-key⁩ הוגדרו אך לא שניהם קריאים ולא ריקים; השירות פועל בפרוטוקול HTTP רגיל"
+      "sourceHash": "7e7e39acd3e1350ac9d5d48d4ed95ccd1cf078b808dba7dea2c82e9a0e05abbc",
+      "message": "tls-cert⁦/tls-key⁩ הוגדרו אך לא שניהם קריאים ולא ריקים; השירות פועל בפרוטוקול HTTP רגיל",
+      "origin": "machine"
     },
     "aggregator.log_value1_http_value2_eb0cd24f": {
       "sourceHash": "50e6aa9003fb79f4a4fdb19d858dbd4cf0e28112bcd7db489a6a27e48136fd18",
@@ -441,8 +483,9 @@
       "message": "השלמת היסטוריה: הושלמה סריקה של {value1} מארחים: נכתבו {value2} מחזורים, אירועים של {value3} מחזורים, {value4} תקריות ו-{value5} דגימות ציר זמן; {value6} מחזורים לא ניתנים לקריאה; ל-{value7} מארחים יש היסטוריה שטרם נכתבה"
     },
     "aggregator.invalid_control_scope": {
-      "sourceHash": "c385422dd8a1236efb8930bbd4491f6f42e35ee443c60d843acbba17908fbaee",
-      "message": "היקף בקרה לא חוקי"
+      "sourceHash": "1ae70ed0b85263eb5ca6e83aff8725449e5748cc2cd175a1b14be84215f78171",
+      "message": "היקף בקרה לא חוקי",
+      "origin": "machine"
     },
     "aggregator.help_loki_outbox_dir": {
       "sourceHash": "057723b2ab99365b7755cd2da73cb341090df00c27cda99fa77daa5a9fa15439",
@@ -473,16 +516,19 @@
       "message": "{what}: לא ניתן היה להכניס את השורה לתור של Loki: {reason}"
     },
     "aggregator.ingest_queue_full": {
-      "sourceHash": "ceee81dd0dac9bf32240f3bb61ae2d79c4b3e0ffc5672597032615e3d302244b",
-      "message": "האוסף אינו יכול לשמור את השורות האלה כעת; נסו שוב מאוחר יותר"
+      "sourceHash": "4a53e5cd8a333709282041cdf90b41b6bb7e538ae2570ce7a9ff1e5eeeddcb0e",
+      "message": "האוסף אינו יכול לשמור את השורות האלה כעת; נסו שוב מאוחר יותר",
+      "origin": "machine"
     },
     "aggregator.framework_ring_canary_invalid": {
-      "sourceHash": "e1085e120dc9c47a5be99ecbd9f734e29450769a88b25c76ba67af5d1f5cc9d9",
-      "message": "canary חייב לפרט מזהי מארח שמתחילים ב-42 (עד 64), מופרדים בפסיקים"
+      "sourceHash": "8767417f11d7c0d4eb6f75425ec06d9e907d9b8de807b699816e7e34c4d21ba5",
+      "message": "canary חייב לפרט מזהי מארח שמתחילים ב-42 (עד 64), מופרדים בפסיקים",
+      "origin": "machine"
     },
     "aggregator.framework_ring_passes_invalid": {
-      "sourceHash": "91bf5f9f797a13fdce890ef34e560bdcd51faf4a84a252a92ae01294bd886154",
-      "message": "passes חייב להיות מספר שלם בין 1 ל-1000"
+      "sourceHash": "6d3333270259d1be4d8c1050e3368113dfafd0d02fd4ae94230816d5c52b8f73",
+      "message": "passes חייב להיות מספר שלם בין 1 ל-1000",
+      "origin": "machine"
     },
     "aggregator.help_framework_ring_state_file": {
       "sourceHash": "19db2d34b5b028847bb7a756a307c3920cbfb40b38914d02b7a15079e34eba43",
@@ -497,8 +543,9 @@
       "message": "טבעת ה-framework: לא ניתן לכתוב את {path} ({reason}); הגרסאות נשארות בזיכרון עד שכתיבה תצליח"
     },
     "aggregator.ingest_not_recorded": {
-      "sourceHash": "a2ba4c33cf58fef8e691017c7c74cbf84b3d1f5ced848ce23c62754800085811",
-      "message": "האוסף לא הצליח לרשום את השורות האלה; נסו שוב"
+      "sourceHash": "b2726f2439a8d0ad219cbd0c2e638a614b3da00749cfff5ec443b49d7186eec9",
+      "message": "האוסף לא הצליח לרשום את השורות האלה; נסו שוב",
+      "origin": "machine"
     }
   }
 }

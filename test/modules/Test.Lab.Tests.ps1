@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d9232d-ca85-4467-9819-14ed428ab4b9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -264,14 +264,15 @@ Describe 'New-Lab writes usable lab settings and credentials' {
         $root = Join-Path $workRoot 'syzygy/ownership'
         $pool = Join-Path $root 'yuruna.pool'
         $stash = Join-Path $root 'yuruna.stash'
+        $images = Join-Path $root 'yuruna.images'
         [void][IO.Directory]::CreateDirectory($pool)
         $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         try {
             $env:YURUNA_RUNTIME_DIR = Join-Path $workRoot 'ownership-runtime'
             [void][IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
-            $hostId = '42' + ('9' * 30)
-            [IO.File]::WriteAllText((Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'), $hostId)
-            $expectedTag = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($hostId))).ToLowerInvariant()
+            $hostID = '42' + ('9' * 30)
+            [IO.File]::WriteAllText((Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'), $hostID)
+            $expectedTag = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($hostID))).ToLowerInvariant()
 
             $result = & pwsh -NoProfile -File $labScript -Name 'ownership' -Root $root -User $u1 -SyzygyStorage 2>&1
             $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
@@ -279,14 +280,33 @@ Describe 'New-Lab writes usable lab settings and credentials' {
             Test-Path -LiteralPath (Join-Path $root 'syzygy.tag') | Should -BeFalse
             $tagPath = Join-Path $stash 'syzygy.tag'
             [IO.File]::ReadAllText($tagPath) | Should -BeExactly $expectedTag
+            [IO.File]::ReadAllText((Join-Path $images 'syzygy.tag')) | Should -BeExactly $expectedTag
+            Test-Path -LiteralPath (Join-Path $pool 'images') | Should -BeFalse
 
             $foreignTag = 'b' * 64
             [IO.File]::WriteAllText($tagPath, $foreignTag)
             $result = & pwsh -NoProfile -File $labScript -Name 'ownership' -Root $root -User $u1 -SyzygyStorage 2>&1
             $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
             [IO.File]::ReadAllText($tagPath) | Should -BeExactly $foreignTag
+            [IO.File]::ReadAllText((Join-Path $images 'syzygy.tag')) | Should -BeExactly $expectedTag
             Test-Path -LiteralPath (Join-Path $pool 'syzygy.tag') | Should -BeFalse
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
+    }
+
+    It 'adds the images account to an existing lab vault while preserving all accepted credentials' {
+        $root = Join-Path $workRoot 'syzygy/images-upgrade'
+        $name = 'images-upgrade'
+        $path = Join-Path $labRepo "vault/current/lab.$name.vault.yml"
+        $result = & pwsh -NoProfile -File $labScript -Name $name -Root $root -User $u1 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
+        $before = [IO.File]::ReadAllText($path) | ConvertFrom-Yaml
+        $result = & pwsh -NoProfile -File $labScript -Name $name -Root $root -SyzygyStorage 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
+        $after = [IO.File]::ReadAllText($path) | ConvertFrom-Yaml
+        $after.users[$u1].password | Should -BeExactly $before.users[$u1].password
+        $after.users[$u1].updatedUtc | Should -BeExactly $before.users[$u1].updatedUtc
+        $after.users['yuruna-images'].password | Should -Not -BeNullOrEmpty
+        $after.users.Count | Should -Be 2
     }
 
     AfterAll {

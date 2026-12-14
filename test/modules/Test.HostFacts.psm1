@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d14c70-0d75-4092-84e4-29debef3a34b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@
         container's shared free space -- on macOS the boot volume, Data,
         Preboot, Update and VM are five mount points over ONE 2 TB pool. Adding
         mount points up turns that machine into a 10 TB one. Linux has the
-        milder form (a bind mount, or two btrfs subvolumes, are one filesystem
+        milder form (a bind mount, or two btrfs subvolumes, are one file system
         seen twice) and Windows has it when a volume spans disks.
       * STORAGE THAT IS NOT THE MACHINE'S. A USB or Thunderbolt drive, an SD
         card, a mounted disk image and a network share all mount like local
@@ -48,7 +48,7 @@
     de-duplication -- which needs no such judgment -- still holds.
 
     Sizes come from [System.IO.DriveInfo] on all three platforms, so the free
-    space reported is the space a filesystem would actually accept. The
+    space reported is the space a file system would actually accept. The
     platform is asked only for what .NET does not expose: which device is
     behind a mount point, and whether that device is part of the machine.
 #>
@@ -135,7 +135,7 @@ function Measure-PermanentStorage {
 function ConvertFrom-LinuxMountTable {
     <#
     .SYNOPSIS
-        Parse /proc/self/mounts lines into device / mount point / filesystem.
+        Parse /proc/self/mounts lines into device / mount point / file system.
 
     .DESCRIPTION
         The kernel writes mount points with the whitespace characters escaped
@@ -151,7 +151,7 @@ function ConvertFrom-LinuxMountTable {
         Raw lines from /proc/self/mounts.
 
     .OUTPUTS
-        [pscustomobject[]] with Device, MountPoint and FileSystem.
+        [pscustomobject[]] with Device, MountPoint and File system.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject[]])]
@@ -177,7 +177,7 @@ function ConvertFrom-LinuxMountTable {
 function ConvertFrom-MacMountTable {
     <#
     .SYNOPSIS
-        Parse `mount` output on macOS into device / mount point / filesystem.
+        Parse `mount` output on macOS into device / mount point / file system.
 
     .DESCRIPTION
         Shape: `<device> on <mount point> (<fs>, <option>, ...)`. The mount
@@ -189,7 +189,7 @@ function ConvertFrom-MacMountTable {
         Raw lines from `mount`.
 
     .OUTPUTS
-        [pscustomobject[]] with Device, MountPoint and FileSystem.
+        [pscustomobject[]] with Device, MountPoint and File system.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject[]])]
@@ -219,14 +219,14 @@ function Get-MacStoragePoolKey {
         shared free space. Collapsing them to the container name is what
         stops one pool from being counted once per volume.
 
-        Any other filesystem owns its slice outright -- two HFS+ partitions on
+        Any other file system owns its slice outright -- two HFS+ partitions on
         one disk really are two pools -- so the device itself is the identity.
 
     .PARAMETER Device
         Device as the mount table spells it, e.g. /dev/disk3s5.
 
     .PARAMETER FileSystem
-        Filesystem name from the mount table, e.g. apfs.
+        File system name from the mount table, e.g. apfs.
 
     .OUTPUTS
         [string] Pool identity, or '' when the device is not a disk device.
@@ -454,7 +454,7 @@ function Get-MacStorageVolume {
         $row = $device[(Get-MountPointKey -Path $drive.Name)]
         if ($null -eq $row) { continue }
         $pool = Get-MacStoragePoolKey -Device $row.Device -FileSystem $row.FileSystem
-        # Not a disk device: devfs, autofs and the network filesystems mount
+        # Not a disk device: devfs, autofs and the network file systems mount
         # under a name rather than /dev/diskN, and none of them is storage
         # this machine owns.
         if ($pool -eq '') { continue }
@@ -533,7 +533,7 @@ function Resolve-LinuxDevicePath {
         installs give it a name that stands for a device rather than being one:
         an LVM volume mounts as /dev/mapper/<vg>-<lv>, which is a link to
         /dev/dm-N. Following the link is what lets the device be found in
-        sysfs, and what makes two names for one filesystem collapse to a single
+        sysfs, and what makes two names for one file system collapse to a single
         pool.
 
     .PARAMETER Device
@@ -629,7 +629,7 @@ function Get-LinuxStorageVolume {
         if ($null -eq $row) { continue }
         $dev = "$($row.Device)"
         # Only real block devices are the machine's storage. The kernel's own
-        # filesystems (tmpfs, sysfs, cgroup, efivarfs) and the network ones
+        # file systems (tmpfs, sysfs, cgroup, efivarfs) and the network ones
         # (nfs, cifs) mount under a source that is not a device node; a loop
         # device is a file on a pool already counted, so every installed snap
         # would otherwise be added to the machine's capacity; and a zram device
@@ -643,7 +643,7 @@ function Get-LinuxStorageVolume {
             $verdict[$dev] = Test-PermanentLinuxDisk -Disk $disk -SysRoot $SysRoot
         }
         $volumes += [pscustomobject]@{
-            # A filesystem, not the disk under it: separate partitions of one
+            # A file system, not the disk under it: separate partitions of one
             # disk are separate pools, while a bind mount and a btrfs
             # subvolume share the device they came from and collapse to one.
             Pool       = $dev
@@ -678,7 +678,7 @@ function Test-PermanentWindowsDisk {
     .PARAMETER MediaType
         Win32_DiskDrive MediaType, e.g. "Fixed hard disk media".
 
-    .PARAMETER PnpDeviceId
+    .PARAMETER PnpDeviceID
         Win32_DiskDrive PNPDeviceID, e.g. USBSTOR\DISK&VEN_...
 
     .OUTPUTS
@@ -689,10 +689,10 @@ function Test-PermanentWindowsDisk {
     param(
         [string]$InterfaceType,
         [string]$MediaType,
-        [string]$PnpDeviceId
+        [string]$PnpDeviceID
     )
     if ("$InterfaceType" -in @('USB', '1394')) { return $false }
-    if ("$PnpDeviceId" -match '^(USBSTOR|USB|1394)\\') { return $false }
+    if ("$PnpDeviceID" -match '^(USBSTOR|USB|1394)\\') { return $false }
     if ("$MediaType" -match 'Removable|External') { return $false }
     return $true
 }
@@ -712,7 +712,7 @@ function Get-WindowsStorageVolume {
         A letter no disk claims is counted. Storage that presents itself
         through a virtual layer (a storage pool, a dynamic disk) reaches
         DriveInfo without reaching this association, and dropping it would
-        take a real filesystem off the machine.
+        take a real file system off the machine.
 
     .OUTPUTS
         [pscustomobject[]] Pool, TotalBytes, FreeBytes, Permanent.
@@ -723,7 +723,7 @@ function Get-WindowsStorageVolume {
     $verdict = @{}
     try {
         foreach ($disk in (Get-CimInstance -ClassName Win32_DiskDrive -ErrorAction Stop)) {
-            $permanent = Test-PermanentWindowsDisk -InterfaceType $disk.InterfaceType -MediaType $disk.MediaType -PnpDeviceId $disk.PNPDeviceID
+            $permanent = Test-PermanentWindowsDisk -InterfaceType $disk.InterfaceType -MediaType $disk.MediaType -PnpDeviceID $disk.PNPDeviceID
             $partitions = @(Get-CimAssociatedInstance -InputObject $disk -ResultClassName Win32_DiskPartition -ErrorAction SilentlyContinue)
             foreach ($partition in $partitions) {
                 $logical = @(Get-CimAssociatedInstance -InputObject $partition -ResultClassName Win32_LogicalDisk -ErrorAction SilentlyContinue)

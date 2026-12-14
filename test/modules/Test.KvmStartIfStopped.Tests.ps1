@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c1f2a7-5d3e-4b8a-9e61-7a4f0b2c9d13
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -144,8 +144,8 @@ BeforeAll {
     function Set-FakeProcess {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: writes only into the suite-owned fake process table under the temp root.')]
-        param([int]$ProcessId, [string[]]$Argv)
-        $dir = Join-Path $script:ProcRoot "$ProcessId"
+        param([int]$ProcessID, [string[]]$Argv)
+        $dir = Join-Path $script:ProcRoot "$ProcessID"
         $null = New-Item -ItemType Directory -Path $dir -Force
         [IO.File]::WriteAllBytes((Join-Path $dir 'cmdline'), [Text.Encoding]::UTF8.GetBytes((($Argv -join [char]0) + [char]0)))
     }
@@ -573,7 +573,7 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
     It 'kills only a verified qemu process with sudo -n /bin/kill and returns $true once it is gone' {
         $script:DomState = 'running'
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
-        Set-FakeProcess -ProcessId 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,debug-threads=on', '-S')
+        Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,debug-threads=on', '-S')
         Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false | Should -BeTrue
         $sudo = Get-FixtureCall 'sudo'
         $sudo.Count | Should -Be 1
@@ -582,7 +582,7 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
 
     It 'never signals a recycled process id and warns with the unverified key' {
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
-        Set-FakeProcess -ProcessId 4242 -Argv @('/usr/bin/python3', 'unrelated.py')
+        Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/python3', 'unrelated.py')
         Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         (Get-FixtureCall 'sudo').Count | Should -Be 0
         $script:Keys | Should -Contain 'host.kvm_force_stop_pid_unverified'
@@ -590,14 +590,14 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
 
     It 'never signals the qemu process of a different domain' {
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
-        Set-FakeProcess -ProcessId 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,,b,debug-threads=on')
+        Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,,b,debug-threads=on')
         Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         (Get-FixtureCall 'sudo').Count | Should -Be 0
     }
 
     It 'returns $false and names the sudoers remedy when sudo refuses the signal' {
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
-        Set-FakeProcess -ProcessId 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,debug-threads=on')
+        Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,debug-threads=on')
         $script:OnSudo = { New-NativeResult -ExitCode 1 -StdErr 'sudo: interactive authentication is required' }
         Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         $script:Keys | Should -Contain 'host.kvm_force_stop_signal_refused'
@@ -612,7 +612,7 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
 
     It 'returns within its budget when the process never goes away' {
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
-        Set-FakeProcess -ProcessId 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a')
+        Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a')
         $script:OnSudo = { New-NativeResult }
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $result = Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 2 -Confirm:$false
@@ -632,11 +632,11 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
         @{ Case = 'qemu-kvm leaf with a bare name matches'; Name = 'vm-a'; Argv = @('/usr/libexec/qemu-kvm', '-name', 'guest=vm-a'); Expected = 'match' }
         @{ Case = 'an empty command line is gone'; Name = 'vm-a'; Argv = @(); Expected = 'gone' }
     ) {
-        if ($Argv.Count -gt 0) { Set-FakeProcess -ProcessId 5151 -Argv $Argv }
+        if ($Argv.Count -gt 0) { Set-FakeProcess -ProcessID 5151 -Argv $Argv }
         else { $null = New-Item -ItemType Directory -Path (Join-Path $script:ProcRoot '5151') -Force; [IO.File]::WriteAllBytes((Join-Path $script:ProcRoot '5151/cmdline'), [byte[]]@()) }
-        $identity = & $script:Module { param($Name) Get-KvmQemuProcessIdentity -ProcessId 5151 -VMName $Name } $Name
+        $identity = & $script:Module { param($Name) Get-KvmQemuProcessIdentity -ProcessID 5151 -VMName $Name } $Name
         $identity.Identity | Should -Be $Expected
-        $gone = & $script:Module { Get-KvmQemuProcessIdentity -ProcessId 6161 -VMName 'vm-a' }
+        $gone = & $script:Module { Get-KvmQemuProcessIdentity -ProcessID 6161 -VMName 'vm-a' }
         $gone.Identity | Should -Be 'gone'
     }
 }
@@ -677,7 +677,7 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
     }
 
     It 'validates first, requests an immediate force-stop, and confirms power-off before rollback' {
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeTrue
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
         ($script:RestoreCalls -join '|') | Should -Be (
             'snapshot-info --domain vm-a --snapshotname baseline|' +
             'state:running:running|force-stop|state:stopped:shut off|' +
@@ -693,7 +693,7 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
 
     It 'does not stop or inspect the domain when the snapshot does not exist' {
         $script:SnapshotInfoExit = 1
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'missing' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'missing' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         $script:RestoreCalls.Count | Should -Be 1
         Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
@@ -705,7 +705,7 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
         @{ State = 'absent' }
     ) {
         $script:RestoreStates = @([pscustomobject]@{ State = $State; Raw = '' })
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeFalse
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
         Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
         $script:RestoreCalls | Where-Object { $_ -like 'snapshot-revert*' } | Should -BeNullOrEmpty
@@ -718,13 +718,13 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
         @{ Raw = 'pmsuspended' }
     ) {
         $script:RestoreStates[0] = [pscustomobject]@{ State = 'stopped'; Raw = $Raw }
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeTrue
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 1 -Exactly
     }
 
     It 'skips the stop when raw shut off positively confirms the domain is powered off' {
         $script:RestoreStates = @([pscustomobject]@{ State = 'stopped'; Raw = 'shut off' })
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeTrue
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
         Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
         $script:RestoreCalls | Should -Contain 'snapshot-revert --domain vm-a --snapshotname baseline'
@@ -732,7 +732,7 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
 
     It 'explicitly destroys a crashed domain that may still hold the disk' {
         $script:RestoreStates[0] = [pscustomobject]@{ State = 'stopped'; Raw = 'crashed' }
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeTrue
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
         Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 1 -Exactly -ParameterFilter {
             $VMName -eq 'vm-a' -and $Confirm -eq $false
@@ -744,14 +744,14 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
     It 'does not revert when stopping a retained crashed domain fails' {
         $script:RestoreStates[0] = [pscustomobject]@{ State = 'stopped'; Raw = 'crashed' }
         $script:RestoreStopSucceeded = $false
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeFalse
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 1 -Exactly
         $script:RestoreCalls | Where-Object { $_ -like 'snapshot-revert*' } | Should -BeNullOrEmpty
     }
 
     It 'does not revert when the force-stop fails' {
         $script:RestoreStopSucceeded = $false
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeFalse
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
         $script:RestoreStateReads | Should -Be 1
         $script:RestoreCalls | Where-Object { $_ -like 'snapshot-revert*' } | Should -BeNullOrEmpty
     }
@@ -767,19 +767,19 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
         @{ State = 'stopped'; Raw = 'crashed' }
     ) {
         $script:RestoreStates[1] = [pscustomobject]@{ State = $State; Raw = $Raw }
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeFalse
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
         $script:RestoreStateReads | Should -Be 2
         $script:RestoreCalls | Where-Object { $_ -like 'snapshot-revert*' } | Should -BeNullOrEmpty
     }
 
     It 'propagates a virsh snapshot-revert failure' {
         $script:SnapshotRevertExit = 1
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         $script:RestoreCalls | Should -Contain 'snapshot-revert --domain vm-a --snapshotname baseline'
     }
 
     It 'makes no native or state-changing call under WhatIf' {
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -WhatIf | Should -BeFalse
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -WhatIf | Should -BeFalse
         $script:RestoreCalls.Count | Should -Be 0
     }
 
@@ -788,9 +788,9 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
         $ast = Get-YurunaTestFileAst -Path $hostPath
         # The save stops the VM through the stop primitive it hands the
         # shared save.
-        $saveText = (Get-YurunaTestFunctionAst -Ast $ast -Name 'Save-VMDiskSnapshot').Extent.Text
+        $saveText = (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Save-VMDiskSnapshot').Extent.Text
         $saveText | Should -Match 'Stop\s*=\s*\{\s*param\(\$Name\)\s*Stop-KvmVMForSnapshot -VMName \$Name\s*\}'
-        $save = Get-YurunaTestFunctionAst -Ast $ast -Name 'Stop-KvmVMForSnapshot'
+        $save = Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Stop-KvmVMForSnapshot'
         $stopCalls = @($save.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Stop-VM'
@@ -832,7 +832,7 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
     }
 
     It 'confirms graceful power-off before promoting the VM and replacing its snapshot' {
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeTrue
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
         ($script:SaveCalls -join '|') | Should -Be (
             'state:running:running|graceful|state:stopped:shut off|rename|' +
             'snapshot-delete baseline --snapshotname baseline|' +
@@ -842,7 +842,7 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
 
     It 'confirms force-stop fallback after graceful shutdown fails' {
         $script:SaveGraceful = $false
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeTrue
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
         ($script:SaveCalls -join '|') | Should -Match '^state:running:running\|graceful\|force\|state:stopped:shut off\|rename\|'
     }
 
@@ -854,14 +854,14 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
         @{ Raw = 'crashed' }
     ) {
         $script:SaveStates[0] = [pscustomobject]@{ State = 'stopped'; Raw = $Raw }
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeTrue
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
         Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 1 -Exactly -ParameterFilter { -not $Force }
         $script:SaveReads | Should -Be 2
     }
 
     It 'does not stop an already powered-off domain' {
         $script:SaveStates = @([pscustomobject]@{ State = 'stopped'; Raw = 'shut off' })
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeTrue
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
         Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
         $script:SaveReads | Should -Be 1
@@ -872,14 +872,14 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
         @{ State = 'absent' }
     ) {
         $script:SaveStates = @([pscustomobject]@{ State = $State; Raw = '' })
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeFalse
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
         $script:SaveCalls.Count | Should -Be 1
     }
 
     It 'preserves the source name and metadata when both shutdown paths fail' {
         $script:SaveGraceful = $false
         $script:SaveForce = $false
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeFalse
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
         ($script:SaveCalls -join '|') | Should -Be 'state:running:running|graceful|force'
     }
 
@@ -894,7 +894,7 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
         @{ State = 'stopped'; Raw = 'crashed' }
     ) {
         $script:SaveStates[1] = [pscustomobject]@{ State = $State; Raw = $Raw }
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false | Should -BeFalse
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
         $script:SaveReads | Should -Be 2
         @($script:SaveCalls | Where-Object { $_ -eq 'rename' -or $_ -like 'snapshot-*' }).Count | Should -Be 0
     }
@@ -904,12 +904,12 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
             if ($script:SaveReads++ -gt 0) { throw 'Provider disconnected.' }
             $script:SaveStates[0]
         }
-        { Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -Confirm:$false } | Should -Throw 'Provider disconnected.'
+        { Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false } | Should -Throw 'Provider disconnected.'
         @($script:SaveCalls | Where-Object { $_ -eq 'rename' -or $_ -like 'snapshot-*' }).Count | Should -Be 0
     }
 
     It 'makes no native or state-changing call under WhatIf' {
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'baseline' -WhatIf | Should -BeFalse
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -WhatIf | Should -BeFalse
         $script:SaveCalls.Count | Should -Be 0
     }
 }
@@ -956,14 +956,31 @@ Describe 'Rename-VM (KVM) -- positive stopped source' {
             if ($VMName -eq 'src') { [pscustomobject]@{ State = 'stopped'; Raw = 'shut off'; Reason = 'observed' } }
             else { [pscustomobject]@{ State = 'absent'; Raw = ''; Reason = 'not-found' } }
         }
-        $prior = & $script:Module { $script:VmRootDir }
-        & $script:Module { param($Dir) $script:VmRootDir = $Dir } (Join-Path $script:TempRoot 'no-vms')
+        $prior = & $script:Module { $script:VMRootDir }
+        & $script:Module { param($Dir) $script:VMRootDir = $Dir } (Join-Path $script:TempRoot 'no-vms')
         try {
             Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false | Should -BeTrue
         } finally {
-            & $script:Module { param($Dir) $script:VmRootDir = $Dir } $prior
+            & $script:Module { param($Dir) $script:VMRootDir = $Dir } $prior
         }
         $script:VirshCalls | Should -Contain 'domrename src dst'
+    }
+}
+
+Describe 'KVM host storage layout' {
+    It 'resolves VM media inside the checkout and keeps port maps in per-user state' {
+        $locations = & $script:Module {
+            @{
+                Repo = $script:RepoRoot
+                VmRoot = $script:VMRootDir
+                PortMap = $script:PortMapDir
+            }
+        }
+        $storage = Join-Path $locations.Repo 'host-data'
+        $locations.VmRoot | Should -BeExactly (Join-Path $storage 'vms')
+        $locations.PortMap | Should -BeExactly (Join-Path $HOME '.yuruna/portmap')
+        Get-ImagePath -GuestKey 'guest.ubuntu.server.24' | Should -BeExactly (
+            Join-Path $storage 'image/ubuntu.env/host.ubuntu.kvm.guest.ubuntu.server.24.iso')
     }
 }
 

@@ -5,6 +5,8 @@
 const assert = require('assert');
 const {runPage, makeEl, fire} = require('./ui-pages.test.js');
 const settle = async () => { for (let i = 0; i < 15; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+
+// --- REGION: nodes
 function nodes(root, predicate) {
   const found = [];
   (function visit(node) { if (predicate(node)) found.push(node); (node.children || []).forEach(visit); })(root);
@@ -271,7 +273,7 @@ async function confirmationsAndBudgets() {
   assert.strictEqual(controls.writes[0].url, '/api/pool/host-control');
   assert.ok(controls.writes[0].opts.timeoutMs >= 90000, 'host action permits discovery, host fanout and intent work');
 }
-// The commit each host's resident runner loaded and when it started, beside the
+// The commit each host's outer runner loaded and when it started, beside the
 // repositories the host holds: a runner keeps that code until it restarts.
 async function hostsRunnerColumn() {
   const html = require('fs').readFileSync(require('path').join(__dirname, 'pool-control-service', 'server', 'internal', 'httpsrv', 'web', 'hosts.html'), 'utf8');

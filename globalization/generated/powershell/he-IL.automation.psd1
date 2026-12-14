@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42322a4d-f414-3c38-3588-7ad936bc7aa9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -566,13 +566,13 @@
         }
     )
     'automation.operator_12ce8eb88f3b2110' = @(
-        'הערה: במחשב זה קיים רק כונן המערכת ('
+        'תיקיית האחסון המוצעת למעבדה נמצאת בכונן המערכת ('
         @{
             'arg' = 'systemDrive'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '), ולכן האחסון של המעבדה'
+        '). ארכיוני המאגר עלולים למלא אותו. אם המקום בכונן מוגבל, השתמש באחסון NAS.'
     )
     'automation.operator_13047337e502a109' = @(
         'שעה (מקומית) : '
@@ -1458,7 +1458,6 @@
             'trust' = 'external'
         }
     )
-    'automation.operator_43fd2598d28c6a0d' = '      האחסון יהיה עליו. שיתוף המאגר גדל ללא הגבלה (הסרת מארחים שהוצאו משימוש'
     'automation.operator_44307ca3abfeb77b' = 'הקשר המקור אינו יכול להיות ריק'
     'automation.operator_44b14d5da1878689' = @(
         'יישארו רק '
@@ -2574,7 +2573,6 @@
             'trust' = 'external'
         }
     )
-    'automation.operator_7a6f4736fc5e969c' = '      בכונן אחר.'
     'automation.operator_7a8a2cc13729acb4' = @(
         'המאמת docker-generic: הגדירו את משתני הסביבה YURUNA_REGISTRY_USERNAME ו־YURUNA_REGISTRY_PASSWORD כדי לאפשר כניסה ל־'''
         @{
@@ -3231,7 +3229,6 @@
         }
         '.'
     )
-    'automation.operator_9f3473ece2877e46' = '      מתבצעת ידנית), וכונן מערכת מלא משבית את המחשב כולו,'
     'automation.operator_a0085d33a3129918' = @(
         'CPU: מצב המעבד המרבי מוגבל ל-'
         @{
@@ -4814,7 +4811,6 @@
     'automation.operator_e22147108d6ae87f' = '  (לא נמצא VERSION_CODENAME: נבדקים אינדקסים של ספריות, שמטמון יכול להשיב לבקשות אליהם בלי להגיע לשרת המקור)'
     'automation.operator_e288495c99f6fc3b' = 'ממשק שורת הפקודה של Docker קיים, אך תהליך הרקע אינו נגיש.'
     'automation.operator_e2efc72fae64b6d2' = 'ייחוס (20 הראשונים):'
-    'automation.operator_e3409ddcbcaf5655' = '      לא רק המעבדה. הגדירו ⁦storage.localRoot⁩ בקובץ תשובות כדי למקם אותו'
     'automation.operator_e342099ae5f2fc9f' = '    כרטיס רשת מקושר: (המתאם בשם שצוין אינו קיים במארח זה)'
     'automation.operator_e36c08286c075185' = 'מערך הווירטואליזציה (UTM⁦/QEMU/utmctl⁩)'
     'automation.operator_e3804b3eb9e6aaab' = @(

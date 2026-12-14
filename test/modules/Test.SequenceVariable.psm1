@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421a9ea0-8a3a-4785-ba40-4c509bf9d976
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,7 +67,7 @@ function Expand-ExtensionExpression {
     if (-not $Text -or -not $Text.Contains('${ext:')) { return $Text }
     # Pre-materialize the variable map keys for the MatchEvaluator closure
     # below -- the analyzer cannot see references through [regex]::Replace's
-    # scriptblock, so binding $vars here keeps the parameter explicitly used.
+    # script block, so binding $vars here keeps the parameter explicitly used.
     $vars = $Variables
     $sentinel = $script:DollarSentinel
     # Area name allows hyphens (e.g. stash-service, caching-proxy-parser-service) --
@@ -108,7 +108,7 @@ function Expand-ExtensionExpression {
 function Expand-VarPlaceholder {
     param([string]$Text, [hashtable]$Variables)
     # Bind to a local the MatchEvaluator closure below captures; the analyzer cannot
-    # see references through [regex]::Replace's scriptblock, so this keeps $Variables used.
+    # see references through [regex]::Replace's script block, so this keeps $Variables used.
     $vars = $Variables
     return [regex]::Replace($Text, '\$\{([^}]+)\}', {
             param($m)

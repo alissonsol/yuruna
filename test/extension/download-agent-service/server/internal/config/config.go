@@ -2,7 +2,7 @@
 // Copyright (c) 2019-2026 by Alisson Sol et al.
 // GUID: 422d3708-5212-415c-897e-5a9a8cbd3ec8
 
-// Package config holds the download-agent-service daemon's frozen constants,
+// Package config holds the download agent's frozen constants,
 // mirroring the pool-control-service config package so the extension services
 // share defaults and idioms. Values here are also the daemon's answer when no
 // flag is supplied, so a bare binary runs sensibly without a seed env file.
@@ -16,7 +16,7 @@ import (
 
 const (
 	// PresenceArea is the extension-area token this service announces to the
-	// pool-aggregator service; it maps to "Download-agent service" in the
+	// pool aggregator; it maps to "Download agent" in the
 	// Extension hosts table.
 	PresenceArea = "download-agent-service"
 
@@ -46,6 +46,9 @@ const (
 
 	// DefaultPoolDir is where the pool share is CIFS-mounted inside the guest.
 	DefaultPoolDir = "/mnt/yuruna-pool"
+
+	// DefaultSingleDownloadLimit is the primary attempt's exclusive head start.
+	DefaultSingleDownloadLimit = 3 * time.Hour
 
 	// DefaultAuthTokenFile holds the internal authentication key accepted as a
 	// bearer on the gated routes.

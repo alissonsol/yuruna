@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423d18da-7e97-4117-9ac0-6c6e5a592415
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     decision a preview can report, the rendering of bound parameters into
     the relaunched command (and its refusal of values that cannot survive
     it), and a real round trip -- a child pwsh relaunched through a stand-in
-    sg on a private PATH -- that proves the child is non-interactive, sees
+    sg on a private PATH -- that proves the child is noninteractive, sees
     the relaunch marker, receives strings, numbers above the Int32 range,
     switches, booleans and string arrays intact, and hands its exit code
     back through the parent. On a real terminal the relaunched child must
@@ -43,7 +43,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.HostDetection.psm1') -Force -DisableNameChecking
     $script:ModulePath = Join-Path $here 'Test.HostDetection.psm1'
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     if (-not $script:Pwsh) { $script:Pwsh = 'pwsh' }
     $script:User = if ($env:USER) { $env:USER } else { [Environment]::UserName }
     $script:SavedRelaunch = Save-YurunaTestEnvironment -Name 'YURUNA_SG_RELAUNCH'
@@ -122,12 +122,12 @@ Describe 'Test-LibvirtGroupReExecNeeded -- a decision with no side effects' {
     It 'reports probe-failed for partial output, even with a clean exit code' {
         # A group list cut short could omit 'libvirt' and read as a definite
         # "not in the set"; only a complete answer is an answer.
-        $partialId = @(
+        $partialID = @(
             (Get-FakeBoundedResult -StdOut 'users kvm' -OutputTruncated),
             (Get-FakeBoundedResult -StdOut 'users kvm' -DrainTimedOut),
             (Get-FakeBoundedResult -StdOut 'users kvm' -KillFailed)
         )
-        foreach ($idResult in $partialId) {
+        foreach ($idResult in $partialID) {
             Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { $idResult }.GetNewClosure() -ParameterFilter { $FilePath -eq 'id' }
             (Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm').Reason | Should -Be 'probe-failed'
         }
@@ -287,7 +287,7 @@ exit 7
         } finally { Remove-YurunaTestTempDir $dir }
     }
 
-    It 'leaves the relaunched child unable to prompt even on a terminal where its parent can' -Skip:$script:SkipTerminalCase {
+    It 'leaves the relaunched child unable to prompt even on a terminal where its parent can' -Tag 'Host:linux' -Skip:$script:SkipTerminalCase {
         # A -NonInteractive pwsh on a live terminal passes every console
         # probe, yet its Read-Host throws. The child must say it cannot
         # prompt, so a gated prompt site degrades instead of crashing.

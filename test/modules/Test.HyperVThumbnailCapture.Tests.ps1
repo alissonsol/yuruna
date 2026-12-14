@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42af6d3c-e562-4e6b-a3bc-b8dafa97a167
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,10 +42,10 @@ BeforeAll {
             param($Namespace, $ClassName, $Filter)
             if ($ClassName -eq 'Msvm_VirtualSystemManagementService') {
                 $script:CimQueries.Add('service')
-                return [pscustomobject]@{ Service = $script:VmGeneration }
+                return [pscustomobject]@{ Service = $script:VMGeneration }
             }
             $script:CimQueries.Add('settings')
-            [pscustomobject]@{ VirtualSystemType = 'Microsoft:Hyper-V:System:Realized'; Generation = $script:VmGeneration }
+            [pscustomobject]@{ VirtualSystemType = 'Microsoft:Hyper-V:System:Realized'; Generation = $script:VMGeneration }
         }
         function script:Invoke-CimMethod {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
@@ -53,9 +53,9 @@ BeforeAll {
             param($InputObject, $MethodName, $Arguments)
             $script:CimCalls++
             # Settings from an earlier generation of the VM name a VM that is gone.
-            if ($Arguments.TargetSystem.Generation -ne $script:VmGeneration) { return [pscustomobject]@{ ReturnValue = 32775; ImageData = $null } }
+            if ($Arguments.TargetSystem.Generation -ne $script:VMGeneration) { return [pscustomobject]@{ ReturnValue = 32775; ImageData = $null } }
             if ($script:RefuseCapture) { return [pscustomobject]@{ ReturnValue = 32768; ImageData = $null } }
-            [pscustomobject]@{ ReturnValue = 0; ImageData = [byte[]](1, 2, 3, $script:VmGeneration) }
+            [pscustomobject]@{ ReturnValue = 0; ImageData = [byte[]](1, 2, 3, $script:VMGeneration) }
         }
     }
     function Reset-CaptureFixture {
@@ -65,7 +65,7 @@ BeforeAll {
         & $script:Driver { param($g, $r)
             $script:CimQueries = [System.Collections.Generic.List[string]]::new()
             $script:CimCalls = 0
-            $script:VmGeneration = $g
+            $script:VMGeneration = $g
             $script:RefuseCapture = $r
         } $Generation ([bool]$Refuse)
     }
@@ -95,7 +95,7 @@ Describe 'Hyper-V thumbnail capture' {
     It 'resolves again when the VM was rebuilt under the same name, and captures the new one' {
         Reset-CaptureFixture
         $null = & $script:Driver { Get-HyperVThumbnailByte -VMName 'vm1' -Width 640 -Height 480 }
-        & $script:Driver { $script:VmGeneration = 2 }
+        & $script:Driver { $script:VMGeneration = 2 }
         $bytes = & $script:Driver { Get-HyperVThumbnailByte -VMName 'vm1' -Width 640 -Height 480 }
         Assert-Equal -Expected 2 -Actual ([int]$bytes[3]) -Because 'the frame comes from the VM as it exists now'
         Assert-Equal -Expected 'settings,service,settings,service' -Actual ((Get-CaptureFixture).Queries -join ',')

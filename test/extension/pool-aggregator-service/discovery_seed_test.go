@@ -149,7 +149,7 @@ func TestRehydrateFromLokiSeedsHostIPs(t *testing.T) {
 	const hid = "42512149e3dc437ca677a40828382528"
 	ts := fmt.Sprintf("%d", time.Now().Add(-time.Hour).UnixNano())
 	srv := fakeLokiQuery([][2]string{
-		{ts, `{"hostId":"` + hid + `","cycleStartUtc":"c1","overallStatus":"pass","baseUrl":"http://192.168.7.13:8080"}`},
+		{ts, `{"hostId":"` + hid + `","cycleStartTimeUtc":"c1","overallStatus":"pass","baseUrl":"http://192.168.7.13:8080"}`},
 	})
 	defer srv.Close()
 

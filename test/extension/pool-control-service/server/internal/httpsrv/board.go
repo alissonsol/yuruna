@@ -150,7 +150,7 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 	baseURLOf := map[string]string{}
 	for _, h := range status.Hosts {
 		reporting[h.HostID] = true
-		baseURLOf[h.HostID] = h.BaseURL
+		baseURLOf[h.HostID] = h.HostBaseURL
 	}
 
 	// Project access: read each reporting host's registration DIRECTLY. The
@@ -273,7 +273,7 @@ type boardHost struct {
 	// LastSeen is when a sweep last confirmed a discovered host, which is the
 	// only liveness signal this page has for one.
 	LastSeen string `json:"lastSeen,omitempty"`
-	// SupersededBy names the host id that answers at this row's address now,
+	// SupersededBy names the host ID that answers at this row's address now,
 	// and is set only on a row whose id no longer does. It marks the one case
 	// where two rows are one machine and the operator has to act: the id here
 	// may still hold the pool membership, while the work is being done under
@@ -294,7 +294,7 @@ func hostBase(raw string) string {
 	return strings.TrimSuffix(strings.TrimSpace(raw), "/")
 }
 
-// currentHostByBase maps each host-service base to the ONE host id that
+// currentHostByBase maps each host-service base to the ONE host ID that
 // answers there now, and is only interesting where that is not the only id the
 // aggregator holds for it.
 //
@@ -314,7 +314,7 @@ func hostBase(raw string) string {
 func currentHostByBase(hosts []pool.Host) map[string]string {
 	current := map[string]pool.Host{}
 	for _, h := range hosts {
-		base := hostBase(h.BaseURL)
+		base := hostBase(h.HostBaseURL)
 		if base == "" || h.HostID == "" {
 			continue
 		}
@@ -388,7 +388,7 @@ func (s *Server) handleHosts(w http.ResponseWriter, r *http.Request) {
 	baseOf := make(map[string]string, len(status.Hosts))
 	for _, h := range status.Hosts {
 		ids = append(ids, h.HostID)
-		baseOf[h.HostID] = strings.TrimSuffix(strings.TrimSpace(h.BaseURL), "/")
+		baseOf[h.HostID] = strings.TrimSuffix(strings.TrimSpace(h.HostBaseURL), "/")
 	}
 	regCtx, cancelRegs := context.WithTimeout(r.Context(), hostReadBudget)
 	defer cancelRegs()
@@ -412,7 +412,7 @@ func (s *Server) handleHosts(w http.ResponseWriter, r *http.Request) {
 	rows := make([]boardHost, 0, len(status.Hosts))
 	for i, h := range status.Hosts {
 		seen[h.HostID] = true
-		base := hostBase(h.BaseURL)
+		base := hostBase(h.HostBaseURL)
 		if base != "" {
 			seenBase[base] = true
 		}
@@ -454,7 +454,7 @@ func (s *Server) handleHosts(w http.ResponseWriter, r *http.Request) {
 	// question: a host that answers on the subnet but registered with nobody is
 	// the one an operator most needs to see next to the ones that did.
 	rows = append(rows, discoveredRows(s.discovered.List(), seen, seenBase, hostnamesVisible)...)
-	// Address, not host id, for the discovered rows that have no id: sorting on
+	// Address, not host ID, for the discovered rows that have no id: sorting on
 	// an empty string would herd them all to one end regardless of where they
 	// live on the network.
 	sort.Slice(rows, func(i, j int) bool { return hostSortKey(rows[i]) < hostSortKey(rows[j]) })
@@ -585,8 +585,8 @@ func (s *Server) handleAdoptRekey(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "the aggregator does not report both of those hosts")
 		return
 	}
-	base := hostBase(newHost.BaseURL)
-	if !alreadyHanded && (base == "" || base != hostBase(oldHost.BaseURL)) {
+	base := hostBase(newHost.HostBaseURL)
+	if !alreadyHanded && (base == "" || base != hostBase(oldHost.HostBaseURL)) {
 		writeErr(w, http.StatusConflict, "those two hosts do not answer at the same address, so they are not one machine that re-keyed")
 		return
 	}

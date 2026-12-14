@@ -240,7 +240,7 @@ func (s *Server) handleHostRepair(w http.ResponseWriter, r *http.Request) {
 		s.writeRepairReply(w, locale, http.StatusNotFound, "pool.host_repair_host_unknown", map[string]any{"hostId": body.HostID}, ids)
 		return
 	}
-	if strings.TrimSpace(host.BaseURL) == "" {
+	if strings.TrimSpace(host.HostBaseURL) == "" {
 		s.recordHostRepair(body, repairOutcomeHostAddressUnknown, 0, "")
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_host_address_unknown", map[string]any{"hostId": body.HostID}, ids)
 		return
@@ -253,7 +253,7 @@ func (s *Server) handleHostRepair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	proofs, err := s.controlProofs(ctx, []string{body.HostID}, map[string]string{body.HostID: host.BaseURL}, "")
+	proofs, err := s.controlProofs(ctx, []string{body.HostID}, map[string]string{body.HostID: host.HostBaseURL}, "")
 	controlProof := proofs[body.HostID]
 	if err == nil && controlProof == "" {
 		err = &controlProofError{reason: controlProofAggregatorRefused, text: "no control proof for " + body.HostID}
@@ -272,7 +272,7 @@ func (s *Server) handleHostRepair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reply, err := s.hostctl.Repair(ctx, host.BaseURL, hostctl.RepairRequest{RequestID: body.RequestID, Tier: body.Tier, MaxRung: body.MaxRung},
+	reply, err := s.hostctl.Repair(ctx, host.HostBaseURL, hostctl.RepairRequest{RequestID: body.RequestID, Tier: body.Tier, MaxRung: body.MaxRung},
 		controlProof, repairProof)
 	if err == nil {
 		out := mergeFields(ids, map[string]any{"ok": true, "action": reply.Action, "stateUrl": reply.StateURL, "retryable": false})

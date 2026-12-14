@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421d3153-a504-4156-917e-10ff36bab08d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,7 +56,7 @@ function Get-FunctionAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.FunctionDefinitionAst])]
     param([Parameter(Mandatory)]$RootAst, [Parameter(Mandatory)][string]$FunctionName)
-    $f = Get-YurunaTestFunctionAst -Ast $RootAst -Name $FunctionName
+    $f = Get-YurunaTestFunctionAst -Ast $RootAst -FunctionName $FunctionName
     if (-not $f) { throw "Function '$FunctionName' not found." }
     return $f
 }
@@ -404,7 +404,7 @@ Describe 'Reporting an auth-shaped failure as one -- not as "offline, or maybe c
             param([Parameter(Mandatory)][string]$GitOutput)
             $captured = [System.Collections.Generic.List[string]]::new()
             # .GetNewClosure() binds $GitOutput into the mock body here and now.
-            # A mock scriptblock is invoked later, from inside the mocked module's
+            # A mock script block is invoked later, from inside the mocked module's
             # session state, so a bare reference to a caller variable is a
             # different question than it looks -- and one that silently answers
             # $null would make every case in this Describe assert the same thing.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f9c779-1132-4dfb-9658-60cfc646620d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,7 +54,7 @@ function Read-ExtensionConfig {
     param([Parameter(Mandatory)][string]$Area)
     $dir = Resolve-ExtensionAreaDir -Area $Area
     try {
-        $cfg = Get-YurunaConfigContent -Id "extension:$Area" -RepoRoot $script:RepoRoot -ThrowOnError
+        $cfg = Get-YurunaConfigContent -ID "extension:$Area" -RepoRoot $script:RepoRoot -ThrowOnError
     } catch {
         if ($_.Exception.Message -eq 'config-id-invalid: the extension area does not have a manifest template.') {
             throw "$Area.config.yml missing for area '$Area' in $dir."
@@ -342,11 +342,11 @@ function Import-ConfiguredExtension {
 
 <#
 .SYNOPSIS
-    Every address this host can currently reach the extension area $HostType
+    Every address this host can currently reach the extension area $ExtensionArea
     at, nearest first. The list may be empty and is never $null.
 .DESCRIPTION
     The one call client code makes to answer "where is the stash service /
-    pool-control service?" without naming an address itself.
+    pool control service?" without naming an address itself.
 
     A host that NEEDS one of these services usually does not run it: the
     service lives on another host, often another subnet, at an address DHCP is
@@ -361,7 +361,7 @@ function Import-ConfiguredExtension {
          upper-cased with every non-alphanumeric replaced by '_', e.g.
          YURUNA_EXTENSION_HOST_STASH_SERVICE). An operator who states an
          address means it, so it is tried before anything discovered.
-      2. The live host-contract lookup (Get-VMIp) for the VM that serves the
+      2. The live host-contract lookup (Get-VMIP) for the VM that serves the
          area on THIS host -- nearer than any remote answer, and current
          across rebuilds in a way a literal never is.
       3. The pool's own record (the pool-aggregator-service's /api/v1/extension-hosts),
@@ -373,7 +373,7 @@ function Import-ConfiguredExtension {
          contributes nothing.
 
     A LIST rather than one answer, because the caller is the only one that can
-    say which address is usable: it holds the probe (the stash pre-flight
+    say which address is usable: it holds the probe (the stash preflight
     demands /healthz), it may prefer a particular subnet, and it usually has a
     site-specific last resort of its own to append. Every entry here is a HINT,
     never a promise -- prove one before committing a cycle to it.
@@ -383,25 +383,25 @@ function Import-ConfiguredExtension {
     corrupts the command rather than failing it.
 
     Never throws. Each source is independent -- a pool that does not answer, a
-    host contract without Get-VMIp, an extension area nobody serves -- and any
+    host contract without Get-VMIP, an extension area nobody serves -- and any
     of them coming up empty just shortens the list.
 
     PowerShell unrolls a single-element array to a scalar on the way out, and
     an empty one to nothing at all, so callers that count or index MUST wrap
     the call -- the same rule Get-ActiveExtensionName carries:
 
-        $addresses = @(Get-ExtensionHostAddress -HostType 'stash-service')
-.PARAMETER HostType
+        $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service')
+.PARAMETER ExtensionArea
     The KIND of service wanted, named by its extension area slug:
     'stash-service', 'pool-control-service'. Not the hypervisor host type
     Get-HostType returns ('host.windows.hyper-v') -- unrelated vocabulary.
 .PARAMETER VMName
     VM to ask the host contract about. Defaults to the recorded Syzygy name
-    or "yuruna-<HostType>". Pass '' to skip the
+    or "yuruna-<ExtensionArea>". Pass '' to skip the
     local lookup entirely (a caller that already did it).
 .PARAMETER AggregatorBaseUrl
-    Pool-aggregator service base URL. Defaults to the one derived from this host's
-    caching-proxy service; pass it to query a specific collector.
+    Pool aggregator base URL. Defaults to the one derived from this host's
+    caching proxy; pass it to query a specific collector.
 .PARAMETER TimeoutSeconds
     Per-request timeout for the pool lookup. Short by default: this sits in
     front of a cycle, and a pool that does not answer promptly must not delay
@@ -413,48 +413,48 @@ function Get-ExtensionHostAddress {
     [CmdletBinding()]
     [OutputType([string[]], [object[]])]
     param(
-        [Parameter(Mandatory)][Alias('Area')][string]$HostType,
+        [Parameter(Mandatory)][string]$ExtensionArea,
         [AllowEmptyString()][string]$VMName,
         [string]$AggregatorBaseUrl,
         [int]$TimeoutSeconds = 5
     )
 
-    $script:LastExtensionHostLookup = @{ Area = $HostType; Outcome = 'reader-unavailable'
+    $script:LastExtensionHostLookup = @{ Area = $ExtensionArea; Outcome = 'reader-unavailable'
         Detail = 'No pool-aggregator-service reader available'; Uri = '' }
     $candidates = [System.Collections.Generic.List[hashtable]]::new()
 
     # 1. Operator pin.
-    $envName = 'YURUNA_EXTENSION_HOST_' + ($HostType.ToUpperInvariant() -replace '[^A-Z0-9]', '_')
+    $envName = 'YURUNA_EXTENSION_HOST_' + ($ExtensionArea.ToUpperInvariant() -replace '[^A-Z0-9]', '_')
     $pinned  = [System.Environment]::GetEnvironmentVariable($envName)
     if (-not [string]::IsNullOrWhiteSpace($pinned)) {
         [void]$candidates.Add(@{ Address = $pinned; Source = "`$env:$envName" })
     }
 
-    # 2. A VM on this host serving the area. Get-VMIp arrives with the host
+    # 2. A VM on this host serving the area. Get-VMIP arrives with the host
     #    driver (Initialize-YurunaHost); a client that never loaded one simply
     #    has no local source, which is not an error.
-    $localVm = if ($PSBoundParameters.ContainsKey('VMName')) { $VMName } else { "yuruna-$HostType" }
-    if (-not [string]::IsNullOrWhiteSpace($localVm)) {
-        if (Get-Command Get-VMIp -ErrorAction SilentlyContinue) {
+    $localVM = if ($PSBoundParameters.ContainsKey('VMName')) { $VMName } else { "yuruna-$ExtensionArea" }
+    if (-not [string]::IsNullOrWhiteSpace($localVM)) {
+        if (Get-Command Get-VMIP -ErrorAction SilentlyContinue) {
             try {
                 if (-not $PSBoundParameters.ContainsKey('VMName')) {
                     $serviceModule = Join-Path $PSScriptRoot 'Test.ExtensionService.psm1'
-                    if ((Test-Path -LiteralPath $serviceModule) -and -not (Get-Command Get-ExtensionServiceLocalVmName -ErrorAction SilentlyContinue)) {
+                    if ((Test-Path -LiteralPath $serviceModule) -and -not (Get-Command Get-ExtensionServiceLocalVMName -ErrorAction SilentlyContinue)) {
                         Import-Module $serviceModule -DisableNameChecking
                     }
-                    if (Get-Command Get-ExtensionServiceLocalVmName -ErrorAction SilentlyContinue) {
-                        $localVm = Get-ExtensionServiceLocalVmName -Area $HostType
+                    if (Get-Command Get-ExtensionServiceLocalVMName -ErrorAction SilentlyContinue) {
+                        $localVM = Get-ExtensionServiceLocalVMName -Area $ExtensionArea
                     }
                 }
-                $vmIp = [string](Get-VMIp -VMName $localVm)
-                if (-not [string]::IsNullOrWhiteSpace($vmIp)) {
-                    [void]$candidates.Add(@{ Address = $vmIp; Source = "VM '$localVm' on this host" })
+                $vmIP = [string](Get-VMIP -VMName $localVM)
+                if (-not [string]::IsNullOrWhiteSpace($vmIP)) {
+                    [void]$candidates.Add(@{ Address = $vmIP; Source = "VM '$localVM' on this host" })
                 }
             } catch {
-                Write-Verbose "Get-ExtensionHostAddress: Get-VMIp '$localVm' failed: $($_.Exception.Message)"
+                Write-Verbose "Get-ExtensionHostAddress: Get-VMIP '$localVM' failed: $($_.Exception.Message)"
             }
         } else {
-            Write-Verbose "Get-ExtensionHostAddress: no Get-VMIp in scope; skipping the local lookup for '$localVm'."
+            Write-Verbose "Get-ExtensionHostAddress: no Get-VMIP in scope; skipping the local lookup for '$localVM'."
         }
     }
 
@@ -475,14 +475,14 @@ function Get-ExtensionHostAddress {
         }
     }
     if (Get-Command Get-PoolExtensionHost -ErrorAction SilentlyContinue) {
-        $lookup = @{ Area = $HostType; TimeoutSeconds = $TimeoutSeconds }
+        $lookup = @{ Area = $ExtensionArea; TimeoutSeconds = $TimeoutSeconds }
         if (-not [string]::IsNullOrWhiteSpace($AggregatorBaseUrl)) { $lookup['BaseUrl'] = $AggregatorBaseUrl }
         try {
             $fromPool = [string](Get-PoolExtensionHost @lookup)
-            $script:LastExtensionHostLookup = @{ Area = $HostType; Outcome = 'none'; Detail = ''; Uri = '' }
+            $script:LastExtensionHostLookup = @{ Area = $ExtensionArea; Outcome = 'none'; Detail = ''; Uri = '' }
             if (Get-Command Get-PoolExtensionHostLastOutcome -ErrorAction SilentlyContinue) {
                 $poolOutcome = Get-PoolExtensionHostLastOutcome
-                $script:LastExtensionHostLookup = @{ Area = $HostType; Outcome = [string]$poolOutcome.Outcome
+                $script:LastExtensionHostLookup = @{ Area = $ExtensionArea; Outcome = [string]$poolOutcome.Outcome
                     Detail = [string]$poolOutcome.Detail; Uri = [string]$poolOutcome.Uri }
             }
             if (-not [string]::IsNullOrWhiteSpace($fromPool)) {
@@ -495,15 +495,15 @@ function Get-ExtensionHostAddress {
                 # nothing about whether the service exists.
                 $poolOutcome = Get-PoolExtensionHostLastOutcome
                 if ($poolOutcome.Outcome -in @('transport-error', 'http-error')) {
-                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_595d6cba9e408dc2' -Arguments @{ hostType = "$HostType"; outcome = "$($poolOutcome.Outcome)"; detail = "$($poolOutcome.Detail)" })
+                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_595d6cba9e408dc2' -Arguments @{ hostType = "$ExtensionArea"; outcome = "$($poolOutcome.Outcome)"; detail = "$($poolOutcome.Detail)" })
                 } else {
-                    Write-Verbose "Get-ExtensionHostAddress: the pool has no '$HostType' host ($($poolOutcome.Outcome): $($poolOutcome.Detail))."
+                    Write-Verbose "Get-ExtensionHostAddress: the pool has no '$ExtensionArea' host ($($poolOutcome.Outcome): $($poolOutcome.Detail))."
                 }
             }
         } catch {
-            $script:LastExtensionHostLookup = @{ Area = $HostType; Outcome = 'lookup-error'
+            $script:LastExtensionHostLookup = @{ Area = $ExtensionArea; Outcome = 'lookup-error'
                 Detail = $_.Exception.Message; Uri = '' }
-            Write-Verbose "Get-ExtensionHostAddress: the pool lookup for '$HostType' failed: $($_.Exception.Message)"
+            Write-Verbose "Get-ExtensionHostAddress: the pool lookup for '$ExtensionArea' failed: $($_.Exception.Message)"
         }
     } else {
         Write-Verbose "Get-ExtensionHostAddress: no pool-aggregator-service reader available; the pool contributes nothing."
@@ -519,7 +519,7 @@ function Get-ExtensionHostAddress {
             continue
         }
         if (-not $seen.Add($address)) { continue }
-        Write-Verbose "Get-ExtensionHostAddress: '$HostType' -> $address (from $($candidate.Source))."
+        Write-Verbose "Get-ExtensionHostAddress: '$ExtensionArea' -> $address (from $($candidate.Source))."
         [void]$addresses.Add($address)
     }
     return [string[]]$addresses.ToArray()

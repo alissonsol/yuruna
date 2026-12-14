@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427d5263-0226-4480-81d1-9a13f2b7a4b1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool-control service extension service
+.TAGS yuruna pool control service extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -23,7 +23,7 @@ param()
 if ($startPart -ne $PSCommandPath) { throw "$PSCommandPath runs only inside Start-ExtensionService.ps1." }
 
 # --- REGION: Resolve the VM address
-. $resolveServiceVmAddress
+. $resolveServiceVMAddress
 
 # --- REGION: Configure Shared NAT forwarding
 # See https://yuruna.link/42e220c4-0008
@@ -34,17 +34,17 @@ if ($HostType -eq 'host.macos.utm') {
     if ($bundleMode -and $uplinkMode -and $bundleMode -ne $uplinkMode) {
         Write-Warning "'$VMName' was built for '$bundleMode' networking but this host's uplink now wants '$uplinkMode' (Wi-Fi and Ethernet differ). The VM's baked addresses are for the old topology; run Stop-PoolControlServiceVM.ps1 and then this script again to rebuild it."
     }
-    # Host port 8091, not 80: on a shared-services machine the caching-proxy
+    # Host port 8091, not 80: on a Syzygy host the caching proxy
     # already forwards host :80 (its CA-cert endpoint), and asking for the
     # same port would attach to that forwarder -- publishing the CACHE at
     # the URL this script then prints for the pool-control UI. 8080 and 8081
     # belong to this host's own host and Syzygy services.
     if ($bundleMode -eq 'Shared') {
-        $pcVmIp = $vmIp
-        if ($pcVmIp) {
-            $script:poolControlForwarded = Add-PortMap -Owner 'pool-control-service' -VMIp $pcVmIp -Port @() -PortRemap @{ 8091 = 80 } -Confirm:$false
-            if ($script:poolControlForwarded) { Write-Information "  Shared NAT: peers reach the pool-control service UI at http://$(Get-BestHostIp):8091/ (forwarded to ${pcVmIp}:80), not at the VM's address." -InformationAction Continue }
-            else { Write-Warning "Shared NAT: could not forward host port 8091 to ${pcVmIp}:80; the pool-control service UI is reachable from this host only." }
+        $pcVMIP = $vmIP
+        if ($pcVMIP) {
+            $script:poolControlForwarded = Add-PortMap -Owner 'pool-control-service' -VMIP $pcVMIP -Port @() -PortRemap @{ 8091 = 80 } -Confirm:$false
+            if ($script:poolControlForwarded) { Write-Information "  Shared NAT: peers reach the pool control service UI at http://$(Get-BestHostIP):8091/ (forwarded to ${pcVMIP}:80), not at the VM's address." -InformationAction Continue }
+            else { Write-Warning "Shared NAT: could not forward host port 8091 to ${pcVMIP}:80; the pool control service UI is reachable from this host only." }
         } else {
             Write-Warning "Shared NAT: '$VMName' has no address yet, so no host port was forwarded; re-run once it has booted to publish the UI to the LAN."
         }
@@ -71,30 +71,30 @@ $endpoint = $null
 # wait below, and when the guest is found again at another address.
 $repointForwarder = {
     param($newAddress)
-    $script:vmIp = $newAddress
+    $script:vmIP = $newAddress
     if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
-        $script:poolControlForwarded = Add-PortMap -Owner 'pool-control-service' -VMIp $newAddress -Port @() -PortRemap @{ 8091 = 80 } -Confirm:$false
+        $script:poolControlForwarded = Add-PortMap -Owner 'pool-control-service' -VMIP $newAddress -Port @() -PortRemap @{ 8091 = 80 } -Confirm:$false
         if ($script:poolControlForwarded) {
             Write-Verbose "  Re-pointed host :8091 -> ${newAddress}:80."
         }
     }
 }
-if ($vmIp) {
-    Write-Verbose "VM '$VMName' is at $vmIp. Waiting up to $readyTimeoutMinutes min for the pool-control-service daemon to serve on :80 (first boot builds it in-guest)."
+if ($vmIP) {
+    Write-Verbose "VM '$VMName' is at $vmIP. Waiting up to $readyTimeoutMinutes min for the pool control service to serve on :80 (first boot builds it in-guest)."
     Write-Verbose "  The wait extends itself while the guest reports it is still building; progress is printed as it happens."
     Write-Verbose "  Override the budget with YURUNA_POOL_CONTROL_SERVICE_READY_TIMEOUT_SECONDS."
-    $endpoint = Wait-YurunaServiceVmDaemon -VMName $VMName -Port 80 `
-        -TimeoutSeconds $readyTimeoutSeconds -Address $vmIp `
+    $endpoint = Wait-YurunaServiceVMDaemon -VMName $VMName -Port 80 `
+        -TimeoutSeconds $readyTimeoutSeconds -Address $vmIP `
         -GuestKey 'guest.pool-control-service' -User 'pool-control-service-admin' `
         -ServiceLabel 'pool-control-service daemon' `
         -OnAddressChanged $repointForwarder
-    if ($endpoint.Address) { $vmIp = $endpoint.Address }
+    if ($endpoint.Address) { $vmIP = $endpoint.Address }
     if ($endpoint.ExtendedSeconds -gt 0) {
         Write-Verbose ("  Waited $([int]($endpoint.WaitedSeconds / 60)) min in total -- the budget was extended by " +
                            "$([int]($endpoint.ExtendedSeconds / 60)) min because the guest reported it was still building.") -InformationAction Continue
     }
 } else {
-    Write-Warning ("Could not resolve the VM's IP after waiting ${ipWaitSeconds}s (Wait-VMIp); the VM IS running, so this is " +
+    Write-Warning ("Could not resolve the VM's IP after waiting ${ipWaitSeconds}s (Wait-VMIP); the VM IS running, so this is " +
                    "address discovery, not a boot failure. Asking the guest itself whether the daemon is up.")
     if (Get-Command Invoke-GuestSsh -ErrorAction SilentlyContinue) {
         $inGuest = $null
@@ -117,11 +117,11 @@ if ($vmIp) {
 }
 
 # --- REGION: Recover the VM address
-. $recoverServiceVmAddress
+. $recoverServiceVMAddress
 
 # --- REGION: Evaluate service readiness
 # See https://yuruna.link/42e220c4-0008
-$verdict = Get-ServiceVmReadinessVerdict -Endpoint $endpoint
+$verdict = Get-ServiceVMReadinessVerdict -Endpoint $endpoint
 # Every downstream branch reads these, and all three come from the one
 # verdict: a bring-up cannot be "ready" in the banner and "not ready" in the
 # marker.
@@ -131,7 +131,7 @@ $stillBuilding           = ($verdict.Outcome -eq 'StillBuilding')
 
 switch ($verdict.Outcome) {
     'Ready' {
-        Write-Information "  The pool-control-service daemon is serving on :80." -InformationAction Continue
+        Write-Information "  The pool control service is serving on :80." -InformationAction Continue
     }
     'Unreachable' {
         # Address-safe: this outcome is reached both with and without a
@@ -174,27 +174,27 @@ To hold this script longer next time:
 }
 
 # --- REGION: Report the deployed source
-. $reportServiceVmSource
+. $reportServiceVMSource
 
 # --- REGION: Decide the start outcome
 . $decideServiceStartOutcome
 
 # --- REGION: Publish service readiness
 # See https://yuruna.link/42fffc2c-0008
-$poolControlServiceBaseUrl = if (-not $startOutcome.Advertise -or $listeningButUnreachable -or -not $vmIp) { '' }
+$poolControlServiceBaseUrl = if (-not $startOutcome.Advertise -or $listeningButUnreachable -or -not $vmIP) { '' }
                              elseif ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
                                  if ($script:poolControlForwarded) {
-                                     $peerHostIp = Get-BestHostIp
-                                     if ($peerHostIp -match ':') { "http://[${peerHostIp}]:8091" }
-                                     elseif ($peerHostIp) { "http://${peerHostIp}:8091" } else { '' }
+                                     $peerHostIP = Get-BestHostIP
+                                     if ($peerHostIP -match ':') { "http://[${peerHostIP}]:8091" }
+                                     elseif ($peerHostIP) { "http://${peerHostIP}:8091" } else { '' }
                                  } else { '' }
                              }
-                             elseif ($vmIp -match ':') { "http://[$vmIp]" } else { "http://$vmIp" }
+                             elseif ($vmIP -match ':') { "http://[$vmIP]" } else { "http://$vmIP" }
 Import-Module (Join-Path $ModulesDir 'Test.ExtensionService.psm1') -Global -Force
-[void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $runtimeDir `
-    -Active $startOutcome.Advertise -VMName $VMName -HostType $HostType -BaseUrl $poolControlServiceBaseUrl -HostingMode 'vm')
+[void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $runtimeDir `
+    -Active $startOutcome.Advertise -VMName $VMName -HostPlatform $HostType -BaseUrl $poolControlServiceBaseUrl -HostingMode 'vm')
 try {
-    Set-Variable -Name '__YurunaHostId' -Scope Global -Value (Get-YurunaHostId)
+    Set-Variable -Name '__YurunaHostID' -Scope Global -Value (Get-YurunaHostID)
     Import-Module (Join-Path $ModulesDir 'Test.Capability.psm1') -Global -Force
     [void](Write-HostRegistrationRecord -HostType $HostType -RepoRoot $repoRoot)
 } catch { Write-Verbose "registration refresh: $($_.Exception.Message)" }
@@ -208,7 +208,7 @@ if ($startOutcome.State -eq 'stop-requested') {
 }
 if ($startOutcome.State -eq 'wrong-build') {
     Write-Verbose ""
-    Write-Verbose "== pool-control-service start: FAILED (deployed an obsolete framework snapshot) =="
+    Write-Verbose "== Pool control service start: FAILED (deployed an obsolete framework snapshot) =="
     Write-Verbose "  VM:   $VMName ($HostType)"
     Write-Information "  The VM is up and the daemon is serving -- it is running the WRONG BUILD, not nothing." -InformationAction Continue
     Write-Verbose "  Stop: test/service/Stop-PoolControlServiceVM.ps1"
@@ -217,13 +217,13 @@ if ($startOutcome.State -eq 'wrong-build') {
 
 if ($stillBuilding) {
     Write-Verbose ""
-    Write-Information "== pool-control-service is STILL BUILDING (VM up, daemon not serving yet) ==" -InformationAction Continue
+    Write-Information "== Pool control service is STILL BUILDING (VM up, daemon not serving yet) ==" -InformationAction Continue
     Write-Verbose "  VM:   $VMName ($HostType)"
     Write-Verbose "  Watch the build finish:"
     # Never an ssh line with a hole where the host should be: an address this
     # host never learned makes the command unrunnable AND hides the fact that
     # is actually blocking the reader.
-    foreach ($hintLine in ((Format-GuestSshDiagnosticHint -User 'pool-control-service-admin' -Address ([string]$vmIp) -VMName $VMName `
+    foreach ($hintLine in ((Format-GuestSshDiagnosticHint -User 'pool-control-service-admin' -Address ([string]$vmIP) -VMName $VMName `
                 -Command 'sudo tail -f /var/log/cloud-init-output.log') -split "`r?`n")) {
         Write-Verbose "  $hintLine"
     }
@@ -240,7 +240,7 @@ if ($daemonReady) {
         if ($aliasSync.Changed) {
             Write-Verbose "  Proxy: /pool-configuration.git now serves the pool NAS store (runners pull what this UI writes)."
         } elseif (-not $aliasSync.Ok) {
-            Write-Warning "pool-configuration alias not reconciled on the caching-proxy service: $($aliasSync.Message). Runners may still pull the proxy's older local store; the pool-control service UI is unaffected."
+            Write-Warning "pool-configuration alias not reconciled on the caching proxy: $($aliasSync.Message). Runners may still pull the proxy's older local store; the pool control service UI is unaffected."
         } else {
             Write-Verbose "pool-configuration alias: $($aliasSync.Message)"
         }
@@ -248,9 +248,9 @@ if ($daemonReady) {
 
     Write-Verbose ""
     if ($listeningButUnreachable) {
-        Write-Verbose "== pool-control-service is RUNNING (daemon serving on :80 in-guest; not reachable from this host) =="
+        Write-Verbose "== Pool control service is RUNNING (daemon serving on :80 in-guest; not reachable from this host) =="
     } else {
-        Write-Verbose "== pool-control-service is READY (daemon serving on :80) =="
+        Write-Verbose "== Pool control service is READY (daemon serving on :80) =="
     }
     Write-Verbose "  VM:   $VMName ($HostType)"
     if ($poolControlServiceBaseUrl) {
@@ -259,33 +259,33 @@ if ($daemonReady) {
         Write-Verbose "  UI:   not published -- this host cannot reach the daemon, so no URL is advertised. The pool still"
         Write-Verbose "        resolves the service from its own announce; the Yuruna hosts dashboard links it there."
     }
-    if ($vmIp) { Write-Verbose "  SSH:  ssh pool-control-service-admin@$vmIp  (harness key authorized)" }
+    if ($vmIP) { Write-Verbose "  SSH:  ssh pool-control-service-admin@$vmIP  (harness key authorized)" }
     Write-Verbose "  Stop: test/service/Stop-PoolControlServiceVM.ps1"
     exit $ExitOk
 }
 
 # --- REGION: Collect failure diagnostics
 # See https://yuruna.link/42fffc2c-000c
-$failureDetail = if ($vmIp -and $recoveredIp -and $recoveredIp -ne [string]$vmIp) {
-    "is NOT serving on :80 at $vmIp after $readyTimeoutMinutes min, nor at $recoveredIp, the other address this host could find for the guest"
-} elseif ($vmIp) {
-    "is NOT serving on :80 (VM $vmIp) after $readyTimeoutMinutes min"
-} elseif ($recoveredIp) {
-    "did not answer on :80 at $recoveredIp, the only address this host could find for the guest"
+$failureDetail = if ($vmIP -and $recoveredIP -and $recoveredIP -ne [string]$vmIP) {
+    "is NOT serving on :80 at $vmIP after $readyTimeoutMinutes min, nor at $recoveredIP, the other address this host could find for the guest"
+} elseif ($vmIP) {
+    "is NOT serving on :80 (VM $vmIP) after $readyTimeoutMinutes min"
+} elseif ($recoveredIP) {
+    "did not answer on :80 at $recoveredIP, the only address this host could find for the guest"
 } else {
     "never got an address (no IP after ${ipWaitSeconds}s), so :80 was never probed"
 }
-Write-Warning "pool-control-service daemon $failureDetail -- $($verdict.Summary). Collecting in-guest diagnostics over the harness SSH key..."
+Write-Warning "pool control service $failureDetail -- $($verdict.Summary). Collecting in-guest diagnostics over the harness SSH key..."
 
 # The MAC-match sweep above already ran on this path; reusing its answer
 # keeps a second ICMP sweep out of a script that has already made the
 # operator wait.
-$diagIp = if ($vmIp) { [string]$vmIp } else { [string]$recoveredIp }
-if (-not $diagIp) { Write-Information "  '$VMName' could not be located by any discovery route this host has." -InformationAction Continue }
+$diagIP = if ($vmIP) { [string]$vmIP } else { [string]$recoveredIP }
+if (-not $diagIP) { Write-Information "  '$VMName' could not be located by any discovery route this host has." -InformationAction Continue }
 
-Invoke-YurunaServiceVmFailureDiagnostic -ServiceName 'pool-control-service' -GuestKey 'guest.pool-control-service' -User 'pool-control-service-admin' -VMName $VMName -Address $diagIp
+Invoke-YurunaServiceVMFailureDiagnostic -ServiceName 'pool-control-service' -GuestKey 'guest.pool-control-service' -User 'pool-control-service-admin' -VMName $VMName -Address $diagIP
 Write-Verbose ""
-Write-Information "The pool-control-service daemon did not come up on :80. Reading the capture above:" -InformationAction Continue
+Write-Information "The pool control service did not come up on :80. Reading the capture above:" -InformationAction Continue
 Write-Information "  * cloud-init status 'running'  -> the in-guest build (go/pwsh) is still going; wait, then" -InformationAction Continue
 Write-Verbose "                                    re-run to re-check (or raise YURUNA_POOL_CONTROL_SERVICE_READY_TIMEOUT_SECONDS)."
 Write-Information "  * 'cifs_mount failed' / -111   -> the pool NAS did not mount, so cloud-init stopped before the daemon" -InformationAction Continue
@@ -295,7 +295,7 @@ Write-Information "  * 'NAS mount failed'           -> pool NAS unreachable; re-
 Write-Information "  * nothing at all over SSH      -> the console capture above is the remaining evidence." -InformationAction Continue
 Write-Verbose "See https://yuruna.link/4207d71a-000c."
 Write-Verbose ""
-Write-Verbose "== pool-control-service start: FAILED (the daemon never served on :80) =="
+Write-Verbose "== Pool control service start: FAILED (the daemon never served on :80) =="
 Write-Verbose "  VM:   $VMName"
 Write-Verbose "  Host: $HostType"
 Write-Verbose "  Stop: test/service/Stop-PoolControlServiceVM.ps1"

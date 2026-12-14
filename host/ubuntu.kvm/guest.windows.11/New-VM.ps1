@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4210ad59-ce3d-4890-bc1a-eb6a22a42087
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,20 +21,10 @@
     Creates a libvirt VM that installs Windows 11 unattended on KVM/QEMU.
 
 .DESCRIPTION
-    Workflow:
-      1. Build an autounattend ISO from vmconfig/autounattend.xml. Setup
-         scans CD/DVDs at the root for autounattend.xml and consumes it
-         automatically -- a separate ISO keeps the install ISO untouched.
-      2. Create a fresh 64 G qcow2 disk under ~/yuruna/vms/<vmname>/.
-      3. virt-install with three CDs (Windows 11 install, virtio-win
-         drivers, autounattend), q35 + UEFI (OVMF) firmware, swtpm 2.0
-         emulator, virtio NIC + virtio SCSI disk. The autounattend
-         <DriverPaths> picks up the virtio-win bus driver during the
-         windowsPE pass so Setup can see the SCSI disk.
-
-    Windows 11 enforces TPM 2.0 + Secure Boot + UEFI; the script wires
-    all three. Without swtpm + ovmf the Setup pass fails with "This PC
-    can't run Windows 11."
+    Creates a 64 GB qcow2 disk and attaches the Windows installer, virtio-win
+    drivers and unattended setup ISO. Windows PE loads the storage driver
+    before installing to the VirtIO SCSI disk. Setup uses UEFI with Secure
+    Boot and an emulated TPM 2.0. See https://yuruna.link/42e220c4-000c
 #>
 
 param(
@@ -42,6 +32,7 @@ param(
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -DisableNameChecking
 
 # --- REGION: Log level from environment
 # See https://yuruna.link/42e220c4-0003
@@ -52,17 +43,19 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_79ce90e85de037ab' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
+
 # --- REGION: Platform guard
 if (-not $IsLinux) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9b91b0e58e31c650') -ErrorAction Continue
     exit 1
 }
 
-# --- REGION: Environment checks
+# --- REGION: Host architecture
 $arch = (& uname -m).Trim()
 if ($arch -ne 'x86_64') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_bf7819296c37a7e0' -Arguments @{ arch = "$arch" }) -ErrorAction Continue
@@ -72,10 +65,18 @@ if ($arch -ne 'x86_64') {
 $ErrorActionPreference = 'Stop'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
+# --- REGION: Locate Windows answer file
+# See https://yuruna.link/42e220c4-0004
+$autoTemplate = Join-Path $PSScriptRoot 'vmconfig/autounattend.xml'
+if (-not (Test-Path -LiteralPath $autoTemplate)) {
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b416f0c3ecd65028' -Arguments @{ autoTemplate = "$autoTemplate" }) -ErrorAction Continue
+    exit 1
+}
+
 # --- REGION: Seek the base image
 # See https://yuruna.link/42e220c4-0003
 # Fetch missing media once; fail if manual-download requirements remain unmet.
-$downloadDir   = "$HOME/yuruna/image/windows.11"
+$downloadDir   = (Join-Path (Get-YurunaHostDataRoot) 'image/windows.11')
 $baseImageName = "host.ubuntu.kvm.guest.windows.11"
 $winIso    = Join-Path $downloadDir "$baseImageName.iso"
 $virtioIso = Join-Path $downloadDir 'virtio-win.iso'
@@ -88,68 +89,78 @@ Write-Verbose "Creating VM '$VMName' using image: $winIso"
 Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'test/modules/Test.Provenance.psm1') -Force
 Write-BaseImageProvenance -BaseImagePath $winIso
 
+# --- REGION: Import host modules
+Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.Host.psm1') -DisableNameChecking -Verbose:$false
+
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
-Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.Host.psm1') -DisableNameChecking -Verbose:$false
+# Check the seed templates and base image before removing the working VM.
 $virshUri = 'qemu:///system'
 Remove-KvmDomainDefinition -VMName $VMName -Confirm:$false
 
 # --- REGION: Create copies and files for VM
-$vmDir   = Join-Path $HOME "yuruna/vms/$VMName"
+$vmDir   = Join-Path (Get-YurunaHostDataRoot) "vms/$VMName"
 $diskImg = Join-Path $vmDir "$VMName.qcow2"
 $autoIso = Join-Path $vmDir 'autounattend.iso'
 New-Item -ItemType Directory -Force -Path $vmDir | Out-Null
 
+# --- REGION: KVM storage search ACL
+# See https://yuruna.link/42e220c4-0004
+Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.KvmStorage.psm1') -DisableNameChecking
+Grant-KvmStorageSearchAccess -Directory @($vmDir, $downloadDir) -Confirm:$false
+
+# --- REGION: Create empty install target
 if (Test-Path -LiteralPath $diskImg) { Remove-Item -Force -LiteralPath $diskImg }
 & qemu-img create -f qcow2 $diskImg 64G | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_919e5b9a9a611298') -ErrorAction Continue; exit 1 }
 
-# --- REGION: Render the autounattend.xml + build a CD with it
-# Autounattend seed ISO: Windows Setup scans all drives for autounattend.xml.
-$autoTemplate = Join-Path $ScriptDir 'vmconfig/autounattend.xml'
-if (-not (Test-Path -LiteralPath $autoTemplate)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b416f0c3ecd65028' -Arguments @{ autoTemplate = "$autoTemplate" }) -ErrorAction Continue
-    exit 1
-}
-# --- REGION: https://yuruna.link/4220a755-002d
-# The NAT gateway is stable; seed the resolver so a future bridged topology can recover.
-$_kvmRepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-Import-Module (Join-Path (Split-Path -Parent $ScriptDir) 'modules/Yuruna.Host.psm1') -Force
-Import-Module (Join-Path $_kvmRepoRoot 'automation/Yuruna.GitHubSource.psm1') -Force -DisableNameChecking
-Import-Module (Join-Path $_kvmRepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force -DisableNameChecking
-Import-Module (Join-Path $_kvmRepoRoot 'test/modules/Test.Config.psm1') -Global -Force
-Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
-$YurunaHostIp = Get-GuestReachableHostIp
-if (-not $YurunaHostIp) { $YurunaHostIp = '' }
-$_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $_kvmRepoRoot
-$YurunaHostPort = $_statusSeed.Port
-$ghSource = Get-YurunaGitHubSource -RepoRoot $_kvmRepoRoot
+# --- REGION: Stage the Windows seed directory
 # The bootstrap carries the repository token and the guest-channel key, the
 # answer file the default password. They are staged in a private (0700)
 # workspace beside the disk and published as an owner-only image, and the
 # finally below removes the workspace on every exit, a failed build included.
-Import-Module (Join-Path $_kvmRepoRoot 'host/modules/Yuruna.SeedMedia.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.SeedMedia.psm1') -Force
 # A plaintext source an older builder left beside the disk goes first.
 Remove-Item -LiteralPath (Join-Path $vmDir 'autounattend.src') -Recurse -Force -ErrorAction SilentlyContinue
 $seedWorkspace = $null
 try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $autoSrc = $seedWorkspace.Source
-    $_kvmBootstrap = New-WindowsGuestBootstrap -RepoRoot $_kvmRepoRoot `
-        -HostServiceIp $YurunaHostIp -HostServicePort $YurunaHostPort `
+
+    # --- REGION: Yuruna host coordinates
+    # See https://yuruna.link/4220a755-002d
+    # The NAT gateway is stable; seed the resolver so a future bridged topology can recover.
+    $_kvmRepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+    Import-Module (Join-Path (Split-Path -Parent $ScriptDir) 'modules/Yuruna.Host.psm1') -Force
+    Import-Module (Join-Path $_kvmRepoRoot 'automation/Yuruna.GitHubSource.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $_kvmRepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $_kvmRepoRoot 'test/modules/Test.Config.psm1') -Global -Force
+    Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
+    $YurunaHostIP = Get-GuestReachableHostIP
+    if (-not $YurunaHostIP) { $YurunaHostIP = '' }
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $_kvmRepoRoot
+    $YurunaHostPort = $_statusSeed.Port
+
+    # --- REGION: Prepare the Windows bootstrap
+    # See https://yuruna.link/42e220c4-000c
+    # Write the bootstrap and address resolver beside the answer file.
+    $ghSource = Get-YurunaGitHubSource -RepoRoot $_kvmRepoRoot
+    $guestBootstrap = New-WindowsGuestBootstrap -RepoRoot $_kvmRepoRoot `
+        -HostServiceIP $YurunaHostIP -HostServicePort $YurunaHostPort `
         -GhToken $ghSource.Token `
         -FrameworkUrl $ghSource.FrameworkUrl -ProjectUrl $ghSource.ProjectUrl
 
+    foreach ($seedFile in $guestBootstrap.Files.Keys) {
+        [IO.File]::WriteAllText((Join-Path $autoSrc $seedFile), $guestBootstrap.Files[$seedFile], [Text.UTF8Encoding]::new($true))
+    }
+
+    # --- REGION: Render the Windows answer file
     $autoXml = (Get-Content -Raw -LiteralPath $autoTemplate).
         Replace('COMPUTERNAME_PLACEHOLDER', (Resolve-YurunaWindowsComputerName -Name $VMName)).
-        Replace('GUEST_BOOTSTRAP_B64_PLACEHOLDER', $_kvmBootstrap.EncodedCommand)
-    foreach ($seedFile in $_kvmBootstrap.Files.Keys) {
-        [IO.File]::WriteAllText((Join-Path $autoSrc $seedFile), $_kvmBootstrap.Files[$seedFile], [Text.UTF8Encoding]::new($true))
-    }
+        Replace('GUEST_BOOTSTRAP_B64_PLACEHOLDER', $guestBootstrap.EncodedCommand)
     Set-Content -LiteralPath (Join-Path $autoSrc 'autounattend.xml') -Value $autoXml -Encoding utf8BOM -NoNewline
 
+    # --- REGION: Generate Windows seed ISO
     & genisoimage -output $seedWorkspace.Image -volid AUTOUNATTEND -joliet -rock `
         $autoSrc 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {

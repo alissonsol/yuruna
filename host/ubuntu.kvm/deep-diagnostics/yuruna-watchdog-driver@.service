@@ -7,16 +7,19 @@
 # watchdog drivers, and systemd-modules-load honors that list, so a name in
 # /etc/modules-load.d/ would never load at boot. modprobe loads a module it is
 # given by name, and systemd opens the device once it appears.
+# --- REGION: [Unit]
 [Unit]
 Description=Yuruna deep diagnostics: load the %i hardware watchdog driver
 DefaultDependencies=no
 After=systemd-modules-load.service
 Before=sysinit.target
 
+# --- REGION: [Service]
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/sbin/modprobe %i
 
+# --- REGION: [Install]
 [Install]
 WantedBy=sysinit.target

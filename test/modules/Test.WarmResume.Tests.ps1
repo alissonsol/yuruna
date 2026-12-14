@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bc2da1-ebdb-48ed-9d8a-68099d34d1f5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -126,7 +126,7 @@ Describe 'Get-WarmResumeDecision' {
 
 Describe 'New-WarmResumeEvent (schema)' {
     It 'builds a schema-valid warm_resume event' {
-        $ev = New-WarmResumeEvent -GuestKey 'guest.ubuntu.server.26' -VmName 'test-a' -SequenceName 'ubuntu.server.26.k8s' -ResumeFromStep 27 -FailureClass 'network_timeout' -Attempt 1 -HostType 'host.ubuntu.kvm'
+        $ev = New-WarmResumeEvent -GuestKey 'guest.ubuntu.server.26' -VMName 'test-a' -SequenceName 'ubuntu.server.26.k8s' -ResumeFromStep 27 -FailureClass 'network_timeout' -Attempt 1 -HostType 'host.ubuntu.kvm'
         Assert-Equal -Expected 'warm_resume' -Actual $ev.event
         Assert-Equal -Expected 27 -Actual $ev.resumeFromStep
         Assert-Equal -Expected 1 -Actual $ev.attempt
@@ -134,7 +134,7 @@ Describe 'New-WarmResumeEvent (schema)' {
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
     It 'drops blank vmName / hostType so the typed-string check passes' {
-        $ev = New-WarmResumeEvent -GuestKey 'g' -VmName '' -SequenceName 'k8s' -ResumeFromStep 5 -FailureClass 'wait_timeout' -Attempt 2 -HostType ''
+        $ev = New-WarmResumeEvent -GuestKey 'g' -VMName '' -SequenceName 'k8s' -ResumeFromStep 5 -FailureClass 'wait_timeout' -Attempt 2 -HostType ''
         Assert-True (-not $ev.Contains('vmName'))   'blank vmName dropped'
         Assert-True (-not $ev.Contains('hostType')) 'blank hostType dropped'
         $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
@@ -237,7 +237,7 @@ Describe 'Get-WarmResumeRewindStep' {
 Describe 'warm_resume event records a replay' {
 
     It 'carries the checkpoint and the replayed count when the resume was rewound' {
-        $ev = New-WarmResumeEvent -GuestKey 'g' -VmName 'vm' -SequenceName 's010' -ResumeFromStep 1 `
+        $ev = New-WarmResumeEvent -GuestKey 'g' -VMName 'vm' -SequenceName 's010' -ResumeFromStep 1 `
             -FailureClass 'network_timeout' -Attempt 1 -HostType 'host.ubuntu.kvm' -CheckpointStep 3
         Assert-Equal -Expected 1 -Actual $ev.resumeFromStep
         Assert-Equal -Expected 3 -Actual $ev.checkpointStep
@@ -253,7 +253,7 @@ Describe 'warm_resume event records a replay' {
         Assert-False ($plain.Contains('stepEffectSource')) 'absent when no proof was used'
     }
     It 'omits the replay fields when nothing was rewound' {
-        $ev = New-WarmResumeEvent -GuestKey 'g' -VmName 'vm' -SequenceName 's010' -ResumeFromStep 3 `
+        $ev = New-WarmResumeEvent -GuestKey 'g' -VMName 'vm' -SequenceName 's010' -ResumeFromStep 3 `
             -FailureClass 'network_timeout' -Attempt 1 -HostType 'host.ubuntu.kvm' -CheckpointStep 3
         Assert-True (-not $ev.Contains('checkpointStep')) 'an unrewound resume must not claim replayed work'
         Assert-True (-not $ev.Contains('rewoundSteps'))
@@ -276,7 +276,7 @@ Describe 'Get-WarmResumeStepAction (against the engine loader)' {
 sequenceGuid: 42d9c1a7-3f5b-4e88-9a20-6b7c1d0e4f52
 description: "Boundary-reader fixture: restore, wait, run, capture."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - workload.guest.ubuntu.server.24.probe.base
 requiresSnapshot:
@@ -327,7 +327,7 @@ workload:
 sequenceGuid: 42a1b2c3-4d5e-4f60-8a91-2b3c4d5e6f70
 description: "Boundary-reader fixture: the restore lives inside a retry block."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - workload.guest.ubuntu.server.24.probe.base
 requiresSnapshot:
@@ -372,7 +372,7 @@ Describe 'Test-WarmResumeReplayIsSafe' {
     # replay failing on (or compounding) its own leftovers and reporting THAT
     # instead of the transient that stopped the run.
     BeforeAll {
-        $script:WithoutBoundary = @('retry', 'waitForText', 'fetchAndExecute', 'inputTextAndEnter', 'saveSystemDiagnostic')
+        $script:WithoutBoundary = @('retry', 'waitForText', 'fetchAndExecute', 'typeTextAndPressEnter', 'saveSystemDiagnostic')
     }
 
     It 'calls replaying a guest-work step unsafe when nothing can discard its residue' {
@@ -435,7 +435,7 @@ Describe 'Test-WarmResumeReplayIsSafe' {
     }
 
     It 'pairs with the rewind: a boundary makes the same checkpoint recoverable' {
-        $withBoundary = @('retry', 'loadDiskSnapshot', 'fetchAndExecute', 'inputTextAndEnter')
+        $withBoundary = @('retry', 'loadDiskSnapshot', 'fetchAndExecute', 'typeTextAndPressEnter')
         $rw = Get-WarmResumeRewindStep -StepAction $withBoundary -ResumeFromStep 3
         Assert-Equal -Expected 2 -Actual $rw.BoundaryStep -Because 'the restore point is found'
         Assert-Equal -Expected $true -Actual $rw.Rewound
@@ -460,12 +460,12 @@ Describe 'Replay safety is declared by every registered action' {
         # Pinned on purpose: widening this set widens what a resume will replay
         # onto a failed attempt's residue, so it takes a deliberate edit here.
         $observing = @(Get-SequenceActionName | Where-Object { (Get-SequenceActionReplaySafety -Name $_) -eq 'observe' } | Sort-Object)
-        $expected = @('break', 'saveGuestClockSnapshot', 'saveSystemDiagnostic', 'sshWaitReady', 'takeScreenshot', 'waitForSeconds', 'waitForText', 'waitForTextWithNudge', 'webExpect')
+        $expected = @('breakpoint', 'saveGuestClockSnapshot', 'saveSystemDiagnostic', 'sshWaitReady', 'takeScreenshot', 'waitForSeconds', 'waitForText', 'waitForTextWithNudge', 'webExpect')
         Assert-Equal -Expected ($expected -join ',') -Actual ($observing -join ',')
     }
 
     It 'classes the verbs that type or change state as unsafe to replay in place' -TestCases @(
-        @{ Verb = 'pressKey' }, @{ Verb = 'inputText' }, @{ Verb = 'inputTextAndEnter' }, @{ Verb = 'waitForAndEnter' }
+        @{ Verb = 'pressKey' }, @{ Verb = 'inputText' }, @{ Verb = 'typeTextAndPressEnter' }, @{ Verb = 'waitForAndEnter' }
         @{ Verb = 'passwdPrompt' }, @{ Verb = 'tapOn' }, @{ Verb = 'callExtension' }, @{ Verb = 'fetchAndExecute' }
         @{ Verb = 'sshExec' }, @{ Verb = 'sshFetchAndExecute' }, @{ Verb = 'saveDiskSnapshot' }, @{ Verb = 'startVm' }
         @{ Verb = 'networkRelease' }, @{ Verb = 'loadDiskSnapshot' }, @{ Verb = 'recoverFromSnapshot' }, @{ Verb = 'stopVm' }
@@ -477,7 +477,8 @@ Describe 'Replay safety is declared by every registered action' {
     }
 
     It 'resolves an alias to the verb it stands for' {
-        Assert-Equal -Expected (Get-SequenceActionReplaySafety -Name 'inputTextAndEnter') -Actual (Get-SequenceActionReplaySafety -Name 'typeAndEnter')
+        Register-SequenceAction -Name 'fixtureInput' -Aliases @('fixtureInputAlias') -ReplaySafety 'input' -Handler { $true }
+        Assert-Equal -Expected 'input' -Actual (Get-SequenceActionReplaySafety -Name 'fixtureInputAlias')
     }
 
     It 'reports an unregistered name as unclassified, never as safe' {
@@ -494,7 +495,7 @@ Describe 'Get-WarmResumeStepReplayClass (against the engine loader)' {
 sequenceGuid: 42b7a1c3-5d2e-4f60-9a81-3c4d5e6f7a80
 description: "Replay-class fixture: a wrapper that leads with a wait and then types."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - workload.guest.ubuntu.server.24.probe.base
 requiresSnapshot:
@@ -509,7 +510,7 @@ component:
       - action: waitForText
         pattern: "login:"
         description: "Wait for the prompt"
-      - action: inputTextAndEnter
+      - action: typeTextAndPressEnter
         text: "echo hello"
         description: "Type"
   - action: retry
@@ -554,7 +555,7 @@ workload:
 sequenceGuid: 42c8b2d4-6e3f-4071-8b92-4d5e6f708192
 description: "Replay-class fixture: observe-only retries with and without a power cycle."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - workload.guest.ubuntu.server.24.probe.base
 requiresSnapshot:
@@ -586,7 +587,7 @@ component:
     }
 }
 
-Describe 'Get-WarmResumeBoundarySnapshotId' {
+Describe 'Get-WarmResumeBoundarySnapshotID' {
 
     BeforeAll {
         $script:bsDir = New-YurunaTestTempDir -Prefix 'wr-bs'
@@ -595,7 +596,7 @@ Describe 'Get-WarmResumeBoundarySnapshotId' {
 sequenceGuid: 42c8b2d4-6e3f-4071-8b92-4d5e6f7a8b91
 description: "Boundary id fixture: a literal id, then one nested inside a retry."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - workload.guest.ubuntu.server.24.probe.base
 requiresSnapshot:
@@ -626,26 +627,26 @@ workload:
     }
 
     It 'returns the literal id of a top-level restore' {
-        Assert-Equal -Expected 'probe-literal' -Actual (Get-WarmResumeBoundarySnapshotId -Path $script:bsLiteral -BoundaryStep 1)
+        Assert-Equal -Expected 'probe-literal' -Actual (Get-WarmResumeBoundarySnapshotID -Path $script:bsLiteral -BoundaryStep 1)
     }
     It 'returns the id of a restore nested first inside a wrapper' {
-        Assert-Equal -Expected 'probe-nested' -Actual (Get-WarmResumeBoundarySnapshotId -Path $script:bsLiteral -BoundaryStep 2)
+        Assert-Equal -Expected 'probe-nested' -Actual (Get-WarmResumeBoundarySnapshotID -Path $script:bsLiteral -BoundaryStep 2)
     }
     It 'returns nothing for an id built from variables, which only the restore step can resolve' {
-        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotId -Path $script:bsLiteral -BoundaryStep 3)
+        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotID -Path $script:bsLiteral -BoundaryStep 3)
     }
     It 'returns nothing for a step that is not a restore, an out-of-range step or an unreadable file' {
-        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotId -Path $script:bsLiteral -BoundaryStep 4)
-        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotId -Path $script:bsLiteral -BoundaryStep 99)
-        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotId -Path $script:bsLiteral -BoundaryStep 0)
-        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotId -Path (Join-Path $script:bsDir 'no-such.yml') -BoundaryStep 1)
+        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotID -Path $script:bsLiteral -BoundaryStep 4)
+        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotID -Path $script:bsLiteral -BoundaryStep 99)
+        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotID -Path $script:bsLiteral -BoundaryStep 0)
+        Assert-Equal -Expected '' -Actual (Get-WarmResumeBoundarySnapshotID -Path (Join-Path $script:bsDir 'no-such.yml') -BoundaryStep 1)
     }
 }
 
 Describe 'New-WarmResumeDeclinedEvent' {
 
     It 'builds a schema-valid event carrying the reason and the step class' {
-        $ev = New-WarmResumeDeclinedEvent -GuestKey 'guest.ubuntu.server.24' -VmName 'vm-01' -SequenceName 'workload.guest.ubuntu.server.24.x' `
+        $ev = New-WarmResumeDeclinedEvent -GuestKey 'guest.ubuntu.server.24' -VMName 'vm-01' -SequenceName 'workload.guest.ubuntu.server.24.x' `
             -ResumeFromStep 3 -FailureClass 'host_io_blocked' -Reason 'no-restore-point' -ReplayClass 'input' -HostType 'host.ubuntu.kvm'
         Assert-Equal -Expected 'warm_resume_declined' -Actual $ev.event
         Assert-Equal -Expected 'no-restore-point' -Actual $ev.reason
@@ -655,7 +656,7 @@ Describe 'New-WarmResumeDeclinedEvent' {
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
     It 'builds a schema-valid event for the page reason without a replay class' {
-        $ev = New-WarmResumeDeclinedEvent -GuestKey 'guest.ubuntu.server.24' -VmName 'vm-01' -SequenceName 'workload.guest.ubuntu.server.24.x' `
+        $ev = New-WarmResumeDeclinedEvent -GuestKey 'guest.ubuntu.server.24' -VMName 'vm-01' -SequenceName 'workload.guest.ubuntu.server.24.x' `
             -ResumeFromStep 5 -FailureClass 'network_timeout' -Reason 'page-session-ended' -ReplayClass '' -HostType 'host.ubuntu.kvm'
         Assert-Equal -Expected 'page-session-ended' -Actual $ev.reason
         Assert-True (-not $ev.Contains('replayClass')) 'a page decline names no replay class'
@@ -663,7 +664,7 @@ Describe 'New-WarmResumeDeclinedEvent' {
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
     It 'drops blank context fields so the typed-string schema check passes' {
-        $ev = New-WarmResumeDeclinedEvent -GuestKey 'g' -VmName '' -SequenceName 's' -ResumeFromStep 1 -FailureClass '' `
+        $ev = New-WarmResumeDeclinedEvent -GuestKey 'g' -VMName '' -SequenceName 's' -ResumeFromStep 1 -FailureClass '' `
             -Reason 'safety-check-unavailable' -ReplayClass '' -HostType ''
         foreach ($field in 'vmName', 'failureClass', 'replayClass', 'hostType') {
             Assert-True (-not $ev.Contains($field)) "$field is omitted rather than blank"
@@ -681,7 +682,7 @@ Describe 'Resolve-WarmResumeReplayPlan' {
 sequenceGuid: 42c8b2d4-6e3f-4071-8b92-4d5e6f7a8b92
 description: "Replay plan fixture: a restore point, then a state-changing step, then an observing step."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - workload.guest.ubuntu.server.24.probe.base
 requiresSnapshot:
@@ -694,7 +695,7 @@ component:
     timeoutSeconds: 300
     description: "SSH up"
 workload:
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: "echo hello"
     description: "Type"
   - action: waitForText
@@ -706,7 +707,7 @@ workload:
 sequenceGuid: 42c8b2d4-6e3f-4071-8b92-4d5e6f7a8b93
 description: "Replay plan fixture: no restore point anywhere."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24:
     - workload.guest.ubuntu.server.24.probe.base
 requiresSnapshot:
@@ -715,7 +716,7 @@ workload:
   - action: waitForText
     pattern: "ready"
     description: "Observe"
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: "echo hello"
     description: "Type"
   - action: waitForText
@@ -729,7 +730,7 @@ workload:
 sequenceGuid: 42c8b2d4-6e3f-4071-8b92-4d5e6f7a8b94
 description: "Replay plan fixture: page steps after a console step."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 workload:
   - action: sshWaitReady
@@ -747,7 +748,7 @@ workload:
 sequenceGuid: 42c8b2d4-6e3f-4071-8b92-4d5e6f7a8b95
 description: "Replay plan fixture: a restore point before a page open."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 component:
   - action: loadDiskSnapshot
@@ -764,7 +765,7 @@ workload:
 sequenceGuid: 42c8b2d4-6e3f-4071-8b92-4d5e6f7a8b96
 description: "Replay plan fixture: page steps inside retry wrappers."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 workload:
   - action: webOpen

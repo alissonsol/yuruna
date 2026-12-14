@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f8ff71-cc4f-4733-9053-e7da990ffeb4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,6 +31,7 @@ param(
 # --- REGION: Log level from environment
 # Reuse the caller's log module so an in-process fetch preserves its state.
 Import-Module (Join-Path $GuestScriptRoot '../../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $GuestScriptRoot '../../../automation/Yuruna.Common.psm1') -DisableNameChecking
 $_logLevelMod = Join-Path $GuestScriptRoot '../../../test/modules/Test.LogLevel.psm1'
 if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (Test-Path $_logLevelMod)) {
     Import-Module $_logLevelMod -Global
@@ -38,8 +39,8 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 # --- REGION: Failure records
-# A failure this script can name is recorded for the runner before it exits:
-# https://yuruna.link/42820e91-000a
+# See https://yuruna.link/42820e91-000a
+# Record named failures before they reach the runner.
 Import-Module (Join-Path $GuestScriptRoot '../../modules/Yuruna.HostProvision.psm1') -DisableNameChecking
 
 # --- REGION: Platform guard
@@ -61,8 +62,8 @@ switch ($arch) {
     }
 }
 
-# --- REGION: Configuration
-$downloadDir = "$HOME/yuruna/image/ubuntu.env"
+# --- REGION: Resolve the image directory
+$downloadDir = (Join-Path (Get-YurunaHostDataRoot) 'image/ubuntu.env')
 
 # --- REGION: Import host modules
 # The host wrapper supplies cache discovery to the shared image pipeline.

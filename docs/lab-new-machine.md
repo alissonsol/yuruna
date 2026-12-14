@@ -1,6 +1,8 @@
 <a id="4218e2fb-0001"></a>
 
-# Adding a machine to a lab -- detailed walkthrough
+<a id="adding-a-machine-to-a-lab----detailed-walkthrough"></a>
+
+# Adding a machine to a lab
 
 The [lab operator guide](lab-operator.md) enrolls an additional machine
 in three commands
@@ -19,8 +21,8 @@ administrator account with the all-users switch
 ([operator.md A.1](operator.md#a1-install-the-framework)), rebooting if
 it asked. Everything below happens on that machine.
 
-**What the lab must already have.** A caching-proxy service with the
-Grafana "Yuruna hosts" dashboard, a pool-control service, and at least
+**What the lab must already have.** A caching proxy with the
+Grafana "Yuruna hosts dashboard", a pool control service, and at least
 one machine cycling. The dashboard's **Lab token** tile -- a
 6-character code -- is the credential this walkthrough redeems twice. It
 rotates about once a minute and stays redeemable for about three, so
@@ -47,7 +49,7 @@ covers repairing one that was).
 machine, the local account's password answers to the policy pushed to
 the machine -- length, complexity, history, and possibly an expiry.
 Choose one that satisfies that policy on the first try, and know where
-the password lives afterward. When the authentication vault already
+the password lives afterward. When the host vault already
 holds a local-OS password for this account name, the script creates the
 account with *that* password, so the credential the harness hands out
 keeps matching the account. Type a different one -- because the stored
@@ -85,9 +87,9 @@ set up here:
 - **This machine's own git credential** -- what `git` on the host uses
   to clone the framework and refresh it later. The next step asks for
   it.
-- **`repositories.ghToken` in `config/current/test.config.yml`** -- copied into
+- **`repositories.gitHubToken` in `config/current/test.config.yml`** -- copied into
   every guest so a VM can clone. You do not set this by hand on a
-  joining machine; the sync in step 5 brings the reference machine's
+  joining machine; the sync in step 5 brings the reference host's
   value across.
 
 Take the token from wherever your lab keeps it -- if that is a stash
@@ -97,7 +99,7 @@ anywhere near it. Scope it as
 [definition.md](definition.md#defining-the-two-source-scheme-for-framework-and-project-urls)
 describes: a fine-grained token limited to the framework and project
 repositories, **Contents: Read-only**, with the exact settings in
-[CONTRIBUTING](../CONTRIBUTING.md#repositoriesghtoken--reading-a-private-frameworkproject-repo).
+[CONTRIBUTING](../CONTRIBUTING.md#repositoriesgithubtoken--reading-a-private-frameworkproject-repo).
 
 When git needs it, Git Credential Manager opens a GitHub sign-in dialog.
 Choose **Token** and paste the value; the browser and device-code flows
@@ -122,7 +124,7 @@ account needs for itself.
 
 **On Windows, run it from PowerShell 7 (`pwsh`), not from Windows
 PowerShell.** Started under 5.1 the installer has to bootstrap
-PowerShell 7 first -- a winget install-or-upgrade and a re-exec of
+PowerShell 7 first -- a WinGet install-or-upgrade and a re-exec of
 itself -- which is a pure detour on a machine whose first run already
 installed it for all users. `pwsh` is also the shell every command below
 runs in.
@@ -156,7 +158,7 @@ Administrator on Windows; on macOS and Ubuntu run it unelevated and let
 it ask for `sudo` when it writes `/etc/hosts`.
 
 The sync needs the lab's internal authentication key to fetch the share
-credential from the reference machine, and a machine joining the lab has
+credential from the reference host, and a machine joining the lab has
 none yet, so it asks for one:
 
 ```
@@ -167,7 +169,7 @@ Paste the **Lab token** from the dashboard tile. The sync recognizes the
 6-character shape, redeems it at the lab's pool aggregator, and enrolls
 this machine in passing, so the key is here for later runs too.
 
-It then copies the reference machine's `test.config.yml` whole --
+It then copies the reference host's `test.config.yml` whole --
 converted for this host's share paths, mount points, and host aliases --
 and finishes by running `Test-Config.ps1`. Before overwriting anything
 it compares the fetched config against this machine's
@@ -193,7 +195,7 @@ pwsh test/lab/Enable-TestAutomation.ps1
 Administrator on Windows; unelevated on macOS and Ubuntu, where `sudo`
 would land its PowerShell modules in root's profile instead of the test
 account's. This is the explicit opt-in that turns the machine into a
-test host: display sleep, screen saver, screen lock, display scaling on
+test host: display sleep, screensaver, screen lock, display scaling on
 Windows, TCC grants on macOS. It is idempotent and supports `-WhatIf`.
 
 On Windows, sign out and back in if it reports display-scaling changes:
@@ -201,7 +203,7 @@ OCR needs 100% scaling, and a session keeps the scaling it started with.
 
 <a id="4218e2fb-0008"></a>
 
-## 7. Enroll with the Lab token, on the record
+## 7. Enroll with the lab token, on the record
 
 ```
 pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceHostService
@@ -210,8 +212,8 @@ pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceHostService
 Read a fresh `<code>` off the dashboard tile -- the one used in step 5 is
 long expired. Running this *after* the sync is deliberate: with
 `config/current/test.config.yml` now in place, enrollment also binds this machine
-to the lab's proxy (`vmStart.cachingProxyIp`) and seeds `pool.enabled`
-and `pool.configurationGitUrl`, none of which it can persist on a machine that
+to the lab's proxy (`vmStart.cachingProxyIPAddress`) and seeds `pool.enabled`
+and `pool.configurationRepositoryUrl`, none of which it can persist on a machine that
 has no config file yet. `-BounceHostService` restarts the host
 service so the change is live now rather than at the next cycle. Safe to
 re-run at any time -- a rotated token, a rebuilt proxy, or a doubtful
@@ -262,7 +264,7 @@ dashboard at `http://<host>:8080/`
 
 A machine that belongs to no pool still cycles on its own configuration
 and reports to the lab dashboards, but takes no assignment. Add it to a
-pool from the pool-control service UI at
+pool from the pool control service UI at
 `http://<pool-control-service-vm-ip>/` (its Hosts page) and set that
 pool's Framework URL and Project URL on its Pools page
 ([pool-admin.md](pool-admin.md)). Each runner pulls configuration at the start
@@ -274,6 +276,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

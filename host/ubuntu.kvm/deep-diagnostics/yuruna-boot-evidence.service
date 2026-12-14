@@ -5,14 +5,17 @@
 # Disable-DeepDiagnostics.ps1. Ordered after systemd-pstore, which moves the
 # crash records into /var/lib/systemd/pstore, and after the journal flush,
 # which makes the previous boot's journal readable from /var/log/journal.
+# --- REGION: [Unit]
 [Unit]
 Description=Yuruna deep diagnostics: evidence about how the previous boot ended
 After=systemd-pstore.service systemd-journal-flush.service
 
+# --- REGION: [Service]
 [Service]
 Type=oneshot
 ExecStart=/usr/local/lib/yuruna/deep-diagnostics/yuruna-boot-evidence.sh
 TimeoutStartSec=300
 
+# --- REGION: [Install]
 [Install]
 WantedBy=multi-user.target

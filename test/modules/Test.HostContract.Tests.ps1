@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423dd1b8-e8b5-4131-80dc-f7bed94cafae
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,7 +56,7 @@ if ($exportMatch.Success) {
 }
 $script:exportCase = @($declaredExport | ForEach-Object { @{ name = $_ } })
 
-if ($script:siblingCase.Count -ne 4 -or $script:exportCase.Count -lt 10) { throw 'Host-contract discovery must include all siblings and a non-empty facade surface.' }
+if ($script:siblingCase.Count -ne 4 -or $script:exportCase.Count -lt 10) { throw 'Host-contract discovery must include all siblings and a nonempty facade surface.' }
 }
 
 BeforeAll {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4255aa64-3611-4e05-addc-aea90bd5791a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,12 +20,12 @@
 .SYNOPSIS
     Debug-TestSequence.ps1's pre-start VM-skip decision inspects the step that will ACTUALLY
     execute first (the global -StartStep index across the concatenated chain), so a
-    prerequisite chain at ChainEntries[0] or a partway -StartStep does not hide the
+    dependency chain at ChainEntries[0] or a partway -StartStep does not hide the
     sequence's loadDiskSnapshot first step.
 .DESCRIPTION
     The decision is made by Get-FirstExecutedStepAction (Test.SequenceRunner.psm1, shared
     with the orchestrator's copy of the same decision); the tests import it and exercise it
-    directly (StartStep=1 equivalence, prerequisite chain, partway start, out-of-range,
+    directly (StartStep=1 equivalence, dependency chain, partway start, out-of-range,
     empty). Its descent through wrapper steps is covered in Test.SequenceRunner.Tests.ps1.
     An AST guard asserts the pre-start block routes through it with -StartStep rather than
     hard-coding ChainEntries[0].steps[0]. Pester 6.x.

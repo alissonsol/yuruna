@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b0f4a9-1c73-4e58-8d61-9a5207ebd3f4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -118,7 +118,7 @@ if (-not $ServerCollector -and -not [Runtime.GCSettings]::IsServerGC) {
     foreach ($name in $collector.Keys) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
     try {
         foreach ($name in $collector.Keys) { [Environment]::SetEnvironmentVariable($name, $collector[$name]) }
-        & (Get-Process -Id $PID).Path @relaunch
+        & (Get-Process -ID $PID).Path @relaunch
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     }
@@ -620,7 +620,7 @@ function Get-PowerShellArtifact {
     $guid = Get-DerivedGuid -Seed "$Locale|$Domain"
     $header = @(
         '<#PSScriptInfo'
-        '.VERSION 2026.12.11'
+        '.VERSION 2026.12.13'
         ".GUID $guid"
         '.AUTHOR Alisson Sol et al.'
         '.COPYRIGHT (c) 2019-2026 by Alisson Sol et al.'
@@ -1106,7 +1106,7 @@ foreach ($translationKey in $translationProvenance.Keys) {
 }
 $setManifest = ConvertTo-CanonicalJson -Value ([ordered]@{
     schema          = 'yuruna.catalog-set/v1'
-    compilerVersion = '2026.12.11'
+    compilerVersion = '2026.12.13'
     catalogSchema   = 'yuruna.catalog/v1'
     localeManifest  = Get-Sha256 -Text ([IO.File]::ReadAllText($manifestPath))
     inputs           = $inputHash
@@ -1148,7 +1148,7 @@ foreach ($path in $wanted.Keys) {
         # interrupted -- a full disk, a killed run, a machine losing power
         # mid-compile -- leaves a truncated catalog that still parses as far as
         # it got, and the drift check would then compare against the fragment.
-        # Move is atomic within a directory on every filesystem this runs on.
+        # Move is atomic within a directory on every file system this runs on.
         $temp = "$path.tmp"
         [IO.File]::WriteAllText($temp, $wanted[$path], $utf8)
         try {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4253a1e0-9103-4f16-8461-710adf91da65
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ BeforeAll {
     $script:ModulePath = Join-Path $here 'Test.HostRepair.psm1'
     $script:IntentPath = Join-Path $here 'Test.HostOperationJournal.psm1'
     $script:EntryPath = Join-Path $script:RepoRoot 'test/lab/Invoke-HostRepair.ps1'
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     $script:AllHostTypes = @('host.macos.utm', 'host.ubuntu.kvm', 'host.windows.hyper-v')
     $script:ExpectedNames = @('probe', 'reclaim', 'start-if-stopped', 'restart-if-hung', 'restart-broker', 'reapply-settings', 'reinstall', 'reboot')
     $script:Created = [System.Collections.Generic.List[string]]::new()
@@ -459,15 +459,15 @@ Describe 'wire codes and the relaunch and worker vectors' {
     It 'builds script arguments only by default, the interpreter prefix on request, and checks every name against the entry script' {
         $budget = Get-TestBudget -Now 5000000000000
         $id = '4242aaaa-0000-4000-8000-000000000001'
-        $default = @(New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestId $id -Budget $budget)
-        Assert-Equal "-RequestId|$id|-DeadlineTickMs|5000000915000|-PreAdmissionDeadlineTickMs|5000000060000" ($default -join '|')
-        $explicit = @(New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestId $id -Budget $budget -ScriptArgumentOnly)
+        $default = @(New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestID $id -Budget $budget)
+        Assert-Equal "-RequestID|$id|-DeadlineTickMs|5000000915000|-PreAdmissionDeadlineTickMs|5000000060000" ($default -join '|')
+        $explicit = @(New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestID $id -Budget $budget -ScriptArgumentOnly)
         Assert-Equal ($default -join '|') ($explicit -join '|')
-        $full = @(New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestId $id -Budget $budget -IncludeInterpreterArgument)
+        $full = @(New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestID $id -Budget $budget -IncludeInterpreterArgument)
         Assert-Equal '-NoLogo|-NoProfile|-NonInteractive|-File' (($full | Select-Object -First 4) -join '|')
         Assert-Equal $script:EntryPath $full[4]
-        Assert-Throw { New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestId ([Guid]::NewGuid().ToString('N')) -Budget $budget }
-        Assert-Throw { New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestId $id -Budget $budget -IncludeInterpreterArgument -ScriptArgumentOnly }
+        Assert-Throw { New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestID ([Guid]::NewGuid().ToString('N')) -Budget $budget }
+        Assert-Throw { New-HostRepairWorkerArgumentList -RepoRoot $script:RepoRoot -RequestID $id -Budget $budget -IncludeInterpreterArgument -ScriptArgumentOnly }
     }
 
     It 'refuses a vector the entry script would not accept, and keeps an awkward path as one token' {
@@ -475,12 +475,12 @@ Describe 'wire codes and the relaunch and worker vectors' {
         $id = '4242aaaa-0000-4000-8000-000000000001'
         $old = New-ScratchDir -Prefix 'argv'
         $null = New-Item -ItemType Directory -Path (Join-Path $old 'test/lab') -Force
-        [IO.File]::WriteAllText((Join-Path $old 'test/lab/Invoke-HostRepair.ps1'), "[CmdletBinding()] param([string]`$RequestId, [long]`$DeadlineTickMs)`n")
-        Assert-Throw { New-HostRepairWorkerArgumentList -RepoRoot $old -RequestId $id -Budget $budget }
+        [IO.File]::WriteAllText((Join-Path $old 'test/lab/Invoke-HostRepair.ps1'), "[CmdletBinding()] param([string]`$RequestID, [long]`$DeadlineTickMs)`n")
+        Assert-Throw { New-HostRepairWorkerArgumentList -RepoRoot $old -RequestID $id -Budget $budget }
         $odd = Join-Path (New-ScratchDir -Prefix 'argv') "with space's dir"
         $null = New-Item -ItemType Directory -Path (Join-Path $odd 'test/lab') -Force
         Copy-Item -LiteralPath $script:EntryPath -Destination (Join-Path $odd 'test/lab/Invoke-HostRepair.ps1')
-        $vector = @(New-HostRepairWorkerArgumentList -RepoRoot $odd -RequestId $id -Budget $budget -IncludeInterpreterArgument)
+        $vector = @(New-HostRepairWorkerArgumentList -RepoRoot $odd -RequestID $id -Budget $budget -IncludeInterpreterArgument)
         Assert-Equal (Join-Path $odd 'test/lab/Invoke-HostRepair.ps1') $vector[4]
         Assert-Equal 11 $vector.Count
     }
@@ -545,7 +545,7 @@ Describe 'Resolve-HostRepairContext' {
             $null = New-Item -ItemType Directory -Path (Join-Path $test 'status/runtime') -Force
             $config = Join-Path $root 'repo/config/current/test.config.yml'
             $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
-            [IO.File]::WriteAllText($config, "testCycle: {}`n")
+            [IO.File]::WriteAllText($config, "cycle: {}`n")
             $homeDir = Join-Path $root 'home'
             $null = New-Item -ItemType Directory -Path $homeDir
             Set-IntentHome -Path $homeDir
@@ -557,7 +557,7 @@ Describe 'Resolve-HostRepairContext' {
         function Add-Envelope {
             param([string]$Runtime, [string]$Source, [int]$PublisherPid = 1)
             $name = '.test.config.snapshot.' + [Guid]::NewGuid().ToString('N').Substring(0, 12) + '.json'
-            $body = @{ sourcePath = $Source; publisherPid = $PublisherPid; config = @{ testCycle = @{}; hostService = @{ enabled = $false } } } | ConvertTo-Json -Depth 5 -Compress
+            $body = @{ sourcePath = $Source; publisherPid = $PublisherPid; config = @{ cycle = @{}; hostService = @{ enabled = $false } } } | ConvertTo-Json -Depth 5 -Compress
             [IO.File]::WriteAllText((Join-Path $Runtime $name), $body)
         }
         $script:SavedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_CONFIG_PATH'
@@ -595,7 +595,7 @@ Describe 'Resolve-HostRepairContext' {
         $env:YURUNA_CONFIG_PATH = $null
         try {
             $other = Join-Path $fixture.Root 'other.yml'
-            [IO.File]::WriteAllText($other, "testCycle: {}`n")
+            [IO.File]::WriteAllText($other, "cycle: {}`n")
             Add-Envelope -Runtime $fixture.Runtime -Source $other
             Add-Envelope -Runtime $fixture.Runtime -Source $fixture.Config
             $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
@@ -681,7 +681,7 @@ Describe 'Resolve-HostRepairContext' {
             )) {
             $fixture = New-ContextFixture
             $script:ContextOwner = $case.Owner
-            Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerId { $script:ContextOwner }
+            Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { $script:ContextOwner }
             $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Deadline $script:Deadline
             Assert-False $context.Resolved $case.Code
             Assert-Equal 'identity-refused' $context.Reason
@@ -712,15 +712,15 @@ Describe 'Get-HostRepairOperatorIdentity' {
         $deadline = New-YurunaDeadline -TotalMilliseconds 30000
         $runtime = New-ScratchDir -Prefix 'id'
         if (-not $IsWindows) {
-            Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '0'; UserName = 'root'; IsRoot = $true; Elevated = $true } }
+            Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '0'; UserName = 'root'; IsRoot = $true; Elevated = $true } }
             Assert-Equal 'root-refused' (Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
         }
-        Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerId { [pscustomobject]@{ Resolved = $false } }
+        Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $false } }
         Assert-Equal 'identity-unknown' (Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
-        Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '1001'; UserName = 'ytest'; IsRoot = $false; Elevated = $false } }
-        Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '2002'; Reason = 'ok' } }
+        Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '1001'; UserName = 'ytest'; IsRoot = $false; Elevated = $false } }
+        Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '2002'; Reason = 'ok' } }
         Assert-Equal 'runtime-owner-mismatch' (Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
-        Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '1001'; Reason = 'ok' } }
+        Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '1001'; Reason = 'ok' } }
         $ok = Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline
         Assert-True $ok.Allowed
         Assert-False $ok.GuiAllowed
@@ -729,8 +729,8 @@ Describe 'Get-HostRepairOperatorIdentity' {
     It 'allows the desktop session on macOS only when it is Aqua' {
         $deadline = New-YurunaDeadline -TotalMilliseconds 30000
         $runtime = New-ScratchDir -Prefix 'id'
-        Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '501'; UserName = 'u'; IsRoot = $false; Elevated = $false } }
-        Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '501'; Reason = 'ok' } }
+        Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '501'; UserName = 'u'; IsRoot = $false; Elevated = $false } }
+        Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '501'; Reason = 'ok' } }
         function global:Get-MacSessionKind { param([int]$TimeoutSeconds) $null = $TimeoutSeconds; 'Remote' }
         try {
             $remote = Get-HostRepairOperatorIdentity -HostType host.macos.utm -RuntimeDir $runtime -Deadline $deadline

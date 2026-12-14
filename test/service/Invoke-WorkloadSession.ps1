@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42318f59-c35a-4de6-903f-ead5de41362f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@
     Client handle of the pipe the front end writes requests to.
 .PARAMETER ReplyPipeHandle
     Client handle of the pipe this worker writes frames to.
-.PARAMETER SessionId
+.PARAMETER SessionID
     The session id the front end chose; hello carries it back.
 .PARAMETER SessionDir
     The session folder the front end created.
@@ -59,7 +59,7 @@
 param(
     [Parameter(Mandatory)][string]$RequestPipeHandle,
     [Parameter(Mandatory)][string]$ReplyPipeHandle,
-    [Parameter(Mandatory)][string]$SessionId,
+    [Parameter(Mandatory)][string]$SessionID,
     [Parameter(Mandatory)][string]$SessionDir,
     [long]$RefBase = 0,
     [string]$ConfigPath
@@ -154,7 +154,7 @@ function ConvertTo-WorkloadReplyLine {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [AllowNull()][object]$Result,
         [System.Collections.IDictionary]$Operation = $null
     )
@@ -162,27 +162,27 @@ function ConvertTo-WorkloadReplyLine {
         $protected = Protect-WorkloadReply -InputObject $Result
         $line = $null
         try {
-            $line = ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'reply'; id = $Id; result = $protected })
+            $line = ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'reply'; id = $ID; result = $protected })
         } catch {
             $tooLong = New-WorkloadRefusal -Code 'workload_internal_error' -Key 'runner.workload_internal_error' -Arguments @{ detail = $_.Exception.Message }
             if ($null -ne $Operation) { foreach ($key in $Operation.Keys) { $tooLong[$key] = $Operation[$key] } }
-            $line = ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'reply'; id = $Id; result = $tooLong })
+            $line = ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'reply'; id = $ID; result = $tooLong })
         }
         $filtered = Protect-SequenceSecretText -Text $line
         if (-not (Test-SequenceSecretText -Text $filtered)) {
             $back = ConvertFrom-WorkloadFrameLine -Line $filtered
             $result = $back['result']
-            if ($back['type'] -ceq 'reply' -and $back['id'] -is [string] -and $back['id'] -ceq $Id -and
+            if ($back['type'] -ceq 'reply' -and $back['id'] -is [string] -and $back['id'] -ceq $ID -and
                 $result -is [System.Collections.IDictionary] -and $result.Contains('ok') -and $result['ok'] -is [bool]) {
                 return $filtered
             }
         }
     } catch {
-        Write-Verbose "The reply to $Id did not pass the secret filter check: $($_.Exception.Message)"
+        Write-Verbose "The reply to $ID did not pass the secret filter check: $($_.Exception.Message)"
     }
     $refusal = New-WorkloadRefusal -Code 'workload_secret_filter_failed' -Key 'runner.workload_secret_filter_failed'
     if ($null -ne $Operation) { foreach ($key in $Operation.Keys) { $refusal[$key] = $Operation[$key] } }
-    return (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'reply'; id = $Id; result = $refusal }))
+    return (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'reply'; id = $ID; result = $refusal }))
 }
 
 function ConvertTo-WorkloadProgressLine {
@@ -196,19 +196,19 @@ function ConvertTo-WorkloadProgressLine {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [AllowEmptyString()][AllowNull()][string]$Id,
+        [AllowEmptyString()][AllowNull()][string]$ID,
         [int]$Completed,
         [int]$Total,
         [AllowEmptyString()][AllowNull()][string]$Label
     )
     try {
         $line = ConvertTo-WorkloadFrameLine -Frame ([ordered]@{
-                type = 'progress'; id = $Id; completed = $Completed; total = $Total; label = (Protect-SequenceSecretText -Text $Label)
+                type = 'progress'; id = $ID; completed = $Completed; total = $Total; label = (Protect-SequenceSecretText -Text $Label)
             })
         $filtered = Protect-SequenceSecretText -Text $line
         if (Test-SequenceSecretText -Text $filtered) { return $null }
         $back = ConvertFrom-WorkloadFrameLine -Line $filtered
-        if ($back['type'] -ceq 'progress' -and $back['id'] -is [string] -and $back['id'] -ceq $Id) { return $filtered }
+        if ($back['type'] -ceq 'progress' -and $back['id'] -is [string] -and $back['id'] -ceq $ID) { return $filtered }
     } catch {
         Write-Verbose "A progress frame was not sent: $($_.Exception.Message)"
     }
@@ -386,7 +386,7 @@ try {
     [Console]::Error.WriteLine('The pipes could not be opened: ' + $_.Exception.Message)
     exit 2
 }
-$shellParameter = @{ SessionId = $SessionId; SessionDir = $SessionDir; RefBase = $RefBase; ConfigPath = $ConfigPath }
+$shellParameter = @{ SessionId = $SessionID; SessionDir = $SessionDir; RefBase = $RefBase; ConfigPath = $ConfigPath }
 $pipe = @{ Read = $null; ReadNext = { $reader.ReadLineAsync() }.GetNewClosure(); MaskAck = 0; Rejected = $null }
 $pipe.Read = & $pipe.ReadNext
 
@@ -400,7 +400,7 @@ Import-Module (Join-Path $PSScriptRoot '../modules/Test.WorkloadSession.psm1') -
 $shouldStop = { Read-WorkloadControlFrame -Worker $worker -Pipe $pipe; [bool]$worker.Stop }
 $progress = {
     param([int]$Completed, [int]$Total, [string]$Label)
-    $line = ConvertTo-WorkloadProgressLine -Id ([string]$worker.CurrentId) -Completed $Completed -Total $Total -Label $Label
+    $line = ConvertTo-WorkloadProgressLine -ID ([string]$worker.CurrentId) -Completed $Completed -Total $Total -Label $Label
     if ($null -ne $line -and -not $worker.ParentLost) { $null = Send-WorkloadPipeLine -Line $line }
 }
 # The sink hands every new secret to the front end, which masks it in the
@@ -417,10 +417,10 @@ $maskSink = {
         }
     }
     $worker.MaskId = $worker.MaskId + 1
-    $maskId = $worker.MaskId
+    $maskID = $worker.MaskId
     $line = $null
     try {
-        $line = ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'mask'; id = $maskId; values = [object[]]$forms.ToArray() })
+        $line = ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'mask'; id = $maskID; values = [object[]]$forms.ToArray() })
     } catch {
         Write-Verbose "The mask frame was not built: $($_.Exception.Message)"
         return $false
@@ -428,7 +428,7 @@ $maskSink = {
     if (-not (Send-WorkloadPipeLine -Line $line)) { return $false }
     $deadline = [Environment]::TickCount64 + [long](Get-WorkloadProtocolLimit).MaskAckSeconds * 1000
     while ($true) {
-        if ([long]$pipe.MaskAck -ge $maskId) { return $true }
+        if ([long]$pipe.MaskAck -ge $maskID) { return $true }
         if ($worker.ParentLost) { return $false }
         $left = $deadline - [Environment]::TickCount64
         if ($left -le 0) { return $false }
@@ -438,7 +438,7 @@ $maskSink = {
 Register-WorkloadMaskSink -ScriptBlock $maskSink
 $limits = Get-WorkloadProtocolLimit
 $null = Send-WorkloadPipeLine -Line (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{
-            type = 'hello'; protocol = $limits.PipeProtocol; sessionId = $SessionId; pid = $PID; surfaces = @('screen', 'page') }))
+            type = 'hello'; protocol = $limits.PipeProtocol; sessionId = $SessionID; pid = $PID; surfaces = @('screen', 'page') }))
 
 # Method names are compared ordinally: a hashtable would match them ignoring case.
 $handlers = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
@@ -523,9 +523,9 @@ try {
         }
 
         if ($null -ne $operation) {
-            $null = Send-WorkloadPipeLine -Line (ConvertTo-WorkloadReplyLine -Id $worker.CurrentId -Result $result -Operation $operation)
+            $null = Send-WorkloadPipeLine -Line (ConvertTo-WorkloadReplyLine -ID $worker.CurrentId -Result $result -Operation $operation)
         } else {
-            $null = Send-WorkloadPipeLine -Line (ConvertTo-WorkloadReplyLine -Id $worker.CurrentId -Result $result)
+            $null = Send-WorkloadPipeLine -Line (ConvertTo-WorkloadReplyLine -ID $worker.CurrentId -Result $result)
         }
 
         if ($null -ne $worker.PendingEnd) {
@@ -536,7 +536,7 @@ try {
             } catch {
                 $endResult = New-WorkloadRefusal -Code 'workload_internal_error' -Key 'runner.workload_internal_error' -Arguments @{ detail = $_.Exception.Message }
             }
-            $null = Send-WorkloadPipeLine -Line (ConvertTo-WorkloadReplyLine -Id $endCall.Id -Result $endResult)
+            $null = Send-WorkloadPipeLine -Line (ConvertTo-WorkloadReplyLine -ID $endCall.Id -Result $endResult)
             exit 0
         }
         if ($null -ne $pipe.Rejected) {

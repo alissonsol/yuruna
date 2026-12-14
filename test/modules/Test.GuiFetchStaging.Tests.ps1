@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42dc2c8b-375c-4869-8113-cd1b1b7a0e53
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -150,8 +150,8 @@ Describe 'Bounded GUI command staging' {
 
     It 'keeps every echoed input and the combined echo outside the real fuzzy failure matcher' {
         $lines = @(Get-GuiFetchExecutionInput -CommandLine $script:realisticCommand)
-        foreach ($line in $lines) { Test-OCRMatch -Text $line -Pattern 'NONZERO SCRIPT EXIT:' | Should -BeFalse }
-        Test-OCRMatch -Text ($lines -join "`n") -Pattern 'NONZERO SCRIPT EXIT:' | Should -BeFalse
+        foreach ($line in $lines) { Test-OcrMatch -Text $line -Pattern 'NONZERO SCRIPT EXIT:' | Should -BeFalse }
+        Test-OcrMatch -Text ($lines -join "`n") -Pattern 'NONZERO SCRIPT EXIT:' | Should -BeFalse
     }
 
     It 'uses the real integrity builder and preserves its hashes and enforced flag' {
@@ -291,7 +291,7 @@ Describe 'GUI command staging in a local bash with sha256sum' -Skip:(-not $scrip
         $lines = @(Get-GuiFetchExecutionInput -CommandLine $script:realisticCommand)
         $lines[1] = $lines[1].Insert($lines[1].Length - 2, 'x')
         $output = Invoke-LocalInput $lines
-        Test-OCRMatch -Text $output -Pattern 'NONZERO SCRIPT EXIT:' | Should -BeTrue
+        Test-OcrMatch -Text $output -Pattern 'NONZERO SCRIPT EXIT:' | Should -BeTrue
         $script:localExitCode | Should -Be 125
     }
 
@@ -364,7 +364,7 @@ Describe 'Compact GUI envelope construction' {
         $compact.Count | Should -BeLessThan $legacy.Count
         $compact[-1] | Should -Match '^yfe --gui [0-9a-f]{64} "\$__y"\)$'
         foreach($line in $compact[0..($compact.Count-2)]) { $line.Length | Should -BeLessOrEqual 240 }
-        foreach($line in $compact) { $line.Length | Should -BeLessOrEqual 400; Test-OCRMatch -Text $line -Pattern 'NONZERO SCRIPT EXIT:' | Should -BeFalse }
+        foreach($line in $compact) { $line.Length | Should -BeLessOrEqual 400; Test-OcrMatch -Text $line -Pattern 'NONZERO SCRIPT EXIT:' | Should -BeFalse }
     }
 
     It 'retains legacy construction for NUL or an over-budget command' {
@@ -650,14 +650,14 @@ Describe 'GUI fetch input stall detection' {
         & $script:stallModule {
             function Invoke-GuestSsh { param($VMName,$GuestKey,$Command,$TimeoutSeconds) $script:probeCommand = [string]$Command; $script:probeTarget = "$VMName/$GuestKey"; $script:probeTimeout = $TimeoutSeconds; return $script:probeResult }
             $script:probeResult = @{success=$true;output="NOT_PREPARED`n"}
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' | Should -Be 'NOT_PREPARED'
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' | Should -Be 'NOT_PREPARED'
             $script:probeCommand | Should -Match 'fetch-context/7c4e2a91b80'
             $script:probeCommand | Should -Match 'pgrep'
             $script:probeTarget | Should -Be 'v/g'
             $script:probeTimeout | Should -BeGreaterThan 0
             $script:probeResult = @{success=$true;output='something else'}
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' | Should -BeNullOrEmpty
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '../etc' | Should -BeNullOrEmpty
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' | Should -BeNullOrEmpty
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '../etc' | Should -BeNullOrEmpty
         }
     }
 
@@ -665,20 +665,20 @@ Describe 'GUI fetch input stall detection' {
         & $script:stallModule {
             function Invoke-GuestSsh { param($VMName,$GuestKey,$Command,$TimeoutSeconds) $null=$VMName;$null=$GuestKey;$null=$TimeoutSeconds; $script:probeCommand = [string]$Command; return $script:probeResult }
             $script:probeResult = @{success=$true;output="NOT_PREPARED`n"}
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' | Should -Be 'NOT_PREPARED'
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' | Should -Be 'NOT_PREPARED'
             $script:probeCommand | Should -Not -Match 'stepInvocationId|gui-rejection'
             # A launcher still unpacking the envelope is a guard that ran.
             $script:probeCommand | Should -Match '\[y\]fe --gui'
             $script:probeResult = @{success=$true;output="STARTED`n"}
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' -StepInvocationId '9dd7e79e0e404f0b8aa334f1337540e9' -EnvelopeDigest ('a' * 64) | Should -Be 'STARTED'
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' -StepInvocationID '9dd7e79e0e404f0b8aa334f1337540e9' -EnvelopeDigest ('a' * 64) | Should -Be 'STARTED'
             $script:probeCommand | Should -Match ([regex]::Escape('grep -qxF "# stepInvocationId: 9dd7e79e0e404f0b8aa334f1337540e9" /tmp/yuruna-last-fetch-and-execute.log'))
             $script:probeCommand | Should -Match ([regex]::Escape('[ -f "$HOME/.local/state/yuruna/gui-rejection/' + ('a' * 64) + '" ]; then echo REJECTED'))
             $script:probeCommand | Should -Not -Match 'rm '
             $script:probeResult = @{success=$true;output='REJECTED'}
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' -EnvelopeDigest ('a' * 64) | Should -Be 'REJECTED'
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' -EnvelopeDigest ('a' * 64) | Should -Be 'REJECTED'
             $script:probeCommand = ''
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' -StepInvocationId 'a b' | Should -BeNullOrEmpty
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' -EnvelopeDigest ('A' * 64) | Should -BeNullOrEmpty
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' -StepInvocationID 'a b' | Should -BeNullOrEmpty
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' -EnvelopeDigest ('A' * 64) | Should -BeNullOrEmpty
             $script:probeCommand | Should -BeNullOrEmpty
         }
     }
@@ -702,10 +702,10 @@ Describe 'GUI fetch input stall detection' {
             $digest = 'a' * 64
             Set-Content -LiteralPath (Join-Path $state "gui-rejection/$digest") -Value 'code=YFE_GUI_DIGEST'
             Set-Content -LiteralPath (Join-Path $state 'fetch-context/7c4e2a91b80') -Value 'YFE1'
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' -StepInvocationId 'step-1' -EnvelopeDigest $digest | Should -Be 'REJECTED'
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' -StepInvocationID 'step-1' -EnvelopeDigest $digest | Should -Be 'REJECTED'
             Test-Path -LiteralPath (Join-Path $state "gui-rejection/$digest") | Should -BeTrue
             Remove-Item -LiteralPath (Join-Path $state "gui-rejection/$digest")
-            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextId '7c4e2a91b80' -StepInvocationId 'step-1' -EnvelopeDigest $digest | Should -Be 'PREPARED'
+            Get-GuiFetchPayloadState -VMName 'v' -GuestKey 'g' -ContextID '7c4e2a91b80' -StepInvocationID 'step-1' -EnvelopeDigest $digest | Should -Be 'PREPARED'
         } $guestHome $state
     }
 
@@ -798,7 +798,7 @@ function Invoke-TypeDrainEnter {
     }
     return $true
 }
-function Send-TextVNC { $script:vncCalls++; return $false }
+function Send-TextVnc { $script:vncCalls++; return $false }
 # The transport's fault record: this stand-in VNC fails before writing anything.
 function Get-HostInputFault { return $null }
 function Send-TextUTM {
@@ -1400,7 +1400,7 @@ function Get-VncConnectionEvent {
 }
 function Get-CycleGuestDataFolder {param($VMName) $null=$VMName; return $script:profileFolder}
 function Test-Path {param($LiteralPath,$PathType) $null=$PathType; return [IO.File]::Exists($LiteralPath)}
-function Save-GuestExecutionProfile {param($VMName,$GuestKey,$OutputFolder,$StepInvocationId,$TimeoutSeconds,$Variables) $null=$VMName,$GuestKey,$OutputFolder,$TimeoutSeconds,$Variables; return @{diagnosticOutcome='unavailable';reasonCode='profile-file-absent';stepInvocationId=$StepInvocationId}}
+function Save-GuestExecutionProfile {param($VMName,$GuestKey,$OutputFolder,$StepInvocationID,$TimeoutSeconds,$Variables) $null=$VMName,$GuestKey,$OutputFolder,$TimeoutSeconds,$Variables; return @{diagnosticOutcome='unavailable';reasonCode='profile-file-absent';stepInvocationId=$StepInvocationID}}
 '@
         $script:profileModule=New-Module -ScriptBlock ([scriptblock]::Create($fixture+"`n"+(Get-FunctionSource 'Save-FetchExecutionEvidence')))
     }

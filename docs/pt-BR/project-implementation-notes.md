@@ -73,7 +73,7 @@ proprietários não se distanciem. status.json é servido sem autenticação; po
 isso a URL do framework só é publicada depois das regras que o link do projeto
 já seguia: userinfo removido, fontes de clone ssh e locais rastreadas até sua
 origem web.
-$nestedNodeId é o ID do nó desta execução no mapa `nested` do proprietário;
+$nestedNodeID é o ID do nó desta execução no mapa `nested` do proprietário;
 ele permanece $null em uma execução proprietária e é lido novamente em finally{}
 para finalizar o nó; por isso deve estar no escopo do script ANTES do ramo.
 
@@ -131,7 +131,9 @@ host.macos.utm.
 
 <a id="resolve-caching-proxy-service-url"></a>
 
-### Resolva a URL do serviço caching-proxy
+<a id="resolva-a-url-do-serviço-caching-proxy"></a>
+
+### Resolva a URL do proxy de cache
 
 `yuruna/test/Debug-TestSequence.ps1`
 
@@ -147,18 +149,20 @@ operador tem um cache remoto saudável.
 
 <a id="resolve-the-caching-proxy-service-endpoint-from-config--env"></a>
 
-### Resolva o endpoint de caching-proxy-service a partir da configuração e do ambiente
+<a id="resolva-o-endpoint-de-caching-proxy-service-a-partir-da-configuração-e-do-ambiente"></a>
+
+### Resolva o endpoint de proxy de cache a partir da configuração e do ambiente
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Invoke-TestRunnerInnerLoop lê TANTO $Config.vmStart.cachingProxyIp (a chave
+Invoke-TestRunnerInnerLoop lê TANTO $Config.vmStart.cachingProxyIPAddress (a chave
 persistente editada pela interface, verificada primeiro) QUANTO
 $env:YURUNA_CACHING_PROXY_SERVICE_IP (alternativa com escopo de sessão, verificada
 apenas quando o candidato da configuração está ausente ou falha), mantém o
 primeiro cuja porta HTTP do proxy seja acessível e limpa a variável de ambiente
 quando nenhum responde. Debug-TestSequence executa o MESMO
 Resolve-CachingProxyServiceEndpoint; assim, um IP sintaticamente válido, mas
-inativo, configurado pela página Edit-config do host service também não pode
+inativo, configurado pela página Edit-config do serviço do hospedeiro também não pode
 persistir no cidata do convidado aqui. Quando nenhuma das origens está definida,
 o resolvedor não faz nada, e o caminho de descoberta local em
 Test-CachingProxyServiceAvailable abaixo continua inalterado.
@@ -220,11 +224,13 @@ acompanhando o mesmo encaminhamento do executor.
 
 <a id="derive-guestkey-from-the-sequences-resource-map"></a>
 
-### Derive GuestKey do mapa de recursos da sequência
+<a id="derive-guestkey-do-mapa-de-recursos-da-sequência"></a>
+
+### Derive GuestKey dos pré-requisitos do convidado
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-A fonte de verdade é o campo `resource:` da sequência (normalizado
+A fonte de verdade é o campo `guestPrerequisites:` da sequência (normalizado
 internamente para `baseline`) — as chaves de SO nele
 listadas informam qual VM de convidado a sequência tem como destino. O nome do
 arquivo NÃO é a autoridade: caso contrário, um erro de digitação ou uma
@@ -250,7 +256,7 @@ gateway vmnet dele, quebrando a URL do proxy do hospedeiro incorporada a seed.is
 para o cloud-init). Este caminho retorna antes de chegar àquela verificação, e
 Test.Orchestrator não tem uma própria; portanto, a admissão também deve ocorrer
 aqui. Ela primeiro para e depois recusa, para que um convidado remanescente seja
-parado em vez de deixar o hospedeiro sem saída. Sem -ExceptVmName: uma execução de
+parado em vez de deixar o hospedeiro sem saída. Sem -ExceptVMName: uma execução de
 orquestração cria uma VM por sequência interna, em vez de ter um único convidado
 nomeado como destino; portanto, não há nada a isentar.
 
@@ -262,7 +268,7 @@ nomeado como destino; portanto, não há nada a isentar.
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Uma sequência de orquestração não tem `resource:`, e suas etapas invocam
+Uma sequência de orquestração não tem `guestPrerequisites:`, e suas etapas invocam
 sequências internas (de convidado ou de ação no hospedeiro) em ordem. Ela é
 detectada aqui — depois de preparar o driver do hospedeiro, os diretórios de
 runtime, a proteção de instância única e o OCR, mas antes do caminho GuestKey + VM
@@ -374,8 +380,8 @@ Se nada corresponder, liste tudo o que estiver disponível nas duas árvores.
 
 Por conveniência, quando $SequenceName é o caminho de um arquivo .yml existente
 (a conclusão de tabulação do shell produz isso naturalmente), use-o literalmente
-e reduza o nome ao basename para o planejamento posterior. GuestKey vem do mapa
-de baselines da sequência, a menos que seja fornecido explicitamente. O operador
+e reduza o nome ao basename para o planejamento posterior. GuestKey vem dos
+pré-requisitos do convidado da sequência, a menos que seja fornecido explicitamente. O operador
 indicou um arquivo específico — respeite essa escolha, sem substituí-la por uma
 variante do hospedeiro obtida na busca por níveis.
 
@@ -441,7 +447,7 @@ ele herda o identificador do contexto de ciclo do proprietário
 ($env:YURUNA_CYCLE_CONTEXT). Sua presença indica que ESTA execução é ANINHADA:
 ela anexa um nó ao ÚNICO ciclo de status.json do proprietário, em vez de criar
 um próprio. Uma execução aninhada NÃO deve redefinir status.json, reiniciar o
-host service, obter a trava de instância única, limpar os sinalizadores de
+serviço do hospedeiro, obter a trava de instância única, limpar os sinalizadores de
 controle do proprietário, alocar um número de ciclo de nível superior nem
 finalizar o ciclo — ações exclusivas do proprietário. A ausência do identificador
 significa proprietário independente, o comportamento clássico inalterado.
@@ -474,7 +480,7 @@ que acabou de ser importado.
 
 Invoke-TestProject executa seu único ciclo por meio de `Invoke-OuterCycleDispatch`,
 o despachante do laço de Start-TestRunner, com um estado de ciclo que nomeia o
-script por ciclo (`Invoke-TestCycleRunner.ps1`), o caminho da configuração, o
+script por ciclo (`Invoke-CycleWorker.ps1`), o caminho da configuração, o
 sinalizador compartilhado de Ctrl+C e uma nova geração de ciclo. `-NoGitPull` é
 sempre definido: Invoke-TestProject testa o projeto contra o framework como está
 instalado, e uma atualização do framework no meio do teste misturaria os sinais.
@@ -1107,7 +1113,7 @@ operador no painel nunca têm efeito.
 `yuruna/test/Start-TestRunner.ps1`
 
 O caminho normal usa um executor externo residente (este arquivo), um novo
-worker por ciclo (modules/Invoke-TestCycleRunner.ps1) e o executor interno
+worker por ciclo (modules/Invoke-CycleWorker.ps1) e o executor interno
 (modules/Invoke-TestRunnerInnerLoop.ps1). O worker executa a orquestração do
 ciclo e invoca o executor interno; o externo mantém o estado entre os ciclos.
 Se o script do worker de ciclo estiver ausente, o externo executa a orquestração
@@ -1232,8 +1238,8 @@ WinINet por usuário e não precisa de elevação. Uma execução sem -SetHostPr
 `yuruna/test/Test-CachingProxyService.ps1`
 
 A prioridade segue a resolução de início de ciclo de Start-TestRunner:
-  parâmetro -CacheIp                  (substituição explícita, só neste script)
-  vmStart.cachingProxyIp              (config/current/test.config.yml, verificado primeiro)
+  parâmetro -CacheIP                  (substituição explícita, só neste script)
+  vmStart.cachingProxyIPAddress              (config/current/test.config.yml, verificado primeiro)
   $Env:YURUNA_CACHING_PROXY_SERVICE_IP (verificado se a configuração estiver ausente/inacessível)
   descoberta local por Test-CachingProxyServiceAvailable
 Os caminhos de configuração e ambiente passam por Resolve-CachingProxyServiceEndpoint
@@ -1260,9 +1266,9 @@ o executor faria.
 Conjunto canônico de caminhos e tipo de módulo CachingProxyService. Carrega o
 trio (Test.VMUtility, Test.CachingProxyService, Test.HostContract) compartilhado
 pelos quatro scripts de caching-proxy-service:
-  * Test.VMUtility — Get-CachingProxyServicePort / Test-IpAddress, usados pelo
+  * Test.VMUtility — Get-CachingProxyServicePort / Test-IPAddress, usados pelo
     bloco de verificação de portas abaixo e pelos ramos de variável de ambiente /
-    -CacheIp que não passam pelas importações transitivas de
+    -CacheIP que não passam pelas importações transitivas de
     Test-CachingProxyServiceAvailable.
   * Test.CachingProxyService — Invoke-CachingProxyServiceProbe (compartilhado com
     a verificação de início de ciclo em Invoke-TestRunnerInnerLoop.ps1).
@@ -1324,7 +1330,7 @@ ciclo aqui, em vez de quebrar a primeira instalação no convidado.
 `yuruna/test/Test-Config.ps1`
 
 Valide a obtenção opcional de configuração do grupo quando configurada: enabled exige
-configurationGitUrl não vazio, e o repositório de configuração na LAN responde a um git
+configurationRepositoryUrl não vazio, e o repositório de configuração na LAN responde a um git
 ls-remote com limite. A acessibilidade é WARN (o executor passa a operar com um
 único hospedeiro quando o repositório está fora do ar), para que um proxy
 momentaneamente offline nunca bloqueie um ciclo saudável. O CONTEÚDO do
@@ -1340,7 +1346,7 @@ esta verificação cobre apenas o bloco LOCAL da configuração e a acessibilida
 `yuruna/test/Test-Config.ps1`
 
 Verifique também DAQUI: a resposta do grupo para um endereço só informa que o
-agregador o alcança, e este hospedeiro é quem precisa alcançá-lo. 'host' é o
+agregador o alcança, e este hospedeiro é quem precisa alcançá-lo. 'hospedeiro' é o
 endereço simples já extraído pelo agregador; uma versão antiga que não o envia
 deixa a URL para ser analisada aqui, e um valor que não possa ser analisado
 é ignorado, em vez de lançar uma exceção para fora da seção.
@@ -1354,8 +1360,8 @@ deixa a URL para ser analisada aqui, e um valor que não possa ser analisado
 `yuruna/test/Test-Config.ps1`
 
 As verificações de armazenamento do stash acima comprovam que este hospedeiro
-poderia CONSTRUIR um stash service. Esta faz a pergunta oposta, da qual um ciclo
-realmente depende: para qual stash service este hospedeiro será encaminhado,
+poderia CONSTRUIR um serviço de stash. Esta faz a pergunta oposta, da qual um ciclo
+realmente depende: para qual serviço de stash este hospedeiro será encaminhado,
 e ele responde?
 
 Um ciclo resolve esse endereço pelo grupo; assim, um registro inacessível para
@@ -1380,7 +1386,7 @@ descobrindo a mesma coisa.
 `yuruna/test/Test-Config.ps1`
 
 O compartilhamento do stash é verificado aqui e nunca montado: só a VM do
-serviço de stash o monta, dentro da VM. Um host que mantivesse o
+serviço de stash o monta, dentro da VM. Um hospedeiro que mantivesse o
 compartilhamento montado deixaria as pastas do laboratório abertas no servidor,
 e um servidor não consegue concluir a exclusão de uma pasta que um cliente
 mantém aberta; assim, a remoção do laboratório falharia. As verificações acima,
@@ -1625,7 +1631,7 @@ Ausência de .git — pode ser o projeto dentro da árvore (arquivos versionados
 repositório do framework) OU um diretório de projeto vazio ou danificado.
 Update-ProjectClone agora clona ao lado do checkout anterior e verifica a
 substituição; assim, um clone malsucedido mantém o checkout anterior.
-Quando nenhum arquivo compactado pode ser servido, o host service responde 404
+Quando nenhum arquivo compactado pode ser servido, o serviço do hospedeiro responde 404
 a /yuruna-project-archive.tar.gz, e os convidados recorrem ao próprio clone,
 que pode falhar pelo mesmo problema de acesso ao repositório.
 
@@ -2002,7 +2008,7 @@ pelo motivo de existir Get-LocalLabStorageServedPath: a configuração que uma
 máquina carrega para um NAS é idêntica, em todas as chaves, à configuração de
 compartilhamentos servidos aqui; só a tabela os distingue. Após uma conversão,
 a configuração identifica o NAS, o que faria uma resposta baseada nela dizer
-"nada local" em uma máquina que ainda compartilha as duas pastas.
+"nada local" em uma máquina que ainda compartilha pastas locais.
 
 <a id="42010605-006b"></a>
 
@@ -2145,7 +2151,7 @@ aguardada](../network.md#4220a755-0048).
 
 Uma tentativa de reparo com limites, com a mesma implementação usada por todos
 os canais: shell do operador, despacho de reparo do bootstrap do macOS,
-listener de status, solicitação pool-control e acionamento automático do executor
+listener de status, solicitação do serviço de controle do grupo e acionamento automático do executor
 externo. Ela sobe uma escada de ações (verificar, recuperar, iniciar se parado,
 reiniciar se travado, ...), até o teto solicitado, executando apenas ações que
 este checkout suporta nesta plataforma e verificando novamente após cada uma.
@@ -2221,7 +2227,7 @@ a realizar.
 
 'pool-configuration.git' é o nome já resolvido por todo consumidor e que ele não pode
 descobrir: o Alias do apache publicado pelo proxy de cache, o caminho de montagem
-do convidado no qual pool-control service faz commits e o caminho gravável
+do convidado no qual serviço de controle do grupo faz commits e o caminho gravável
 passado por setup.ps1 a New-Pool. Um nome derivado do nome do laboratório não
 seria acessível por nenhum deles; o repositório existiria e nada o abriria.
 O nome do laboratório não precisa estar no nome — cada laboratório tem seu
@@ -2244,11 +2250,11 @@ consistente e pode ser executado novamente com segurança.
 
 O que cria em -Root:
   <Root>/yuruna.pool          replicação da saída de ciclos + repositório de configuração
-  <Root>/yuruna.stash         armazenamento durável do próprio stash service
+  <Root>/yuruna.stash         armazenamento durável do próprio serviço de stash
   <Root>/yuruna.pool/pool-configuration.git
                               repositório bare de configuração do grupo, inicialmente válido pelo esquema.
-                              a VM caching-proxy-service o serve por HTTP; essa URL
-                              se torna configurationGitUrl do laboratório.
+                              a VM de cache o serve por HTTP; essa URL
+                              se torna configurationRepositoryUrl do laboratório.
 
 O vault gravado é YAML simples protegido por permissões do sistema de arquivos.
 Isso é deliberado e é o motivo de existir este script em vez de reutilizar
@@ -2361,7 +2367,7 @@ para uma credencial que nunca foi aceita.
 
 Quase todo segundo gasto por este script está dentro de uma ferramenta nativa
 que não imprime nada até terminar: `sysadminctl -addUser`, `pwpolicy`, `apt-get
-install`, um `sudo pwsh` aninhado para o arquivo hosts e duas montagens SMB,
+install`, um `sudo pwsh` aninhado para o arquivo hosts e as montagens SMB selecionadas,
 cada uma limitada por um tempo de vários segundos. Anunciar o trabalho ANTES
 de começar e cronometrá-lo distingue uma etapa lenta de uma travada para o
 operador que a observa — o mesmo motivo pelo qual as chamadas de SO do módulo
@@ -2386,17 +2392,21 @@ de script acima a oculta no restante deste arquivo. Veja docs/loglevels.md.
 
 <a id="turn-this-machine-into-its-own-pool-and-stash-storage-server-create-the-folders-the-two-storage-ac"></a>
 
-### Torne ESTA máquina seu próprio servidor de armazenamento do grupo e do stash: crie as pastas e as duas contas de armazenamento
+<a id="torne-esta-máquina-seu-próprio-servidor-de-armazenamento-do-grupo-e-do-stash-crie-as-pastas-e-as-duas-contas-de-armazenamento"></a>
+
+<a id="set-up-local-smb-shares-for-the-pool-stash-and-images"></a>
+
+### Configurar os compartilhamentos SMB locais do grupo, do stash e de imagens
 
 `yuruna/test/lab/New-LocalLabStorage.ps1`
 
-Um laboratório sem NAS ainda precisa das camadas de grupo e stash. Prepará-las
-manualmente envolve uma dúzia de etapas elevadas específicas da plataforma —
-criar duas pastas, criar duas contas, habilitar um servidor de arquivos, publicar
-dois compartilhamentos, definir ACLs, acrescentar aliases do hospedeiro, guardar
-duas senhas em um vault, montar dois compartilhamentos e editar seis chaves de
-configuração — sem nada para verificar o resultado. Este script faz tudo isso
-no Windows, macOS e Ubuntu e pode ser executado novamente com segurança.
+O script de provisionamento local configura as camadas de armazenamento do
+grupo, do stash e de imagens. Prepará-las manualmente exige etapas específicas
+de cada plataforma para criar três pastas e três contas, habilitar um servidor
+de arquivos, publicar três compartilhamentos, definir ACLs, acrescentar aliases
+de hospedeiro, guardar três senhas no vault, montar os compartilhamentos e
+preencher os nove campos de vinculação. O script executa e verifica essas etapas
+no Windows, macOS e Ubuntu. É seguro executá-lo novamente.
 
 APENAS PARA MÁQUINAS LOCAIS. As contas e permissões criadas são locais a esta
 máquina. Um NAS real ou servidor de arquivos separado tem suas próprias contas
@@ -2406,23 +2416,23 @@ depois aponte networkStorage.* para ele (docs/test-config.md). O script informa
 isso e pede confirmação antes de alterar qualquer coisa.
 
 Os compartilhamentos são LOCAIS, mas consumidos como se fossem REMOTOS.
-Cada camada recebe um alias de hospedeiro (ypool-nas, ystash-nas) resolvido para
-loopback, e o compartilhamento é montado por SMB usando esse nome pelo mesmo
-Connect-YurunaPoolStorage usado no ciclo sem intervenção. O benefício é a
-uniformidade: o executor, a verificação de configuração, a drenagem de replicação
-e as seeds de convidados usam um único caminho de rede; assim, um laboratório
-de uma máquina exercita o mesmo código de um laboratório com NAS — e migrar
-para hardware real depois altera apenas o alias.
+Cada camada recebe um alias de hospedeiro (ypool-nas, ystash-nas, yimages-nas)
+que resolve para o endereço de loopback. A função Connect-YurunaPoolStorage
+usada no ciclo sem intervenção monta o compartilhamento por SMB com esse nome.
+O executor, a verificação de configuração, a drenagem de replicação e as seeds
+de convidados usam o mesmo caminho de rede. Assim, um laboratório de uma
+máquina usa o mesmo código de montagem de um laboratório com NAS. Ao migrar para
+um NAS, as vinculações de armazenamento passam a apontar para os
+compartilhamentos remotos.
 
-A raiz de armazenamento é resolvida primeiro (solicitada, com a convenção da
-plataforma oferecida como padrão: /srv/yuruna no Ubuntu, /Users/Shared/yuruna
-no macOS e <drive>\Shares\yuruna no Windows — a primeira unidade fixa que não
-seja a unidade do sistema). As oito etapas numeradas seguem esta ordem:
+A raiz de armazenamento é definida primeiro. O assistente sugere
+host-data/lab-storage dentro do checkout. As oito etapas numeradas
+seguem esta ordem:
 
   1. Pastas, vault do laboratório e repositório de configuração do grupo, por
-     New-Lab.ps1. As duas senhas dos compartilhamentos são as que ele gera;
-     um laboratório existente mantém suas senhas, para que uma nova execução
-     não troque as credenciais usadas por suas outras máquinas.
+     New-Lab.ps1. O script gera senhas para as três camadas. Um laboratório
+     existente mantém suas senhas, para que uma nova execução preserve as
+     credenciais usadas por suas outras máquinas.
   2. Servidor SMB. Iniciado (Windows), habilitado (macOS File Sharing) ou
      instalado e configurado (Ubuntu: samba + cifs-utils). Antes das contas,
      para que a etapa 4 publique e verifique na mesma execução.
@@ -2433,20 +2443,20 @@ seja a unidade do sistema). As oito etapas numeradas seguem esta ordem:
      redefinida, a única forma de tornar a conta utilizável por SMB.
   4. Compartilhamentos. Um por camada, autorizando apenas a conta dessa camada;
      no macOS, cada credencial é então verificada no servidor SMB em execução.
-  5. Loopback. Aliases de hospedeiro para ambos os servidores e, no Windows,
-     a exceção de loopback NTLM e EnableLinkedConnections.
+  5. Loopback. Aliases de hospedeiro para os três nomes de servidor e, no
+     Windows, a exceção de loopback NTLM e EnableLinkedConnections.
   6. Vault. Cada senha é mapeada para uma vaultKey em users.yml e armazenada,
      para que o ambiente de testes nunca gere uma senha que o compartilhamento recusaria.
-  7. Configuração. As seis chaves networkStorage em config/current/test.config.yml.
-  8. Montagem. Ambos os compartilhamentos nos pontos convencionais da plataforma
-     — depois da configuração, para que se monte o que o executor depois lerá.
+  7. Configuração. O caminho de rede, a conta e o caminho local de cada camada
+     em networkStorage no arquivo config/current/test.config.yml.
+  8. Montagem. Os três compartilhamentos nos caminhos locais configurados,
+     depois de gravar a configuração, para que a montagem corresponda ao que
+     o executor lerá.
      Um compartilhamento já presente em um desses pontos é desmontado primeiro,
      para que o montado corresponda à resolução atual do alias da etapa 5.
 
-Os nomes de conta deliberadamente NÃO são parâmetros — são as duas variáveis
-de script abaixo. Devem corresponder às contas de um NAS caso este laboratório
-migre para um; por isso são uma constante de todo o laboratório a editar uma
-vez, não uma escolha por execução que possa variar entre máquinas.
+Os nomes das contas locais são fixos no script. Defina os nomes das contas do
+NAS ao configurar esse armazenamento.
 
 <a id="42010605-007b"></a>
 
@@ -2491,9 +2501,9 @@ transporta sem solicitar respostas:
      de assinatura) e operator.credential (o que os chamadores enviam em
      X-Yuruna-Operator-Credential), acessíveis apenas ao proprietário, no
      diretório authority da raiz privada. Copie ambos para
-     /etc/yuruna/host-repair/ de pool-control, com permissões exclusivas do
+     /etc/yuruna/host-repair/ do serviço de controle do grupo, com permissões exclusivas do
      proprietário; nunca os copie para um hospedeiro do grupo.
-  2. -ExportHostKey -HostId <id> -OutputPath <file>, na mesma máquina:
+  2. -ExportHostKey -HostID <id> -OutputPath <file>, na mesma máquina:
      deriva a chave de verificação de um hospedeiro e a grava para transporte.
   3. -InstallHostKey -KeyPath <file>, nesse hospedeiro: instala a chave na
      raiz privada dele. Um hospedeiro que também seja a máquina da autoridade
@@ -2505,10 +2515,10 @@ A atualização remota do hospedeiro precisa de uma chave própria, nunca de um 
   5. -NewUpdateSigningKey, na máquina do operador: cria update-signing.key
      (uma chave RSA de 3072 bits, restrita ao dono) no diretório da
      autoridade e imprime a linha da chave pública. Copie a chave para
-     /etc/yuruna/host-repair/update-signing.key do pool-control com
+     /etc/yuruna/host-repair/update-signing.key do serviço de controle do grupo com
      permissões restritas ao dono; nunca a copie para um hospedeiro do pool.
   6. -InstallPoolControlRecord -PoolControlUrl <url> -PublicKey <line>, em
-     cada hospedeiro: grava o registro do pool-control, com o endereço para
+     cada hospedeiro: grava o registro do serviço de controle do grupo, com o endereço para
      onde a página Diagnósticos envia um acionamento vindo de outra máquina e a
      chave pública com que as provas de atualização são verificadas. Cada
      valor substituído é impresso como previous -> new antes de o registro
@@ -2517,7 +2527,7 @@ A atualização remota do hospedeiro precisa de uma chave própria, nunca de um 
      -RemovePoolControlRecord retira o hospedeiro.
 
 Sem um switch, o script informa o estado da chave do hospedeiro e da autoridade,
-depois o estado do registro do pool-control e se há uma chave de assinatura de
+depois o estado do registro do serviço de controle do grupo e se há uma chave de assinatura de
 atualização.
 Segredos nunca chegam à saída: apenas tags (nomes não secretos) e caminhos.
 O ID do hospedeiro é lido de runtime/host.uuid e nunca criado aqui.
@@ -2555,10 +2565,10 @@ a inscrição é o único momento em que um operador está presente, autenticado
 já forneceu o endereço.
 
 Executa para TODO endereço resolvido, não apenas para um fornecido pelo operador
-— um hospedeiro cujo cachingProxyIp já esteja na configuração ainda precisa da
+— um hospedeiro cujo cachingProxyIPAddress já esteja na configuração ainda precisa da
 vinculação ao grupo, o caso comum em uma nova inscrição.
 
-Um configurationGitUrl existente e não vazio é mantido, a menos que corresponda ao
+Um configurationRepositoryUrl existente e não vazio é mantido, a menos que corresponda ao
 formato http://<host>/pool-configuration.git inicializado automaticamente e seja diferente
 da URL do proxy resolvido. Esse formato é atualizado para o endereço atual do
 proxy; outras URLs selecionadas pelo operador permanecem inalteradas. Toda a ação é de melhor esforço
@@ -2594,9 +2604,9 @@ um código novo.
 
 `yuruna/test/lab/Set-LabToken.ps1`
 
-O painel Yuruna hosts (Grafana no caching-proxy service) mostra um bloco
+O painel de hospedeiros do Yuruna (Grafana no proxy de cache) mostra um bloco
 "Lab token" com um código de 6 caracteres que muda aproximadamente a cada minuto.
-Este script resgata esse código em POST /api/v1/lab-token do pool-aggregator service,
+Este script resgata esse código em POST /api/v1/lab-token do agregador do grupo,
 recebe a chave de autenticação interna e a armazena no vault deste hospedeiro —
 habilitando as rotas de controle de host-service (as provas de controle dos
 links diretos do Grafana) e config-sync entre hospedeiros. O operador nunca
@@ -2607,15 +2617,15 @@ abri-la: um hospedeiro em inscrição ainda não consegue verificar o certificad
 TLS final do agregador (assinado pela própria CA do proxy), e a selagem impede
 que qualquer outro participante da rede responda à troca e insira um token.
 
-O caching-proxy service é localizado pela configuração deste hospedeiro
-(o estado persistido de caching-proxy-service, $env:YURUNA_CACHING_PROXY_SERVICE_IP
-ou vmStart.cachingProxyIp em test.config.yml). Cada origem é verificada na porta
+O proxy de cache é localizado pela configuração deste hospedeiro
+(o estado persistido de proxy de cache, $env:YURUNA_CACHING_PROXY_SERVICE_IP
+ou vmStart.cachingProxyIPAddress em test.config.yml). Cada origem é verificada na porta
 do agregador, e a primeira que responde é usada; assim, um endereço deixado por
 um proxy que mudou é ignorado, em vez de impedir a inscrição. Quando nenhum
 responde, as verificações continuam por até dois minutos antes de desistir,
 para que uma indisponibilidade momentânea não custe um código ao operador.
 Se nenhum endereço responder, passe -CachingProxyService ou responda à solicitação.
-Esse endereço é gravado em vmStart.cachingProxyIp quando test.config.yml existe,
+Esse endereço é gravado em vmStart.cachingProxyIPAddress quando test.config.yml existe,
 vinculando o hospedeiro ao proxy deste laboratório nas próximas execuções;
 em uma máquina ainda sem configuração, atende apenas a esta inscrição,
 e Sync-HostConfiguration.ps1 transfere a configuração que faz a vinculação.
@@ -2632,7 +2642,7 @@ lendo o código atual no painel e executando novamente.
 
 `yuruna/test/lab/Sync-HostConfiguration.ps1`
 
--PersistInternalAuthKey é independente do tipo de hospedeiro: armazenar a chave
+-SaveInternalAuthenticationKey é independente do tipo de hospedeiro: armazenar a chave
 de autenticação interna no vault deste hospedeiro é a mesma operação em todas
 as plataformas (ao contrário da conversão de configuração gerenciada pelo script
 específico); por isso, executa aqui no redirecionador — antes de config-sync
@@ -2645,7 +2655,7 @@ Persistir é o PADRÃO quando um token é fornecido e o hospedeiro ingressa no g
 um hospedeiro que sincronize a configuração do grupo, mas não armazene token,
 aceita controle apenas de loopback; assim, o link direto do próprio painel falha
 com um 403 que parece um defeito, em vez de configuração incompleta.
--NoPersistInternalAuthKey mantém o token transitório em um hospedeiro que deve
+-UseInternalAuthenticationKeyForThisRunOnly mantém o token transitório em um hospedeiro que deve
 permanecer controlado localmente; -NoPool já significa "não ingressar", portanto
 também não persiste.
 
@@ -2679,7 +2689,7 @@ script específico, não sua saída condicionada a -Verbose.
 
 Elevação antes de qualquer ação. Invoke-YurunaHostScript faz a mesma verificação,
 mas só no momento da delegação — até lá, este redirecionador já regravou
-internal-auth-key do vault e reiniciou o host service (uma espera de até três
+internal-auth-key do vault e reiniciou o serviço do hospedeiro (uma espera de até três
 minutos); assim, um operador do Windows sem elevação paga por trabalho que não
 pode terminar. Test-IsAdministrator fica em Yuruna.Common: Yuruna.HostRedirect o
 importa apenas no próprio escopo, portanto este ponto de entrada também o importa.
@@ -2697,7 +2707,7 @@ solicitam sudo por operação, com um motivo.
 
 SupportsShouldProcess é essencial, não decorativo: este script realiza uma
 alteração de estado própria (armazenar internal-auth-key no vault e reiniciar
-o host service) antes de delegar. Sem isso, -WhatIf é vinculado a
+o serviço do hospedeiro) antes de delegar. Sem isso, -WhatIf é vinculado a
 -RemainingArguments como uma string simples, em vez de parâmetro comum; o ensaio
 alcança apenas o script específico — e a gravação do vault que deveria ensaiar
 acontece de verdade.
@@ -2826,11 +2836,11 @@ conversão receba a conversão específica do hospedeiro, as verificações de e
 e a verificação de atualidade exatamente como um operador executando a
 sincronização manualmente.
 
--InternalAuthKey é passado explicitamente mesmo quando veio do vault deste
+-InternalAuthenticationKey é passado explicitamente mesmo quando veio do vault deste
 hospedeiro: a sincronização o encontraria novamente, mas passá-lo faz com que o
 valor verificado previamente por este script seja o valor usado por ela, sem
 divergência sobre o token que sustenta a execução. Fornecê-lo também faz a
-sincronização armazená-lo no vault deste hospedeiro e reiniciar o host service,
+sincronização armazená-lo no vault deste hospedeiro e reiniciar o serviço do hospedeiro,
 necessário a um hospedeiro em conversão: um worker que sincronize a configuração
 do grupo, mas não tenha token, aceita controle apenas de loopback, e o link
 direto do painel responde 403.
@@ -2970,7 +2980,7 @@ compartilhamentos que antes servia sobreviveriam à conversão — uma senha que
 NAS do laboratório nunca viu, em um hospedeiro cuja configuração agora aponta
 para esse NAS. Essa falha aparece mais tarde como um erro de montagem que ninguém
 associa a esta etapa. Inscreva primeiro com test/lab/Set-LabToken.ps1 ou passe
--InternalAuthKey.
+-InternalAuthenticationKey.
 
 A necessidade da etapa 5 é a menos visível. Uma máquina independente monta os
 próprios compartilhamentos exatamente nos pontos que a configuração sincronizada
@@ -2997,12 +3007,14 @@ todos os aliases já removidos e todas as credenciais já convergidas, e não al
 
 <a id="autoenrollment-is-projected-alongside-pools-because-this-cli-is-the-only-read-path-the-pool-control"></a>
 
-### autoEnrollment é exposto junto dos grupos porque esta CLI é o ÚNICO caminho de leitura de configuração para pool-control
+<a id="autoenrollment-é-exposto-junto-dos-grupos-porque-esta-cli-é-o-único-caminho-de-leitura-de-configuração-para-pool-control"></a>
+
+### autoEnrollment é exposto junto dos grupos porque esta CLI é o ÚNICO caminho de leitura de configuração para o serviço de controle do grupo
 
 `yuruna/test/pool/Get-PoolConfiguration.ps1`
 
 autoEnrollment é exposto junto dos grupos porque esta CLI é o ÚNICO caminho de
-leitura de configuração disponível a pool-control service. Sem isso, a varredura não
+leitura de configuração disponível ao serviço de controle do grupo. Sem isso, a varredura não
 vê `excluded[]` — a lista que impede reincluir um hospedeiro removido
 intencionalmente pelo operador —, e o operador e um timer de 60 segundos
 entrariam em conflito indefinidamente. Quando ausente, é emitido como objeto
@@ -3016,12 +3028,12 @@ vazio, para que um consumidor nunca precise distinguir "ausente" de "não defini
 
 `yuruna/test/pool/Remove-PoolHost.ps1`
 
-O painel "Yuruna hosts" é a visão em memória de pool-aggregator-service
+O painel "Yuruna hosts dashboard" é a visão em memória do agregador do grupo
 (Prometheus yuruna_pool_host_info), NÃO os registros NAS acima — um hospedeiro
-descoberto por CONSULTAS periódicas aos host services permanece ali pelo TTL
+descoberto por CONSULTAS periódicas aos serviços dos hospedeiros permanece ali pelo TTL
 de hospedeiro do agregador (-host-ttl, padrão 24h) após o último contato;
 as exclusões feitas até aqui não o removem. Quando uma chave de autenticação
-interna e caching-proxy-service estão configurados, peça ao agregador para
+interna e proxy de cache estão configurados, peça ao agregador para
 esquecer o hospedeiro AGORA. Opcional e de melhor esforço: token ausente,
 proxy desconhecido ou agregador inacessível fazem a ação ser ignorada
 silenciosamente (obtenção de dados e TTL ainda convergem), sem fazer a limpeza
@@ -3037,14 +3049,14 @@ falhar nem lançar exceção.
 
 CLI de coleta de registros obsoletos do grupo. Com um hostId estável, remove
 todos os registros do hospedeiro para que deixe de aparecer no conjunto
-"Yuruna hosts" / Extension-hosts:
+"Yuruna hosts dashboard" / Extension hosts:
 
-  1. ARMAZENAMENTO. Exclui, sob networkStorage.poolStorageLocalPath (lido de
+  1. ARMAZENAMENTO. Exclui, sob networkStorage.poolStorageMountPoint (lido de
      test.config.yml):
-       * <poolStorageLocalPath>/hosts/info.<hostId>.yml — registro de identidade
+       * <poolStorageMountPoint>/hosts/info.<hostId>.yml — registro de identidade
          pelo qual o agregador lista um hospedeiro.
-       * <poolStorageLocalPath>/hosts/<hostId>/ — arquivos compactados dos ciclos
-         atuais do hospedeiro e a raiz antiga <poolStorageLocalPath>/<hostId>/,
+       * <poolStorageMountPoint>/hosts/<hostId>/ — arquivos compactados dos ciclos
+         atuais do hospedeiro e a raiz antiga <poolStorageMountPoint>/<hostId>/,
          quando presente (recupera espaço no NAS).
   2. ASSOCIAÇÃO. Retira hostId de members[] de TODO grupo no repositório de
      intenção (pools.yml); depois faz commit e push.
@@ -3077,7 +3089,7 @@ Vinculado a autoEnrollment.targetPoolId, não ao literal 'default', para que
 renomear o destino mantenha a proteção. Isso fica no código por ser uma
 restrição entre campos que JSON Schema não expressa; Test-PoolConfiguration.ps1 a
 verifica novamente como validador autoritativo. O ID comparado é o armazenado
-no grupo encontrado acima, não -PoolId como digitado: a busca ignora
+no grupo encontrado acima, não -PoolID como digitado: a busca ignora
 maiúsculas/minúsculas, portanto um ID com outra capitalização não pode escapar.
 
 <a id="42010605-0096"></a>
@@ -3106,12 +3118,14 @@ pode definir repositórios, portanto defini-los nele é recusado; limpá-los nel
 
 <a id="push-the-repos-canonical-yuruna-hosts-dashboard-onto-a-running-caching-proxy-service-vm-so-a-dashb"></a>
 
-### Transfira o painel canônico Yuruna hosts do repositório para uma VM caching-proxy service EM EXECUÇÃO, para que um painel
+<a id="transfira-o-painel-canônico-yuruna-hosts-do-repositório-para-uma-vm-caching-proxy-service-em-execução-para-que-um-painel"></a>
+
+### Transfira o painel de hospedeiros do Yuruna a partir do repositório para uma VM de cache EM EXECUÇÃO, para que um painel
 
 `yuruna/test/pool/Sync-PoolDashboardOnProxy.ps1`
 
 test/extension/pool-aggregator-service/grafana-pool-dashboard.json é o painel
-canônico. A VM do proxy não o lê: cloud-init contém uma cópia inline idêntica
+canônico. A VM de cache não o lê: cloud-init contém uma cópia inline idêntica
 em bytes e a grava uma vez, na construção, em
 /var/lib/grafana/dashboards/pool.json. Assim, uma correção no arquivo canônico
 só chega a um proxy ativo reconstruindo a VM — o que custa cerca de um quarto
@@ -3222,7 +3236,7 @@ depois, que informa isso como violação a limpar com Set-PoolRepository.ps1 -Cl
 Toda outra CLI administrativa faz a mesma atualização em memória e a persiste
 na próxima gravação; este script torna a migração um commit próprio, explícito
 e revisável. Execute depois que todo checkout que grava o repositório
-(inclusive a VM pool-control-service) usar o código de schemaVersion 4:
+(inclusive a VM serviço de controle do grupo) usar o código de schemaVersion 4:
 um checkout que ainda valida schemaVersion 2 se recusa a gravar um repositório v4.
 
 <a id="42010605-009b"></a>
@@ -3235,7 +3249,7 @@ um checkout que ainda valida schemaVersion 2 se recusa a gravar um repositório 
 
 Exemplo de configuração de grupo (esquema v4). Valida contra test/schemas/pools.schema.yml.
 Este é o arquivo criado pela CLI de administração de grupos e obtido por cada
-executor do repositório git bare em caching-proxy-service. `members[]` é a fonte
+executor do repositório git bare em proxy de cache. `members[]` é a fonte
 única de verdade da associação (um hospedeiro pertence a no máximo um grupo):
 substitua os hostIds de exemplo pelos valores reais de runtime/host.uuid dos
 seus hospedeiros (com prefixo 42 e 32 caracteres hexadecimais).
@@ -3501,7 +3515,7 @@ vm-core gera o par de chaves core->edge dentro de si e mantém ali a metade
 privada. Apenas a metade pública é lida (por SSH com a chave do ambiente de testes,
 o canal usado por toda outra ação em convidados) e gravada da mesma forma em
 authorized_keys de cada borda. Nada privado é copiado, enviado nem servido,
-e nenhuma parte da chave trafega pelo HTTP do host service.
+e nenhuma parte da chave trafega pelo HTTP do serviço do hospedeiro.
 
 A ordem explica por que isso ocorre aqui, não dentro das sequências de borda:
 as bordas são provisionadas antes de vm-core existir; a chave em que devem
@@ -3519,14 +3533,16 @@ suprimiria silenciosamente o relatório que explica uma interrupção.
 
 <a id="delete-a-core-edge-demo-key-that-an-earlier-lab-run-left-in-the-host-services-served-tree"></a>
 
-### Exclua uma chave de demonstração core->edge deixada por uma execução anterior na árvore servida pelo host service
+<a id="exclua-uma-chave-de-demonstração-core-edge-deixada-por-uma-execução-anterior-na-árvore-servida-pelo-host-service"></a>
+
+### Exclua uma chave de demonstração core->edge deixada por uma execução anterior na árvore servida pelo serviço do hospedeiro
 
 `amisad.dev/test/AmisAd.Lab.psm1`
 
 Um hospedeiro que executou uma versão antiga deste laboratório mantém o par de
 chaves de demonstração em test/status/handoff: aquele projeto o gerava no
 hospedeiro e fazia os convidados baixá-lo, inclusive a metade privada, do
-host service, que fornece seus arquivos a qualquer máquina que alcance a porta.
+serviço do hospedeiro, que fornece seus arquivos a qualquer máquina que alcance a porta.
 Uma chave mantida ali está exposta independentemente de quando foi criada;
 por isso é excluída, não reutilizada, e vm-core gera seu próprio par.
 Remover o arquivo deixa de servi-lo, mas não torna segura uma VM de longa duração
@@ -3561,7 +3577,9 @@ não tem stash, e isso continua interrompendo a execução.
 
 <a id="find-the-stash-service-verify-it-answers-and-publish-the-address-for-the-rest-of-the-cycle-to-reso"></a>
 
-### Encontre o stash service, confirme sua resposta e publique o endereço para resolução no restante do ciclo
+<a id="encontre-o-stash-service-confirme-sua-resposta-e-publique-o-endereço-para-resolução-no-restante-do-ciclo"></a>
+
+### Encontre o serviço de stash, confirme sua resposta e publique o endereço para resolução no restante do ciclo
 
 `amisad.dev/test/AmisAd.StashService.psm1`
 
@@ -3574,7 +3592,7 @@ Uma fixação (-Pin ou $env:YURUNA_STASH_SERVICE_HOST para o endereço fornecido
 pelo grupo a este hospedeiro) é o ÚNICO candidato quando presente — uma execução
 instruída a usar um stash específico deve falhar, em vez de testar silenciosamente
 outro. Caso contrário, cada endereço encontrado pelo framework para a área
-(Get-ExtensionHostAddress -HostType 'stash-service') é tentado em ordem, e vence
+(Get-ExtensionHostAddress -ExtensionArea 'serviço de stash') é tentado em ordem, e vence
 o primeiro que responde a /healthz: uma fixação do operador para a área, uma VM
 stash NESTE hospedeiro em seu endereço atual e o endereço informado pelo grupo
 para um stash executado em outro hospedeiro. A resposta do grupo mantém um
@@ -3605,7 +3623,9 @@ checagem prévia interrompe a execução.
 
 <a id="stash-service-pre-flight-shared-by-the-amisad-entry-points-that-build-the-topology-testinitialize-"></a>
 
-### Checagem prévia de stash-service compartilhada pelos pontos de entrada AmisAd que constroem a topologia (test/Initialize-
+<a id="checagem-prévia-de-stash-service-compartilhada-pelos-pontos-de-entrada-amisad-que-constroem-a-topologia-testinitialize-"></a>
+
+### Checagem prévia de serviço de stash compartilhada pelos pontos de entrada AmisAd que constroem a topologia (test/Initialize-
 
 `amisad.dev/test/AmisAd.StashService.psm1`
 
@@ -3684,7 +3704,7 @@ bordas; elas não podiam receber a chave no provisionamento. Apenas a metade
 PÚBLICA é transportada, lida de vm-core e gravada em authorized_keys de cada
 borda pelo canal SSH do ambiente de testes (o mesmo de toda outra ação em convidados);
 a metade privada permanece em vm-core, e nada da chave passa pelo HTTP do
-host service. O login é então comprovado a partir de vm-core pelo mesmo
+serviço do hospedeiro. O login é então comprovado a partir de vm-core pelo mesmo
 motivo de esperar os relatórios de IP das bordas acima: um cenário não relata
 utilmente uma confiança ausente, apenas falha no primeiro ssh à borda.
 
@@ -3726,9 +3746,9 @@ Pressupõe que o hospedeiro já esteja limpo (Clear-Lab.ps1 executado) e
 clona uma vez; as construções de convidados usam -NoProjectClone).
 Etapas, em ordem:
 
-  0. Exclua uma chave privada de demonstração na árvore servida pelo host service
+  0. Exclua uma chave privada de demonstração na árvore servida pelo serviço do hospedeiro
      (está exposta; vm-core gera seu próprio par e mantém a metade privada).
-  1. Resolva o stash service e publique seu endereço para o ciclo
+  1. Resolva o serviço de stash e publique seu endereço para o ciclo
      (descoberto ou fixado; sem stash, a execução para imediatamente).
   2. Construa uma vez: compile e envie binários ao stash (amisad-build).
   3. VMs de borda: provisione e salve snapshots de amisad-edge-a / -b, reduza a 4GB.
@@ -3865,7 +3885,7 @@ utmctl do próprio usuário.
 `amisad.dev/poc/test/workload.guest.ubuntu.server.24.amisad-edge-a.baseline.yml`
 
 POC AmisAd — vm-edge-a (VM de partição da região A): instale um relator de IP
-na inicialização (envia <hostname>.ip.txt ao host service do hospedeiro), para
+na inicialização (envia <hostname>.ip.txt ao serviço do hospedeiro), para
 que amisad-core localize esta borda. Snapshot salvo como "amisad-edge-a";
 slice-runtime é entregue a cada execução de cenário. A chave de demonstração
 core->edge não é instalada aqui: vm-core a gera depois que as bordas existem,
@@ -4080,7 +4100,7 @@ integração — s007; sam suporte — s008; dana analista — s009; ingrid audi
 e gere o par de chaves SSH de demonstração core->edge para o administrador,
 permitindo que os scripts dos cenários enviem slice-runtime às VMs de borda por
 scp/ssh. O par é criado AQUI, e a chave privada nunca sai desta VM: não é obtida
-do host service do hospedeiro nem enviada a ele (que serve seus arquivos a
+do serviço do hospedeiro nem enviada a ele (que serve seus arquivos a
 toda a LAN). Só a metade pública atravessa até as bordas, levada pelo hospedeiro
 no canal SSH do ambiente de testes quando ambas existem (test/AmisAd.Lab.psm1 Sync-AmisAdDemoKey).
 As senhas são definidas em uma etapa de sequência sshExec sensível separada
@@ -4113,14 +4133,14 @@ entre a mudança de endereço e o próximo cenário precisar dele.
 
 POC AmisAd — preparação da VM de borda (compartilhada por amisad-edge-a/b):
 instale um relator de IP na inicialização que envia <hostname>.ip.txt ao
-host service do hospedeiro, para que amisad-core localize esta borda.
+serviço do hospedeiro, para que amisad-core localize esta borda.
 O runtime da partição é entregue a cada cenário — a VM de borda permanece sem estado.
 
 A chave de demonstração core->edge NÃO é instalada aqui. vm-core gera o par
 (depois da construção das bordas) e mantém a metade privada; o hospedeiro
 então autoriza a metade PÚBLICA em authorized_keys desta VM pelo canal SSH do
 ambiente de testes (test/AmisAd.Lab.psm1 Sync-AmisAdDemoKey). Nenhuma parte da chave é obtida
-pelo HTTP do host service, onde uma resposta de qualquer participante da
+pelo HTTP do serviço do hospedeiro, onde uma resposta de qualquer participante da
 LAN seria aceita.
 
 <a id="42010605-0008"></a>
@@ -4207,9 +4227,9 @@ poc/test/download_contracts.py mantém as três cópias iguais.
 `amisad.dev/poc/test/ubuntu.server.24/ubuntu.server.24.amisad-build.compile.sh`
 
 POC AmisAd — compilação em amisad-build: construa todos os binários de release e
-envie o tarball ao stash service para amisad-core baixar e implantar.
+envie o tarball ao serviço de stash para amisad-core baixar e implantar.
 Esta VM tem as ferramentas Rust, mas não Kubernetes; produz artefatos, não os
-executa. STASH_HOST: o stash service que recebe os binários. OBRIGATÓRIO e sem
+executa. STASH_HOST: o serviço de stash que recebe os binários. OBRIGATÓRIO e sem
 padrão — a sequência o fornece por ${ext:stash-service.ResolveHost(...)},
 que retorna o endereço resolvido e confirmado em /healthz no aquecimento do ciclo.
 Uma execução que chegue aqui sem endereço publicado para imediatamente, em vez
@@ -4273,7 +4293,7 @@ nova a cada build e a publica somente como o Secret do Kubernetes do qual os pod
 montam DATABASE_URL — veja poc/test.md), listen_addresses '*', pg_hba para as
 redes de pods e nós.
 O papel NÃO recebe UPDATE/DELETE nas tabelas de ledger — o próprio banco impõe
-apenas acréscimos. O esquema é obtido do host service do hospedeiro em um
+apenas acréscimos. O esquema é obtido do serviço do hospedeiro em um
 diretório privado e entregue a psql por stdin, pois o usuário postgres não lê
 o diretório pessoal 0750 do usuário de login, e uma cópia legível por todos
 em /tmp poderia ser trocada após a verificação do digest.
@@ -4334,16 +4354,18 @@ e amisad_verify_download decide se ele pode ser usado.
 
 <a id="amisad-poc---amisad-core-deploy-step-download-the-prebuilt-binaries-from-the-stash-service-produce"></a>
 
-### POC AmisAd — implantação em amisad-core: baixe os binários pré-compilados do stash service (produzidos
+<a id="poc-amisad--implantação-em-amisad-core-baixe-os-binários-pré-compilados-do-stash-service-produzidos"></a>
+
+### POC AmisAd — implantação em amisad-core: baixe os binários pré-compilados do serviço de stash (produzidos
 
 `amisad.dev/poc/test/ubuntu.server.24/ubuntu.server.24.amisad-core.deploy.sh`
 
 POC AmisAd — implantação em amisad-core: baixe os binários pré-compilados do
-stash service (produzidos por amisad-build), crie imagens distroless pequenas
+serviço de stash (produzidos por amisad-build), crie imagens distroless pequenas
 com eles e implante os dez serviços no cluster Kubernetes da VM.
 Esta VM tem a pilha de runtime (Docker+containerd+kubeadm K8s+Helm+PostgreSQL+NATS
 da baseline amisad-core-k8s) e python3 — mas NÃO tem ferramentas Rust nem
-construção de código-fonte. STASH_HOST: o stash service de onde obter binários.
+construção de código-fonte. STASH_HOST: o serviço de stash de onde obter binários.
 OBRIGATÓRIO e sem padrão — a sequência o fornece por
 ${ext:stash-service.ResolveHost(...)}, que retorna o endereço resolvido e
 confirmado em /healthz no aquecimento do ciclo. Uma execução que chegue aqui

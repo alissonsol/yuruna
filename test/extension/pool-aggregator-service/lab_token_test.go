@@ -20,7 +20,7 @@ import (
 )
 
 // The lab-token exchange (POST /api/v1/lab-token): the dashboard shows a
-// rotating 6-char lab connection token; a joining host redeems it here for the
+// rotating 6-char lab token; a joining host redeems it here for the
 // internal authentication key (Set-LabToken.ps1). These cover the code generator's
 // alphabet, the rotation's retention window, the handler's verify /
 // grace-window / throttle / self-disable behavior, and the /metrics exposition

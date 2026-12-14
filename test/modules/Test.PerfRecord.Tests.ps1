@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fa6f61-9143-4a1d-9bdb-005d250ec17e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@ BeforeAll {
             [int]$Parent = 0, [string]$Outcome = 'pass', [string]$Invocation = '')
         $origin = [DateTime]::Parse('2026-09-11T00:00:00Z').ToUniversalTime()
         return [ordered]@{
-            sequenceName = 'startup'; cycleStartUtc = '2026-09-11T00:00:00Z'
+            sequenceName = 'startup'; cycleStartTimeUtc = '2026-09-11T00:00:00Z'
             cycleStartedAtUtc = '2026-09-11T00:00:00Z'; hostUuid = 'host-one'
             vmName = 'temporary-vm'; guestKey = 'guest.ubuntu.server.24'
             sequenceInvocationId = $Invocation
@@ -137,7 +137,7 @@ Describe 'Emitted performance identities' {
         Remove-Item $script:RowsFile -Force -ErrorAction SilentlyContinue
         & (Get-Module Test.Perf) {
             param($File)
-            $script:Cycle = @{ cycleStartUtc = '2026-09-11T00:00:00Z'; cycleFile = $File }
+            $script:Cycle = @{ cycleStartTimeUtc = '2026-09-11T00:00:00Z'; cycleFile = $File }
             $script:Sequence = $null; $script:Guest = $null
         } $script:RowsFile
     }
@@ -146,7 +146,7 @@ Describe 'Emitted performance identities' {
             $id = Set-PerfSequenceContext -SequenceName 'startup' -PassThru -Confirm:$false
             Set-PerfGuestContext -GuestKey 'guest.ubuntu.server.24' -VMName 'temporary-vm' -Confirm:$false
             $now = [DateTime]::UtcNow
-            Write-PerfStepRow -StepName 'retry' -StepOrdinal 1 -StepKind retry -StartedAtUtc $now -EndedAtUtc $now.AddSeconds(1) -DurationMs 1000 -Outcome pass -StepInvocationId "step-$invocation"
+            Write-PerfStepRow -StepName 'retry' -StepOrdinal 1 -StepKind retry -StartedAtUtc $now -EndedAtUtc $now.AddSeconds(1) -DurationMs 1000 -Outcome pass -StepInvocationID "step-$invocation"
             Write-PerfStepRow -StepName 'child' -StepOrdinal 1 -ParentStepOrdinal 1 -ParentAttempt 1 -StartedAtUtc $now -EndedAtUtc $now.AddSeconds(1) -DurationMs 1000 -Outcome fail -DiagnosticOutcome timeout
             $id
         }
@@ -218,7 +218,7 @@ Describe 'Performance checkpoint identity' {
 
 Describe 'Generated host service performance route' {
     It 'returns separate legacy runs with truthful totals from the actual generated handler' {
-        Mock Get-YurunaConfigContent { @{ testCycle = @{ recentDisplayCount = 30 } } }
+        Mock Get-YurunaConfigContent { @{ cycle = @{ recentDisplayCount = 30 } } }
         $statusDir = Join-Path $TestDrive 'status'
         $cyclesDir = Join-Path $statusDir 'perf/cycles'
         $null = New-Item $cyclesDir -ItemType Directory -Force
@@ -242,7 +242,7 @@ Describe 'Generated host service performance route' {
         $selectedConfigPath = Join-Path $TestDrive 'selected.config.yml'
         $handler = [scriptblock]::Create('param($req, $res, $repoRoot, $path, $statusDir, $testConfigFile) $perfAggregatesCache = $null; foreach ($once in 1) {' + $route.Extent.Text + '}')
         & $handler @{ HttpMethod = 'GET' } $res $script:Root 'control/perf-aggregates' $statusDir $selectedConfigPath
-        Should -Invoke Get-YurunaConfigContent -Times 1 -Exactly -ParameterFilter { $Id -eq 'test-config' -and $Path -eq $selectedConfigPath }
+        Should -Invoke Get-YurunaConfigContent -Times 1 -Exactly -ParameterFilter { $ID -eq 'test-config' -and $Path -eq $selectedConfigPath }
         $result = [Text.Encoding]::UTF8.GetString($res.OutputStream.ToArray()) | ConvertFrom-Json
         $result.sequences.startup.Count | Should -Be 4
         @($result.sequences.startup | Where-Object { $_.durationMs -ne 3000 -or $_.failCount -ne 0 }).Count | Should -Be 0

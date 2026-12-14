@@ -7,7 +7,7 @@
 active:
   - default
 service:
-  displayName: Pool-aggregator service
+  displayName: Pool aggregator
   # No vmName: this is the one extension service a host does not create a VM
   # for. It runs inside the caching-proxy-service VM, which is also why knowing
   # the proxy address is enough to locate every other service the pool offers.

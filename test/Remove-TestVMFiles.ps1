@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f7b847-f2dc-43ee-b9f7-f70bdc728c72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,7 +37,7 @@
 
     Prefixes are matched literally, never as wildcards. Passing an empty
     string is refused rather than treated as "everything": a sweep that
-    matched every VM would take the caching-proxy service and any unrelated VM on
+    matched every VM would take the caching proxy and any unrelated VM on
     the host with it.
 .PARAMETER Quiet
     Suppress per-step "Stopping ... Removed ..." chatter and the
@@ -78,13 +78,13 @@ function Write-Status {
 
 # See https://yuruna.link/42010605-0030
 if (-not $ExplicitPrefix) {
-    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot (Split-Path -Parent $TestRoot)
+    $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot (Split-Path -Parent $TestRoot)
     if (Test-Path $configPath) {
         try {
             Import-Module powershell-yaml -Global -Verbose:$false -ErrorAction Stop
             Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Force -Global -ErrorAction Stop
-            $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath
-            $Prefix = Resolve-CleanupVmNamePrefix -VmStart $cfg.vmStart
+            $cfg = Get-YurunaConfigContent -ID test-config -Path $configPath
+            $Prefix = Resolve-CleanupVMNamePrefix -VmStart $cfg.vmStart
         } catch {
             Write-Verbose "Could not read the cleanup prefixes from $configPath`: $_"
         }
@@ -93,7 +93,7 @@ if (-not $ExplicitPrefix) {
 if (-not $Prefix) { $Prefix = @('test-') }
 
 # Normalize and refuse an empty prefix. An empty string matches every VM,
-# which would sweep the caching-proxy service and any unrelated VM sharing the
+# which would sweep the caching proxy and any unrelated VM sharing the
 # host -- a far larger blast radius than any caller intends, and one that
 # only shows up once it has already deleted something.
 $Prefix = @($Prefix | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
@@ -122,7 +122,7 @@ Invoke-LibvirtGroupReExecIfNeeded -HostType $HostType -ScriptPath $PSCommandPath
 Write-Status "Host type: $HostType"
 Write-Status ""
 
-# Fast pre-flight: refuse to call host VM cmdlets without the absolute
+# Fast preflight: refuse to call host VM cmdlets without the absolute
 # minimum (Administrator on Hyper-V, virsh/utmctl reachable on KVM/UTM).
 # Without this gate the enumeration below fails with the hypervisor's own
 # raw message -- "You do not have the required permission..." names the

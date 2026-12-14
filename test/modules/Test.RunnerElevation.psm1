@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423b72a7-afb9-44a7-8fef-2acb7cbf69b0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     The runner spawns its inner with the call operator, so the inner inherits
     the launch terminal. A `sudo` password prompt raised mid-cycle therefore
     blocks the whole host with nobody present to answer -- and because
-    runner.heartbeat is written by a threadpool timer that keeps ticking
+    runner.heartbeat is written by a thread pool timer that keeps ticking
     through a blocked runspace, the dashboard stays GREEN while nothing
     advances. Remote repair is impossible in that state, and so is remote
     DIAGNOSIS.
@@ -56,6 +56,7 @@
 
 # See https://yuruna.link/4213a0b3-00df
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 $script:ElevationManifest = @{
     'host.ubuntu.kvm' = @(
         @{ Command = '/usr/bin/systemctl'; Why = (Format-YurunaOperatorMessage -Key 'runner.operator_bd88240ec3b1cd35') }
@@ -63,7 +64,7 @@ $script:ElevationManifest = @{
         @{ Command = '/usr/bin/rm';        Why = (Format-YurunaOperatorMessage -Key 'runner.operator_14e76f2e18dad575') }
     )
     # macOS binds privileged port 80 for the CA-cert page during a
-    # caching-proxy bring-up, which is not part of a normal cycle; the per-cycle
+    # caching proxy bring-up, which is not part of a normal cycle; the per-cycle
     # forwarders are unprivileged. Nothing to assert.
     'host.macos.utm'  = @()
     # Windows: Administrator token, asserted elsewhere. No sudo.
@@ -84,7 +85,7 @@ function Get-RunnerElevationCommand {
         sudoers matches the command sudo resolves through secure_path, so the
         paths must be FULLY QUALIFIED and must match reality on the host -- a
         rule written against the wrong path silently never matches. Resolve each
-        name against the live filesystem and keep the manifest path only as the
+        name against the live file system and keep the manifest path only as the
         fallback, mirroring Get-PoolStorageSudoCommandPath.
     .OUTPUTS
         [hashtable[]] each @{ Command; Why }.
@@ -221,8 +222,6 @@ function Install-RunnerSudoers {
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
         Justification = '"sudoers" is the singular domain term for the sudo policy system (/etc/sudoers, /etc/sudoers.d); it is not a plural of "sudoer".')]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Interactive operator flow: this text accompanies sudo''s own password prompt on the terminal the operator is watching, and must not be capturable into a variable by a caller.')]
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
     param(
@@ -251,9 +250,10 @@ function Install-RunnerSudoers {
         return @{ Action = 'failed'; Message = 'declined.'; Spec = $spec }
     }
 
-    Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_e230cf2d8a677fb4' -Arguments @{ file = "$($spec.File)" })
+    $announce = Format-YurunaOperatorMessage -Key 'runner.operator_e230cf2d8a677fb4' -Arguments @{ file = "$($spec.File)" }
+    Write-YurunaSudoNotice -Reasons @($announce)
     try {
-        $spec.Rule | & sudo tee $spec.File | Out-Null
+        $spec.Rule | & sudo -p (Get-YurunaSudoPrompt -Reason "install $($spec.File) for unattended cycles") tee $spec.File | Out-Null
         if ($LASTEXITCODE -ne 0) {
             return @{ Action = 'failed'; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_17e3671adc2cd21c' -Arguments @{ file = "$($spec.File)"; lASTEXITCODE = "$LASTEXITCODE" }); Spec = $spec }
         }

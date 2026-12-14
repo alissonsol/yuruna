@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a7417f-269d-7411-6f6f-5a366471b90c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -196,7 +196,7 @@
     'remediation.operator_229beccf1c8615fb' = 'רשמו מטפלי התאוששות מובנים'
     'remediation.operator_25ef3aa3a8d0b7fb' = 'טפלו בכשל שבבסיס הבעיה'
     'remediation.operator_26c6f6da9a72b538' = 'עיינו בקבצים ⁦last_failure.json⁩ + ⁦manifest.json⁩ + ⁦cycle.events.ndjson⁩'
-    'remediation.operator_26e79b3ecf42c48e' = 'הריצו ⁦Disconnect-VNC⁩ עבור המכונה הווירטואלית המושפעת'
+    'remediation.operator_26e79b3ecf42c48e' = 'הריצו ⁦Disconnect-Vnc⁩ עבור המכונה הווירטואלית המושפעת'
     'remediation.operator_2ad54514c8ca7909' = 'מרשם ⁦Test.Remediation⁩'
     'remediation.operator_2aed02135c2ad75f' = 'בדקו בסעיף NETWORK של אבחון האורח אם מקורות של שרתי מראה לחבילות תקועים או איטיים'
     'remediation.operator_2b9a82d1d78b3138' = @(
@@ -627,7 +627,7 @@
     )
     'remediation.operator_d7f954ed2c939cf9' = 'בדקו אם קיימים פיצול היסטוריה או שינויים מקומיים בעצי העבודה של מאגרי הקוד של התשתית + הפרויקט'
     'remediation.operator_d9a4a3e89d4a670b' = 'אם החיבור מחדש נכשל פעמיים, עברו אל operator_intervention_required'
-    'remediation.operator_daf1c9bf1f1bad50' = 'מחקו ארכיוני מחזורים ישנים בשיתוף תחת hosts/⁦<hostId>⁩⁦/test-cycles/⁩ -- אלו תיקיות שאינן ניתנות לשינוי, ולכן בטוח להסיר תיקיות שלמות'
+    'remediation.operator_daf1c9bf1f1bad50' = 'מחקו ארכיוני מחזורים ישנים בשיתוף תחת hosts/⁦<hostId>⁩⁦/cycles/⁩ -- אלו תיקיות שאינן ניתנות לשינוי, ולכן בטוח להסיר תיקיות שלמות'
     'remediation.operator_db0130b0bf3d4958' = 'המתינו, ואז הריצו מחדש את השלב שנכשל (סקריפטי ההתקנה של האורח אידמפוטנטיים)'
     'remediation.operator_dcc4abf58182f0f3' = @(
         'המטפל זרק חריגה: '
@@ -699,7 +699,7 @@
         ': תת־מערכת תמונות המצב עצמה אינה תקינה. השחזור האוטומטי אינו יכול להמשיך ללא פעולת שחזור בסיסית תקינה.'
     )
     'remediation.operator_efc4491d25c27bc3' = "  ההפעלה נחסמה כדי שהמחזור לא ירוץ ללא לוח בקרת המצב / פקדי נקודות העצירה שלו.`n  לפתרון, עצרו את התהליך הזה (ייתכן שהוא שייך למשתמש אחר), או הגדירו ערך אחר`n  עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש."
-    'remediation.operator_f0a29d5f6e38b4ec' = 'כדי להריץ בלעדיו, קבעו כתובת באמצעות ⁦$env:YURUNA_EXTENSION_HOST_⁩⁦<AREA>⁩, או הגדירו את ⁦testCycle.labHealth.enabled⁩ לערך false כדי להפסיק להמתין לכל שירות'
+    'remediation.operator_f0a29d5f6e38b4ec' = 'כדי להריץ בלעדיו, קבעו כתובת באמצעות ⁦$env:YURUNA_EXTENSION_HOST_⁩⁦<AREA>⁩, או הגדירו את ⁦cycle.labHealth.enabled⁩ לערך false כדי להפסיק להמתין לכל שירות'
     'remediation.operator_f0fd4b357ed63f38' = 'ודאו שהמחזור הקודם שחרר משאבי מעבד / זיכרון במארח (אין מכונה וירטואלית יתומה שמחזיקה משאבים)'
     'remediation.operator_f170c655d3aa9ec7' = 'אם הכשל חוזר, שמרו תוצרי צילום מסך וזיהוי תווים אופטי (OCR) בתיקיית המחזור והשהו לצורך בדיקה'
     'remediation.operator_f279084b2eb96f2c' = 'או הגדירו ככתובת הפרויקט של המאגר מאגר קוד שכל החברים יכולים לקרוא'

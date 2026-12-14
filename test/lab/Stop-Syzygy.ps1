@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b76467-f8fe-4947-8d67-c0052ebd3b61
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna lab syzygy service vm
+.TAGS yuruna lab Syzygy service VM
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Stop the download agent, pool control, stash, and caching proxy service VMs,
+    Stop the download agent, pool control, stash, and caching proxy VMs,
     then the config, Syzygy, and host services.
 .DESCRIPTION
     Runs the sibling service scripts sequentially in the listed order. Resolves
@@ -31,8 +31,8 @@
     Syzygy, and host service stop scripts. On a real stop with the host
     service marker gone, it gives the host-address beacon up to 60 seconds
     to release the lock that can keep the checkout busy. It warns if the lock
-    is still held. A later test cycle can start the host service when enabled.
-    Caching proxy startup owns the config service.
+    is still held. A later cycle can start the host service when enabled.
+    Caching proxy startup owns the configuration service.
 .EXAMPLE
     pwsh test/lab/Stop-Syzygy.ps1
 .EXAMPLE
@@ -42,11 +42,13 @@
 [CmdletBinding(SupportsShouldProcess)]
 param()
 
+# --- REGION: Resolve paths
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.Syzygy.psm1') -Force -DisableNameChecking -Verbose:$false
 
+# --- REGION: Resolve the service VMs
 $stopParameters = @{} + $PSBoundParameters
-$targets = @(Get-SyzygyServiceVmStopTarget -RepoRoot $repoRoot)
+$targets = @(Get-SyzygyServiceVMStopTarget -RepoRoot $repoRoot)
 if ($WhatIfPreference) {
     $stopParameters.WhatIf = $true
 } else {
@@ -56,11 +58,13 @@ if ($WhatIfPreference) {
     # membership does not grant an already-running shell. The relaunch runs
     # non-interactively; this script prompts for nothing itself.
     Invoke-LibvirtGroupReExecIfNeeded -HostType $hostType -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
-    $active = @(Get-SyzygyActiveServiceVm -RepoRoot $repoRoot -HostType $hostType)
+    $active = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostType $hostType)
     $targets = @(foreach ($deployment in $targets) {
         $activeRole = @($active | Where-Object Key -CEQ $deployment.Key)
         if ($activeRole.Count) { $activeRole } else { $deployment }
     })
 }
-Invoke-SyzygyServiceVmStop -RepoRoot $repoRoot -Target $targets -StopParameters $stopParameters
+# --- REGION: Stop the service VMs
+Invoke-SyzygyServiceVMStop -RepoRoot $repoRoot -Target $targets -StopParameters $stopParameters
+# --- REGION: Stop the local services
 Stop-SyzygyLocalService -RepoRoot $repoRoot -StopParameters $stopParameters

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f8b2a8-0c1c-45bf-b7d3-7239488c88e5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,13 +17,8 @@
 #requires -version 7
 
 # --- REGION: Serial console capture
-# See https://yuruna.link/42885ada-0014
-# The Ubuntu templates give the guest's UART a loopback TCP server that never
-# waits for a client (Get-UtmConsolePortFromBundle), and QEMU drops what the
-# guest writes while no client is attached. The reader is armed before the VM
-# powers on, reconnects across restarts and appends to a log in the VM's
-# folder of the cycle log, so a guest that wedged and then passed after a cold
-# restart still leaves what it printed before the restart.
+# See https://yuruna.link/42f52e37-001e
+# QEMU drops serial output while no client is attached.
 
 # One segment of the live log. A full segment becomes serial-console.1.log,
 # replacing the one before it, so the folder keeps the newest one to two.
@@ -59,10 +54,15 @@ function Get-VMSerialCapturePath {
     }
 }
 
-# The reader is a job named after the VM. Initialize-YurunaHost re-imports the
-# driver with -Force when the sequence engine loads, which drops this module's
-# variables but not the session's jobs, so every path finds the reader by name.
+# --- REGION: Get-VMSerialCaptureJob
 function Get-VMSerialCaptureJob {
+    <#
+    .SYNOPSIS
+        Find the VM's serial reader jobs by name.
+    .DESCRIPTION
+        A driver reload clears module variables but leaves reader jobs running.
+        See https://yuruna.link/42f52e37-001e
+    #>
     [CmdletBinding()]
     [OutputType([object[]])]
     param([Parameter(Mandatory)][string]$VMName)
@@ -76,11 +76,16 @@ function Get-VMSerialCaptureIdentity {
     param([Parameter(Mandatory)]$Job)
     return (@(Receive-Job -Job $Job -Keep -ErrorAction SilentlyContinue) | Where-Object { $null -ne $_.ProcessId } | Select-Object -First 1)
 }
-# See https://yuruna.link/42f52e37-001e
-# Requests the stop without waiting on it and kills a reader still running at
-# the cap. $true when no reader is left running: every job has ended, or the
-# process it named has.
+
+# --- REGION: Stop-VMSerialCaptureJob
 function Stop-VMSerialCaptureJob {
+    <#
+    .SYNOPSIS
+        Request a stop and terminate a verified reader still running at the deadline.
+    .OUTPUTS
+        True when every job or its reader process has ended.
+        See https://yuruna.link/42f52e37-001e
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -109,12 +114,12 @@ function Stop-VMSerialCaptureJob {
         $dead = $false
         if (-not $job.Finished.WaitOne(0)) {
             $identity = Get-VMSerialCaptureIdentity -Job $job
-            if ($identity) { $dead = (Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs) -eq 'dead' }
+            if ($identity) { $dead = (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs) -eq 'dead' }
         }
         if (-not $dead -and -not $job.Finished.WaitOne([int][Math]::Max(0, $capMs - $clock.ElapsedMilliseconds))) {
             $identity = Get-VMSerialCaptureIdentity -Job $job
             $liveness = $null
-            if ($identity) { $liveness = Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs }
+            if ($identity) { $liveness = Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs }
             if ($liveness -eq 'alive') {
                 try {
                     $process = [System.Diagnostics.Process]::GetProcessById([int]$identity.ProcessId)
@@ -126,7 +131,7 @@ function Stop-VMSerialCaptureJob {
                 } catch {
                     Write-Verbose "Serial console capture: could not kill process $($identity.ProcessId), the reader of '$VMName': $($_.Exception.Message)"
                 }
-                $liveness = Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs
+                $liveness = Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs
             }
             if ($liveness -ne 'dead') {
                 $left++
@@ -212,27 +217,28 @@ function Get-VMSerialCaptureTail {
     }
 }
 
-<#
-.SYNOPSIS
-    Arm a reader on the VM's serial console port that appends what the guest
-    writes to serial-console.log in the VM's evidence folder.
-.DESCRIPTION
-    A reader already running for the same port and log is kept: it reconnects
-    by itself when the VM restarts, and replacing it would open a gap in which
-    QEMU drops the guest's output. A reader for another port -- a start that
-    moved the VNC display moved the console ports with it -- is replaced, and
-    the new one appends to the same log.
-
-    The job calls no module function and holds only a client socket and the
-    log. It keeps reading for as long as it is connected, past a full segment
-    included: QEMU's UART model can block on a write to a connected client
-    that stops draining, which would hold the guest's console. It ends when
-    stopped by name, or when the evidence folder is gone because the cycle is
-    over.
-.OUTPUTS
-    [bool] $true when a reader is running for the VM's serial console.
-#>
+# --- REGION: Start-VMSerialCapture
 function Start-VMSerialCapture {
+    <#
+    .SYNOPSIS
+        Arm a reader on the VM's serial console port that appends what the guest
+        writes to serial-console.log in the VM's evidence folder.
+    .DESCRIPTION
+        A reader already running for the same port and log is kept: it reconnects
+        by itself when the VM restarts, and replacing it would open a gap in which
+        QEMU drops the guest's output. A reader for another port -- a start that
+        moved the VNC display moved the console ports with it -- is replaced, and
+        the new one appends to the same log.
+
+        The job calls no module function and holds only a client socket and the
+        log. It keeps reading for as long as it is connected, past a full segment
+        included: QEMU's UART model can block on a write to a connected client
+        that stops draining, which would hold the guest's console. It ends when
+        stopped by name, or when the evidence folder is gone because the cycle is
+        over.
+    .OUTPUTS
+        [bool] $true when a reader is running for the VM's serial console.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -254,7 +260,7 @@ function Start-VMSerialCapture {
             # A killed reader's job reads Running for about a minute after its
             # process is gone, and its sidecar still names this port and log.
             $identity = Get-VMSerialCaptureIdentity -Job $job
-            if ($identity -and (Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs) -eq 'dead') { continue }
+            if ($identity -and (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs) -eq 'dead') { continue }
             $reader = Get-VMSerialCaptureReader -Path $paths.State
             if ($reader -and [int]$reader.port -eq $port -and [string]$reader.logPath -eq $paths.Log) {
                 Write-Verbose "Serial console capture for '$VMName' already reads 127.0.0.1:$port."
@@ -379,17 +385,18 @@ function Start-VMSerialCapture {
     }
 }
 
-<#
-.SYNOPSIS
-    Stop the VM's serial reader (the no-failure path); its log stays in the
-    VM's evidence folder.
-.DESCRIPTION
-    The log is kept: a guest that recovered, through a cold restart for
-    instance, may still have printed why it needed one.
-.OUTPUTS
-    [bool] $true when no reader is left running for the VM.
-#>
+# --- REGION: Stop-VMSerialCapture
 function Stop-VMSerialCapture {
+    <#
+    .SYNOPSIS
+        Stop the VM's serial reader (the no-failure path); its log stays in the
+        VM's evidence folder.
+    .DESCRIPTION
+        The log is kept: a guest that recovered, through a cold restart for
+        instance, may still have printed why it needed one.
+    .OUTPUTS
+        [bool] $true when no reader is left running for the VM.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -403,29 +410,30 @@ function Stop-VMSerialCapture {
     }
 }
 
-<#
-.SYNOPSIS
-    Stop the serial reader and keep its log and its account in the failure
-    folder (the failure path).
-.DESCRIPTION
-    The saved serial-console.log is the whole capture, the rolled segment
-    joined in front of the live one, because the runner reads that one file
-    for the guest kernel's reports, as it does the Hyper-V capture
-    (Save-SerialConsoleKernelFault): a report that rolled over would
-    otherwise be missing from a reading that says it covers the log. In the
-    VM's evidence folder the two segments become that log; another
-    -OutputDirectory gets a joined copy and the evidence folder keeps its
-    segments. Either way the log is held to the newest two segments, so a
-    VM saved more than once in a cycle cannot grow it.
-
-    serial-console.info.txt carries the reader's account -- port, bytes and
-    how many of them came from the rolled segment, connects, attempts, the
-    last error -- so a log that is missing or empty still says whether the
-    reader ever reached the port.
-.OUTPUTS
-    [bool] $true when a log with content was kept.
-#>
+# --- REGION: Save-VMSerialCapture
 function Save-VMSerialCapture {
+    <#
+    .SYNOPSIS
+        Stop the serial reader and keep its log and its account in the failure
+        folder (the failure path).
+    .DESCRIPTION
+        The saved serial-console.log is the whole capture, the rolled segment
+        joined in front of the live one, because the runner reads that one file
+        for the guest kernel's reports, as it does the Hyper-V capture
+        (Save-SerialConsoleKernelFault): a report that rolled over would
+        otherwise be missing from a reading that says it covers the log. In the
+        VM's evidence folder the two segments become that log; another
+        -OutputDirectory gets a joined copy and the evidence folder keeps its
+        segments. Either way the log is held to the newest two segments, so a
+        VM saved more than once in a cycle cannot grow it.
+
+        serial-console.info.txt carries the reader's account -- port, bytes and
+        how many of them came from the rolled segment, connects, attempts, the
+        last error -- so a log that is missing or empty still says whether the
+        reader ever reached the port.
+    .OUTPUTS
+        [bool] $true when a log with content was kept.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -506,25 +514,25 @@ function Save-VMSerialCapture {
     }
 }
 
-<#
-.SYNOPSIS
-    Read the live serial capture of a VM without disturbing its reader.
-.DESCRIPTION
-    Opens the file the reader appends to with sharing that lets the reader
-    keep writing, and returns the bytes after -FromOffset, at most -MaxBytes
-    of the newest. A file shorter than -FromOffset rolled over or was replaced
-    after the offset was taken: it is read from its start and marked Replaced,
-    because it no longer holds what came before. -MaxBytes 0 returns only the
-    length; a capture whose reader has not created the file yet marks 0.
-
-    Not exported: the sequence engine finds this verb by name, would then
-    take step marks on this host, and could end a wait on a kernel report
-    read from them, which waits on this host have never done.
-.OUTPUTS
-    [pscustomobject] Length, Offset, Text, Truncated and Replaced; $null when
-    no capture exists to read or it cannot be read.
-#>
+# --- REGION: Read-VMSerialCapture
 function Read-VMSerialCapture {
+    <#
+    .SYNOPSIS
+        Read the live serial capture of a VM without disturbing its reader.
+    .DESCRIPTION
+        Opens the file the reader appends to with sharing that lets the reader
+        keep writing, and returns the bytes after -FromOffset, at most -MaxBytes
+        of the newest. A file shorter than -FromOffset rolled over or was replaced
+        after the offset was taken: it is read from its start and marked Replaced,
+        because it no longer holds what came before. -MaxBytes 0 returns only the
+        length; a capture whose reader has not created the file yet marks 0.
+
+        Keep this function private so live serial output cannot end UTM sequence
+        waits early. The sequence engine discovers exported verbs by name.
+    .OUTPUTS
+        [pscustomobject] Length, Offset, Text, Truncated and Replaced; $null when
+        no capture exists to read or it cannot be read.
+    #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(

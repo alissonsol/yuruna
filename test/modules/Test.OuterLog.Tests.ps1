@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4218a8b5-0788-4d72-b8ee-d63d1a86be71
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.OuterLog.psm1') -Force -DisableNameChecking
     $script:ModulePath = Join-Path $here 'Test.OuterLog.psm1'
     $script:OuterLoopPath = Join-Path $here 'Test.RunnerOuterLoop.psm1'
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     if (-not $script:Pwsh) { $script:Pwsh = 'pwsh' }
     $script:SavedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
 

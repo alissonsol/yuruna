@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4209caff-b7ce-46f6-896a-1d6710c120e8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,10 +40,14 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
     exit 1
 }
+
+# --- REGION: Validate the guest hostname
+# Use the durable name for DHCP even when the VM slot has a temporary name.
 if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_cd82e39650ead9bb' -Arguments @{ hostname = "$Hostname" })
     exit 1
@@ -72,10 +76,23 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
     exit 1
 }
 
-# Assert-HyperVEnabled calls dism.exe directly instead of
-# Get-WindowsOptionalFeature -- avoids the "Class not registered" COM
-# failure on first post-install runs on fresh Windows 11.
+# --- REGION: Hyper-V feature
+# See https://yuruna.link/429fb30b-001d and https://yuruna.link/429fb30b-001e
 if (-not (Assert-HyperVEnabled -InformationAction Continue)) { exit 1 }
+
+# --- REGION: Locate cloud-init templates
+# See https://yuruna.link/42e220c4-0004
+$repoRoot         = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+$hostVMConfigDir  = Join-Path $repoRoot 'host/vmconfig'
+$baseUserData     = Join-Path $hostVMConfigDir 'amazon.linux.2023.base.user-data'
+$overlayUserData  = Join-Path $hostVMConfigDir 'amazon.linux.2023.hyperv.overlay.yml'
+$metaDataTemplate = Join-Path $hostVMConfigDir 'amazon.linux.2023.meta-data'
+foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
+    if (-not (Test-Path -LiteralPath $f)) {
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
+        exit 1
+    }
+}
 
 # --- REGION: Seek the base image
 # See https://yuruna.link/42e220c4-0003
@@ -101,8 +118,7 @@ Write-BaseImageProvenance -BaseImagePath $baseImageFile
 
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
+# Check the seed templates and base image before removing the working VM.
 Remove-HyperVGuestDefinition -VMName $VMName -Confirm:$false
 
 # --- REGION: Create copies and files for VM
@@ -117,23 +133,6 @@ $vhdxFile = Join-Path $vmDir "$VMName.vhdx"
 Write-Verbose "Creating VHDX for '$VMName' by copying base image..."
 Copy-Item -LiteralPath $baseImageFile -Destination $vhdxFile -Force -ErrorAction Stop
 Write-Verbose "Copied '$baseImageFile' -> '$vhdxFile'."
-
-# --- REGION: Locate cloud-init templates
-# user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
-# byte-identical across the three host platforms). Anchor contract:
-# automation/Yuruna.CloudInitTemplate.psm1.
-$repoRoot        = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-$hostVmConfigDir = Join-Path $repoRoot 'host/vmconfig'
-$baseUserData    = Join-Path $hostVmConfigDir 'amazon.linux.2023.base.user-data'
-$overlayUserData = Join-Path $hostVmConfigDir 'amazon.linux.2023.hyperv.overlay.yml'
-$MetaDataTemplate = Join-Path $hostVmConfigDir 'amazon.linux.2023.meta-data'
-foreach ($f in @($baseUserData, $overlayUserData, $MetaDataTemplate)) {
-    if (-not (Test-Path -LiteralPath $f)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
-        exit 1
-    }
-}
-Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
 
 # --- REGION: Stage the cloud-init seed directory
 # The seed carries the guest password in plaintext and the harness key. It is
@@ -150,11 +149,6 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $SeedDir = $seedWorkspace.Source
 
-    $MetaData = (Get-Content -Raw $MetaDataTemplate) `
-        -replace 'INSTANCE_ID_PLACEHOLDER', $VMName `
-        -replace 'HOSTNAME_PLACEHOLDER', $GuestHostname
-    Set-Content -Path "$SeedDir/meta-data" -Value $MetaData -NoNewline
-
     # --- REGION: Yuruna harness SSH key
     # See https://yuruna.link/42e220c4-0004
     # Seed the shared harness key so guest provisioning and failure diagnostics agree.
@@ -165,7 +159,7 @@ try {
 
     # --- REGION: Vault user password
     # See https://yuruna.link/42e220c4-0004
-    # Read the persistent authentication vault; a new cycle must not reset credentials.
+    # Read the persistent host vault; a new cycle must not reset credentials.
     $_repoRootForExt = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
@@ -183,8 +177,8 @@ try {
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
     # Bake the host-service address reachable through the selected guest network.
-    $YurunaHostIp = Get-GuestReachableHostIp -SwitchName $switchName
-    if (-not $YurunaHostIp) { $YurunaHostIp = '' }
+    $YurunaHostIP = Get-GuestReachableHostIP -SwitchName $switchName
+    if (-not $YurunaHostIP) { $YurunaHostIP = '' }
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'test/modules/Test.Config.psm1') -Global -Force
     $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
     $YurunaHostPort = $_statusSeed.Port
@@ -192,6 +186,7 @@ try {
     # --- REGION: Render user-data / meta-data
     # See https://yuruna.link/4220a755-0003
     # Embed the guest libraries as base64 write_files entries so bootstrap needs no download.
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
     $UserData = New-CloudInitUserData `
         -BasePath    $baseUserData `
         -OverlayPath $overlayUserData `
@@ -200,17 +195,22 @@ try {
             USERNAME_PLACEHOLDER           = $Username
             PLAINTEXT_PASSWORD_PLACEHOLDER = $Password
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
-            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIP
             YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         } -Confirm:$false
+    $MetaData = (Get-Content -Raw -LiteralPath $MetaDataTemplate) `
+        -replace 'INSTANCE_ID_PLACEHOLDER', $VMName `
+        -replace 'HOSTNAME_PLACEHOLDER', $GuestHostname
+
     Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
+    Set-Content -Path "$SeedDir/meta-data" -Value $MetaData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
     # Amazon Linux preserves cloud-init fallback networking; pin DHCP identity in user-data.
 
     # --- REGION: Generate cloud-init seed ISO
     $SeedIso = Join-Path $vmDir "seed.iso"
-    $VolumeId = "cidata"
-    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeId $VolumeId
+    $VolumeID = "cidata"
+    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeID $VolumeID
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
 
     # --- REGION: Create and configure the Hyper-V VM
@@ -230,7 +230,7 @@ try {
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Set-VMMemory' -Parameter @{ VMName = $VMName; DynamicMemoryEnabled = $false }
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Set-VMFirmware' -Parameter @{ VMName = $VMName; EnableSecureBoot = 'Off' }
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Add-VMDvdDrive' -Parameter @{ VMName = $VMName; Path = $SeedIso }
-    Grant-SeedMediaVmRead -Path $SeedIso -VMId (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName }).Id -Confirm:$false
+    Grant-SeedMediaVMRead -Path $SeedIso -VMID (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName }).Id -Confirm:$false
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $vmCores = [math]::Max(4, [math]::Floor($hostCores / 2))
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Set-VMProcessor' -Parameter @{ VMName = $VMName; Count = $vmCores }

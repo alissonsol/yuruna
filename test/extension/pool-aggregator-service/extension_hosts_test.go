@@ -142,7 +142,7 @@ func TestGoStashUnknownTarget404(t *testing.T) {
 	}
 }
 
-// The pause and runner readings match the host status page's banner: a host that
+// The pause and runner readings match the status page's banner: a host that
 // has actually stopped is "paused" (code 5) above the last cycle's terminal result,
 // and one that is merely ARMED to stop is its own "pausing-*" status rather than a
 // plain "running" that would hide the pending stop. Step pause resolves before

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421d0074-dfda-ec67-2cc8-3e4de12f7caf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -274,7 +274,7 @@
     'pool.detail' = '详情'
     'pool.diagnostic_auto_enrollment_assignment' = '宿主机自动加入此处，并继续运行各自的项目。'
     'pool.diagnostic_configuration_absent' = '没有可检查的配置URL'
-    'pool.diagnostic_configuration_configure' = '客户机初始化时，若池NAS上没有可写存储库，则会创建一个；此处为空表示初始化时未挂载NAS。请在/etc/yuruna/pool-control-service.env中设置POOL_CONTROL_CONFIGURATION_GIT_URL（每次请求时重新读取，无需重启），或在重新构建前设置config/current/test.config.yml中的pool.configurationGitUrl。'
+    'pool.diagnostic_configuration_configure' = '客户机初始化时，若池NAS上没有可写存储库，则会创建一个；此处为空表示初始化时未挂载NAS。请在/etc/yuruna/pool-control-service.env中设置POOL_CONTROL_CONFIGURATION_GIT_URL（每次请求时重新读取，无需重启），或在重新构建前设置config/current/test.config.yml中的pool.configurationRepositoryUrl。'
     'pool.diagnostic_configuration_empty' = '为空：未从启动参数或配置文件中解析出配置存储库'
     'pool.diagnostic_configuration_initialize' = '池NAS存储库在客户机初始化时创建；若NAS挂载较晚，请重新运行初始化脚本，或对该存储库执行git init --bare。'
     'pool.diagnostic_configuration_not_bare' = @(
@@ -1246,7 +1246,7 @@
         '所属的池'
     )
     'pool.pool_id' = '池ID'
-    'pool.pool_id_66d3d3f3' = '池标识符'
+    'pool.pool_id_66d3d3f3' = '池ID'
     'pool.pool_membership_moved_to_value1' = @(
         '池成员资格已转移到'
         @{

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4257205b-1908-49c3-840b-b2b3559b3337
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableName
     attempt), with two additions that the bash side does not need:
       * MaxDelaySeconds caps each backoff (default 300s).
       * JitterFraction +/- randomizes each backoff (default 0.25) so a
-        burst of parallel callers does not lock-step their retries onto
+        burst of parallel callers does not lockstep their retries onto
         the same failure window.
 
     Both sides take an optional retry window: -WindowSeconds here, and
@@ -143,16 +143,10 @@ function Test-YurunaTransientFailure {
     return ($text -match $script:TransientFailurePattern)
 }
 
-# Structured retry telemetry (best-effort). Emits a machine-readable
-# retry_attempt / retry_recovered / retry_exhausted NDJSON record when this
-# retry runs inside a process that also loaded Test.Log (Send-CycleEventSafely
-# is Get-Command-guarded). A guest payload has no cycle stream: under the
-# guest's fetch-and-execute.sh, which exports FAE_INVOCATION_SCRIPT to the
-# payload, the record goes to stderr as a YURUNA_RETRY marker in the guest
-# bash library's shape, and the host publishes it from the step's output or
-# execution log. Anywhere else this is a no-op, so the standalone tofu-init /
-# on-host probe paths print nothing. Private (not exported).
+# --- REGION: Send-YurunaRetryEvent
 function Send-YurunaRetryEvent {
+    # Only a runner or a guest payload consumes retry events. Standalone probes stay silent.
+    # See https://yuruna.link/42820e91-0011
     param(
         [Parameter(Mandatory)][string]$EventName,
         [string]$Label,
@@ -340,14 +334,14 @@ function Get-YurunaOutputTail {
 # time is taken a second early because a process start time read back from the
 # system can trail the clock by a few milliseconds.
 $script:ToolDeadlineWatchdog = {
-    param($ParentId, $StartedUtc, $DueMilliseconds, $State)
+    param($ParentID, $StartedUtc, $DueMilliseconds, $State)
     Start-Sleep -Milliseconds $DueMilliseconds
     $State.Fired = $true
     foreach ($process in [System.Diagnostics.Process]::GetProcesses()) {
         try {
-            if ($process.Id -eq $ParentId) { continue }
+            if ($process.Id -eq $ParentID) { continue }
             $parent = $process.Parent
-            if ($null -eq $parent -or $parent.Id -ne $ParentId) { continue }
+            if ($null -eq $parent -or $parent.Id -ne $ParentID) { continue }
             if ($process.StartTime.ToUniversalTime() -lt $StartedUtc) { continue }
             # Recorded before the kill, so a caller woken by the kill already
             # finds the call marked as stopped.
@@ -400,9 +394,9 @@ function Exit-YurunaToolDeadline {
     started is killed, the call reports exit code 124 (timeout(1)'s code) and
     -Outcome.TimedOut is set.
 .DESCRIPTION
-    The scriptblock runs in the caller's pipeline, so its output, redirections,
+    The script block runs in the caller's pipeline, so its output, redirections,
     environment changes and $LASTEXITCODE reach the caller as they would from a
-    direct call. Only external processes can be stopped: work the scriptblock
+    direct call. Only external processes can be stopped: work the script block
     does in PowerShell itself runs to its end.
 
     A stopped call's outcome is unknown -- the tool may have acted before it was
@@ -500,7 +494,7 @@ function Get-YurunaCommandTimeout {
 
 <#
 .SYNOPSIS
-    Runs a scriptblock under capped exponential backoff with optional jitter,
+    Runs a script block under capped exponential backoff with optional jitter,
     retrying on non-zero exit (or per the -ShouldRetry predicate) and returning
     a result object describing the outcome.
 .DESCRIPTION
@@ -578,7 +572,7 @@ function Invoke-WithYurunaRetry {
             try { & $OnAttempt @{ Attempt = $attempt; MaxAttempts = $MaxAttempts } } catch { $null = $_ }
         }
         # Reset on $global: so a local assignment here does not shadow the
-        # automatic $LASTEXITCODE the scriptblock will update via native
+        # automatic $LASTEXITCODE the script block will update via native
         # exes; reading $global:LASTEXITCODE below for the same reason.
         $global:LASTEXITCODE = 0
         $lastOutput          = @()
@@ -707,7 +701,7 @@ function Invoke-WithYurunaRetry {
     }
 
     if ($RcFile) {
-        # Exit-code sidecar so the post-mortem diagnostic's rc-scan
+        # Exit-code sidecar so the postmortem diagnostic's rc-scan
         # (Get-SystemDiagnostic derives <tool>.rc from <tool>.stderr.log) finds
         # a result for a tool routed only through this retry helper -- e.g.
         # tofu, which otherwise leaves a .stderr.log with no .rc sibling.
@@ -729,7 +723,7 @@ function Invoke-WithYurunaRetry {
 <#
 .SYNOPSIS
     Computes the next backoff delay in seconds, capping the base delay to the
-    maximum and applying +/- jitter so parallel callers do not lock-step.
+    maximum and applying +/- jitter so parallel callers do not lockstep.
 #>
 function Get-YurunaRetryBackoff {
     [OutputType([int])]

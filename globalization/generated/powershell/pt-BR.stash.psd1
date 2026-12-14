@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ae3999-2506-b655-3702-3ee74d44e203
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@
     'stash.api_stash_not_found' = 'stash não encontrado'
     'stash.api_stat_artifact' = 'stat artefact'
     'stash.api_too_many_files_in_one_upload' = 'demasiados arquivos num só envio'
-    'stash.api_too_many_stashes_in_one_request' = 'muitos stashes em um pedido'
+    'stash.api_too_many_stashes_in_one_request' = 'muitos itens do item do stash em um pedido'
     'stash.api_uploads_busy' = 'há envios demais sendo recebidos ao mesmo tempo; tente de novo em instantes'
     'stash.archive' = 'Arquivo'
     'stash.archive_contents' = 'Conteúdo do arquivo'
@@ -92,7 +92,7 @@
             'trust' = 'external'
         }
     )
-    'stash.create_stash' = 'Criar stash'
+    'stash.create_stash' = 'Criar item do stash'
     'stash.created' = 'Criado'
     'stash.delete' = 'Apagar'
     'stash.delete_failed_for_value1_value2' = @(
@@ -122,7 +122,7 @@
     'stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432' = 'Excluir não está disponível: este serviço não tem nenhum agregador de pool configurado, então nenhum token do Lab pode ser selecionado.'
     'stash.delete_selected' = 'Apagar seleccionado'
     'stash.delete_stash_value1' = @(
-        'Excluir stash '
+        'Excluir item do stash '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -130,16 +130,16 @@
         }
     )
     'stash.delete_stash_value1_this_cannot_be_undone' = @(
-        'Excluir stash '
+        'Excluir item do stash '
         @{
             'arg' = 'value1'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '? Isto não pode ser desfeito.'
+        '? Esta ação não pode ser desfeita.'
     )
     'stash.delete_stash_value1_value2_value3_this_cannot_be_undone' = @(
-        'Excluir stash '
+        'Excluir item do stash '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -157,7 +157,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ')? Isto não pode ser desfeito.'
+        ')? Esta ação não pode ser desfeita.'
     )
     'stash.delete_value1_this_cannot_be_undone' = @(
         'Apagar o '
@@ -182,7 +182,7 @@
     'stash.filter_by_content_type' = 'Filtrar por tipo de conteúdo'
     'stash.filter_by_host' = 'Filtro por máquina'
     'stash.guide' = 'Guia'
-    'stash.host' = 'Máquina'
+    'stash.host' = 'Hospedeiro'
     'stash.if_unlocking_answers_that_the_code_could_not_be_checked_the_code_' = 'Se desbloquear respostas que o código não pôde ser verificado, o código não é o problema -- o agregador de pool que verifica se ele é inacessível, e você não pode desbloquear até que ele esteja de volta.'
     'stash.image' = 'Imagem'
     'stash.incomplete_upload_partial_bytes_available_via_download' = 'Envio incompleto -- bytes parciais disponíveis via Download.'
@@ -198,7 +198,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' stashes (mostrando '
+                ' itens do stash (mostrando '
                 @{
                     'arg' = 'shown'
                     'type' = 'integer'
@@ -212,7 +212,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' stash (mostrando '
+                ' item do stash (mostrando '
                 @{
                     'arg' = 'shown'
                     'type' = 'integer'
@@ -226,7 +226,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' stashes (mostrando '
+                ' itens do stash (mostrando '
                 @{
                     'arg' = 'shown'
                     'type' = 'integer'
@@ -250,8 +250,8 @@
     'stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_' = 'Bloqueado -- desbloqueie ações com o token do Lab acima, ou abra esta página do painel de máquinas Yuruna.'
     'stash.menu' = 'Menu'
     'stash.name' = 'Nome'
-    'stash.new_stash' = 'Novo stash'
-    'stash.new_stash_yuruna_stash' = 'Novo stash — Yuruna Stash'
+    'stash.new_stash' = 'Novo item do stash'
+    'stash.new_stash_yuruna_stash' = 'Novo item do stash — Stash do Yuruna'
     'stash.no_inline_preview_for_this_type_download_to_view' = 'Nenhuma antevisão em linha para este tipo (download to view).'
     'stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a' = @(
         'Nenhum agregador de pool está configurado, então nenhum token do Lab pode ser selecionado e nada aqui pode ser excluído. Defina '
@@ -286,11 +286,11 @@
         }
     )
     'stash.refresh' = 'Actualizar'
-    'stash.rescan_the_stash_share_for_other_hosts_stashes' = 'Verifica novamente o stash share para os stashs de outras máquinas'
+    'stash.rescan_the_stash_share_for_other_hosts_stashes' = 'Verificar de novo o armazenamento do stash em busca de itens de outros hospedeiros'
     'stash.scp_path' = 'Caminho SCP'
     'stash.search_id_filename_user_path' = 'Procurar o ID, nome do arquivo, usuário, localização...'
     'stash.select_stash_value1' = @(
-        'Selecione stash '
+        'Selecionar item do stash '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -307,7 +307,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' stashes'
+                ' itens do stash'
             )
             'one' = @(
                 @{
@@ -315,7 +315,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' stash'
+                ' item do stash'
             )
             'other' = @(
                 @{
@@ -323,7 +323,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' stashes'
+                ' itens do stash'
             )
         }
     }
@@ -331,12 +331,12 @@
     'stash.six_character_lab_token_from_the_dashboard' = 'Token do laboratório de seis caracteres do painel'
     'stash.size' = 'Tamanho'
     'stash.source' = 'Origem'
-    'stash.stash' = 'Stash'
-    'stash.stash_not_found' = 'Stash não encontrado.'
-    'stash.stash_text_preview' = 'Visualização de texto stash'
-    'stash.stash_yuruna_stash' = 'Stash — Yuruna Stash'
-    'stash.stashes' = 'Tachas'
-    'stash.stashes_yuruna_stash' = 'Stashes — Yuruna Stash'
+    'stash.stash' = 'Item do stash'
+    'stash.stash_not_found' = 'Item do stash não encontrado.'
+    'stash.stash_text_preview' = 'Prévia do texto do item do stash'
+    'stash.stash_yuruna_stash' = 'Item do stash — Stash do Yuruna'
+    'stash.stashes' = 'Itens do stash'
+    'stash.stashes_yuruna_stash' = 'Itens do stash — Stash do Yuruna'
     'stash.state_archive' = 'arquivo'
     'stash.state_audio' = 'áudio'
     'stash.state_complete' = 'completo'
@@ -360,7 +360,7 @@
     'stash.unlock_actions_to_delete' = 'Desbloquear ações para excluir'
     'stash.unnamed' = '(sem nome)'
     'stash.upload_file_s' = 'Enviar os arquivos'
-    'stash.upload_stash' = 'Enviar stash'
+    'stash.upload_stash' = 'Enviar item do stash'
     'stash.user' = 'Usuário'
     'stash.value1_malformed_permalink' = @(
         @{
@@ -407,6 +407,6 @@
     )
     'stash.video' = 'Vídeo'
     'stash.web' = 'Web'
-    'stash.yuruna_stash' = 'Yuruna Stash'
-    'stash.yuruna_stash_service' = 'Serviço de stash Yuruna'
+    'stash.yuruna_stash' = 'Stash do Yuruna'
+    'stash.yuruna_stash_service' = 'Serviço de stash do Yuruna'
 }

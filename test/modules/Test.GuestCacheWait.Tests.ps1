@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4276e020-0628-4d46-8dad-488125045d50
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -96,7 +96,7 @@ function Invoke-ShellDriver {
 # Stubs of the kernel's answers for one peer: how `ip -4 route get` resolves
 # it, and what the neighbor table says about the next hop. Every other `ip`
 # question is answered with a default route so the verdict walks past it.
-function Get-IpStub {
+function Get-IPStub {
     param([string]$RouteGet, [string]$Neighbor, [string]$Peer, [string]$NextHop)
     return @"
 
@@ -193,15 +193,15 @@ function Get-NonEmptyLine {
 }
 
 BeforeDiscovery {
-    $script:HasLinuxIp = $false
+    $script:HasLinuxIP = $false
     try {
-        $script:HasLinuxIp = [bool](& bash -c 'command -v ip' 2>$null)
+        $script:HasLinuxIP = [bool](& bash -c 'command -v ip' 2>$null)
     } catch {
-        $script:HasLinuxIp = $false
+        $script:HasLinuxIP = $false
     }
 }
 
-Describe 'guest-cache-wait: the verdict names what this guest can see' -Skip:(-not $script:HasLinuxIp) {
+Describe 'guest-cache-wait: the verdict names what this guest can see' -Tag 'Host:linux' -Skip:(-not $script:HasLinuxIP) {
 
     It 'reports a refusal against a closed loopback port, in exactly one line' {
         # A free port is taken and released so that nothing listens on it; port
@@ -282,7 +282,7 @@ echo "RC=$?"
         Assert-True ($out -match 'RC=1') 'no route is no connection'
         Assert-StringEqual -Expected 2 -Actual (Get-NonEmptyLine $out).Count 'the verdict is one line'
 
-        $withDefault = (Get-IpStub -Peer '198.51.100.7' -NextHop '10.0.0.1' `
+        $withDefault = (Get-IPStub -Peer '198.51.100.7' -NextHop '10.0.0.1' `
             -RouteGet 'echo "RTNETLINK answers: Network is unreachable" >&2; return 2' -Neighbor 'return 0') + @'
 yuruna_net_tcp_verdict 198.51.100.7 5000
 echo "RC=$?"
@@ -293,7 +293,7 @@ echo "RC=$?"
     }
 
     It 'names the next hop whose ARP went unanswered, on-link and through the gateway' {
-        $onLink = (Get-IpStub -Peer '10.0.0.7' -NextHop '10.0.0.7' `
+        $onLink = (Get-IPStub -Peer '10.0.0.7' -NextHop '10.0.0.7' `
             -RouteGet 'echo "10.0.0.7 dev enfixture0 src 10.0.0.5 uid 1000"' -Neighbor 'echo "10.0.0.7 dev enfixture0 FAILED"') + @'
 yuruna_net_tcp_verdict 10.0.0.7 5000
 echo "RC=$?"
@@ -304,7 +304,7 @@ echo "RC=$?"
         Assert-True ($out -match 'RC=1') 'no ARP reply is no connection'
         Assert-StringEqual -Expected 2 -Actual (Get-NonEmptyLine $out).Count 'the verdict is one line'
 
-        $viaGateway = (Get-IpStub -Peer '198.51.100.7' -NextHop '10.0.0.1' `
+        $viaGateway = (Get-IPStub -Peer '198.51.100.7' -NextHop '10.0.0.1' `
             -RouteGet 'echo "198.51.100.7 via 10.0.0.1 dev enfixture0 src 10.0.0.5 uid 1000"' -Neighbor 'echo "10.0.0.1 dev enfixture0 INCOMPLETE"') + @'
 yuruna_net_tcp_verdict 198.51.100.7 5000
 echo "RC=$?"
@@ -315,7 +315,7 @@ echo "RC=$?"
 
     It 'calls a connect that never completes lost packets' {
         # The bound is the verdict: timeout's own status, not an error text.
-        $driver = (Get-IpStub -Peer '10.0.0.7' -NextHop '10.0.0.7' `
+        $driver = (Get-IPStub -Peer '10.0.0.7' -NextHop '10.0.0.7' `
             -RouteGet 'echo "10.0.0.7 dev enfixture0 src 10.0.0.5 uid 1000"' -Neighbor 'echo "10.0.0.7 dev enfixture0 lladdr 00:00:5e:00:53:07 REACHABLE"') + @'
 timeout() { return 124; }
 yuruna_net_tcp_verdict 10.0.0.7 5000
@@ -356,7 +356,7 @@ rm -f "$marker"
     }
 }
 
-Describe 'guest-cache-wait: the self report stays inside the captured frame' -Skip:(-not $script:HasLinuxIp) {
+Describe 'guest-cache-wait: the self report stays inside the captured frame' -Tag 'Host:linux' -Skip:(-not $script:HasLinuxIP) {
 
     It 'emits the same number of lines for 2 physical NICs as for 30, and no more than 12' {
         # The marker lines the host matches sit just below this block, and the

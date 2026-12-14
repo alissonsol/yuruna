@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42dd28f9-7cee-4413-a3f4-cd86d58bb561
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -378,18 +378,18 @@ Describe 'Linux device classification' -Skip:($IsWindows) {
 
 Describe 'Windows disk classification' {
     It 'counts a fixed internal disk' {
-        Assert-True (Test-PermanentWindowsDisk -InterfaceType 'SCSI' -MediaType 'Fixed hard disk media' -PnpDeviceId 'SCSI\DISK&VEN_NVME&PROD_SAMSUNG\5&1') ''
-        Assert-True (Test-PermanentWindowsDisk -InterfaceType 'IDE' -MediaType 'Fixed hard disk media' -PnpDeviceId 'IDE\DISKST2000\4&2') ''
+        Assert-True (Test-PermanentWindowsDisk -InterfaceType 'SCSI' -MediaType 'Fixed hard disk media' -PnpDeviceID 'SCSI\DISK&VEN_NVME&PROD_SAMSUNG\5&1') ''
+        Assert-True (Test-PermanentWindowsDisk -InterfaceType 'IDE' -MediaType 'Fixed hard disk media' -PnpDeviceID 'IDE\DISKST2000\4&2') ''
     }
 
     It 'refuses a USB disk however it announces itself' {
-        Assert-False (Test-PermanentWindowsDisk -InterfaceType 'USB' -MediaType 'Removable Media' -PnpDeviceId 'USBSTOR\DISK&VEN_SANDISK\7&1') ''
-        Assert-False (Test-PermanentWindowsDisk -InterfaceType 'SCSI' -MediaType 'Fixed hard disk media' -PnpDeviceId 'USBSTOR\DISK&VEN_WD&PROD_ELEMENTS\9&2') 'a USB hard disk reports fixed media on a SCSI-speaking bridge'
-        Assert-False (Test-PermanentWindowsDisk -InterfaceType 'SCSI' -MediaType 'External hard disk media' -PnpDeviceId 'SCSI\DISK&VEN_\1&3') ''
+        Assert-False (Test-PermanentWindowsDisk -InterfaceType 'USB' -MediaType 'Removable Media' -PnpDeviceID 'USBSTOR\DISK&VEN_SANDISK\7&1') ''
+        Assert-False (Test-PermanentWindowsDisk -InterfaceType 'SCSI' -MediaType 'Fixed hard disk media' -PnpDeviceID 'USBSTOR\DISK&VEN_WD&PROD_ELEMENTS\9&2') 'a USB hard disk reports fixed media on a SCSI-speaking bridge'
+        Assert-False (Test-PermanentWindowsDisk -InterfaceType 'SCSI' -MediaType 'External hard disk media' -PnpDeviceID 'SCSI\DISK&VEN_\1&3') ''
     }
 
     It 'counts a disk Windows will not classify' {
-        Assert-True (Test-PermanentWindowsDisk -InterfaceType '' -MediaType '' -PnpDeviceId '') 'unknown is not the same as attached'
+        Assert-True (Test-PermanentWindowsDisk -InterfaceType '' -MediaType '' -PnpDeviceID '') 'unknown is not the same as attached'
     }
 }
 

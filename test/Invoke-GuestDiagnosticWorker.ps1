@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42825670-92b0-42e5-b870-019a40a7b0be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -8,6 +8,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Collects guest diagnostics inside the supervisor's process deadline.
@@ -57,7 +58,7 @@ $manifest = & $diagnosticModule {
     $script:SaveGuestDiagnosticPerCommandTimeoutSeconds = [int]$Context.PerCommandTimeoutSeconds
     $script:GuestDiagnosticDeadline = New-YurunaDeadlineFromExpiry -ExpiryTick ([long]$Context.ExpiryTick)
     $script:GuestDiagnosticFileName = [string]$Context.DiagnosticsFileName
-    $script:GuestDiagnosticCaptureId = [string]$Context.CaptureId
+    $script:GuestDiagnosticCaptureID = [string]$Context.CaptureId
     $script:GuestDiagnosticCheckpointPath = [string]$Context.CheckpointPath
     $script:GuestDiagnosticCheckpointManifest = @{
         success=$false; outPath=$null; mechanism='none'; attempted=@(); exitCode=-1
@@ -66,8 +67,8 @@ $manifest = & $diagnosticModule {
     }
     Update-GuestDiagnosticCheckpoint -Values @{}
     Save-GuestDiagnosticCore -VMName $Context.VMName -GuestKey $Context.GuestKey `
-        -OutputFolder $Context.OutputFolder -Id $Context.Id -HostSnapshot $Context.HostSnapshot `
-        -StepInvocationId $Context.StepInvocationId -SequenceInvocationId $Context.SequenceInvocationId
+        -OutputFolder $Context.OutputFolder -ID $Context.Id -HostSnapshot $Context.HostSnapshot `
+        -StepInvocationID $Context.StepInvocationId -SequenceInvocationID $Context.SequenceInvocationId
 } $request
 $envelope = @{ captureId=$request.CaptureId; manifest=$manifest }
 $tempPath = "$($request.ResultPath).tmp"

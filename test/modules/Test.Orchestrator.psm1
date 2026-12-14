@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fb91f9-ac3c-48ec-849f-108167698afd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@ function Test-IsOrchestrationSequence {
     <#
     .SYNOPSIS
         $true when a parsed sequence is an orchestration sequence: no
-        `baseline:`, a non-empty `steps:`, and a first step whose action
+        `guestPrerequisites:`, a nonempty `steps:`, and a first step whose action
         is InvokeTestSequence. Mixed/other actions are validated per-step
         by Invoke-OrchestrationSequence, not here.
     #>
@@ -32,7 +32,7 @@ function Test-IsOrchestrationSequence {
     [OutputType([bool])]
     param([Parameter(Mandatory)]$Sequence)
     if ($Sequence -isnot [System.Collections.IDictionary]) { return $false }
-    if ($Sequence.Contains('baseline')) { return $false }
+    if ($Sequence.Contains('guestPrerequisites')) { return $false }
     if (-not $Sequence.Contains('steps') -or -not $Sequence['steps']) { return $false }
     $first = @($Sequence['steps'])[0]
     if ($first -isnot [System.Collections.IDictionary] -or -not $first.Contains('action')) { return $false }
@@ -255,7 +255,7 @@ function Invoke-OrchestratorHostAction {
 function Invoke-OrchestratorGuestRun {
     <#
     .SYNOPSIS
-        Run one inner GUEST sequence (baseline + steps) in-process: build
+        Run one inner GUEST sequence (guest prerequisites and steps) in-process: build
         the chain plan, ensure/start the VM, and run the whole chain via
         Invoke-TestSequenceChain. Returns @{ ok; vmName; guestKey; reason }.
     .DESCRIPTION
@@ -289,11 +289,11 @@ function Invoke-OrchestratorGuestRun {
     $chainNames = @()
     $fail = { param($msg) return @{ ok = $false; vmName = $null; guestKey = $null; reason = $msg; sequences = @($chainNames) } }
 
-    # --- REGION: Derive GuestKey from the sequence's resource map
+    # --- REGION: Derive GuestKey from the guest prerequisites
     # First OS key, the same source of truth Debug-TestSequence reads.
     $osKeys = @()
-    if ($Sequence.baseline -is [System.Collections.IDictionary] -and $Sequence.baseline.Keys.Count -gt 0) {
-        $osKeys = @($Sequence.baseline.Keys)
+    if ($Sequence.guestPrerequisites -is [System.Collections.IDictionary] -and $Sequence.guestPrerequisites.Keys.Count -gt 0) {
+        $osKeys = @($Sequence.guestPrerequisites.Keys)
     }
     if ($osKeys.Count -eq 0) {
         return & $fail (Format-YurunaOperatorMessage -Key 'runner.inner_sequence_resource_missing' -Arguments @{ name = $Name })
@@ -350,17 +350,17 @@ function Invoke-OrchestratorGuestRun {
         Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_a625bc6e8395161a' -Arguments @{ vmName = "$vmName" })
     } else {
         Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_734d4db0ea4612b1' -Arguments @{ vmName = "$vmName" })
-        $newVmArgs = @{ GuestKey = $guestKey; RepoRoot = $RepoRoot; VMName = $vmName; CachingProxyServiceUrl = $CachingProxyServiceUrl }
-        if ($effectiveUser) { $newVmArgs.Username = $effectiveUser }
-        if ($effectiveHost) { $newVmArgs.Hostname = $effectiveHost }
+        $newVMArgs = @{ GuestKey = $guestKey; RepoRoot = $RepoRoot; VMName = $vmName; CachingProxyServiceUrl = $CachingProxyServiceUrl }
+        if ($effectiveUser) { $newVMArgs.Username = $effectiveUser }
+        if ($effectiveHost) { $newVMArgs.Hostname = $effectiveHost }
         # The inner sequence's VM sizing, forwarded on the same declare-or-drop
         # terms as in Debug-TestSequence: a New-VM.ps1 that does not declare the
         # parameter has it dropped and reported on Verbose.
-        if ($plan.effectiveMemoryStartupBytes) { $newVmArgs.MemoryStartupBytes = $plan.effectiveMemoryStartupBytes }
-        if ($plan.effectiveCores) { $newVmArgs.Cores = $plan.effectiveCores }
-        if ($plan.effectiveExposeVirtualizationExtensions) { $newVmArgs.ExposeVirtualizationExtensions = $plan.effectiveExposeVirtualizationExtensions }
+        if ($plan.effectiveMemoryStartupBytes) { $newVMArgs.MemoryStartupBytes = $plan.effectiveMemoryStartupBytes }
+        if ($plan.effectiveCores) { $newVMArgs.Cores = $plan.effectiveCores }
+        if ($plan.effectiveExposeVirtualizationExtensions) { $newVMArgs.ExposeVirtualizationExtensions = $plan.effectiveExposeVirtualizationExtensions }
         # A guest built under this name has new SSH host keys; forget the pinned one.
-        if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $newVmArgs.VMName -Confirm:$false }
+        if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $newVMArgs.VMName -Confirm:$false }
         $r = New-VM @newVmArgs -Confirm:$false
         if (-not $r.success) { return & $fail "New-VM failed for inner '$Name': $($r.errorMessage)" }
         Write-OrchestratorLine "VM '$vmName' created."
@@ -396,8 +396,8 @@ function Invoke-OrchestratorGuestRun {
         -SequenceName $Name -ShowSensitive:$ShowSensitive
     if (-not $result.ok) {
         # Evidence first: the guest is still up and holding the state that failed.
-        $failedVm = if ($result.finishedVmName) { [string]$result.finishedVmName } else { $vmName }
-        Save-ChainFailureArtifact -VMName $failedVm -GuestKey $guestKey -RepoRoot $RepoRoot
+        $failedVM = if ($result.finishedVmName) { [string]$result.finishedVmName } else { $vmName }
+        Save-ChainFailureArtifact -VMName $failedVM -GuestKey $guestKey -RepoRoot $RepoRoot
         return @{ ok = $false; vmName = $result.finishedVmName; guestKey = $guestKey; reason = "chain '$Name' failed"; sequences = @($chainNames) }
     }
     return @{ ok = $true; vmName = $result.finishedVmName; guestKey = $guestKey; reason = ''; sequences = @($chainNames) }
@@ -414,7 +414,7 @@ function Invoke-OrchestratorWarmResume {
         the chain: the next cycle redid every earlier entry from step 1. The
         guest the entry ran is still up at this boundary, so the same in-place
         resume the guest workload path takes applies here, with the same rules:
-        testCycle.warmResume (enabled, maxAttempts), Test.WarmResume's class
+        cycle.warmResume (enabled, maxAttempts), Test.WarmResume's class
         eligibility, the checkpoint the engine recorded during this entry
         (last_failure.json no older than the attempt), and Resolve-CycleReplayStep,
         which rewinds to the restore point before the checkpoint and declines
@@ -446,7 +446,7 @@ function Invoke-OrchestratorWarmResume {
     foreach ($command in 'Read-WarmResumeCheckpoint', 'Get-WarmResumeDecision', 'Resolve-CycleReplayStep') {
         if (-not (Get-Command -Name $command -ErrorAction SilentlyContinue)) { return $null }
     }
-    $wr = if ($Config -is [System.Collections.IDictionary] -and $Config.testCycle -is [System.Collections.IDictionary]) { $Config.testCycle.warmResume } else { $null }
+    $wr = if ($Config -is [System.Collections.IDictionary] -and $Config.cycle -is [System.Collections.IDictionary]) { $Config.cycle.warmResume } else { $null }
     $enabled = if ($wr -is [System.Collections.IDictionary] -and $wr.Contains('enabled')) { [bool]$wr['enabled'] } else { $true }
     $maxAttempts = if ($wr -is [System.Collections.IDictionary] -and $wr['maxAttempts']) { [int]$wr['maxAttempts'] } else { 2 }
     if (-not $enabled -or $maxAttempts -lt 1) { return $null }
@@ -469,7 +469,7 @@ function Invoke-OrchestratorWarmResume {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.warm_resume_declined_unverified' -Arguments @{ resumeSequence = "$($decision.ResumeSequence)"; resumeFromStep = "$($checkpoint.ResumeFromStep)"; failureClass = "$($checkpoint.FailureClass)"; reason = "$($replay.DeclineReason)" })
             }
             if ((Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) -and (Get-Command New-WarmResumeDeclinedEvent -ErrorAction SilentlyContinue)) {
-                $declined = New-WarmResumeDeclinedEvent -GuestKey ([string]$run.guestKey) -VmName $vmName -SequenceName $decision.ResumeSequence `
+                $declined = New-WarmResumeDeclinedEvent -GuestKey ([string]$run.guestKey) -VMName $vmName -SequenceName $decision.ResumeSequence `
                     -ResumeFromStep ([int]$checkpoint.ResumeFromStep) -FailureClass $checkpoint.FailureClass -Reason ([string]$replay.DeclineReason) `
                     -ReplayClass ([string]$replay.ReplayClass) -HostType $HostType
                 Send-CycleEventSafely -EventRecord ([hashtable]$declined)
@@ -484,7 +484,7 @@ function Invoke-OrchestratorWarmResume {
             Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_a3db0af449df40be' -Arguments @{ wrAttempt = "$attempt"; warmResumeMaxAttempts = "$maxAttempts"; resumeSequence = "$($decision.ResumeSequence)"; failureClass = "$($checkpoint.FailureClass)"; wrStep = "$step"; vMName = "$vmName" })
         }
         if ((Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) -and (Get-Command New-WarmResumeEvent -ErrorAction SilentlyContinue)) {
-            $resumeEvent = New-WarmResumeEvent -GuestKey ([string]$run.guestKey) -VmName $vmName -SequenceName $decision.ResumeSequence `
+            $resumeEvent = New-WarmResumeEvent -GuestKey ([string]$run.guestKey) -VMName $vmName -SequenceName $decision.ResumeSequence `
                 -ResumeFromStep $step -FailureClass $checkpoint.FailureClass -Attempt $attempt -HostType $HostType `
                 -CheckpointStep ([int]$checkpoint.ResumeFromStep) -StepEffectSource ([string]$replay.StepEffectSource)
             Send-CycleEventSafely -EventRecord ([hashtable]$resumeEvent)
@@ -561,7 +561,7 @@ function Invoke-OrchestrationSequence {
     $ctx        = Get-CycleContext
     $orchNested = [bool]$ctx
     $statusFile = if ($ctx -and $ctx.statusPath) { [string]$ctx.statusPath } else { Join-Path $env:YURUNA_RUNTIME_DIR 'status.json' }
-    $orchNodeId = if ($orchNested) {
+    $orchNodeID = if ($orchNested) {
         $pfx = [string]$ctx.parentId
         if ($pfx) { "$pfx/$setName" } else { $setName }
     } else { '' }
@@ -592,7 +592,7 @@ function Invoke-OrchestrationSequence {
         $innerSeq = Read-SequenceFile -Path $innerPath
         $kind = if ($innerSeq -is [System.Collections.IDictionary] -and $innerSeq['host'] -is [System.Collections.IDictionary]) {
             'host'
-        } elseif ($innerSeq -is [System.Collections.IDictionary] -and $innerSeq.Contains('baseline') -and $innerSeq.Contains('steps')) {
+        } elseif ($innerSeq -is [System.Collections.IDictionary] -and $innerSeq.Contains('guestPrerequisites') -and $innerSeq.Contains('steps')) {
             'guest'
         } else { 'unknown' }
         $entries.Add([pscustomobject]@{
@@ -613,27 +613,29 @@ function Invoke-OrchestrationSequence {
     Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_9ce0fabe891f6c6f' -Arguments @{ failure = "$(if ($continueOnError) { 'continue (report all)' } else { 'stop at first failure' })" })
     Write-OrchestratorLine "========"
 
-    # --- REGION: Resolve the caching-proxy-service endpoint from config + env
+    # --- REGION: Resolve the caching proxy endpoint from config + env
     # Resolved ONCE and shared by every guest run,
     # mirroring Debug-TestSequence's own resolve. Env candidate wins per its rules.
-    $envCacheIp    = if ($env:YURUNA_CACHING_PROXY_SERVICE_IP) { $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() } else { '' }
-    $configCacheIp = ''
-    if ($Config.vmStart -is [System.Collections.IDictionary] -and $Config.vmStart.Contains('cachingProxyIp')) {
-        $configCacheIp = "$($Config.vmStart.cachingProxyIp)".Trim()
+    $envCacheIP    = if ($env:YURUNA_CACHING_PROXY_SERVICE_IP) { $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() } else { '' }
+    $configCacheIP = ''
+    if ($Config.vmStart -is [System.Collections.IDictionary] -and $Config.vmStart.Contains('cachingProxyIPAddress')) {
+        $configCacheIP = "$($Config.vmStart.cachingProxyIPAddress)".Trim()
     }
     $cacheEndpoint = $null
-    if (($envCacheIp -or $configCacheIp) -and (Get-Command Resolve-CachingProxyServiceEndpoint -ErrorAction SilentlyContinue)) {
-        $endpoint = Resolve-CachingProxyServiceEndpoint -EnvIp $envCacheIp -ConfigIp $configCacheIp
+    if (($envCacheIP -or $configCacheIP) -and (Get-Command Resolve-CachingProxyServiceEndpoint -ErrorAction SilentlyContinue)) {
+        $endpoint = Resolve-CachingProxyServiceEndpoint -EnvIP $envCacheIP -ConfigIP $configCacheIP
         $cacheEndpoint = $endpoint
         foreach ($line in $endpoint.Lines) { Write-OrchestratorLine $line }
         # See https://yuruna.link/42f6b05f-0049
         if ($endpoint.EffectiveIp -and (Get-Command Wait-CachingProxyServiceSettled -ErrorAction SilentlyContinue)) {
             # See https://yuruna.link/4213a0b3-00b8
-            $settle = Wait-CachingProxyServiceSettled -CacheIp $endpoint.EffectiveIp -Port $endpoint.HttpPort
+            $settle = Wait-CachingProxyServiceSettled -CacheIP $endpoint.EffectiveIp -Port $endpoint.HttpPort
             foreach ($line in $settle.Lines) { Write-OrchestratorLine $line }
         }
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = $endpoint.EffectiveIp
     }
+
+    # --- REGION: Resolve caching proxy URL
     $cachingProxyUrl = Test-CachingProxyServiceAvailable
     if ($cachingProxyUrl) { Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_6d7d25b104033455' -Arguments @{ cachingProxyUrl = "$cachingProxyUrl" }) }
 
@@ -645,10 +647,10 @@ function Invoke-OrchestrationSequence {
     # that invoked us, and write our transcript under the owner's cycle
     # folder -- never reset/own the doc.
     if ($orchNested) {
-        $nlog = Start-NestedLogFile -RootCycleFolder ([string]$ctx.rootCycleFolder) -NodeId $orchNodeId -CycleStartUtc ([string]$ctx.cycleStartUtc)
-        Register-NestedRunNode -StatusPath $statusFile -NodeId $orchNodeId -ParentId ([string]$ctx.parentId) `
-            -Name $setName -Kind 'orchestration' -LogRel $nlog.LogRel -CycleStartUtc ([string]$ctx.cycleStartUtc)
-        $cycleStartUtc = [string]$ctx.cycleStartUtc
+        $nlog = Start-NestedLogFile -RootCycleFolder ([string]$ctx.rootCycleFolder) -NodeID $orchNodeID -CycleStartTimeUtc ([string]$ctx.cycleStartTimeUtc)
+        Register-NestedRunNode -StatusPath $statusFile -NodeID $orchNodeID -ParentID ([string]$ctx.parentId) `
+            -Name $setName -Kind 'orchestration' -LogRel $nlog.LogRel -CycleStartTimeUtc ([string]$ctx.cycleStartTimeUtc)
+        $cycleStartTimeUtc = [string]$ctx.cycleStartTimeUtc
         Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_3e560fa5dd1ee982' -Arguments @{ logFile = "$($nlog.LogFile)" })
     } else {
         $guestKeys = @($entries | ForEach-Object { $_.name })
@@ -656,7 +658,7 @@ function Invoke-OrchestrationSequence {
         $registered = Register-StandaloneCycle -StatusFilePath $statusFile -HostType $HostType -Config $Config `
             -RepoRoot $RepoRoot -TestRoot $TestRoot -GuestList $guestKeys -Sequences $sequences -StepNames @('Run') `
             -GitCommits $GitCommits
-        $cycleStartUtc   = $registered.CycleStartUtc
+        $cycleStartTimeUtc   = $registered.CycleStartTimeUtc
         $frameworkCommit = $registered.FrameworkCommit
         $projectCommit   = $registered.ProjectCommit
         $logFile         = $registered.LogFile
@@ -685,7 +687,7 @@ function Invoke-OrchestrationSequence {
                 # below would trade a missing hostInfoHash for a cycle with no
                 # perf rows at all. Absent file just leaves the hash null.
                 $perfArgs = @{
-                    CycleStartUtc       = $cycleStartUtc
+                    CycleStartTimeUtc       = $cycleStartTimeUtc
                     HostPlatform  = $HostType
                     Hostname      = (hostname)
                     HarnessCommit = $frameworkCommit
@@ -809,12 +811,12 @@ function Invoke-OrchestrationSequence {
             # step's top-level row ($e.name). Nested: parent = this
             # orchestration's node. Cleared after the step so a later in-process
             # step doesn't inherit a stale parent.
-            $stepParentId = if ($orchNested) { $orchNodeId } else { $e.name }
-            Publish-CycleContext -CycleStartUtc $cycleStartUtc -StatusPath $statusFile `
-                -RootCycleFolder $rootCycleFolder -CycleNumber $rootCycleNumber -ParentId $stepParentId
+            $stepParentID = if ($orchNested) { $orchNodeID } else { $e.name }
+            Publish-CycleContext -CycleStartTimeUtc $cycleStartTimeUtc -StatusPath $statusFile `
+                -RootCycleFolder $rootCycleFolder -CycleNumber $rootCycleNumber -ParentID $stepParentID
 
             $reason = ''
-            $entryVmName = ''
+            $entryVMName = ''
             try {
                 if ($labHoldReason) {
                     # The gate already wrote a classified last_failure.json, and
@@ -850,7 +852,7 @@ function Invoke-OrchestrationSequence {
                             $Config.vmStart.Contains('cachingProxyRegistryWaitSeconds')) {
                             $regWait = [int]$Config.vmStart.cachingProxyRegistryWaitSeconds
                         }
-                        $entryCache = Wait-CachingProxyServiceSettled -CacheIp $cacheEndpoint.EffectiveIp `
+                        $entryCache = Wait-CachingProxyServiceSettled -CacheIP $cacheEndpoint.EffectiveIp `
                             -Port $cacheEndpoint.HttpPort -RegistryTimeoutSeconds $regWait -RequireRegistry
                         foreach ($line in $entryCache.Lines) { Write-OrchestratorLine $line }
                         if (-not $entryCache.Ready) {
@@ -871,7 +873,7 @@ function Invoke-OrchestrationSequence {
                             if ($resumed) { $run = $resumed }
                         }
                         $ok = [bool]$run.ok
-                        if ($run.vmName) { $entryVmName = [string]$run.vmName }
+                        if ($run.vmName) { $entryVMName = [string]$run.vmName }
                         if ($run.vmName -and -not $orchNested) { Set-GuestVMName -GuestKey $e.name -VMName $run.vmName -Confirm:$false }
                         if (-not $ok) { $reason = $run.reason }
                     } else {
@@ -928,7 +930,7 @@ function Invoke-OrchestrationSequence {
                     }
                     # See https://yuruna.link/4213a0b3-00ba
                     Write-CycleInfraFailure -Stage $e.name -FailureClass $inheritedClass -Severity 'hard' `
-                        -GuestKey '(orchestration)' -VMName $entryVmName -ErrorMessage $reason -HostType $HostType `
+                        -GuestKey '(orchestration)' -VMName $entryVMName -ErrorMessage $reason -HostType $HostType `
                         -DependencyFailures $inheritedDependencies -SinceUtc $entryStartUtc
                 } catch {
                     Write-Verbose "Invoke-OrchestrationSequence: no failure record written for '$($e.name)' -- $($_.Exception.Message)"
@@ -950,7 +952,7 @@ function Invoke-OrchestrationSequence {
             # NESTED: finalize only THIS orchestration's node + seal its
             # transcript. The owner finalizes the cycle (history/manifest/rename).
             if (Get-Command Set-NestedRunStatus -ErrorAction SilentlyContinue) {
-                Set-NestedRunStatus -StatusPath $statusFile -NodeId $orchNodeId -Status $overall
+                Set-NestedRunStatus -StatusPath $statusFile -NodeID $orchNodeID -Status $overall
             }
             if (Get-Command Stop-NestedLogFile -ErrorAction SilentlyContinue) { Stop-NestedLogFile }
         } else {
@@ -962,8 +964,8 @@ function Invoke-OrchestrationSequence {
                 }
             }
             $maxHistory = 30
-            if ($Config -is [System.Collections.IDictionary] -and $Config.testCycle -is [System.Collections.IDictionary] -and $Config.testCycle.recentDisplayCount) {
-                $maxHistory = [int]$Config.testCycle.recentDisplayCount
+            if ($Config -is [System.Collections.IDictionary] -and $Config.cycle -is [System.Collections.IDictionary] -and $Config.cycle.recentDisplayCount) {
+                $maxHistory = [int]$Config.cycle.recentDisplayCount
             }
             if (Get-Command Complete-Run -ErrorAction SilentlyContinue) {
                 Complete-Run -OverallStatus $overall -MaxHistoryRuns $maxHistory
@@ -1007,7 +1009,7 @@ function Register-StandaloneCycle {
         entries carry reaches the status document and the cycle_start event.
         Omitted or empty, the entries read from the checkouts are recorded.
     .OUTPUTS
-        [hashtable] CycleStartUtc, CycleNumber, LogFile, FrameworkCommit,
+        [hashtable] CycleStartTimeUtc, CycleNumber, LogFile, FrameworkCommit,
         ProjectCommit and GitCommits.
     #>
     [CmdletBinding()]
@@ -1072,11 +1074,11 @@ function Register-StandaloneCycle {
         GuestList = $GuestList; StepNames = $StepNames
     }
     if ($Sequences.Count -gt 0) { $statusArgs.Sequences = $Sequences }
-    $cycleStartUtc = Initialize-StatusDocument @statusArgs
+    $cycleStartTimeUtc = Initialize-StatusDocument @statusArgs
     $cycleNumber = Get-CycleNumber
-    $logFile = Start-LogFile -TestRoot $TestRoot -CycleStartUtc $cycleStartUtc -Hostname (hostname) -CycleNumber $cycleNumber -GitCommits $cycleCommits
+    $logFile = Start-LogFile -TestRoot $TestRoot -CycleStartTimeUtc $cycleStartTimeUtc -Hostname (hostname) -CycleNumber $cycleNumber -GitCommits $cycleCommits
     return @{
-        CycleStartUtc = $cycleStartUtc; CycleNumber = $cycleNumber; LogFile = $logFile
+        CycleStartTimeUtc = $cycleStartTimeUtc; CycleNumber = $cycleNumber; LogFile = $logFile
         FrameworkCommit = $frameworkCommit; ProjectCommit = $(if ($projectReference) { [string]$projectReference.sha } else { $null })
         GitCommits = $cycleCommits
     }

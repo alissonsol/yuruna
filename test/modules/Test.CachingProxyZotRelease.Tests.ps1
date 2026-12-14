@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42332a75-ac63-4075-9383-e02c25254b0b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -73,7 +73,7 @@ zot manifest dotnet/sdk:10.0 : HTTP 200 in 0.275s (cap 120s)
 
 Describe 'A host can install another zot release without changing code' {
     It 'keeps the pin when neither key is set' {
-        $r = Resolve-CachingProxyZotOverride -Config @{ vmStart = @{ cachingProxyIp = '' } }
+        $r = Resolve-CachingProxyZotOverride -Config @{ vmStart = @{ cachingProxyIPAddress = '' } }
         $r.Version | Should -BeExactly ''
         $r.Sha256 | Should -BeExactly ''
         (Resolve-CachingProxyZotOverride -Config $null).Version | Should -BeExactly ''
@@ -102,7 +102,7 @@ Describe 'The cycle-start registry wait stops on an incompatible zot release' {
             if ($Uri -like '*/zot-meta') { [pscustomobject]@{ StatusCode = 200; Content = $script:WarmSetsHeld + "`n" + $script:Incompatible } }
             else { [pscustomobject]@{ StatusCode = 200; Content = '' } }
         }
-        $r = Test-CachingProxyRegistryReady -CacheIp '192.0.2.7' -Port 5000
+        $r = Test-CachingProxyRegistryReady -CacheIP '192.0.2.7' -Port 5000
         $r.Ready | Should -BeFalse
         $r.Terminal | Should -BeTrue
         $r.Reason | Should -Match "the cache's zot v2\.1\.23 is incompatible"
@@ -117,7 +117,7 @@ Describe 'The cycle-start registry wait stops on an incompatible zot release' {
             if ($Uri -like '*/zot-meta') { [pscustomobject]@{ StatusCode = 200; Content = $script:WarmSetsHeld + "`n" + $script:Repaired } }
             else { [pscustomobject]@{ StatusCode = 200; Content = '' } }
         }
-        (Test-CachingProxyRegistryReady -CacheIp '127.0.0.1' -Port 5000).Ready | Should -BeTrue
+        (Test-CachingProxyRegistryReady -CacheIP '127.0.0.1' -Port 5000).Ready | Should -BeTrue
     }
     It 'ends the wait after one probe and says waiting does not help' {
         Mock Test-CachingProxyRegistryReady -ModuleName Test.CachingProxyService {
@@ -125,7 +125,7 @@ Describe 'The cycle-start registry wait stops on an incompatible zot release' {
         }
         $listener = New-YurunaTestTcpListener
         try {
-            $r = Wait-CachingProxyServiceSettled -CacheIp '127.0.0.1' -Port $listener.LocalEndpoint.Port `
+            $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port $listener.LocalEndpoint.Port `
                 -RegistryPort 5000 -RegistryTimeoutSeconds 600 -RequireRegistry -RequiredConsecutive 2 -IntervalSeconds 0 -TimeoutSeconds 20
             $r.Ready | Should -BeFalse
             Should -Invoke Test-CachingProxyRegistryReady -ModuleName Test.CachingProxyService -Times 1 -Exactly
@@ -142,7 +142,7 @@ Describe 'The build reports the cache''s verdict on its zot release' {
             if ($Uri -like '*/zot-meta') { [pscustomobject]@{ StatusCode = 200; Content = $script:Incompatible } }
             else { [pscustomobject]@{ StatusCode = 200; Content = $script:HealthPage } }
         }
-        $r = Get-CachingProxyZotSelfTestReport -CacheIp '192.0.2.7'
+        $r = Get-CachingProxyZotSelfTestReport -CacheIP '192.0.2.7'
         $r.Level | Should -Be 'FAIL'
         $text = $r.Lines -join "`n"
         $text | Should -Match '\[FAIL\] zot sync self-test \(http://192\.0\.2\.7/cache-health\)'
@@ -156,7 +156,7 @@ Describe 'The build reports the cache''s verdict on its zot release' {
             if ($Uri -like '*/zot-meta') { [pscustomobject]@{ StatusCode = 200; Content = $script:Repaired } }
             else { [pscustomobject]@{ StatusCode = 404; Content = '' } }
         }
-        $r = Get-CachingProxyZotSelfTestReport -CacheIp '192.0.2.7'
+        $r = Get-CachingProxyZotSelfTestReport -CacheIP '192.0.2.7'
         $r.Level | Should -Be 'WARN'
         ($r.Lines -join "`n") | Should -Match 'verdict: healed'
     }
@@ -168,7 +168,7 @@ Describe 'The build reports the cache''s verdict on its zot release' {
             if ($script:polls -lt 3) { @{ Level = 'PENDING'; Lines = @('  [WAIT]') } }
             else { @{ Level = 'FAIL'; Lines = @('  [FAIL] zot sync self-test') } }
         }
-        $r = Wait-CachingProxyZotSelfTest -CacheIp '192.0.2.7' -TimeoutSeconds 600 -IntervalSeconds 1 -InformationAction SilentlyContinue
+        $r = Wait-CachingProxyZotSelfTest -CacheIP '192.0.2.7' -TimeoutSeconds 600 -IntervalSeconds 1 -InformationAction SilentlyContinue
         $r.ExitCode | Should -Be 1
         $r.Level | Should -Be 'FAIL'
         $script:polls | Should -Be 3
@@ -176,7 +176,7 @@ Describe 'The build reports the cache''s verdict on its zot release' {
     It 'leaves a build without a verdict in time to finish, and says where to look' {
         Mock Start-Sleep -ModuleName Test.CachingProxyService { }
         Mock Get-CachingProxyZotSelfTestReport -ModuleName Test.CachingProxyService { @{ Level = 'PENDING'; Lines = @() } }
-        $r = Wait-CachingProxyZotSelfTest -CacheIp '192.0.2.7' -TimeoutSeconds 0 -InformationAction SilentlyContinue
+        $r = Wait-CachingProxyZotSelfTest -CacheIP '192.0.2.7' -TimeoutSeconds 0 -InformationAction SilentlyContinue
         $r.ExitCode | Should -Be 0
         ($r.Lines -join "`n") | Should -Match 'http://192\.0\.2\.7/cache-health shows the verdict'
     }

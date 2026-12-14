@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f41a3a-96b8-4ab6-ac90-5f5f7b020de7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,7 +46,7 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 $script:SavedCycleGlobals = Save-YurunaTestGlobal -Name '__YurunaCycleFolder'
 
 # --- REGION: https://yuruna.link/42d69dfa-0015
-function Initialize-TestCycleFolder {
+function Initialize-CycleFolder {
     <#
     .SYNOPSIS
         Set the cross-module cycle-folder anchor the notifier reads when no
@@ -138,7 +138,7 @@ $script:ResolveDir = Join-Path $script:NotifyTempRoot 'resolve'
 Describe 'Format-FailureMessage' {
     It 'builds a plain-text body from the scalar fields' {
         $body = Format-FailureMessage -HostType 'host.windows.hyper-v' -Hostname 'BOX-01' -GuestKey 'ubuntu-24' `
-            -StepName 'waitForText' -ErrorMessage 'timed out waiting for login:' -CycleStartUtc 'cycle-000042' -GitCommit 'abc1234'
+            -StepName 'waitForText' -ErrorMessage 'timed out waiting for login:' -CycleStartTimeUtc 'cycle-000042' -GitCommit 'abc1234'
         Assert-True ($body -match '(?m)^Host:\s+host\.windows\.hyper-v$')
         Assert-True ($body -match '(?m)^Machine:\s+BOX-01$')
         Assert-True ($body -match '(?m)^Guest:\s+ubuntu-24$')
@@ -148,7 +148,7 @@ Describe 'Format-FailureMessage' {
         Assert-True ($body -match '(?m)^Commit:\s+abc1234$')
     }
     It 'appends no machine-readable trailer for a legacy caller with no payload' {
-        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartUtc 'c' -GitCommit 'gc'
+        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc'
         Assert-True ($body -notmatch 'yuruna-failure-json') 'the legacy body is untouched'
         Assert-True ($body -notmatch 'yuruna-failure-summary')
     }
@@ -162,7 +162,7 @@ Describe 'Format-FailureMessage' {
             suggestedRecoveries  = @('restart guest', 'recreate guest')
             repro                = @{ command = 'pwsh test/Debug-TestSequence.ps1 -Guest ubuntu-24' }
         }
-        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartUtc 'c' -GitCommit 'gc' -EventData $data
+        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' -EventData $data
         Assert-True ($body -match '(?m)^failureClass:\s+ssh_timeout$')
         Assert-True ($body -match '(?m)^classificationSource:\s+rules$')
         Assert-True ($body -match '(?m)^severity:\s+hard$')
@@ -174,14 +174,14 @@ Describe 'Format-FailureMessage' {
         Assert-True ($body -match '"failureClass": "ssh_timeout"')
     }
     It 'lifts a flat reproCommand when the payload has no nested repro block' {
-        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartUtc 'c' -GitCommit 'gc' `
+        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' `
             -EventData @{ reproCommand = 'pwsh test/Test-Config.ps1' }
         Assert-True ($body -match '(?m)^repro:\s+pwsh test/Test-Config\.ps1$')
     }
     It 'leaves the summary fields blank rather than failing on a partial payload' {
         # A bootstrap failure ships before classification has run; the trailer
         # still has to render.
-        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartUtc 'c' -GitCommit 'gc' `
+        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' `
             -EventData @{ severity = 'hard' }
         Assert-True ($body -match '(?m)^severity:\s+hard$')
         Assert-True ($body -match '(?m)^failureClass:\s*$') 'a missing field renders empty, it does not throw'
@@ -192,11 +192,11 @@ Describe 'Format-FailureMessage' {
 Describe 'Get-FailureEventData' {
     BeforeAll {
         $null = New-Item -ItemType Directory -Path $PayloadDir -Force
-        Initialize-TestCycleFolder -Path ''
+        Initialize-CycleFolder -Path ''
         Remove-Item Env:\YURUNA_STATUS_PUBLIC_URL -ErrorAction SilentlyContinue
     }
     AfterAll {
-        Initialize-TestCycleFolder -Path ''
+        Initialize-CycleFolder -Path ''
         Restore-YurunaTestEnvironment -Saved $script:SavedPublicUrl
         Remove-Item -LiteralPath $PayloadDir -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -206,7 +206,7 @@ Describe 'Get-FailureEventData' {
         # GitPull / ProjectClone fire before Start-LogFile, so there is no
         # last_failure.json to classify from -- a partial payload still ships.
         $p = Get-FailureEventData -HostType 'host.ubuntu.kvm' -Hostname 'BOX' -StepName 'GitPull' `
-            -ErrorMessage 'clone failed' -CycleStartUtc 'c1' -GitCommit 'abc' `
+            -ErrorMessage 'clone failed' -CycleStartTimeUtc 'c1' -GitCommit 'abc' `
             -DefaultFailureClass 'git_failure' -DefaultSeverity 'hard'
         Assert-Equal -Expected 2 -Actual $p['schemaVersion']
         Assert-Equal -Expected 'git_failure' -Actual $p['failureClass']
@@ -235,10 +235,10 @@ Describe 'Get-FailureEventData' {
             hostType            = 'host-from-file'
         } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $script:PayloadFailureFile -Encoding utf8NoBOM
 
-        $p = Get-FailureEventData -CycleFolder $PayloadDir -Hostname 'BOX' -CycleStartUtc 'cycle-000042' -GitCommit 'g1' -ProjectCommit 'p1'
+        $p = Get-FailureEventData -CycleFolder $PayloadDir -Hostname 'BOX' -CycleStartTimeUtc 'cycle-000042' -GitCommit 'g1' -ProjectCommit 'p1'
         Assert-Equal -Expected 'ssh_timeout' -Actual $p['failureClass'] -Because 'the classified failure, not a synthesized one'
         Assert-Equal -Expected 'restart guest' -Actual @($p['suggestedRecoveries'])[0]
-        Assert-Equal -Expected 'cycle-000042' -Actual $p['cycleStartUtc']
+        Assert-Equal -Expected 'cycle-000042' -Actual $p['cycleStartTimeUtc']
         Assert-Equal -Expected 'g1' -Actual $p['gitCommit']
         Assert-Equal -Expected 'p1' -Actual $p['projectCommit']
         Assert-Equal -Expected $PayloadDir -Actual $p['cycleFolder']
@@ -313,12 +313,12 @@ Describe 'Get-FailureEventData' {
         Assert-Equal -Expected "http://localhost:8080/status/log/$leaf/" -Actual $p['cycleFolderUrl']
     }
     It 'falls back to the cycle-folder anchor when no CycleFolder is passed' {
-        Initialize-TestCycleFolder -Path $PayloadDir
+        Initialize-CycleFolder -Path $PayloadDir
         try {
             $p = Get-FailureEventData -Hostname 'BOX'
             Assert-Equal -Expected $PayloadDir -Actual $p['cycleFolder']
         } finally {
-            Initialize-TestCycleFolder -Path ''
+            Initialize-CycleFolder -Path ''
         }
     }
 }
@@ -395,10 +395,10 @@ Describe 'Get-FailureEventData per-guest attribution' {
 Describe 'Write-NotificationDelivery' {
     BeforeAll {
         $null = New-Item -ItemType Directory -Path $LedgerDir -Force
-        Initialize-TestCycleFolder -Path ''
+        Initialize-CycleFolder -Path ''
     }
     AfterAll {
-        Initialize-TestCycleFolder -Path ''
+        Initialize-CycleFolder -Path ''
         Remove-Item -LiteralPath $LedgerDir -Recurse -Force -ErrorAction SilentlyContinue
     }
     BeforeEach { Remove-Item -LiteralPath (Join-Path $LedgerDir 'notification.delivery.json') -Force -ErrorAction SilentlyContinue }
@@ -420,12 +420,12 @@ Describe 'Write-NotificationDelivery' {
         Assert-Equal -Expected 'async' -Actual $records[1].mode
     }
     It 'writes to the cycle-folder anchor when no folder is passed' {
-        Initialize-TestCycleFolder -Path $LedgerDir
+        Initialize-CycleFolder -Path $LedgerDir
         try {
             Write-NotificationDelivery -ExtensionName 'default' -EventCode 'e' -Status 'ok'
             Assert-Equal -Expected 1 -Actual (Get-DeliveryRecord -CycleFolder $LedgerDir).Count
         } finally {
-            Initialize-TestCycleFolder -Path ''
+            Initialize-CycleFolder -Path ''
         }
     }
     It 'writes nothing, and throws nothing, when there is no cycle folder at all' {
@@ -449,10 +449,10 @@ Describe 'Write-NotificationDelivery' {
 Describe 'Send-Notification' {
     BeforeAll {
         $null = New-Item -ItemType Directory -Path $script:DispatchDir -Force
-        Initialize-TestCycleFolder -Path $script:DispatchDir
+        Initialize-CycleFolder -Path $script:DispatchDir
     }
     AfterAll {
-        Initialize-TestCycleFolder -Path ''
+        Initialize-CycleFolder -Path ''
         Get-Job -Name 'Send-Notification-*' -ErrorAction SilentlyContinue | Remove-Job -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $script:DispatchDir -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -492,10 +492,10 @@ Describe 'Send-Notification' {
 Describe 'Send-CycleFailureNotification' {
     BeforeAll {
         $null = New-Item -ItemType Directory -Path $script:EnvelopeDir -Force
-        Initialize-TestCycleFolder -Path $script:EnvelopeDir
+        Initialize-CycleFolder -Path $script:EnvelopeDir
     }
     AfterAll {
-        Initialize-TestCycleFolder -Path ''
+        Initialize-CycleFolder -Path ''
         Initialize-NotifyCapture -Value $null
         Remove-Item -LiteralPath $script:EnvelopeDir -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -515,7 +515,7 @@ Describe 'Send-CycleFailureNotification' {
             }
         }
         Send-CycleFailureNotification -HostType 'host.windows.hyper-v' -SubjectSuffix 'ubuntu-24 / waitForText' `
-            -GuestKey 'ubuntu-24' -StepName 'waitForText' -ErrorMessage 'timed out' -CycleStartUtc 'cycle-000042' -GitCommit 'abc1234' `
+            -GuestKey 'ubuntu-24' -StepName 'waitForText' -ErrorMessage 'timed out' -CycleStartTimeUtc 'cycle-000042' -GitCommit 'abc1234' `
             -DefaultFailureClass 'ocr_timeout' -DefaultSeverity 'hard'
 
         $cap = Get-NotifyCapture
@@ -535,7 +535,7 @@ Describe 'Send-CycleFailureNotification' {
         }
         $payload = @{ failureClass = 'ssh_timeout'; severity = 'hard'; remediationAttempted = 'restart-guest' }
         Send-CycleFailureNotification -HostType 'host.ubuntu.kvm' -SubjectSuffix 'g / s' -GuestKey 'g' -StepName 's' `
-            -ErrorMessage 'boom' -CycleStartUtc 'c' -GitCommit 'gc' -EventData $payload
+            -ErrorMessage 'boom' -CycleStartTimeUtc 'c' -GitCommit 'gc' -EventData $payload
 
         $cap = Get-NotifyCapture
         Assert-True ([object]::ReferenceEquals($cap.EventData, $payload)) 'the remediated payload instance is the one that ships'
@@ -551,7 +551,7 @@ Describe 'Send-CycleFailureNotification' {
         }
         $payload = @{ failureClass = 'unknown'; action = 'FALLBACK-ACTION'; actionVerb = 'FALLBACK-VERB' }
         Send-CycleFailureNotification -HostType 'ht' -SubjectSuffix 'GitPull' -ErrorMessage '' -StepName '' `
-            -CycleStartUtc 'c' -GitCommit 'gc' -EventData $payload
+            -CycleStartTimeUtc 'c' -GitCommit 'gc' -EventData $payload
 
         $body = (Get-NotifyCapture).EventNote
         Assert-True ($body -match '(?m)^Error:\s*$') 'an empty error stays empty in the body'
@@ -563,7 +563,7 @@ Describe 'Send-CycleFailureNotification' {
 Describe 'dispatcher command resolution' {
     BeforeAll {
         $null = New-Item -ItemType Directory -Path $script:ResolveDir -Force
-        Initialize-TestCycleFolder -Path $script:ResolveDir
+        Initialize-CycleFolder -Path $script:ResolveDir
         # Load the extension, exactly as the first cycle-failure of a process
         # would. Everything below asserts what is true AFTER that has happened,
         # because that is when the shadowing hazard exists at all.
@@ -571,7 +571,7 @@ Describe 'dispatcher command resolution' {
         Remove-Item -LiteralPath (Join-Path $script:ResolveDir 'notification.delivery.json') -Force -ErrorAction SilentlyContinue
     }
     AfterAll {
-        Initialize-TestCycleFolder -Path ''
+        Initialize-CycleFolder -Path ''
         Remove-Item -LiteralPath $script:ResolveDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 
@@ -679,7 +679,7 @@ Describe 'Send-EmailViaResend -- the message every subscriber actually reads' {
         }
 
         Should -Invoke -ModuleName 'default' -CommandName 'Get-YurunaConfigValue' -Times 1 -Exactly -ParameterFilter {
-            $Id -eq 'transports' -and $Key -eq 'transports.resend.apiKey' -and $ResolveSecret
+            $ID -eq 'transports' -and $Key -eq 'transports.resend.apiKey' -and $ResolveSecret
         }
         Assert-Equal -Expected 'Bearer re_fixture' -Actual $script:SentAuthorization -Because 'the header uses the resolved key'
         $payload = $script:SentBody | ConvertFrom-Json
@@ -805,12 +805,12 @@ Describe 'dispatcher transport lookup' {
         $script:LookupSavedRoot  = Get-LookupExtensionRoot
         $script:LookupSavedLatch = Get-LookupLoaderLatch
         $null = New-Item -ItemType Directory -Path $script:LookupCycleDir -Force
-        Initialize-TestCycleFolder -Path $script:LookupCycleDir
+        Initialize-CycleFolder -Path $script:LookupCycleDir
     }
     AfterAll {
         Use-LookupExtensionRoot -Path $script:LookupSavedRoot
         Initialize-LookupLoaderLatch -Loaded $script:LookupSavedLatch
-        Initialize-TestCycleFolder -Path ''
+        Initialize-CycleFolder -Path ''
         foreach ($name in $script:LookupModuleName) {
             Get-Module -Name $name -All | Remove-Module -Force -ErrorAction SilentlyContinue
         }

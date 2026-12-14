@@ -3,8 +3,25 @@
   "domain": "host",
   "locale": "en-US",
   "messages": {
+    "host.shared_images_retry": {
+      "message": "The shared image {imageKey} is unavailable. Retry through the download agent. {detail}",
+      "description": "A managed image fetch must retry the lab download agent after a temporary failure.",
+      "lifecycle": "active",
+      "placeholders": {
+        "imageKey": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "guest.ubuntu.server.26"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "external",
+          "example": "The agent is unreachable."
+        }
+      }
+    },
     "host.kvm_running_cache_unreachable": {
-      "message": "The caching-proxy-service VM is running but its proxy is unreachable. Run test/service/Start-CachingProxyServiceVM.ps1 to restore it, or pass -CachingProxyServiceUrl \"\" to fetch directly.",
+      "message": "The cache VM is running but its proxy is unreachable. Run test/service/Start-CachingProxyServiceVM.ps1 to restore it, or pass -CachingProxyServiceUrl \"\" to fetch directly.",
       "description": "Ubuntu KVM New-VM error when standalone cache discovery finds a running cache without a reachable URL. Preserve the service name, script path and parameter name.",
       "lifecycle": "active"
     },
@@ -36,8 +53,8 @@
       }
     },
     "host.utm_cache_state_unconfirmed": {
-      "message": "The caching-proxy-service VM state could not be confirmed ({state}; {reason}). Restore UTM access or pass -CachingProxyServiceUrl \"\" to fetch directly.",
-      "description": "Write-Error in the UTM Ubuntu VM builder when automatic caching-proxy discovery cannot establish a safe direct-download state. Preserve the service name, UTM and parameter name.",
+      "message": "The cache VM state could not be confirmed ({state}; {reason}). Restore UTM access or pass -CachingProxyServiceUrl \"\" to fetch directly.",
+      "description": "Write-Error in the UTM Ubuntu VM builder when automatic caching proxy discovery cannot establish a safe direct-download state. Preserve the service name, UTM and parameter name.",
       "lifecycle": "active",
       "placeholders": {
         "state": {
@@ -63,7 +80,7 @@
       "lifecycle": "active"
     },
     "host.enable_automation_no_prompt_mode": {
-      "message": "Enable-TestAutomation: running with -NoOperatorPrompt -- no consent dialogs, no Dock or screen saver restart, no module installs, no sudo prompt and no networkStorage questionnaire. Settings that need an operator are reported as still unmet.",
+      "message": "Enable-TestAutomation: running with -NoOperatorPrompt -- no consent dialogs, no Dock or screensaver restart, no module installs, no sudo prompt and no networkStorage questionnaire. Settings that need an operator are reported as still unmet.",
       "description": "Write-Information in host/macos.utm/Enable-TestAutomation.ps1, printed once when -NoOperatorPrompt is set; preserve command names, switch names and the config key networkStorage.",
       "lifecycle": "active"
     },
@@ -188,7 +205,7 @@
     },
     "host.kvm_force_stop_signal_refused": {
       "message": "Stop-VMForce: sudo refused to signal qemu process {processId} of '{vMName}'; install a sudoers rule for /bin/kill or stop the domain by hand.",
-      "description": "Write-Warning in Stop-VMForce (host/ubuntu.kvm/modules/Yuruna.Host.psm1) when non-interactive sudo refuses the kill of a verified qemu process; preserve command names, paths and the word sudoers.",
+      "description": "Write-Warning in Stop-VMForce (host/ubuntu.kvm/modules/Yuruna.Host.psm1) when noninteractive sudo refuses the kill of a verified qemu process; preserve command names, paths and the word sudoers.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -274,7 +291,7 @@
       "lifecycle": "active"
     },
     "host.operator_00e0e35404f36e5b": {
-      "message": "Bridge interface: {bridgeInterface} (download-agent-service VM will request DHCP on this LAN)",
+      "message": "Bridge interface: {bridgeInterface} (download agent VM will request DHCP on this LAN)",
       "description": "Whole Write-Output message in host/macos.utm/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -485,7 +502,7 @@
       }
     },
     "host.operator_05f01e441da81178": {
-      "message": "YURUNA_VIRTUAL_DISPLAY is enabled -- each test cycle will attach a virtual display, so screen-capture/OCR survives running without a connected monitor. To turn it off: [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', $null, 'Machine'); $env:YURUNA_VIRTUAL_DISPLAY = $null",
+      "message": "YURUNA_VIRTUAL_DISPLAY is enabled -- each cycle will attach a virtual display, so screen-capture/OCR survives running without a connected monitor. To turn it off: [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', $null, 'Machine'); $env:YURUNA_VIRTUAL_DISPLAY = $null",
       "description": "Whole Write-Information message in host/windows.hyper-v/Enable-TestAutomation.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -507,7 +524,7 @@
       "lifecycle": "active"
     },
     "host.operator_0650f798a0996483": {
-      "message": "    password: (in authentication vault under 'download-agent-service-admin')",
+      "message": "    password: (in host vault under 'download-agent-service-admin')",
       "description": "Whole Write-Output message in host/macos.utm/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -539,7 +556,7 @@
       "lifecycle": "active"
     },
     "host.operator_0693526b7c911445": {
-      "message": "== stash-service VM bundle created ==",
+      "message": "== Stash VM bundle created ==",
       "description": "Whole Write-Output message in host/macos.utm/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -1155,7 +1172,7 @@
       }
     },
     "host.operator_123fb1ab620bc2d4": {
-      "message": "Using libvirt NAT 'default' network (192.168.122/24). The pool-control-service VM is reachable from this host only and the NAS likely isn't routable; define a bridged 'yuruna-external' libvirt network for LAN + NAS access.",
+      "message": "Using libvirt NAT 'default' network (192.168.122/24). The pool control VM is reachable from this host only and the NAS likely isn't routable; define a bridged 'yuruna-external' libvirt network for LAN + NAS access.",
       "description": "Whole Write-Warning message in host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -1238,7 +1255,7 @@
       "lifecycle": "active"
     },
     "host.operator_133c681126464a2b": {
-      "message": "Get-GuestReachableHostIp: -NetworkMode Bridged but this host has no default-route IPv4; a bridged guest has no address to reach it at.",
+      "message": "Get-GuestReachableHostIP: -NetworkMode Bridged but this host has no default-route IPv4; a bridged guest has no address to reach it at.",
       "description": "Whole Write-Warning message in host/macos.utm/modules/Yuruna.Host.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -1413,7 +1430,7 @@
       "lifecycle": "active"
     },
     "host.operator_15cdc9f7300def05": {
-      "message": "== pool-control-service VM bundle created ==",
+      "message": "== Pool control VM bundle created ==",
       "description": "Whole Write-Output message in host/macos.utm/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -1735,7 +1752,7 @@
       }
     },
     "host.operator_1db4026c87e87900": {
-      "message": "Resolve-UtmGuestIpByMac: bundle plist not found at {plistPath} -- cannot identify the VM by MAC.",
+      "message": "Resolve-UtmGuestIPByMac: bundle plist not found at {plistPath} -- cannot identify the VM by MAC.",
       "description": "Whole Write-Warning message in host/macos.utm/modules/Yuruna.Host.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -1925,7 +1942,7 @@
       "lifecycle": "active"
     },
     "host.operator_2098089a9d722ad9": {
-      "message": "internal authentication key: this host's vault held none, so a NEW lab-wide key was minted and stored (vaultKey '{vaultKey}'). Any host enrolled against an earlier proxy still holds the OLD key, so it shows as 'onsite (token mismatch)' on the Yuruna hosts dashboard, its Host links answer 403, and its pool CA enrollment stays pending. To re-enroll such a host, run on it: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService, with this proxy's address and the 6-character code on the Lab token tile of its Yuruna hosts dashboard. After re-enrolling them, run on this host the start that built this proxy to complete their pool CA enrollment: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab).",
+      "message": "internal authentication key: this host's vault held none, so a NEW internal authentication key was minted and stored (vaultKey '{vaultKey}'). Any host enrolled against an earlier proxy still holds the OLD key, so it shows as 'onsite (token mismatch)' on the Yuruna hosts dashboard, its Host links answer 403, and its pool CA enrollment stays pending. To re-enroll such a host, run on it: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService, with this proxy's address and the 6-character code on the Lab token tile of its Yuruna hosts dashboard. After re-enrolling them, run on this host the start that built this proxy to complete their pool CA enrollment: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab).",
       "description": "Whole Write-Warning message in host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2068,7 +2085,7 @@
       }
     },
     "host.operator_2331212c13235927": {
-      "message": "\nlibvirt network '{networkName}' is active, but its host bridge '{extBridge}' has NO\nphysical LAN uplink (only guest tap ports are attached). A guest on it can never\nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.\n\nHeal the bridge, then re-run this script:\n    test/service/Start-CachingProxyServiceVM.ps1\n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the\nuplink NIC). Nothing was created; the stash-service VM was not started.",
+      "message": "\nlibvirt network '{networkName}' is active, but its host bridge '{extBridge}' has NO\nphysical LAN uplink (only guest tap ports are attached). A guest on it can never\nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.\n\nHeal the bridge, then re-run this script:\n    test/service/Start-CachingProxyServiceVM.ps1\n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the\nuplink NIC). Nothing was created; the stash VM was not started.",
       "description": "Whole Write-Error message in host/ubuntu.kvm/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2112,7 +2129,7 @@
       "lifecycle": "active"
     },
     "host.operator_2387f9a3bd0995a8": {
-      "message": "\ndownload-agent-service VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  virt-viewer --connect {virshUri} {vMName}\n              user: download-agent-service-admin  (password in authentication vault)",
+      "message": "\nDownload agent VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  virt-viewer --connect {virshUri} {vMName}\n              user: download-agent-service-admin  (password in host vault)",
       "description": "Whole Write-Error message in host/ubuntu.kvm/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2214,7 +2231,7 @@
       "lifecycle": "active"
     },
     "host.operator_250f3d63ba951317": {
-      "message": "== download-agent-service VM booted (network up; daemon still building in-guest) ==",
+      "message": "== Download agent VM booted (network up; daemon still building in-guest) ==",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -2292,7 +2309,7 @@
       }
     },
     "host.operator_279f98db3ee9e89d": {
-      "message": "\nstash-service VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  vmconnect localhost {vMName}\n              user: stash-admin  (password in authentication vault)",
+      "message": "\nStash VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  vmconnect localhost {vMName}\n              user: stash-admin  (password in host vault)",
       "description": "Whole Write-Error message in host/windows.hyper-v/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2382,7 +2399,7 @@
       "lifecycle": "active"
     },
     "host.operator_29fdf0ffc1344091": {
-      "message": "YURUNA_VIRTUAL_DISPLAY is not enabled. Leave it off if this host always has a\nconnected monitor while tests run. If it will operate WITHOUT a connected\ndisplay (headless box, closed laptop lid, or a KVM switch that can drop the\nmonitor mid-run), enable it so each test cycle attaches a virtual display and\nscreen-capture/OCR doesn't go all-black:\n\n  # persist across sessions (this script runs elevated). The runner reads this\n  # scope directly, so it takes effect on the next cycle even when launched from\n  # this shell -- though 'dir env:' won't show it until you open a new terminal:\n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')\n\n  # or just this shell, for a one-off run (not persisted):\n  $env:YURUNA_VIRTUAL_DISPLAY = 'true'\n\nSee docs/host-hyperv.md for what it attaches (checksum-pinned usbmmidd_v2) and the manual fallbacks.",
+      "message": "YURUNA_VIRTUAL_DISPLAY is not enabled. Leave it off if this host always has a\nconnected monitor while tests run. If it will operate WITHOUT a connected\ndisplay (headless box, closed laptop lid, or a KVM switch that can drop the\nmonitor mid-run), enable it so each cycle attaches a virtual display and\nscreen-capture/OCR doesn't go all-black:\n\n  # persist across sessions (this script runs elevated). The runner reads this\n  # scope directly, so it takes effect on the next cycle even when launched from\n  # this shell -- though 'dir env:' won't show it until you open a new terminal:\n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')\n\n  # or just this shell, for a one-off run (not persisted):\n  $env:YURUNA_VIRTUAL_DISPLAY = 'true'\n\nSee docs/host-hyperv.md for what it attaches (checksum-pinned usbmmidd_v2) and the manual fallbacks.",
       "description": "Whole Write-Information message in host/windows.hyper-v/Enable-TestAutomation.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -2462,7 +2479,7 @@
       "lifecycle": "active"
     },
     "host.operator_2c990e0b39de5483": {
-      "message": "  This script deletes UTM VM bundles (.utm) from ~/yuruna/guest.nosync",
+      "message": "  This script deletes UTM VM bundles (.utm) from ~/.yuruna/guest.nosync",
       "description": "Whole Write-CleanupMessage message in host/macos.utm/Remove-OrphanedVMFiles.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -2620,7 +2637,7 @@
       }
     },
     "host.operator_2fcefbb032f41229": {
-      "message": "== download-agent-service console/SSH login (available NOW) ==",
+      "message": "== Download agent VM console/SSH login (available NOW) ==",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -2669,7 +2686,7 @@
       "lifecycle": "active"
     },
     "host.operator_3116a0bcc76026cb": {
-      "message": "  Caching-proxy service '{cachingProxyServiceUrl}' is set but no cache IP resolved; guest boots CA-less and will rely on the host-service CA self-heal.",
+      "message": "  Caching proxy '{cachingProxyServiceUrl}' is set but no cache IP resolved; guest boots CA-less and will rely on the host-service CA self-heal.",
       "description": "Whole Write-Warning message in host/macos.utm/guest.ubuntu.server.26/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2734,7 +2751,7 @@
       }
     },
     "host.operator_32469d88df49b475": {
-      "message": "Bridge interface: {bridgeInterface} (pool-control-service VM will request DHCP on this LAN)",
+      "message": "Bridge interface: {bridgeInterface} (pool control VM will request DHCP on this LAN)",
       "description": "Whole Write-Output message in host/macos.utm/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2746,12 +2763,12 @@
       }
     },
     "host.operator_32648bd2ca442e7e": {
-      "message": "  password: (in authentication vault under 'download-agent-service-admin')",
+      "message": "  password: (in host vault under 'download-agent-service-admin')",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "host.operator_32870f9d0f1c87c4": {
-      "message": "Default route is Wi-Fi ({bridgeInterface}) -- bridged can't get a LAN lease over Wi-Fi; building the pool-control-service VM on UTM Shared NAT. Start-PoolControlServiceVM.ps1 will forward a host port to it for LAN access.",
+      "message": "Default route is Wi-Fi ({bridgeInterface}) -- bridged can't get a LAN lease over Wi-Fi; building the pool control VM on UTM Shared NAT. Start-PoolControlServiceVM.ps1 will forward a host port to it for LAN access.",
       "description": "Whole Write-Output message in host/macos.utm/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2875,7 +2892,7 @@
       "lifecycle": "active"
     },
     "host.operator_355f6d92ffafef75": {
-      "message": "Resolve-UtmGuestIpByMac: MacAddress '{ourMacRaw}' in {plistPath} is not six hex octets -- cannot identify the VM by MAC.",
+      "message": "Resolve-UtmGuestIPByMac: MacAddress '{ourMacRaw}' in {plistPath} is not six hex octets -- cannot identify the VM by MAC.",
       "description": "Whole Write-Warning message in host/macos.utm/modules/Yuruna.Host.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2919,7 +2936,7 @@
       "lifecycle": "active"
     },
     "host.operator_35b3305bf5c00a8a": {
-      "message": "    password: (in authentication vault under 'pool-control-service-admin')",
+      "message": "    password: (in host vault under 'pool-control-service-admin')",
       "description": "Whole Write-Output message in host/macos.utm/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -2941,7 +2958,7 @@
       }
     },
     "host.operator_36b65584ef16b478": {
-      "message": "    password: (in authentication vault under 'stash-admin')",
+      "message": "    password: (in host vault under 'stash-admin')",
       "description": "Whole Write-Output message in host/macos.utm/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -3604,7 +3621,7 @@
       }
     },
     "host.operator_4535de8a13b4592f": {
-      "message": "== caching-proxy-service is READY ==",
+      "message": "== Caching proxy is READY ==",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -3761,7 +3778,7 @@
       "lifecycle": "active"
     },
     "host.operator_47be3d3b74bd68b2": {
-      "message": "Yuruna.HostProvision: required command '{dep}' is not available after importing Yuruna.Common / Test.CachingProxyService -- the caching-proxy-service probe will fail. Verify those modules loaded correctly.",
+      "message": "Yuruna.HostProvision: required command '{dep}' is not available after importing Yuruna.Common / Test.CachingProxyService -- the caching proxy probe will fail. Verify those modules loaded correctly.",
       "description": "Whole Write-Warning message in host/modules/Yuruna.HostProvision.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -3972,7 +3989,7 @@
       }
     },
     "host.operator_4b8f66555bd13ab8": {
-      "message": "== pool-control-service VM booted (network up; daemon still building in-guest) ==",
+      "message": "== Pool control VM booted (network up; daemon still building in-guest) ==",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -4103,12 +4120,12 @@
       }
     },
     "host.operator_4f80523f8f0b08bf": {
-      "message": "bring-up script. Once it finishes, the stash daemon owns :22 (the OS",
+      "message": "bring-up script. Once it finishes, the stash service owns :22 (the OS",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "host.operator_4f836dfb9d84f4e5": {
-      "message": "networkStorage pool: networkPath/networkUser contains a single quote; skipping caching-proxy service replication.",
+      "message": "networkStorage pool: networkPath/networkUser contains a single quote; skipping caching proxy replication.",
       "description": "Whole Write-Warning message in host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -4134,7 +4151,7 @@
     },
     "host.kvm_config_port_rule_delete": {
       "message": "Delete the config-service rule Yuruna added",
-      "description": "ShouldProcess action in host/ubuntu.kvm/Disable-TestAutomation.ps1 for removing the ufw allow rule of the config service port; the target names the rule.",
+      "description": "ShouldProcess action in host/ubuntu.kvm/Disable-TestAutomation.ps1 for removing the ufw allow rule of the configuration service port; the target names the rule.",
       "lifecycle": "active"
     },
     "host.operator_50978cbbff00be18": {
@@ -4199,7 +4216,7 @@
       "lifecycle": "active"
     },
     "host.operator_51ad715d8bf6eabf": {
-      "message": "Cloned repos, VM images and run history under ~/yuruna",
+      "message": "Repository checkouts, their runtime files, and files under ~/.yuruna",
       "description": "Whole Write-DisableManualStep message in host/windows.hyper-v/Disable-TestAutomation.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -4475,7 +4492,7 @@
       "lifecycle": "active"
     },
     "host.operator_5761fd52ff4ccf77": {
-      "message": "\npool-control-service VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  vmconnect localhost {vMName}\n              user: pool-control-service-admin  (password in authentication vault)",
+      "message": "\nPool control VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  vmconnect localhost {vMName}\n              user: pool-control-service-admin  (password in host vault)",
       "description": "Whole Write-Error message in host/windows.hyper-v/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -4618,7 +4635,7 @@
       "lifecycle": "active"
     },
     "host.operator_5a3f633bc62da766": {
-      "message": "Using libvirt network: {networkName} (stash-service VM will get a LAN-routable IP)",
+      "message": "Using libvirt network: {networkName} (stash VM will get a LAN-routable IP)",
       "description": "Whole Write-Output message in host/ubuntu.kvm/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -4713,8 +4730,8 @@
       }
     },
     "host.kvm_config_port_firewall": {
-      "message": "  config service firewall: {message}",
-      "description": "Write-Output in host/ubuntu.kvm/Enable-TestAutomation.ps1 reporting the ufw outcome for the config service port; the two leading spaces indent it under the setup step. Keep the placeholder unchanged.",
+      "message": "  configuration service firewall: {message}",
+      "description": "Write-Output in host/ubuntu.kvm/Enable-TestAutomation.ps1 reporting the ufw outcome for the configuration service port; the two leading spaces indent it under the setup step. Keep the placeholder unchanged.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -5002,7 +5019,7 @@
       }
     },
     "host.operator_6209dfd2fbe5b4e9": {
-      "message": "Default route is Wi-Fi ({bridgeInterface}) -- bridged can't get a LAN lease over Wi-Fi; building the stash-service VM on UTM Shared NAT. Start-StashServiceVM.ps1 will forward a host port to it for LAN access.",
+      "message": "Default route is Wi-Fi ({bridgeInterface}) -- bridged can't get a LAN lease over Wi-Fi; building the stash VM on UTM Shared NAT. Start-StashServiceVM.ps1 will forward a host port to it for LAN access.",
       "description": "Whole Write-Output message in host/macos.utm/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -5306,7 +5323,7 @@
       "lifecycle": "active"
     },
     "host.operator_67084b575b89cc58": {
-      "message": "== stash-service VM is READY ==",
+      "message": "== Stash VM is READY ==",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -5569,7 +5586,7 @@
       }
     },
     "host.operator_69e62e2795b0c3d2": {
-      "message": "Default route is Wi-Fi ({bridgeInterface}) -- bridged can't get a LAN lease over Wi-Fi; building the download-agent-service VM on UTM Shared NAT. Start-DownloadAgentServiceVM.ps1 will forward a host port to it for LAN access.",
+      "message": "Default route is Wi-Fi ({bridgeInterface}) -- bridged can't get a LAN lease over Wi-Fi; building the download agent VM on UTM Shared NAT. Start-DownloadAgentServiceVM.ps1 will forward a host port to it for LAN access.",
       "description": "Whole Write-Output message in host/macos.utm/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -6034,7 +6051,7 @@
       }
     },
     "host.operator_75cf4528e83fec3c": {
-      "message": "== stash-service console/SSH login (available NOW) ==",
+      "message": "== Stash VM console/SSH login (available NOW) ==",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -6369,7 +6386,7 @@
       }
     },
     "host.operator_7e2712db7de40785": {
-      "message": "\ndownload-agent-service VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  vmconnect localhost {vMName}\n              user: download-agent-service-admin  (password in authentication vault)",
+      "message": "\nDownload agent VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  vmconnect localhost {vMName}\n              user: download-agent-service-admin  (password in host vault)",
       "description": "Whole Write-Error message in host/windows.hyper-v/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -6701,7 +6718,7 @@
       "lifecycle": "active"
     },
     "host.operator_867ce32ee6d72c7e": {
-      "message": "Using libvirt NAT 'default' network (192.168.122/24). The stash-service VM is reachable from this host only and the NAS likely isn't routable; define a bridged 'yuruna-external' libvirt network for LAN + NAS access.",
+      "message": "Using libvirt NAT 'default' network (192.168.122/24). The stash VM is reachable from this host only and the NAS likely isn't routable; define a bridged 'yuruna-external' libvirt network for LAN + NAS access.",
       "description": "Whole Write-Warning message in host/ubuntu.kvm/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -7256,7 +7273,7 @@
       }
     },
     "host.operator_92c535dbd0464f4c": {
-      "message": "Bridge interface: {bridgeInterface} (stash-service VM will request DHCP on this LAN)",
+      "message": "Bridge interface: {bridgeInterface} (stash VM will request DHCP on this LAN)",
       "description": "Whole Write-Output message in host/macos.utm/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -7377,7 +7394,7 @@
       "lifecycle": "active"
     },
     "host.operator_95e05e441841ef8e": {
-      "message": "\npool-control-service VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  virt-viewer --connect {virshUri} {vMName}\n              user: pool-control-service-admin  (password in authentication vault)",
+      "message": "\nPool control VM '{vMName}' did not obtain an IP address within 10 minutes.\nAccessing the VM for debugging:\n  * Console:  virt-viewer --connect {virshUri} {vMName}\n              user: pool-control-service-admin  (password in host vault)",
       "description": "Whole Write-Error message in host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -7440,7 +7457,7 @@
       }
     },
     "host.operator_988e727e609d9616": {
-      "message": "== caching-proxy-service console/SSH login (available NOW) ==",
+      "message": "== Cache VM console/SSH login (available NOW) ==",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -7610,7 +7627,7 @@
       "lifecycle": "active"
     },
     "host.operator_9bb7f114ca4530e9": {
-      "message": "  The download-agent-service VM won't be reachable from LAN by its own IP, and the NAS may be unreachable.",
+      "message": "  The download agent VM won't be reachable from LAN by its own IP, and the NAS may be unreachable.",
       "description": "Whole Write-Information message in host/windows.hyper-v/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -7637,7 +7654,7 @@
       "lifecycle": "active"
     },
     "host.operator_9cc7515199a7b5a2": {
-      "message": "\nstash-service VM '{vMName}' did not obtain an IP address within 20 minutes\n(network '{networkName}'; sources lease, agent, arp all returned empty).\n\n  * 'agent' says the agent is not connected -> the guest is still in its package\n    phase (or apt failed), so qemu-guest-agent has not started yet. The console\n    log below shows where cloud-init is.\n  * All three empty AND the VM is on a bridged network whose uplink is Wi-Fi:\n    some access points refuse to forward the guest's DHCP request (MAC-based AP\n    isolation). Use a wired uplink, or undefine 'yuruna-external' to fall back\n    to the NAT 'default' network.\n\nAccessing the VM for debugging:\n  * Console:  virt-viewer --connect {virshUri} {vMName}\n              user: stash-admin  (password in authentication vault)\n              then: cloud-init status --long; ip -4 addr",
+      "message": "\nStash VM '{vMName}' did not obtain an IP address within 20 minutes\n(network '{networkName}'; sources lease, agent, arp all returned empty).\n\n  * 'agent' says the agent is not connected -> the guest is still in its package\n    phase (or apt failed), so qemu-guest-agent has not started yet. The console\n    log below shows where cloud-init is.\n  * All three empty AND the VM is on a bridged network whose uplink is Wi-Fi:\n    some access points refuse to forward the guest's DHCP request (MAC-based AP\n    isolation). Use a wired uplink, or undefine 'yuruna-external' to fall back\n    to the NAT 'default' network.\n\nAccessing the VM for debugging:\n  * Console:  virt-viewer --connect {virshUri} {vMName}\n              user: stash-admin  (password in host vault)\n              then: cloud-init status --long; ip -4 addr",
       "description": "Whole Write-Error message in host/ubuntu.kvm/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -7876,7 +7893,7 @@
       }
     },
     "host.operator_a2099ea8e59df16f": {
-      "message": "    (no bundle found in ~/yuruna/guest.nosync)",
+      "message": "    (no bundle found in ~/.yuruna/guest.nosync)",
       "description": "Whole Write-CleanupMessage message in host/macos.utm/Remove-OrphanedVMFiles.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -7937,7 +7954,7 @@
       }
     },
     "host.operator_a2880f954215ada2": {
-      "message": "No yuruna/guest.nosync folder found at '{scanPath}'. Nothing to scan.",
+      "message": "No VM bundle directory found at '{scanPath}'. Nothing to scan.",
       "description": "Whole Write-CleanupMessage message in host/macos.utm/Remove-OrphanedVMFiles.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -8271,7 +8288,7 @@
       "lifecycle": "active"
     },
     "host.operator_a992df14833de4b7": {
-      "message": "Using libvirt network: {networkName} (download-agent-service VM will get a LAN-routable IP)",
+      "message": "Using libvirt network: {networkName} (download agent VM will get a LAN-routable IP)",
       "description": "Whole Write-Output message in host/ubuntu.kvm/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -8473,7 +8490,7 @@
       "lifecycle": "active"
     },
     "host.operator_acad3d911acdf65d": {
-      "message": "Resolve-UtmGuestIpByMac: no MacAddress in {plistPath} -- cannot identify the VM by MAC.",
+      "message": "Resolve-UtmGuestIPByMac: no MacAddress in {plistPath} -- cannot identify the VM by MAC.",
       "description": "Whole Write-Warning message in host/macos.utm/modules/Yuruna.Host.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -8517,7 +8534,7 @@
       "lifecycle": "active"
     },
     "host.operator_aeb932dd3434973c": {
-      "message": "  The stash-service VM won't be reachable from LAN by its own IP, and the NAS may be unreachable.",
+      "message": "  The stash VM won't be reachable from LAN by its own IP, and the NAS may be unreachable.",
       "description": "Whole Write-Information message in host/windows.hyper-v/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -9348,7 +9365,7 @@
       }
     },
     "host.operator_c08a2cd955043a9e": {
-      "message": "Using libvirt network: {networkName} (pool-control-service VM will get a LAN-routable IP)",
+      "message": "Using libvirt network: {networkName} (pool control VM will get a LAN-routable IP)",
       "description": "Whole Write-Output message in host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -9384,7 +9401,7 @@
       }
     },
     "host.operator_c2034aca8b66df6c": {
-      "message": "Assert-NoConcurrentUtmVm: utmctl is not responding (UTM.app likely unresponsive under host memory pressure); cannot verify no other VM is running -- proceeding WITHOUT the single-VM guarantee for this cycle.",
+      "message": "Assert-NoConcurrentUtmVM: utmctl is not responding (UTM.app likely unresponsive under host memory pressure); cannot verify no other VM is running -- proceeding WITHOUT the single-VM guarantee for this cycle.",
       "description": "Whole Write-Warning message in host/macos.utm/modules/Yuruna.Host.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -9487,7 +9504,7 @@
       }
     },
     "host.operator_c3465a5d4374dceb": {
-      "message": "Using libvirt NAT 'default' network (192.168.122/24). The download-agent-service VM is reachable from this host only and the NAS likely isn't routable; define a bridged 'yuruna-external' libvirt network for LAN + NAS access.",
+      "message": "Using libvirt NAT 'default' network (192.168.122/24). The download agent VM is reachable from this host only and the NAS likely isn't routable; define a bridged 'yuruna-external' libvirt network for LAN + NAS access.",
       "description": "Whole Write-Warning message in host/ubuntu.kvm/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -9640,7 +9657,7 @@
       }
     },
     "host.operator_c6ed9927d5052f27": {
-      "message": "\nlibvirt network '{networkName}' is active, but its host bridge '{extBridge}' has NO\nphysical LAN uplink (only guest tap ports are attached). A guest on it can never\nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.\n\nHeal the bridge, then re-run this script:\n    test/service/Start-CachingProxyServiceVM.ps1\n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the\nuplink NIC). Nothing was created; the pool-control-service VM was not started.",
+      "message": "\nlibvirt network '{networkName}' is active, but its host bridge '{extBridge}' has NO\nphysical LAN uplink (only guest tap ports are attached). A guest on it can never\nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.\n\nHeal the bridge, then re-run this script:\n    test/service/Start-CachingProxyServiceVM.ps1\n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the\nuplink NIC). Nothing was created; the pool control VM was not started.",
       "description": "Whole Write-Error message in host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -9801,12 +9818,12 @@
       "lifecycle": "active"
     },
     "host.operator_cba19cd860e44a28": {
-      "message": "(192.168.122.1), so the pool-aggregator-service -- which discovers hosts by",
+      "message": "(192.168.122.1), so the pool aggregator -- which discovers hosts by",
       "description": "Whole Write-Warning message in host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "host.operator_cc667d1ef7c4306b": {
-      "message": "  This script deletes VM directories under ~/yuruna/vms/",
+      "message": "  This script deletes VM directories under host-data/vms/ in this checkout",
       "description": "Whole Write-CleanupMessage message in host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -10044,7 +10061,7 @@
       }
     },
     "host.operator_d16883e5df36f6c1": {
-      "message": "  password: (in authentication vault under 'stash-admin')",
+      "message": "  password: (in host vault under 'stash-admin')",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.stash-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -10105,7 +10122,7 @@
       }
     },
     "host.operator_d32b2d3c28f9479a": {
-      "message": "For LAN exposure AND a working pool dashboard (cache VM gets a real",
+      "message": "For LAN exposure AND a working Yuruna hosts dashboard (cache VM gets a real",
       "description": "Whole Write-Warning message in host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -10183,8 +10200,8 @@
       "lifecycle": "active"
     },
     "host.operator_d4180c81874e5196": {
-      "message": "Host Config CA: could not mint a client cert ({message}); the cache VM falls back to its baked NAS credential (dynamic rotation disabled for this VM).",
-      "description": "Whole Write-Warning message in host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "The host CA could not issue a client certificate ({message}). This VM cannot retrieve NAS credentials from the configuration service without it.",
+      "description": "Warning when a service VM cannot obtain its client certificate from the host CA. Keep the issuer error intact.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -10307,7 +10324,7 @@
       }
     },
     "host.operator_d6fe825a381b5c81": {
-      "message": "  The pool-control-service VM won't be reachable from LAN by its own IP, and the NAS may be unreachable.",
+      "message": "  The pool control VM won't be reachable from LAN by its own IP, and the NAS may be unreachable.",
       "description": "Whole Write-Information message in host/windows.hyper-v/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -10370,7 +10387,7 @@
       }
     },
     "host.operator_d8dbc60970be040a": {
-      "message": "  password: (in authentication vault under 'pool-control-service-admin')",
+      "message": "  password: (in host vault under 'pool-control-service-admin')",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -10484,7 +10501,7 @@
       }
     },
     "host.operator_da47370b58937f49": {
-      "message": "\nlibvirt network '{networkName}' is active, but its host bridge '{extBridge}' has NO\nphysical LAN uplink (only guest tap ports are attached). A guest on it can never\nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.\n\nHeal the bridge, then re-run this script:\n    test/service/Start-CachingProxyServiceVM.ps1\n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the\nuplink NIC). Nothing was created; the download-agent-service VM was not started.",
+      "message": "\nlibvirt network '{networkName}' is active, but its host bridge '{extBridge}' has NO\nphysical LAN uplink (only guest tap ports are attached). A guest on it can never\nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.\n\nHeal the bridge, then re-run this script:\n    test/service/Start-CachingProxyServiceVM.ps1\n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the\nuplink NIC). Nothing was created; the download agent VM was not started.",
       "description": "Whole Write-Error message in host/ubuntu.kvm/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -10831,7 +10848,7 @@
       }
     },
     "host.operator_e12d6ba22d26fe5a": {
-      "message": "== download-agent-service VM bundle created ==",
+      "message": "== Download agent VM bundle created ==",
       "description": "Whole Write-Output message in host/macos.utm/guest.download-agent-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -10979,14 +10996,14 @@
       "lifecycle": "active"
     },
     "host.operator_e66e5fac2f0dcb7f": {
-      "message": "setfacl failed on {hOME} -- libvirt-qemu may not be able to reach VM disks. Try 'chmod o+x {hOME}' as a fallback.",
-      "description": "Whole Write-Warning message in host/ubuntu.kvm/Enable-TestAutomation.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Could not grant libvirt-qemu search access on {hOME}. Check that the current user owns the directory and that setfacl can update its ACL.",
+      "description": "Warning when libvirt-qemu lacks search access to a directory on the path to KVM runtime data.",
       "lifecycle": "active",
       "placeholders": {
         "hOME": {
           "type": "detail",
           "trust": "external",
-          "example": "$HOME"
+          "example": "/home/user/git/yuruna/host-data"
         }
       }
     },
@@ -11858,7 +11875,7 @@
       "lifecycle": "active"
     },
     "host.operator_fa53e475b2cdd39b": {
-      "message": "== pool-control-service console/SSH login (available NOW) ==",
+      "message": "== Pool control VM console/SSH login (available NOW) ==",
       "description": "Whole Write-Output message in host/windows.hyper-v/guest.pool-control-service/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -11982,7 +11999,7 @@
       "lifecycle": "active"
     },
     "host.operator_fc6e553877a41837": {
-      "message": "swift not found on PATH. Install Xcode command line tools: xcode-select --install",
+      "message": "swift not found on PATH. Install Command Line Tools for Xcode: xcode-select --install",
       "description": "Whole Write-Error message in host/macos.utm/guest.macos.26/New-VM.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -12128,7 +12145,7 @@
         "path": {
           "type": "detail",
           "trust": "internal",
-          "example": "/Users/operator/yuruna/guest.nosync/example.utm"
+          "example": "/Users/operator/.yuruna/guest.nosync/example.utm"
         },
         "target": {
           "type": "identifier",
@@ -12467,7 +12484,7 @@
         "pidFile": {
           "type": "detail",
           "trust": "external",
-          "example": "~/yuruna/image/utm-dialog-watchdog.pid"
+          "example": "~/.yuruna/image/utm-dialog-watchdog.pid"
         }
       }
     },
@@ -12484,7 +12501,7 @@
         "pidFile": {
           "type": "detail",
           "trust": "external",
-          "example": "~/yuruna/image/utm-dialog-watchdog.pid"
+          "example": "~/.yuruna/image/utm-dialog-watchdog.pid"
         },
         "reason": {
           "type": "token",
@@ -12747,7 +12764,7 @@
         "newDir": {
           "type": "detail",
           "trust": "external",
-          "example": "/home/user/yuruna/vms/website-ubuntu24-k8s"
+          "example": "/home/user/git/yuruna/host-data/vms/website-ubuntu24-k8s"
         }
       }
     },
@@ -12759,7 +12776,7 @@
         "vmDir": {
           "type": "detail",
           "trust": "external",
-          "example": "/home/user/yuruna/vms/test-01"
+          "example": "/home/user/git/yuruna/host-data/vms/test-01"
         },
         "message": {
           "type": "detail",
@@ -12776,7 +12793,7 @@
         "vmDir": {
           "type": "detail",
           "trust": "external",
-          "example": "/home/user/yuruna/vms/test-01"
+          "example": "/home/user/git/yuruna/host-data/vms/test-01"
         },
         "owners": {
           "type": "detail",
@@ -12849,7 +12866,7 @@
         "vmDir": {
           "type": "detail",
           "trust": "external",
-          "example": "/home/user/yuruna/vms/test-01"
+          "example": "/home/user/git/yuruna/host-data/vms/test-01"
         }
       }
     },
@@ -13026,7 +13043,7 @@
     },
     "host.proxy_ca_refused_build": {
       "message": "Did not build '{vMName}': the caching proxy at {cacheHost} serves a CA this host does not trust ({reason}). The guest is not seeded around it, and the failure is classified source_integrity.",
-      "description": "Write-Error in the Ubuntu Server and download-agent New-VM builders on every host, before the builder exits with the source_integrity exit code. reason is a stable token from Resolve-YurunaPinnedProxyCa and stays untranslated; preserve source_integrity.",
+      "description": "Write-Error in the Ubuntu Server and download agent New-VM builders on every host, before the builder exits with the source_integrity exit code. reason is a stable token from Resolve-YurunaPinnedProxyCA and stays untranslated; preserve source_integrity.",
       "lifecycle": "active",
       "placeholders": {
         "vMName": {
@@ -13098,7 +13115,7 @@
         "baseImageFile": {
           "type": "detail",
           "trust": "internal",
-          "example": "/home/user/yuruna/image/guest.amazon.linux.2023/host.ubuntu.kvm.guest.amazon.linux.2023.qcow2"
+          "example": "/home/user/git/yuruna/host-data/image/amazon.linux.2023/host.ubuntu.kvm.guest.amazon.linux.2023.qcow2"
         },
         "message": {
           "type": "detail",
@@ -13247,7 +13264,7 @@
         "path": {
           "type": "detail",
           "trust": "internal",
-          "example": "/home/user/yuruna/test/status/runtime/caching-proxy-service-port-map.json"
+          "example": "/home/user/git/yuruna/test/status/runtime/caching-proxy-service-port-map.json"
         }
       }
     },
@@ -13264,7 +13281,7 @@
         "path": {
           "type": "detail",
           "trust": "internal",
-          "example": "/home/user/yuruna/test/status/runtime/caching-proxy-service-port-map.json"
+          "example": "/home/user/git/yuruna/test/status/runtime/caching-proxy-service-port-map.json"
         },
         "message": {
           "type": "detail",
@@ -14549,8 +14566,8 @@
       }
     },
     "host.service_build_plan_cache_state_invalid": {
-      "message": "Cannot validate caching-proxy state at {path} without changing it: the primary file and its backup contain unusable data.",
-      "description": "A read-only caching-proxy VM preview refuses corrupt persistent state without rotating, repairing or replacing either file.",
+      "message": "Cannot validate caching proxy state at {path} without changing it: the primary file and its backup contain unusable data.",
+      "description": "A read-only cache VM preview refuses corrupt persistent state without rotating, repairing or replacing either file.",
       "lifecycle": "active",
       "placeholders": {
         "path": {

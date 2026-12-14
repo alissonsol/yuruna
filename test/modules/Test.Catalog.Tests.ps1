@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ff5f78-3c96-4742-aa2e-f64ce54e850a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -259,7 +259,7 @@ Describe 'the renderer does not take away what it depends on' {
 
     It 'leaves the locale commands resolvable in a runspace that loaded them first' {
         # See https://yuruna.link/42e220c4-0014
-        $exe = (Get-Process -Id $PID).Path
+        $exe = (Get-Process -ID $PID).Path
         if (-not $exe) { $exe = 'pwsh' }
         if (-not (Get-Command -Name $exe -ErrorAction SilentlyContinue)) {
             Set-ItResult -Skipped -Because 'no pwsh executable resolves here to open a fresh runspace with'

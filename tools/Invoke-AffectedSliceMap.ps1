@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a8e238-9fc4-4ca2-bdd0-9b55ac2ff25d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -320,20 +320,20 @@ foreach ($exclusion in @($authority.literalExclusions | Where-Object { $null -ne
     $literalExclusionByKey[$key] = $exclusion
 }
 
-$sliceById = @{}
+$sliceByID = @{}
 foreach ($slice in @($authority.seededSlices)) {
     $id = [string]$slice.id
     if ([string]::IsNullOrWhiteSpace($id)) { Add-Finding 'seeded slice has no id'; continue }
-    if ($sliceById.ContainsKey($id)) { Add-Finding "duplicate seeded slice '$id'"; continue }
+    if ($sliceByID.ContainsKey($id)) { Add-Finding "duplicate seeded slice '$id'"; continue }
     if ([string]$slice.nextOwner -notmatch '^G2-\d{2}$') { Add-Finding "seeded slice '$id' has no named G2 owner" }
     if (@($slice.domains).Count -eq 0) { Add-Finding "seeded slice '$id' has no reachable domain" }
-    $sliceById[$id] = $slice
+    $sliceByID[$id] = $slice
 }
 
 # Registry entries are the discoverable authority for stable-code boundaries.
 # The edge id includes the code, role, and file so adding or removing any one
 # edge changes the discovered set even when the same file carries another code.
-$consumerById = @{}
+$consumerByID = @{}
 $knownWireCodes = @{}
 $usedLiteralExclusions = @{}
 foreach ($entry in @($registry.codes | Sort-Object { [string]$_.wireCode })) {
@@ -357,7 +357,7 @@ foreach ($entry in @($registry.codes | Sort-Object { [string]$_.wireCode })) {
             $path = Get-RelativeSourcePath -Path $declaredPath
             if (-not $path) { Add-Finding "code '$wireCode' has invalid $role path '$declaredPath'"; continue }
             $id = "code:$wireCode`:$role`:$path"
-            if ($consumerById.ContainsKey($id)) { Add-Finding "duplicate discovered boundary consumer '$id'"; continue }
+            if ($consumerByID.ContainsKey($id)) { Add-Finding "duplicate discovered boundary consumer '$id'"; continue }
             $full = Join-Path $Root $path
             $count = 0
             if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
@@ -377,7 +377,7 @@ foreach ($entry in @($registry.codes | Sort-Object { [string]$_.wireCode })) {
                     Add-Finding "declared boundary consumer could not be scanned: $id ($($_.Exception.Message))"
                 }
             }
-            $consumerById[$id] = [ordered]@{
+            $consumerByID[$id] = [ordered]@{
                 id = $id; source = 'code-registry'; path = $path
                 code = $wireCode; role = $role; matchCount = $count
             }
@@ -413,7 +413,7 @@ foreach ($entry in @($registry.codes | Sort-Object { [string]$_.wireCode })) {
         }
         $id = "code:$wireCode`:source:$path"
         Add-Finding "unclassified source-only code literal '$wireCode' in '$path'; declare its role or add an exact reviewed exclusion"
-        $consumerById[$id] = [ordered]@{
+        $consumerByID[$id] = [ordered]@{
             id = $id; source = 'source-literal'; path = $path
             code = $wireCode; role = 'source'; matchCount = $count
         }
@@ -438,7 +438,7 @@ $signatureIds = @{}
 foreach ($signature in @($authority.signatureConsumers | Sort-Object { [string]$_.id })) {
     $id = [string]$signature.id
     if ([string]::IsNullOrWhiteSpace($id)) { Add-Finding 'signature consumer has no id'; continue }
-    if ($signatureIds.ContainsKey($id) -or $consumerById.ContainsKey($id)) {
+    if ($signatureIds.ContainsKey($id) -or $consumerByID.ContainsKey($id)) {
         Add-Finding "duplicate signature consumer '$id'"; continue
     }
     $signatureIds[$id] = $true
@@ -471,19 +471,19 @@ foreach ($signature in @($authority.signatureConsumers | Sort-Object { [string]$
             Add-Finding "signature '$id' discovered $count consumers, above maximum $($signature.maximumMatches)"
         }
     }
-    $consumerById[$id] = [ordered]@{
+    $consumerByID[$id] = [ordered]@{
         id = $id; source = 'source-signature'; path = $path
         code = ''; role = 'consumer'; matchCount = $count
     }
 }
 
-$rowById = @{}
+$rowByID = @{}
 $mappedByConsumer = @{}
 foreach ($row in @($authority.rows)) {
     $id = [string]$row.id
     if ([string]::IsNullOrWhiteSpace($id)) { Add-Finding 'authority contains an unknown row with no id'; continue }
-    if ($rowById.ContainsKey($id)) { Add-Finding "duplicate authority row '$id'"; continue }
-    $rowById[$id] = $row
+    if ($rowByID.ContainsKey($id)) { Add-Finding "duplicate authority row '$id'"; continue }
+    $rowByID[$id] = $row
 
     $kind = [string]$row.kind
     if ($kind -notin @('blocker', 'display-only-census', 'catalog-boundary')) {
@@ -523,25 +523,25 @@ foreach ($row in @($authority.rows)) {
     } elseif ($rowSlices.Count -eq 0 -and $rowDomains.Count -eq 0) {
         Add-Finding "row '$id' names neither an affected slice nor a domain"
     }
-    foreach ($sliceId in $rowSlices) {
-        if (-not $sliceById.ContainsKey($sliceId)) { Add-Finding "row '$id' names unknown slice '$sliceId'" }
+    foreach ($sliceID in $rowSlices) {
+        if (-not $sliceByID.ContainsKey($sliceID)) { Add-Finding "row '$id' names unknown slice '$sliceID'" }
     }
     $rowConsumers = @($row.consumers | ForEach-Object { [string]$_ })
     if ($rowConsumers.Count -eq 0) { Add-Finding "row '$id' has no boundary consumer" }
-    foreach ($consumerId in $rowConsumers) {
-        if (-not $consumerById.ContainsKey($consumerId)) {
-            Add-Finding "known boundary consumer was deleted or renamed: $consumerId (row $id)"
+    foreach ($consumerID in $rowConsumers) {
+        if (-not $consumerByID.ContainsKey($consumerID)) {
+            Add-Finding "known boundary consumer was deleted or renamed: $consumerID (row $id)"
             continue
         }
-        if ($mappedByConsumer.ContainsKey($consumerId)) {
-            Add-Finding "boundary consumer '$consumerId' is mapped by both '$($mappedByConsumer[$consumerId])' and '$id'"
-        } else { $mappedByConsumer[$consumerId] = $id }
+        if ($mappedByConsumer.ContainsKey($consumerID)) {
+            Add-Finding "boundary consumer '$consumerID' is mapped by both '$($mappedByConsumer[$consumerID])' and '$id'"
+        } else { $mappedByConsumer[$consumerID] = $id }
     }
 }
 
-foreach ($consumerId in @($consumerById.Keys | Sort-Object)) {
-    if (-not $mappedByConsumer.ContainsKey($consumerId)) {
-        Add-Finding "unknown/unmapped boundary consumer '$consumerId'"
+foreach ($consumerID in @($consumerByID.Keys | Sort-Object)) {
+    if (-not $mappedByConsumer.ContainsKey($consumerID)) {
+        Add-Finding "unknown/unmapped boundary consumer '$consumerID'"
     }
 }
 
@@ -551,12 +551,12 @@ if ($findings.Count -gt 0) {
     exit 1
 }
 
-$generatedRows = @($rowById.Keys | Sort-Object | ForEach-Object {
-    $row = $rowById[$_]
+$generatedRows = @($rowByID.Keys | Sort-Object | ForEach-Object {
+    $row = $rowByID[$_]
     $rowSlices = @($row.slices | ForEach-Object { [string]$_ } | Sort-Object -Unique)
     $rowDomains = @(
         @($row.domains | ForEach-Object { [string]$_ }) +
-        @($rowSlices | ForEach-Object { $sliceById[$_].domains } | ForEach-Object { [string]$_ }) |
+        @($rowSlices | ForEach-Object { $sliceByID[$_].domains } | ForEach-Object { [string]$_ }) |
             Where-Object { $_ } | Sort-Object -Unique
     )
     [ordered]@{
@@ -570,8 +570,8 @@ $generatedRows = @($rowById.Keys | Sort-Object | ForEach-Object {
         consumers = @($row.consumers | ForEach-Object { [string]$_ } | Sort-Object -Unique)
     }
 })
-$generatedConsumers = @($consumerById.Keys | Sort-Object | ForEach-Object {
-    $consumer = $consumerById[$_]
+$generatedConsumers = @($consumerByID.Keys | Sort-Object | ForEach-Object {
+    $consumer = $consumerByID[$_]
     [ordered]@{
         id = [string]$consumer.id
         finding = [string]$mappedByConsumer[$_]
@@ -591,17 +591,17 @@ $generatedLiteralExclusions = @($literalExclusionByKey.Keys | Sort-Object | ForE
         reason = [string]$exclusion.reason
     }
 })
-$generatedSlices = @($sliceById.Keys | Sort-Object | ForEach-Object {
-    $sliceId = $_
-    $slice = $sliceById[$sliceId]
+$generatedSlices = @($sliceByID.Keys | Sort-Object | ForEach-Object {
+    $sliceID = $_
+    $slice = $sliceByID[$sliceID]
     $reachable = @($generatedRows | Where-Object {
-            $_.kind -eq 'blocker' -and @($_.slices) -ccontains $sliceId
+            $_.kind -eq 'blocker' -and @($_.slices) -ccontains $sliceID
         } | ForEach-Object { [string]$_.id } | Sort-Object)
     $open = @($generatedRows | Where-Object {
-            $_.kind -eq 'blocker' -and $_.status -eq 'open' -and @($_.slices) -ccontains $sliceId
+            $_.kind -eq 'blocker' -and $_.status -eq 'open' -and @($_.slices) -ccontains $sliceID
         } | ForEach-Object { [string]$_.id } | Sort-Object)
     [ordered]@{
-        id = $sliceId
+        id = $sliceID
         domains = @($slice.domains | ForEach-Object { [string]$_ } | Sort-Object -Unique)
         nextOwner = [string]$slice.nextOwner
         reachableBlockers = $reachable

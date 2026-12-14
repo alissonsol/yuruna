@@ -370,7 +370,8 @@ fi
 # Format: <retired>|<current>
 retired_names='
 test/Test-AsciiNoBom.ps1|tools/Test-AsciiNoBom.ps1
-test/Invoke-TestCycleRunner.ps1|test/modules/Invoke-TestCycleRunner.ps1
+test/Invoke-TestCycleRunner.ps1|test/modules/Invoke-CycleWorker.ps1
+Invoke-TestCycleRunner.ps1|Invoke-CycleWorker.ps1
 test/Start-CachingProxyServiceVM.ps1|test/service/Start-CachingProxyServiceVM.ps1
 test/Stop-CachingProxyServiceVM.ps1|test/service/Stop-CachingProxyServiceVM.ps1
 test/Start-DownloadAgentServiceVM.ps1|test/service/Start-DownloadAgentServiceVM.ps1
@@ -421,16 +422,21 @@ Invoke-TestSequence.ps1|Debug-TestSequence.ps1
 Invoke-TestRunner.ps1|Start-TestRunner.ps1
 Invoke-TestInnerRunner|Invoke-TestRunnerInnerLoop
 stepTimeoutMinutes|stepTimeoutSeconds
-refreshHours|refreshSeconds
-characterDelayMs|charDelayMs
+refreshHours|refreshIntervalSeconds
+characterDelayMs|delayBetweenCharactersMs
 shouldStopOnFailure|stopOnFailure
-autoRemediationEnabled|autoRemediation.enabled
+autoRemediationEnabled|automaticRepair.enabled
+autoRemediationMaxAttemptsPerCycle|automaticRepair.repairAttemptLimit
+autoRefreshAfterStalls|automaticHostRepairStallThreshold
+intentGitUrl|configurationRepositoryUrl
+poolNetworkUser|poolStorageSmbAccount
+stashNetworkUser|stashStorageSmbAccount
 isEnabled|enabled
-GH_TOKEN:|ghToken:
-cachingProxyIP|cachingProxyIp
-poolLocalPath|poolStorageLocalPath
+GH_TOKEN:|gitHubToken:
+cachingProxyIP|cachingProxyIPAddress
+poolLocalPath|poolStorageMountPoint
 poolNetworkPath|poolStorageNetworkPath
-stashLocalPath|stashStorageLocalPath
+stashLocalPath|stashStorageMountPoint
 stashNetworkPath|stashStorageNetworkPath
 test.config.html|config.html
 hostinfo.html|diagnostics.html
@@ -481,6 +487,12 @@ if [ -n "$staged" ]; then
                         offset = 1
                         while ((found = index(substr(line, offset), old[r])) > 0) {
                             position = offset + found - 1
+                            # A retired prefix can start the current spelling, as
+                            # in the proxy IP address key. Skip that occurrence only.
+                            if (index(new[r], old[r]) == 1 && substr(line, position, length(new[r])) == new[r]) {
+                                offset = position + length(new[r])
+                                continue
+                            }
                             if (position == 1 || substr(line, position - 1, 1) != "{") {
                                 hit[r, f] = 1
                                 break

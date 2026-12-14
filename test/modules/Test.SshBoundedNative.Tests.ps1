@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f71118-c871-4ce5-99f5-744301324e82
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Ssh.psm1') -Force -DisableNameChecking
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     # Compile outside tight timing assertions; compilation is charged to the
     # first caller's budget just like executable discovery and startup.
     $null = Invoke-BoundedNativeCommand -FilePath $script:Pwsh -ArgumentList @('-NoProfile', '-Command', 'exit 0') -TimeoutSeconds 10
@@ -72,7 +72,7 @@ Describe 'Native SSH subprocess lifecycle' {
             $r.KillFailed | Should -BeFalse
             $r.StdOut | Should -Be 'partial-out'
             $r.StdErr | Should -Be 'partial-err'
-            Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+            Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         }
     }
 
@@ -97,8 +97,8 @@ Describe 'Native SSH subprocess lifecycle' {
             $null = $Text
             if ($Stream -ne 'stdout') { return }
             Start-Sleep -Milliseconds 2100
-            $nativeId = [int][IO.File]::ReadAllText($pidFile)
-            $live = Get-Process -Id $nativeId -ErrorAction SilentlyContinue
+            $nativeID = [int][IO.File]::ReadAllText($pidFile)
+            $live = Get-Process -ID $nativeID -ErrorAction SilentlyContinue
             $observed.Add($null -ne $live)
             if ($live) { $live.Dispose() }
         }.GetNewClosure()
@@ -108,7 +108,7 @@ Describe 'Native SSH subprocess lifecycle' {
         $observed[0] | Should -BeFalse -Because ($r | ConvertTo-Json -Compress)
         $r.TimedOut | Should -BeTrue
         $r.KillFailed | Should -BeFalse -Because ($r | ConvertTo-Json -Compress)
-        Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 
     It 'calls the idle observer while a running child is silent, and not after it exits' {
@@ -147,7 +147,7 @@ Describe 'Native SSH subprocess lifecycle' {
     It 'returns partial output when an exited parent leaves inherited pipes open' {
         $launcher = @'
 $psi = [Diagnostics.ProcessStartInfo]::new()
-$psi.FileName = (Get-Process -Id $PID).Path
+$psi.FileName = (Get-Process -ID $PID).Path
 $psi.UseShellExecute = $false
 $psi.CreateNoWindow = $true
 foreach ($argument in @('-NoProfile', '-Command', 'Start-Sleep 20')) { [void]$psi.ArgumentList.Add($argument) }
@@ -167,7 +167,7 @@ $child = [Diagnostics.Process]::Start($psi)
             $r.StdErr | Should -Be 'partial-inherited'
         } finally {
             if ($r -and $r.StdOut.Trim() -match '^\d+$') {
-                $child = Get-Process -Id ([int]$r.StdOut.Trim()) -ErrorAction SilentlyContinue
+                $child = Get-Process -ID ([int]$r.StdOut.Trim()) -ErrorAction SilentlyContinue
                 if ($child -and $child.Path -eq $script:Pwsh) { $child.Kill() }
             }
         }
@@ -186,12 +186,12 @@ $child = [Diagnostics.Process]::Start($psi)
             $r.CleanupPending | Should -BeTrue
             $r.StdOut | Should -Be 'before-kill'
             $reap = [Diagnostics.Stopwatch]::StartNew()
-            while ((Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue) -and $reap.Elapsed.TotalSeconds -lt 2) { Start-Sleep -Milliseconds 25 }
-            Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+            while ((Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue) -and $reap.Elapsed.TotalSeconds -lt 2) { Start-Sleep -Milliseconds 25 }
+            Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         } finally {
             $script:PendingKill.TrySetResult($true) | Out-Null
             if ($r) {
-                $remaining = Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue
+                $remaining = Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue
                 if ($remaining -and $remaining.Path -eq $script:Pwsh) { $remaining.Kill() }
             }
         }
@@ -228,7 +228,7 @@ public static class OccupiedNativeWorker {
     }
 }
 "@
-$process = [Diagnostics.Process]::Start((Get-Process -Id $PID).Path, '-NoProfile -Command "Start-Sleep 30"')
+$process = [Diagnostics.Process]::Start((Get-Process -ID $PID).Path, '-NoProfile -Command "Start-Sleep 30"')
 $startTicks = $process.StartTime.ToUniversalTime().Ticks
 try {
     [OccupiedNativeWorker]::Block()

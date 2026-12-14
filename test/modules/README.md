@@ -6,29 +6,38 @@ Cross-host harness modules. Each is a `.psm1` imported by
 sequence runs). Module list and per-module purpose:
 [Test harness -- architecture](../../docs/test-harness.md#module-responsibilities).
 
-This folder also holds the two scripts the outer `Start-TestRunner.ps1`
+This folder also holds the two scripts the outer runner (`Start-TestRunner.ps1`)
 spawns per cycle --
-[`Invoke-TestCycleRunner.ps1`](Invoke-TestCycleRunner.ps1) (the per-cycle
-child, launched in a fresh `pwsh` so an edit to cycle logic takes effect
+[`Invoke-CycleWorker.ps1`](Invoke-CycleWorker.ps1) (the cycle worker,
+launched in a fresh `pwsh` so an edit to cycle logic takes effect
 without restarting the runner) and
 [`Invoke-TestRunnerInnerLoop.ps1`](Invoke-TestRunnerInnerLoop.ps1) (the
-single-cycle inner). Both live here rather than in `test/` because they
+inner runner). Both live here rather than in `test/` because they
 are implementation details and should not be invoked directly; the
-defensive single-instance guard inside the inner warns and exits if it
-detects an outer already running.
+single-instance check in the inner runner warns and exits if it
+detects an outer runner already running.
 
 Scripts under here take their `$TestRoot` from
 `Initialize-YurunaEntryPoint -InsideSubfolder`, which walks one level up --
 the same switch used by every script in the sibling `service/`, `pool/`
 and `check/` folders.
 
-**Strict binding.** `../Start-TestRunner.ps1`, `Invoke-TestCycleRunner.ps1`
+For attended Ubuntu and macOS scripts, call `Initialize-SudoCache -Reasons`
+with a list of operations before the first privileged step. The host contract
+uses `Write-YurunaSudoNotice` from
+[`Yuruna.Common`](../../automation/Yuruna.Common.psm1) to display the list.
+Use `-ShowWhenAuthorized` at a top-level entry point that should explain
+the work even when sudo is already authorized. Nested calls stay quiet
+while the credential is valid. For a conditional operation, pass `-Reason`
+to `Invoke-YurunaSudo` so the box appears only if sudo asks for a password.
+
+**Strict binding.** `../Start-TestRunner.ps1`, `Invoke-CycleWorker.ps1`
 and `Invoke-TestRunnerInnerLoop.ps1` each carry `[CmdletBinding()]`, so an
 unknown or misspelled parameter is a binding error, never a value absorbed
-into `$args` while the script runs on its defaults. The inner's argv is built
+into `$args` while the script runs on its defaults. The inner runner's argument list is built
 from the caller's own bound parameters with
 `Test.InnerSpawn\New-InnerRunnerArgList` -- by the runner and again by the
-cycle process -- so a parameter the caller accepts and the inner does not must
+cycle worker -- so a parameter the caller accepts and the inner runner does not must
 be excluded there: the runner's handoff pair (`-HandoffResume`,
 `-HandoffToken`) and the cycle's `-Cycle` and `-CycleGeneration` are. A
 new transport parameter follows the same rule;
@@ -37,7 +46,7 @@ pins the forwarded argv.
 
 ## The Pester suites
 
-Most files here are `*.Tests.ps1`, and they are **not** part of a test cycle --
+Most files here are `*.Tests.ps1`, and they are **not** part of a cycle --
 nothing in the cycle path references them. Run them beside the harness:
 
 ```
@@ -82,13 +91,13 @@ etc.). Action reference and per-host
 
 - **Runner definition** -- `project/test/test.runner.yml`:
   top-level workload sequence names to drive each cycle.
-- **Per-sequence resource** -- every sequence's `resource` field
+- **Guest prerequisites** -- every sequence's `guestPrerequisites` field
   declares which guest OSes it supports and which prerequisite
   sequences must complete first, keyed by OS:
   ```json
-  "resource": { "ubuntu.server.24": ["start.guest.ubuntu.server.24"] }
+  "guestPrerequisites": { "ubuntu.server.24": ["start.guest.ubuntu.server.24"] }
   ```
-  Walking these recursively produces the dependency-ordered chain.
+  Walking these recursively produces the dependency chain.
 - **Sequence files** --
   - Generic per-OS sequences live flat under
     [`../sequences/`](../sequences/) -- e.g.
@@ -106,7 +115,7 @@ etc.). Action reference and per-host
 
 | Function | Purpose |
 |---|---|
-| `Resolve-CyclePlan` | Reads `project/test/test.runner.yml` and walks each top-level sequence's baseline chain to produce ordered `(topLevel, guestKey, fullChain)` entries. |
+| `Resolve-CyclePlan` | Reads `project/test/test.runner.yml` and walks each top-level sequence's dependency chain to produce ordered `(topLevel, guestKey, fullChain)` entries. |
 | `Get-CyclePlanGuestList` | Deduplicated guest list in plan order -- used for preflight folder checks and image refresh. |
 | `Get-CyclePlanSequencesForGuest` | Merged `startSequences` / `workloadSequences` for a single guest across all matching plan entries (current runner contract: one VM lifecycle per unique guest). |
 
@@ -137,7 +146,7 @@ tree:
 
 | Module | Path | Job | Doesn't do |
 |---|---|---|---|
-| `Yuruna.Log` | [`automation/Yuruna.Log.psm1`](../../automation/Yuruna.Log.psm1) | **Stream interceptor.** Shadows `Write-Output`, `Write-Error`, `Write-Warning`, `Write-Debug`, `Write-Verbose`, `Write-Information` so every framework call that goes to the operator's console also gets teed into `$global:__YurunaLogFile`. | Doesn't manage filesystem layout; doesn't tally PASS/FAIL. |
+| `Yuruna.Log` | [`automation/Yuruna.Log.psm1`](../../automation/Yuruna.Log.psm1) | **Stream interceptor.** Shadows `Write-Output`, `Write-Error`, `Write-Warning`, `Write-Debug`, `Write-Verbose`, `Write-Information` so every framework call that goes to the operator's console also gets teed into `$global:__YurunaLogFile`. | Doesn't manage file system layout; doesn't tally PASS/FAIL. |
 | `Test.Log` | [`Test.Log.psm1`](Test.Log.psm1) | **Cycle-filesystem owner.** Creates `test/status/log/<cycleFolder>/`, manages per-guest subfolders (`Get-CycleGuestDataFolder`, `Get-CycleScreenDir`), appends to `cycle.events.ndjson` (`Write-CycleNdjsonEvent`), writes `manifest.json` at cycle close (`Write-CycleManifest`). | Doesn't wrap any `Write-*` cmdlet; doesn't print to the console directly. |
 | `Test.Output` | [`Test.Output.psm1`](Test.Output.psm1) | **Per-script PASS/FAIL tally.** `Write-Pass` / `Write-Fail` / `Write-Warn` / `Write-Info` / `Write-Section` increment counters in a script-scope state object; `Write-Summary` prints a banner + final pass/fail count; `Exit-WithSummary` exits 0/1 accordingly. Used by `Test-Config.ps1` and `Test.ConfigValidator.psm1`. | Doesn't touch the cycle folder; doesn't shadow standard cmdlets. |
 
@@ -160,7 +169,7 @@ move it into the correct module or update this table.
 1. Drop a `<phase>.<guest-key>[.<suffix>].yml` sequence under either
    `test/sequences/` (framework-generic) or
    `project/<...>/test/` (project-specific).
-2. Set `resource` to the guest OS keys and prerequisite sequence
+2. Set `guestPrerequisites` to the guest OS keys and prerequisite sequence
    names. An empty array terminates the chain (used by `start.guest.*`).
 3. Reference the new sequence (or anything that depends on it) from
    the `project/test/test.runner.yml` `sequences` list.
@@ -171,6 +180,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

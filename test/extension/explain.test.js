@@ -20,6 +20,8 @@ const assert = require('assert');
 const {runPage, makeEl, fire} = require('./ui-pages.test.js');
 
 const settle = async () => { for (let i = 0; i < 15; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+
+// --- REGION: nodes
 function nodes(root, predicate) {
   const found = [];
   (function visit(node) { if (predicate(node)) found.push(node); (node.children || []).forEach(visit); })(root);

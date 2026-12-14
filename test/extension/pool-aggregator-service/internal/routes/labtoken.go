@@ -75,7 +75,7 @@ const (
 // or "" when no internal authentication key is configured (the host then only accepts
 // loopback control). The operator reaches the host through Grafana -> /go/host, so this
 // rides the proof to the browser in the redirect fragment; the host revalidates it
-// (audience, expiry window, HMAC). The audience is the host id for /go/host and
+// (audience, expiry window, HMAC). The audience is the host ID for /go/host and
 // "svc-<area>" for /go/stash: the key is pool-wide, and the binding is what keeps a
 // proof lifted from one address bar from unlocking every host and service.
 func MintControlProof(token, audience string, ttl time.Duration) string {
@@ -134,7 +134,7 @@ func (s *Server) HandleControlProof(w http.ResponseWriter, r *http.Request) {
 
 var LabTokenRE = regexp.MustCompile(`^[a-z0-9]{6}$`)
 
-// NewLabCode mints one 6-character lab connection token from a 31-character
+// NewLabCode mints one 6-character lab token from a 31-character
 // alphabet without i, l, o, 0 and 1, the characters most often misread off a
 // dashboard tile. Unbiased: a byte at or above the largest multiple of the
 // alphabet length is discarded rather than folded.
@@ -159,7 +159,7 @@ func NewLabCode() (string, error) {
 	return string(out), nil
 }
 
-// RotateLabToken mints the next lab connection token (retaining LabKeepCodes of
+// RotateLabToken mints the next lab token (retaining LabKeepCodes of
 // history for the exchange's grace window) and prunes expired throttle records.
 // A crypto/rand failure keeps the previous codes live and logs -- enrollment
 // degrades to "retry after the next rotation", never to a predictable code.
@@ -213,7 +213,7 @@ func sealLabToken(code, token string) (map[string]string, error) {
 	}, nil
 }
 
-// HandleLabToken (POST /api/v1/lab-token) exchanges the 6-character code the
+// HandleLabToken (POST /api/v1/lab-token) exchanges the lab token the
 // dashboard displays for the internal authentication key, for
 // test/lab/Set-LabToken.ps1. Open, because the code is the credential: it is
 // checked in constant time against the retained codes, throttled per address

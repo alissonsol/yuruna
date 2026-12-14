@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425e6973-60a5-43b1-90b8-194b4331c1f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -132,7 +132,7 @@ function CreateIso {
     param(
         [Parameter(Mandatory = $true)][string]$SourceDir,
         [Parameter(Mandatory = $true)][string]$OutputFile,
-        [string]$VolumeId = "cidata"
+        [string]$VolumeID = "cidata"
     )
 
     $cwd = (Get-Location).ProviderPath
@@ -160,11 +160,11 @@ function CreateIso {
         Throw (Format-YurunaOperatorMessage -Key 'exceptions.host_ba52b7b4134e8e12' -Arguments @{ oscdimgPath = "$OscdimgPath" })
     }
 
-    Write-Verbose "Creating ISO `nfrom '$SourceDir' `nto '$OutputFile' `nwith Volume ID '$VolumeId'..."
+    Write-Verbose "Creating ISO `nfrom '$SourceDir' `nto '$OutputFile' `nwith Volume ID '$VolumeID'..."
     # Capture oscdimg's chatty banner+progress so it's silent at logLevel
     # Information; replay each line via Write-Verbose so logLevel Verbose
     # still gets the full transcript.
-    $oscOutput = & $OscdimgPath "$SourceDir" "$OutputFile" -n -h -m -l"$VolumeId" 2>&1
+    $oscOutput = & $OscdimgPath "$SourceDir" "$OutputFile" -n -h -m -l"$VolumeID" 2>&1
     $oscExit = $LASTEXITCODE
     if ($oscExit -ne 0 -or -not (Test-Path -LiteralPath $OutputFile)) {
         throw ("ISO creation failed (exit {0}) for '{1}': {2}" -f $oscExit, $OutputFile, ($oscOutput -join ' '))
@@ -193,7 +193,7 @@ function New-VM {
         Create a guest VM by running the per-guest New-VM.ps1 script.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
-        Justification = 'ShouldProcess is delegated to Invoke-PerGuestNewVm, which declares SupportsShouldProcess and calls it; -WhatIf/-Confirm propagate via the splatted PSBoundParameters.')]
+        Justification = 'ShouldProcess is delegated to Invoke-PerGuestNewVM, which declares SupportsShouldProcess and calls it; -WhatIf/-Confirm propagate via the splatted PSBoundParameters.')]
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
     param(
@@ -212,7 +212,7 @@ function New-VM {
     )
     # Preserve bound overrides and -WhatIf/-Confirm in the shared runner.
     # See https://yuruna.link/42ec97cd-0017
-    Invoke-PerGuestNewVm -HostSubdir 'host\windows.hyper-v' @PSBoundParameters
+    Invoke-PerGuestNewVM -HostSubdir 'host\windows.hyper-v' @PSBoundParameters
 }
 
 # --- REGION: Start-VM
@@ -557,13 +557,13 @@ function Get-VMName {
 function Save-VMDiskSnapshot {
     <#
     .SYNOPSIS
-        Save a disk-only checkpoint of the VM as the persisted VM named $Id,
+        Save a disk-only checkpoint of the VM as the persisted VM named $ID,
         through the shared transactional save (Invoke-YurunaDiskSnapshotSave).
     .DESCRIPTION
         Hyper-V's Checkpoint-VM captures runtime state by default. For a
-        disk-only point the VM is stopped first (graceful, then Stop-VMForce
+        disk-only snapshot the VM is stopped first (graceful, then Stop-VMForce
         on graceful timeout); with no RAM to checkpoint, the resulting .avhdx
-        differencing disk + .vmrs pair is effectively a disk-only point. The
+        differencing disk + .vmrs pair is effectively a disk-only snapshot. The
         VM is left stopped on return so the caller's sequence decides when to
         restart -- mirrors KVM and UTM, where the underlying tool requires an
         offline VM.
@@ -571,45 +571,46 @@ function Save-VMDiskSnapshot {
         Rename-VM moves the VM's storage into <vhdPath>\<Id>\ so the next
         cycle's Remove-TestVMFiles.ps1 (which sweeps every name matching the
         test-* prefix) leaves the persisted VM and its checkpoint alone. The
-        sequence engine points its later steps at $Id after a successful
+        sequence engine points its later steps at $ID after a successful
         saveDiskSnapshot step.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
-    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_dd94ac62ae57701c' -Arguments @{ id = "$Id" }))) { return $false }
-    return [bool](Invoke-YurunaDiskSnapshotSave -VMName $VMName -Id $Id -Confirm:$false -Primitive @{
+    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_dd94ac62ae57701c' -Arguments @{ id = "$ID" }))) { return $false }
+    return [bool](Invoke-YurunaDiskSnapshotSave -VMName $VMName -ID $ID -Confirm:$false -Primitive @{
         State         = { param($Name) Get-VMState -VMName $Name }
-        SnapshotState = { param($Name, $SnapshotId) Get-VMDiskSnapshotState -VMName $Name -Id $SnapshotId }
-        Stop          = { param($Name) Stop-HyperVVMForSnapshot -VMName $Name -Id $Id }
+        SnapshotState = { param($Name, $SnapshotID) Get-VMDiskSnapshotState -VMName $Name -ID $SnapshotID }
+        Stop          = { param($Name) Stop-HyperVVMForSnapshot -VMName $Name -ID $ID }
         Rename        = { param($Name, $NewName) Rename-VM -VMName $Name -NewName $NewName -Confirm:$false }
         Remove        = { param($Name) Remove-VM -VMName $Name -Confirm:$false }
-        Snapshot      = { param($Name, $SnapshotId) New-HyperVDiskSnapshot -VMName $Name -Id $SnapshotId }
+        Snapshot      = { param($Name, $SnapshotID) New-HyperVDiskSnapshot -VMName $Name -ID $SnapshotID }
     })
 }
 
-<#
-.SYNOPSIS
-    Stop a VM for a checkpoint and confirm Hyper-V reports it Off.
-    See https://yuruna.link/42e220c4-0004
-#>
+# --- REGION: Stop-HyperVVMForSnapshot
 function Stop-HyperVVMForSnapshot {
+    <#
+    .SYNOPSIS
+        Stop a VM for a checkpoint and confirm Hyper-V reports it Off.
+        See https://yuruna.link/42e220c4-0004
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Called only by Save-VMDiskSnapshot, which owns the confirmation.')]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
     $state = Resolve-HyperVVM -VMName $VMName
     if ($state.Presence -ne 'present') { return $false }
     if ([string]$state.VM.State -in @('Off', 'OffCritical')) { return $true }
     if (-not (Stop-VM -VMName $VMName)) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_f14a8d0740e60f7c' -Arguments @{ vMName = "$VMName"; id = "$Id" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_f14a8d0740e60f7c' -Arguments @{ vMName = "$VMName"; id = "$ID" })
         if (-not (Stop-VMForce -VMName $VMName)) { return $false }
     }
     $state = Resolve-HyperVVM -VMName $VMName
@@ -618,7 +619,7 @@ function Stop-HyperVVMForSnapshot {
 
 <#
 .SYNOPSIS
-    Create checkpoint $Id on the stopped VM $VMName, replacing one of the same
+    Create checkpoint $ID on the stopped VM $VMName, replacing one of the same
     name.
 #>
 function New-HyperVDiskSnapshot {
@@ -628,33 +629,33 @@ function New-HyperVDiskSnapshot {
         Justification = 'Called only by Save-VMDiskSnapshot, which owns the confirmation.')]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
     try {
-        $null = Invoke-HyperVLifecycleCmdlet -Verb 'Remove-VMCheckpoint' -VMName $VMName -ArgumentList @($VMName, $Id) -ScriptBlock {
-            param($Name, $SnapshotId)
-            $existing = Hyper-V\Get-VMCheckpoint -VMName $Name -Name $SnapshotId -ErrorAction SilentlyContinue
-            if ($existing) { Hyper-V\Remove-VMCheckpoint -VMName $Name -Name $SnapshotId -Confirm:$false -ErrorAction Stop }
+        $null = Invoke-HyperVLifecycleCmdlet -Verb 'Remove-VMCheckpoint' -VMName $VMName -ArgumentList @($VMName, $ID) -ScriptBlock {
+            param($Name, $SnapshotID)
+            $existing = Hyper-V\Get-VMCheckpoint -VMName $Name -Name $SnapshotID -ErrorAction SilentlyContinue
+            if ($existing) { Hyper-V\Remove-VMCheckpoint -VMName $Name -Name $SnapshotID -Confirm:$false -ErrorAction Stop }
         }
     } catch {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_4b9f3935d5cddbc4' -Arguments @{ id = "$Id"; message = "$($_.Exception.Message)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_4b9f3935d5cddbc4' -Arguments @{ id = "$ID"; message = "$($_.Exception.Message)" })
         return $false
     }
     try {
-        $made = @(Invoke-HyperVLifecycleCmdlet -Verb 'Checkpoint-VM' -VMName $VMName -ArgumentList @($VMName, $Id) -ScriptBlock {
-            param($Name, $SnapshotId)
-            $created = @(Hyper-V\Checkpoint-VM -Name $Name -SnapshotName $SnapshotId -Passthru -Confirm:$false -ErrorAction Stop)
+        $made = @(Invoke-HyperVLifecycleCmdlet -Verb 'Checkpoint-VM' -VMName $VMName -ArgumentList @($VMName, $ID) -ScriptBlock {
+            param($Name, $SnapshotID)
+            $created = @(Hyper-V\Checkpoint-VM -Name $Name -SnapshotName $SnapshotID -Passthru -Confirm:$false -ErrorAction Stop)
             [pscustomobject]@{
                 Made   = @($created | ForEach-Object { '{0} ({1})' -f [string]$_.Name, [string]$_.Id }) -join '; '
                 Listed = @(Hyper-V\Get-VMCheckpoint -VMName $Name -ErrorAction Stop | ForEach-Object { [string]$_.Name })
             }
         }) | Select-Object -Last 1
     } catch {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_653d2c6949f53ff7' -Arguments @{ vMName = "$VMName"; id = "$Id"; message = "$($_.Exception.Message)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_653d2c6949f53ff7' -Arguments @{ vMName = "$VMName"; id = "$ID"; message = "$($_.Exception.Message)" })
         return $false
     }
     $listed = @($made.Listed)
-    if ($listed -contains $Id) { return $true }
+    if ($listed -contains $ID) { return $true }
     # Not listed by the call that took it: keep reading, bounded, both the
     # module's listing, which the verification that follows and the next
     # restore read by name, and the checkpoints Hyper-V records for the VM's Id,
@@ -664,32 +665,32 @@ function New-HyperVDiskSnapshot {
     # its cap is not repeated.
     $waited = [Diagnostics.Stopwatch]::StartNew()
     $resolved = Resolve-HyperVVM -VMName $VMName
-    $vmId = if ($resolved.Presence -eq 'present') { $resolved.VM.Id } else { $null }
-    $held = if ($vmId) { Get-HyperVCheckpointRecord -VMId $vmId -TimeoutSeconds $script:HyperVCheckpointListSettleSeconds } else { $null }
+    $vmID = if ($resolved.Presence -eq 'present') { $resolved.VM.Id } else { $null }
+    $held = if ($vmID) { Get-HyperVCheckpointRecord -VMID $vmID -TimeoutSeconds $script:HyperVCheckpointListSettleSeconds } else { $null }
     $recordReadable = $null -ne $held
     $listing = 'absent'
     for ($poll = 0; $poll -lt [Math]::Ceiling($script:HyperVCheckpointListSettleSeconds / 2); $poll++) {
         Start-Sleep -Seconds 2
-        $listing = Get-VMDiskSnapshotState -VMName $VMName -Id $Id
+        $listing = Get-VMDiskSnapshotState -VMName $VMName -ID $ID
         if ($listing -eq 'present') { return $true }
         if ($listing -eq 'unknown') { break }
-        if ($recordReadable -and @($held | Where-Object { $_.Name -eq $Id }).Count -eq 0) {
-            $again = Get-HyperVCheckpointRecord -VMId $vmId -TimeoutSeconds $script:HyperVCheckpointListSettleSeconds
+        if ($recordReadable -and @($held | Where-Object { $_.Name -eq $ID }).Count -eq 0) {
+            $again = Get-HyperVCheckpointRecord -VMID $vmID -TimeoutSeconds $script:HyperVCheckpointListSettleSeconds
             if ($null -eq $again) { $recordReadable = $false } else { $held = $again }
         }
     }
     $seconds = "$([int][Math]::Round($waited.Elapsed.TotalSeconds))"
     $heldText = if ($null -eq $held) { '?' } else { (@($held | ForEach-Object { '{0} [{1}]' -f $_.Name, $_.Type }) -join '; ') }
     if ($listing -eq 'unknown') {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_checkpoint_listing_unanswered' -Arguments @{ vMName = "$VMName"; id = "$Id"; seconds = $seconds; held = "$heldText" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_checkpoint_listing_unanswered' -Arguments @{ vMName = "$VMName"; id = "$ID"; seconds = $seconds; held = "$heldText" })
         return $false
     }
-    if (@($held | Where-Object { $_.Name -eq $Id }).Count -gt 0) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_checkpoint_listing_lagged' -Arguments @{ vMName = "$VMName"; id = "$Id"; seconds = $seconds })
+    if (@($held | Where-Object { $_.Name -eq $ID }).Count -gt 0) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_checkpoint_listing_lagged' -Arguments @{ vMName = "$VMName"; id = "$ID"; seconds = $seconds })
         return $false
     }
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_checkpoint_not_listed' -Arguments @{
-            vMName = "$VMName"; id = "$Id"; made = "$($made.Made)"; listed = ($listed -join '; '); held = "$heldText" })
+            vMName = "$VMName"; id = "$ID"; made = "$($made.Made)"; listed = ($listed -join '; '); held = "$heldText" })
     return $false
 }
 
@@ -697,7 +698,7 @@ function New-HyperVDiskSnapshot {
 function Restore-VMDiskSnapshot {
     <#
     .SYNOPSIS
-        Restore $VMName to Hyper-V checkpoint $Id.
+        Restore $VMName to Hyper-V checkpoint $ID.
     .DESCRIPTION
         Verifies the checkpoint exists first so a typo'd Id does not
         bounce a healthy guest, stops the VM if it is running, then
@@ -710,13 +711,13 @@ function Restore-VMDiskSnapshot {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
-    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_122c73a3a2052796' -Arguments @{ id = "$Id" }))) { return $false }
+    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_122c73a3a2052796' -Arguments @{ id = "$ID" }))) { return $false }
     # The same bounded listing the save verifies with: a listing that fails or
     # reaches its cap reads as not present, and the restore is refused.
-    if ((Get-VMDiskSnapshotState -VMName $VMName -Id $Id) -ne 'present') {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_b45c917f03c9cba3' -Arguments @{ id = "$Id"; vMName = "$VMName" })
+    if ((Get-VMDiskSnapshotState -VMName $VMName -ID $ID) -ne 'present') {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_b45c917f03c9cba3' -Arguments @{ id = "$ID"; vMName = "$VMName" })
         return $false
     }
     # Rollback discards current writes; force-stop and confirm power-off first.
@@ -729,13 +730,13 @@ function Restore-VMDiskSnapshot {
         if ($state.Presence -ne 'present' -or [string]$state.VM.State -notin @('Off', 'OffCritical')) { return $false }
     }
     try {
-        $null = Invoke-HyperVLifecycleCmdlet -Verb 'Restore-VMCheckpoint' -VMName $VMName -ArgumentList @($VMName, $Id) -ScriptBlock {
-            param($Name, $SnapshotId)
-            Hyper-V\Restore-VMCheckpoint -VMName $Name -Name $SnapshotId -Confirm:$false -ErrorAction Stop
+        $null = Invoke-HyperVLifecycleCmdlet -Verb 'Restore-VMCheckpoint' -VMName $VMName -ArgumentList @($VMName, $ID) -ScriptBlock {
+            param($Name, $SnapshotID)
+            Hyper-V\Restore-VMCheckpoint -VMName $Name -Name $SnapshotID -Confirm:$false -ErrorAction Stop
         }
         return $true
     } catch {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1b2ab5d91cb086fd' -Arguments @{ vMName = "$VMName"; id = "$Id"; message = "$($_.Exception.Message)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1b2ab5d91cb086fd' -Arguments @{ vMName = "$VMName"; id = "$ID"; message = "$($_.Exception.Message)" })
         return $false
     }
 }
@@ -744,7 +745,7 @@ function Restore-VMDiskSnapshot {
 function Get-VMDiskSnapshotState {
     <#
     .SYNOPSIS
-        Whether snapshot $Id exists on $VMName: 'present', 'absent', or
+        Whether snapshot $ID exists on $VMName: 'present', 'absent', or
         'unknown' when the hypervisor could not answer.
     .DESCRIPTION
         A probe that cannot answer is not an absence: read as one, it rebuilds a
@@ -756,7 +757,7 @@ function Get-VMDiskSnapshotState {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
     if ((Get-VMState -VMName $VMName) -eq 'absent') { return 'absent' }
     # Every checkpoint name, matched here, rather than a -Name lookup whose miss
@@ -771,7 +772,7 @@ function Get-VMDiskSnapshotState {
             Hyper-V\Get-VMCheckpoint -VMName $Name -ErrorAction Stop | ForEach-Object { [string]$_.Name }
         })
     } catch { return 'unknown' }
-    if (@($names | Where-Object { $_ -eq $Id }).Count -gt 0) { return 'present' }
+    if (@($names | Where-Object { $_ -eq $ID }).Count -gt 0) { return 'present' }
     return 'absent'
 }
 
@@ -779,7 +780,7 @@ function Get-VMDiskSnapshotState {
 function Test-VMDiskSnapshot {
     <#
     .SYNOPSIS
-        Returns $true when checkpoint $Id is present on $VMName, $false when
+        Returns $true when checkpoint $ID is present on $VMName, $false when
         it is absent (including when the VM does not exist), and throws when
         Hyper-V could not answer. Used by Debug-TestSequence.ps1's
         requiresSnapshot warm-path probe before deciding whether to walk the
@@ -789,12 +790,12 @@ function Test-VMDiskSnapshot {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
-    $state = Get-VMDiskSnapshotState -VMName $VMName -Id $Id
+    $state = Get-VMDiskSnapshotState -VMName $VMName -ID $ID
     # A probe that could not answer throws, so a caller's indeterminate branch
     # runs instead of reading the blip as a missing snapshot.
-    if ($state -eq 'unknown') { throw (Format-YurunaOperatorMessage -Key 'host.snapshot_state_unknown' -Arguments @{ id = "$Id"; vMName = "$VMName" }) }
+    if ($state -eq 'unknown') { throw (Format-YurunaOperatorMessage -Key 'host.snapshot_state_unknown' -Arguments @{ id = "$ID"; vMName = "$VMName" }) }
     return ($state -eq 'present')
 }
 
@@ -1061,26 +1062,19 @@ function Get-VMConsoleHandle {
     return $proc.MainWindowHandle
 }
 
-<#
-.SYNOPSIS
-    Read the guest framebuffer twice through WMI and say whether it changed.
-.DESCRIPTION
-    A wait that exhausts its console-reconnect repairs ends on one ambiguous
-    fact: every captured frame was byte-identical. That has two causes with
-    opposite owners -- a guest whose framebuffer is truly static, and a
-    capture pipeline that lost the live feed while the guest kept drawing.
-    The capture path cannot arbitrate its own suspects (its viewer window and
-    its PrintWindow capture are the parts in question), so this reads the
-    framebuffer through GetVirtualSystemThumbnailImage alone -- no vmconnect,
-    no PrintWindow fallback -- twice, a few seconds apart. Differing bytes
-    mean the guest is still drawing and the capture path is at fault;
-    identical bytes mean the guest side is static too. A blinking cursor can
-    vanish in thumbnail downscaling, so an identical pair is reported as what
-    was observed, never as proof the guest is dead.
-.OUTPUTS
-    [pscustomobject] Verdict 'guest-static' | 'guest-live' | 'unavailable', Detail.
-#>
+# --- REGION: Get-VMConsoleSecondOpinion
 function Get-VMConsoleSecondOpinion {
+    <#
+    .SYNOPSIS
+        Check for guest display changes independently of the console window.
+    .DESCRIPTION
+        Compare two WMI thumbnails without using vmconnect or PrintWindow.
+        Matching thumbnails alone cannot prove that the guest has stopped.
+    .OUTPUTS
+        [pscustomobject] Verdict 'guest-static' | 'guest-live' | 'unavailable', Detail.
+    .LINK
+        https://yuruna.link/42820e91-0006
+    #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -1119,11 +1113,11 @@ function Get-VMConsoleSecondOpinion {
 . (Join-Path $PSScriptRoot 'Yuruna.Host.Capture.ps1')
 
 # --- REGION: Discovery
-# --- REGION: Wait-VMIp
-function Wait-VMIp {
+# --- REGION: Wait-VMIP
+function Wait-VMIP {
     <#
     .SYNOPSIS
-        Poll Get-VMIp until an IPv4 address is discovered or timeout expires.
+        Poll Get-VMIP until an IPv4 address is discovered or timeout expires.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -1136,12 +1130,12 @@ function Wait-VMIp {
         [int]$StableForSeconds = 8
     )
     # Get-Command runs in THIS driver's scope, so the shared poller resolves
-    # our Get-VMIp; a bare name would resolve in the shared module's scope.
-    Invoke-WaitVmIp @PSBoundParameters -ResolveVmIp (Get-Command Get-VMIp)
+    # our Get-VMIP; a bare name would resolve in the shared module's scope.
+    Invoke-WaitVMIP @PSBoundParameters -ResolveVMIP (Get-Command Get-VMIP)
 }
 
-# --- REGION: Get-VMIp
-function Get-VMIp {
+# --- REGION: Get-VMIP
+function Get-VMIP {
     <#
     .SYNOPSIS
         Return the guest's host-side IPv4, or null if not yet discoverable.
@@ -1164,7 +1158,7 @@ function Get-VMIp {
         if ($ipv4) { return [string]$ipv4 }
 
         # KVP empty -- try the host's ARP cache for an entry matching
-        # this VM's MAC. Format-conversion mirrors Get-CacheVmCandidateIp
+        # this VM's MAC. Format-conversion mirrors Get-CacheVMCandidateIP
         # (KVP MAC is bare hex; Get-NetNeighbor returns dash-separated).
         $vmMac = ($vmAdapter | Select-Object -First 1).MacAddress
         if ($vmMac -match '^[0-9A-Fa-f]{12}$' -and $vmMac -ne '000000000000') {
@@ -1177,8 +1171,8 @@ function Get-VMIp {
                     $_.State -ne 'Unreachable'
                 } |
                 ForEach-Object { [string]$_.IPAddress })
-            $arpIp = Select-YurunaRoutableAddress -Address $arpCandidate
-            if ($arpIp) { return [string]$arpIp }
+            $arpIP = Select-YurunaRoutableAddress -Address $arpCandidate
+            if ($arpIP) { return [string]$arpIP }
         }
 
         # Reached only when no v4 qualified above, so the shared selector's
@@ -1186,7 +1180,7 @@ function Get-VMIp {
         $ipv6 = Select-YurunaRoutableAddress -Address @($addrs)
         if ($ipv6) { return [string]$ipv6 }
     } catch {
-        Write-Debug "Get-VMIp: Get-VMNetworkAdapter failed for ${VMName}: $_"
+        Write-Debug "Get-VMIP: Get-VMNetworkAdapter failed for ${VMName}: $_"
     }
     return $null
 }
@@ -1292,8 +1286,8 @@ function Test-CacheVMOnExternalNetwork {
     [CmdletBinding()]
     [OutputType([bool])]
     param([string]$VMName)
-    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
-    return [bool](Test-CacheVmOnYurunaExternalSwitch -VMName $VMName)
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVMName }
+    return [bool](Test-CacheVMOnYurunaExternalSwitch -VMName $VMName)
 }
 
 # --- REGION: Port mapping
@@ -1310,19 +1304,19 @@ function Add-PortMap {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$VMIp,
+        [Parameter(Mandatory)][string]$VMIP,
         [Parameter(Mandatory)][ValidatePattern('^[a-z][a-z0-9-]{0,62}$')][string]$Owner,
         [int[]]$Port = @(3000),
         [hashtable]$PortRemap = @{},
         [int[]]$ProxyProtocolPort = @(),
         [string]$RuntimeDir
     )
-    if (-not $PSCmdlet.ShouldProcess($VMIp, (Format-YurunaOperatorMessage -Key 'host.operator_768bdece9805bfb7' -Arguments @{ join = "$($Port -join ',')" }))) { return $false }
-    if (-not (Test-Ipv4Address $VMIp)) {
+    if (-not $PSCmdlet.ShouldProcess($VMIP, (Format-YurunaOperatorMessage -Key 'host.operator_768bdece9805bfb7' -Arguments @{ join = "$($Port -join ',')" }))) { return $false }
+    if (-not (Test-Ipv4Address $VMIP)) {
         # Hyper-V Add-PortMap uses netsh portproxy v4tov4. v6 inputs (which
-        # Test-IpAddress accepts elsewhere as operator-facing values) are
+        # Test-IPAddress accepts elsewhere as operator-facing values) are
         # rejected here because the underlying mechanism is v4-only.
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_0ecd062994307300' -Arguments @{ vMIp = "$VMIp" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_0ecd062994307300' -Arguments @{ vMIp = "$VMIP" })
         return $false
     }
     if (-not (Test-IsAdministrator)) {
@@ -1358,15 +1352,15 @@ function Add-PortMap {
         $hostPort = $m.HostPort; $vmPort = $m.VMPort
         $useProxy = $proxyProtoSet.ContainsKey([int]$hostPort)
         $proxyTag = if ($useProxy) { ' [PROXY v1]' } else { '' }
-        if (-not $PSCmdlet.ShouldProcess("host:${hostPort} -> ${VMIp}:${vmPort}${proxyTag}", (Format-YurunaOperatorMessage -Key 'host.operator_33e4bdda661323b1'))) { continue }
+        if (-not $PSCmdlet.ShouldProcess("host:${hostPort} -> ${VMIP}:${vmPort}${proxyTag}", (Format-YurunaOperatorMessage -Key 'host.operator_33e4bdda661323b1'))) { continue }
         $desc = "Yuruna ${Owner}: forward host :${hostPort} to VM :${vmPort}${proxyTag}"
         & netsh interface portproxy delete v4tov4 listenport=$hostPort listenaddress=0.0.0.0 2>&1 | Out-Null
         $null = Stop-WindowsCachingProxyServiceForwarder -Port $hostPort -Quiet
         Add-CachingProxyServiceFirewallRule -Port $hostPort -Description $desc -IncludeProgram:$useProxy -Confirm:$false
         if ($useProxy) {
-            $spawn = Start-WindowsCachingProxyServiceForwarder -CacheIp $VMIp -Port $hostPort -VMPort $vmPort -PrependProxyV1
+            $spawn = Start-WindowsCachingProxyServiceForwarder -CacheIP $VMIP -Port $hostPort -VMPort $vmPort -PrependProxyV1
             if (-not $spawn.Success) {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_b038c339b5d9669a' -Arguments @{ hostPort = "${hostPort}"; vMIp = "${VMIp}"; vmPort = "${vmPort}" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_b038c339b5d9669a' -Arguments @{ hostPort = "${hostPort}"; vMIp = "${VMIP}"; vmPort = "${vmPort}" })
                 $failed.Add($hostPort)
                 continue
             }
@@ -1389,22 +1383,22 @@ function Add-PortMap {
                 }
             }
         } else {
-            & netsh interface portproxy add v4tov4 listenport=$hostPort listenaddress=0.0.0.0 connectport=$vmPort connectaddress=$VMIp | Out-Null
+            & netsh interface portproxy add v4tov4 listenport=$hostPort listenaddress=0.0.0.0 connectport=$vmPort connectaddress=$VMIP | Out-Null
             if ($LASTEXITCODE -ne 0) {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_122a7f5c9946bd10' -Arguments @{ hostPort = "${hostPort}"; vMIp = "${VMIp}"; vmPort = "${vmPort}"; lASTEXITCODE = "$LASTEXITCODE" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_122a7f5c9946bd10' -Arguments @{ hostPort = "${hostPort}"; vMIp = "${VMIP}"; vmPort = "${vmPort}"; lASTEXITCODE = "$LASTEXITCODE" })
                 $failed.Add($hostPort)
                 continue
             }
         }
         $launched.Add($hostPort)
-        Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_906168be03f0bc02' -Arguments @{ hostPort = "${hostPort}"; vMIp = "${VMIp}"; vmPort = "${vmPort}"; proxyTag = "${proxyTag}" })
+        Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_906168be03f0bc02' -Arguments @{ hostPort = "${hostPort}"; vMIp = "${VMIP}"; vmPort = "${vmPort}"; proxyTag = "${proxyTag}" })
     }
     # Record ONLY the ports that actually came up, so a later reader / self-heal never treats a
     # partially-installed map as complete.
     $liveMappings = @($mappings | Where-Object { $launched -contains $_.HostPort } | ForEach-Object {
             [pscustomobject]@{ HostPort = $_.HostPort; VMPort = $_.VMPort; ProxyProtocol = $proxyProtoSet.ContainsKey([int]$_.HostPort) }
         })
-    $null = Set-YurunaPortMapOwner -Path $statePath -Owner $Owner -VMIp $VMIp -Mapping $liveMappings -Confirm:$false
+    $null = Set-YurunaPortMapOwner -Path $statePath -Owner $Owner -VMIP $VMIP -Mapping $liveMappings -Confirm:$false
     if ($failed.Count -gt 0) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_681c2451182fe9d4' -Arguments @{ count = "$($failed.Count)"; count2 = "$($mappings.Count)"; join = "$($failed -join ', ')" })
         return $false
@@ -1446,8 +1440,8 @@ function Remove-PortMap {
     return ($plan.Release.Count -gt 0)
 }
 
-# --- REGION: Get-BestHostIp
-function Get-BestHostIp {
+# --- REGION: Get-BestHostIP
+function Get-BestHostIP {
     <#
     .SYNOPSIS
         Return the host's best LAN-routable IPv4 -- for browser-facing URLs, and
@@ -1463,7 +1457,7 @@ function Get-BestHostIp {
             Where-Object { $_.SwitchType -eq 'External' } |
             ForEach-Object { "vEthernet ($($_.Name))" })
     } catch {
-        Write-Verbose "Get-BestHostIp: could not enumerate External vSwitches ($($_.Exception.Message)); using the default route alone to tell a LAN vEthernet from an internal one."
+        Write-Verbose "Get-BestHostIP: could not enumerate External vSwitches ($($_.Exception.Message)); using the default route alone to tell a LAN vEthernet from an internal one."
     }
 
     # Resolved once rather than per address: the same answer for every
@@ -1497,8 +1491,8 @@ function Get-BestHostIp {
     return ($ranked | Select-Object -ExpandProperty IPAddress -First 1)
 }
 
-# --- REGION: Get-GuestReachableHostIp
-function Get-GuestReachableHostIp {
+# --- REGION: Get-GuestReachableHostIP
+function Get-GuestReachableHostIP {
     <#
     .SYNOPSIS
         Returns the host's IPv4 reachable from a guest VM, picked by the
@@ -1566,8 +1560,8 @@ function Get-GuestReachableHostIp {
         if ($switch -and $switch.SwitchType -eq 'External') {
             # Polls, because a switch bridged moments ago leaves the host
             # briefly address-less while `vEthernet (<switch>)` re-DHCPs.
-            $lanIp = Wait-ExternalSwitchHostIpv4 -SwitchName $SwitchName -TimeoutSeconds $SettleTimeoutSeconds
-            if ($lanIp) { return $lanIp }
+            $lanIP = Wait-ExternalSwitchHostIpv4 -SwitchName $SwitchName -TimeoutSeconds $SettleTimeoutSeconds
+            if ($lanIP) { return $lanIP }
             # Host really is off the LAN. The Default Switch's 172.x.x.x
             # sits on an internal NAT segment this guest holds no route
             # to, so offering it would hand back an address that cannot
@@ -1583,14 +1577,14 @@ function Get-GuestReachableHostIp {
         }
     }
 
-    $defaultSwitchIp = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    $defaultSwitchIP = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
         Where-Object { $_.InterfaceAlias -like '*Default Switch*' } |
         Select-Object -First 1
-    if ($defaultSwitchIp) { return [string]$defaultSwitchIp.IPAddress }
+    if ($defaultSwitchIP) { return [string]$defaultSwitchIP.IPAddress }
     return $null
 }
 
-# --- REGION: Caching-proxy service
+# --- REGION: Caching proxy
 # --- REGION: Test-CachingProxyServiceAvailable
 function Test-CachingProxyServiceAvailable {
     <#
@@ -1603,7 +1597,7 @@ function Test-CachingProxyServiceAvailable {
           2. State file (Read-CachingProxyServiceState).ipAddress -- the cache VM's
              IP written by Start-CachingProxyServiceVM.ps1 (our own VM).
 
-        No Hyper-V VM enumeration, no KVP/ARP discovery. Get-CacheVmCandidateIp
+        No Hyper-V VM enumeration, no KVP/ARP discovery. Get-CacheVMCandidateIP
         and Get-WorkingCachingProxyServiceUrl still exist for use by the producer
         (guest.caching-proxy-service/New-VM.ps1) and Start-CachingProxyServiceVM.ps1 itself
         while the cache VM is being brought up -- they are not part of the
@@ -1618,8 +1612,8 @@ function Test-CachingProxyServiceAvailable {
     Invoke-CachingProxyServiceAvailableProbe -VerifyHint 'Test-NetConnection {0} -Port {1}' -Quiet:$Quiet
 }
 
-# --- REGION: Get-CachingProxyServiceVmIp
-function Get-CachingProxyServiceVmIp {
+# --- REGION: Get-CachingProxyServiceVMIP
+function Get-CachingProxyServiceVMIP {
     <#
     .SYNOPSIS
         Return the cache VM's real IP for downstream port-forwarder setup.
@@ -1730,16 +1724,16 @@ Export-ModuleMember -Function Remove-HyperVGuestDefinition, Repair-VMStorageLoca
     Test-VMConsoleOpen, Restart-VMConsole, Set-VMInstallerMediaFirstBoot, `
     Get-Image, Get-ImagePath, `
     Send-Text, Send-Key, Send-Click, Get-VMScreenshot, Get-VMConsoleHandle, `
-    Wait-VMIp, Get-VMIp, Get-VMMac, Update-GuestNeighborCache, `
+    Wait-VMIP, Get-VMIP, Get-VMMac, Update-GuestNeighborCache, `
     Get-ExternalNetwork, New-ExternalNetwork, Test-CacheVMOnExternalNetwork, Repair-YurunaExternalSwitch, `
-    Add-PortMap, Remove-PortMap, Get-BestHostIp, Get-GuestReachableHostIp, `
-    Test-CachingProxyServiceAvailable, Get-CachingProxyServiceVmIp, `
+    Add-PortMap, Remove-PortMap, Get-BestHostIP, Get-GuestReachableHostIP, `
+    Test-CachingProxyServiceAvailable, Get-CachingProxyServiceVMIP, `
     Set-HostProxy, Clear-HostProxy, Remove-HostProxy, Get-HostProxyBackupPath, Assert-Virtualization, `
     `
-    CreateIso, Get-CacheVmCandidateIp, `
+    CreateIso, Get-CacheVMCandidateIP, `
     Get-OrCreateYurunaExternalSwitch, Test-WindowsUplinkNotBridgeable, Test-YurunaExternalSwitchUplink, Test-CachingProxyServicePort, Invoke-YurunaExternalArpProbe, `
-    Test-CacheVmOnYurunaExternalSwitch, Get-WorkingCachingProxyServiceUrl, `
-    Test-DownloadAlreadyCurrent, Resolve-CacheHostIp, `
+    Test-CacheVMOnYurunaExternalSwitch, Get-WorkingCachingProxyServiceUrl, `
+    Test-DownloadAlreadyCurrent, Resolve-CacheHostIP, `
     Save-CachedHttpUri, Assert-HyperVEnabled, Get-HyperVFeatureState, Get-HyperVServiceEvidence, Resolve-HyperVVM, `
     Confirm-HyperVVMCreated, Stop-HyperVVMForce, Remove-HyperVTestVM, `
     Start-HyperVVM, Stop-HyperVVM, Request-HyperVVMShutdown, Confirm-HyperVVMStarted, `
@@ -1768,10 +1762,10 @@ $null = Assert-YurunaHostContractCoverage -HostType 'windows.hyper-v' `
     'Test-VMConsoleOpen','Restart-VMConsole',
     'Get-Image','Get-ImagePath',
     'Send-Text','Send-Key','Send-Click','Get-VMScreenshot','Get-VMConsoleHandle',
-    'Wait-VMIp','Get-VMIp','Get-VMMac','Update-GuestNeighborCache',
+    'Wait-VMIP','Get-VMIP','Get-VMMac','Update-GuestNeighborCache',
     'Get-ExternalNetwork','New-ExternalNetwork','Test-CacheVMOnExternalNetwork',
-    'Add-PortMap','Remove-PortMap','Get-BestHostIp','Get-GuestReachableHostIp',
-    'Test-CachingProxyServiceAvailable','Get-CachingProxyServiceVmIp',
+    'Add-PortMap','Remove-PortMap','Get-BestHostIP','Get-GuestReachableHostIP',
+    'Test-CachingProxyServiceAvailable','Get-CachingProxyServiceVMIP',
     'Set-HostProxy','Clear-HostProxy','Remove-HostProxy','Get-HostProxyBackupPath','Assert-Virtualization',
     'Test-VirtualizationResponsive','Start-VirtualizationServiceIfStopped'
 )
@@ -1781,6 +1775,6 @@ $null = Assert-YurunaHostContractCoverage -HostType 'windows.hyper-v' `
 $__yurunaCacheDownloadCmd = Get-Command -Name Save-CachedHttpUri -ErrorAction SilentlyContinue
 if (-not $__yurunaCacheDownloadCmd) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_d190e255da2d0044')
-} elseif ($__yurunaCacheDownloadCmd.Parameters.ContainsKey('ResolveCacheHostIp')) {
+} elseif ($__yurunaCacheDownloadCmd.Parameters.ContainsKey('ResolveCacheHostIP')) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_92893d28632002d2')
 }

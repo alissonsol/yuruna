@@ -16,18 +16,18 @@ nunca é alterado por uma tradução.
 | Português | Original em inglês |
 |---|---|
 | [Yuruna](README.md) | [`README.md`](../../README.md) |
-| [Instalação -- ponto de entrada](install/README.md) | [`install/README.md`](../../install/README.md) |
-| [Guia do operador](operator.md) | [`docs/operator.md`](../operator.md) |
+| [Scripts de instalação no hospedeiro](install/README.md) | [`install/README.md`](../../install/README.md) |
+| [Guia do operador de um único hospedeiro](operator.md) | [`docs/operator.md`](../operator.md) |
 | [Guia do operador de laboratório](lab-operator.md) | [`docs/lab-operator.md`](../lab-operator.md) |
-| [Instalação](install.md) | [`docs/install.md`](../install.md) |
-| [Kubernetes](kubernetes.md) | [`docs/kubernetes.md`](../kubernetes.md) |
+| [Fundamentos do instalador](install.md) | [`docs/install.md`](../install.md) |
+| [Implantação no Kubernetes](kubernetes.md) | [`docs/kubernetes.md`](../kubernetes.md) |
 | [Autenticação](authentication.md) | [`docs/authentication.md`](../authentication.md) |
-| [Soluções alternativas](workarounds.md) | [`docs/workarounds.md`](../workarounds.md) |
+| [Soluções alternativas e perguntas frequentes](workarounds.md) | [`docs/workarounds.md`](../workarounds.md) |
 | [Guia de administração de grupos](pool-admin.md) | [`docs/pool-admin.md`](../pool-admin.md) |
-| [Infraestrutura de testes](test-harness.md) | [`docs/test-harness.md`](../test-harness.md) |
+| [Arquitetura da infraestrutura de testes](test-harness.md) | [`docs/test-harness.md`](../test-harness.md) |
 | [API de extensões](extensions-api.md) | [`docs/extensions-api.md`](../extensions-api.md) |
-| [Esquema do registro de falha](failure-schema.md) | [`docs/failure-schema.md`](../failure-schema.md) |
-| [Referência dos tópicos de vmconfig](vmconfig.md) | [`docs/vmconfig.md`](../vmconfig.md) |
+| [Registros de falhas e correção](failure-schema.md) | [`docs/failure-schema.md`](../failure-schema.md) |
+| [Configuração de VMs](vmconfig.md) | [`docs/vmconfig.md`](../vmconfig.md) |
 | [Notas de implementação do framework](framework-implementation-notes.md) | [`docs/framework-implementation-notes.md`](../framework-implementation-notes.md) |
 | [Notas de implementação do hospedeiro](host-implementation-notes.md) | [`docs/host-implementation-notes.md`](../host-implementation-notes.md) |
 | [Notas de implementação de projetos e testes](project-implementation-notes.md) | [`docs/project-implementation-notes.md`](../project-implementation-notes.md) |
@@ -37,9 +37,9 @@ O projeto de exemplo tem seu próprio conjunto traduzido, no repositório
 
 ## Para quem revisa
 
-Os títulos das seções em inglês são endereços públicos: links externos
-apontam para eles. Por isso os títulos do original **não** mudam, e os
-títulos traduzidos aqui não servem como destino desses links.
+Cada seção tem o mesmo ID permanente em inglês e em português. Use esse
+ID nos links para que continuem funcionando quando o título mudar.
+Preserve as âncoras dos títulos anteriores para manter os links publicados.
 
 Nomes de arquivos, comandos, chaves de configuração, identificadores e
 todo o conteúdo dentro de blocos de código permanecem em inglês de
@@ -52,6 +52,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Voltar para [Yuruna](../../README.md)

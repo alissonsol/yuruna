@@ -77,7 +77,7 @@ authentication an impersonator gains nothing a direct connection does not.
 Applies to: `main.go`, `internal/config/config.go`, `internal/httpsrv/httpsrv.go`
 
 The daemon announces itself to the pool aggregator (`POST /announce`), so the
-pool dashboard's Extension hosts row does not depend on the owning host's host
+Yuruna hosts dashboard's Extension hosts row does not depend on the owning host's host
 service, which is down exactly when a host reboot leaves the stash VM serving on
 its own. It sends a hello at startup (retried on a short cadence until the
 aggregator first answers), re-announces every `--presence-interval` (default two
@@ -281,7 +281,7 @@ index is a cache: a removed sidecar drops out on the next rescan.
 Applies to: `internal/httpsrv/httpsrv.go`
 
 Every row names its host by the GUID-formatted `hostId` and host type, never a
-host name, matching the pool dashboard's host-name-free posture; the local host
+host name, matching the Yuruna hosts dashboard's host-name-free posture; the local host
 is marked. To link a remote stash to the UI of the host that owns it, the daemon
 asks the pool aggregator for that host's advertised stash URL rather than store
 addresses in metadata, where they would go stale. The lookup is best effort:
@@ -359,7 +359,7 @@ The pages build their DOM from data, never from stash content as markup.
 Applies to: `internal/httpsrv/handlers.go`, `internal/httpsrv/delete.go`, `internal/sshsrv/ingest.go`
 
 Delete is the one destructive verb, and it is behind the lab gate: an unlocked
-session, opened with the dashboard's lab code or with the proof the dashboard's
+session, opened with the dashboard's lab token or with the proof the dashboard's
 link carries, both checked by the pool aggregator (the daemon holds no
 credential of its own). A stash this host received is removed through
 its own index -- artifact (on the share or still in the buffer), sidecar and

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42509e7a-733b-48f3-a663-0952f4326255
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin
+.TAGS yuruna pool administrator
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,9 +18,9 @@
 
 <#
 .SYNOPSIS
-    Create or update a pool in the LAN pool-configuration store (pools.yml).
+    Create or update a pool in the LAN pool configuration repository (pools.yml).
 .DESCRIPTION
-    Pool admin CLI. Clones/pulls the WRITABLE configuration repo, upserts a pool entry
+    Pool administrator CLI. Clones/pulls the WRITABLE configuration repo, upserts a pool entry
     (poolId + poolGuid + displayName + configuredState), validates pools.yml, then
     commits and pushes. An update replaces displayName and configuredState only
     when they are passed, and preserves members and repositories. Set the pool's
@@ -28,10 +28,10 @@
     Runners PULL this configuration read-only over HTTP and never write it. Run on the
     proxy (or with a writable -ConfigurationGitUrl) so the push succeeds. See
     docs/pool-storage.md.
-.PARAMETER PoolId
-    DNS-label-safe pool id (the immutable Loki/Prometheus label).
+.PARAMETER PoolID
+    DNS-label-safe pool ID (the immutable Loki/Prometheus label).
 .PARAMETER ConfigurationGitUrl
-    Writable URL/path of the bare configuration repo. Defaults to pool.configurationGitUrl from
+    Writable URL/path of the bare configuration repo. Defaults to pool.configurationRepositoryUrl from
     test.config.yml.
 .PARAMETER ConfigurationDir
     Local working clone. Defaults to <runtime>/pool-configuration-admin.
@@ -40,14 +40,14 @@
     exactly as it is and exit 0 without a commit. Use this when an existing
     pool meets the caller's needs, as in setup.ps1 and Start-Syzygy.ps1.
 .EXAMPLE
-    ./New-Pool.ps1 -PoolId lab -DisplayName 'Lab pool' -ConfigurationGitUrl /var/lib/yuruna/pool-configuration.git
+    ./New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGitUrl /var/lib/yuruna/pool-configuration.git
 .EXAMPLE
-    ./New-Pool.ps1 -PoolId default -IfMissing
+    ./New-Pool.ps1 -PoolID default -IfMissing
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [Parameter(Mandatory)][string]$PoolId,
+    [Parameter(Mandatory)][string]$PoolID,
     [string]$DisplayName = '',
     [ValidateSet('run', 'paused', 'drain')][string]$ConfiguredState = 'run',
     [string]$ConfigurationGitUrl,
@@ -82,9 +82,9 @@ Import-Module powershell-yaml -ErrorAction Stop
 
 # --- REGION: Validate the arguments
 # -cnotmatch: -notmatch ignores case and admitted 'Pool-A', which is not the
-# dns-safe id every consumer of the pool id expects.
-if ($PoolId -cnotmatch '^[a-z0-9][a-z0-9-]{0,62}$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_627006c4c8c7c0a8' -Arguments @{ poolId = "$PoolId" }) -ErrorAction Continue
+# dns-safe id every consumer of the pool ID expects.
+if ($PoolID -cnotmatch '^[a-z0-9][a-z0-9-]{0,62}$') {
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_627006c4c8c7c0a8' -Arguments @{ poolId = "$PoolID" }) -ErrorAction Continue
     exit $ExitFailure
 }
 
@@ -102,14 +102,14 @@ if (-not [string]::IsNullOrWhiteSpace($resolved.ConfigurationGitUrl)) {
         # A store that is already there (half-created, or one git cannot read) is not
         # reported as missing.
         $failure = if ($seed.Exists) {
-            Format-YurunaOperatorMessage -Key 'runner.pool_configuration_store_unusable' -Arguments @{ configurationGitUrl = "$($resolved.ConfigurationGitUrl)"; reason = "$($seed.Reason)" }
+            Format-YurunaOperatorMessage -Key 'runner.pool_configuration_store_unusable' -Arguments @{ configurationRepositoryUrl = "$($resolved.ConfigurationGitUrl)"; reason = "$($seed.Reason)" }
         } else {
-            Format-YurunaOperatorMessage -Key 'runner.operator_5e931217fd513630' -Arguments @{ configurationGitUrl = "$($resolved.ConfigurationGitUrl)"; reason = "$($seed.Reason)" }
+            Format-YurunaOperatorMessage -Key 'runner.operator_5e931217fd513630' -Arguments @{ configurationRepositoryUrl = "$($resolved.ConfigurationGitUrl)"; reason = "$($seed.Reason)" }
         }
         Write-Error $failure -ErrorAction Continue
         exit $ExitFailure
     }
-    if ($seed.Created) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b8e126357db609a2' -Arguments @{ configurationGitUrl = "$($resolved.ConfigurationGitUrl)" }) -InformationAction Continue }
+    if ($seed.Created) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b8e126357db609a2' -Arguments @{ configurationRepositoryUrl = "$($resolved.ConfigurationGitUrl)" }) -InformationAction Continue }
 }
 $open = Open-YurunaPoolAdminStore -ConfigurationGitUrl $resolved.ConfigurationGitUrl -ConfigurationDir $resolved.ConfigurationDir -Confirm:$false
 $t = $open.Target
@@ -117,20 +117,20 @@ if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFa
 
 # --- REGION: Apply the change
 $doc  = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
-$pool = Get-YurunaPoolFromDoc -Doc $doc -PoolId $PoolId
+$pool = Get-YurunaPoolFromDoc -Doc $doc -PoolID $PoolID
 if ($pool -and $IfMissing) {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a7d432e9c0cf6e77' -Arguments @{ poolId = "$PoolId"; configuredState = "$($pool['configuredState'])" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a7d432e9c0cf6e77' -Arguments @{ poolId = "$PoolID"; configuredState = "$($pool['configuredState'])" }) -InformationAction Continue
     exit $ExitOk
 }
 if ($pool) {
     # Defaults apply on creation. An update preserves operator settings unless
     # the caller passes a replacement, which is reported before publishing.
     if ($PSBoundParameters.ContainsKey('DisplayName') -and $pool['displayName'] -cne $DisplayName) {
-        Write-Information "pools.$PoolId.displayName: $($pool['displayName']) -> $DisplayName" -InformationAction Continue
+        Write-Information "pools.$PoolID.displayName: $($pool['displayName']) -> $DisplayName" -InformationAction Continue
         $pool['displayName'] = $DisplayName
     }
     if ($PSBoundParameters.ContainsKey('ConfiguredState') -and $pool['configuredState'] -cne $ConfiguredState) {
-        Write-Information "pools.$PoolId.configuredState: $($pool['configuredState']) -> $ConfiguredState" -InformationAction Continue
+        Write-Information "pools.$PoolID.configuredState: $($pool['configuredState']) -> $ConfiguredState" -InformationAction Continue
         $pool['configuredState'] = $ConfiguredState
     }
     $action = 'update'
@@ -138,7 +138,7 @@ if ($pool) {
     # Mint a stable 42-prefixed pool GUID once, at creation.
     $poolGuid = '42' + ([guid]::NewGuid().ToString()).Substring(2)
     $doc['pools'] = @(@($doc['pools']) + ([ordered]@{
-        poolId       = $PoolId
+        poolId       = $PoolID
         poolGuid     = $poolGuid
         displayName  = $DisplayName
         members      = @()
@@ -148,9 +148,9 @@ if ($pool) {
 }
 
 # --- REGION: Save, commit and push
-$pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: $action $PoolId" -Confirm:$false
+$pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: $action $PoolID" -Confirm:$false
 if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFailure }
 
 $storedState = if ($pool -and $pool['configuredState']) { $pool['configuredState'] } else { $ConfiguredState }
-Write-Information "Pool '$PoolId' ${action}d (configuredState=$storedState)." -InformationAction Continue
+Write-Information "Pool '$PoolID' ${action}d (configuredState=$storedState)." -InformationAction Continue
 exit $ExitOk

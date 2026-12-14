@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4292f906-bf44-485f-9134-f35f5dced880
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -278,9 +278,8 @@ function Get-LinuxPreAutomationState {
 .DESCRIPTION
     Covers the gsettings idle/lock/dim set, the NTP state, and -- only on the
     standalone Enable path -- the libvirtd/virtlogd enabled-state. Group
-    membership (libvirt, kvm, systemd-journal) and the $HOME ACL are captured
-    as "was the host already in this state", so Disable removes only what
-    Enable actually added.
+    membership (libvirt, kvm, systemd-journal) and the KVM storage ACLs are
+    captured before Enable adds them, so Disable can preserve existing grants.
 #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -332,6 +331,20 @@ function Get-LinuxPreAutomationState {
         $acl = & getfacl -p $HOME 2>$null
         if ($LASTEXITCODE -ne 0) { return $null }
         return $(if ($acl -match '^user:libvirt-qemu:') { 'present' } else { 'absent' })
+    }
+
+    $knobs['acl/kvm-storage'] = Invoke-CaptureRead -Name 'libvirt-qemu storage search ACLs' -Reader {
+        $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+        Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
+        Import-Module (Join-Path $repoRoot 'host/ubuntu.kvm/modules/Yuruna.KvmStorage.psm1') -DisableNameChecking
+        $storageRoot = Get-YurunaHostDataRoot -RepoRoot $repoRoot
+        $directories = @((Join-Path $storageRoot 'image'), (Join-Path $storageRoot 'vms'))
+        @(
+            foreach ($path in (Get-KvmStorageSearchDirectory -Directory $directories)) {
+                $acl = Get-KvmStorageSearchAcl -Directory $path
+                if ($acl -and -not $acl.Entry -and $acl.Other -notlike '*x' -and (-not $acl.Mask -or $acl.Mask -like '*x')) { $path }
+            }
+        )
     }
 
     return $knobs
@@ -1023,13 +1036,13 @@ function Get-PoolStorageManualTeardown {
     [OutputType([string[]])]
     param([Parameter(Mandatory)][string]$RepoRoot)
 
-    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+    $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
     if (-not (Test-Path -LiteralPath $configPath)) { return [string[]]@() }
     try {
         if (-not (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
             Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Global -Force -DisableNameChecking -Verbose:$false
         }
-        $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath
+        $cfg = Get-YurunaConfigContent -ID test-config -Path $configPath
         $localPath = ''
         if ($cfg -and $cfg.networkStorage -is [System.Collections.IDictionary] -and $cfg.networkStorage.Contains('pool')) {
             $pool = $cfg.networkStorage.pool

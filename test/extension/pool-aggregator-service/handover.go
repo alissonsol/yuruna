@@ -73,7 +73,7 @@ func (s *poolState) loadHandovers() error {
 	return nil
 }
 
-// persistHandovers writes a complete replacement on the same filesystem and
+// persistHandovers writes a complete replacement on the same file system and
 // syncs it before acknowledging the handover. Called under the view's lock, so
 // two handovers cannot interleave their ledger writes.
 func (s *poolState) persistHandovers(aliases map[string]string) error {

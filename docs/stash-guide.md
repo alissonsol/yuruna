@@ -1,6 +1,8 @@
 <a id="42f5e921-0001"></a>
 
-# Yuruna Stash -- user guide
+<a id="yuruna-stash----user-guide"></a>
+
+# Stash service user guide
 
 The **stash** is a shared drop box for files and snippets. You put content
 in from the command line (`scp`) or from the browser, then browse, view,
@@ -155,7 +157,7 @@ at all, so there is nothing to press that would be refused.
 
 **Opening the stash from the dashboard skips the code.** Click the stash
 service in the dashboard's *Extension hosts* table and the page arrives already
-unlocked -- you only type the Lab token when you got here some other way. Either
+unlocked -- you only type the lab token when you got here some other way. Either
 way the session lasts a week on that browser.
 
 Because the dashboard is what checks the code, **unlocking** depends on it being
@@ -244,6 +246,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

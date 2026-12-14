@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ba7625-4a32-4a9d-9627-423df940b755
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -104,7 +104,7 @@ function Add-YurunaLogLine {
         }
         $line = "<span class=`"$class`"$extra>$encoded</span>" + [Environment]::NewLine
         [System.IO.File]::AppendAllText($global:__YurunaLogFile, $line)
-    } catch { Microsoft.PowerShell.Utility\Write-Verbose "Yuruna.Log append failed (non-fatal): $($_.Exception.Message)" }
+    } catch { Microsoft.PowerShell.Utility\Write-Verbose "Yuruna.Log append failed (nonfatal): $($_.Exception.Message)" }
 }
 
 function Write-Output {
@@ -164,7 +164,7 @@ function Write-Error {
         [System.Management.Automation.ErrorCategory]$Category = [System.Management.Automation.ErrorCategory]::NotSpecified,
 
         [Parameter()]
-        [string]$ErrorId,
+        [string]$ErrorID,
 
         [Parameter()]
         [System.Object]$TargetObject,

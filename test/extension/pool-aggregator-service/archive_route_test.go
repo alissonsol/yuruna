@@ -24,12 +24,12 @@ const (
 	testArchiveCycle = "000123.2026-08-16.14-22-08." + testArchiveHost
 )
 
-// newArchiveFixture builds <root>/<hostId>/test-cycles/<cycle>/ with one artifact,
+// newArchiveFixture builds <root>/<hostId>/cycles/<cycle>/ with one artifact,
 // committing it with the sentinel unless committed is false.
 func newArchiveFixture(t *testing.T, committed bool) (root string, state *poolState) {
 	t.Helper()
 	root = t.TempDir()
-	dir := filepath.Join(root, testArchiveHost, "test-cycles", testArchiveCycle)
+	dir := filepath.Join(root, testArchiveHost, "cycles", testArchiveCycle)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestArchiveServesCommittedCycle(t *testing.T) {
 	_, s := newArchiveFixture(t, true)
 
 	rr := httptest.NewRecorder()
-	s.handleArchive(rr, httptest.NewRequest(http.MethodGet, "/archive/"+testArchiveHost+"/test-cycles/"+testArchiveCycle+"/cycle.html", nil))
+	s.handleArchive(rr, httptest.NewRequest(http.MethodGet, "/archive/"+testArchiveHost+"/cycles/"+testArchiveCycle+"/cycle.html", nil))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("file: got %d, want 200", rr.Code)
 	}
@@ -66,7 +66,7 @@ func TestArchiveServesDirectoryListing(t *testing.T) {
 	_, s := newArchiveFixture(t, true)
 
 	rr := httptest.NewRecorder()
-	s.handleArchive(rr, httptest.NewRequest(http.MethodGet, "/archive/"+testArchiveHost+"/test-cycles/"+testArchiveCycle+"/", nil))
+	s.handleArchive(rr, httptest.NewRequest(http.MethodGet, "/archive/"+testArchiveHost+"/cycles/"+testArchiveCycle+"/", nil))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("listing: got %d, want 200", rr.Code)
 	}
@@ -82,15 +82,15 @@ func TestArchiveRejectsMalformedPaths(t *testing.T) {
 		name string
 		path string
 	}{
-		{"host id not 32 hex", "/archive/nothex/test-cycles/" + testArchiveCycle + "/"},
-		{"host id wrong length", "/archive/4212ab/test-cycles/" + testArchiveCycle + "/"},
-		{"second segment not test-cycles", "/archive/" + testArchiveHost + "/services/loki/"},
-		{"cycle leaf not a cycle name", "/archive/" + testArchiveHost + "/test-cycles/etc/"},
+		{"host id not 32 hex", "/archive/nothex/cycles/" + testArchiveCycle + "/"},
+		{"host id wrong length", "/archive/4212ab/cycles/" + testArchiveCycle + "/"},
+		{"second segment not cycles", "/archive/" + testArchiveHost + "/services/loki/"},
+		{"cycle leaf not a cycle name", "/archive/" + testArchiveHost + "/cycles/etc/"},
 		// On-share leaves are always the stripped identity, so a suffixed name can
 		// only be a probe -- there is nothing it could legitimately address.
-		{"incomplete suffix", "/archive/" + testArchiveHost + "/test-cycles/" + testArchiveCycle + ".incomplete/"},
-		{"aborted suffix", "/archive/" + testArchiveHost + "/test-cycles/" + testArchiveCycle + ".aborted.2026-08-16T14-30-00Z/"},
-		{"traversal in the cycle slot", "/archive/" + testArchiveHost + "/test-cycles/../../../etc/"},
+		{"incomplete suffix", "/archive/" + testArchiveHost + "/cycles/" + testArchiveCycle + ".incomplete/"},
+		{"aborted suffix", "/archive/" + testArchiveHost + "/cycles/" + testArchiveCycle + ".aborted.2026-08-16T14-30-00Z/"},
+		{"traversal in the cycle slot", "/archive/" + testArchiveHost + "/cycles/../../../etc/"},
 		{"host slot only", "/archive/" + testArchiveHost + "/"},
 	}
 	for _, tc := range cases {
@@ -105,10 +105,10 @@ func TestArchiveRejectsMalformedPaths(t *testing.T) {
 }
 
 // The archive is a read surface. Anything that could mutate the durable copy of a
-// host's results is refused before it reaches the filesystem.
+// host's results is refused before it reaches the file system.
 func TestArchiveRefusesNonReadMethods(t *testing.T) {
 	_, s := newArchiveFixture(t, true)
-	target := "/archive/" + testArchiveHost + "/test-cycles/" + testArchiveCycle + "/cycle.html"
+	target := "/archive/" + testArchiveHost + "/cycles/" + testArchiveCycle + "/cycle.html"
 
 	for _, m := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch} {
 		rr := httptest.NewRecorder()
@@ -128,7 +128,7 @@ func TestArchiveRefusesNonReadMethods(t *testing.T) {
 }
 
 // A symlink inside the archive root must not become a way to read the rest of the
-// filesystem. os.Root enforces this in the kernel rather than by string comparison.
+// file system. os.Root enforces this in the kernel rather than by string comparison.
 func TestArchiveContainsSymlinkEscape(t *testing.T) {
 	root, s := newArchiveFixture(t, true)
 
@@ -136,13 +136,13 @@ func TestArchiveContainsSymlinkEscape(t *testing.T) {
 	if err := os.WriteFile(secret, []byte("do not serve"), 0o644); err != nil {
 		t.Fatalf("write secret: %v", err)
 	}
-	link := filepath.Join(root, testArchiveHost, "test-cycles", testArchiveCycle, "escape.txt")
+	link := filepath.Join(root, testArchiveHost, "cycles", testArchiveCycle, "escape.txt")
 	if err := os.Symlink(secret, link); err != nil {
 		t.Skipf("symlinks unavailable here: %v", err)
 	}
 
 	rr := httptest.NewRecorder()
-	s.handleArchive(rr, httptest.NewRequest(http.MethodGet, "/archive/"+testArchiveHost+"/test-cycles/"+testArchiveCycle+"/escape.txt", nil))
+	s.handleArchive(rr, httptest.NewRequest(http.MethodGet, "/archive/"+testArchiveHost+"/cycles/"+testArchiveCycle+"/escape.txt", nil))
 	if rr.Code == http.StatusOK && contains(rr.Body.String(), "do not serve") {
 		t.Fatal("a symlink escaped the archive root")
 	}
@@ -155,7 +155,7 @@ func TestArchiveResolvesRootPerRequest(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "hosts")
 	s := &poolState{st: poolstate.New(), archiveRoot: root}
-	target := "/archive/" + testArchiveHost + "/test-cycles/" + testArchiveCycle + "/cycle.html"
+	target := "/archive/" + testArchiveHost + "/cycles/" + testArchiveCycle + "/cycle.html"
 
 	rr := httptest.NewRecorder()
 	s.handleArchive(rr, httptest.NewRequest(http.MethodGet, target, nil))
@@ -163,7 +163,7 @@ func TestArchiveResolvesRootPerRequest(t *testing.T) {
 		t.Fatalf("before the mount: got %d, want 404", rr.Code)
 	}
 
-	dir := filepath.Join(root, testArchiveHost, "test-cycles", testArchiveCycle)
+	dir := filepath.Join(root, testArchiveHost, "cycles", testArchiveCycle)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -211,7 +211,7 @@ func TestResolveFolderByArchivePicksCycleCoveringTime(t *testing.T) {
 		"000122.2026-08-16.12-00-00." + testArchiveHost,
 		"000123.2026-08-16.14-22-08." + testArchiveHost,
 	} {
-		dir := filepath.Join(root, testArchiveHost, "test-cycles", leaf)
+		dir := filepath.Join(root, testArchiveHost, "cycles", leaf)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatalf("mkdir: %v", err)
 		}

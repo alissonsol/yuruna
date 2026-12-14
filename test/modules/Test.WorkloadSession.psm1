@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429fa133-c15e-4841-af1b-b9e9d103e60e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,15 +16,9 @@
 
 #requires -version 7
 
-# The worker side of a workload authoring session: the handler of every
-# method the worker shell serves, the session variables, the checks a step or
-# an action passes before it runs, the executor that runs it through
-# Invoke-Sequence itself, the journal, the failure view and the screen
-# snapshot. The engine, the planner and the host driver are loaded once, by
-# the session start (Import-WorkloadEngineModule), and are called here by
-# name: importing them from this module would replace the engine module under
-# a running session. Everything this module returns or writes into the session
-# folder passes the secret filter first.
+# Session startup owns the engine imports. Reimporting here would replace
+# the live engine. Filter replies and session files before writing them.
+# See https://yuruna.link/428e4df6-0002
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SequenceSecret.psm1') -Global -DisableNameChecking
@@ -265,7 +259,7 @@ function Test-WorkloadVerb {
     if ($Action -cin @('startVm', 'stopVm', 'saveDiskSnapshot', 'loadDiskSnapshot', 'recoverFromSnapshot')) {
         return (New-WorkloadRefusal -Code 'workload_verb_denied_vm_state' -Key 'runner.workload_verb_denied_vm_state' -Arguments @{ action = $Action })
     }
-    if ($Action -ceq 'break') {
+    if ($Action -ceq 'breakpoint') {
         return (New-WorkloadRefusal -Code 'workload_verb_denied_operator_hold' -Key 'runner.workload_verb_denied_operator_hold' -Arguments @{ action = $Action })
     }
     if ($Action -ceq 'retry') {
@@ -989,9 +983,9 @@ function Add-WorkloadJournalEntry {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
         [AllowNull()][System.Collections.IList]$Warning
     )
-    $operationId = [string]$Entry['operationId']
+    $operationID = [string]$Entry['operationId']
     foreach ($existing in $Session.Journal) {
-        if ([string]$existing['operationId'] -ceq $operationId) { return $false }
+        if ([string]$existing['operationId'] -ceq $operationID) { return $false }
     }
     $Session.Journal.Add($Entry)
     try {
@@ -999,7 +993,7 @@ function Add-WorkloadJournalEntry {
         [IO.File]::AppendAllText((Join-Path ([string]$Session.Folder) 'journal.ndjson'), $line + "`n", [Text.UTF8Encoding]::new($false))
     } catch {
         $detail = Protect-SequenceSecretText -Text ([string]$_.Exception.Message)
-        Write-Verbose "The journal line of '$operationId' was not written: $detail"
+        Write-Verbose "The journal line of '$operationID' was not written: $detail"
         if ($null -ne $Warning) {
             $null = $Warning.Add([ordered]@{
                     code    = 'workload_journal_write_failed'
@@ -1162,10 +1156,10 @@ function Invoke-WorkloadOperation {
     )
     $request = $Call.Params
     if ($request -isnot [System.Collections.IDictionary]) { $request = @{} }
-    $operationId = [string]$request['operationId']
-    if ($Session.Results.ContainsKey($operationId)) { return $Session.Results[$operationId] }
+    $operationID = [string]$request['operationId']
+    if ($Session.Results.ContainsKey($operationID)) { return $Session.Results[$operationID] }
 
-    $refusal = Get-WorkloadSessionRefusal -Session $Session -Tool $Tool -NeedsVm -NeedsOwnership
+    $refusal = Get-WorkloadSessionRefusal -Session $Session -Tool $Tool -NeedsVM -NeedsOwnership
     if ($null -ne $refusal) { return (ConvertTo-WorkloadOperationRefusal -Refusal $refusal) }
     $intent = [string]$request['intent']
     $refusal = Test-WorkloadIntent -Intent $intent
@@ -1303,7 +1297,7 @@ function Invoke-WorkloadOperation {
         $entry = [ordered]@{
             schema              = 'yuruna.workload-journal/v1'
             seq                 = $seq
-            operationId         = $operationId
+            operationId         = $operationID
             tool                = $Tool
             outcome             = $outcome
             runnable            = ($outcome -ceq 'passed')
@@ -1328,7 +1322,7 @@ function Invoke-WorkloadOperation {
             state       = $state
             outcome     = $outcome
             dispatched  = $true
-            operationId = $operationId
+            operationId = $operationID
             seq         = $seq
             tool        = $Tool
             ran         = $yaml.Text
@@ -1383,16 +1377,16 @@ function Invoke-WorkloadOperation {
             }
         }
         $protected = Protect-WorkloadReply -InputObject $result
-        $Session.Results[$operationId] = $protected
+        $Session.Results[$operationID] = $protected
         return $protected
     } catch {
-        $alreadyJournaled = @($Session.Journal | Where-Object { [string]$_['operationId'] -ceq $operationId }).Count -gt 0
+        $alreadyJournaled = @($Session.Journal | Where-Object { [string]$_['operationId'] -ceq $operationID }).Count -gt 0
         if (-not $alreadyJournaled) {
             try {
                 $null = Add-WorkloadJournalEntry -Session $Session -Entry ([ordered]@{
                         schema              = 'yuruna.workload-journal/v1'
                         seq                 = $seq
-                        operationId         = $operationId
+                        operationId         = $operationID
                         tool                = $Tool
                         outcome             = 'failed'
                         runnable            = $false
@@ -1560,7 +1554,7 @@ function Save-WorkloadScreenSnapshot {
     $ordinal = [int]$Worker.Screen.Ordinal + 1
     $Worker.Screen.Ordinal = $ordinal
     $leaf = Split-Path -Leaf $path
-    $snap = ConvertTo-WorkloadScreenSnapshot -Line $lines -OtherText $other -VmName $vmName -FrameName $leaf -Ordinal $ordinal `
+    $snap = ConvertTo-WorkloadScreenSnapshot -Line $lines -OtherText $other -VMName $vmName -FrameName $leaf -Ordinal $ordinal `
         -ReferenceBase ([long]$Worker.Screen.Counter) -Find $Find
     $file = Join-Path ([string]$session.Folder) ('screen-{0:D4}.txt' -f $ordinal)
     [IO.File]::WriteAllText($file, $snap.FileText, [Text.UTF8Encoding]::new($false))
@@ -1696,7 +1690,7 @@ function Invoke-WorkloadSnapshotRequest {
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param([Parameter(Mandatory)][hashtable]$Call)
     if ($null -eq $Call.Worker.Session) { return (New-WorkloadRefusal -Code 'workload_no_session' -Key 'runner.workload_no_session') }
-    $refusal = Get-WorkloadSessionRefusal -Session $Call.Worker.Session -Tool 'workload_snapshot' -NeedsVm -NeedsOwnership
+    $refusal = Get-WorkloadSessionRefusal -Session $Call.Worker.Session -Tool 'workload_snapshot' -NeedsVM -NeedsOwnership
     if ($null -ne $refusal) { return $refusal }
     $params = if ($Call.Params -is [System.Collections.IDictionary]) { $Call.Params } else { @{} }
     if ([string]$params['surface'] -ceq 'page') { return (Save-WorkloadPageSnapshot -Worker $Call.Worker -Find ([string]$params['find'])) }
@@ -1743,8 +1737,8 @@ function Get-WorkloadPageSuggestion {
     $suggestions = [Collections.Generic.List[object]]::new()
     if ($hits.Count -eq 1) {
         $library = Get-WorkloadSessionPhraseLibrary -Session $Call.Worker.Session
-        $byId = @{}
-        foreach ($phrase in @($library.Phrases)) { $byId[[string]$phrase.Id] = $phrase }
+        $byID = @{}
+        foreach ($phrase in @($library.Phrases)) { $byID[[string]$phrase.Id] = $phrase }
         $candidates = @(switch -CaseSensitive ($role) {
             'button' { @(@{ Id = 'click-button'; Value = @{ label = $name } }) }
             'link' { @(@{ Id = 'click-link'; Value = @{ label = $name } }) }
@@ -1755,7 +1749,7 @@ function Get-WorkloadPageSuggestion {
             default { @(@{ Id = 'expect-text'; Value = @{ text = $name } }) }
         })
         foreach ($candidate in $candidates) {
-            $phrase = $byId[$candidate.Id]
+            $phrase = $byID[$candidate.Id]
             if ($null -eq $phrase) { continue }
             $sentence = Format-StepPhraseSentence -Phrase $phrase -Value $candidate.Value
             try {
@@ -1813,8 +1807,8 @@ function Invoke-WorkloadSuggestRequest {
     $entry = $table[$reference]
     $text = [string]$entry.Text
     $library = Get-WorkloadSessionPhraseLibrary -Session $Call.Worker.Session
-    $byId = @{}
-    foreach ($phrase in @($library.Phrases)) { $byId[[string]$phrase.Id] = $phrase }
+    $byID = @{}
+    foreach ($phrase in @($library.Phrases)) { $byID[[string]$phrase.Id] = $phrase }
     $boxes = @($Call.Worker.Screen.Boxes)
     $contains = Find-OcrWordBoxMatch -Box $boxes -Label $text -MatchMode contains
     $word = Find-OcrWordBoxMatch -Box $boxes -Label $text -MatchMode word
@@ -1826,7 +1820,7 @@ function Invoke-WorkloadSuggestRequest {
     if ($word.Count -eq 1) { $candidates.Add(@{ Id = 'click-button'; Value = @{ label = $text } }) }
     $suggestions = [Collections.Generic.List[object]]::new()
     foreach ($candidate in $candidates) {
-        $phrase = $byId[$candidate.Id]
+        $phrase = $byID[$candidate.Id]
         if ($null -eq $phrase) { continue }
         $sentence = Format-StepPhraseSentence -Phrase $phrase -Value $candidate.Value
         try {
@@ -1889,7 +1883,7 @@ function Invoke-WorkloadSessionStartRequest {
     $params = if ($Call.Params -is [System.Collections.IDictionary]) { $Call.Params } else { @{} }
     $paths = Import-WorkloadEngineModule -ConfigPath ([string]$Call.ConfigPath)
     $variables = if ($params['variables'] -is [System.Collections.IDictionary]) { $params['variables'] } else { @{} }
-    $r = Start-WorkloadSessionRuntime -Paths $paths -SessionId ([string]$Call.SessionId) -Folder ([string]$Call.SessionDir) `
+    $r = Start-WorkloadSessionRuntime -Paths $paths -SessionID ([string]$Call.SessionId) -Folder ([string]$Call.SessionDir) `
         -GuestKey ([string]$params['guestKey']) -VMName ([string]$params['vmName']) -Sequence ([string]$params['sequence']) -Variables $variables
     if ($r['ok'] -ne $true) { return $r }
     $session = $r['Session']
@@ -1949,17 +1943,17 @@ function Add-WorkloadReplayJournalEntry {
     param(
         [Parameter(Mandatory)][hashtable]$Session,
         [Parameter(Mandatory)][int]$Seq,
-        [Parameter(Mandatory)][string]$OperationId,
+        [Parameter(Mandatory)][string]$OperationID,
         [AllowEmptyString()][string]$Sequence,
-        [AllowEmptyString()][string]$VmBefore,
+        [AllowEmptyString()][string]$VMBefore,
         [Parameter(Mandatory)][datetime]$StartedAt
     )
-    if (@($Session.Journal | Where-Object { [string]$_['operationId'] -ceq $OperationId }).Count -gt 0) { return }
+    if (@($Session.Journal | Where-Object { [string]$_['operationId'] -ceq $OperationID }).Count -gt 0) { return }
     try {
         $null = Add-WorkloadJournalEntry -Session $Session -Entry ([ordered]@{
                 schema              = 'yuruna.workload-journal/v1'
                 seq                 = $Seq
-                operationId         = $OperationId
+                operationId         = $OperationID
                 tool                = 'workload_run_sequence'
                 outcome             = 'failed'
                 runnable            = $false
@@ -1972,7 +1966,7 @@ function Add-WorkloadReplayJournalEntry {
                 effect              = 'uncertain'
                 failureClass        = 'unknown'
                 secretInput         = $true
-                vmName              = $VmBefore
+                vmName              = $VMBefore
                 vmNameAfter         = [string]$Session.VMName
                 startedAtUtc        = (ConvertTo-WorkloadUtcText -Instant $StartedAt)
                 endedAtUtc          = (ConvertTo-WorkloadUtcText -Instant ([DateTime]::UtcNow))
@@ -2001,11 +1995,11 @@ function Invoke-WorkloadSequenceRunRequest {
     if ($null -eq $Call.Worker.Session) { return (New-WorkloadRefusal -Code 'workload_no_session' -Key 'runner.workload_no_session') }
     $Session = $Call.Worker.Session
     $params = if ($Call.Params -is [System.Collections.IDictionary]) { $Call.Params } else { @{} }
-    $operationId = [string]$params['operationId']
-    if ($Session.Results.ContainsKey($operationId)) { return $Session.Results[$operationId] }
+    $operationID = [string]$params['operationId']
+    if ($Session.Results.ContainsKey($operationID)) { return $Session.Results[$operationID] }
     $sequence = [string]$params['sequence']
     $vmBefore = [string]$Session.VMName
-    $startArguments = @{ Session = $Session; Sequence = $sequence; OperationId = $operationId }
+    $startArguments = @{ Session = $Session; Sequence = $sequence; OperationId = $operationID }
     if ($params.Contains('timeoutSeconds') -and $null -ne $params['timeoutSeconds']) { $startArguments.TimeoutSeconds = [int]$params['timeoutSeconds'] }
 
     $start = $null
@@ -2016,8 +2010,8 @@ function Invoke-WorkloadSequenceRunRequest {
             $Session.OperationSeq = [int]$Session.OperationSeq + 1
             $startedSeq = [int]$Session.OperationSeq
             Enter-WorkloadSensitiveState -Session $Session -Seq $startedSeq
-            Add-WorkloadReplayJournalEntry -Session $Session -Seq $startedSeq -OperationId $operationId -Sequence $sequence `
-                -VmBefore $vmBefore -StartedAt ([DateTime]::UtcNow)
+            Add-WorkloadReplayJournalEntry -Session $Session -Seq $startedSeq -OperationID $operationID -Sequence $sequence `
+                -VMBefore $vmBefore -StartedAt ([DateTime]::UtcNow)
         }
         throw
     }
@@ -2064,7 +2058,7 @@ function Invoke-WorkloadSequenceRunRequest {
         $null = Add-WorkloadJournalEntry -Session $Session -Entry ([ordered]@{
                 schema              = 'yuruna.workload-journal/v1'
                 seq                 = $seq
-                operationId         = $operationId
+                operationId         = $operationID
                 tool                = 'workload_run_sequence'
                 outcome             = $outcome
                 runnable            = $false
@@ -2090,7 +2084,7 @@ function Invoke-WorkloadSequenceRunRequest {
                 'durationSeconds', 'childStopped')) {
             $result[$key] = if ($key -ceq 'failure') { $view } else { $r[$key] }
         }
-        $Session.Results[$operationId] = $result
+        $Session.Results[$operationID] = $result
         return $result
     } catch {
         if ($seq -eq 0) {
@@ -2098,8 +2092,8 @@ function Invoke-WorkloadSequenceRunRequest {
             $seq = [int]$Session.OperationSeq
             Enter-WorkloadSensitiveState -Session $Session -Seq $seq
         }
-        Add-WorkloadReplayJournalEntry -Session $Session -Seq $seq -OperationId $operationId -Sequence $sequence `
-            -VmBefore $vmBefore -StartedAt $replay.StartedUtc
+        Add-WorkloadReplayJournalEntry -Session $Session -Seq $seq -OperationID $operationID -Sequence $sequence `
+            -VMBefore $vmBefore -StartedAt $replay.StartedUtc
         throw
     }
 }

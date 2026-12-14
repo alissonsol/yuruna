@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bf30ec-9436-488d-ba38-a0e6ffd6d33f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,9 +22,9 @@
     routing the reason through Write-OuterLog, so it does not spin an eternal loop of
     silently-degraded cycles (the cycle planner cannot parse test.runner.yml without it).
 .DESCRIPTION
-    Start-TestRunner.ps1's powershell-yaml pre-flight is a top-level block that exits
-    the process, so it is guarded structurally: the pre-flight's IfStatement body must
-    contain an exit statement (the bounded, non-interactive refuse-to-start) and a
+    Start-TestRunner.ps1's powershell-yaml preflight is a top-level block that exits
+    the process, so it is guarded structurally: the preflight's IfStatement body must
+    contain an exit statement (the bounded, noninteractive refuse-to-start) and a
     Write-OuterLog call (so the reason lands in outer.log, not only the console Warning
     stream). Pester 6.x.
 #>
@@ -71,7 +71,7 @@ Describe 'The outer runner hard-fails on a missing powershell-yaml' {
         }) | Should -BeGreaterOrEqual 1
     }
     It 'actually exits the process (does not fall through) when powershell-yaml is absent' {
-        # Run the extracted pre-flight block in a child pwsh with Get-Module stubbed to
+        # Run the extracted preflight block in a child pwsh with Get-Module stubbed to
         # report powershell-yaml missing and Write-OuterLog stubbed away. If the block
         # exits, the child returns 1 and the trailing marker never prints; a warn-and-
         # continue block would fall through to the marker and exit 0.

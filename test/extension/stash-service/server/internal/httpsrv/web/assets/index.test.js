@@ -37,9 +37,10 @@ const coreSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', '..
 const commonSrc = fs.readFileSync(path.join(__dirname, 'common.js'), 'utf8');
 const indexSrc = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
 
-// --- REGION: Minimal DOM
+// --- REGION: makeText
 function makeText(s) { return { nodeType: 3, textContent: s, parentNode: null }; }
 
+// --- REGION: makeEl
 function makeEl(tag) {
   return {
     nodeType: 1,
@@ -262,6 +263,8 @@ bootPage(UNLOCKED);
 
 // --- REGION: Helpers
 const settle = () => new Promise((r) => setTimeout(r, 0));
+
+// --- REGION: fire
 function fire(el, type) {
   let stopped = false;
   const ev = { stopPropagation() { stopped = true; }, preventDefault() {} };
@@ -286,7 +289,7 @@ const bulkCalls = () => calls.filter((c) => c.path === '/api/stashes/delete');
   assert.ok(pickOf(rowsOf()[0]) && delOf(rowsOf()[0]), 'a local row has a checkbox and a Delete button');
   assert.ok(pickOf(rowsOf()[2]), 'the remote row has a checkbox too');
   assert.ok(delOf(rowsOf()[2]), 'the remote row has a Delete button too');
-  assert.strictEqual(byId.status.textContent, '3 stashes (showing 3)', 'status counts every stash');
+  assert.strictEqual(byId.status.textContent, '3 stash entries (showing 3)', 'status counts every stash entry');
   assert.strictEqual(byId.login.hidden, true, 'an unlocked browser is not asked for the lab token');
 
   // (2) Both controls stop the click, so acting on a row never also opens it.
@@ -347,7 +350,7 @@ const bulkCalls = () => calls.filter((c) => c.path === '/api/stashes/delete');
   assert.deepStrictEqual(calls[calls.length - 1].path, '/api/stashes/h1/2026/07/06/aaa', 'the row DELETEs its own permalink');
   assert.strictEqual(calls[calls.length - 1].method, 'DELETE', 'a single row still uses the REST verb');
   assert.strictEqual(rowsOf().length, 2, 'the deleted row leaves the table');
-  assert.strictEqual(byId.status.textContent, '2 stashes (showing 2)', 'the count drops with the row');
+  assert.strictEqual(byId.status.textContent, '2 stash entries (showing 2)', 'the count drops with the row');
   assert.strictEqual(listLoads(), loadsBefore, 'a per-row delete does not reload the list');
 
   // (9) Bulk delete: ONE request naming every selected stash -- including the

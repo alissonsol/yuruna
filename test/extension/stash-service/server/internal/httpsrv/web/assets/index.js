@@ -32,7 +32,7 @@
   // the markup's initial aria-sort without a round trip to find out.
   var sortCol = 'created';
   var sortAsc = false;
-  // A plain object, not a Set: this is a membership check on host id strings,
+  // A plain object, not a Set: this is a membership check on host ID strings,
   // and an object literal is the form the browser baseline carries everywhere.
   var seenHosts = {};
   // Every rendered row in display order: { view, tr, pick }, where pick is the

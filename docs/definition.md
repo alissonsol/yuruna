@@ -1,8 +1,10 @@
 <a id="42fa6f45-0001"></a>
 
-# Yuruna definitions
+<a id="yuruna-definitions"></a>
 
-This file collects generic and yuruna-specific terms so definitions
+# Glossary
+
+This file collects generic and Yuruna-specific terms so definitions
 stay consistent across the framework, guest scripts, and docs.
 
 Source files reference an entry with a single line of the form:
@@ -11,11 +13,11 @@ Source files reference an entry with a single line of the form:
 # --- REGION: https://yuruna.link/42fa6f45-0003
 ```
 
-The semi-GUID resolves to a `### Defining <topic>` heading here. It stays
+The heading ID resolves to a `### Defining <topic>` heading here. It stays
 stable when the heading is reworded or translated.
 
 Siblings: [Yuruna memory](memory.md) (historical / incident rationale),
-[vmconfig topic reference](vmconfig.md) (`user-data` topic rationale),
+[VM configuration](vmconfig.md) (`user-data` topic rationale),
 and [Yuruna network workarounds](network.md) (network-specific
 rationale). All four use the same `# --- REGION:` convention.
 
@@ -36,9 +38,9 @@ Adding a new entry:
 3. Run `tools/Invoke-DocAnchor.ps1 -Update -Path docs/definition.md` to assign
    the heading's permanent anchor.
 4. Replace the source comment with a single `# --- REGION:` line using that
-   semi-GUID (or
+   heading ID (or
    `// --- REGION: ...` for Go, etc.).
-5. The document's existing semi-GUID catalog entry covers every anchored
+5. The document ID in the link catalog covers every anchored
    heading, so no `yuruna.link.json` edit is needed for individual topics.
 
 ---
@@ -96,7 +98,7 @@ refuses bytes that don't match:
 With no repo+ref available, there is **no** fallback: the fetch fails with
 `NO FETCH SOURCE` rather than guessing at another repository.
 
-**Private repositories.** When `repositories.ghToken` is configured, the
+**Private repositories.** When `repositories.gitHubToken` is configured, the
 guest receives it on the cloud-init seed (never over the console, which the
 host screenshots and OCRs into the published run log, and never over HTTP).
 With a token the fetch goes through the GitHub Contents API, which serves a
@@ -112,7 +114,7 @@ Cache-busting via environment variables (priority order):
 1. **`$EXEC_QUERY_PARAMS`** -- explicit override, used verbatim (include
    `?`).
 2. **`YurunaCacheContent`** -- systemwide cache-buster. Leave unset so
-   caching proxies (e.g. the optional caching-proxy-service VM) serve stored copies;
+   caching proxies (e.g. the optional cache VM) serve stored copies;
    set it to force a fresh fetch:
    `export YurunaCacheContent="$(date +%Y%m%d%H%M%S)"`.
 
@@ -140,7 +142,7 @@ load-bearing:
 **`--no-proxy`.** The host service lives on a Hyper-V Default
 Switch / VZ Shared NAT IP. If anything (subiquity leakage,
 `/etc/wgetrc`, the harness itself on the host) left `http_proxy`
-pointing at the caching-proxy-service, the probe rewrites to that proxy -- which
+pointing at the caching proxy, the probe rewrites to that proxy -- which
 is meant for external mirrors and cannot route to the host's internal
 IP -- and times out. We then silently fall through to GitHub even
 though the host service is right there. `NO_PROXY` won't save us: this
@@ -166,7 +168,7 @@ Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
 
 The host sends a 16-character launch prefix, `yfe <11 lowercase hex> `,
 before the existing `bash -c` command. The identifier is an opaque,
-single-use lookup key. It is not a shortened digest. Console and SSH use the
+single-use fetch context ID. It is not a shortened digest. Console and SSH use the
 same host-built context; a freshly provisioned guest has the `yfe` launcher
 at `/usr/local/bin/yfe`.
 
@@ -248,7 +250,7 @@ consults the pool directory only once that has gone dead, so the common path
 costs a single LAN round trip -- which is what makes it affordable in front of
 every fetch. A guest seeded with its host's guest-channel key
 (`/etc/yuruna/guest-channel.key`) sends a fresh nonce and accepts a host
-service only when it answers with the key's HMAC for this guest's host id, so
+service only when it answers with the key's HMAC for this guest's host ID, so
 neither a stale address nor a directory answer can hand it to another
 responder; the plain probe of the seeded address that follows a failed resolve
 is held to the same check. A guest built before the key existed has no file and
@@ -264,7 +266,7 @@ A failure deliberately falls *through* instead of short-circuiting, which
 keeps [the host-unreachable
 warning](#defining-fetch-and-execute-host-unreachable-warning) the single
 place that explains a dead host. That banner then names what the directory was
-asked -- the `hostId` and the caching-proxy-service address it was asked at -- so a
+asked -- the `hostId` and the caching proxy address it was asked at -- so a
 renumbered host reads as a cause already ruled out rather than the reader's
 leading hypothesis, and points at whichever coordinate of the indirection is
 missing.
@@ -325,7 +327,7 @@ reachable from this guest -- neither the host nor GitHub -- so no
 host-side theory above can be true. A distinct `GUEST HAS NO IPv4`
 banner then prints instead of `HOST UNREACHABLE`, states that the cause
 could sit on either side of the virtual NIC (a link held down inside the
-guest, or no live uplink on the virtual switch, a disconnected vNIC, or no
+guest, or no live uplink on the vSwitch, a disconnected vNIC, or no
 DHCP lease), and resolution falls
 through to `github` -- which will fail too, but for a reason the artifact
 names correctly at the top instead of contradicting itself several
@@ -358,7 +360,7 @@ problems surface distinctly from inner-script errors. When
 `source=host` the URL is a local-only IP (Hyper-V Default Switch / VZ
 Shared NAT) -- `--no-proxy` is added to wget for the same reason
 `resolve_fetch_source` does (see "host environment variables" above). For
-`source=github`, the proxy is left on so the caching-proxy-service can serve
+`source=github`, the proxy is left on so the caching proxy can serve
 cached external fetches.
 
 The payload fetch carries `--timeout` and `--tries`. That is a bound,
@@ -430,7 +432,7 @@ engine's `fetchAndExecute` action passes
 as success. The SSH harness uses the exit code instead.
 
 The failure marker deliberately avoids the words "fetch" and "execute".
-`Test-OCRMatch` is fuzzy, so a failure marker containing those words
+`Test-OcrMatch` is fuzzy, so a failure marker containing those words
 fuzzy-matches the echoed `fetch-and-execute.sh ...` command line on the
 first OCR poll -- aborting a healthy run in seconds, before any script
 output appears. The rare token `NONZERO` cannot collide with a command
@@ -455,7 +457,7 @@ echo "==== Installing base packages ===="
 echo -e "\e[1;36m==== Configuring services ====\e[0m"   # color is fine
 ```
 
-The checkpoint name is the text after the leading `====`, up to a
+The phase name is the text after the leading `====`, up to a
 trailing `====` or the end of the line, trimmed. Any output line that
 does not begin with the four-equals marker is ignored, so checkpoints
 cost nothing to scripts that don't use them. The marker test is
@@ -507,7 +509,7 @@ Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh),
 Every line the fetched script writes is mirrored to the console unchanged and
 appended, stamped, to the guest-local log. The stamp is elapsed time since the
 start recorded in the log header, rendered `[   s.mmm]`, so an absolute time is
-one addition away and no timezone assumption is baked into the format.
+one addition away and no time zone assumption is baked into the format.
 
 The console copy MUST stay byte-identical. The host matches OCR patterns against
 what is on screen, and the checkpoint scanner tests for the four-equals marker at
@@ -540,7 +542,7 @@ scheme so framework + project URLs are NOT duplicated across them:
    the host service's `/control/test-config` endpoint. A guest
    seeded with its host's guest-channel key asks with a fresh nonce and
    takes the two URLs only from an answer that proves the key over them
-   for its host id; any other answer counts as no answer. A guest without
+   for its host ID; any other answer counts as no answer. A guest without
    the key (macOS, or a guest built before the key existed) reads the
    answer as served.
 3. Fall back to `YURUNA_FRAMEWORK_URL` / `YURUNA_PROJECT_URL` in
@@ -572,7 +574,7 @@ scheme so framework + project URLs are NOT duplicated across them:
    in-tree stop-gap path, not an error. Skipped silently when
    `repositories.projectUrl` is empty.
 
-**Private repositories: `repositories.ghToken`.** git does **not** read
+**Private repositories: `repositories.gitHubToken`.** git does **not** read
 `GH_TOKEN` -- that name is a `gh(1)` convention, not a git one. A bare
 `git clone https://github.com/owner/private-repo` therefore prompts for a
 username, which hangs an unattended guest (or fails outright under
@@ -595,7 +597,7 @@ with an ACL that admits only that user and SYSTEM), and both the helper and
 the shim read it from there; no machine-wide variable or world-readable
 profile script carries it. The token is never in a `.gitconfig` or a remote
 URL, so it cannot leak through `git remote -v` or the process list. Leave
-`repositories.ghToken` empty for public repositories and the token file is
+`repositories.gitHubToken` empty for public repositories and the token file is
 not written.
 
 **Scope it read-only.** The guests only ever pull, but the token is copied
@@ -606,12 +608,12 @@ Read-only** -- which covers both the `git clone` and the Contents API fetch
 above. A classic PAT's smallest useful scope (`repo`) is read-write across
 every repository the account can see -- a far larger blast radius than this
 job needs. See
-[CONTRIBUTING](../CONTRIBUTING.md#repositoriesghtoken--reading-a-private-frameworkproject-repo)
+[CONTRIBUTING](../CONTRIBUTING.md#repositoriesgithubtoken--reading-a-private-frameworkproject-repo)
 for the exact settings; one fine-grained token can only cover repositories
 under a single owner.
 
 **`--no-proxy` on host probes.** The host service lives on a private
-NAT IP that any inherited `http_proxy` (e.g. the caching-proxy-service) cannot
+NAT IP that any inherited `http_proxy` (e.g. the caching proxy) cannot
 route to.
 
 Sources (every guest script that needs framework/project repositories
@@ -728,7 +730,7 @@ The guest's `ubuntu.server.24.k8s.sh` reconfigures containerd to:
    only `docker pull` via dockerd benefits from the `daemon.json`
    `registry-mirrors` set above.
 
-Step (3) is conditional on the lab having a caching-proxy-service, the same way
+Step (3) is conditional on the lab having a caching proxy, the same way
 the guest's proxy egress rules are. Where no cache is configured, the
 `daemon.json` mirror, the `certs.d` tree, the registry liveness gate and
 the image warm passes are all skipped, and pulls go to the upstreams
@@ -739,7 +741,7 @@ prints which of the two it is on before installing Docker.
 v1.7+ mechanism: drop a `hosts.toml` per upstream registry to rewrite
 the pull host. We register `docker.io`, `registry.k8s.io` (the
 `kubeadm` pre-pull set), `public.ecr.aws`, `ghcr.io` (flannel), and `mcr.microsoft.com`.
-zot's sync extension is configured (caching-proxy-service `user-data`)
+zot's sync extension is configured (caching proxy `user-data`)
 to mirror those upstreams plus `quay.io` / `gcr.io`, so a workload
 pulling from those also flows through cache on the first hit.
 
@@ -769,7 +771,7 @@ resurface later as an unexplained `ImagePullBackOff`.
 **Set `config_path` by matching whatever value is there, not the empty
 `""`.** containerd 1.x generated `config_path = ""`; containerd 2.2
 generates `config_path = '/etc/containerd/certs.d:/etc/docker/certs.d'`
--- single-quoted, non-empty, and colon-joined, which containerd 2.2
+-- single-quoted, nonempty, and colon-joined, which containerd 2.2
 itself then ignores ([containerd#12808][ctd12808]). A substitution
 anchored on `""` matches nothing there and says nothing about it, so
 every `hosts.toml` goes inert and containerd pulls bypass zot while
@@ -777,7 +779,7 @@ dockerd's `daemon.json` mirror keeps working -- which makes the breakage
 so quiet. The same applies to `SystemdCgroup`, which
 containerd dropped from the generated default once already
 ([containerd#12101][ctd12101]). Both substitutions are followed by a
-`grep` post-condition that exits non-zero, so the next schema change
+`grep` postcondition that exits non-zero, so the next schema change
 fails at the edit instead of surfacing later as a flannel image pull
 that hangs at `Init:0/2` with `/etc/cni/net.d` empty and the node
 `NotReady`.
@@ -858,7 +860,7 @@ rationale for specific checks is in the
 
 **1. HOST** -- platform-conditional. Windows uses
 `Win32_OperatingSystem` for OS/version/uptime, and the registry's
-`CurrentVersion` key for the update build revision (UBR), which
+`CurrentVersion` key for the UBR, which
 identifies the installed cumulative update and which BuildNumber does
 not carry, and for `DisplayVersion`, which names the feature release and
 stays the same across a cumulative update: the OS line reads
@@ -868,7 +870,7 @@ servicing keys that exist (`WindowsUpdate\Auto Update\RebootRequired`,
 `Component Based Servicing\RebootPending`), or `no`. A key that cannot be
 read counts as absent. The JSON sidecar carries the same reading as
 `windowsOs` (`build`, `displayVersion`, `restartPending`,
-`restartPendingSources`), where the boot sweep finds the build a cycle
+`restartPendingSources`), where the startup recovery finds the build a cycle
 that a restart later aborted ran on. macOS/Linux use
 `uname -a` + `uptime` (plus `sw_vers` on macOS, `/etc/os-release` on
 Linux).
@@ -917,7 +919,7 @@ capture extraction. Flags >= 90 % used.
 
 **4. DISK** -- Windows: `Win32_LogicalDisk DriveType=3`. macOS/Linux:
 `df -h` for the human-readable view, then `df -Pl` for portable
-parseable output. Any filesystem at >= 90 % is flagged.
+parseable output. Any file system at >= 90 % is flagged.
 
 **5. GPU** -- prefers `nvidia-smi`; falls back per-platform
 (`Win32_VideoController`, `system_profiler SPDisplaysDataType`,
@@ -950,7 +952,7 @@ yuruna registry config.
 
 **10. KUBE** -- `kubectl version --output=json` (since `--short` is
 deprecated). Surfaces nodes, namespaces, pods, services,
-deployments, daemonsets, statefulsets, jobs/cronjobs, ingresses,
+deployments, DaemonSets, StatefulSets, jobs/cronjobs, ingresses,
 PV/PVCs, configmap/secret counts. Warning events use
 `--sort-by .lastTimestamp` (ascending) and tail the last 100. Helm
 releases are listed and any release not in `deployed` / `superseded`
@@ -1029,7 +1031,7 @@ hours later:
   `yuruna workloads` (read it). The parser is line-by-line WITHOUT
   the `powershell-yaml` module so the diagnostic still works on a
   fresh box. Two heuristics flag known failure modes:
-  1. A top-level key whose value is empty AND no indented non-blank
+  1. A top-level key whose value is empty AND no indented nonblank
      line follows is a "block present but empty" -- exactly what
      produces empty `registryLocation` lookups in Helm.
   2. A nested `value:` field with nothing after the colon means
@@ -1122,11 +1124,11 @@ must either run on a larger host or edit the specific guest's
 `New-VM.ps1` to override the policy.
 
 **Infra guests keep the default rule.** The infra-service VMs
-(caching-proxy-service, stash-service, download-agent-service,
-pool-control-service) stay on the default rule: they normally run on
+(caching proxy, stash service, download agent,
+pool control service) stay on the default rule: they normally run on
 dedicated hosts where taking half the threads is the point, and their
 sizing is coupled to service budgets (Squid `cache_mem`, SCP receive)
-rather than to test-cycle co-tenancy. ARM64 Hyper-V caps the shared Linux
+rather than to cycle co-tenancy. ARM64 Hyper-V caps the shared Linux
 service builder at two vCPUs. Its Ubuntu Server test builder also caps
 Ubuntu 24 at two and provisions Ubuntu 26 with one; the Ubuntu 26 sequence
 raises that to two offline before kubeadm. These caps also constrain
@@ -1156,8 +1158,7 @@ Source files (the guest wrappers apply the policy directly or through shared bui
 ### Defining the VM memory policy
 
 Unlike the core count, the memory default does not depend on host capacity.
-The table lists defaults for direct `New-VM.ps1` builds. The caching-proxy
-service launcher selects a memory profile separately.
+The table lists defaults for direct `New-VM.ps1` builds. The caching proxy launcher selects a memory profile separately.
 
 | Guest               | Hyper-V | macOS UTM        | Ubuntu KVM |
 |---------------------|---------|------------------|------------|
@@ -1187,26 +1188,26 @@ rather than matching the Hyper-V / UTM allocation, because every extra GiB
 per VM subtracts from how many guests a KVM host can run concurrently in a
 busy pool.
 
-**The caching-proxy launcher pairs VM memory with Squid's `cache_mem`.**
+**The caching proxy launcher pairs VM memory with Squid's `cache_mem`.**
 `Start-CachingProxyServiceVM.ps1` sets 8 GiB with `cache_mem 3 GB` for a
-standalone host, or 12 GiB with `cache_mem 7 GB` for a shared lab beacon.
+standalone host, or 12 GiB with `cache_mem 7 GB` for a Syzygy host.
 The larger Squid cache uses 58% of the VM. Both profiles leave room for the
-zot registry cache, which needs about 2 GiB. With swap masked, an OOM is unrecoverable.
+zot OCI registry, which needs about 2 GiB. With swap masked, an OOM is unrecoverable.
 Tune VM RAM, `cache_mem`, and zot together -- see
-[caching.md](caching.md#caching-proxy-service--test-harness-operator-reference).
+[caching.md](caching.md#42f6b05f-003c).
 
 **The extension services share one 2 GiB default allocation**, a working-set fit
 rather than a budget. None of the three holds a large resident set: the
 stash streams an SCP receive to disk next to a SQLite metadata writer,
-the download-agent streams artifacts through to the pool share instead
-of buffering them in RAM, and pool-control serves registry reads beside
+the download agent streams artifacts through to the pool share instead
+of buffering them in RAM, and the pool control service serves registry reads beside
 short-lived pwsh CLI invocations. Because all three hosts pin the
 allocation, the number that matters on a host carrying several of these
-at once -- a standalone host runs the caching-proxy-service and stash, plus
-the download-agent when it opts in -- is their **sum**, committed whether or
+at once -- a standalone host runs the caching proxy and stash, plus
+the download agent when it opts in -- is their **sum**, committed whether or
 not the guests touch it. Every GiB left in them subtracts directly from
 what the test guests on the same machine can start with. The
-caching-proxy-service is the one that cannot join the default allocation, for the
+caching proxy is the one that cannot join the default allocation, for the
 `cache_mem` reason above.
 
 What sets the default allocation is not steady state but first boot: each guest is
@@ -1214,7 +1215,7 @@ an Ubuntu Server cloud image whose bring-up script installs `golang-go`
 and compiles the service in-guest, with no swap configured. The stash is
 the largest of the three builds -- its pure-Go SQLite driver is the
 biggest compile in any of the graphs -- and peaks near 1.1 GB cold, on
-both `amd64` and `arm64`; the download-agent and pool-control build
+both `amd64` and `arm64`; the download agent and pool control service build
 stdlib-only graphs in about 0.4 GB. The peak does not grow with the
 guest's vCPU count, so a large host's wider `go build` parallelism does
 not raise it. That is the number the 2 GiB has to carry, and the reason
@@ -1250,7 +1251,7 @@ This baseline governs **every Yuruna web UI**: the status pages
 (`test/status/index.html`, `test/status/config.html`, and any future
 page mounted under `test/status/`) AND the browser UI of every
 extension service under `test/extension/*/server/internal/httpsrv/web/`
--- pool-control, stash, download-agent, and any service added later.
+-- pool control service, stash, download agent, and any service added later.
 All of them are written so they render correctly on **Safari 16 /
 Safari iOS 16** -- the macOS Ventura contemporaries -- and on Chrome
 and Firefox 105 or later.
@@ -1357,7 +1358,7 @@ countdown resets to 0 so the operator sees a fresh reload at once.
 Every `.html` response from `Start-HostService.ps1` carries
 `Cache-Control: public, max-age=60, must-revalidate`, and each HTML
 file includes a matching `<meta http-equiv="Cache-Control">` tag.
-Operators often browse the status page through a shared caching-proxy-service
+Operators often browse the status page through a shared caching proxy
 (`Test-CachingProxyService -SetHostProxy`, corp proxy, etc.); without a
 cache window the dashboard re-fetches on every navigation/poll, and
 a `no-store` header leaks stale content through some intermediary
@@ -1516,11 +1517,13 @@ and, while the host advertises a repair it can run, its **Repair host**
 section
 ([POST /control/host-repair](control-routes.md#post-controlhost-repair)).
 Each has its own live region, so its progress never overwrites the report.
-The Config page keeps **Save and start cycle**.
+The Configuration page keeps **Save and start cycle**.
 
 <a id="42fa6f45-001f"></a>
 
-### Defining the status-page caching-proxy-service banner
+<a id="defining-the-status-page-caching-proxy-service-banner"></a>
+
+### Defining the status-page caching proxy banner
 
 `$env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt` is rewritten when
 `Start-HostService.ps1` launches the host service and runs its
@@ -1620,7 +1623,7 @@ here. Subsystems covered separately:
 [HostInfo aggregator](#defining-the-status-page-hostinfo-aggregator),
 [cache policy](#defining-the-status-page-cache-policy),
 [browser baseline](#defining-the-status-page-browser-baseline),
-[caching-proxy-service banner](#defining-the-status-page-caching-proxy-service-banner).
+[caching-proxy-service banner](#42fa6f45-001f).
 
 Page-specific behavior:
 
@@ -1638,7 +1641,7 @@ Page-specific behavior:
   button gets the `paused-active` amber class; clicking POSTs to
   `/control/<kind>-resume`, then forces a `loadStatus()` so the banner
   flips without waiting for the next poll.
-- **Break-step Continue.** When a guest is parked at a `break` action
+- **Continue at a breakpoint.** When a guest is parked at a `breakpoint` action
   the runner writes `runtime/break-active.json`; the renderer emits an
   inline Continue button on that guest's action pill. Server-side
   Continue resumes in place by default. Snapshot restore and VM restart require
@@ -1665,7 +1668,7 @@ Page-specific behavior:
 - **Log file URL resolution.** Two layouts are supported: new
   (per-cycle folder via `cycleFolderUrl`, HTML log lives inside with
   the same base name) and legacy flat
-  (`log/<cycleStartUtc>.<host>.<sha>.html`). The renderer picks
+  (`log/<cycleStartTimeUtc>.<host>.<sha>.html`). The renderer picks
   `cycleFolderUrl` when present and falls through to the flat form
   otherwise, so historical browsing keeps working under either layout.
 - **Commit links.** History rows carry either the new
@@ -1698,7 +1701,7 @@ Page-specific behavior:
   more than one), so the column reads as sequences even for old rows;
   a guest the current plan no longer references degrades to its bare
   guest key.
-- **Resident runner line (`#runner-resident`).** In the "Runner attempt
+- **Outer runner line (`#runner-resident`).** In the "Runner attempt
   failures" section, one line names the framework commit the resident
   runner loaded (its first nine characters) and when that runner started,
   from `status.json`'s `runnerResident`, which the runner writes as it
@@ -1709,15 +1712,15 @@ Page-specific behavior:
   values are rendered as text, never as markup. A report, not a gate.
 - **`#cycle-timestamp`, `#cycle-started`, `#cycle-commit`,
   `#cycle-images-refresh`.** The four "Latest cycle" meta-cards
-  (`#cycle-timestamp` holds the UTC cycle identifier shown under the
-  "Cycle start (UTC)" label). The static `#sec-cycle-title` label sits
+  (`#cycle-timestamp` holds the cycle start time in UTC shown under the
+  "Cycle start time (UTC)" label). The static `#sec-cycle-title` label sits
   to the LEFT in the section header; the dashboards link sits in the
   right-aligned `#banner-dash-row` instead.
 - **Per-page dashboards label.** Right-aligned `#banner-dash-row`
   inside `#banner`, transparent background. Parses
   `runtime/caching-proxy-service.txt` for an `<a href="...">` -- if present,
   renders a **`Dashboards`** anchor to that URL (the landing page
-  at `http://<cache>/` on the caching-proxy-service, an index of the
+  at `http://<cache>/` on the caching proxy, an index of the
   Grafana dashboards and extension services); otherwise renders text **`No
   dashboard server`**. `&amp;` in the file is unescaped to `&` before
   `setAttribute('href', ...)` so the browser hits the actual URL on
@@ -1781,7 +1784,7 @@ Page-specific behavior:
   host) renders as a disabled option flagged with
   "(not under host folder)" so the operator can see what's being
   replaced rather than the value silently dropping.
-- **`vmStart.cachingProxyIp` probe driver.** Live verdict mark next
+- **`vmStart.cachingProxyIPAddress` probe driver.** Live verdict mark next
   to the input: green [OK] (probe succeeded), red [X] (probe failed),
   amber [..] (probe in flight), gray [-] (empty / invalid format / not
   yet probed). The driver triggers a fetch ONLY on field blur, not
@@ -1791,7 +1794,7 @@ Page-specific behavior:
   responses are dropped via a `latestId`
   counter so a stale response from probe-N-1 can't overwrite the
   fresh mark from probe-N.
-- **Env-var mirror.** Beneath the editable `vmStart.cachingProxyIp`
+- **Env-var mirror.** Beneath the editable `vmStart.cachingProxyIPAddress`
   row, a read-only mirror shows whatever
   `$env:YURUNA_CACHING_PROXY_SERVICE_IP` the host service inherited at
   startup. At cycle start the persisted value is probed first and
@@ -1858,14 +1861,14 @@ Page-specific behavior:
   per-phase breakdown is preserved inside the icicle.
 - **Cycle data link.** Each row's timestamp links to that cycle's
   results folder. performance.html fetches `runtime/status.json` alongside the
-  aggregates and joins `cycleStartUtc` -> `cycleFolderUrl` (lifecycle suffix
+  aggregates and joins `cycleStartTimeUtc` -> `cycleFolderUrl` (lifecycle suffix
   stripped, as the history rows do). A miss (cycle older than
   `history[]`, or status.json unavailable) drops only the link, not the
   chart.
 - **Most-recent-10 display.** The page shows the latest `MAX_CYCLES`
   (10) cycles per sequence, newest first, however many the server
   returns. The server still scans up to
-  `testCycle.recentDisplayCount` (default 30, from
+  `cycle.recentDisplayCount` (default 30, from
   `config/current/test.config.yml` -- the same cap that bounds
   `status.json.history[]`); files are sorted name-descending (ISO-8601
   filename prefixes make lexical order chronological) and clipped to
@@ -1913,7 +1916,7 @@ guess which one it was handed.
 | Where an operator sees it | the Yuruna hosts dashboard's *Lab token* tile | nowhere; it is never displayed |
 | Lifetime | rotates every 60 s; a shown code stays redeemable about 3 minutes | stable for the life of the lab |
 | What it is for | redeeming, once, for the internal authentication key | HMAC key for control proofs, the `/ingest` push bearer, and cross-host credential fetch |
-| Where it lives | minted by the pool-aggregator service, held only in flight | each host's vault under the logical user `internal-auth-key`; baked into a service VM at `/etc/yuruna/internal-auth.key` |
+| Where it lives | minted by the pool aggregator, held only in flight | each host's vault under the logical user `internal-auth-key`; baked into a service VM at `/etc/yuruna/internal-auth.key` |
 
 **"Lab token" names the 6-character code and nothing else.** The key is a
 distinct term precisely so that a sentence, a prompt, or a comment naming one
@@ -1955,8 +1958,8 @@ relies on them. Pointers, not duplicates:
   [`host/macos.utm/Start-CachingProxyServiceForwarder.ps1`](../host/macos.utm/Start-CachingProxyServiceForwarder.ps1).
 
 For deeper architectural context see
-[Yuruna Architecture](architecture.md) and
-[Test harness -- architecture](test-harness.md).
+[Yuruna architecture](architecture.md) and
+[Test harness architecture](test-harness.md).
 
 <a id="42fa6f45-0028"></a>
 
@@ -1976,25 +1979,25 @@ runtime-only files live under `<runtimeDir>/` (typically
 
 | Sidecar | Path | Producer | Removed | Purpose |
 | --- | --- | --- | --- | --- |
-| `.incomplete` | cycle folder | `Start-LogFile` in [Test.Log.psm1](../test/modules/Test.Log.psm1) | `Stop-LogFile` after manifest write | Marker file (JSON: cycleStartUtc, cycleNumber, cycleFolder, pid, startedAtUtc, hostname) that lets a boot-time recovery sweep detect crashed cycles in O(1). Paired with the folder-name `.incomplete` suffix: marker FILE carries forensic detail; folder NAME signals state at a glance. Presence means "this cycle did not reach a clean end." |
+| `.incomplete` | cycle folder | `Start-LogFile` in [Test.Log.psm1](../test/modules/Test.Log.psm1) | `Stop-LogFile` after manifest write | Marker file (JSON: cycleStartTimeUtc, cycleNumber, cycleFolder, pid, startedAtUtc, hostname) that lets a boot-time recovery sweep detect crashed cycles in O(1). Paired with the folder-name `.incomplete` suffix: marker FILE carries forensic detail; folder NAME signals state at a glance. Presence means "this cycle did not reach a clean end." |
 | `manifest.json` | cycle folder | `Write-CycleManifest` in [Test.Log.psm1](../test/modules/Test.Log.psm1) at cycle close | overwritten on next cycle close (same folder is single-use) | Enumerates every artifact in the cycle folder with kind + sha256 + size + mtime so downstream consumers (CI, remediator, dashboard) don't have to walk the directory. |
-| `cycle.events.ndjson` | cycle folder | `Write-CycleNdjsonEvent` in [Test.Log.psm1](../test/modules/Test.Log.psm1) -- every emit site routes through the `Send-CycleEventSafely` wrapper | append-only for the life of the cycle | JSON-Lines event stream stamped with `cycleStartUtc` + `cycleFolder` so multi-host pool consumers can join events without parsing folder names. |
+| `cycle.events.ndjson` | cycle folder | `Write-CycleNdjsonEvent` in [Test.Log.psm1](../test/modules/Test.Log.psm1) -- every emit site routes through the `Send-CycleEventSafely` wrapper | append-only for the life of the cycle | JSON-Lines event stream stamped with `cycleStartTimeUtc` + `cycleFolder` so multi-host pool consumers can join events without parsing folder names. |
 | `cycle.events.gaps` | cycle folder | `Write-CycleNdjsonEvent` failure sentinel | append-only | One line per failed NDJSON append (open-handle race, disk full). Surfaces stream gaps to a remediator that would otherwise consume truncated truth. |
 | `leftover-vms.json` | cycle folder | `Save-CycleLeftoverVMRecord` in [Test.RunnerInnerLoop.psm1](../test/modules/Test.RunnerInnerLoop.psm1), just before the cycle-start VM sweep deletes anything | persists with the cycle | Written only when its own inventory read finds VMs to delete (the sweep reads the inventory again): `{schema, recordedUtc, prefixes, vms[]}`, each VM as the `leftover_vms_found` event records it. The sweep deletes the only other evidence of what became of an aborted cycle's VMs while no runner watched them. An orchestration cycle has no folder yet at the sweep: it gets no file, and its event waits in `cycle-events.pending.json` and is written into the stream of the cycle that opens next, normally the orchestration's own, ahead of `cycle_start`. |
 | `last_failure.json` | `$YURUNA_LOG_DIR`, mirrored in cycle and per-guest folders | the failure-emit blocks in [Test.SequenceEngine.psm1](../test/modules/Test.SequenceEngine.psm1) | root copy cleared at each sequence start and before ordinary cycle spawns by [Start-TestRunner.ps1](../test/Start-TestRunner.ps1); mirrors are removed on pass and retained on non-pass; a guest rebuild (`guest_kernel_stalled`) removes the root copy and that build's cycle and guest mirrors | Schema-v2 record (failureClass, severity, suggestedRecoveries, action, vmName, guestKey, hostType) that an out-of-process remediator consumes to choose a recovery handler. |
 | `cycle_failures.json` | `$YURUNA_LOG_DIR`; archived into the cycle folder as `failures.json` | `Add-CycleFailureIndexRow` in [Test.Log.psm1](../test/modules/Test.Log.psm1), from every `Copy-CycleFailureRecord` | belongs to one cycle generation and starts over when another cycle writes to it; a sequence start does not clear it; a guest rebuild (`guest_kernel_stalled`) removes it | One row per failing guest or stage, in the order the failures happened. `Get-LastFailureFact` reads its first row -- the cycle's first failure -- before the root `last_failure.json`, which by the end of a cycle that ran on past a failure is gone or names a later guest. |
 | `current-action.json` | `<runtimeDir>` | retry-with-backoff write loop in [Test.SequenceEngine.psm1](../test/modules/Test.SequenceEngine.psm1) | every action transition rewrites it; cleared at cycle end | In-flight action breadcrumb the dashboard reads to display "running step N of M: `<verb>` `<description>`". |
-| `break-active.json` | `<runtimeDir>` | retry-with-backoff write loop in [Test.SequenceHandler.psm1](../test/modules/Test.SequenceHandler.psm1) `break` handler | break handler removes on resume; pre-wiped by [Start-TestRunner.ps1](../test/Start-TestRunner.ps1) before each spawn | Marks a cooperative breakpoint as parked so the status UI can render a Resume button. |
+| `break-active.json` | `<runtimeDir>` | retry-with-backoff write loop in [Test.SequenceHandler.psm1](../test/modules/Test.SequenceHandler.psm1) `breakpoint` handler | breakpoint handler removes on resume; pre-wiped by [Start-TestRunner.ps1](../test/Start-TestRunner.ps1) before each spawn | Marks a breakpoint as parked so the status UI can render a Resume button. |
 | `runner.pid` + `runner.start` | `<runtimeDir>` | `Write-RunnerPidFile` in [Test.SingleInstance.psm1](../test/modules/Test.SingleInstance.psm1) | rewritten by every outer launch; an atomic temp->rename keeps the pair consistent | Outer's pidfile + StartTime sidecar so a re-launched outer can classify the prior occupant as Self / Stale / OtherRunner without misreading via cmdline regex. |
 | `inner.pid` | `<runtimeDir>` | atomic write at top of [Invoke-TestRunnerInnerLoop.ps1](../test/modules/Invoke-TestRunnerInnerLoop.ps1) | pre-wiped by outer before each spawn | Inner's PID -- read by the outer's watchdog. Temp-file + Move-Item makes the write atomic so a crash mid-write can't leave a truncated digit. |
 | `runner.heartbeat` | `<runtimeDir>` | C# `Yuruna.HeartbeatWriter` timer in [Test.RunnerHeartbeat.psm1](../test/modules/Test.RunnerHeartbeat.psm1), started by [Invoke-TestRunnerInnerLoop.ps1](../test/modules/Invoke-TestRunnerInnerLoop.ps1) | overwritten every 30 s | Process-level proof of life. Stays fresh even when the runspace is wedged inside a long SSH/OCR call. |
-| `runner.stepHeartbeat` | `<runtimeDir>` | runspace-side touch at step boundaries and after completed pause polls or lab-health probes; outer pre-wipes + force-touches before each spawn | overwritten on completed progress | Runspace-level proof of life. Deliberate holds remain live; blocked calls still age beyond `testCycle.stepTimeoutSeconds` and trigger the watchdog. |
+| `runner.stepHeartbeat` | `<runtimeDir>` | runspace-side touch at step boundaries and after completed pause polls or lab-health probes; outer pre-wipes + force-touches before each spawn | overwritten on completed progress | Runspace-level proof of life. Deliberate holds remain live; blocked calls still age beyond `cycle.stepTimeoutSeconds` and trigger the watchdog. |
 | `runner.configGate.json` + `runner-attempts/<attempt>/config-gate.{json,log}` | `<runtimeDir>` | [Test.ConfigPreflight.psm1](../test/modules/Test.ConfigPreflight.psm1) after a gate verdict | latest pointer replaced; the folders of the latest 20 attempts retained, plus up to 30 older failed attempts that a later attempt passed after (`olderFailures` in `runner-attempts/index.json`) | Structured configuration findings and transcript with attempt generation, timestamps and framework commit. Separate from completed cycle artifacts. |
 | `runner-attempts/<attempt>/runner-fault.queued` | `<runtimeDir>` | `Start-LogFile` in [Test.Log.psm1](../test/modules/Test.Log.psm1), once a `runner_fault` for the failed attempt is queued, found queued by the runner or found in an earlier cycle's stream | removed with its attempt folder | `{ attemptGeneration, queuedAtUtc }`: the attempt's fault reached the pending queue or a cycle stream, so no later cycle queues it again. Not served. |
-| `cycle-events.pending.json` | `<runtimeDir>` | `Add-PendingCycleEvent` in [Test.Log.psm1](../test/modules/Test.Log.psm1), for events raised while no cycle is open (boot recovery, runner faults, an orchestration cycle's leftover-VM record) | emptied by `Send-PendingCycleEvent` once the next cycle's stream holds the events | Events waiting for a cycle stream, oldest first, each with its own `timestamp` and an `eventId`; at most 200 events and 512 KiB, the oldest dropped and counted past either bound; an event larger than 512 KiB on its own is the only one dropped. Changed only under the held-open `cycle-events.pending.json.lock`. Not served. |
+| `cycle-events.pending.json` | `<runtimeDir>` | `Add-PendingCycleEvent` in [Test.Log.psm1](../test/modules/Test.Log.psm1), for events raised while no cycle is open (startup recovery, runner faults, an orchestration cycle's leftover-VM record) | emptied by `Send-PendingCycleEvent` once the next cycle's stream holds the events | Events waiting for a cycle stream, oldest first, each with its own `timestamp` and an `eventId`; at most 200 events and 512 KiB, the oldest dropped and counted past either bound; an event larger than 512 KiB on its own is the only one dropped. Changed only under the held-open `cycle-events.pending.json.lock`. Not served. |
 | `recovery.health.json` | `<runtimeDir>` | `Set-RecoveryLedgerHealth` in [Test.RecoveryLedger.psm1](../test/modules/Test.RecoveryLedger.psm1) when the recovery ledger cannot be read or written | removed once a ledger line is written again | Why automatic recovery is disabled (`ledger-unreadable` or `ledger-unwritable`); `/control/runner-status` reports it as `recoveryDisabled`, the status page shows it, and the pool notifier queues one `pool.alert` notice per episode. |
-| `server.lease.json` | `<runtimeDir>` | the host service's listener loop (`Update-HostServiceLease` in [Test.StatusControlRoute.psm1](../test/modules/Test.StatusControlRoute.psm1)), renewed while idle and stamped with each request | replaced by the next listener; a lease naming another process is ignored | The listener's liveness: `idle` or `busy`, the route being served and since when. A start whose probe times out leaves a listener the lease shows serving, and the host-address beacon replaces one whose lease reads wedged (`Get-HostServiceLeaseVerdict`). Not served. |
-| `status-replace.out`, `status-replace.err` | `<runtimeDir>` | the host-address beacon, from the `Start-HostService.ps1 -NonDestructive -ReplaceWedged` run that replaced a wedged listener | replaced by the next replacement | That start's console output, for the operator who wants to know why a listener was replaced. Not served. |
+| `server.lease.json` | `<runtimeDir>` | the host service's listener loop (`Update-HostServiceLease` in [Test.StatusControlRoute.psm1](../test/modules/Test.StatusControlRoute.psm1)), renewed while idle and stamped with each request | replaced by the next listener; a lease naming another process is ignored | The listener's liveness: `idle` or `busy`, the route being served and since when. A start whose probe times out leaves a listener the lease shows serving, and the host address beacon replaces one whose lease reads wedged (`Get-HostServiceLeaseVerdict`). Not served. |
+| `status-replace.out`, `status-replace.err` | `<runtimeDir>` | the host address beacon, from the `Start-HostService.ps1 -NonDestructive -ReplaceWedged` run that replaced a wedged listener | replaced by the next replacement | That start's console output, for the operator who wants to know why a listener was replaced. Not served. |
 | `runner.watchdog-kill.json` | `<runtimeDir>` | [Test.RunnerWatchdog.psm1](../test/modules/Test.RunnerWatchdog.psm1) before terminating a matching stale inner; `Write-OuterStopRecord` in [Test.RunnerOuterLoop.psm1](../test/modules/Test.RunnerOuterLoop.psm1), in the same shape, for a cycle the resident stopped | cleared before the next spawn | Attempt-bound evidence that termination was initiated by the watchdog; a non-zero gate exit alone is not a stall. |
 | `.caching-proxy-service.env.json` | `<runtimeDir>` | no longer written | removed by [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1) | Older versions kept the cleared `*_proxy` values here for a restore that was never built. A proxy URL can carry credentials, so the cleared names are logged and the values are not kept. |
 | `yuruna-caching-proxy-service.yml` | `<runtimeDir>` | `Save-CachingProxyServiceState` in [Test.CachingProxyService.psm1](../test/modules/Test.CachingProxyService.psm1) (temp-file + Move-Item + `.backup` rotation) | merged on next save | Cache-VM password + IP. Has a `.backup` sibling rotated on each successful write; `Read-CachingProxyServiceState` falls back to the backup when the main is corrupt and rotates the bad copy to `.corrupt.<UTC>` for forensics. |
@@ -2013,7 +2016,7 @@ Conventions:
   and recovery records follow the persistent lifecycles listed above.
   Sidecars in the cycle folder are CYCLE-SCOPED and persist with the cycle
   artifacts.
-- A boot-recovery sweep runs ONCE per outer startup via
+- A startup recovery runs ONCE per outer startup via
   `Invoke-YurunaBootRecovery` in [Test.Recovery.psm1](../test/modules/Test.Recovery.psm1).
   It archives orphan `.incomplete` markers (renamed to
   `.aborted.<UTC>.json` so a future sweep is a no-op), deletes stale
@@ -2037,24 +2040,26 @@ Conventions:
 ## Cycle folder lifecycle
 
 A cycle's on-disk folder transitions through three named states.
-Discovery + boot recovery use the folder name to classify a cycle
+Discovery + startup recovery use the folder name to classify a cycle
 in O(1) without opening any file inside it:
 
 | On-disk folder name | Cycle state | Written by |
 | --- | --- | --- |
 | `<base>.incomplete/`        | In progress, OR crashed (marker file inside) | `Start-LogFile` |
 | `<base>/`                   | Cleanly closed                              | `Stop-LogFile` rename |
-| `<base>.aborted.<UTC>/`     | Boot-recovered crash; folder + content preserved as forensics | boot-recovery sweep (`Resolve-OrphanIncompleteCycle`) |
+| `<base>.aborted.<UTC>/`     | Boot-recovered crash; folder + content preserved as forensics | startup recovery (`Resolve-OrphanIncompleteCycle`) |
 
 Where `<base>` is the canonical `NNNNNN.YYYY-MM-DD.HH-mm-ss.HOSTID`
 shape from `Format-CycleFolderBaseName` -- the 4th segment is the opaque
 per-host `hostId` (not the hostname), so the cycle-folder name (and the
-pool dashboard's `cycleFolderUrl` deep-link derived from it) discloses no
+Yuruna hosts dashboard's `cycleFolderUrl` deep-link derived from it) discloses no
 hostnames.
 
 <a id="42fa6f45-002b"></a>
 
-### Defining the cycle folder identity
+<a id="defining-the-cycle-folder-identity"></a>
+
+### Defining the cycle directory base name
 
 Every NDJSON event records `cycleFolder` as the bare `<base>` (no
 suffix), called the cycle's **identity**. A streaming consumer
@@ -2084,9 +2089,9 @@ At a successful `Stop-LogFile` the sequence is:
    next poll of status.json sees the post-rename URL.
 
 A crash between steps 1-4 leaves the folder as `<base>.incomplete/`
-WITH the marker file -- boot recovery handles it. A crash AT step 5
+WITH the marker file -- startup recovery handles it. A crash AT step 5
 (folder rename failed) leaves `<base>.incomplete/` WITHOUT the
-marker file -- boot recovery handles that too (the folder suffix
+marker file -- startup recovery handles that too (the folder suffix
 alone is the orphan signal).
 
 <a id="42fa6f45-002d"></a>
@@ -2107,14 +2112,14 @@ recovery signals:
    `<base>.aborted.<UTC>/`. No marker payload to archive.
 
 Both end with the folder name carrying the `.aborted.<UTC>` suffix
-so a second boot sweep on the same host is an idempotent no-op.
+so a second startup recovery on the same host is an idempotent no-op.
 
 <a id="42fa6f45-002e"></a>
 
 ## Cycle-event NDJSON schema
 
 `cycle.events.ndjson` is the cycle-scoped append-only event stream
-that drives every off-host consumer: the status dashboard, the
+that drives every off-host consumer: the status page, the
 remediation dispatcher, multi-host pool joins. Each line is a JSON
 object validated at the emit site by [Test.EventSchema.psm1](../test/modules/Test.EventSchema.psm1)
 before it reaches disk.
@@ -2140,19 +2145,18 @@ schema in lockstep.
 | Field         | Type   | Set when                                         |
 | ---           | ---    | ---                                              |
 | `cycleFolder` | string | `$global:__YurunaCycleIdentity`, the leaf name of `$global:__YurunaCycleFolder` without its `.incomplete` suffix -- always present mid-cycle. |
-| `cycleStartUtc` | string | `$global:__YurunaCycleStartUtc`, the ISO timestamp the outer assigned at cycle start. |
+| `cycleStartTimeUtc` | string | `$global:__YurunaCycleStartTimeUtc`, the ISO timestamp the outer assigned at cycle start. |
 | `runId`         | string | `$global:__YurunaRunId`, a per-runner-process GUID generated once at module load. |
 
-A multi-host pool consumer joins on `(runId, cycleStartUtc)` to identify a
+A multi-host pool consumer joins on `(runId, cycleStartTimeUtc)` to identify a
 specific cycle on a specific host without parsing the leaf-name format
 or relying on hostnames, which can collide across the pool.
 
 The four cycle-identity fields name four different things, so a consumer
-never has to guess: `cycleStartUtc` is a timestamp,
+never has to guess: `cycleStartTimeUtc` is a timestamp,
 `runId` a GUID, `cycleNumber` the ordinal within this runner process, and
 `cycleFolder` the folder leaf name. A cycle folder's `manifest.json` carries
-`schemaVersion` 2; a `schemaVersion` 1 manifest sits beside events that spell
-this timestamp `cycleId`, which is how a reader dates an archived cycle.
+`schemaVersion` 2.
 
 **Typed payload fields** (validated when present; absent is fine):
 
@@ -2186,20 +2190,20 @@ which `status.json` publishes in `runnerFault`.
 Every event name emitted into `cycle.events.ndjson` today. Order
 follows the lifecycle: cycle boundary -> per-step -> failure / recovery
 -> infrastructure-class. An off-host consumer joins on `(runId,
-cycleStartUtc)` (see above) and routes on `event` plus the validated
+cycleStartTimeUtc)` (see above) and routes on `event` plus the validated
 typed fields.
 
 | Event name | Producer | Trigger |
 | --- | --- | --- |
-| `cycle_start` | [Start-LogFile](../test/modules/Test.Log.psm1) | New cycle begins; carries `cycleStartUtc`, `cycleNumber`, `cycleFolder`, `hostname`, and `runnerPowerShellVersion` (the runner's `$PSVersionTable.PSVersion`). |
+| `cycle_start` | [Start-LogFile](../test/modules/Test.Log.psm1) | New cycle begins; carries `cycleStartTimeUtc`, `cycleNumber`, `cycleFolder`, `hostname`, and `runnerPowerShellVersion` (the runner's `$PSVersionTable.PSVersion`). |
 | `cycle_end` | [Stop-LogFile](../test/modules/Test.Log.psm1) | Cycle closes; carries `outcome` (pass/fail/aborted/unknown) and `reason`. |
 | `step_end` | [Test.SequenceEngine](../test/modules/Test.SequenceEngine.psm1) | Each step finishes; carries `stepNumber`, `actionVerb`, `ok`, `durationMs`, `failureClass`/`severity`/`suggestedRecoveries` from the verb's static registration. |
 | `step_failure` | [Test.SequenceEngine](../test/modules/Test.SequenceEngine.psm1) | Normal-path or engine-crash failure; mirrors `step_end` plus `lastSucceededStepNumber`, `innerActionVerb`, `failureScreenshotPath`, `failureOcrPath`. |
 | `runner_state_transition` | [Test.RunnerState](../test/modules/Test.RunnerState.psm1) | Every state transition + synthetic boot-recovery fault pair; carries `fromState`, `toState`, optional `reason` / `synthetic`. |
 | `remediation_recommended` | [Test.Remediation](../test/modules/Test.Remediation.psm1) | `Invoke-Remediation` dispatched a handler; carries `recommendation` enum, `handledBy`, `autoApply`. |
-| `boot_recovery_completed` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Boot sweep found at least one stale class to clean; carries `archivedCycleCount`, `clearedPidFileCount`, `archivedBreakActive`, `clearedPauseFlagCount`, `clearedPauseFlags` (one `{name, recordedAtUtc, fileWrittenAtUtc}` per pause or lab-hold flag cleared: the time the flag records, when it holds one, and its file time), `warningCount`, and `previousRunner` (the previous runner's session and exit records, as runner-status's `lastExit`) when it left them, else `previousRunnerAbsent`: `no-session-record`, `unreadable`, or `same-process` for records with the sweeping process's own pid and start time, which it wrote itself. Silent on clean boot. Queued, and delivered by the next cycle (see below). |
-| `host_restart` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Boot sweep archived a cycle whose host booted after the cycle's last file write; carries `abortedCycleFolder`, `abortedCycleStartUtc`, `abortedCycleNumber`, `lastWriteUtc`, `bootUtc`, `downSeconds` (seconds from the cycle's last write to the boot, not downtime), `evidenceFiles[]`, `deepDiagnosticsBundles`. When the previous runner's recorded signal fell in the cycle, also `endedBy` (`signal` when the boot came more than 15 minutes after it, else `host-restart`), `signal`, `signalAtUtc` and, with `endedBy` `signal`, `silentSeconds` (signal to boot); on Windows `osBuildBefore` and `osBuildAfter` (CurrentBuild.UBR) when known. Queued. |
-| `runner_ended_by_signal` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Boot sweep archived a cycle whose runner the previous runner's recorded signal ended and whose host has not rebooted since; carries `abortedCycleFolder`, `abortedCycleStartUtc`, `abortedCycleNumber`, `lastWriteUtc`, `signal`, `signalAtUtc`, `silentSeconds` (signal to sweep), `terminalProgram`, `sshSession`, `evidenceFiles[]` (`runner-signal.json`, `runner-signal.txt`, and `runner-state-at-loss.json` when saved). No `endedBy`: a reboot after the signal reports the cycle as `host_restart` instead. Queued. |
+| `boot_recovery_completed` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Startup recovery found at least one stale class to clean; carries `archivedCycleCount`, `clearedPidFileCount`, `archivedBreakActive`, `clearedPauseFlagCount`, `clearedPauseFlags` (one `{name, recordedAtUtc, fileWrittenAtUtc}` per pause or lab-hold flag cleared: the time the flag records, when it holds one, and its file time), `warningCount`, and `previousRunner` (the previous runner's session and exit records, as runner-status's `lastExit`) when it left them, else `previousRunnerAbsent`: `no-session-record`, `unreadable`, or `same-process` for records with the sweeping process's own pid and start time, which it wrote itself. Silent on clean boot. Queued, and delivered by the next cycle (see below). |
+| `host_restart` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Startup recovery archived a cycle whose host booted after the cycle's last file write; carries `abortedCycleFolder`, `abortedCycleStartTimeUtc`, `abortedCycleNumber`, `lastWriteUtc`, `bootUtc`, `downSeconds` (seconds from the cycle's last write to the boot, not downtime), `evidenceFiles[]`, `deepDiagnosticsBundles`. When the previous runner's recorded signal fell in the cycle, also `endedBy` (`signal` when the boot came more than 15 minutes after it, else `host-restart`), `signal`, `signalAtUtc` and, with `endedBy` `signal`, `silentSeconds` (signal to boot); on Windows `osBuildBefore` and `osBuildAfter` (CurrentBuild.UBR) when known. Queued. |
+| `runner_ended_by_signal` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Startup recovery archived a cycle whose runner the previous runner's recorded signal ended and whose host has not rebooted since; carries `abortedCycleFolder`, `abortedCycleStartTimeUtc`, `abortedCycleNumber`, `lastWriteUtc`, `signal`, `signalAtUtc`, `silentSeconds` (signal to sweep), `terminalProgram`, `sshSession`, `evidenceFiles[]` (`runner-signal.json`, `runner-signal.txt`, and `runner-state-at-loss.json` when saved). No `endedBy`: a reboot after the signal reports the cycle as `host_restart` instead. Queued. |
 | `runner_fault` | [Update-RunnerFaultStatus](../test/modules/Test.RunnerOuterLoop.psm1), [Start-LogFile](../test/modules/Test.Log.psm1) | The runner published a new `runnerFault` in `status.json`, once per attempt generation, and each time for a fault published without one (an escape from the outer loop, a diagnostic hold); carries the same fields (`failureClass`, `stage`, `severity`, `stepName`, `errorMessage`, `attemptGeneration`, `attemptStartedAtUtc`, `attemptElapsedSeconds`, `frameworkCommitSha`, `recordPath`, `transcriptPath`, `recordedAt`). A cycle that opens also queues one for each failed attempt in the `attempts` list of `runtime/runner-attempts/index.json` that finished after the newest passing attempt and that no `runner_fault` carried, from the fields the history keeps (no `severity` or `stepName`), dated when the attempt failed and placed ahead of any queued event dated after it, with an `eventId` derived from `attemptGeneration`. Queued. |
 | `pending_cycle_events_dropped` | [Send-PendingCycleEvent](../test/modules/Test.Log.psm1) | The pending queue dropped events at a bound, its oldest or one too large to queue; carries `droppedCount` and `lastDroppedEvent`, dated by the newest event dropped but never after the first event that survived, which it precedes. |
 | `cycle_log_rotated` | [Invoke-CycleLogRotation](../test/modules/Test.Log.psm1) | Cycle-folder count reached `CYCLE_HISTORY_TRIGGER`; carries `historyFolder`, `moved`, `kept`. |
@@ -2229,7 +2233,7 @@ so a streaming consumer never discovers a new
 event name in production.
 
 **Queued events.** An event raised while no cycle is open -- the outer
-runner's boot recovery and its runner faults, and the leftover-VM
+runner's startup recovery and its runner faults, and the leftover-VM
 record of an orchestration cycle, whose folder opens after the
 cycle-start sweep -- has no stream to join,
 and the log-root fallback is a file nothing collects. It waits in
@@ -2249,7 +2253,7 @@ moved to `olderFailures` is never queued, so the oldest failure of a
 streak longer than the attempt window is left out when the opening
 cycle's own gate pushes it there. Each queued event keeps its own
 `timestamp` and is stamped with the delivering cycle's
-`cycleFolder`, `cycleStartUtc`, `runId` and `hostId`, so it names the
+`cycleFolder`, `cycleStartTimeUtc`, `runId` and `hostId`, so it names the
 cycle it belongs to under its own fields (`abortedCycleFolder`,
 `attemptGeneration`). The order is Loki's: a line joins a stream only
 while it is at most an hour behind the newest line already there, and
@@ -2304,7 +2308,7 @@ immediately after the hypervisor confirms the save. Payload:
 | `hostName`       | `[System.Net.Dns]::GetHostName()` for multi-host pools. |
 | `takenAtUtc`     | ISO-8601 timestamp.                                     |
 | `writerPid`      | PID that took the snapshot.                             |
-| `cycleStartUtc`        | The cycle that took it (joined with NDJSON events).     |
+| `cycleStartTimeUtc`        | The cycle that took it (joined with NDJSON events).     |
 | `runId`          | The runner spawn that took it.                          |
 | `manifestVersion`| Schema version (1).                                     |
 
@@ -2472,14 +2476,14 @@ schema-validated `runner_state_transition` NDJSON event.
 | `in-cycle`     | Inner runner is executing steps.                                   |
 | `cycle-end`    | The outer is closing an attempt after exit 0, a completed degraded cycle (75), an inner-side runner-gate hold, or handoff preflight.                |
 | `fault`        | The outer is handling a failed or unrecorded cycle attempt.                      |
-| `paused`       | Failure-pause loop waiting for new commit / cap elapsed.           |
+| `paused`       | Failure pause waiting for new commit / cap elapsed.           |
 
 <a id="42fa6f45-003c"></a>
 
 ### Defining the valid transitions
 
 ```
-idle        -> cycle-start, fault   (fault only from boot recovery)
+idle        -> cycle-start, fault   (fault only from startup recovery)
 cycle-start -> in-cycle, fault, paused
 in-cycle    -> cycle-end, fault
 cycle-end   -> idle
@@ -2510,11 +2514,11 @@ mid-lifecycle. The startup emits TWO synthetic transitions on the NDJSON
 stream:
 
 1. `<prior-state> -> fault`  (the crash boundary)
-2. `fault -> idle`           (the boot recovery resolution)
+2. `fault -> idle`           (the startup recovery resolution)
 
 A downstream consumer following the stream therefore sees the crash as
 a discrete event pair rather than a silent gap. Pairs with the
-filesystem-level boot-recovery sweep: filesystem artifacts get
+filesystem-level startup recovery: file system artifacts get
 archived; the state machine narrates the semantic recovery.
 
 <a id="42fa6f45-003e"></a>
@@ -2527,7 +2531,7 @@ archived; the state machine narrates the semantic recovery.
   "since":     "<ISO-8601 UTC>",
   "runId":     "<GUID>",
   "writerPid": <int>,
-  "lastCycleStartUtc":     "<ISO-8601 UTC>",
+  "lastCycleStartTimeUtc":     "<ISO-8601 UTC>",
   "lastCycleNumber": <int>,
   "history": [
     { "from": "<state>", "to": "<state>", "at": "<UTC>", "reason": "<text>" },
@@ -2652,8 +2656,8 @@ have: a **configuration mismatch**, **diagnostic observation**, **outdated
 configuration**, or **unexpected transition** as appropriate. Operational
 incidents keep their existing meaning and workflow.
 
-The [Yuruna ontology](ontology/README.md) models this vocabulary (since version
-2026/10) as the four assessment views and nine assessment conditions, with
+The [Yuruna ontology](ontology/README.md) models this vocabulary as the four
+assessment views and nine assessment conditions, with
 their provenance recorded in the ontology file. It does not add security-set comparisons, proof agents, or
 new detectors.
 
@@ -2663,6 +2667,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

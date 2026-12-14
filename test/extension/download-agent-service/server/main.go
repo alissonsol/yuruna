@@ -2,7 +2,7 @@
 // Copyright (c) 2019-2026 by Alisson Sol et al.
 // GUID: 42cc7bfa-1dd8-4dc6-8fe6-a854c23d3ea6
 
-// Command download-agent-service is the Yuruna download-agent daemon. See
+// Command download-agent-service is the Yuruna download agent. See
 // ../../../../docs/download-agent.md#what-it-is for what it does. -- main.go
 package main
 
@@ -36,11 +36,15 @@ func main() {
 func run() error {
 	httpAddr := flag.String("http-addr", config.DefaultHTTPAddress, "UI/API listen address (empty disables the server)")
 	aggregatorURL := flag.String("aggregator-url", "", "pool-aggregator service base URL for the presence beacon, the auto-seed roster and the UI's lab-token unlock (empty disables all three)")
-	hostID := flag.String("host-id", "", "this host's stable id for the beacon and the pool lease (empty disables the beacon)")
+	hostID := flag.String("host-id", "", "this host's stable id for the beacon and shared images coordination")
 	presenceInterval := flag.Duration("presence-interval", config.DefaultPresenceInterval, "beacon re-announce cadence")
 	authTokenFile := flag.String("auth-token-file", config.DefaultAuthTokenFile, "file holding the internal authentication key accepted as a bearer on the gated routes (empty or missing disables bearer auth)")
-	poolDir := flag.String("pool-dir", config.DefaultPoolDir, "pool share mount point; the Download pool lives under <pool-dir>/images")
+	poolDir := flag.String("pool-dir", config.DefaultPoolDir, "pool share mount point")
 	poolNetworkPath := flag.String("pool-network-path", "", "the pool share as the rest of the lab reaches it, e.g. //nas/share/yuruna.pool; used only to name pool folders to an operator (empty names the local mount instead)")
+	imagesDir := flag.String("images-dir", "", "mount point for image storage")
+	imagesNetworkPath := flag.String("images-network-path", "", "expected SMB share for image storage, e.g. //nas/share/yuruna.images")
+	imagesMode := flag.String("images-mode", "", "image storage mode (local or nas)")
+	singleDownloadLimit := flag.Int("single-download-limit", int(config.DefaultSingleDownloadLimit.Seconds()), "seconds of head start before a second Syzygy can download the same NAS image")
 	stateDir := flag.String("state-dir", "", "directory (under the pool share) for this agent's audit.<agent>.jsonl and status.<agent>.json; empty disables persistence")
 	scanInterval := flag.Duration("scan-interval", config.DefaultScanInterval, "background pool scan cadence")
 	freshness := flag.Duration("freshness", config.DefaultFreshness, "how long an image stays fresh after its last origin verification")
@@ -56,6 +60,10 @@ func run() error {
 	flag.Parse()
 
 	log.SetFlags(log.LstdFlags | log.LUTC | log.Lmicroseconds)
+	if *singleDownloadLimit <= 0 || int64(*singleDownloadLimit) > int64((1<<63-1)/time.Second) {
+		log.Print("download-agent-service: single-download-limit must be a positive number of seconds within the supported duration")
+		return syscall.EINVAL
+	}
 
 	// An unreadable token file is not a startup failure: it only means the
 	// bearer route into the gate is unavailable, and an operator can still
@@ -69,20 +77,24 @@ func run() error {
 	defer stop()
 
 	agent, err := imagestore.NewAgent(ctx, imagestore.Options{
-		PoolDir:         *poolDir,
-		PoolNetworkPath: *poolNetworkPath,
-		ScanInterval:    *scanInterval,
-		Freshness:       *freshness,
-		PrefetchLead:    *prefetchLead,
-		AutoSeed:        *autoSeed,
-		AggregatorURL:   *aggregatorURL,
-		HostID:          *hostID,
-		VMName:          "yuruna-" + config.PresenceArea,
-		AgentVersion:    version,
-		ProxyHTTP:       *proxyHTTP,
-		ProxyHTTPS:      *proxyHTTPS,
-		ProxyCA:         *proxyCA,
-		Fido:            imagestore.FidoConfig{Script: *fidoScript},
+		PoolDir:             *poolDir,
+		PoolNetworkPath:     *poolNetworkPath,
+		ImagesDir:           *imagesDir,
+		ImagesNetworkPath:   *imagesNetworkPath,
+		ImagesMode:          *imagesMode,
+		SingleDownloadLimit: time.Duration(*singleDownloadLimit) * time.Second,
+		ScanInterval:        *scanInterval,
+		Freshness:           *freshness,
+		PrefetchLead:        *prefetchLead,
+		AutoSeed:            *autoSeed,
+		AggregatorURL:       *aggregatorURL,
+		HostID:              *hostID,
+		VMName:              "yuruna-" + config.PresenceArea,
+		AgentVersion:        version,
+		ProxyHTTP:           *proxyHTTP,
+		ProxyHTTPS:          *proxyHTTPS,
+		ProxyCA:             *proxyCA,
+		Fido:                imagestore.FidoConfig{Script: *fidoScript},
 		Audit: func(e imagestore.AuditEvent) {
 			store.Record(time.Now(), state.AuditEntry{
 				AtUTC: e.AtUTC, Action: e.Action,
@@ -180,7 +192,7 @@ func waitBounded(grace time.Duration, chans ...chan struct{}) {
 }
 
 // stateAgentName names this agent's files in the shared state directory: the
-// host id the beacon and the lease use, or the VM's host name when none is set.
+// host ID the beacon and the lease use, or the VM's host name when none is set.
 func stateAgentName(hostID string) string {
 	if hostID != "" {
 		return hostID
@@ -194,10 +206,10 @@ func stateAgentName(hostID string) string {
 func readTokenFile(path string) string {
 	token, source, err := servicecfg.ReadAuthToken(path, config.DefaultAuthTokenFile, config.LegacyAuthTokenFile)
 	if err != nil {
-		log.Printf("download-agent-service: internal auth key file %s unreadable (%v); bearer auth disabled", path, err)
+		log.Printf("download-agent-service: internal authentication key file %s unreadable (%v); bearer auth disabled", path, err)
 	}
 	if source == config.LegacyAuthTokenFile {
-		log.Printf("download-agent-service: internal auth key read from %s; rebuild this VM to move it to %s", source, config.DefaultAuthTokenFile)
+		log.Printf("download-agent-service: internal authentication key read from %s; rebuild this VM to move it to %s", source, config.DefaultAuthTokenFile)
 	}
 	return token
 }

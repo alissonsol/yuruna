@@ -4,7 +4,7 @@
 
 Related host providers, guest installers, VM seeds, and project test sequences
 share a maintenance contract. Compare the corresponding regions together when
-changing a common behavior; retain differences required by an operating system,
+changing a common behavior; retain differences required by an OS,
 hypervisor, service, or measured workload.
 
 <a id="42e220c4-0002"></a>
@@ -18,7 +18,7 @@ ID or a heading-title fragment is not a region target.
 Keep the same label and relative order wherever the blocks have the same role.
 Do not put empty lines after a region marker; its content starts on the next line.
 A bare comment marker (`#` or `//` alone) on that line counts as an empty line.
-Use short labels such as `Install log`, `Configuration`, `Remove existing VM`,
+Use short labels such as `Installation log`, `Configuration`, `Remove existing VM`,
 `Fetch the framework`, and `Build and start the service`. Explain an ordering
 exception at the affected block, with a link to its durable rationale.
 
@@ -35,7 +35,8 @@ and `Completion`; a script that must run elevated, on a host or in a Windows
 guest, uses `Elevation check`, and a block whose only role is to cache sudo
 credentials on macOS or Linux before changes start uses `Prime sudo`. Service
 guests keep `Initialize environment`, `Detect architecture`, `Load retry helpers`, `Service
-user`, `Load service helpers`, `Service locale`, `Service tunables`, `Storage paths`, `Package
+user`, `Load service helpers`, `Service locale`, `Service tunables`, `Service coordinates`,
+`Storage paths`, `Package
 dependencies`, `Locate the daemon source`, `Build`, `Install the binary`, `Storage directories`,
 `Environment file`, `systemd unit`, `Start the service and wait for
 readiness`, and `Installation summary` in that order; service-specific regions
@@ -56,12 +57,12 @@ site, because substitution is substring-based over the whole file. A multi-line
 value then leaves only its first line behind the `#` and splices the rest at the
 comment's indentation. Label the region with the key the substituted block
 produces instead: `apt` for the block replacing `APT_PROXY_BLOCK_PLACEHOLDER`.
-Test sequences have only `resource`, `component`, and `workload` regions,
+Test sequences have only `guestPrerequisites`, `component`, and `workload` regions,
 placed before their corresponding top-level keys:
 
 ```yaml
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
 ```
 
 Sequence variables and individual actions do not need regions. Keep useful
@@ -70,7 +71,7 @@ explanations and documentation links in ordinary comments, such as
 The same rule applies to documentation links beside other structural markers.
 
 The anchor gate resolves published Markdown targets in every inventoried
-workspace checkout, including yuruna.link's own maintenance guide. A broken or
+workspace checkout, including the short link maintenance guide for Yuruna Link. A broken or
 missing local target fails the check; a target outside the available checkouts
 is reported as unresolvable because no local document can establish its anchors.
 
@@ -145,7 +146,7 @@ the check off.
 Before rotating a pinned key, independently verify a fresh `SHA256SUMS.gpg`
 and then refresh the fingerprint pins.
 
-The next run's skip guard trusts the sentinel beside the base image, so the
+The next run's image reuse check trusts the sentinel beside the base image, so the
 Ubuntu pipeline writes it only after `Publish-YurunaBaseImage` proves the swap:
 every move stops on error, a failed swap puts the previous image back, the
 published file must hold the downloaded size, and a PID-file lock beside the
@@ -169,7 +170,7 @@ Release and daily image selection use the same fallback policy. The Ubuntu 26
 daily-image option retains a workaround for early 7.0.0-14 installer kernels
 whose overlayfs failures could interrupt curtin extraction.
 
-Ubuntu 24 and 26 entrypoints delegate image acquisition and VM creation to
+Ubuntu 24 and 26 entry points delegate image acquisition and VM creation to
 one shared implementation per provider. Keep release identity and release-specific
 operator message keys in the thin wrappers. Hyper-V's shared builder retains Ubuntu
 26's MAC spoofing and ARM64 provisioning cap of one processor; Ubuntu 24's
@@ -201,7 +202,7 @@ the pin, find the version in `stable-virtio/` and select its concrete archived
 HTTPS file, then record that file's SHA-256 beside the URL (`$virtioSha256`;
 Fedora publishes no checksum for the ISO) and move the download agent's
 `virtioWinURL` with it: the KVM Get-Image refuses bytes whose digest differs,
-whichever path served them. This driver image uses the download-agent path before any origin
+whichever path served them. This driver image uses the download agent path before any origin
 HEAD request; a healthy agent can satisfy a matching four-line sentinel without
 transferring bytes. A missing or failing agent leaves direct downloading
 available. Preserve the agent's original URL, size, and Last-Modified together;
@@ -220,10 +221,18 @@ or false success.
 Amazon Linux's adjacent qcow2 SHA-256 file is optional while a publisher upload
 is incomplete. A published checksum mismatch deletes the artifact and fails;
 a missing checksum remains a soft pass. A builder with missing installation
-media invokes `Get-Image` once for all missing files, then rechecks every required
+media invokes `Get-Image` once for all missing files, then re-checks every required
 path. Windows media may require manual downloading. Hyper-V's Windows downloader
 needs elevation for its host probe, BITS, and ProgramData; without elevation it
 prints the same manual-download instructions used by the test runner.
+
+The Hyper-V and UTM Windows downloaders fetch Fido into a fresh temporary
+directory, verify the pinned release hash before execution, and remove the
+directory on every exit. This keeps third-party code out of the checkout.
+The host driver routes ISO transfers through the cache when available. The
+shared downloader can also fetch directly. A partial transfer can resume
+across attempts using the same signed Microsoft URL. A new URL starts a
+new transfer.
 
 **`host/macos.utm/guest.windows.11/Get-Image.ps1`.**
 
@@ -237,7 +246,7 @@ patched. Without this the automated path can never work on macOS.
 **`host/modules/Yuruna.HostDownload.psm1`.**
 
 A platform that imports this module only for the sentinel/skip helpers has
-no driver wrapper to bind Resolve-CacheHostIp, so the closure arrives $null:
+no driver wrapper to bind Resolve-CacheHostIP, so the closure arrives $null:
 no discovery means no cache to route through, so download direct. The
 closure stays optional on purpose -- the image helpers feature-detect this
 command by name and call it with just -Uri/-OutFile, and a mandatory
@@ -268,7 +277,7 @@ run.
 
 **`host/ubuntu.kvm/guest.windows.11/Get-Image.ps1`.**
 
-The KVM host driver brings the skip-if-same-source guard + sentinel writer
+The KVM host driver brings the image reuse check + sentinel writer
 (Test-DownloadAlreadyCurrent / Write-ImageSentinel, the shared 4-line filename +
 URL + size + Last-Modified format) AND the cache-aware Save-CachedHttpUri
 wrapper used for the virtio-win download below. (The Windows ISO is a manual
@@ -279,6 +288,9 @@ cannot route through the cache.)
 
 ## Host provisioning
 
+Ubuntu, Amazon Linux, and Windows builders check that their required seed
+templates or answer file exist before acquiring the base image. An incomplete
+checkout leaves both the cached image and the existing VM intact.
 A replacement build validates the base image before removing an existing VM.
 It then stops and unregisters that VM before replacing its disk or seed files.
 Writing a disk still attached to a running VM can damage both the current guest
@@ -318,12 +330,12 @@ libvirt network or UTM network mode.
 Amazon Linux 2023 boots a prebuilt cloud image. Its builders do not seed a dnf
 proxy address: the address could go stale before the guest can verify it, which
 would strand package transactions. The guest update script discovers and probes
-the caching proxy at runtime. `Invoke-PerGuestNewVm` forwards
+the caching proxy at runtime. `Invoke-PerGuestNewVM` forwards
 `-CachingProxyServiceUrl` only to builders that declare it, so its omission from
 all three Amazon builders is intentional.
 
 Child builders receive only overrides they declare. Preserve the distinction
-between an unbound caching-proxy URL and an explicitly empty URL: the empty
+between an unbound caching proxy URL and an explicitly empty URL: the empty
 value selects direct fetching and must not trigger discovery. Local cache
 probes consult saved addresses and report remediation for the discovered
 state; a stopped cache needs starting rather than rebuilding.
@@ -356,7 +368,7 @@ permits storage deletion.
 
 Orphan sweeps on every provider return 0 only when their owned cleanup completed,
 and 1 when deletion or registration checks fail. UTM requires a recognized
-status or explicit `not found` answer; AppleEvents denial, timeout, and unknown
+status or explicit `not found` answer; Apple Events denial, timeout, and unknown
 output do not prove absence and must preserve the bundle. Continue best-effort
 cleanup for other artifacts while retaining the failure outcome. The parent
 test-VM cleanup propagates that outcome and fails when its final inventory is
@@ -410,8 +422,7 @@ leaves the guest on the address it was built with.
 Teardown also removes managed-save, snapshot, checkpoint, and NVRAM metadata
 where libvirt supports them. A failed domain inventory is an error, not evidence
 that the VM is absent. The shared SSH key must match the harness diagnostics key;
-admin credentials come from the persistent authentication vault. A new test
-cycle must not reset either. Versioned guest usernames help distinguish logs,
+admin credentials come from the persistent host vault. A new cycle must preserve both. Versioned guest usernames help distinguish logs,
 and deterministic guest MACs follow the durable hostname rather than a temporary
 VM name. Bake the host address reachable through the selected guest network.
 
@@ -453,7 +464,7 @@ every `virsh` call of the driver and of its builders, and the builders'
 `virt-install` calls, under a
 cap (`Invoke-Virsh`, `Invoke-VirshBounded`, `Invoke-BoundedNativeCommand`);
 Hyper-V runs its lifecycle cmdlets, the reads behind `Get-VMState`,
-`Get-VMName`, `Get-VMIp`, `Get-VMMac`, `Get-ImagePath` and `Rename-VM`, and
+`Get-VMName`, `Get-VMIP`, `Get-VMMac`, `Get-ImagePath` and `Rename-VM`, and
 every cmdlet that changes a VM or a switch, the force-stops and their worker
 lookup included, in a
 child pwsh process that the cap kills (`Invoke-HyperVBoundedCall`,
@@ -491,14 +502,14 @@ calls. The image-download scripts read the host's virtual-hard-disk folder
 (`Get-VMHost`) before they load the driver, and the runner's own Hyper-V
 reads in `test/modules` are outside the row. The runner reads a guest's KVP
 addresses itself only when no driver is loaded, because the driver's
-`Get-VMIp` reads them under the cap.
+`Get-VMIP` reads them under the cap.
 
 Host port forwards have owners. `Add-PortMap` and `Remove-PortMap` take a
 mandatory `-Owner` (the service name), and one host-level record
 (`Get-PortMapStatePath`, schema `yuruna.portmap/v2`) says which owner holds
 each forwarded host port. A call changes only its owner's forwarders and
 refuses a host port another owner holds, so the caching proxy's per-cycle
-re-map no longer removes the stash, pool-control and download-agent forwards.
+re-map no longer removes the stash, pool control service and download agent forwards.
 KVM and Hyper-V replace the owner's forwarders with the list a call gives; UTM
 is additive per port, as before. A forward no owner records was installed
 before owners were recorded: `Add-PortMap` replaces one on a port it installs,
@@ -544,7 +555,7 @@ artifacts such as IPSWs to remain cacheable end to end.
 Every provider must stop provisioning if expansion to the requested service
 disk size fails. A copied base image can still boot with its original small
 capacity, so continuing merely moves the failure into package installation,
-image prewarming, or service startup.
+cache warming for images, or service startup.
 
 **Credentials and module lifetime.** Zot consults scoped upstreams before Docker
 Hub's final catch-all. Anonymous requests share the egress IP's allowance;
@@ -627,7 +638,7 @@ cache VM is absent or stopped, but fail if a running cache cannot answer on 3128
 
 KVM's cache probe returns bare-IP URLs for its consumers and tries the connection
 three times: a systemd socket proxy into libvirt NAT can take more than one second
-to accept while it is prewarming or the host is busy. A false negative would send
+to accept while it is warming the cache or the host is busy. A false negative would send
 the entire guest cycle directly to the internet. Quiet callers only decorate
 output when a cache exists, so an absent cache is not a warning there.
 
@@ -696,7 +707,7 @@ not finish counts as still registered for the same reason.
 **`host/macos.utm/Remove-StaleDhcpLease.ps1`.**
 
 Candidates first, reachability second, both here rather than handing the
-probe to Select-StaleDhcpLeaseBlock: its -InUseVerdict runs the scriptblock
+probe to Select-StaleDhcpLeaseBlock: its -InUseVerdict runs the script block
 across a module boundary, and a veto that silently misfires there would
 either delete a live guest's lease or quietly protect every block. Splitting
 the two keeps the probe running in the scope it was written for, and lets the
@@ -749,7 +760,7 @@ releases the file handle -- qemu-img info WITHOUT -U fails while
 the lock is held, so a clean exit on every disk is the all-clear.
 
 Emits the names one by one: zero elements for an empty set, N for N.
-Callers MUST normalize with `@(Get-RunningVmName)` to get a proper
+Callers MUST normalize with `@(Get-RunningVMName)` to get a proper
 array regardless of count. Do NOT use `return ,@($arr)` here: the
 comma wrapper inverts for empty arrays (caller's @() then receives
 a 1-element array whose single element is the empty array itself,
@@ -815,7 +826,7 @@ the operator re-runs the script directly with -Verbose.
 Print one status line per ~30 s rather than Write-Progress. PowerShell-
 on-Linux's progress renderer trips an internal SetCursorPosition with
 nonsensical column values ("Parameter 'left'. Actual value was
-51515410") on certain ANSI-styled terminals (tmux, vscode integrated,
+51515410") on certain ANSI-styled terminals (tmux, VS Code integrated terminal,
 some sshd PTYs). Falling back to plain stdout lines makes the wait
 loop terminal-agnostic and keeps the operator informed.
 
@@ -943,7 +954,7 @@ process block. See docs/host-hyperv.md.
 **`host/windows.hyper-v/Remove-OrphanedVMFiles.ps1`.**
 
 Remove empty subfolders, deepest first so parents empty as children go.
-Hyper-V's system subdirs under VirtualMachinePath (Planned Virtual Machines,
+Hyper-V's system subdirs under VirtualMachinePath (Planned VMs,
 Snapshots Cache, Resource Types, ...) are normally empty on a no-VMs
 host but are part of vmms's expected layout -- without a guard the
 empty-folder sweep removes 15+ vmms system dirs on every run, only for
@@ -997,8 +1008,8 @@ pattern cannot be relied on. Such a name is matched exactly against the
 full inventory instead, which answers presence as reliably as it answers
 absence.
 
-Close the VM's vmconnect viewer before unregistering. vmconnect has
-no setting to suppress the modal "The virtual machine ... has been
+Close the VM's VMConnect viewer before unregistering. VMConnect has
+no setting to suppress the modal "The VM ... has been
 deleted" dialog it raises when its VM disappears, and that dialog
 blocks until a human clicks Exit. Must happen pre-delete: once the
 dialog is up the window title no longer carries the VM name, so the
@@ -1011,7 +1022,7 @@ contention). [DateTime]::UtcNow is monotonic-enough for a 120s
 budget and tracks actual wall time regardless of poll cost.
 
 A modal "Another user is connected" dialog disables its own owner window,
-so a vmconnect main window that is visible, enabled and steadily titled
+so a VMConnect main window that is visible, enabled and steadily titled
 for the VM is direct evidence no dialog is coming -- the wait below exits
 on that instead of only on a dialog or the timeout. Sized from a measured
 worst-case dialog-appearance delay D (D = 1.5 s: no Hyper-V host was
@@ -1023,9 +1034,9 @@ Two capture paths:
   1. Msvm_VirtualSystemManagementService.GetVirtualSystemThumbnailImage --
      no window required, configured resolution with smaller boot-mode
      fallbacks. Used by OCR.
-  2. PrintWindow against the vmconnect window -- used by click-by-OCR
+  2. PrintWindow against the VMConnect window -- used by click-by-OCR
      because clicks need the same coord space as the captured pixels,
-     and the WMI thumbnail does NOT match vmconnect's client area.
+     and the WMI thumbnail does NOT match VMConnect's client area.
 
 GUI: defer to Invoke-Sequence's host-aware dispatcher (same pattern
 as KVM and macOS). Send-TextHyperV is a private helper inside that
@@ -1051,13 +1062,13 @@ command line without any quoting to undo.
 **`test/modules/Test.HostSampling.psm1`.**
 
 The per-cause rates after the scheduling counters split Total
-Intercepts/sec by source, so a virtual processor trapping millions of
+Intercepts/sec by source, so a vCPU trapping millions of
 times a second names what it is trapping on: a timer or interrupt-
 controller register loop, an interrupt storm, hypercalls, device
 memory, or (ARM64) a secure-monitor call. SysReg and SMC are the
 ARM64 traps, MSR/IO the x64 ones; capability resolution drops
 whichever this host does not publish. This list is deliberately not
-exhaustive -- Hyper-V Hypervisor Virtual Processor carries dozens of
+exhaustive -- Hyper-V Hypervisor vCPU carries dozens of
 narrower sub-counters -- so the livelock verdict also reports what
 these named causes leave unaccounted for, rather than reading a gap
 in this list as zero cause.
@@ -1066,15 +1077,15 @@ in this list as zero cause.
 
 ## Guest installers
 
-Ubuntu 24 and 26 carry the same update, Code, Kubernetes, n8n, OpenClaw, and PostgreSQL installer logic. A release name is not a reason to omit retry behavior, installed-tool checks, or diagnostics. Common phases use the same region names and order. Amazon Linux retains dnf/RPM paths, Amazon Corretto, NodeSource RPM installation, and PostgreSQL 17; Ubuntu uses apt, nvm, and PostgreSQL 18. Ubuntu's package installation already creates and starts a cluster, so its `Ensure PostgreSQL cluster` region keeps an existing 18/main cluster and creates one only when it is missing. Amazon's RPM leaves initialization to the caller. Its `Ensure PostgreSQL cluster` region initializes only absent or empty data, preserves an existing PostgreSQL 17 cluster, and refuses a nonempty partial cluster or an incompatible `PG_VERSION`. Retries never delete an existing data directory. Windows uses elevation and Windows package tools. The macOS update workload runs after Setup Assistant; the IPSW restore already supplies its initial operating system.
+Ubuntu 24 and 26 carry the same update, Code, Kubernetes, n8n, OpenClaw, and PostgreSQL installer logic. A release name is not a reason to omit retry behavior, installed-tool checks, or diagnostics. Common phases use the same region names and order. Amazon Linux retains dnf/RPM paths, Amazon Corretto, NodeSource RPM installation, and PostgreSQL 17; Ubuntu uses apt, nvm, and PostgreSQL 18. Ubuntu's package installation already creates and starts a cluster, so its `Ensure PostgreSQL cluster` region keeps an existing 18/main cluster and creates one only when it is missing. Amazon's RPM leaves initialization to the caller. Its `Ensure PostgreSQL cluster` region initializes only absent or empty data, preserves an existing PostgreSQL 17 cluster, and refuses a nonempty partial cluster or an incompatible `PG_VERSION`. Retries never delete an existing data directory. Windows uses elevation and Windows package tools. The macOS update workload runs after Setup Assistant; the IPSW restore already supplies its initial OS.
 
-Ubuntu release entrypoints for `update`, `code`, `k8s`, `n8n`, `openclaw`, and
+Ubuntu release wrappers for `update`, `code`, `k8s`, `n8n`, `openclaw`, and
 `postgresql` all delegate to `guest/shared/ubuntu.<workload>.sh`. Edit that shared
 body and run `python3 tools/Sync-GuestWorkflows.py`; the generator refreshes both
 release wrappers and their SHA-256 pins. A local checkout verifies the body
-before execution; a downloaded entrypoint supplies the same digest to the
+before execution; a downloaded entry point supplies the same digest to the
 installed fetcher. Pre-commit and release checks cover all twelve wrappers.
-Behavior fixtures read the shared implementation, while wrapper fixtures verify
+Behavior fixtures read the shared workload script, while wrapper fixtures verify
 argument forwarding, failure propagation, downloaded execution, and stale pins.
 
 Download scratch files belong to the invocation that created them. Allocate
@@ -1103,13 +1114,13 @@ variables or reporting completion. A downloaded script can exit unsuccessfully
 without throwing in its caller; command dispatch and terminating script errors
 must also stop this phase.
 
-Windows package prerequisites check winget outcomes before completion. Accept
+Windows package prerequisites check WinGet outcomes before completion. Accept
 success and its documented already-installed or no-applicable-update results;
 those outcomes preserve repeat installation without claiming the newest version
 is available for this OS. Other failures, including installer version conflicts,
 stop the phase. Every Windows guest prerequisite uses the same standalone native
 outcome gate, including the update workload's initial PowerShell installation.
-See [Microsoft's winget return codes](https://github.com/microsoft/winget-cli/blob/master/doc/windows/package-manager/winget/returnCodes.md).
+See [Microsoft's WinGet return codes](https://github.com/microsoft/winget-cli/blob/master/doc/windows/package-manager/winget/returnCodes.md).
 
 macOS Command Line Tools updates remain best-effort because the updater can
 fail even when usable tools are installed. Before repository fallback, require
@@ -1215,6 +1226,9 @@ Keep strict shell initialization in `Initialize environment` and library lookup
 in `Load service helpers`, after `Service user` identifies the account whose
 framework checkout may contain that library. Account selection and helper
 discovery are separate phases even when their statements are adjacent.
+Keep local settings in `Service tunables`, then resolve `Service coordinates`
+from the seed and operator overrides. Stash and download agent also read
+`Service host names` before selecting storage paths.
 
 All three service installers allow 30 readiness probes and require both an
 active systemd unit and a successful `/healthz` HTTP response. Stash retains
@@ -1225,26 +1239,26 @@ prevent the daemon from starting.
 | Guest | Dependencies and storage |
 | --- | --- |
 | Stash | Go daemon on SSH 22 with optional HTTP 80. Cloud-init mounts the stash share; an unconfigured guest can use a local folder that does not survive reimaging. |
-| Pool-control | Go daemon plus PowerShell and `powershell-yaml` for pool-admin commands. Its repository path and configuration store must be usable; audit and status files live under the pool share's service directory. |
-| Download agent | Go daemon with optional PowerShell/Fido support for Windows image discovery. Missing support marks that image family unavailable so hosts can fetch it themselves. The pool share holds both images and service state. |
+| Pool control service | Go daemon plus PowerShell and `powershell-yaml` for pool-admin commands. Its repository path and configuration store must be usable; audit and status files live under the pool share's service directory. |
+| Download agent | Go daemon with optional PowerShell/Fido support for Windows image discovery. When support is missing and the agent marks Windows media unsupported, hosts can use their existing download paths. The images share holds media, and the pool share holds audit and service state. |
 
-Pool-control resolves an explicitly seeded configuration-store location before the pool NAS default and initializes the resolved directory when it is not yet a Git repository. Testing only whether the seed was empty would skip initialization of a newly seeded NAS path. Git initialization runs as the service user, matching CIFS ownership; `core.fileMode=false` avoids changes caused solely by mount-provided modes.
+Pool control service resolves an explicitly seeded configuration-store location before the pool NAS default and initializes the resolved directory when it is not yet a Git repository. Testing only whether the seed was empty would skip initialization of a newly seeded NAS path. Git initialization runs as the service user, matching CIFS ownership; `core.fileMode=false` avoids changes caused solely by mount-provided modes.
 
 Stash permits `STASH_HTTP_ADDR=''` to disable HTTP, so its shell expansion uses `${name-default}` rather than substituting the default for an explicitly empty value. Its aggregator URL prefers an operator override over `/etc/yuruna/pool.env`. Presence beacons use the owning host's identity and must recur faster than the aggregator's extension-health grace so a changed address is announced promptly.
 
-The stash build stages `extension-sdk` beside `server`, preserving the Go module's `replace ... => ../extension-sdk` relationship. A workspace file outside the staged build does not satisfy that dependency. The systemd unit grants access to local state and share paths; its optional share path has a `-` prefix so an absent NAS mount does not fail namespace setup in local-storage mode. See [stash](https://yuruna.link/42f5e921), [pool-control](https://yuruna.link/4207d71a-000c), and [download agent](https://yuruna.link/4268e4cb).
+The stash build stages `extension-sdk` beside `server`, preserving the Go module's `replace ... => ../extension-sdk` relationship. A workspace file outside the staged build does not satisfy that dependency. The systemd unit grants access to local state and share paths; its optional share path has a `-` prefix so an absent NAS mount does not fail namespace setup in local-storage mode. See [stash](https://yuruna.link/42f5e921), [pool control](https://yuruna.link/4207d71a-000c), and [download agent](https://yuruna.link/4268e4cb).
 
 Service guest installers resolve their account and load shared helpers before
 `Service locale`, then `Service tunables`. The seeded cloud-init account takes
 precedence; an explicit override or the current caller is used only if that
 account is absent. Locale initialization precedes other tunables on all three
-service guests while pool-control retains its compatible legacy seed fallback.
+service guests while the pool control service retains its compatible legacy seed fallback.
 
 <a id="42e220c4-0006"></a>
 
 ## VM configuration
 
-The stash, pool-control, and download-agent services use the same host-agent
+The stash, pool control, and download agent services use the same host-agent
 overlay sections. KVM builders expose `org.qemu.guest_agent.0`; their seeds
 install and start `qemu-guest-agent` so address discovery works on a bridge
 where libvirt is not the DHCP server. ARP remains a fallback. These persistent
@@ -1270,21 +1284,20 @@ their seeds byte-identical to the base without the anchor. See
 
 Shared seed regions cover identity, packages, SSH keepalive, host coordinates,
 framework fetching, and service startup. The stash mounts its separate NAS before
-starting its daemon; pool-control and download-agent mount pool storage in their
+starting its daemon; pool control service and download agent mount pool storage in their
 guest scripts. Stash startup runs under systemd, so a slow NAS or source fetch
-does not prevent cloud-init completion. Download-agent additionally installs the
-proxy CA and prepares Windows-image tooling; those blocks have no pool-control
+does not prevent cloud-init completion. Download agent additionally installs the
+proxy CA and prepares Windows-image tooling; those blocks have no pool control service
 equivalent.
 
-All service seeds and the Windows bootstrap write `host.env` with the host ID
-first, then the service IP and port, then the caching-proxy IP. The service seeds
-write the Syzygy service coordinates, and the Windows bootstrap writes the host
-service coordinates. The caching-proxy VM points the last key to its own
-loopback address, and the other guests receive the seeded cache address. Keep
-the order aligned so a diff isolates the intentional value exception.
+The Linux and Windows seeds write `host.env` in the same order. Put the host
+ID first, followed by the service IP and port, caching proxy IP, Linux CA
+fingerprint, and repository settings. Service VMs use Syzygy coordinates.
+Test guests use host service coordinates and include framework and project
+URLs. Only the cache VM uses its own loopback address for the proxy.
 
 All four service seeds write locale settings to `/etc/yuruna/globalization.env`
-with the same key order, root ownership, and permissions. Pool-control reads
+with the same key order, root ownership, and permissions. Pool control service reads
 that canonical file first; only an older VM without it falls back to the locale
 keys formerly stored in `/etc/yuruna/pool.env`. An existing canonical file stays
 authoritative even when its values are `auto` or `false`.
@@ -1332,6 +1345,14 @@ uses an ordinary comment so it does not introduce a mismatched region.
 
 ## Console sequences
 
+`Start-GuestOS` and `Start-GuestWorkload` import the sequence engine globally.
+A forced private import can remove commands the runner needs for the next
+guest. Both dispatchers pass the planner's ordered overrides to
+`Invoke-GuestSequenceList`. A fresh failure record adds the step location to
+the error. Only a workload can resume partway through a sequence. A running
+controller can reload these modules without reloading its own call sites, so
+both dispatchers still accept the older `ShowOutput` argument.
+
 The Ubuntu 24.04 and 26.04 first-login sequences share the same order:
 answer autoinstall, redraw and wait for the installed guest, rotate the
 password, verify a working shell, persist the confirmed password, update
@@ -1343,6 +1364,14 @@ waits for its ordinary login prompt.
 Its shorter first-boot budget is intentional. Ubuntu SSH variants use a blind
 GRUB bridge before sshd is available, then use the same guest workload
 scripts as console variants.
+
+On Ubuntu, two Enter keystrokes cover the time when GRUB draws its menu.
+The hypervisor can send them without a visible console. GRUB's timeout
+starts the guest if both miss the menu. While waiting for SSH, the runner
+checks the console for installer errors. If Subiquity drops to a shell,
+the runner can report that failure and retry the cycle on a fresh VM
+without waiting for an SSH service that will never start. The Amazon Linux
+cloud image accepts the seeded SSH key without the console login steps.
 
 The CIDATA seed supplies autoinstall without a kernel command-line flag.
 Subiquity asks once for a literal `yes` before SSH is available. The sequence
@@ -1360,7 +1389,7 @@ case in `test/modules/Test.SourceConsistency.Tests.ps1` fails when the two
 drift, so port each edit of a generic file into its UTM copy. The UTM SSH start
 variants have no copy.
 
-Manual stash and download-agent smoke workloads choose service-named accounts.
+Manual stash and download agent smoke workloads choose service-named accounts.
 The planner passes that account to the vanilla VM seed and prerequisite startup
 login; it is not an account inherited from a production service image.
 
@@ -1390,7 +1419,7 @@ after the wait cannot run when the prompt has already scrolled away.
 The first-login priming delay also lets terminal input settle after the redraw.
 
 Console waits repair a frozen capture feed separately from an empty OCR result.
-On headless Hyper-V, vmconnect's PrintWindow surface can keep returning the
+On headless Hyper-V, VMConnect's PrintWindow surface can keep returning the
 same readable frame after the guest has repainted; OCR then waits for a marker
 that is present only on the live screen. Hash the raw frame, and reconnect the
 viewer if it stays byte-identical for the frozen-feed budget. The same repair
@@ -1459,7 +1488,7 @@ support for that slow path. Ubuntu 26.04 installs reached 92 minutes on the
 slowest measured host; three 2400 s login attempts allow roughly two hours.
 The outer runner's step watchdog advances at step boundaries and after
 completed OCR polls. Keep a declared wait at least 120 s plus polling overhead
-below `testCycle.stepTimeoutSeconds` to permit capture-feed repair and a
+below `cycle.stepTimeoutSeconds` to permit capture-feed repair and a
 named step failure. Increasing a guest timeout without the watchdog
 ceiling can instead kill the whole inner runner.
 
@@ -1484,11 +1513,11 @@ All four service VM Start/Stop pairs expose `SupportsShouldProcess`.
 Their first executable statement gates the operation before imports,
 runtime-file writes, NAS mounts, service starts, or VM changes. `-WhatIf`
 therefore returns at the same boundary across caching proxy, stash,
-pool-control, and download-agent services. Pool-control's actual
+pool control, and download agent services. The pool control service's actual
 `-HostSideProof` keeps its existing build and process-launch gates; its
 `-WhatIf` path returns at the common early boundary.
 
-Stash, pool-control and download-agent starts run one pipeline,
+Stash, pool control service and download agent starts run one pipeline,
 `test/service/Start-ExtensionService.ps1`, and follow these common phases:
 validate the VM name and Windows elevation, initialize host access, check
 storage, resolve the VM builder, start the host service, verify the
@@ -1504,18 +1533,18 @@ adoption and lifecycle lock remain specific to those responsibilities.
 `Start-StashServiceVM.ps1`, `Start-PoolControlServiceVM.ps1` and
 `Start-DownloadAgentServiceVM.ps1` confirm the operation and hand the shared
 start their service key, area and own path, as the three stop scripts hand
-theirs to `Stop-ExtensionService.ps1`; pool-control's `-HostSideProof` keeps
+theirs to `Stop-ExtensionService.ps1`; pool control service's `-HostSideProof` keeps
 its host-side launch in its own script. The shared start runs every phase up
 to the VM build and names what differs between the three services in one
 table. The phases from the guest address on differ per service and live in
 `Start-ExtensionService.<key>.ps1`, which the shared start dot-sources as the
-part's scriptblock, `(Get-Command -CommandType ExternalScript -Name
+part's script block, `(Get-Command -CommandType ExternalScript -Name
 $startPart).ScriptBlock`, inside the operation's `try` block: the part shares
 the start's scope, and its `exit` ends the start through the `finally` that
 closes the operation, where an `exit` in a dot-sourced script file would end
-only that file and fall through. A step that parts run alike is a scriptblock
-in the shared script that a part dot-sources where it runs it: pool-control
-and download-agent wait for the guest address, recover it and report the
+only that file and fall through. A step that parts run alike is a script block
+in the shared script that a part dot-sources where it runs it: pool control service
+and download agent wait for the guest address, recover it and report the
 deployed source that way, all three decide their outcome that way, and stash
 keeps its own address and source handling. Every part ends at an `exit` and
 refuses to run unless the shared start named it
@@ -1530,7 +1559,7 @@ stash's inline address resolution and failure-first branches, and the caching
 proxy's builder resolution before the start intent, are explained at
 https://yuruna.link/42f52e37-0020.
 
-Acquire the caching-proxy lifecycle lock before destructive VM or port-map
+Acquire the caching proxy lifecycle lock before destructive VM or port-map
 changes and release it through `try`/`finally` on every exit. An in-process
 script shares its operator's long-lived PowerShell PID, so a leaked lock cannot
 rely on dead-process recovery. Before calling a child script, reset the global
@@ -1558,7 +1587,7 @@ avoids a second source of truth. The reload costs roughly a second per cycle.
 After a watchdog stop, the outer runner re-ensures the host service before
 the failure pause. Windows `taskkill /T` can kill the inner runner's host
 service child just when an operator needs `/control/start-cycle`; Unix reparents
-the server, and the config service is owned by a different process. Starting it
+the server, and the configuration service is owned by a different process. Starting it
 from the outer runner gives it a stable parent. Invoke the starter directly so
 a transient port conflict is logged without exiting the outer runner, and wait
 for the runner gate before allowing a starter that can replace a port
@@ -1573,7 +1602,7 @@ fault-to-idle transition. A handoff resume preserves the operator's pauses,
 holds, and restart request; it archives only the reclaimed inner generation and
 delays the recovery sweep until it owns the runner PID.
 
-Stash uses its isolated stash share; pool-control and download-agent use
+Stash uses its isolated stash share; pool control service and download agent use
 pool storage. Missing configuration or a missing stored NAS password is
 a hard preflight failure. A mapped vault key without a stored password
 can generate a value the existing NAS account will reject. An unavailable
@@ -1585,7 +1614,7 @@ The Syzygy service serves the local framework before the guest boots and
 supplies host registration to the aggregator. Honor its configured port, reuse
 a healthy instance, capture the expected framework snapshot before building,
 and verify the running daemon's source afterward. An explicitly allowed mirror
-source supports off-LAN deployment. Pool-control verifies that source before repointing
+source supports off-LAN deployment. Pool control service verifies that source before repointing
 the caching proxy's read-only configuration alias; that alias sync runs on the
 host, which holds the private SSH key, rather than baking that key into
 a web-facing guest. Alias synchronization is best-effort.
@@ -1599,7 +1628,7 @@ VM actually reached `running` before diagnosing the guest daemon.
 UTM network mode comes from the created bundle. Moving between Wi-Fi and
 Ethernet can require rebuilding a VM whose baked network differs from
 the host's current uplink. Shared NAT exposes stash SSH on host 2222,
-pool-control HTTP on 8091 and download-agent HTTP on 8082. The Mac's SSH
+pool control service HTTP on 8091 and download agent HTTP on 8082. The Mac's SSH
 server owns 22 and the caching proxy already owns 80. A host-private guest
 address is not a LAN address. Repoint forwarders when DHCP identity
 changes the guest address: a listener aimed at a dead predecessor accepts
@@ -1635,7 +1664,7 @@ One readiness verdict drives every report and marker:
 
 Do not write an optimistic active marker before readiness. Marker writes
 are followed by best-effort host registration so the aggregator sees
-the change within a poll instead of waiting for a test cycle. The stash
+the change within a poll instead of waiting for a cycle. The stash
 address helper additionally rejects a host-private endpoint for pool
 publication and checks its health. A daemon's own announcement can still
 register it where peers can reach it.
@@ -1653,16 +1682,16 @@ own beacon for its Extension hosts row.
 
 Stops clear the marker and republish registration before stopping or
 deleting the VM, avoiding an advertised endpoint that is already gone.
-Caching-proxy teardown also clears its persisted IP on every host before VM
+Caching proxy teardown also clears its persisted IP on every host before VM
 removal while retaining the durable password.
-Pool-control reads its marker before removal so a host-side proof PID can
-also be stopped. Graceful stop comes first, allowing beacon goodbye,
-lease release and a stash-buffer flush; force-stop is the fallback.
+Pool control service reads its marker before removal so a host-side proof PID can
+also be stopped. Graceful stop comes first to allow beacon goodbye, download
+claim closure, and a stash-buffer flush. Force-stop is the fallback.
 Remove domain registration and per-VM disk/seed/bundle even when the VM
 is already absent, because an interrupted builder can leave files behind.
-The final state must be `absent`. Downloaded image generations and pool
-state live on pool storage; committed stash artifacts and host keys live
-on the stash share. A locally buffered upload that still has not flushed
+The final state must be `absent`. Downloaded generations live on images
+storage, pool state lives on pool storage, and committed stash artifacts and
+host keys live on the stash share. A locally buffered upload that still has not flushed
 can be lost when the disposable VM disk is removed.
 
 **`test/service/Repair-CachingProxyServiceForwarder.ps1`.**
@@ -1677,7 +1706,7 @@ reusing those ports. No-op on a fresh install.
 
 **`test/service/Start-CachingProxyServiceVM.ps1`.**
 
-Size the cache for a shared lab beacon, whose cache answers every machine
+Size the cache for a Syzygy host serving every machine
 in the pool. Without it the VM is built for a host that runs the cache
 beside the stash, the download agent and its own test guests, where every
 gigabyte here is one those guests cannot have -- the ordinary case, and
@@ -1788,9 +1817,17 @@ cache mid-teardown. Taken before the sudo priming so a busy service refuses
 before anything is asked of the operator. A request that cannot be recorded
 changes nothing.
 
+Every stop releases the service's port forwards before removing the VM.
+A stale listener can keep routing requests to an abandoned guest address.
+On UTM and KVM the driver stops a registered cache VM during removal.
+Hyper-V explicitly stops it and calls the removal contract even when the
+registration is gone. The driver checks whether another VM still uses the
+disk directory. Only the final state of `absent` confirms a successful stop.
+All three providers keep the base image for the next service build.
+
 Tear down any leftover host-side forwarders from the retired
 shared-NAT path (forwarder.<port>.pid pwsh subprocesses under
-$HOME/yuruna/image/caching-proxy-service). With the cache VM bridged
+$HOME/.yuruna/image/caching-proxy-service). With the cache VM bridged
 directly to the host's LAN NIC there is no host:port forwarder
 layer in the data path -- but an upgrade from the previous shape
 can leave one running, and on macOS killing the root-owned :80
@@ -1804,7 +1841,7 @@ Service guests fetch their NAS credentials from the host's config listener.
 The raw TCP listener requires no Windows HTTP registration. It still needs an
 inbound firewall allowance on the selected port.
 
-Linux uses the same noninteractive ufw helper as the status service. Elevated
+Linux uses the same noninteractive ufw helper as the host service. Elevated
 host setup installs the persistent rule. The launcher warns whenever it cannot
 confirm the allowance, including when ufw is absent, unreadable without cached
 sudo, or refuses the rule. The helper's detail gives the cause and the elevated
@@ -1863,6 +1900,10 @@ A workload first reuses local images. When a cache is configured, it pulls the r
 
 Base images are acquired from the local Docker store, then the configured cache, then MCR, and seeded into the project's local distribution registry. Cache probes include the upstream namespace. Builds use that local registry for `FROM` metadata and layers so a remote metadata fetch cannot wedge a single opaque build invocation. Both paths read the image list from the Dockerfile's `FROM ${REGISTRY}` lines and the upstream from its `REGISTRY` default, so the Dockerfile is the only place the base-image identity is written. Both shell and PowerShell seed paths skip images already available at the required destination. See [local base-image seeding](https://yuruna.link/42f6b05f-001a).
 
+Both build helpers match the exact image tag under any registry prefix.
+Treating `base:rc` as `base:RC` can publish an unrelated local image under
+the requested tag. A case mismatch must continue to the next image source.
+
 Shell command bounds use `timeout --foreground` to avoid stopping terminal-dependent children with SIGTTIN/SIGTTOU, returning 124 for retryable expiry. If `timeout` is unavailable the command runs without that bound. PowerShell's Docker wrapper bounds the process tree and keeps command output off the success stream, which contains only the exit code.
 
 The Dockerfile's `REGISTRY` prefix must end in `/`; its default permits ordinary MCR builds outside the harness. Component preparation only verifies that the development certificate opens with the nonempty password in `ASPNETCORE_Kestrel__Certificates__Default__Password`, falling back to `<certificate>.password` when the variable is unset or empty. It fails immediately when the certificate cannot open, without changing the caller's working directory. The image carries no certificate: the workloads phase creates a Kubernetes Secret holding it under a generated password (a throwaway self-signed certificate when `YURUNA_EXAMPLE_SELF_SIGNED_CERT=1`), and the pod mounts that Secret. Visual Studio's Dockerfile integration is described in [Microsoft's container development guidance](https://aka.ms/containerfastmode).
@@ -1873,6 +1914,10 @@ The development launchers stop when Docker build fails so an old tagged image
 cannot masquerade as the new build. Both report a failed Docker run, build from
 their own component directory, and restore the caller's directory on completion.
 PowerShell uses `finally`; CMD uses `popd` on each exit path.
+The launchers pass the certificate password by environment variable name.
+When the variable is unset, they read the adjacent password file for the
+current run. Windows launchers call native command files and resume after the
+files return.
 
 Certificate and database Secret helpers redact secret values from native
 failure output and exceptions, including errors that echo the submitted JSON.
@@ -1917,7 +1962,7 @@ A configuration's cleanup removes only what that configuration installs. The loc
 
 Every namespace delete passes `--timeout=300s`. Without it kubectl waits up to a week for the namespace's finalizers, so one stuck finalizer holds the deployment step until the runner's watchdog kills the cycle. With the deadline the deployment fails with kubectl's own timeout message.
 
-The generic template creates a namespace and registry pull secret, leaving `TO-SET` for the user's component. The website localhost configuration supplies a complete mkcert/ingress example; its Azure configuration demonstrates cert-manager using a single `certManagerLatest` variable.
+The generic template creates a namespace and image pull Secret, leaving `TO-SET` for the user's component. The website localhost configuration supplies a complete mkcert/ingress example; its Azure configuration demonstrates cert-manager using a single `certManagerLatest` variable.
 
 Text-to-sql initializes PostgreSQL before deploying its application. The pod's `status.hostIP` identifies the node running PostgreSQL, `$(HOST_IP)` and `$(TEXT2SQL_PG_PASSWORD)` expand from the environment variables defined before them in the pod, the password arriving from the `text-to-sql-db` Secret that the setup script's owner-only password file feeds. The application has no built-in connection string: `TEXT2SQL_PG_CONN`, `ConnectionStrings:Postgres` or `TEXT2SQL_PG_PASSWORD` must be set, or startup fails. PostgreSQL listens on the node network and permits the pod CIDR. Npgsql connects lazily, so pod readiness or HTTP 200 alone does not establish database connectivity. See [text-to-sql integration](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/README.md).
 
@@ -1966,6 +2011,43 @@ default is a named `transcript-<utc>-<id>.log` in the `yuruna-transcripts` temp
 folder, which keeps only the newest 20, so transcripts never accumulate as
 anonymous `tmp*.tmp` files (on Windows, `GetTempFileName` fails once 65,535 of
 those exist).
+
+**Process cleanup and locking**
+
+On Linux, `Process.Kill(true)` can spend the entire cleanup allowance
+enumerating threads on a busy host. The bounded command helper reads parent
+IDs from `/proc/<pid>/stat` instead. It rejects a tree containing the caller,
+stops each parent before discovering children, and stops the children before
+terminating the parent. This prevents a new child from escaping the scan.
+If the walk fails, cleanup still covers every process it stopped.
+
+PID-file locks pair the PID with UTC start ticks to distinguish a recycled
+PID from its previous owner. Numeric ticks survive JSON conversion across
+locales. Exclusive creation makes the file visible before the owner finishes
+writing it, so readers treat an incomplete new lock as held during the write
+grace period. A reclaimer renames a stale file aside and compares the contents
+again. If a new owner replaced it in the meantime, the reclaimer tries to
+restore that owner's lock.
+
+On Linux and macOS a crashed or forcibly stopped PowerShell process can leave
+debugger FIFOs, a .NET diagnostic socket, and an `Enter-PSHostProcess` socket
+in the temporary directory. Cleanup checks the entry type, current user, and
+owner liveness before removing anything. Windows uses named pipes outside the
+temporary directory.
+
+The core MCP server starts each entry point in a separate PowerShell process.
+This isolates the script's preferences, transcript and exit from the next call.
+It checks named arguments with PowerShell's parameter binder before launch.
+A script without `CmdletBinding` can silently collect unknown names in `$args`
+and run with defaults. The binder knows which common parameters and
+abbreviations the selected script accepts.
+
+The server keeps both output streams and passes the transcript path separately,
+so a localized message cannot change which file the client opens. For ordinary
+operations, a final `False` overrides a zero exit code. For example, an early
+`return $false` from `Test-Configuration` prints a verdict and exits normally.
+The [stdio server reference](https://yuruna.link/42fffc2c-0011) describes the
+entry points that report diagnostics or structured results instead.
 Printed transcript instructions remain operator text and are not a wire format
 for callers to parse.
 
@@ -2006,7 +2088,7 @@ layout when it is absent. Explicit roots retain Git ignore and path filtering;
 adding a default root explicitly does not scan it twice.
 The inventory includes CommonJS/ES modules, PowerShell data files, Dockerfiles,
 Git hooks and attributes, SQL, Terraform, and TOML alongside the host/guest scripts.
-Git-tracked hidden files must be read explicitly; filesystem visibility does
+Git-tracked hidden files must be read explicitly; file system visibility does
 not exempt them. Runtime, build, vendor, and dependency directories remain
 excluded even when a file there has a supported source extension.
 Run the affected guest, image, and
@@ -2025,8 +2107,8 @@ separate BOM-only gate checks staged files regardless of their ASCII policy.
 `host/modules/Yuruna.HostConsistency.Tests.ps1` checks the same 40 contract
 function regions in every provider, verifies internal help placement, and calls
 `Get-Help` on isolated lifecycle definitions. The guest installer outcome suite
-compares the standalone winget helpers and exercises every prerequisite call
-site. Service seed checks compare the complete shared locale file; pool-control
+compares the standalone WinGet helpers and exercises every prerequisite call
+site. Service seed checks compare the complete shared locale file; pool control service
 fixtures also exercise canonical, legacy, and absent locale settings.
 
 The host-provisioning and guest/project consistency suites exercise failure
@@ -2068,7 +2150,7 @@ templates:
 
 - Linux guests use QEMU so the harness can capture screens and inject keys
   through a localhost VNC connection without taking GUI focus. The display
-  number comes from `Get-VncDisplayForVm`; the port is 5900 plus that number.
+  number comes from `Get-VncDisplayForVM`; the port is 5900 plus that number.
   `share=force-shared` lets the screenshot and cached keyboard clients coexist.
 - `AdditionalArguments` contains plain strings, one per argument. A dictionary
   with an `Argument` key fails UTM configuration decoding. Linux VNC guests use
@@ -2079,15 +2161,15 @@ templates:
   remain minimal because their workload is headless. Windows uses
   `virtio-ramfb`, the non-GL variant, because its localhost VNC listener sends
   the DVD boot key; `virtio-ramfb-gl` makes QEMU exit with "The console requires
-  a GL context". Changing the Windows display device needs a Windows display and
+  a OpenGL context". Changing the Windows display device needs a Windows display and
   driver test, not just copying Linux display arguments.
 - Ubuntu's disk has boot index 0 and installer ISO index 1. The unindexed cidata
   seed stays attached. This order allows the installed disk to boot after the
   installer finishes, before or after its `efibootmgr` entry is available.
-  VirtIO seed disks avoid the USB enumeration race that can hide the cidata
+  virtio seed disks avoid the USB enumeration race that can hide the cidata
   label when cloud-init's local stage starts.
 - Amazon Linux's ARM cloud image needs `type=1,serial=ds=nocloud` in SMBIOS to
-  select NoCloud when its datasource list otherwise contains only EC2 and None.
+  select NoCloud when its data source list otherwise contains only EC2 and None.
   The Hyper-V image already includes NoCloud. This difference is required for
   user creation, passwords, and SSH settings to run at all.
 - Ubuntu 26 uses e1000 while Ubuntu 24 uses virtio networking. The emulated NIC
@@ -2116,7 +2198,9 @@ is still returned so we can recover the final MAC_PLATFORM tuple.
 ## Windows unattended setup
 
 The three unattended files share setup passes, locale, partitioning, account
-creation, and bootstrap commands. Hyper-V and KVM use `amd64`; UTM uses `arm64`.
+creation, and bootstrap commands. KVM uses `amd64` and UTM uses `arm64`.
+Hyper-V renders `processorArchitecture` for the host's native architecture
+(`amd64` or `arm64`).
 KVM additionally loads virtio storage and network drivers from the attached
 driver ISO. Drive letters vary, so the driver search covers D through F.
 
@@ -2128,8 +2212,10 @@ KVM commands.
 
 The shared bootstrap writes host coordinates, installs address refresh, and
 configures noninteractive Git credentials for private framework and project
-clones. Builders pass it as an encoded PowerShell command so quotes, dollar
-signs, and redirection cannot be corrupted by XML or command-line escaping.
+clones. Builders place the bootstrap and address resolver scripts beside
+`autounattend.xml` on the seed media. Only the short PowerShell launcher is
+encoded in the answer file, keeping the scripts out of XML and command-line
+escaping and length limits.
 
 <a id="42e220c4-0016"></a>
 
@@ -2143,9 +2229,9 @@ missing-tool fallback. Use YAML block literals (`|-`) for expressions with
 regex backslashes or embedded apostrophes: double-quoted YAML interprets
 backslashes, while single-quoted YAML requires doubled apostrophes.
 
-A version floor follows the lowest version available through every supported
+A minimum version follows the lowest version available through every supported
 host's package source. Ubuntu LTS archives freeze versions and backport fixes;
-Homebrew and winget can move sooner. A floor above a supported source reports
+Homebrew and WinGet can move sooner. A floor above a supported source reports
 a defect that its installer cannot repair. Docker Engine and buildx floors
 follow Docker Desktop's bundled versions; npm follows the bundled Node LTS
 version. A floor establishes provisioning, without promising the latest release.
@@ -2156,7 +2242,7 @@ report an unreachable daemon.
 
 The Windows QEMU installer can leave `qemu-img` off PATH, while other Windows
 packages that ship one put it on PATH -- the Cloudbase 2.3.0 port, from
-winget's `cloudbase.qemu-img` or Chocolatey's `qemu-img`, is the common one.
+WinGet's `cloudbase.qemu-img` or Chocolatey's `qemu-img`, is the common one.
 On Windows the probe therefore ranks the installer's locations and every
 copy on PATH and reports the newest, the earlier one on a tie, exactly as
 `Resolve-QemuImgCommand` in `host/modules/Yuruna.Image.psm1` chooses the copy
@@ -2175,7 +2261,7 @@ before its usage text when called without arguments. It has no version flag;
 Disable `PSNativeCommandUseErrorActionPreference` locally because this probe's
 expected non-zero exit must not become a terminating error under PowerShell 7.4+.
 The ADK keeps architecture-specific copies off PATH; any installed copy can
-establish the version floor. Executable architecture selection remains the
+establish the minimum version. Executable architecture selection remains the
 responsibility of `Resolve-OscdimgPath` in the Hyper-V provider.
 
 <a id="42e220c4-0017"></a>
@@ -2209,7 +2295,7 @@ The expression readers `Get-FileSha256`, `Get-ArchiveSha256`, and
 guest rejects the empty value. `Publish-GuestFileSha256` runs through
 `callExtension` and throws to fail its step.
 
-The [stash daemon](../test/extension/stash-service/server/README.md) owns the
+The [stash service](../test/extension/stash-service/server/README.md) owns the
 SCP/SFTP handlers, SQLite index, and storage layout. The host extension's
 `Get-StashServiceInfo` remains an unsupported-status stub until host-side
 status probing is implemented. `Resolve-Host` resolves the current VM address,
@@ -2263,12 +2349,12 @@ the cycle on the first undeclared name -- intentional, so the
 production AD path stays exercised on every dev cycle.
 
 Internal authentication key. NOT a login user: this entry holds the shared secret
-that gates the pool-aggregator-service's POST /ingest write route and keys the
-control proofs for the host-service /control/* routes. Leave vaultKey EMPTY
+that gates the pool aggregator's POST /ingest write route and keys the
+control proofs for the host service /control/* routes. Leave vaultKey EMPTY
 (default) to keep the host un-enrolled -- push stays disabled and control stays
 loopback-only. To populate it, run `pwsh test/lab/Set-LabToken.ps1 -LabToken <code>`
 with the code from the dashboard's "Lab token" tile; that sets vaultKey and
-stores the token in one step. Building the caching-proxy service mints one
+stores the token in one step. Building the caching proxy mints one
 automatically when none exists. The vault never auto-generates for a populated
 vaultKey, so the token stays lab-owned; every pool host and the proxy must hold
 the SAME value. Hosts holding a legacy 'lab-auth-token' or 'pool-auth-token' entry
@@ -2313,6 +2399,34 @@ The [Pester scope rules](https://yuruna.link/42d38664-000a) apply across
 host, guest, and service tests. These fixture-specific constraints explain
 why superficially similar test files can need different placements.
 
+**Shared setup and teardown**
+
+Keep sequence helpers, the parsed status module, and captured installer
+screens in `BeforeAll` so the tests can use them after discovery. A missing
+screen can make a refusal test pass for the wrong reason. The Ubuntu language
+menu in `Test.SequenceHandlerBlindAnswer` retains real OCR errors. The menu
+stays still until a key moves the selection, so it passes both blind-answer
+checks even though autoinstall never started and no prompt can use the answer.
+
+Guest address and pool worker fixtures define local test commands only when
+the corresponding Pester commands are absent. Guest address tests replace
+commands in the session state of a globally imported module. Restore the
+module in `AfterAll` because discovery runs before those replacements exist
+and later suites in the same runspace would inherit them.
+
+`Test.SuiteHelperAdoption` checks environment writes in `finally`, `AfterEach`,
+`AfterAll`, and the local functions they call, including indirect calls.
+`Save-YurunaTestEnvironment` and `Restore-YurunaTestEnvironment` preserve
+both an existing value and the absence of an entry, even for computed names.
+Setup, test bodies, and private runspaces have their own scope.
+
+The same suite recognizes a temporary fixture when a statement combines a
+temp directory with a GUID, random name, or random number. Parentheses and
+subexpressions belong to the enclosing statement. `GetTempFileName` performs
+both steps. `New-YurunaTestTempDir` and `Remove-YurunaTestTempDir` give these
+fixtures consistent cleanup. A fixed path used to check a location or list
+a directory stays outside this check.
+
 **Runner and service fixtures**
 
 Runner collaborators imported with `-Global` must be stubbed in the global
@@ -2325,10 +2439,115 @@ throws, and failure artifacts must be copied before a `stopOnFailure` return.
 The outer cycle needs the current config and failure fields when completing
 history and handling errors.
 
+The runner executes the cycle body once in a `do { ... } while ($false)`
+loop. Its exit counts include three checks for a host operation holding the
+runner, at cycle start, before the pull, and before the VM sweep. Hypervisor
+control and the OCR known-answer check can also end the cycle before guest
+dispatch. Storage admission can stop the attempt before accounting begins.
+Configuration reconciliation stops the cycle if it drops a populated value
+after saving the previous configuration for recovery. Review the counts
+when an exit changes. Inside `Invoke-GuestProvisionIteration`, signal the
+calling loop through `$IterState.Control` so a guest decision cannot
+accidentally end the whole cycle.
+
+The three-process suite enables `YURUNA_FAULT_POINTS` with a marker in each
+private runtime directory. It checks the failure score, recorded fault, and
+survival of the outer runner. The real inner runner can fail before its
+PID write, during import, or on the first step heartbeat before host
+detection. The status write, capture, and OCR points require host operations,
+so `Test.FaultInjection` checks their placement separately.
+
+Pairing `inner-import` with `ledger-read` tests the supervisor. Recovery
+classifies the crash as `unknown`, which still produces a fingerprint. That
+fingerprint triggers a ledger read during the failure pause. The supervisor
+must record the resulting script error, wait, and reenter the loop.
+
+Automatic recovery excludes failures that require intervention, such as an
+invalid plan, unavailable payload, full disk, or unclassified failure.
+A shorter pause cannot restore a credential missing from the vault or
+restart an unresponsive hypervisor. In degraded sessions `Test.Status` can
+run without the cycle logger, so its syntax tree must show a command check
+before every `Send-CycleEventSafely` call to preserve the warning fallback.
+
 Service scripts inherit `ErrorActionPreference` because their advanced helper
 functions inherit it too. Forcing `Stop` converts intended nonterminating
 outcomes, such as an absent VM or best-effort cleanup, into exceptions. Keep
 hard-stop decisions explicit at the operation that requires them.
+
+**Service lifecycle fixtures**
+
+The service fixtures run the real entry scripts in isolated runspaces and
+replace host operations with stand-ins. `CallerStops` models the Syzygy
+caller's error preference and records whether execution continued after the
+call. A refused operation must reach the caller as an exit code. A refusal
+at the intent step must leave host state alone.
+
+- `Invoke-ServiceStartFixture` models adoption or a rebuild, a ready or silent
+  endpoint, an absent guest address, preview, and failures at runtime,
+  operation, storage, credential, or builder setup. Prefix fixture inputs with
+  `Fixture` so variables in the dot-sourced readiness code cannot shadow them.
+- `Invoke-CachingProxyStopFixture` records the order of port release, VM
+  removal, and disk handling. `StateBefore` and `RemovalSticks` control what
+  the driver reports. The driver alone may delete an unused directory after
+  removal. A second VM's reference keeps the directory. Direct deletion by
+  the entry script fails the fixture.
+- `Invoke-PoolControlStopFixture` distinguishes a verified host daemon, an
+  unverified live process, an exited process, and a VM deployment without
+  a recorded process. The marker must survive an unverified live process.
+
+The cache VM runs the aggregator. Only client VMs receive its URL in
+`/etc/yuruna/pool.env`. Reading that file on the aggregator leaves the URL
+empty and disables announcements. A loopback address also fails because the
+handler derives the advertised address from the request source and rejects
+loopback.
+
+**Guest networking and downloads**
+
+Guest cache tests scan workload scripts for `CACHE_HOST` in both the mounted
+project and the sibling project checkout. Workloads use the same cache as
+the framework and a filename list would miss newly added scripts. The
+livecheck fixture counts actual requests and pauses with shell stand-ins.
+A bridge can take seconds to learn a new address, so immediate retries can
+all fail during the same interval.
+
+The redirect from `/go/host` includes a short-lived control proof. Guest
+address resolvers must use read-only routes. Check executable PowerShell
+tokens and strip shell line comments so both resolvers can document why
+they avoid that route.
+
+The test configuration fixture runs the route's nonce lookup against a
+request before executing the extracted GET handler. A missing lookup would
+omit `guestChannel` for keyed guests. Prefix stub inputs with `Fixture` so
+the handler's local channel key cannot shadow the test value.
+
+A guest may download a fresh copy of an archive after cache eviction or a
+service restart. Its SHA-256 must still match the launch command. Use the
+commit time for tar entries and omit the gzip timestamp. The fixture waits
+and rebuilds from a separate clone to expose wall-clock changes and bypass
+the per-repository cache.
+
+**Guest rebuild scenarios**
+
+`Invoke-GuestRebuildScenario` runs the production guest loop, provision
+iteration, and failure handling. It substitutes the host, status, quarantine,
+and stage commands. The real failure record is mirrored to the cycle folder
+and read back without loading notification extensions. Each stage consumes
+one plan entry. A step number models a kernel stall, and a record with
+`Step` and `Class` selects a specific failure. `norecord` fails after the
+sequence cleared the log root. `early` fails before that cleanup. Explicit
+`pass` entries and calls after the end of the plan succeed.
+
+**Web session fixtures**
+
+`New-WebTestPage` starts with target and main frame `T1` and session `S1`.
+`Ax` maps a session or `session|frameId` to nodes or to a script block taking
+the message, state, and one-based read count. A missing frame returns
+`-32602`. `Quads` and `Box` supply geometry by backend node ID. `Hit` defaults
+to the session's most recent geometry target. `Describe` accepts a backend ID
+or `node:<nodeId>`. `Partial` defaults to the matching accessibility node.
+`Metrics` supplies the session's CSS layout viewport. An `Override` callback
+receives the message and state and returns replies to enqueue. Returning
+nothing simulates a missing reply.
 
 **Portable native-command fixtures**
 
@@ -2342,6 +2561,34 @@ Retry fixtures inject `DEBIAN_FRONTEND=noninteractive` and
 exported settings. Use the executable `env` before those assignments so
 `timeout(1)` can execute the bounded command. Otherwise a debconf prompt can
 block an unattended guest, or the timeout wrapper can fail before apt starts.
+
+The deployment retry fixture feeds the predicate native command output and
+`$LASTEXITCODE`, as kubectl and Helm do. Throwing would discard the output,
+so a connection refusal would stop as soon as a `NotFound` result instead of
+using the retry schedule.
+
+In the Ubuntu PowerShell installer fixture, `curl` serves named assets and
+hashes. The `sudo` stand-in redirects privileged temporary directories into
+the sandbox and records external operations, including the bytes supplied
+to apt. `copy.swapped` changes the privileged copy. `downloads.swapped`
+replaces both the asset and its matching hash wherever the downloading
+account can write them.
+
+**Browser and document checks**
+
+Guard polling updates to containers with row controls because replacing the
+focused element interrupts keyboard input and discards unfinished edits.
+Error panels, progress indicators, and cells without controls can update
+immediately. The touch-size fixture checks the 44 px minimum at phone widths
+and under `any-pointer: coarse`. A touchscreen alongside a mouse can have a
+fine primary pointer, and a rendered-size check below 24 px misses smaller
+violations of the 44 px minimum. The source check recognizes pointer cursors,
+native controls, and button or link roles, with minimum height taking
+precedence over literal height.
+
+Verify anchor IDs in the target document and the generated manifest.
+The fixture pairs a real ID with a document that lacks it to model a removed
+heading whose published link would otherwise appear valid.
 
 **`test/modules/Test.CachingProxyServiceEndpoint.Tests.ps1`**
 
@@ -2416,7 +2663,7 @@ discovery must not create temporary state that no teardown would own.
 The [nested import trap](https://yuruna.link/42aaf735-0006) requires a module's
 private session state. Scan `.psm1` files from Git's tracked and new, non-ignored
 inventory; script-level imports have different scope semantics. A directory
-allowlist can silently omit new module trees, while a filesystem walk admits
+allowlist can silently omit new module trees, while a file system walk admits
 generated working copies.
 
 Each recorded exception names a file and enclosing function, with an empty
@@ -2472,7 +2719,7 @@ cannot produce the failure.
 
 **`test/modules/Test.ConfigServiceSync.Tests.ps1`.**
 
-The host-service bounce must be bounded by the CHILD it starts, never by the
+The host service bounce must be bounded by the CHILD it starts, never by the
 host service that child detaches.
 
 Start-HostService.ps1 launches the server as a process that outlives it by
@@ -2487,19 +2734,24 @@ long-lived grandchild the same way the real one does.
 
 **`test/modules/Test.DiagnosticEchoVerify.Tests.ps1`.**
 
-Test-OCRMatch is the module's other text predicate and is NOT
+Test-OcrMatch is the module's other text predicate and is NOT
 usable here: it answers "is this prompt on screen", splitting its
 pattern on whitespace and punctuation and requiring only that each
 fragment appear somewhere in the text. On a screen that still shows
 the command plus a wall of garbage, every fragment is present.
 
 The check below is the structural version of that argument, stated
-without depending on Test-OCRMatch's internals: the corrupt sample
+without depending on Test-OcrMatch's internals: the corrupt sample
 CONTAINS the healthy one verbatim, so any predicate satisfied by
 "the expected content is present" passes it. Only a predicate that
 also weighs what is present in EXCESS can tell them apart.
 
 **`test/modules/Test.DownloadAgentService.Tests.ps1`.**
+
+When Fido cannot download Windows, the pool page and host scripts must
+direct the operator to the same page, edition, and language. Every host
+can consume the resulting image. The fixture reads the choices in
+`manual.go` together with the resolver's language constant in `fido.go`.
 
 Order matters, and getting it wrong aborts the whole process rather than
 failing a test. The responder runs on a thread job; an exception that
@@ -2515,7 +2767,7 @@ the old Stop-Close-Remove order to lose this race about one run in three.
 
 **`test/modules/Test.ExternalToolOutput.Tests.ps1`.**
 
-"NT VIRTUAL MACHINE" is a display name and Windows localizes it, so a
+"NT VM" is a display name and Windows localizes it, so a
 lookup by name throws on a host installed in another language. The
 caller then cannot prove which access entries are stale and skips the
 cleanup -- safe, and silent, which is why it went unnoticed: the
@@ -2547,6 +2799,14 @@ Reproduced ASCII-only, garbled line included: that line is what a real
 frame's noise looks like, and it is load-bearing here.
 
 **`test/modules/Test.GlobalizationGates.Tests.ps1`.**
+
+Compare every tracked browser asset with the registered roots. A second
+list of search directories could omit the same root and hide the gap.
+Translation and cross-repository tests run the gates against the sibling
+checkouts because framework and project releases can move independently.
+Exit code 2 signals an unavailable checkout or tool. Report that separately
+from content drift and never count an incomplete comparison as a pass or
+skip.
 
 Two triggers, because one is not enough. A custom property is the
 obvious one, but a producer that styles only with literal colors
@@ -2589,6 +2849,13 @@ finding in generated output is a real defect in the emitter, and this
 is what would notice one.
 
 **`test/modules/Test.GuestDhcpIdentity.Tests.ps1`.**
+
+Check `critical: true` beside each installer DHCP identity pin. A jump in
+the kernel's jiffies clock can expire an address and its routes while
+systemd-networkd still sees a valid lease on `CLOCK_BOOTTIME`. Netplan
+renders the setting as `KeepConfiguration=true`, giving the kernel address
+an infinite lifetime while networkd continues to renew the lease and
+release it on shutdown.
 
 The guests that receive the shared seed network-config. Scoped by RENDERER,
 not by "does it run cloud-init": the file identifies interfaces by name
@@ -2662,11 +2929,11 @@ script ever called -- green, and protecting nothing.
 
 Bind to locals so the parameters are referenced in the body:
 the predicates below capture them, but PSReviewUnusedParameter
-cannot see a use that occurs only inside a FindAll scriptblock.
+cannot see a use that occurs only inside a FindAll script block.
 
 **`test/modules/Test.HyperVHostSeedIp.Tests.ps1`.**
 
-The seed carries an address the guest can correct later; Get-BestHostIp is
+The seed carries an address the guest can correct later; Get-BestHostIP is
 the other half of that -- what this host publishes about ITSELF, to the pool
 directory the guest corrects against. A wrong answer here is worse than a
 stale seed: it does not merely age, it never changes, so a host that is
@@ -2729,15 +2996,15 @@ pattern_matched_failure here asserted the opposite -- that the wrapper
 printed its failure tag -- and nothing downstream re-checks it, so a
 plain timeout was reported as a script error, routed to
 pause_and_inspect ("auto-retry would just re-trigger it") and excluded
-from the warm-resume allow-list. That turned a transient upstream
+from the warm-resume allowlist. That turned a transient upstream
 stall into a dead cycle needing an operator.
 New-SequenceFailureRecord still reclassifies to
 pattern_matched_failure when a pattern really matched.
 
 **`test/modules/Test.StashAddressResolution.Tests.ps1`.**
 
-Substitute the discovery the marker refresh consumes. $IpAnswer supplies
-Get-VMIp's replies in order (the last repeats, so a case can model "stale,
+Substitute the discovery the marker refresh consumes. $IPAnswer supplies
+Get-VMIP's replies in order (the last repeats, so a case can model "stale,
 stale, then the real one"); $Healthy is the set of addresses that answer
 /healthz. State lives in the global scope because the substitutes are called
 from inside a module, which has a session state of its own.
@@ -2745,7 +3012,7 @@ from inside a module, which has a session state of its own.
 The substitutes are declared HERE, from a helper each case calls, rather than
 at file scope: Pester scans the file to collect its blocks and runs those
 blocks afterwards, and a function declared during the scan is not present by
-the time the cases execute -- Get-VMIp comes back "not recognized" and the
+the time the cases execute -- Get-VMIP comes back "not recognized" and the
 refresh resolves nothing, which reads exactly like the bug under test.
 
 **`test/modules/Test.StatusCycleArchive.Tests.ps1`.**
@@ -2799,7 +3066,7 @@ source: the literals below never share a line with a match operator.
 
 The fake reproduces the behaviors of the real tool that the code
 under test exists for: `status` is the only trustworthy answer to "is
-this name registered", and `delete` exits 0 whether or not it deleted
+this name registered", and `delete` exits 0 even if it did not delete
 anything, printing the OSStatus -2700 notice when the bundle it wants
 to trash is not there. YRN_FAKE_DELETE_FAILS makes every delete fail,
 standing in for a bundle UTM cannot move (open file handles, a
@@ -2857,11 +3124,12 @@ and reject unsupported or unavailable identities before package installation.
 
 The three host installers keep their shared regions in one order: `Unattended
 mode`, `All-users mode`, `Deferred issues`, `Required machine-level steps`,
-`Machine-readable outcome`, `Preflight: host architecture`, `Process identity`,
+`Installation log`, `Machine-readable installation result`, `Preflight: host
+architecture`, `Process identity`,
 `Preflight: an unattended run needs a provisioned host`, `Preflight: system
 requirements`, `Elevation announcement`, `Private installer recovery state`,
 `Preserve running service VMs`, `Install platform packages`, `PowerShell
-modules`, `Preserve test/status runtime state`, `Tolerate a v / no-v tag
+modules`, `Preserve checkout state`, `Tolerate a v / no-v tag
 mismatch`, `Development repo pulls latest main, not a release tag`, `Clone /
 update the repo`, `Renormalize line endings under .gitattributes`, `Pin to the
 current release`, `Seed test.config.yml from template`, `Baseline reset: remove
@@ -2895,6 +3163,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

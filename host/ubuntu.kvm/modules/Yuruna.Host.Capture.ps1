@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ebdaa1-65a7-4e54-8cc9-fecf31d96805
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -107,7 +107,7 @@ function Get-YurunaGuestBridge {
 .DESCRIPTION
     Unprivileged first: a journal read works for any member of 'adm' or
     'systemd-journal', which is the common case here. Elevation is the
-    fallback and is non-interactive, so a runner cycle can never be parked at
+    fallback and is noninteractive, so a runner cycle can never be parked at
     a password prompt. The window opens at the armed instant rather than at a
     duration, because a duration drifts with how long the failing step took
     and would either miss the first transaction or drag in the previous guest's.
@@ -135,13 +135,14 @@ function Get-YurunaDnsmasqJournal {
     return [string[]]$out
 }
 
-<#
-.SYNOPSIS
-    Arm a DHCP evidence window for one guest VM.
-.OUTPUTS
-    [bool] $true when a window is armed (with or without a wire capture).
-#>
+# --- REGION: Start-VMDhcpCapture
 function Start-VMDhcpCapture {
+    <#
+    .SYNOPSIS
+        Arm a DHCP evidence window for one guest VM.
+    .OUTPUTS
+        [bool] $true when a window is armed (with or without a wire capture).
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -252,13 +253,14 @@ function Start-VMDhcpCapture {
     }
 }
 
-<#
-.SYNOPSIS
-    Drop the armed window and any wire capture with it (the no-failure path).
-.OUTPUTS
-    [bool] $true when nothing is left running or on disk.
-#>
+# --- REGION: Stop-VMDhcpCapture
 function Stop-VMDhcpCapture {
+    <#
+    .SYNOPSIS
+        Discard the armed window and clean up any wire capture.
+    .OUTPUTS
+        [bool] $true when cleanup returns without a terminating error.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -288,19 +290,20 @@ function Stop-VMDhcpCapture {
     }
 }
 
-<#
-.SYNOPSIS
-    Land the DHCP evidence for one guest beside its failure diagnostics.
-.DESCRIPTION
-    Written as text because the useful part is a correlation a reader makes by
-    eye: the guest's MAC, the window its boot occupies, what the server logged
-    inside that window, and what the lease table holds now. The pcap is copied
-    beside it when one was taken; it carries the payloads (client identity,
-    transaction id) for the same packets.
-.OUTPUTS
-    [bool] $true when the evidence file landed in OutputDirectory.
-#>
+# --- REGION: Save-VMDhcpCapture
 function Save-VMDhcpCapture {
+    <#
+    .SYNOPSIS
+        Land the DHCP evidence for one guest beside its failure diagnostics.
+    .DESCRIPTION
+        Written as text because the useful part is a correlation a reader makes by
+        eye: the guest's MAC, the window its boot occupies, what the server logged
+        inside that window, and what the lease table holds now. The pcap is copied
+        beside it when one was taken; it carries the payloads (client identity,
+        transaction id) for the same packets.
+    .OUTPUTS
+        [bool] $true when the evidence file landed in OutputDirectory.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',

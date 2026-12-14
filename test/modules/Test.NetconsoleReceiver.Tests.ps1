@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42efe80f-2ccd-4c3a-890a-629945247656
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,7 +40,7 @@ BeforeAll {
     $lifted = foreach ($name in @('$script:ExtendedHeader', '$script:ReceiveBufferBytes')) {
         $ast.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq $name }, $true).Extent.Text
     }
-    $lifted += foreach ($name in @('ConvertFrom-NetconsoleDatagram', 'Request-NetconsoleReceiveBuffer')) { (Get-YurunaTestFunctionAst -Ast $ast -Name $name).Extent.Text }
+    $lifted += foreach ($name in @('ConvertFrom-NetconsoleDatagram', 'Request-NetconsoleReceiveBuffer')) { (Get-YurunaTestFunctionAst -Ast $ast -FunctionName $name).Extent.Text }
     . ([scriptblock]::Create($lifted -join "`n"))
 
     # The lifted functions render their messages through this, so a case

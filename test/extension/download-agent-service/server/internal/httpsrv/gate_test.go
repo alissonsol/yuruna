@@ -30,7 +30,7 @@ import (
 // are behind it, that its unlock route reaches a real aggregator, and that its
 // audit records what happened.
 
-// fakeAggregator stands in for the pool-aggregator's /api/v1/lab-token route:
+// fakeAggregator stands in for the pool aggregator's /api/v1/lab-token route:
 // the same statuses, the same opaque sealed body, and no live network.
 type fakeAggregator struct {
 	srv *httptest.Server

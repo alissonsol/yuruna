@@ -136,8 +136,8 @@ func TestCycleLinksToolAnswersTheClickDestinations(t *testing.T) {
 			t.Errorf("%q carries a control proof; a read tool must not mint one", u)
 		}
 	}
-	if out["cycleStartUtc"] != "2026-08-22T09:18:47Z" {
-		t.Errorf("cycleStartUtc = %v, want the resolved cycle's start", out["cycleStartUtc"])
+	if out["cycleStartTimeUtc"] != "2026-08-22T09:18:47Z" {
+		t.Errorf("cycleStartTimeUtc = %v, want the resolved cycle's start", out["cycleStartTimeUtc"])
 	}
 }
 

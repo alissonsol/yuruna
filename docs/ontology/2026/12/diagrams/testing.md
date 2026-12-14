@@ -1,10 +1,10 @@
 # Testing diagram
 
-The `testing:` namespace, `https://yuruna.com/ontology/2026/11/testing#`, holds
+The `testing:` namespace, `https://yuruna.com/ontology/2026/12/testing#`, holds
 the test automation vocabulary: the runner, its cycles, plans, sequences, steps,
 pool, console input and recognition, retries, and sequence failures. This page
 draws the testing namespace: its classes, the object properties declared in it,
-and the existential restrictions on those classes, from version 2026/11 of the
+and the existential restrictions on those classes, from version 2026/12 of the
 [Yuruna ontology](../yuruna.owl).
 
 Circles are classes drawn on this page and boxes are classes drawn on another
@@ -161,6 +161,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna ontology diagrams](../../../README.md#425aed30-0005)

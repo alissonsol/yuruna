@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42454869-be98-4903-a538-5a115b82367a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Pins how the boot-recovery sweep in Test.Recovery.psm1 tells a host that
+    Pins how the startup recovery in Test.Recovery.psm1 tells a host that
     restarted under a cycle from a runner that was only killed, what it records
     in the aborted cycle, and how its events reach the next cycle's stream.
 .DESCRIPTION
@@ -55,7 +55,7 @@ BeforeAll {
         [CmdletBinding()]
         [OutputType([hashtable])]
         param([Parameter(Mandatory)][datetime]$LastWriteUtc, [Parameter(Mandatory)][datetime]$StartedAtUtc, [switch]$WithoutMarker,
-            [string]$CycleStartUtc = '2026-11-01T02:10:00Z', [string]$Leaf = $script:Leaf, [int]$CycleNumber = 249, [hashtable]$Into)
+            [string]$CycleStartTimeUtc = '2026-11-01T02:10:00Z', [string]$Leaf = $script:Leaf, [int]$CycleNumber = 249, [hashtable]$Into)
         if ($Into) {
             $root = $Into.Root; $log = $Into.Log; $runtime = $Into.Runtime
         } else {
@@ -69,7 +69,7 @@ BeforeAll {
         # A freeze leaves entries whose data never reached the disk.
         [IO.File]::WriteAllText((Join-Path $folder 'guest/raw_0042.png'), '')
         if (-not $WithoutMarker) {
-            $marker = [ordered]@{ cycleStartUtc = $CycleStartUtc; cycleNumber = $CycleNumber; cycleFolder = $Leaf
+            $marker = [ordered]@{ cycleStartTimeUtc = $CycleStartTimeUtc; cycleNumber = $CycleNumber; cycleFolder = $Leaf
                 startedAtUtc = $StartedAtUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"); pid = 4242; hostname = 'fixture.local' }
             [IO.File]::WriteAllText((Join-Path $folder '.incomplete'), ($marker | ConvertTo-Json -Compress))
         }
@@ -172,7 +172,7 @@ Describe 'A host restart is told apart from a runner restart' {
             $payload.lastWriteUtc | Should -Be $lastWrite.ToString('o')
             $payload.bootUtc | Should -Be $script:BootUtc.ToString('o')
             $payload.downSeconds | Should -Be ([long][Math]::Round(($script:BootUtc - $lastWrite).TotalSeconds))
-            $payload.cycleStartUtc | Should -Be '2026-11-01T02:10:00Z' -Because 'the marker''s own fields survive beside the new ones'
+            $payload.cycleStartTimeUtc | Should -Be '2026-11-01T02:10:00Z' -Because 'the marker''s own fields survive beside the new ones'
             $payload.recoverySignal | Should -Be 'marker_file'
             $final = Join-Path $fx.Log $result.cycleFolder
             Test-Path -LiteralPath (Join-Path $final 'host-restart.json') | Should -BeTrue
@@ -287,7 +287,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             $restart = $queued[0]
             $restart.abortedCycleFolder | Should -Be $summary.ArchivedCycles[0].cycleFolder
             $restart.abortedCycleFolder | Should -Match '\.aborted\.'
-            $restart.abortedCycleStartUtc | Should -Be '2026-11-01T02:10:00Z'
+            $restart.abortedCycleStartTimeUtc | Should -Be '2026-11-01T02:10:00Z'
             $restart.abortedCycleNumber | Should -Be 249
             $restart.lastWriteUtc | Should -Be $lastWrite.ToString('o')
             $restart.bootUtc | Should -Be $script:BootUtc.ToString('o')
@@ -295,7 +295,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             @($restart.evidenceFiles) | Should -Be @('host-restart.json', 'host-restart.txt')
             $restart.deepDiagnosticsBundles | Should -Be 0
             $restart.eventId | Should -Not -BeNullOrEmpty
-            $restart.ContainsKey('cycleStartUtc') | Should -BeFalse -Because 'the cycle that delivers the event stamps its own identity'
+            $restart.ContainsKey('cycleStartTimeUtc') | Should -BeFalse -Because 'the cycle that delivers the event stamps its own identity'
             $restart.ContainsKey('cycleNumber') | Should -BeFalse
             $queued[1].archivedCycleCount | Should -Be 1
         } finally { Remove-YurunaTestTempDir $fx.Root }
@@ -325,7 +325,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             $log = Join-Path $root 'log'
             $null = New-Item -ItemType Directory -Path $runtime, $log -Force
             $gone = 999999
-            while (Get-Process -Id $gone -ErrorAction SilentlyContinue) { $gone-- }
+            while (Get-Process -ID $gone -ErrorAction SilentlyContinue) { $gone-- }
             Set-Content -LiteralPath (Join-Path $runtime 'runner.pid') -Value "$gone"
             $script:BootUtc = [datetime]::new(2026, 11, 7, 6, 0, 0, [DateTimeKind]::Utc)
             Mock -ModuleName Test.Recovery Get-YurunaHostBootTimeUtc { $script:BootUtc }
@@ -362,7 +362,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             $null = New-Item -ItemType Directory -Path $runtime, $log -Force
             Set-Content -LiteralPath (Join-Path $runtime 'inner.pid') -Value 'not-a-pid'
             # The start time Register-YurunaRunnerExitRecord writes beside the pid.
-            $started = (Get-Process -Id $PID).StartTime.ToUniversalTime().AddMilliseconds($OffsetMs).ToString('o')
+            $started = (Get-Process -ID $PID).StartTime.ToUniversalTime().AddMilliseconds($OffsetMs).ToString('o')
             [IO.File]::WriteAllText((Join-Path $runtime 'runner.session.json'), (@{ schemaVersion = 1; pid = $PID; startedUtc = $started; parents = @() } | ConvertTo-Json -Compress))
             $env:YURUNA_LOG_DIR = $log
             $summary = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
@@ -388,7 +388,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
         Mock -ModuleName Test.Recovery Get-YurunaPlatformName { 'linux' }
         Mock -ModuleName Test.Recovery Invoke-BoundedNativeCommand { New-NativeResult -StdOut 'stub output' }
         try {
-            $started = (Get-Process -Id $PID).StartTime.ToUniversalTime().AddMilliseconds($OffsetMs).ToString('o')
+            $started = (Get-Process -ID $PID).StartTime.ToUniversalTime().AddMilliseconds($OffsetMs).ToString('o')
             [IO.File]::WriteAllText((Join-Path $fx.Runtime 'runner.session.json'), (@{ schemaVersion = 1; pid = $PID
                 startedUtc = $started; recordedUtc = $started; hostBootUtc = $script:BootUtc.ToString('o'); sshSession = $false
                 terminalProgram = 'Apple_Terminal'; multiplexer = $null; parents = @('zsh[2101]') } | ConvertTo-Json -Compress))
@@ -517,7 +517,7 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
             @($queued | ForEach-Object { $_.event }) | Should -Be @('runner_ended_by_signal')
             $ended = $queued[0]
             $ended.abortedCycleFolder | Should -Be $result.cycleFolder
-            $ended.abortedCycleStartUtc | Should -Be '2026-11-01T02:10:00Z'
+            $ended.abortedCycleStartTimeUtc | Should -Be '2026-11-01T02:10:00Z'
             $ended.abortedCycleNumber | Should -Be 249
             $ended.signal | Should -Be 'SIGHUP'
             $ended.signalAtUtc | Should -Be $previous.signalAtUtc
@@ -628,7 +628,7 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
         $null = $Case
         $lastWrite = $script:Now.AddHours(-5)
         $start = $lastWrite.AddMinutes(-10)
-        $fx = New-RestartFixture -LastWriteUtc $lastWrite -StartedAtUtc $start -CycleStartUtc $start.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+        $fx = New-RestartFixture -LastWriteUtc $lastWrite -StartedAtUtc $start -CycleStartTimeUtc $start.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
         $script:BootUtc = $script:Now.AddDays(-4)
         $anchor = if ($SignalOffsetSeconds -lt 0) { $start } else { $lastWrite }
         $previous = New-PreviousRunner -SignalAtUtc $anchor.AddSeconds($SignalOffsetSeconds)
@@ -652,12 +652,12 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
         $signalAt = $newerWrite.AddSeconds(13)
         $script:BootUtc = $script:Now.AddDays(-12)
         $fx = New-RestartFixture -LastWriteUtc $olderWrite -StartedAtUtc $olderStart -CycleNumber 248 `
-            -Leaf (Format-Leaf -CycleNumber 248 -StartUtc $olderStart) -CycleStartUtc $olderStart.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+            -Leaf (Format-Leaf -CycleNumber 248 -StartUtc $olderStart) -CycleStartTimeUtc $olderStart.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
         $null = New-RestartFixture -LastWriteUtc $newerWrite -StartedAtUtc $newerStart -CycleNumber 249 -Into $fx `
-            -Leaf (Format-Leaf -CycleNumber 249 -StartUtc $newerStart) -CycleStartUtc $newerStart.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+            -Leaf (Format-Leaf -CycleNumber 249 -StartUtc $newerStart) -CycleStartTimeUtc $newerStart.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
         try {
             $gone = 999999
-            while (Get-Process -Id $gone -ErrorAction SilentlyContinue) { $gone-- }
+            while (Get-Process -ID $gone -ErrorAction SilentlyContinue) { $gone-- }
             Set-Content -LiteralPath (Join-Path $fx.Runtime 'runner.pid') -Value "$gone"
             [IO.File]::WriteAllText((Join-Path $fx.Runtime 'runner.session.json'), (@{ schemaVersion = 1; pid = $gone
                 startedUtc = $olderStart.AddDays(-1).ToString('o'); recordedUtc = $olderStart.AddDays(-1).ToString('o')
@@ -704,7 +704,7 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
     It 'leaves out progress sidecars written before the cycle started' {
         $lastWrite = $script:Now.AddHours(-1)
         $start = $lastWrite.AddMinutes(-15)
-        $fx = New-RestartFixture -LastWriteUtc $lastWrite -StartedAtUtc $start -CycleStartUtc $start.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+        $fx = New-RestartFixture -LastWriteUtc $lastWrite -StartedAtUtc $start -CycleStartTimeUtc $start.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
         $script:BootUtc = $script:Now.AddDays(-2)
         try {
             $heartbeat = Join-Path $fx.Runtime 'runner.stepHeartbeat'

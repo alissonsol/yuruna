@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4219b525-eda6-4092-a1ab-0224926173fe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,9 +25,9 @@
 .DESCRIPTION
     UTM saves the state of every running VM as it terminates -- a VM that
     was `started` comes back `suspended`, and nothing resumes it. For the
-    service VMs (caching proxy, stash, pool-control) that is an outage:
+    service VMs (caching proxy, stash, pool control) that is an outage:
     guests take their packages through the proxy, the build uploads to the
-    stash, and pool-control serves the configuration store, so every consumer
+    stash, and the pool control service serves the configuration store, so every consumer
     fails for as long as one sits suspended. Two things get UTM quit --
     an operator closing the last window, and the framework doing it on
     purpose to edit UTM's Registry plist -- and each needs its own guard.
@@ -87,7 +87,7 @@ Describe 'Rename-VM does not leave the service VMs suspended' {
                 $node -is [System.Management.Automation.Language.CommandAst] -and
                 $node.GetCommandName() -eq $wanted }.GetNewClosure(), $true))
         }
-        $capture = @(& $commands 'Get-UtmRunningVmInventory')
+        $capture = @(& $commands 'Get-UtmRunningVMInventory')
         $quit = @(& $commands 'Stop-UtmApplication')
         Assert-True ($capture.Count -eq 1) "the running set is captured once (found $($capture.Count))"
         Assert-True ($quit.Count -eq 1) "UTM is quit once (found $($quit.Count))"
@@ -102,8 +102,8 @@ Describe 'Rename-VM does not leave the service VMs suspended' {
         # Resuming everything that happened to be running would restart test
         # guests the cycle is in the middle of tearing down.
         $body = Get-FunctionBody -Path $script:SuspendHostModule -Name 'Rename-VM'
-        Assert-True ($body -match 'Get-YurunaServiceVmName') 'the canonical service-VM list is the filter'
-        Assert-True ($body -match 'Test-YurunaSyzygyServiceVmName') 'address-named Syzygy service VMs are also resumed'
+        Assert-True ($body -match 'Get-YurunaServiceVMName') 'the canonical service-VM list is the filter'
+        Assert-True ($body -match 'Test-YurunaSyzygyServiceVMName') 'address-named Syzygy service VMs are also resumed'
     }
 
     It 'resumes on every path that relaunches UTM, exactly once, after a confirmed relaunch' {

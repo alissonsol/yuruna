@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427c26ad-413b-4523-82d5-2c48297ba74d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -627,7 +627,7 @@ Describe 'Windows <Workflow> installs PowerShell only when it is absent' -ForEac
     }
 }
 
-Describe 'macOS guest Git preparation proves selected noninteractive tools' -Skip:(-not $script:CanRunBash) {
+Describe 'macOS guest Git preparation proves selected noninteractive tools' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
     It 'continues when tools are usable after <Mode>' -ForEach @(
         @{ Mode='selected'; Updates=0 }, @{ Mode='install-success'; Updates=1 }, @{ Mode='install-error-usable'; Updates=1 }
     ) {
@@ -662,7 +662,7 @@ Describe 'macOS guest Git preparation proves selected noninteractive tools' -Ski
     }
 }
 
-Describe 'Amazon Linux PostgreSQL preserves cluster state on retries' -Skip:(-not $script:CanRunBash) {
+Describe 'Amazon Linux PostgreSQL preserves cluster state on retries' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
     BeforeAll {
         # --- REGION: Invoke-PostgresClusterFixture
         function Invoke-PostgresClusterFixture {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42217d8b-7cee-4d21-a2ec-c0e80e72c346
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -908,7 +908,7 @@ Describe 'The tapOn handler, registration, schema and providers' {
             foreach ($key in $Extra.Keys) { $step[$key] = $Extra[$key] }
             ([ordered]@{
                 description = 'schema probe'; keystrokeMechanism = 'gui'
-                resource = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
+                guestPrerequisites = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
                 component = @($step)
             } | ConvertTo-Json -Depth 32)
         }

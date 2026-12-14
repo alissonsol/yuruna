@@ -1,6 +1,6 @@
 # Ubuntu Server 26.04 guest on Windows Hyper-V host
 
-> Common setup pattern: see [Guest Image Setup](../../../docs/guest-image-setup.md).
+> Common setup pattern: see [Guest image setup](../../../docs/guest-image-setup.md).
 > This file documents only what's HOST/GUEST-specific.
 
 Boots the Ubuntu **Server** 26.04 live ISO for autoinstall. The Server
@@ -27,7 +27,7 @@ elevated PowerShell:
 ```
 
 Start from Hyper-V Manager. Autoinstall is fully unattended
-(`interactive-sections: []`). Keep the `guest.caching-proxy-service` VM running
+(`interactive-sections: []`). Keep the cache VM running
 for much faster rebuilds.
 
 Default user is `yuuser26` (override with `-Username`; the same name is
@@ -51,6 +51,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

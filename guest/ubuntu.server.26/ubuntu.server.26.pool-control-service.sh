@@ -1,9 +1,9 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 426b4671-5d78-44e6-b6d7-77924967ec88
-# See https://yuruna.link/42e220c4-0005
+# See https://yuruna.link/42e220c4-000f
 # See https://yuruna.link/4207d71a-000c
 # --- REGION: Initialize environment
 set -euo pipefail
@@ -44,6 +44,7 @@ else
   SERVICE_USER="${SERVICE_USER:-$(id -un)}"
 fi
 echo "Service user: $SERVICE_USER"
+
 # --- REGION: Load service helpers
 # Load from the framework checkout even when this entry script was fetched to /tmp.
 SERVICE_LIB=''
@@ -78,7 +79,8 @@ SCAN_PORT="${POOL_CONTROL_SCAN_PORT:-8080}"
 SCAN_INTERVAL="${POOL_CONTROL_SCAN_INTERVAL-15m}"
 [ -n "$SCAN_INTERVAL" ] || SCAN_INTERVAL=0
 
-# Aggregator URL + host id from the shared env files (same as download-agent).
+# --- REGION: Service coordinates
+# Aggregator URL and host ID come from the seeded environment files.
 AGGREGATOR_URL="$(sed -n 's/^YURUNA_AGGREGATOR_URL=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
 HOST_ID="$(sed -n 's/^YURUNA_HOST_ID=//p' /etc/yuruna/host.env 2>/dev/null | head -1 || true)"
 CONFIGURATION_GIT_URL="$(sed -n 's/^YURUNA_POOL_CONFIGURATION_GIT_URL=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
@@ -106,8 +108,8 @@ if [[ "$CONFIGURATION_GIT_URL" == "$MOUNT/pool-intent.git" ]]; then
   CONFIGURATION_GIT_URL="$CONFIGURATION_STORE"
 fi
 
-# Locate the checkout here, before Package dependencies: that step uses the
-# checkout's current retry helpers rather than the copy baked into the image.
+# --- REGION: locate_repo_dir
+# Package installation needs the retry helpers from this checkout.
 locate_repo_dir() {
   yuruna_service_find_repo test/extension/pool-control-service/server
 }
@@ -123,11 +125,12 @@ fi
 # --- REGION: Package dependencies
 echo ""
 echo -e "\e[1;36m==== Package dependencies ====\e[0m"
-# libcap2-bin supplies setcap for the DIRECT (non-systemd) launch path; under
-# systemd the load-bearing grant is AmbientCapabilities (see the unit below).
+# Direct launches use setcap from libcap2-bin. The unit grants AmbientCapabilities.
 yuruna_service_packages golang-go git cifs-utils wget curl ca-certificates libcap2-bin
 go version
-# --- REGION: https://yuruna.link/42d69dfa-0036
+
+# --- REGION: Ensure PowerShell is installed
+# See https://yuruna.link/42d69dfa-0036
 # Resolute has no PowerShell package; use the cross-version release tarball.
 if ! command -v pwsh >/dev/null 2>&1; then
   if command -v apt_retry >/dev/null 2>&1; then
@@ -138,6 +141,7 @@ if ! command -v pwsh >/dev/null 2>&1; then
   # See https://yuruna.link/42d69dfa-0036
   # Retain a bounded curl fallback for images without the retry library.
   if ! command -v curl_retry >/dev/null 2>&1; then
+    # --- REGION: curl_retry
     curl_retry() { curl --retry 5 --retry-delay 5 --retry-connrefused "$@"; }
   fi
 
@@ -183,6 +187,9 @@ if ! command -v pwsh >/dev/null 2>&1; then
 fi
 PWSH_BIN="$(command -v pwsh)"
 pwsh --version
+
+# --- REGION: Install powershell-yaml module
+# See https://yuruna.link/42d69dfa-0038
 # The daemon needs a working YAML parser before it can administer configuration.
 for attempt in 1 2 3; do
   if sudo pwsh -NoProfile -NonInteractive -Command "\$ErrorActionPreference = 'Stop'; if (-not (Get-Module -ListAvailable powershell-yaml)) { Install-Module powershell-yaml -Scope AllUsers -Force -AcceptLicense -ErrorAction Stop }; Import-Module powershell-yaml -ErrorAction Stop; if ((ConvertFrom-Yaml 'k: v').k -cne 'v') { throw 'powershell-yaml smoke check failed' }"; then
@@ -266,7 +273,7 @@ if [[ -n "$CONFIGURATION_GIT_URL" && "$CONFIGURATION_GIT_URL" != *://* ]] && ! s
     CONFIGURATION_GIT_URL=''
   else
     echo -e "\e[1;36m==== Initializing pool configuration store at $CONFIGURATION_GIT_URL ====\e[0m"
-    # --- REGION: https://yuruna.link/42e220c4-0005
+    # --- REGION: https://yuruna.link/42e220c4-000f
     if sudo -u "$SERVICE_USER" git init --bare --initial-branch=main "$CONFIGURATION_GIT_URL" >/dev/null 2>&1 &&
        sudo -u "$SERVICE_USER" git -C "$CONFIGURATION_GIT_URL" config core.fileMode false &&
        # See https://yuruna.link/42e220c4-000f
@@ -312,6 +319,8 @@ echo ""
 echo -e "\e[1;36m==== /etc/yuruna/pool-control-service.env ====\e[0m"
 sudo mkdir -p /etc/yuruna
 sudo tee /etc/yuruna/pool-control-service.env >/dev/null <<EOF
+POOL_CONTROL_LANGUAGE=$POOL_CONTROL_LANGUAGE
+POOL_CONTROL_ALLOW_PSEUDO_LOCALE=$POOL_CONTROL_ALLOW_PSEUDO_LOCALE
 POOL_CONTROL_HTTP_ADDR=$HTTP_ADDR
 POOL_CONTROL_PWSH=$PWSH_BIN
 POOL_CONTROL_REPO_DIR=$REPO_DIR
@@ -325,8 +334,6 @@ POOL_CONTROL_AUTH_TOKEN_FILE=$AUTH_TOKEN_FILE
 POOL_CONTROL_SCAN_CIDR=$SCAN_CIDR
 POOL_CONTROL_SCAN_PORT=$SCAN_PORT
 POOL_CONTROL_SCAN_INTERVAL=$SCAN_INTERVAL
-POOL_CONTROL_LANGUAGE=$POOL_CONTROL_LANGUAGE
-POOL_CONTROL_ALLOW_PSEUDO_LOCALE=$POOL_CONTROL_ALLOW_PSEUDO_LOCALE
 EOF
 
 # --- REGION: systemd unit
@@ -335,12 +342,13 @@ echo -e "\e[1;36m==== /etc/systemd/system/pool-control-service.service ====\e[0m
 sudo tee /etc/systemd/system/pool-control-service.service >/dev/null <<EOF
 # --- REGION: [Unit]
 [Unit]
-Description=Yuruna pool-control service
+Description=Yuruna pool control service
 Documentation=https://yuruna.link/4207d71a-000c
 # See https://yuruna.link/42e220c4-000f
-# Order after the NAS mount without requiring it; offline service startup is supported.
+# Order startup after network mounts without requiring them for offline operation.
 After=network-online.target mnt-yuruna\x2dpool.mount
 Wants=network-online.target
+
 # --- REGION: [Service]
 [Service]
 Type=simple
@@ -352,6 +360,7 @@ RestartSec=5
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=true
+
 # --- REGION: [Install]
 [Install]
 WantedBy=multi-user.target
@@ -361,8 +370,7 @@ EOF
 echo ""
 echo -e "\e[1;36m==== pool-control-service.service start and enable ====\e[0m"
 sudo systemctl daemon-reload
-# A restart rather than enable --now: when this script runs again, after the
-# pool share mounts late, the running daemon takes the storage paths written above.
+# Restart to pick up new storage paths after a late share mount.
 sudo systemctl enable pool-control-service.service
 sudo systemctl restart pool-control-service.service
 

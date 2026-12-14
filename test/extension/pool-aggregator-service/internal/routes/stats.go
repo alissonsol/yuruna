@@ -77,7 +77,7 @@ func (s *Server) countCyclesByHost(status, window string) (map[string]int64, err
 }
 
 // HandlePoolStats serves per-host terminal-cycle counts over a preset window,
-// only what Loki can answer: the pool-control service joins them onto pool
+// only what Loki can answer: the pool control service joins them onto pool
 // membership. Read-only and open, the same posture as /api/v1/pool-status.
 // See https://yuruna.link/42c29d04-001b.
 func (s *Server) HandlePoolStats(w http.ResponseWriter, r *http.Request) {

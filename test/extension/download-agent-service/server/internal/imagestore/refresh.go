@@ -42,9 +42,11 @@ const (
 
 // Machine-readable refusal reasons, per the control-route convention.
 const (
-	ReasonPoolUnavailable = "pool-unavailable"
-	ReasonLeaseReadOnly   = "lease-read-only"
-	ReasonUnsupported     = "unsupported-image"
+	ReasonPoolUnavailable   = "pool-unavailable"
+	ReasonImagesUnavailable = "images-unavailable"
+	ReasonSharedRetention   = "shared-images-retained"
+	ReasonLeaseReadOnly     = "lease-read-only"
+	ReasonUnsupported       = "unsupported-image"
 	// ReasonDeleting answers for an identity whose delete is still running: a
 	// download started then would land bytes the delete is removing.
 	ReasonDeleting = "deleting"
@@ -98,18 +100,24 @@ type Options struct {
 	// agent's own paths are always the local mount: an operator standing in
 	// front of a browser needs the address their file manager understands, not
 	// the guest's mount point.
-	PoolNetworkPath string
-	ScanInterval    time.Duration
-	Freshness       time.Duration
-	PrefetchLead    time.Duration
-	AutoSeed        bool
-	AggregatorURL   string
-	HostID          string
-	VMName          string
-	AgentVersion    string
-	ProxyHTTP       string
-	ProxyHTTPS      string
-	ProxyCA         string
+	PoolNetworkPath     string
+	ImagesDir           string
+	ImagesNetworkPath   string
+	ImagesMode          string
+	SingleDownloadLimit time.Duration
+	imagesMountCheck    func() bool
+	sharedPoll          time.Duration
+	ScanInterval        time.Duration
+	Freshness           time.Duration
+	PrefetchLead        time.Duration
+	AutoSeed            bool
+	AggregatorURL       string
+	HostID              string
+	VMName              string
+	AgentVersion        string
+	ProxyHTTP           string
+	ProxyHTTPS          string
+	ProxyCA             string
 	// Fido locates the interpreter and the vendored script the best-effort
 	// Windows 11 family needs. Its zero value searches the standard install
 	// locations, so an agent VM that never installed them simply reports the
@@ -173,6 +181,7 @@ type CatalogEntry struct {
 	ExpiresAt          string         `json:"expiresAt,omitempty"`
 	SecondsToExpiry    int64          `json:"secondsToExpiry"`
 	RefreshInFlight    bool           `json:"refreshInFlight"`
+	BackupEligibleAt   string         `json:"backupEligibleAt,omitempty"`
 	Phase              string         `json:"phase,omitempty"`
 	BytesDone          int64          `json:"bytesDone,omitempty"`
 	BytesTotal         int64          `json:"bytesTotal,omitempty"`
@@ -196,6 +205,8 @@ type Status struct {
 	PoolDir             string      `json:"poolDir"`
 	ImagesDir           string      `json:"imagesDir"`
 	PoolAvailable       bool        `json:"poolAvailable"`
+	ImagesAvailable     bool        `json:"imagesAvailable"`
+	ImagesMode          string      `json:"imagesMode,omitempty"`
 	ReadOnly            bool        `json:"readOnly"`
 	LeaseHolder         string      `json:"leaseHolder,omitempty"`
 	LeaseError          string      `json:"leaseError,omitempty"`
@@ -226,16 +237,17 @@ type FamilyStatus struct {
 
 // EnsureResult is the ensure protocol's answer.
 type EnsureResult struct {
-	HTTPStatus      int          `json:"-"`
-	State           string       `json:"state"`
-	Reason          string       `json:"reason,omitempty"`
-	LocalCurrent    bool         `json:"localCurrent,omitempty"`
-	Stale           bool         `json:"stale,omitempty"`
-	RefreshInFlight bool         `json:"refreshInFlight,omitempty"`
-	BytesDone       int64        `json:"bytesDone,omitempty"`
-	BytesTotal      int64        `json:"bytesTotal,omitempty"`
-	Error           string       `json:"error,omitempty"`
-	Image           CatalogEntry `json:"image"`
+	HTTPStatus       int          `json:"-"`
+	State            string       `json:"state"`
+	Reason           string       `json:"reason,omitempty"`
+	LocalCurrent     bool         `json:"localCurrent,omitempty"`
+	Stale            bool         `json:"stale,omitempty"`
+	RefreshInFlight  bool         `json:"refreshInFlight,omitempty"`
+	BackupEligibleAt string       `json:"backupEligibleAt,omitempty"`
+	BytesDone        int64        `json:"bytesDone,omitempty"`
+	BytesTotal       int64        `json:"bytesTotal,omitempty"`
+	Error            string       `json:"error,omitempty"`
+	Image            CatalogEntry `json:"image"`
 }
 
 // Agent ties the pool store, the resolvers, the download pipeline, the lease and
@@ -245,6 +257,7 @@ type Agent struct {
 	store    *Store
 	resolver *Resolver
 	lease    *LeaseManager
+	shared   *sharedStore
 	flights  *Group
 
 	// direct answers resolver fetches, HEAD probes and checksum fetches. It is
@@ -304,6 +317,18 @@ const fidoFailureTTL = time.Hour
 // NewAgent builds an Agent. base is the long-lived context every flight inherits
 // from, so an ensure that answers 202 and returns leaves the download running.
 func NewAgent(base context.Context, opts Options) (*Agent, error) {
+	if opts.ImagesMode != "" && opts.ImagesMode != "nas" && opts.ImagesMode != "local" {
+		return nil, fmt.Errorf("unknown images storage mode %q", opts.ImagesMode)
+	}
+	if opts.ImagesMode == "nas" && strings.TrimSpace(opts.HostID) == "" {
+		return nil, errors.New("NAS images coordination requires a host id")
+	}
+	if opts.SingleDownloadLimit == 0 {
+		opts.SingleDownloadLimit = config.DefaultSingleDownloadLimit
+	}
+	if opts.SingleDownloadLimit < time.Second || opts.SingleDownloadLimit%time.Second != 0 {
+		return nil, errors.New("single-download-limit must be a positive integer number of seconds")
+	}
 	if opts.ScanInterval <= 0 {
 		opts.ScanInterval = config.DefaultScanInterval
 	}
@@ -356,7 +381,24 @@ func NewAgent(base context.Context, opts Options) (*Agent, error) {
 		fido.Gate = NewFidoGate(opts.Now)
 	}
 	a.resolver.Fido = fido
-	a.lease = NewLeaseManager(config.LeaseFileFor(opts.PoolDir), opts.HostID, opts.VMName,
+	leasePath := config.LeaseFileFor(opts.PoolDir)
+	if opts.ImagesMode != "" || opts.ImagesDir != "" {
+		leasePath = ""
+		a.store.imagesDir = opts.ImagesDir
+		a.store.mountCheck = opts.imagesMountCheck
+		if a.store.mountCheck == nil {
+			a.store.mountCheck = func() bool { return imagesMounted(opts.ImagesDir, opts.ImagesNetworkPath) }
+		}
+	}
+	if opts.ImagesMode == "nas" {
+		poll := opts.sharedPoll
+		if poll <= 0 {
+			poll = 5 * time.Second
+		}
+		a.shared = &sharedStore{store: a.store, base: a.flights.Base, poll: poll,
+			checked: make(map[string]verifiedFile), checking: make(map[string]bool), verifySlots: make(chan struct{}, config.MaxSeedConcurrency)}
+	}
+	a.lease = NewLeaseManager(leasePath, opts.HostID, opts.VMName,
 		time.Duration(config.LeaseExpiryFactor)*opts.ScanInterval)
 	a.store.stagingOwner = stagingOwner(a.lease.identity())
 
@@ -387,6 +429,15 @@ func (a *Agent) Lease() *LeaseManager { return a.lease }
 
 // PoolAvailable reports whether the pool share is usable right now.
 func (a *Agent) PoolAvailable() bool { return a.store.Available() }
+
+func (a *Agent) ImagesMode() string { return a.opts.ImagesMode }
+
+func (a *Agent) StorageFailureReason() string {
+	if a.store.mountCheck != nil {
+		return ReasonImagesUnavailable
+	}
+	return ReasonPoolUnavailable
+}
 
 func (a *Agent) now() time.Time { return a.opts.Now() }
 
@@ -421,7 +472,7 @@ func newDirectTransport() *http.Transport {
 
 // newProxyTransport builds the squid-first byte transport: plain HTTP through
 // the :3128 port, HTTPS through the ssl-bump port with RootCAs pinned to the
-// squid CA (squid impersonates the origin there, so the system roots alone
+// proxy CA (squid impersonates the origin there, so the system roots alone
 // cannot verify it). Returns nil when no proxy is configured.
 func newProxyTransport(proxyHTTP, proxyHTTPS, caPath string) (*http.Transport, error) {
 	proxyHTTP, proxyHTTPS = strings.TrimSpace(proxyHTTP), strings.TrimSpace(proxyHTTPS)
@@ -475,6 +526,9 @@ func newProxyTransport(proxyHTTP, proxyHTTPS, caPath string) (*http.Transport, e
 // window. Whoever starts Run must also wait for it before exiting.
 func (a *Agent) Run(ctx context.Context) {
 	defer a.lease.Release()
+	if a.shared != nil {
+		defer a.flights.Stop()
+	}
 	a.ScanOnce(ctx)
 	ticker := time.NewTicker(a.opts.ScanInterval)
 	defer ticker.Stop()
@@ -493,7 +547,7 @@ func (a *Agent) Run(ctx context.Context) {
 func (a *Agent) ScanOnce(ctx context.Context) {
 	now := a.now()
 	readOnly, holder, _ := a.lease.Renew(now)
-	if !readOnly && a.store.Available() {
+	if a.shared == nil && !readOnly && a.store.Available() {
 		if swept, err := a.store.SweepStaging(now, nil); err == nil && swept > 0 {
 			a.mu.Lock()
 			a.stagingSwept += swept
@@ -515,7 +569,7 @@ func (a *Agent) ScanOnce(ctx context.Context) {
 		if adopting := a.manualPass(known); adopting > 0 {
 			a.logf("scan started %d adoption(s) from a manual drop folder", adopting)
 		}
-		entries, err := a.store.List()
+		entries, err := a.listEntries()
 		if err != nil {
 			a.logf("pool walk failed: %v", err)
 		}
@@ -570,7 +624,7 @@ func (a *Agent) IsFresh(sc *Sidecar, now time.Time) bool {
 }
 
 // familyUnavailable reports why this agent cannot resolve an identity's family
-// right now, or "" when it can. Only the Windows family can answer non-empty:
+// right now, or "" when it can. Only the Windows family can answer nonempty:
 // it needs an interpreter and a vendored script the agent VM may never have
 // installed, and it needs Fido to still work against Microsoft's pages.
 //
@@ -642,10 +696,16 @@ func (a *Agent) startRefresh(id ImageID, seed bool) (*Flight, bool) {
 	if a.deleting[id.Key()] {
 		return nil, false
 	}
-	return a.flights.Start(id.Key(), seed, func(ctx context.Context, p *Progress) error {
-		dctx, cancel := context.WithTimeout(ctx, downloadDeadline)
-		defer cancel()
-		err := a.refreshNow(dctx, id, p)
+	return a.flights.Start(a.flightKey(id), seed, func(ctx context.Context, p *Progress) error {
+		if a.shared == nil {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, downloadDeadline)
+			defer cancel()
+		}
+		err := a.refreshNow(ctx, id, p)
+		if errors.Is(err, errSharedPending) || errors.Is(err, errSharedChanged) {
+			return err
+		}
 		a.mu.Lock()
 		if err != nil {
 			a.lastErr[id.Key()] = err.Error()
@@ -680,7 +740,7 @@ func (a *Agent) startRefresh(id ImageID, seed bool) (*Flight, bool) {
 // the comparison shows the origin changed.
 func (a *Agent) refreshNow(ctx context.Context, id ImageID, p *Progress) error {
 	if !a.store.Available() {
-		return errors.New(ReasonPoolUnavailable)
+		return errors.New(a.StorageFailureReason())
 	}
 	if !Supported(id) {
 		return fmt.Errorf("%s: %s", ReasonUnsupported, id.ImageKey)
@@ -696,26 +756,14 @@ func (a *Agent) refreshNow(ctx context.Context, id ImageID, p *Progress) error {
 		return nil
 	}
 
-	p.SetPhase(PhaseResolving)
-	res, err := a.resolver.Resolve(ctx, id)
-	if FamilyOf(id.ImageKey) == FamilyWindows11 && ctx.Err() == nil {
-		// A canceled resolve says nothing about Fido -- it says the operator
-		// deleted the entry or the daemon is stopping -- so only a real outcome
-		// is remembered.
-		a.noteFidoOutcome(err)
+	if a.shared != nil {
+		return a.refreshShared(ctx, id, p)
 	}
+
+	res, size, lastMod, err := a.resolveOrigin(ctx, id, p)
 	if err != nil {
 		return err
 	}
-
-	p.SetPhase(PhaseProbing)
-	size, lastMod, err := a.probe(ctx, res.SourceURL)
-	if err != nil {
-		// Stamp nothing: laundering an unreachable origin into lastVerifiedAt
-		// would certify staleness as freshness.
-		return &presentationError{cause: fmt.Errorf("origin probe %s: %w", res.SourceURL, err), presentation: errorPresentation{code: "download.refresh_origin_probe", arguments: map[string]any{"url": res.SourceURL, "detail": err.Error()}}}
-	}
-
 	cur, hasPointer, err := a.store.ReadPointer(id)
 	if err != nil {
 		return err
@@ -727,17 +775,58 @@ func (a *Agent) refreshNow(ctx context.Context, id ImageID, p *Progress) error {
 			return a.store.WriteSidecar(id, cur.GenerationFile, *sc)
 		}
 	}
-
-	p.SetPhase(PhaseDownloading)
-	p.SetTotal(size)
 	staged, err := a.store.NewStagingPath(id, res.UpstreamFilename)
 	if err != nil {
 		return err
 	}
+	defer os.Remove(staged)
+	sc, err := a.downloadCandidate(ctx, id, p, res, size, lastMod, staged)
+	if err != nil {
+		return err
+	}
+	p.SetPhase(PhasePromoting)
+	generation := GenerationName(res.UpstreamFilename, sc.SHA256)
+	if err := a.store.PromoteStaging(id, staged, generation); err != nil {
+		return err
+	}
+	if err := a.store.Commit(id, generation, sc); err != nil {
+		return err
+	}
+	if _, err := a.store.Retain(id); err != nil {
+		a.logf("retention for %s: %v", id, err)
+	}
+	return nil
+}
+
+func (a *Agent) resolveOrigin(ctx context.Context, id ImageID, p *Progress) (Resolved, int64, string, error) {
+	p.SetPhase(PhaseResolving)
+	res, err := a.resolver.Resolve(ctx, id)
+	if FamilyOf(id.ImageKey) == FamilyWindows11 && ctx.Err() == nil {
+		// A canceled resolve says nothing about Fido -- it says the operator
+		// deleted the entry or the daemon is stopping -- so only a real outcome
+		// is remembered.
+		a.noteFidoOutcome(err)
+	}
+	if err != nil {
+		return Resolved{}, 0, "", err
+	}
+
+	p.SetPhase(PhaseProbing)
+	size, lastMod, err := a.probe(ctx, res.SourceURL)
+	if err != nil {
+		// Stamp nothing: laundering an unreachable origin into lastVerifiedAt
+		// would certify staleness as freshness.
+		return Resolved{}, 0, "", &presentationError{cause: fmt.Errorf("origin probe %s: %w", res.SourceURL, err), presentation: errorPresentation{code: "download.refresh_origin_probe", arguments: map[string]any{"url": res.SourceURL, "detail": err.Error()}}}
+	}
+	return res, size, lastMod, nil
+}
+
+func (a *Agent) downloadCandidate(ctx context.Context, id ImageID, p *Progress, res Resolved, size int64, lastMod, staged string) (Sidecar, error) {
+	p.SetPhase(PhaseDownloading)
+	p.SetTotal(size)
 	sha, written, viaProxy, err := a.downloadTo(ctx, res.SourceURL, staged, size, p)
 	if err != nil {
-		_ = os.Remove(staged)
-		return err
+		return Sidecar{}, err
 	}
 	var verdict string
 	for {
@@ -757,22 +846,19 @@ func (a *Agent) refreshNow(ctx context.Context, id ImageID, p *Progress) error {
 		if !viaProxy || !mismatch || ctx.Err() != nil {
 			// Never replace the current verified generation with bytes that fail
 			// the direct retry, or re-download for a checksum metadata outage.
-			_ = os.Remove(staged)
-			return err
+			return Sidecar{}, err
 		}
 		a.logf("proxy content of %s failed origin verification (%v); restarting the fetch direct", res.SourceURL, err)
 		p.Reset()
 		p.SetPhase(PhaseDownloading)
 		direct, directErr := a.openDirectStream(ctx, res.SourceURL)
 		if directErr != nil {
-			_ = os.Remove(staged)
-			return &presentationError{cause: fmt.Errorf("proxy content failed verification (%v); direct retry: %w", err, directErr), presentation: errorPresentation{code: "download.refresh_proxy_retry", arguments: map[string]any{"proxy": err.Error(), "direct": directErr.Error()}}}
+			return Sidecar{}, &presentationError{cause: fmt.Errorf("proxy content failed verification (%v); direct retry: %w", err, directErr), presentation: errorPresentation{code: "download.refresh_proxy_retry", arguments: map[string]any{"proxy": err.Error(), "direct": directErr.Error()}}}
 		}
 		sha, written, err = copyStream(direct, staged, size, p)
 		viaProxy = false
 		if err != nil {
-			_ = os.Remove(staged)
-			return err
+			return Sidecar{}, err
 		}
 	}
 	byteCount := size
@@ -780,14 +866,8 @@ func (a *Agent) refreshNow(ctx context.Context, id ImageID, p *Progress) error {
 		byteCount = written
 	}
 
-	p.SetPhase(PhasePromoting)
-	generation := GenerationName(res.UpstreamFilename, sha)
-	if err := a.store.PromoteStaging(id, staged, generation); err != nil {
-		_ = os.Remove(staged)
-		return err
-	}
 	nowStr := a.now().UTC().Format(time.RFC3339)
-	sc := Sidecar{
+	return Sidecar{
 		ImageKey: id.ImageKey, HostType: id.HostType, Arch: id.Arch, Variant: id.Variant,
 		ResolvedVariant:  res.Variant,
 		SourceURL:        res.SourceURL,
@@ -799,14 +879,7 @@ func (a *Agent) refreshNow(ctx context.Context, id ImageID, p *Progress) error {
 		DownloadedAt:     nowStr,
 		LastVerifiedAt:   nowStr,
 		AgentVersion:     a.opts.AgentVersion,
-	}
-	if err := a.store.Commit(id, generation, sc); err != nil {
-		return err
-	}
-	if _, err := a.store.Retain(id); err != nil {
-		a.logf("retention for %s: %v", id, err)
-	}
-	return nil
+	}, nil
 }
 
 // sameOrigin is the four-field comparison the host-side skip guard uses:
@@ -1006,6 +1079,29 @@ func (a *Agent) verifyChecksum(ctx context.Context, res Resolved, sha string) (s
 // a row to act on and never has to infer a family's absence from a table that
 // simply does not mention it.
 func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
+	if a.shared != nil {
+		var rows []CatalogEntry
+		totals := Totals{ByHostType: make(map[string]int64)}
+		counted := make(map[string]bool)
+		targets := a.sharedTargets()
+		views := a.shared.catalogViews(targets)
+		for _, id := range targets {
+			e, cutoff, pending, err := a.shared.entryFrom(id, true, views)
+			ce := a.sharedCatalogEntry(e, now, err)
+			ce.noteSharedProgress(cutoff, pending)
+			rows = append(rows, ce)
+			if ce.Generation != "" && !counted[ce.Generation] {
+				counted[ce.Generation] = true
+				totals.Images++
+				totals.CurrentBytes += ce.CurrentBytes
+				totals.PreviousBytes += ce.PreviousBytes
+				totals.Bytes += ce.CurrentBytes + ce.PreviousBytes
+				totals.ByHostType[ce.HostType] += ce.CurrentBytes + ce.PreviousBytes
+			}
+		}
+		sortCatalog(rows)
+		return rows, totals
+	}
 	entries, _ := a.store.List()
 	seen := map[string]bool{}
 	out := make([]CatalogEntry, 0, len(entries))
@@ -1037,6 +1133,11 @@ func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
 			totals.ByHostType[id.HostType] = 0
 		}
 	}
+	sortCatalog(out)
+	return out, totals
+}
+
+func sortCatalog(out []CatalogEntry) {
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].HostType != out[j].HostType {
 			return out[i].HostType < out[j].HostType
@@ -1049,17 +1150,51 @@ func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
 		}
 		return out[i].Variant < out[j].Variant
 	})
-	return out, totals
 }
 
 // Entry is one catalog row; found is false when nothing is on disk for it.
 func (a *Agent) Entry(now time.Time, id ImageID) (CatalogEntry, bool) {
+	if a.shared != nil {
+		e, cutoff, pending, err := a.shared.entry(id, true)
+		ce := a.sharedCatalogEntry(e, now, err)
+		ce.noteSharedProgress(cutoff, pending)
+		return ce, e.Pointer != nil
+	}
 	e, err := a.store.Entry(id)
 	if err != nil {
 		e = Entry{ID: id}
 	}
 	ce := a.decorate(e, now)
 	return ce, e.Pointer != nil
+}
+
+func (a *Agent) sharedCatalogEntry(e Entry, now time.Time, err error) CatalogEntry {
+	ce := a.decorate(e, now)
+	if e.Verifying && !ce.RefreshInFlight {
+		ce.RefreshInFlight = true
+		ce.Phase = PhaseVerifying
+		if e.Pointer == nil {
+			ce.State = StateDownloading
+		}
+	}
+	if err != nil && ce.State != StateUnavailable {
+		ce.LastError = err.Error()
+		ce.State = StateFailed
+	}
+	return ce
+}
+
+func (ce *CatalogEntry) noteSharedProgress(cutoff time.Time, pending bool) {
+	if !pending {
+		return
+	}
+	if !cutoff.IsZero() {
+		ce.BackupEligibleAt = cutoff.UTC().Format(time.RFC3339Nano)
+	}
+	ce.RefreshInFlight = true
+	if ce.Generation == "" {
+		ce.State = StateDownloading
+	}
 }
 
 // decorate folds the live view (flight progress, last error, deleting) onto an
@@ -1111,7 +1246,7 @@ func (a *Agent) decorate(e Entry, now time.Time) CatalogEntry {
 		}
 	}
 
-	if f, live := a.flights.Lookup(e.ID.Key()); live {
+	if f, live := a.flights.Lookup(a.flightKey(e.ID)); live {
 		snap := f.Progress.Snapshot()
 		ce.RefreshInFlight = true
 		ce.Phase = snap.Phase
@@ -1170,6 +1305,7 @@ func (a *Agent) StatusWithTotals(now time.Time, totals Totals) Status {
 	st := Status{
 		PoolDir:             a.opts.PoolDir,
 		ImagesDir:           a.store.ImagesDir(),
+		ImagesMode:          a.opts.ImagesMode,
 		ScanIntervalSeconds: int(a.opts.ScanInterval.Seconds()),
 		FreshnessSeconds:    int(a.opts.Freshness.Seconds()),
 		PrefetchLeadSeconds: int(a.opts.PrefetchLead.Seconds()),
@@ -1187,6 +1323,7 @@ func (a *Agent) StatusWithTotals(now time.Time, totals Totals) Status {
 	}
 	a.mu.Unlock()
 	st.PoolAvailable = a.store.Available()
+	st.ImagesAvailable = st.PoolAvailable
 	st.ReadOnly = a.lease.ReadOnly()
 	st.LeaseHolder = a.lease.Holder()
 	st.LeaseError = a.lease.LastError()
@@ -1200,7 +1337,7 @@ func (a *Agent) StatusWithTotals(now time.Time, totals Totals) Status {
 // Ensure is the host-facing join/trigger protocol.
 func (a *Agent) Ensure(now time.Time, id ImageID, fp Fingerprint) EnsureResult {
 	if !a.store.Available() {
-		return EnsureResult{HTTPStatus: http.StatusServiceUnavailable, State: StateUnavailable, Reason: ReasonPoolUnavailable}
+		return EnsureResult{HTTPStatus: http.StatusServiceUnavailable, State: StateUnavailable, Reason: a.StorageFailureReason()}
 	}
 	if !Supported(id) {
 		return EnsureResult{HTTPStatus: http.StatusNotFound, State: StateUnsupported, Reason: ReasonUnsupported}
@@ -1209,7 +1346,7 @@ func (a *Agent) Ensure(now time.Time, id ImageID, fp Fingerprint) EnsureResult {
 		return EnsureResult{HTTPStatus: http.StatusServiceUnavailable, State: StateUnavailable, Reason: ReasonDeleting}
 	}
 	ce, hasPointer := a.Entry(now, id)
-	res := EnsureResult{Image: ce}
+	res := EnsureResult{Image: ce, BackupEligibleAt: ce.BackupEligibleAt}
 
 	// A best-effort family this agent cannot resolve, holding nothing, answers
 	// byte-for-byte the way an unsupported one does. That is the whole point of
@@ -1219,8 +1356,10 @@ func (a *Agent) Ensure(now time.Time, id ImageID, fp Fingerprint) EnsureResult {
 	// servable below; what a missing resolver removes is the ability to refresh
 	// them, not the ability to hand them out.
 	unavailable := a.familyUnavailable(id)
-	if unavailable != "" && !hasPointer {
-		return EnsureResult{HTTPStatus: http.StatusNotFound, State: StateUnsupported, Reason: ReasonUnsupported}
+	if unavailable != "" && !hasPointer && !ce.RefreshInFlight {
+		if _, _, manual := a.store.ManualCandidate(id, now); !manual || a.shared == nil {
+			return EnsureResult{HTTPStatus: http.StatusNotFound, State: StateUnsupported, Reason: ReasonUnsupported}
+		}
 	}
 
 	if hasPointer && fingerprintMatches(fp, ce) {
@@ -1270,13 +1409,19 @@ func (a *Agent) Ensure(now time.Time, id ImageID, fp Fingerprint) EnsureResult {
 	if a.lease.ReadOnly() {
 		return EnsureResult{HTTPStatus: http.StatusServiceUnavailable, State: StateUnavailable, Reason: ReasonLeaseReadOnly, Image: ce}
 	}
+	if a.shared != nil && ce.Phase == PhaseVerifying {
+		res.HTTPStatus = http.StatusAccepted
+		res.State = StateDownloading
+		res.RefreshInFlight = true
+		return res
+	}
 
 	// A first-ever download with no live flight is either "not started yet" or
 	// "just failed". The flight map cannot tell them apart -- a finished flight
 	// is removed from it -- so the recorded failure is what distinguishes them.
 	// Without this, every poll of every host starts a brand new download against
 	// a dead origin and the client only ever sees 202 until its budget runs out.
-	if f, live := a.flights.Lookup(id.Key()); live {
+	if f, live := a.flights.Lookup(a.flightKey(id)); live {
 		snap := f.Progress.Snapshot()
 		res.HTTPStatus = http.StatusAccepted
 		res.State = StateDownloading
@@ -1285,7 +1430,7 @@ func (a *Agent) Ensure(now time.Time, id ImageID, fp Fingerprint) EnsureResult {
 		res.BytesTotal = snap.Total
 		return res
 	}
-	if msg, failedAt, ok := a.lastFailure(id.Key()); ok && now.Sub(failedAt) < firstDownloadBackoff {
+	if msg, failedAt, ok := a.lastFailure(id.Key()); ok && now.Sub(failedAt) < firstDownloadBackoff && !ce.RefreshInFlight {
 		res.HTTPStatus = http.StatusOK
 		res.State = StateFailed
 		res.Error = msg
@@ -1304,9 +1449,15 @@ func (a *Agent) Ensure(now time.Time, id ImageID, fp Fingerprint) EnsureResult {
 			if ok {
 				return EnsureResult{HTTPStatus: http.StatusOK, State: StateReady, Stale: true, Image: ce}
 			}
+			if errors.Is(err, errSharedPending) || errors.Is(err, errSharedChanged) {
+				return EnsureResult{HTTPStatus: http.StatusAccepted, State: StateDownloading, RefreshInFlight: true, BackupEligibleAt: ce.BackupEligibleAt, Image: ce}
+			}
 			return EnsureResult{HTTPStatus: http.StatusOK, State: StateFailed, Error: err.Error(), Image: ce}
 		}
-		ce, _ = a.Entry(now, id)
+		ce, ready := a.Entry(now, id)
+		if a.shared != nil && !ready {
+			return EnsureResult{HTTPStatus: http.StatusAccepted, State: StateDownloading, RefreshInFlight: true, Image: ce}
+		}
 		return EnsureResult{HTTPStatus: http.StatusOK, State: StateReady, Image: ce}
 	default:
 	}
@@ -1362,7 +1513,7 @@ func fingerprintMatches(fp Fingerprint, ce CatalogEntry) bool {
 // changed. Also the manual first-download path for an absent row.
 func (a *Agent) ForceRefresh(id ImageID) (bool, error) {
 	if !a.store.Available() {
-		return false, errors.New(ReasonPoolUnavailable)
+		return false, errors.New(a.StorageFailureReason())
 	}
 	if !Supported(id) {
 		return false, errors.New(ReasonUnsupported)
@@ -1381,12 +1532,12 @@ func (a *Agent) ForceRefresh(id ImageID) (bool, error) {
 // started (entries already in flight are joined, not restarted).
 func (a *Agent) RefreshAll() (int, error) {
 	if !a.store.Available() {
-		return 0, errors.New(ReasonPoolUnavailable)
+		return 0, errors.New(a.StorageFailureReason())
 	}
 	if a.lease.ReadOnly() {
 		return 0, errors.New(ReasonLeaseReadOnly)
 	}
-	entries, err := a.store.List()
+	entries, err := a.listEntries()
 	if err != nil {
 		return 0, err
 	}
@@ -1407,8 +1558,11 @@ func (a *Agent) RefreshAll() (int, error) {
 // generations while the holder promotes the same identity can leave a pointer
 // naming a file that is gone.
 func (a *Agent) Delete(id ImageID) error {
+	if a.shared != nil {
+		return errors.New(ReasonSharedRetention)
+	}
 	if !a.store.Available() {
-		return errors.New(ReasonPoolUnavailable)
+		return errors.New(a.StorageFailureReason())
 	}
 	if a.lease.ReadOnly() {
 		return errors.New(ReasonLeaseReadOnly)
@@ -1441,8 +1595,11 @@ func (a *Agent) Delete(id ImageID) error {
 
 // PrunePrevious reclaims the retained previous generation; current stays servable.
 func (a *Agent) PrunePrevious(id ImageID) (int, error) {
+	if a.shared != nil {
+		return 0, errors.New(ReasonSharedRetention)
+	}
 	if !a.store.Available() {
-		return 0, errors.New(ReasonPoolUnavailable)
+		return 0, errors.New(a.StorageFailureReason())
 	}
 	if a.lease.ReadOnly() {
 		return 0, errors.New(ReasonLeaseReadOnly)
@@ -1458,6 +1615,9 @@ func (a *Agent) PrunePrevious(id ImageID) (int, error) {
 
 // OpenGeneration hands a generation's bytes to the byte-serving route.
 func (a *Agent) OpenGeneration(id ImageID, generation string) (*os.File, os.FileInfo, error) {
+	if a.shared != nil {
+		return a.shared.open(id, generation)
+	}
 	return a.store.Open(id, generation)
 }
 

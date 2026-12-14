@@ -17,7 +17,7 @@ pwsh test/check/Test-WinRtOcr.ps1
 Both print the same shape of result, so running them on one image is how
 you tell an engine problem from an image problem. `Test-WinRtOcr.ps1`
 additionally demonstrates the modern-pwsh "closed access" behavior around
-WinRT types -- see [Workarounds](../../docs/workarounds.md).
+WinRT types -- see [Workarounds and FAQ](../../docs/workarounds.md).
 
 The cycle's own OCR path does not go through either of these; it runs
 through `Test.Tesseract.psm1` in [`../modules/`](../modules/), which
@@ -34,6 +34,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

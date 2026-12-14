@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42aff78c-5fac-4e32-8d83-77f7da83ba9b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Measure source decisions against the enrolled mirror and frozen public candidate.
@@ -54,7 +55,7 @@ $context = @{}
 foreach ($key in $snapshot.context.Keys) { $context[$key] = $snapshot.context[$key] }
 if ($context.mode -cne 'prefer') { throw 'Host route qualification requires the shipping prefer policy.' }
 $configHash = (Get-FileHash -LiteralPath $ConfigPath -Algorithm SHA256).Hash
-$runId = [guid]::NewGuid().ToString('N')
+$runID = [guid]::NewGuid().ToString('N')
 $workerEvidence = "$output.worker"
 $workerActive = $false
 $outage = $null
@@ -91,7 +92,7 @@ try {
         # Mark ownership before launch so a partially applied override is also restored.
         $workerActive = $true
         & (Join-Path $PSScriptRoot 'Invoke-GitMirrorNativeWorker.ps1') -Action EnableOutage `
-            -ProxyHost $ProxyHost -SshKeyPath $SshKeyPath -RunId $runId -OutputPath "$workerEvidence.enable.json" `
+            -ProxyHost $ProxyHost -SshKeyPath $SshKeyPath -RunID $runID -OutputPath "$workerEvidence.enable.json" `
             -Mode $(if ($Scenario -ceq 'GM-AUTH-DENIED') { 'Unauthorized' } else { 'Reset' })
         $result.workerEvidence += "$workerEvidence.enable.json"
         if ($Scenario -ceq 'GM-AUTH-DENIED') {
@@ -150,7 +151,7 @@ try {
         @($selected.attempts | Where-Object source -CEQ mirror).Count -ne 0)) { throw 'Missing trust incurred a mirror operation.' }
     if ($Scenario -ceq 'GM-MIRROR-RECOVERY') {
         & (Join-Path $PSScriptRoot 'Invoke-GitMirrorNativeWorker.ps1') -Action RestoreOutage `
-            -ProxyHost $ProxyHost -SshKeyPath $SshKeyPath -RunId $runId -OutputPath "$workerEvidence.restore.json"
+            -ProxyHost $ProxyHost -SshKeyPath $SshKeyPath -RunID $runID -OutputPath "$workerEvidence.restore.json"
         $workerActive = $false
         $result.workerEvidence += "$workerEvidence.restore.json"
         $recovered = Get-NativeRouteSelection
@@ -163,7 +164,7 @@ finally {
     if ($workerActive) {
         try {
             & (Join-Path $PSScriptRoot 'Invoke-GitMirrorNativeWorker.ps1') -Action RestoreOutage `
-                -ProxyHost $ProxyHost -SshKeyPath $SshKeyPath -RunId $runId -OutputPath "$workerEvidence.restore.json"
+                -ProxyHost $ProxyHost -SshKeyPath $SshKeyPath -RunID $runID -OutputPath "$workerEvidence.restore.json"
             $result.workerEvidence += "$workerEvidence.restore.json"
         } catch { $result.passed = $false; $result.failure += " Worker restoration failed: $($_.Exception.Message)" }
     }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f4d2ce-8bea-4df2-9273-6b149f08d814
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,8 +41,8 @@ Describe 'Durable stopOnFailure preservation marker' {
 
 
     It 'records only inspection metadata, with an atomic completed marker' {
-        Set-DiagnosticVmPreservation -VMName test-vm -GuestKey guest.ubuntu.server.26 -StepName Start-GuestWorkload -Confirm:$false | Should -BeTrue
-        $record = Get-DiagnosticVmPreservation
+        Set-DiagnosticVMPreservation -VMName test-vm -GuestKey guest.ubuntu.server.26 -StepName Start-GuestWorkload -Confirm:$false | Should -BeTrue
+        $record = Get-DiagnosticVMPreservation
         $record.schemaVersion | Should -Be 1
         $record.vmName | Should -Be 'test-vm'
         $record.reason | Should -Be 'stopOnFailure'
@@ -54,12 +54,12 @@ Describe 'Durable stopOnFailure preservation marker' {
     It 'rejects a directory or symbolic link marker before reading its content' -Skip:$IsWindows {
         $marker = Join-Path $env:YURUNA_RUNTIME_DIR 'diagnostic-preserve.json'
         $null = New-Item -ItemType Directory -Path $marker
-        (Get-DiagnosticVmPreservation).state | Should -Be 'invalid'
+        (Get-DiagnosticVMPreservation).state | Should -Be 'invalid'
         Remove-Item -LiteralPath $marker
         $target = Join-Path $env:YURUNA_RUNTIME_DIR 'target.json'
         Set-Content -LiteralPath $target -Value '{"schemaVersion":1,"vmName":"linked-vm"}'
         $null = New-Item -ItemType SymbolicLink -Path $marker -Target $target
-        (Get-DiagnosticVmPreservation).state | Should -Be 'invalid'
+        (Get-DiagnosticVMPreservation).state | Should -Be 'invalid'
     }
 
     It 'rejects a FIFO marker without blocking a read' -Skip:(-not $IsLinux) {
@@ -68,73 +68,73 @@ Describe 'Durable stopOnFailure preservation marker' {
         $LASTEXITCODE | Should -Be 0
         $driver = Join-Path $env:YURUNA_RUNTIME_DIR 'fifo-probe.ps1'
         $modulePath = Join-Path $PSScriptRoot 'Test.DiagnosticPreservation.psm1'
-        Set-Content -LiteralPath $driver -Value "Import-Module '$modulePath'; (Get-DiagnosticVmPreservation -RuntimeDir '$env:YURUNA_RUNTIME_DIR').state"
+        Set-Content -LiteralPath $driver -Value "Import-Module '$modulePath'; (Get-DiagnosticVMPreservation -RuntimeDir '$env:YURUNA_RUNTIME_DIR').state"
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
-        $result = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-File', $driver) -TimeoutSeconds 3
+        $result = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoProfile', '-File', $driver) -TimeoutSeconds 3
         $result.TimedOut | Should -BeFalse
         $result.ExitCode | Should -Be 0 -Because $result.StdErr
         $result.StdOut.Trim() | Should -Be 'invalid'
     }
 
     It 'honors WhatIf without creating the hold' {
-        Set-DiagnosticVmPreservation -VMName test-vm -WhatIf | Should -BeFalse
-        Get-DiagnosticVmPreservation | Should -BeNullOrEmpty
+        Set-DiagnosticVMPreservation -VMName test-vm -WhatIf | Should -BeFalse
+        Get-DiagnosticVMPreservation | Should -BeNullOrEmpty
     }
 
     It 'treats an unreadable or malformed marker as held evidence' {
         Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'diagnostic-preserve.json') -Value '{broken'
-        (Get-DiagnosticVmPreservation).state | Should -Be 'invalid'
+        (Get-DiagnosticVMPreservation).state | Should -Be 'invalid'
         $shutdown = @{Requested=$false}
         Mock Start-Sleep -ModuleName Test.DiagnosticPreservation { $shutdown['Requested']=$true }
-        Wait-DiagnosticVmPreservation -ShutdownState $shutdown | Should -Be 'shutdown'
+        Wait-DiagnosticVMPreservation -ShutdownState $shutdown | Should -Be 'shutdown'
         Test-Path -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'diagnostic-preserve.json') | Should -BeTrue
     }
 
     It 'releases only an explicit Boolean false, retaining missing, invalid, or string configuration' -ForEach @(
-        @{Yaml="testCycle:`n  stopOnFailure: false`n"; Released=$true},
-        @{Yaml="testCycle:`n  stopOnFailure: true`n"; Released=$false},
-        @{Yaml="testCycle:`n  stopOnFailure: 'false'`n"; Released=$false},
-        @{Yaml="testCycle: {}`n"; Released=$false},
-        @{Yaml="testCycle: [`n"; Released=$false}
+        @{Yaml="cycle:`n  stopOnFailure: false`n"; Released=$true},
+        @{Yaml="cycle:`n  stopOnFailure: true`n"; Released=$false},
+        @{Yaml="cycle:`n  stopOnFailure: 'false'`n"; Released=$false},
+        @{Yaml="cycle: {}`n"; Released=$false},
+        @{Yaml="cycle: [`n"; Released=$false}
     ) {
-        $null = Set-DiagnosticVmPreservation -VMName test-vm -Confirm:$false
+        $null = Set-DiagnosticVMPreservation -VMName test-vm -Confirm:$false
         $configPath = Join-Path $env:YURUNA_RUNTIME_DIR 'config.yml'
         Set-Content -LiteralPath $configPath -Value $Yaml
         $shutdown = @{Requested=$false}
         Mock Start-Sleep -ModuleName Test.DiagnosticPreservation { $shutdown['Requested']=$true }
-        $result = Wait-DiagnosticVmPreservation -ShutdownState $shutdown -ConfigPath $configPath
+        $result = Wait-DiagnosticVMPreservation -ShutdownState $shutdown -ConfigPath $configPath
         $result | Should -Be ($Released ? 'released' : 'shutdown')
         Test-Path -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'diagnostic-preserve.json') | Should -Be (-not $Released)
     }
 
     It 'recreates a missing marker after a failed cycle when stopOnFailure was explicitly enabled' {
         $configPath = Join-Path $env:YURUNA_RUNTIME_DIR 'config.yml'
-        Set-Content -LiteralPath $configPath -Value "testCycle:`n  stopOnFailure: true`n"
+        Set-Content -LiteralPath $configPath -Value "cycle:`n  stopOnFailure: true`n"
         $shutdown = @{Requested=$false}
         Mock Start-Sleep -ModuleName Test.DiagnosticPreservation { $shutdown['Requested']=$true }
-        Wait-DiagnosticVmPreservation -ShutdownState $shutdown -ConfigPath $configPath -HoldOnFailure | Should -Be 'shutdown'
-        (Get-DiagnosticVmPreservation).vmName | Should -Be '(unknown)'
+        Wait-DiagnosticVMPreservation -ShutdownState $shutdown -ConfigPath $configPath -HoldOnFailure | Should -Be 'shutdown'
+        (Get-DiagnosticVMPreservation).vmName | Should -Be '(unknown)'
     }
 
     It 'stops the runner if an enabled failure hold cannot be persisted' {
         $configPath = Join-Path $env:YURUNA_RUNTIME_DIR 'config.yml'
-        Set-Content -LiteralPath $configPath -Value "testCycle:`n  stopOnFailure: true`n"
+        Set-Content -LiteralPath $configPath -Value "cycle:`n  stopOnFailure: true`n"
         $shutdown = @{Requested=$false}
-        Mock Set-DiagnosticVmPreservation -ModuleName Test.DiagnosticPreservation { return $false }
-        Wait-DiagnosticVmPreservation -ShutdownState $shutdown -ConfigPath $configPath -HoldOnFailure | Should -Be 'shutdown'
+        Mock Set-DiagnosticVMPreservation -ModuleName Test.DiagnosticPreservation { return $false }
+        Wait-DiagnosticVMPreservation -ShutdownState $shutdown -ConfigPath $configPath -HoldOnFailure | Should -Be 'shutdown'
         $shutdown.Requested | Should -BeTrue
     }
 
     It 'keeps default failure cleanup available when stopOnFailure is false' {
         $configPath = Join-Path $env:YURUNA_RUNTIME_DIR 'config.yml'
-        Set-Content -LiteralPath $configPath -Value "testCycle:`n  stopOnFailure: false`n"
-        Wait-DiagnosticVmPreservation -ShutdownState @{Requested=$false} -ConfigPath $configPath -HoldOnFailure | Should -Be 'absent'
-        Get-DiagnosticVmPreservation | Should -BeNullOrEmpty
+        Set-Content -LiteralPath $configPath -Value "cycle:`n  stopOnFailure: false`n"
+        Wait-DiagnosticVMPreservation -ShutdownState @{Requested=$false} -ConfigPath $configPath -HoldOnFailure | Should -Be 'absent'
+        Get-DiagnosticVMPreservation | Should -BeNullOrEmpty
     }
 
     It 'uses valid real runner state transitions when holding and releasing an in-cycle failure' {
         $configPath = Join-Path $env:YURUNA_RUNTIME_DIR 'config.yml'
-        Set-Content -LiteralPath $configPath -Value "testCycle:`n  stopOnFailure: false`n"
+        Set-Content -LiteralPath $configPath -Value "cycle:`n  stopOnFailure: false`n"
         $driver = Join-Path $env:YURUNA_RUNTIME_DIR 'state-probe.ps1'
         $body = @'
 $ErrorActionPreference='Stop'
@@ -145,8 +145,8 @@ Import-Module '__MODULES__/Test.DiagnosticPreservation.psm1' -DisableNameCheckin
 $null=Initialize-RunnerState -Confirm:$false
 $null=Set-RunnerState -To cycle-start -Confirm:$false
 $null=Set-RunnerState -To in-cycle -Confirm:$false
-$null=Set-DiagnosticVmPreservation -VMName fixture-vm -Confirm:$false
-$result=Wait-DiagnosticVmPreservation -ShutdownState @{Requested=$false} -ConfigPath '__CONFIG__'
+$null=Set-DiagnosticVMPreservation -VMName fixture-vm -Confirm:$false
+$result=Wait-DiagnosticVMPreservation -ShutdownState @{Requested=$false} -ConfigPath '__CONFIG__'
 $state=Get-RunnerState
 foreach($transition in $state.history) {
     if(-not(Test-RunnerStateTransition -From $transition.from -To $transition.to)) { throw "Invalid transition $($transition.from)->$($transition.to)" }
@@ -155,7 +155,7 @@ foreach($transition in $state.history) {
 '@
         Set-Content -LiteralPath $driver -Value $body.Replace('__RUNTIME__', $env:YURUNA_RUNTIME_DIR).Replace('__MODULES__', $PSScriptRoot).Replace('__CONFIG__', $configPath)
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
-        $result = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-File', $driver) -TimeoutSeconds 8
+        $result = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoProfile', '-File', $driver) -TimeoutSeconds 8
         $result.TimedOut | Should -BeFalse
         $result.ExitCode | Should -Be 0 -Because $result.StdErr
         $state = $result.StdOut | ConvertFrom-Json
@@ -165,11 +165,11 @@ foreach($transition in $state.history) {
     }
 
     It 'honors operator marker removal without waiting for a commit or retry timeout' {
-        $null = Set-DiagnosticVmPreservation -VMName test-vm -Confirm:$false
+        $null = Set-DiagnosticVMPreservation -VMName test-vm -Confirm:$false
         Mock Start-Sleep -ModuleName Test.DiagnosticPreservation {
             Remove-Item -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'diagnostic-preserve.json')
         }
-        Wait-DiagnosticVmPreservation -ShutdownState @{Requested=$false} | Should -Be 'released'
+        Wait-DiagnosticVMPreservation -ShutdownState @{Requested=$false} | Should -Be 'released'
     }
 }
 
@@ -181,7 +181,7 @@ Describe 'Outer runner preservation gates precede destructive automation' {
 
 
     It 'parks before the first dispatch when preserved evidence survived a runner restart' {
-        $null = Set-DiagnosticVmPreservation -VMName test-vm -Confirm:$false
+        $null = Set-DiagnosticVMPreservation -VMName test-vm -Confirm:$false
         $state = Get-PreservationLoopState
         Mock Start-Sleep -ModuleName Test.DiagnosticPreservation { $state.ShutdownState['Requested']=$true }
         Mock Invoke-OuterCycleDispatch -ModuleName Test.RunnerOuterLoop { throw 'A preserved VM must not reach a new cycle.' }
@@ -194,7 +194,7 @@ Describe 'Outer runner preservation gates precede destructive automation' {
         $state = Get-PreservationLoopState
         Mock Start-Sleep -ModuleName Test.DiagnosticPreservation { $state.ShutdownState['Requested']=$true }
         Mock Invoke-OuterCycleDispatch -ModuleName Test.RunnerOuterLoop {
-            $null = Set-DiagnosticVmPreservation -VMName test-vm -Confirm:$false
+            $null = Set-DiagnosticVMPreservation -VMName test-vm -Confirm:$false
             return @{Outcome='completed'; ExitCode=1}
         }
         Mock Publish-OuterRecoveryResult -ModuleName Test.RunnerOuterLoop { return $null }

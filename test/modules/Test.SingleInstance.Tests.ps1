@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42645f00-faa2-428e-bbc3-6249194cf5b0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,7 +56,7 @@ function Start-TestChildProcess {
     [OutputType([System.Diagnostics.Process])]
     param([Parameter(Mandatory)][string]$Command)
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
-    $psi.FileName = (Get-Process -Id $PID).Path
+    $psi.FileName = (Get-Process -ID $PID).Path
     $psi.ArgumentList.Add('-NoProfile')
     $psi.ArgumentList.Add('-Command')
     $psi.ArgumentList.Add($Command)
@@ -67,7 +67,7 @@ function Start-TestChildProcess {
     # wait until the OS has actually published the process.
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
     while ([DateTime]::UtcNow -lt $deadline) {
-        if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) { break }
+        if (Get-Process -ID $p.Id -ErrorAction SilentlyContinue) { break }
         Start-Sleep -Milliseconds 50
     }
     return $p
@@ -97,7 +97,7 @@ function Get-TestDeadPid {
     $p.WaitForExit()
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
     while ([DateTime]::UtcNow -lt $deadline) {
-        if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { break }
+        if (-not (Get-Process -ID $p.Id -ErrorAction SilentlyContinue)) { break }
         Start-Sleep -Milliseconds 50
     }
     return $p.Id
@@ -112,10 +112,10 @@ function Get-TestProcessStartIso {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][int]$ProcessId,
+        [Parameter(Mandatory)][int]$ProcessID,
         [double]$SkewSeconds = 0
     )
-    return (Get-Process -Id $ProcessId).StartTime.ToUniversalTime().AddSeconds($SkewSeconds).ToString('o')
+    return (Get-Process -ID $ProcessID).StartTime.ToUniversalTime().AddSeconds($SkewSeconds).ToString('o')
 }
 
 # One folder for the suite; each block creates its own child below it.
@@ -216,14 +216,14 @@ Describe 'Get-RunnerInstanceState' {
         $sleeper = Get-TestSleeperProcess
         try {
             Set-Content -LiteralPath $script:StatePidFile -Value "$($sleeper.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath $script:StateStartFile -Value (Get-TestProcessStartIso -ProcessId $sleeper.Id) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:StateStartFile -Value (Get-TestProcessStartIso -ProcessID $sleeper.Id) -Encoding utf8NoBOM
             $s = Get-RunnerInstanceState -RunnerPidFile $script:StatePidFile -RunnerStartFile $script:StateStartFile -CmdLinePattern 'never-matches-anything'
             Assert-Equal -Expected 'OtherRunner' -Actual $s.status
             Assert-Equal -Expected 'startTime' -Actual $s.identityVia -Because 'the sidecar decides identity before the regex is consulted'
 
             # 1.5s of skew is inside the tolerance that absorbs round-trip
             # precision loss.
-            Set-Content -LiteralPath $script:StateStartFile -Value (Get-TestProcessStartIso -ProcessId $sleeper.Id -SkewSeconds 1.5) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:StateStartFile -Value (Get-TestProcessStartIso -ProcessID $sleeper.Id -SkewSeconds 1.5) -Encoding utf8NoBOM
             $near = Get-RunnerInstanceState -RunnerPidFile $script:StatePidFile -RunnerStartFile $script:StateStartFile -CmdLinePattern 'never-matches-anything'
             Assert-Equal -Expected 'OtherRunner' -Actual $near.status
         } finally {
@@ -236,7 +236,7 @@ Describe 'Get-RunnerInstanceState' {
         $sleeper = Get-TestSleeperProcess
         try {
             Set-Content -LiteralPath $script:StatePidFile -Value "$($sleeper.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath $script:StateStartFile -Value (Get-TestProcessStartIso -ProcessId $sleeper.Id -SkewSeconds 30) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:StateStartFile -Value (Get-TestProcessStartIso -ProcessID $sleeper.Id -SkewSeconds 30) -Encoding utf8NoBOM
             $s = Get-RunnerInstanceState -RunnerPidFile $script:StatePidFile -RunnerStartFile $script:StateStartFile -CmdLinePattern 'never-matches-anything'
             Assert-Equal -Expected 'Stale' -Actual $s.status
 
@@ -271,7 +271,7 @@ Describe 'Write-RunnerPidFile' {
         Assert-Equal -Expected "$PID" -Actual (Get-Content -Raw -LiteralPath $script:WritePidFile).Trim()
 
         $recorded = [DateTimeOffset]::Parse((Get-Content -Raw -LiteralPath $script:WriteStartFile).Trim()).UtcDateTime
-        $live = (Get-Process -Id $PID).StartTime.ToUniversalTime()
+        $live = (Get-Process -ID $PID).StartTime.ToUniversalTime()
         Assert-True ([Math]::Abs(($recorded - $live).TotalSeconds) -le 2) 'the sidecar records this process StartTime'
     }
     It 'writes a pair the reader classifies as Self' {
@@ -322,8 +322,8 @@ Describe 'Stop-StaleRunner' {
     It 'stops the prior occupant and clears orphan VMs with the given prefix' {
         $victim = Get-TestSleeperProcess
         try {
-            Stop-StaleRunner -ProcessId $victim.Id -TestRoot $StopDir -CleanupPrefix 'unit-' -Confirm:$false
-            Assert-True (-not (Get-Process -Id $victim.Id -ErrorAction SilentlyContinue)) 'the prior runner is gone'
+            Stop-StaleRunner -ProcessID $victim.Id -TestRoot $StopDir -CleanupPrefix 'unit-' -Confirm:$false
+            Assert-True (-not (Get-Process -ID $victim.Id -ErrorAction SilentlyContinue)) 'the prior runner is gone'
             Assert-True (Test-Path -LiteralPath $script:StopCleanupMarker) 'the orphan-VM sweep ran'
             Assert-Equal -Expected 'unit-' -Actual (Get-Content -Raw -LiteralPath $script:StopCleanupMarker).Trim()
         } finally {
@@ -333,7 +333,7 @@ Describe 'Stop-StaleRunner' {
     It 'defaults the cleanup prefix to the test- VM prefix' {
         $victim = Get-TestSleeperProcess
         try {
-            Stop-StaleRunner -ProcessId $victim.Id -TestRoot $StopDir -Confirm:$false
+            Stop-StaleRunner -ProcessID $victim.Id -TestRoot $StopDir -Confirm:$false
             Assert-Equal -Expected 'test-' -Actual (Get-Content -Raw -LiteralPath $script:StopCleanupMarker).Trim()
         } finally {
             if (-not $victim.HasExited) { $victim.Kill() }
@@ -342,20 +342,20 @@ Describe 'Stop-StaleRunner' {
     It 'still clears orphan VMs when the PID is already gone' {
         # The operator killed the runner by hand; the VMs it stranded are still
         # there and the next cycle would fight them.
-        Stop-StaleRunner -ProcessId (Get-TestDeadPid) -TestRoot $StopDir -CleanupPrefix 'gone-' -Confirm:$false
+        Stop-StaleRunner -ProcessID (Get-TestDeadPid) -TestRoot $StopDir -CleanupPrefix 'gone-' -Confirm:$false
         Assert-Equal -Expected 'gone-' -Actual (Get-Content -Raw -LiteralPath $script:StopCleanupMarker).Trim()
     }
     It 'does not throw when there is no cleanup script to run' {
         # Best-effort by contract: a caller racing the kill needs progress, not
         # a bail-out.
-        Stop-StaleRunner -ProcessId (Get-TestDeadPid) -TestRoot $script:StopEmptyDir -Confirm:$false
+        Stop-StaleRunner -ProcessID (Get-TestDeadPid) -TestRoot $script:StopEmptyDir -Confirm:$false
         Assert-True (-not (Test-Path -LiteralPath $script:StopCleanupMarker)) 'nothing to sweep, nothing swept'
     }
     It 'kills nothing and cleans nothing under -WhatIf' {
         $survivor = Get-TestSleeperProcess
         try {
-            Stop-StaleRunner -ProcessId $survivor.Id -TestRoot $StopDir -WhatIf
-            Assert-True ([bool](Get-Process -Id $survivor.Id -ErrorAction SilentlyContinue)) 'a -WhatIf takeover must not kill the process'
+            Stop-StaleRunner -ProcessID $survivor.Id -TestRoot $StopDir -WhatIf
+            Assert-True ([bool](Get-Process -ID $survivor.Id -ErrorAction SilentlyContinue)) 'a -WhatIf takeover must not kill the process'
             Assert-True (-not (Test-Path -LiteralPath $script:StopCleanupMarker)) 'a -WhatIf takeover must not sweep VMs'
         } finally {
             if (-not $survivor.HasExited) { $survivor.Kill() }
@@ -374,54 +374,54 @@ Describe 'Get-YurunaProcessIdentityState (injected tables)' {
         function New-IdentityRow {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: builds an in-memory process row; no system state.')]
-            param([int]$ProcessId, [Nullable[long]]$Start = 50000, [string]$CommandLine = 'pwsh', [string]$Owner = '1001')
-            [pscustomobject]@{ Pid = $ProcessId; ParentPid = 1; StartTimeUnixMs = $Start; CommandLine = $CommandLine; OwnerId = $Owner }
+            param([int]$ProcessID, [Nullable[long]]$Start = 50000, [string]$CommandLine = 'pwsh', [string]$Owner = '1001')
+            [pscustomobject]@{ Pid = $ProcessID; ParentPid = 1; StartTimeUnixMs = $Start; CommandLine = $CommandLine; OwnerId = $Owner }
         }
-        $script:Self = New-IdentityRow -ProcessId 10 -Owner '1001'
+        $script:Self = New-IdentityRow -ProcessID 10 -Owner '1001'
     }
 
     It 'classifies this process as AliveOwned by self' {
-        $s = Get-YurunaProcessIdentityState -ProcessId 10 -ProcessTable (New-IdentityTable) -SelfPid 10
+        $s = Get-YurunaProcessIdentityState -ProcessID 10 -ProcessTable (New-IdentityTable) -SelfPid 10
         Assert-Equal -Expected 'AliveOwned' -Actual $s.State
         Assert-Equal -Expected 'self' -Actual $s.IdentityVia
     }
     It 'reads absence from a complete table as DeadOrRecycled and from an incomplete one as Unknown' {
-        Assert-Equal -Expected 'DeadOrRecycled' -Actual (Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable (New-IdentityTable) -SelfPid 1).State
-        $u = Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable (New-IdentityTable -Incomplete) -SelfPid 1
+        Assert-Equal -Expected 'DeadOrRecycled' -Actual (Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable (New-IdentityTable) -SelfPid 1).State
+        $u = Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable (New-IdentityTable -Incomplete) -SelfPid 1
         Assert-Equal -Expected 'Unknown' -Actual $u.State
         Assert-Equal -Expected 'table-incomplete' -Actual $u.Reason
     }
     It 'is Unknown when the live start time cannot be read' {
-        $s = Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable (New-IdentityTable -Rows @((New-IdentityRow -ProcessId 20 -Start $null))) -RecordedStartTimeUnixMs 50000 -SelfPid 1
+        $s = Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable (New-IdentityTable -Rows @((New-IdentityRow -ProcessID 20 -Start $null))) -RecordedStartTimeUnixMs 50000 -SelfPid 1
         Assert-Equal -Expected 'start-unreadable' -Actual $s.Reason
     }
     It 'reads a start time beyond the tolerance as a recycled PID' {
-        $table = New-IdentityTable -Rows @((New-IdentityRow -ProcessId 20 -Start 90000))
-        $s = Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 1
+        $table = New-IdentityTable -Rows @((New-IdentityRow -ProcessID 20 -Start 90000))
+        $s = Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 1
         Assert-Equal -Expected 'DeadOrRecycled' -Actual $s.State
         Assert-Equal -Expected 'start-mismatch' -Actual $s.Reason
-        $near = Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable $table -RecordedStartTimeUnixMs 88500 -SelfPid 1
+        $near = Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable $table -RecordedStartTimeUnixMs 88500 -SelfPid 1
         Assert-Equal -Expected 'AliveOwned' -Actual $near.State -Because '1.5 s is inside the tolerance'
     }
     It 'never proves ownership from a record write time; a start after the write is a recycle' {
-        $table = New-IdentityTable -Rows @((New-IdentityRow -ProcessId 20 -Start ([DateTimeOffset]::new(2026, 9, 25, 10, 0, 0, [TimeSpan]::Zero).ToUnixTimeMilliseconds())))
+        $table = New-IdentityTable -Rows @((New-IdentityRow -ProcessID 20 -Start ([DateTimeOffset]::new(2026, 9, 25, 10, 0, 0, [TimeSpan]::Zero).ToUnixTimeMilliseconds())))
         $before = [datetime]::SpecifyKind([datetime]'2026-09-25T09:00:00', [DateTimeKind]::Utc)
         $after  = [datetime]::SpecifyKind([datetime]'2026-09-25T11:00:00', [DateTimeKind]::Utc)
-        Assert-Equal -Expected 'started-after-record' -Actual (Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable $table -RecordWrittenUtc $before -SelfPid 1).Reason
-        $plausible = Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable $table -RecordWrittenUtc $after -SelfPid 1
+        Assert-Equal -Expected 'started-after-record' -Actual (Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable $table -RecordWrittenUtc $before -SelfPid 1).Reason
+        $plausible = Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable $table -RecordWrittenUtc $after -SelfPid 1
         Assert-Equal -Expected 'Unknown' -Actual $plausible.State
         Assert-Equal -Expected 'no-exact-identity' -Actual $plausible.Reason
-        Assert-Equal -Expected 'no-exact-identity' -Actual (Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable $table -SelfPid 1).Reason
+        Assert-Equal -Expected 'no-exact-identity' -Actual (Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable $table -SelfPid 1).Reason
     }
     It 'reads another owner, a non-designated identity and another checkout as AliveOther' {
-        $rows = @($script:Self, (New-IdentityRow -ProcessId 20 -Owner '999'), (New-IdentityRow -ProcessId 21),
-            (New-IdentityRow -ProcessId 22 -CommandLine 'pwsh -File /other/test/Start-TestRunner.ps1'))
+        $rows = @($script:Self, (New-IdentityRow -ProcessID 20 -Owner '999'), (New-IdentityRow -ProcessID 21),
+            (New-IdentityRow -ProcessID 22 -CommandLine 'pwsh -File /other/test/Start-TestRunner.ps1'))
         $table = New-IdentityTable -Rows $rows
-        Assert-Equal -Expected 'other-owner' -Actual (Get-YurunaProcessIdentityState -ProcessId 20 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10).Reason
-        $designated = Get-YurunaProcessIdentityState -ProcessId 21 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10 `
+        Assert-Equal -Expected 'other-owner' -Actual (Get-YurunaProcessIdentityState -ProcessID 20 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10).Reason
+        $designated = Get-YurunaProcessIdentityState -ProcessID 21 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10 `
             -ExpectedIdentity ([pscustomobject]@{ Pid = 21; StartTimeUnixMs = [long]70000 })
         Assert-Equal -Expected 'not-designated' -Actual $designated.Reason
-        $checkout = Get-YurunaProcessIdentityState -ProcessId 22 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10 -ExpectedScriptPath @('/repo/test/Start-TestRunner.ps1')
+        $checkout = Get-YurunaProcessIdentityState -ProcessID 22 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10 -ExpectedScriptPath @('/repo/test/Start-TestRunner.ps1')
         Assert-Equal -Expected 'AliveOther' -Actual $checkout.State
         Assert-Equal -Expected 'other-checkout' -Actual $checkout.Reason
     }
@@ -439,7 +439,7 @@ Describe 'Get-YurunaProcessIdentityState (injected tables)' {
         foreach ($case in $cases) {
             $row = [pscustomobject]@{ Pid = 30; ParentPid = 1; StartTimeUnixMs = [long]50000; CommandLine = ($case.Argv -join ' ')
                 Argv = [string[]]$case.Argv; OwnerId = '1001'; WorkingDirectory = $case.Cwd }
-            $s = Get-YurunaProcessIdentityState -ProcessId 30 -ProcessTable (New-IdentityTable -Rows @($script:Self, $row)) `
+            $s = Get-YurunaProcessIdentityState -ProcessID 30 -ProcessTable (New-IdentityTable -Rows @($script:Self, $row)) `
                 -RecordedStartTimeUnixMs 50000 -SelfPid 10 -ExpectedScriptPath $expected
             $label = "argv '$($case.Argv -join ' ')' from '$($case.Cwd)'"
             Assert-Equal -Expected $case.State -Actual $s.State -Because $label
@@ -450,7 +450,7 @@ Describe 'Get-YurunaProcessIdentityState (injected tables)' {
         $row = [pscustomobject]@{ Pid = 31; ParentPid = 1; StartTimeUnixMs = [long]50000; CommandLine = 'pwsh test/Start-TestRunner.ps1'
             Argv = [string[]]@('pwsh', 'test/Start-TestRunner.ps1'); OwnerId = '1001'; WorkingDirectory = $null }
         $table = New-IdentityTable -Rows @($script:Self, $row)
-        $classify = { param($Attested) Get-YurunaProcessIdentityState -ProcessId 31 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10 `
+        $classify = { param($Attested) Get-YurunaProcessIdentityState -ProcessID 31 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10 `
             -ExpectedScriptPath @('/repo/test/Start-TestRunner.ps1') -AttestedIdentity $Attested }
         Assert-Equal -Expected 'script-path-unresolved' -Actual (& $classify $null).Reason
         $attested = & $classify ([pscustomobject]@{ Pid = 31; StartTimeUnixMs = [long]50500 })
@@ -459,13 +459,13 @@ Describe 'Get-YurunaProcessIdentityState (injected tables)' {
         Assert-Equal -Expected 'Unknown' -Actual (& $classify ([pscustomobject]@{ Pid = 31; StartTimeUnixMs = [long]90000 })).State -Because 'an attestation for another start time proves nothing'
         Assert-Equal -Expected 'Unknown' -Actual (& $classify ([pscustomobject]@{ Pid = 32; StartTimeUnixMs = [long]50000 })).State -Because 'an attestation for another PID proves nothing'
         $foreign = [pscustomobject]@{ Pid = 31; ParentPid = 1; StartTimeUnixMs = [long]50000; CommandLine = 'pwsh'; OwnerId = '999' }
-        $otherOwner = Get-YurunaProcessIdentityState -ProcessId 31 -ProcessTable (New-IdentityTable -Rows @($script:Self, $foreign)) -RecordedStartTimeUnixMs 50000 -SelfPid 10 `
+        $otherOwner = Get-YurunaProcessIdentityState -ProcessID 31 -ProcessTable (New-IdentityTable -Rows @($script:Self, $foreign)) -RecordedStartTimeUnixMs 50000 -SelfPid 10 `
             -AttestedIdentity ([pscustomobject]@{ Pid = 31; StartTimeUnixMs = [long]50000 })
         Assert-Equal -Expected 'other-owner' -Actual $otherOwner.Reason -Because 'an attestation never overrides another owner'
     }
     It 'accepts a bare interactive pwsh whose start time matches the record' {
-        $table = New-IdentityTable -Rows @($script:Self, (New-IdentityRow -ProcessId 23 -CommandLine 'pwsh'))
-        $s = Get-YurunaProcessIdentityState -ProcessId 23 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10 -ExpectedScriptPath @('/repo/test/Start-TestRunner.ps1')
+        $table = New-IdentityTable -Rows @($script:Self, (New-IdentityRow -ProcessID 23 -CommandLine 'pwsh'))
+        $s = Get-YurunaProcessIdentityState -ProcessID 23 -ProcessTable $table -RecordedStartTimeUnixMs 50000 -SelfPid 10 -ExpectedScriptPath @('/repo/test/Start-TestRunner.ps1')
         Assert-Equal -Expected 'AliveOwned' -Actual $s.State
         Assert-Equal -Expected 'start-time' -Actual $s.IdentityVia
     }
@@ -499,15 +499,15 @@ Describe 'Get-YurunaRunnerRecordState and Remove-YurunaRunnerRecordGeneration (r
         $sleeper = Get-TestSleeperProcess
         try {
             Set-Content -LiteralPath $script:RecPid -Value "$($sleeper.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessId $sleeper.Id) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessID $sleeper.Id) -Encoding utf8NoBOM
             $s = Get-YurunaRunnerRecordState -PidFile $script:RecPid -StartFile $script:RecStart
             Assert-Equal -Expected 'AliveOwned' -Actual $s.State
             Assert-NotNull $s.Fingerprint
-            Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessId $sleeper.Id -SkewSeconds 30) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessID $sleeper.Id -SkewSeconds 30) -Encoding utf8NoBOM
             Assert-Equal -Expected 'DeadOrRecycled' -Actual (Get-YurunaRunnerRecordState -PidFile $script:RecPid -StartFile $script:RecStart).State
             Set-Content -LiteralPath $script:RecStart -Value 'not-a-time' -Encoding utf8NoBOM
             Assert-Equal -Expected 'start-record-malformed' -Actual (Get-YurunaRunnerRecordState -PidFile $script:RecPid -StartFile $script:RecStart).Reason
-            Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessId $sleeper.Id) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessID $sleeper.Id) -Encoding utf8NoBOM
             $designated = Get-YurunaRunnerRecordState -PidFile $script:RecPid -StartFile $script:RecStart -ExpectedIdentity ([pscustomobject]@{ Pid = 1; StartTimeUnixMs = [long]1 })
             Assert-Equal -Expected 'AliveOther' -Actual $designated.State
             $incomplete = Get-YurunaRunnerRecordState -PidFile $script:RecPid -StartFile $script:RecStart `
@@ -525,7 +525,7 @@ Describe 'Get-YurunaRunnerRecordState and Remove-YurunaRunnerRecordGeneration (r
         $other = Start-TestChildProcess -Command 'Start-Sleep -Seconds 90 # /elsewhere/test/Start-TestRunner.ps1'
         try {
             Set-Content -LiteralPath $script:RecPid -Value "$($other.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessId $other.Id) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessID $other.Id) -Encoding utf8NoBOM
             $s = Get-YurunaRunnerRecordState -PidFile $script:RecPid -StartFile $script:RecStart -ExpectedScriptPath @('/repo/test/Start-TestRunner.ps1')
             Assert-Equal -Expected 'AliveOther' -Actual $s.State
             Assert-Equal -Expected 'other-checkout' -Actual $s.Reason
@@ -543,16 +543,16 @@ Describe 'Get-YurunaRunnerRecordState and Remove-YurunaRunnerRecordGeneration (r
             $link = Join-Path $base 'link'
             $null = New-Item -ItemType SymbolicLink -Path $link -Target (Join-Path $base 'mine')
             foreach ($spelling in @('test/Start-TestRunner.ps1', './test/Start-TestRunner.ps1')) {
-                $psi = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+                $psi = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
                 foreach ($a in @('-NoProfile', '-NonInteractive', $spelling)) { $psi.ArgumentList.Add($a) }
                 $psi.WorkingDirectory = Join-Path $base 'mine'
                 $psi.UseShellExecute = $false
                 $runner = [System.Diagnostics.Process]::Start($psi)
                 try {
                     $until = [DateTime]::UtcNow.AddSeconds(10)
-                    while (-not (Get-Process -Id $runner.Id -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $until) { Start-Sleep -Milliseconds 50 }
+                    while (-not (Get-Process -ID $runner.Id -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $until) { Start-Sleep -Milliseconds 50 }
                     Set-Content -LiteralPath $script:RecPid -Value "$($runner.Id)" -Encoding utf8NoBOM
-                    Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessId $runner.Id) -Encoding utf8NoBOM
+                    Set-Content -LiteralPath $script:RecStart -Value (Get-TestProcessStartIso -ProcessID $runner.Id) -Encoding utf8NoBOM
                     foreach ($pair in @(@{ Root = 'mine'; State = 'AliveOwned' }, @{ Root = 'link'; State = 'AliveOwned' }, @{ Root = 'other'; State = 'AliveOther' })) {
                         $s = Get-YurunaRunnerRecordState -PidFile $script:RecPid -StartFile $script:RecStart `
                             -ExpectedScriptPath @((Join-Path $base "$($pair.Root)/test/Start-TestRunner.ps1"))
@@ -644,7 +644,7 @@ Describe 'One-shot runtime lease' {
         $holder = Get-TestSleeperProcess
         try {
             Set-Content -LiteralPath $script:LeasePid -Value "$($holder.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath $script:LeaseStart -Value (Get-TestProcessStartIso -ProcessId $holder.Id) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:LeaseStart -Value (Get-TestProcessStartIso -ProcessID $holder.Id) -Encoding utf8NoBOM
             $lease = Enter-YurunaOneShotLease -RuntimeDir $script:LeaseDir -Confirm:$false
             Assert-False $lease.Acquired 'a live holder keeps the runtime'
             Assert-Equal -Expected 'Held' -Actual $lease.State
@@ -663,7 +663,7 @@ Describe 'One-shot runtime lease' {
         $reused = Get-TestSleeperProcess
         try {
             Set-Content -LiteralPath $script:LeasePid -Value "$($reused.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath $script:LeaseStart -Value (Get-TestProcessStartIso -ProcessId $reused.Id -SkewSeconds -30) -Encoding utf8NoBOM
+            Set-Content -LiteralPath $script:LeaseStart -Value (Get-TestProcessStartIso -ProcessID $reused.Id -SkewSeconds -30) -Encoding utf8NoBOM
             Assert-True (Enter-YurunaOneShotLease -RuntimeDir $script:LeaseDir -Confirm:$false).Acquired 'a reused PID is not the process that wrote the lease'
         } finally {
             if (-not $reused.HasExited) { $reused.Kill() }
@@ -688,13 +688,13 @@ Describe 'Start record and cycle record' {
         Assert-False (Test-Path -LiteralPath $path) 'nothing was written'
         Assert-True (Write-YurunaProcessStartRecord -Path $path -Confirm:$false) 'written'
         $recorded = [DateTimeOffset]::Parse((Get-Content -LiteralPath $path -Raw).Trim()).UtcDateTime
-        Assert-True ([Math]::Abs(($recorded - (Get-Process -Id $PID).StartTime.ToUniversalTime()).TotalSeconds) -le 2) 'this process start time'
+        Assert-True ([Math]::Abs(($recorded - (Get-Process -ID $PID).StartTime.ToUniversalTime()).TotalSeconds) -le 2) 'this process start time'
     }
     It 'writes the start record of another process it names' {
         $child = Get-TestSleeperProcess
         try {
             $path = Join-Path $script:CycleDir 'child.start'
-            Assert-True (Write-YurunaProcessStartRecord -Path $path -ProcessId $child.Id -Confirm:$false) 'written'
+            Assert-True (Write-YurunaProcessStartRecord -Path $path -ProcessID $child.Id -Confirm:$false) 'written'
             $recorded = [DateTimeOffset]::Parse((Get-Content -LiteralPath $path -Raw).Trim()).UtcDateTime
             Assert-True ([Math]::Abs(($recorded - $child.StartTime.ToUniversalTime()).TotalSeconds) -le 2) 'the child start time'
         } finally { if (-not $child.HasExited) { $child.Kill() }; $child.Dispose() }
@@ -710,10 +710,10 @@ Describe 'Start record and cycle record' {
             $read = Read-YurunaRunnerCycleRecord -RuntimeDir $script:CycleDir
             Assert-Equal -Expected 'AliveOwned' -Actual $read.State
             Assert-Equal -Expected 7 -Actual $read.Cycle
-            Assert-False (Clear-YurunaRunnerCycleRecord -RuntimeDir $script:CycleDir -ProcessId ($cycle.Id + 1) -Confirm:$false) 'another PID never clears the record'
+            Assert-False (Clear-YurunaRunnerCycleRecord -RuntimeDir $script:CycleDir -ProcessID ($cycle.Id + 1) -Confirm:$false) 'another PID never clears the record'
             $cycle.Kill(); $cycle.WaitForExit()
             Assert-Equal -Expected 'DeadOrRecycled' -Actual (Read-YurunaRunnerCycleRecord -RuntimeDir $script:CycleDir).State
-            Assert-True (Clear-YurunaRunnerCycleRecord -RuntimeDir $script:CycleDir -ProcessId $cycle.Id -Confirm:$false) 'cleared by its own PID'
+            Assert-True (Clear-YurunaRunnerCycleRecord -RuntimeDir $script:CycleDir -ProcessID $cycle.Id -Confirm:$false) 'cleared by its own PID'
             Assert-Equal -Expected 'Missing' -Actual (Read-YurunaRunnerCycleRecord -RuntimeDir $script:CycleDir).State
         } finally {
             if (-not $cycle.HasExited) { $cycle.Kill() }
@@ -774,7 +774,7 @@ Start-Sleep -Seconds 60
             [Math]::Abs(($started - $child.StartTime.ToUniversalTime()).TotalSeconds) | Should -BeLessThan 1
             $session.hostBootUtc | Should -Be $boot
             @($session.parents).Count | Should -BeGreaterThan 0
-            @($session.parents)[0] | Should -Be "$((Get-Process -Id $PID).ProcessName)[$PID]" -Because 'the nearest parent is the process that started it'
+            @($session.parents)[0] | Should -Be "$((Get-Process -ID $PID).ProcessName)[$PID]" -Because 'the nearest parent is the process that started it'
             foreach ($parent in @($session.parents)) { $parent | Should -Match '^[^\s\[\]]{1,32}\[\d+\]$' -Because 'a name carries no command line' }
             $session.sshSession | Should -BeOfType [bool]
             if ($IsWindows) {
@@ -793,7 +793,7 @@ Start-Sleep -Seconds 60
         }
     }
 
-    It 'records the <Signal> that ends the runner, and the signal still ends it' -ForEach @(
+    It 'records the <Signal> that ends the runner, and the signal still ends it' -Tag 'Host:linux,macos' -ForEach @(
         @{ Signal = 'SIGHUP'; Number = 1 }, @{ Signal = 'SIGTERM'; Number = 15 }
     ) {
         if ($IsWindows) { Set-ItResult -Skipped -Because 'Windows delivers no POSIX signal to send here'; return }

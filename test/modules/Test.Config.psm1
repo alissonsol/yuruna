@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c1e552-e3c2-4c54-b73a-ac2577a100fc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Hash.psm1') -Global -Force
 # mtime + SHA-256 of the first 64 KB; -NoCache forces a fresh read.
 
 # Ordinal (case-sensitive) key comparer: the cache is keyed by the resolved absolute
-# path, and on a case-sensitive filesystem two paths differing only in case are
+# path, and on a case-sensitive file system two paths differing only in case are
 # DIFFERENT files that must not share a slot (the default @{} literal is case-
 # insensitive). Bounded by a small FIFO cap -- the resolved-config-path set is normally
 # small (the sequence files and snippet libraries Test-Config scans), so the cap is a
@@ -122,7 +122,7 @@ function Read-TestConfig {
         When the file does not parse or its root is not a mapping, return the
         last configuration this process parsed from the same path, with one
         warning per broken content. A long-lived process that decides from
-        the file -- the resident runner -- would otherwise read a half-saved
+        the file -- the outer runner -- would otherwise read a half-saved
         edit as no configuration and fall back to defaults, automatic recovery
         off among them. Without a good parse to fall back on it returns $null,
         as without the switch.
@@ -245,7 +245,7 @@ function Get-TestConfigValue {
     return $node
 }
 
-function Resolve-CleanupVmNamePrefix {
+function Resolve-CleanupVMNamePrefix {
     <#
     .SYNOPSIS
         Return every VM-name prefix the framework may stop and remove.
@@ -272,16 +272,16 @@ function Resolve-CleanupVmNamePrefix {
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
-    param([AllowNull()]$VmStart)
+    param([AllowNull()]$VMStart)
 
     $testPrefix = 'test-'
     $extra = @()
-    if ($VmStart -is [System.Collections.IDictionary]) {
-        if ($VmStart.Contains('testVmNamePrefix') -and $VmStart['testVmNamePrefix']) {
-            $testPrefix = [string]$VmStart['testVmNamePrefix']
+    if ($VMStart -is [System.Collections.IDictionary]) {
+        if ($VMStart.Contains('testVmNamePrefix') -and $VMStart['testVmNamePrefix']) {
+            $testPrefix = [string]$VMStart['testVmNamePrefix']
         }
-        if ($VmStart.Contains('cleanupVmNamePrefixes') -and $VmStart['cleanupVmNamePrefixes']) {
-            $extra = @($VmStart['cleanupVmNamePrefixes'])
+        if ($VMStart.Contains('cleanupVmNamePrefixes') -and $VMStart['cleanupVmNamePrefixes']) {
+            $extra = @($VMStart['cleanupVmNamePrefixes'])
         }
     }
     $ordered = [System.Collections.Generic.List[string]]::new()
@@ -289,7 +289,7 @@ function Resolve-CleanupVmNamePrefix {
         $value = "$p".Trim()
         # Skip blanks: an empty prefix matches every VM on the host, so a
         # stray "- " in the YAML list must not widen the sweep to include
-        # the caching-proxy service and every unrelated guest.
+        # the caching proxy and every unrelated guest.
         if (-not $value) { continue }
         if ($ordered -notcontains $value) { [void]$ordered.Add($value) }
     }
@@ -337,8 +337,8 @@ function Get-YurunaHostServiceSeed {
         [string]$DefaultPort
     )
 
-    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
-    $config = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $configPath
+    $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
+    $config = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $configPath
 
     $key = if ($Service -eq 'Syzygy') { 'syzygyService' } else { 'hostService' }
     $port = if ($DefaultPort) { $DefaultPort } elseif ($Service -eq 'Syzygy') { '8081' } else { '8080' }
@@ -349,5 +349,5 @@ function Get-YurunaHostServiceSeed {
     return @{ Port = $port; Config = $config; ConfigPath = $configPath }
 }
 
-Export-ModuleMember -Function Read-TestConfig, Clear-TestConfigCache, Get-TestConfigValue, Get-TestConfigFreshnessTriple, Resolve-CleanupVmNamePrefix, `
+Export-ModuleMember -Function Read-TestConfig, Clear-TestConfigCache, Get-TestConfigValue, Get-TestConfigFreshnessTriple, Resolve-CleanupVMNamePrefix, `
     Get-YurunaHostServiceSeed

@@ -12,7 +12,7 @@ hostname: yuruna-download-agent-service
 # See https://yuruna.link/429f3d06-0034
 users:
   - name: download-agent-service-admin
-    gecos: download-agent service user
+    gecos: download agent user
     sudo: ALL=(ALL) NOPASSWD:ALL
     shell: /bin/bash
     lock_passwd: false
@@ -33,7 +33,7 @@ ssh_pwauth: true
 package_update: true
 # --- REGION: packages
 packages:
-  # cifs-utils: the bring-up script's pool-NAS SMB3 mount (that script installs golang-go itself).
+  # The service mounts its network shares with cifs-utils.
   - cifs-utils
   # --- REGION: https://yuruna.link/429f3d06-003a
   # Network tools support console and SSH diagnostics.
@@ -51,9 +51,7 @@ write_files:
       ClientAliveCountMax 4
       TCPKeepAlive yes
   # --- REGION: Service coordinates
-  # Pool coordinates, sed-read (`s/^KEY=//p`) by the bring-up script, so values are
-  # UNQUOTED here (unlike stash's single-quoted env; the host bake refuses single
-  # quotes). poolStorageNetworkPath/poolStorageNetworkUser match Test.PoolStorage networkStorage.
+  # The pool reader expects unquoted values. Never source this file.
   - path: /etc/yuruna/pool.env
     permissions: '0644'
     owner: root:root
@@ -62,25 +60,23 @@ write_files:
       YURUNA_POOL_NETWORK_PATH=POOL_NAS_NETWORK_PATH_PLACEHOLDER
       YURUNA_POOL_NETWORK_IP=POOL_NAS_NETWORK_IP_PLACEHOLDER
       YURUNA_POOL_NETWORK_USER=POOL_NAS_NETWORK_USER_PLACEHOLDER
-  # Names the UI and API answer to besides the VM's addresses, host name and
-  # localhost, from the building host's configuration. Read with sed by the
-  # bring-up script, never sourced.
-  - path: /etc/yuruna/service-host-names.env
+  - path: /etc/yuruna/images.env
     permissions: '0644'
     owner: root:root
     content: |
-      YURUNA_SERVICE_HOST_NAMES='YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER'
+      YURUNA_IMAGES_NETWORK_PATH=IMAGES_NAS_NETWORK_PATH_PLACEHOLDER
+      YURUNA_IMAGES_NETWORK_IP=IMAGES_NAS_NETWORK_IP_PLACEHOLDER
+      YURUNA_IMAGES_STORAGE_MODE=IMAGES_STORAGE_MODE_PLACEHOLDER
+      YURUNA_IMAGES_SINGLE_DOWNLOAD_LIMIT=IMAGES_SINGLE_DOWNLOAD_LIMIT_PLACEHOLDER
   # --- REGION: Install the proxy CA
-  # The squid CA, from the building host's pin; runcmd installs it.
+  # The proxy CA, from the building host's pin; runcmd installs it.
   - path: /etc/yuruna/yuruna-squid-ca.crt
     permissions: '0644'
     owner: root:root
     encoding: b64
     content: 'YURUNA_CACHE_CA_CERT_BASE64_PLACEHOLDER'
   # --- REGION: https://yuruna.link/429f3d06-005e
-  # Mutual-TLS material for the building host's config service. The NAS
-  # password is not in this seed: yuruna-nas-credential.sh fetches it at first
-  # boot and writes the 0600 credentials file the share mount reads.
+  # The guest fetches NAS credentials over mutual TLS on first boot.
   - path: /etc/yuruna/host-config/config.env
     permissions: '0644'
     owner: root:root
@@ -107,9 +103,7 @@ write_files:
     encoding: b64
     content: YURUNA_NAS_CREDENTIAL_BASE64_PLACEHOLDER
   # --- REGION: https://yuruna.link/42fffc2c-0013
-  # SHA-256 of the framework archive for the commit host.env names
-  # (YURUNA_GITHUB_REF); the archive the host serves is extracted only when its
-  # bytes match.
+  # Accept a host archive only when it matches this digest for the seeded commit.
   - path: /etc/yuruna/framework-archive.sha256
     permissions: '0644'
     owner: root:root
@@ -124,7 +118,7 @@ write_files:
       YURUNA_ALLOW_PSEUDO_LOCALE=YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER
 
   # --- REGION: https://yuruna.link/429f3d06-0029
-  # Empty IP/PORT falls back to the public GitHub mirror for the framework fetch.
+  # If the host address is missing, try the LAN mirror before the public mirror.
   - path: /etc/yuruna/host.env
     permissions: '0644'
     owner: root:root
@@ -136,14 +130,22 @@ write_files:
       YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
       YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
       YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
-  # The host's guest-channel key: host-locate and fetch-and-execute accept a
-  # Syzygy service only when it proves this key. An empty file (a host with no
-  # key) leaves those probes unverified.
+  # --- REGION: Guest-channel key
+  # See https://yuruna.link/42fa6f45-0006
+  # An empty key leaves host discovery probes unverified.
   - path: /etc/yuruna/guest-channel.key
     permissions: '0644'
     owner: root:root
     content: |
       YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER
+  # --- REGION: Service host names
+  # See https://yuruna.link/42b11c32-0015
+  # Read the configured aliases with sed. Never source this file.
+  - path: /etc/yuruna/service-host-names.env
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YURUNA_SERVICE_HOST_NAMES='YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER'
   # Pass Go-format durations verbatim; an empty cache IP selects direct origin downloads.
   - path: /etc/yuruna/download-agent.env
     permissions: '0600'
@@ -159,9 +161,9 @@ write_files:
     permissions: '0644'
     owner: root:root
     content: |
-      Download-agent service VM. /etc/yuruna/globalization.env + pool.env + host.env
-      + download-agent.env are written by New-VM.ps1 into the seed; pool-nas.cifs.cred
-      is fetched at first boot from the host config service. The bring-up script
+      Download agent VM. New-VM.ps1 seeds the service coordinates.
+      The pool and images credentials are fetched separately at first boot
+      from the configuration service. The bring-up script
       reads them. The board's "Unlock actions" prompt takes the 6-character Lab
       token shown on the Yuruna hosts dashboard; the daemon validates it against
       the pool aggregator, so nothing about it is stored on this VM.
@@ -208,24 +210,23 @@ write_files:
       WantedBy=timers.target
   # --- REGION: NAS credential refresh
   # See https://yuruna.link/428405a0-0013
-  # A rotated NAS password reaches this guest through this refresh instead of
-  # a rebuild; the script remounts a mounted share in place. A share the
-  # configuration no longer names is released and the refresh fails until the
-  # VM is rebuilt. A share the bring-up configured but could not mount is mounted once it
-  # can be, and the bring-up named last runs again so the service uses it; the
-  # start timeout covers that run, which compiles the daemon.
+  # Refresh credentials and retry unavailable mounts.
+  # The daemon discovers a late images mount. A late pool mount restarts
+  # bring-up to enable persistence.
   - path: /etc/systemd/system/yuruna-nas-credential-refresh.service
     permissions: '0644'
     content: |
       # --- REGION: [Unit]
       [Unit]
-      Description=Re-fetch the NAS credential from the host config service
+      Description=Refresh the images and pool credentials from the configuration service
 
       # --- REGION: [Service]
       [Service]
       Type=oneshot
+      # Allow bring-up to rebuild the daemon after a late mount.
       TimeoutStartSec=1800
       Environment=YURUNA_NAS_CREDENTIAL_ATTEMPTS=2
+      ExecStart=-/usr/local/bin/yuruna-nas-credential.sh images /etc/yuruna/images-nas.cifs.cred /mnt/yuruna-images
       ExecStart=/usr/local/bin/yuruna-nas-credential.sh pool /etc/yuruna/pool-nas.cifs.cred /mnt/yuruna-pool /home/download-agent-service-admin/yuruna/guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh
   - path: /etc/systemd/system/yuruna-nas-credential-refresh.timer
     permissions: '0644'
@@ -247,10 +248,12 @@ write_files:
 runcmd:
   # See https://yuruna.link/429f3d06-0086
   # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
-  # sshd is already up by the time write_files lands, so the drop-in above needs
-  # a reload to take effect on this boot rather than only on the next one.
+  # --- REGION: Apply SSH keepalive settings
+  # See https://yuruna.link/4220a755-004c
+  # Reload the running daemon so the drop-in takes effect on this boot.
   - systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
   # --- REGION: https://yuruna.link/429f3d06-002a
+  # Refresh host coordinates before the source fetches below read host.env.
   - systemctl enable --now yuruna-host-locate.service yuruna-host-locate.timer || true
   # --- REGION: Install the proxy CA
   # See https://yuruna.link/4268e4cb
@@ -265,11 +268,11 @@ runcmd:
       # daemon about the bumped chain.
       install -m 0644 "$CA_PEM" /usr/local/share/ca-certificates/yuruna-squid-ca.crt
       update-ca-certificates >/dev/null 2>&1
-      echo "yuruna download-agent-service: squid CA installed from the seed"
+      echo "yuruna download-agent-service: proxy CA installed from the seed"
     else
       # An empty seed file would be handed to the daemon as a valid --proxy-ca.
       rm -f "$CA_PEM"
-      echo "yuruna download-agent-service: the seed carries no squid CA; the daemon downloads direct." >&2
+      echo "yuruna download-agent-service: the seed carries no proxy CA; the daemon downloads direct." >&2
     fi
   # See https://yuruna.link/42fffc2c-0013
   # --- REGION: Fetch the framework
@@ -300,7 +303,8 @@ runcmd:
     # matches the seeded digest; without either, the verified paths below run.
     YR_ARCHIVE_COMMIT=$(sed -nE 's/^YURUNA_GITHUB_REF=([0-9a-f]{40})$/\1/p' "$HF" 2>/dev/null | head -n1)
     YR_ARCHIVE_SHA=$(sed -nE 's/^([0-9a-f]{64})$/\1/p' /etc/yuruna/framework-archive.sha256 2>/dev/null | head -n1)
-    # --- REGION: https://yuruna.link/42e220c4-0006
+    # --- REGION: Fetch the host archive
+    # See https://yuruna.link/42e220c4-0006
     ATTEMPT=1
     # Without the seeded digest and commit no host archive can be accepted, so
     # waiting for one would only delay the verified paths below.
@@ -329,6 +333,7 @@ runcmd:
       YR_PORT=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_PORT=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
       ATTEMPT=$((ATTEMPT + 1))
     done
+    # --- REGION: Fetch the pinned commit from the LAN mirror
     # The seed identity is trusted; the LAN supplies only its exact Git objects.
     if [ "$OK" -eq 0 ] && [ -n "$FETCH_DIR" ]; then
       YR_PROXY=$(sed -nE 's/^YURUNA_CACHING_PROXY_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
@@ -355,13 +360,15 @@ runcmd:
         [ "$OK" -eq 1 ] || rm -rf "$FETCH_DIR/tree"
       fi
     fi
+    # --- REGION: Clone the public mirror
     if [ "$OK" -eq 0 ]; then
       echo "yuruna download-agent-service: neither the host archive nor the LAN mirror provided the framework; cloning the public mirror instead -- this daemon will run PUBLISHED code, which is older than the host's enlistment." >&2
       if [ -n "$FETCH_DIR" ] &&
          git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=60 clone --depth 1 "$MIRROR_URL" "$FETCH_DIR/tree" && yuruna_accept_framework; then OK=1; fi
     fi
+    # --- REGION: Record the framework source
     # See https://yuruna.link/42fffc2c-0013
-    # Record source provenance for the unprivileged seed account's readiness probe.
+    # The unprivileged seed account reads this record during readiness checks.
     if [ "$OK" -eq 1 ]; then
       mkdir -p /etc/yuruna
       {
@@ -502,12 +509,17 @@ runcmd:
   # --- REGION: Build and start the service
   - |
     set +e
-    # The NAS password reaches this guest only here; the bring-up script's
-    # pool-NAS mount reads the file it writes. The networkUser is the single
-    # pool-NAS account -- scope it storage-only on the NAS.
+    # The mounts read only the owner-only credentials fetched over mTLS.
     if grep -q '^YURUNA_POOL_NETWORK_PATH=.' /etc/yuruna/pool.env 2>/dev/null; then
       /usr/local/bin/yuruna-nas-credential.sh pool /etc/yuruna/pool-nas.cifs.cred ||
-        echo "yuruna download-agent-service: no NAS credential from the host config service; the pool-NAS mount will fail." >&2
+        echo "yuruna download-agent-service: pool credential unavailable; audit state cannot persist." >&2
+    fi
+    if grep -q '^YURUNA_IMAGES_NETWORK_PATH=.' /etc/yuruna/images.env 2>/dev/null; then
+      /usr/local/bin/yuruna-nas-credential.sh images /etc/yuruna/images-nas.cifs.cred ||
+        echo "yuruna download-agent-service: images credential unavailable; /mnt/yuruna-images cannot mount." >&2
+    fi
+    if grep -q '^YURUNA_POOL_NETWORK_PATH=.' /etc/yuruna/pool.env 2>/dev/null ||
+       grep -q '^YURUNA_IMAGES_NETWORK_PATH=.' /etc/yuruna/images.env 2>/dev/null; then
       systemctl enable --now yuruna-nas-credential-refresh.timer ||
         echo "yuruna download-agent-service: the NAS credential refresh timer did not start; a rotated NAS password needs a rebuild." >&2
     fi

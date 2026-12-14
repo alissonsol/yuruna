@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bb9ef7-db75-4e0a-a393-c189a531d90c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -8,6 +8,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Verify the host sampler's reduced wakeup and capability-resolution cadence.
@@ -55,7 +56,7 @@ Describe 'host sampler cadence' {
         # call each time: a plain local here would not persist between calls.
         $script:Counts = @(1, 1, 1, 0, 0)
         $script:CountIndex = 0
-        Mock Get-YurunaHostVmSnapshot -ModuleName Test.HostSampling {
+        Mock Get-YurunaHostVMSnapshot -ModuleName Test.HostSampling {
             $count = $script:Counts[$script:CountIndex]
             $script:CountIndex++
             if ($script:CountIndex -ge $script:Counts.Count) { [IO.File]::WriteAllText((Join-Path $directory 'stop'), '') }
@@ -63,7 +64,7 @@ Describe 'host sampler cadence' {
         }
         Mock Resolve-YurunaHostCounterCapability -ModuleName Test.HostSampling { @() }
 
-        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 1 -OwnerProcessId $PID
+        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 1 -OwnerProcessID $PID
 
         Should -Invoke Resolve-YurunaHostCounterCapability -ModuleName Test.HostSampling -Times 2 -Exactly
         (Get-WrittenSampleRecord -Directory $directory).Count | Should -Be 5
@@ -72,14 +73,14 @@ Describe 'host sampler cadence' {
         Initialize-SamplingFixture
         $directory = Join-Path $TestDrive 'reuse'
         $script:ReuseCallCount = 0
-        Mock Get-YurunaHostVmSnapshot -ModuleName Test.HostSampling {
+        Mock Get-YurunaHostVMSnapshot -ModuleName Test.HostSampling {
             $script:ReuseCallCount++
             if ($script:ReuseCallCount -ge 3) { [IO.File]::WriteAllText((Join-Path $directory 'stop'), '') }
             [pscustomobject]@{ Status = 'present'; RunningCount = 1; VMs = @() }
         }
         Mock Resolve-YurunaHostCounterCapability -ModuleName Test.HostSampling { @([pscustomobject]@{ Object = 'fixture'; Status = 'present'; Paths = @() }) }
 
-        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 1 -OwnerProcessId $PID
+        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 1 -OwnerProcessID $PID
 
         $records = Get-WrittenSampleRecord -Directory $directory
         $records.Count | Should -Be 3
@@ -90,13 +91,13 @@ Describe 'host sampler cadence' {
     It 'writes the same record keys as before the cadence change' {
         Initialize-SamplingFixture
         $directory = Join-Path $TestDrive 'keys'
-        Mock Get-YurunaHostVmSnapshot -ModuleName Test.HostSampling {
+        Mock Get-YurunaHostVMSnapshot -ModuleName Test.HostSampling {
             [IO.File]::WriteAllText((Join-Path $directory 'stop'), '')
             [pscustomobject]@{ Status = 'present'; RunningCount = 0; VMs = @() }
         }
         Mock Resolve-YurunaHostCounterCapability -ModuleName Test.HostSampling { @() }
 
-        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 1 -OwnerProcessId $PID
+        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 1 -OwnerProcessID $PID
 
         $records = Get-WrittenSampleRecord -Directory $directory
         $records.Count | Should -Be 1
@@ -105,18 +106,18 @@ Describe 'host sampler cadence' {
     It 'ends the loop at once when the owner process is already gone' {
         Initialize-SamplingFixture
         $directory = Join-Path $TestDrive 'owner-gone'
-        Mock Get-YurunaHostVmSnapshot -ModuleName Test.HostSampling { throw 'must not sample once the owner is gone' }
-        $dead = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'exit 0' -PassThru
+        Mock Get-YurunaHostVMSnapshot -ModuleName Test.HostSampling { throw 'must not sample once the owner is gone' }
+        $dead = Start-Process -FilePath (Get-Process -ID $PID).Path -ArgumentList '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'exit 0' -PassThru
         $dead.WaitForExit()
 
-        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 1 -OwnerProcessId $dead.Id
+        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 1 -OwnerProcessID $dead.Id
 
         (Get-WrittenSampleRecord -Directory $directory).Count | Should -Be 0
     }
     It 'makes no Start-Sleep call in the inner wait when an owner handle is present' {
         Initialize-SamplingFixture
         $directory = Join-Path $TestDrive 'wait-handle'
-        Mock Get-YurunaHostVmSnapshot -ModuleName Test.HostSampling {
+        Mock Get-YurunaHostVMSnapshot -ModuleName Test.HostSampling {
             [IO.File]::WriteAllText((Join-Path $directory 'stop'), '')
             [pscustomobject]@{ Status = 'present'; RunningCount = 0; VMs = @() }
         }
@@ -124,7 +125,7 @@ Describe 'host sampler cadence' {
         Mock Start-Sleep -ModuleName Test.HostSampling {}
 
         $watch = [Diagnostics.Stopwatch]::StartNew()
-        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 10 -OwnerProcessId $PID
+        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 10 -OwnerProcessID $PID
         $watch.Stop()
 
         Should -Invoke Start-Sleep -ModuleName Test.HostSampling -Times 0 -Exactly
@@ -134,7 +135,7 @@ Describe 'host sampler cadence' {
         Initialize-SamplingFixture
         $directory = Join-Path $TestDrive 'wait-sleep'
         $script:FallbackCallCount = 0
-        Mock Get-YurunaHostVmSnapshot -ModuleName Test.HostSampling {
+        Mock Get-YurunaHostVMSnapshot -ModuleName Test.HostSampling {
             $script:FallbackCallCount++
             if ($script:FallbackCallCount -ge 2) { [IO.File]::WriteAllText((Join-Path $directory 'stop'), '') }
             [pscustomobject]@{ Status = 'present'; RunningCount = 0; VMs = @() }
@@ -142,7 +143,7 @@ Describe 'host sampler cadence' {
         Mock Resolve-YurunaHostCounterCapability -ModuleName Test.HostSampling { @() }
         Mock Start-Sleep -ModuleName Test.HostSampling {}
 
-        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 2 -OwnerProcessId 0
+        Invoke-YurunaHostSampling -Directory $directory -DurationSeconds 30 -IntervalSeconds 2 -OwnerProcessID 0
 
         Should -Invoke Start-Sleep -ModuleName Test.HostSampling -Times 1
     }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d985d1-8774-4cde-a9d4-deb5b4740d25
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,15 +44,7 @@ function New-TempStatusDir {
 }
 
 # --- REGION: Structural guard: cycle-event emits must be Get-Command guarded
-# Test.Status does not import the cycle-event logger, so each
-# Send-CycleEventSafely emit must be gated on command existence or it throws in
-# a degraded context instead of leaving Write-Warning as the fallback. AST-only.
-#
-# These helpers and the parsed module AST sit at file scope, above every
-# Describe: file-level code only executes as far as the first Describe on the
-# run pass, and a Describe body is evaluated during discovery with its scope
-# discarded before any It runs. A helper or fixture declared after the first
-# Describe -- or inside one -- is therefore unresolvable from an It body.
+# See https://yuruna.link/42e220c4-0014
 
 $statusModulePath = Join-Path $here 'Test.Status.psm1'
 
@@ -148,7 +140,7 @@ Describe 'status.json lastFailure surface' {
 
         Set-LastFailureSummary -FailureClass 'ocr_timeout' -Severity 'hard' -StepNumber 3 -SequenceName 'wl.test' `
             -ReproCommand 'pwsh test/Debug-TestSequence.ps1 -SequenceName "wl.test"' -RelPath 'last_failure.json' `
-            -GuestKey 'guest.x' -StepName 'Start-GuestWorkload' -ErrorMessage 'OCR timeout' -VmName 'vm1' -Confirm:$false
+            -GuestKey 'guest.x' -StepName 'Start-GuestWorkload' -ErrorMessage 'OCR timeout' -VMName 'vm1' -Confirm:$false
         $j2 = Get-Content -Raw $sf | ConvertFrom-Json
         Assert-Equal -Expected 'ocr_timeout' -Actual $j2.lastFailure.failureClass -Because 'cause recorded'
         Assert-Equal -Expected 3 -Actual $j2.lastFailure.stepNumber -Because 'step recorded'
@@ -163,7 +155,7 @@ Describe 'status.json lastFailure surface' {
         Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
         Set-StepStatus  -GuestKey 'guest.x' -StepName 'Sequence' -Status 'fail' -ErrorMessage 'boom' -Confirm:$false
         Set-GuestStatus -GuestKey 'guest.x' -Status 'fail' -Confirm:$false
-        Set-LastFailureSummary -FailureClass 'provisioning_failure' -Severity 'hard' -GuestKey 'guest.x' -StepName 'New-VM' -ErrorMessage 'boom' -VmName 'vm1' -Confirm:$false
+        Set-LastFailureSummary -FailureClass 'provisioning_failure' -Severity 'hard' -GuestKey 'guest.x' -StepName 'New-VM' -ErrorMessage 'boom' -VMName 'vm1' -Confirm:$false
         Complete-Run -OverallStatus 'fail' -MaxHistoryRuns 5
         $j = Get-Content -Raw $sf | ConvertFrom-Json
         Assert-Equal -Expected 'provisioning_failure' -Actual $j.history[0].lastFailure.failureClass -Because 'history row snapshots the cause'
@@ -243,10 +235,10 @@ Describe 'Test.Status nested-cycle support' {
         $seqs = @([ordered]@{ name = 'set-resource'; guests = @('set-resource') })
         Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('set-resource') -Sequences $seqs -StepNames @('Run')
         # Owner declares it may spawn children (flips the preserve gate).
-        Publish-CycleContext -CycleStartUtc 'c1' -StatusPath $sf -RootCycleFolder $dir -CycleNumber 7 -ParentId 'set-resource'
+        Publish-CycleContext -CycleStartTimeUtc 'c1' -StatusPath $sf -RootCycleFolder $dir -CycleNumber 7 -ParentID 'set-resource'
         # A "child" attaches a node + marks it pass (a separate process would do this).
-        Register-NestedRunNode -StatusPath $sf -NodeId 'set-resource/build' -ParentId 'set-resource' -Name 'build' -Kind 'guest' -LogRel 'nested/set-resource_build/set-resource_build.html' -CycleStartUtc 'c1'
-        Set-NestedRunStatus -StatusPath $sf -NodeId 'set-resource/build' -Status 'pass'
+        Register-NestedRunNode -StatusPath $sf -NodeID 'set-resource/build' -ParentID 'set-resource' -Name 'build' -Kind 'guest' -LogRel 'nested/set-resource_build/set-resource_build.html' -CycleStartTimeUtc 'c1'
+        Set-NestedRunStatus -StatusPath $sf -NodeID 'set-resource/build' -Status 'pass'
         # Owner flushes again -- must NOT erase the child's node.
         Set-GuestStatus -GuestKey 'set-resource' -Status 'pass' -Confirm:$false
         $j = Get-Content -Raw $sf | ConvertFrom-Json
@@ -263,8 +255,8 @@ Describe 'Test.Status nested-cycle support' {
         $env:YURUNA_RUNTIME_DIR = $dir
         $sf = Join-Path $dir 'status.json'
         Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('x') -StepNames @('Run')
-        Register-NestedRunNode -StatusPath $sf -NodeId 'p/child' -ParentId 'p' -Name 'child' -Steps @('Sequence') -CycleStartUtc 'c1'
-        Set-NestedRunStep -StatusPath $sf -NodeId 'p/child' -StepName 'Sequence' -Status 'fail' -ErrorMessage 'boom'
+        Register-NestedRunNode -StatusPath $sf -NodeID 'p/child' -ParentID 'p' -Name 'child' -Steps @('Sequence') -CycleStartTimeUtc 'c1'
+        Set-NestedRunStep -StatusPath $sf -NodeID 'p/child' -StepName 'Sequence' -Status 'fail' -ErrorMessage 'boom'
         $j = Get-Content -Raw $sf | ConvertFrom-Json
         $step = $j.nested.'p/child'.steps | Where-Object { $_.name -eq 'Sequence' }
         Assert-Equal -Expected 'fail' -Actual $step.status -Because 'nested step status updated'
@@ -275,9 +267,9 @@ Describe 'Test.Status nested-cycle support' {
     It 'cycle-context handle round-trips and clears' {
         Remove-Item Env:\YURUNA_CYCLE_CONTEXT -ErrorAction SilentlyContinue
         Assert-Null (Get-CycleContext) 'no handle => standalone owner'
-        Publish-CycleContext -CycleStartUtc 'c9' -StatusPath 'x' -RootCycleFolder 'r' -CycleNumber 3 -ParentId 'set-resource'
+        Publish-CycleContext -CycleStartTimeUtc 'c9' -StatusPath 'x' -RootCycleFolder 'r' -CycleNumber 3 -ParentID 'set-resource'
         $ctx = Get-CycleContext
-        Assert-Equal -Expected 'c9' -Actual $ctx.cycleStartUtc -Because 'cycleStartUtc round-trips'
+        Assert-Equal -Expected 'c9' -Actual $ctx.cycleStartTimeUtc -Because 'cycleStartTimeUtc round-trips'
         Assert-Equal -Expected 'set-resource' -Actual $ctx.parentId -Because 'parentId round-trips'
         Clear-CycleContext
         Assert-Null (Get-CycleContext) 'cleared handle => owner again'
@@ -459,8 +451,8 @@ Describe 'The resident runner''s report in status.json' {
     It 'publishes the runner''s commit and start time without touching the rest of status.json' {
         $dir = New-TempStatusDir
         $sf = Join-Path $dir 'status.json'
-        [IO.File]::WriteAllText($sf, ([ordered]@{ schemaVersion = 1; overallStatus = 'pass'; cycleStartUtc = '2026-10-25T03:00:00Z'
-            history = @(@{ cycleStartUtc = '2026-10-24T03:00:00Z'; overallStatus = 'pass' }, @{ cycleStartUtc = '2026-10-23T03:00:00Z'; overallStatus = 'fail' }) } | ConvertTo-Json -Depth 6))
+        [IO.File]::WriteAllText($sf, ([ordered]@{ schemaVersion = 1; overallStatus = 'pass'; cycleStartTimeUtc = '2026-10-25T03:00:00Z'
+            history = @(@{ cycleStartTimeUtc = '2026-10-24T03:00:00Z'; overallStatus = 'pass' }, @{ cycleStartTimeUtc = '2026-10-23T03:00:00Z'; overallStatus = 'fail' }) } | ConvertTo-Json -Depth 6))
         $started = [datetime]::new(2026, 10, 25, 3, 13, 8, [DateTimeKind]::Utc)
         Set-StatusRunnerResident -StatusPath $sf -CommitSha ('a' * 40) -StartedAtUtc $started -Confirm:$false | Should -BeTrue
         $stringDates = $script:StringDates
@@ -469,7 +461,7 @@ Describe 'The resident runner''s report in status.json' {
         $doc.runnerResident.startedAtUtc | Should -BeExactly '2026-10-25T03:13:08.0000000Z'
         @($doc.history).Count | Should -Be 2
         $doc.overallStatus | Should -BeExactly 'pass'
-        $doc.cycleStartUtc | Should -BeExactly '2026-10-25T03:00:00Z' -Because 'every other field keeps the text it was written with'
+        $doc.cycleStartTimeUtc | Should -BeExactly '2026-10-25T03:00:00Z' -Because 'every other field keeps the text it was written with'
         Test-Path -LiteralPath "$sf.lock" | Should -BeFalse -Because 'the shared status-file lock is released'
     }
 
@@ -551,7 +543,7 @@ Describe 'Status listener host identity' {
             history       = @(@{ overallStatus = 'fail' })
             lastFailure   = $null
         }
-        if ($PreviousId) { $original.hostId = $PreviousId }
+        if ($PreviousID) { $original.hostId = $PreviousID }
         [IO.File]::WriteAllText($statusPath, ($original | ConvertTo-Json -Depth 6))
 
         Initialize-StatusHostIdentity @script:StatusIdentity | Should -BeTrue

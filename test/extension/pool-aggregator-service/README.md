@@ -1,11 +1,13 @@
-# pool-aggregator-service
+<a id="pool-aggregator-service"></a>
+
+# Pool aggregator
 
 The read-only multi-host **pool view** for the Yuruna test harness -- the
 MVP of the pool harness (see [docs/opportunities.md](../../../docs/opportunities.md)).
 
 ## What it does
 
-A small stdlib-only Go daemon that runs on the **caching-proxy-service machine** (the
+A small stdlib-only Go daemon that runs on the **cache VM** (the
 pool services host). It needs **no host list** -- it auto-discovers pool members.
 Every `-interval` (default 30s) it:
 
@@ -30,7 +32,7 @@ Every `-interval` (default 30s) it:
    still resolves to the **same** `hostId` (one member, not two); and there is
    **no DNS dependency** -- everything keys off log IPs + `hostId`.
 4. On a **cycle-status transition**, pushes one line to **Loki**
-   (`/loki/api/v1/push` on `127.0.0.1:3100`) with labels `{pool,hostId,cycleStartUtc,src=cycle}`
+   (`/loki/api/v1/push` on `127.0.0.1:3100`) with labels `{pool,hostId,cycleStartTimeUtc,src=cycle}`
    and the proxy-side **ingest clock** as the timestamp (defends against host
    clock skew); the line carries the host's current `baseUrl` for drill-down.
 4b. **Tails per-step events:** for each reachable host it fetches the
@@ -48,17 +50,17 @@ Every `-interval` (default 30s) it:
 4c. **Records what it observes itself** in the host's event stream, under
    `{pool,hostId,src=event,emitter=pool-aggregator-service}`: `runner_lost` once
    per runner found lost mid-cycle (with the runner's exit report and an
-   `episodeKey`; a collector restart repeats it once for a runner still lost),
+   `episodeKey`; a pool aggregator restart repeats it once for a runner still lost),
    `host_unreachable` once per stretch a host it reached goes 5 minutes without
    answering (with the last probe's error), and `host_dropped` when the host TTL
-   removes a host (again after each collector restart that restores a host still
+   removes a host (again after each pool aggregator restart that restores a host still
    silent). See
-   [Events the collector observes](../../../docs/pool-aggregator-implementation-notes.md#42c29d04-0025).
+   [Events the pool aggregator observes](../../../docs/pool-aggregator-implementation-notes.md#42c29d04-0025).
 5. Bumps **Prometheus** counters (`yuruna_pool_cycles_{pass,fail}_total` by
    `hostId`) once per terminal cycle, and on every scrape exposes per-host
    series that drive the dashboard table/timeline: `yuruna_pool_host_info`
    (labels: hostType, version, commit, commitUrl, projectCommitUrl, baseUrl,
-   cycleStartUtc, cycleFolderUrl, derived status --
+   cycleStartTimeUtc, cycleFolderUrl, derived status --
    keyed on `hostId`, **no** hostname; `version` is the host's framework
    `VERSION`, fetched per poll from `<baseUrl>/yuruna-repo/VERSION`; `commit` is
    the current cycle's short SHAs (framework, project) from `status.json`'s
@@ -73,17 +75,17 @@ Every `-interval` (default 30s) it:
    pool host's `host.registration.json` (already fetched for poolId/gating) and, for
    each `area` in that record's **`activeExtensions`** -- the runtime list of
    extension services the host is ACTIVELY running (e.g. `stash-service` when it
-   hosts a stash-service VM; the host writes it via `Start-StashServiceVM` ->
+   hosts a stash VM; the host writes it via `Start-StashServiceVM` ->
    `runtime/stash-service.json` -> `Write-HostRegistrationRecord`, which also refreshes
-   it on bring-up so the host appears WITHOUT waiting for a test cycle) -- exposes
+   it on bring-up so the host appears WITHOUT waiting for a cycle) -- exposes
    `yuruna_pool_host_extension{hostId,area,address,baseUrl,target}` (+`_last_seen_seconds`).
    This keys on the SAME `hostId` namespace as the pool table, so a host that both runs
    cycles and hosts a stash service shows one Host ID in both. It needs **no ystash-nas
-   mount and no config service** on the aggregator's host -- a host self-reports the
+   mount and no configuration service** on the aggregator's host -- a host self-reports the
    service it runs and the aggregator already polls its registration. Drives the
    dashboard's **Extension hosts** table (`stash-service` -> "Stash service").
    `target` records the service UI the host advertised through
-   **`extensionTargets`**, such as the stash-service VM's base URL from `Get-VMIp`.
+   **`extensionTargets`**, such as the stash VM's base URL from `Get-VMIP`.
    The Extension cell and Host ID menu use the hidden `goPath` field, which
    supplies `/go/stash?host=<hostId>&area=<area>` with the original area slug.
    Grafana data links interpolate the displayed cell value, such as "Stash
@@ -113,7 +115,7 @@ Every `-interval` (default 30s) it:
    goodbye, or when the owning host retracts its marker -- NOT when the address
    stops answering the pool's own probe, which suppresses instead (point
    5c-ii); every accepted announce is pushed to Loki (`{pool,hostId,src=announce}`)
-   so a collector restart restores live rows instantly instead of waiting a period.
+   so a pool aggregator restart restores live rows instantly instead of waiting a period.
    Open-by-design write route (no bearer): telemetry-only,
    tightly validated, bounded, self-identity-bound; `-announce-ttl 0` disables it.
 5c-ii. **Confirms every advertised address before publishing it.** No address
@@ -163,10 +165,10 @@ Every `-interval` (default 30s) it:
    received -- first-hand proof the service answers there) -> **registration** (a value
    the owning host computed and wrote to a file; correct when nobody announces, but it
    lags: the runner writes `host.registration.json` *before* it refreshes the stash
-   marker, because the refresh needs `Get-VMIp`, so `extensionTargets` always carries
+   marker, because the refresh needs `Get-VMIP`, so `extensionTargets` always carries
    the previous refresh's value and a service VM rebuilt onto a new DHCP address is
    advertised at its predecessor's for a whole cycle) -> **rehydrated announce**
-   (restored from Loki after a collector restart: a real observation, but a historical
+   (restored from Loki after a pool aggregator restart: a real observation, but a historical
    one, so the host's current word outranks it until a live beacon re-binds it).
    When two sources name different addresses the loser rides on
    `yuruna_pool_extension_target_disagreement{hostId,area,target,superseded}` and in the
@@ -175,14 +177,14 @@ Every `-interval` (default 30s) it:
 5d. **Answers "where is area X served?" (`GET /api/v1/extension-hosts`).** The
    registration + announce records above are also the pool's answer to a host that
    NEEDS a service it does not run. Such a host cannot find the stash service (or
-   pool-control service) on its own: the service lives on another host, often another
+   pool control service) on its own: the service lives on another host, often another
    subnet, at an address DHCP is free to change, and nothing in the consuming
    host's config knows where it is -- so the alternative is a hard-coded literal
    that is correct only until the service moves, and then a cycle spends its whole
    timeout budget on a machine that no longer exists. Since the aggregator runs
-   inside the caching-proxy-service VM, knowing the **proxy** address -- which every host
+   inside the cache VM, knowing the **proxy** address -- which every host
    already needs, to reach the cache at all -- becomes enough to locate everything
-   else the pool offers. Conversely a host with no caching-proxy-service has no aggregator
+   else the pool offers. Conversely a host with no caching proxy has no aggregator
    to ask, and no pool: there is nothing to look up, and the lookup says so.
 
    `?area=<slug>` returns one area (`404` when the pool knows no live host for it,
@@ -207,15 +209,15 @@ Every `-interval` (default 30s) it:
    Host-side reader: `Get-PoolExtensionHost -Area stash-service` in
    [`default.psm1`](default.psm1) -- the pool half on its own. Client code calls
    the framework entry point instead,
-   `Get-ExtensionHostAddress -HostType stash-service`
+   `Get-ExtensionHostAddress -ExtensionArea stash-service`
    ([`Test.Extension.psm1`](../../modules/Test.Extension.psm1)), which returns
    this answer in a list alongside the addresses the host can see without a pool.
    See [Extensions API -- finding a service this host does not
    run](../../../docs/extensions-api.md#finding-a-service-this-host-does-not-run).
 
-   The Syzygy -- the machine that builds the lab's service VMs -- registers those
+   The Syzygy host -- the machine that builds the lab's service VMs -- registers those
    VMs the same way, but it is not a pool host and runs no host service. Each poll
-   re-reads `-syzygy-host-env` (the proxy VM's `/etc/yuruna/host.env`), and when
+   re-reads `-syzygy-host-env` (the cache VM's `/etc/yuruna/host.env`), and when
    `YURUNA_SYZYGY_SERVICE_IP` (with `YURUNA_SYZYGY_SERVICE_PORT`, default `8081`)
    names an address, asks `GET /syzygy.json` there. The answer counts only when
    `service` is `yuruna-syzygy-service` and `hostId` is 32 lowercase hex equal to
@@ -232,7 +234,10 @@ Every `-interval` (default 30s) it:
    service then makes it a pool host like any other. The service VMs it builds are
    machines of their own, so they keep their `yuruna_pool_host_extension` rows under
    its `hostId`, each at the VM's own `address`. `GET /api/v1/syzygy` reports it, and
-   `/api/v1/extension-hosts` resolves the services it builds.
+   `/api/v1/extension-hosts` resolves the services it builds. The optional
+   `nas` object in `/api/v1/syzygy` carries only the parent directories and
+   account names for the [Storage section](../../../docs/caching.md#42f6b05f-0044).
+   An unanswered poll clears these values immediately.
 5e. **Reports which hosts it can actually drive.** Each poll it also reads every
    reachable host's `GET /control/control-status` (open, read-only) and classifies
    the answer into `yuruna_pool_host_info`'s **`control`** label -- the dashboard's
@@ -270,18 +275,18 @@ Every `-interval` (default 30s) it:
    `state` is one of `idle`, `active`, `recovery_pending`, `unknown`), and
    `yuruna_pool_host_info` gains no label. This service never mints, stores or
    forwards a repair proof and has no repair route or MCP tool: remote repair
-   is authorized only by pool-control's credential-gated per-host route. See
+   is authorized only by pool control service's credential-gated per-host route. See
    [pool-admin.md](../../../docs/pool-admin.md#remote-host-repair).
 6. **Survives its own restart:** on startup it rehydrates the cycle counters (and
    the seen/counted dedup state) from Loki -- the durable transition record --
    over the trailing `-rehydrate-window`. The counter resumes at its prior value
    rather than resetting to zero, so from Prometheus's view there is no reset:
    both the table's raw Pass/Fail and the 24h `increase()` tile stay correct
-   across a collector restart, with no dashboard change. Before it reads, it waits
+   across a pool aggregator restart, with no dashboard change. Before it reads, it waits
    (up to two minutes) for Loki's `/ready`, since a Loki started beside it answers
    503 while its ingester warms up and an early read comes back empty, and it
    delivers the lines an earlier run left in its outbox (see *Loki delivery*). If
-   Loki is still unreachable the collector starts empty and rebuilds as cycles
+   Loki is still unreachable the pool aggregator starts empty and rebuilds as cycles
    complete.
    It also **re-seeds its (volatile) host view** from Loki -- each host's last-known
    IP, taken from the cycle-transition feed and from an on-discovery **presence**
@@ -332,8 +337,8 @@ Every `-interval` (default 30s) it:
    (`{pool,src=incident,scope=pool}`, with `class`, `affectedHostCount` /
    `affectedHosts` at open and `peakHosts` / `durationSeconds` at resolve);
    restored from the incident feed on restart like per-host.
-9. **Serves the lab connection token exchange.** Every `-lab-token-rotate`
-   (default 60s) it mints a 6-character **lab connection token** (lowercase
+9. **Serves the lab token exchange.** Every `-lab-token-rotate`
+   (default 60s) it mints a 6-character **lab token** (lowercase
    a-z0-9) and exposes it as `yuruna_pool_lab_token{pool,token}` -- an info
    gauge carrying the current code -- which drives the dashboard's **Lab token**
    stat tile. A host redeems the displayed code at `POST /api/v1/lab-token`
@@ -365,13 +370,13 @@ the whole lab drew through the proxy in 24h
 exhaustion, which no per-host number substitutes for.
 (`yuruna_pool_hosts_reachable` and `yuruna_pool_host_status` are exported for
 alerting but have no tiles of their own.) The **Lab token** tile carries TWO signals in one place:
-normally the 6-char lab connection token (point 9) on blue, but red **Collector
-down** -- linked to [the fix](#when-the-lab-token-tile-reads-collector-down) --
-whenever `yuruna_pool_collector_up` is absent from the scrape. The collector
+normally the six-character lab token (point 9) on blue, but red **Collector
+down** -- linked to [the fix](#troubleshooting-collector-down) --
+whenever `yuruna_pool_collector_up` is absent from the scrape. The pool aggregator
 exports that gauge as a constant `1`, so its disappearance *is* the outage, and
 `absent()` turns that into the tile's second query; exactly one of the two ever
 returns a series, so the tile always shows one value. Folding them together
-costs nothing (a collector that cannot report cannot mint a token either) and
+costs nothing (a pool aggregator that cannot report cannot mint a token either) and
 buys the summary row a tile that says something on a healthy pool.
 `yuruna_pool_collector_up` is still exported for alerting. Then the **Extension
 hosts** table, a **per-host table** (control -
@@ -384,7 +389,7 @@ characters and revealed in full, GUID-formatted, from the cell's own menu)
 and its `hostType`, **not** its hostname, so the whole pool view stays safe to
 expose unauthenticated; the hostname stays on each host's own
 (to-be-authenticated) status page. Host deep-links point at each host's **own host
-service**; cycle-results links prefer committed copies on the pool share.
+service**; cycle-results links prefer committed copies in pool storage.
 
 The timeline shows **host state**, including failures before a cycle exists.
 `config_gate_failed` is **preflight failed** (yellow, status code 9); failed
@@ -402,7 +407,7 @@ the preceding cycle. Explicit `/go/cycle` links retain their cycle-only meaning.
 Older failures that a later attempt passed after are listed separately in the
 index's `olderFailures`, without the passes that followed them. Link resolution
 reads them only for a block older than every attempt among the latest 20, and at
-most 30 of them, as the host page shows. The latest one that finished by the
+most 30 of them, as the status page shows. The latest one that finished by the
 clicked time answers unless a cycle began after it: a cycle opens only once an
 attempt has passed, so the block then belongs to that cycle. A red runner-fault
 or yellow preflight block therefore opens its own record. A block in a later
@@ -413,7 +418,7 @@ clicked cycle, the older failure's record opens.
 **Loki delivery.** Cycle transitions, event lines (polled and pushed to
 `/ingest`), incident and pool-alert lifecycle lines, presence beacons and the
 lab-token audit go through an **outbox**: each line is written and synced to
-`-loki-outbox-dir` before the collector counts it as sent, and one worker sends
+`-loki-outbox-dir` before the pool aggregator counts it as sent, and one worker sends
 the lines to Loki in order, each only after Loki has accepted the one before,
 retrying with a backoff from one second to a minute while Loki is away. A cycle
 transition is recorded as seen, and an event file's read position moves on,
@@ -423,14 +428,14 @@ by their total size: see the constants `DefaultMaxItems` and `DefaultMaxBytes`
 in `internal/loki/outbox.go`. Past either limit new lines are refused (logged
 once) and `/ingest` answers `503` with the code `aggregator.ingest_queue_full`. A line the outbox could not write to its
 folder is answered `503` with `aggregator.ingest_not_recorded` instead, so the
-pusher can tell a fault on the collector from backpressure. The
+pusher can tell a fault on the pool aggregator from backpressure. The
 `yuruna_pool_loki_outbox_pending` gauge shows how many pushes wait; one push
 carries one or more lines. An announce is still pushed directly, because its
 reply states whether Loki took it. With no usable directory the outbox works in
 memory, capped by `defaultMemoryMaxBytes` in the same file, which bridges a
-Loki outage but not a restart of the collector.
+Loki outage but not a restart of the pool aggregator.
 
-**Framework canary ring.** For a pool whose `pools.yml` carries a
+**Canary ring.** For a pool whose `pools.yml` carries a
 `frameworkRing` block, the members it names as canaries track the framework tip
 and every other member installs the newest revision with enough valid canary
 passes. This service keeps the facts that decision needs: for each host, the full
@@ -450,18 +455,18 @@ unaffected (graceful degradation).
 
 ## Files
 
-- `main.go`, `handover.go`, and `mcp.go` -- the collector's flags, settings and wiring, the durable host-identity ledger, and the MCP routes. `framework_ring.go` keeps the framework canary ring's facts and answers `/api/v1/framework-ring`. `internal/localization/` and `internal/catalog/` supply the compiled UI and API messages. Stdlib plus the shared extension SDK (a static binary, no Go toolchain at
+- `main.go`, `handover.go`, and `mcp.go` -- the pool aggregator's flags, settings and wiring, the durable host-identity ledger, and the MCP routes. `framework_ring.go` keeps the canary ring's facts and answers `/api/v1/framework-ring`. `internal/localization/` and `internal/catalog/` supply the compiled UI and API messages. Stdlib plus the shared extension SDK (a static binary, no Go toolchain at
   runtime), cross-platform (no host-specific syscalls; builds + vets on the
   Windows harness toolchain identically to the Linux target).
 - `backfill.go`, `backfill_index.go`, `backfill_loki.go`, `backfill_prom.go`,
   `backfill_record.go`, `backfill_source.go`, and `backfill_state.go` -- the history
   backfill, the same binary's second mode (`pool-aggregator-service backfill`; see
-  *History backfill* below). It builds its Loki lines with the collector's own
+  *History backfill* below). It builds its Loki lines with the pool aggregator's own
   builders, so the two cannot drift apart.
 - `internal/poll/` -- the poll: discovery from the squid log and the pool view,
   the host probes, the merge of their answers into the view under its lock, and
   the event tail that forwards each host's cycle events.
-- `internal/feed/` -- the Loki lines the collector writes: cycle transitions,
+- `internal/feed/` -- the Loki lines the pool aggregator writes: cycle transitions,
   presence and announce beacons, forwarded events and the incident lifecycle,
   and the sender that queues the best-effort ones through the outbox.
 - `internal/rehydrate/` -- the startup restore from Loki: cycle counters, open
@@ -491,7 +496,7 @@ unaffected (graceful degradation).
   (`internal/extensions/`) the extension-health logging latch, while holding
   the view's lock.
 - `internal/metrics/` -- the Prometheus exposition: one text body rendered from
-  the pool view under its lock, with the collector's settings and the resolved
+  the pool view under its lock, with the pool aggregator's settings and the resolved
   extension services handed in. `internal/routes/` keeps the route and its
   loopback gate.
 - `internal/httpserve/` -- the HTTP transport: the listener that serves plain
@@ -503,10 +508,10 @@ unaffected (graceful degradation).
   carries `-auth-token-file /etc/yuruna/internal-auth.key -host-ttl 24h
   -lab-token-rotate 60s -handover-state-file /var/lib/pool-aggregator-service/handovers.json`).
 - `pool-history-backfill.service` -- systemd unit for the history backfill (`User=proxy`,
-  hardened like the collector's, `StateDirectory=pool-history-backfill`, lowest CPU and
-  I/O priority, `GOMAXPROCS=1`, `MemoryMax=512M`, and `CPUQuota=39%` -- a tenth of the
-  smallest 4-vCPU VM less a point; cloud-init's drop-in `cpu-quota.conf` sets the value
-  for the VM it builds).
+  hardened like the pool aggregator's, `StateDirectory=pool-history-backfill`, lowest CPU and
+  I/O priority, `GOMAXPROCS=1`, `MemoryMax=512M`, and a CPU quota.
+  The cloud-init drop-in `cpu-quota.conf` sets ten percentage points per
+  vCPU minus one point, giving `CPUQuota=39%` on a 4-vCPU VM).
 - `pool-aggregator-service.config.yml` / `pool-aggregator-service.contract.yml` -- the Yuruna
   extension area scaffolding (mirrors `caching-proxy-parser-service`).
 - `default.psm1` -- `Get-PoolAggregatorServiceManifest` (metadata; nothing runs on the
@@ -514,11 +519,11 @@ unaffected (graceful degradation).
 - `grafana-pool-dashboard.json` -- the `yuruna-pool` dashboard. **Canonical,
   lintable copy.** It is NOT fetched at boot; an identical copy ships inline via
   `write_files` in `host/vmconfig/caching-proxy-service.base.user-data` so the dashboard
-  deploys even when the collector build fails or its source has not yet reached
+  deploys even when the pool aggregator build fails or its source has not yet reached
   public `yuruna`. Edit this file, then sync the inline copy.
-  The timeline's "open results or diagnostics" and "open host status page" data
-  links, and the Pool hosts table's **Control** cell, use `${aggregator}`, a hidden
-  constant holding the proxy's aggregator base URL. The **Open host status page**
+  The timeline links "Open results or diagnostics for this host at this time"
+  and "Open status page", and the Pool hosts table's **Control** cell, use `${aggregator}`, a hidden
+  constant holding the proxy's aggregator base URL. The **Open status page**
   links use `/go/host`, which supplies the short-lived control proof the host's
   Pause/Continue buttons require. The timeline uses `/go/host-event` to open
   results or diagnostics. **A Host ID cell opens a menu, never a single destination.** Its
@@ -538,8 +543,8 @@ unaffected (graceful degradation).
   forwarder, `Set-LabToken.ps1`, and Prometheus.
 
   The `gridPos.h` of the three **per-host** panels (host x time timeline, Pool
-  hosts, Extension hosts) is only a pre-collector default on this fixed grid.
-  The proxy VM runs `yuruna-fit-pool-dashboard.py` every five minutes through
+  hosts, Extension hosts) is only a default before the pool aggregator starts on this fixed grid.
+  The cache VM runs `yuruna-fit-pool-dashboard.py` every five minutes through
   `yuruna-fit-pool-dashboard.timer`. It uses the Pool inventory for Pool hosts,
   historical host counts for the timeline, and extension rows for Extension
   hosts. It rewrites the provisioned dashboard in place. The summary tiles
@@ -566,15 +571,15 @@ every poll; empty disables the Syzygy read) - `-loki` - `-pool` (default `defaul
 disables `POST /announce`) - `-auth-token-file` (file holding the shared
 internal authentication key that bearer-gates `/ingest` + `/api/v1/forget-host` + `/api/v1/handover-host` + `/api/v1/host-history`; the unit
 points it at `/etc/yuruna/internal-auth.key`) - `-lab-token-rotate` (default
-`60s`; `0` disables the Lab token tile and the `/api/v1/lab-token` exchange) -
-`-pool-archive-root` (empty; the pool share's `hosts/` directory on this
+`60s`; `0` disables the lab token tile and the `/api/v1/lab-token` exchange) -
+`-pool-archive-root` (empty; the `hosts/` directory in pool storage on this
 machine -- empty leaves the `/archive` route unregistered) -
 `-handover-state-file` (empty disables handover; the provisioned unit stores
 the ledger in its systemd `StateDirectory`) -
 `-host-metrics-port` (default `9182`; the port each Windows host's metrics
 exporter listens on, as published in `/api/v1/prometheus-targets`) - `-tls-cert` /
-`-tls-key` (PEM paths; the listener is HTTPS when both name readable files,
-plain HTTP otherwise) - `-backfill-state-dir` (default
+`-tls-key` (PEM paths for HTTPS alongside HTTP on the same port, with
+HTTP alone if either file is missing or empty) - `-backfill-state-dir` (default
 `/var/lib/pool-history-backfill`; where `/go/cycle` reads the history backfill's
 cycle indexes; empty skips them) - `-loki-outbox-dir` (default
 `/var/lib/pool-aggregator-service/loki-outbox`, in the unit's `StateDirectory`;
@@ -588,10 +593,10 @@ empty keeps queued Loki lines in memory only, at most 64 MiB) -
 `pool-aggregator-service backfill` restores the history a rebuilt proxy lost, for the
 hosts in the pool now: every 15 minutes (every minute while history is left) it reads
 `/api/v1/pool-status`, lists each host's cycle folders -- `log/`, the rotated
-`log/history.<date>/` buckets, and committed copies on the pool share -- and writes
-what Loki and Prometheus lack, exactly as the collector would have: the cycle's
+`log/history.<date>/` buckets, and committed copies in pool storage -- and writes
+what Loki and Prometheus lack, exactly as the pool aggregator would have: the cycle's
 transition lines, its event lines when it started within the last 167 hours, the
-per-host incidents that were over before the collector first saw the host, and
+per-host incidents that were over before the pool aggregator first saw the host, and
 `yuruna_pool_host_status` samples where the series has none, through Prometheus
 remote write. Cycles are written newest first, so the dashboard refills
 backwards from the rebuild. Times are UTC throughout. The operator view is in
@@ -604,7 +609,7 @@ backfill wrote for it). It remembers what it wrote rather than asking Loki again
 Loki answers for a line stamped days in the past only once it has filed it away; the
 timeline and the incident replay are built from the index for the same reason.
 
-Completed verdicts retained in the collector's `status.history` also restore known
+Completed verdicts retained in the pool aggregator's `status.history` also restore known
 timeline intervals when cycle files cannot be read. These summaries supply neither
 event lines nor cycle counts, and do not extend a final verdict beyond its known
 finish. Existing live samples and the more detailed Loki/index outcomes take
@@ -614,7 +619,7 @@ derived-history refresh is cached.
 A host's log listing is the one expensive request: the host service is a single
 PowerShell listener, and a guest waits behind whatever it is serving. So a host is
 listed once and then at most hourly; the passes between work from the folders the index
-recorded and from the pool share. If the proxy can read that host's archive directory,
+recorded and from pool storage. If the proxy can read that host's archive directory,
 it requests `/log/?localOnly=true` to avoid making the host enumerate the same archive
 over the network. Otherwise it retains the merged listing so archives reachable only
 through the host remain discoverable. A listing request slower than 10 seconds, or one that
@@ -628,18 +633,20 @@ Flags, all with working defaults: `-aggregator` (`http://127.0.0.1:9400`) - `-lo
 `-prometheus` (`http://127.0.0.1:9090`) - `-state-dir`
 (`/var/lib/pool-history-backfill`) - `-archive-root` (empty; the unit passes
 `/mnt/ypool-nas/hosts`) - `-horizon` (`2160h`) - `-event-horizon` (`167h`; Loki keeps
-events 168h) - `-sweep-interval` (`15m`) - `-start-delay` (`3m`, so the collector has
+events 168h) - `-sweep-interval` (`15m`) - `-start-delay` (`3m`, so the pool aggregator has
 found the hosts after a boot) - `-host-interval` (`2s` between requests to one host,
 doubled after a slow answer) - `-host-concurrency` (`4`) - `-cycles-per-minute`
-(`120`) - `-incident-fails` / `-incident-window` (the collector's `3` / `2h`) -
+(`120`) - `-incident-fails` / `-incident-window` (the pool aggregator's `3` / `2h`) -
 `-sample-step` (`2m`; must be shorter than the 5-minute lookback) - `-settle` (`30m`;
-a cycle that ended more recently is the collector's) - `-once` (one sweep, then exit).
+a cycle that ended more recently is the pool aggregator's) - `-once` (one sweep, then exit).
 
 ## Endpoints (`:9400`)
 
-HTTPS when the proxy-CA TLS leaf (`/etc/squid/ssl_cert/pool-aggregator-service.crt`) is present
-(it is minted in cloud-init, so a rebuilt proxy serves `:9400` over TLS); plain HTTP when
-the leaf is absent.
+Cloud-init issues the proxy-CA leaf at `/etc/squid/ssl_cert/pool-aggregator-service.crt`.
+With a valid certificate and key, port 9400 accepts both HTTP and HTTPS.
+If either path fails the file check (stat, regular file, nonempty), only
+HTTP starts. If both files pass that check but the pair cannot be loaded,
+startup fails.
 
 | Path | Method | Auth | Purpose |
 |---|---|---|---|
@@ -647,22 +654,22 @@ the leaf is absent.
 | `/metrics` | GET | none | Prometheus text (`yuruna_pool_*`) -- scraped by the local Prometheus |
 | `/api/v1/pool-status` | GET | none | JSON snapshot of every discovered host's last poll |
 | `/api/v1/prometheus-targets` | GET | none | the pool's Windows, Ubuntu, and macOS hosts as a Prometheus HTTP service-discovery document -- `[{"targets":["<ip>:<port>"],"labels":{"pool","hostId","hostIdDashed","hostType"}}]` -- so the local Prometheus scrapes each host's machine-metrics exporter without holding a single host address of its own. Only hosts this service currently REACHES are listed, and only types that run the exporter: a host that is switched off leaves the scrape pool within one refresh instead of failing in it for as long as it stays off. Windows uses `-host-metrics-port`; Ubuntu and macOS serve native memory metrics at `/metrics` on their confirmed status endpoint, including an announced custom port. Open, like `pool-status` -- it re-shapes addresses that endpoint already serves, and the labels match the ones `/metrics` exports so the two join on `hostId` |
-| `/api/v1/extension-hosts[?area=<slug>]` | GET | none | where the pool currently sees each extension area served. With `?area=` one entry (`area`, `host`, `target`, `hostId`, `source`, `lastSeenUnixMs`, plus the health fields) and **404** when no live host serves it; without it every area (`areas`) plus every known registration (`services`), including the ones the pool refuses. Only addresses the aggregator has itself reached are answered (point 5c-ii); usable first, then live announce over registration over rehydrated announce, then freshest, then lowest hostId; a TTL-expired announce is skipped at read time. The lookup a host uses to find the stash / pool-control service knowing only the caching-proxy-service address |
-| `/api/v1/syzygy` | GET | none | the Syzygy as the last poll read it (point 5d): `{"configured","reachable","hostId","hostType","version","baseUrl","configuredBaseUrl","lastSeenUtc","lastError","activeExtensions","extensionTargets"}`. Always `200`; `configured` is `false` when `-syzygy-host-env` names no usable address, and `lastError` says why the last read failed. Its identity and registration are kept through unanswered polls until `-host-ttl` passes |
-| `/go/cycle?host=<hostId>&t=<epochMs>` | GET | none | explicit cycle link -> 302 to that cycle's results. **Archive-first**: once the cycle is committed on the pool share the redirect goes to this service's own `/archive/...` copy, which answers from local disk and keeps working when the host is off or reimaged; otherwise it goes to the host, resolving its **current** IP from the live view (so the link survives a host IP change). The cycle covering `t` is resolved from the history backfill's cycle index, else the archive listing, else the host's `/log/` listing -- which follows the rotated `history.<date>/` buckets newest first -- else the Loki transition feed (current cycle in-memory short-circuits all four); degrades to the host's status root when the folder can't be resolved |
+| `/api/v1/extension-hosts[?area=<slug>]` | GET | none | where the pool currently sees each extension area served. With `?area=` one entry (`area`, `host`, `target`, `hostId`, `source`, `lastSeenUnixMs`, plus the health fields) and **404** when no live host serves it; without it every area (`areas`) plus every known registration (`services`), including the ones the pool refuses. Only addresses the aggregator has itself reached are answered (point 5c-ii); usable first, then live announce over registration over rehydrated announce, then freshest, then lowest hostId; a TTL-expired announce is skipped at read time. The lookup a host uses to find the stash / pool control service knowing only the caching-proxy-service address |
+| `/api/v1/syzygy` | GET | none | The last Syzygy poll (point 5d) returns `{"configured","reachable","hostId","hostType","version","baseUrl","configuredBaseUrl","lastSeenUtc","lastError","activeExtensions","extensionTargets"}` and optionally `nas`. Always `200`. The `configured` field is `false` when `-syzygy-host-env` names no usable address, and `lastError` says why the last read failed. Its identity and registration are kept through unanswered polls until `-host-ttl` passes. |
+| `/go/cycle?host=<hostId>&t=<epochMs>` | GET | none | explicit cycle link -> 302 to that cycle's results. **Archive-first**: once the cycle is committed in pool storage the redirect goes to this service's own `/archive/...` copy, which answers from local disk and keeps working when the host is off or reimaged; otherwise it goes to the host, resolving its **current** IP from the live view (so the link survives a host IP change). The cycle covering `t` is resolved from the history backfill's cycle index, else the archive listing, else the host's `/log/` listing -- which follows the rotated `history.<date>/` buckets newest first -- else the Loki transition feed (current cycle in-memory short-circuits all four); degrades to the host's status root when the folder can't be resolved |
 | `/go/host-event?host=<hostId>&t=<epochMs>&status=<code>` | GET | none | dashboard host-state click -> retained runner-attempt diagnostics for a preflight/runner fault, otherwise the existing cycle resolver. Yellow status 9 always falls back to the host's runner-attempt history when diagnostics are unavailable; it never opens a previous cycle. The observed numeric status comes from the clicked sample |
-| `/archive/<hostId>/test-cycles/<cycle>/...` | GET, HEAD | none | archived cycle results served straight off the pool share (`-pool-archive-root`, the proxy's existing `/mnt/ypool-nas/hosts` mount). Read-only, Range-capable, with directory listings for folder URLs. The path shape IS the authorization: 32-hex hostId, the literal `test-cycles`, and a bare cycle identity (no `.incomplete` / `.aborted` suffix -- on-share leaves are always the stripped identity) are validated before any filesystem call, and `os.Root` contains the rest in the kernel. The root is re-opened **per request**, because the proxy's CIFS mount is `nofail` and arrives asynchronously after boot. Absent flag => route not registered; mount away => 404 and `yuruna_pool_archive_available 0` |
+| `/archive/<hostId>/cycles/<cycle>/...` | GET, HEAD | none | archived cycle results served straight from pool storage (`-pool-archive-root`, the proxy's existing `/mnt/ypool-nas/hosts` mount). Read-only, Range-capable, with directory listings for folder URLs. The path shape IS the authorization: 32-hex hostId, the literal `cycles`, and a bare cycle identity (no `.incomplete` / `.aborted` suffix -- on-share leaves are always the stripped identity) are validated before any file system call, and `os.Root` contains the rest in the kernel. The root is re-opened **per request**, because the proxy's CIFS mount is `nofail` and arrives asynchronously after boot. Absent flag => route not registered; mount away => 404 and `yuruna_pool_archive_available 0` |
 | `/go/host?host=<hostId>` | GET | none | dashboard status link -> 302 to that host's status-page **root**. Same `host` uuid -> **current** IP resolution as `/go/cycle` (survives a host IP change), but always lands on the status page rather than a cycle folder -- the IP-free state-timeline rows can't carry the IP, so the link resolves it here |
-| `/go/stash?host=<hostId>&area=<area>` | GET | none | 302 to that host's extension-service UI (default `area=stash-service`, the stash-service VM). The dashboard's **Extension hosts** links and other Host ID consumers use this route. It prefers the live service announcement and falls back to the host's `extensionTargets` registration (see 5c-i). When the aggregator holds the internal authentication key, the redirect adds a short-lived control proof in the URL fragment. Unknown host or target returns 404 |
+| `/go/stash?host=<hostId>&area=<area>` | GET | none | 302 to that host's extension-service UI (default `area=stash-service`, the stash VM). The dashboard's **Extension hosts** links and other Host ID consumers use this route. It prefers the live service announcement and falls back to the host's `extensionTargets` registration (see 5c-i). When the aggregator holds the internal authentication key, the redirect adds a short-lived control proof in the URL fragment. Unknown host or target returns 404 |
 | `/api/v1/lab-token` | POST | none (per-IP throttled) | lab-token exchange: body `{"labToken":"<6 chars>"}` -> `200 {"ok":true,"v":1,"salt":...,"nonce":...,"ciphertext":...,"tag":...}` -- redeems the dashboard's **Lab token** code for the internal authentication key, sealed under that code so only the redeemer can open it (called by `test/lab/Set-LabToken.ps1`). `400` malformed, `403` unknown/expired code, `429` per-IP throttle, `503` disabled (`-lab-token-rotate 0`). Every attempt audited (aggregator log + Loki, `src="lab-token"`) |
 | `/ingest` | POST | Bearer | runner-side push of NDJSON events (supplements pull); the bearer is the internal authentication key (`-auth-token-file`). `503` when the proxy holds no key -- a failure state, since the proxy build mints one |
 | `/api/v1/forget-host?hostId=<42-hex>` | POST | Bearer | operator eviction: drop one hostId from the in-memory view NOW (all per-host maps -> gone from the next `/metrics` scrape) instead of waiting out the configured host TTL (`-host-ttl`). Same token as `/ingest`; 503 when no token, 400 on a malformed id. JSON `{forgotten, hostId, wasPresent}`. A still-reachable host is re-discovered on the next poll -- stop/drain it first. Called by `test/pool/Remove-PoolHost.ps1` |
 | `/api/v1/handover-host` | POST | Bearer | body `{oldHostId,newHostId}`. Requires an unreachable old ID and reachable new ID at the same host-service address. Persists the alias before removing the old live row; repeated requests for the same pair succeed. Fails if the ledger cannot be written, and refuses conflicting pairs. The old ID remains available in archived cycle paths and Loki records |
-| `/api/v1/framework-ring?canary=<id>,<id>&passes=<n>` | GET | none | the framework canary ring's answer for that canary list (at most 64 42-prefixed host IDs; repeatable) and pass count (1 to 1000): `qualifyingRevision` (the newest framework revision with at least `passes` valid canary passes, `""` when none), `qualifyingPasses`, and the 20 newest `revisions` the canaries ran with their `firstSeenUtc`, `passes` and `failures`. `400` on a malformed query. Open, like `pool-status`: host IDs and commits are already public there. Read by a ring follower's framework update (`test/modules/Test.FrameworkRing.psm1`) |
+| `/api/v1/framework-ring?canary=<id>,<id>&passes=<n>` | GET | none | the canary ring's answer for that canary list (at most 64 42-prefixed host IDs; repeatable) and pass count (1 to 1000): `qualifyingRevision` (the newest framework revision with at least `passes` valid canary passes, `""` when none), `qualifyingPasses`, and the 20 newest `revisions` the canaries ran with their `firstSeenUtc`, `passes` and `failures`. `400` on a malformed query. Open, like `pool-status`: host IDs and commits are already public there. Read by a ring follower's framework update (`test/modules/Test.FrameworkRing.psm1`) |
 | `/api/v1/host-aliases?hostId=<42-hex>` | GET | none | current canonical host ID and all historical IDs attached to it. The live host also carries `previousHostIds` in `/api/v1/pool-status` |
-| `/api/v1/host-history?hostId=<42-hex>&range=30d` | GET | Bearer | merged cycle, event, and incident lines for the current and retired IDs. `range` accepts `1h`, `24h`, `7d`, or `30d`; at most 1,000 newest lines are returned with their original host IDs and a `truncated` flag. Raw log bodies require the internal authentication key. The pool-control service exposes the same history to unlocked operators at `/api/hosts/history` |
+| `/api/v1/host-history?hostId=<42-hex>&range=30d` | GET | Bearer | merged cycle, event, and incident lines for the current and retired IDs. `range` accepts `1h`, `24h`, `7d`, or `30d`; at most 1,000 newest lines are returned with their original host IDs and a `truncated` flag. Raw log bodies require the internal authentication key. The pool control service exposes the same history to unlocked operators at `/api/hosts/history` |
 | `/announce` | POST | none (self-identity-bound) | extension-presence beacon (stash service et al., point 5c): the advertised URL derives from / must match the sender's address, so an announcer can only advertise itself, and must be an address the pool could route to (`400` for loopback/link-local/multicast/non-URL); the handler confirms a newly announced address against `/healthz` before it is resolvable (point 5c-ii). Telemetry-only, bounded, disabled (503) when `-announce-ttl` is `0` |
-| `/api/v1/pool-stats` | GET | none | per-**host** terminal-cycle counts over a preset window -- the numbers behind the pool-control board's cards. Per-host rather than per-pool because pool membership lives in the configuration store this service never reads; the control service does the join. Read-only and open, like `pool-status` |
+| `/api/v1/pool-stats` | GET | none | per-**host** terminal-cycle counts over a preset window -- the numbers behind the pool control service page's cards. Per-host rather than per-pool because pool membership lives in the configuration store this service never reads; the control service does the join. Read-only and open, like `pool-status` |
 | `/api/v1/host-announce` | POST | none (self-identity-bound) | host-presence beacon, the host-level counterpart to `/announce`. Same open, self-identity-bound posture, but the confirm is an identity check against the announced address's own `status.json` rather than a `/healthz` probe. Self-gates on `-announce-ttl` (503 when `0`) |
 | `/api/v1/host-address?hostId=<hostId>` | GET | none | one host's current base URL, for the guest-side resolver. The read-only, proof-free counterpart to `/go/host`: it answers with the address instead of redirecting to it, so a guest can resolve a host without following a 302 or carrying a control proof. Documented in [network.md](../../../docs/network.md) |
 | `/api/v1/control-proof` | POST | none | verifier, not a mint: "was this proof made from the pool's internal authentication key, and is it still live?" -- asked by an extension service that holds no key of its own and so cannot check the proof the `/go/stash` redirect handed its UI. 503 when the proxy holds no key. Documented in [control-routes.md](../../../docs/control-routes.md) |
@@ -670,7 +677,7 @@ the leaf is absent.
 
 ## Deploy + verify
 
-Built + installed on the caching-proxy-service VM's first boot by that VM's cloud-init
+Built + installed on the cache VM's first boot by that VM's cloud-init
 (`host/vmconfig/caching-proxy-service.base.user-data`). The build fetches the source
 from the **local working tree** served by the deploying host's Syzygy service
 (`http://<host>:<port>/yuruna-repo/test/extension/pool-aggregator-service/`). It
@@ -682,18 +689,18 @@ installs the binary and unit, and starts it with `systemctl enable --now`. A bui
 failure leaves the VM running.
 
 `Start-CachingProxyServiceVM.ps1` starts the Syzygy service before creating the
-VM. A reachable service lets the rebuild use the local working tree without
-waiting for a mirror. If required source files cannot be fetched or fail digest
-verification, the collector build is skipped and the reason is logged in
+VM. A reachable service supplies local source without a mirror wait. If required source files cannot be fetched or fail digest
+verification, the pool aggregator build is skipped and the reason is logged in
 `/var/log/cloud-init-output.log`.
 
 The **dashboard does not share this dependency** -- it deploys inline via
-`write_files` regardless of the build, so the *Yuruna hosts* dashboard is present
-from first boot (showing "No data" until the collector comes up).
+`write_files` regardless of the build, so the *Yuruna hosts dashboard* is present
+from first boot (showing "No data" until the pool aggregator comes up).
 
-After install, no config is needed -- discovery is automatic. `:9400` is HTTPS once the
-TLS leaf is minted (the default on a rebuilt proxy), so use `https` + `-k` (the leaf is
-signed by the pool CA, published at `http://<proxy>/yuruna-pool-ca.crt` for pinning):
+Discovery is automatic after installation. A rebuilt proxy normally supports
+both protocols on `:9400`. The following examples use `https` with `-k`.
+The proxy CA that signed the leaf is available for pinning at
+`http://<proxy>/yuruna-pool-ca.crt`.
 
 ```
 systemctl status pool-aggregator-service
@@ -704,23 +711,25 @@ curl -sk https://localhost:9400/api/v1/pool-status | jq   # discovered hosts (af
 curl -sk https://localhost:9400/api/v1/extension-hosts | jq              # every area the pool can locate
 curl -sk 'https://localhost:9400/api/v1/extension-hosts?area=stash-service' | jq   # one area; 404 when nobody serves it
 curl -sk https://localhost:9400/metrics            # -> yuruna_pool_* lines
-# Prometheus target pool-aggregator-service UP; Loki has {pool,hostId,cycleStartUtc} streams;
-# Grafana 'Yuruna hosts' dashboard renders the 24h cross-host view.
+# Prometheus target pool-aggregator-service UP; Loki has {pool,hostId,cycleStartTimeUtc} streams;
+# Grafana 'Yuruna hosts dashboard' renders the 24h cross-host view.
 ```
 
-### When the Lab token tile reads Collector down
+<a id="when-the-lab-token-tile-reads-collector-down"></a>
+
+### Troubleshooting “Collector down”
 
 The dashboard's first summary tile turns red and reads **Collector down** when
-Prometheus has no `yuruna_pool_collector_up` sample. The collector exports that
+Prometheus has no `yuruna_pool_collector_up` sample. The pool aggregator exports that
 gauge as a constant `1`, and Prometheus stales a target's series on the first
 failed scrape, so the tile means one thing: *this proxy's
 `pool-aggregator-service` is not answering.* Nothing on the pool is broken by
-it -- the collector is read-only, so every runner keeps testing (the same
+it -- the pool aggregator is read-only, so every runner keeps testing (the same
 graceful degradation as killing the daemon on purpose) -- but no Lab token can
 be minted, no host can enroll, and every other panel on the board is frozen at
 its last scrape.
 
-Fix it on the proxy VM (`ssh caching-proxy-service-admin@<proxy-ip>`, or
+Fix it on the cache VM (`ssh caching-proxy-service-admin@<proxy-ip>`, or
 `ssh -p 8022 caching-proxy-service-admin@<host-lan-ip>` from off-host):
 
 ```
@@ -741,14 +750,15 @@ Three causes account for nearly all of it:
 - **The binary was never installed.** The cloud-init build is deliberately
   soft-fail: if the deploying host's host service was unreachable at boot and
   the GitHub fallback had no source, the dashboard still deployed but the
-  collector did not. `ls /usr/local/bin/pool-aggregator-service` and
+  pool aggregator did not. `ls /usr/local/bin/pool-aggregator-service` and
   `grep pool-aggregator /var/log/cloud-init-output.log` say so; the fix is a
   proxy rebuild from a host whose host service is running.
 - **The service is up but the scrape is not.** Check the
   `pool-aggregator-service` target in Prometheus
   (`curl -s 'http://127.0.0.1:9090/api/v1/targets' | grep -A3 pool-aggregator`).
-  The job scrapes `https://localhost:9400` with `insecure_skip_verify`, so a
-  missing or rotated TLS leaf is not the cause; a changed port is.
+  The job scrapes `https://localhost:9400` with `insecure_skip_verify`.
+  A rotated leaf can still work. Check the port and whether a missing or
+  empty certificate or key left the service running on HTTP alone.
 
 The tile clears itself: the token returns on the next 15s scrape plus the
 dashboard's 30s refresh, with no Grafana or dashboard action.
@@ -758,7 +768,7 @@ dashboard's 30s refresh, with no Grafana or dashboard action.
 - **Initial** discovery is **proxy-traffic-driven** or uses a host's
   `/api/v1/host-announce` beacon (registration-driven discovery is planned). Once discovered, though, a host is remembered -- re-probed at its
   last-known IP while idle (`hostTtl`) and re-seeded from Loki's presence beacon
-  across a collector restart -- so an idle / stash-only host stays on the dashboard
+  across a pool aggregator restart -- so an idle / stash-only host stays on the dashboard
   without fresh proxy traffic. The **Extension hosts** row additionally has a
   discovery-independent path: the service VM's own `/announce` beacon (point 5c)
   keeps that row (and `/go/stash`) alive even when the owning host is neither
@@ -770,7 +780,7 @@ dashboard's 30s refresh, with no Grafana or dashboard action.
   short window); per-host incident lines carry the failure-class breakdown
   and pool-wide ones the class their hosts share (points 7 and 8). Incidents resolve when their fails age out of the window,
   not on evidence of recovery, and a forgotten or handed-over host leaves its
-  open incident without a resolve line. A collector restart re-derives fail
+  open incident without a resolve line. A pool aggregator restart re-derives fail
   windows + restores open incidents (per-host and pool-wide) from Loki's
   retained feeds; fails older than that retention aren't reconstructed.
 - Only the **current** cycle's events are tailed, so a cycle that completes and
@@ -790,8 +800,8 @@ dashboard's 30s refresh, with no Grafana or dashboard action.
   stay open + unauthenticated for the
   hostname-free dashboard + the local Prometheus scrape. Still trusted-LAN posture
   (the runner's `/metrics` read uses encryption-without-pinning; the token-bearing push
-  pins the pool CA).
-- **Service-data durability:** the collector itself is stateless -- it rehydrates
+  pins the proxy CA).
+- **Service-data durability:** the pool aggregator itself is stateless -- it rehydrates
   counters + open incidents from Loki on restart (point 6) -- and the underlying
   Loki / Prometheus / Grafana stores on the proxy are archived to the NAS by
   networkStorage.pool* **service replication** (an hourly guest-side `ypool-nas-replicate.timer`),
@@ -813,7 +823,7 @@ dashboard's 30s refresh, with no Grafana or dashboard action.
   New cycle-folder names use the opaque `hostId`; retained legacy names can
   still embed a hostname. Removing hostnames from those legacy URLs needs a
   host-side cycle-folder rename (or dropping the per-cycle deep-link), out of the
-  collector's control.
+  pool aggregator's control.
 - The table is mixed-datasource: `host_info` + last-seen (Prometheus, deep-link
   URLs as hidden columns) joined by `hostId` via `merge` + `organize` with the
   Pass/Fail counts, which come from **Loki** `count_over_time(...[$__range])` over
@@ -831,6 +841,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

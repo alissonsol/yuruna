@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a296aa-3108-4ad0-928d-3bf246b2d537
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,14 +25,14 @@
     cascade and is guarded here too.
 .DESCRIPTION
     The value crosses the same files (planner -> runner/Debug-TestSequence -> the
-    Invoke-PerGuestNewVm dispatcher -> the per-guest New-VM.ps1), and the
+    Invoke-PerGuestNewVM dispatcher -> the per-guest New-VM.ps1), and the
     dispatcher forwards -MemoryStartupBytes/-Cores only to scripts that DECLARE
     them, dropping them on the Verbose stream otherwise. A guest script that
     forgets the parameter therefore fails silently: the VM builds, at the wrong
     size. These guards make that omission a test failure.
 
     ConvertTo-MemoryStartupBytes is exercised functionally, and so is the
-    dispatcher's declare-or-drop forwarding: the real Invoke-PerGuestNewVm runs
+    dispatcher's declare-or-drop forwarding: the real Invoke-PerGuestNewVM runs
     against a throwaway guest script that only echoes what it was handed.
     Everything else is source-text only. No host driver is imported and no VM
     is touched. Throw-based assertions so the file runs under Pester 6.x.
@@ -98,7 +98,7 @@ function Invoke-DispatcherFixture {
             @('Write-Output "undeclared=$($args -join '' '')"')
         Set-Content -LiteralPath (Join-Path $guestDir 'New-VM.ps1') -Value $lines
         $relayed = $null
-        $emitted = @(Invoke-PerGuestNewVm -HostSubdir 'fixture.host' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'vm-fixture' @Bind `
+        $emitted = @(Invoke-PerGuestNewVM -HostSubdir 'fixture.host' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'vm-fixture' @Bind `
                 -Confirm:$false -Verbose -InformationVariable relayed 4>&1)
         return @{
             Result  = @($emitted | Where-Object { $_ -is [hashtable] })[0]
@@ -143,7 +143,7 @@ Describe 'vm-sizing -- guest New-VM.ps1 declares and applies the overrides' {
         param($name, $path)
         $src = Get-YurunaTestSourceText -Path $path
         Assert-True ($src -match '(?m)^\s*\[string\]\$MemoryStartupBytes\s*=\s*''''') `
-            "$name has no [string]`$MemoryStartupBytes = '' parameter; Invoke-PerGuestNewVm would drop the cascade to Verbose"
+            "$name has no [string]`$MemoryStartupBytes = '' parameter; Invoke-PerGuestNewVM would drop the cascade to Verbose"
     }
     It 'declares -Cores so the dispatcher forwards it: <name>' -TestCases $script:guestCase {
         param($name, $path)
@@ -185,7 +185,7 @@ Describe 'vm-sizing -- the dispatcher forwards under the declare-or-drop rule' {
         $run = $script:sizingUndeclared
         Assert-True $run.Result.success "a guest script that declares neither sizing parameter must still run: $($run.Result.errorMessage)"
         Assert-True ($run.Child -ccontains 'undeclared=') `
-            "Invoke-PerGuestNewVm must probe for -MemoryStartupBytes and -Cores before forwarding; the guest script was handed: $($run.Child -join ' | ')"
+            "Invoke-PerGuestNewVM must probe for -MemoryStartupBytes and -Cores before forwarding; the guest script was handed: $($run.Child -join ' | ')"
         Assert-True (@($run.Verbose | Where-Object { $_ -cmatch "^Cascaded -MemoryStartupBytes '4GB' NOT forwarded: .* does not declare a -MemoryStartupBytes parameter\.$" }).Count -eq 1) `
             'a dropped -MemoryStartupBytes must be reported on the Verbose stream'
         Assert-True (@($run.Verbose | Where-Object { $_ -cmatch "^Cascaded -Cores '2' NOT forwarded: .* does not declare a -Cores parameter\.$" }).Count -eq 1) `
@@ -222,10 +222,10 @@ Describe 'vm-sizing -- the planner cascade surfaces the effective fields' {
         Assert-True ($script:runnerSrc -match 'effectiveCores') 'Resolve-TestSequencePlan must surface cores'
     }
     It 'both forward sites add MemoryStartupBytes/Cores to newVmArgs' {
-        Assert-True ($script:seqEntrySrc -match [regex]::Escape('$newVmArgs.MemoryStartupBytes')) 'Debug-TestSequence must forward memory'
-        Assert-True ($script:seqEntrySrc -match [regex]::Escape('$newVmArgs.Cores')) 'Debug-TestSequence must forward cores'
-        Assert-True ($script:innerSrc -match [regex]::Escape('$newVmArgs.MemoryStartupBytes')) 'the runner must forward memory'
-        Assert-True ($script:innerSrc -match [regex]::Escape('$newVmArgs.Cores')) 'the runner must forward cores'
+        Assert-True ($script:seqEntrySrc -match [regex]::Escape('$newVMArgs.MemoryStartupBytes')) 'Debug-TestSequence must forward memory'
+        Assert-True ($script:seqEntrySrc -match [regex]::Escape('$newVMArgs.Cores')) 'Debug-TestSequence must forward cores'
+        Assert-True ($script:innerSrc -match [regex]::Escape('$newVMArgs.MemoryStartupBytes')) 'the runner must forward memory'
+        Assert-True ($script:innerSrc -match [regex]::Escape('$newVMArgs.Cores')) 'the runner must forward cores'
     }
 }
 
@@ -239,7 +239,7 @@ Describe 'nested-virt -- exposeVirtualizationExtensions travels the same cascade
         param($name, $path)
         $src = Get-YurunaTestSourceText -Path $path
         Assert-True ($src -match '(?m)^\s*\[string\]\$ExposeVirtualizationExtensions\s*=\s*''''') `
-            "$name has no [string]`$ExposeVirtualizationExtensions = '' parameter; Invoke-PerGuestNewVm would drop the cascade to Verbose"
+            "$name has no [string]`$ExposeVirtualizationExtensions = '' parameter; Invoke-PerGuestNewVM would drop the cascade to Verbose"
     }
     It 'never hardcodes -ExposeVirtualizationExtensions $true on Set-VMProcessor: <name>' -TestCases $script:hyperVGuestCase {
         param($name, $path)
@@ -256,7 +256,7 @@ Describe 'nested-virt -- exposeVirtualizationExtensions travels the same cascade
         $undeclared = Invoke-DispatcherFixture -Bind $request
         Assert-True $undeclared.Result.success "a guest script that does not declare the parameter must still run: $($undeclared.Result.errorMessage)"
         Assert-True ($undeclared.Child -ccontains 'undeclared=') `
-            "Invoke-PerGuestNewVm must probe for -ExposeVirtualizationExtensions before forwarding; the guest script was handed: $($undeclared.Child -join ' | ')"
+            "Invoke-PerGuestNewVM must probe for -ExposeVirtualizationExtensions before forwarding; the guest script was handed: $($undeclared.Child -join ' | ')"
         Assert-True (@($undeclared.Verbose | Where-Object { $_ -cmatch "^Cascaded -ExposeVirtualizationExtensions 'true' NOT forwarded: .* does not declare an -ExposeVirtualizationExtensions parameter\.$" }).Count -eq 1) `
             'a dropped -ExposeVirtualizationExtensions must be reported on the Verbose stream'
         $declared = Invoke-DispatcherFixture -Declare @('ExposeVirtualizationExtensions') -Bind $request
@@ -272,7 +272,7 @@ Describe 'nested-virt -- exposeVirtualizationExtensions travels the same cascade
     It 'planner, runner, and both forward sites carry the effective field' {
         Assert-True ($script:plannerSrc -match 'effectiveExposeVirtualizationExtensions') 'planner must extract exposeVirtualizationExtensions from the cascade'
         Assert-True ($script:runnerSrc -match 'effectiveExposeVirtualizationExtensions') 'Resolve-TestSequencePlan must surface exposeVirtualizationExtensions'
-        Assert-True ($script:seqEntrySrc -match [regex]::Escape('$newVmArgs.ExposeVirtualizationExtensions')) 'Debug-TestSequence must forward exposeVirtualizationExtensions'
-        Assert-True ($script:innerSrc -match [regex]::Escape('$newVmArgs.ExposeVirtualizationExtensions')) 'the runner must forward exposeVirtualizationExtensions'
+        Assert-True ($script:seqEntrySrc -match [regex]::Escape('$newVMArgs.ExposeVirtualizationExtensions')) 'Debug-TestSequence must forward exposeVirtualizationExtensions'
+        Assert-True ($script:innerSrc -match [regex]::Escape('$newVMArgs.ExposeVirtualizationExtensions')) 'the runner must forward exposeVirtualizationExtensions'
     }
 }

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421157f0-4a70-494a-a09e-b13c89c002b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service pester
+.TAGS yuruna download agent extension service pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -114,7 +114,7 @@ function Get-FakeAgentPlan {
 function Get-FakeAgent {
     <#
     .SYNOPSIS
-        Start a fake download-agent service on a loopback port and return
+        Start a fake download agent on a loopback port and return
         @{ BaseUrl; Listener; Job }.
     .PARAMETER Plan
         The plan from Get-FakeAgentPlan.
@@ -452,7 +452,7 @@ Describe 'Test.DownloadAgentService marker' {
         Assert-True ([bool]$marker.active) 'active round-trips'
         Assert-StringEqual 'yuruna-download-agent-service' $marker.vmName -Because 'vmName round-trips'
         Assert-StringEqual 'host.ubuntu.kvm' $marker.hostType -Because 'hostType round-trips'
-        Assert-StringEqual 'http://192.168.1.42/' $marker.downloadAgentServiceBaseUrl -Because 'the deep-link round-trips'
+        Assert-StringEqual 'http://192.168.1.42/' $marker.downloadAgentBaseUrl -Because 'the deep-link round-trips'
 
         # The timestamp is asserted against the FILE, not the parsed object:
         # ConvertFrom-Json coerces an ISO-8601 string into a [datetime] and the
@@ -504,27 +504,27 @@ Describe 'Test.DownloadAgentService marker' {
 
 Describe 'Test.DownloadAgentService published address' {
     It 'publishes the VM address on a directly routable network' {
-        Assert-StringEqual 'http://192.168.1.42' (Resolve-DownloadAgentServiceBaseUrl -VMIp '192.168.1.42' -NetworkMode 'Bridged' -HostAddress '10.0.0.9') -Because 'bridged peers reach the VM itself'
-        Assert-StringEqual 'http://192.168.1.42' (Resolve-DownloadAgentServiceBaseUrl -VMIp '192.168.1.42') -Because 'Hyper-V / KVM report no network mode at all'
+        Assert-StringEqual 'http://192.168.1.42' (Resolve-DownloadAgentServiceBaseUrl -VMIP '192.168.1.42' -NetworkMode 'Bridged' -HostAddress '10.0.0.9') -Because 'bridged peers reach the VM itself'
+        Assert-StringEqual 'http://192.168.1.42' (Resolve-DownloadAgentServiceBaseUrl -VMIP '192.168.1.42') -Because 'Hyper-V / KVM report no network mode at all'
     }
 
     It 'publishes the host forward on UTM Shared NAT, where the VM address is unroutable' {
-        Assert-StringEqual 'http://10.0.0.9:8082' (Resolve-DownloadAgentServiceBaseUrl -VMIp '192.168.64.7' -NetworkMode 'Shared' -HostAddress '10.0.0.9') -Because 'peers reach the Mac, not the NAT segment'
+        Assert-StringEqual 'http://10.0.0.9:8082' (Resolve-DownloadAgentServiceBaseUrl -VMIP '192.168.64.7' -NetworkMode 'Shared' -HostAddress '10.0.0.9') -Because 'peers reach the Mac, not the NAT segment'
         Assert-StringEqual 8082 (Get-DownloadAgentServiceForwardedPort) -Because 'the forwarded port is the one the start script maps'
     }
 
     It 'falls back to the VM address when a Shared-NAT host cannot name itself' {
-        Assert-StringEqual 'http://192.168.64.7' (Resolve-DownloadAgentServiceBaseUrl -VMIp '192.168.64.7' -NetworkMode 'Shared' -HostAddress '') -Because 'locally usable beats publishing nothing'
+        Assert-StringEqual 'http://192.168.64.7' (Resolve-DownloadAgentServiceBaseUrl -VMIP '192.168.64.7' -NetworkMode 'Shared' -HostAddress '') -Because 'locally usable beats publishing nothing'
     }
 
     It 'publishes nothing when no address resolved at all' {
-        Assert-StringEqual '' (Resolve-DownloadAgentServiceBaseUrl -VMIp '' -NetworkMode '' -HostAddress '') -Because 'an unresolved VM yields no deep-link'
-        Assert-StringEqual '' (Resolve-DownloadAgentServiceBaseUrl -VMIp '' -NetworkMode 'Bridged' -HostAddress '10.0.0.9') -Because 'a bridged host address is not the agent address'
+        Assert-StringEqual '' (Resolve-DownloadAgentServiceBaseUrl -VMIP '' -NetworkMode '' -HostAddress '') -Because 'an unresolved VM yields no deep-link'
+        Assert-StringEqual '' (Resolve-DownloadAgentServiceBaseUrl -VMIP '' -NetworkMode 'Bridged' -HostAddress '10.0.0.9') -Because 'a bridged host address is not the agent address'
     }
 
     It 'brackets an IPv6 literal so the URL authority parses' {
-        Assert-StringEqual 'http://[fd00::1]' (Resolve-DownloadAgentServiceBaseUrl -VMIp 'fd00::1')
-        Assert-StringEqual 'http://[fd00::5]:8082' (Resolve-DownloadAgentServiceBaseUrl -VMIp '192.168.64.7' -NetworkMode 'Shared' -HostAddress 'fd00::5')
+        Assert-StringEqual 'http://[fd00::1]' (Resolve-DownloadAgentServiceBaseUrl -VMIP 'fd00::1')
+        Assert-StringEqual 'http://[fd00::5]:8082' (Resolve-DownloadAgentServiceBaseUrl -VMIP '192.168.64.7' -NetworkMode 'Shared' -HostAddress 'fd00::5')
         Assert-StringEqual '[fd00::1]' (Format-DownloadAgentServiceUrlHost -Address 'fd00::1')
         Assert-StringEqual '[fd00::1]' (Format-DownloadAgentServiceUrlHost -Address '[fd00::1]') -Because 'an already-bracketed literal is left alone'
         Assert-StringEqual '192.168.1.42' (Format-DownloadAgentServiceUrlHost -Address '192.168.1.42') -Because 'an IPv4 literal is never bracketed'
@@ -607,7 +607,7 @@ Describe 'Yuruna.DownloadAgent endpoint ladder' {
         $savedPin = Save-YurunaTestEnvironment -Name 'YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE'
         try {
             # A Shared-NAT Mac publishes http://<mac-lan-ip>:8082/, so the port
-            # has to survive normalization; a driver's Get-VMIp hands over a bare
+            # has to survive normalization; a driver's Get-VMIP hands over a bare
             # address, which has to acquire a scheme.
             $port = ([System.Uri]$agent.BaseUrl).Port
             $env:YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE = "http://127.0.0.1:$port/"
@@ -630,7 +630,7 @@ Describe 'Yuruna.DownloadAgent endpoint ladder' {
             $env:YURUNA_CACHING_PROXY_SERVICE_IP = ''
             InModuleScope Yuruna.DownloadAgent -Parameters @{ ExpectedName = $vmName } {
                 param($ExpectedName)
-                function Get-VMIp { param($VMName) "http://$VMName" }
+                function Get-VMIP { param($VMName) "http://$VMName" }
                 (Get-DownloadAgentEndpointCandidate).BaseUrl | Should -BeExactly "http://$ExpectedName"
             }
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
@@ -1221,11 +1221,11 @@ Describe 'Yuruna.DownloadAgent import precedence' {
             "Import-Module '$AgentClientModule' -DisableNameChecking -ErrorAction Stop",
             '$command = Get-Command Save-CachedHttpUri -ErrorAction SilentlyContinue',
             'if ($null -eq $command) { "MISSING"; exit 0 }',
-            '"$($command.ModuleName)|$($command.Parameters.ContainsKey(''ResolveCacheHostIp''))"'
+            '"$($command.ModuleName)|$($command.Parameters.ContainsKey(''ResolveCacheHostIP''))"'
         )
         Set-Content -LiteralPath $probe -Value $body
         try {
-            $pwsh = (Get-Process -Id $PID).Path
+            $pwsh = (Get-Process -ID $PID).Path
             # Bounded: a driver import that never returns must fail this It, not
             # hold the whole suite until the coordinator's kill.
             $run = Invoke-BoundedNativeCommand -FilePath $pwsh -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $probe) -TimeoutSeconds 120
@@ -1235,7 +1235,7 @@ Describe 'Yuruna.DownloadAgent import precedence' {
             $verdict = @($out | Where-Object { $_ -match '^[\w.]+\|(True|False)$' -or $_ -eq 'MISSING' }) | Select-Object -Last 1
             Assert-True ($verdict -ne 'MISSING') 'Save-CachedHttpUri must still be on the command table after both imports'
             Assert-StringEqual 'Yuruna.Host|False' $verdict `
-                -Because "the driver wrapper (which has no -ResolveCacheHostIp of its own) must keep the slot; the child said: $($out -join ' / ')"
+                -Because "the driver wrapper (which has no -ResolveCacheHostIP of its own) must keep the slot; the child said: $($out -join ' / ')"
         } finally { Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue }
     }
 }
@@ -1277,15 +1277,7 @@ Describe 'Download-agent pins agree across languages' {
     }
 
     It 'sends an operator to the same Windows page, and the same choices on it, from the host scripts and the pool page' {
-        # When Fido is refused, both surfaces fall back to "fetch it yourself":
-        # the host script prints the steps, the pool page shows them beside the
-        # row. Two versions of those steps means an operator following the pool
-        # page can put an edition in the pool that the host scripts would never
-        # have downloaded -- and the pool serves it to every host.
-        # Both files: the page and the choices live in manual.go, and the
-        # language is the resolver's own constant over in fido.go -- which is
-        # the point, the hand-download path asks for the language the automated
-        # one does.
+        # See https://yuruna.link/42e220c4-0014
         $go = @('manual.go', 'fido.go' | ForEach-Object {
             Get-Content -Raw -LiteralPath (Join-Path $AgentRepoRoot "test/extension/download-agent-service/server/internal/imagestore/$_")
         }) -join "`n"
@@ -1319,7 +1311,7 @@ Describe 'Download-agent pins agree across languages' {
 Describe 'Fido is fetched at the moment of need, never enlistment content' {
     # Fido is external code on somebody else's release cadence. Both host
     # scripts fetch and hash-verify a copy per run and the guest daemon
-    # installs one into its own filesystem, so the copy that executes is always
+    # installs one into its own file system, so the copy that executes is always
     # one this run just verified. A copy written next to a host script instead
     # would be scanned as repository source, would answer a lint sweep with
     # roughly ninety findings nobody may fix (editing it breaks the hash gate

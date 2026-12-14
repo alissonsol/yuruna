@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42236bc2-fc6c-4607-abaa-81fea9bc8e86
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,9 +28,8 @@
     throw actually happens -- using PowerShell's own try/catch rather than the
     module under test, so the check does not depend on the thing it is checking.
 
-    The alias cases are not decoration. Aliases are what let ~2,800 existing
-    call sites keep their historical spellings through the migration, so a
-    dropped alias would break suites in bulk; each one is pinned.
+    Check exact names as well as positional calls. PowerShell accepts
+    unambiguous prefixes, so a shortened name can bind by accident.
 #>
 
 BeforeAll {
@@ -42,6 +41,26 @@ BeforeAll {
     function Test-Throw {
         param([scriptblock]$Script)
         try { & $Script; return $false } catch { return $true }
+    }
+}
+
+Describe 'Assertion and AST helper parameters' {
+    It 'exposes the exact parameter name without a second spelling' {
+        $bindings = @{
+            'Assert-Null' = 'ActualValue'
+            'Assert-NotNull' = 'ActualValue'
+            'Assert-NotEqual' = 'ExcludedValue'
+            'Assert-Throw' = 'ScriptBlock'
+            'Assert-NoFinding' = 'Findings'
+            'Get-YurunaTestCommandCallCount' = 'CommandName'
+            'Get-YurunaTestFunctionAst' = 'FunctionName'
+        }
+        foreach ($command in $bindings.Keys) {
+            $name = $bindings[$command]
+            $parameter = (Get-Command $command -Module Test.Assert).Parameters[$name]
+            $parameter.Name | Should -BeExactly $name -Because $command
+            $parameter.Aliases | Should -BeNullOrEmpty -Because "$command -$name"
+        }
     }
 }
 
@@ -118,25 +137,27 @@ Describe 'Assert-StringEqual compares renderings' {
 
 Describe 'Assert-NotEqual' {
     It 'passes when the values differ and throws when they match' {
-        Assert-NotEqual -NotExpected 1 -Actual 2
-        (Test-Throw { Assert-NotEqual -NotExpected 1 -Actual 1 }) | Should -BeTrue
+        Assert-NotEqual -ExcludedValue 1 -Actual 2
+        (Test-Throw { Assert-NotEqual -ExcludedValue 1 -Actual 1 }) | Should -BeTrue
     }
-    It 'accepts the historical -Expected spelling as an alias' {
-        Assert-NotEqual -Expected 1 -Actual 2
-        (Test-Throw { Assert-NotEqual -Expected 1 -Actual 1 }) | Should -BeTrue
+    It 'takes the excluded value first in positional calls' {
+        Assert-NotEqual 1 2
+        (Test-Throw { Assert-NotEqual 1 1 }) | Should -BeTrue
     }
 }
 
 Describe 'Assert-Null / Assert-NotNull' {
     It 'passes and throws on each side' {
-        Assert-Null -Actual $null
-        Assert-NotNull -Actual 'x'
-        (Test-Throw { Assert-Null -Actual 'x' })    | Should -BeTrue
-        (Test-Throw { Assert-NotNull -Actual $null }) | Should -BeTrue
+        Assert-Null -ActualValue $null
+        Assert-NotNull -ActualValue 'x'
+        (Test-Throw { Assert-Null -ActualValue 'x' })    | Should -BeTrue
+        (Test-Throw { Assert-NotNull -ActualValue $null }) | Should -BeTrue
     }
-    It 'accepts the historical -Value spelling as an alias' {
-        Assert-Null -Value $null
-        (Test-Throw { Assert-Null -Value 'x' }) | Should -BeTrue
+    It 'checks the first positional value for null' {
+        Assert-Null $null
+        Assert-NotNull 'x'
+        (Test-Throw { Assert-Null 'x' }) | Should -BeTrue
+        (Test-Throw { Assert-NotNull $null }) | Should -BeTrue
     }
 }
 
@@ -149,36 +170,36 @@ Describe 'Assert-Match' {
 
 Describe 'Assert-Throw' {
     It 'passes when the scriptblock throws' {
-        Assert-Throw -Script { throw 'boom' }
+        Assert-Throw -ScriptBlock { throw 'boom' }
     }
     It 'throws when the scriptblock does NOT throw' {
-        (Test-Throw { Assert-Throw -Script { 'quiet' } }) | Should -BeTrue
+        (Test-Throw { Assert-Throw -ScriptBlock { 'quiet' } }) | Should -BeTrue
     }
     It 'enforces the message pattern when one is given' {
-        Assert-Throw -Script { throw 'boom' } -Match 'boom'
-        (Test-Throw { Assert-Throw -Script { throw 'boom' } -Match 'nope' }) | Should -BeTrue
+        Assert-Throw -ScriptBlock { throw 'boom' } -Match 'boom'
+        (Test-Throw { Assert-Throw -ScriptBlock { throw 'boom' } -Match 'nope' }) | Should -BeTrue
     }
-    It 'accepts the historical -Action spelling as an alias' {
-        Assert-Throw -Action { throw 'boom' }
+    It 'runs the first positional script block' {
+        Assert-Throw { throw 'boom' }
     }
 }
 
 Describe 'Assert-NoFinding' {
     It 'passes on an empty or null list' {
-        Assert-NoFinding -Finding @()
-        Assert-NoFinding -Finding $null
+        Assert-NoFinding -Findings @()
+        Assert-NoFinding -Findings $null
     }
     It 'throws listing every finding' {
-        try { Assert-NoFinding -Finding @('first', 'second') 'header'; throw 'unreachable' }
+        try { Assert-NoFinding -Findings @('first', 'second') 'header'; throw 'unreachable' }
         catch {
             $_.Exception.Message | Should -Match 'first'
             $_.Exception.Message | Should -Match 'second'
             $_.Exception.Message | Should -Match 'header'
         }
     }
-    It 'accepts the historical -Findings spelling as an alias' {
-        Assert-NoFinding -Findings @()
-        (Test-Throw { Assert-NoFinding -Findings @('x') }) | Should -BeTrue
+    It 'checks the positional collection of findings' {
+        Assert-NoFinding @()
+        (Test-Throw { Assert-NoFinding @('x') }) | Should -BeTrue
     }
 }
 
@@ -239,8 +260,8 @@ Describe 'the scaffolds' {
         try {
             $f = Join-Path $dir 'mod.ps1'
             Set-Content -LiteralPath $f -Value "function Alpha { 1 }`nfunction Beta { 2 }" -Encoding utf8NoBOM
-            (Get-YurunaTestFunctionAst -Path $f -Name 'Beta').Name | Should -Be 'Beta'
-            (Get-YurunaTestFunctionAst -Path $f -Name 'Missing')   | Should -BeNullOrEmpty
+            (Get-YurunaTestFunctionAst -Path $f -FunctionName 'Beta').Name | Should -Be 'Beta'
+            (Get-YurunaTestFunctionAst -Path $f -FunctionName 'Missing')   | Should -BeNullOrEmpty
         } finally { Remove-YurunaTestTempDir $dir }
     }
 
@@ -271,7 +292,7 @@ Describe 'the scaffolds' {
             Set-Content -LiteralPath $f -Value "function Alpha { 1 }`nfunction Beta { 2 }" -Encoding utf8NoBOM
             $second = Get-YurunaTestFileAst -Path $f
             [object]::ReferenceEquals($first, $second) | Should -BeFalse
-            (Get-YurunaTestFunctionAst -Ast $second -Name 'Beta').Name | Should -Be 'Beta'
+            (Get-YurunaTestFunctionAst -Ast $second -FunctionName 'Beta').Name | Should -Be 'Beta'
         } finally { Remove-YurunaTestTempDir $dir }
     }
 
@@ -284,7 +305,7 @@ Describe 'the scaffolds' {
             $missing = Join-Path $dir $name
             try { $null = Get-YurunaTestFileAst -Path $missing; throw 'unreachable' }
             catch { $_.Exception.Message | Should -Match ([regex]::Escape($name)) }
-            try { $null = Get-YurunaTestFunctionAst -Path $missing -Name 'Alpha'; throw 'unreachable' }
+            try { $null = Get-YurunaTestFunctionAst -Path $missing -FunctionName 'Alpha'; throw 'unreachable' }
             catch { $_.Exception.Message | Should -Match ([regex]::Escape($name)) }
         } finally { Remove-YurunaTestTempDir $dir }
     }
@@ -292,13 +313,13 @@ Describe 'the scaffolds' {
     It 'looks a function up in an AST it is handed, first match in document order' {
         $text = "function Outer {`n    function Inner { 'nested' }`n}`nfunction Inner { 'top' }`nfunction Beta { 2 }"
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null)
-        (Get-YurunaTestFunctionAst -Ast $ast -Name 'Beta').Name | Should -Be 'Beta'
-        (Get-YurunaTestFunctionAst -Ast $ast -Name 'Inner').Extent.Text | Should -Match 'nested'
-        (Get-YurunaTestFunctionAst -Ast $ast -Name 'Missing') | Should -BeNullOrEmpty
+        (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Beta').Name | Should -Be 'Beta'
+        (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Inner').Extent.Text | Should -Match 'nested'
+        (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Missing') | Should -BeNullOrEmpty
         # -FunctionName is the spelling most suites use, and names match without regard to case.
         (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'beta').Name | Should -Be 'Beta'
-        $outer = Get-YurunaTestFunctionAst -Ast $ast -Name 'Outer'
-        (Get-YurunaTestFunctionAst -Ast $outer -Name 'Inner').Extent.Text | Should -Match 'nested'
+        $outer = Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Outer'
+        (Get-YurunaTestFunctionAst -Ast $outer -FunctionName 'Inner').Extent.Text | Should -Match 'nested'
     }
 }
 
@@ -331,7 +352,7 @@ $sorted = Foo | Sort-Object
 
     It 'counts every invocation by its static name, at any depth, ignoring case' {
         # Lines 1-5 and 14, plus the calls nested in the function body, the
-        # scriptblocks and the subexpression.
+        # script blocks and the subexpression.
         Get-YurunaTestCommandCallCount -Ast $script:CallAst -CommandName 'Foo' | Should -Be 11
         Get-YurunaTestCommandCallCount -Ast $script:CallAst -CommandName 'FOO' | Should -Be 11
     }
@@ -359,12 +380,12 @@ $sorted = Foo | Sort-Object
     }
 
     It 'counts inside the node it is handed, not the whole file' {
-        $function = Get-YurunaTestFunctionAst -Ast $script:CallAst -Name 'Foo'
+        $function = Get-YurunaTestFunctionAst -Ast $script:CallAst -FunctionName 'Foo'
         Get-YurunaTestCommandCallCount -Ast $function -CommandName 'Foo' | Should -Be 1
     }
 
-    It 'accepts the historical -Name spelling and positional arguments' {
-        Get-YurunaTestCommandCallCount -Ast $script:CallAst -Name 'Foo' | Should -Be 11
+    It 'accepts both named and positional arguments' {
+        Get-YurunaTestCommandCallCount -Ast $script:CallAst -CommandName 'Foo' | Should -Be 11
         Get-YurunaTestCommandCallCount $script:CallAst 'Foo' | Should -Be 11
     }
 
@@ -498,7 +519,7 @@ Describe 'the browser profile stop' -Skip:(-not $IsWindows) {
         [IO.File]::WriteAllText($script:HolderScript,
             'param([Parameter(ValueFromRemainingArguments)]$Rest) Start-Sleep -Seconds 120',
             [Text.UTF8Encoding]::new($false))
-        $script:Shell = (Get-Process -Id $PID).Path
+        $script:Shell = (Get-Process -ID $PID).Path
 
         function Start-ProfileHolder {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -693,6 +714,6 @@ Describe 'the scripted HTTP responder' {
         $responder = Start-YurunaTestHttpResponder -Reply (New-YurunaTestHttpReply -Body 'never asked')
         Assert-Equal 0 @(Stop-YurunaTestHttpResponder $responder).Count
         Assert-Equal 0 @(Stop-YurunaTestHttpResponder $null).Count
-        Assert-Null (Get-Job -Id $responder.Job.Id -ErrorAction SilentlyContinue) 'the job is removed'
+        Assert-Null (Get-Job -ID $responder.Job.Id -ErrorAction SilentlyContinue) 'the job is removed'
     }
 }

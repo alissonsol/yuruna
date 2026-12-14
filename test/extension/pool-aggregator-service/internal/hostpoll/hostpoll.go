@@ -105,14 +105,15 @@ func FetchRegistration(client *http.Client, base string) (Registration, error) {
 const SyzygyServiceName = "yuruna-syzygy-service"
 
 // SyzygyIdentity is a Syzygy service's /syzygy.json: which machine answers
-// at the address the caching-proxy VM was given.
+// at the address the cache VM was given.
 type SyzygyIdentity struct {
-	SchemaVersion int    `json:"schemaVersion"`
-	Service       string `json:"service"`
-	HostID        string `json:"hostId"`
-	HostType      string `json:"hostType"`
-	Hostname      string `json:"hostname"`
-	Version       string `json:"version"`
+	SchemaVersion int             `json:"schemaVersion"`
+	Service       string          `json:"service"`
+	HostID        string          `json:"hostId"`
+	HostType      string          `json:"hostType"`
+	Hostname      string          `json:"hostname"`
+	Version       string          `json:"version"`
+	NAS           *pool.SyzygyNAS `json:"nas,omitempty"`
 }
 
 // FetchSyzygyIdentity reads /syzygy.json from a Syzygy service base URL. It
@@ -187,12 +188,12 @@ type HostStatus struct {
 	// without auth. Hosts are identified by hostId; the hostname lives only on the
 	// host's own (separately authenticated) status page. The field is retained
 	// (not deleted) to document that status.json carries a hostname we drop.
-	Hostname       string `json:"-"`
-	CycleStartUtc  string `json:"cycleStartUtc"`
-	OverallStatus  string `json:"overallStatus"`
-	StartedAt      string `json:"startedAt"`
-	FinishedAt     string `json:"finishedAt"`
-	CycleFolderUrl string `json:"cycleFolderUrl"`
+	Hostname          string `json:"-"`
+	CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
+	OverallStatus     string `json:"overallStatus"`
+	StartedAt         string `json:"startedAt"`
+	FinishedAt        string `json:"finishedAt"`
+	CycleFolderUrl    string `json:"cycleFolderUrl"`
 	// Only verdict fields are accepted from history: host diagnostics and names
 	// must not escape through the unauthenticated pool snapshot.
 	History []CycleVerdict `json:"history,omitempty"`
@@ -238,10 +239,10 @@ type RunnerFault struct {
 }
 
 type CycleVerdict struct {
-	CycleStartUtc string `json:"cycleStartUtc"`
-	OverallStatus string `json:"overallStatus"`
-	FinishedAt    string `json:"finishedAt"`
-	LastFailure   struct {
+	CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
+	OverallStatus     string `json:"overallStatus"`
+	FinishedAt        string `json:"finishedAt"`
+	LastFailure       struct {
 		FailureClass string `json:"failureClass"`
 		Severity     string `json:"severity"`
 	} `json:"lastFailure"`
@@ -252,7 +253,7 @@ type CycleVerdict struct {
 // actual cycle; counting the overlay would turn a prior pass into a second fail.
 func (st *HostStatus) CycleStatus() *HostStatus {
 	for _, row := range st.History {
-		if row.CycleStartUtc == st.CycleStartUtc && row.CycleStartUtc != "" && (IsTerminal(row.OverallStatus) || row.OverallStatus == "skipped") {
+		if row.CycleStartTimeUTC == st.CycleStartTimeUTC && row.CycleStartTimeUTC != "" && (IsTerminal(row.OverallStatus) || row.OverallStatus == "skipped") {
 			completed := *st
 			completed.OverallStatus = row.OverallStatus
 			completed.FinishedAt = row.FinishedAt

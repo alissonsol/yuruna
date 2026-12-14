@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425d0d82-ebe2-4d28-90df-3b22ff1c2915
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
 .DESCRIPTION
     See https://yuruna.link/42010605-0073.
 .PARAMETER Name
-    Lab name. Same charset as a pool id, so the two cannot disagree.
+    Lab name. Same charset as a pool ID, so the two cannot disagree.
 .PARAMETER Root
     Folder the lab's storage is created under. Optional when another lab on this
     machine already recorded one, which is then reused.
@@ -39,7 +39,7 @@
 .PARAMETER CopyStashFrom
     Copy data from this stash directory before using the destination.
 .PARAMETER SyzygyStorage
-    Tag pool and stash directories created for a Syzygy LabFolder.
+    Add image storage, and tag directories created for a Syzygy LabFolder.
 .PARAMETER Force
     Overwrite the settings and vault for this lab. Existing machine credentials
     are still reused.
@@ -78,6 +78,7 @@ $ErrorActionPreference = 'Stop'
 
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.Prelude.psm1') -Global -Force
 $paths = Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfolder
+Import-Module (Join-Path $paths.RepoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $paths.ModulesDir 'Test.PoolAdmin.psm1') -Global -Force
 Import-Module (Join-Path $paths.RepoRoot 'automation/Yuruna.StateFile.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $paths.ModulesDir 'Test.Lab.psm1') -Global -Force
@@ -94,10 +95,10 @@ if (-not (Test-Path -LiteralPath $authExtension)) {
 Import-Module $authExtension -Global -Force -DisableNameChecking
 
 # --- REGION: Storage root
-$labId = "lab:$Name"
-$labVaultId = "lab-vault:$Name"
-$labSettings = Get-YurunaConfigPath -Id $labId -RepoRoot $paths.RepoRoot
-$labVault = Get-YurunaConfigPath -Id $labVaultId -RepoRoot $paths.RepoRoot
+$labID = "lab:$Name"
+$labVaultID = "lab-vault:$Name"
+$labSettings = Get-YurunaConfigPath -ID $labID -RepoRoot $paths.RepoRoot
+$labVault = Get-YurunaConfigPath -ID $labVaultID -RepoRoot $paths.RepoRoot
 
 $rootReused = $false
 if ([string]::IsNullOrWhiteSpace($Root)) {
@@ -154,16 +155,17 @@ function New-DirectoryWithSudoFallback {
         throw "'$Path' is not writable by the current user and there is no sudo fallback on this platform. Fix ownership by hand and re-run."
     }
     $owner = if ($env:USER) { $env:USER } else { (& id -un) }
+    $prompt = Get-YurunaSudoPrompt -Reason "make the lab storage directory '$Path' writable by $owner" -IncludeNotice
     if ($ExclusiveCreator) {
-        & sudo mkdir -- $Path 2>&1 | Out-Null
+        & sudo -p $prompt mkdir -- $Path 2>&1 | Out-Null
         $created = $LASTEXITCODE -eq 0
         if (-not $created -and -not (Test-Path -LiteralPath $Path -PathType Container)) { throw "sudo mkdir '$Path' failed (exit $LASTEXITCODE)." }
     } else {
         $created = -not (Test-Path -LiteralPath $Path)
-        & sudo mkdir -p $Path 2>&1 | Out-Null
+        & sudo -p $prompt mkdir -p $Path 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "sudo mkdir -p '$Path' failed (exit $LASTEXITCODE)." }
     }
-    & sudo chown $owner $Path 2>&1 | Out-Null
+    & sudo -p $prompt chown $owner $Path 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "sudo chown $owner '$Path' failed (exit $LASTEXITCODE)." }
     return $created
 }
@@ -171,12 +173,19 @@ function New-DirectoryWithSudoFallback {
 # --- REGION: Storage folders
 $poolPath  = Join-Path $Root 'yuruna.pool'
 $stashPath = Join-Path $Root 'yuruna.stash'
+$imagesPath = if ($SyzygyStorage -or $User -contains 'yuruna-images') { Join-Path $Root 'yuruna.images' }
+if ($imagesPath) {
+    $entry = [IO.DirectoryInfo]::new($imagesPath)
+    if ($entry.LinkTarget -or ($entry.Exists -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+        throw "The local images directory '$imagesPath' must not be a file system link."
+    }
+}
 if ($SyzygyStorage -or $CopyPoolFrom -or $CopyStashFrom) {
     Import-Module (Join-Path $paths.ModulesDir 'Test.PoolStorage.psm1') -DisableNameChecking
 }
 $creator = if ($SyzygyStorage) { Get-YurunaSyzygyStorageRootType }
 $hostTag = $null
-foreach ($p in @($Root, $poolPath, $stashPath)) {
+foreach ($p in @($Root, $poolPath, $stashPath, $imagesPath) | Where-Object { $_ }) {
     $tierCreator = if ($p -cne $Root) { $creator }
     if ($tierCreator -and -not $hostTag -and -not (Test-Path -LiteralPath $p)) { $hostTag = Get-YurunaSyzygyHostTag }
     $created = New-DirectoryWithSudoFallback -Path $p -ExclusiveCreator $tierCreator
@@ -187,11 +196,11 @@ foreach ($p in @($Root, $poolPath, $stashPath)) {
     Write-Output "[1/3] $(if ($created) { 'created' } else { 'confirmed' }) $p"
 }
 if ($CopyPoolFrom -or $CopyStashFrom) {
-    if ($CopyPoolFrom) { Copy-YurunaLabStorageDirectory -Source $CopyPoolFrom -Destination $poolPath -Confirm:$false }
+    if ($CopyPoolFrom) { Copy-YurunaLabStorageDirectory -Source $CopyPoolFrom -Destination $poolPath -ExcludePoolImages -Confirm:$false }
     if ($CopyStashFrom) { Copy-YurunaLabStorageDirectory -Source $CopyStashFrom -Destination $stashPath -Confirm:$false }
 }
 
-# --- REGION: Pool-configuration repository
+# --- REGION: Pool configuration repository
 # See https://yuruna.link/42010605-0072
 $configurationPath = Join-Path $poolPath 'pool-configuration.git'
 # Adopt a store created under the older lab-name-derived name rather than
@@ -214,13 +223,32 @@ if ($store.Created) {
 # Publish the settings last so discovery only sees a lab once its vault exists.
 # A retry can finish an earlier setup while preserving the vault it wrote.
 Set-DirectoryPrivate -Path (Split-Path -Parent $labSettings) -Confirm:$false
-$credentialNames = $User
+$credentialNames = if ($SyzygyStorage -and $User -notcontains 'yuruna-images') { @($User) + 'yuruna-images' } else { @($User) }
 $generatedPasswordLength = $PasswordLength
 $overwriteLab = $Force.IsPresent
 $reused = [System.Collections.Generic.List[string]]::new()
-Use-YurunaConfigLock -Id $labId -RepoRoot $paths.RepoRoot -RequireLock -Action {
-    $existing = Get-YurunaConfigDocument -Id $labId -RepoRoot $paths.RepoRoot -SkipParse
-    if ($existing.Exists -and -not $overwriteLab) {
+Use-YurunaConfigLock -ID $labID -RepoRoot $paths.RepoRoot -RequireLock -Action {
+    $existing = Get-YurunaConfigDocument -ID $labID -RepoRoot $paths.RepoRoot -SkipParse
+    $existingVault = Get-YurunaConfigDocument -ID $labVaultID -RepoRoot $paths.RepoRoot -SkipParse
+    if ($existing.Exists -and -not $overwriteLab -and (-not $imagesPath -or $existingVault.Exists)) {
+        if ($imagesPath) {
+            $null = Set-YurunaConfigDocument -ID $labVaultID -RepoRoot $paths.RepoRoot -Writer 'new-lab-images' -Confirm:$false `
+                -Content @{} -ExpectedRevision $existingVault.Revision -Merge {
+                param($doc, $unused)
+                $null = $unused
+                if ($doc['users'] -isnot [Collections.IDictionary]) { throw 'The existing lab vault has no account mapping.' }
+                if (-not $doc['users']['yuruna-images']) {
+                    $password = Get-YurunaMachineCredential -LogicalUser 'yuruna-images'
+                    if (-not $password) { $password = New-RandomPassword -Length $generatedPasswordLength }
+                    $doc['users']['yuruna-images'] = [ordered]@{
+                        password = $password
+                        previousPassword = ''
+                        updatedUtc = [DateTime]::UtcNow.ToString('o')
+                    }
+                }
+                return $doc
+            }
+        }
         Write-Output "[3/3] lab settings already exist at $labSettings (use -Force to regenerate)"
         return
     }
@@ -238,7 +266,6 @@ Use-YurunaConfigLock -Id $labId -RepoRoot $paths.RepoRoot -RequireLock -Action {
         "  configurationGitPath: $(ConvertTo-Json -InputObject $configurationPath -Compress)"
     )
     $write = @{ RepoRoot = $paths.RepoRoot; Writer = 'new-lab'; Confirm = $false }
-    $existingVault = Get-YurunaConfigDocument -Id $labVaultId -RepoRoot $paths.RepoRoot -SkipParse
     if ($overwriteLab -or -not $existingVault.Exists) {
         $secretLines = [System.Collections.Generic.List[string]]::new()
         $secretLines.AddRange([string[]]$identity)
@@ -259,7 +286,7 @@ Use-YurunaConfigLock -Id $labId -RepoRoot $paths.RepoRoot -RequireLock -Action {
             $secretLines.Add("    previousPassword: ''")
             $secretLines.Add("    updatedUtc: '$nowUtc'")
         }
-        $null = Set-YurunaConfigDocument @write -Id $labVaultId -Text (($secretLines -join "`n") + "`n") `
+        $null = Set-YurunaConfigDocument @write -ID $labVaultID -Text (($secretLines -join "`n") + "`n") `
             -ExpectedRevision $existingVault.Revision
         $generatedCount = $credentialNames.Count - $reused.Count
         $detail = if ($reused.Count -gt 0) {
@@ -271,8 +298,10 @@ Use-YurunaConfigLock -Id $labId -RepoRoot $paths.RepoRoot -RequireLock -Action {
     } else {
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_3ef003e468ca0535' -Arguments @{ labVault = "$labVault" })
     }
-    $null = Set-YurunaConfigDocument @write -Id $labId -Text (($settingsLines -join "`n") + "`n") `
-        -ExpectedRevision $existing.Revision
+    if (-not $existing.Exists -or $overwriteLab) {
+        $null = Set-YurunaConfigDocument @write -ID $labID -Text (($settingsLines -join "`n") + "`n") `
+            -ExpectedRevision $existing.Revision
+    }
 }
 
 # --- REGION: Summary

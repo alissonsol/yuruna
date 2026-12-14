@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429d2507-81f3-45bf-89aa-1a0471f4641c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,16 +22,17 @@
     Probes :3128, :3129, :80, :3000 and GETs /yuruna-squid-ca.crt, PASS/
     FAIL/WARN per check. See the operator reference in docs/caching.md for the full story.
     Resolves the cache in the SAME order Start-TestRunner does at cycle
-    start: vmStart.cachingProxyIp (test.config.yml) first, then
+    start: vmStart.cachingProxyIPAddress (test.config.yml) first, then
     $Env:YURUNA_CACHING_PROXY_SERVICE_IP, then local discovery -- so the IP this
     script probes is the IP the runner will actually pick.
 
-.PARAMETER CacheIp
+.PARAMETER CacheIP
     Probe this IP instead, bypassing the runner's
     config/env/local resolution order.
 .PARAMETER SetHostProxy
-    On success, promote to host proxy (Windows:
-    user WinINet; macOS: networksetup, needs sudo).
+    On success, promote to host proxy (Windows: user WinINet,
+    macOS: networksetup, Linux: /etc/environment and apt).
+    The macOS and Linux changes need sudo.
     Wipes any stale WinINet ProxyServer + proxy
     env vars BEFORE writing the new state, so a
     single `-SetHostProxy` run is enough to fix
@@ -41,7 +42,7 @@
 #>
 
 param(
-    [string]$CacheIp,
+    [string]$CacheIP,
     [switch]$SetHostProxy,
     [string]$NetworkService
 )
@@ -62,9 +63,9 @@ $ModulesDir = $paths.ModulesDir
 Initialize-YurunaEntryPointModuleSet -For CachingProxyService -ModulesDir $ModulesDir
 
 # Auto-relaunch under sg libvirt on host.ubuntu.kvm when this shell's
-# group set is stale -- the local-discovery branch (no -CacheIp / env
+# group set is stale -- the local-discovery branch (no -CacheIP / env
 # override) calls into Yuruna.Host which uses virsh to find the cache
-# VM's IP. No-op on other hosts / fresh shells / when -CacheIp short-
+# VM's IP. No-op on other hosts / fresh shells / when -CacheIP short-
 # circuits the libvirt path.
 Invoke-LibvirtGroupReExecIfNeeded -HostType (Get-HostType) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
 
@@ -87,38 +88,40 @@ Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_cd8ce1605493d87
 # See https://yuruna.link/42010605-003f
 if ($SetHostProxy -and $IsMacOS) {
     [void](Initialize-SudoCache -Reasons @('reset the macOS system HTTP/HTTPS proxy (networksetup)'))
+} elseif ($SetHostProxy -and $IsLinux -and (Test-YurunaCanPrompt)) {
+    [void](Initialize-SudoCache -Reasons @('update the proxy in /etc/environment and apt settings'))
 }
 
-$resolvedIp   = $null
+$resolvedIP   = $null
 $resolvedFrom = $null
 
-if ($CacheIp) {
-    if (-not (Test-IpAddress $CacheIp)) {
-        Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_7fc4b0d3401fc82b' -Arguments @{ cacheIp = "$CacheIp" })
+if ($CacheIP) {
+    if (-not (Test-IPAddress $CacheIP)) {
+        Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_7fc4b0d3401fc82b' -Arguments @{ cacheIp = "$CacheIP" })
         exit 1
     }
-    $resolvedIp   = $CacheIp
-    $resolvedFrom = "-CacheIp parameter"
+    $resolvedIP   = $CacheIP
+    $resolvedFrom = "-CacheIP parameter"
 } else {
     # Match the inner runner's Invoke-CycleCachingProxyGate: trim the environment
     # value and read the config key when available. The configuration reader
     # returns $null if the file is missing or invalid.
-    $envCacheIp    = if ($Env:YURUNA_CACHING_PROXY_SERVICE_IP) { $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() } else { '' }
-    $configCacheIp = ''
-    $cpConfig = Get-YurunaConfigContent -Id test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot
-    if ($cpConfig -and $cpConfig.vmStart -is [System.Collections.IDictionary] -and $cpConfig.vmStart.Contains('cachingProxyIp')) {
-        $configCacheIp = "$($cpConfig.vmStart.cachingProxyIp)".Trim()
+    $envCacheIP    = if ($Env:YURUNA_CACHING_PROXY_SERVICE_IP) { $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() } else { '' }
+    $configCacheIP = ''
+    $cpConfig = Get-YurunaConfigContent -ID test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot
+    if ($cpConfig -and $cpConfig.vmStart -is [System.Collections.IDictionary] -and $cpConfig.vmStart.Contains('cachingProxyIPAddress')) {
+        $configCacheIP = "$($cpConfig.vmStart.cachingProxyIPAddress)".Trim()
     }
-    if ($envCacheIp -or $configCacheIp) {
-        $endpoint = Resolve-CachingProxyServiceEndpoint -EnvIp $envCacheIp -ConfigIp $configCacheIp
+    if ($envCacheIP -or $configCacheIP) {
+        $endpoint = Resolve-CachingProxyServiceEndpoint -EnvIP $envCacheIP -ConfigIP $configCacheIP
         foreach ($line in $endpoint.Lines) { Write-Output $line }
         Write-Output ""
         if ($endpoint.EffectiveIp) {
-            $resolvedIp   = $endpoint.EffectiveIp
+            $resolvedIP   = $endpoint.EffectiveIp
             # Config credit when both sources name the winning IP -- same
             # precedence the resolver applied.
-            $resolvedFrom = if ($resolvedIp -eq $configCacheIp) {
-                "vmStart.cachingProxyIp (test.config.yml)"
+            $resolvedFrom = if ($resolvedIP -eq $configCacheIP) {
+                "vmStart.cachingProxyIPAddress (test.config.yml)"
             } else {
                 "`$Env:YURUNA_CACHING_PROXY_SERVICE_IP"
             }
@@ -126,7 +129,7 @@ if ($CacheIp) {
             Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_a78ad4d51643c788')
         }
     }
-    if (-not $resolvedIp) {
+    if (-not $resolvedIP) {
         # Local discovery via the Yuruna.Host contract. The host driver knows
         # the per-platform quirks (Hyper-V ARP+KVP, UTM 192.168.64.1 gateway
         # rewrite) -- no point duplicating them here.
@@ -144,7 +147,7 @@ if ($CacheIp) {
             exit 1
         }
         if ($proxyUrl -match '^http://([0-9.]+):') {
-            $resolvedIp   = $matches[1]
+            $resolvedIP   = $matches[1]
             $resolvedFrom = "Test-CachingProxyServiceAvailable ($proxyUrl)"
         } else {
             Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_9a3cb55db2a4a2a2' -Arguments @{ proxyUrl = "$proxyUrl" })
@@ -153,16 +156,16 @@ if ($CacheIp) {
     }
 }
 
-Write-Output "  Target: $resolvedIp  (source: $resolvedFrom)"
+Write-Output "  Target: $resolvedIP  (source: $resolvedFrom)"
 Write-Output ""
 
 # --- REGION: Port probes + CA cert fetch
 # See https://yuruna.link/42010605-003e
 # Re-import so Invoke-CachingProxyServiceProbe resolves after the local-discovery
 # branch above ran Initialize-YurunaHost; see https://yuruna.link/42aaf735-0006.
-# No-op for the -CacheIp and env-var branches, which never load the host module.
+# No-op for the -CacheIP and env-var branches, which never load the host module.
 Import-Module (Join-Path $ModulesDir 'Test.CachingProxyService.psm1') -Global -Force -Verbose:$false
-$probe = Invoke-CachingProxyServiceProbe -CacheIp $resolvedIp
+$probe = Invoke-CachingProxyServiceProbe -CacheIP $resolvedIP
 foreach ($line in $probe.Lines) { Write-Output $line }
 $script:PassCount += $probe.PassCount
 $script:WarnCount += $probe.WarnCount
@@ -173,7 +176,7 @@ $httpPort  = $probe.HttpPort
 # Every port can answer while the cache's zot release refuses each image of a
 # manifest format its configuration does not allow. The cache's own sync
 # self-test is what says so, together with the fixes.
-$zotReport = Get-CachingProxyZotSelfTestReport -CacheIp $resolvedIp
+$zotReport = Get-CachingProxyZotSelfTestReport -CacheIP $resolvedIP
 foreach ($line in $zotReport.Lines) { Write-Output $line }
 switch ($zotReport.Level) {
     'PASS' { $script:PassCount++ }
@@ -250,10 +253,10 @@ if ($effProxy -and $effProxy -match '^https?://([^:/]+):(\d+)/?') {
 
 if (-not $effHost) {
     Write-Pass (Format-YurunaOperatorMessage -Key 'runner.operator_298414de14ec9357')
-} elseif ($effHost -eq $resolvedIp -and $effPort -eq $httpPort) {
+} elseif ($effHost -eq $resolvedIP -and $effPort -eq $httpPort) {
     Write-Pass (Format-YurunaOperatorMessage -Key 'runner.operator_e14b9d7f8cc09904' -Arguments @{ effHost = "${effHost}"; effPort = "${effPort}" })
 } else {
-    Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_c4a7a6bd503e6bb6' -Arguments @{ effHost = "${effHost}"; effPort = "${effPort}"; resolvedIp = "${resolvedIp}"; httpPort = "${httpPort}" })
+    Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_c4a7a6bd503e6bb6' -Arguments @{ effHost = "${effHost}"; effPort = "${effPort}"; resolvedIp = "${resolvedIP}"; httpPort = "${httpPort}" })
     Write-Output ""
     if ($SetHostProxy) {
         # The promotion below wipes process env (Remove-HostProxy) and
@@ -261,14 +264,14 @@ if (-not $effHost) {
         # run completes the WARN above is cleared.
         Write-Output "==== FIX ===="
         Write-Output ""
-        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_681ba60a8c0d8255' -Arguments @{ resolvedIp = "${resolvedIp}"; httpPort = "${httpPort}" })
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_681ba60a8c0d8255' -Arguments @{ resolvedIp = "${resolvedIP}"; httpPort = "${httpPort}" })
     } else {
         $isElev    = if ($IsMacOS) { 'sudo -E ' } else { '' }
         $promoteCmd= "${isElev}pwsh test/Test-CachingProxyService.ps1 -SetHostProxy"
         Write-Output "==== FIX ===="
         Write-Output ""
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_c6e93dc84c9fac48')
-        Write-Output "  promotes ${resolvedIp}:${httpPort}:"
+        Write-Output "  promotes ${resolvedIP}:${httpPort}:"
         Write-Output "    $promoteCmd"
     }
 }
@@ -294,7 +297,7 @@ if ($SetHostProxy) {
         $removeParams = @{}
         if ($NetworkService) { $removeParams.NetworkService = $NetworkService }
         $null = Remove-HostProxy @removeParams
-        $resolvedHost = Format-IpUrlHost $resolvedIp
+        $resolvedHost = Format-IPUrlHost $resolvedIP
         $setParams = @{ ProxyUrl = "http://${resolvedHost}:${httpPort}" }
         if ($NetworkService) { $setParams.NetworkService = $NetworkService }
         if (-not (Set-HostProxy @setParams)) { throw 'The host proxy could not be applied.' }

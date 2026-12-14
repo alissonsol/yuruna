@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42801635-2de0-4574-8b48-dbac5d2347c2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,8 +42,8 @@
                        test/service/Start-DownloadAgentServiceVM.ps1), or opted into
                        the run with their config key.
       Lab              a beacon that other machines join: shared storage, the
-                       caching proxy, the stash, download-agent and
-                       pool-control services, and the Syzygy's own pool.
+                       caching proxy, the stash, download agent and
+                       pool control services, and the Syzygy's own pool.
 
     ORDERING. Storage comes BEFORE the service VMs on standalone hosts and lab beacons. The stash
     service exits 1 without configured storage, and the caching proxy bakes
@@ -92,7 +92,7 @@
           networkPath: '//ypool-nas/work/yuruna.pool'
           networkUser: 'yuruna-pool'
           stashStorageNetworkPath: '//ystash-nas/work/yuruna.stash'
-          stashStorageNetworkUser: 'yuruna-stash'
+          stashStorageSmbAccount: 'yuruna-stash'
           onFailure: stop           # stop | local -- see below
         lab:
           name: workshop
@@ -222,7 +222,7 @@ $TestRoot = Join-Path $RepoRoot 'test'
 # The original Windows prompt owns its working directory. A distinct child
 # exit code tells it to present the runner handoff in that prompt.
 $Script:RunnerReadyExitCode = 3
-$ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+$ConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
 
 # The project repo a setup run points test.config.yml at. Not asked: every run
 # that does not say otherwise should land on the same known-good project, so a
@@ -268,7 +268,7 @@ Import-SetupModule (Join-Path $TestRoot 'modules/Test.LogLevel.psm1')
 # the top-level key, not some section's own logLevel.
 $configLogLevel = ''
 if (Test-Path -LiteralPath $ConfigPath) {
-    $configText = (Get-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -SkipParse).Text
+    $configText = (Get-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -SkipParse).Text
     foreach ($line in ($configText.TrimStart([char]0xFEFF) -split '\r?\n')) {
         if ($line -match '^logLevel\s*:\s*([A-Za-z]+)') { $configLogLevel = $Matches[1]; break }
     }
@@ -337,9 +337,15 @@ function Write-SetupSudoNotice {
     Every password ask in the run is yellow, so an operator scanning the screen
     can tell the question that waits on them from the narration around it.
 #>
-    param([Parameter(Position = 0)][AllowEmptyString()][string]$Message = '')
-    Write-YurunaSudoNotice -Line @($Message)
-    Write-SetupLogLine -Level 'INFO' -Message $Message
+    param([Parameter(Position = 0)][AllowEmptyString()][string]$Message = '', [string[]]$Reasons)
+    if ($PSBoundParameters.ContainsKey('Reasons')) {
+        Write-YurunaSudoNotice -Reasons $Reasons -Prompting
+        Write-SetupLogLine -Level 'INFO' -Message (Format-YurunaOperatorMessage -Key 'automation.operator_655a3cbad32833be')
+        foreach ($reason in $Reasons) { Write-SetupLogLine -Level 'INFO' -Message "  * $reason" }
+    } else {
+        Write-YurunaSudoNotice -Line @($Message)
+        Write-SetupLogLine -Level 'INFO' -Message $Message
+    }
 }
 
 function Write-SetupVerbose {
@@ -988,8 +994,8 @@ function Get-SetupBaseImagePath {
     if ($IncludeTestGuests) {
         try {
             Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
-            $configSource = if (Test-Path -LiteralPath $ConfigPath) { $ConfigPath } else { Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Template }
-            $config = Get-YurunaConfigContent -Id test-config -Path $configSource
+            $configSource = if (Test-Path -LiteralPath $ConfigPath) { $ConfigPath } else { Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Template }
+            $config = Get-YurunaConfigContent -ID test-config -Path $configSource
             if ($config.guestSequence) {
                 Import-SetupModule (Join-Path $TestRoot 'modules/Test.HostBootstrap.psm1')
                 [void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostType $HostType)
@@ -1101,7 +1107,7 @@ function Get-DownloadAgentServiceEnabledValue {
     if (-not (Test-Path -LiteralPath $Path)) { return $null }
     try {
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
-        $value = Get-TestConfigValue -Config (Get-YurunaConfigContent -Id test-config -Path $Path -NoCache) -Path 'downloadAgentService.enabled'
+        $value = Get-TestConfigValue -Config (Get-YurunaConfigContent -ID test-config -Path $Path -NoCache) -Path 'downloadAgentService.enabled'
         if ($value -is [bool]) { return $value }
         if ($null -ne $value) { return (-not ("$value".Trim() -match '^(?i:false|0|no|off)$')) }
     } catch { Write-SetupVerbose "downloadAgentService.enabled read: $($_.Exception.Message)" }
@@ -1119,19 +1125,19 @@ function Write-SetupMemoryHeadroom {
     as the services run -- and it is knowable here, before the first VM is built,
     rather than at the third one when the host is already thrashing.
 
-    The sizes are READ from those builders (Get-ServiceVmMemoryMb) instead of
+    The sizes are READ from those builders (Get-ServiceVMMemoryMb) instead of
     being repeated here. A copy in the preflight would be a second statement of
     the same fact, and the failure mode of a second statement is that it goes on
     reporting the old number after the builder changes -- an arithmetic the
     operator is asked to trust, quietly describing a machine that no longer
     exists.
 
-    A warning, not a stop. See Get-ServiceVmMemoryVerdict for why an
+    A warning, not a stop. See Get-ServiceVMMemoryVerdict for why an
     over-commitment is not proof the run cannot succeed.
 .PARAMETER StorageKind
     The resolved storage.kind: 'none' is what drops two of the four services.
 .PARAMETER Lab
-    This run is setting up a lab, which adds the pool-control service.
+    This run is setting up a lab, which adds the pool control service.
 #>
     [CmdletBinding()]
     param(
@@ -1139,10 +1145,10 @@ function Write-SetupMemoryHeadroom {
         [switch]$Lab
     )
     try {
-        $keys = Select-SetupServiceVmKey -StorageKind $StorageKind -Lab:$Lab `
+        $keys = Select-SetupServiceVMKey -StorageKind $StorageKind -Lab:$Lab `
             -DownloadAgentEnabled (Get-DownloadAgentServiceEnabledValue -Path $ConfigPath)
         $planned = @(foreach ($key in $keys) {
-            $mb = Get-ServiceVmMemoryMb -RepoRoot $RepoRoot -HostFolder $HostFolderName -Key $key
+            $mb = Get-ServiceVMMemoryMb -RepoRoot $RepoRoot -HostFolder $HostFolderName -Key $key
             # The cache VM is the one service whose size this run chooses rather
             # than inherits, so the profile it will be built from is what the
             # forecast has to read. Taking the builder's default here instead
@@ -1153,7 +1159,7 @@ function Write-SetupMemoryHeadroom {
             }
             [pscustomobject]@{ Name = $key; MemoryMb = $mb }
         })
-        $verdict = Get-ServiceVmMemoryVerdict -Service $planned -HostMemoryMb (Get-HostPhysicalMemoryMb)
+        $verdict = Get-ServiceVMMemoryVerdict -Service $planned -HostMemoryMb (Get-HostPhysicalMemoryMb)
         switch ($verdict.Level) {
             'warn' {
                 Write-SetupWarning $verdict.Message
@@ -1257,8 +1263,7 @@ function Initialize-SetupElevationOnce {
         return $false
     }
     Write-SetupSudoNotice ''
-    Write-SetupSudoNotice (Format-YurunaOperatorMessage -Key 'automation.operator_655a3cbad32833be')
-    foreach ($r in $Reason) { Write-SetupSudoNotice "  * $r" }
+    Write-SetupSudoNotice -Reasons $Reason
     # Only what is enforced, and no more. Every child is started with its stdin
     # closed and -NonInteractive, so a question one of them tries to ask is an
     # error and never a wait -- that half is guaranteed by construction. A
@@ -1298,7 +1303,7 @@ function Start-SudoKeepAlive {
     Keep the sudo timestamp warm for the length of the run. No-op on Windows.
 .DESCRIPTION
     sudo forgets an authorization after about five minutes; a setup run is four
-    times that on a good day, and the long steps (a proxy VM build) are exactly
+    times that on a good day, and the long steps (a cache VM build) are exactly
     where the gap falls. Without a refresher the single prime above would go cold
     mid-run and every -n call after it would fail -- turning "authorized once"
     into "authorized for the first two steps".
@@ -1315,7 +1320,7 @@ function Start-SudoKeepAlive {
     if ($IsWindows) { return }
     if ($Script:SudoKeepAlivePid) { return }
     if (-not (Get-Command sudo -ErrorAction SilentlyContinue)) { return }
-    $refresh = "while (Get-Process -Id $PID -ErrorAction SilentlyContinue) { & sudo -n -v 2>`$null; Start-Sleep -Seconds 45 }"
+    $refresh = "while (Get-Process -ID $PID -ErrorAction SilentlyContinue) { & sudo -n -v 2>`$null; Start-Sleep -Seconds 45 }"
     try {
         $proc = Start-Process -FilePath (Get-CurrentPwshPath) `
             -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', $refresh) -PassThru
@@ -1335,7 +1340,7 @@ function Stop-SudoKeepAlive {
         '', Justification = 'Stops the helper process this run started; no operator decision involved.')]
     param()
     if (-not $Script:SudoKeepAlivePid) { return }
-    try { Stop-Process -Id $Script:SudoKeepAlivePid -Force -ErrorAction SilentlyContinue } catch {
+    try { Stop-Process -ID $Script:SudoKeepAlivePid -Force -ErrorAction SilentlyContinue } catch {
         Write-SetupVerbose "sudo keep-alive stop: $($_.Exception.Message)"
     }
     $Script:SudoKeepAlivePid = 0
@@ -1511,7 +1516,7 @@ function Invoke-RepoScript {
         try { $process.StandardInput.Close() } catch { Write-SetupVerbose "close child stdin: $($_.Exception.Message)" }
         # Drained line by line through the engine's event queue, and started BEFORE the
         # wait so a chatty child cannot block on a full pipe. NO -Action: actions run on
-        # thread-pool threads and record completion order, which inverts a failure
+        # thread pool threads and record completion order, which inverts a failure
         # diagnostic's halves.
         # See https://yuruna.link/4213a0b3-01a3
         Register-ObjectEvent -InputObject $process -EventName OutputDataReceived -SourceIdentifier $sourceOut
@@ -1583,7 +1588,7 @@ function Invoke-ServiceVMReset {
     rather than building over whatever the last run left. Two things make this
     the setup's job and not the Start scripts':
 
-    The stash and pool-control Starts delegate to a per-host New-VM.ps1 that
+    The stash and pool control starts delegate to a per-host New-VM.ps1 that
     deletes the VM's bundle/disk directory in place and never unregisters the VM
     from the hypervisor. Rebuilding over a still-registered VM leaves the
     hypervisor holding a registration whose files are gone, and the start that
@@ -1591,7 +1596,7 @@ function Invoke-ServiceVMReset {
     unregister first, which is the whole difference.
 
     The caching proxy's own Start adopts a VM whose health probe passes only
-    when called with -RepairPoolCaTrust:$false, which setup never passes. Stopping
+    when called with -RepairPoolCATrust:$false, which setup never passes. Stopping
     it first keeps the rebuild from depending on that default, because an adopted
     VM keeps the base image, the seed and the baked configuration the rebuild
     exists to replace. Stopping it first also clears an abandoned bring-up lock;
@@ -1599,7 +1604,7 @@ function Invoke-ServiceVMReset {
 
     Paired with its Start rather than swept up front, so a run only ever removes
     a service it is going to rebuild: a standalone re-run on a machine that was
-    once a lab must not silently delete that lab's pool-control service.
+    once a lab must not silently delete that lab's pool control service.
 
     Never critical. A teardown that fails still leaves the Start script its own
     destroy-and-rebuild path, so the run is better off continuing and letting
@@ -1643,11 +1648,11 @@ function Test-ServiceVMAdoptable {
         names the right remedy.
 
     What adoption gives up: a VM built from earlier inputs keeps them. The seed
-    is baked at build time, so a changed cachingProxyIp or storage credential
+    is baked at build time, so a changed cachingProxyIPAddress or storage credential
     does NOT reach a VM that is merely adopted. -Rebuild is the way to force
     that through, and the reason this is a decision rather than a default.
 .PARAMETER RosterKey
-    Key into Get-YurunaServiceVmRoster: caching-proxy, stash, pool-control,
+    Key into Get-YurunaServiceVMRoster: caching-proxy, stash, pool-control,
     download-agent.
 #>
     param([Parameter(Mandatory)][string]$RosterKey)
@@ -1758,9 +1763,9 @@ function Invoke-ServiceVMEnsure {
         [string[]]$Requires = @(),
         [switch]$Critical
     )
-    # Bound to locals before the scriptblock below captures them:
+    # Bound to locals before the script block below captures them:
     # PSReviewUnusedParameter cannot follow a use that happens only inside a
-    # scriptblock handed to another command, so a parameter used only there
+    # script block handed to another command, so a parameter used only there
     # reads to the analyzer as unused.
     $startPath = Join-Path $TestRoot (Join-Path 'service' $StartScript)
     $startArgs = $StartArguments
@@ -1909,7 +1914,7 @@ function Get-ConfiguredPoolNetworkPath {
         if (-not (Test-Path -LiteralPath $ConfigPath)) { return '' }
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.PoolStorage.psm1')
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
-        $cfg  = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
+        $cfg  = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
         $pool = Get-YurunaPoolStorageConfig -Config $cfg -WarningAction SilentlyContinue
         if (-not $pool -or -not $pool.NetworkPath) { return '' }
         if (-not (Test-PoolStorageServerIsLocal -NetworkPath $pool.NetworkPath)) { return '' }
@@ -1935,12 +1940,9 @@ function Resolve-LocalStorageRoot {
     a run that stops with a message can be fixed remotely, and a run that
     guesses creates OS accounts and shares at a path nobody chose.
 
-    The default itself comes from the storage module rather than a copy of its
-    rule, so the path this script passes down is the path the child would have
-    suggested. On Windows that needs the data drive: without it the default
-    collapses to the system drive, which is the one location the storage script
-    prints a caution against -- so the caution is carried here too, since the
-    operator now sees this instead of the child's prompt.
+    The default comes from the storage module so setup and the child suggest
+    the same path. On Windows, setup reports when the checkout is on the system
+    drive, since pool archives can grow there.
 #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -1960,19 +1962,15 @@ function Resolve-LocalStorageRoot {
                 return $adopted
             }
         }
-        $dataDrive = if ($platform -eq 'windows') { Get-LocalLabStorageWindowsDataDrive } else { '' }
+        $defaultRoot = Get-LocalLabStorageDefaultRoot -RepoRoot $RepoRoot
         if ($platform -eq 'windows') {
             $systemDrive = if ($env:SystemDrive) { $env:SystemDrive.TrimEnd('\', '/') } else { 'C:' }
-            if ($dataDrive -ieq $systemDrive) {
+            if ([IO.Path]::GetPathRoot($defaultRoot).TrimEnd('\', '/') -ieq $systemDrive) {
                 Write-SetupMessage ''
                 Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_12ce8eb88f3b2110' -Arguments @{ systemDrive = "$systemDrive" })
-                Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_43fd2598d28c6a0d')
-                Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_9f3473ece2877e46')
-                Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_e3409ddcbcaf5655')
-                Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_7a6f4736fc5e969c')
             }
         }
-        return [string](Get-LocalLabStorageDefaultRoot -Platform $platform -DataDrive $dataDrive)
+        return [string]$defaultRoot
     } catch {
         Write-SetupWarning (Format-YurunaOperatorMessage -Key 'automation.operator_0b83d0b9395f9cbc' -Arguments @{ message = "$($_.Exception.Message)" })
         return ''
@@ -2062,7 +2060,7 @@ function New-SetupAnswerDocument {
         setup   = [ordered]@{ type = $SetupType; runTests = $RunTests; projectUrl = "$ProjectUrl" }
         storage = [ordered]@{
             kind = $StorageKind; localRoot = "$LocalRoot"; networkPath = "$NetworkPath"; networkUser = "$NetworkUser"
-            stashStorageNetworkPath = "$StashNetworkPath"; stashStorageNetworkUser = "$StashNetworkUser"; onFailure = $OnFailure
+            stashStorageNetworkPath = "$StashNetworkPath"; stashStorageSmbAccount = "$StashNetworkUser"; onFailure = $OnFailure
         }
     }
     # No createDefaultPool key: the pool is ensured on every run, so writing one
@@ -2118,7 +2116,7 @@ function Test-SetupAnswerSet {
         $problems.Add("storage.kind must be 'local', 'nas' or 'none' (got '$StorageKind').")
     }
     if ($isLabSet -and $StorageKind -eq 'none') {
-        $problems.Add("storage.kind 'none' is not valid for a lab: the stash service and the pool configuration store both need shared storage.")
+        $problems.Add("storage.kind 'none' is not valid for a lab: the stash service and the pool configuration repository both need shared storage.")
     }
     if ($OnFailure -notin @('stop', 'local')) {
         $problems.Add("storage.onFailure must be 'stop' or 'local' (got '$OnFailure').")
@@ -2127,7 +2125,7 @@ function Test-SetupAnswerSet {
         $problems.Add("storage.kind 'nas' needs both storage.networkPath and storage.networkUser.")
     }
     if ($StorageKind -eq 'nas' -and (-not $StashNetworkPath -or -not $StashNetworkUser)) {
-        $problems.Add("storage.kind 'nas' needs both storage.stashStorageNetworkPath and storage.stashStorageNetworkUser, or existing stash coordinates in test.config.yml.")
+        $problems.Add("storage.kind 'nas' needs both storage.stashStorageNetworkPath and storage.stashStorageSmbAccount, or existing stash coordinates in test.config.yml.")
     }
     # Required for kind 'local' only, and deliberately not for the NAS fallback:
     # a NAS that mounts is the expected outcome and never needs the key, so
@@ -2188,7 +2186,7 @@ function Set-SetupProjectUrl {
     )
     $cmdlet = $PSCmdlet
     return Use-TestConfigLock -Path $ConfigPath -Action {
-        $snapshot = Get-YurunaConfigDocument -Id test-config -Path $ConfigPath -SkipParse
+        $snapshot = Get-YurunaConfigDocument -ID test-config -Path $ConfigPath -SkipParse
         $text = [string]$snapshot.Text
         $newline = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
         $lines = [string[]]($text -split '\r?\n')
@@ -2220,7 +2218,7 @@ function Set-SetupProjectUrl {
             } else {
                 Write-SetupDetail "projectUrl: (blank) -> $ProjectUrl"
             }
-            $write = Set-YurunaConfigDocument -Id test-config -Path $ConfigPath -Text $updated `
+            $write = Set-YurunaConfigDocument -ID test-config -Path $ConfigPath -Text $updated `
                 -Writer 'setup-project-url' -Confirm:$false
             if ($write.PreviousPath) { Write-SetupDetail "Previous configuration is recoverable at $($write.PreviousPath)" }
         }
@@ -2250,7 +2248,7 @@ function Get-StorageAliasTier {
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.PoolStorage.psm1')
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
     $tiers = [System.Collections.Generic.List[hashtable]]::new()
-    $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
+    $cfg = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
     foreach ($storage in @(
         (Get-YurunaPoolStorageConfig  -Config $cfg -WarningAction SilentlyContinue),
         (Get-YurunaStashStorageConfig -Config $cfg -WarningAction SilentlyContinue))) {
@@ -2298,7 +2296,7 @@ function Get-StorageServedElsewhere {
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.LocalLabStorage.psm1')
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
         if (-not (Test-Path -LiteralPath $ConfigPath)) { return $found.ToArray() }
-        $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
+        $cfg = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
         $platform = Get-LocalLabStoragePlatform
         # Enumerated once: the answer is the same for every mount, and the list is
         # what makes "an address of this machine" mean anything.
@@ -2479,13 +2477,13 @@ function Test-DashboardAlias {
     [OutputType([bool])]
     param(
         [AllowEmptyString()][string]$Name = '',
-        [AllowEmptyString()][string]$ProxyIp = ''
+        [AllowEmptyString()][string]$ProxyIP = ''
     )
-    if (-not $Name -or -not $ProxyIp) { return $false }
+    if (-not $Name -or -not $ProxyIP) { return $false }
     # An unresolvable name throws rather than returning nothing, and "not
     # published" is an ordinary answer here, not a failure.
     $resolved = try { [System.Net.Dns]::GetHostAddresses($Name) } catch { @() }
-    return (@($resolved | ForEach-Object { $_.IPAddressToString }) -contains $ProxyIp)
+    return (@($resolved | ForEach-Object { $_.IPAddressToString }) -contains $ProxyIP)
 }
 
 function Write-DashboardHint {
@@ -2529,17 +2527,17 @@ function Write-DashboardHint {
     broken install.
 #>
     param(
-        [AllowEmptyString()][string]$ProxyIp = '',
+        [AllowEmptyString()][string]$ProxyIP = '',
         [AllowEmptyString()][string]$AliasName = ''
     )
-    if (-not $ProxyIp) { return }
+    if (-not $ProxyIP) { return }
     $path = '/d/yuruna-pool/yuruna-hosts'
     Write-SetupMessage ''
     if ($AliasName) {
         Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_b831671d51bb8258' -Arguments @{ aliasName = "${AliasName}"; path = "$path" })
-        Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_977327e4a8e5b75a' -Arguments @{ proxyIp = "${ProxyIp}"; path = "$path" })
+        Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_977327e4a8e5b75a' -Arguments @{ proxyIp = "${ProxyIP}"; path = "$path" })
     } else {
-        Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_748e4216448e7f0d' -Arguments @{ proxyIp = "${ProxyIp}"; path = "$path" })
+        Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_748e4216448e7f0d' -Arguments @{ proxyIp = "${ProxyIP}"; path = "$path" })
     }
     Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_3d27e61ad4660394')
 }
@@ -2796,7 +2794,7 @@ if ($AnswerFile) {
     }
     Import-YamlModule
     try {
-        $answers = Get-YurunaConfigContent -Id 'setup-answers:input' -Path $AnswerFile -RepoRoot $RepoRoot -ThrowOnError
+        $answers = Get-YurunaConfigContent -ID 'setup-answers:input' -Path $AnswerFile -RepoRoot $RepoRoot -ThrowOnError
     } catch {
         if ($_.Exception.Message -like '*does not contain a mapping.') {
             Write-SetupError (Format-YurunaOperatorMessage -Key 'automation.operator_844deaf41917277b' -Arguments @{ answerFile = "$AnswerFile" })
@@ -2858,7 +2856,7 @@ if (-not $setupType) {
     } else {
         $setupType = Read-Choice -Question 'What are you setting up?' -Default 'standalone' -ConfigKey 'setup.type' -Option @(
             @{ Label = 'Standalone host -- one machine that runs tests by itself'; Value = 'standalone' }
-            @{ Label = 'Lab -- a beacon other machines join (shared storage + services + a pool)'; Value = 'lab' }
+            @{ Label = 'Lab -- a Syzygy other machines join (shared storage + services + a pool)'; Value = 'lab' }
         )
     }
 }
@@ -2956,7 +2954,7 @@ if (-not $storageKind) {
         @{ Label = 'An existing NAS share'; Value = 'nas' }
     )
     # 'none' is standalone-only: a lab without shared storage is not a lab -- the
-    # stash service and the pool configuration store both live on it.
+    # stash service and the pool configuration repository both live on it.
     if (-not $isLab) { $storageOptions += @{ Label = 'None -- skip shared storage and the stash service'; Value = 'none' } }
     $storageKind = Read-Choice -Question 'Where should pool and stash storage live?' `
         -Default $(if ($isLab) { 'nas' } else { 'local' }) -ConfigKey 'storage.kind' -Option $storageOptions
@@ -2965,7 +2963,7 @@ if (-not $storageKind) {
 $storageNetworkPath = [string](Get-Answer 'storage.networkPath')
 $storageNetworkUser = [string](Get-Answer 'storage.networkUser')
 $storageStashNetworkPath = [string](Get-Answer 'storage.stashStorageNetworkPath')
-$storageStashNetworkUser = [string](Get-Answer 'storage.stashStorageNetworkUser')
+$storageStashNetworkUser = [string](Get-Answer 'storage.stashStorageSmbAccount')
 # Captured before the prompts below, which overwrite the values with what the
 # operator types -- after them there is no telling the two sources apart.
 $storageNetworkFromFile = [bool]$storageNetworkPath
@@ -2975,7 +2973,7 @@ if ($storageKind -eq 'nas') {
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.ConfigServiceSync.psm1')
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.LabStorageSetup.psm1')
-    $existingSetupConfig = if (Test-Path -LiteralPath $ConfigPath) { Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache } else { $null }
+    $existingSetupConfig = if (Test-Path -LiteralPath $ConfigPath) { Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache } else { $null }
     $nasDefaults = @(Resolve-LabNasStorageTier -Config $existingSetupConfig -HostType $HostType)
     # Enter at a share question takes the share shown. An unattended run is
     # shown nothing, so it still refuses a share nobody named rather than
@@ -2988,7 +2986,7 @@ if ($storageKind -eq 'nas') {
         Write-SetupMessage 'The stash needs its own existing NAS share. It may be on the same NAS as the pool; enter its actual share path, or press Enter to keep the one shown.'
         $storageStashNetworkPath = Read-Text -Question 'NAS share for the stash' -Default $stashShareDefault -Required -ConfigKey 'storage.stashStorageNetworkPath'
     }
-    if (-not $storageStashNetworkUser) { $storageStashNetworkUser = Read-Text -Question 'Stash NAS account' -Default $(if ($nasDefaults[1].NetworkUser) { $nasDefaults[1].NetworkUser } else { 'yuruna-stash' }) -Required -ConfigKey 'storage.stashStorageNetworkUser' }
+    if (-not $storageStashNetworkUser) { $storageStashNetworkUser = Read-Text -Question 'Stash NAS account' -Default $(if ($nasDefaults[1].NetworkUser) { $nasDefaults[1].NetworkUser } else { 'yuruna-stash' }) -Required -ConfigKey 'storage.stashStorageSmbAccount' }
     $nasStorageTiers = @(Resolve-LabNasStorageTier -Config $existingSetupConfig -HostType $HostType `
         -NetworkPath $storageNetworkPath -NetworkUser $storageNetworkUser `
         -StashNetworkPath $storageStashNetworkPath -StashNetworkUser $storageStashNetworkUser)
@@ -3021,7 +3019,7 @@ $labNameSource = ''
 if ($isLab) {
     $labName = [string](Get-Answer 'lab.name')
     $labNameSource = Get-DecisionSource -FromAnswerFile ([bool]$labName)
-    if (-not $labName) { $labName = Read-Text -Question 'Lab beacon name' -Default ([Environment]::MachineName.ToLowerInvariant()) -ConfigKey 'lab.name' }
+    if (-not $labName) { $labName = Read-Text -Question 'Lab name' -Default ([Environment]::MachineName.ToLowerInvariant()) -ConfigKey 'lab.name' }
 }
 # The Syzygy's pool is NOT asked about and has no answer-file key: a lab with no pool
 # is one no host can be enrolled into, so it is derived at the end of the run from the
@@ -3061,7 +3059,7 @@ Add-SetupDecision -Name 'storage.networkUser'     -Value $storageNetworkUser -So
 $stashNetworkSource = if ($storageKind -ne 'nas') { "not asked -- storage.kind is '$storageKind'" }
                       else { Get-DecisionSource -FromAnswerFile $storageStashNetworkFromFile }
 Add-SetupDecision -Name 'storage.stashStorageNetworkPath' -Value $storageStashNetworkPath -Source $stashNetworkSource
-Add-SetupDecision -Name 'storage.stashStorageNetworkUser' -Value $storageStashNetworkUser -Source $stashNetworkSource
+Add-SetupDecision -Name 'storage.stashStorageSmbAccount' -Value $storageStashNetworkUser -Source $stashNetworkSource
 Add-SetupDecision -Name 'storage.onFailure'       -Value $storageOnFailure   -Source $storageOnFailureSource
 if ($isLab) {
     Add-SetupDecision -Name 'lab.name'              -Value $labName -Source $labNameSource
@@ -3121,9 +3119,9 @@ if (-not $IsWindows -and -not $WhatIfPreference) {
     # against ports it never uses.
     try {
         if (Test-Path -LiteralPath $ConfigPath) {
-            $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache
+            $cfg = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache
             $hostServicePort = Get-TestConfigValue -Config $cfg -Path 'hostService.port'
-            $configPort = Get-TestConfigValue -Config $cfg -Path 'configService.port'
+            $configPort = Get-TestConfigValue -Config $cfg -Path 'configurationService.port'
             $Script:RootArtifactPorts = @($(if ($hostServicePort) { [int]$hostServicePort } else { 8080 }),
                                           $(if ($configPort) { [int]$configPort } else { 8443 }))
         }
@@ -3251,10 +3249,10 @@ if (-not $isWorker) {
     if (-not (Get-Module -ListAvailable -Name powershell-yaml)) {
         throw "powershell-yaml is not installed. $bootstrap"
     }
-    $home_ = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
-    Write-SetupDiskHeadroom -Path $home_ -IncludeServices:(-not $isWorker) -IncludeTestGuests:$runTests
+    $storageVolumePath = if ($HostType -eq 'host.ubuntu.kvm') { $RepoRoot } else { $HOME }
+    Write-SetupDiskHeadroom -Path $storageVolumePath -IncludeServices:(-not $isWorker) -IncludeTestGuests:$runTests
     # After the powershell-yaml check above, which is what reading test.config.yml
-    # for the download-agent decision depends on.
+    # for the download agent decision depends on.
     if (-not $isWorker) { Write-SetupMemoryHeadroom -StorageKind $storageKind -Lab:$isLab }
     Write-SetupDetail "host type: $HostType"
 })
@@ -3310,10 +3308,10 @@ if (-not $IsWindows) {
     (Test-Path -LiteralPath $ConfigPath) -and -not $projectUrl -and $storageKind -ne 'nas'
 } -Action {
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.ConfigSync.psm1')
-    $template = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Template
+    $template = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Template
     if (Test-Path -LiteralPath $template) {
         if (-not $isWorker -or -not (Test-Path -LiteralPath $ConfigPath)) {
-            $reconciliation = Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'setup' -Confirm:$false
+            $reconciliation = Update-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'setup' -Confirm:$false
             if ($reconciliation.Removed.Count -gt 0) {
                 Add-UnmetCondition -Reason (Format-YurunaOperatorMessage -Key 'runner.config_reconciliation_dropped' -Arguments @{
                     keys = $reconciliation.Removed -join ', '
@@ -3334,19 +3332,20 @@ if (-not $IsWindows) {
 
 # --- REGION: 3. Folders
 [void](Invoke-SetupStep -Name 'Create the image, VM, log and runtime folders' -Action {
-    $base = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
-    # The VM root is per-platform and the step name is not. macOS keeps guest
-    # bundles under 'guest.nosync' -- the suffix is what keeps multi-gigabyte VM
-    # disks out of iCloud sync -- so creating the Linux 'vms' directory there
-    # leaves an empty folder that nothing ever writes to, inside a synced tree,
-    # and invites an operator to fill it by hand.
-    $vmRoot = if ($IsMacOS) { 'yuruna/guest.nosync' } else { 'yuruna/vms' }
-    foreach ($d in @(
-        (Join-Path $base 'yuruna/image'),
-        (Join-Path $base $vmRoot),
-        (Join-Path $TestRoot 'status/log'),
-        (Join-Path $TestRoot 'status/runtime')
-    )) {
+    $directories = @((Join-Path $TestRoot 'status/log'), (Join-Path $TestRoot 'status/runtime'))
+    $directories += @(switch ($HostType) {
+        'host.ubuntu.kvm' {
+            # The libvirt AppArmor profile denies disks in hidden home directories.
+            $dataRoot = Get-YurunaHostDataRoot -RepoRoot $RepoRoot
+            Join-Path $dataRoot 'image'
+            Join-Path $dataRoot 'vms'
+        }
+        'host.macos.utm' {
+            Join-Path $HOME '.yuruna/image'
+            Join-Path $HOME '.yuruna/guest.nosync'
+        }
+    })
+    foreach ($d in $directories) {
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
     }
 })
@@ -3383,11 +3382,11 @@ if ($isWorker) {
         # Written every run, as the main answer file is: the path is fixed, so
         # keeping an earlier file would point the next machine at answers this
         # run did not use.
-        $answerOut = Get-YurunaConfigPath -Id 'setup-answers:worker' -RepoRoot $RepoRoot
+        $answerOut = Get-YurunaConfigPath -ID 'setup-answers:worker' -RepoRoot $RepoRoot
         try {
             $doc = New-SetupAnswerDocument -SetupType $setupType -RunTests $automationEnabled -SyzygyAddress $syzygyAddress
             Import-YamlModule
-            $null = Set-YurunaConfigDocument -Id 'setup-answers:worker' -RepoRoot $RepoRoot -Content $doc -Writer 'setup-answers' -Confirm:$false
+            $null = Set-YurunaConfigDocument -ID 'setup-answers:worker' -RepoRoot $RepoRoot -Content $doc -Writer 'setup-answers' -Confirm:$false
             Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_a0ec8f6ea6d810ce' -Arguments @{ answerOut = "$answerOut" })
         } catch {
             Write-SetupWarning (Format-YurunaOperatorMessage -Key 'automation.operator_116716ac2e661aef' -Arguments @{ answerOut = "$answerOut"; message = "$($_.Exception.Message)" })
@@ -3499,7 +3498,7 @@ if ($storageKind -eq 'none') {
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.PoolStorage.psm1')
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.LocalLabStorage.psm1')
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
-        $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
+        $cfg = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
         $platform = Get-LocalLabStoragePlatform
         # A mounted share and the host alias are NOT enough to call this done: what
         # tells a NAS config from local shares is what THIS machine publishes in its OS
@@ -3616,18 +3615,18 @@ if (-not $isLab -and $storageKind -eq 'local') {
         $hostsFile = if ($IsWindows) { "$env:SystemRoot\System32\drivers\etc\hosts" } else { '/etc/hosts' }
         throw ("$(($stale | ForEach-Object { $_.Name }) -join ', ') still resolve(s) to this machine, which is left over from local " +
                "shares and would point the mount at this host instead of the NAS. Remove those line(s) from $hostsFile " +
-               "(or run: pwsh automation/Set-HostAlias.ps1 -ComputerName <name>, with no -IPAddress, elevated) and re-run.")
+               "(or run: pwsh automation/Set-HostAlias.ps1 -Hostname <name>, with no -IPAddress, elevated) and re-run.")
     })
 }
 
 # --- REGION: 6. Caching proxy
-$proxyIp = ''
+$proxyIP = ''
 # The proxy's bring-up adopts a healthy VM, so stopping it first would force a full
 # rebuild and discard the warm cache: tear down only when the reuse check (or -Rebuild)
 # says so. @(if ...) rather than $(if ... else { @() }): an empty branch collapses to
 # $null and appends an empty argv entry.
 # See https://yuruna.link/4213a0b3-01ad
-Invoke-ServiceVMEnsure -Service 'caching-proxy service' -RosterKey 'caching-proxy' -Critical `
+Invoke-ServiceVMEnsure -Service 'cache' -RosterKey 'caching-proxy' -Critical `
     -StopScript 'Stop-CachingProxyServiceVM.ps1' -StartScript 'Start-CachingProxyServiceVM.ps1' `
     -StartArguments @(
         if ($Script:Rebuild) { '-ForceRebuild' }
@@ -3643,7 +3642,7 @@ if (-not $WhatIfPreference) {
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.CachingProxyService.psm1')
     try {
         $state = Read-CachingProxyServiceState
-        if ($state -and $state.ipAddress) { $proxyIp = [string]$state.ipAddress }
+        if ($state -and $state.ipAddress) { $proxyIP = [string]$state.ipAddress }
     } catch { Write-SetupVerbose "proxy state read: $($_.Exception.Message)" }
 }
 
@@ -3651,12 +3650,12 @@ if (-not $WhatIfPreference) {
 # The aggregator URL is baked into each dependent guest's seed once, and an empty value is never
 # re-resolved for the life of that VM. The aggregator runs inside the proxy guest, so waiting for
 # it without the proxy only delays a known failure. This guard is not a path the run normally takes.
-[void](Invoke-SetupStep -Name 'Wait for the pool-aggregator service to answer (up to 15 min)' -Critical -Requires 'caching-proxy' -Action {
-    $ready = if ($proxyIp) { Wait-YurunaAggregatorReady -ProxyAddress $proxyIp } else { Wait-YurunaAggregatorReady }
+[void](Invoke-SetupStep -Name 'Wait for the pool aggregator to answer (up to 15 min)' -Critical -Requires 'caching-proxy' -Action {
+    $ready = if ($proxyIP) { Wait-YurunaAggregatorReady -ProxyAddress $proxyIP } else { Wait-YurunaAggregatorReady }
     if (-not $ready) {
-        throw ("the pool-aggregator service did not become ready. Creating the stash or pool-control VM now would bake an " +
+        throw ("the pool aggregator did not become ready. Creating the stash or pool control VM now would bake an " +
                "EMPTY aggregator URL into its seed, which never re-resolves -- the service would run but never appear on " +
-               "the dashboard. Check it inside the proxy VM with 'journalctl -u pool-aggregator-service -n 50', then re-run this script.")
+               "the dashboard. Check it inside the cache VM with 'journalctl -u pool-aggregator-service -n 50', then re-run this script.")
     }
 })
 
@@ -3664,14 +3663,14 @@ if (-not $WhatIfPreference) {
 # The reason comes from the model rather than a hand-written string: the service
 # exits 1 without configured storage, and "not requested" and "did not succeed"
 # are different things to tell an operator about the same missing service.
-Invoke-ServiceVMEnsure -Service 'stash service' -RosterKey 'stash' -Requires 'storage' `
+Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -Requires 'storage' `
     -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
 
 # --- REGION: 8. Bind config to the local proxy
 [void](Invoke-SetupStep -Name 'Point test.config.yml at this machine''s caching proxy' -Action {
-    if (-not $proxyIp) { throw 'the caching proxy VM did not report an IP address' }
+    if (-not $proxyIP) { throw 'the cache VM did not report an IP address' }
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.CachingProxyService.psm1')
-    [void](Set-CachingProxyGitMirrorEnrollment -ConfigPath $ConfigPath -ProxyIp $proxyIp -Confirm:$false)
+    [void](Set-CachingProxyGitMirrorEnrollment -ConfigPath $ConfigPath -ProxyIP $proxyIP -Confirm:$false)
 })
 
 # --- REGION: 8b. Dashboard alias -- standalone
@@ -3681,20 +3680,20 @@ Invoke-ServiceVMEnsure -Service 'stash service' -RosterKey 'stash' -Requires 'st
 # See https://yuruna.link/4213a0b3-01ae
 if (-not $isLab) {
     [void](Invoke-SetupStep -Name "Point the $Script:DashboardAliasName alias at the caching proxy (hosts file)" -AlreadyDone {
-        Test-DashboardAlias -Name $Script:DashboardAliasName -ProxyIp $proxyIp
+        Test-DashboardAlias -Name $Script:DashboardAliasName -ProxyIP $proxyIP
     } -Action {
-        if (-not $proxyIp) { throw 'the caching proxy VM did not report an IP address, so there is no address to point the alias at' }
+        if (-not $proxyIP) { throw 'the cache VM did not report an IP address, so there is no address to point the alias at' }
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.LocalLabStorage.psm1')
-        $written = Set-YurunaHostAlias -RepoRoot $RepoRoot -Name @($Script:DashboardAliasName) -IPAddress $proxyIp
+        $written = Set-YurunaHostAlias -RepoRoot $RepoRoot -Name @($Script:DashboardAliasName) -IPAddress $proxyIP
         if ($written -lt 1) { throw "the $Script:DashboardAliasName alias was not written to the hosts file" }
-        Write-SetupDetail "$Script:DashboardAliasName -> $proxyIp"
+        Write-SetupDetail "$Script:DashboardAliasName -> $proxyIP"
     })
 }
 
 # --- REGION: 9. Validate
 Invoke-SetupConfigValidation -ExpectStorageConfigured ($storageKind -ne 'none')
 
-# --- REGION: 9b. Download-agent service
+# --- REGION: 9b. Download agent
 # Non-critical by design. A lab shares images across its hosts, so the service VM runs by default
 # there; a standalone host gains nothing from it. An explicit downloadAgentService.enabled overrides
 # the mode default either way, and the VM can always be started by hand
@@ -3705,35 +3704,35 @@ if (-not $WhatIfPreference) { $downloadAgentStated = Get-DownloadAgentServiceEna
 if ($null -ne $downloadAgentStated) { $downloadAgentEnabled = [bool]$downloadAgentStated }
 if (-not $downloadAgentEnabled) {
     if ($null -ne $downloadAgentStated) {
-        Add-SkippedStep -Description 'Download-agent service (downloadAgentService.enabled is false)'
+        Add-SkippedStep -Description 'Download agent (downloadAgentService.enabled is false)'
     } else {
-        Add-SkippedStep -Description 'Download-agent service (standalone default: start it with test/service/Start-DownloadAgentServiceVM.ps1, or set downloadAgentService.enabled: true)'
+        Add-SkippedStep -Description 'Download agent (standalone default: start it with test/service/Start-DownloadAgentServiceVM.ps1, or set downloadAgentService.enabled: true)'
     }
 } else {
     # -Requires 'storage': the agent has nowhere to put the images without the
     # pool share, and whether that is a choice or a casualty is exactly what the
     # closing report has to get right.
-    Invoke-ServiceVMEnsure -Service 'download-agent service' -RosterKey 'download-agent' -Requires 'storage' `
+    Invoke-ServiceVMEnsure -Service 'download agent' -RosterKey 'download-agent' -Requires 'storage' `
         -StopScript 'Stop-DownloadAgentServiceVM.ps1' -StartScript 'Start-DownloadAgentServiceVM.ps1'
 }
 
 # --- REGION: 10-13. Lab only
-$configurationGitUrl = ''
+$configurationRepositoryUrl = ''
 if ($isLab) {
     [void](Invoke-SetupStep -Name 'Enroll this machine into its own lab (Set-LabToken)' -Action {
-        if (-not $proxyIp) { throw 'no caching-proxy address is known, so there is nothing to enroll against' }
+        if (-not $proxyIP) { throw 'no caching proxy address is known, so there is nothing to enroll against' }
         # The 6-char code rotates about once a minute, so it is read here rather
         # than asked for -- an operator could not type one fast enough to still
         # be valid. The aggregator serves /metrics to its own VM only, so the
         # code is read where the dashboard's 'Lab token' tile reads it: the
         # Prometheus data source on the proxy's Grafana.
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.SyzygyDiscovery.psm1')
-        $proxyBase = [UriBuilder]::new('http', $proxyIp).Uri.GetLeftPart([UriPartial]::Authority)
+        $proxyBase = [UriBuilder]::new('http', $proxyIP).Uri.GetLeftPart([UriPartial]::Authority)
         $code = try { Get-YurunaSyzygyLabToken -Lab @{ ProxyBaseUrl = $proxyBase } }
         catch { Write-SetupVerbose "lab code read: $($_.Exception.Message)"; '' }
-        if (-not $code) { throw "could not read the lab token from the dashboard at ${proxyIp}:3000; its 'Lab token' tile shows it, and 'pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService $proxyIp -BounceHostService' finishes this step" }
+        if (-not $code) { throw "could not read the lab token from the dashboard at ${proxyIP}:3000; its 'Lab token' tile shows it, and 'pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService $proxyIP -BounceHostService' finishes this step" }
         [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'lab/Set-LabToken.ps1') `
-            -Arguments @($code, '-CachingProxyService', $proxyIp, '-BounceHostService', '-NonInteractive'))
+            -Arguments @($code, '-CachingProxyService', $proxyIP, '-BounceHostService', '-NonInteractive'))
     })
 
     # Always, and derived rather than asked: the configuration store lives on whatever pool
@@ -3744,33 +3743,33 @@ if ($isLab) {
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.PoolStorage.psm1')
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Syzygy.psm1')
-        # The pool-control VM names this pool to a joining host, with the same
+        # The pool control VM names this pool to a joining host, with the same
         # address suffix. A 'default' pool from an older lab stays beside it.
-        $syzygyPoolId = Get-SyzygyName -RepoRoot $RepoRoot -HostType $HostType
-        $cfg  = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache
+        $syzygyPoolID = Get-SyzygyName -RepoRoot $RepoRoot -HostType $HostType
+        $cfg  = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache
         $pool = Get-YurunaPoolStorageConfig -Config $cfg -WarningAction SilentlyContinue
         if (-not $pool -or -not $pool.LocalPath) { throw 'pool storage has no localPath, so the configuration store has nowhere to live' }
         # The WRITABLE local path through the mount. The http:// URL apache
         # serves is read-only by design and push-fails; without an explicit
         # writable URL New-Pool exits "No configuration store URL".
-        $script:configurationGitUrl = Join-Path $pool.LocalPath 'pool-configuration.git'
+        $script:configurationRepositoryUrl = Join-Path $pool.LocalPath 'pool-configuration.git'
         # -IfMissing leaves an existing pool as the operator configured it,
         # without a commit. New-Pool seeds the bare store if the pool folder
         # does not have one, so a NAS tier can start without running New-Lab.
         [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'pool/New-Pool.ps1') `
-            -Arguments @('-PoolId', $syzygyPoolId, '-IfMissing', '-ConfigurationGitUrl', $script:configurationGitUrl))
+            -Arguments @('-PoolID', $syzygyPoolID, '-IfMissing', '-ConfigurationGitUrl', $script:configurationRepositoryUrl))
     })
 
-    [void](Invoke-SetupStep -Name 'Validate the pool configuration store' -Requires 'storage' -Action {
-        if (-not $configurationGitUrl) { throw 'no configuration store URL was resolved' }
-        [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'pool/Test-PoolConfiguration.ps1') -Arguments @('-ConfigurationGitUrl', $configurationGitUrl))
+    [void](Invoke-SetupStep -Name 'Validate the pool configuration repository' -Requires 'storage' -Action {
+        if (-not $configurationRepositoryUrl) { throw 'no configuration store URL was resolved' }
+        [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'pool/Test-PoolConfiguration.ps1') -Arguments @('-ConfigurationGitUrl', $configurationRepositoryUrl))
     })
 
-    # Runs last among the lab steps, after the configuration store exists: the pool-control daemon
+    # Runs last among the lab steps, after the configuration store exists: the pool control service
     # serves that store and points the caching proxy's read-only /pool-configuration.git route at it
     # as it comes up, so an earlier bring-up publishes an alias to nothing. It also compiles inside the
     # guest and is the longest step, so the quick enrollment and pool steps run first.
-    Invoke-ServiceVMEnsure -Service 'pool-control service' -RosterKey 'pool-control' `
+    Invoke-ServiceVMEnsure -Service 'pool control' -RosterKey 'pool-control' `
         -StopScript 'Stop-PoolControlServiceVM.ps1' -StartScript 'Start-PoolControlServiceVM.ps1'
 }
 
@@ -3781,7 +3780,7 @@ if ($WhatIfPreference) {
 }
 
 # --- REGION: Write the answer file this run used
-$answerOut = Get-YurunaConfigPath -Id "setup-answers:$setupType" -RepoRoot $RepoRoot
+$answerOut = Get-YurunaConfigPath -ID "setup-answers:$setupType" -RepoRoot $RepoRoot
 if (-not $AnswerFile) {
     # The resolved values, not the answers as given: an interactive run's storage
     # root is settled during the questionnaire, so writing the blank it started
@@ -3804,7 +3803,7 @@ if (-not $AnswerFile) {
             -NetworkUser $storageNetworkUser -StashNetworkPath $storageStashNetworkPath `
             -StashNetworkUser $storageStashNetworkUser -OnFailure $storageOnFailure -LabName $labName
         Import-YamlModule
-        $null = Set-YurunaConfigDocument -Id "setup-answers:$setupType" -RepoRoot $RepoRoot -Content $doc -Writer 'setup-answers' -Confirm:$false
+        $null = Set-YurunaConfigDocument -ID "setup-answers:$setupType" -RepoRoot $RepoRoot -Content $doc -Writer 'setup-answers' -Confirm:$false
         Write-SetupMessage ''
         Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_a0ec8f6ea6d810ce' -Arguments @{ answerOut = "$answerOut" })
         # Written anyway, then warned about. The path is fixed per setup type, so
@@ -3841,7 +3840,7 @@ if ($hadFailures) {
     # expensive, and -Rebuild is only safe to drop when the proxy came up and the
     # storage it was built against stands.
     # See https://yuruna.link/4213a0b3-01b0
-    if ($Script:Rebuild -and $Script:Done -contains 'Start the caching-proxy service VM' -and
+    if ($Script:Rebuild -and $Script:Done -contains 'Start the cache VM' -and
         [string]$Script:Facts['storage'] -eq 'ok') {
         Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_0b8563c838574b32')
         Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_521d33a2b84cdcd4')
@@ -3856,12 +3855,12 @@ if ($hadFailures) {
 $unmetTail = if ($Script:Warned.Count -gt 0) { " $($Script:Warned.Count) condition(s) still need you -- see the list above." } else { '' }
 if ($isLab) {
     Write-SetupMessage $(if ($hadFailures) { "Lab `"$labName`" is INCOMPLETE -- see the failures above." } else { "Lab `"$labName`" is ready. This machine is the lab beacon.$unmetTail" })
-    if ($proxyIp) {
+    if ($proxyIP) {
         Write-SetupMessage ''
         Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_5c07f5289661e7e1')
-        Write-SetupMessage "  http://${proxyIp}:3000"
+        Write-SetupMessage "  http://${proxyIP}:3000"
         Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_f6931515ec49fa8a')
-        Write-SetupMessage "  pwsh test/lab/Set-LabToken.ps1 -CachingProxyService $proxyIp -LabToken <code from the tile>"
+        Write-SetupMessage "  pwsh test/lab/Set-LabToken.ps1 -CachingProxyService $proxyIP -LabToken <code from the tile>"
     }
     if ($storageKind -eq 'local') {
         Write-SetupMessage ''
@@ -3881,13 +3880,13 @@ if ($isLab) {
 } else {
     Write-SetupMessage $(if ($hadFailures) { 'Standalone host is INCOMPLETE -- see the failures above.' } else { "Standalone host is ready.$unmetTail" })
 }
-Write-DashboardHint -ProxyIp $proxyIp -AliasName $(
-    if (Test-DashboardAlias -Name $Script:DashboardAliasName -ProxyIp $proxyIp) { $Script:DashboardAliasName } else { '' })
+Write-DashboardHint -ProxyIP $proxyIP -AliasName $(
+    if (Test-DashboardAlias -Name $Script:DashboardAliasName -ProxyIP $proxyIP) { $Script:DashboardAliasName } else { '' })
 Write-SetupMessage ''
 Write-SetupRunnerHandoff -AutomationEnabled $runTests
 
 # The config gate is deliberately non-critical -- a validation failure should not
-# throw away a proxy VM that came up correctly -- but it must not be reported as
+# throw away a cache VM that came up correctly -- but it must not be reported as
 # success either.
 Exit-Setup $(if ($hadFailures) { 1 } else { 0 })
 

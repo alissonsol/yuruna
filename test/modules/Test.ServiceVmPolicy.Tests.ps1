@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429a9b8e-d547-4b8a-8e37-5d6306ea49b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Test-YurunaServiceVmRunning and Resolve-YurunaServiceVmPolicy: the
+    Test-YurunaServiceVMRunning and Resolve-YurunaServiceVMPolicy: the
     Preserve policy's parity with the installer's own gate, the evidence
     rules, and the Repair policy's matrix.
 .DESCRIPTION
@@ -28,7 +28,7 @@
     stand-in pgrep and a stand-in nc. The PowerShell side runs the real
     macOS driver's state classification against the same stand-in utmctl,
     with the hypervisor probe the macOS driver would report for that world,
-    through Test-YurunaServiceVmRunning -UnknownMeans Preserve. Every arm of
+    through Test-YurunaServiceVMRunning -UnknownMeans Preserve. Every arm of
     the installer's case statement has a fixture row, and a row where the
     installer preserves must preserve in PowerShell too.
 
@@ -45,11 +45,11 @@ BeforeAll {
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking -Global
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -DisableNameChecking -Global
 
-    $script:ServiceVm = @(
-        [pscustomobject]@{ Key = 'caching-proxy'; VMName = 'yuruna-caching-proxy-service'; DisplayName = 'Caching-proxy service'; HealthPort = 3128 }
+    $script:ServiceVM = @(
+        [pscustomobject]@{ Key = 'caching-proxy'; VMName = 'yuruna-caching-proxy-service'; DisplayName = 'Caching proxy'; HealthPort = 3128 }
         [pscustomobject]@{ Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'Stash service'; HealthPort = 80 }
-        [pscustomobject]@{ Key = 'pool-control'; VMName = 'yuruna-pool-control-service'; DisplayName = 'Pool-control service'; HealthPort = 80 }
-        [pscustomobject]@{ Key = 'download-agent'; VMName = 'yuruna-download-agent-service'; DisplayName = 'Download-agent service'; HealthPort = 80 }
+        [pscustomobject]@{ Key = 'pool-control'; VMName = 'yuruna-pool-control-service'; DisplayName = 'Pool control service'; HealthPort = 80 }
+        [pscustomobject]@{ Key = 'download-agent'; VMName = 'yuruna-download-agent-service'; DisplayName = 'Download agent'; HealthPort = 80 }
     )
 
     function New-EvidenceRow {
@@ -140,9 +140,9 @@ Describe 'Preserve parity with the installer''s service gate (install/macos.utm.
             $lines.Add('#!/bin/sh')
             $lines.Add('[ "$1" = status ] || exit 0')
             $lines.Add('case "$2" in')
-            for ($i = 0; $i -lt $script:ServiceVm.Count; $i++) {
+            for ($i = 0; $i -lt $script:ServiceVM.Count; $i++) {
                 $answer = $script:StatusText[$Status[$i]]
-                $lines.Add("  $($script:ServiceVm[$i].VMName))")
+                $lines.Add("  $($script:ServiceVM[$i].VMName))")
                 if ($answer.Hang) { $lines.Add('    exec sleep 30 ;;'); continue }
                 $body = ''
                 if ($answer.Out) { $body += "printf '%s\n' '$($answer.Out)'; " }
@@ -207,7 +207,7 @@ echo "REASON=`$SERVICE_VM_DETECT_REASON"
                      elseif (-not $World.Utm) { [pscustomobject]@{ state = 'Unresponsive'; reason = 'app-stopped'; elapsedMs = 1 } }
                      else { [pscustomobject]@{ state = 'Responsive'; reason = 'responsive'; elapsedMs = 1 } }
             $listener = $null
-            $identity = foreach ($vm in $script:ServiceVm) {
+            $identity = foreach ($vm in $script:ServiceVM) {
                 [pscustomobject]@{ Key = $vm.Key; VMName = $vm.VMName; DisplayName = $vm.DisplayName; HealthPort = $vm.HealthPort; HostingMode = 'vm' }
             }
             if ($World.Squid) {
@@ -218,7 +218,7 @@ echo "REASON=`$SERVICE_VM_DETECT_REASON"
             $savedPath = Save-YurunaTestEnvironment -Name 'PATH'
             try {
                 $env:PATH = "${bin}:/usr/bin:/bin"
-                $verdict = Test-YurunaServiceVmRunning -Identity $identity -UnknownMeans Preserve -HostType 'host.macos.utm' -HypervisorProbe $probe `
+                $verdict = Test-YurunaServiceVMRunning -Identity $identity -UnknownMeans Preserve -HostType 'host.macos.utm' -HypervisorProbe $probe `
                     -StateRoot (Join-Path $Root 'no-root') -RuntimeDir (Join-Path $Root 'no-runtime') -Deadline (New-YurunaDeadline -TotalMilliseconds 6000)
             } finally {
                 Restore-YurunaTestEnvironment -Saved $savedPath
@@ -280,7 +280,7 @@ Describe 'evidence rules' {
             if ($script:Fake.Probe) { return $script:Fake.Probe }
             [pscustomobject]@{ state = 'Responsive'; reason = 'responsive'; elapsedMs = 1 }
         }
-        $script:Identity = foreach ($vm in $script:ServiceVm) { [pscustomobject]@{ Key = $vm.Key; VMName = $vm.VMName; DisplayName = $vm.DisplayName; HealthPort = $vm.HealthPort; HostingMode = 'vm' } }
+        $script:Identity = foreach ($vm in $script:ServiceVM) { [pscustomobject]@{ Key = $vm.Key; VMName = $vm.VMName; DisplayName = $vm.DisplayName; HealthPort = $vm.HealthPort; HostingMode = 'vm' } }
         $script:Root = Join-Path $TestDrive 'evidence-root'
         $null = New-Item -ItemType Directory -Path $script:Root -Force
     }
@@ -294,9 +294,9 @@ Describe 'evidence rules' {
     }
 
     It 'turns stopped and absent into Unknown when the hypervisor did not answer' {
-        foreach ($vm in $script:ServiceVm) { $script:Fake.State[$vm.VMName] = 'stopped' }
+        foreach ($vm in $script:ServiceVM) { $script:Fake.State[$vm.VMName] = 'stopped' }
         $script:Fake.Probe = [pscustomobject]@{ state = 'Undetermined'; reason = 'timeout'; elapsedMs = 20000 }
-        $v = Test-YurunaServiceVmRunning -Identity $script:Identity -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
+        $v = Test-YurunaServiceVMRunning -Identity $script:Identity -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
         foreach ($row in $v.Services) {
             $row.State | Should -Be 'Unknown'
             $row.Reason | Should -Be 'timeout'
@@ -307,11 +307,11 @@ Describe 'evidence rules' {
 
     It 'reads app-stopped as every guest stopped on macOS only' {
         $script:Fake.Probe = [pscustomobject]@{ state = 'Unresponsive'; reason = 'app-stopped'; elapsedMs = 3 }
-        $mac = Test-YurunaServiceVmRunning -Identity $script:Identity -HostType 'host.macos.utm' -StateRoot $script:Root -NoServiceProbe
+        $mac = Test-YurunaServiceVMRunning -Identity $script:Identity -HostType 'host.macos.utm' -StateRoot $script:Root -NoServiceProbe
         @($mac.Services | ForEach-Object State | Sort-Object -Unique) | Should -Be @('Stopped')
         $mac.Preserve | Should -BeFalse -Because 'no guest runs without UTM'
         foreach ($hostType in @('host.ubuntu.kvm', 'host.windows.hyper-v')) {
-            $other = Test-YurunaServiceVmRunning -Identity $script:Identity -HostType $hostType -StateRoot $script:Root -NoServiceProbe
+            $other = Test-YurunaServiceVMRunning -Identity $script:Identity -HostType $hostType -StateRoot $script:Root -NoServiceProbe
             @($other.Services | ForEach-Object State | Sort-Object -Unique) | Should -Be @('Unknown') -Because "a stopped daemon on $hostType does not prove its guests are off"
         }
     }
@@ -321,7 +321,7 @@ Describe 'evidence rules' {
         $script:Fake.State['yuruna-stash-service'] = 'stopped'
         $script:Fake.State['yuruna-pool-control-service'] = 'absent'
         $script:Fake.State['yuruna-download-agent-service'] = 'unknown'
-        $v = Test-YurunaServiceVmRunning -Identity $script:Identity -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
+        $v = Test-YurunaServiceVMRunning -Identity $script:Identity -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
         $byKey = @{}; foreach ($row in $v.Services) { $byKey[$row.Key] = $row }
         $byKey['caching-proxy'].State | Should -Be 'Running'
         $byKey['caching-proxy'].Reason | Should -Be 'responsive'
@@ -336,7 +336,7 @@ Describe 'evidence rules' {
 
     It 'preserves a macOS stopped reading that did not come from the structured record' {
         $script:Fake.State['yuruna-stash-service'] = 'stopped'
-        $v = Test-YurunaServiceVmRunning -Identity @($script:Identity[1]) -HostType 'host.macos.utm' -StateRoot $script:Root -NoServiceProbe
+        $v = Test-YurunaServiceVMRunning -Identity @($script:Identity[1]) -HostType 'host.macos.utm' -StateRoot $script:Root -NoServiceProbe
         $v.Services[0].State | Should -Be 'Stopped'
         $v.Services[0].Preserve | Should -BeTrue -Because 'the raw word behind it may have been paused or suspended'
     }
@@ -346,7 +346,7 @@ Describe 'evidence rules' {
         try {
             $script:Fake.State['yuruna-caching-proxy-service'] = 'running'
             $script:Fake.State['yuruna-stash-service'] = 'stopped'
-            $v = Test-YurunaServiceVmRunning -Identity $script:Identity -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
+            $v = Test-YurunaServiceVMRunning -Identity $script:Identity -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
             $byKey = @{}; foreach ($row in $v.Services) { $byKey[$row.Key] = $row }
             $byKey['caching-proxy'].State | Should -Be 'Running'
             $byKey['stash'].State | Should -Be 'Unknown'
@@ -367,20 +367,20 @@ Describe 'evidence rules' {
     It 'carries the roster disagreement of a whole identity set passed as -Identity' {
         $set = [pscustomobject]@{ PSTypeName = 'Yuruna.ServiceVmIdentitySet'; SchemaVersion = 1; CapturedUnixMs = 0; RosterAgreement = $false
             RosterDisagreement = [string[]]@('hard-coded-only:yuruna-extra-service'); Rows = [object[]]$script:Identity }
-        foreach ($vm in $script:ServiceVm) { $script:Fake.State[$vm.VMName] = 'running' }
-        $v = Test-YurunaServiceVmRunning -Identity @($set) -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
+        foreach ($vm in $script:ServiceVM) { $script:Fake.State[$vm.VMName] = 'running' }
+        $v = Test-YurunaServiceVMRunning -Identity @($set) -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
         @($v.Services).Count | Should -Be 4
         $v.Refusal | Should -Be 'roster-disagreement'
     }
 
     It 'derives the roster disagreement from rows passed alone, from the roster each one records' {
-        foreach ($vm in $script:ServiceVm) { $script:Fake.State[$vm.VMName] = 'running' }
+        foreach ($vm in $script:ServiceVM) { $script:Fake.State[$vm.VMName] = 'running' }
         $agreed = @($script:Identity | ForEach-Object {
                 $copy = $_.PSObject.Copy()
                 $copy | Add-Member -NotePropertyName Source -NotePropertyValue 'manifest+hard-coded' -Force
                 $copy
             })
-        $repair = { param([object[]]$Rows) Test-YurunaServiceVmRunning -Identity $Rows -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe }
+        $repair = { param([object[]]$Rows) Test-YurunaServiceVMRunning -Identity $Rows -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe }
         (& $repair $agreed).Refusal | Should -Be '' -Because 'rows both rosters name agree'
         $drifted = @($agreed | ForEach-Object { $_.PSObject.Copy() })
         $drifted[3].Source = 'hard-coded'
@@ -390,7 +390,7 @@ Describe 'evidence rules' {
         $roundTrip = @(ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $drifted -Depth 5) -AsHashtable)
         (& $repair $roundTrip).Refusal | Should -Be 'roster-disagreement' -Because 'rows read back from JSON keep the roster they came from'
         (& $repair $script:Identity).Refusal | Should -Be '' -Because 'a row that records no roster says nothing about either list'
-        $explicit = Test-YurunaServiceVmRunning -Identity $drifted -RosterDisagreement @() -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
+        $explicit = Test-YurunaServiceVMRunning -Identity $drifted -RosterDisagreement @() -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Root -NoServiceProbe
         $explicit.Refusal | Should -Be '' -Because 'a disagreement the caller passes is the one that counts'
     }
 
@@ -407,7 +407,7 @@ Describe 'evidence rules' {
             $script:Fake.State['yuruna-caching-proxy-service'] = 'stopped'
             $script:Fake.State['yuruna-stash-service'] = 'stopped'
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            $v = Test-YurunaServiceVmRunning -Identity $rows -HostType 'host.ubuntu.kvm' -StateRoot $script:Root
+            $v = Test-YurunaServiceVMRunning -Identity $rows -HostType 'host.ubuntu.kvm' -StateRoot $script:Root
             $sw.Stop()
         } finally { $listener.Stop() }
         $sw.ElapsedMilliseconds | Should -BeLessOrEqual 4000
@@ -419,7 +419,7 @@ Describe 'evidence rules' {
 
 Describe 'the Repair policy matrix' {
     It 'restores a running guest and leaves a positively stopped or suspended one' {
-        $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @(
+        $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @(
             New-EvidenceRow -Key 'caching-proxy' -State 'Running' -Reason 'responsive'
             New-EvidenceRow -Key 'stash' -State 'Stopped' -Reason 'responsive'
             New-EvidenceRow -Key 'pool-control' -State 'Suspended' -Reason 'responsive'
@@ -435,19 +435,19 @@ Describe 'the Repair policy matrix' {
 
     It 'restores an unknown guest on a fresh corroborated census answer only where the capability allows it' {
         $row = New-EvidenceRow -Key 'stash' -State 'Unknown' -Reason 'timeout' -CensusPositive $true
-        $allowed = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Qualified -Evidence @($row)
+        $allowed = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Qualified -Evidence @($row)
         $allowed.Satisfied | Should -BeTrue
         $allowed.Services[0].Disposition | Should -Be 'restore-required'
         $allowed.Services[0].Evidence | Should -Be 'census'
         $allowed.Services[0].EvidenceAgeSeconds | Should -Be 120
-        $denied = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.macos.utm' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @($row)
+        $denied = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.macos.utm' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @($row)
         $denied.Satisfied | Should -BeFalse
         $denied.Refusal | Should -Be 'service-evidence-incomplete'
         $denied.Services[0].Disposition | Should -Be 'unresolved'
     }
 
     It 'refuses when evidence covers only the caching proxy and three services are unknown' {
-        $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Qualified -Evidence @(
+        $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Qualified -Evidence @(
             New-EvidenceRow -Key 'caching-proxy' -State 'Unknown' -CensusPositive $true
             New-EvidenceRow -Key 'stash' -State 'Unknown'
             New-EvidenceRow -Key 'pool-control' -State 'Unknown'
@@ -460,7 +460,7 @@ Describe 'the Repair policy matrix' {
     }
 
     It 'never restores a guest stopped on purpose, and never treats a host process as a guest' {
-        $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @(
+        $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @(
             New-EvidenceRow -Key 'stash' -State 'Running' -Reason 'responsive' -RequestedState 'stopped'
             New-EvidenceRow -Key 'download-agent' -State 'Absent' -Reason 'not-found' -RequestedState 'stopped'
             New-EvidenceRow -Key 'pool-control' -State 'HostProcess' -HostingMode 'host-process'
@@ -473,19 +473,19 @@ Describe 'the Repair policy matrix' {
     }
 
     It 'refuses an ambiguous identity and a roster disagreement' {
-        $ambiguous = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @(
+        $ambiguous = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @(
             New-EvidenceRow -Key 'stash' -State 'Running' -Ambiguity 'conflicting-identity'
         )
         $ambiguous.Refusal | Should -Be 'service-identity-ambiguous'
         @($ambiguous.RefusalKeys) | Should -Be @('stash')
-        $drift = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified `
+        $drift = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified `
             -RosterDisagreement @('hard-coded-only:yuruna-extra-service') -Evidence @(New-EvidenceRow -Key 'stash' -State 'Running')
         $drift.Refusal | Should -Be 'roster-disagreement'
     }
 
     It 'refuses operator selections from a channel that may not make them' {
-        $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified `
-            -RestoreServiceVmName @('yuruna-stash-service') -Evidence @(New-EvidenceRow -Key 'stash' -State 'Unknown')
+        $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified `
+            -RestoreServiceVMName @('yuruna-stash-service') -Evidence @(New-EvidenceRow -Key 'stash' -State 'Unknown')
         $v.Satisfied | Should -BeFalse
         $v.Refusal | Should -Be 'operator-selection-not-permitted'
         $v.Services[0].Disposition | Should -Be 'unresolved' -Because 'a refused selection selects nothing'
@@ -493,23 +493,23 @@ Describe 'the Repair policy matrix' {
 
     It 'refuses overlapping and unknown selections' {
         $rows = @(New-EvidenceRow -Key 'stash' -State 'Unknown'; New-EvidenceRow -Key 'pool-control' -State 'Unknown')
-        (Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
-            -RestoreServiceVmName @('yuruna-stash-service') -LeaveStoppedServiceVmName @('yuruna-stash-service') -Evidence $rows).Refusal | Should -Be 'operator-selection-invalid'
-        (Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
-            -RestoreServiceVmName @('not-a-captured-vm') -Evidence $rows).Refusal | Should -Be 'operator-selection-invalid'
+        (Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
+            -RestoreServiceVMName @('yuruna-stash-service') -LeaveStoppedServiceVMName @('yuruna-stash-service') -Evidence $rows).Refusal | Should -Be 'operator-selection-invalid'
+        (Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
+            -RestoreServiceVMName @('not-a-captured-vm') -Evidence $rows).Refusal | Should -Be 'operator-selection-invalid'
     }
 
     It 'rejects a selection whose spelling differs only by case' {
-        $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
-            -RestoreServiceVmName 'Yuruna-Stash-Service' -Evidence @(New-EvidenceRow -Key stash)
+        $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
+            -RestoreServiceVMName 'Yuruna-Stash-Service' -Evidence @(New-EvidenceRow -Key stash)
         $v.Satisfied | Should -BeFalse
         $v.Refusal | Should -Be 'operator-selection-invalid'
         $v.Services[0].Disposition | Should -Be 'unresolved'
     }
 
     It 'keeps distinct case-sensitive names separate when applying selections' {
-        $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
-            -RestoreServiceVmName 'yuruna-stash-service' -LeaveStoppedServiceVmName 'Yuruna-Stash-Service' -Evidence @(
+        $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
+            -RestoreServiceVMName 'yuruna-stash-service' -LeaveStoppedServiceVMName 'Yuruna-Stash-Service' -Evidence @(
                 New-EvidenceRow -Key stash -VMName 'yuruna-stash-service'
                 New-EvidenceRow -Key other -VMName 'Yuruna-Stash-Service'
             )
@@ -519,8 +519,8 @@ Describe 'the Repair policy matrix' {
     }
 
     It 'accepts a local selection that covers every unknown guest' {
-        $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
-            -RestoreServiceVmName @('yuruna-stash-service') -LeaveStoppedServiceVmName @('yuruna-pool-control-service') -Evidence @(
+        $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -AllowOperatorSelection `
+            -RestoreServiceVMName @('yuruna-stash-service') -LeaveStoppedServiceVMName @('yuruna-pool-control-service') -Evidence @(
             New-EvidenceRow -Key 'stash' -State 'Unknown'
             New-EvidenceRow -Key 'pool-control' -State 'Unknown'
             New-EvidenceRow -Key 'caching-proxy' -State 'Stopped' -Reason 'responsive'
@@ -534,20 +534,20 @@ Describe 'the Repair policy matrix' {
 
     It 'refuses without a hypervisor probe, on an unreadable census, on a spent deadline, and on an empty roster' {
         $noProbe = [pscustomobject]@{ State = ''; Reason = 'unclassified'; Probed = $false; ElapsedMs = 0 }
-        (Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $noProbe -Capability $script:Unqualified `
+        (Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $noProbe -Capability $script:Unqualified `
             -Evidence @(New-EvidenceRow -Key 'stash' -State 'Running')).Refusal | Should -Be 'hypervisor-probe-unavailable'
-        (Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -CensusValid $false `
+        (Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -CensusValid $false `
             -Evidence @(New-EvidenceRow -Key 'stash' -State 'Unknown')).Refusal | Should -Be 'census-unavailable'
-        (Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified `
+        (Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified `
             -Evidence @(New-EvidenceRow -Key 'stash' -State 'Unknown' -Reason 'deadline-exhausted')).Refusal | Should -Be 'deadline-exhausted'
-        $empty = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @()
+        $empty = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence @()
         $empty.Satisfied | Should -BeFalse -Because 'an empty roster is no evidence that nothing needs restoring'
         $empty.Refusal | Should -Be 'service-evidence-incomplete'
     }
 
     It 'never refuses under the Preserve policy, and ignores selections there' {
-        $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Preserve -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified `
-            -RestoreServiceVmName @('yuruna-stash-service') -Evidence @(New-EvidenceRow -Key 'stash' -State 'Unknown'; New-EvidenceRow -Key 'pool-control' -State 'Stopped' -Reason 'responsive')
+        $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Preserve -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified `
+            -RestoreServiceVMName @('yuruna-stash-service') -Evidence @(New-EvidenceRow -Key 'stash' -State 'Unknown'; New-EvidenceRow -Key 'pool-control' -State 'Stopped' -Reason 'responsive')
         $v.Satisfied | Should -BeTrue
         $v.Refusal | Should -Be ''
         $v.Preserve | Should -BeTrue
@@ -557,7 +557,7 @@ Describe 'the Repair policy matrix' {
     It 'emits typed rows with every contract field for zero, one and many services' {
         foreach ($count in @(0, 1, 3)) {
             $rows = @(for ($i = 0; $i -lt $count; $i++) { New-EvidenceRow -Key "svc$i" -State 'Running' -Reason 'responsive' })
-            $v = Resolve-YurunaServiceVmPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence $rows
+            $v = Resolve-YurunaServiceVMPolicy -UnknownMeans Repair -HostType 'host.test' -Hypervisor $script:Responsive -Capability $script:Unqualified -Evidence $rows
             ,$v.Services | Should -BeOfType [object[]]
             @($v.Services).Count | Should -Be $count
             ,$v.RefusalKeys | Should -BeOfType [string[]]

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f17d0e-cf42-4655-b11b-a34a4a0b449c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service
+.TAGS yuruna download agent extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,12 +18,12 @@
 
 <#
 .SYNOPSIS
-    Bring up the Download-agent service on THIS host by building + launching it
+    Bring up the Download agent on THIS host by building + launching it
     on its OWN VM, and publish its marker.
 .DESCRIPTION
     Like Start-StashServiceVM / Start-PoolControlServiceVM, this brings the
     service up on a dedicated VM (guest.download-agent-service): it runs the
-    pool-storage pre-flight, then delegates to the per-host New-VM.ps1, whose
+    pool-storage preflight, then delegates to the per-host New-VM.ps1, whose
     cloud-init fetches the framework and runs the bring-up script that builds
     the Go daemon, CIFS-mounts the pool share at /mnt/yuruna-pool for the image
     pool, and launches the daemon under systemd (UI + API on :80) INSIDE the
@@ -69,6 +69,7 @@ param(
     [switch]$ForceRebuild
 )
 
+# --- REGION: Dispatch the service operation
 if (-not $PSCmdlet.ShouldProcess($VMName, 'Start or rebuild the service VM and configure host services')) { return }
 & (Join-Path $PSScriptRoot 'Start-ExtensionService.ps1') -VMName $VMName -ServiceKey 'download-agent' -Area 'download-agent-service' -CallerScript $PSCommandPath `
     -AllowMirrorSource:$AllowMirrorSource -AllowPseudoLocale:$AllowPseudoLocale -ForceRebuild:$ForceRebuild -Confirm:$false

@@ -102,7 +102,7 @@ func (h *stashSFTP) release() {
 }
 
 // Filecmd accepts the metadata operations scp issues (setstat/mtime,
-// mkdir for -r, rename, remove) as no-ops -- none map to a real filesystem
+// mkdir for -r, rename, remove) as no-ops -- none map to a real file system
 // here, and failing them would abort an otherwise-fine transfer.
 func (h *stashSFTP) Filecmd(*sftp.Request) error { return nil }
 

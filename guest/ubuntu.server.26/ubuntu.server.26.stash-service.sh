@@ -1,9 +1,9 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4269ddd2-50e1-4f8b-a2aa-0cb1d876bac8
-# See https://yuruna.link/42e220c4-0005
+# See https://yuruna.link/42e220c4-000f
 # See https://yuruna.link/42f5e921
 # --- REGION: Initialize environment
 set -euo pipefail
@@ -44,6 +44,7 @@ else
   SERVICE_USER="${SERVICE_USER:-$(id -un)}"
 fi
 echo "Service user: $SERVICE_USER"
+
 # --- REGION: Load service helpers
 # Load from the framework checkout even when this entry script was fetched to /tmp.
 SERVICE_LIB=''
@@ -67,25 +68,31 @@ SERVICE_ALLOW_PSEUDO_LOCALE="$(sed -n 's/^YURUNA_ALLOW_PSEUDO_LOCALE=//p' /etc/y
 # --- REGION: Service tunables
 # See https://yuruna.link/42fffc2c-000d
 HTTP_ADDR="${STASH_HTTP_ADDR-0.0.0.0:80}"
+PRESENCE_INTERVAL="${STASH_PRESENCE_INTERVAL:-2m}"
+BUILD_TAGS="${STASH_BUILD_TAGS:-}"
 POOL_WINDOW_DAYS="${STASH_POOL_WINDOW_DAYS:-30}"
+
+# --- REGION: Service coordinates
+# See https://yuruna.link/42e220c4-000f
 AGGREGATOR_URL_SEED=$(sed -nE "s/^YURUNA_AGGREGATOR_URL='(.*)'\$/\1/p" /etc/yuruna/pool.env 2>/dev/null | head -n1 || true)
 AGGREGATOR_URL="${STASH_AGGREGATOR_URL:-$AGGREGATOR_URL_SEED}"
-# Names the UI answers to besides its addresses, this VM's host name and
-# localhost; a request naming any other host is refused.
-ALLOWED_HOST_NAMES=$(sed -nE "s/^YURUNA_SERVICE_HOST_NAMES='(.*)'\$/\1/p" /etc/yuruna/service-host-names.env 2>/dev/null | head -n1 || true)
 if [ -n "$AGGREGATOR_URL" ]; then
   echo "Delete authorization: Lab token or Yuruna hosts dashboard link, checked by $AGGREGATOR_URL."
 else
   echo "WARNING: no aggregator URL resolved (STASH_AGGREGATOR_URL unset, /etc/yuruna/pool.env carries none)."
   echo "         Browsing and creating still work, but nothing can be DELETED through the UI."
 fi
-PRESENCE_INTERVAL="${STASH_PRESENCE_INTERVAL:-2m}"
-BUILD_TAGS="${STASH_BUILD_TAGS:-}"
+
+# --- REGION: Service host names
+# See https://yuruna.link/42b11c32-0015
+# Read the configured aliases with sed. Never source this file.
+ALLOWED_HOST_NAMES="$(sed -nE "s/^YURUNA_SERVICE_HOST_NAMES='(.*)'\$/\1/p" /etc/yuruna/service-host-names.env 2>/dev/null | head -1 || true)"
 
 # --- REGION: Storage paths
 # See https://yuruna.link/42e220c4-000f
 # Extract host-baked quoted values without executing or sourcing malformed shell text.
 ENVF=/etc/yuruna/ystash-nas.env
+# --- REGION: get_env
 get_env() {
   [ -r "$ENVF" ] || return 0
   # head closes the pipe after the first line, so sed can take SIGPIPE (141);
@@ -127,10 +134,7 @@ yuruna_service_packages golang-go libcap2-bin cifs-utils curl
 go version
 
 # --- REGION: Locate the daemon source
-locate_repo_dir() {
-  yuruna_service_find_repo test/extension/stash-service/server
-}
-REPO_DIR="$(locate_repo_dir)" || {
+REPO_DIR="$(yuruna_service_find_repo test/extension/stash-service/server)" || {
   echo "stash-service: could not locate test/extension/stash-service/server/go.mod under any /home/*/yuruna." >&2
   echo "Ensure the yuruna framework is cloned on this VM before running this script." >&2
   exit 1
@@ -200,7 +204,7 @@ sudo tee /etc/systemd/system/stash-service.service >/dev/null <<UNIT
 Description=Yuruna stash service
 Documentation=https://yuruna.link/42f5e921
 # See https://yuruna.link/42e220c4-000f
-# Order after the mount without requiring it; offline buffering must still start.
+# Order startup after network mounts without requiring them for offline operation.
 After=network-online.target mnt-ystash\x2dnas.mount
 Wants=network-online.target
 
@@ -218,8 +222,8 @@ StandardError=journal
 # (ambient caps survive NoNewPrivileges, unlike the setcap file capability).
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
-# --- REGION: https://yuruna.link/42e220c4-0005
 NoNewPrivileges=true
+# See https://yuruna.link/42e220c4-000f
 ProtectSystem=full
 ProtectHome=false
 ReadWritePaths=/var/lib/stash-service -$MOUNT
@@ -233,8 +237,7 @@ UNIT
 echo ""
 echo -e "\e[1;36m==== stash-service.service start and enable ====\e[0m"
 sudo systemctl daemon-reload
-# A restart rather than enable --now: when this script runs again, after the
-# stash share mounts late, the running daemon takes the storage paths written above.
+# Restart to pick up new storage paths after a late share mount.
 sudo systemctl enable stash-service.service
 sudo systemctl restart stash-service.service
 

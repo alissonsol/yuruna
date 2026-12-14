@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428a18ad-e004-4555-8e23-53931d6f3ead
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,9 +37,9 @@ BeforeAll {
     function Set-RingPoolState {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Writes only a TestDrive fixture.')]
         [CmdletBinding()]
-        param([string]$RuntimeDir, [AllowNull()]$Ring, [string]$PoolId = 'lab')
+        param([string]$RuntimeDir, [AllowNull()]$Ring, [string]$PoolID = 'lab')
         $null = New-Item -ItemType Directory -Force -Path $RuntimeDir
-        $state = [ordered]@{ poolId = $PoolId; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; configuredState = 'run'; configurationOk = $true; gating = $null }
+        $state = [ordered]@{ poolId = $PoolID; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; configuredState = 'run'; configurationOk = $true; gating = $null }
         if ($null -ne $Ring) { $state.frameworkRing = $Ring }
         Set-Content -LiteralPath (Join-Path $RuntimeDir 'pool.state.json') -Value ($state | ConvertTo-Json -Depth 5)
     }
@@ -82,17 +82,17 @@ BeforeAll {
 
 Describe 'the role a host plays in its pool''s framework ring' {
     It 'is none without a pool state, for an unpooled host, and for a pool without a ring' {
-        Assert-Equal 'none' (Get-YurunaFrameworkRingRole -PoolState $null -HostId $script:Canary)
-        Assert-Equal 'none' (Get-YurunaFrameworkRingRole -PoolState @{ poolId = $null; frameworkRing = @{ canaryMembers = @(); requiredPasses = 1 } } -HostId $script:Canary)
-        Assert-Equal 'none' (Get-YurunaFrameworkRingRole -PoolState @{ poolId = 'lab' } -HostId $script:Canary)
+        Assert-Equal 'none' (Get-YurunaFrameworkRingRole -PoolState $null -HostID $script:Canary)
+        Assert-Equal 'none' (Get-YurunaFrameworkRingRole -PoolState @{ poolId = $null; frameworkRing = @{ canaryMembers = @(); requiredPasses = 1 } } -HostID $script:Canary)
+        Assert-Equal 'none' (Get-YurunaFrameworkRingRole -PoolState @{ poolId = 'lab' } -HostID $script:Canary)
     }
 
     It 'is canary for a listed member whatever the case, and follower for every other member' {
         $state = @{ poolId = 'lab'; frameworkRing = @{ canaryMembers = @($script:Canary.ToUpperInvariant()); requiredPasses = 2 } }
-        Assert-Equal 'canary' (Get-YurunaFrameworkRingRole -PoolState $state -HostId $script:Canary)
-        Assert-Equal 'follower' (Get-YurunaFrameworkRingRole -PoolState $state -HostId $script:Follower)
+        Assert-Equal 'canary' (Get-YurunaFrameworkRingRole -PoolState $state -HostID $script:Canary)
+        Assert-Equal 'follower' (Get-YurunaFrameworkRingRole -PoolState $state -HostID $script:Follower)
         $frozen = @{ poolId = 'lab'; frameworkRing = @{ canaryMembers = @(); requiredPasses = 1 } }
-        Assert-Equal 'follower' (Get-YurunaFrameworkRingRole -PoolState $frozen -HostId $script:Canary) 'an empty canary list makes every member a follower'
+        Assert-Equal 'follower' (Get-YurunaFrameworkRingRole -PoolState $frozen -HostID $script:Canary) 'an empty canary list makes every member a follower'
     }
 }
 
@@ -114,10 +114,10 @@ Describe 'the pools.yml frameworkRing block' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = $runtime
         try {
-            $null = Write-YurunaPoolState -PoolId 'lab' -PoolGuid 'g' -ConfiguredState 'run' -ConfigurationOk $true -Gating $null -Confirm:$false
+            $null = Write-YurunaPoolState -PoolID 'lab' -PoolGuid 'g' -ConfiguredState 'run' -ConfigurationOk $true -Gating $null -Confirm:$false
             $plain = Get-Content -Raw (Join-Path $runtime 'pool.state.json') | ConvertFrom-Json -AsHashtable
             Assert-False ($plain.ContainsKey('frameworkRing')) 'a pool without a ring keeps the state file shape'
-            $null = Write-YurunaPoolState -PoolId 'lab' -PoolGuid 'g' -ConfiguredState 'run' -ConfigurationOk $true -Gating $null `
+            $null = Write-YurunaPoolState -PoolID 'lab' -PoolGuid 'g' -ConfiguredState 'run' -ConfigurationOk $true -Gating $null `
                 -FrameworkRing ([ordered]@{ canaryMembers = @($script:Canary); requiredPasses = 2 }) -Confirm:$false
             $ringed = Get-Content -Raw (Join-Path $runtime 'pool.state.json') | ConvertFrom-Json -AsHashtable
             Assert-Equal 2 $ringed.frameworkRing.requiredPasses
@@ -183,22 +183,22 @@ Describe 'the ring decision' {
     It 'never asks the aggregator for a host of a pool without a ring, or for a canary' {
         Mock -ModuleName Test.FrameworkRing Get-YurunaFrameworkRingQualification { throw 'must not be called' }
         Set-RingPoolState -RuntimeDir $script:Runtime -Ring $null
-        Assert-Equal 'none' (Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostId $script:Follower).Role
+        Assert-Equal 'none' (Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostID $script:Follower).Role
         Set-RingPoolState -RuntimeDir $script:Runtime -Ring @{ canaryMembers = @($script:Canary); requiredPasses = 1 }
-        Assert-Equal 'canary' (Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostId $script:Canary).Role
+        Assert-Equal 'canary' (Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostID $script:Canary).Role
         Should -Invoke -ModuleName Test.FrameworkRing Get-YurunaFrameworkRingQualification -Times 0 -Exactly
     }
 
     It 'holds a follower whose lookup fails, and one with nothing qualified' {
         Set-RingPoolState -RuntimeDir $script:Runtime -Ring @{ canaryMembers = @($script:Canary); requiredPasses = 2 }
         Mock -ModuleName Test.FrameworkRing Get-YurunaFrameworkRingQualification { throw 'no route to host' }
-        $decision = Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostId $script:Follower
+        $decision = Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostID $script:Follower
         Assert-Equal 'follower' $decision.Role
         Assert-Equal '' $decision.Revision
         Assert-Equal 'aggregator-unreachable' $decision.Reason
         Assert-Match 'no route to host' $decision.Detail
         Mock -ModuleName Test.FrameworkRing Get-YurunaFrameworkRingQualification { @{ Ok = $true; Revision = ''; Passes = 0; Detail = '' } }
-        $decision = Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostId $script:Follower
+        $decision = Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostID $script:Follower
         Assert-Equal 'no-qualifying-revision' $decision.Reason
         Assert-Equal 2 $decision.RequiredPasses
     }
@@ -206,7 +206,7 @@ Describe 'the ring decision' {
     It 'gives a follower the qualifying revision for its own canary list' {
         Set-RingPoolState -RuntimeDir $script:Runtime -Ring @{ canaryMembers = @($script:Canary, $script:Other); requiredPasses = 2 }
         Mock -ModuleName Test.FrameworkRing Get-YurunaFrameworkRingQualification { @{ Ok = $true; Revision = ('e' * 40); Passes = 4; Detail = '' } }
-        $decision = Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostId $script:Follower
+        $decision = Resolve-YurunaFrameworkRingTarget -RuntimeDir $script:Runtime -HostID $script:Follower
         Assert-Equal ('e' * 40) $decision.Revision
         Assert-Equal 4 $decision.Passes
         Should -Invoke -ModuleName Test.FrameworkRing Get-YurunaFrameworkRingQualification -Times 1 -Exactly -ParameterFilter {
@@ -355,20 +355,20 @@ Describe 'the failure-pause poll on a follower' {
 Describe 'canary membership kept in step with members' {
     It 'removes a canary, replaces a re-keyed one, and leaves an empty list rather than deleting the block' {
         $pool = [ordered]@{ poolId = 'lab'; members = @($script:Canary, $script:Follower); frameworkRing = [ordered]@{ canaryMembers = @($script:Canary, $script:Other); requiredPasses = 2 } }
-        Assert-True (Update-YurunaPoolRingCanary -Pool $pool -HostId $script:Other)
+        Assert-True (Update-YurunaPoolRingCanary -Pool $pool -HostID $script:Other)
         Assert-Equal $script:Canary (@($pool.frameworkRing.canaryMembers) -join ',')
-        Assert-True (Update-YurunaPoolRingCanary -Pool $pool -HostId $script:Canary -NewHostId $script:Follower)
+        Assert-True (Update-YurunaPoolRingCanary -Pool $pool -HostID $script:Canary -NewHostID $script:Follower)
         Assert-Equal $script:Follower (@($pool.frameworkRing.canaryMembers) -join ',')
-        Assert-True (Update-YurunaPoolRingCanary -Pool $pool -HostId $script:Follower)
+        Assert-True (Update-YurunaPoolRingCanary -Pool $pool -HostID $script:Follower)
         Assert-Equal 0 @($pool.frameworkRing.canaryMembers).Count
         Assert-Equal 2 $pool.frameworkRing.requiredPasses
-        Assert-False (Update-YurunaPoolRingCanary -Pool $pool -HostId $script:Canary) 'nothing to change'
-        Assert-False (Update-YurunaPoolRingCanary -Pool ([ordered]@{ poolId = 'plain' }) -HostId $script:Canary) 'a pool without a ring'
+        Assert-False (Update-YurunaPoolRingCanary -Pool $pool -HostID $script:Canary) 'nothing to change'
+        Assert-False (Update-YurunaPoolRingCanary -Pool ([ordered]@{ poolId = 'plain' }) -HostID $script:Canary) 'a pool without a ring'
     }
 
     It 'are applied by <Command>' -ForEach @(
-        @{ Command = 'Remove-HostFromPool.ps1'; Arguments = @('-PoolId', 'lab', '-HostId', '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); Want = '' }
-        @{ Command = 'Move-PoolHostIdentity.ps1'; Arguments = @('-OldHostId', '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '-NewHostId', '42eeeeeeeeeeeeeeeeeeeeeeeeeeeeee'); Want = '42eeeeeeeeeeeeeeeeeeeeeeeeeeeeee' }
+        @{ Command = 'Remove-HostFromPool.ps1'; Arguments = @('-PoolID', 'lab', '-HostID', '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); Want = '' }
+        @{ Command = 'Move-PoolHostIdentity.ps1'; Arguments = @('-OldHostID', '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '-NewHostID', '42eeeeeeeeeeeeeeeeeeeeeeeeeeeeee'); Want = '42eeeeeeeeeeeeeeeeeeeeeeeeeeeeee' }
     ) {
         $source = Get-Content -Raw (Join-Path $script:RepoRoot "test/pool/$Command")
         $ast = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
@@ -379,7 +379,7 @@ Import-Module '__GLOBAL__' -Force -DisableNameChecking
 Import-Module powershell-yaml
 $ExitOk = 0
 $ExitFailure = 1
-function Format-YurunaHostId { param($HostId) return $HostId }
+function Format-YurunaHostID { param($HostID) return $HostID }
 function Open-YurunaPoolAdminStore { param($ConfigurationGitUrl, $ConfigurationDir, $Confirm) return @{ Ok = $true; Target = @{ ConfigurationGitUrl = 'fixture'; ConfigurationDir = $ConfigurationDir }; Error = '' } }
 function Publish-YurunaPoolDocChange {
     param($ConfigurationDir, $RelPath, $Doc, $SchemaName, $Message, $Confirm)

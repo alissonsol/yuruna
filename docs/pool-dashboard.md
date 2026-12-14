@@ -1,21 +1,22 @@
 <a id="422226cb-0001"></a>
 
-# Yuruna hosts dashboard -- what each panel means
+<a id="yuruna-hosts-dashboard----what-each-panel-means"></a>
 
-> **Who this is for.** An operator reading the **Yuruna hosts** Grafana dashboard --
-> the lab-wide summary served by the caching-proxy-service's Grafana and fed by the
-> **pool-aggregator-service** collector on the same VM, which polls every host and
-> publishes what it learns. The dashboard is viewable with no credential. Each panel's
-> (i) tooltip gives the short reading and links here; this page carries the full story.
+# Yuruna hosts dashboard
+
+> The **Yuruna hosts dashboard** in Grafana summarizes activity across the lab.
+> The **pool aggregator** on the cache VM polls each host and publishes the
+> results. Anyone who can reach the dashboard can view it without credentials.
+> Each panel's (i) tooltip gives a short explanation and links here.
 
 <a id="422226cb-0002"></a>
 
 ## Lab token
 
-The lab connection token **and** the collector's health, in one tile.
+This tile shows the lab token and the pool aggregator's health.
 
-**Blue -- a 6-character code.** The code a joining host redeems for the shared
-internal authentication key:
+**Blue.** A pool worker redeems the six-character lab token for the shared
+internal authentication key with this command.
 
 ```
 pwsh test/lab/Set-LabToken.ps1 -LabToken CODE
@@ -26,15 +27,15 @@ redeemable for about three minutes, so read it right before enrolling. The full
 enrollment walk is in [control-routes](https://yuruna.link/42185271). The tile is
 driven by `yuruna_pool_lab_token`; the code itself rides as the metric's `token` label.
 
-**Red "Collector down".** The pool-aggregator-service -- the service on this proxy that
+**Red "Collector down".** The pool aggregator -- the service on this proxy that
 polls every host and feeds this whole dashboard -- has stopped reporting. No code can be
 minted, and **every other panel here may be stale**. The tile links to
-[collector-down](https://yuruna.link/collector-down), which is the fix. Detection is
-`absent(yuruna_pool_collector_up)`: the collector exports that gauge as a constant 1, so
+[Troubleshooting “Collector down”](https://yuruna.link/collector-down), which is the fix. Detection is
+`absent(yuruna_pool_collector_up)`: the pool aggregator exports that gauge as a constant 1, so
 its disappearance from a scrape *is* the outage, and exactly one of the tile's two
 queries ever returns a series.
 
-**Gray "off".** The collector is up but the exchange is disabled: the aggregator holds
+**Gray "off".** The pool aggregator is up but the exchange is disabled: the aggregator holds
 no internal authentication key, or rotation is off (`-lab-token-rotate 0`).
 
 <a id="422226cb-0003"></a>
@@ -60,7 +61,7 @@ Thresholds: red below 95%, amber below 100%, green at exactly 100%.
 ## Addresses in use
 
 A **measured** count of the IPv4 addresses the lab is currently holding: the
-caching-proxy-service's observed clients UNION every registered host's current
+caching proxy's observed clients UNION every registered host's current
 address, deduplicated so a host that also proxies is counted once. The host half
 matters on its own -- a statically addressed host answers no DHCP and appears in no
 lease table, yet still occupies an address in the subnet.
@@ -87,15 +88,15 @@ is what turns a measurement back into an estimate.
 
 ## Extension hosts
 
-One row per **extension service** (currently the Caching-proxy, Stash, Pool-control,
-and Download-agent services), learned from the registration record of the host that
+One row per **extension service** (currently Caching proxy, Stash service, Pool control service
+and Download agent), learned from the registration record of the host that
 registered it (`activeExtensions`) and from the services' own announcements. A service
 VM is a machine of its own, even when a host built it: **Address** is the machine that
 serves it, usually the VM's own IP address, with a port when its host publishes it
 through a forwarded port (macOS Shared NAT does), and **Host ID** is the host that
 registered it. The services a Syzygy builds are therefore listed under the Syzygy's
-Host ID, while the Syzygy service itself, which runs on the Syzygy machine, is never
-listed. No ystash-nas mount or config service is consulted: a host self-reports the
+Host ID, while the Syzygy service itself, which runs on the Syzygy host, is never
+listed. No ystash-nas mount or configuration service is consulted: a host self-reports the
 service it runs, and the aggregator already polls its registration. The table is driven
 by `yuruna_pool_host_extension`.
 
@@ -123,8 +124,8 @@ token at all. The proof mechanics -- fragment delivery, minting, verification --
 [control-routes](https://yuruna.link/42185271).
 
 **One function can legitimately appear twice.** The table lists a row per host and
-function, not per function, so two hosts each running a pool-control service produce two
-Pool-control rows -- differing in Host ID, and in where the Extension link lands. That is
+function, not per function, so two hosts each running a pool control service produce two
+Pool control service rows -- differing in Host ID, and in where the Extension link lands. That is
 usually worth acting on rather than reading past: a machine converted into a pool worker
 is meant to have retired its own service VMs
 ([lab-operator](https://yuruna.link/42383647)), and a second row for a service the lab
@@ -132,7 +133,7 @@ already provides is how a survivor announces itself.
 
 Panel height tracks the extension row count, up to 60 rows, independently
 of the Pool hosts count. The proxy's `yuruna-fit-pool-dashboard.timer` recalculates it every
-five minutes. The dashboard file's `gridPos.h` is the pre-collector default.
+five minutes. The dashboard file's `gridPos.h` is the default before the pool aggregator starts.
 
 <a id="422226cb-0006"></a>
 
@@ -153,11 +154,11 @@ pause state. Reachability comes first; a host that answers then reads the same l
 its own status banner shows:
 
 - **unreachable** -- the host's host service did not answer the last poll. It
-  outranks every other reading: the collector cannot ask a host that does not answer
+  outranks every other reading: the pool aggregator cannot ask a host that does not answer
   about its runner, its cycle or its pause flags. A host restart reads this way, never
   as **runner lost mid-cycle**: the runner starts the host service, so a restart
   takes both down, and the host stays unreachable until its runner is started again.
-  After 5 minutes without an answer the collector writes a `host_unreachable` event;
+  After 5 minutes without an answer the pool aggregator writes a `host_unreachable` event;
   once the host TTL (24h by default) passes, it drops the host from the view and
   writes `host_dropped`.
 - **runner stopped** -- the host answers but its test runner is verifiably gone, so the
@@ -167,7 +168,7 @@ its own status banner shows:
   cycle rather than being stopped: a closed terminal window, a dropped SSH session or
   a kill took it down while the host and its host service stayed up, and nothing
   restarts it. `lastExit` on the host's runner-status route records how it ended, and
-  the collector copies it into a `runner_lost` event
+  the pool aggregator copies it into a `runner_lost` event
   ([Drill-down](#422226cb-0009)); restarting the runner archives the cycle it left,
   when one was open.
 - **paused** -- a host that has actually stopped.
@@ -245,12 +246,12 @@ operator to mail on.
 commit, or version creates a new Prometheus series; the replaced series can remain
 inside the instant query's staleness window for about five minutes. The table uses
 `topk(1, ...) by (hostId)` to select the series with the newest last-seen timestamp,
-so those retained series do not become duplicate rows. The pool-control service's
+so those retained series do not become duplicate rows. The pool control service's
 *Pool hosts* page also keeps one row per host, with these values stored as fields.
 
 `yuruna-fit-pool-dashboard.timer` adjusts the panel height to the live host
-count, up to 60 rows. The dashboard file's `gridPos.h` is the pre-collector
-default. The table can scroll above that limit or while waiting for the next
+count, up to 60 rows. The dashboard file's `gridPos.h` sets the initial height
+before the pool aggregator starts. The table can scroll above that limit or while waiting for the next
 fit.
 
 <a id="422226cb-0007"></a>
@@ -258,8 +259,8 @@ fit.
 ## Host state over time (host x UTC time)
 
 Each row is a host, labeled with the first 8 characters of its Host ID; color is the
-host state the pool-aggregator-service observed at that time. Times are UTC, the
-dashboard's timezone, so a block lines up with the UTC log times in the drill-down
+host state the pool aggregator observed at that time. Times are UTC, the
+dashboard's time zone, so a block lines up with the UTC log times in the drill-down
 below.
 
 Click a block for a menu. Its first entry is that host's full id, GUID-formatted
@@ -270,9 +271,9 @@ navigates nowhere. The rest are the row's actions:
   host's **current** IP server-side (it survives a host IP change) and the cycle covering
   that time, or, for a preflight or runner fault, that attempt's retained diagnostics.
   Cycle results that a host has archived to the pool share are served from the share by
-  the collector, so these links keep resolving after a host has moved its logs off local
+  the pool aggregator, so these links keep resolving after a host has moved its logs off local
   disk -- or has been switched off entirely.
-- **Open host status page** -- the host's status page, through the same `/go/host`
+- **Open status page** -- the host's status page, through the same `/go/host`
   redirect as the **Control** link.
 - **Share cycle results** -- resolves the same cycle and lands on the host's own share
   page, which packs the whole results folder into one archive named
@@ -287,9 +288,9 @@ reappear.
 
 Panel height tracks the host count (`yuruna-fit-pool-dashboard.timer`) so rows keep a
 legible height instead of being squeezed -- the `gridPos.h` in the dashboard file is
-only the pre-collector default.
+only the default before the pool aggregator starts.
 
-On a rebuilt proxy, the stretch of each row before the collector first saw the host is
+On a rebuilt proxy, the stretch of each row before the pool aggregator first saw the host is
 written by the history backfill ([History after a rebuild](#422226cb-000c)). A click on
 a block weeks old still finds its cycle: the backfill keeps an index of every cycle
 folder each host holds, rotated `history.<date>/` buckets included, and the click
@@ -314,7 +315,7 @@ These three keep their full story in the tooltip itself.
   from the same Loki transition log as Failed cycles, with the same reach. A cycle
   still running has no terminal status yet and is not in scope. The dashboard is
   lab-wide -- its pool filter is a match-all -- while per-pool figures live on the
-  pool-control board, which joins the same counts onto pools.yml members[].
+  pool control service board, which joins the same counts onto pools.yml members[].
 
 <a id="422226cb-0009"></a>
 
@@ -342,25 +343,25 @@ The collapsed row under the timeline. Its panels share the dashboard time range:
   fault the outer runner published (failure class, stage, message and the path of the
   attempt's record). The runner queues these while no cycle is open, so each arrives
   with that host's next cycle, under its own timestamp. The other three are what the
-  collector observed itself, written when it observed them, with the `hostId`, `pool`
+  pool aggregator observed itself, written when it observed them, with the `hostId`, `pool`
   and UTC `timestamp` of that poll, into the host's event stream under one more label,
   `emitter="pool-aggregator-service"`:
   - `runner_lost` -- the first poll that reads a host as **runner lost mid-cycle**.
     It carries the runner's `pid` and `runnerStartedUtc`, the `signal` that ended it
     and `signalAtUtc` (both `null` when the runner caught none, as with a kill),
     `hostRestarted`, `terminalProgram`, `sshSession`, and the cycle in progress when
-    the runner died (`cycleStartUtc`, `cycleFolderUrl`). Both are `null` when the
+    the runner died (`cycleStartTimeUtc`, `cycleFolderUrl`). Both are `null` when the
     host's status showed no cycle in progress -- the runner died after its last
     cycle's verdict (in the teardown, the wait between cycles or the next cycle's
     preparation) or before the next cycle recorded its folder -- so the line never
     points at a cycle the runner was not running. `episodeKey` names the lost
     runner: `<hostId>/<pid>/<runnerStartedUtc>`, or, when the host reports no exit
-    record, `<hostId>/<pid>/<cycleStartUtc>` with the cycle start the host's status
-    holds, even when the line's own `cycleStartUtc` is `null`. The collector writes
-    one line per episode while it runs, but a collector restart while the runner is
+    record, `<hostId>/<pid>/<cycleStartTimeUtc>` with the cycle start the host's status
+    holds, even when the line's own `cycleStartTimeUtc` is `null`. The pool aggregator writes
+    one line per episode while it runs, but a pool aggregator restart while the runner is
     still lost writes the line once more under the same key, so count episodes by
     distinct `episodeKey`.
-  - `host_unreachable` -- a host the collector had reached that has not answered for
+  - `host_unreachable` -- a host the pool aggregator had reached that has not answered for
     5 minutes, once per stretch without an answer. It carries `lastSeenUtc`, `lastIp`
     and `lastError`, why the last probe failed: a refused connection came from a
     machine that is up without its host service, while a timeout leaves open
@@ -369,15 +370,15 @@ The collapsed row under the timeline. Its panels share the dashboard time range:
     the table and the timeline until it answers again. It carries `lastSeenUtc` and
     `ttlSeconds`.
 
-  A host the collector only restored from Loki after its own restart, and has not
+  A host the pool aggregator only restored from Loki after its own restart, and has not
   reached since, writes no `host_unreachable`, and its `host_dropped` carries a
-  `null` `lastSeenUtc`: this collector never saw it. Every restart inside the restore
+  `null` `lastSeenUtc`: this pool aggregator never saw it. Every restart inside the restore
   window (`-rehydrate-window`, 7 days by default) restores such a host again, even one
   an earlier run already dropped, so one silence can write a `host_dropped` one host
   TTL after each restart: count a host's `host_dropped` lines with no transition,
   presence line or event from the host's own file between them as one outage.
 - **Cycle event stream** -- every per-cycle NDJSON event tailed from each host, and
-  the collector's own events listed above; filter with the Grafana log search.
+  the pool aggregator's own events listed above; filter with the Grafana log search.
 - **Cycle status transitions** -- one line each time a host's cycle changes state,
   from the status.json poll: the cycle-level audit trail behind the table and
   timeline above.
@@ -391,7 +392,7 @@ The collapsed row under the timeline. Its panels share the dashboard time range:
 
 The collapsed row between the incidents drill-down and the host memory row. It exists
 for one question: when a guest's step failure blames the caching proxy -- the registry
-cache (zot) or the web cache (squid) on the proxy VM -- was the proxy down, or did that
+cache (zot) or the web cache (squid) on the cache VM -- was the proxy down, or did that
 one guest lose its path to the lab? From inside the guest the two are the same event, a
 connection that never answers, and only the proxy's own account of that minute tells
 them apart.
@@ -411,8 +412,8 @@ them, followed by the step-failure log.
   (`yuruna_zot_manifest_ok_under_client_patience`). Red beside a green liveness tile is
   the signature of a sync stall: `/v2/` answers in milliseconds while every pull times
   out, so guests report the proxy as unreachable although the endpoint is up. The
-  latency history behind this tile is on the proxy VM's own
-  [cache-health dashboard](https://yuruna.link/4227a895).
+  latency history behind this tile is on the cache VM's own
+  [cache health dashboard](https://yuruna.link/4227a895).
 - **Docker Hub budget** -- pulls left in the current Docker Hub window for the proxy's
   egress address, shared by every guest behind it: green at 25 or more, amber from 10,
   red below. Exhaustion never reaches a guest as a clean 429; the guest sees a cache
@@ -424,8 +425,8 @@ them, followed by the step-failure log.
   (`{job="zot"}`, one line per client address, the source port stripped so one guest is
   one line) and squid's access log (`{job="squid"}`, whose third field is the client).
   A guest fetches packages through squid and images through zot, so the two panels
-  together say whether a guest reached the proxy VM at all. `127.0.0.1` in the zot
-  panel is the proxy VM's own probe.
+  together say whether a guest reached the cache VM at all. `127.0.0.1` in the zot
+  panel is the cache VM's own probe.
 - **Step failures that name the caching proxy** -- the `step_failure` events whose
   reason or console tail mentions the caching proxy, over the selected time range.
   **Start here.** Each line carries the host, the cycle and the UTC time of the
@@ -441,12 +442,12 @@ them, followed by the step-failure log.
 - **Liveness green, pull path or manifest path red** -- the proxy is up but not
   serving pulls: a sync stall, or an exhausted pull budget. Every guest fails the same
   way at once, and the per-client panels keep showing their requests, because the
-  attempts that time out are still logged. Continue on the cache-health dashboard.
+  attempts that time out are still logged. Continue on the cache health dashboard.
 - **Liveness red or `n/a`, every client line ended at the same time** -- the proxy
-  itself, or the path to the proxy VM, is down, and every host that reaches the
+  itself, or the path to the cache VM, is down, and every host that reaches the
   internet through it will report the same minute.
 
-The four tiles are read on the proxy VM and say nothing about any particular guest;
+The four tiles are read on the cache VM and say nothing about any particular guest;
 the per-client panels are where one guest becomes visible. A guest present in the squid
 panel but absent from the zot panel in the failing minute had a registry problem, not a
 network one.
@@ -455,7 +456,7 @@ network one.
 
 ## Drill-down: host memory
 
-The two tables in this collapsed row combine the collector's host inventory with
+The two tables in this collapsed row combine the pool aggregator's host inventory with
 memory readings scraped directly from Windows, Ubuntu, and macOS hosts. Every
 host in the inventory has a row, including hosts without a memory reading. Missing
 readings show `n/a`.
@@ -492,7 +493,7 @@ readings, so a latest value can remain visible while the exporter is down.
   Ubuntu, and macOS hosts are discovered as exporter targets; unsupported platforms
   and unreachable hosts have no target. Their inventory rows remain visible.
 
-The collector discovers exporter addresses from the hosts it currently reaches;
+The pool aggregator discovers exporter addresses from the hosts it currently reaches;
 Prometheus follows that list. Series use the stable `hostId`, including as their
 scrape identity, so a DHCP address change keeps the same memory history. The tables
 join that history to the inventory on `hostId` and exclude retired host IDs. An absent
@@ -505,7 +506,7 @@ listener is needed. Discovery uses each confirmed status endpoint, including an
 announced custom port. Failed native memory collection returns HTTP 503 so the
 **Exporter** column reports **Down** instead of implying a successful reading.
 The proxy's metric allowlist keeps both Windows and native Unix memory metrics.
-Existing installations need the updated Unix host service, collector discovery,
+Existing installations need the updated Unix host service, pool aggregator discovery,
 Prometheus allowlist, and dashboard before Unix readings appear. Memory samples
 begin when scraping starts; cycle-history backfill cannot recover earlier memory
 readings.
@@ -517,7 +518,7 @@ release containing native memory metrics; a proxy rebuild alone cannot add the
 host endpoint. Keep their configured repository and branch when updating them.
 
 A host repair preserves an already-running status listener. After the framework
-update, a normal test cycle restarts it when the installed commit changes;
+update, a normal cycle restarts it when the installed commit changes;
 copied working-tree changes require an explicit host-service restart using the
 host's existing configuration. Updating files alone does not activate `/metrics`.
 
@@ -525,29 +526,29 @@ host's existing configuration. Updating files alone does not activate `/metrics`
 
 ## History after a rebuild
 
-The collector records only what it watches happen, so a rebuilt caching-proxy-service
+The pool aggregator records only what it watches happen, so a rebuilt caching proxy
 VM would open on an empty board while every host still keeps the cycles it ran. A
 second job on the same VM, **pool-history-backfill**, reads those cycles back -- from
 the pool share when it holds a committed copy, else from the host -- and writes them to
-Loki and Prometheus exactly as the collector would have, for the last 90 days:
+Loki and Prometheus exactly as the pool aggregator would have, for the last 90 days:
 
 - every finished cycle's result: the Success%, Failed cycles and Total cycles tiles,
   the Pass and Fail columns of *Pool hosts*, and the status transitions log;
 - the per-step events of the last 7 days, which is as long as Loki keeps events: the
   step-failure, host-restart and runner-fault, and event-stream panels;
-- the per-host incidents the collector would have raised before it first saw the host;
+- the per-host incidents the pool aggregator would have raised before it first saw the host;
 - the *Host state over time* row, wherever its live series has no samples.
 
-It backfills the hosts the collector reaches now, and a host that joins the pool later
+It backfills the hosts the pool aggregator reaches now, and a host that joins the pool later
 on its next sweep. All times are UTC from end to end: hosts write them, the job keeps
 them, and Loki and Prometheus store them. It never writes a cycle, an event or a
 timeline sample the stores already hold, so it is safe to leave running and to restart.
 
-The collector also carries each host's recent completed-cycle summaries in
+The pool aggregator also carries each host's recent completed-cycle summaries in
 `status.history` (normally the last 30 cycles). These can restore the timeline's
 known start-to-finish intervals even when the host's log listing or event files
 cannot be read, or the backfill has deferred requests to that host. This recovery
-uses the summaries already held by the collector, preserves existing samples,
+uses the summaries already held by the pool aggregator, preserves existing samples,
 and leaves unknown intervals empty. It does not reconstruct detailed events or
 the Loki cycle counts; those still require readable cycle files. A host with a
 long gap can therefore regain recent timeline blocks before its full history.
@@ -560,7 +561,7 @@ What it cannot restore:
   after the cycle ended and is empty after that, where the live row would have shown
   paused, stopped or unreachable;
 - pool-wide incidents, which correlate hosts the job reads one at a time, and an
-  incident still open when the collector first saw the host.
+  incident still open when the pool aggregator first saw the host.
 
 **Pace.** The job runs at the lowest CPU and I/O priority, under a systemd CPU limit of a
 tenth of the VM less a point (`CPUQuota`), and it spaces its requests: at most one every
@@ -573,7 +574,7 @@ It asks a host for its cycle listing once and then at most hourly, working in be
 from the folders that listing found and from the pool share. A host's host service
 answers one request at a time, so a listing that takes longer than 10 seconds keeps
 that host's guests waiting: the job then sends the host nothing for a day, still restores
-its cycles from the pool share and recent timeline intervals from the collector's
+its cycles from the pool share and recent timeline intervals from the pool aggregator's
 summaries, and says until when in its log. When the proxy can read the host's
 archive directory directly, it requests `/log/?localOnly=true`: the host lists
 local folders without enumerating the same NAS archive and checking every
@@ -600,10 +601,10 @@ without it a cycle written in that hour would be written twice.
 
 - [control-routes](https://yuruna.link/42185271) -- who is allowed to drive a
   host from the dashboard's buttons, and the one-time enrollment that enables it.
-- [collector-down](https://yuruna.link/collector-down) -- restoring the
-  pool-aggregator-service collector this whole dashboard depends on.
-- [cache-health dashboard](https://yuruna.link/4227a895) -- the proxy VM's own board:
-  manifest latency, upstream reach and the pull budget, where the caching-proxy row
+- [Troubleshooting “Collector down”](https://yuruna.link/collector-down) -- restoring the
+  pool aggregator this whole dashboard depends on.
+- [cache health dashboard](https://yuruna.link/4227a895) -- the cache VM's own board:
+  manifest latency, upstream reach and the pull budget, where the caching proxy row
   sends you when the proxy itself is at fault.
 - [pool-admin](https://yuruna.link/4207d71a) -- running a pool: membership,
   framework and project repositories, configured state.
@@ -615,6 +616,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

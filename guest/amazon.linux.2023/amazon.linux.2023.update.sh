@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42886c08-6caf-4bfc-9fec-fdd0afc21982
@@ -36,6 +36,7 @@ export YURUNA_DNF_STALL_TIMEOUT_SECONDS=0
 # --- REGION: Re-read host coordinates per use
 # See https://yuruna.link/4220a755-004d
 if ! command -v yuruna_host_env >/dev/null 2>&1; then
+# --- REGION: yuruna_host_env
 yuruna_host_env() {
     [ -r /etc/yuruna/host.env ] || return 1
     # shellcheck disable=SC1091
@@ -43,18 +44,19 @@ yuruna_host_env() {
     [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]
 }
 
+# --- REGION: yuruna_host_relocate
 # Force one refresh after a failed fetch instead of retrying stale coordinates.
 yuruna_host_relocate() {
     [ -x /usr/local/lib/yuruna/yuruna-host-locate.sh ] || return 1
-    # --- REGION: https://yuruna.link/42e220c4-0005
+    # --- REGION: https://yuruna.link/42e220c4-000d
     /usr/local/lib/yuruna/yuruna-host-locate.sh >/dev/null || return 1
     yuruna_host_env
 }
 fi
 
-# A guest image can carry a retry lib older than this script. This copy of the
-# lib's host probe -- four spaced asks, never one -- stays identical to it.
 if ! command -v yuruna_host_livecheck >/dev/null 2>&1; then
+# --- REGION: yuruna_host_livecheck
+# Match the retry library's four spaced host probes and bypass proxies on the LAN.
 yuruna_host_livecheck() {
     local livecheck_url="http://${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}/livecheck"
     local rounds=4 gap=3 round=1
@@ -72,9 +74,9 @@ yuruna_host_livecheck() {
 }
 fi
 
-# A guest image can carry a retry lib older than this script. This copy of the
-# lib's archive fetch stays identical to it.
 if ! command -v yuruna_fetch_archive >/dev/null 2>&1; then
+# --- REGION: yuruna_fetch_archive
+# Keep archive verification available when the guest's retry library lacks it.
 yuruna_fetch_archive() {
     local url="$1" destination="$2" commit="${3:-}" expected="${4:-}" archive actual rc=1
     if [ -z "$commit" ] || [ -z "$expected" ]; then
@@ -104,13 +106,13 @@ fi
 
 # --- REGION: Point dnf at the caching proxy
 # See https://yuruna.link/42f6b05f-000d
-# See https://yuruna.link/42e220c4-0005
+# See https://yuruna.link/42e220c4-000d
 CACHE_HOST=$(echo "${http_proxy:-}" | sed -E 's|^https?://([^:/]+).*|\1|')
 if [ -z "$CACHE_HOST" ] && [ -r /etc/yuruna/host.env ]; then
     CACHE_HOST=$(sed -nE 's/^YURUNA_CACHING_PROXY_SERVICE_IP=([^[:space:]]+).*/\1/p' /etc/yuruna/host.env | head -n1)
 fi
 [ -z "$CACHE_HOST" ] && CACHE_HOST="yuruna-caching-proxy-service"
-# --- REGION: https://yuruna.link/42e220c4-0005
+# --- REGION: https://yuruna.link/42e220c4-000d
 if ! curl -s --max-time 10 -o /dev/null "http://${CACHE_HOST}:3128" 2>/dev/null; then
     CACHE_HOST=""
 fi
@@ -135,11 +137,13 @@ if [ -n "$CACHE_HOST" ]; then
     export https_proxy="http://${CACHE_HOST}:3129/"
     export no_proxy="$NO_PROXY_LIST"
     export HTTP_PROXY="$http_proxy" HTTPS_PROXY="$https_proxy" NO_PROXY="$no_proxy"
+    # --- REGION: Recover the proxy CA
+    # See https://yuruna.link/4220a755-0015
     _ca_rc=0
     # The CA self-heal keys off the https_proxy export above, so it stays in this block.
     yuruna_ca_selfheal || _ca_rc=$?
     if [ "$_ca_rc" -eq 2 ]; then
-        echo "Caching proxy: bump CA unavailable -- tunneling HTTPS through the CONNECT port instead (uncached)."
+        echo "Caching proxy: proxy CA unavailable -- tunneling HTTPS through the CONNECT port instead (uncached)."
         export https_proxy="http://${CACHE_HOST}:3128/"
         export HTTPS_PROXY="$https_proxy"
     fi
@@ -220,7 +224,12 @@ echo -e "\e[1;36m==== Install powershell-yaml module ====\e[0m"
 
 pwsh_retry "$PWSH_YAML_LOG" <<'PSEOF'
 $ErrorActionPreference = 'Stop'
+# --- REGION: Import-YurunaYamlModule
 function Import-YurunaYamlModule {
+    <#
+    .SYNOPSIS
+        Import powershell-yaml and verify that nested workload values retain their types.
+    #>
     $module = Import-Module powershell-yaml -Force -PassThru -ErrorAction Stop
     $parsed = ConvertFrom-Yaml @'
 service:
@@ -285,7 +294,7 @@ try {
 }
 
 "--- Import + ConvertFrom-Yaml smoke ---"
-# --- REGION: https://yuruna.link/42e220c4-0005
+# --- REGION: https://yuruna.link/42e220c4-000d
 try {
     Remove-Module powershell-yaml -Force -ErrorAction SilentlyContinue
     $module = Import-YurunaYamlModule
@@ -353,12 +362,9 @@ git --version
 # --- REGION: Resolve framework and project URLs
 # See https://yuruna.link/42fa6f45-000c
 echo -e "\e[1;32m==== Resolve framework and project URLs ====\e[0m"
-# Sets FRAMEWORK_URL and PROJECT_URL from the host's /control/test-config. With
-# the guest-channel key it asks with a fresh nonce and takes the two URLs only
-# from an answer that proves the key over them for this guest's host; any other
-# answer sets nothing and says why. Without the key -- a guest built before it
-# existed, or a macOS guest -- the answer is read as served. macOS runs this
-# under bash 3.2, so it keeps to constructs that release has.
+# --- REGION: yuruna_read_repository_urls
+# With a guest-channel key, verify both URLs before setting either one.
+# The same function must run under Bash 3.2 on macOS.
 yuruna_read_repository_urls() {
     local key_file key='' nonce='' CFG_URL answer verdict program tab=$'\t'
     key_file="${YURUNA_GUEST_CHANNEL_KEY_FILE:-/etc/yuruna/guest-channel.key}"
@@ -439,8 +445,9 @@ if yuruna_host_env; then
   yuruna_read_repository_urls || true
 fi
 
-# host.env keeps clone URLs available while the host service is unreachable
-# or its answer is not proven.
+# --- REGION: Use seeded repository URLs
+# See https://yuruna.link/42e220c4-000d
+# Fall back to host.env when the host is unreachable or its answer fails verification.
 : "${FRAMEWORK_URL:=${YURUNA_FRAMEWORK_URL:-}}"
 : "${PROJECT_URL:=${YURUNA_PROJECT_URL:-}}"
 
@@ -579,8 +586,10 @@ YURUNA_PINNED_GIT
 # --- REGION: yuruna_materialize_repositories
 yuruna_materialize_repositories() {
     local REAL_HOME="$1" REAL_USER="$2" FRAMEWORK_URL="$3" PROJECT_URL="$4"
+# --- REGION: Fetch the framework
 if [ ! -d "$REAL_HOME/yuruna" ]; then
   HOST_OK=false
+  # See https://yuruna.link/42e220c4-000d
   for host_attempt in 1 2; do
     if [ "$host_attempt" -eq 2 ]; then
       if ! yuruna_host_relocate; then
@@ -632,9 +641,10 @@ if [ ! -d "$REAL_HOME/yuruna" ]; then
   fi
 fi
 
+# --- REGION: Fetch the project
 if [ ! -d "$REAL_HOME/yuruna/project" ]; then
   PROJECT_HOST_OK=false
-  # --- REGION: https://yuruna.link/42e220c4-0005
+  # See https://yuruna.link/42e220c4-000d
   for project_attempt in 1 2; do
     if [ "$project_attempt" -eq 2 ]; then
       if ! yuruna_host_relocate; then

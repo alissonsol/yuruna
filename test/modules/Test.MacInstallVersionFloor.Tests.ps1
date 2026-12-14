@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4207f1a4-6b1e-4c0a-9a05-9b2a1f6c3d77
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test install macos version floor pester
+.TAGS yuruna test install macos minimum version pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -24,7 +24,7 @@
 .DESCRIPTION
     A floor is judged on what a tool prints when it is invoked by name, so the
     repair turns on two comparisons that are easy to get backwards and
-    impossible to observe from the install log:
+    impossible to observe from the installation log:
 
       * 8.21.0 is newer than 8.7.1. A string compare and a float compare both
         say otherwise, and that exact pair is the curl floor a Mac is measured
@@ -347,10 +347,15 @@ ls '$root/local/bin'
             New-FakeTool -Path "$root/pkg/pwsh"                     -VersionLine 'PowerShell 7.6.6'
             & ln -sfn "$root/brew/opt/powershell/bin/pwsh" "$root/brew/bin/pwsh"
             & ln -sfn "$root/pkg/pwsh" "$root/local/bin/pwsh"
+            # Record the target in the installer's shell. Concurrent Git Bash
+            # sessions can map the same directory to different /tmp mounts.
             $r = Invoke-InstallerShell -Body @"
 export FAKE_BREW='$root/brew'
 export PATH_LINK_DIR='$root/local/bin'
 export PATH='$root/brew/bin:$root/local/bin:$root/sysbin:/usr/bin:/bin'
+previous="`$(readlink '$root/local/bin/pwsh')"
+[[ "`$previous" -ef '$root/pkg/pwsh' ]]
+printf 'PREVIOUS %s\n' "`$previous"
 prefer_newest_binary pwsh powershell '$root/pkg/pwsh'
 printf 'LINK %s\n' "`$(readlink '$root/local/bin/pwsh')"
 [[ -L '$root/local/bin/pwsh' && "`$(readlink '$root/local/bin/pwsh')" -ef '$root/brew/opt/powershell/bin/pwsh' ]] && echo LINK-TARGET-IS-NEWEST
@@ -358,10 +363,9 @@ printf 'LINK %s\n' "`$(readlink '$root/local/bin/pwsh')"
             Assert-Match '(?m)^LINK-TARGET-IS-NEWEST$' $r.Output `
                 'the link the whole machine resolves has to name the newest copy, not the .pkg'
             Assert-Match 'answers 7\.6\.6, older than 7\.6\.9' $r.Output 'the log has to say why a shell that already runs the newest copy relinks'
-            # readlink answers the POSIX spelling of the target, which Git Bash
-            # gives a Windows path as /tmp/... or /c/...
-            $previous = if ($IsWindows) { & cygpath -u "$root/pkg/pwsh" } else { "$root/pkg/pwsh" }
-            Assert-Match ([regex]::Escape("$root/local/bin/pwsh: $previous -> ")) $r.Output `
+            $previous = [regex]::Match($r.Output, '(?m)^PREVIOUS (.+)$').Groups[1].Value
+            Assert-True ([bool]$previous) 'the fixture must start with a link to the older package'
+            Assert-Match ([regex]::Escape("$root/local/bin/pwsh: $previous -> $root/brew/opt/powershell/bin/pwsh")) $r.Output `
                 'the replaced link is reported as previous -> new, so the earlier target can be put back'
             Assert-True ($r.Output -notmatch 'BREW-UNLINK') 'the newest copy is Homebrew''s own, so nothing may be unlinked'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }

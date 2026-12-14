@@ -63,7 +63,7 @@ const (
 	// together collapse onto one query, and terminal cycle counts move far more
 	// slowly than this anyway.
 	poolStatsCacheTTL = 30 * time.Second
-	// How long the per-cycle dedup set (seen/seenAt/counted, keyed hostId|cycleStartUtc)
+	// How long the per-cycle dedup set (seen/seenAt/counted, keyed hostId|cycleStartTimeUtc)
 	// is kept past the host row it belongs to. A host that is reaped and then
 	// re-appears -- a reboot, a flapping probe -- would otherwise re-report a
 	// terminal cycle it was already counted for. Derived from the configured host
@@ -113,8 +113,8 @@ const (
 	// The builder identity from the last successful Syzygy read. Worker setup
 	// discovers it directly through Get-YurunaSyzygyLab.
 	routeSyzygy = "/api/v1/syzygy"
-	// The caching-proxy VM's host.env, which names the Syzygy service address
-	// (YURUNA_SYZYGY_SERVICE_IP and _PORT) and the builder's host id.
+	// The cache VM's host.env, which names the Syzygy service address
+	// (YURUNA_SYZYGY_SERVICE_IP and _PORT) and the builder's host ID.
 	defaultSyzygyHostEnv = "/etc/yuruna/host.env"
 	// The key file the provisioned unit names on -auth-token-file. Matching this
 	// path exactly is what licenses the legacy fallback: an operator who named some
@@ -124,9 +124,9 @@ const (
 	// The key file path a proxy built under the older layout still carries. Read
 	// only when the default path is absent, so such a VM keeps minting control
 	// proofs, serving /ingest and displaying a Lab token until it is rebuilt --
-	// the same fallback the download-agent and pool-control services apply.
+	// the same fallback the download agent and pool control services apply.
 	legacyAuthTokenFile = "/etc/yuruna/lab-auth.token"
-	// Lab connection token: the 6-char enrollment code the dashboard's "Lab
+	// Lab token: the 6-char enrollment code the dashboard's "Lab
 	// token" tile displays and POST /api/v1/lab-token exchanges for the shared
 	// internal authentication key (so enrolling a host never needs SSH into the proxy).
 	defaultLabRotate       = 60 * time.Second
@@ -202,7 +202,7 @@ type poolState struct {
 	authToken  string
 	lokiURL    string
 	httpClient *http.Client
-	// labRotate is the lab connection token's rotation period; 0 keeps the tile
+	// labRotate is the lab token's rotation period; 0 keeps the tile
 	// and POST /api/v1/lab-token disabled.
 	labRotate time.Duration
 	// eventCur is touched ONLY by the single poll goroutine (in Poller.TailEvents
@@ -373,7 +373,7 @@ func (s *poolState) rehydrateAnnouncesFromLoki(lokiPushURL, pool string, now tim
 	s.rehydrator().Announces(lokiPushURL, pool, now)
 }
 
-// rotateLabToken mints the next lab connection token and prunes the expired
+// rotateLabToken mints the next lab token and prunes the expired
 // throttle records. It reads only the pool view: main() starts the rotation
 // before it has assigned every setting a route reads.
 func (s *poolState) rotateLabToken(now time.Time) { routes.RotateLabToken(s.st, now) }
@@ -532,7 +532,7 @@ func controlTagFor(token string) string {
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// fileReadable reports whether path is a readable, non-empty regular file -- the
+// fileReadable reports whether path is a readable, nonempty regular file -- the
 // gate for activating TLS / auth, so a missing or empty cert/token file gracefully
 // degrades to plain HTTP / ingest-disabled rather than failing to start.
 func fileReadable(path string) bool {
@@ -626,7 +626,7 @@ func main() {
 	// Three polls without a fresh capability reading is the window; the floor
 	// keeps a short -interval from expiring a reading between two polls.
 	state.repairTTL = max(repairObservationFloor, 3**interval)
-	// A non-positive TTL would reap every host on the first tick, emptying the
+	// A nonpositive TTL would reap every host on the first tick, emptying the
 	// dashboard; fall back to the default rather than start in that state.
 	if *hostTtl > 0 {
 		state.hostTtl = *hostTtl
@@ -648,7 +648,7 @@ func main() {
 	if state.archiveRoot != "" {
 		log.Print(operatorMessage("aggregator.log_archive_route_enabled_at_archive_from_value1_7b032a09", map[string]any{"value1": fmt.Sprintf("%q", state.archiveRoot)}))
 	}
-	// Lab connection token rotation: seeded before the server starts so the
+	// Lab token rotation: seeded before the server starts so the
 	// first /metrics scrape already carries a redeemable code. Requires the
 	// shared token -- with none there is nothing the exchange could hand out.
 	if *labRotate > 0 && state.authToken != "" {
@@ -723,7 +723,7 @@ func main() {
 	// service-discovery document, read by the collector on this same machine.
 	mux.HandleFunc(routePromTargets, state.handlePrometheusTargets)
 	// /api/v1/extension-hosts: "where is area X served in this pool?" -- the
-	// coordinate lookup that lets a host find the stash / pool-control service
+	// coordinate lookup that lets a host find the stash / pool control service
 	// knowing only the caching-proxy-service address it already has. Read-only and open,
 	// the same posture as /api/v1/pool-status.
 	mux.HandleFunc(routeExtensionHosts, state.handleExtensionHosts)
@@ -759,7 +759,7 @@ func main() {
 	// handed to the operator's mail client. Open, like the two redirects around it.
 	mux.HandleFunc("/go/cycle-share", state.handleGoCycleShare)
 	// /go/host: same uuid->current-IP resolution as /go/cycle, but 302s to the host's
-	// status-page ROOT (not a cycle folder) -- the timeline's "open host status page"
+	// status-page ROOT (not a cycle folder) -- the timeline's "open status page"
 	// link, so the IP-free state-timeline rows reach the per-host status page too.
 	mux.HandleFunc("/go/host", state.handleGoHost)
 	// /go/stash: dashboard Extension-cell click -> 302 to the host's extension-service VM
@@ -820,7 +820,7 @@ func main() {
 		_ = srv.Shutdown(sctx)
 	}()
 
-	// TLS activates only when both cert + key name readable, non-empty files; a
+	// TLS activates only when both cert + key name readable, nonempty files; a
 	// missing/empty pair degrades gracefully to plain HTTP,
 	// so a proxy provisioned without the leaf still runs. crypto/tls is stdlib -> the
 	// Windows toolchain still cross-builds this.

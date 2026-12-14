@@ -9,8 +9,8 @@ sequenceRevision: 1
 description: "Ubuntu Server 26.04 (SSH): install VS Code and verify."
 keystrokeMechanism: ssh
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   ubuntu.server.26:
     - start.guest.ubuntu.server.26.ssh
 variables:

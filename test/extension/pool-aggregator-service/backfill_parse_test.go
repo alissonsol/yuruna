@@ -32,9 +32,9 @@ func bfAt(s string) time.Time {
 func TestParsePoolStatusKeepsReachableHostsUnderTheirLivePool(t *testing.T) {
 	doc := `{"pool":"lab","hosts":[
 	 {"hostId":"` + bfHostA + `","baseUrl":"http://192.0.2.10:8080/","reachable":true,"poolId":"red",
-	  "status":{"host":"host.windows.hyper-v","cycleStartUtc":"2026-10-02T11:40:00Z","overallStatus":"running"}},
+	  "status":{"host":"host.windows.hyper-v","cycleStartTimeUtc":"2026-10-02T11:40:00Z","overallStatus":"running"}},
 	 {"hostId":"` + bfHostB + `","baseUrl":"http://192.0.2.11:8080","reachable":true,
-	  "status":{"host":"host.macos.utm","cycleStartUtc":"2026-10-02T11:00:00Z","overallStatus":"pass"}},
+	  "status":{"host":"host.macos.utm","cycleStartTimeUtc":"2026-10-02T11:00:00Z","overallStatus":"pass"}},
 	 {"hostId":"42c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3","baseUrl":"http://192.0.2.12:8080","reachable":false,"status":{}},
 	 {"hostId":"42d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4","baseUrl":"http://192.0.2.13:8080","reachable":true},
 	 {"hostId":"42E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5","baseUrl":"http://192.0.2.14:8080","reachable":true,"status":{}},
@@ -164,16 +164,16 @@ func eventsFileOf(lines ...string) []byte {
 func TestReconstructCycleFromItsEventFile(t *testing.T) {
 	cf, _ := cycleFolderFromLeaf("001900.2026-10-01.10-00-00."+bfHostA, bfHostA, "log/")
 	data := eventsFileOf(
-		`{"event":"cycle_start","timestamp":"2026-10-01T10:00:00Z","cycleStartUtc":"2026-10-01T10:00:00Z","hostname":"lab-pc","cycleFolder":"x"}`,
+		`{"event":"cycle_start","timestamp":"2026-10-01T10:00:00Z","cycleStartTimeUtc":"2026-10-01T10:00:00Z","hostname":"lab-pc","cycleFolder":"x"}`,
 		`{"event":"step.start","name":"install"}`,
-		`{"event":"step_failure","timestamp":"2026-10-01T10:20:00.5Z","failureClass":"network_timeout","cycleStartUtc":"2026-10-01T10:00:00Z"}`,
+		`{"event":"step_failure","timestamp":"2026-10-01T10:20:00.5Z","failureClass":"network_timeout","cycleStartTimeUtc":"2026-10-01T10:00:00Z"}`,
 		`not json at all`,
 		``,
 		`{"event":"step_failure","timestamp":"2026-10-01T10:30:00Z","failureClass":"guest_boot"}`,
 		`{"event":"cycle_end","timestamp":"2026-10-01T10:40:00Z","outcome":"fail","reason":"step 4"}`,
 	)
 	rec := reconstructCycle(cf, data)
-	if rec.CycleStartUtc != "2026-10-01T10:00:00Z" || !rec.Start.Equal(bfAt("2026-10-01T10:00:00Z")) || !rec.End.Equal(bfAt("2026-10-01T10:40:00Z")) {
+	if rec.CycleStartTimeUTC != "2026-10-01T10:00:00Z" || !rec.Start.Equal(bfAt("2026-10-01T10:00:00Z")) || !rec.End.Equal(bfAt("2026-10-01T10:40:00Z")) {
 		t.Errorf("times wrong: %+v", rec)
 	}
 	if rec.Status != "fail" || rec.FailureClass != "guest_boot" {
@@ -192,19 +192,24 @@ func TestReconstructCycleFromItsEventFile(t *testing.T) {
 		t.Error("an event's own timestamp is its Loki timestamp")
 	}
 
-	killed := reconstructCycle(cf, eventsFileOf(`{"event":"cycle_start","timestamp":"2026-10-01T10:00:00Z","cycleStartUtc":"2026-10-01T10:00:00Z"}`, `{"event":"step_end","timestamp":"2026-10-01T10:05:00Z"}`))
+	killed := reconstructCycle(cf, eventsFileOf(`{"event":"cycle_start","timestamp":"2026-10-01T10:00:00Z","cycleStartTimeUtc":"2026-10-01T10:00:00Z"}`, `{"event":"step_end","timestamp":"2026-10-01T10:05:00Z"}`))
 	if killed.Status != "fail" || killed.FailureClass != "unknown" || !killed.End.Equal(bfAt("2026-10-01T10:05:00Z")) {
 		t.Errorf("a cycle with no cycle_end is a failure ending at its last event: %+v", killed)
 	}
 
 	held := reconstructCycle(cf, eventsFileOf(`{"event":"cycle_end","timestamp":"2026-10-01T10:02:00Z","outcome":"aborted","reason":"runner gate held"}`))
-	if held.Status != "skipped" || held.FailureClass != "" || held.CycleStartUtc != "2026-10-01T10:00:00Z" {
+	if held.Status != "skipped" || held.FailureClass != "" || held.CycleStartTimeUTC != "2026-10-01T10:00:00Z" {
 		t.Errorf("a cycle the runner gate held is skipped and keyed by its folder: %+v", held)
 	}
 
-	legacy := reconstructCycle(cf, eventsFileOf(`{"event":"cycle_start","timestamp":"2026-10-01T10:00:01Z","cycleId":"2026-10-01T10:00:00Z"}`, `{"event":"cycle_end","timestamp":"2026-10-01T10:30:00Z","outcome":"pass"}`))
-	if legacy.CycleStartUtc != "2026-10-01T10:00:00Z" || legacy.Status != "pass" {
-		t.Errorf("legacy cycleId must key the cycle: %+v", legacy)
+	identified := reconstructCycle(cf, eventsFileOf(`{"event":"cycle_start","timestamp":"2026-10-01T10:00:03Z","cycleStartTimeUtc":"2026-10-01T10:00:02Z"}`, `{"event":"cycle_end","timestamp":"2026-10-01T10:30:00Z","outcome":"pass"}`))
+	if identified.CycleStartTimeUTC != "2026-10-01T10:00:02Z" || identified.Status != "pass" {
+		t.Errorf("the cycle start must take precedence over file and event times: %+v", identified)
+	}
+
+	missing := reconstructCycle(cf, eventsFileOf(`{"event":"cycle_start","cycleId":"2026-10-01T10:00:01Z"}`))
+	if missing.CycleStartTimeUTC != "2026-10-01T10:00:00Z" {
+		t.Errorf("a missing cycle start must use the folder: %+v", missing)
 	}
 
 	backwards := reconstructCycle(cf, eventsFileOf(`{"event":"cycle_end","timestamp":"2026-10-01T09:00:00Z","outcome":"pass"}`))
@@ -222,7 +227,7 @@ func TestReconstructCycleFromItsEventFile(t *testing.T) {
 // exactly the labels and fields a watched cycle does.
 func TestCycleLinePayloadsMatchTheLiveShape(t *testing.T) {
 	h := activeHost{HostID: bfHostA, BaseURL: "http://192.0.2.10:8080", Pool: "red", HostType: "host.windows.hyper-v"}
-	rec := cycleRecord{CycleStartUtc: "2026-10-01T10:00:00Z", Start: bfAt("2026-10-01T10:00:00Z"), End: bfAt("2026-10-01T10:40:00Z"), Status: "fail", FailureClass: "guest_boot"}
+	rec := cycleRecord{CycleStartTimeUTC: "2026-10-01T10:00:00Z", Start: bfAt("2026-10-01T10:00:00Z"), End: bfAt("2026-10-01T10:40:00Z"), Status: "fail", FailureClass: "guest_boot"}
 	identity := "001900.2026-10-01.10-00-00." + bfHostA
 	payloads := cycleLinePayloads(h, identity, rec, true)
 	if len(payloads) != 2 {
@@ -243,7 +248,7 @@ func TestCycleLinePayloadsMatchTheLiveShape(t *testing.T) {
 		return line{labels: st["stream"].(map[string]string), ts: v[0], body: body}
 	}
 	running, final := read(payloads[0]), read(payloads[1])
-	wantLabels := map[string]string{"pool": "red", "hostId": bfHostA, "cycleStartUtc": "2026-10-01T10:00:00Z", "src": "cycle"}
+	wantLabels := map[string]string{"pool": "red", "hostId": bfHostA, "cycleStartTimeUtc": "2026-10-01T10:00:00Z", "src": "cycle"}
 	if !reflect.DeepEqual(running.labels, wantLabels) || !reflect.DeepEqual(final.labels, wantLabels) {
 		t.Errorf("labels differ from the live stream: %v / %v", running.labels, final.labels)
 	}
@@ -268,7 +273,7 @@ func TestCycleLinePayloadsMatchTheLiveShape(t *testing.T) {
 
 func TestEventPayloadsUseOneStreamPerCycleInBoundedPushes(t *testing.T) {
 	h := activeHost{HostID: bfHostA, Pool: "red"}
-	rec := cycleRecord{CycleStartUtc: "2026-10-01T10:00:00Z"}
+	rec := cycleRecord{CycleStartTimeUTC: "2026-10-01T10:00:00Z"}
 	for i := 0; i < maxEventLinesPerPush+5; i++ {
 		rec.Lines = append(rec.Lines, fmt.Sprintf(`{"event":"e","i":%d}`, i))
 		rec.Stamps = append(rec.Stamps, int64(i))
@@ -280,7 +285,7 @@ func TestEventPayloadsUseOneStreamPerCycleInBoundedPushes(t *testing.T) {
 	total := 0
 	for _, p := range payloads {
 		st := p["streams"].([]map[string]any)[0]
-		if !reflect.DeepEqual(st["stream"], map[string]string{"pool": "red", "hostId": bfHostA, "src": "event", "cycleStartUtc": "2026-10-01T10:00:00Z"}) {
+		if !reflect.DeepEqual(st["stream"], map[string]string{"pool": "red", "hostId": bfHostA, "src": "event", "cycleStartTimeUtc": "2026-10-01T10:00:00Z"}) {
 			t.Errorf("stream labels wrong: %v", st["stream"])
 		}
 		total += len(st["values"].([][]string))
@@ -288,7 +293,7 @@ func TestEventPayloadsUseOneStreamPerCycleInBoundedPushes(t *testing.T) {
 	if total != len(rec.Lines) {
 		t.Errorf("lines lost across pushes: %d of %d", total, len(rec.Lines))
 	}
-	big := cycleRecord{CycleStartUtc: rec.CycleStartUtc}
+	big := cycleRecord{CycleStartTimeUTC: rec.CycleStartTimeUTC}
 	for i := 0; i < 40; i++ {
 		big.Lines = append(big.Lines, strings.Repeat("x", 100<<10))
 		big.Stamps = append(big.Stamps, int64(i))

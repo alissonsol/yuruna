@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426885fa-49ed-4e47-8e22-c7994fa575f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ Describe 'suite concurrency budget' {
         try {
             Set-FixtureSuite -Root $root -Name Alpha -Body "Describe 'processor budget' { It 'sees the simulated host' { [Environment]::ProcessorCount | Should -Be $ProcessorCount } }"
             $fixtureRunner = New-FixtureRunner -Root $root
-            $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+            $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
             $start.UseShellExecute = $false
             $start.RedirectStandardOutput = $true
             $start.RedirectStandardError = $true
@@ -99,7 +99,7 @@ Describe 'discovery' {
             Set-FixtureSuite -Root $root -Name 'Alpha' -Body $script:PassingSuite
             Set-FixtureSuite -Root $root -Name 'Beta'  -Body $script:PassingSuite
             $fixtureRunner = New-FixtureRunner -Root $root
-            $null = & (Get-Process -Id $PID).Path -NoProfile -File $fixtureRunner -Root $root -Filter 'Alpha*' -Quiet 2>&1
+            $null = & (Get-Process -ID $PID).Path -NoProfile -File $fixtureRunner -Root $root -Filter 'Alpha*' -Quiet 2>&1
             $json = Get-Content -LiteralPath (Join-Path $root '.test-results/suite-results.json') -Raw | ConvertFrom-Json
             $json.totals.suites | Should -Be 1
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
@@ -121,7 +121,7 @@ Describe 'discovery' {
                     Where-Object { $_ -match '\.Tests\.ps1$' } |
                     Where-Object { $_ -like 'test/modules/*' -or $_ -like 'host/modules/*' } |
                     Sort-Object -Unique)
-            $found = @(& (Get-Process -Id $PID).Path -NoProfile -File $script:Runner -ListOnly)
+            $found = @(& (Get-Process -ID $PID).Path -NoProfile -File $script:Runner -ListOnly)
             $tracked.Count | Should -BeGreaterThan 100
             $found.Count   | Should -Be $tracked.Count
             (Compare-Object $tracked $found) | Should -BeNullOrEmpty

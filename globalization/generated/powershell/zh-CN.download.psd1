@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427d57ea-80a7-9ea9-d5b9-979e8e4deadd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -115,6 +115,15 @@
     )
     'download.auto_seed' = '自动填充'
     'download.available' = '可用'
+    'download.backup_eligible_at' = @(
+        '备用下载可在 '
+        @{
+            'arg' = 'time'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 开始。'
+    )
     'download.best_effort' = '尽力而为'
     'download.best_effort_identity' = @(
         @{
@@ -125,6 +134,38 @@
         ' — 尽力而为'
     )
     'download.byte_downloads_go_direct' = '字节数据通过直连下载。'
+    'download.catalog_pending' = @(
+        '代理已读取映像目录 '
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' 秒。如果延迟持续，请检查映像共享。'
+    )
+    'download.catalog_refresh_pending' = @(
+        '已读取映像存储 '
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' 秒。当前显示的是 '
+        @{
+            'arg' = 'time'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的上一次目录。'
+    )
+    'download.catalog_request_failed' = @(
+        '无法从 /api/v1/images 加载映像目录。'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'download.checksum' = '校验和'
     'download.command_line' = '命令行'
     'download.configured' = '已配置'
@@ -516,6 +557,7 @@
     'download.running_a_resolve_can_take_up_to_3_minutes' = '正在运行，解析最多可能需要3分钟……'
     'download.runs_the_vendored_fido_once_with_the_exact_parameters_a_resolve_u' = "使用与解析时完全相同的参数运行一次随附的Fido。`n      此操作会生成签名URL，不会下载任何内容，但每次运行都会消耗一次`n      Microsoft会话（其服务器会封禁请求过于频繁的地址），因此请仅用于`n      诊断，不要用于轮询。测试成功会立即清除已记录的失败；`n      测试失败则会重新激活该失败状态。"
     'download.scanner' = '扫描器'
+    'download.shared_images_manual_delete' = '请在 NAS 上手动删除已下载的共享映像。'
     'download.six_character_lab_token_from_the_dashboard' = '仪表板上的6字符实验室令牌'
     'download.size_current_previous' = '大小（当前／历史）'
     'download.skipped_value1' = @(
@@ -642,5 +684,5 @@
     'download.when' = '时间'
     'download.windows_11_family' = 'Windows 11系列'
     'download.writer' = '写入者'
-    'download.yuruna_download_agent' = 'Yuruna Download Agent（下载代理）'
+    'download.yuruna_download_agent' = 'Yuruna 下载代理'
 }

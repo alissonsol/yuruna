@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429c8653-8e15-44cd-9478-80a69f7afe99
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ foreach ($name in 'ConvertFrom-GuestRetryMarker', 'Get-GuestRetryExhausted', 'Pu
 
 function Invoke-RetryCapturingStderr {
     <# .SYNOPSIS
-        Runs a scriptblock and returns the YURUNA_RETRY lines it wrote to the
+        Runs a script block and returns the YURUNA_RETRY lines it wrote to the
         process's stderr.
     #>
     [CmdletBinding()]
@@ -233,7 +233,7 @@ Describe 'Publish-GuestRetryMarker (guest bash marker -> NDJSON)' {
                 'YURUNA_RETRY {bad json here',
                 '  YURUNA_RETRY {"stack":"bash","label":"curl_retry","attempt":3,"maxAttempts":5,"rc":6,"permanent":true}'
             )
-            $n = Publish-GuestRetryMarker -Output $out -GuestKey 'guest.ubuntu.server.26' -VmName 'test-a'
+            $n = Publish-GuestRetryMarker -Output $out -GuestKey 'guest.ubuntu.server.26' -VMName 'test-a'
             Assert-StringEqual -Actual $n -Expected 3 -Because 'three well-formed markers; the malformed line is skipped'
             Assert-StringEqual -Actual $global:__RetryEv.Count -Expected 3
             Assert-StringEqual -Actual $global:__RetryEv[0].event -Expected 'retry_attempt'
@@ -270,7 +270,7 @@ Describe 'Publish-GuestRetryMarker (guest bash marker -> NDJSON)' {
                 'YURUNA_RETRY {"stack":"pwsh","label":"kubectl create namespace example","event":"outcome","outcome":"recovered","attempt":2,"maxAttempts":5,"rc":1,"basis":"already-applied","elapsedSeconds":41}'
             )
             $out = @($out | ForEach-Object { $_.Replace('__URL__', $url) })
-            $n = Publish-GuestRetryMarker -Output $out -GuestKey 'guest.ubuntu.server.26' -VmName 'test-a' -StepInvocationId 'step-7'
+            $n = Publish-GuestRetryMarker -Output $out -GuestKey 'guest.ubuntu.server.26' -VMName 'test-a' -StepInvocationID 'step-7'
             Assert-Equal -Expected 5 -Actual $n
             Assert-StringEqual -Actual (($global:__RetryEv | ForEach-Object { $_.event }) -join ',') `
                 -Expected 'retry_attempt,retry_exhausted,retry_exhausted,retry_attempt,retry_recovered'
@@ -316,7 +316,7 @@ Describe 'Publish-GuestRetryMarker (guest bash marker -> NDJSON)' {
         $global:__RetryEv = @()
         function global:Send-CycleEventSafely { param($EventRecord) $global:__RetryEv += , $EventRecord }
         try {
-            $null = Publish-GuestRetryMarker -Output $printed -VmName 'test-a'
+            $null = Publish-GuestRetryMarker -Output $printed -VMName 'test-a'
             Assert-StringEqual -Actual (($global:__RetryEv | ForEach-Object { "$($_.stack)/$($_.event)" }) -join ',') -Expected 'pwsh/retry_attempt,pwsh/retry_recovered'
             Assert-StringEqual -Actual $global:__RetryEv[1].basis -Expected 'already-applied'
         } finally {
@@ -379,9 +379,9 @@ Describe 'Publish-GuestRetryMarker (guest bash marker -> NDJSON)' {
         $pwsh = Get-GuestRetryExhausted -ExecutionLog (Get-GuestExecutionLogFixture -Script 'a.sh' -PayloadScript 'a.sh' -Line @(
             '[   9.000] YURUNA_RETRY {"stack":"pwsh","label":"tofu init (example)","event":"outcome","outcome":"permanent","attempt":1,"maxAttempts":5,"rc":1,"permanent":true,"elapsedSeconds":3}'))
         Assert-StringEqual -Actual $pwsh.outcome -Expected 'permanent'
-        Assert-Null -Actual $pwsh.url -Because 'a record without a URL leaves it null'
-        Assert-Null -Actual $pwsh.httpStatus
-        Assert-Null -Actual $pwsh.windowSeconds
+        Assert-Null -ActualValue $pwsh.url -Because 'a record without a URL leaves it null'
+        Assert-Null -ActualValue $pwsh.httpStatus
+        Assert-Null -ActualValue $pwsh.windowSeconds
         Assert-Equal -Expected 9 -Actual $pwsh.atSeconds
         Assert-Equal -Expected 9 -Actual $pwsh.logEndSeconds
 
@@ -389,13 +389,13 @@ Describe 'Publish-GuestRetryMarker (guest bash marker -> NDJSON)' {
         $unstamped = Get-GuestRetryExhausted -ExecutionLog (Get-GuestExecutionLogFixture -Script 'a.sh' -PayloadScript 'a.sh' -Line @(
             'YURUNA_RETRY {"stack":"bash","label":"apt_retry","event":"outcome","outcome":"exhausted","attempt":5,"maxAttempts":5,"rc":100,"elapsedSeconds":151}'))
         Assert-StringEqual -Actual $unstamped.label -Expected 'apt_retry'
-        Assert-Null -Actual $unstamped.atSeconds
-        Assert-Null -Actual $unstamped.logEndSeconds
+        Assert-Null -ActualValue $unstamped.atSeconds
+        Assert-Null -ActualValue $unstamped.logEndSeconds
 
         $recoveredOnly = Get-GuestExecutionLogFixture -Script 'a.sh' -PayloadScript 'a.sh' -Line @(
             '[   9.000] YURUNA_RETRY {"stack":"bash","label":"apt_retry","event":"attempt","attempt":1,"maxAttempts":5,"rc":100,"permanent":false,"elapsedSeconds":0}',
             '[  20.000] YURUNA_RETRY {"stack":"pwsh","label":"kubectl create namespace example","event":"outcome","outcome":"recovered","attempt":2,"maxAttempts":5,"rc":1,"elapsedSeconds":41}')
-        Assert-Null -Actual (Get-GuestRetryExhausted -ExecutionLog $recoveredOnly) -Because 'a retry that recovered gave nothing up'
-        Assert-Null -Actual (Get-GuestRetryExhausted -ExecutionLog $null)
+        Assert-Null -ActualValue (Get-GuestRetryExhausted -ExecutionLog $recoveredOnly) -Because 'a retry that recovered gave nothing up'
+        Assert-Null -ActualValue (Get-GuestRetryExhausted -ExecutionLog $null)
     }
 }

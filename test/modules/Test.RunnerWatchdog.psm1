@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42547b68-a60f-4a35-be1d-21d02f08f7bf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.SingleInstance.psm1') -DisableNameC
 
 <#
 .SYNOPSIS
-    Out-of-process step-heartbeat watchdog for the inner test runner.
+    Out-of-process step watchdog for the inner test runner.
 .DESCRIPTION
     Lives outside the outer's pipeline thread (Start-Job, own pwsh)
     because the outer is blocked inside the call-operator wait that
@@ -34,7 +34,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.SingleInstance.psm1') -DisableNameC
 
     The watchdog polls runner.stepHeartbeat (NOT runner.heartbeat):
     the legacy heartbeat is written by a System.Threading.Timer on a
-    threadpool thread that keeps ticking even when the runspace is
+    thread pool thread that keeps ticking even when the runspace is
     deadlocked inside a never-terminating OCR / SSH / virsh loop.
     runner.stepHeartbeat is touched by Invoke-Sequence at the top of
     each step iteration from the runspace thread itself, so it goes
@@ -44,7 +44,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.SingleInstance.psm1') -DisableNameC
     Clear-RunnerPhase in Test.RunnerHeartbeat.psm1):
 
       runner.phase PRESENT -> PreambleTimeoutSeconds. The inner is still
-        in its preamble (bootstrap, host detection, the caching-proxy
+        in its preamble (bootstrap, host detection, the caching proxy
         gate and its port-map refresh, host-service start). None of
         that is legitimately slow, so the tight bound applies.
       runner.phase ABSENT  -> StepTimeoutSeconds. Either the inner cleared
@@ -71,21 +71,21 @@ function Get-WatchdogInnerIdentityScript {
     The watchdog runs as a separate-process Start-Job that cannot see this module's
     functions, so the check is handed over as text and rebuilt inside the job via
     [scriptblock]::Create -- the tests build it from the SAME text, so there is one
-    definition. The predicate is true only when a live process at $ProcId has a
+    definition. The predicate is true only when a live process at $ProcID has a
     StartTime matching the UTC-ISO timestamp captured when the watchdog armed. A
     gone PID, an unreadable start, or an empty recorded start (identity unprovable)
     is treated as not-the-same-inner, matching the live-PID + matching-StartTime
     precedence the pool storage/push forwarders use to survive OS PID reuse.
 .OUTPUTS
-    [string] the identity-check scriptblock body: param([int]$ProcId,[string]$ExpectedStartUtc) -> [bool].
+    [string] the identity-check script block body: param([int]$ProcID,[string]$ExpectedStartUtc) -> [bool].
 #>
     [CmdletBinding()]
     [OutputType([string])]
     param()
     return @'
-param([int]$ProcId, [string]$ExpectedStartUtc)
+param([int]$ProcID, [string]$ExpectedStartUtc)
 if (-not $ExpectedStartUtc) { return $false }
-try { $s = (Get-Process -Id $ProcId -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o') } catch { return $false }
+try { $s = (Get-Process -ID $ProcID -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o') } catch { return $false }
 return ($s -eq $ExpectedStartUtc)
 '@
 }
@@ -93,7 +93,7 @@ return ($s -eq $ExpectedStartUtc)
 function Start-Watchdog {
     <#
     .SYNOPSIS
-        Arm a step-heartbeat watchdog Start-Job that kills the inner
+        Arm a step watchdog Start-Job that kills the inner
         runner if runner.stepHeartbeat goes stale past the threshold.
     .PARAMETER StepTimeoutSeconds
         Upper bound on how long a single step (or any other slice of
@@ -117,7 +117,7 @@ function Start-Watchdog {
     [OutputType([System.Management.Automation.Job])]
     # PSReviewUnusedParameter on PollSeconds is a known false-positive:
     # the parameter IS read via $using:PollSeconds inside the Start-Job
-    # scriptblock below, but PSSA's static analysis doesn't follow $using:
+    # script block below, but PSSA's static analysis doesn't follow $using:
     # references back to the enclosing function's param block.
     # PreambleTimeoutSeconds needs no such suppression -- it is read directly
     # here (the collapse rule below), so PSSA sees the use.
@@ -133,7 +133,7 @@ function Start-Watchdog {
     if (-not $PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_f865490d58581482' -Arguments @{ runtimeDir = "$RuntimeDir"; stepTimeoutSeconds = "${StepTimeoutSeconds}"; preambleTimeoutSeconds = "${PreambleTimeoutSeconds}" }), 'Start-Job')) { return $null }
     $thresholdSeconds = $StepTimeoutSeconds
     # A preamble bound at or above the step bound buys nothing and a
-    # non-positive one is the documented opt-out; both collapse to "no tighter
+    # nonpositive one is the documented opt-out; both collapse to "no tighter
     # bound" so the job body has a single rule to apply.
     $preambleSeconds  = if ($PreambleTimeoutSeconds -gt 0 -and $PreambleTimeoutSeconds -lt $StepTimeoutSeconds) { $PreambleTimeoutSeconds } else { $StepTimeoutSeconds }
     # The identity predicate is captured as source text and rebuilt inside the job
@@ -145,7 +145,7 @@ function Start-Watchdog {
     # $using: pulls $RuntimeDir/$thresholdSeconds/$PollSeconds straight from the
     # enclosing scope at job-dispatch time. Cleaner than param() +
     # -ArgumentList, and dodges a PSSA false-positive where the rule
-    # PSUseUsingScopeModifierInNewRunspaces misreads the scriptblock's
+    # PSUseUsingScopeModifierInNewRunspaces misreads the script block's
     # own param() declarations as undeclared references.
     return Start-Job -Name 'yurunaWatchdog' -ScriptBlock {
         $runtimeDir   = $using:RuntimeDir
@@ -162,9 +162,9 @@ function Start-Watchdog {
         # Any early exit below leaves this job unable to guard the cycle, and
         # the outer is already blocked on the call-op with no live view of it
         # -- so every lapse leaves a durable sentinel, in addition to the log
-        # line. The resident runner reads it while the cycle runs and applies
+        # line. The outer runner reads it while the cycle runs and applies
         # these bounds itself; they ride in the sentinel because the pool's
-        # overrides that shaped them are resolved only in this cycle process.
+        # overrides that shaped them are resolved only in this cycle worker.
         $lapseFile = Join-Path $runtimeDir 'runner.watchdog.lapsed'
         $reportLapse = {
             param([string]$Why)
@@ -192,7 +192,7 @@ function Start-Watchdog {
         # so probe a few times before concluding there is nothing to guard.
         $innerStartUtc = $null
         for ($armProbe = 0; $armProbe -lt 3 -and -not $innerStartUtc; $armProbe++) {
-            $innerStartUtc = try { (Get-Process -Id $innerPid -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o') } catch { $null }
+            $innerStartUtc = try { (Get-Process -ID $innerPid -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o') } catch { $null }
             if (-not $innerStartUtc) { Start-Sleep -Seconds 2 }
         }
         if (-not $innerStartUtc) {
@@ -207,9 +207,9 @@ function Start-Watchdog {
         # negative to hold across three spaced probes before treating the
         # inner as gone; a single positive reading short-circuits.
         $sameInnerConfirmedGone = {
-            param([int]$ProcId, [string]$ExpectedStartUtc)
+            param([int]$ProcID, [string]$ExpectedStartUtc)
             for ($goneProbe = 0; $goneProbe -lt 3; $goneProbe++) {
-                if (& $sameInner $ProcId $ExpectedStartUtc) { return $false }
+                if (& $sameInner $ProcID $ExpectedStartUtc) { return $false }
                 Start-Sleep -Seconds 5
             }
             return $true
@@ -293,7 +293,7 @@ function Start-Watchdog {
                     } catch {
                         Add-Content -LiteralPath $outerLog -Value "$([DateTime]::UtcNow.ToString('o')) [watchdog] kill evidence write failed: $($_.Exception.Message)"
                     }
-                    # Kill the whole tree, not just the inner pwsh: a wedged
+                    # Kill the whole tree, not just the inner runner: a wedged
                     # step usually has live children (console capture, OCR,
                     # ssh) that would otherwise orphan, keep handles open,
                     # and confuse the next cycle's process discovery.

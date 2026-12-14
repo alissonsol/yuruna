@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ff1bc2-5f12-4c34-8a53-a45f6186f94f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -237,14 +237,9 @@ try {
             $unmetCount++
         } else {
             Write-Output (Format-YurunaOperatorMessage -Key 'host.host_controller_deployed_macos' -Arguments @{ snapshot = "$($files.Snapshot)" })
-            # A running shim keeps the file it started from, so a new shim
-            # takes effect only in a new session. An idle session is ended
-            # and the next runner start starts the new one; a session whose
-            # controller runs a host update, or may run one because the
-            # journal cannot be read, is left to finish it. The new shim is
-            # already on disk then, so a later run no longer sees it change:
-            # the session-restart-pending file beside the shim carries the
-            # pending end to that run, until a session end leaves none.
+            # --- REGION: Refresh the controller session
+            # See https://yuruna.link/42f909ad-002b
+            # Keep a controller session until it is safe to stop.
             $pendingPath = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName([string]$files.Shim), 'session-restart-pending')
             if ($files.ShimChanged -or [System.IO.File]::Exists($pendingPath)) {
                 $idle = @('ok', 'absent', 'recovered-previous')

@@ -3,9 +3,9 @@
 # Yuruna documentation
 
 What each document under `docs/` covers. Start with
-[Yuruna Architecture](architecture.md) for the cross-cutting model every
-other doc builds on, or [Operator runbook](operator.md) if you are bringing
-up a test machine.
+[Yuruna architecture](architecture.md) for the cross-cutting model every
+other doc builds on, or [Single-host operator guide](operator.md) if you are bringing
+up a test host.
 
 <a id="42d43217-0002"></a>
 
@@ -13,10 +13,10 @@ up a test machine.
 
 Portuguese (Brazil): [documentação em português](pt-BR/index.md) covers the
 operator subset. The translation manifest records the English each translated
-document was made from and whether it is still a machine draft; English remains
+document was made from and whether it is still a machine translation; English remains
 the source of truth.
 
-- **[globalization.md](globalization.md)** -- language selection, catalog authoring, machine drafts, and the professional translation exchange.
+- **[globalization.md](globalization.md)** -- language selection, catalog authoring, machine translations, and the professional translation exchange.
 - **[sbom/README.md](sbom/README.md)** -- software inventories, source evidence, prior-version comparison, and pre-commit maintenance.
 - **[architecture.md](architecture.md)** -- the three capabilities and the
   three-phase Resources -> Components -> Workloads model, plus the CLI entry
@@ -30,13 +30,13 @@ the source of truth.
   [`test/lab/Disable-TestAutomation.ps1`](operator.md#putting-the-machine-back)
   puts it back.
 - **[operator.md](operator.md)** -- bring-up runbook for a single test
-  machine: OS baseline to a passing cycle, the test user, and the
-  caching-proxy-service / stash-service VMs. Its [preflight
-  dependencies](operator.md#b2-preflight-dependencies) section lists every
+  host: OS baseline to a passing cycle, the test user, and the
+  cache VM and stash VM. Its [host
+  prerequisites](operator.md#42ad660e-0014) section lists every
   tool to install before running Yuruna, the cloud accounts and CLIs, and the
   environment the instructions were tested against.
 - **[lab-operator.md](lab-operator.md)** -- bring-up runbook for a lab:
-  shared NAS storage, caching-proxy-service, stash and pool-control services,
+  shared NAS storage, caching proxy, stash service and pool control service,
   each additional machine enrolled via the dashboard's Lab token, and a
   two-pool split running a different project on each.
 - **[lab-new-machine.md](lab-new-machine.md)** -- adding one machine to an
@@ -63,7 +63,7 @@ the source of truth.
   Desktop, AWS, Azure, and Google Cloud, how the [component-push pipeline logs
   into the target container
   registry](authentication.md#component-registry-login) before pushing images,
-  plus the test-harness vault threat model.
+  plus the host vault threat model.
 - **[cleanup is in kubernetes.md](kubernetes.md#cleaning-up-cloud-resources)** --
   destroying cloud resources automatically or by hand, per cloud.
 
@@ -77,14 +77,14 @@ the source of truth.
   the three-method contract each host platform implements to apply and
   verify host settings, how a drifted
   [host clock](test-harness.md#the-host-clock) is reported, and the
-  [capability matrix and cycle-plan
-  gate](test-harness.md#capability-matrix-and-cycle-plan-gate) -- the per-cycle
+  [capability matrix and cycle plan
+  checks](test-harness.md#42d38664-000f) -- the per-cycle
   banner naming what the harness can actually do on the current host (OCR
   engines, host I/O, and more), and the gate that refuses a cycle needing a
   backend this host has not wired.
 - **[test-sequences.md](test-sequences.md)** -- authoritative reference for every
-  action available in a sequence file, the [handler
-  contract](test-sequences.md#handler-contract) for the verb registry that
+  action available in a sequence file, the [action handler
+  contract](test-sequences.md#428e4df6-0029) for the verb registry that
   drives the YAML sequence engine, plus the per-host contract functions.
 - **[test-config.md](test-config.md)** -- every key in the per-host
   `config/current/test.config.yml`, which is bootstrapped from a template and stays local.
@@ -95,7 +95,7 @@ the source of truth.
   before leaving it unattended -- test account, host settings, the first
   interactive run -- and the two
   [startup gates](runner-outer-loop.md#startup-gates) that refuse a degraded
-  loop. Then the eternal cycle loop that makes the runner resilient, the five
+  loop. Then the test loop that makes the runner resilient, the five
   things it does every pass, the [heartbeat protocol and out-of-process
   watchdog](runner-outer-loop.md#watchdog-and-heartbeat-protocol) that lets it
   survive guest, network, and host-OS failures, and the runner's six-state
@@ -147,7 +147,7 @@ the source of truth.
 - **[vmconfig.md](vmconfig.md)** -- rationale behind every non-trivial line in the
   per-guest `vmconfig/` artifacts, so the seed files themselves stay short, plus
   the shared base + per-host overlay rendering pipeline that produces them, and
-  the [caching-proxy-service seed](vmconfig.md#caching-proxy-service-seed-topics)
+  the [caching-proxy-service seed](vmconfig.md#429f3d06-0032)
   that builds the cache VM.
 - **[source-consistency.md](source-consistency.md)** -- shared region vocabulary,
   workflow ordering, and the OS and hypervisor differences to retain.
@@ -166,8 +166,8 @@ the source of truth.
 ## Caching, network, and storage
 
 - **[caching.md](caching.md)** -- the two composable caching layers: the
-  `YurunaCacheContent` cache-buster and the Squid cache VM -- plus the
-  [operator reference](caching.md#caching-proxy-service--test-harness-operator-reference):
+  `YurunaCacheContent` cache-buster and the cache VM -- plus the
+  [operator reference](caching.md#42f6b05f-003c):
   exposing the cache to remote clients, pointing a host at a remote
   cache, and preflighting.
 - **[cache-health-dashboard.md](cache-health-dashboard.md)** -- the cache VM's two
@@ -186,15 +186,15 @@ the source of truth.
 - **[pool-admin.md](pool-admin.md)** -- the pool administrator's guide: group
   hosts into a pool and set the framework and project repositories it runs,
   from the Pools page or the admin commands, and
-  the [Pool-control service](pool-admin.md#pool-control-service) -- the operator
+  the [Pool control service](pool-admin.md#pool-control-service) -- the operator
   UI and API that drives the pool-configuration git store, which runners only ever
   pull read-only.
-- **[pool-dashboard.md](pool-dashboard.md)** -- the Yuruna hosts Grafana dashboard,
+- **[pool-dashboard.md](pool-dashboard.md)** -- the Yuruna hosts dashboard in Grafana,
   panel by panel: what each tile and table means, how the Host ID menus and `/go/`
   links behave, and the metrics behind them. The panels' (i) tooltips link here.
 - **[alerts.md](alerts.md)** -- set up a Grafana email for each observed failed
-  test cycle, including access prerequisites, the Loki alert rule, and routing.
-- **[download-agent.md](download-agent.md)** -- the pool-wide image downloader:
+  cycle, including access prerequisites, the Loki alert rule, and routing.
+- **[download-agent.md](download-agent.md)** -- the download agent:
   one machine fetches a guest image and every host reads it from the pool
   share, kept fresh on a timer and managed from the service's own board.
 - **[control-routes.md](control-routes.md)** -- the state-changing `/control/*`
@@ -222,7 +222,7 @@ the source of truth.
   adjectives, acronyms are words in camelCase -- plus the foreign contracts
   (Kubernetes, .NET, squid) that are deliberately exempt.
 - **[ontology/README.md](ontology/README.md)** -- the Yuruna ontology, one
-  OWL file per version (2026/11 is current): the English terminology and
+  OWL file for the current version, 2026/12: the English terminology and
   diagnostic vocabulary, including the assessment views and conditions defined
   in [definition.md](definition.md), and the tools that open and query it.
 
@@ -314,6 +314,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

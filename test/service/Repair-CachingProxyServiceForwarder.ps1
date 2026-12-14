@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a369ad-01e2-44e3-b547-f5faae54a6ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,10 +44,10 @@
     Auto-discovery: if the state file is empty (e.g. after
     Stop-CachingProxyServiceVM.ps1) there is nothing to consult and the script
     errors out. Re-run Start-CachingProxyServiceVM.ps1 to repopulate, or pass
-    -CacheIp <lan-ip> to commit a known IP directly. LAN-wide cache discovery
+    -CacheIP <lan-ip> to commit a known IP directly. LAN-wide cache discovery
     is a separate future feature.
 
-.PARAMETER CacheIp
+.PARAMETER CacheIP
     Override auto-discovery. When provided, the LAN scan is skipped and
     this IP is committed to the state file (after a quick :3128 probe
     confirms it answers). Must be IPv4.
@@ -57,11 +57,11 @@
 
 .EXAMPLE
     # State file has the wrong IP; you already know the right one:
-    pwsh test/service/Repair-CachingProxyServiceForwarder.ps1 -CacheIp 192.168.7.150
+    pwsh test/service/Repair-CachingProxyServiceForwarder.ps1 -CacheIP 192.168.7.150
 #>
 
 param(
-    [string]$CacheIp
+    [string]$CacheIP
 )
 
 $global:InformationPreference = "Continue"
@@ -77,6 +77,7 @@ if (-not $IsMacOS) {
     exit 1
 }
 
+# --- REGION: Initialize service runtime
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.Prelude.psm1') -Global -Force
 $paths      = Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfolder
 $RepoRoot   = $paths.RepoRoot
@@ -86,6 +87,7 @@ $ModulesDir = $paths.ModulesDir
 # script.
 Initialize-YurunaEntryPointModuleSet -For CachingProxyService -ModulesDir $ModulesDir
 
+# --- REGION: Initialize host access
 [void](Initialize-YurunaHost -RepoRoot $RepoRoot)
 # Must come AFTER Initialize-YurunaHost so Save-/Read-CachingProxyServiceState survive.
 # See https://yuruna.link/42aaf735-0006
@@ -95,34 +97,35 @@ $StateFile = Get-CachingProxyServiceStatePath
 $httpPort  = Get-CachingProxyServicePort -Scheme http
 $httpsPort = Get-CachingProxyServicePort -Scheme https
 
-if ($CacheIp -and -not (Test-IpAddress $CacheIp)) {
-    Write-Error "CacheIp '$CacheIp' is not a valid IPv4 or IPv6 address." -ErrorAction Continue
+# --- REGION: Validate the arguments
+if ($CacheIP -and -not (Test-IPAddress $CacheIP)) {
+    Write-Error "CacheIp '$CacheIP' is not a valid IPv4 or IPv6 address." -ErrorAction Continue
     exit 1
 }
 
-# --- REGION: Step 1: tear down legacy host-side forwarders
+# --- REGION: Remove legacy host-side forwarders
 # See https://yuruna.link/42e220c4-0008
 Write-Output ""
 Write-Output "== Step 1: tear down any legacy host-side forwarders =="
 [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
 
-# --- REGION: Step 2: locate + verify the cache
+# --- REGION: Resolve the VM address
 Write-Output ""
 Write-Output "== Step 2: locate the cache VM on the LAN =="
-if ($CacheIp) {
+if ($CacheIP) {
     # Use the shared multi-attempt probe (3 attempts / 3000 ms / 200 ms backoff) rather than a
     # single 1500 ms connect: a healthy remote / Wi-Fi cache routinely takes 600 ms-1 s+ to
     # ACCEPT, so a one-shot 1500 ms deadline spuriously rejects the very IP the operator passed
     # to override the LAN scan.
-    $probe = Invoke-CachingProxyServiceProbe -CacheIp $CacheIp -CacheSource '-CacheIp parameter'
+    $probe = Invoke-CachingProxyServiceProbe -CacheIP $CacheIP -CacheSource '-CacheIP parameter'
     foreach ($probeLine in $probe.Lines) { Write-Output $probeLine }
     if (-not $probe.HttpProxyReachable) {
-        Write-Error "${CacheIp}:${httpPort} did not answer squid HTTP after retries. The IP you passed is not serving squid. If the VM is up but on a different LAN IP, omit -CacheIp and let the LAN scan find it." -ErrorAction Continue
+        Write-Error "${CacheIP}:${httpPort} did not answer squid HTTP after retries. The IP you passed is not serving squid. If the VM is up but on a different LAN IP, omit -CacheIP and let the LAN scan find it." -ErrorAction Continue
         exit 1
     }
-    Write-Output "  -CacheIp parameter probed OK: ${CacheIp}:${httpPort} answered."
-    $foundUrl = "http://$(Format-IpUrlHost $CacheIp):${httpPort}"
-    [void](Save-CachingProxyServiceState -IpAddress $CacheIp -Confirm:$false)
+    Write-Output "  -CacheIP parameter probed OK: ${CacheIP}:${httpPort} answered."
+    $foundUrl = "http://$(Format-IPUrlHost $CacheIP):${httpPort}"
+    [void](Save-CachingProxyServiceState -IPAddress $CacheIP -Confirm:$false)
 } else {
     # Test-CachingProxyServiceAvailable does the state-file fast path + LAN
     # /24 scan + state refresh atomically. No need to re-implement here.
@@ -132,19 +135,19 @@ if ($CacheIp) {
         Write-Error "  Yuruna.Host.psm1's Test-CachingProxyServiceAvailable returned no URL." -ErrorAction Continue
         Write-Error "  If the VM is stopped/missing, rebuild with: pwsh test/service/Start-CachingProxyServiceVM.ps1" -ErrorAction Continue
         Write-Error "  If you already know the VM's LAN IP, rerun with:" -ErrorAction Continue
-        Write-Error "    pwsh test/service/Repair-CachingProxyServiceForwarder.ps1 -CacheIp <lan-ip>" -ErrorAction Continue
+        Write-Error "    pwsh test/service/Repair-CachingProxyServiceForwarder.ps1 -CacheIP <lan-ip>" -ErrorAction Continue
         exit 1
     }
-    $CacheIp = ([Uri]$foundUrl).IdnHost
+    $CacheIP = ([Uri]$foundUrl).IdnHost
 }
 
-# --- REGION: Step 3: summarize
+# --- REGION: Report the service state
 Write-Output ""
 Write-Output "========"
 Write-Output "== caching-proxy-service REACHABLE (LAN-direct) =="
 Write-Output "========"
-$urlHost = Format-IpUrlHost $CacheIp
-Write-Output "  VM IP:       $CacheIp"
+$urlHost = Format-IPUrlHost $CacheIP
+Write-Output "  VM IP:       $CacheIP"
 Write-Output "  Proxy URL:   $foundUrl"
 Write-Output "  HTTPS bump:  http://${urlHost}:${httpsPort}"
 Write-Output "  Grafana:     http://${urlHost}:3000"

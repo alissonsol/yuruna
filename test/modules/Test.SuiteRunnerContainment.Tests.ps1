@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4237ad83-6e92-4eb7-a7bf-243c8271c38d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -197,7 +197,7 @@ Describe 'alpha' {
             ($beta.Count -eq 1 -and -not $beta[0].haveXml) -or (@($run.Result.problems) -match 'suite worker error').Count -gt 0 |
                 Should -BeTrue -Because ($run.Result.problems -join ' | ')
             $alphaPid = [int][IO.File]::ReadAllText($pidFile)
-            Get-Process -Id $alphaPid -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because 'no suite process outlives the run'
+            Get-Process -ID $alphaPid -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because 'no suite process outlives the run'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
@@ -226,10 +226,10 @@ Describe 'alpha' {
             } else {
                 @($row.leftovers) -join ' ' | Should -Match "\b$leftPid\b"
                 @($run.Result.leftovers).Count | Should -Be 1
-                Get-Process -Id $leftPid -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because 'the leftover is stopped'
+                Get-Process -ID $leftPid -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because 'the leftover is stopped'
             }
         } finally {
-            if ($leftPid) { Stop-Process -Id $leftPid -Force -ErrorAction SilentlyContinue }
+            if ($leftPid) { Stop-Process -ID $leftPid -Force -ErrorAction SilentlyContinue }
             Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
@@ -461,7 +461,7 @@ Describe 'macOS suite processes get the GNU tools the Linux guest fixtures run' 
         $tools.Missing | Should -Be @('bash', 'coreutils', 'gnu-sed')
     }
 
-    It 'runs the suites with GNU Bash and coreutils when the operator PATH puts the system tools first' -Skip:(-not $IsMacOS -or
+    It 'runs the suites with GNU Bash and coreutils when the operator PATH puts the system tools first' -Tag 'Host:macos' -Skip:(-not $IsMacOS -or
         -not (Get-Command brew -CommandType Application -ErrorAction SilentlyContinue)) {
         $prefix = Split-Path -Parent (Split-Path -Parent (Get-Command brew -CommandType Application | Select-Object -First 1).Source)
         if (-not (Test-Path -LiteralPath (Join-Path $prefix 'opt/bash/bin')) -or -not (Test-Path -LiteralPath (Join-Path $prefix 'opt/coreutils/libexec/gnubin'))) {

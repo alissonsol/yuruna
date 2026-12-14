@@ -52,11 +52,11 @@ func presenceWindows(from, to time.Time) [][2]time.Time {
 // any line in [from, to]: the cycles the collector or an earlier sweep already
 // wrote, if only the line that said they were running.
 func (b *backfiller) lokiCycleStreams(ctx context.Context, hostID string, from, to time.Time) (map[string]bool, error) {
-	return cycleKeys(b.lokiCountBy(ctx, "cycleStartUtc", fmt.Sprintf(`{src="cycle",hostId=%q}`, hostID), from, to))
+	return cycleKeys(b.lokiCountBy(ctx, "cycleStartTimeUtc", fmt.Sprintf(`{src="cycle",hostId=%q}`, hostID), from, to))
 }
 
 // cycleKey is the form two spellings of one cycle start compare equal in: the
-// same instant, written the way hosts write cycleStartUtc.
+// same instant, written the way hosts write cycleStartTimeUtc.
 func cycleKey(s string) string {
 	if t, ok := parseUTC(s); ok {
 		return formatUTC(t)
@@ -64,7 +64,7 @@ func cycleKey(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// cycleKeys rewrites a set of cycleStartUtc values as cycle keys.
+// cycleKeys rewrites a set of cycleStartTimeUtc values as cycle keys.
 func cycleKeys(in map[string]bool, err error) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
@@ -107,18 +107,18 @@ func (b *backfiller) lokiCountBy(ctx context.Context, label, selector string, fr
 // saw start and never saw end, typically because the proxy went down meanwhile.
 func (b *backfiller) lokiTerminalCycles(ctx context.Context, hostID string, from, to time.Time) (map[string]bool, error) {
 	sel := fmt.Sprintf(`{src="cycle",hostId=%q} | json | overallStatus=~"pass|fail|skipped"`, hostID)
-	return cycleKeys(b.lokiCountBy(ctx, "cycleStartUtc", sel, from, to))
+	return cycleKeys(b.lokiCountBy(ctx, "cycleStartTimeUtc", sel, from, to))
 }
 
 // lokiEventCycles returns the cycles of the host that already have event lines,
 // whether the collector tailed them live or an earlier sweep wrote them. Live
-// event streams carry cycleStartUtc only inside the line; backfilled ones carry it
+// event streams carry cycleStartTimeUtc only inside the line; backfilled ones carry it
 // as a label too, and Loki keeps the label's value when both exist. The lines the
 // collector writes from its own observation (the emitter label) are left out: a
 // runner_lost line names its cycle, but it is not one of that cycle's events.
 func (b *backfiller) lokiEventCycles(ctx context.Context, hostID string, from, to time.Time) (map[string]bool, error) {
-	sel := fmt.Sprintf(`{src="event",hostId=%q,emitter=""} | json cycleStartUtc="cycleStartUtc"`, hostID)
-	return cycleKeys(b.lokiCountBy(ctx, "cycleStartUtc", sel, from, to))
+	sel := fmt.Sprintf(`{src="event",hostId=%q,emitter=""} | json cycleStartTimeUtc="cycleStartTimeUtc"`, hostID)
+	return cycleKeys(b.lokiCountBy(ctx, "cycleStartTimeUtc", sel, from, to))
 }
 
 // lokiIncidentIDs returns the incident ids already recorded for the host.
@@ -218,14 +218,14 @@ func cycleLinePayloads(h activeHost, identity string, rec cycleRecord, wantRunni
 	var out []map[string]any
 	if wantRunning {
 		running := &hostStatus{
-			HostId: h.HostID, Host: h.HostType, CycleStartUtc: rec.CycleStartUtc, OverallStatus: "running",
-			StartedAt: rec.CycleStartUtc, CycleFolderUrl: "log/" + identity + ".incomplete/",
+			HostId: h.HostID, Host: h.HostType, CycleStartTimeUTC: rec.CycleStartTimeUTC, OverallStatus: "running",
+			StartedAt: rec.CycleStartTimeUTC, CycleFolderUrl: "log/" + identity + ".incomplete/",
 		}
 		out = append(out, cycleTransitionPayload(h.Pool, running, h.BaseURL, rec.Start))
 	}
 	final := &hostStatus{
-		HostId: h.HostID, Host: h.HostType, CycleStartUtc: rec.CycleStartUtc, OverallStatus: rec.Status,
-		StartedAt: rec.CycleStartUtc, FinishedAt: formatUTC(rec.End), CycleFolderUrl: "log/" + identity + "/",
+		HostId: h.HostID, Host: h.HostType, CycleStartTimeUTC: rec.CycleStartTimeUTC, OverallStatus: rec.Status,
+		StartedAt: rec.CycleStartTimeUTC, FinishedAt: formatUTC(rec.End), CycleFolderUrl: "log/" + identity + "/",
 	}
 	final.LastFailure.FailureClass = rec.FailureClass
 	out = append(out, cycleTransitionPayload(h.Pool, final, h.BaseURL, rec.End))
@@ -233,11 +233,11 @@ func cycleLinePayloads(h activeHost, identity string, rec cycleRecord, wantRunni
 }
 
 // eventPayloads splits a cycle's event lines into Loki pushes. Each cycle gets a
-// stream of its own (the cycleStartUtc label): a host's live event stream only
+// stream of its own (the cycleStartTimeUtc label): a host's live event stream only
 // accepts entries up to about an hour older than its newest, and these are days
 // older. The lines themselves are exactly what the live tail sends.
 func eventPayloads(h activeHost, rec cycleRecord) []map[string]any {
-	stream := map[string]string{"pool": h.Pool, "hostId": h.HostID, "src": "event", "cycleStartUtc": rec.CycleStartUtc}
+	stream := map[string]string{"pool": h.Pool, "hostId": h.HostID, "src": "event", "cycleStartTimeUtc": rec.CycleStartTimeUTC}
 	var out []map[string]any
 	var values [][]string
 	size := 0
@@ -335,14 +335,14 @@ func failsFromTransitions(entries []lokiEntry) map[string]failRec {
 	out := map[string]failRec{}
 	for _, e := range entries {
 		var l struct {
-			CycleStartUtc string `json:"cycleStartUtc"`
-			OverallStatus string `json:"overallStatus"`
-			FailureClass  string `json:"failureClass"`
+			CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
+			OverallStatus     string `json:"overallStatus"`
+			FailureClass      string `json:"failureClass"`
 		}
 		if json.Unmarshal([]byte(e.Line), &l) != nil || l.OverallStatus != "fail" {
 			continue
 		}
-		key := cycleKey(l.CycleStartUtc)
+		key := cycleKey(l.CycleStartTimeUTC)
 		if _, ok := out[key]; ok {
 			continue
 		}
@@ -365,7 +365,7 @@ func mergeFails(fromLoki map[string]failRec, outcomes map[string]cycleOutcome, b
 		all[k] = f
 	}
 	for _, o := range outcomes {
-		key := cycleKey(o.CycleStartUtc)
+		key := cycleKey(o.CycleStartTimeUTC)
 		if _, ok := all[key]; ok || o.Status != "fail" {
 			continue
 		}

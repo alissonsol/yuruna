@@ -1,11 +1,11 @@
 # Storage diagram
 
-The `storage:` namespace, `https://yuruna.com/ontology/2026/10/storage#`, holds
-the storage vocabulary: filesystems, mounts, shares, pools, replication,
-archives, the stash, downloads, and content addressing. This page draws the
-storage namespace: its classes, the object properties declared in it, and the
-existential restrictions on those classes, from version 2026/10 of the [Yuruna
-ontology](../yuruna.owl).
+The `storage:` namespace, `https://yuruna.com/ontology/2026/12/storage#`, holds
+the storage vocabulary: file systems, mounts, network shares, pools,
+replication, archives, the stash, downloads, and content addressing. This page
+draws the storage namespace: its classes, the object properties declared in it,
+and the existential restrictions on those classes, from version 2026/12 of the
+[Yuruna ontology](../yuruna.owl).
 
 Circles are classes drawn on this page and boxes are classes drawn on another
 page. A `subClassOf` arrow points from a class to its parent. An arrow labeled
@@ -34,6 +34,7 @@ storage:DurableStorage((storage:DurableStorage)) -- subClassOf --> storage:Stora
 storage:EphemeralStorage((storage:EphemeralStorage)) -- subClassOf --> storage:StorageResource((storage:StorageResource))
 storage:FileSystem((storage:FileSystem)) -- subClassOf --> storage:StorageResource((storage:StorageResource))
 storage:FreeSpace((storage:FreeSpace)) -- subClassOf --> y:Quantity[y:Quantity]
+storage:LabVault((storage:LabVault)) -- subClassOf --> storage:StorageResource((storage:StorageResource))
 storage:LocalStorage((storage:LocalStorage)) -- subClassOf --> storage:StorageResource((storage:StorageResource))
 storage:Mount((storage:Mount)) -- subClassOf --> y:ConfigurationArtifact[y:ConfigurationArtifact]
 storage:MountPoint((storage:MountPoint)) -- subClassOf --> y:Identifier[y:Identifier]
@@ -51,6 +52,7 @@ storage:StashEntry((storage:StashEntry)) -- subClassOf --> y:Artifact[y:Artifact
 storage:StashService((storage:StashService)) -- subClassOf --> y:SoftwareService[y:SoftwareService]
 storage:StashStorage((storage:StashStorage)) -- subClassOf --> storage:StorageResource((storage:StorageResource))
 storage:StashUpload((storage:StashUpload)) -- subClassOf --> y:Process[y:Process]
+storage:StorageAdmissionPolicy((storage:StorageAdmissionPolicy)) -- subClassOf --> y:Policy[y:Policy]
 storage:StorageCapacity((storage:StorageCapacity)) -- subClassOf --> y:Quantity[y:Quantity]
 storage:StorageCapacityCheck((storage:StorageCapacityCheck)) -- subClassOf --> diagnostics:DiagnosticCheck[diagnostics:DiagnosticCheck]
 storage:StorageIOFailure((storage:StorageIOFailure)) -- subClassOf --> diagnostics:Failure[diagnostics:Failure]
@@ -80,6 +82,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna ontology diagrams](../../../README.md#425aed30-0005)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428bdced-5d24-48a9-b128-714be1d253d9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,7 +78,7 @@ Describe 'caching-proxy-service exposed-port set is single-sourced' {
             Assert-True ($calls.Count -gt 0) "no Test-CacheVMOnExternalNetwork call found in $rel"
             foreach ($call in $calls) {
                 $bound = @($call.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -eq 'VMName' })
-                Assert-True ($bound.Count -eq 1) "Test-CacheVMOnExternalNetwork at ${rel}:$($call.Extent.StartLineNumber) must pass -VMName (Get-CachingProxyServiceVmName)"
+                Assert-True ($bound.Count -eq 1) "Test-CacheVMOnExternalNetwork at ${rel}:$($call.Extent.StartLineNumber) must pass -VMName (Get-CachingProxyServiceVMName)"
             }
         }
     }

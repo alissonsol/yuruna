@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42faf294-753d-4723-9aad-fda38cd33eb2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Route a disposable proxy worker to exact prepared public Git origins.
@@ -21,7 +22,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('Prepare','Restore')][string]$Action,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_.@:-]+$')][string]$ProxyHost,
     [Parameter(Mandatory)][string]$SshKeyPath,
-    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$RunId,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$RunID,
     [string]$UpstreamsPath,
     [Parameter(Mandatory)][string]$OutputPath,
     [switch]$DisposableTarget
@@ -32,7 +33,7 @@ Import-Module (Join-Path $PSScriptRoot ../automation/Yuruna.Common.psm1) -Force 
 $output = [IO.Path]::GetFullPath($OutputPath)
 if (Test-Path -LiteralPath $output) { throw 'Keep previous native origin evidence immutable.' }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-native-origins-' + [guid]::NewGuid().ToString('N'))
-$request = @{action=$Action;runId=$RunId;repositories=@()}
+$request = @{action=$Action;runId=$RunID;repositories=@()}
 $archive = $null
 $process = $null
 $inputFile = $null

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4245aa15-0036-4384-9791-32951e4e7589
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -534,7 +534,7 @@ function Confirm-RealFormOutcome {
     param([Parameter(Mandatory)][hashtable]$Result, [Parameter(Mandatory)][hashtable]$Case, [string]$Interpreter)
     Assert-True ($Result.Started -and -not $Result.TimedOut) "the installer must start and end inside its cap under $Interpreter"
     Assert-Equal 0 @($Result.Sentinel).Count ("no install-body command may run under $Interpreter; recorded: " + (@($Result.Sentinel) -join ' | '))
-    Assert-Equal 0 @($Result.InstallLog).Count ("no install log may be created under $Interpreter; found: " + (@($Result.InstallLog) -join ', '))
+    Assert-Equal 0 @($Result.InstallLog).Count ("no installation log may be created under $Interpreter; found: " + (@($Result.InstallLog) -join ', '))
     switch ($Case.Expect) {
         'exec' {
             Assert-Equal 0 $Result.ExitCode "the recording pwsh exits 0, so the exec'd run must too ($Interpreter)"
@@ -629,7 +629,7 @@ echo "MODE=$YURUNA_INSTALL_MODE"
         Assert-Match '--repair' $r.Output 'must name the replacement'
     }
 
-    It 'refuses on a non-Darwin host with a real (unstubbed) uname, using the actual installer file' {
+    It 'refuses on a non-Darwin host with a real (unstubbed) uname, using the actual installer file' -Tag 'Host:linux,windows' {
         # Runs against the genuine `uname` on this box: proves the repair
         # preflight really does gate on platform rather than assuming it.
         if ($IsMacOS) { Set-ItResult -Skipped -Because 'this host is Darwin, so the real uname passes the platform gate'; return }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423d3dd4-8e4d-441b-9914-81735aaf24c6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,15 +32,15 @@
     The reference host's service port: the host service (8080, the default)
     of a pool host, or the Syzygy service (8081) of a Syzygy reference host.
 
-.PARAMETER InternalAuthKey
+.PARAMETER InternalAuthenticationKey
     The raw internal authentication key. Omit it when this host is already enrolled
     (test/lab/Set-LabToken.ps1 stores it); this is the path for when the aggregator
     is unreachable and the token has to be carried by hand.
 
 .PARAMETER KeepCachingProxy
-    Retire the pool services but leave the local caching-proxy service VM
+    Retire the pool services but leave the local caching proxy VM
     running. For a machine on a slow or metered link, where a warm local squid is
-    worth its memory even though vmStart.cachingProxyIp now names the lab's.
+    worth its memory even though vmStart.cachingProxyIPAddress now names the lab's.
     Note that its aggregator keeps answering dashboard traffic for a lab this
     host is no longer part of.
 
@@ -79,7 +79,7 @@
     # Every step rehearsed, nothing changed.
 
 .EXAMPLE
-    pwsh test/pool/Convert-ToPoolWorker.ps1 -ReferenceHost 192.168.7.12 -InternalAuthKey '<raw>' -Force
+    pwsh test/pool/Convert-ToPoolWorker.ps1 -ReferenceHost 192.168.7.12 -InternalAuthenticationKey '<raw>' -Force
     # Aggregator unreachable, token carried by hand, unattended.
 
 .NOTES
@@ -89,7 +89,7 @@
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
-    'PSAvoidUsingPlainTextForPassword', 'InternalAuthKey',
+    'PSAvoidUsingPlainTextForPassword', 'InternalAuthenticationKey',
     Justification = 'Forwarded as the plaintext vault stores it, to a sync that takes it the same way; only its HMAC proof crosses the wire.')]
 [CmdletBinding(SupportsShouldProcess)]
 param(
@@ -98,7 +98,7 @@ param(
     [string]$ReferenceHost,
 
     [Parameter()][int]$ReferencePort = 8080,
-    [Parameter()][Alias('SharedToken')][string]$InternalAuthKey = '',
+    [Parameter()][string]$InternalAuthenticationKey = '',
     [switch]$KeepCachingProxy,
     [switch]$KeepLocalShares,
     [switch]$SkipValidation,
@@ -195,9 +195,9 @@ Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_492e3907ac
 
 # The token is resolved here rather than left to the sync, because THIS script
 # treats its absence as fatal and the sync does not. Order matches the sync's:
-# an explicit -InternalAuthKey wins, else this host's own stored key.
-$token = $InternalAuthKey
-$tokenSource = 'the -InternalAuthKey parameter'
+# an explicit -InternalAuthenticationKey wins, else this host's own stored key.
+$token = $InternalAuthenticationKey
+$tokenSource = 'the -InternalAuthenticationKey parameter'
 if (-not $token) {
     $token = Get-InternalAuthKeyValue
     $tokenSource = "this host's vault"
@@ -216,7 +216,7 @@ Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_8d497fa5c5
 $refNs = if ($reference -is [System.Collections.IDictionary]) { $reference['networkStorage'] } else { $null }
 $refUsers = @()
 if ($refNs -is [System.Collections.IDictionary]) {
-    foreach ($key in @('poolStorageNetworkUser', 'stashStorageNetworkUser')) {
+    foreach ($key in @('poolStorageSmbAccount', 'stashStorageSmbAccount')) {
         $u = if ($refNs.Contains($key)) { "$($refNs[$key])".Trim() } else { '' }
         if ($u -and $refUsers -notcontains $u) { $refUsers += $u }
     }
@@ -295,10 +295,10 @@ try {
     $WhatIfPreference = $false
     Import-Module powershell-yaml -ErrorAction Stop
     if (Test-Path -LiteralPath $ConfigPath) {
-        $preflightConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
+        $preflightConfig = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
     }
 } catch {
-    Write-Verbose "pre-flight config read: $($_.Exception.Message)"
+    Write-Verbose "preflight config read: $($_.Exception.Message)"
 } finally {
     $WhatIfPreference = $PreviousWhatIf
 }
@@ -357,7 +357,7 @@ $syncScript = Join-Path $TestRoot 'lab/Sync-HostConfiguration.ps1'
 $syncArgs = @{
     ReferenceHost              = $ReferenceHost
     ReferencePort                 = $ReferencePort
-    InternalAuthKey            = $token
+    InternalAuthenticationKey            = $token
     RequireReferenceCredential = $true
     SkipValidation             = $true
 }
@@ -409,7 +409,7 @@ foreach ($result in $teardown) {
 $teardownFailed = @($teardown | Where-Object { $_.Action -in @('failed', 'unretirable') })
 
 # --- REGION: 4. Stop announcing the retired services
-# Re-read rather than reusing the pre-flight list: the teardown above cleared the
+# Re-read rather than reusing the preflight list: the teardown above cleared the
 # marker of every service it retired, and re-clearing those would report work
 # that step 3 already did. What is left here is what no stop script could reach
 # -- a claim whose VM was already gone, which is the case that survives every
@@ -431,7 +431,7 @@ $config = $null
 if (Test-Path -LiteralPath $ConfigPath) {
     try {
         Import-Module powershell-yaml -ErrorAction Stop
-        $config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
+        $config = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_a68e62c0387fe161' -Arguments @{ configPath = "$ConfigPath"; message = "$($_.Exception.Message)" })
     }
@@ -473,12 +473,12 @@ if ($tiers.Count -eq 0) {
     # ONLY NOW mount. A fresh session to each server name, resolved through the
     # hosts file the sync converged, with nothing of this machine's answering for
     # it any more.
-    $hostId = ''
-    try { $hostId = [string](Get-YurunaHostId) } catch { Write-Verbose "host id: $($_.Exception.Message)" }
-    if (-not $hostId) {
+    $hostID = ''
+    try { $hostID = [string](Get-YurunaHostID) } catch { Write-Verbose "host ID: $($_.Exception.Message)" }
+    if (-not $hostID) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_105801cd48a8b5ae')
     }
-    foreach ($item in @(Connect-PoolWorkerStorage -Tier $tiers -HostId $hostId)) {
+    foreach ($item in @(Connect-PoolWorkerStorage -Tier $tiers -HostID $hostID)) {
         if ($item.Action -eq 'failed') {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_a40a19ce8bb36556' -Arguments @{ kind = "$($item.Kind)"; message = "$($item.Message)" })
         } else {
@@ -490,7 +490,7 @@ if ($tiers.Count -eq 0) {
 # --- REGION: 6. Hosts-file aliases
 # Scoped by the POST-SYNC configuration: a storage alias the new config still
 # names is the lab's now, and the sync has repointed it. What comes down is the
-# dashboard alias, which named the local proxy VM that step 3 just deleted.
+# dashboard alias, which named the local cache VM that step 3 just deleted.
 Write-ConvertStep -Title 'Hosts-file aliases'
 $candidates = @('yuruna-dash', 'ypool-nas', 'ystash-nas')
 $resolution = @{}
@@ -541,7 +541,7 @@ $unconverged = @()
 $syncCredentials = if ($SyzygyProxyBaseUrl) { $sync.CredentialResult } else {
     @(Sync-ConfigSyncVaultCredential -RepoRoot $RepoRoot -NetworkStorage `
         $(if ($config -is [System.Collections.IDictionary] -and $config['networkStorage'] -is [System.Collections.IDictionary]) { $config['networkStorage'] } else { @{} }) `
-        -ReferenceHost $ReferenceHost -Port $ReferencePort -InternalAuthKey $token `
+        -ReferenceHost $ReferenceHost -Port $ReferencePort -InternalAuthenticationKey $token `
         -NonInteractive:$NonInteractive -RequireReferenceValue)
 }
 foreach ($credential in $syncCredentials) {

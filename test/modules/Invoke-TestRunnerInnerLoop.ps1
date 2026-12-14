@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b44044-9076-41c3-a573-d5fa643cd35e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Continuous test cycle entry point. See test/README.md for the
+    Continuous cycle entry point. See test/README.md for the
     cycle flow, config schema, notifications, and YURUNA_CACHING_PROXY_SERVICE_IP;
     see docs/test-harness.md for harness architecture.
 
@@ -41,7 +41,7 @@ Strict binding: an unknown or misspelled parameter is a binding error, never
 a value silently absorbed into $args while the cycle runs on defaults.
 
 A chain restarted by a handoff runs this script in one of two extra
-roles, chosen from the environment the cycle process sets around the spawn:
+roles, chosen from the environment the cycle worker sets around the spawn:
 preflight (YURUNA_HANDOFF_PREFLIGHT with YURUNA_HANDOFF_TOKEN) proves
 the host, acknowledges readiness and parks without any git, VM, control or
 status-document work; barrier (YURUNA_HANDOFF_BARRIER) runs an ordinary
@@ -142,7 +142,7 @@ $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 $ConfigPath     = $paths.ConfigPath
 # Publish an operator-selected file even when this script runs directly,
 # so the transport and the runner reload the same configuration.
-$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
+$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 
 # See https://yuruna.link/4213a0b3-0014
 Initialize-YurunaEntryPointModuleSet -For Inner -ModulesDir $ModulesDir
@@ -150,8 +150,8 @@ $null = Initialize-YurunaRuntimeDir
 $null = Initialize-YurunaLogDir
 # Stable per-host pool identity on the process global (before any NDJSON event)
 # so cycle events + status.json carry hostId for cross-host joins. Script-top
-# assignment, mirroring $global:__YurunaRunId.
-$global:__YurunaHostId = Get-YurunaHostId
+# assignment, mirroring $global:__YurunaRunID.
+$global:__YurunaHostID = Get-YurunaHostID
 $StatusFile = Join-Path $env:YURUNA_RUNTIME_DIR "status.json"
 
 # Handoff role of this inner: normal, preflight or barrier (see the help).
@@ -164,9 +164,9 @@ $HandoffMode = Get-YurunaHandoffInnerMode -RuntimeDir $env:YURUNA_RUNTIME_DIR
 # (per-step caching-proxy-service reachability probe).
 
 # ConfigPath was resolved by Initialize-YurunaEntryPoint above.
-$TemplatePath = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $RepoRoot
+$TemplatePath = Get-YurunaConfigPath -ID test-config -Template -RepoRoot $RepoRoot
 
-# --- REGION: Single-instance guard
+# --- REGION: Single-instance check
 # See https://yuruna.link/4213a0b3-0015
 $RunnerPidFile = Join-Path $env:YURUNA_RUNTIME_DIR "runner.pid"
 if ($env:YURUNA_RUNNER_RELAUNCH -ne '1') {
@@ -183,7 +183,7 @@ if ($env:YURUNA_RUNNER_RELAUNCH -ne '1') {
             # merged yet, so we can't read a user override. If the user
             # picked a custom prefix this cleanup is a no-op -- same as
             # if the guard didn't run.
-            Stop-StaleRunner -ProcessId $priorRunner.pid -TestRoot $TestRoot -CleanupPrefix 'test-' -Confirm:$false
+            Stop-StaleRunner -ProcessID $priorRunner.pid -TestRoot $TestRoot -CleanupPrefix 'test-' -Confirm:$false
         }
         'Stale' {
             if ($priorRunner.pid -gt 0) {
@@ -210,7 +210,7 @@ if ($env:YURUNA_RUNNER_RELAUNCH -ne '1') {
 }
 
 # --- REGION: Inner PID + heartbeat
-# inner.pid lets the outer's watchdog target the inner pwsh by PID even
+# inner.pid lets the outer's watchdog target the inner runner by PID even
 # though the outer spawns it via the call-operator (which doesn't return
 # a Process handle). Written unconditionally on every inner start, regard-
 # less of whether YURUNA_RUNNER_RELAUNCH is set, so a direct-invoke inner
@@ -257,11 +257,11 @@ $global:ConfirmPreference = 'None'
 try {
     [System.Console]::SetIn([System.IO.TextReader]::Null)
 } catch {
-    Write-Verbose "Console.SetIn(TextReader.Null) unavailable (non-fatal): $($_.Exception.Message)"
+    Write-Verbose "Console.SetIn(TextReader.Null) unavailable (nonfatal): $($_.Exception.Message)"
 }
 
 # Enter the guarded preamble. Everything from here to the sequence handoff is
-# covered by the watchdog's tight testCycle.preambleTimeoutSeconds bound rather
+# covered by the watchdog's tight cycle.preambleTimeoutSeconds bound rather
 # than the 45-minute step budget; Write-RunnerPhase refreshes runner.stepHeartbeat
 # as it goes, so slow-but-progressing preamble work is not mistaken for a stall.
 Write-RunnerPhase -Phase 'bootstrap'
@@ -318,15 +318,15 @@ if (-not (Test-Path $ConfigPath) -and -not (Test-Path $TemplatePath)) {
 if ($HandoffMode.Mode -eq 'preflight') {
     # Read only: the preflight must not rewrite the operator's config file.
     $Config = $null
-    try { $Config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath } catch {
+    try { $Config = Get-YurunaConfigContent -ID test-config -Path $ConfigPath } catch {
         Write-Verbose "Handoff preflight: config unreadable: $($_.Exception.Message)"
         $Config = $null
     }
 } elseif (-not (Test-Path -LiteralPath $TemplatePath)) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bd2bb274eb562e76' -Arguments @{ templatePath = $TemplatePath })
-    $Config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
+    $Config = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
 } else {
-    $reconciliation = Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'template-overlay' -Confirm:$false
+    $reconciliation = Update-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'template-overlay' -Confirm:$false
     if ($reconciliation.Seeded) {
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.config_reconciliation_seeded' -Arguments @{ path = $ConfigPath })
     }
@@ -346,7 +346,7 @@ $script:Config = $Config
 # cycle run via Resolve-RunnerLogLevel.
 Resolve-LogLevel
 
-# --- REGION: Pre-cycle config gate
+# --- REGION: Pre-cycle configuration check
 # See https://yuruna.link/4213a0b3-001a
 Import-Module (Join-Path $ModulesDir 'Test.SourceSelection.psm1') -Global -Force -DisableNameChecking
 $cycleSourceHandoff = $null
@@ -388,7 +388,7 @@ if ($HandoffMode.Mode -eq 'preflight') {
         -Config $Config -StepHeartbeatFile $StepHeartbeatFile -Deadline $preflightDeadline -RuntimeDir $env:YURUNA_RUNTIME_DIR
     $preflightExit = $ExitFailure
     if ($preflight.State -eq 'ready') {
-        $release = Wait-YurunaHandoffRelease -TokenId ([string]$HandoffMode.TokenId) -Purpose ([string]$HandoffMode.Purpose) `
+        $release = Wait-YurunaHandoffRelease -TokenID ([string]$HandoffMode.TokenId) -Purpose ([string]$HandoffMode.Purpose) `
             -StepHeartbeatFile $StepHeartbeatFile -ShutdownState @{ Requested = $false } -RuntimeDir $env:YURUNA_RUNTIME_DIR
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.handoff_preflight_released' -Arguments @{ outcome = [string]$release.Outcome }) -InformationAction Continue
         if ($release.Outcome -in @('released', 'not-parked')) { $preflightExit = $ExitOk }
@@ -417,7 +417,7 @@ if ($HostType -eq 'host.ubuntu.kvm') {
 }
 
 # Externalize this host's identity + capabilities to runtime/host.registration.json
-# (served at /runtime/host.registration.json) for the multi-host pool-aggregator service.
+# (served at /runtime/host.registration.json) for the multi-host pool aggregator.
 # Once per cycle, main runspace, best-effort. See docs/opportunities.md.
 if (Get-Command Write-HostRegistrationRecord -ErrorAction SilentlyContinue) {
     Write-RunnerPhase -Phase 'host-registration'
@@ -439,14 +439,14 @@ Write-RunnerPhase -Phase 'host-driver'
 if ($HandoffMode.Mode -eq 'barrier') {
     Write-RunnerPhase -Phase 'handoff-barrier'
     $barrier = Wait-YurunaHeldControlBarrier -RuntimeDir $env:YURUNA_RUNTIME_DIR -StepHeartbeatFile $StepHeartbeatFile `
-        -ShutdownState @{ Requested = $false } -Config $Config -HostType $HostType -RequestId ([string]$HandoffMode.RequestId)
+        -ShutdownState @{ Requested = $false } -Config $Config -HostType $HostType -RequestID ([string]$HandoffMode.RequestId)
     if ($barrier.Outcome -eq 'shutdown') { exit $ExitOk }
     if ($barrier.Outcome -eq 'lab-exhausted') { exit $ExitFailure }
     Write-RunnerPhase -Phase 'host-detect'
 }
 
 # Keep a stash-service host's advertised address current: re-resolve the stash-service VM's guest IP
-# (single-shot, now that Get-VMIp is wired) and rewrite the marker's stashBaseUrl when
+# (single-shot, now that Get-VMIP is wired) and rewrite the marker's stashServiceBaseUrl when
 # it changes, so the Extension cell's /go/stash deep-link self-heals after a DHCP lease
 # change. The refreshed URL folds into host.registration.json on the next cycle's
 # Write-HostRegistrationRecord. No-op when this host runs no stash service.
@@ -503,14 +503,14 @@ Import-Module (Join-Path $ModulesDir 'Test.CachingProxyService.psm1') -Global -F
 # --- REGION: Cycle-start service-VM restore
 # See https://yuruna.link/4213a0b3-0020
 Write-RunnerPhase -Phase 'service-vm-restore'
-$null = Invoke-CycleServiceVmRestore -HostType $HostType -RuntimeDir $env:YURUNA_RUNTIME_DIR
+$null = Invoke-CycleServiceVMRestore -HostType $HostType -RuntimeDir $env:YURUNA_RUNTIME_DIR
 
 # --- REGION: Cycle-start External vSwitch repair (Hyper-V only)
 # See https://yuruna.link/4213a0b3-0021
 $null = Invoke-CycleExternalSwitchRepair -HostType $HostType -RepoRoot $RepoRoot `
     -StateFile $HostNetworkStateFile -BannerFile $HostNetworkBannerFile -RecordFile $HostNetworkRecordFile
 
-# --- REGION: Cycle-start caching-proxy-service gate
+# --- REGION: Cycle-start caching proxy gate
 # See https://yuruna.link/4213a0b3-0023
 Write-RunnerPhase -Phase 'caching-proxy-gate'
 $cachingProxyGate = Invoke-CycleCachingProxyGate -Config $Config -RuntimeDir $env:YURUNA_RUNTIME_DIR
@@ -524,7 +524,7 @@ $global:VerbosePreference = "SilentlyContinue"
 # into this script's scope evicts the global copy that other modules call.
 Import-Module (Join-Path $ModulesDir "Test.OcrEngine.psm1") -Global
 Import-Module (Join-Path $ModulesDir "Test.Tesseract.psm1") -Global
-# Test.Ssh exposes Get-GuestAddress + Wait-GuestIp for the per-guest IP
+# Test.Ssh exposes Get-GuestAddress + Wait-GuestIP for the per-guest IP
 # suffix printed alongside Start-VM: PASS. Imported even though SSH itself
 # is optional, because IP discovery uses host-side facilities (Hyper-V
 # KVP, utmctl, dhcpd_leases) and works without sshd in the guest.
@@ -543,11 +543,11 @@ $startScript = Join-Path $TestRoot "service/Start-HostService.ps1"
 # enabled / -NoHostService / port handling identical across the entry-point trio.
 $null = Start-YurunaHostServiceIfEnabled -Config $Config -StartScript $startScript -NoHostService:$NoHostService
 
-# NOTE: the config service (mTLS NAS-credential endpoint) is NOT started here.
+# NOTE: the configuration service (mTLS NAS-credential endpoint) is NOT started here.
 # It is a companion of the CACHING PROXY (it serves NAS creds to the caching-proxy-service
 # / stash-service VMs a host created), so its lifecycle belongs to Start-CachingProxyServiceVM.ps1
 # (Step 2.6) on the caching-proxy-service host -- not the test runner. A plain test-runner
-# host that never brings up a caching-proxy service must not start it.
+# host that never brings up a caching proxy must not start it.
 
 # --- REGION: Ctrl+C handler
 # The CancelKeyPress contract lives in Test.Prelude's
@@ -580,7 +580,7 @@ if ($env:YURUNA_CYCLE_GENERATION -and $HandoffMode.Mode -ne 'preflight') {
 # Leave the guarded preamble. The cycle body contains work that is legitimately
 # long and unbounded -- the weekly base-image download most of all -- and from
 # its first step Invoke-Sequence takes over refreshing runner.stepHeartbeat.
-# Dropping runner.phase restores the full testCycle.stepTimeoutSeconds bound,
+# Dropping runner.phase restores the full cycle.stepTimeoutSeconds bound,
 # i.e. exactly the behavior that shipped before the preamble bound existed.
 Clear-RunnerPhase
 Invoke-RunnerInnerCycle -State $cycleState
@@ -588,7 +588,7 @@ $OverallPassed        = $cycleState.OverallPassed
 $FailedGuest          = $cycleState.FailedGuest
 $FailedStep           = $cycleState.FailedStep
 $FailureMessage       = $cycleState.FailureMessage
-$CycleStartUtc              = $cycleState.CycleStartUtc
+$CycleStartTimeUtc              = $cycleState.CycleStartTimeUtc
 $LogFile              = $cycleState.LogFile
 $GitCommit            = $cycleState.GitCommit
 $ProjectGitCommit     = $cycleState.ProjectGitCommit
@@ -618,14 +618,14 @@ try {
 }
 Write-InnerLog "post-loop cleanup: gating state saved"
 if ($cycleState.GateHeld) {
-    # Held by a host operation before any change: the cycle process reads
+    # Held by a host operation before any change: the cycle worker reads
     # runner.gate-held.json and reports gate-held, so there is no
     # failure to announce here.
     Write-InnerLog "cycle held by the runner gate; nothing was changed"
 }
 
 # --- REGION: Heartbeat cleanup
-# Dispose the threadpool timer first so it can't race a final file write
+# Dispose the thread pool timer first so it can't race a final file write
 # against the inner.pid removal that the outer's watchdog reads to know
 # we exited cleanly. Errors are swallowed -- this runs after the cycle
 # already produced its exit code, so a cleanup hiccup must not change it.
@@ -650,7 +650,7 @@ if ($env:YURUNA_RUNNER_RELAUNCH -ne '1') {
 # Release runner.pid on graceful exit -- only if it still points to us.
 # A competing runner may have taken over and rewritten the file with its
 # own PID; don't clobber theirs. Crash / kill -9 / power loss leaves a
-# stale PID; next startup's single-instance guard handles it.
+# stale PID; next startup's single-instance check handles it.
 try {
     if (Test-Path $RunnerPidFile) {
         $filePid = 0
@@ -665,7 +665,7 @@ try {
 } catch {
     # Shutdown cleanup is best-effort: any failure (pidfile race with a
     # competing runner, fs permission blip) leaves a possibly-stale file.
-    # Fine -- the single-instance guard handles it on next launch.
+    # Fine -- the single-instance check handles it on next launch.
     Write-Verbose "Shutdown pidfile cleanup swallowed error: $($_.Exception.Message)"
 }
 
@@ -680,7 +680,7 @@ if (-not $OverallPassed -and $FailedGuest -and -not $cycleState.GateHeld) {
     Write-Output "  Guest:   $FailedGuest"
     Write-Output "  Step:    $FailedStep"
     Write-Output "  Error:    $FailureMessage"
-    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_883feeb4c5f702cc' -Arguments @{ cycleStartUtc = "$CycleStartUtc" })
+    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_883feeb4c5f702cc' -Arguments @{ cycleStartTimeUtc = "$CycleStartTimeUtc" })
     $CommitLine = if ($ProjectGitCommit) { "$GitCommit, $ProjectGitCommit" } else { $GitCommit }
     Write-Output "  Commit:   $CommitLine"
     Write-Output "  Log:     $LogFile"
@@ -703,7 +703,7 @@ if (-not $OverallPassed -and $FailedGuest -and -not $cycleState.GateHeld) {
             -GuestKey      $FailedGuest `
             -StepName      $FailedStep `
             -ErrorMessage  $FailureMessage `
-            -CycleStartUtc       $CycleStartUtc `
+            -CycleStartTimeUtc       $CycleStartTimeUtc `
             -GitCommit     $GitCommit `
             -ProjectCommit $ProjectGitCommit
         # Advisory remediation dispatch (same as the in-cycle path): computes
@@ -718,7 +718,7 @@ if (-not $OverallPassed -and $FailedGuest -and -not $cycleState.GateHeld) {
             if ($remediation) { Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_975a24a1b1bf5b90' -Arguments @{ recommendation = "$($remediation.Recommendation)"; rationale = "$($remediation.Rationale)" }) }
         }
         # Payload built + (planner-guarded) remediated above; pass it
-        # pre-built so the helper ships the same hashtable without
+        # prebuilt so the helper ships the same hashtable without
         # rebuilding or reordering remediation.
         Send-CycleFailureNotification `
             -HostType      $HostType `
@@ -726,7 +726,7 @@ if (-not $OverallPassed -and $FailedGuest -and -not $cycleState.GateHeld) {
             -GuestKey      $FailedGuest `
             -StepName      $FailedStep `
             -ErrorMessage  $FailureMessage `
-            -CycleStartUtc       $CycleStartUtc `
+            -CycleStartTimeUtc       $CycleStartTimeUtc `
             -GitCommit     $GitCommit `
             -EventData     $postLoopEventData
         # Disarm so a stopOnFailure stream (this block fires only when

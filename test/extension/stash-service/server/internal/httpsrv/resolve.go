@@ -4,7 +4,7 @@
 
 // Host resolution. A stash's hostId is an opaque UUID; to build the remote-host
 // deep-link the UI turns it into a reachable stash-UI base URL by reusing the
-// pool-aggregator service's existing hostId->address mapping rather than storing
+// pool aggregator's existing hostId->address mapping rather than storing
 // addresses in stash metadata.
 //
 // This is BEST-EFFORT and never a hard dependency: an unset or unreachable

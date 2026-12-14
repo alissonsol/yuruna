@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b063c4-f3bc-4a1f-885e-8a2c257e7130
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for Write-HostRegistrationRecord (Test.Capability.psm1): the
-    runtime/host.registration.json the pool-aggregator service reads (Phase 0 of the
+    runtime/host.registration.json the pool aggregator reads (Phase 0 of the
     multi-host pool harness, docs/opportunities.md); and for the host commands
     Test-CyclePlanCapability requires of a cycle plan.
 .DESCRIPTION
@@ -195,7 +195,7 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $marker = [ordered]@{ active = $true; vmName = 'yuruna-stash-service';
-                hostType = 'host.windows.hyper-v'; stashBaseUrl = 'http://10.0.0.5' }
+                hostType = 'host.windows.hyper-v'; stashServiceBaseUrl = 'http://10.0.0.5' }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'stash-service.json'), ($marker | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
             [void](Write-HostRegistrationRecord -HostType 'host.windows.hyper-v' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
@@ -208,7 +208,7 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $marker = [ordered]@{ active = $false; vmName = 'yuruna-stash-service';
-                hostType = 'host.windows.hyper-v'; stashBaseUrl = 'http://10.0.0.5' }
+                hostType = 'host.windows.hyper-v'; stashServiceBaseUrl = 'http://10.0.0.5' }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'stash-service.json'), ($marker | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
             [void](Write-HostRegistrationRecord -HostType 'host.windows.hyper-v' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
@@ -220,7 +220,7 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $marker = [ordered]@{ active = $true; vmName = 'yuruna-download-agent-service';
-                hostType = 'host.ubuntu.kvm'; downloadAgentServiceBaseUrl = 'http://10.0.0.9' }
+                hostType = 'host.ubuntu.kvm'; downloadAgentBaseUrl = 'http://10.0.0.9' }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'download-agent-service.json'), ($marker | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
             [void](Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
@@ -233,7 +233,7 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $marker = [ordered]@{ active = $false; vmName = 'yuruna-download-agent-service';
-                hostType = 'host.ubuntu.kvm'; downloadAgentServiceBaseUrl = 'http://10.0.0.9' }
+                hostType = 'host.ubuntu.kvm'; downloadAgentBaseUrl = 'http://10.0.0.9' }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'download-agent-service.json'), ($marker | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
             [void](Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
@@ -257,7 +257,7 @@ Describe 'Test-CyclePlanCapability host command requirements' {
 
         $script:GuiPlan = Join-Path $script:PlanRoot 'workload.fixture.yml'
         [IO.File]::WriteAllText($script:GuiPlan, @'
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 component:
   - action: waitForSeconds
@@ -270,7 +270,7 @@ workload:
         # step 3, the number a failure record would carry for it.
         $script:SshPlan = Join-Path $script:PlanRoot 'workload.fixture.ssh.yml'
         [IO.File]::WriteAllText($script:SshPlan, @'
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 component:
   - action: waitForSeconds
@@ -351,7 +351,7 @@ workload:
     It 'refuses a plan whose page steps need ssh this host lacks' {
         $pagePlan = Join-Path $script:PlanRoot 'workload.fixture.page.yml'
         [IO.File]::WriteAllText($pagePlan, @'
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 workload:
   - action: webOpen
@@ -394,7 +394,7 @@ Describe 'Test-CyclePlanCapability OCR engine requirements' {
         $script:EnginePlanRoot = New-YurunaTestTempDir -Prefix 'yrn-cap-engine'
         $script:TapOnPlan = Join-Path $script:EnginePlanRoot 'workload.fixture.tapon.yml'
         [IO.File]::WriteAllText($script:TapOnPlan, @'
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 workload:
   - action: tapOn
@@ -430,7 +430,7 @@ workload:
     It 'reads a registration without the requirement as needing no engine' {
         Register-SequenceAction -Name 'yurunaTestProbeNoEngine' -ReplaySafety 'observe' -Handler { $true }
         @((Get-SequenceActionRequirementMap)['yurunaTestProbeNoEngine'].OcrEngine).Count | Should -Be 0
-        # The shape an entry registered by older code in a resident runner has.
+        # The shape an entry registered by older code in a outer runner has.
         (Get-SequenceAction -Name 'yurunaTestProbeNoEngine').Remove('OcrEngineRequirement')
         @((Get-SequenceActionRequirementMap)['yurunaTestProbeNoEngine'].OcrEngine).Count | Should -Be 0
     }
@@ -451,7 +451,7 @@ Describe 'Test-CyclePlanCapability click provider on KVM' {
         $script:KvmClickPlanRoot = New-YurunaTestTempDir -Prefix 'yrn-cap-kvmclick'
         $script:KvmClickPlan = Join-Path $script:KvmClickPlanRoot 'workload.fixture.yml'
         [IO.File]::WriteAllText($script:KvmClickPlan, @'
-resource:
+guestPrerequisites:
   ubuntu.server.24: []
 component:
   - action: tapOn

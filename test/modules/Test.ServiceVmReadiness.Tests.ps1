@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a24e8a-bb70-4de1-b78f-9bbdd82d9ea7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -85,16 +85,16 @@ $script:SetupSource     = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'in
 # driver never loaded. The shared record is what makes "did anyone even ask for
 # an address?" observable, which is the difference between the sweep's cheap
 # default and the probing a reuse decision needs.
-$FakeVm = @{ State = 'running'; Address = '127.0.0.1'; IpCalls = 0 }
+$FakeVM = @{ State = 'running'; Address = '127.0.0.1'; IpCalls = 0 }
 function Install-FakeVMDriver {
     param([string]$State = 'running', [string]$Address = '127.0.0.1')
-    $vm = $FakeVm
+    $vm = $FakeVM
     $vm.State = $State; $vm.Address = $Address; $vm.IpCalls = 0
     # No param blocks: a simple function collects unmatched arguments in $args,
     # so these bind whatever the caller passes without restating the contract.
     Set-Item -Path 'function:global:Get-VMState' -Value ({ $vm.State }.GetNewClosure())
     Set-Item -Path 'function:global:Start-VM'    -Value { @{ success = $true } }
-    Set-Item -Path 'function:global:Get-VMIp'    -Value ({ $vm.IpCalls++; $vm.Address }.GetNewClosure())
+    Set-Item -Path 'function:global:Get-VMIP'    -Value ({ $vm.IpCalls++; $vm.Address }.GetNewClosure())
 }
 function Uninstall-FakeVMDriver {
     # 'Function:\<name>', NOT 'function:global:<name>'. Set-Item honors the scope
@@ -102,7 +102,7 @@ function Uninstall-FakeVMDriver {
     # defines a stub and then fails to take it away -- leaving a fake hypervisor
     # standing for every later suite in the same runspace, which is how a shared
     # Pester run gets a passing service VM that does not exist.
-    foreach ($name in @('Get-VMState', 'Start-VM', 'Get-VMIp')) {
+    foreach ($name in @('Get-VMState', 'Start-VM', 'Get-VMIP')) {
         Remove-Item -Path "Function:\$name" -Force -ErrorAction SilentlyContinue
     }
 }
@@ -146,10 +146,10 @@ function Invoke-SilentGuestWait {
         # Forces the line-per-update path, which is the one a captured child
         # writes into a log -- and the only one whose text can be read back.
         $env:YURUNA_NONINTERACTIVE = '1'
-        $emitted = Wait-YurunaServiceVmDaemon -VMName 'yuruna-stash-service' -Port 80 `
+        $emitted = Wait-YurunaServiceVMDaemon -VMName 'yuruna-stash-service' -Port 80 `
             -TimeoutSeconds $Seconds -MaxTimeoutSeconds $Seconds -PollSeconds 1 `
             -ReachabilityEverySeconds 1 -GuestKey 'guest.stash-service' -User 'stash-admin' `
-            -ServiceLabel 'stash-service daemon' -InGuestCheckAfterSeconds 0 -InGuestCheckEverySeconds 1 `
+            -ServiceLabel 'stash service' -InGuestCheckAfterSeconds 0 -InGuestCheckEverySeconds 1 `
             -Address $SeedAddress `
             -ResolveAddress $ResolveAddress -TestPortOpen { $false } -InvokeInGuest { $null } 6>&1
     } finally { Restore-YurunaTestEnvironment -Saved $savedNonInteractive }
@@ -171,7 +171,7 @@ AfterAll { Exit-YurunaTestHome $script:TestHome }
 Describe 'A readiness timeout is a failure, not a pass' {
 
     It 'fails when the budget ran out with the daemon unbound and the guest silent' {
-        $verdict = Get-ServiceVmReadinessVerdict -Endpoint $script:TimedOutEndpoint
+        $verdict = Get-ServiceVMReadinessVerdict -Endpoint $script:TimedOutEndpoint
         Assert-StringEqual -Expected 'NotServing' -Actual $verdict.Outcome
         Assert-True $verdict.IsFailure 'a run that records PASS here reports a service that does not exist.'
     }
@@ -179,7 +179,7 @@ Describe 'A readiness timeout is a failure, not a pass' {
     It 'fails when the readiness wait never ran at all' {
         # A verdict that was never taken is not a pass: nothing confirmed the
         # daemon, so nothing may claim it.
-        $verdict = Get-ServiceVmReadinessVerdict -Endpoint $null
+        $verdict = Get-ServiceVMReadinessVerdict -Endpoint $null
         Assert-StringEqual -Expected 'NotServing' -Actual $verdict.Outcome
         Assert-True $verdict.IsFailure 'skipping the check is not evidence the daemon is up.'
     }
@@ -187,19 +187,19 @@ Describe 'A readiness timeout is a failure, not a pass' {
     It 'does NOT fail when the guest confirmed the daemon is bound' {
         # The service is running and reaches the pool through its own announce;
         # only this host's direct path is missing.
-        $verdict = Get-ServiceVmReadinessVerdict -Endpoint $script:UnreachableEndpoint
+        $verdict = Get-ServiceVMReadinessVerdict -Endpoint $script:UnreachableEndpoint
         Assert-StringEqual -Expected 'Unreachable' -Actual $verdict.Outcome
         Assert-True (-not $verdict.IsFailure) 'a local networking gap is not a failed bring-up.'
     }
 
     It 'does NOT fail while the guest reports cloud-init is still running' {
-        $verdict = Get-ServiceVmReadinessVerdict -Endpoint $script:BuildingEndpoint
+        $verdict = Get-ServiceVMReadinessVerdict -Endpoint $script:BuildingEndpoint
         Assert-StringEqual -Expected 'StillBuilding' -Actual $verdict.Outcome
         Assert-True (-not $verdict.IsFailure) 'the build finishes on its own; "not yet" is not "broken".'
     }
 
     It 'passes when the daemon answered' {
-        $verdict = Get-ServiceVmReadinessVerdict -Endpoint $script:ReadyEndpoint
+        $verdict = Get-ServiceVMReadinessVerdict -Endpoint $script:ReadyEndpoint
         Assert-StringEqual -Expected 'Ready' -Actual $verdict.Outcome
         Assert-True (-not $verdict.IsFailure)
     }
@@ -213,7 +213,7 @@ Describe 'A readiness timeout is a failure, not a pass' {
 Describe 'Start-StashServiceVM reports the verdict it reached' {
 
     It 'exits with the failure code on the readiness-failure path' {
-        $failBanner = $script:StashSource.IndexOf('== stash-service start: FAILED')
+        $failBanner = $script:StashSource.IndexOf('== Stash service start: FAILED')
         Assert-True ($failBanner -ge 0) 'the failing path must announce itself as failed.'
         $exitFail = $script:StashSource.IndexOf('exit $ExitFailure', $failBanner)
         Assert-True ($exitFail -gt $failBanner) 'the failing path must end in a failure exit.'
@@ -224,16 +224,16 @@ Describe 'Start-StashServiceVM reports the verdict it reached' {
         # name and host, which is what an operator needs when several service VMs
         # are being brought up. The invariant is ONE completion banner on ONE
         # path, not its exact wording.
-        $complete = $script:StashSource.IndexOf('== stash-service start: complete')
+        $complete = $script:StashSource.IndexOf('== Stash service start: complete')
         Assert-True ($complete -ge 0) 'a successful bring-up still says so.'
-        Assert-StringEqual -Expected 1 -Actual ([regex]::Matches($script:StashSource, [regex]::Escape('== stash-service start: complete')).Count) `
+        Assert-StringEqual -Expected 1 -Actual ([regex]::Matches($script:StashSource, [regex]::Escape('== Stash service start: complete')).Count) `
             'one banner, on one path -- a second copy is how a failing path grows one.'
 
-        $failBanner = $script:StashSource.IndexOf('== stash-service start: FAILED')
+        $failBanner = $script:StashSource.IndexOf('== Stash service start: FAILED')
         $exitOnFail = $script:StashSource.IndexOf('exit $ExitFailure', $failBanner)
         Assert-True ($exitOnFail -lt $complete) 'the failing path must leave before the banner it must not print.'
 
-        $buildBanner = $script:StashSource.IndexOf('== stash-service start: STILL BUILDING')
+        $buildBanner = $script:StashSource.IndexOf('== Stash service start: STILL BUILDING')
         Assert-True ($buildBanner -ge 0) 'a guest that is still compiling gets its own banner, not "complete".'
         $exitOnBuilding = $script:StashSource.IndexOf('exit $ExitOk', $buildBanner)
         Assert-True ($exitOnBuilding -gt $buildBanner -and $exitOnBuilding -lt $complete) `
@@ -256,30 +256,30 @@ Describe 'Start-StashServiceVM reports the verdict it reached' {
     It 'captures the guest console before failing' {
         # A frame showing a failed cifs mount answers instantly what a host-side
         # probe can only report as silence.
-        Assert-True (($script:StashSource -match 'Invoke-YurunaServiceVmFailureDiagnostic') -and ((Get-Content (Join-Path $here 'Test.ServiceVm.psm1') -Raw) -match 'Get-VMScreenshot')) 'on a readiness timeout the console is the remaining evidence.'
+        Assert-True (($script:StashSource -match 'Invoke-YurunaServiceVMFailureDiagnostic') -and ((Get-Content (Join-Path $here 'Test.ServiceVm.psm1') -Raw) -match 'Get-VMScreenshot')) 'on a readiness timeout the console is the remaining evidence.'
     }
 }
 
 Describe 'The progress line states what was observed, never what was assumed' {
 
     It 'claims nothing about a guest whose address was never discovered' {
-        $state = Get-ServiceVmObservedState -Address '' -Port 80
+        $state = Get-ServiceVMObservedState -Address '' -Port 80
         Assert-True ($state -match 'no guest address') 'the honest report of nothing is "nothing".'
         Assert-True ($state -notmatch 'build') 'a claim about what the guest is doing needs a guest to have answered.'
     }
 
     It 'tells an unreachable guest apart from one that is merely not serving' {
-        $down = Get-ServiceVmObservedState -Address '192.168.7.234' -Port 80 -ProbePort 22 -Reachability 'unreachable'
-        $up   = Get-ServiceVmObservedState -Address '192.168.7.234' -Port 80 -ProbePort 22 -Reachability 'reachable'
+        $down = Get-ServiceVMObservedState -Address '192.168.7.234' -Port 80 -ProbePort 22 -Reachability 'unreachable'
+        $up   = Get-ServiceVMObservedState -Address '192.168.7.234' -Port 80 -ProbePort 22 -Reachability 'reachable'
         Assert-True ($down -match 'not accepting') 'a guest answering nothing is a boot or networking fault.'
         Assert-True ($up   -match 'accepts :22')   'a guest answering sshd is a daemon that is not ready yet.'
         Assert-True ($down -ne $up) 'the two need different actions, so they must not read the same.'
     }
 
     It 'quotes cloud-init instead of asserting a build' {
-        $running  = Get-ServiceVmObservedState -Address '10.0.0.5' -CloudInitStatus 'running' -LastProgress 'Setting up golang-1.26-go'
-        $finished = Get-ServiceVmObservedState -Address '10.0.0.5' -CloudInitStatus 'done'
-        $errored  = Get-ServiceVmObservedState -Address '10.0.0.5' -CloudInitStatus 'error'
+        $running  = Get-ServiceVMObservedState -Address '10.0.0.5' -CloudInitStatus 'running' -LastProgress 'Setting up golang-1.26-go'
+        $finished = Get-ServiceVMObservedState -Address '10.0.0.5' -CloudInitStatus 'done'
+        $errored  = Get-ServiceVMObservedState -Address '10.0.0.5' -CloudInitStatus 'error'
         Assert-True ($running  -match 'cloud-init is running')   'the guest said it; the line repeats it.'
         Assert-True ($running  -match 'golang-1\.26-go')         'the last step is what makes a long wait legible.'
         Assert-True ($finished -match 'FINISHED')                'cloud-init being over is the fact that turns a wait into a failure.'
@@ -291,7 +291,7 @@ Describe 'The progress line states what was observed, never what was assumed' {
         # progress line that asserts it is compiling: the operator reads the
         # claim, believes the build is progressing, and waits out the whole
         # budget on it.
-        Assert-True ($script:SilentGuest.Lines -match 'waiting for the stash-service daemon') 'the line must still show the wait is alive.'
+        Assert-True ($script:SilentGuest.Lines -match 'waiting for the stash service') 'the line must still show the wait is alive.'
         Assert-True ($script:SilentGuest.Lines -notmatch '(?i)building') 'nothing observed the guest building, so nothing may say it is.'
         Assert-True ($script:SilentGuest.Lines -match 'not accepting :22') 'what WAS observed is that the guest answers nothing.'
     }
@@ -312,7 +312,7 @@ Describe 'The progress line states what was observed, never what was assumed' {
 
     It 'carries the final observation out with the verdict' {
         Assert-True ($script:SilentGuest.Record.ObservedState -match 'not accepting') 'the failure message quotes the last thing measured.'
-        $verdict = Get-ServiceVmReadinessVerdict -Endpoint $script:SilentGuest.Record
+        $verdict = Get-ServiceVMReadinessVerdict -Endpoint $script:SilentGuest.Record
         Assert-True $verdict.IsFailure 'a guest that answered nothing for the whole budget is a failed bring-up.'
     }
 }
@@ -349,13 +349,13 @@ Describe 'Diagnostics an operator can actually run' {
         # back empty throws away the only thing that found it -- and leaves the
         # operator with the console frame as the sole evidence when a full
         # in-guest capture was available.
-        Assert-True ($script:StashSource -match 'Invoke-YurunaServiceVmFailureDiagnostic[^\r\n]+-Address \$stashDiagIp') 'the capture goes to the address that was found.'
+        Assert-True ($script:StashSource -match 'Invoke-YurunaServiceVMFailureDiagnostic[^\r\n]+-Address \$stashDiagIP') 'the capture goes to the address that was found.'
         Assert-True ((Get-Content (Join-Path $here 'Test.ServiceVm.psm1') -Raw) -match '\$target = if \(\$Address\) \{ \$Address \} else \{ \$VMName \}') 'the VM name is the fallback, not the first choice.'
     }
 
     It 'reuses the host driver for bundle-MAC discovery instead of a second copy' {
         $sshModule = Get-Content -Raw -LiteralPath (Join-Path $here 'Test.Ssh.psm1')
-        Assert-True ($sshModule -match 'Resolve-UtmGuestIpByMac') 'the driver already matches a bundle MAC in the ARP table.'
+        Assert-True ($sshModule -match 'Resolve-UtmGuestIPByMac') 'the driver already matches a bundle MAC in the ARP table.'
         Assert-True ($sshModule -notmatch '/usr/sbin/arp') 'a second ARP parser here is a second thing to keep correct.'
     }
 }
@@ -376,22 +376,22 @@ Describe 'A service that is merely powered on is not a service' {
         try {
             $r = @(Restore-YurunaServiceVM -Key 'stash' -Confirm:$false) | Select-Object -First 1
             Assert-StringEqual -Expected 'running' -Actual $r.Outcome
-            Assert-StringEqual -Expected 0 -Actual $FakeVm.IpCalls 'the sweep stays one state query per service.'
+            Assert-StringEqual -Expected 0 -Actual $FakeVM.IpCalls 'the sweep stays one state query per service.'
         } finally { Uninstall-FakeVMDriver }
     }
 
     It 'reports a running VM whose port is silent as NOT healthy' {
         # The active lab can forward port 80 on loopback. Provide the probe
         # result and check that the decision used the stash health endpoint.
-        Mock -ModuleName Test.ServiceVm Test-YurunaServiceVmPort { $false }
+        Mock -ModuleName Test.ServiceVm Test-YurunaServiceVMPort { $false }
         Install-FakeVMDriver -State 'running' -Address '127.0.0.1'
         try {
             $r = @(Restore-YurunaServiceVM -Key 'stash' -ProbeRunning -Confirm:$false) | Select-Object -First 1
             Assert-StringEqual -Expected 'running' -Actual $r.Outcome 'the state reading is unchanged; only the verdict about it is new.'
             Assert-True (-not $r.Healthy) 'powered on with nothing answering is not a running service.'
             Assert-True ($r.Message -match '80') 'the message has to name the port that did not answer.'
-            Assert-True ($FakeVm.IpCalls -ge 1) 'the port cannot be probed without resolving where to probe it.'
-            Should -Invoke -ModuleName Test.ServiceVm Test-YurunaServiceVmPort -Times 1 -Exactly -ParameterFilter {
+            Assert-True ($FakeVM.IpCalls -ge 1) 'the port cannot be probed without resolving where to probe it.'
+            Should -Invoke -ModuleName Test.ServiceVm Test-YurunaServiceVMPort -Times 1 -Exactly -ParameterFilter {
                 $Address -eq '127.0.0.1' -and $Port -eq 80
             }
         } finally { Uninstall-FakeVMDriver }
@@ -400,14 +400,14 @@ Describe 'A service that is merely powered on is not a service' {
     It 'reports a running VM whose port answers as healthy' {
         # Asserted so the rule above cannot be satisfied by never reporting a
         # running VM healthy, which would rebuild every service on every re-run.
-        # The port is fixed because the caching-proxy roster entry probes 3128;
+        # The port is fixed because the caching proxy roster entry probes 3128;
         # a host that already serves it answers in the listener's place.
         $listener = $null
         try {
             try {
                 $listener = New-YurunaTestTcpListener -Port 3128
             } catch { $listener = $null }
-            if (-not (Test-YurunaServiceVmPort -Address '127.0.0.1' -Port 3128)) {
+            if (-not (Test-YurunaServiceVMPort -Address '127.0.0.1' -Port 3128)) {
                 throw 'nothing could be made to answer 127.0.0.1:3128, so the healthy path was not exercised.'
             }
             Install-FakeVMDriver -State 'running' -Address '127.0.0.1'

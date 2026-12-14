@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42eb20ad-6a27-430a-ba01-796c50a077ed
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,39 +61,31 @@ function Test-SequencePlannerFailure {
 function ConvertTo-NormalizedSequence {
     <#
     .SYNOPSIS
-        Loads the resource/component/workload guest-sequence shape into the
-        engine's internal representation, rejecting the removed legacy shape.
+        Prepares a guest sequence for execution and rejects retired guest keys.
     .DESCRIPTION
         The sequence contract is: a guest sequence declares a
-        `keystrokeMechanism` (gui|ssh, default gui), a `resource:` prerequisite
-        map, and ordered `component:` + `workload:` action lists. The legacy
-        `baseline:` key and top-level `steps:` list are NO LONGER accepted --
-        either one on a guest sequence is a hard error pointing at the migration.
-
-        Internally the engine still consumes `baseline` (the prereq chain) and a
-        single flat `steps` list, so this loader synthesizes those from
-        `resource` and `component` ++ `workload` and defaults a missing
-        `keystrokeMechanism` to `gui`. Pure: an orchestration sequence
-        (InvokeTestSequence `steps:`, no `resource:`) or a host-action sequence
-        (`host:` block) is returned untouched; a guest sequence returns a SHALLOW
-        COPY with the synthesized keys, never mutating the mtime-cached parse.
+        `keystrokeMechanism` (gui|ssh, default gui), a `guestPrerequisites:` prerequisite
+        map, and ordered `component:` and `workload:` action lists. The engine
+        consumes one flat `steps` list. Combine the lists in a shallow copy to
+        preserve the cached parse. Orchestration and host-action sequences
+        keep their own structure.
     #>
     param($Sequence)
     if ($Sequence -isnot [System.Collections.IDictionary]) { return $Sequence }
-    # Reject the removed legacy shape. Every legacy guest sequence carried a
-    # `baseline:`; an orchestration/host sequence never did, so keying the guest
-    # rejection on `baseline` cannot misfire on the untouched shapes.
-    if ($Sequence.Contains('baseline')) {
-        throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_40552def8b1fec50')
+    # Check the retired guest keys before classifying sequences by the
+    # presence of guestPrerequisites, so no dependencies are silently lost.
+    foreach ($field in 'baseline', 'resource') {
+        if ($Sequence.Contains($field)) {
+            throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_40552def8b1fec50' -Arguments @{ field = $field })
+        }
     }
-    if (-not $Sequence.Contains('resource')) { return $Sequence }   # orchestration / host-action
+    if (-not $Sequence.Contains('guestPrerequisites')) { return $Sequence }   # orchestration / host-action
     if ($Sequence.Contains('steps')) {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_ae41cdc2535f423f')
     }
     $out = [ordered]@{}
     foreach ($k in $Sequence.Keys) { $out[$k] = $Sequence[$k] }
     if (-not $out.Contains('keystrokeMechanism')) { $out['keystrokeMechanism'] = 'gui' }
-    $out['baseline'] = $Sequence['resource']
     $merged = New-Object System.Collections.Generic.List[object]
     if ($Sequence.Contains('component') -and $Sequence['component']) { foreach ($s in @($Sequence['component'])) { [void]$merged.Add($s) } }
     if ($Sequence.Contains('workload')  -and $Sequence['workload'])  { foreach ($s in @($Sequence['workload']))  { [void]$merged.Add($s) } }
@@ -330,7 +322,7 @@ function Resolve-SequencePath {
     Returns the ordered list of paths Resolve-SequencePath would attempt for $Name.
 .DESCRIPTION
     Mirrors the flat search order of Resolve-SequencePath without touching the
-    filesystem -- project test/ dirs then the framework SequencesDir, each with
+    file system -- project test/ dirs then the framework SequencesDir, each with
     the host-suffix and plain candidates -- so callers can show the operator
     exactly which locations were checked when nothing matched. Use this in
     "sequence not found" diagnostics instead of printing the last-attempted path.
@@ -598,7 +590,7 @@ function Get-SequencePhraseLibrary {
 function Assert-SentenceStepForm {
     <#
     .SYNOPSIS
-        Refuses a sentence step whose keys or values the schema would refuse.
+        Refuses a step sentence whose keys or values the schema would refuse.
     .DESCRIPTION
         Key spellings and the values of `on` are compared case-sensitively, as
         the schema does, although the parsed map's lookup ignores case.
@@ -648,18 +640,9 @@ function Assert-SentenceStepForm {
 }
 
 function Expand-StepList {
-    # Returns a NEW step array with every {snippet:name} replaced by that
-    # snippet's (recursively expanded, deep-cloned) steps and every sentence
-    # (`step:`) replaced by the action steps of its phrase. $Visiting guards
-    # against snippet->snippet cycles; $Depth is a backstop ceiling. retry.steps
-    # and stepsAfterVmRestart are walked so snippets and sentences work at any
-    # depth. $Trail names the list in errors (`component`, `workload[3].steps`);
-    # $Phrase (@{ DefaultSurface; Library; Allowed }) is one table shared by every
-    # recursion, so a snippet's sentence takes the surface default and the
-    # libraries of the sequence that uses it, and the libraries load once per read.
-    # NOTE: $Steps / $Map / $Visiting are intentionally NOT [Parameter(Mandatory)]:
-    # an empty collection (e.g. a fresh HashSet, or an empty step list) fails
-    # mandatory binding with "Cannot bind argument ... empty collection".
+    # Expand a fresh list in the caller's phrase context. Steps, Map and
+    # Visiting may be empty, which mandatory binding would reject.
+    # See https://yuruna.link/428e4df6-000c
     param(
         $Steps,
         [hashtable]$Map,
@@ -698,7 +681,7 @@ function Expand-StepList {
         }
         elseif ($kinds[0] -ceq 'step') {
             if (-not $Phrase.Allowed) {
-                throw (New-SequencePlannerException -Key 'runner.step_sentence_invalid' -Arguments @{ location = "$location"; reason = 'not-guest-sequence'; detail = 'resource' })
+                throw (New-SequencePlannerException -Key 'runner.step_sentence_invalid' -Arguments @{ location = "$location"; reason = 'not-guest-sequence'; detail = 'guestPrerequisites' })
             }
             Assert-SentenceStepForm -Step $step -Location $location
             if ($null -eq $Phrase.Library) { $Phrase.Library = Get-SequencePhraseLibrary -SequencePath $SeqPath }
@@ -746,7 +729,7 @@ function Expand-SequenceSnippet {
         Throws PlannerFatal on an unknown snippet name, a duplicate project
         definition, a cycle, a step that is not exactly one of action, snippet
         and sentence, or a sentence that does not resolve. Sentences belong to
-        guest sequences (a document with `resource`) only; `defaultSurface` is
+        guest sequences (a document with `guestPrerequisites`) only; `defaultSurface` is
         read there and nowhere else.
     #>
     param(
@@ -754,7 +737,7 @@ function Expand-SequenceSnippet {
         [Parameter(Mandatory)][string]$Path
     )
     if ($Sequence -isnot [System.Collections.IDictionary]) { return $Sequence }
-    $isGuest = $Sequence.Contains('resource')
+    $isGuest = $Sequence.Contains('guestPrerequisites')
     if ($isGuest -and $Sequence.Contains('defaultSurface')) {
         $surface = $Sequence['defaultSurface']
         if ($surface -isnot [string] -or $surface -cnotin 'screen', 'page') {

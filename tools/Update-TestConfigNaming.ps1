@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f97555-078b-4a8e-8eef-1fac4bd333c4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,8 +22,8 @@
 .DESCRIPTION
     Renames every key in the retired-key table (test/modules/Test.ConfigNaming.psm1),
     converts the values whose UNIT changed (minutes and hours both become seconds),
-    and moves the two flat auto-remediation keys under the nested
-    `autoRemediation` block. Operator values are preserved; only names, units and
+    and moves the two flat automatic repair keys under the nested
+    `automaticRepair` block. Operator values are preserved; only names, units and
     nesting change.
 
     The previous managed copy is kept under config/previous/test.config.yml/.
@@ -54,7 +54,7 @@ $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
-$ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
+$ConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath
 
 if (-not (Test-Path -LiteralPath $ConfigPath)) {
     Write-Error "Config not found: $ConfigPath"
@@ -77,8 +77,8 @@ Import-Module powershell-yaml -DisableNameChecking
 # Hold the same lock across read, conversion, and write so a concurrent edit
 # can neither be replaced silently nor escape the retained previous version.
 $cmdlet = $PSCmdlet
-$exitCode = Use-YurunaConfigLock -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath -RequireLock -Action {
-    $document = Get-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath -NoCache
+$exitCode = Use-YurunaConfigLock -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath -RequireLock -Action {
+    $document = Get-YurunaConfigDocument -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath -NoCache
     $rawText = $document.Text
     $config = $document.Content
     $migration = ConvertTo-ConfigNamingMigration -Config $config -ObsoleteEntry (Get-ObsoleteConfigEntry -Text $rawText)
@@ -105,7 +105,7 @@ $exitCode = Use-YurunaConfigLock -Id test-config -RepoRoot $RepoRoot -Path $Conf
     }
 
     try {
-        $write = Set-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath `
+        $write = Set-YurunaConfigDocument -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath `
             -Text $newYaml -Writer 'config-naming' -ExpectedRevision $document.Revision `
             -ReportMigration $migration.Changes -Confirm:$false
     } catch {

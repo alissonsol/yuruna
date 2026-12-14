@@ -3,7 +3,7 @@
 # GUID: 424635a2-7b56-4be7-aa45-0980c1619410
 # --- REGION: [Unit]
 [Unit]
-Description=Yuruna pool-aggregator-service (read-only multi-host pool view)
+Description=Yuruna pool aggregator (read-only multi-host pool view)
 Documentation=https://yuruna.link/pool-aggregator-service
 After=network-online.target squid.service loki.service prometheus.service
 Wants=network-online.target

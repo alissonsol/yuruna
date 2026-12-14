@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4208c0a7-cacd-4e3f-a54a-dc38c6dcd0b3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,11 +56,11 @@ function Get-YurunaSyzygyHostTag {
     param()
 
     Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -DisableNameChecking
-    $hostId = Get-YurunaHostId
-    if ([string]::IsNullOrWhiteSpace($hostId)) {
+    $hostID = Get-YurunaHostID
+    if ([string]::IsNullOrWhiteSpace($hostID)) {
         throw 'The stable host ID could not be read for the Syzygy storage tag.'
     }
-    $bytes = [Text.Encoding]::UTF8.GetBytes($hostId)
+    $bytes = [Text.Encoding]::UTF8.GetBytes($hostID)
     return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
 }
 
@@ -134,7 +134,7 @@ function Get-YurunaLabStorageRoot {
     $poolPaths = [System.Collections.Generic.List[string]]::new()
     foreach ($entry in (Get-YurunaConfigDocumentList -Family lab -RepoRoot $RepoRoot)) {
         try {
-            $doc = Get-YurunaConfigContent -Id $entry.Id -RepoRoot $RepoRoot -ThrowOnError
+            $doc = Get-YurunaConfigContent -ID $entry.Id -RepoRoot $RepoRoot -ThrowOnError
             if ($doc['schemaVersion'] -ne 3 -or $doc['lab'] -isnot [System.Collections.IDictionary]) { continue }
             $poolPaths.Add([string]$doc['lab']['poolPath'])
         } catch {
@@ -169,7 +169,7 @@ function Get-YurunaLabVaultPassword {
         $name = [IO.Path]::GetFileName($Path)
         if ($name -notmatch '^lab\.([A-Za-z0-9][A-Za-z0-9._-]{0,63})\.vault\.yml$') { return $out }
         $id = "lab-vault:$($Matches[1])"
-        $doc = Get-YurunaConfigContent -Id $id -Path $Path -RepoRoot $RepoRoot -ThrowOnError
+        $doc = Get-YurunaConfigContent -ID $id -Path $Path -RepoRoot $RepoRoot -ThrowOnError
         if ($doc['schemaVersion'] -ne 3 -or $doc['users'] -isnot [System.Collections.IDictionary]) { return $out }
         foreach ($k in $doc['users'].Keys) {
             $entry = $doc['users'][$k]

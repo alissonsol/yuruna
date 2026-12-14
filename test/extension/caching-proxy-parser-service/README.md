@@ -1,6 +1,8 @@
-# caching-proxy-parser-service
+<a id="caching-proxy-parser-service"></a>
 
-A ~500-line Go tail-server that exposes a recent-requests view from the squid
+# Squid access log parser
+
+A ~500-line Go tail-server that exposes a recent-requests view from the Squid
 access log. The Grafana "Recent 100 requests" panel reads Loki fed by Alloy.
 Optimized for that one scenario -- no tenancy, no persistence, no
 authentication, no LogQL, no plugin dependencies.
@@ -30,9 +32,11 @@ served as JSON + a self-contained HTML page.
 | `caching-proxy-parser-service.contract.yml` | Extension area contract -- the schema the harness validates the config against. |
 | `default.psm1` | Harness-side metadata helper. |
 
-## How it gets onto the caching-proxy-service VM
+<a id="how-it-gets-onto-the-caching-proxy-service-vm"></a>
 
-The caching-proxy-service VM's cloud-init `runcmd` (in
+## How it gets onto the cache VM
+
+The cache VM's cloud-init `runcmd` (in
 [user-data](../../../host/vmconfig/caching-proxy-service.base.user-data)):
 
 1. wgets `parse.go`, `main_linux.go`, `main_other.go`, `go.mod`, and
@@ -53,7 +57,7 @@ The caching-proxy-service VM's cloud-init `runcmd` (in
 ## Endpoints
 
 The service binds `:9302` on every interface (matching apache + grafana
-on the caching-proxy-service VM):
+on the cache VM):
 
 - `GET /recent-requests` -- JSON array of the last 100 parsed entries,
   newest first. Fields: `ts`, `ts_iso`, `client_ip`, `status`, `bytes`,
@@ -71,7 +75,7 @@ on the caching-proxy-service VM):
 ## Operating notes
 
 - Backfill on first open: scans the last 64 KB of the log so the panel
-  is non-empty within ~1 s of boot.
+  is nonempty within ~1 s of boot.
 - Logrotate handling: re-opens by inode comparison; the next post-
   rotation line lands in the ring without restart.
 - Ring buffer is in memory only. A service restart starts cold; that's
@@ -108,6 +112,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

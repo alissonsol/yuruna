@@ -27,7 +27,7 @@ func newCycleLedger() cycleLedger {
 }
 
 // CycleKey is the key one cycle of one host is recorded under.
-func CycleKey(hostID, cycleStartUtc string) string { return hostID + "|" + cycleStartUtc }
+func CycleKey(hostID, cycleStartTimeUtc string) string { return hostID + "|" + cycleStartTimeUtc }
 
 // ObserveCycle records status as the cycle's current status, observed at at. It
 // reports what was recorded before (known is false when nothing was) and

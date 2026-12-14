@@ -52,7 +52,7 @@ The Linux fetcher hands whatever it downloads straight to `bash`. The download
 comes from the host service over plain HTTP, or from GitHub when the
 host is unreachable, so the bytes alone prove nothing: the fetcher refuses to
 run a script unless it is also given that script's expected SHA-256 through a
-channel other than the download. Test cycles supply the digest themselves; a
+channel other than the download. Cycles supply the digest themselves; a
 hand run passes it as `E_SHA`, taken from a checkout you trust and not from the
 guest. When no digest can be obtained (manual recovery), prefix
 `EXEC_ALLOW_UNVERIFIED=1` instead: the script then runs unchecked, under a
@@ -97,6 +97,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

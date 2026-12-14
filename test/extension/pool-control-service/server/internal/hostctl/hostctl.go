@@ -220,7 +220,7 @@ var reasonText = map[string]string{
 	"proof-invalid":        "the host holds a different internal authentication key (re-enroll it against this lab)",
 	"proof-expired":        "the host's clock is behind this service's (fix time sync on the host)",
 	"proof-missing":        "the host received no control proof",
-	"verifier-unavailable": "the host's host service could not load its proof verifier",
+	"verifier-unavailable": "the host could not load its proof verifier",
 }
 
 // Apply puts one host into the requested state, presenting proof on each call.
@@ -289,7 +289,7 @@ func (c *Client) State(ctx context.Context, baseURL string) (string, error) {
 
 // ProofFromAggregator asks the pool aggregator for a control proof through
 // /go/host -- the identical proof a browser receives when an operator follows a
-// dashboard host link, carried in the redirect's URL fragment. A non-empty
+// dashboard host link, carried in the redirect's URL fragment. A nonempty
 // scope asks for a proof narrowed to it (an aggregator that predates scopes
 // ignores the parameter and mints the host's full proof).
 //

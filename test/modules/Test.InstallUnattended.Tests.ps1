@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b8405a-5067-4b26-aad4-fe6a74c84f58
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,7 +67,7 @@ $script:WindowsInstaller = Join-Path $repoRoot 'install/windows.hyper-v.ps1'
 $script:KvmLines = [IO.File]::ReadAllLines($script:KvmInstaller)
 $script:ScratchBase = New-YurunaTestTempDir -Prefix 'install-unattended'
 $script:Spawned = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
-$script:RequestId = '0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90'
+$script:RequestID = '0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90'
 
 # Installer output goes into assertion messages, which end up in the NUnit XML:
 # its color escapes and control characters would make the report unwritable.
@@ -105,13 +105,14 @@ function New-KvmSandbox {
 }
 
 function Invoke-KvmInstaller {
-    param([Parameter(Mandatory)]$Sandbox, [string[]]$Argument = @('--unattended', '--request-id', $script:RequestId, '--attempt', '3'))
+    param([Parameter(Mandatory)]$Sandbox, [string[]]$Argument = @('--unattended', '--request-id', $script:RequestID, '--attempt', '3'))
     $environment = @{
         PATH = "$($Sandbox.Bin):$env:PATH"; HOME = $Sandbox.Home; XDG_STATE_HOME = $Sandbox.State
         YURUNA_DIR = $Sandbox.Checkout; YURUNA_RUNTIME_DIR = $Sandbox.Runtime; NO_COLOR = '1'
+        YURUNA_INSTALL_LOG = ''
     }
     $r = Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList (@($script:KvmInstaller) + $Argument) -Environment $environment -TimeoutSeconds 120
-    $recordPath = Join-Path $Sandbox.State 'yuruna/install-result.json'
+    $recordPath = Join-Path $Sandbox.Home '.yuruna/install-result.json'
     [pscustomobject]@{
         ExitCode = $r.ExitCode; TimedOut = $r.TimedOut; Output = (ConvertTo-PlainText ($r.StdOut + "`n" + $r.StdErr))
         Record = if (Test-Path -LiteralPath $recordPath) { Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json -AsHashtable } else { $null }
@@ -358,9 +359,12 @@ Describe 'install/ubuntu.kvm.sh --unattended' -Skip:(-not $IsLinux) {
         Assert-False $run.TimedOut 'a refusal never waits for input'
         Assert-Equal 1 $run.ExitCode $run.Output
         Assert-NotNull $run.Record 'the record is written on a refusal before the first change'
+        Assert-True (Test-Path -LiteralPath (Join-Path $sandbox.Home '.yuruna/install-result.json')) 'the result lives in the hidden Yuruna directory'
+        Assert-Equal (Join-Path $sandbox.Home '.yuruna/logs') (Split-Path -Parent $run.Record['log']) 'the default transcript lives in the hidden Yuruna directory'
+        Assert-False (Test-Path -LiteralPath (Join-Path $sandbox.State 'yuruna/install-result.json')) 'the legacy state directory is unused'
         Assert-Equal 'failed' $run.Record['outcome']
         Assert-Equal 'not_elevated' $run.Record['reason']
-        Assert-Equal $script:RequestId $run.Record['requestId']
+        Assert-Equal $script:RequestID $run.Record['requestId']
         Assert-Equal 3 ([int]$run.Record['attempt'])
         Assert-True ([bool]$run.Record['unattended']) ''
         Assert-False ([bool]$run.Record['restartRequired']) 'the KVM installer never asks for a restart'
@@ -504,14 +508,14 @@ Describe 'install/macos.utm.sh --unattended' {
         }
 
         function Invoke-MacInstaller {
-            param([Parameter(Mandatory)]$Sandbox, [string[]]$Argument = @('--unattended', '--request-id', $script:RequestId, '--attempt', '3'))
+            param([Parameter(Mandatory)]$Sandbox, [string[]]$Argument = @('--unattended', '--request-id', $script:RequestID, '--attempt', '3'))
             $environment = @{
                 PATH = "$($Sandbox.Bin):$env:PATH"; HOME = $Sandbox.Home; XDG_STATE_HOME = $Sandbox.State
                 YURUNA_DIR = $Sandbox.Checkout; YURUNA_RUNTIME_DIR = $Sandbox.Runtime; NO_COLOR = '1'
                 YURUNA_REPAIR = ''; YURUNA_REFRESH = ''; YURUNA_INSTALL_LOG = ''; YURUNA_UNATTENDED = ''; BASH_ENV = ''
             }
             $r = Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList (@($script:MacInstaller) + $Argument) -Environment $environment -TimeoutSeconds 120
-            $recordPath = Join-Path $Sandbox.State 'yuruna/install-result.json'
+            $recordPath = Join-Path $Sandbox.Home '.yuruna/install-result.json'
             $read = { param($Name) @(if (Test-Path -LiteralPath (Join-Path $Sandbox.Rec $Name)) { Get-Content -LiteralPath (Join-Path $Sandbox.Rec $Name) }) }
             $tools = @{}
             foreach ($item in @(Get-ChildItem -LiteralPath $Sandbox.Rec -File)) { $tools[$item.Name] = @(Get-Content -LiteralPath $item.FullName) }
@@ -539,10 +543,10 @@ Describe 'install/macos.utm.sh --unattended' {
         function Invoke-MacSlice {
             param([Parameter(Mandatory)][string]$Body, [string[]]$Function = @(), [string]$Stub = '', [switch]$Unattended)
             $root = Join-Path $script:ScratchBase ('s-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
-            $null = New-Item -ItemType Directory -Path (Join-Path $root 'state') -Force
+            $null = New-Item -ItemType Directory -Path $root -Force
             $text = $script:MacText
-            $deferred = $text.Substring($text.IndexOf('# --- REGION: Deferred issues'), $text.IndexOf('# --- REGION: https://yuruna.link/429fb30b-0003') - $text.IndexOf('# --- REGION: Deferred issues'))
-            $writer = Get-YurunaTestShellFunction -Text $text -Name @('yuruna_json_string', 'write_install_result')
+            $deferred = $text.Substring($text.IndexOf('# --- REGION: Deferred issues'), $text.IndexOf('# --- REGION: Installation log') - $text.IndexOf('# --- REGION: Deferred issues'))
+            $writer = Get-YurunaTestShellFunction -Text $text -Name @('yuruna_json_string', 'write_installation_result')
             $lifted = if ($Function.Count) { Get-YurunaTestShellFunction -Text $text -Name $Function } else { '' }
             $script = @(
                 'set -euo pipefail'
@@ -551,12 +555,12 @@ Describe 'install/macos.utm.sh --unattended' {
                 "die()  { printf 'DIE %s\n' `"`$*`" >&2; exit 1; }"
                 "yuruna_pwsh_version() { :; }"
                 $deferred, $writer, $lifted, $Stub
-                "YURUNA_UNATTENDED=$(if ($Unattended) { 1 } else { 0 }); YURUNA_INSTALL_LOG=''; XDG_STATE_HOME='$root/state'; _yuruna_step=''"
+                "YURUNA_UNATTENDED=$(if ($Unattended) { 1 } else { 0 }); YURUNA_INSTALL_LOG=''; HOME='$root'; _yuruna_step=''"
                 $Body
-                'write_install_result 0 macos.utm'
+                'write_installation_result 0 macos.utm'
             ) -join "`n"
             $run = Invoke-YurunaTestShell -Body $script -Environment @{ PATH = '/usr/bin:/bin' }
-            $recordPath = Join-Path $root 'state/yuruna/install-result.json'
+            $recordPath = Join-Path $root '.yuruna/install-result.json'
             [pscustomobject]@{
                 Output = $run.Output; ExitCode = $run.ExitCode
                 Record = if (Test-Path -LiteralPath $recordPath) { Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json -AsHashtable } else { $null }
@@ -579,7 +583,7 @@ Describe 'install/macos.utm.sh --unattended' {
         Assert-True ($script:MacLines -contains 'if (( YURUNA_UNATTENDED )); then exec </dev/null; fi') 'standard input is never read'
     }
 
-    It 'installs its exit trap before the first refusal, so an attended refusal leaves a record too' -Skip:$script:MacRealRunUnsafe {
+    It 'installs its exit trap before the first refusal, so an attended refusal leaves a record too' -Tag 'Host:linux,macos' -Skip:$script:MacRealRunUnsafe {
         $sandbox = New-MacSandbox -System 'Linux'
         $run = Invoke-MacInstaller -Sandbox $sandbox -Argument @()
         Assert-Equal 1 $run.ExitCode $run.Output
@@ -591,16 +595,19 @@ Describe 'install/macos.utm.sh --unattended' {
         Assert-True ($trap -gt 0 -and $trap -lt [Array]::IndexOf($script:MacLines, '# --- REGION: Preflight: macOS only')) 'the trap precedes every preflight'
     }
 
-    It 'refuses not_elevated when sudo would ask, and writes its record before any change' -Skip:$script:MacRealRunUnsafe {
+    It 'refuses not_elevated when sudo would ask, and writes its record before any change' -Tag 'Host:linux,macos' -Skip:$script:MacRealRunUnsafe {
         $sandbox = New-MacSandbox -SudoExit 1 -Provisioned
         $run = Invoke-MacInstaller -Sandbox $sandbox
         Assert-False $run.TimedOut 'a refusal never waits for input'
         Assert-Equal 1 $run.ExitCode $run.Output
         Assert-NotNull $run.Record 'the record is written on a refusal before the first change'
+        Assert-True (Test-Path -LiteralPath (Join-Path $sandbox.Home '.yuruna/install-result.json')) 'the result lives in the hidden Yuruna directory'
+        Assert-Equal (Join-Path $sandbox.Home '.yuruna/logs') (Split-Path -Parent $run.Record['log']) 'the default transcript lives in the hidden Yuruna directory'
+        Assert-False (Test-Path -LiteralPath (Join-Path $sandbox.State 'yuruna/install-result.json')) 'the legacy state directory is unused'
         Assert-Equal 'failed' $run.Record['outcome']
         Assert-Equal 'not_elevated' $run.Record['reason']
         Assert-Equal 'macos.utm' $run.Record['installer']
-        Assert-Equal $script:RequestId $run.Record['requestId']
+        Assert-Equal $script:RequestID $run.Record['requestId']
         Assert-Equal 3 ([int]$run.Record['attempt'])
         Assert-True ([bool]$run.Record['unattended']) ''
         Assert-False ([bool]$run.Record['restartRequired']) 'the macOS installer never asks for a restart'
@@ -609,7 +616,7 @@ Describe 'install/macos.utm.sh --unattended' {
         Confirm-NothingChanged -Run $run -Sandbox $sandbox
     }
 
-    It 'records installer_failed for a failure without a token: the Apple Silicon gate' -Skip:$script:MacRealRunUnsafe {
+    It 'records installer_failed for a failure without a token: the Apple Silicon gate' -Tag 'Host:linux,macos' -Skip:$script:MacRealRunUnsafe {
         $sandbox = New-MacSandbox -Machine 'x86_64' -Provisioned
         $run = Invoke-MacInstaller -Sandbox $sandbox
         Assert-Equal 1 $run.ExitCode $run.Output
@@ -617,12 +624,12 @@ Describe 'install/macos.utm.sh --unattended' {
         Assert-NotNull $run.Record 'the record is written for a failure that names no token'
         Assert-Equal 'failed' $run.Record['outcome']
         Assert-Equal 'installer_failed' $run.Record['reason']
-        Assert-Equal $script:RequestId $run.Record['requestId']
+        Assert-Equal $script:RequestID $run.Record['requestId']
         Assert-Equal 3 ([int]$run.Record['attempt'])
         Confirm-NothingChanged -Run $run -Sandbox $sandbox
     }
 
-    It 'refuses not_provisioned for a first install, and drops a malformed request id and attempt' -Skip:$script:MacRealRunUnsafe {
+    It 'refuses not_provisioned for a first install, and drops a malformed request id and attempt' -Tag 'Host:linux,macos' -Skip:$script:MacRealRunUnsafe {
         $sandbox = New-MacSandbox
         $run = Invoke-MacInstaller -Sandbox $sandbox -Argument @('--unattended', '--request-id', 'not-a-guid', '--attempt', 'abc')
         Assert-Equal 1 $run.ExitCode $run.Output
@@ -633,7 +640,7 @@ Describe 'install/macos.utm.sh --unattended' {
         Confirm-NothingChanged -Run $run -Sandbox $sandbox
     }
 
-    It 'refuses clt_missing without opening the install dialog' -Skip:$script:MacRealRunUnsafe {
+    It 'refuses clt_missing without opening the install dialog' -Tag 'Host:linux,macos' -Skip:$script:MacRealRunUnsafe {
         $sandbox = New-MacSandbox -XcodeExit 2 -Provisioned
         $run = Invoke-MacInstaller -Sandbox $sandbox
         Assert-Equal 1 $run.ExitCode $run.Output
@@ -642,7 +649,7 @@ Describe 'install/macos.utm.sh --unattended' {
         Confirm-NothingChanged -Run $run -Sandbox $sandbox
     }
 
-    It 'refuses runner_present for a live runner and stops nothing' -Skip:$script:MacRealRunUnsafe {
+    It 'refuses runner_present for a live runner and stops nothing' -Tag 'Host:linux,macos' -Skip:$script:MacRealRunUnsafe {
         $sandbox = New-MacSandbox -Provisioned
         $info = [System.Diagnostics.ProcessStartInfo]::new('bash')
         foreach ($item in @('-c', 'exec -a "pwsh-stand-in Start-TestRunner.ps1" sleep 120')) { $info.ArgumentList.Add($item) }
@@ -657,7 +664,7 @@ Describe 'install/macos.utm.sh --unattended' {
         Confirm-NothingChanged -Run $run -Sandbox $sandbox
     }
 
-    It 'refuses not_provisioned when Homebrew is not at its fixed location, and never bootstraps it' -Skip:$script:MacRealRunUnsafe {
+    It 'refuses not_provisioned when Homebrew is not at its fixed location, and never bootstraps it' -Tag 'Host:linux,macos' -Skip:$script:MacRealRunUnsafe {
         $sandbox = New-MacSandbox -Provisioned
         $run = Invoke-MacInstaller -Sandbox $sandbox
         Assert-Equal 1 $run.ExitCode $run.Output
@@ -975,38 +982,33 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
         # state the functions read set as an unattended run sets them.
         function Invoke-WindowsRecordFunction {
             param([Parameter(Mandatory)][scriptblock]$Body, [object[]]$ArgumentList = @(), [hashtable]$State = @{})
-            $names = @('Write-Step', 'Write-Die', 'Stop-InstallRefused', 'Write-InstallResult')
+            $names = @('Write-Step', 'Write-Die', 'Stop-InstallRefused', 'Write-InstallationResult', 'Resolve-InstallLogPath')
             $definitions = @($script:WindowsAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in $names }.GetNewClosure(), $true))
             Assert-Equal $names.Count $definitions.Count 'fixture sanity: each record function is defined once'
             $root = Join-Path $script:ScratchBase ('r-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
             $null = New-Item -ItemType Directory -Path $root -Force
             $module = New-Module -Name ('InstallRecord' + [Guid]::NewGuid().ToString('N')) -ScriptBlock ([scriptblock]::Create((@($definitions | ForEach-Object { $_.Extent.Text }) -join "`n")))
-            $savedLocalAppData = Save-YurunaTestEnvironment -Name @('LOCALAPPDATA')
-            try {
-                $env:LOCALAPPDATA = $root
-                $null = & $module {
-                    param($Root, $RequestId, $State, $BodyText, $ArgumentList)
-                    $ErrorActionPreference = 'Stop'
-                    $script:Unattended = $true
-                    $script:UpgradePowerShell = $false
-                    $script:RequestId = $RequestId
-                    $script:Attempt = 4
-                    $script:YurunaDir = $Root
-                    $script:LogPath = ''
-                    $script:YurunaIssue = [System.Collections.Generic.List[string]]::new()
-                    $script:InstallStep = ''
-                    $script:InstallReason = ''
-                    $script:InstallError = $null
-                    $script:InstallSucceeded = $false
-                    $script:RestartNeeded = $false
-                    $script:PwshUpgrade = $null
-                    foreach ($name in $State.Keys) { Set-Variable -Name $name -Scope Script -Value $State[$name] }
-                    . ([scriptblock]::Create($BodyText)) @ArgumentList
-                } $root $script:RequestId $State $Body.ToString() $ArgumentList
-            } finally {
-                Restore-YurunaTestEnvironment -Saved $savedLocalAppData
-            }
-            $recordPath = Join-Path $root 'yuruna/install-result.json'
+            $null = & $module {
+                param($Root, $RequestID, $State, $BodyText, $ArgumentList)
+                $ErrorActionPreference = 'Stop'
+                Set-Variable -Name HOME -Scope Script -Value $Root -Force
+                $script:Unattended = $true
+                $script:UpgradePowerShell = $false
+                $script:RequestID = $RequestID
+                $script:Attempt = 4
+                $script:YurunaDir = $Root
+                $script:LogPath = ''
+                $script:YurunaIssue = [System.Collections.Generic.List[string]]::new()
+                $script:InstallStep = ''
+                $script:InstallReason = ''
+                $script:InstallError = $null
+                $script:InstallSucceeded = $false
+                $script:RestartNeeded = $false
+                $script:PwshUpgrade = $null
+                foreach ($name in $State.Keys) { Set-Variable -Name $name -Scope Script -Value $State[$name] }
+                . ([scriptblock]::Create($BodyText)) @ArgumentList
+            } $root $script:RequestID $State $Body.ToString() $ArgumentList
+            $recordPath = Join-Path $root '.yuruna/install-result.json'
             Assert-True (Test-Path -LiteralPath $recordPath) 'the record is written'
             Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json -AsHashtable
         }
@@ -1018,19 +1020,19 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
         Assert-True (([IO.File]::ReadAllLines($script:WindowsInstaller)) -contains '$script:YurunaUnattendedProtocolVersion = 1') 'the marker names the unattended contract'
     }
 
-    It 'writes its record with the request, the attempt and a reason on a refusal before the first change' {
+    It 'writes its record with the request, the attempt and a reason on a refusal before the first change' -Tag 'Host:linux,macos' {
+        if ($IsWindows) { Set-ItResult -Skipped -Because 'off Windows the Windows-only preflight is the refusal this case reads'; return }
         $root = Join-Path $script:ScratchBase ('w-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
         $null = New-Item -ItemType Directory -Path $root -Force
-        $r = Invoke-BoundedNativeCommand -FilePath ([Environment]::ProcessPath) -TimeoutSeconds 120 -Environment @{ LOCALAPPDATA = $root; NO_COLOR = '1' } -ArgumentList @(
-            '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $script:WindowsInstaller, '-Unattended', '-RequestId', $script:RequestId, '-Attempt', '2',
+        $r = Invoke-BoundedNativeCommand -FilePath ([Environment]::ProcessPath) -TimeoutSeconds 120 -Environment @{ HOME = $root; NO_COLOR = '1' } -ArgumentList @(
+            '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $script:WindowsInstaller, '-Unattended', '-RequestID', $script:RequestID, '-Attempt', '2',
             '-YurunaDir', (Join-Path $root 'checkout'), '-LogPath', (Join-Path $root 'install.log'))
         Assert-False $r.TimedOut ''
-        if ($IsWindows) { Set-ItResult -Skipped -Because 'off Windows the Windows-only preflight is the refusal this case reads'; return }
         Assert-True ($r.ExitCode -ne 0) (ConvertTo-PlainText ($r.StdOut + $r.StdErr))
-        $record = Get-Content -LiteralPath (Join-Path $root 'yuruna/install-result.json') -Raw | ConvertFrom-Json -AsHashtable
+        $record = Get-Content -LiteralPath (Join-Path $root '.yuruna/install-result.json') -Raw | ConvertFrom-Json -AsHashtable
         Assert-Equal 'failed' $record['outcome']
         Assert-Equal 'installer_failed' $record['reason']
-        Assert-Equal $script:RequestId $record['requestId']
+        Assert-Equal $script:RequestID $record['requestId']
         Assert-Equal 2 ([int]$record['attempt'])
         Assert-True ([bool]$record['unattended']) ''
         Assert-False ([bool]$record['restartRequired']) ''
@@ -1045,12 +1047,12 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
         $record = Invoke-WindowsRecordFunction -ArgumentList @($Reason) -Body {
             param($Token)
             Write-Step 'Checking the unattended preconditions'
-            try { Stop-InstallRefused -Reason $Token -Message 'refused' } catch { Write-InstallResult -Outcome 'failed' }
+            try { Stop-InstallRefused -Reason $Token -Message 'refused' } catch { Write-InstallationResult -Outcome 'failed' }
         }
         Assert-Equal 'failed' $record['outcome']
         Assert-Equal 1 ([int]$record['exitCode'])
         Assert-Equal $Reason $record['reason']
-        Assert-Equal $script:RequestId $record['requestId']
+        Assert-Equal $script:RequestID $record['requestId']
         Assert-Equal 4 ([int]$record['attempt'])
         Assert-True ([bool]$record['unattended']) ''
         Assert-Equal 'Checking the unattended preconditions' $record['step']
@@ -1062,7 +1064,7 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
             try { throw 'DISM failed' } catch { $script:InstallError = $_ }
             # What runs after the main try whatever its outcome.
             Write-Step 'Checking installed versions against the required floors'
-            Write-InstallResult
+            Write-InstallationResult
         }
         Assert-Equal 'failed' $record['outcome']
         Assert-Equal 'installer_failed' $record['reason']
@@ -1074,17 +1076,19 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
         $record = Invoke-WindowsRecordFunction -State @{ InstallSucceeded = $true } -Body {
             Write-Step 'Enabling the Hyper-V feature'
             Write-Step 'Checking installed versions against the required floors'
-            Write-InstallResult
+            $script:LogPath = Resolve-InstallLogPath
+            Write-InstallationResult
         }
         Assert-Equal 'succeeded' $record['outcome']
         Assert-Null $record['reason']
         Assert-Equal 'Checking installed versions against the required floors' $record['step']
+        Assert-Match '[/\\]\.yuruna[/\\]logs[/\\]windows\.hyper-v\.install\.\d{8}-\d{6}\.log$' $record['log']
     }
 
     It 'records a failed run that also needs a restart as failed, with restartRequired' {
         $record = Invoke-WindowsRecordFunction -State @{ RestartNeeded = $true } -Body {
             try { throw 'seeding test.config.yml failed' } catch { $script:InstallError = $_ }
-            Write-InstallResult
+            Write-InstallationResult
         }
         Assert-Equal 'failed' $record['outcome'] 'a pending restart never hides a failure'
         Assert-Equal 1 ([int]$record['exitCode'])
@@ -1093,7 +1097,7 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
     }
 
     It 'records restart-required only for a run that succeeded' {
-        $record = Invoke-WindowsRecordFunction -State @{ RestartNeeded = $true; InstallSucceeded = $true } -Body { Write-InstallResult }
+        $record = Invoke-WindowsRecordFunction -State @{ RestartNeeded = $true; InstallSucceeded = $true } -Body { Write-InstallationResult }
         Assert-Equal 'restart-required' $record['outcome']
         Assert-Equal 0 ([int]$record['exitCode'])
         Assert-Null $record['reason']
@@ -1101,7 +1105,7 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
     }
 
     It 'records the PowerShell upgrade the host controller runs after the install' {
-        $record = Invoke-WindowsRecordFunction -State @{ InstallSucceeded = $true; PwshUpgrade = [pscustomobject]@{ From = '7.7.0'; To = '7.7.1' } } -Body { Write-InstallResult }
+        $record = Invoke-WindowsRecordFunction -State @{ InstallSucceeded = $true; PwshUpgrade = [pscustomobject]@{ From = '7.7.0'; To = '7.7.1' } } -Body { Write-InstallationResult }
         Assert-Equal 'succeeded' $record['outcome']
         Assert-NotNull $record['pwshUpgrade'] 'the pending upgrade is recorded'
         Assert-Equal '7.7.0' $record['pwshUpgrade']['from']
@@ -1112,10 +1116,10 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
     It 'runs -UpgradePowerShell only under Windows PowerShell, so PowerShell 7 never replaces itself' {
         $root = Join-Path $script:ScratchBase ('w-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
         $null = New-Item -ItemType Directory -Path $root -Force
-        $r = Invoke-BoundedNativeCommand -FilePath ([Environment]::ProcessPath) -TimeoutSeconds 60 -Environment @{ LOCALAPPDATA = $root } -ArgumentList @(
+        $r = Invoke-BoundedNativeCommand -FilePath ([Environment]::ProcessPath) -TimeoutSeconds 60 -Environment @{ HOME = $root; USERPROFILE = $root } -ArgumentList @(
             '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $script:WindowsInstaller, '-Unattended', '-UpgradePowerShell')
         Assert-Equal 2 $r.ExitCode (ConvertTo-PlainText ($r.StdOut + $r.StdErr))
-        Assert-False (Test-Path -LiteralPath (Join-Path $root 'yuruna/install-result.json')) 'the upgrade mode leaves the install record to the install phase'
+        Assert-False (Test-Path -LiteralPath (Join-Path $root '.yuruna/install-result.json')) 'the upgrade mode leaves the install record to the install phase'
     }
 
     It 'keeps every git command, prompt, window and hold on a path the unattended mode never takes' {

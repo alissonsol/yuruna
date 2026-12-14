@@ -1,6 +1,8 @@
 <a id="42185271-0001"></a>
 
-# Yuruna control routes -- who is allowed to drive a host
+<a id="yuruna-control-routes----who-is-allowed-to-drive-a-host"></a>
+
+# Host control permissions
 
 > **Who this is for.** An operator who uses a host's **status page** to start a cycle,
 > pause a step, or run a host diagnostic -- especially from a browser on **another
@@ -18,9 +20,9 @@ cycles, and run diagnostics -- so anything that can call them owns the host.
 A state-changing control request is accepted only when the caller is **one of**:
 
 - **on the host itself** -- the request arrives on the loopback interface
-  (`http://localhost:<port>`), which no LAN device or guest VM can reach; or
+  (`http://localhost:<port>`), which no LAN device or guest can reach; or
 - **carrying a valid control proof** -- a short-lived credential the pool hands to the
-  page when you arrive through the pool dashboard's host link.
+  page when you arrive through the Yuruna hosts dashboard's host link.
 
 Everything else gets a `403`. **Read routes stay open**: the status page renders for
 anyone on the LAN, `status.json` is served, and the config-sync read
@@ -34,7 +36,7 @@ anyone on the LAN, `status.json` is served, and the config-sync read
 
 The Syzygy service (`syzygyService.port`, 8081 by default) runs the same
 listener with `-Role Syzygy` and drives nothing. It answers only `GET` and
-`HEAD`, only for the reads that joining hosts and service VMs make: the config
+`HEAD`, only for the reads that pool workers and service VMs make: the config
 sync (`control/test-config`), `control/host-aliases`, `control/vault-credential`,
 `/livecheck`, `/syzygy.json`, `/ca.crt`, the framework archives and
 `/yuruna-repo/`, with the same checks as on the host service. Any other path
@@ -70,26 +72,26 @@ The proof is an HMAC over the shared **internal authentication key** -- the same
 aggregator's push-ingest and the cross-host credential fetch, **not a new secret**. The
 token itself never travels in a URL.
 
-When you open a host from the *Yuruna hosts* dashboard, the link goes through the pool
-aggregator on the caching-proxy-service, which mints a proof valid for **15 minutes** and
-hands it to the host page in the URL **fragment** (`#yctl=...`). A fragment never reaches a
+When you open a host from the *Yuruna hosts dashboard*, the link goes through the pool
+aggregator on the caching proxy, which mints a proof valid for **15 minutes** and
+hands it to the status page in the URL **fragment** (`#yctl=...`). A fragment never reaches a
 server or an access log; only the page's own JavaScript reads it. The page keeps it in
 `sessionStorage` **for that tab** and presents it as the `X-Yuruna-Control` header on every
 control POST. The host recomputes the HMAC with its own copy of the token and accepts a
 proof whose expiry is no more than **20 minutes** out -- deliberately longer than the mint,
 so a host whose clock trails the proxy still accepts a freshly minted proof. The proof is
-captured once on arrival and never refreshed, so the Config page shows a countdown and warns
+captured once on arrival and never refreshed, so the Configuration page shows a countdown and warns
 before it lapses rather than letting a long edit fail at Save.
 
 The key is pool-wide, so a proof is also **bound to the one target it opens**: the wire
 form is `<expiry>.<audience>.<base64 HMAC>`, the MAC covers
-`yuruna-control|proof|v2|<audience>|<expiry>`, and the audience is the host id for a
+`yuruna-control|proof|v2|<audience>|<expiry>`, and the audience is the host ID for a
 host's control routes or `svc-<service>` for an extension service UI. A proof copied out
 of one host's address bar, a screenshot or a pasted link therefore opens that host and no
 other. Every verifier -- the hosts, the extension services and the aggregator's
 `/api/v1/control-proof` -- refuses the older unbound form `<expiry>.<base64 HMAC>`,
 because it names no target and would open every host that shares the key. Every current
-minter binds; a caching proxy or pool-control VM built from a release older than
+minter binds; a caching proxy or pool control VM built from a release older than
 `2026.10.25`, the first whose minters bind, still mints the unbound form, so rebuild it
 from a current tree. The expiry stays the first field, so the page countdown reads every
 form. The lab LAN remains the trust boundary by design: anyone who can open the
@@ -116,13 +118,13 @@ unlocked without copying the rotating code off a dashboard tile. A service VM no
 (`POST /api/v1/control-proof`) whether the proof is genuine -- a verifier, not a mint. No
 proof, or an expired one, and the UI's ordinary Lab token prompt is still there.
 
-The **Pool-control service** presents the same proof when its *Pool status* column pauses or
+The **Pool control service** presents the same proof when its *Pool status* column pauses or
 continues every member of a pool at once ([pool-admin.md](pool-admin.md#pool-status--pausing-and-continuing-every-member-at-once)).
 It mints one pause-scoped proof per member from its own copy of the token when it has one,
 and otherwise reads the fragment off `/go/host?host=<member>&scope=pause` without following
 the redirect -- obtained as a browser obtains it, once per member. An aggregator that
 predates scopes ignores the parameter and mints the member's full bound proof. One that
-predates audiences answers with one unbound proof, which pool-control still sends to the
+predates audiences answers with one unbound proof, which the pool control service still sends to the
 whole fan-out, and every member refuses it as `proof-invalid`: rebuild that caching proxy
 from a current tree. A host that predates scopes refuses a scoped proof as
 `proof-invalid`; that member is then sent its full proof once. So the enrollment state
@@ -133,18 +135,18 @@ it, and the `reason` table below explains both.
 
 ## Enabling remote control on a host
 
-Every host **and** the caching-proxy-service must hold the **same** internal authentication key: a proof
+Every host **and** the caching proxy must hold the **same** internal authentication key: a proof
 minted by the proxy can only be verified by a host that shares that key. The key
-originates on the caching-proxy-service -- building the proxy VM mints one automatically
+originates on the caching proxy -- building the cache VM mints one automatically
 when the building host has none -- and every other host obtains it by **enrolling with the
 Lab token**. The key itself is never displayed anywhere, and the ordinary paths
 never ask anyone to type it; the one escape hatch that takes it directly
-(`-InternalAuthKey`, for a lab whose aggregator is unreachable) is fed from an
+(`-InternalAuthenticationKey`, for a lab whose aggregator is unreachable) is fed from an
 already-enrolled host's vault.
 
-**1. Read the Lab token off the dashboard.** Open the *Yuruna hosts* dashboard (Grafana on
-the caching-proxy-service) and find the **Lab token** tile at the top left of the summary
-row: a 6-character code -- the one credential an operator ever reads or types. It
+**1. Read the lab token off the dashboard.** Open the *Yuruna hosts dashboard* (Grafana on
+the caching proxy) and find the **Lab token** tile at the top left of the summary
+row: a six-character lab token -- the one credential an operator ever reads or types. It
 rotates every minute (aggregator
 `-lab-token-rotate`) and a displayed code stays redeemable for about three minutes, so read
 it right before the next step. A tile showing `off` means the aggregator holds no token --
@@ -165,8 +167,8 @@ is audited -- the aggregator logs every attempt with the caller's address, to it
 and to Loki -- and per-address throttled. Whoever can **view** the dashboard can enroll a
 host: that is the lab's trust model, and the dashboard and the code rotate together.
 
-The caching-proxy-service is found from this host's configuration
-(`vmStart.cachingProxyIp`, the persisted proxy state, or
+The caching proxy is found from this host's configuration
+(`vmStart.cachingProxyIPAddress`, the persisted proxy state, or
 `$env:YURUNA_CACHING_PROXY_SERVICE_IP`). Each is probed on the aggregator port `:9400` and
 the first that answers is used, so a stale address -- the persisted state keeps its last
 value on a host that stopped running a proxy of its own -- is passed over instead of
@@ -175,19 +177,19 @@ minutes, so a momentary outage does not cost you a code; a claim that loses its 
 replaced with the address that won, so the next run does not pay for it again. When nothing
 answers at all, the script asks for the address (or takes `-CachingProxyService <address>`).
 When this host already has a `config/current/test.config.yml`, that answer is written to
-`vmStart.cachingProxyIp` and binds the host to this lab's proxy from then on. On a machine
+`vmStart.cachingProxyIPAddress` and binds the host to this lab's proxy from then on. On a machine
 so new it has no config file yet, the address is used for this enrollment only -- the
-`Sync-HostConfiguration.ps1` run below brings over a config whose `vmStart.cachingProxyIp`
+`Sync-HostConfiguration.ps1` run below brings over a config whose `vmStart.cachingProxyIPAddress`
 does the binding.
 
 The script is idempotent -- a lost token, a rebuilt proxy, or a doubtful host state is
 fixed by reading the current code and running it again. It declares the `users.yml` vault
-key, stores the token, and verifies the round-trip through the same lookup the control
+key, stores the token, and verifies the round trip through the same lookup the control
 gate performs -- so a key stored under one name and read under another (a silent `403`)
 cannot happen. `-BounceHostService` restarts the host service so the token takes
 effect immediately instead of at the next cycle; `-WhatIf` previews without touching the
 vault. The vault writes are sub-second; the restart is the slow part (it re-asserts the
-caching-proxy-service port map and waits for the port to answer), so expect tens of
+caching proxy port map and waits for the port to answer), so expect tens of
 seconds there. It is bounded: if the restart has not finished in 180 s the script says so
 and leaves it running; the token is stored either way and takes effect at the next cycle.
 
@@ -199,26 +201,26 @@ pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy> -Bo
 pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>
 ```
 
-(`Sync-HostConfiguration.ps1 -InternalAuthKey '<raw-key>' -PersistInternalAuthKey` is the
+(`Sync-HostConfiguration.ps1 -InternalAuthenticationKey '<raw-key>' -SaveInternalAuthenticationKey` is the
 host-to-host path for a lab whose aggregator is unreachable: it takes the raw key
 from an operator who already holds it and stores it the same way.)
 
-**3. Drive the host from the dashboard.** Open the *Yuruna hosts* dashboard on the
-caching-proxy-service and follow the host's link -- the **Control** cell in the *Pool
-hosts* table, or the timeline's "open host status page" -- both route through the
+**3. Drive the host from the dashboard.** Open the *Yuruna hosts dashboard* on the
+caching proxy and follow the host's link -- the **Control** cell in the *Pool
+hosts* table, or the timeline's "Open status page" -- both route through the
 aggregator's `/go/host` redirect. Arriving that way is what carries the proof; typing the
 host's URL by hand does not. A **Host ID** cell opens a menu instead of one destination:
 its first entry is that row's full id, GUID-formatted, to read and copy. In *Pool hosts*
 its second entry repeats the host link, so two cells per row carry the proof -- but
 **Control** is still the one that tells you whether control is on offer.
 
-The Pool-control service's own tables link host IDs through the same redirect. **Browser
+The Pool control service's own tables link host IDs through the same redirect. **Browser
 links to `/go/*` use plain HTTP even when the aggregator has a TLS leaf.** The `/go/host`
 redirect leads to a host's plain HTTP status page. Using HTTPS for the redirect would
 add a certificate warning for operator browsers that do not trust the proxy CA, and
-the host status page would still load over HTTP. With a readable TLS certificate and
+the status page would still load over HTTP. With a readable TLS certificate and
 key, the aggregator serves both protocols on the same port. Cloud-init inserts a plain HTTP
-base into the dashboard, and the pool-control daemon's `goBaseURL` supplies the same
+base into the dashboard, and the pool control service's `goBaseURL` supplies the same
 scheme when the UI builds a link from the configured URL.
 
 **The Control cell answers "is this host enrolled?" before you click.** It reads:
@@ -274,7 +276,9 @@ release.
 
 <a id="42185271-0007"></a>
 
-## When a control button returns 403
+<a id="when-a-control-button-returns-403"></a>
+
+## HTTP 403 errors in host controls
 
 > `follow guidance at https://yuruna.link/42185271-0007`
 
@@ -317,10 +321,10 @@ message, and the status pages render it in place of a bare `HTTP 403`:
    whose vault store failed (its warning names this). Confirm from the host --
    `curl -sI '<aggregator>/go/host?host=<hostId>'` shows a `Location:` with **no `#yctl=`
    fragment**, and `curl -sk -X POST '<aggregator>/ingest'` answers `503 ingest disabled`.
-   Fix by rebuilding the proxy VM (the build mints and stores a token when none exists), or
+   Fix by rebuilding the cache VM (the build mints and stores a token when none exists), or
    by writing the host's stored value into `/etc/yuruna/internal-auth.key` there. A stale
    aggregator build shows the same symptom
-   ([caching.md](caching.md#migrating-to-a-replacement-cache-vm)).
+   ([caching.md](caching.md#42f6b05f-004c)).
 6. **The host clock is skewed** far enough that a fresh proof already looks expired. The
    acceptance window is held above the mint to absorb ordinary drift, so this means a large
    offset; fix time sync on the host.
@@ -444,8 +448,8 @@ The answer carries more than `running`. `liveness` is the route's verdict on
 whether the runner is *progressing*, taken from the age of
 `<runtime>/runner.stepHeartbeat` -- the marker the inner runner touches from its
 own runspace at each step boundary -- against the same bound the watchdog
-applies (`testCycle.preambleTimeoutSeconds` while `runner.phase` exists,
-`testCycle.stepTimeoutSeconds` otherwise; the chosen one is echoed as
+applies (`cycle.preambleTimeoutSeconds` while `runner.phase` exists,
+`cycle.stepTimeoutSeconds` otherwise; the chosen one is echoed as
 `boundSeconds`).
 
 | `liveness` | Meaning |
@@ -462,7 +466,7 @@ applies (`testCycle.preambleTimeoutSeconds` while `runner.phase` exists,
 `phase` reports `runner.phase`, which is null outside the inner runner's
 preamble. `watchdogLapsed` is the text of `runner.watchdog.lapsed` while it
 exists: the step watchdog stood down for the running cycle, and the text ends
-with the bounds the resident runner applies in its place. The status page shows
+with the bounds the outer runner applies in its place. The status page shows
 a running cycle with `watchdogLapsed` set, or with `liveness` `stalled`, in an
 amber banner instead of "Test in progress"; it names the bound rather than the
 live age, so the aria-live banner does not re-announce itself on every poll.
@@ -568,7 +572,7 @@ command; the remote state is cached for 30 seconds.
 | `scopes` | The scopes the controller runs, from its published state: `restart`, or `restart,full`; `restart` when the state names none. Empty when unavailable. |
 | `reason` | Empty when available; otherwise the first that applies: `listener_dependency_missing`, `controller_absent`, `journal_unreadable` or `session_unusable`. On macOS `controller_absent` is the usual state until an ordinary runner start from the desktop session has started the controller, and `session_unusable` means the controller's session is an SSH login, not the desktop session, or reads a privacy grant as denied. |
 | `remote` | The state of `pool-control.record`, whatever the availability: `provisioned`, `missing` or `invalid`. Only with `provisioned` can another machine's request verify. |
-| `poolControl` | Pool-control's base URL from the record, present only with `provisioned`: an absolute `http` or `https` URL of at most 256 bytes, the one value outside the fixed vocabulary. The Diagnostics page sends a press from another machine there. |
+| `poolControl` | Pool control service's base URL from the record, present only with `provisioned`: an absolute `http` or `https` URL of at most 256 bytes, the one value outside the fixed vocabulary. The Diagnostics page sends a press from another machine there. |
 | `state` | `idle`, `active` (a host update is queued or claimed), `recovering`, or `unknown` (the journal cannot be read). |
 | `caller` | `loopback` when the request comes from this host by the address-and-`Host` rule of the host-update route, else `remote`. `repair.caller` keeps its address-only rule. |
 
@@ -580,7 +584,7 @@ file whose heartbeat is more than 30 seconds old counts as absent.
 **`test/service/Start-HostService.ps1`.**
 
 Read-only and always open -- deliberately NOT in the CSRF lists
-above: it changes nothing, and the pool-aggregator service must be
+above: it changes nothing, and the pool aggregator must be
 able to ask before it holds anything to authenticate with. Answers
 { ok, hostId, tokenConfigured, tokenTag, utcNow, repair, update }: the tag is a
 non-secret HMAC naming WHICH internal authentication key this host holds
@@ -602,7 +606,7 @@ request and launches a detached worker (`test/lab/Invoke-HostRepair.ps1`); it ne
 waits for the repair and never holds the host-operation lock. The same repair is available on
 the host itself as `pwsh test/lab/Invoke-HostRepair.ps1`.
 
-**Guest VMs can be suspended or restarted** while the hypervisor recovers, so the
+**Guests can be suspended or restarted** while the hypervisor recovers, so the
 Diagnostics page asks for confirmation first, naming the ceiling it will use.
 
 The body is a JSON object of at most 4096 bytes with `Content-Type: application/json`:
@@ -627,8 +631,8 @@ caller must also send a **repair proof** in its own header,
 (at most 512 bytes; the MAC is an HMAC-SHA256 over the other fields under this host's
 repair verifier key). The proof binds this host, this request id, and this tier and ceiling;
 its lifetime is at most 300 seconds, judged with 60 seconds of clock skew either way.
-Only pool-control's `POST /api/host/repair` mints one; a browser on the LAN holds none,
-so from another machine use pool-control, or the status page on the host itself. Remote
+Only the pool control service's `POST /api/host/repair` mints one; a browser on the LAN holds none,
+so from another machine use the pool control service, or the status page on the host itself. Remote
 repair needs this host's repair verifier key; see
 [pool-admin.md](pool-admin.md#remote-host-repair) for provisioning. Refusals answer
 `403` with `code: status.api_host_repair_authorization_refused` and a `reason` of
@@ -719,7 +723,7 @@ queues with the drain `after-cycle`: no HTTP request can end a running cycle. Du
 keys in any letter case, comments, trailing commas, a byte-order mark, invalid UTF-8 and
 nesting deeper than four levels are refused as `invalid_json`.
 
-**This host itself, or pool-control's signature.** The cross-site guard applies first, as
+**This host itself, or the pool control service's signature.** The cross-site guard applies first, as
 on every always-gated route (`X-Yuruna: 1`, and a control proof for a caller that is not on
 loopback). The route then counts a caller as this host itself only when the connection comes
 from a loopback address (an IPv4-mapped address is read as its IPv4 form) **and** the
@@ -729,7 +733,7 @@ Such a caller needs no further proof, and its request is recorded on channel `li
 
 Every other caller -- another machine, or a page from another site that makes a browser on
 this host send the request under a foreign name -- must carry a **`yup1` update proof** in
-`X-Yuruna-Update-Proof`, and its request is recorded on channel `remote`. Pool-control signs
+`X-Yuruna-Update-Proof`, and its request is recorded on channel `remote`. The pool control service signs
 the proof (see [Remote host update](pool-admin.md#remote-host-update)); this host verifies it
 with the public key in its `pool-control.record` and keeps no secret for it:
 
@@ -839,7 +843,7 @@ instead, which only Administrators and SYSTEM can write, and it holds no console
 
 ## POST /control/start-cycle
 
-The Config page's **Save and start cycle** asks for this after saving `test.config.yml`.
+The Configuration page's **Save and start cycle** asks for this after saving `test.config.yml`.
 `POST` or `PUT`, no body. The host service changes nothing itself: it records a
 start-cycle reservation -- refused as `busy` while a host operation holds the host, so a
 runner that a host operation holds parked is never un-paused from here -- launches the detached
@@ -912,10 +916,12 @@ finished run whose report cannot be sent is answered with its failure sentence
 
 <a id="42185271-000d"></a>
 
-## File serving: URL-prefix dispatch and deny-list
+<a id="file-serving-url-prefix-dispatch-and-deny-list"></a>
+
+## File serving: URL-prefix dispatch and denylist
 
 The host service's file-serving side dispatches by URL prefix:
-`yuruna-repo/<rel>` maps to the repo working tree (deny-listed),
+`yuruna-repo/<rel>` maps to the repo working tree (subject to the denylist),
 `runtime/<name>` to the runtime dir (pids, `status.json`, control flags,
 `ipaddresses.txt`, `caching-proxy-service.txt`, `current-action.json`, `server.err`,
 `yuruna-caching-proxy-service.yml`, `host.uuid`; only the allow-listed records below are
@@ -924,12 +930,12 @@ transcripts, OCR/screenshot debug, failure captures), and anything else to the
 status dir (`index.html`, static assets, `perf/` and `captures/`; its other folders are
 refused, as below). Each branch pins the resolved path under its mount root
 with a StartsWith check, so traversal such as `runtime/../../../etc/passwd`
-cannot escape. A unified deny-list then applies to every served path, so
+cannot escape. A unified denylist then applies to every served path, so
 secrets under `status/` (`vault.yml`, `transports.yml`, `events.log`, the SSH
-private key, the caching-proxy-service state file) are blocked regardless of which
+private key, the caching proxy state file) are blocked regardless of which
 route reached them.
 
-**The runtime directory is served by allow-list.** It holds credentials, keys, proofs,
+**The runtime directory is served by allowlist.** It holds credentials, keys, proofs,
 journals and snapshots next to the few records pages and pool services read, and a deny
 list of names fails open for every file renamed or added later: a credential file left
 behind under an earlier name matches no pattern. Any request whose resolved file lies
@@ -957,7 +963,7 @@ name. The listing is cached and read again on a miss at most every two seconds, 
 script created a moment ago is served without a restart. The one ignored file served on
 purpose is `project-poc.tar.gz`, the archive an AmisAd checkout publishes at the
 framework root for manual runs. Where git cannot answer (the tree is not a checkout, or
-git is missing) the deny lists alone decide, as before; where it can, they still apply
+git is missing) the denylists alone decide, as before; where it can, they still apply
 on top.
 
 **The status root serves its pages, the performance rows and the captures.** Below it,
@@ -1008,9 +1014,9 @@ the archive one way for both the route and the seed renderer.
 
 `archive-digest?archive=framework|project&nonce=<16..128 hex>` serves a guest that has no
 seeded digest -- the Windows updater, which runs outside the fetch envelope. It answers the
-commit the checkout's `HEAD` names, the SHA-256 of that commit's archive, the host id and
+commit the checkout's `HEAD` names, the SHA-256 of that commit's archive, the host ID and
 `proof`: hex(HMAC-SHA256) with this host's guest-channel key of `yuruna-archive-digest/1`,
-the host id, the nonce, the archive kind, the commit and the digest, one per line
+the host ID, the nonce, the archive kind, the commit and the digest, one per line
 (`Get-YurunaGuestChannelProof` in `automation/Yuruna.Common.psm1`). The updater fetches
 the archive by `?commit=` and extracts it only when its bytes match the proved digest. A
 host that has no key answers 404. `livecheck?nonce=` uses the same key with the
@@ -1018,8 +1024,8 @@ host that has no key answers 404. `livecheck?nonce=` uses the same key with the
 without a nonce gets the plain answer.
 
 `control/test-config?nonce=<16..128 hex>` answers the same document as the plain read
-plus `guestChannel`: the host id and `proof`, hex(HMAC-SHA256) with this host's
-guest-channel key of `yuruna-test-config/1`, the host id, the nonce,
+plus `guestChannel`: the host ID and `proof`, hex(HMAC-SHA256) with this host's
+guest-channel key of `yuruna-test-config/1`, the host ID, the nonce,
 `repositories.frameworkUrl` and `repositories.projectUrl`, one per line (an absent or
 non-string URL counts as empty). The guest update scripts that hold the key send a nonce
 and take the two clone URLs only from an answer that proves it, keeping the URLs seeded
@@ -1035,11 +1041,11 @@ carries its own grammar in place of the StartsWith pin (see below).
 a finished cycle's local folder is deleted once its copy on the pool share is
 verified -- but every recorded link still names the local URL. So when a `log/...`
 path does not exist locally, the request is re-rooted at
-`<poolStorageLocalPath>/hosts/<hostId>/test-cycles/` and retried once. The mapping
+`<poolStorageMountPoint>/hosts/<hostId>/cycles/` and retried once. The mapping
 is not verbatim: the share layout is flat and its leaves are the bare cycle
 identity, so a leading `history.<date>/` segment is dropped and an `.incomplete` /
 `.aborted.<UTC>` suffix is stripped before the lookup. The StartsWith pin and the
-deny-list are then applied against the share root exactly as against the local one,
+denylist are then applied against the share root exactly as against the local one,
 and only *this* host's own `hostId` is ever used -- a host can never serve another
 host's archives. Nothing is mounted here: the fallback is skipped unless the mount
 is already present, because the host service never runs `sudo`. The `/log/` root
@@ -1053,7 +1059,7 @@ directory does not look empty on a move-mode host.
 
 `GET /cycle/004062` redirects (302) to that cycle's HTML transcript. It exists
 because the transcript's real path repeats the cycle folder name twice, and that
-name carries a timestamp and host id -- too long to paste into a message, and
+name carries a timestamp and host ID -- too long to paste into a message, and
 nothing a reader can recognize. The cycle number is the part an operator reads
 off the runner console or a dashboard row, so it is the part the link uses.
 
@@ -1077,7 +1083,7 @@ The outer runner prints one of these per finished cycle, e.g.
 
 Short, shareable per-cycle link: /cycle/<number> -> that cycle's
 HTML transcript. The transcript's real path carries the cycle's
-timestamp and host id, which makes it far too long to paste into
+timestamp and host ID, which makes it far too long to paste into
 a message; the number is the only part of it an operator reads off
 a console line or a dashboard row. Redirecting rather than serving
 in place keeps the relative links INSIDE the transcript (per-guest
@@ -1093,7 +1099,7 @@ files out of a directory listing one at a time. `GET
 /archive/000724.2026-08-05.01-47-56.<hostId>.zip` packs the whole folder,
 recursively, and serves it as one attachment-dispositioned file named
 `<short host id>.<UTC start>T<UTC time>Z.zip`. Both halves of that name come
-out of the folder, which already carries the host id and the cycle's UTC start.
+out of the folder, which already carries the host ID and the cycle's UTC start.
 
 Zip is the format because of where this file goes: out through a browser
 download and into a mail attachment. Both stages recognize a `.zip` -- download
@@ -1124,7 +1130,7 @@ download whose outcome it has no way to observe.
 
 An archived cycle is packed from the pool share instead of the log dir, so the
 share page keeps working after the local folder is gone. The zip is still built on
-the host, from a filesystem the host can see, and is not uploaded anywhere.
+the host, from a file system the host can see, and is not uploaded anywhere.
 
 `share-cycle.html?cycle=<folder>` is the page that drives it -- the folder *leaf*,
 which is what both the archive name and the mail subject are derived from --
@@ -1169,11 +1175,11 @@ form of a read that is otherwise ungated would only be theater.
 
 ## See also
 
-- [pool-admin.md](pool-admin.md) -- running a pool and the *Yuruna hosts* dashboard.
+- [pool-admin.md](pool-admin.md) -- running a pool and the *Yuruna hosts dashboard*.
 - [pool-storage.md](pool-storage.md) -- the `internal-auth-key`-gated credential fetch used
   when syncing a new host's config.
-- [caching.md](caching.md#caching-proxy-service--test-harness-operator-reference) -- the caching-proxy-service VM that hosts Grafana and the
-  pool-aggregator service.
+- [caching.md](caching.md#42f6b05f-003c) -- the cache VM that hosts Grafana and the
+  pool aggregator.
 - [test-config.md](test-config.md) -- the host-side config keys, including the vault.
 
 ---
@@ -1182,6 +1188,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

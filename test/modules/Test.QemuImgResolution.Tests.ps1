@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d1e8b3-6c4f-4a29-8e5b-3f7a9c0d2b61
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test qemu-img windows path precedence version floor pester
+.TAGS yuruna test qemu-img windows path precedence minimum version pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -14,6 +14,7 @@
 .PRIVATEDATA
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Which qemu-img a host runs: the resolver in Yuruna.Image.psm1, the version
@@ -132,14 +133,14 @@ BeforeAll {
         return (Invoke-Expression $Text)
     }
 
-    $installerAst = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Name 'Get-QemuImgPrecedenceNote'
+    $installerAst = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -FunctionName 'Get-QemuImgPrecedenceNote'
     if (-not $installerAst) { throw 'install/windows.hyper-v.ps1 no longer defines Get-QemuImgPrecedenceNote.' }
     . ([scriptblock]::Create($installerAst.Extent.Text))
 }
 
 AfterAll { Exit-FakeHost }
 
-Describe 'Get-QemuImgVersion' {
+Describe 'Get-QemuImgVersion' -Tag 'Host:linux,macos' {
     AfterEach { Exit-FakeHost }
 
     It 'reads <Case>' -TestCases @(
@@ -190,7 +191,7 @@ Describe 'Select-QemuImgCandidate' {
     }
 }
 
-Describe 'Get-QemuImgCandidate' {
+Describe 'Get-QemuImgCandidate' -Tag 'Host:linux,macos' {
     AfterEach { Exit-FakeHost }
 
     It 'lists the installer location first, then every PATH copy in PATH order, once each (Windows layout)' {
@@ -227,7 +228,7 @@ Describe 'Get-QemuImgCandidate' {
     }
 }
 
-Describe 'Resolve-QemuImgCommand' {
+Describe 'Resolve-QemuImgCommand' -Tag 'Host:linux,macos' {
     AfterEach { Exit-FakeHost }
 
     It 'runs the 11.1.0 in Program Files, not the 2.3.0 first on PATH (the Windows install that reported BELOW)' {
@@ -286,7 +287,7 @@ Describe 'Resolve-QemuImgCommand' {
     }
 }
 
-Describe 'The version floor probe ranks the copies the same way' {
+Describe 'The version floor probe ranks the copies the same way' -Tag 'Host:linux,macos' {
     AfterEach { Exit-FakeHost }
 
     It 'reports the newest copy on Windows, not the one first on PATH' {
@@ -316,7 +317,7 @@ Describe 'The version floor probe ranks the copies the same way' {
     }
 }
 
-Describe 'The standalone diagnostic ranks the copies the same way' {
+Describe 'The standalone diagnostic ranks the copies the same way' -Tag 'Host:linux,macos' {
     AfterEach { Exit-FakeHost }
 
     It 'names the copy the harness runs and the older copy the name resolves to (Windows)' {
@@ -399,7 +400,7 @@ Describe 'Get-QemuImgPrecedenceNote (Windows installer)' {
         }
     }
 
-    It 'is fed by the child command the installer runs, with the fields it reads' {
+    It 'is fed by the child command the installer runs, with the fields it reads' -Tag 'Host:linux,macos' {
         if (-not $script:CanFake) { Set-ItResult -Skipped -Because $script:Skip; return }
         $installer = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1'), [ref]$null, [ref]$null)
         $command = $installer.Find({ param($node)

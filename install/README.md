@@ -7,7 +7,7 @@ elevation once with an up-front banner, and clones the repo to
 `~/git/yuruna` (or `%USERPROFILE%\git\yuruna` on Windows).
 
 By default the clone tracks the `main` branch, so the host **auto-updates
-the framework every test cycle**. To freeze a host at a fixed release, see
+the framework every cycle**. To freeze a host at a fixed release, see
 **Pin to a release** below.
 
 Windows and Ubuntu leave test-host settings (display sleep / screen lock) to
@@ -38,14 +38,14 @@ pwsh install/setup.ps1 -logLevel Debug    # everything the run and its children 
 
 | Mode | What it sets up |
 |------|-----------------|
-| **Pool worker** | Joins an existing Syzygy lab using its caching-proxy address. Discovers the lab's services, enrolls the host, and adds it to the lab's Syzygy pool when it has no pool membership. A lab set up before Syzygy pools adds it to `default` instead. With neither pool, the host stays unassigned and setup warns. |
-| **Standalone host** | One machine that runs tests by itself: host settings, storage, the caching-proxy-service and the stash service. |
-| **Lab** | A beacon other machines join: shared storage, the caching-proxy-service, the stash, pool-control and download-agent services, this host enrolled, and the Syzygy's own pool, `syzygy-<host type>-N` (for example `syzygy-macos-159`), where `N` is the suffix of the service VM names. |
+| **Pool worker** | Joins an existing Syzygy lab using its caching proxy address. Discovers the lab's services, enrolls the host, and adds it to the lab's Syzygy pool when it has no pool membership. A lab set up before Syzygy pools adds it to `default` instead. With neither pool, the host stays unassigned and setup warns. |
+| **Standalone host** | One machine that runs tests by itself: host settings, storage, the caching proxy and the stash service. |
+| **Lab** | A Syzygy other machines join: shared storage, the caching proxy, stash service, pool control service and download agent, this host enrolled, and the Syzygy's own pool, `syzygy-<host type>-N` (for example `syzygy-macos-159`), where `N` is the suffix of the service VM names. |
 
 To join Syzygy, answer **Yes** to the first setup question and enter the
 caching proxy's landing URL, for example `http://192.168.7.42/`. Use a lab
-address you trust. Setup uses the lab dashboard's current enrollment code,
-discovers the download-agent and pool-control services, and configures the lab's
+address you trust. Setup uses the lab dashboard's current lab token,
+discovers the download agent and pool control services, and configures the lab's
 caching proxy, Git mirror trust, and shared storage. If the machine has local
 service VMs or SMB shares, setup lists them and asks before retiring them.
 Share contents remain on disk after withdrawal.
@@ -63,7 +63,7 @@ service.
 NAS setup configures and verifies **both pool and stash storage**. In answer
 files, `storage.networkPath` and `storage.networkUser` retain their existing
 meaning as the pool coordinates; `storage.stashStorageNetworkPath` and
-`storage.stashStorageNetworkUser` name the stash share and account. Omitted values use
+`storage.stashStorageSmbAccount` name the network share and account for stash storage. Omitted values use
 the existing `networkStorage.*` configuration, which the interactive questions
 offer as defaults. Existing local mount paths are preserved; platform defaults
 fill missing paths. A chosen replacement is reported as `previous -> new` before
@@ -92,7 +92,7 @@ when a question cannot reach an operator, rather than selecting an unseen defaul
 
 Setup orchestrates the repository's existing configuration scripts. Storage is
 configured **before** the service VMs on standalone hosts and lab beacons,
-because the stash service exits 1 without it and the caching-proxy-service bakes
+because the stash service exits 1 without it and the caching proxy bakes
 storage into its guest seed at build time.
 
 Re-running is safe: each step detects what is already true and skips it, so a run
@@ -182,11 +182,11 @@ than the macOS `bash -c "$(curl ...)"` form. Both reach the same script,
 but process substitution keeps it a real file argument for bash, which
 sidesteps a stdin/sudo-prompt edge case some Ubuntu terminals trip on.
 
-> The one-liners above are the **convenience path** and are **UNVERIFIED** by
+> The one-liners above perform an **unverified installation** by
 > construction (a single pipe runs the bytes before anything can check them).
 > They fetch the moving `refs/heads/main`, and the resulting clone **tracks
 > `main` and auto-updates every cycle** (see **Pin to a release** below). For a
-> signature-checked install, prefer the **verified** path below.
+> **verified installation**, follow the steps below.
 
 <a id="420f54a5-0005"></a>
 
@@ -205,7 +205,7 @@ PIN_VERSION=1 /bin/bash -c "$(curl -fsSL "https://raw.githubusercontent.com/alis
 ```
 
 Windows Hyper-V (a piped `irm | iex` cannot take parameters, so build a
-scriptblock from the fetched bytes and pass the switch):
+script block from the fetched bytes and pass the switch):
 
 ```
 & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -PinVersion
@@ -309,16 +309,18 @@ bash install/ubuntu.kvm.sh --all-users
 
 <a id="420f54a5-0006"></a>
 
-## Verified install (signed release)
+<a id="verified-install-signed-release"></a>
+
+## Verified installation (signed release)
 
 > Available for published release **tags**. The signing artifacts
 > (`install.sha256.sig`, `install/keys/`) first ship in release `2026.06.12`;
-> for an older tag, use the convenience one-liners above.
+> for an older tag, use the unverified installation above.
 
 A tagged release publishes, next to each installer:
 
 - `install/install.sha256` -- SHA-256 of the three installers, and
-- `install/install.sha256.sig` -- a detached RSA signature of that manifest,
+- `install/install.sha256.sig` -- the detached RSA manifest signature,
 
 verifiable against the bundled public key `install/keys/yuruna-release-signing.pub`
 (`.pem` for `openssl`, `.xml` for Windows PowerShell). This defends against a
@@ -339,7 +341,7 @@ one statement, so a failed check stops it even when the console runs pasted
 lines one at a time:
 
 ```
-& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
+& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
 'install/windows.hyper-v.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
 $k=New-Object System.Security.Cryptography.RSACryptoServiceProvider; $k.FromXmlString((Get-Content "$t\yuruna-release-signing.pub.xml" -Raw))
 if(-not $k.VerifyData([IO.File]::ReadAllBytes("$t\install.sha256"),'SHA256',[IO.File]::ReadAllBytes("$t\install.sha256.sig"))){throw 'SIGNATURE INVALID -- do not run'}
@@ -351,7 +353,7 @@ $ErrorActionPreference='Continue'; & "$t\windows.hyper-v.ps1" }
 `S=install/ubuntu.kvm.sh` in the first line:
 
 ```
-BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11'; S=install/macos.utm.sh
+BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13'; S=install/macos.utm.sh
 t=$(mktemp -d); for f in "$S" install/install.sha256 install/install.sha256.sig install/keys/yuruna-release-signing.pub.pem; do curl -fsSL "$BASE/$f" -o "$t/$(basename "$f")" || { echo "DOWNLOAD FAILED: $f -- do not run"; exit 1; }; done
 openssl dgst -sha256 -verify "$t/yuruna-release-signing.pub.pem" -signature "$t/install.sha256.sig" "$t/install.sha256" || { echo 'SIGNATURE INVALID -- do not run'; exit 1; }
 got=$(openssl dgst -sha256 -r "$t/$(basename "$S")" | cut -d' ' -f1); want=$(awk -v p="$S" 'NF == 2 && $2 == p { print $1; n++ } END { if (n != 1) exit 1 }' "$t/install.sha256") || want=''
@@ -362,7 +364,7 @@ bash "$t/$(basename "$S")"
 The detached signature is produced at release time by `tools/Update-YurunaReleasePins.ps1`.
 
 Each link in the table above goes to the per-host README with post-install
-steps (group membership, screen-saver settings, TCC grants, etc.).
+steps (group membership, screensaver settings, TCC grants, etc.).
 
 <a id="420f54a5-0008"></a>
 
@@ -383,12 +385,12 @@ an ordinary install into a repair, or a repair into an install. Releases before
 refuses either one with a message that names `--repair`, and accepts neither in
 its place.
 
-Convenience form (unverified), pinned to a release tag. The `_` fills the `$0`
+Unverified installation, pinned to a release tag. The `_` fills the `$0`
 slot that `bash -c` gives its script text, so `--repair` arrives as an
 argument:
 
 ```
-YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11/install/macos.utm.sh')" _ --repair
+YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13/install/macos.utm.sh')" _ --repair
 ```
 
 Verified form: run the **macOS UTM / Ubuntu KVM** block under **Verified
@@ -441,6 +443,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e3dca5-b895-4c27-bb43-907134f1b511
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -87,7 +87,7 @@ Describe 'Service mirror readiness requires the intended full commit' {
     ) {
         $script:Marker = "source=$Source`nversion=1.2.3`ncommit=$Commit"
         Mock -ModuleName Test.FrameworkSource Invoke-GuestSsh { @{ success = $true; output = $script:Marker } }
-        $result = Test-ServiceVmFrameworkSource -Address 192.0.2.1 -Expected @{ Version = '1.2.3'; Revision = 'aaaaaaaa'; Commit = ('a' * 40) }
+        $result = Test-ServiceVMFrameworkSource -Address 192.0.2.1 -Expected @{ Version = '1.2.3'; Revision = 'aaaaaaaa'; Commit = ('a' * 40) }
         $result.Verified | Should -BeTrue
         $result.Matches | Should -Be $Matches
     }
@@ -115,8 +115,8 @@ Describe 'A framework source check shows its probes only to explain a warning or
         @{ Verified = $false }
     ) {
         $script:Check = @{ Verified = $Verified; Matches = $Verified; Version = '1.2.3'; Source = 'lan-mirror'; Summary = 'fixture summary'; Evidence = 'fixture evidence' }
-        Mock -ModuleName Test.FrameworkSource Test-ServiceVmFrameworkSource { $script:Check }
-        $all = @(Assert-ServiceVmFrameworkSource -Address '192.0.2.1' -Expected @{ Version = '1.2.3'; Revision = 'aaaaaaaa' } -ServiceLabel 'fixture service' 6>&1 3>&1)
+        Mock -ModuleName Test.FrameworkSource Test-ServiceVMFrameworkSource { $script:Check }
+        $all = @(Assert-ServiceVMFrameworkSource -Address '192.0.2.1' -Expected @{ Version = '1.2.3'; Revision = 'aaaaaaaa' } -ServiceLabel 'fixture service' 6>&1 3>&1)
         $shown = @($all | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
         $warned = @($all | Where-Object { $_ -is [Management.Automation.WarningRecord] })
         ($all | Where-Object { $_ -is [bool] } | Select-Object -Last 1) | Should -BeTrue
@@ -150,7 +150,7 @@ Describe 'Windows standalone framework materialization' {
         }
     }
     It 'installs the exact pin from the LAN, with local provenance and archive exclusions' {
-        Invoke-GuestPinnedFramework -Destination $script:Destination -Repository example/repo -Revision $script:Pin -MirrorIp 192.0.2.1 -Confirm:$false 6>$null | Should -BeTrue
+        Invoke-GuestPinnedFramework -Destination $script:Destination -Repository example/repo -Revision $script:Pin -MirrorIP 192.0.2.1 -Confirm:$false 6>$null | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $script:Destination '.git') | Should -BeFalse
         Get-Content -Raw (Join-Path $script:Destination '.yuruna-revision') | Should -BeExactly "$($script:Pin)`n"
         Get-Content -Raw (Join-Path $script:Destination '.yuruna-origin') | Should -BeExactly "https://github.com/example/repo.git`n"
@@ -163,7 +163,7 @@ Describe 'Windows standalone framework materialization' {
     }
     It 'keeps the same immutable pin when the LAN transport fails' {
         Mock Invoke-GuestPinnedGitCommand { return $false } -ParameterFilter { $Mirror }
-        Invoke-GuestPinnedFramework -Destination $script:Destination -Repository example/repo -Revision $script:Pin -MirrorIp 192.0.2.1 -Confirm:$false 6>$null | Should -BeTrue
+        Invoke-GuestPinnedFramework -Destination $script:Destination -Repository example/repo -Revision $script:Pin -MirrorIP 192.0.2.1 -Confirm:$false 6>$null | Should -BeTrue
         Should -Invoke Invoke-GuestPinnedGitCommand -Exactly -Times 1 -ParameterFilter {
             -not $Mirror -and $Arguments -contains 'fetch' -and $Arguments[-1] -eq $script:Pin -and $Arguments -contains 'https://github.com/example/repo.git'
         }
@@ -171,12 +171,12 @@ Describe 'Windows standalone framework materialization' {
     It 'preserves an existing checkout without initiating any transport' {
         [IO.Directory]::CreateDirectory($script:Destination) | Out-Null
         [IO.File]::WriteAllText((Join-Path $script:Destination operator.txt), 'preserve')
-        Invoke-GuestPinnedFramework -Destination $script:Destination -Repository example/repo -Revision $script:Pin -MirrorIp 192.0.2.1 -Confirm:$false | Should -BeFalse
+        Invoke-GuestPinnedFramework -Destination $script:Destination -Repository example/repo -Revision $script:Pin -MirrorIP 192.0.2.1 -Confirm:$false | Should -BeFalse
         Get-Content -Raw (Join-Path $script:Destination operator.txt) | Should -BeExactly preserve
         Should -Invoke Invoke-GuestPinnedGitCommand -Exactly -Times 0
     }
     It 'rejects a mismatched full SHA without leaving a usable-looking destination' {
-        Invoke-GuestPinnedFramework -Destination $script:Destination -Repository example/repo -Revision ('b' * 40) -MirrorIp 192.0.2.1 -Confirm:$false 6>$null | Should -BeFalse
+        Invoke-GuestPinnedFramework -Destination $script:Destination -Repository example/repo -Revision ('b' * 40) -MirrorIP 192.0.2.1 -Confirm:$false 6>$null | Should -BeFalse
         Test-Path -LiteralPath $script:Destination | Should -BeFalse
         @(Get-ChildItem -LiteralPath $script:Root -Filter 'installed.fetch.*').Count | Should -Be 0
     }
@@ -215,7 +215,7 @@ Describe 'Standalone Git process bounds and native argument transport' {
 }
 
 Describe 'macOS standalone invocation identity' {
-    It 'uses <Case> identity and refuses a moving clone when pinned content is unavailable' -ForEach @(
+    It 'uses <Case> identity and refuses a moving clone when pinned content is unavailable' -Tag 'Host:linux,macos' -ForEach @(
         @{ Case = 'invocation'; InvocationRepo = 'invocation/framework'; InvocationRef = ('a' * 40); ExpectedRepo = 'invocation/framework'; ExpectedRef = ('a' * 40); Failure = '0' }
         @{ Case = 'seed'; InvocationRepo = ''; InvocationRef = ''; ExpectedRepo = 'seed/framework'; ExpectedRef = ('b' * 40); Failure = '0' }
         @{ Case = 'failed invocation'; InvocationRepo = 'invocation/framework'; InvocationRef = ('a' * 40); ExpectedRepo = 'invocation/framework'; ExpectedRef = ('a' * 40); Failure = '1' }

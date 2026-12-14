@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a81c9d-90e8-4500-a6b5-1aa69e8c5892
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ function Test-GitMirrorInstallerSignature {
     } finally { $rsa.Dispose() }
     $manifestLines = @([Text.Encoding]::UTF8.GetString($manifest) -split '\r?\n' |
         Where-Object { $_ -cmatch ('^[0-9a-f]{64}  (?:install/)?' + [regex]::Escape($InstallerName) + '$') })
-    if ($manifestLines.Count -ne 1) { throw 'Signed installer manifest has no unique matching entry.' }
+    if ($manifestLines.Count -ne 1) { throw 'Signed installer checksum manifest has no unique matching entry.' }
     if ((Get-FileHash -LiteralPath (Join-Path $ArtifactDirectory $InstallerName) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $manifestLines[0].Substring(0, 64)) {
         throw 'Prepared installer bytes differ from the signed manifest.'
     }
@@ -83,7 +83,7 @@ function Invoke-GitMirrorNativeCommand {
             throw 'Expected native exit codes must be integers 0..255 on a foreground command.'
         }
     }
-    $executable = if ($item.Extension -ceq '.ps1') { (Get-Process -Id $PID).Path } else { (Get-Command bash -CommandType Application).Source }
+    $executable = if ($item.Extension -ceq '.ps1') { (Get-Process -ID $PID).Path } else { (Get-Command bash -CommandType Application).Source }
     $start = [Diagnostics.ProcessStartInfo]::new($executable)
     $start.UseShellExecute = $false
     $start.WorkingDirectory = $Context.variables.TargetRoot
@@ -197,7 +197,7 @@ function Get-GitMirrorNativeObservation {
         'text' { return @{ value = [IO.File]::ReadAllText($path) } }
         'process-replaced' {
             $record = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json -AsHashtable
-            $process = Get-Process -Id ([int]$record.pid) -ErrorAction Stop
+            $process = Get-Process -ID ([int]$record.pid) -ErrorAction Stop
             return @{ pid = $process.Id; startUtc = $process.StartTime.ToUniversalTime().ToString('o') }
         }
         'json' {
@@ -233,7 +233,7 @@ function Test-GitMirrorNativeObservation {
         'text' { return $After.value -match (Expand-GitMirrorNativeValue ([string]$Observation.expected) $Context.variables) }
         'process-replaced' {
             if ($Before.pid -eq $After.pid -and $Before.startUtc -ceq $After.startUtc) { return $false }
-            $previous = Get-Process -Id ([int]$Before.pid) -ErrorAction SilentlyContinue
+            $previous = Get-Process -ID ([int]$Before.pid) -ErrorAction SilentlyContinue
             return -not $previous -or $previous.StartTime.ToUniversalTime().ToString('o') -cne $Before.startUtc
         }
         'json' {

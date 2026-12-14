@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42623d37-5542-4fd6-8bd7-fcd92f20175d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,7 +17,7 @@
 #requires -version 7
 
 # OCR-tolerant text matching for the sequence engine. The pure matcher
-# (Get-OCRNormalized / Test-OCRMatch over the confusion-group tables) and the
+# (Get-OcrNormalized / Test-OcrMatch over the confusion-group tables) and the
 # multi-engine combiner (Test-CombinedOcrMatch) are isolated here so they are
 # independently unit-testable and reachable -- via one export -- from both the
 # engine (Wait-ForText) and the sequence handlers (sshWaitReady), instead of an
@@ -25,8 +25,8 @@
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.OcrEngine.psm1') -Global -Force
-# Memoize Get-OCRNormalized for repeated patterns. The same pattern string
-# is re-normalized on every poll in Test-OCRMatch (pattern + per-segment
+# Memoize Get-OcrNormalized for repeated patterns. The same pattern string
+# is re-normalized on every poll in Test-OcrMatch (pattern + per-segment
 # normalize in Strategy 3). Patterns are bounded (one per sequence step),
 # so the cache stays small. This table holds pattern normalization only;
 # repeated whole comparisons use the separately bounded cache below.
@@ -47,7 +47,7 @@ $script:OcrMatchCachePatternLengthLimit = 1024
 # Common OCR confusion groups: characters within each group are frequently
 # misrecognized as each other on console/monospace text.
 # Sources: WinRT/Vision observed errors, UNLV OCR accuracy studies.
-$script:OCRConfusionGroups = @(
+$script:OcrConfusionGroups = @(
     'wuv'       # w<->u<->v -- most common on console fonts
     'mn'        # m<->n
     'oO0@'      # o<->O<->0<->@ -- '@' frequently substituted for '0' on console fonts
@@ -62,7 +62,7 @@ $script:OCRConfusionGroups = @(
 )
 
 # See https://yuruna.link/4213a0b3-00b1
-$script:OCRStripChars = [System.Collections.Generic.HashSet[char]]::new(
+$script:OcrStripChars = [System.Collections.Generic.HashSet[char]]::new(
     [char[]]@(
         '-', [char]0x2014, [char]0x2013, [char]0x2012,  # hyphen, em dash, en dash, figure dash
         '[', ']', '$', '~', '"', '`'                    # terminal prompt chars frequently dropped by OCR
@@ -70,14 +70,14 @@ $script:OCRStripChars = [System.Collections.Generic.HashSet[char]]::new(
 )
 
 # Why a canonical-form lookup rather than the raw confusion groups: at
-# match time Test-OCRMatch normalizes BOTH the pattern and the OCR text
+# match time Test-OcrMatch normalizes BOTH the pattern and the OCR text
 # through this map, so a search for "Install" against "lnstall" hits a
 # single hash lookup per character instead of iterating every group.
-$script:OCRCanonical = @{}
-foreach ($group in $script:OCRConfusionGroups) {
+$script:OcrCanonical = @{}
+foreach ($group in $script:OcrConfusionGroups) {
     $canonical = [char]::ToLowerInvariant($group[0])
     foreach ($ch in $group.ToCharArray()) {
-        $script:OCRCanonical[[char]::ToLowerInvariant($ch)] = $canonical
+        $script:OcrCanonical[[char]::ToLowerInvariant($ch)] = $canonical
     }
 }
 
@@ -90,15 +90,15 @@ foreach ($group in $script:OCRConfusionGroups) {
     are stripped entirely because OCR on courier/monospace fonts inserts spurious
     spaces and frequently substitutes Unicode dashes for ASCII hyphens.
 #>
-function Get-OCRNormalized {
+function Get-OcrNormalized {
     param([string]$Text)
     $sb = [System.Text.StringBuilder]::new($Text.Length)
     foreach ($ch in $Text.ToCharArray()) {
         if ($ch -eq ' ') { continue }
-        if ($script:OCRStripChars.Contains($ch)) { continue }
+        if ($script:OcrStripChars.Contains($ch)) { continue }
         $lower = [char]::ToLowerInvariant($ch)
-        if ($script:OCRCanonical.ContainsKey($lower)) {
-            [void]$sb.Append($script:OCRCanonical[$lower])
+        if ($script:OcrCanonical.ContainsKey($lower)) {
+            [void]$sb.Append($script:OcrCanonical[$lower])
         } else {
             [void]$sb.Append($lower)
         }
@@ -137,7 +137,7 @@ function Get-OCRNormalized {
     accepting scattered words can type input before the guest is ready or
     end a healthy run. Callers that need reordered text can retain Strategy 3.
 #>
-function Test-OCRMatch {
+function Test-OcrMatch {
     param([string]$Text, [string]$Pattern, [switch]$NoSegmentMatch)
     $cacheable = $Text.Length -le $script:OcrMatchCacheTextLimit -and
         $Pattern.Length -le $script:OcrMatchCachePatternLengthLimit
@@ -157,7 +157,7 @@ function Test-OCRMatch {
         }
     }
 
-    $matched = Test-OCRMatchCore -Text $Text -Pattern $Pattern -NoSegmentMatch:$NoSegmentMatch
+    $matched = Test-OcrMatchCore -Text $Text -Pattern $Pattern -NoSegmentMatch:$NoSegmentMatch
     if ($cacheable) {
         if ($null -eq $entry) {
             $entry = [pscustomobject]@{
@@ -178,11 +178,11 @@ function Test-OCRMatch {
     return $matched
 }
 
-function Test-OCRMatchCore {
+function Test-OcrMatchCore {
     param([string]$Text, [string]$Pattern, [switch]$NoSegmentMatch)
     $normPattern = $script:OcrPatternCache[$Pattern]
     if ($null -eq $normPattern) {
-        $normPattern = Get-OCRNormalized $Pattern
+        $normPattern = Get-OcrNormalized $Pattern
         $script:OcrPatternCache[$Pattern] = $normPattern
     }
     # A pattern with no matchable content (normalizes to empty, e.g. "]$") must NOT auto-pass a
@@ -202,7 +202,7 @@ function Test-OCRMatchCore {
     $patternCharSet = [System.Collections.Generic.HashSet[char]]::new([char[]]$patternChars)
 
     foreach ($line in ($Text -split "`n")) {
-        $normLine = Get-OCRNormalized $line
+        $normLine = Get-OcrNormalized $line
         if ($normLine.Length -eq 0) { continue }
 
         # --- REGION: Strategy 1: Positional (sliding window) comparison
@@ -262,10 +262,10 @@ function Test-OCRMatchCore {
     # --- REGION: Strategy 3: Segment match (handles OCR word reordering)
     # See https://yuruna.link/4213a0b3-00b3
     if ($NoSegmentMatch) { return $false }
-    return (Test-OCRSegmentMatch -Text $Text -Pattern $Pattern)
+    return (Test-OcrSegmentMatch -Text $Text -Pattern $Pattern)
 }
 
-function Test-OCRSegmentMatch {
+function Test-OcrSegmentMatch {
     <#
     .SYNOPSIS
         The one matching strategy that reads across lines: every word of the
@@ -278,14 +278,14 @@ function Test-OCRSegmentMatch {
     [CmdletBinding()]
     [OutputType([bool])]
     param([string]$Text, [string]$Pattern)
-    $normFull = Get-OCRNormalized $Text
+    $normFull = Get-OcrNormalized $Text
     $splitPattern = [regex]::Split($Pattern, '[\s@\-\[\]$~"''`]+') | Where-Object { $_.Length -gt 0 }
     if ($splitPattern.Count -gt 1) {
         $allFound = $true
         foreach ($seg in $splitPattern) {
             $normSeg = $script:OcrPatternCache[$seg]
             if ($null -eq $normSeg) {
-                $normSeg = Get-OCRNormalized $seg
+                $normSeg = Get-OcrNormalized $seg
                 $script:OcrPatternCache[$seg] = $normSeg
             }
             if ($normSeg.Length -eq 0) { continue }
@@ -309,7 +309,7 @@ function Get-OcrCombineMode {
         Returns the OCR combine mode ('Or' or 'And'), honoring $env:YURUNA_OCR_COMBINE.
     .DESCRIPTION
         Reads the YURUNA_OCR_COMBINE environment variable and returns 'And' when it
-        is set to that value, otherwise 'Or' (the default). Any other non-empty value
+        is set to that value, otherwise 'Or' (the default). Any other nonempty value
         is rejected with a throw so a typo cannot silently fall back to the default.
     #>
     $envVal = $env:YURUNA_OCR_COMBINE
@@ -442,7 +442,7 @@ function Test-CombinedOcrMatch {
         $matchedPattern = $null
         if ($textForMatch) {
             foreach ($p in $Pattern) {
-                if (Test-OCRMatch -Text $textForMatch -Pattern $p -NoSegmentMatch:$NoSegmentMatch) {
+                if (Test-OcrMatch -Text $textForMatch -Pattern $p -NoSegmentMatch:$NoSegmentMatch) {
                     $matched = $true
                     $matchedPattern = $p
                     break
@@ -576,10 +576,10 @@ function Get-OcrFreshWindowNearMiss {
             if ([string]::IsNullOrWhiteSpace($p)) { continue }
             # The tail already failed, so a hit on the full text is by
             # construction a hit above the window.
-            if (-not (Test-OCRMatch -Text $text -Pattern $p -NoSegmentMatch:$NoSegmentMatch)) { continue }
+            if (-not (Test-OcrMatch -Text $text -Pattern $p -NoSegmentMatch:$NoSegmentMatch)) { continue }
             $lastHit = -1
             for ($i = $windowStart - 1; $i -ge 0; $i--) {
-                if (Test-OCRMatch -Text $lines[$i] -Pattern $p -NoSegmentMatch:$NoSegmentMatch) { $lastHit = $i; break }
+                if (Test-OcrMatch -Text $lines[$i] -Pattern $p -NoSegmentMatch:$NoSegmentMatch) { $lastHit = $i; break }
             }
             $where = if ($lastHit -ge 0) { "$($windowStart - $lastHit) line(s) above" } else { 'above' }
             $found.Add("[$engineName] read '$p' $where the ${FreshMatchTailLines}-line freshMatch window: the text WAS on screen, just outside what was tested. Raise freshMatchTailLines for this step, or stop the guest printing after the marker.")
@@ -592,8 +592,8 @@ function Get-OcrFreshWindowNearMiss {
 .SYNOPSIS
     Score how closely a pattern resembles one piece of OCR text, 0.0 to 1.0 (pure).
 .DESCRIPTION
-    Both sides go through Get-OCRNormalized first, so the score is measured on
-    the same canonical form Test-OCRMatch decides on: character confusion the
+    Both sides go through Get-OcrNormalized first, so the score is measured on
+    the same canonical form Test-OcrMatch decides on: character confusion the
     matcher forgives costs nothing here either, which is what makes a low score
     mean "this is not a mangled reading of the pattern" rather than "OCR was
     imperfect".
@@ -605,7 +605,7 @@ function Get-OcrFreshWindowNearMiss {
     nothing else to report.
 
     Only aligned character equality counts. The out-of-order and dropped-
-    character forms Test-OCRMatch's other strategies accept are deliberately not
+    character forms Test-OcrMatch's other strategies accept are deliberately not
     rewarded, because a number read as "how close was it" has to keep falling as
     the text diverges instead of plateauing on coincidental overlap.
 .PARAMETER Text
@@ -614,9 +614,9 @@ function Get-OcrFreshWindowNearMiss {
     The pattern the wait was seeking.
 .OUTPUTS
     [double] the best fraction of normalized pattern characters that lined up,
-    0.0 to 1.0. Test-OCRMatch's own bar is 0.85.
+    0.0 to 1.0. Test-OcrMatch's own bar is 0.85.
 #>
-function Get-OCRSimilarityScore {
+function Get-OcrSimilarityScore {
     [CmdletBinding()]
     [OutputType([double])]
     param(
@@ -626,12 +626,12 @@ function Get-OCRSimilarityScore {
     if ([string]::IsNullOrEmpty($Pattern)) { return 0.0 }
     $normPattern = $script:OcrPatternCache[$Pattern]
     if ($null -eq $normPattern) {
-        $normPattern = Get-OCRNormalized $Pattern
+        $normPattern = Get-OcrNormalized $Pattern
         $script:OcrPatternCache[$Pattern] = $normPattern
     }
     if ($normPattern.Length -eq 0) { return 0.0 }
     if ([string]::IsNullOrEmpty($Text)) { return 0.0 }
-    $normText = Get-OCRNormalized $Text
+    $normText = Get-OcrNormalized $Text
     if ($normText.Length -eq 0) { return 0.0 }
 
     $patLen = $normPattern.Length
@@ -709,7 +709,7 @@ function Get-OcrClosestOnScreen {
             $bestIndex = -1
             for ($i = 0; $i -lt $lines.Count; $i++) {
                 if ([string]::IsNullOrWhiteSpace($lines[$i])) { continue }
-                $score = Get-OCRSimilarityScore -Text $lines[$i] -Pattern $p
+                $score = Get-OcrSimilarityScore -Text $lines[$i] -Pattern $p
                 if ($score -gt $bestScore) {
                     $bestScore = $score
                     $bestIndex = $i
@@ -809,7 +809,7 @@ function Find-OcrWordBoxMatch {
     .SYNOPSIS
         Every place a label is read among OCR word boxes, in box order (pure).
     .DESCRIPTION
-        The label is split on white space; each token must match one box and
+        The label is split on whitespace; each token must match one box and
         each box after the first must continue the box before it on the same
         line (Test-OcrWordBoxAdjacent). Comparisons are literal and ignore
         case: '[', ']', '*' and '?' in a label are ordinary characters.
@@ -969,7 +969,7 @@ function Get-OcrClosestWord {
         numbers rise by one from box to box, so a run never joins the last
         word of one read to the first word of another when a caller passes
         two reads in one array. Each candidate is kept once without regard to
-        case, scored with Get-OCRSimilarityScore and rounded to two decimals;
+        case, scored with Get-OcrSimilarityScore and rounded to two decimals;
         scores under MinimumScore are dropped. Ties keep the order first seen.
         The caller writes @(Get-OcrClosestWord ...).
     .PARAMETER Box
@@ -1021,7 +1021,7 @@ function Get-OcrClosestWord {
     }
     $scored = [System.Collections.Generic.List[object]]::new()
     for ($i = 0; $i -lt $candidates.Count; $i++) {
-        $score = [math]::Round((Get-OCRSimilarityScore -Text $candidates[$i] -Pattern $Label), 2)
+        $score = [math]::Round((Get-OcrSimilarityScore -Text $candidates[$i] -Pattern $Label), 2)
         if ($score -ge $MinimumScore) { $scored.Add([pscustomobject]@{ Text = $candidates[$i]; Score = $score; Index = $i }) }
     }
     $ordered = @($scored | Sort-Object -Property @{ Expression = 'Score'; Descending = $true }, @{ Expression = 'Index'; Ascending = $true } |
@@ -1034,4 +1034,4 @@ function Get-OcrClosestWord {
     return [string[]]$found.ToArray()
 }
 
-Export-ModuleMember -Function Get-OCRNormalized, Test-OCRMatch, Get-OcrCombineMode, Test-CombinedOcrMatch, Get-OcrFreshWindowNearMiss, Get-OCRSimilarityScore, Get-OcrClosestOnScreen, New-OcrFallbackReuseState, Test-OCRSegmentMatch, Find-OcrWordBoxMatch, Get-OcrWordBoxLine, Get-OcrClosestWord
+Export-ModuleMember -Function Get-OcrNormalized, Test-OcrMatch, Get-OcrCombineMode, Test-CombinedOcrMatch, Get-OcrFreshWindowNearMiss, Get-OcrSimilarityScore, Get-OcrClosestOnScreen, New-OcrFallbackReuseState, Test-OcrSegmentMatch, Find-OcrWordBoxMatch, Get-OcrWordBoxLine, Get-OcrClosestWord

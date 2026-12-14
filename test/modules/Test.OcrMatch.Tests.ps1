@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428a8fea-36e6-48a4-aa62-2004e6035a54
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Pester coverage for Test.OcrMatch.psm1: OCR normalization (confusion
     groups, stripped characters), the three matching strategies of
-    Test-OCRMatch and its 85% threshold / span guard, the combine-mode
+    Test-OcrMatch and its 85% threshold / span guard, the combine-mode
     selector, and the multi-engine combiner Test-CombinedOcrMatch.
 .DESCRIPTION
     This module decides whether a waitForText step passes or fails, so the
@@ -49,7 +49,7 @@ $script:OcrFixtureDir = Join-Path $here '../fixtures/ocr'
 # $null. -TestCases data is read during discovery and must live here too.
 
 # Each confusion group collapses to the lowercased FIRST character of the
-# group. Test-OCRMatch pushes both the pattern and the OCR text through this
+# group. Test-OcrMatch pushes both the pattern and the OCR text through this
 # map, so a group member standing in for another is invisible to the matcher.
 $script:ConfusionCase = @(
     @{ Raw = 'w'; Canonical = 'w' }, @{ Raw = 'u'; Canonical = 'w' }, @{ Raw = 'V'; Canonical = 'w' }
@@ -83,90 +83,90 @@ $script:StrippedCase = @(
     @{ Name = 'backtick';     Char = '`' }
 )
 
-Describe 'Get-OCRNormalized' {
+Describe 'Get-OcrNormalized' {
     It 'lowercases and drops spaces' {
-        Assert-Equal -Expected 'lmstall' -Actual (Get-OCRNormalized 'I n s t a l l')
+        Assert-Equal -Expected 'lmstall' -Actual (Get-OcrNormalized 'I n s t a l l')
     }
     It 'collapses each OCR confusion group onto one canonical character' -TestCases $script:ConfusionCase {
         param($Raw, $Canonical)
-        Assert-Equal -Expected $Canonical -Actual (Get-OCRNormalized $Raw) -Because "'$Raw' must canonicalize to '$Canonical'"
+        Assert-Equal -Expected $Canonical -Actual (Get-OcrNormalized $Raw) -Because "'$Raw' must canonicalize to '$Canonical'"
     }
     It 'strips the characters OCR mangles on terminal fonts' -TestCases $script:StrippedCase {
         param($Name, $Char)
-        Assert-Equal -Expected 'xy' -Actual (Get-OCRNormalized "x$($Char)y") -Because "$Name must be stripped, not substituted"
+        Assert-Equal -Expected 'xy' -Actual (Get-OcrNormalized "x$($Char)y") -Because "$Name must be stripped, not substituted"
     }
     It 'maps the dotless i Vision OCR emits onto l' {
         # U+0131 by code point: the file itself stays ASCII.
-        Assert-Equal -Expected 'l' -Actual (Get-OCRNormalized ([string][char]0x0131))
+        Assert-Equal -Expected 'l' -Actual (Get-OcrNormalized ([string][char]0x0131))
     }
     It 'normalizes an OCR misread to the same string as the pattern it damaged' {
         # The whole point of the map: a search for "Install" against "lnstall".
-        Assert-Equal -Expected (Get-OCRNormalized 'Install') -Actual (Get-OCRNormalized 'lnstall')
-        Assert-Equal -Expected (Get-OCRNormalized 'test-ubuntu-server-01') -Actual (Get-OCRNormalized 'test-ubuntu-server-@1')
+        Assert-Equal -Expected (Get-OcrNormalized 'Install') -Actual (Get-OcrNormalized 'lnstall')
+        Assert-Equal -Expected (Get-OcrNormalized 'test-ubuntu-server-01') -Actual (Get-OcrNormalized 'test-ubuntu-server-@1')
     }
     It 'returns empty for a string made only of stripped characters' {
-        Assert-Equal -Expected '' -Actual (Get-OCRNormalized ']$')
-        Assert-Equal -Expected '' -Actual (Get-OCRNormalized '   ')
+        Assert-Equal -Expected '' -Actual (Get-OcrNormalized ']$')
+        Assert-Equal -Expected '' -Actual (Get-OcrNormalized '   ')
     }
     It 'keeps distinct guests distinct' {
         # Normalization is lossy on purpose, but not so lossy that two
         # different guests collide -- that would pass a step on the wrong VM.
-        Assert-True ((Get-OCRNormalized 'test-ubuntu-server-01') -ne (Get-OCRNormalized 'test-amazon-linux01'))
+        Assert-True ((Get-OcrNormalized 'test-ubuntu-server-01') -ne (Get-OcrNormalized 'test-amazon-linux01'))
     }
 }
 
-Describe 'Test-OCRMatch' {
+Describe 'Test-OcrMatch' {
     It 'matches clean text and ignores case plus spurious spaces' {
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'test-ubuntu-server-01 login:' -Pattern 'login:')
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'L O G I N :' -Pattern 'login:')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'test-ubuntu-server-01 login:' -Pattern 'login:')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'L O G I N :' -Pattern 'login:')
     }
     It 'absorbs a confusion-group substitution in the OCR text' {
         # '@' read for '0' is the documented console-font failure.
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'test-ubuntu-server-@1 login:' -Pattern 'test-ubuntu-server-01')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'test-ubuntu-server-@1 login:' -Pattern 'test-ubuntu-server-01')
     }
     It 'absorbs a dropped leading character (subsequence strategy)' {
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'assuord:' -Pattern 'Password:')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'assuord:' -Pattern 'Password:')
     }
     It 'absorbs punctuation confusion (colon read as period)' {
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'rassword.' -Pattern 'Password:')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'rassword.' -Pattern 'Password:')
     }
     It 'absorbs an arbitrary substitution not covered by any group (sliding window)' {
         # 'e' -> 'x' is not a confusion group; the positional strategy carries
         # it because 6 of 7 normalized characters still line up (>= 85%).
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'wxlcome' -Pattern 'welcome')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'wxlcome' -Pattern 'welcome')
     }
     It 'rejects text once the damage exceeds the 85% threshold' {
         # Two substitutions in a 7-character pattern is 5/7 = 71%.
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'wxlxome' -Pattern 'welcome')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'wxlxome' -Pattern 'welcome')
     }
     It 'finds the pattern on any line of multi-line OCR text' {
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text "cloud-init finished`ntest-guest login:" -Pattern 'login:')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text "cloud-init finished`ntest-guest login:" -Pattern 'login:')
     }
     It 'matches a reordered prompt by segment (strategy 3)' {
         # OCR splits and reorders the prompt; every segment still appears
         # somewhere in the full normalized text.
         $ocr = 'test-amazon-I inux01 login: ecZ-user'
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text $ocr -Pattern '[ec2-user@test-amazon-linux01 ~]$')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text $ocr -Pattern '[ec2-user@test-amazon-linux01 ~]$')
     }
     It 'does NOT match a pattern that normalizes to nothing' {
         # A pattern of pure prompt punctuation normalizes to '' and would
         # otherwise "match" any text at all -- including a blank or degraded
         # screen, silently passing the wait condition.
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'test-guest login:' -Pattern ']$')
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'test-guest login:' -Pattern '   ')
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'test-guest login:' -Pattern '')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'test-guest login:' -Pattern ']$')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'test-guest login:' -Pattern '   ')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'test-guest login:' -Pattern '')
     }
     It 'does NOT match against empty OCR text' {
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text '' -Pattern 'login:')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text '' -Pattern 'login:')
     }
     It 'does NOT match the wrong guest' {
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'test-amazon-linux01 login:' -Pattern 'test-ubuntu-server-01')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'test-amazon-linux01 login:' -Pattern 'test-ubuntu-server-01')
     }
     It 'does NOT match pattern characters scattered across a long line' {
         # All six characters of "login:" appear in order, but spread far wider
         # than the span guard allows -- it rejects the coincidence.
         $line = 'l x x x x o x x x x g x x x x i x x x x n x x x x :'
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text $line -Pattern 'login:')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text $line -Pattern 'login:')
     }
     # The span guard's budget is what separates a prompt from the prose that
     # introduces it. The forced-password-change notice a guest prints before
@@ -176,37 +176,37 @@ Describe 'Test-OCRMatch' {
     # accepts it types the new secret into a terminal that is still echoing.
     It 'does NOT read the forced-change notice as the prompt that follows it' {
         $notice = 'You are required to change your password immediately (administrator enforced) .'
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text $notice -Pattern 'New password')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text $notice -Pattern 'New password')
         # The same notice as an OCR engine renders it.
         $damaged = 'You are requ ired to change your password immediately (administrator enforced) .'
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text $damaged -Pattern 'New password')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text $damaged -Pattern 'New password')
     }
     It 'still matches the password prompt itself through OCR damage' {
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'New password :' -Pattern 'New password')
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'Neu password :' -Pattern 'New password')
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'New password: [' -Pattern 'New password')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'New password :' -Pattern 'New password')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'Neu password :' -Pattern 'New password')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'New password: [' -Pattern 'New password')
     }
     It 'does NOT let a logged-in-user count satisfy a wait for the login prompt' {
         # The motd line spells l,o,g,i,n,: in order across nine positions.
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'Users logged in:' -Pattern 'login:')
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'yuhost26 login:' -Pattern 'login:')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'Users logged in:' -Pattern 'login:')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'yuhost26 login:' -Pattern 'login:')
     }
     It 'does NOT let a package-fetch error fire the firmware anti-pattern' {
         # A wrapped apt error spells g,m,w,g,r,w,b in order once u folds onto w
         # and n onto m. An anti-pattern that fires here ends a healthy run, so
         # the span guard is the only thing standing between the two.
         $aptFail = 'E: Failed to fetch http://security ubuntu .con/ubuntu/pool /nain/g/gec-13/g7Zb/2b-13-x86-64- 1 inux-gnu_13.3.0-Gubuntuz?e24.04.1_amd64.deb Unable to connect to 192.168.7.56:3128'
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text $aptFail -Pattern 'GNU GRUB')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text $aptFail -Pattern 'GNU GRUB')
     }
     It 'absorbs as many inserted characters as the threshold forgives missing ones' {
         # An 11-character pattern needs 10 of its characters, so it forgives one
         # omission -- and tolerates a comparable number of insertions, not the
         # pattern's whole length in them.
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'newpasswoxrd' -Pattern 'New password')
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'newpasXsYwoZrd' -Pattern 'New password')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'newpasswoxrd' -Pattern 'New password')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'newpasXsYwoZrd' -Pattern 'New password')
     }
     It 'does NOT match unrelated console output' {
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'cloud-init v.24.1 running modules for final stage' -Pattern 'Password:')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'cloud-init v.24.1 running modules for final stage' -Pattern 'Password:')
     }
 
     # The shell-existence guard in the Linux sequences. Its whole job is to
@@ -218,7 +218,7 @@ Describe 'Test-OCRMatch' {
     # built on one passes at exactly the prompt it exists to reject.
     It 'segment matching cannot separate a shell prompt from the login line it followed' {
         $agetty = "Ubuntu 26.04 LTS yuhost26 tty1`n`nyuhost26 login: yuuser26"
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text $agetty -Pattern 'yuuser26@yuhost26')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text $agetty -Pattern 'yuuser26@yuhost26')
     }
     # Anchoring the prompt on the colon a shell prints before its working
     # directory looks like it separates the two surfaces, and does for a
@@ -228,13 +228,13 @@ Describe 'Test-OCRMatch' {
     # their VM, which is dotted, so the prompt is not expressible.
     It 'the colon anchor separates the surfaces only for a single-label hostname' {
         $pattern = 'yuuser26@yuhost26:~'
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'yuhost26 login:' -Pattern $pattern)
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'yuhost26 login: yuuser26' -Pattern $pattern)
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'yuuser26@yuhost26:~$ ' -Pattern $pattern)
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'yuhost26 login:' -Pattern $pattern)
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'yuhost26 login: yuuser26' -Pattern $pattern)
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'yuuser26@yuhost26:~$ ' -Pattern $pattern)
     }
     It 'a dotted hostname puts the prompt token in the issue banner, defeating the anchor' {
         $banner = "Ubuntu 26.04.1 LTS test-guest.ubuntu.server.26-01 tty1`ntest-guest login: yuuser26`nPassword:"
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text $banner -Pattern 'yuuser26@test-guest:~')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text $banner -Pattern 'yuuser26@test-guest:~')
     }
 
     # What the sequences wait for instead. agetty echoes a typed line back
@@ -244,13 +244,13 @@ Describe 'Test-OCRMatch' {
     It 'the echoed command is not mistaken for the token it would expand to' {
         $typed = "echo yuruna_`$(seq -s '' 1 9)_ok"
         $agetty = "Ubuntu 26.04.1 LTS test-guest.ubuntu.server.26-01 tty1`ntest-guest login: $typed`nPassword:"
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text $agetty -Pattern 'yuruna_123456789_ok')
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text $agetty -Pattern 'yuruna_123456789_ok')
     }
     It 'the expanded token matches, including through OCR damage to its digits' {
         $typed = "echo yuruna_`$(seq -s '' 1 9)_ok"
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text "yuuser26@test-guest:~`$ $typed`nyuruna_123456789_ok" -Pattern 'yuruna_123456789_ok')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text "yuuser26@test-guest:~`$ $typed`nyuruna_123456789_ok" -Pattern 'yuruna_123456789_ok')
         # 1 read as l, 5 as S: both are confusion-group members.
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text 'yuruna_l234S6789_ok' -Pattern 'yuruna_123456789_ok')
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text 'yuruna_l234S6789_ok' -Pattern 'yuruna_123456789_ok')
     }
     # The login anchor has the same shape of problem as the shell guard, in the
     # other direction: it is too specific rather than too loose. A guest named
@@ -260,22 +260,22 @@ Describe 'Test-OCRMatch' {
     # banner is on screen and stops the moment it scrolls.
     It 'a dotted host name stops matching its own login prompt once the banner scrolls' {
         $fqdn = 'test-guest.ubuntu.server.26-01 login:'
-        Assert-Equal -Expected $true  -Actual (Test-OCRMatch -Text "Ubuntu 26.04.1 LTS test-guest.ubuntu.server.26-01 tty1`ntest-guest login:" -Pattern $fqdn)
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text "[  OK  ] Started Login Service.`ntest-guest login:" -Pattern $fqdn)
+        Assert-Equal -Expected $true  -Actual (Test-OcrMatch -Text "Ubuntu 26.04.1 LTS test-guest.ubuntu.server.26-01 tty1`ntest-guest login:" -Pattern $fqdn)
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text "[  OK  ] Started Login Service.`ntest-guest login:" -Pattern $fqdn)
     }
     It 'the host label matches the prompt with or without the banner' {
         $label = 'test-guest login:'
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text "Ubuntu 26.04.1 LTS test-guest.ubuntu.server.26-01 tty1`ntest-guest login:" -Pattern $label)
-        Assert-Equal -Expected $true -Actual (Test-OCRMatch -Text "[  OK  ] Started Login Service.`ntest-guest login:" -Pattern $label)
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text "Ubuntu 26.04.1 LTS test-guest.ubuntu.server.26-01 tty1`ntest-guest login:" -Pattern $label)
+        Assert-Equal -Expected $true -Actual (Test-OcrMatch -Text "[  OK  ] Started Login Service.`ntest-guest login:" -Pattern $label)
     }
     It 'the host label still rejects the installer console the anchor exists to exclude' {
         # The property the whole anchor is for: the installer leaves its own
         # login prompt on screen seconds before the installed system exists,
         # and typing a username at that surface sends it nowhere.
         $label = 'test-guest login:'
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text "Ubuntu 26.04.1 LTS ubuntu-server ttyl`nubuntu-server login:" -Pattern $label)
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text 'ubuntu login:' -Pattern $label)
-        Assert-Equal -Expected $false -Actual (Test-OCRMatch -Text "installing system`ncurtin command install" -Pattern $label)
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text "Ubuntu 26.04.1 LTS ubuntu-server ttyl`nubuntu-server login:" -Pattern $label)
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text 'ubuntu login:' -Pattern $label)
+        Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text "installing system`ncurtin command install" -Pattern $label)
     }
 
     It 'the token pattern has no character segment matching would split on' {
@@ -291,9 +291,9 @@ Describe 'Bounded prompt matching' {
         param($Engine)
         $text = Get-Content -LiteralPath (Join-Path $script:OcrFixtureDir "installer-login-$Engine.txt") -Raw
         $tail = (($text.Trim() -split "`n") | Select-Object -Last 12) -join "`n"
-        Assert-True (Test-OCRMatch -Text $tail -Pattern 'amisad-core login:') 'the fixture must exercise the segment collision'
-        Assert-False (Test-OCRMatch -Text $text -Pattern 'amisad-core login:' -NoSegmentMatch) 'installer commands are not a login prompt'
-        Assert-False (Test-OCRMatch -Text $tail -Pattern 'amisad-core login:' -NoSegmentMatch) 'tail filtering alone does not establish readiness'
+        Assert-True (Test-OcrMatch -Text $tail -Pattern 'amisad-core login:') 'the fixture must exercise the segment collision'
+        Assert-False (Test-OcrMatch -Text $text -Pattern 'amisad-core login:' -NoSegmentMatch) 'installer commands are not a login prompt'
+        Assert-False (Test-OcrMatch -Text $tail -Pattern 'amisad-core login:' -NoSegmentMatch) 'tail filtering alone does not establish readiness'
     }
 
     It 'preserves bounded OCR tolerance for <Prompt>' -TestCases @(
@@ -304,7 +304,7 @@ Describe 'Bounded prompt matching' {
         @{ Prompt = 'Ketype new password:'; Pattern = 'Retype new password' }
     ) {
         param($Prompt, $Pattern)
-        Assert-True (Test-OCRMatch -Text $Prompt -Pattern $Pattern -NoSegmentMatch)
+        Assert-True (Test-OcrMatch -Text $Prompt -Pattern $Pattern -NoSegmentMatch)
     }
 
     It 'does not describe scattered installer words as a prompt hidden above the tail' {
@@ -347,7 +347,7 @@ Describe 'Get-OcrCombineMode' {
 Describe 'Test-CombinedOcrMatch' {
     BeforeAll {
         # Two fake engines whose text is driven by environment variables: the
-        # provider scriptblocks run inside Test.OcrEngine's module scope, and
+        # provider script blocks run inside Test.OcrEngine's module scope, and
         # the process environment is the one channel readable from there and
         # from an It body alike.
         Register-OcrProvider -Name 'unit-fake-a' -Invoke {
@@ -497,55 +497,55 @@ Describe 'Repeated OCR text comparisons' {
 
     It 'reuses both positive and negative answers without rerunning the matcher' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { $Text -ceq 'found' }
-            Test-OCRMatch -Text 'found' -Pattern 'target' | Should -BeTrue
-            Test-OCRMatch -Text 'missing' -Pattern 'target' | Should -BeFalse
-            Test-OCRMatch -Text 'found' -Pattern 'target' | Should -BeTrue
-            Test-OCRMatch -Text 'missing' -Pattern 'target' | Should -BeFalse
-            Should -Invoke Test-OCRMatchCore -Exactly -Times 2
+            Mock Test-OcrMatchCore { $Text -ceq 'found' }
+            Test-OcrMatch -Text 'found' -Pattern 'target' | Should -BeTrue
+            Test-OcrMatch -Text 'missing' -Pattern 'target' | Should -BeFalse
+            Test-OcrMatch -Text 'found' -Pattern 'target' | Should -BeTrue
+            Test-OcrMatch -Text 'missing' -Pattern 'target' | Should -BeFalse
+            Should -Invoke Test-OcrMatchCore -Exactly -Times 2
         }
     }
 
     It 'distinguishes original text case and line boundaries ordinally' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { $false }
+            Mock Test-OcrMatchCore { $false }
             foreach ($text in @('I', 'i', [string][char]0x0131, "first`nsecond", 'firstsecond')) {
-                $null = Test-OCRMatch -Text $text -Pattern 'target'
-                $null = Test-OCRMatch -Text $text -Pattern 'target'
+                $null = Test-OcrMatch -Text $text -Pattern 'target'
+                $null = Test-OcrMatch -Text $text -Pattern 'target'
             }
-            Should -Invoke Test-OCRMatchCore -Exactly -Times 5
+            Should -Invoke Test-OcrMatchCore -Exactly -Times 5
         }
     }
 
     It 'distinguishes pattern case ordinally instead of inheriting dictionary culture rules' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { $false }
+            Mock Test-OcrMatchCore { $false }
             $savedCulture = [Globalization.CultureInfo]::CurrentCulture
             try {
                 [Globalization.CultureInfo]::CurrentCulture = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
                 foreach ($pattern in @('I', 'i', [string][char]0x0131)) {
-                    $null = Test-OCRMatch -Text 'console' -Pattern $pattern
-                    $null = Test-OCRMatch -Text 'console' -Pattern $pattern
+                    $null = Test-OcrMatch -Text 'console' -Pattern $pattern
+                    $null = Test-OcrMatch -Text 'console' -Pattern $pattern
                 }
-                Should -Invoke Test-OCRMatchCore -Exactly -Times 3
+                Should -Invoke Test-OcrMatchCore -Exactly -Times 3
             } finally { [Globalization.CultureInfo]::CurrentCulture = $savedCulture }
         }
     }
 
     It 'keeps strict prompt matching separate from the reordered segment policy' {
         $text = "seller reports ready`ncluster is still booting"
-        Test-OCRMatch -Text $text -Pattern 'cluster ready' | Should -BeTrue
-        Test-OCRMatch -Text $text -Pattern 'cluster ready' -NoSegmentMatch | Should -BeFalse
-        Test-OCRMatch -Text $text -Pattern 'cluster ready' | Should -BeTrue
-        Test-OCRMatch -Text $text -Pattern 'cluster ready' -NoSegmentMatch | Should -BeFalse
+        Test-OcrMatch -Text $text -Pattern 'cluster ready' | Should -BeTrue
+        Test-OcrMatch -Text $text -Pattern 'cluster ready' -NoSegmentMatch | Should -BeFalse
+        Test-OcrMatch -Text $text -Pattern 'cluster ready' | Should -BeTrue
+        Test-OcrMatch -Text $text -Pattern 'cluster ready' -NoSegmentMatch | Should -BeFalse
     }
 
     It 'recomputes when a new frame adds or removes the readiness marker' {
         foreach ($repeat in 1..2) {
             $null = $repeat
-            Test-OCRMatch -Text 'installing packages' -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeFalse
-            Test-OCRMatch -Text 'yuhost26 login:' -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeTrue
-            Test-OCRMatch -Text 'restarting system' -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeFalse
+            Test-OcrMatch -Text 'installing packages' -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeFalse
+            Test-OcrMatch -Text 'yuhost26 login:' -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeTrue
+            Test-OcrMatch -Text 'restarting system' -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeFalse
         }
     }
 
@@ -553,84 +553,84 @@ Describe 'Repeated OCR text comparisons' {
         $text = 'yuhost26 login:'
         foreach ($repeat in 1..2) {
             $null = $repeat
-            Test-OCRMatch -Text $text -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeTrue
-            Test-OCRMatch -Text $text -Pattern 'Kernel panic' -NoSegmentMatch | Should -BeFalse
+            Test-OcrMatch -Text $text -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeTrue
+            Test-OcrMatch -Text $text -Pattern 'Kernel panic' -NoSegmentMatch | Should -BeFalse
         }
     }
 
     It 'does not make a prompt split across line boundaries pass a strict match' {
         foreach ($repeat in 1..2) {
             $null = $repeat
-            Test-OCRMatch -Text "newpasswo`nrd" -Pattern 'New password' -NoSegmentMatch | Should -BeFalse
-            Test-OCRMatch -Text 'newpassword' -Pattern 'New password' -NoSegmentMatch | Should -BeTrue
+            Test-OcrMatch -Text "newpasswo`nrd" -Pattern 'New password' -NoSegmentMatch | Should -BeFalse
+            Test-OcrMatch -Text 'newpassword' -Pattern 'New password' -NoSegmentMatch | Should -BeTrue
         }
     }
 
     It 'evicts the oldest text after four distinct frames' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { $false }
-            foreach ($number in 0..4) { $null = Test-OCRMatch -Text "frame $number" -Pattern 'target' }
-            $null = Test-OCRMatch -Text 'frame 4' -Pattern 'target'
-            $null = Test-OCRMatch -Text 'frame 0' -Pattern 'target'
-            Should -Invoke Test-OCRMatchCore -Exactly -Times 6
+            Mock Test-OcrMatchCore { $false }
+            foreach ($number in 0..4) { $null = Test-OcrMatch -Text "frame $number" -Pattern 'target' }
+            $null = Test-OcrMatch -Text 'frame 4' -Pattern 'target'
+            $null = Test-OcrMatch -Text 'frame 0' -Pattern 'target'
+            Should -Invoke Test-OcrMatchCore -Exactly -Times 6
             $script:OcrMatchCache.Count | Should -Be 4
         }
     }
 
     It 'bounds combined strict and loose outcomes for one text without changing later answers' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { $Pattern -ceq 'overflow' }
+            Mock Test-OcrMatchCore { $Pattern -ceq 'overflow' }
             foreach ($number in 0..31) {
-                $null = Test-OCRMatch -Text 'frame' -Pattern "target $number" -NoSegmentMatch:($number % 2 -eq 0)
+                $null = Test-OcrMatch -Text 'frame' -Pattern "target $number" -NoSegmentMatch:($number % 2 -eq 0)
             }
-            $null = Test-OCRMatch -Text 'frame' -Pattern 'target 0' -NoSegmentMatch
-            Test-OCRMatch -Text 'frame' -Pattern 'overflow' | Should -BeTrue
-            Test-OCRMatch -Text 'frame' -Pattern 'overflow' | Should -BeTrue
-            Should -Invoke Test-OCRMatchCore -Exactly -Times 34
+            $null = Test-OcrMatch -Text 'frame' -Pattern 'target 0' -NoSegmentMatch
+            Test-OcrMatch -Text 'frame' -Pattern 'overflow' | Should -BeTrue
+            Test-OcrMatch -Text 'frame' -Pattern 'overflow' | Should -BeTrue
+            Should -Invoke Test-OcrMatchCore -Exactly -Times 34
             ($script:OcrMatchCache[0].Strict.Count + $script:OcrMatchCache[0].Loose.Count) | Should -Be 32
         }
     }
 
     It 'does not retain text above the memory limit' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { $true }
+            Mock Test-OcrMatchCore { $true }
             $text = 'x' * 65537
-            Test-OCRMatch -Text $text -Pattern 'target' | Should -BeTrue
-            Test-OCRMatch -Text $text -Pattern 'target' | Should -BeTrue
-            Should -Invoke Test-OCRMatchCore -Exactly -Times 2
+            Test-OcrMatch -Text $text -Pattern 'target' | Should -BeTrue
+            Test-OcrMatch -Text $text -Pattern 'target' | Should -BeTrue
+            Should -Invoke Test-OcrMatchCore -Exactly -Times 2
             $script:OcrMatchCache.Count | Should -Be 0
         }
     }
 
     It 'does not retain a pattern above the memory limit' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { $false }
+            Mock Test-OcrMatchCore { $false }
             $pattern = 'x' * 1025
-            Test-OCRMatch -Text 'frame' -Pattern $pattern | Should -BeFalse
-            Test-OCRMatch -Text 'frame' -Pattern $pattern | Should -BeFalse
-            Should -Invoke Test-OCRMatchCore -Exactly -Times 2
+            Test-OcrMatch -Text 'frame' -Pattern $pattern | Should -BeFalse
+            Test-OcrMatch -Text 'frame' -Pattern $pattern | Should -BeFalse
+            Should -Invoke Test-OcrMatchCore -Exactly -Times 2
             $script:OcrMatchCache.Count | Should -Be 0
         }
     }
 
     It 'retains inputs at the documented size limits' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { $true }
+            Mock Test-OcrMatchCore { $true }
             $text = 'x' * 65536
             $pattern = 'x' * 1024
-            Test-OCRMatch -Text $text -Pattern $pattern -NoSegmentMatch | Should -BeTrue
-            Test-OCRMatch -Text $text -Pattern $pattern -NoSegmentMatch | Should -BeTrue
-            Should -Invoke Test-OCRMatchCore -Exactly -Times 1
+            Test-OcrMatch -Text $text -Pattern $pattern -NoSegmentMatch | Should -BeTrue
+            Test-OcrMatch -Text $text -Pattern $pattern -NoSegmentMatch | Should -BeTrue
+            Should -Invoke Test-OcrMatchCore -Exactly -Times 1
             $script:OcrMatchCache.Count | Should -Be 1
         }
     }
 
     It 'propagates matcher failures each time rather than memoizing them as an answer' {
         InModuleScope Test.OcrMatch {
-            Mock Test-OCRMatchCore { throw 'matcher fixture failure' }
-            { Test-OCRMatch -Text 'frame' -Pattern 'target' } | Should -Throw '*matcher fixture failure*'
-            { Test-OCRMatch -Text 'frame' -Pattern 'target' } | Should -Throw '*matcher fixture failure*'
-            Should -Invoke Test-OCRMatchCore -Exactly -Times 2
+            Mock Test-OcrMatchCore { throw 'matcher fixture failure' }
+            { Test-OcrMatch -Text 'frame' -Pattern 'target' } | Should -Throw '*matcher fixture failure*'
+            { Test-OcrMatch -Text 'frame' -Pattern 'target' } | Should -Throw '*matcher fixture failure*'
+            Should -Invoke Test-OcrMatchCore -Exactly -Times 2
             $script:OcrMatchCache.Count | Should -Be 0
         }
     }
@@ -649,9 +649,9 @@ Describe 'Repeated OCR text comparisons' {
             foreach ($text in $Texts) {
                 foreach ($pattern in @('yuhost26 login:', 'New password', 'cluster ready', 'Kernel panic', 'FETCHED AND EXECUTED:', ']$')) {
                     foreach ($strict in $true, $false) {
-                        $expected = Test-OCRMatchCore -Text $text -Pattern $pattern -NoSegmentMatch:$strict
-                        Test-OCRMatch -Text $text -Pattern $pattern -NoSegmentMatch:$strict | Should -Be $expected
-                        Test-OCRMatch -Text $text -Pattern $pattern -NoSegmentMatch:$strict | Should -Be $expected
+                        $expected = Test-OcrMatchCore -Text $text -Pattern $pattern -NoSegmentMatch:$strict
+                        Test-OcrMatch -Text $text -Pattern $pattern -NoSegmentMatch:$strict | Should -Be $expected
+                        Test-OcrMatch -Text $text -Pattern $pattern -NoSegmentMatch:$strict | Should -Be $expected
                     }
                 }
             }
@@ -659,11 +659,11 @@ Describe 'Repeated OCR text comparisons' {
     }
 
     It 'drops prior answers when the matcher module is force reloaded' {
-        $null = Test-OCRMatch -Text 'console' -Pattern 'target'
+        $null = Test-OcrMatch -Text 'console' -Pattern 'target'
         & (Get-Module Test.OcrMatch) { $script:OcrMatchCache.Count } | Should -Be 1
         Import-Module (Join-Path $PSScriptRoot 'Test.OcrMatch.psm1') -Force -DisableNameChecking
         & (Get-Module Test.OcrMatch) { $script:OcrMatchCache.Count } | Should -Be 0
-        Test-OCRMatch -Text 'yuhost26 login:' -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeTrue
+        Test-OcrMatch -Text 'yuhost26 login:' -Pattern 'yuhost26 login:' -NoSegmentMatch | Should -BeTrue
     }
 }
 

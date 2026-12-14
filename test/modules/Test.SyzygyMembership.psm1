@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f2a400-4ea8-4ffc-a618-a3a29b13a067
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,29 +58,29 @@ function Invoke-YurunaSyzygyPoolControlRequest {
 function Get-YurunaSyzygyMembershipState {
     <#
     .SYNOPSIS
-        Read the pool configuration store view and find the host's current pool.
+        Read the pool configuration repository view and find the host's current pool.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][System.Net.Http.HttpClient]$Client,
-        [Parameter(Mandatory)][string]$HostId
+        [Parameter(Mandatory)][string]$HostID
     )
     # Unlike the hosts view, the configuration includes offline and unregistered members.
     $state = Invoke-YurunaSyzygyPoolControlRequest -Client $Client -Path '/api/state'
     if ($state.Document.ok -isnot [bool] -or -not $state.Document.ok -or $state.Document.pools -isnot [array]) {
         throw "Could not read pool membership from pool-control (HTTP status $($state.Status))."
     }
-    $poolId = ''
+    $poolID = ''
     $poolIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($pool in $state.Document.pools) {
         if ($pool.poolId -isnot [string] -or [string]::IsNullOrWhiteSpace($pool.poolId) -or $pool.members -isnot [array]) {
             throw 'Pool-control returned an invalid pool configuration.'
         }
         [void]$poolIds.Add($pool.poolId)
-        if ($pool.members -contains $HostId) { $poolId = $pool.poolId }
+        if ($pool.members -contains $HostID) { $poolID = $pool.poolId }
     }
-    return @{ PoolId = $poolId; PoolIds = $poolIds }
+    return @{ PoolId = $poolID; PoolIds = $poolIds }
 }
 
 function Select-YurunaSyzygyJoinPool {
@@ -112,16 +112,16 @@ function Add-YurunaSyzygyDefaultMembership {
         Add an unassigned host to the Syzygy default pool through pool-control.
     .DESCRIPTION
         Uses a session from the rotating Lab token so the internal authentication
-        key never needs to be sent to the pool-control service. Existing members
+        key never needs to be sent to the pool control service. Existing members
         stay in their current pool. The service enforces this again on write.
         The pool is the one Select-YurunaSyzygyJoinPool chooses. When the lab
         has neither its Syzygy pool nor a 'default' pool, the host stays
         unassigned and the result's PoolId is empty.
     .PARAMETER PoolControlBaseUrl
-        HTTP or HTTPS origin advertised by the pool-control service.
+        HTTP or HTTPS origin advertised by the pool control service.
     .PARAMETER LabToken
         The current rotating Lab token for this Syzygy pool.
-    .PARAMETER HostId
+    .PARAMETER HostID
         This host's canonical 32-hex Yuruna host ID.
     .OUTPUTS
         [pscustomobject] with PoolId and Added. PoolId is empty when the host
@@ -132,14 +132,14 @@ function Add-YurunaSyzygyDefaultMembership {
     param(
         [Parameter(Mandatory)][string]$PoolControlBaseUrl,
         [Parameter(Mandatory)][string]$LabToken,
-        [Parameter(Mandatory)][ValidatePattern('^42[0-9a-fA-F]{30}$')][string]$HostId
+        [Parameter(Mandatory)][ValidatePattern('^42[0-9a-fA-F]{30}$')][string]$HostID
     )
     $origin = $null
     if (-not [Uri]::TryCreate($PoolControlBaseUrl, [UriKind]::Absolute, [ref]$origin) -or
         $origin.Scheme -notin @('http', 'https') -or $origin.UserInfo -or $origin.Query -or $origin.Fragment -or $origin.AbsolutePath -ne '/') {
         throw 'Pool-control must advertise an HTTP or HTTPS origin.'
     }
-    $hostKey = $HostId.ToLowerInvariant()
+    $hostKey = $HostID.ToLowerInvariant()
     $handler = [System.Net.Http.HttpClientHandler]::new()
     $handler.AllowAutoRedirect = $false
     $handler.UseProxy = $false
@@ -147,7 +147,7 @@ function Add-YurunaSyzygyDefaultMembership {
     $client.BaseAddress = $origin
     $client.Timeout = [TimeSpan]::FromSeconds(30)
     try {
-        $membership = Get-YurunaSyzygyMembershipState -Client $client -HostId $hostKey
+        $membership = Get-YurunaSyzygyMembershipState -Client $client -HostID $hostKey
         if ($membership.PoolId) { return [pscustomobject]@{ PoolId = $membership.PoolId; Added = $false } }
         $joinPool = Select-YurunaSyzygyJoinPool -Client $client -PoolIds $membership.PoolIds
         if (-not $joinPool) { return [pscustomobject]@{ PoolId = ''; Added = $false } }
@@ -167,7 +167,7 @@ function Add-YurunaSyzygyDefaultMembership {
 
         # A lost response may follow a completed write. A concurrent assignment
         # to another pool must also stand. Re-read the store before reporting failure.
-        try { $membership = Get-YurunaSyzygyMembershipState -Client $client -HostId $hostKey } catch { $membership = $null }
+        try { $membership = Get-YurunaSyzygyMembershipState -Client $client -HostID $hostKey } catch { $membership = $null }
         if ($membership.PoolId) { return [pscustomobject]@{ PoolId = $membership.PoolId; Added = $false } }
         throw "Pool-control did not confirm the assignment to pool '$joinPool' (HTTP status $($add.Status)). Check the service and run setup again."
     } finally {

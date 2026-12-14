@@ -9,7 +9,7 @@ package catalog
 // DatazhCNstatus is the compiled catalog for this locale and domain. It is a
 // string so the package carries no init cost until a caller decodes it.
 const DatazhCNstatus = `{
-  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "当前有一个周期正在运行。保存配置、中止当前周期并启动新周期会先移除正在运行的虚拟机。此过程不会立即完成：每台运行中的虚拟机最多有约30秒的关机时间（macOS/UTM最慢），因此有多台虚拟机运行时，新周期可能需要一两分钟才能开始。是否继续？",
+  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "保存配置、中止当前周期并启动新周期？每台虚拟机在移除前有约 30 秒的关机时间。多台虚拟机可能需要一两分钟，尤其是在 macOS/UTM 上。",
   "status.add_item": "+ 添加项",
   "status.add_item_all_guests_added": "+ 添加项（已添加所有客户机）",
   "status.aggregate_summary": {
@@ -170,7 +170,7 @@ const DatazhCNstatus = `{
   "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": "不允许使用此方法；请使用POST提交检查点正文",
   "status.api_method_not_allowed_post_the_dump_body_fa73866b": "不允许使用此方法；请使用POST提交转储正文",
   "status.api_no_break_active_bc29bdab": "当前未处于暂停状态",
-  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "无法解析缓存代理服务的证书颁发机构（CA）",
+  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "无法解析缓存代理的证书颁发机构（CA）",
   "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": [
     "保留的日志历史记录中没有周期",
     {
@@ -303,9 +303,9 @@ const DatazhCNstatus = `{
   ],
   "status.banner_stopped": "测试运行程序已停止",
   "status.banner_unguarded": "测试正在进行，但没有步骤看门狗；由运行器代为约束本周期",
-  "status.cache_caching_proxy_service_306beb37": "缓存代理服务：",
+  "status.cache_caching_proxy_service_306beb37": "缓存代理：",
   "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": [
-    "缓存代理服务：已配置为",
+    "缓存代理：已配置为",
     {
       "arg": "address",
       "type": "detail",
@@ -313,9 +313,9 @@ const DatazhCNstatus = `{
     },
     "，无响应"
   ],
-  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "缓存代理服务：已检测到（端口映射失败）",
-  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "缓存代理服务：已检测到（端口映射归启动过程所有）",
-  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "缓存代理服务：未检测到",
+  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "缓存代理：已检测到（端口映射失败）",
+  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "缓存代理：已检测到（端口映射归启动过程所有）",
+  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "缓存代理：未检测到",
   "status.cache_detected_b96da48a": "已检测到",
   "status.caching_proxy_test_endpoint_unavailable_value1": [
     "缓存代理测试端点不可用：",
@@ -347,18 +347,21 @@ const DatazhCNstatus = `{
   "status.config_field_alwaysredownload": "始终重新下载（alwaysRedownload）",
   "status.config_field_apikey": "API 密钥",
   "status.config_field_armwindowhours": "配置项armWindowHours",
-  "status.config_field_autoremediation": "自动修复（autoRemediation）",
-  "status.config_field_autorepairafterstalls": "停滞后自动修复（autoRepairAfterStalls）",
+  "status.config_field_automaticrepair_enabled": "启用周期自动修复",
+  "status.config_field_autoremediation": "自动修复",
+  "status.config_field_autorepairafterstalls": "触发宿主机自动修复的停滞次数",
   "status.config_field_autoseed": "配置项autoSeed",
   "status.config_field_bootdelayseconds": "启动延迟秒数（bootDelaySeconds）",
-  "status.config_field_cachingproxyip": "缓存代理IP（cachingProxyIp）",
-  "status.config_field_chardelayms": "字符延迟毫秒数（charDelayMs）",
+  "status.config_field_cachingproxyip": "缓存代理 IP 地址",
+  "status.config_field_chardelayms": "字符间延迟",
   "status.config_field_cleanupvmnameprefixes": "清理虚拟机名称前缀（cleanupVmNamePrefixes）",
-  "status.config_field_configservice": "配置服务（configService）",
-  "status.config_field_configurationgitpath": "配置 Git 仓库路径",
-  "status.config_field_configurationgiturl": "配置项configurationGitUrl",
+  "status.config_field_configservice": "配置服务",
+  "status.config_field_configurationgitpath": "池配置仓库路径",
+  "status.config_field_configurationgiturl": "池配置仓库 URL",
+  "status.config_field_configurationservice_enabled": "启用配置服务",
   "status.config_field_corporate": "企业标识",
   "status.config_field_createdutc": "创建时间（UTC）",
+  "status.config_field_cycle": "周期",
   "status.config_field_cycledelayseconds": "周期延迟秒数（cycleDelaySeconds）",
   "status.config_field_discoveryintervalseconds": "发现间隔秒数（discoveryIntervalSeconds）",
   "status.config_field_domain": "域",
@@ -369,10 +372,12 @@ const DatazhCNstatus = `{
   "status.config_field_frameworkurl": "框架网址（frameworkUrl）",
   "status.config_field_freshnessseconds": "新鲜度秒数（freshnessSeconds）",
   "status.config_field_fromemail": "发件人电子邮件",
-  "status.config_field_ghtoken": "GitHub令牌（ghToken）",
+  "status.config_field_ghtoken": "GitHub 令牌",
   "status.config_field_guestquarantine": "客户机隔离（guestQuarantine）",
   "status.config_field_guestsequence": "客户机序列（guestSequence）",
-  "status.config_field_hostservice": "宿主机服务（hostService）",
+  "status.config_field_hostservice": "宿主机服务",
+  "status.config_field_hostservice_enabled": "启用宿主机服务",
+  "status.config_field_hostservice_port": "宿主机服务端口",
   "status.config_field_lab": "实验室",
   "status.config_field_labhealth": "实验室健康状况（labHealth）",
   "status.config_field_language": "语言（language）",
@@ -381,7 +386,7 @@ const DatazhCNstatus = `{
   "status.config_field_localosuser": "本地操作系统用户",
   "status.config_field_loglevel": "日志级别（logLevel）",
   "status.config_field_maxattempts": "最大尝试次数（maxAttempts）",
-  "status.config_field_maxattemptspercycle": "每周期最大尝试次数（maxAttemptsPerCycle）",
+  "status.config_field_maxattemptspercycle": "修复尝试次数上限",
   "status.config_field_maxholdattempts": "配置项maxHoldAttempts",
   "status.config_field_minintervalseconds": "最小间隔秒数（minIntervalSeconds）",
   "status.config_field_movelogstopoolstorage": "将日志移至池存储（moveLogsToPoolStorage）",
@@ -390,18 +395,18 @@ const DatazhCNstatus = `{
   "status.config_field_notification": "通知（notification）",
   "status.config_field_perflog": "性能日志（perfLog）",
   "status.config_field_pollseconds": "轮询秒数（pollSeconds）",
-  "status.config_field_pool": "池（pool）",
+  "status.config_field_pool": "池",
   "status.config_field_poolpath": "池路径",
-  "status.config_field_poolstoragelocalpath": "池存储本地路径（poolStorageLocalPath）",
-  "status.config_field_poolstoragenetworkpath": "池存储网络路径（poolStorageNetworkPath）",
-  "status.config_field_poolstoragenetworkuser": "池存储网络用户（poolStorageNetworkUser）",
+  "status.config_field_poolstoragelocalpath": "池存储挂载点",
+  "status.config_field_poolstoragenetworkpath": "池存储网络路径",
+  "status.config_field_poolstoragenetworkuser": "池存储 SMB 帐户",
   "status.config_field_port": "端口（port）",
   "status.config_field_preambletimeoutseconds": "前导阶段超时时间（秒）",
   "status.config_field_prefetchleadseconds": "预取提前秒数（prefetchLeadSeconds）",
   "status.config_field_projecturl": "项目网址（projectUrl）",
   "status.config_field_pulltimeoutseconds": "拉取超时秒数（pullTimeoutSeconds）",
   "status.config_field_recentdisplaycount": "最近条目显示数量（recentDisplayCount）",
-  "status.config_field_refreshseconds": "刷新间隔秒数（refreshSeconds）",
+  "status.config_field_refreshseconds": "虚拟机映像刷新间隔",
   "status.config_field_repositories": "仓库（repositories）",
   "status.config_field_require": "要求（require）",
   "status.config_field_resend": "Resend",
@@ -414,15 +419,14 @@ const DatazhCNstatus = `{
   "status.config_field_skipcycles": "跳过周期（skipCycles）",
   "status.config_field_starttimeoutseconds": "启动超时秒数（startTimeoutSeconds）",
   "status.config_field_stashpath": "暂存路径",
-  "status.config_field_stashstoragelocalpath": "存储服务的本地存储路径（stashStorageLocalPath）",
-  "status.config_field_stashstoragenetworkpath": "存储服务的网络存储路径（stashStorageNetworkPath）",
-  "status.config_field_stashstoragenetworkuser": "存储服务的网络存储用户（stashStorageNetworkUser）",
-  "status.config_field_steptimeoutseconds": "步骤超时秒数（stepTimeoutSeconds）",
-  "status.config_field_stoponfailure": "失败时停止（stopOnFailure）",
+  "status.config_field_stashstoragelocalpath": "暂存区挂载点",
+  "status.config_field_stashstoragenetworkpath": "暂存区网络路径",
+  "status.config_field_stashstoragenetworkuser": "暂存区 SMB 帐户",
+  "status.config_field_steptimeoutseconds": "步骤超时",
+  "status.config_field_stoponfailure": "失败时停止周期",
   "status.config_field_strict": "要求已声明的用户",
   "status.config_field_subscribers": "订阅者",
   "status.config_field_successesbeforerearm": "重新启用前的成功次数",
-  "status.config_field_testcycle": "测试周期（testCycle）",
   "status.config_field_testvmnameprefix": "测试虚拟机名称前缀（testVmNamePrefix）",
   "status.config_field_timeoutseconds": "超时秒数（timeoutSeconds）",
   "status.config_field_transport": "传输方式",
@@ -456,7 +460,7 @@ const DatazhCNstatus = `{
   ],
   "status.config_override_launch_record": "运行器启动记录",
   "status.config_override_pool_manifest": "池清单",
-  "status.config_pool_overlays_hidden": "此处不显示 testCycle 的池覆盖值。",
+  "status.config_pool_overlays_hidden": "此处不显示 cycle 的池覆盖值。",
   "status.config_read_only": "只读",
   "status.config_reload_edits": "1 重新加载并丢弃我的编辑",
   "status.config_reload_required": "再次保存前请重新加载此文档。",
@@ -599,13 +603,13 @@ const DatazhCNstatus = `{
   "status.control_verifier_unavailable": "此宿主机的host service无法加载其令牌验证器（请检查宿主机上的test/status/runtime/server.err）。",
   "status.could_not_check_the_cycle_folder_first": "无法先检查周期文件夹。 ",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
-    "无法确定运行器状态（",
+    "运行器状态未知（",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "）。正在运行的虚拟机（如有）将先被移除，每台运行中的虚拟机最多耗时约30秒（macOS/UTM最慢），因此新周期可能需要一两分钟才能开始。仍要保存并启动周期吗？"
+    "）。仍要保存并启动周期？每台虚拟机在移除前有约 30 秒的关机时间。多台虚拟机可能需要一两分钟，尤其是在 macOS/UTM 上。"
   ],
   "status.could_not_load_aggregates_value1": [
     "无法加载汇总数据：",
@@ -1772,7 +1776,7 @@ const DatazhCNstatus = `{
       ]
     }
   },
-  "status.leave_the_field_to_test_caching_proxy_service_from_host": "将焦点移出此字段，以从宿主机测试缓存代理服务。",
+  "status.leave_the_field_to_test_caching_proxy_service_from_host": "将焦点移出此字段，以从宿主机测试缓存代理。",
   "status.loaded": "已加载：",
   "status.loading": "正在加载……",
   "status.loading_47d2a515": "正在加载……",
@@ -1826,7 +1830,7 @@ const DatazhCNstatus = `{
   "status.no_data": "（无数据）",
   "status.no_ip_set_nothing_to_test": "未设置IP地址，无法测试。",
   "status.no_output": "（无输出）",
-  "status.no_perf_data_yet_run_at_least_one_test_cycle": "暂无性能数据，请至少运行一个测试周期。",
+  "status.no_perf_data_yet_run_at_least_one_cycle": "暂无性能数据，请至少运行一个周期。",
   "status.no_test_data_yet": "暂无测试数据",
   "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": "IPv4或IPv6地址无效。保存将被拒绝。",
   "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": "IPv4或IPv6地址无效，已跳过测试。",
@@ -1891,7 +1895,7 @@ const DatazhCNstatus = `{
   "status.pill_start_guestos": "启动操作系统",
   "status.pill_start_guestworkload": "工作负载",
   "status.preflight_failed": "预检失败",
-  "status.process_environment_value_the_host_service_inherited_at_startup": "host service在启动时继承的进程环境变量值。此处为只读，仅用作备用来源：周期开始时会先探测上方的vmStart.cachingProxyIp字段，若其:3128响应，则优先使用该字段。对于配置字段为空的宿主机，请在启动Start-TestRunner.ps1的shell中导出此变量。",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "来自宿主机服务环境的只读备用值。周期开始时，如果端口 3128 有响应，则优先使用 vmStart.cachingProxyIPAddress。请在启动 Start-TestRunner.ps1 的 shell 中导出备用值。",
   "status.quarantine_pinned": [
     "因同类故障反复发生而被隔离（在有新提交前跳过；固定在",
     {
@@ -1920,16 +1924,16 @@ const DatazhCNstatus = `{
   ],
   "status.resume": "继续",
   "status.resume_in_place": "从当前位置继续执行序列（不还原快照）",
-  "status.run_command1_to_start_a_test_cycle": [
+  "status.run_command1_to_start_a_cycle": [
     "运行",
     {
       "arg": "command1",
       "type": "token",
       "trust": "internal"
     },
-    "以启动测试周期。"
+    "以启动周期。"
   ],
-  "status.run_start_testrunner_ps1_to_start_a_test_cycle": "运行Start-TestRunner.ps1以启动测试周期。",
+  "status.run_start_testrunner_ps1_to_start_a_cycle": "运行Start-TestRunner.ps1以启动周期。",
   "status.runner_attempt_failed": [
     "运行器尝试失败：",
     {
@@ -1946,7 +1950,7 @@ const DatazhCNstatus = `{
       "trust": "external"
     }
   ],
-  "status.runner_attempts_description": "最近 20 次运行器尝试中的失败记录会在恢复后保留在此处，此外还会保留最多 30 条较早的失败记录（其后已有尝试通过）。预检失败发生在新测试周期开始之前。",
+  "status.runner_attempts_description": "显示最近 20 次运行尝试中的失败记录，以及后续已通过的最多 30 条更早的失败记录。预检失败发生在周期开始前。",
   "status.runner_attempts_empty": "没有保留的运行器尝试失败记录。",
   "status.runner_attempts_title": "运行器尝试失败记录",
   "status.runner_attempts_unavailable": "运行器尝试历史记录不可用。",
@@ -1975,7 +1979,7 @@ const DatazhCNstatus = `{
     },
     "。"
   ],
-  "status.runner_resident_unreported": "常驻运行器尚未报告其提交和启动时间。在该报告功能出现之前启动的运行器，会在下次重启后报告这些信息。",
+  "status.runner_resident_unreported": "外层运行器尚未报告提交和启动时间。旧版运行器会在重启时报告这两项。",
   "status.save": "保存",
   "status.save_and_start_cycle": "保存并启动周期",
   "status.save_and_start_cycle_failed_value1": [
@@ -2099,13 +2103,13 @@ const DatazhCNstatus = `{
     "秒后仍未报告结果；请检查宿主机。"
   ],
   "status.start_cycle_not_spawned": [
-    "已请求重新启动周期，但无法确认运行器状态，因此未启动第二个运行器（",
+    "运行器状态未知（",
     {
       "arg": "reason",
       "type": "identifier",
       "trust": "external"
     },
-    "）。正在运行的运行器会重新启动其周期；如果没有运行器正在运行，请在宿主机上启动。"
+    "）。为避免启动第二个运行器，仅请求重启周期。如果没有活动的运行器，请在宿主机上启动它。"
   ],
   "status.start_cycle_queued": "已接受启动周期请求；正在停止运行中的虚拟机并启动运行器……",
   "status.start_cycle_runner_started": "运行器已启动",
@@ -2115,7 +2119,7 @@ const DatazhCNstatus = `{
   "status.status_unavailable": "状态不可用",
   "status.step_timing_unavailable": "此周期未记录各步骤的耗时。",
   "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": [
-    "从宿主机测试缓存代理服务失败（",
+    "从宿主机测试缓存代理失败（",
     {
       "arg": "value1",
       "type": "detail",
@@ -2135,7 +2139,7 @@ const DatazhCNstatus = `{
     "）。"
   ],
   "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": [
-    "从宿主机测试缓存代理服务成功（",
+    "从宿主机测试缓存代理成功（",
     {
       "arg": "value1",
       "type": "detail",
@@ -2152,7 +2156,7 @@ const DatazhCNstatus = `{
   "status.test_config_yml": "test.config.yml",
   "status.test_config_yml_yuruna": "test.config.yml 配置 — Yuruna",
   "status.test_sequences": "测试序列",
-  "status.testing_caching_proxy_service_from_host": "正在从宿主机测试缓存代理服务……",
+  "status.testing_caching_proxy_service_from_host": "正在从宿主机测试缓存代理……",
   "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": "归档文件仅由服务器日志生成，并下载到本机。不包含本次浏览会话的任何数据。",
   "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": "控制凭证已过期。请通过仪表板链接重新打开此宿主机，以获取新凭证。",
   "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": "控制证明被拒绝。生成证明时使用的内部身份验证密钥可能与此宿主机持有的不同；使用test/lab/Set-LabToken.ps1重新注册可使两者一致。",

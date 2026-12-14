@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42be3895-85a7-48d1-b55d-aeffcd674ec0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,19 +61,19 @@ function global:Resume-YurunaServiceVM { [CmdletBinding(SupportsShouldProcess)] 
 function global:Resolve-UtmctlExecutable { param() }
 function global:Set-MacUtmctlLink { [CmdletBinding(SupportsShouldProcess)] param($Deadline) }
 function global:Get-MacSessionKind { param([int]$TimeoutSeconds) }
-function global:Get-MacOperatorGrant { param([string]$Id) }
+function global:Get-MacOperatorGrant { param([string]$ID) }
 function global:Get-MacOperatorGrantInstruction { param($Grant, [switch]$Compact) }
 function global:Get-PortMapTarget { param($Deadline) }
-function global:Get-YurunaServiceVmRoster { param([string[]]$Key) }
-function global:Get-YurunaServiceVmIdentitySet { param([string]$RuntimeDir, [string]$HostType, [switch]$ResolveProvider, $Deadline) }
-function global:Test-YurunaServiceVmRunning { param([object[]]$Identity, [string]$UnknownMeans, $HypervisorProbe, [string]$RuntimeDir, [string]$HostType, [string[]]$RestoreServiceVmName, [string[]]$LeaveStoppedServiceVmName, [switch]$AllowOperatorSelection, $Deadline) }
+function global:Get-YurunaServiceVMRoster { param([string[]]$Key) }
+function global:Get-YurunaServiceVMIdentitySet { param([string]$RuntimeDir, [string]$HostType, [switch]$ResolveProvider, $Deadline) }
+function global:Test-YurunaServiceVMRunning { param([object[]]$Identity, [string]$UnknownMeans, $HypervisorProbe, [string]$RuntimeDir, [string]$HostType, [string[]]$RestoreServiceVMName, [string[]]$LeaveStoppedServiceVMName, [switch]$AllowOperatorSelection, $Deadline) }
 function global:Restore-YurunaServiceVM { [CmdletBinding(SupportsShouldProcess)] param([object[]]$Identity, $Deadline, $HypervisorProbe, [switch]$ProbeRunning, [switch]$ObserveOnly, $OperationLock) }
 function global:Get-YurunaServiceIntent { param([string]$Key) }
 function global:Enter-YurunaServiceOperationLockSet { [CmdletBinding(SupportsShouldProcess)] param([string[]]$Key, $Deadline, [int]$WaitMilliseconds, [string]$Purpose) }
 function global:Exit-YurunaServiceOperationLockSet { param($Context) }
 function global:Get-YurunaConfigContent { param([string]$Path) }
 function global:Resolve-StaleBreakActive { [CmdletBinding(SupportsShouldProcess)] param([string]$RuntimeDir) }
-function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot) $null = $RuntimeDir, $TokenId, $PrivateRoot; [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' } }
+function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot) $null = $RuntimeDir, $TokenID, $PrivateRoot; [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' } }
 '@
     . ([scriptblock]::Create($standIns))
 
@@ -174,8 +174,8 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
     function New-TestSnapshotRecord {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: builds an in-memory runner record.')]
-        param([string]$State, [int]$ProcessId, [string]$File)
-        [pscustomobject]@{ State = $State; Pid = $ProcessId; RecordedStartTimeUnixMs = 1000; LiveStartTimeUnixMs = 1000; PidFile = $File; Fingerprint = "fp-$ProcessId" }
+        param([string]$State, [int]$ProcessID, [string]$File)
+        [pscustomobject]@{ State = $State; Pid = $ProcessID; RecordedStartTimeUnixMs = 1000; LiveStartTimeUnixMs = 1000; PidFile = $File; Fingerprint = "fp-$ProcessID" }
     }
 
     function Set-WorkerMock {
@@ -197,10 +197,10 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
                 Record = if ($script:Scenario.LaunchValid) { @{ parameters = @{ ConfigPath = '/x.yml'; NoHostService = $false }; cleanExit = $script:Scenario.CleanExit } } else { $null }
             }
             [pscustomobject]@{
-                Outer = (New-TestSnapshotRecord -State $runner.Outer -ProcessId 4101 -File (Join-Path $RuntimeDir 'runner.pid'))
-                Cycle = (New-TestSnapshotRecord -State $runner.Cycle -ProcessId 4102 -File $null)
-                Inner = (New-TestSnapshotRecord -State $runner.Inner -ProcessId 4103 -File (Join-Path $RuntimeDir 'inner.pid'))
-                Server = (New-TestSnapshotRecord -State $runner.Server -ProcessId 4104 -File $null)
+                Outer = (New-TestSnapshotRecord -State $runner.Outer -ProcessID 4101 -File (Join-Path $RuntimeDir 'runner.pid'))
+                Cycle = (New-TestSnapshotRecord -State $runner.Cycle -ProcessID 4102 -File $null)
+                Inner = (New-TestSnapshotRecord -State $runner.Inner -ProcessID 4103 -File (Join-Path $RuntimeDir 'inner.pid'))
+                Server = (New-TestSnapshotRecord -State $runner.Server -ProcessID 4104 -File $null)
                 LaunchRecord = $launch
             }
         }
@@ -237,7 +237,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
             if (-not $script:Scenario.GateWritable) { return [pscustomobject]@{ Written = $false; Generation = $null; Reason = 'lock-busy' } }
             if ([string]$ExpectedGeneration -ne [string]$script:Scenario.Gate.Generation) { return [pscustomobject]@{ Written = $false; Generation = $null; Reason = 'generation-mismatch' } }
             $generation = [Guid]::NewGuid().ToString('N')
-            $script:Scenario.Gate = @{ State = $(if ($State -eq 'released') { 'open' } else { $State }); RequestId = $RequestId; Generation = $generation }
+            $script:Scenario.Gate = @{ State = $(if ($State -eq 'released') { 'open' } else { $State }); RequestId = $RequestID; Generation = $generation }
             [pscustomobject]@{ Written = $true; Generation = $generation; Reason = 'written' }
         }
         Mock -ModuleName Test.HostRepair New-YurunaRunnerHandoffToken {
@@ -276,12 +276,12 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         Mock -ModuleName Test.HostRepair Get-MacOperatorGrant { [pscustomobject]@{ Id = 'AutomationUtm' } }
         Mock -ModuleName Test.HostRepair Get-MacOperatorGrantInstruction { @('Open the Automation privacy pane') }
         Mock -ModuleName Test.HostRepair Get-PortMapTarget { }
-        Mock -ModuleName Test.HostRepair Get-YurunaServiceVmRoster { [pscustomobject]@{ Key = 'caching-proxy' }; [pscustomobject]@{ Key = 'stash' } }
-        Mock -ModuleName Test.HostRepair Get-YurunaServiceVmIdentitySet { [pscustomobject]@{ Rows = [object[]]@($script:Scenario.Services | ForEach-Object { $_.Identity }) } }
-        Mock -ModuleName Test.HostRepair Test-YurunaServiceVmRunning {
+        Mock -ModuleName Test.HostRepair Get-YurunaServiceVMRoster { [pscustomobject]@{ Key = 'caching-proxy' }; [pscustomobject]@{ Key = 'stash' } }
+        Mock -ModuleName Test.HostRepair Get-YurunaServiceVMIdentitySet { [pscustomobject]@{ Rows = [object[]]@($script:Scenario.Services | ForEach-Object { $_.Identity }) } }
+        Mock -ModuleName Test.HostRepair Test-YurunaServiceVMRunning {
             $script:Log.Add('service-verdict')
             $script:Captured.AllowOperatorSelection = [bool]$AllowOperatorSelection
-            $script:Captured.RestoreServiceVmName = [string[]]@($RestoreServiceVmName)
+            $script:Captured.RestoreServiceVmName = [string[]]@($RestoreServiceVMName)
             $rows = [object[]]$script:Scenario.Services
             [pscustomobject]@{
                 Satisfied = $script:Scenario.ServicesSatisfied; Refusal = $(if ($script:Scenario.ServicesSatisfied) { '' } else { 'service-evidence-incomplete' })
@@ -301,7 +301,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         }
         Mock -ModuleName Test.HostRepair Enter-YurunaServiceOperationLockSet { $script:Log.Add('service-locks'); [pscustomobject]@{ Held = $script:Scenario.ServiceLocksHeld; Keys = [string[]]$Key; Token = 'k' } }
         Mock -ModuleName Test.HostRepair Exit-YurunaServiceOperationLockSet { $script:Log.Add('service-unlock') }
-        Mock -ModuleName Test.HostRepair Get-YurunaConfigContent { @{ testCycle = @{}; hostService = @{ enabled = $script:Scenario.ListenerEnabled; port = 8080 } } }
+        Mock -ModuleName Test.HostRepair Get-YurunaConfigContent { @{ cycle = @{}; hostService = @{ enabled = $script:Scenario.ListenerEnabled; port = 8080 } } }
         Mock -ModuleName Test.HostRepair Resolve-StaleBreakActive { $script:Log.Add('break') }
         Mock -ModuleName Test.HostRepair Start-HostOperationHostService { $script:Log.Add('listener'); [pscustomobject]@{ Outcome = $script:Scenario.ListenerOutcome; Reason = $script:Scenario.ListenerOutcome } }
     }
@@ -316,7 +316,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         $runtime = Join-Path $dir 'runtime'
         $null = New-Item -ItemType Directory -Path $runtime -Force
         $config = Join-Path $dir 'test.config.yml'
-        [IO.File]::WriteAllText($config, "testCycle: {}`nhostService:`n  enabled: false`n")
+        [IO.File]::WriteAllText($config, "cycle: {}`nhostService:`n  enabled: false`n")
         [pscustomobject]@{
             Resolved = $true; Reason = 'ok'; HostType = $HostType; RepoRoot = $script:RepoRoot; TestRoot = (Join-Path $script:RepoRoot 'test')
             ModulesDir = (Join-Path $script:RepoRoot 'test/modules'); RuntimeDir = $runtime; RuntimeSource = 'environment'
@@ -340,14 +340,14 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
     function Invoke-TestWorker {
         param(
             $Context, [string]$Mode = 'New', [hashtable]$Policy = @{ tier = 'restart' }, [object[]]$Rung, $Identity, $Budget,
-            [string]$RequestId, [string[]]$DisposeObligation, [switch]$Preview
+            [string]$RequestID, [string[]]$DisposeObligation, [switch]$Preview
         )
         if (-not $Identity) { $Identity = New-TestIdentity -GuiAllowed ($Context.HostType -eq 'host.macos.utm') }
         if (-not $Budget) { $Budget = New-HostRepairBudget }
         if (-not $Rung) { $Rung = if ($Context.HostType -eq 'host.macos.utm') { Get-MacRung } else { Get-KvmRung } }
         $arguments = @{ Context = $Context; Budget = $Budget; Identity = $Identity; Mode = $Mode; RungDeclaration = $Rung; Preview = $Preview; Confirm = $false }
         if ($Mode -eq 'New') { $arguments.Policy = $Policy }
-        if ($RequestId) { $arguments.RequestId = $RequestId }
+        if ($RequestID) { $arguments.RequestId = $RequestID }
         if ($DisposeObligation) { $arguments.DisposeObligation = $DisposeObligation }
         Invoke-HostRepairWorker @arguments -InformationAction SilentlyContinue -WarningAction SilentlyContinue
     }
@@ -368,8 +368,8 @@ AfterAll {
     # leave them behind.
     foreach ($dir in $script:Created) { try { Remove-YurunaTestTempDir $dir } catch { $null = $_ } }
     foreach ($name in @('Test-VirtualizationResponsive', 'Start-VirtualizationServiceIfStopped', 'Restart-UtmApplication', 'Resume-YurunaServiceVM', 'Resolve-UtmctlExecutable',
-            'Set-MacUtmctlLink', 'Get-MacSessionKind', 'Get-MacOperatorGrant', 'Get-MacOperatorGrantInstruction', 'Get-PortMapTarget', 'Get-YurunaServiceVmRoster',
-            'Get-YurunaServiceVmIdentitySet', 'Test-YurunaServiceVmRunning', 'Restore-YurunaServiceVM', 'Get-YurunaServiceIntent', 'Enter-YurunaServiceOperationLockSet',
+            'Set-MacUtmctlLink', 'Get-MacSessionKind', 'Get-MacOperatorGrant', 'Get-MacOperatorGrantInstruction', 'Get-PortMapTarget', 'Get-YurunaServiceVMRoster',
+            'Get-YurunaServiceVMIdentitySet', 'Test-YurunaServiceVMRunning', 'Restore-YurunaServiceVM', 'Get-YurunaServiceIntent', 'Enter-YurunaServiceOperationLockSet',
             'Exit-YurunaServiceOperationLockSet', 'Get-YurunaConfigContent', 'Resolve-StaleBreakActive', 'Get-YurunaRunnerGateState')) {
         try { Remove-Item -LiteralPath "Function:\$name" -ErrorAction SilentlyContinue } catch { $null = $_ }
     }
@@ -386,7 +386,7 @@ Describe 'healthy hosts' {
         Assert-Equal 0 $result.exitCode
         Assert-False $result.mutated
         foreach ($forbidden in @('stop-runner', 'start-service', 'restart-utm', 'resume-vm', 'resume-runner', 'gate:closed')) { Assert-False ($script:Log.Contains($forbidden)) "no $forbidden" }
-        $request = Read-YurunaHostRepairRequest -RequestId $result.requestId
+        $request = Read-YurunaHostRepairRequest -RequestID $result.requestId
         Assert-Equal 'completed' $request['state']
         $projection = Get-TerminalProjection -Context $context
         Assert-Equal 'terminal' $projection['phase']
@@ -459,7 +459,7 @@ Describe 'restarting a runner that is not running' {
         Assert-True $result.mutated 'starting a runner changes the host'
         Assert-Equal 'repaired' $result.verdict
         Assert-Equal 0 $result.exitCode
-        Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestId $result.requestId)['state']
+        Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestID $result.requestId)['state']
     }
 
     It 'counts a refused restart, which launched nothing, as no change' {
@@ -513,7 +513,7 @@ Describe 'restarting a runner that is not running' {
         New-TestScenario -Outer AliveOwned -ResumeOutcome failed
         $context = New-TestContext
         $first = Invoke-TestWorker -Context $context -Policy @{ tier = 'restart'; force = $true }
-        Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestId $first.requestId)['state']
+        Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestID $first.requestId)['state']
         New-TestScenario -Outer Missing -CleanExit $false
         $script:Scenario.Gate = @{ State = 'recovery-pending'; RequestId = $first.requestId; Generation = 'p' * 32 }
         $retryContext = $context.PSObject.Copy()
@@ -524,7 +524,7 @@ Describe 'restarting a runner that is not running' {
         Assert-Equal 'start-runner' $retry.operatorAction
         Assert-True (@($retry.reasonCodes) -contains 'home-unverified')
         Assert-Equal 'armed' (@($retry.obligations | Where-Object { $_.id -eq 'runner' })[0].status)
-        Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestId $first.requestId)['state']
+        Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestID $first.requestId)['state']
     }
 }
 
@@ -572,7 +572,7 @@ Describe 'hypervisor rungs on KVM' {
         Assert-False ($script:Log.Contains('start-service')) 'the start rung applies only to a stopped service'
         Assert-False ($script:Log.Contains('stop-runner')) 'no later restart rung needs the runner out of the way'
         Assert-Equal 'not-app-stopped' (@($result.rungs | Where-Object { $_.name -eq 'start-if-stopped' })[0].reason)
-        Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestId $result.requestId)['state']
+        Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestID $result.requestId)['state']
         foreach ($rung in @($result.rungs | Where-Object { $_.outcome -eq 'skipped' })) { Assert-True ([bool]$rung.reason) "$($rung.name) records why it was skipped" }
     }
 
@@ -696,7 +696,7 @@ Describe 'the macOS restart rung through the declaration seam' {
         $obligations = @{}
         foreach ($row in $result.obligations) { $obligations[$row.id] = $row.status }
         foreach ($id in @('service:caching-proxy', 'endpoint:caching-proxy', 'service:stash', 'runner')) { Assert-Equal 'discharged' $obligations[$id] $id }
-        Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestId $result.requestId)['state']
+        Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestID $result.requestId)['state']
     }
 
     It 'passes a hard stop only for a local request that asked for it' {
@@ -755,7 +755,7 @@ Describe 'the macOS restart rung through the declaration seam' {
         Assert-True (@($result.reasonCodes) -contains 'execution-error')
         Assert-NotNull $result.finalProbe 'convergence ran and took a final probe'
         Assert-False ($script:Log.Contains('resume-vm')) 'nothing is resumed into an unresponsive hypervisor'
-        Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestId $result.requestId)['state']
+        Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestID $result.requestId)['state']
         Assert-Equal 'resume-request' $result.operatorAction
         Assert-True ($script:Log.Contains('gate:recovery-pending')) 'an outstanding obligation leaves the gate recovery-pending, never closed'
     }
@@ -782,7 +782,7 @@ Describe 'the macOS restart rung through the declaration seam' {
         Assert-False (@($result.reasonCodes) -contains 'recovery-record-unwritable')
         Assert-Equal 'discharged' (@($result.obligations | Where-Object { $_.id -eq 'runner' })[0].status)
         Assert-Equal 'repaired' $result.verdict
-        $request = Read-YurunaHostRepairRequest -RequestId $result.requestId
+        $request = Read-YurunaHostRepairRequest -RequestID $result.requestId
         Assert-Equal 'completed' $request['state']
         Assert-Equal 'repaired' $request['verdict'] 'the worker, not the disposition, closed the request'
     }
@@ -836,10 +836,10 @@ Describe 'refusals and failures around the attempt' {
         New-TestScenario
         $context = New-TestContext
         $id = '4242aaaa-0000-4000-8000-00000000000a'
-        $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.ubuntu.kvm -Confirm:$false
-        $result = Invoke-TestWorker -Context $context -Mode Claim -RequestId $id -Identity (New-TestIdentity -Allowed $false -Reason 'runtime-owner-mismatch')
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.ubuntu.kvm -Confirm:$false
+        $result = Invoke-TestWorker -Context $context -Mode Claim -RequestID $id -Identity (New-TestIdentity -Allowed $false -Reason 'runtime-owner-mismatch')
         Assert-Equal 'refused' $result.verdict
-        $request = Read-YurunaHostRepairRequest -RequestId $id
+        $request = Read-YurunaHostRepairRequest -RequestID $id
         Assert-Equal 'refused' $request['state']
         Assert-True (@($request['reasonCodes']) -contains 'runtime-owner-mismatch')
     }
@@ -848,13 +848,13 @@ Describe 'refusals and failures around the attempt' {
         foreach ($reason in @('root-refused', 'identity-unknown')) {
             New-TestScenario
             $context = New-TestContext
-            $id = New-YurunaHostOperationRequestId
-            $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.ubuntu.kvm -Confirm:$false
+            $id = New-YurunaHostOperationRequestID
+            $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.ubuntu.kvm -Confirm:$false
             $before = (Read-HostOperationJournal).Generation
-            $result = Invoke-TestWorker -Context $context -Mode Claim -RequestId $id -Identity (New-TestIdentity -Allowed $false -Reason $reason)
+            $result = Invoke-TestWorker -Context $context -Mode Claim -RequestID $id -Identity (New-TestIdentity -Allowed $false -Reason $reason)
             Assert-Equal 'refused' $result.verdict $reason
             Assert-True (@($result.reasonCodes) -contains $reason)
-            Assert-Equal 'queued' (Read-YurunaHostRepairRequest -RequestId $id)['state'] "$reason leaves the request queued"
+            Assert-Equal 'queued' (Read-YurunaHostRepairRequest -RequestID $id)['state'] "$reason leaves the request queued"
             Assert-Equal $before (Read-HostOperationJournal).Generation "$reason wrote nothing to the journal"
             Assert-False ($script:Log.Contains('probe')) "$reason probes nothing"
         }
@@ -870,8 +870,8 @@ Describe 'channels, retries and dispositions' {
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
         $context = New-TestContext -HostType host.macos.utm
         $id = '4242aaaa-0000-4000-8000-00000000000b'
-        $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.macos.utm -Confirm:$false
-        $result = Invoke-TestWorker -Context $context -Mode Claim -RequestId $id
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.macos.utm -Confirm:$false
+        $result = Invoke-TestWorker -Context $context -Mode Claim -RequestID $id
         Assert-Equal $id $result.requestId
         Assert-False $script:Captured.AllowOperatorSelection 'a listener request carries no service selection'
         Assert-False $script:Captured.AllowHardStop
@@ -888,9 +888,9 @@ Describe 'channels, retries and dispositions' {
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
         $context = New-TestContext -HostType host.macos.utm
         $id = '4242aaaa-0000-4000-8000-00000000000c'
-        $null = Request-HostRepairAdmission -RequestId $id -Channel automatic -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.macos.utm `
+        $null = Request-HostRepairAdmission -RequestID $id -Channel automatic -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.macos.utm `
             -Context @{ callerOuter = @{ pid = 4101; startTimeUnixMs = 1000 } } -Confirm:$false
-        $result = Invoke-TestWorker -Context $context -Mode Claim -RequestId $id
+        $result = Invoke-TestWorker -Context $context -Mode Claim -RequestID $id
         Assert-True $script:Captured.PreserveOuter
         Assert-False ($script:Log.Contains('resume-runner')) 'a caller outer is never restarted'
         Assert-True ($script:Log.Contains('handoff:resident-outer'))
@@ -898,7 +898,7 @@ Describe 'channels, retries and dispositions' {
         Assert-Equal 'caller-parked' $result.runnerReadiness
         Assert-Equal 'resident-outer' $result.handoff['purpose']
         Assert-False ($script:Log.Contains('gate:released')) 'the handoff owns the gate'
-        $stored = Get-HostRepairResult -RequestId $id
+        $stored = Get-HostRepairResult -RequestID $id
         Assert-Equal 'caller-parked' $stored.RunnerReadiness
         Assert-Equal 'Responsive' $stored.FinalProbeState
     }
@@ -910,7 +910,7 @@ Describe 'channels, retries and dispositions' {
         $script:Scenario.RestartThrows = $true
         $context = New-TestContext -HostType host.macos.utm
         $first = Invoke-TestWorker -Context $context
-        Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestId $first.requestId)['state']
+        Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestID $first.requestId)['state']
         New-TestScenario -HostType host.macos.utm -Probe @(@{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
         $script:Scenario.Gate = @{ State = 'recovery-pending'; RequestId = $first.requestId; Generation = 'p' * 32 }
@@ -920,7 +920,7 @@ Describe 'channels, retries and dispositions' {
         Assert-False ($script:Log.Contains('restart-utm'))
         Assert-False ($script:Log.Contains('stop-runner'))
         Assert-True ($script:Log.Contains('restore:observe'))
-        Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestId $first.requestId)['state']
+        Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestID $first.requestId)['state']
         Assert-Equal 0 $second.exitCode
     }
 
@@ -940,7 +940,7 @@ Describe 'channels, retries and dispositions' {
         Assert-Equal 'abandoned' $last.verdict
         Assert-Equal 2 $last.exitCode
         Assert-Equal 'dispose-obligations' $last.operatorAction
-        $request = Read-YurunaHostRepairRequest -RequestId $first.requestId
+        $request = Read-YurunaHostRepairRequest -RequestID $first.requestId
         Assert-Equal 'abandoned' $request['state']
         Assert-Equal 'armed' (@($request['obligations'] | Where-Object { $_['id'] -eq 'service:stash' })[0]['status'])
     }
@@ -959,7 +959,7 @@ Describe 'channels, retries and dispositions' {
         Assert-Equal 'disposed' $disposed.verdict
         Assert-Equal 0 $disposed.exitCode
         Assert-True ($script:Log.Contains('gate:released'))
-        $request = Read-YurunaHostRepairRequest -RequestId $first.requestId
+        $request = Read-YurunaHostRepairRequest -RequestID $first.requestId
         Assert-Equal 'completed' $request['state']
         Assert-Equal 'tester' (@($request['obligations'] | Where-Object { $_['id'] -eq 'service:stash' })[0]['disposedBy'])
     }

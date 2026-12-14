@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4258b834-1062-42d9-98d6-f3e2b1ac55f0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@ BeforeAll {
             '-ConfigSourcePath', $script:ConfigSource)
         if (-not $WithoutConsent) { $arguments += '-DisposableTarget' }
         $arguments += $ExtraArguments
-        $output = & (Get-Process -Id $PID).Path @arguments 2>&1 | Out-String
+        $output = & (Get-Process -ID $PID).Path @arguments 2>&1 | Out-String
         return @{ ExitCode=$LASTEXITCODE; Output=$output }
     }
     # The driver in its own process, started from a thread job so the caller can
@@ -42,7 +42,7 @@ BeforeAll {
             param([string]$Pwsh, [string[]]$Arguments)
             $output = & $Pwsh @Arguments 2>&1 | Out-String
             @{ ExitCode = $LASTEXITCODE; Output = $output }
-        } -ArgumentList (Get-Process -Id $PID).Path, $arguments
+        } -ArgumentList (Get-Process -ID $PID).Path, $arguments
     }
     function Initialize-LifecycleModuleFixture {
         $modules = Join-Path $script:Candidate 'test/modules'
@@ -296,9 +296,9 @@ Describe 'Native installer fixture preparation' {
         $rsa = [Security.Cryptography.RSA]::Create(3072)
         try { $public = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) } finally { $rsa.Dispose() }
         Import-Module (Join-Path $script:Root 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
-        $keyId = Get-ConfigMirrorKeyId -Value $public
+        $keyID = Get-ConfigMirrorKeyID -Value $public
         $export = Join-Path $script:State export.json
-        @{publicKey=$public; keyId=$keyId} | ConvertTo-Json | Set-Content $export
+        @{publicKey=$public; keyId=$keyID} | ConvertTo-Json | Set-Content $export
         $before = Get-Content $script:Config -Raw
         $result = Invoke-NativeInstallFixture -Action Enroll -ExtraArguments @('-MirrorKeyExportPath', $export, '-MirrorUrl', 'http://127.0.0.1:8765', '-MirrorMode', 'fallback')
         $result.ExitCode | Should -Be 0 -Because $result.Output
@@ -309,12 +309,12 @@ Describe 'Native installer fixture preparation' {
         $current.repositories.mirror.mode | Should -BeExactly fallback
         @($current.repositories.mirror.verificationPublicKeys) | Should -Contain $public
         Import-Module (Join-Path $script:Root 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
-        $previous = @(Get-YurunaConfigHistory -Id test-config -RepoRoot $script:Target -Path $script:Config)
+        $previous = @(Get-YurunaConfigHistory -ID test-config -RepoRoot $script:Target -Path $script:Config)
         $previous | Should -HaveCount 1
         (Get-Content $previous[0].Path -Raw) | Should -BeExactly $before
         $record = Get-Content (Join-Path $script:State enrollment.json) -Raw | ConvertFrom-Json -AsHashtable
         $record.backupSha256 | Should -BeExactly (Get-FileHash -LiteralPath $previous[0].Path).Hash.ToLowerInvariant()
-        $record.keyId | Should -BeExactly $keyId
+        $record.keyId | Should -BeExactly $keyID
         $record.keyEnrolled | Should -BeTrue
         $record.operatorValuesPreserved | Should -BeTrue
         # Reports expose fingerprints, never the raw key or unrelated config.
@@ -328,7 +328,7 @@ Describe 'Native installer fixture preparation' {
         Import-Module (Join-Path $script:Root 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:Root 'test/modules/Test.SingleFlightLock.psm1') -DisableNameChecking
         $export = Join-Path $script:State export.json
-        @{publicKey=$public; keyId=(Get-ConfigMirrorKeyId -Value $public)} | ConvertTo-Json | Set-Content $export
+        @{publicKey=$public; keyId=(Get-ConfigMirrorKeyID -Value $public)} | ConvertTo-Json | Set-Content $export
         # Another writer holds the config's write lock; the enrollment starts and
         # must wait for it before it reads anything it will write back.
         $lock = Enter-YurunaSingleFlightLock -Path ([IO.Path]::GetFullPath($script:Config) + '.lock') -WaitMilliseconds 0

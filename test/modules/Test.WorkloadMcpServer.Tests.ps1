@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42220101-cf44-4fb6-8774-d996d04d2df5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -138,8 +138,8 @@ BeforeAll {
             }
         }.GetNewClosure()
         $stub.Reply = {
-            param($Id, $Result)
-            & $stub.Push (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'reply'; id = $Id; result = $Result }))
+            param($ID, $Result)
+            & $stub.Push (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'reply'; id = $ID; result = $Result }))
         }.GetNewClosure()
         $stub.Send = {
             param($Line)
@@ -207,14 +207,14 @@ BeforeAll {
         [CmdletBinding()]
         [OutputType([string])]
         param(
-            [Parameter(Mandatory)]$Id,
+            [Parameter(Mandatory)]$ID,
             [Parameter(Mandatory)][string]$Tool,
             [System.Collections.IDictionary]$Arguments = @{},
             [string]$ProgressToken
         )
         $params = [ordered]@{ name = $Tool; arguments = $Arguments }
         if ($ProgressToken) { $params['_meta'] = [ordered]@{ progressToken = $ProgressToken } }
-        return (ConvertTo-Json -Compress -Depth 32 -InputObject ([ordered]@{ jsonrpc = '2.0'; id = $Id; method = 'tools/call'; params = $params }))
+        return (ConvertTo-Json -Compress -Depth 32 -InputObject ([ordered]@{ jsonrpc = '2.0'; id = $ID; method = 'tools/call'; params = $params }))
     }
 
     function Send-WorkloadTestCall {
@@ -226,12 +226,12 @@ BeforeAll {
         [OutputType([void])]
         param(
             [Parameter(Mandatory)][hashtable]$State,
-            [Parameter(Mandatory)]$Id,
+            [Parameter(Mandatory)]$ID,
             [Parameter(Mandatory)][string]$Tool,
             [System.Collections.IDictionary]$Arguments = @{},
             [string]$ProgressToken
         )
-        Invoke-WorkloadMcpClientLine -State $State -Line (Get-WorkloadTestCallLine -Id $Id -Tool $Tool -Arguments $Arguments -ProgressToken $ProgressToken)
+        Invoke-WorkloadMcpClientLine -State $State -Line (Get-WorkloadTestCallLine -ID $ID -Tool $Tool -Arguments $Arguments -ProgressToken $ProgressToken)
     }
 
     function Invoke-WorkloadTestWorkerLine {
@@ -272,10 +272,10 @@ BeforeAll {
         [OutputType([object[]])]
         param(
             [Parameter(Mandatory)][hashtable]$State,
-            [Parameter(Mandatory)]$Id
+            [Parameter(Mandatory)]$ID
         )
         return , [object[]]@((Get-WorkloadTestMessage -State $State) | Where-Object {
-                $_.Contains('id') -and ($_.Contains('result') -or $_.Contains('error')) -and ($_['id'] -is [string]) -eq ($Id -is [string]) -and $_['id'] -eq $Id
+                $_.Contains('id') -and ($_.Contains('result') -or $_.Contains('error')) -and ($_['id'] -is [string]) -eq ($ID -is [string]) -and $_['id'] -eq $ID
             })
     }
 
@@ -288,10 +288,10 @@ BeforeAll {
         [OutputType([System.Collections.IDictionary])]
         param(
             [Parameter(Mandatory)][hashtable]$State,
-            [Parameter(Mandatory)]$Id
+            [Parameter(Mandatory)]$ID
         )
-        $answers = Get-WorkloadTestAnswer -State $State -Id $Id
-        if ($answers.Count -ne 1) { throw "request $Id has $($answers.Count) answers, expected one" }
+        $answers = Get-WorkloadTestAnswer -State $State -ID $ID
+        if ($answers.Count -ne 1) { throw "request $ID has $($answers.Count) answers, expected one" }
         return (ConvertFrom-Json -InputObject $answers[0]['result']['content'][0]['text'] -AsHashtable -DateKind String -NoEnumerate)
     }
 
@@ -320,12 +320,12 @@ BeforeAll {
         [OutputType([System.Collections.IDictionary])]
         param(
             [Parameter(Mandatory)][hashtable]$State,
-            $Id = 1,
-            [string]$VmName = 'vm-stub'
+            $ID = 1,
+            [string]$VMName = 'vm-stub'
         )
-        Send-WorkloadTestCall -State $State -Id $Id -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = $VmName })
+        Send-WorkloadTestCall -State $State -ID $ID -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = $VMName })
         Invoke-WorkloadTestWorkerLine -State $State
-        return (Get-WorkloadTestResult -State $State -Id $Id)
+        return (Get-WorkloadTestResult -State $State -ID $ID)
     }
 
     function Invoke-WorkloadMcpExchange {
@@ -580,8 +580,8 @@ Describe 'arguments the workload server refuses before any worker' {
         $id = 0
         foreach ($tool in $bad.Keys) {
             $id++
-            Send-WorkloadTestCall -State $state -Id $id -Tool $tool -Arguments $bad[$tool]
-            $answers = Get-WorkloadTestAnswer -State $state -Id $id
+            Send-WorkloadTestCall -State $state -ID $id -Tool $tool -Arguments $bad[$tool]
+            $answers = Get-WorkloadTestAnswer -State $state -ID $id
             Assert-Equal 1 $answers.Count "one answer for $tool"
             Assert-Equal -32602 $answers[0]['error']['code'] "the schema refusal of $tool"
         }
@@ -603,8 +603,8 @@ Describe 'arguments the workload server refuses before any worker' {
         $id = 0
         foreach ($call in $calls) {
             $id++
-            Send-WorkloadTestCall -State $state -Id $id -Tool $call.Tool -Arguments $call.Arguments
-            $answers = Get-WorkloadTestAnswer -State $state -Id $id
+            Send-WorkloadTestCall -State $state -ID $id -Tool $call.Tool -Arguments $call.Arguments
+            $answers = Get-WorkloadTestAnswer -State $state -ID $id
             Assert-Equal 1 $answers.Count "one answer for call $id"
             Assert-Equal -32602 $answers[0]['error']['code'] "call $id of $($call.Tool)"
         }
@@ -613,12 +613,12 @@ Describe 'arguments the workload server refuses before any worker' {
 
     It 'refuses a run form that lacks a field and a cancel beside run fields' {
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next' })
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_action' -Arguments ([ordered]@{ operationId = 'op-2'; action = 'pressKey'; intent = 'i' })
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-3'; step = 'click Next'; intent = 'i'; cancel = $true })
-        $first = (Get-WorkloadTestAnswer -State $state -Id 1)[0]
-        $second = (Get-WorkloadTestAnswer -State $state -Id 2)[0]
-        $third = (Get-WorkloadTestAnswer -State $state -Id 3)[0]
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_action' -Arguments ([ordered]@{ operationId = 'op-2'; action = 'pressKey'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-3'; step = 'click Next'; intent = 'i'; cancel = $true })
+        $first = (Get-WorkloadTestAnswer -State $state -ID 1)[0]
+        $second = (Get-WorkloadTestAnswer -State $state -ID 2)[0]
+        $third = (Get-WorkloadTestAnswer -State $state -ID 3)[0]
         Assert-Equal -32602 $first['error']['code'] 'a run form without intent'
         Assert-Match 'intent' $first['error']['message'] 'the message names the missing field'
         Assert-Equal -32602 $second['error']['code'] 'a run form without fields'
@@ -632,7 +632,7 @@ Describe 'arguments the workload server refuses before any worker' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
         $sent = 'type 2026-11-17T03:15:02.123+01:00 and press Enter'
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = $sent; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = $sent; intent = 'i' })
         $request = (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'step.run')
         Assert-Equal 1 $request.Count 'one step.run'
         Assert-True ($request[0]['params']['step'] -is [string] -and [string]::Equals($sent, $request[0]['params']['step'], [StringComparison]::Ordinal)) "the step arrived as $($request[0]['params']['step'])"
@@ -653,10 +653,10 @@ Describe 'arguments the workload server refuses before any worker' {
         $id = 0
         foreach ($call in $calls) {
             $id++
-            Send-WorkloadTestCall -State $state -Id $id -Tool $call.Tool -Arguments $call.Arguments
-            $answer = (Get-WorkloadTestAnswer -State $state -Id $id)[0]
+            Send-WorkloadTestCall -State $state -ID $id -Tool $call.Tool -Arguments $call.Arguments
+            $answer = (Get-WorkloadTestAnswer -State $state -ID $id)[0]
             Assert-True ($answer['result']['isError'] -eq $true) "$($call.Tool) is not an error"
-            $result = Get-WorkloadTestResult -State $state -Id $id
+            $result = Get-WorkloadTestResult -State $state -ID $id
             Assert-StringEqual 'workload_no_session' $result['error']['code'] "the code of $($call.Tool)"
         }
         Assert-Equal 0 $script:Stubs.Count 'a worker was opened'
@@ -668,34 +668,34 @@ Describe 'sessions of the workload server' {
 
     It 'opens a worker for workload_phrases before attachment and keeps it for the start' {
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_phrases'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_phrases'
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-True ((Get-WorkloadTestResult -State $state -Id 1)['ok'] -eq $true) 'the phrases call failed'
-        $start = Open-WorkloadTestSession -State $state -Id 2
+        Assert-True ((Get-WorkloadTestResult -State $state -ID 1)['ok'] -eq $true) 'the phrases call failed'
+        $start = Open-WorkloadTestSession -State $state -ID 2
         Assert-True ($start['ok'] -eq $true) 'the start failed'
         Assert-Equal 1 $script:Stubs.Count 'the factory ran more than once'
     }
 
     It 'ends an absent session without error, twice' {
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_session_end'
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_end'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_session_end'
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_end'
         foreach ($id in 1, 2) {
-            $answer = (Get-WorkloadTestAnswer -State $state -Id $id)[0]
+            $answer = (Get-WorkloadTestAnswer -State $state -ID $id)[0]
             Assert-True ($answer['result']['isError'] -eq $false) "end $id is an error"
-            Assert-True ((Get-WorkloadTestResult -State $state -Id $id)['ended'] -eq $false) "end $id ended a session"
+            Assert-True ((Get-WorkloadTestResult -State $state -ID $id)['ended'] -eq $false) "end $id ended a session"
         }
     }
 
     It 'refuses a second start with other input and joins one with the same input' {
         $state = New-WorkloadTestState
-        $first = Open-WorkloadTestSession -State $state -Id 1 -VmName 'vm-a'
+        $first = Open-WorkloadTestSession -State $state -ID 1 -VMName 'vm-a'
         Assert-True ($first['ok'] -eq $true) 'the first start failed'
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-b' })
-        Assert-StringEqual 'workload_session_active' (Get-WorkloadTestResult -State $state -Id 2)['error']['code'] 'another start'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
-        $firstText = (Get-WorkloadTestAnswer -State $state -Id 1)[0]['result']['content'][0]['text']
-        $thirdText = (Get-WorkloadTestAnswer -State $state -Id 3)[0]['result']['content'][0]['text']
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-b' })
+        Assert-StringEqual 'workload_session_active' (Get-WorkloadTestResult -State $state -ID 2)['error']['code'] 'another start'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        $firstText = (Get-WorkloadTestAnswer -State $state -ID 1)[0]['result']['content'][0]['text']
+        $thirdText = (Get-WorkloadTestAnswer -State $state -ID 3)[0]['result']['content'][0]['text']
         Assert-True ([string]::Equals($firstText, $thirdText, [StringComparison]::Ordinal)) 'the joined start did not answer the stored result'
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'session.start').Count 'session.start requests'
         Assert-StringEqual 'active' $state.Session.Phase 'the first session stays'
@@ -706,19 +706,19 @@ Describe 'sessions of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $arguments = [ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' }
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_session_start' -Arguments $arguments
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_session_start' -Arguments $arguments
         $script:Now += $state.MaxCallMs
         $null = Invoke-WorkloadMcpTimer -State $state
-        $answer = (Get-WorkloadTestAnswer -State $state -Id 1)[0]
+        $answer = (Get-WorkloadTestAnswer -State $state -ID 1)[0]
         Assert-True ($answer['result']['isError'] -eq $false) 'the starting answer is an error'
-        Assert-StringEqual 'starting' (Get-WorkloadTestResult -State $state -Id 1)['state'] 'the state of a slow start'
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_start' -Arguments $arguments
-        Assert-Equal 0 (Get-WorkloadTestAnswer -State $state -Id 2).Count 'the repeated start was answered before the reply'
+        Assert-StringEqual 'starting' (Get-WorkloadTestResult -State $state -ID 1)['state'] 'the state of a slow start'
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_start' -Arguments $arguments
+        Assert-Equal 0 (Get-WorkloadTestAnswer -State $state -ID 2).Count 'the repeated start was answered before the reply'
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'session.start')[0]
         & $stub.Reply $request['id'] (Get-StubDefaultAnswer -Frame $request)
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-True ((Get-WorkloadTestResult -State $state -Id 2)['ok'] -eq $true) 'the repeated start did not get the session'
-        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -Id 1).Count 'the first call was answered twice'
+        Assert-True ((Get-WorkloadTestResult -State $state -ID 2)['ok'] -eq $true) 'the repeated start did not get the session'
+        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -ID 1).Count 'the first call was answered twice'
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $stub -Method 'session.start').Count 'session.start requests'
     }
 
@@ -728,14 +728,14 @@ Describe 'sessions of the workload server' {
             Get-StubDefaultAnswer -Frame $Frame }
         $script:PreparedStubs.Enqueue($refusing)
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-StringEqual 'workload_vm_stopped' (Get-WorkloadTestResult -State $state -Id 1)['error']['code'] 'the refusal of the worker'
+        Assert-StringEqual 'workload_vm_stopped' (Get-WorkloadTestResult -State $state -ID 1)['error']['code'] 'the refusal of the worker'
         Assert-StringEqual 'none' $state.Session.Phase 'the phase after a refused start'
         Assert-Equal 1 $refusing.CloseInputCount 'CloseInput of the refusing worker'
         Assert-Equal 0 $refusing.KillCount 'Kill of the refusing worker'
         Invoke-WorkloadMcpWorkerExit -State $state -Reason 'exited'
-        $second = Open-WorkloadTestSession -State $state -Id 2
+        $second = Open-WorkloadTestSession -State $state -ID 2
         Assert-True ($second['ok'] -eq $true) 'the new start failed'
         Assert-Equal 2 $state.WorkerOrdinal 'the worker of the new start'
         Assert-Equal 2 $script:Stubs.Count 'workers opened'
@@ -746,16 +746,16 @@ Describe 'sessions of the workload server' {
             $holding = New-StubWorkloadWorker -OnRequest { param($Frame) if ([string]$Frame['method'] -ceq 'session.start') { return $null }; Get-StubDefaultAnswer -Frame $Frame }
             $script:PreparedStubs.Enqueue($holding)
             $timed = New-WorkloadTestState
-            Send-WorkloadTestCall -State $timed -Id 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+            Send-WorkloadTestCall -State $timed -ID 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
             $script:Now += 10000
             Assert-True ($script:Now -lt $timed.Calls[0].Deadline) 'the clock passed the call deadline'
             $null = Invoke-WorkloadMcpTimer -State $timed
-            Assert-StringEqual 'workload_worker_start_failed' (Get-WorkloadTestResult -State $timed -Id 1)['error']['code'] 'the timed-out start'
+            Assert-StringEqual 'workload_worker_start_failed' (Get-WorkloadTestResult -State $timed -ID 1)['error']['code'] 'the timed-out start'
             Assert-StringEqual 'none' $timed.Session.Phase 'the phase after a timed-out start'
             Assert-Equal 1 $holding.CloseInputCount 'CloseInput of the holding worker'
             Assert-Equal 0 $holding.KillCount 'Kill of the holding worker'
             Invoke-WorkloadMcpWorkerExit -State $timed -Reason 'exited'
-            $again = Open-WorkloadTestSession -State $timed -Id 2
+            $again = Open-WorkloadTestSession -State $timed -ID 2
             Assert-True ($again['ok'] -eq $true) 'the start after the timeout failed'
             Assert-Equal 2 $timed.WorkerOrdinal 'the worker of the start after the timeout'
             Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $script:Stubs[3] -Method 'session.start').Count 'the next worker got the start'
@@ -768,45 +768,45 @@ Describe 'sessions of the workload server' {
         $first = New-StubWorkloadWorker -OnRequest { param($Frame) if ([string]$Frame['method'] -ceq 'session.start') { return $null }; Get-StubDefaultAnswer -Frame $Frame }
         $script:PreparedStubs.Enqueue($first)
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_phrases'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_phrases'
         $request = (Get-WorkloadTestSentFrame -Stub $first -Method 'session.start')[0]
         & $first.Reply $request['id'] @{ ok = $false; error = @{ code = 'workload_vm_stopped'; message = 'm' } }
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $state -Id 2)['error']['code'] 'the queued phrases call'
+        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $state -ID 2)['error']['code'] 'the queued phrases call'
         Assert-Equal 0 (Get-WorkloadTestSentFrame -Stub $first -Method 'phrases.list').Count 'phrases.list reached the failed worker'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
         Assert-Equal 1 $first.KillCount 'Kill of the closing worker'
         Assert-Equal 2 $script:Stubs.Count 'the factory runs'
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $script:Stubs[1] -Method 'session.start').Count 'the second worker got the start'
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-True ((Get-WorkloadTestResult -State $state -Id 3)['ok'] -eq $true) 'the second start failed'
+        Assert-True ((Get-WorkloadTestResult -State $state -ID 3)['ok'] -eq $true) 'the second start failed'
     }
 
     It 'gives a later session a new worker ordinal and no operations' {
         $state = New-WorkloadTestState
-        $null = Open-WorkloadTestSession -State $state -Id 1
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        $null = Open-WorkloadTestSession -State $state -ID 1
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -Id 2)['state'] 'the operation of the first session'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_session_end'
+        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -ID 2)['state'] 'the operation of the first session'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_session_end'
         Invoke-WorkloadTestWorkerLine -State $state
         Invoke-WorkloadMcpWorkerExit -State $state -Reason 'exited'
-        Assert-True ((Get-WorkloadTestResult -State $state -Id 3)['ended'] -eq $true) 'the session did not end'
-        $null = Open-WorkloadTestSession -State $state -Id 4
+        Assert-True ((Get-WorkloadTestResult -State $state -ID 3)['ended'] -eq $true) 'the session did not end'
+        $null = Open-WorkloadTestSession -State $state -ID 4
         Assert-StringEqual '1,2' ($script:Ordinals -join ',') 'the worker ordinals the factory saw'
-        Send-WorkloadTestCall -State $state -Id 5 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
-        Assert-StringEqual 'workload_operation_unknown' (Get-WorkloadTestResult -State $state -Id 5)['error']['code'] 'a poll of the first session'
+        Send-WorkloadTestCall -State $state -ID 5 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
+        Assert-StringEqual 'workload_operation_unknown' (Get-WorkloadTestResult -State $state -ID 5)['error']['code'] 'a poll of the first session'
     }
 
     It 'refuses a surface the worker did not offer' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
         $sentAfterStart = $script:Stubs[0].Sent.Count
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; on = 'page'; intent = 'i' })
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'page' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; on = 'page'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'page' })
         foreach ($id in 2, 3) {
-            Assert-StringEqual 'workload_surface_unsupported' (Get-WorkloadTestResult -State $state -Id $id)['error']['code'] "call $id"
+            Assert-StringEqual 'workload_surface_unsupported' (Get-WorkloadTestResult -State $state -ID $id)['error']['code'] "call $id"
         }
         Assert-Equal $sentAfterStart $script:Stubs[0].Sent.Count 'a line was sent after the start'
     }
@@ -815,9 +815,9 @@ Describe 'sessions of the workload server' {
         $script:PreparedStubs.Enqueue((New-StubWorkloadWorker -HelloSurfaces @('screen', 'page')))
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'page' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'page' })
         Invoke-WorkloadTestWorkerLine -State $state
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; on = 'page'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; on = 'page'; intent = 'i' })
         Invoke-WorkloadTestWorkerLine -State $state
         $snapshot = (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'snapshot.take')
         $step = (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'step.run')
@@ -835,9 +835,9 @@ Describe 'operations of the workload server' {
     It 'returns the result of an operation that ends inside the budget' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         Invoke-WorkloadTestWorkerLine -State $state
-        $result = Get-WorkloadTestResult -State $state -Id 2
+        $result = Get-WorkloadTestResult -State $state -ID 2
         Assert-StringEqual 'succeeded' $result['state'] 'the state'
         Assert-StringEqual 'op-1' $result['operationId'] 'the operationId'
     }
@@ -847,19 +847,19 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         $script:Now += $state.MaxCallMs
         $null = Invoke-WorkloadMcpTimer -State $state
-        $answer = (Get-WorkloadTestAnswer -State $state -Id 2)[0]
-        $waiting = Get-WorkloadTestResult -State $state -Id 2
+        $answer = (Get-WorkloadTestAnswer -State $state -ID 2)[0]
+        $waiting = Get-WorkloadTestResult -State $state -ID 2
         Assert-StringEqual 'workload_still_waiting' $waiting['noteCode'] 'the note'
         Assert-StringEqual 'running' $waiting['state'] 'the state'
         Assert-True ($answer['result']['isError'] -eq $false) 'still waiting is an error'
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'step.run')[0]
         & $stub.Reply $request['id'] @{ ok = $true }
         Invoke-WorkloadTestWorkerLine -State $state
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
-        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -Id 3)['state'] 'the poll after the reply'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
+        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -ID 3)['state'] 'the poll after the reply'
     }
 
     It 'answers still waiting at the budget and not one tick earlier' {
@@ -868,13 +868,13 @@ Describe 'operations of the workload server' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
         $start = $script:Now
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         $script:Now = $start + $state.MaxCallMs - 1
         $null = Invoke-WorkloadMcpTimer -State $state
-        Assert-Equal 0 (Get-WorkloadTestAnswer -State $state -Id 2).Count 'answered one tick before the budget'
+        Assert-Equal 0 (Get-WorkloadTestAnswer -State $state -ID 2).Count 'answered one tick before the budget'
         $script:Now = $start + $state.MaxCallMs
         $null = Invoke-WorkloadMcpTimer -State $state
-        Assert-StringEqual 'workload_still_waiting' (Get-WorkloadTestResult -State $state -Id 2)['noteCode'] 'the answer at the budget'
+        Assert-StringEqual 'workload_still_waiting' (Get-WorkloadTestResult -State $state -ID 2)['noteCode'] 'the answer at the budget'
     }
 
     It 'returns a failed operation as a tool error with its code, class and message' {
@@ -884,10 +884,10 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-True ((Get-WorkloadTestAnswer -State $state -Id 2)[0]['result']['isError'] -eq $true) 'a failed operation is not an error'
-        $result = Get-WorkloadTestResult -State $state -Id 2
+        Assert-True ((Get-WorkloadTestAnswer -State $state -ID 2)[0]['result']['isError'] -eq $true) 'a failed operation is not an error'
+        $result = Get-WorkloadTestResult -State $state -ID 2
         Assert-StringEqual 'failed' $result['state'] 'the state'
         Assert-StringEqual 'workload_step_failed' $result['error']['code'] 'the code'
         Assert-StringEqual 'wait_timeout' $result['error']['class'] 'the class'
@@ -898,25 +898,25 @@ Describe 'operations of the workload server' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
         $arguments = [ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' }
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments $arguments
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments $arguments
         Invoke-WorkloadTestWorkerLine -State $state
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments $arguments
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments $arguments
         Invoke-WorkloadTestWorkerLine -State $state
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'step.run').Count 'step.run requests'
-        $first = (Get-WorkloadTestAnswer -State $state -Id 2)[0]['result']['content'][0]['text']
-        $second = (Get-WorkloadTestAnswer -State $state -Id 3)[0]['result']['content'][0]['text']
+        $first = (Get-WorkloadTestAnswer -State $state -ID 2)[0]['result']['content'][0]['text']
+        $second = (Get-WorkloadTestAnswer -State $state -ID 3)[0]['result']['content'][0]['text']
         Assert-True ([string]::Equals($first, $second, [StringComparison]::Ordinal)) 'the two results differ'
     }
 
     It 'refuses an id reused with other input or by another tool' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         Invoke-WorkloadTestWorkerLine -State $state
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Back'; intent = 'i' })
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_action' -Arguments ([ordered]@{ operationId = 'op-1'; action = 'pressKey'; fields = [ordered]@{ key = 'Enter' }; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Back'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_action' -Arguments ([ordered]@{ operationId = 'op-1'; action = 'pressKey'; fields = [ordered]@{ key = 'Enter' }; intent = 'i' })
         foreach ($id in 3, 4) {
-            Assert-StringEqual 'workload_operation_conflict' (Get-WorkloadTestResult -State $state -Id $id)['error']['code'] "call $id"
+            Assert-StringEqual 'workload_operation_conflict' (Get-WorkloadTestResult -State $state -ID $id)['error']['code'] "call $id"
         }
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'step.run').Count 'step.run requests'
         Assert-Equal 0 (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'action.run').Count 'action.run requests'
@@ -924,8 +924,8 @@ Describe 'operations of the workload server' {
 
     It 'answers a poll for an id that never ran with workload_operation_unknown' {
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-never' })
-        Assert-StringEqual 'workload_operation_unknown' (Get-WorkloadTestResult -State $state -Id 1)['error']['code'] 'a poll of an unknown id'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-never' })
+        Assert-StringEqual 'workload_operation_unknown' (Get-WorkloadTestResult -State $state -ID 1)['error']['code'] 'a poll of an unknown id'
     }
 
     It 'refuses new work while an operation runs and still serves polls, journal and failure' {
@@ -933,7 +933,7 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         $busy = @(
             @{ Tool = 'workload_step'; Arguments = [ordered]@{ operationId = 'op-2'; step = 'click Back'; intent = 'i' } }
             @{ Tool = 'workload_snapshot'; Arguments = [ordered]@{ surface = 'screen' } }
@@ -944,23 +944,23 @@ Describe 'operations of the workload server' {
         $id = 10
         foreach ($call in $busy) {
             $id++
-            Send-WorkloadTestCall -State $state -Id $id -Tool $call.Tool -Arguments $call.Arguments
-            Assert-StringEqual 'workload_busy' (Get-WorkloadTestResult -State $state -Id $id)['error']['code'] "$($call.Tool) while an operation runs"
+            Send-WorkloadTestCall -State $state -ID $id -Tool $call.Tool -Arguments $call.Arguments
+            Assert-StringEqual 'workload_busy' (Get-WorkloadTestResult -State $state -ID $id)['error']['code'] "$($call.Tool) while an operation runs"
         }
         $journal = '{"ok":true,"entries":[],"stateChanges":[]}'
         $failure = '{"ok":true,"failure":null}'
         [IO.File]::WriteAllText((Join-Path $state.Session.Folder 'journal.result.json'), $journal)
         [IO.File]::WriteAllText((Join-Path $state.Session.Folder 'failure.result.json'), $failure)
-        Send-WorkloadTestCall -State $state -Id 20 -Tool 'workload_journal'
-        Send-WorkloadTestCall -State $state -Id 21 -Tool 'workload_failure'
-        Assert-StringEqual $journal (Get-WorkloadTestAnswer -State $state -Id 20)[0]['result']['content'][0]['text'] 'the journal'
-        Assert-StringEqual $failure (Get-WorkloadTestAnswer -State $state -Id 21)[0]['result']['content'][0]['text'] 'the failure'
-        Send-WorkloadTestCall -State $state -Id 22 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
-        Assert-Equal 0 (Get-WorkloadTestAnswer -State $state -Id 22).Count 'the poll was refused'
+        Send-WorkloadTestCall -State $state -ID 20 -Tool 'workload_journal'
+        Send-WorkloadTestCall -State $state -ID 21 -Tool 'workload_failure'
+        Assert-StringEqual $journal (Get-WorkloadTestAnswer -State $state -ID 20)[0]['result']['content'][0]['text'] 'the journal'
+        Assert-StringEqual $failure (Get-WorkloadTestAnswer -State $state -ID 21)[0]['result']['content'][0]['text'] 'the failure'
+        Send-WorkloadTestCall -State $state -ID 22 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
+        Assert-Equal 0 (Get-WorkloadTestAnswer -State $state -ID 22).Count 'the poll was refused'
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'step.run')[0]
         & $stub.Reply $request['id'] @{ ok = $true }
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -Id 22)['state'] 'the poll is answered with the result'
+        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -ID 22)['state'] 'the poll is answered with the result'
     }
 
     It 'sends one cancel frame and reports the state the worker ends in' {
@@ -968,28 +968,28 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true })
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true })
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true })
         Assert-Equal 1 @((Get-WorkloadTestSentFrame -Stub $stub) | Where-Object { [string]$_['type'] -ceq 'cancel' }).Count 'cancel frames'
         $script:Now += $state.MaxCallMs
         $null = Invoke-WorkloadMcpTimer -State $state
-        Assert-StringEqual 'canceling' (Get-WorkloadTestResult -State $state -Id 4)['state'] 'the poll answered meanwhile'
+        Assert-StringEqual 'canceling' (Get-WorkloadTestResult -State $state -ID 4)['state'] 'the poll answered meanwhile'
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'step.run')[0]
         & $stub.Reply $request['id'] @{ ok = $false; state = 'canceled'; error = @{ code = 'workload_operation_canceled' } }
         Invoke-WorkloadTestWorkerLine -State $state
-        Send-WorkloadTestCall -State $state -Id 5 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
-        $canceled = Get-WorkloadTestResult -State $state -Id 5
+        Send-WorkloadTestCall -State $state -ID 5 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
+        $canceled = Get-WorkloadTestResult -State $state -ID 5
         Assert-StringEqual 'canceled' $canceled['state'] 'the state the worker ended in'
         Assert-StringEqual 'workload_operation_canceled' $canceled['error']['code'] 'the error code'
         Assert-StringEqual 'code' (@($canceled['error'].Keys) -join ',') 'the error was changed'
 
-        Send-WorkloadTestCall -State $state -Id 6 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-2'; step = 'click Next'; intent = 'i' })
-        Send-WorkloadTestCall -State $state -Id 7 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-2'; cancel = $true })
+        Send-WorkloadTestCall -State $state -ID 6 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-2'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 7 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-2'; cancel = $true })
         $second = (Get-WorkloadTestSentFrame -Stub $stub -Method 'step.run')[1]
         & $stub.Reply $second['id'] @{ ok = $true }
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -Id 7)['state'] 'a canceled operation that the worker finished'
+        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -ID 7)['state'] 'a canceled operation that the worker finished'
     }
 
     It 'cancels an operation that was never sent without sending it' {
@@ -997,10 +997,10 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true })
-        $result = Get-WorkloadTestResult -State $state -Id 4
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true })
+        $result = Get-WorkloadTestResult -State $state -ID 4
         Assert-StringEqual 'canceled' $result['state'] 'the state'
         Assert-StringEqual 'workload_not_dispatched' $result['error']['code'] 'the code'
         Assert-StringEqual 'none-proven' $result['effect'] 'the effect'
@@ -1016,23 +1016,23 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_session_end'
-        Send-WorkloadTestCall -State $state -Id 5 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
-        Assert-StringEqual 'workload_not_dispatched' (Get-WorkloadTestResult -State $state -Id 5)['error']['code'] 'the poll of the queued operation'
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_session_end'
+        Send-WorkloadTestCall -State $state -ID 5 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
+        Assert-StringEqual 'workload_not_dispatched' (Get-WorkloadTestResult -State $state -ID 5)['error']['code'] 'the poll of the queued operation'
     }
 
     It 'answers -32603 and keeps serving when handling a line throws' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
         Mock Get-WorkloadInputHash { throw 'x' }
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
-        $answers = Get-WorkloadTestAnswer -State $state -Id 2
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        $answers = Get-WorkloadTestAnswer -State $state -ID 2
         Assert-Equal 1 $answers.Count 'one answer'
         Assert-Equal -32603 $answers[0]['error']['code'] 'the internal error'
         Invoke-WorkloadMcpClientLine -State $state -Line '{"jsonrpc":"2.0","id":3,"method":"ping"}'
-        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -Id 3).Count 'the ping'
+        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -ID 3).Count 'the ping'
         $before = $state.Writer.ToString().Length
         $script:Now += $state.MaxCallMs + 1
         $null = Invoke-WorkloadMcpTimer -State $state
@@ -1044,15 +1044,15 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         Invoke-WorkloadMcpClientLine -State $state -Line '{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}'
         Assert-Equal 0 @((Get-WorkloadTestSentFrame -Stub $stub) | Where-Object { [string]$_['type'] -ceq 'cancel' }).Count 'a cancel frame was sent'
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'step.run')[0]
         & $stub.Reply $request['id'] @{ ok = $true }
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-Equal 0 (Get-WorkloadTestAnswer -State $state -Id 2).Count 'the canceled request was answered'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
-        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -Id 3)['state'] 'the later poll'
+        Assert-Equal 0 (Get-WorkloadTestAnswer -State $state -ID 2).Count 'the canceled request was answered'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
+        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -ID 3)['state'] 'the later poll'
     }
 
     It 'forwards the arguments of workload_save_sequence and returns a worker refusal as a tool error' {
@@ -1062,7 +1062,7 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_save_sequence' -Arguments ([ordered]@{
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_save_sequence' -Arguments ([ordered]@{
                 name = 'workload.guest.stub.check'; description = 'Check the stub'; resource = @('start.guest.stub', 'workload.guest.stub'); componentSteps = 2 })
         Invoke-WorkloadTestWorkerLine -State $state
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'sequence.save')
@@ -1073,8 +1073,8 @@ Describe 'operations of the workload server' {
         Assert-True ($params['resource'] -is [System.Collections.IList]) 'resource is not a list'
         Assert-StringEqual 'start.guest.stub,workload.guest.stub' (@($params['resource']) -join ',') 'resource'
         Assert-Equal 2 $params['componentSteps'] 'componentSteps'
-        Assert-True ((Get-WorkloadTestAnswer -State $state -Id 2)[0]['result']['isError'] -eq $true) 'the refusal is not an error'
-        Assert-StringEqual 'workload_name_exists' (Get-WorkloadTestResult -State $state -Id 2)['error']['code'] 'the code'
+        Assert-True ((Get-WorkloadTestAnswer -State $state -ID 2)[0]['result']['isError'] -eq $true) 'the refusal is not an error'
+        Assert-StringEqual 'workload_name_exists' (Get-WorkloadTestResult -State $state -ID 2)['error']['code'] 'the code'
     }
 
     It 'forwards progress only to a waiting request that sent a token' {
@@ -1082,8 +1082,8 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' }) -ProgressToken 'tk'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' }) -ProgressToken 'tk'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'step.run')[0]
         & $stub.Push (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'progress'; id = $request['id']; completed = 0; total = 3; label = 'go' }))
         Invoke-WorkloadTestWorkerLine -State $state
@@ -1100,7 +1100,7 @@ Describe 'operations of the workload server' {
         $count = (Get-WorkloadTestMessage -State $state).Count
         Invoke-WorkloadMcpWorkerFrame -State $state -Line (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'progress'; id = $request['id']; completed = 2; total = 3; label = 'go' }))
         Assert-Equal $count (Get-WorkloadTestMessage -State $state).Count 'progress after the answer was forwarded'
-        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -Id 3)['state'] 'the call without a token'
+        Assert-StringEqual 'succeeded' (Get-WorkloadTestResult -State $state -ID 3)['state'] 'the call without a token'
     }
 
     It 'marks a running operation uncertain when the worker is lost' {
@@ -1109,13 +1109,13 @@ Describe 'operations of the workload server' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
         $arguments = [ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' }
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments $arguments
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments $arguments
         Invoke-WorkloadMcpWorkerExit -State $state -Reason 'lost'
-        $result = Get-WorkloadTestResult -State $state -Id 2
+        $result = Get-WorkloadTestResult -State $state -ID 2
         Assert-StringEqual 'workload_worker_lost' $result['error']['code'] 'the code'
         Assert-StringEqual 'uncertain' $result['state'] 'the state'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments $arguments
-        Assert-StringEqual 'uncertain' (Get-WorkloadTestResult -State $state -Id 3)['state'] 'the repeated run form'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments $arguments
+        Assert-StringEqual 'uncertain' (Get-WorkloadTestResult -State $state -ID 3)['state'] 'the repeated run form'
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $stub -Method 'step.run').Count 'step.run requests'
         Assert-Equal 1 $script:Stubs.Count 'a worker was opened for the repeated run form'
     }
@@ -1125,10 +1125,10 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
         $script:Now += $state.MaxCallMs
         $null = Invoke-WorkloadMcpTimer -State $state
-        Assert-StringEqual 'workload_call_timeout' (Get-WorkloadTestResult -State $state -Id 2)['error']['code'] 'the timed-out call'
+        Assert-StringEqual 'workload_call_timeout' (Get-WorkloadTestResult -State $state -ID 2)['error']['code'] 'the timed-out call'
         $before = $state.Writer.ToString().Length
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'snapshot.take')[0]
         & $stub.Reply $request['id'] @{ ok = $true; surface = 'screen'; text = '' }
@@ -1141,11 +1141,11 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
-        for ($id = 100; $id -lt 116; $id++) { Send-WorkloadTestCall -State $state -Id $id -Tool 'workload_phrases' }
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        for ($id = 100; $id -lt 116; $id++) { Send-WorkloadTestCall -State $state -ID $id -Tool 'workload_phrases' }
         Assert-Equal 16 $state.Queue.Count 'queued calls'
-        Send-WorkloadTestCall -State $state -Id 200 -Tool 'workload_phrases'
-        Assert-StringEqual 'workload_queue_full' (Get-WorkloadTestResult -State $state -Id 200)['error']['code'] 'the call past the limit'
+        Send-WorkloadTestCall -State $state -ID 200 -Tool 'workload_phrases'
+        Assert-StringEqual 'workload_queue_full' (Get-WorkloadTestResult -State $state -ID 200)['error']['code'] 'the call past the limit'
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'snapshot.take')[0]
         & $stub.Reply $request['id'] @{ ok = $true; surface = 'screen'; text = '' }
         Invoke-WorkloadTestWorkerLine -State $state
@@ -1158,7 +1158,7 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         $null = Close-WorkloadMcpSession -State $state -Reason 'client-ended'
         $frames = (Get-WorkloadTestSentFrame -Stub $stub)
         Assert-StringEqual 'cancel' $frames[-2]['type'] 'the frame before the end request'
@@ -1181,10 +1181,10 @@ Describe 'operations of the workload server' {
         [IO.File]::WriteAllText((Join-Path $state.Session.Folder 'failure.result.json'), $failure)
         Invoke-WorkloadMcpWorkerLost -State $state -Detail 'test'
         Assert-Null $state.Worker 'the worker is still there'
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_journal'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_failure'
-        Assert-StringEqual $journal (Get-WorkloadTestAnswer -State $state -Id 2)[0]['result']['content'][0]['text'] 'the journal'
-        Assert-StringEqual $failure (Get-WorkloadTestAnswer -State $state -Id 3)[0]['result']['content'][0]['text'] 'the failure'
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_journal'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_failure'
+        Assert-StringEqual $journal (Get-WorkloadTestAnswer -State $state -ID 2)[0]['result']['content'][0]['text'] 'the journal'
+        Assert-StringEqual $failure (Get-WorkloadTestAnswer -State $state -ID 3)[0]['result']['content'][0]['text'] 'the failure'
     }
 
     It 'returns the snapshot text as its own item and the image only when permitted' {
@@ -1198,9 +1198,9 @@ Describe 'operations of the workload server' {
         $text = "# surface: screen   snapshot: 1`n- line `"Next`" [ref=s1]"
 
         $script:SnapshotReply = [ordered]@{ ok = $true; surface = 'screen'; snapshot = 1; text = $text; imagePath = $png }
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen'; image = $true })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen'; image = $true })
         Invoke-WorkloadTestWorkerLine -State $state
-        $content = @((Get-WorkloadTestAnswer -State $state -Id 2)[0]['result']['content'])
+        $content = @((Get-WorkloadTestAnswer -State $state -ID 2)[0]['result']['content'])
         Assert-Equal 3 $content.Count 'items with an image'
         $first = ConvertFrom-Json -InputObject $content[0]['text'] -AsHashtable -DateKind String -NoEnumerate
         Assert-False ($first.Contains('text')) 'the first item holds the text'
@@ -1213,25 +1213,25 @@ Describe 'operations of the workload server' {
         Assert-StringEqual ([Convert]::ToBase64String([IO.File]::ReadAllBytes($png))) $content[2]['data'] 'the image data'
 
         $script:SnapshotReply = [ordered]@{ ok = $true; surface = 'screen'; snapshot = 2; text = $text; imageWithheld = $true }
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen'; image = $true })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen'; image = $true })
         Invoke-WorkloadTestWorkerLine -State $state
-        $content = @((Get-WorkloadTestAnswer -State $state -Id 3)[0]['result']['content'])
+        $content = @((Get-WorkloadTestAnswer -State $state -ID 3)[0]['result']['content'])
         Assert-Equal 2 $content.Count 'items with a withheld image'
         $first = ConvertFrom-Json -InputObject $content[0]['text'] -AsHashtable -DateKind String -NoEnumerate
         Assert-StringEqual 'withheld' $first['image'] 'the withheld image'
         Assert-False ($first.Contains('imagePath')) 'a withheld image has a path'
 
         $script:SnapshotReply = [ordered]@{ ok = $true; surface = 'screen'; snapshot = 3; text = $text }
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
         Invoke-WorkloadTestWorkerLine -State $state
-        $content = @((Get-WorkloadTestAnswer -State $state -Id 4)[0]['result']['content'])
+        $content = @((Get-WorkloadTestAnswer -State $state -ID 4)[0]['result']['content'])
         Assert-Equal 2 $content.Count 'items without an image'
         Assert-StringEqual 'none' (ConvertFrom-Json -InputObject $content[0]['text'] -AsHashtable -NoEnumerate)['image'] 'no image'
 
         $script:SnapshotReply = [ordered]@{ ok = $true; surface = 'screen'; snapshot = 4; text = $text; imagePath = (Join-Path $TestDrive 'no-such.png') }
-        Send-WorkloadTestCall -State $state -Id 5 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen'; image = $true })
+        Send-WorkloadTestCall -State $state -ID 5 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen'; image = $true })
         Invoke-WorkloadTestWorkerLine -State $state
-        $content = @((Get-WorkloadTestAnswer -State $state -Id 5)[0]['result']['content'])
+        $content = @((Get-WorkloadTestAnswer -State $state -ID 5)[0]['result']['content'])
         Assert-Equal 2 $content.Count 'items for a missing frame'
         $first = ConvertFrom-Json -InputObject $content[0]['text'] -AsHashtable -DateKind String -NoEnumerate
         Assert-StringEqual 'too_large' $first['image'] 'a missing frame'
@@ -1245,9 +1245,9 @@ Describe 'operations of the workload server' {
             $table
         }
         $script:SnapshotReply = [ordered]@{ ok = $true; surface = 'screen'; snapshot = 5; text = $text; imagePath = $png }
-        Send-WorkloadTestCall -State $state -Id 6 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen'; image = $true })
+        Send-WorkloadTestCall -State $state -ID 6 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen'; image = $true })
         Invoke-WorkloadTestWorkerLine -State $state
-        $content = @((Get-WorkloadTestAnswer -State $state -Id 6)[0]['result']['content'])
+        $content = @((Get-WorkloadTestAnswer -State $state -ID 6)[0]['result']['content'])
         Assert-Equal 2 $content.Count 'items for a frame over the limit'
         $first = ConvertFrom-Json -InputObject $content[0]['text'] -AsHashtable -DateKind String -NoEnumerate
         Assert-StringEqual 'too_large' $first['image'] 'a frame over the limit'
@@ -1275,30 +1275,30 @@ Describe 'operations of the workload server' {
         $noHello = New-StubWorkloadWorker -NoHello
         $script:PreparedStubs.Enqueue($noHello)
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_phrases'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_phrases'
         Invoke-WorkloadMcpWorkerFrame -State $state -Line (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'hello'; protocol = 2; sessionId = $noHello.SessionId; pid = 1; surfaces = @('screen') }))
         Assert-Equal 1 $noHello.KillCount 'Kill after a wrong hello'
-        Assert-StringEqual 'workload_worker_start_failed' (Get-WorkloadTestResult -State $state -Id 1)['error']['code'] 'a wrong hello'
+        Assert-StringEqual 'workload_worker_start_failed' (Get-WorkloadTestResult -State $state -ID 1)['error']['code'] 'a wrong hello'
 
         $holding = New-StubWorkloadWorker -OnRequest { param($Frame) $null = $Frame; $null }
         $script:PreparedStubs.Enqueue($holding)
         $malformed = New-WorkloadTestState
-        Send-WorkloadTestCall -State $malformed -Id 1 -Tool 'workload_phrases'
+        Send-WorkloadTestCall -State $malformed -ID 1 -Tool 'workload_phrases'
         Invoke-WorkloadMcpWorkerFrame -State $malformed -Line 'not json'
         Assert-Equal 1 $holding.KillCount 'Kill after a malformed frame'
-        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $malformed -Id 1)['error']['code'] 'a malformed frame'
+        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $malformed -ID 1)['error']['code'] 'a malformed frame'
 
         $failing = New-StubWorkloadWorker -FailWrite
         $script:PreparedStubs.Enqueue($failing)
         $written = New-WorkloadTestState
-        $null = Invoke-WorkloadMcpExchange -State $written -Line @((Get-WorkloadTestCallLine -Id 1 -Tool 'workload_phrases'))
+        $null = Invoke-WorkloadMcpExchange -State $written -Line @((Get-WorkloadTestCallLine -ID 1 -Tool 'workload_phrases'))
         Assert-Equal 1 $failing.KillCount 'Kill after a failed write'
-        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $written -Id 1)['error']['code'] 'a failed write'
+        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $written -ID 1)['error']['code'] 'a failed write'
     }
 
     It 'prunes session folders beyond twenty and spares a live session' {
         $state = New-WorkloadTestState
-        $self = Get-Process -Id $PID
+        $self = Get-Process -ID $PID
         for ($i = 0; $i -lt 25; $i++) {
             $folder = Join-Path $state.SessionRoot ('20200101T0000{0:d2}Z-{1:x8}' -f $i, $i)
             $null = New-Item -ItemType Directory -Path $folder
@@ -1307,7 +1307,7 @@ Describe 'operations of the workload server' {
                 [IO.File]::WriteAllText((Join-Path $folder 'session.json'), (ConvertTo-Json -InputObject $document -Depth 4))
             }
         }
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_phrases'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_phrases'
         $names = @(Get-ChildItem -LiteralPath $state.SessionRoot -Directory | ForEach-Object { $_.Name })
         Assert-Equal 21 $names.Count "folders left: $($names -join ', ')"
         Assert-True ($names -ccontains ('20200101T000000Z-{0:x8}' -f 0)) 'the live session was pruned'
@@ -1323,7 +1323,7 @@ Describe 'operations of the workload server' {
             $text + '"},"intent":"i"}}}'
         Assert-True ($line.Length -le (Get-WorkloadProtocolLimit).MaxRequestLineChars) 'the client line is over its limit'
         Invoke-WorkloadMcpClientLine -State $state -Line $line
-        $answers = Get-WorkloadTestAnswer -State $state -Id 7
+        $answers = Get-WorkloadTestAnswer -State $state -ID 7
         Assert-Equal 1 $answers.Count 'one answer'
         Assert-Equal -32600 $answers[0]['error']['code'] 'the frame limit'
         Assert-Equal 0 $script:Stubs.Count 'a worker was opened'
@@ -1334,17 +1334,17 @@ Describe 'operations of the workload server' {
         $first = New-StubWorkloadWorker -NoHello
         $script:PreparedStubs.Enqueue($first)
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         Invoke-WorkloadMcpWorkerFrame -State $state -Line (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'hello'; protocol = 2; sessionId = $first.SessionId; pid = 1; surfaces = @('screen') }))
-        Assert-StringEqual 'workload_worker_start_failed' (Get-WorkloadTestResult -State $state -Id 1)['error']['code'] 'the start'
-        $operation = Get-WorkloadTestResult -State $state -Id 2
+        Assert-StringEqual 'workload_worker_start_failed' (Get-WorkloadTestResult -State $state -ID 1)['error']['code'] 'the start'
+        $operation = Get-WorkloadTestResult -State $state -ID 2
         Assert-StringEqual 'canceled' $operation['state'] 'the queued operation'
         Assert-StringEqual 'workload_not_dispatched' $operation['error']['code'] 'the code of the queued operation'
         Assert-True ($operation['dispatched'] -eq $false) 'the queued operation was dispatched'
         Assert-Equal 0 $state.Queue.Count 'the queue'
         Assert-Null $state.InFlight 'the request in flight'
-        $result = Open-WorkloadTestSession -State $state -Id 3 -VmName 'vm-b'
+        $result = Open-WorkloadTestSession -State $state -ID 3 -VMName 'vm-b'
         Assert-True ($result['ok'] -eq $true) 'the second start failed'
         $second = (Get-WorkloadTestSentFrame -Stub $script:Stubs[1])
         Assert-Equal 1 @($second | Where-Object { [string]$_['type'] -ceq 'request' }).Count 'requests to the second worker'
@@ -1357,12 +1357,12 @@ Describe 'operations of the workload server' {
         $script:PreparedStubs.Enqueue($first)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_phrases'
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_phrases'
         Invoke-WorkloadMcpWorkerFrame -State $state -Line 'not json'
-        foreach ($id in 2, 3) { Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $state -Id $id)['error']['code'] "call $id" }
+        foreach ($id in 2, 3) { Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $state -ID $id)['error']['code'] "call $id" }
         Assert-Equal 0 $state.Queue.Count 'the queue'
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_phrases'
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_phrases'
         Invoke-WorkloadTestWorkerLine -State $state
         Assert-Equal 2 $script:Stubs.Count 'workers opened'
         Assert-Equal 1 $script:Stubs[1].Sent.Count 'lines sent to the second worker'
@@ -1378,9 +1378,9 @@ Describe 'the end of a workload session' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_end'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_phrases'
-        Assert-StringEqual 'workload_no_session' (Get-WorkloadTestResult -State $state -Id 3)['error']['code'] 'phrases while the session ends'
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_end'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_phrases'
+        Assert-StringEqual 'workload_no_session' (Get-WorkloadTestResult -State $state -ID 3)['error']['code'] 'phrases while the session ends'
         $frames = (Get-WorkloadTestSentFrame -Stub $stub)
         Assert-StringEqual 'session.end' $frames[-1]['method'] 'the last frame'
         Assert-Equal 0 (Get-WorkloadTestSentFrame -Stub $stub -Method 'phrases.list').Count 'phrases.list requests'
@@ -1391,9 +1391,9 @@ Describe 'the end of a workload session' {
         $stub = New-StubWorkloadWorker -NoHello
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_end'
-        Assert-StringEqual 'workload_no_session' (Get-WorkloadTestResult -State $state -Id 1)['error']['code'] 'the start'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_end'
+        Assert-StringEqual 'workload_no_session' (Get-WorkloadTestResult -State $state -ID 1)['error']['code'] 'the start'
         $frames = (Get-WorkloadTestSentFrame -Stub $stub)
         Assert-Equal 1 $frames.Count 'lines sent'
         Assert-StringEqual 'session.end' $frames[0]['method'] 'the line sent'
@@ -1403,33 +1403,33 @@ Describe 'the end of a workload session' {
 
     It 'leaves an attached session alone when the limits of its start and of an earlier end pass' {
         $state = New-WorkloadTestState
-        $null = Open-WorkloadTestSession -State $state -Id 1
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_end'
+        $null = Open-WorkloadTestSession -State $state -ID 1
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_end'
         Invoke-WorkloadTestWorkerLine -State $state
         Invoke-WorkloadMcpWorkerExit -State $state -Reason 'exited'
-        $second = Open-WorkloadTestSession -State $state -Id 3
+        $second = Open-WorkloadTestSession -State $state -ID 3
         Assert-True ($second['ok'] -eq $true) 'the second start failed'
         $script:Now += 600000
         Assert-False (Invoke-WorkloadMcpTimer -State $state) 'the timer acted'
         Assert-StringEqual 'active' $state.Session.Phase 'the phase'
         Assert-Equal 0 $script:Stubs[1].KillCount 'Kill of the second worker'
         Assert-Equal 0 $script:Stubs[1].CloseInputCount 'CloseInput of the second worker'
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $script:Stubs[1] -Method 'snapshot.take').Count 'snapshot.take requests'
     }
 
     It 'answers the end of a session once, with what the worker released' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_end'
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_end'
         $before = $state.Writer.ToString().Length
         Invoke-WorkloadTestWorkerLine -State $state
         Assert-Equal $before $state.Writer.ToString().Length 'the end reply wrote a line'
         Invoke-WorkloadMcpWorkerExit -State $state -Reason 'exited'
-        $answers = Get-WorkloadTestAnswer -State $state -Id 2
+        $answers = Get-WorkloadTestAnswer -State $state -ID 2
         Assert-Equal 1 $answers.Count 'answers of the end call'
         Assert-True ($answers[0]['result']['isError'] -eq $false) 'the end is an error'
-        $result = Get-WorkloadTestResult -State $state -Id 2
+        $result = Get-WorkloadTestResult -State $state -ID 2
         Assert-True ($result['ended'] -eq $true) 'ended'
         Assert-True ($result['forced'] -eq $false) 'forced'
         Assert-True ($result['released'] -eq $true) 'released'
@@ -1441,14 +1441,14 @@ Describe 'the end of a workload session' {
         $stub = New-StubWorkloadWorker -NoHello
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_end'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_end'
         Invoke-WorkloadMcpWorkerFrame -State $state -Line (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'hello'; protocol = 2; sessionId = $stub.SessionId; pid = 1; surfaces = @('screen') }))
-        $answers = Get-WorkloadTestAnswer -State $state -Id 2
+        $answers = Get-WorkloadTestAnswer -State $state -ID 2
         Assert-Equal 1 $answers.Count 'answers of the end call'
         $text = [string]$answers[0]['result']['content'][0]['text']
         Assert-False ($text.Contains('workload_worker_start_failed') -or $text.Contains('workload_no_session')) "the end call was refused: $text"
-        $result = Get-WorkloadTestResult -State $state -Id 2
+        $result = Get-WorkloadTestResult -State $state -ID 2
         Assert-True ($result['ended'] -eq $true) 'ended'
         Assert-True ($result['forced'] -eq $false) 'forced'
         Assert-True ($result['released'] -eq $false) 'released'
@@ -1459,22 +1459,22 @@ Describe 'the end of a workload session' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'step.run')[0]
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_session_end'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_session_end'
         $frames = (Get-WorkloadTestSentFrame -Stub $stub)
         Assert-StringEqual 'cancel' $frames[-2]['type'] 'the frame before the end request'
         Assert-StringEqual $request['id'] $frames[-2]['id'] 'the id of the cancel'
         Assert-StringEqual 'session.end' $frames[-1]['method'] 'the last frame'
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true })
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true })
         Assert-Equal 1 @((Get-WorkloadTestSentFrame -Stub $stub) | Where-Object { [string]$_['type'] -ceq 'cancel' }).Count 'cancel frames'
         $script:Now = [long]$state.Calls[-1].Deadline
         $null = Invoke-WorkloadMcpTimer -State $state
-        Assert-StringEqual 'canceling' (Get-WorkloadTestResult -State $state -Id 4)['state'] 'the poll at its deadline'
+        Assert-StringEqual 'canceling' (Get-WorkloadTestResult -State $state -ID 4)['state'] 'the poll at its deadline'
         & $stub.Reply $request['id'] @{ ok = $false; state = 'canceled' }
         Invoke-WorkloadTestWorkerLine -State $state
         Invoke-WorkloadMcpWorkerExit -State $state -Reason 'exited'
-        $result = Get-WorkloadTestResult -State $state -Id 3
+        $result = Get-WorkloadTestResult -State $state -ID 3
         Assert-StringEqual 'op-1' $result['operation']['id'] 'the operation id'
         Assert-StringEqual 'canceled' $result['operation']['state'] 'the operation state'
     }
@@ -1484,12 +1484,12 @@ Describe 'the end of a workload session' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_save_sequence' -Arguments ([ordered]@{ name = 'workload.x'; description = 'd'; resource = @('a') })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_save_sequence' -Arguments ([ordered]@{ name = 'workload.x'; description = 'd'; resource = @('a') })
         $script:Now += $state.MaxCallMs + 1
         $rounds = 0
         while ((Invoke-WorkloadMcpTimer -State $state) -and $rounds -lt 10) { $rounds++ }
-        foreach ($id in 2, 3) { Assert-StringEqual 'workload_call_timeout' (Get-WorkloadTestResult -State $state -Id $id)['error']['code'] "call $id" }
+        foreach ($id in 2, 3) { Assert-StringEqual 'workload_call_timeout' (Get-WorkloadTestResult -State $state -ID $id)['error']['code'] "call $id" }
         Assert-Equal 0 $state.Queue.Count 'the queue'
         $before = $state.Writer.ToString().Length
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'snapshot.take')[0]
@@ -1504,9 +1504,9 @@ Describe 'the end of a workload session' {
         & $stub.Push 'not json'
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
-        $null = Invoke-WorkloadMcpExchange -State $state -Line @((Get-WorkloadTestCallLine -Id 1 -Tool 'workload_phrases'), '{"jsonrpc":"2.0","id":2,"method":"ping"}')
-        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $state -Id 1)['error']['code'] 'the phrases call'
-        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -Id 2).Count 'the ping'
+        $null = Invoke-WorkloadMcpExchange -State $state -Line @((Get-WorkloadTestCallLine -ID 1 -Tool 'workload_phrases'), '{"jsonrpc":"2.0","id":2,"method":"ping"}')
+        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $state -ID 1)['error']['code'] 'the phrases call'
+        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -ID 2).Count 'the ping'
         Assert-True ($stub.KillCount -ge 1) 'Kill was not recorded'
         Assert-True ($stub.DisposeCount -ge 1) 'Dispose was not recorded'
     }
@@ -1516,7 +1516,7 @@ Describe 'the end of a workload session' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_end'
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_end'
         $deadline = $state.Session.EndDeadline
         $script:Now += 5000
         $null = Close-WorkloadMcpSession -State $state -Reason 'client-ended'
@@ -1526,12 +1526,12 @@ Describe 'the end of a workload session' {
 
     It 'sends the start to the worker that workload_phrases opened' {
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_phrases'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_phrases'
         Invoke-WorkloadTestWorkerLine -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'session.start').Count 'session.start before any other event'
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-True ((Get-WorkloadTestResult -State $state -Id 2)['ok'] -eq $true) 'the start failed'
+        Assert-True ((Get-WorkloadTestResult -State $state -ID 2)['ok'] -eq $true) 'the start failed'
         Assert-Equal 1 $script:Stubs.Count 'the factory runs'
     }
 
@@ -1539,10 +1539,10 @@ Describe 'the end of a workload session' {
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
         $state.Worker.ExitSeen = $script:Now
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
         Assert-Equal 0 (Get-WorkloadTestSentFrame -Stub $script:Stubs[0] -Method 'step.run').Count 'step.run requests'
         Invoke-WorkloadMcpWorkerExit -State $state -Reason 'exited'
-        $result = Get-WorkloadTestResult -State $state -Id 2
+        $result = Get-WorkloadTestResult -State $state -ID 2
         Assert-StringEqual 'canceled' $result['state'] 'the state'
         Assert-StringEqual 'workload_not_dispatched' $result['error']['code'] 'the code'
         Assert-StringEqual 'none-proven' $result['effect'] 'the effect'
@@ -1554,16 +1554,16 @@ Describe 'the end of a workload session' {
         $stub = $script:Stubs[0]
         $send = $stub.Send
         $stub.Send = { param($Line) throw "no send: $Line" }
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
-        $answers = Get-WorkloadTestAnswer -State $state -Id 2
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'click Next'; intent = 'i' })
+        $answers = Get-WorkloadTestAnswer -State $state -ID 2
         Assert-Equal 1 $answers.Count 'answers of the run form'
         Assert-Equal -32603 $answers[0]['error']['code'] 'the internal error'
         Assert-Null $state.InFlight 'the request in flight'
         Assert-Equal 0 $state.Queue.Count 'the queue'
-        Send-WorkloadTestCall -State $state -Id 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
-        Assert-StringEqual 'workload_operation_unknown' (Get-WorkloadTestResult -State $state -Id 3)['error']['code'] 'the poll'
+        Send-WorkloadTestCall -State $state -ID 3 -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1' })
+        Assert-StringEqual 'workload_operation_unknown' (Get-WorkloadTestResult -State $state -ID 3)['error']['code'] 'the poll'
         $stub.Send = $send
-        Send-WorkloadTestCall -State $state -Id 4 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 4 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
         Assert-Equal 1 (Get-WorkloadTestSentFrame -Stub $stub -Method 'snapshot.take').Count 'snapshot.take requests'
     }
 
@@ -1572,49 +1572,49 @@ Describe 'the end of a workload session' {
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
         $null = Open-WorkloadTestSession -State $state
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'snapshot.take')[0]
         $before = $state.Writer.ToString().Length
-        foreach ($progressId in @($request['id'], 'r99')) {
-            Invoke-WorkloadMcpWorkerFrame -State $state -Line (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'progress'; id = $progressId; completed = 0; total = 1; label = 'x' }))
+        foreach ($progressID in @($request['id'], 'r99')) {
+            Invoke-WorkloadMcpWorkerFrame -State $state -Line (ConvertTo-WorkloadFrameLine -Frame ([ordered]@{ type = 'progress'; id = $progressID; completed = 0; total = 1; label = 'x' }))
         }
         Assert-Equal $before $state.Writer.ToString().Length 'a progress frame wrote a line'
         Assert-Equal 0 $stub.KillCount 'Kill after a dropped progress'
         Invoke-WorkloadMcpWorkerFrame -State $state -Line ('{"type":"reply","id":"' + $request['id'] + '","result":5}')
         Assert-Equal 1 $stub.KillCount 'Kill after a reply without a result object'
-        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $state -Id 2)['error']['code'] 'the snapshot call'
+        Assert-StringEqual 'workload_worker_lost' (Get-WorkloadTestResult -State $state -ID 2)['error']['code'] 'the snapshot call'
     }
 
     It 'answers a call once: a refusal and a starting answer leave no record' {
         $stub = New-StubWorkloadWorker -OnRequest { param($Frame) if ([string]$Frame['method'] -ceq 'session.start') { return $null }; Get-StubDefaultAnswer -Frame $Frame }
         $script:PreparedStubs.Enqueue($stub)
         $state = New-WorkloadTestState
-        Send-WorkloadTestCall -State $state -Id 1 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
-        Assert-StringEqual 'workload_no_session' (Get-WorkloadTestResult -State $state -Id 1)['error']['code'] 'the refusal'
+        Send-WorkloadTestCall -State $state -ID 1 -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' })
+        Assert-StringEqual 'workload_no_session' (Get-WorkloadTestResult -State $state -ID 1)['error']['code'] 'the refusal'
         Assert-Equal 0 $state.Calls.Count 'calls after the refusal'
         $before = $state.Writer.ToString().Length
         $script:Now += $state.MaxCallMs + 1
         $null = Invoke-WorkloadMcpTimer -State $state
         Assert-Equal $before $state.Writer.ToString().Length 'the timer answered the refused call'
-        Send-WorkloadTestCall -State $state -Id 2 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
+        Send-WorkloadTestCall -State $state -ID 2 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })
         $script:Now = [long]$state.Calls[0].Deadline
         $null = Invoke-WorkloadMcpTimer -State $state
-        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -Id 2).Count 'answers of the start at its deadline'
-        Assert-StringEqual 'starting' (Get-WorkloadTestResult -State $state -Id 2)['state'] 'the starting answer'
+        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -ID 2).Count 'answers of the start at its deadline'
+        Assert-StringEqual 'starting' (Get-WorkloadTestResult -State $state -ID 2)['state'] 'the starting answer'
         $request = (Get-WorkloadTestSentFrame -Stub $stub -Method 'session.start')[0]
         & $stub.Reply $request['id'] (Get-StubDefaultAnswer -Frame $request)
         Invoke-WorkloadTestWorkerLine -State $state
-        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -Id 2).Count 'answers of the start after the reply'
+        Assert-Equal 1 (Get-WorkloadTestAnswer -State $state -ID 2).Count 'answers of the start after the reply'
         Assert-Equal 0 $state.Calls.Count 'calls after the reply'
     }
 
     It 'runs a session from start to end in one exchange without a kill' {
         $state = New-WorkloadTestState
         $null = Invoke-WorkloadMcpExchange -State $state -Line @(
-            (Get-WorkloadTestCallLine -Id 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })),
-            (Get-WorkloadTestCallLine -Id 2 -Tool 'workload_session_end'))
-        Assert-True ((Get-WorkloadTestResult -State $state -Id 1)['ok'] -eq $true) 'the start'
-        $end = Get-WorkloadTestResult -State $state -Id 2
+            (Get-WorkloadTestCallLine -ID 1 -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-a' })),
+            (Get-WorkloadTestCallLine -ID 2 -Tool 'workload_session_end'))
+        Assert-True ((Get-WorkloadTestResult -State $state -ID 1)['ok'] -eq $true) 'the start'
+        $end = Get-WorkloadTestResult -State $state -ID 2
         Assert-True ($end['ended'] -eq $true) 'ended'
         Assert-True ($end['forced'] -eq $false) 'forced'
         Assert-True ($end['released'] -eq $true) 'released'

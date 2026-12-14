@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420a31b4-d92e-47d9-a33f-d600f3b83a22
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -177,26 +177,20 @@ function Stop-HyperVVMForce {
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
 
-    # Escalate: kill the vmwp.exe worker process hosting this VM.
-    $vmId = $vm.Id.Guid
-    Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_79b3a3b71b34f01c' -Arguments @{ vMName = "$VMName"; stopTimeoutSeconds = "${StopTimeoutSeconds}"; state = "$($vm.State)"; vmId = "$vmId" })
-    # vmwp.exe workers run under the per-VM virtual account 'NT VIRTUAL MACHINE\<vmId>', so
-    # Win32_Process.CommandLine is frequently empty (the process is owned by another account)
-    # and a CommandLine-only match silently skips the worker, defeating the force-stop. Match on
-    # the command line when it is readable, and otherwise on the owning account, whose user name
-    # is the VM GUID.
-    # The lookup asks WMI, which is likely what is failing when TurnOff does not
-    # take, so it runs in a capped child and only the worker ids cross back. One
-    # that does not answer, or fails, leaves the TurnOff retry below.
+    # --- REGION: Stop the VM worker
+    # See https://yuruna.link/42f52e37-0022
+    $vmID = $vm.Id.Guid
+    Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_79b3a3b71b34f01c' -Arguments @{ vMName = "$VMName"; stopTimeoutSeconds = "${StopTimeoutSeconds}"; state = "$($vm.State)"; vmId = "$vmID" })
+    # Identify the worker by VM GUID and bound the WMI lookup.
     $lookupSeconds = 30
-    $lookup = Invoke-HyperVBoundedCall -TimeoutSeconds $lookupSeconds -ArgumentList @($vmId) -ScriptBlock {
-        param($Id)
+    $lookup = Invoke-HyperVBoundedCall -TimeoutSeconds $lookupSeconds -ArgumentList @($vmID) -ScriptBlock {
+        param($ID)
         # An empty id would match every worker's command line.
-        if (-not $Id) { return }
+        if (-not $ID) { return }
         Get-CimInstance -ClassName Win32_Process -Filter "Name='vmwp.exe'" -ErrorAction SilentlyContinue |
             Where-Object {
-                ($_.CommandLine -and ($_.CommandLine -match [regex]::Escape($Id))) -or
-                (($_ | Invoke-CimMethod -MethodName GetOwner -ErrorAction SilentlyContinue).User -eq $Id)
+                ($_.CommandLine -and ($_.CommandLine -match [regex]::Escape($ID))) -or
+                (($_ | Invoke-CimMethod -MethodName GetOwner -ErrorAction SilentlyContinue).User -eq $ID)
             } | ForEach-Object { [int]$_.ProcessId }
     }
     $workers = @(if (-not $lookup.TimedOut -and -not $lookup.Error) { @($lookup.Output) | ForEach-Object { [int]$_ } })
@@ -204,11 +198,11 @@ function Stop-HyperVVMForce {
         # A lookup that did not answer, or failed, learned nothing about the
         # worker, so it is not reported as one that found none.
         if ($lookup.TimedOut) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_worker_lookup_unanswered' -Arguments @{ vmId = "$vmId"; seconds = "$lookupSeconds" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_worker_lookup_unanswered' -Arguments @{ vmId = "$vmID"; seconds = "$lookupSeconds" })
         } elseif ($lookup.Error) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_worker_lookup_failed' -Arguments @{ vmId = "$vmId"; message = "$($lookup.Error.Exception.Message)" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.hyperv_worker_lookup_failed' -Arguments @{ vmId = "$vmID"; message = "$($lookup.Error.Exception.Message)" })
         } else {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_631642be837a8711' -Arguments @{ vmId = "$vmId" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_631642be837a8711' -Arguments @{ vmId = "$vmID" })
         }
         $null = Invoke-HyperVBoundedCall -TimeoutSeconds 10 -ArgumentList @($VMName) -ScriptBlock {
             param($Name)
@@ -217,7 +211,7 @@ function Stop-HyperVVMForce {
     } else {
         foreach ($w in $workers) {
             try {
-                Stop-Process -Id $w -Force -ErrorAction Stop
+                Stop-Process -ID $w -Force -ErrorAction Stop
                 Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_60cb175cc471b1fe' -Arguments @{ processId = "$w"; vMName = "$VMName" })
             } catch {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_c00f98d8832e6542' -Arguments @{ processId = "$w"; value = "$_" })
@@ -279,10 +273,10 @@ function Get-HyperVCheckpointRecord {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Unary comma keeps an empty answer distinct from a failed one.')]
     [OutputType([object[]])]
     param(
-        [Parameter(Mandatory)][guid]$VMId,
+        [Parameter(Mandatory)][guid]$VMID,
         [ValidateRange(1, 3600)][int]$TimeoutSeconds = $script:HyperVLifecycleTimeoutSeconds
     )
-    $filter = "VirtualSystemIdentifier='{0}' AND VirtualSystemType LIKE 'Microsoft:Hyper-V:Snapshot:%'" -f $VMId.ToString().ToUpperInvariant()
+    $filter = "VirtualSystemIdentifier='{0}' AND VirtualSystemType LIKE 'Microsoft:Hyper-V:Snapshot:%'" -f $VMID.ToString().ToUpperInvariant()
     $call = Invoke-HyperVBoundedCall -TimeoutSeconds $TimeoutSeconds -ArgumentList @($filter) -ScriptBlock {
         param($Filter)
         Get-CimInstance -Namespace root/virtualization/v2 -ClassName Msvm_VirtualSystemSettingData -Filter $Filter -ErrorAction Stop | ForEach-Object {
@@ -1195,7 +1189,7 @@ $answer = [Management.Automation.PSSerializer]::Serialize(@{ Output = $callOutpu
         catch { return @{ TimedOut = $false; Error = $_; Output = @() } }
         # This process's own pwsh, so the child runs the same version and
         # finds the same modules.
-        $run = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $runner) `
+        $run = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $runner) `
             -TimeoutSeconds $TimeoutSeconds -MaxCapturedChars 67108864
         if ($run.TimedOut) {
             if ($run.KillFailed) { Write-Verbose "Invoke-HyperVBoundedCall: child $($run.ProcessId) was not seen to exit after the kill at the cap." }
@@ -1554,7 +1548,7 @@ Stop a Hyper-V VM cleanly and close any matching vmconnect window.
 
 .DESCRIPTION
 Asks the guest to shut itself down first (Request-HyperVVMShutdown) so its
-filesystem is flushed and consistent, and only escalates to
+file system is flushed and consistent, and only escalates to
 Stop-HyperVVMForce -- a -TurnOff plus vmwp.exe kill -- when the guest does
 not reach Off in time. Callers that genuinely want the power cut (teardown,
 where the disk is about to be deleted) call Stop-HyperVVMForce directly.
@@ -1838,7 +1832,7 @@ function Restart-HyperVConnect {
     }
     foreach ($p in $existing) {
         if (-not $p.WaitForExit(3000)) {
-            try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { Write-Verbose "Force-kill of vmconnect pid $($p.Id) failed: $_" }
+            try { Stop-Process -ID $p.Id -Force -ErrorAction SilentlyContinue } catch { Write-Verbose "Force-kill of vmconnect pid $($p.Id) failed: $_" }
         }
     }
     if ($existing.Count -gt 0) { Start-Sleep -Seconds 3 }

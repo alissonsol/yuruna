@@ -329,7 +329,7 @@ func TestRepairBodyIsStrict(t *testing.T) {
 	if target.count() != 1 {
 		t.Fatalf("refused bodies reached the host: %d calls", target.count())
 	}
-	// A dashed or uppercase host id names the same host.
+	// A dashed or uppercase host ID names the same host.
 	if resp, m, _ := rpPost(t, srv.URL+"/api/host/repair", `{"hostId":"42AAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA","requestId":"`+rpRequest+`","tier":"restart"}`, bothCredentials()); resp.StatusCode != http.StatusAccepted || m["hostId"] != rpHost {
 		t.Errorf("dashed host id: %d %v", resp.StatusCode, m)
 	}

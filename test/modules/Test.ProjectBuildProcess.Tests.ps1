@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a42fc4-3899-4caf-9b13-53b48db992a8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -88,7 +88,7 @@ Describe 'Certificate Secret failures protect submitted values' -Skip:(-not $scr
     }
 }
 
-Describe 'Windows developer Docker launcher status and working directory' -Skip:(-not $script:ProjectAvailable -or -not $IsWindows) {
+Describe 'Windows developer Docker launcher status and working directory' -Tag 'Host:windows' -Skip:(-not $script:ProjectAvailable -or -not $IsWindows) {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
         $projectRoot = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'yuruna-project'
@@ -178,7 +178,7 @@ Describe 'Bundled example Docker process contract' -Skip:(-not $script:ProjectAv
         $script:BuildModule = Import-Module (Join-Path $projectRoot 'tools/Example.Build.psm1') -Force -PassThru
         $script:PriorConsoleEncoding = [Console]::OutputEncoding
         [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-        $script:NativePowerShell = (Get-Process -Id $PID).Path
+        $script:NativePowerShell = (Get-Process -ID $PID).Path
         if (-not ('Yuruna.TestFixtures.OrphanReaper' -as [type])) {
             Add-Type -TypeDefinition @'
 namespace Yuruna.TestFixtures {
@@ -224,7 +224,7 @@ namespace Yuruna.TestFixtures {
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $records = @(& $script:BuildModule {
                 param($Arguments, $TimeoutSeconds)
-                Invoke-BoundedDocker -DockerArgs $Arguments -TimeoutSeconds $TimeoutSeconds
+                Invoke-BoundedDocker -DockerArgs $Arguments -DockerCommandTimeoutSeconds $TimeoutSeconds
             } $Arguments $TimeoutSeconds *>&1)
             [pscustomobject]@{
                 Codes = @($records | Where-Object { $_ -is [int] })
@@ -305,11 +305,11 @@ namespace Yuruna.TestFixtures {
             $result.Codes[0] | Should -Be 124
             $result.ElapsedSeconds | Should -BeLessThan 5
             $result.Information | Should -Contain 'before timeout'
-            $childId = [int](Get-Content -LiteralPath $pidFile -Raw)
-            Get-Process -Id $childId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+            $childID = [int](Get-Content -LiteralPath $pidFile -Raw)
+            Get-Process -ID $childID -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         } finally {
             if (Test-Path -LiteralPath $pidFile) {
-                Stop-Process -Id ([int](Get-Content -LiteralPath $pidFile -Raw)) -Force -ErrorAction SilentlyContinue
+                Stop-Process -ID ([int](Get-Content -LiteralPath $pidFile -Raw)) -Force -ErrorAction SilentlyContinue
             }
         }
     }
@@ -318,7 +318,7 @@ namespace Yuruna.TestFixtures {
         $pidFile = Join-Path $TestDrive 'inherited.pid'
         $child = Write-ProjectDockerFixture -Body 'Set-Content -LiteralPath $args[0] -Value $PID; Start-Sleep -Seconds 30'
         $fixture = Write-ProjectDockerFixture -Body @'
-$start = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+$start = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
 $start.UseShellExecute = $false
 foreach ($value in @('-NoProfile', '-File', $args[0], $args[1])) { $start.ArgumentList.Add($value) }
 $null = [Diagnostics.Process]::Start($start)
@@ -331,15 +331,15 @@ $null = [Diagnostics.Process]::Start($start)
             $result.Information | Should -Contain 'parent exited'
         } finally {
             if (Test-Path -LiteralPath $pidFile) {
-                Stop-Process -Id ([int](Get-Content -LiteralPath $pidFile -Raw)) -Force -ErrorAction SilentlyContinue
+                Stop-Process -ID ([int](Get-Content -LiteralPath $pidFile -Raw)) -Force -ErrorAction SilentlyContinue
             }
         }
     }
 
     It 'rejects a nonspecific child PID <ChildId>' -TestCases @(@{ ChildId = 0 }, @{ ChildId = -1 }) {
-        param($ChildId)
-        $invalidChildId = $ChildId
-        { [Yuruna.TestFixtures.OrphanReaper]::Reap($invalidChildId) } | Should -Throw '*id*'
+        param($ChildID)
+        $invalidChildID = $ChildID
+        { [Yuruna.TestFixtures.OrphanReaper]::Reap($invalidChildID) } | Should -Throw '*id*'
     }
 
     It 'does not reap a child that is still running' {
@@ -367,7 +367,7 @@ $null = [Diagnostics.Process]::Start($start)
         $child = Write-ProjectDockerFixture -Body 'Set-Content -LiteralPath $args[0] -Value $PID; Start-Sleep -Seconds 30'
         $fixture = Write-ProjectDockerFixture -Body @'
 Set-Content -LiteralPath $args[2] -Value $PID
-$start = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+$start = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
 $start.UseShellExecute = $false
 foreach ($value in @('-NoProfile', '-File', $args[0], $args[1])) { $start.ArgumentList.Add($value) }
 $null = [Diagnostics.Process]::Start($start)
@@ -381,25 +381,25 @@ Start-Sleep -Seconds 30
             $result.ElapsedSeconds | Should -BeLessThan 6
             foreach ($path in $pidFile, $parentPidFile) {
                 Test-Path -LiteralPath $path | Should -BeTrue
-                $fixtureProcessId = [int](Get-Content -LiteralPath $path -Raw)
+                $fixtureProcessID = [int](Get-Content -LiteralPath $path -Raw)
                 do {
-                    if ($IsLinux -and $path -eq $pidFile) { $null = [Yuruna.TestFixtures.OrphanReaper]::Reap($fixtureProcessId) }
-                    $visible = Get-Process -Id $fixtureProcessId -ErrorAction SilentlyContinue
+                    if ($IsLinux -and $path -eq $pidFile) { $null = [Yuruna.TestFixtures.OrphanReaper]::Reap($fixtureProcessID) }
+                    $visible = Get-Process -ID $fixtureProcessID -ErrorAction SilentlyContinue
                     if (-not $visible) { break }
                     $visible.Dispose()
                     Start-Sleep -Milliseconds 10
                 } while ($clock.Elapsed.TotalSeconds -lt 6)
-                $remaining = Get-Process -Id $fixtureProcessId -ErrorAction SilentlyContinue
+                $remaining = Get-Process -ID $fixtureProcessID -ErrorAction SilentlyContinue
                 $state = if ($remaining -and $IsLinux) {
-                    try { ([IO.File]::ReadAllText("/proc/$fixtureProcessId/stat") -replace '^.*\) (\S).*$', '$1').Trim() }
+                    try { ([IO.File]::ReadAllText("/proc/$fixtureProcessID/stat") -replace '^.*\) (\S).*$', '$1').Trim() }
                     catch { 'gone' }
                 } else { 'unavailable' }
-                $remaining | Should -BeNullOrEmpty -Because "fixture PID $fixtureProcessId must be reaped within 6s (state: $state; elapsed: $($clock.Elapsed.TotalSeconds)s)"
+                $remaining | Should -BeNullOrEmpty -Because "fixture PID $fixtureProcessID must be reaped within 6s (state: $state; elapsed: $($clock.Elapsed.TotalSeconds)s)"
             }
             $clock.Elapsed.TotalSeconds | Should -BeLessThan 6
         } finally {
             foreach ($path in $pidFile, $parentPidFile) {
-                if (Test-Path -LiteralPath $path) { Stop-Process -Id ([int](Get-Content -LiteralPath $path -Raw)) -Force -ErrorAction SilentlyContinue }
+                if (Test-Path -LiteralPath $path) { Stop-Process -ID ([int](Get-Content -LiteralPath $path -Raw)) -Force -ErrorAction SilentlyContinue }
             }
             if ($IsLinux -and $null -ne $previousReaper) {
                 if (Test-Path -LiteralPath $pidFile) { $null = [Yuruna.TestFixtures.OrphanReaper]::Reap([int](Get-Content -LiteralPath $pidFile -Raw)) }

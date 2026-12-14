@@ -46,13 +46,13 @@ var ringRevisionRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // ringRow is one completed cycle as the ring reads it off a status.json body;
 // the view records it as a poolstate.RingRow.
 type ringRow struct {
-	cycle    string // cycleStartUtc, RFC 3339 UTC
+	cycle    string // cycleStartTimeUtc, RFC 3339 UTC
 	revision string // full framework commit
 	passed   bool   // a pass that skipped no planned guest
 }
 
 // ringFacts is the pool view's record of each host's completed cycles,
-// revision -> hostId -> cycleStartUtc -> passed.
+// revision -> hostId -> cycleStartTimeUtc -> passed.
 type ringFacts = poolstate.RingFacts
 
 // ringLimits are the bounds the view keeps the facts within.
@@ -66,16 +66,16 @@ type ringStateDoc struct {
 // parseRingRows reads the completed cycles of a status.json body. A history row
 // counts only when it names the full framework revision it ran: selectedSha
 // carries it whenever the cycle had a source handoff, which every cycle of the
-// resident runner has; sha is the abbreviated display hash and counts only if it
+// outer runner has; sha is the abbreviated display hash and counts only if it
 // happens to be complete. A pass that skipped a planned guest (a quarantined
 // one) is recorded as not passed: it proved nothing about that guest.
 func parseRingRows(body []byte) []ringRow {
 	var doc struct {
 		History []struct {
-			CycleStartUtc string                     `json:"cycleStartUtc"`
-			OverallStatus string                     `json:"overallStatus"`
-			GitCommits    gitCommitRefs              `json:"gitCommits"`
-			GuestSummary  map[string]json.RawMessage `json:"guestSummary"`
+			CycleStartTimeUTC string                     `json:"cycleStartTimeUtc"`
+			OverallStatus     string                     `json:"overallStatus"`
+			GitCommits        gitCommitRefs              `json:"gitCommits"`
+			GuestSummary      map[string]json.RawMessage `json:"guestSummary"`
 		} `json:"history"`
 	}
 	if err := json.Unmarshal(body, &doc); err != nil {
@@ -86,7 +86,7 @@ func parseRingRows(body []byte) []ringRow {
 		if row.OverallStatus != "pass" && row.OverallStatus != "fail" {
 			continue
 		}
-		started, err := time.Parse(time.RFC3339, row.CycleStartUtc)
+		started, err := time.Parse(time.RFC3339, row.CycleStartTimeUTC)
 		if err != nil || len(row.GitCommits) == 0 {
 			continue
 		}

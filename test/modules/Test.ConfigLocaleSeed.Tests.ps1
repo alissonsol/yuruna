@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a7c30b-91d4-4f6e-8b02-5e6cb7d9a114
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,9 +31,9 @@ Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -Force -Global -DisableNa
 Import-Module (Join-Path $here 'Test.Locale.psm1') -Force -Global -DisableNameChecking
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Tool = Join-Path $script:RepoRoot 'tools/Test-ConfigLocaleSeed.ps1'
-$script:Pwsh = (Get-Process -Id $PID).Path
+$script:Pwsh = (Get-Process -ID $PID).Path
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
-$script:TemplatePath = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $script:RepoRoot
+$script:TemplatePath = Get-YurunaConfigPath -ID test-config -Template -RepoRoot $script:RepoRoot
 $script:ReferencePath = Join-Path $script:RepoRoot 'docs/test-config.md'
 
 # Each mutation runs against copies, so a failing run cannot leave the tracked
@@ -151,7 +151,7 @@ Describe 'the seeded value means the same thing the absent key meant' {
     It 'resolves auto to no configuration lock' {
         $manifest = Get-LocaleManifest
         $locked = New-LocaleContext -ConfigLanguage 'auto' -Manifest $manifest
-        Assert-NotEqual -Expected 'config' -Actual ([string]$locked['Source']) `
+        Assert-NotEqual -ExcludedValue 'config' -Actual ([string]$locked['Source']) `
             -Because 'auto is the absence of a lock; a config source would mean the seed itself decided'
     }
 

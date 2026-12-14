@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425dfdd4-fd92-4c1a-9012-e60152b4c11b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test tcp probe refused timeout caching-proxy pester
+.TAGS yuruna test tcp probe refused timeout caching proxy pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -77,7 +77,7 @@ Describe 'A refused connection is not an unreachable one' {
     It 'reports a listening port as reachable' {
         $l = New-LoopbackListener
         try {
-            $r = Test-TcpConnectOutcome -IpAddress '127.0.0.1' -Port $l.LocalEndpoint.Port -TimeoutMs 3000
+            $r = Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port $l.LocalEndpoint.Port -TimeoutMs 3000
             Assert-StringEqual -Expected 'reachable' -Actual $r.Outcome
             Assert-True $r.Reachable 'the convenience flag agrees with the outcome'
         } finally { $l.Stop() }
@@ -86,7 +86,7 @@ Describe 'A refused connection is not an unreachable one' {
     It 'reports a closed port on a live host as refused, not timeout' {
         # The distinction the incident turned on: the cache VM answered, squid
         # did not. Calling that a timeout points at the network instead.
-        $r = Test-TcpConnectOutcome -IpAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
+        $r = Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
         Assert-StringEqual -Expected 'refused' -Actual $r.Outcome
         Assert-True (-not $r.Reachable) 'a refusal is still a failure'
     }
@@ -94,7 +94,7 @@ Describe 'A refused connection is not an unreachable one' {
     It 'records the socket family and actual connected peer without guessing from DNS' {
         $l = New-LoopbackListener
         try {
-            $r = Test-TcpConnectOutcome -IpAddress 'localhost' -Port $l.LocalEndpoint.Port -TimeoutMs 3000
+            $r = Test-TcpConnectOutcome -IPAddress 'localhost' -Port $l.LocalEndpoint.Port -TimeoutMs 3000
             $r.Reachable | Should -BeTrue
             $r.SocketAddressFamily | Should -BeIn @('InterNetwork', 'InterNetworkV6')
             $peer = [Net.IPAddress]::Parse($r.RemoteAddress)
@@ -106,7 +106,7 @@ Describe 'A refused connection is not an unreachable one' {
     }
 
     It 'preserves the socket error code without inventing a connected peer on refusal' {
-        $r = Test-TcpConnectOutcome -IpAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
+        $r = Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
         $r.Outcome | Should -Be 'refused'
         $r.SocketErrorCode | Should -Be 'ConnectionRefused'
         $r.SocketAddressFamily | Should -BeNullOrEmpty
@@ -118,7 +118,7 @@ Describe 'A refused connection is not an unreachable one' {
         # The elapsed time IS the tell. A refusal comes back in milliseconds; if
         # it ever consumed the budget the two failures would be indistinguishable
         # to a reader, which is the state this replaced.
-        $r = Test-TcpConnectOutcome -IpAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
+        $r = Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
         # The Windows stack retransmits the SYN to a closed loopback port before it
         # reports the refusal, so the answer arrives after about two seconds there.
         $ceiling = if ($IsWindows) { 2600 } else { 1500 }
@@ -127,7 +127,7 @@ Describe 'A refused connection is not an unreachable one' {
 
     It 'reports a silent address as a timeout, bounded by the deadline' {
         # TEST-NET-1 (RFC 5737): reserved for documentation, routed nowhere.
-        $r = Test-TcpConnectOutcome -IpAddress '192.0.2.1' -Port 3128 -TimeoutMs 1200
+        $r = Test-TcpConnectOutcome -IPAddress '192.0.2.1' -Port 3128 -TimeoutMs 1200
         Assert-True ($r.Outcome -in @('timeout', 'unreachable')) "got '$($r.Outcome)', want timeout or unreachable"
         Assert-True (-not $r.Reachable) 'nothing answered'
         Assert-True ($r.ElapsedMs -lt 6000) "the deadline bounded the wait ($($r.ElapsedMs) ms)"
@@ -152,7 +152,7 @@ Describe 'A cache is confirmed to stay up before a cycle commits to it' {
     It 'settles on a port that keeps accepting' {
         $l = New-LoopbackListener
         try {
-            $r = Wait-CachingProxyServiceSettled -CacheIp '127.0.0.1' -Port $l.LocalEndpoint.Port `
+            $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port $l.LocalEndpoint.Port `
                     -RequiredConsecutive 3 -IntervalSeconds 0 -TimeoutSeconds 20
             Assert-True $r.Settled 'a healthy cache settles'
             Assert-StringEqual -Expected 3 -Actual $r.Consecutive -Because 'it took the required run of accepts'
@@ -164,14 +164,14 @@ Describe 'A cache is confirmed to stay up before a cycle commits to it' {
         # nothing is wrong trains the operator to skip the output.
         $l = New-LoopbackListener
         try {
-            $r = Wait-CachingProxyServiceSettled -CacheIp '127.0.0.1' -Port $l.LocalEndpoint.Port `
+            $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port $l.LocalEndpoint.Port `
                     -RequiredConsecutive 2 -IntervalSeconds 0 -TimeoutSeconds 20
             Assert-StringEqual -Expected 0 -Actual $r.Lines.Count -Because 'a settled cache prints nothing'
         } finally { $l.Stop() }
     }
 
     It 'does not accept a port that refuses, and says why it waited' {
-        $r = Wait-CachingProxyServiceSettled -CacheIp '127.0.0.1' -Port (Get-ClosedLoopbackPort) `
+        $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port (Get-ClosedLoopbackPort) `
                 -RequiredConsecutive 3 -IntervalSeconds 0 -TimeoutSeconds 2
         Assert-True (-not $r.Settled) 'a refusing port never settles'
         Assert-True (($r.Lines -join ' ') -match 'not settled yet') 'the wait is announced once'
@@ -182,7 +182,7 @@ Describe 'A cache is confirmed to stay up before a cycle commits to it' {
         # A sequence that does not depend on the registry can still decide that
         # running without the optional cache is preferable to stopping.
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $r = Wait-CachingProxyServiceSettled -CacheIp '127.0.0.1' -Port (Get-ClosedLoopbackPort) `
+        $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port (Get-ClosedLoopbackPort) `
                 -RequiredConsecutive 3 -IntervalSeconds 0 -TimeoutSeconds 2
         $sw.Stop()
         Assert-True (-not $r.Settled) 'it reports the failure'
@@ -231,7 +231,7 @@ yuruna_prewarm_manifest_seconds{set="k8s",image="registry.k8s.io/kube-apiserver:
 '@ }
             } else { [pscustomobject]@{ StatusCode = 200; Content = '' } }
         }
-        $r = Test-CachingProxyRegistryReady -CacheIp '2001:db8::42' -Port 5000
+        $r = Test-CachingProxyRegistryReady -CacheIP '2001:db8::42' -Port 5000
         Assert-True $r.Ready 'the warm-set verdict and real manifest are both ready'
         Assert-StringEqual -Expected 'http://[2001:db8::42]:5000/v2/kube-apiserver/manifests/v1.37.1?ns=registry.k8s.io' -Actual $r.Uri -Because 'UriBuilder brackets IPv6 on every host OS'
     }
@@ -251,7 +251,7 @@ yuruna_prewarm_manifest_seconds{set="k8s",image="registry.k8s.io/kube-apiserver:
                 [pscustomobject]@{ StatusCode = 503; Content = '' }
             } else { [pscustomobject]@{ StatusCode = 200; Content = '' } }
         }
-        $r = Test-CachingProxyRegistryReady -CacheIp '127.0.0.1' -Port 5000
+        $r = Test-CachingProxyRegistryReady -CacheIP '127.0.0.1' -Port 5000
         Assert-True (-not $r.Ready) 'root liveness cannot hide a required-manifest failure'
         Assert-StringEqual -Expected 'required manifest HTTP 503' -Actual $r.Reason
     }
@@ -268,7 +268,7 @@ yuruna_prewarm_images_resident{set="cni"} 2
 '@ }
             } else { [pscustomobject]@{ StatusCode = 200; Content = '' } }
         }
-        $r = Test-CachingProxyRegistryReady -CacheIp '127.0.0.1' -Port 5000
+        $r = Test-CachingProxyRegistryReady -CacheIP '127.0.0.1' -Port 5000
         Assert-True (-not $r.Ready) 'zero of seven held images is not readiness'
         Assert-StringEqual -Expected 'k8s warm set holds 0 of 7 required images' -Actual $r.Reason
     }
@@ -279,7 +279,7 @@ yuruna_prewarm_images_resident{set="cni"} 2
         }
         $l = New-LoopbackListener
         try {
-            $r = Wait-CachingProxyServiceSettled -CacheIp '127.0.0.1' -Port $l.LocalEndpoint.Port `
+            $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port $l.LocalEndpoint.Port `
                 -RequiredConsecutive 2 -IntervalSeconds 0 -TimeoutSeconds 20
             Assert-True $r.Ready 'the healthy proxy is enough for an ordinary sequence'
             Assert-True ($null -eq $r.RegistrySettled) 'the optional registry was not evaluated'
@@ -293,7 +293,7 @@ yuruna_prewarm_images_resident{set="cni"} 2
         }
         $l = New-LoopbackListener
         try {
-            $r = Wait-CachingProxyServiceSettled -CacheIp '127.0.0.1' -Port $l.LocalEndpoint.Port `
+            $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port $l.LocalEndpoint.Port `
                 -RegistryPort 5000 -RegistryTimeoutSeconds 1 -RequireRegistry `
                 -RequiredConsecutive 2 -IntervalSeconds 1 -TimeoutSeconds 20
             Assert-True $r.Settled 'the proxy itself stayed up'
@@ -307,7 +307,7 @@ yuruna_prewarm_images_resident{set="cni"} 2
     It 'fails closed when a required registry has no wait budget' {
         $l = New-LoopbackListener
         try {
-            $r = Wait-CachingProxyServiceSettled -CacheIp '127.0.0.1' -Port $l.LocalEndpoint.Port `
+            $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port $l.LocalEndpoint.Port `
                 -RequireRegistry -RequiredConsecutive 2 -IntervalSeconds 0 -TimeoutSeconds 20
             Assert-True (-not $r.Ready) 'required readiness cannot silently disable its own probe'
             Assert-True (-not $r.RegistrySettled) 'the missing budget is an explicit failed registry verdict'

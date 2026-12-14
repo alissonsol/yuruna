@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4226ec4a-0d3b-407b-80ff-4b853f0a15cc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -104,7 +104,7 @@ function Test-StopProcessGatedBy {
 
 Describe 'Get-WatchdogInnerIdentityScript predicate distinguishes a reused PID' {
     It 'is true for a live process whose recorded StartTime matches' {
-        $start = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o')
+        $start = (Get-Process -ID $PID).StartTime.ToUniversalTime().ToString('o')
         (& $script:IdentitySb $PID $start) | Should -Be $true
     }
     It 'is false for the SAME live PID with a different StartTime (a reused PID)' {
@@ -156,14 +156,14 @@ Describe 'Watchdog gates disarm and kill on the armed identity' {
 # taken from it killed a healthy inner each spring. The job reads the
 # heartbeat's UTC write time and measures the rest on a monotonic clock.
 # The watchdog waited up to 180 s for the inner to record itself, the window in
-# which a wedged start-up ran unguarded; the cycle process now records the inner
+# which a wedged start-up ran unguarded; the cycle worker now records the inner
 # it started.
 Describe 'The cycle process records the inner it starts' {
     It 'writes inner.start and then inner.pid for the started process before waiting on it' {
         $ast = Get-YurunaTestFileAst -Path (Join-Path $here 'Test.RunnerOuterLoop.psm1')
         $text = $ast.Extent.Text
         $start = $text.IndexOf('[Diagnostics.Process]::Start($innerStart)')
-        $record = $text.IndexOf('Write-YurunaProcessStartRecord -Path $innerStartFile -ProcessId $innerProcess.Id', $start)
+        $record = $text.IndexOf('Write-YurunaProcessStartRecord -Path $innerStartFile -ProcessID $innerProcess.Id', $start)
         $pidWrite = $text.IndexOf('Write-YurunaStateFile -Path $innerPidFile -Content ([string]$innerProcess.Id)', $start)
         $wait = $text.IndexOf('$innerProcess.WaitForExit()', $start)
         $start | Should -BeGreaterThan 0

@@ -724,7 +724,7 @@
       }
     },
     "automation.operator_12ce8eb88f3b2110": {
-      "message": "NOTE: this machine has only the system drive ({systemDrive}), so the lab's",
+      "message": "The suggested lab storage root is on the system drive ({systemDrive}). Pool archives can fill this drive. Use NAS storage if system drive capacity is limited.",
       "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2050,11 +2050,6 @@
         }
       }
     },
-    "automation.operator_43fd2598d28c6a0d": {
-      "message": "      storage goes on it. A pool share grows without bound (pruning retired",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active"
-    },
     "automation.operator_44307ca3abfeb77b": {
       "message": "Source context cannot be empty",
       "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
@@ -2778,7 +2773,7 @@
       }
     },
     "automation.operator_5fda31960d8c149a": {
-      "message": "df -P (local filesystems, POSIX 1K-block format)",
+      "message": "df -P (local file systems, POSIX 1K-block format)",
       "description": "Whole Write-Sub message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -3545,11 +3540,6 @@
           "example": "$verdict"
         }
       }
-    },
-    "automation.operator_7a6f4736fc5e969c": {
-      "message": "      on another drive.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active"
     },
     "automation.operator_7a8a2cc13729acb4": {
       "message": "docker-generic Authenticator: set YURUNA_REGISTRY_USERNAME and YURUNA_REGISTRY_PASSWORD env vars to enable login for '{registryHost}'.",
@@ -4410,7 +4400,7 @@
       }
     },
     "automation.operator_9aae0dfbbf78d36e": {
-      "message": "  2. start the pool-control daemon with --auto-enroll",
+      "message": "  2. start the pool control service with --auto-enroll",
       "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -4549,11 +4539,6 @@
           "example": "$($knownSections -join ', ')"
         }
       }
-    },
-    "automation.operator_9f3473ece2877e46": {
-      "message": "      hosts is manual), and a full system drive takes the whole machine down,",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active"
     },
     "automation.operator_a0085d33a3129918": {
       "message": "CPU: maximum processor state capped at {throttleMaxAc}% on the active power scheme (AC).",
@@ -5014,7 +4999,7 @@
       "lifecycle": "active"
     },
     "automation.operator_acfdc6c69e5739b9": {
-      "message": "Runtime pre-flight failed; no workload was deployed.",
+      "message": "Runtime preflight failed; no workload was deployed.",
       "description": "Whole Write-Warning message in automation/Set-Workload.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -6739,11 +6724,6 @@
       "description": "Whole Write-Output message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
-    "automation.operator_e3409ddcbcaf5655": {
-      "message": "      not just the lab. Set storage.localRoot in an answer file to place it",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active"
-    },
     "automation.operator_e342099ae5f2fc9f": {
       "message": "    bound NIC: (the named adapter is not present on this host)",
       "description": "Whole Write-Output message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
@@ -7582,7 +7562,7 @@
       "lifecycle": "active"
     },
     "automation.system_diagnostic_registry_images_refused": {
-      "message": "REGISTRY: the cache refused {refused} of {total} images in the {set} set a guest pulls (HTTP {statuses}). A refusal is an answer, not a copy in progress: every guest that asks for those images gets it again until the cause is fixed. zot's sync log names the cause in the \"Sync / upstream lines\" panel of the cache-health dashboard.",
+      "message": "REGISTRY: the cache refused {refused} of {total} images in the {set} set a guest pulls (HTTP {statuses}). A refusal is an answer, not a copy in progress: every guest that asks for those images gets it again until the cause is fixed. zot's sync log names the cause in the \"Sync / upstream lines\" panel of the cache health dashboard.",
       "description": "Add-Problem message in automation/Get-SystemDiagnostic.ps1 when the cache's last warm run got an HTTP error status for images of a set a guest pulls. {statuses} is a comma-separated list of HTTP status codes. Keep REGISTRY, HTTP, zot and the Grafana panel title \"Sync / upstream lines\" in English: the operator finds them on screen in that form.",
       "lifecycle": "active",
       "placeholders": {
@@ -7609,7 +7589,7 @@
       }
     },
     "automation.system_diagnostic_registry_images_refused_status_unknown": {
-      "message": "REGISTRY: the cache refused {refused} of {total} images in the {set} set a guest pulls. A refusal is an answer, not a copy in progress: every guest that asks for those images gets it again until the cause is fixed. zot's sync log names the cause in the \"Sync / upstream lines\" panel of the cache-health dashboard.",
+      "message": "REGISTRY: the cache refused {refused} of {total} images in the {set} set a guest pulls. A refusal is an answer, not a copy in progress: every guest that asks for those images gets it again until the cause is fixed. zot's sync log names the cause in the \"Sync / upstream lines\" panel of the cache health dashboard.",
       "description": "Add-Problem message in automation/Get-SystemDiagnostic.ps1 when the cache's last warm run got an HTTP error status for images of a set a guest pulls, from a cache that does not publish which statuses. Keep REGISTRY, zot and the Grafana panel title \"Sync / upstream lines\" in English: the operator finds them on screen in that form.",
       "lifecycle": "active",
       "placeholders": {

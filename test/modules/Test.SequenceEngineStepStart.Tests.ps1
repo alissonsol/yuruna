@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423a6cde-29dc-4785-ab44-40941cf303ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -75,7 +75,7 @@ Describe 'Wait-ForText -SinceStepStart ignores what was already on screen' {
             }
             function Test-CombinedOcrMatch {
                 # Scripted frames, one per poll, last one repeating -- but the
-                # MATCH itself is the real Test-OCRMatch over the real fixture
+                # MATCH itself is the real Test-OcrMatch over the real fixture
                 # text. A stub that returned a scripted boolean would prove
                 # nothing about the tolerance this gate exists to contain.
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
@@ -88,7 +88,7 @@ Describe 'Wait-ForText -SinceStepStart ignores what was already on screen' {
                     (($text -split "`n") | Select-Object -Last $FreshMatchTailLines) -join "`n"
                 } else { $text }
                 $matched = $false
-                foreach ($p in $Pattern) { if ($forMatch -and (Test-OCRMatch -Text $forMatch -Pattern $p -NoSegmentMatch:$NoSegmentMatch)) { $matched = $true; break } }
+                foreach ($p in $Pattern) { if ($forMatch -and (Test-OcrMatch -Text $forMatch -Pattern $p -NoSegmentMatch:$NoSegmentMatch)) { $matched = $true; break } }
                 return @{ Match = $matched; AnyText = $text; EngineResults = [ordered]@{ scripted = @{ Text = $text; Matched = $matched } } }
             }
             function Reset-TextProbeState {

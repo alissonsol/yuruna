@@ -1,7 +1,7 @@
 <#PSScriptInfo
 .GUID 42be47e1-a8ca-4869-85bf-16e98c15bb5d
 .LICENSEURI https://yuruna.link/license
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .BUILD 260927
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,16 +27,16 @@ BeforeAll {
         @('host/macos.utm/modules/Yuruna.Host.psm1', 'Test-UtmBoundedResultComplete'),
         @('host/windows.hyper-v/modules/Yuruna.Host.psm1', 'Get-WindowsDefaultIPv4Route'),
         @('host/windows.hyper-v/modules/Yuruna.Host.psm1', 'Get-WindowsDefaultRoutePhysicalAdapter'),
-        @('test/modules/Test.ServiceVm.psm1', 'Get-ServiceVmBuildTimeout'),
-        @('test/modules/Test.ServiceVm.psm1', 'Invoke-ServiceVmBuilderProcess'),
-        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVmBuilderRun'),
-        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVmBuild'),
-        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVmFailureDiagnostic'),
+        @('test/modules/Test.ServiceVm.psm1', 'Get-ServiceVMBuildTimeout'),
+        @('test/modules/Test.ServiceVm.psm1', 'Invoke-ServiceVMBuilderProcess'),
+        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVMBuilderRun'),
+        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVMBuild'),
+        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVMFailureDiagnostic'),
         @('test/modules/Test.HostCondition.Windows.psm1', 'Get-WindowsVhdxFilterIssue'),
         @('test/modules/Test.SequenceHandler.psm1', 'Restore-SequenceSnapshot'),
         @('test/modules/Test.RunnerInnerLoop.psm1', 'Invoke-BoundedHostSystemDiagnostic')
     )) {
-        $function = Get-YurunaTestFunctionAst -Path (Join-Path $script:Repo $entry[0]) -Name $entry[1]
+        $function = Get-YurunaTestFunctionAst -Path (Join-Path $script:Repo $entry[0]) -FunctionName $entry[1]
         . ([scriptblock]::Create($function.Extent.Text))
     }
     Import-Module (Join-Path $script:Repo 'automation/Yuruna.Common.psm1') -Global -DisableNameChecking -Verbose:$false
@@ -83,12 +83,12 @@ Describe 'local review functional regressions' {
 
     It 'rejects a failed ordered status record after restoring and invalidates the old address' {
         $script:ClearedAddress = ''
-        function Restore-VMDiskSnapshot { [CmdletBinding(SupportsShouldProcess)] [OutputType([bool])] param($VMName, $Id) [void]$Id; return $PSCmdlet.ShouldProcess($VMName, 'Fixture restore') }
+        function Restore-VMDiskSnapshot { [CmdletBinding(SupportsShouldProcess)] [OutputType([bool])] param($VMName, $ID) [void]$ID; return $PSCmdlet.ShouldProcess($VMName, 'Fixture restore') }
         function Clear-ProvenGuestAddress { param($VMName) $script:ClearedAddress = $VMName }
         function Start-VM { [CmdletBinding(SupportsShouldProcess)] [OutputType([string], [Collections.Specialized.OrderedDictionary])] param($VMName) $null = $PSCmdlet.ShouldProcess($VMName, 'Fixture start'); 'progress'; [ordered]@{ success = $false; errorMessage = 'start refused' } }
-        function Test-VMDiskSnapshot { param($VMName, $Id) [void]$VMName; [void]$Id; return $true }
-        function Test-SnapshotManifestMatch { param($VMName, $SnapshotId, $HostType) [void]$VMName; [void]$SnapshotId; [void]$HostType; return @{ Status = 'matched' } }
-        Restore-SequenceSnapshot -c @{ VMName = 'fixture-vm'; HostType = 'host.ubuntu.kvm' } -snapId 'fixture-snapshot' -WarningAction SilentlyContinue | Should -BeFalse
+        function Test-VMDiskSnapshot { param($VMName, $ID) [void]$VMName; [void]$ID; return $true }
+        function Test-SnapshotManifestMatch { param($VMName, $SnapshotID, $HostType) [void]$VMName; [void]$SnapshotID; [void]$HostType; return @{ Status = 'matched' } }
+        Restore-SequenceSnapshot -c @{ VMName = 'fixture-vm'; HostType = 'host.ubuntu.kvm' } -snapID 'fixture-snapshot' -WarningAction SilentlyContinue | Should -BeFalse
         $script:ClearedAddress | Should -Be 'fixture-vm'
     }
 
@@ -173,7 +173,7 @@ Describe 'shared local VM and service primitives' {
         [IO.File]::WriteAllText($builder, 'param($VMName, [switch]$AllowPseudoLocale) exit 23')
         function Test-YurunaServiceOperationCurrent { param($Context) [void]$Context; return $true }
         function Wait-VMRunning { param($VMName, $TimeoutSeconds) [void]$VMName; [void]$TimeoutSeconds; throw 'must not check running after a failed build' }
-        $result = Invoke-YurunaServiceVmBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'review-domain' -OperationContext @{} -Confirm:$false
+        $result = Invoke-YurunaServiceVMBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'review-domain' -OperationContext @{} -Confirm:$false
         $result.Ok | Should -BeFalse
         $result.ExitCode | Should -Be 23
     }
@@ -185,7 +185,7 @@ Describe 'shared local VM and service primitives' {
             $Command | Should -Match 'cloud-init status'; $Command | Should -Match 'journalctl'; $Command | Should -Match 'findmnt --'
             return @{ success=$false; exitCode=23; output='partial cloud-init evidence' }
         }
-        $capture = @(Invoke-YurunaServiceVmFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName 'review-domain' -Address '192.0.2.42' -MountPath '/mnt/stash' 6>&1 | ForEach-Object { [string]$_ }) -join "`n"
+        $capture = @(Invoke-YurunaServiceVMFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName 'review-domain' -Address '192.0.2.42' -MountPath '/mnt/stash' 6>&1 | ForEach-Object { [string]$_ }) -join "`n"
         $capture | Should -Match 'partial cloud-init evidence'
         $capture | Should -Match 'capture returned no frame'
     }

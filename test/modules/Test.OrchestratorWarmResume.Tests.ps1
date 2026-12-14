@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4229269d-af79-433d-acb6-d4997d18a139
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ BeforeAll {
     $script:Orchestrator = Get-Module -Name 'Test.Orchestrator'
     $script:Entry = [pscustomobject]@{ index = 2; name = 'inner-a'; path = '/seq/inner-a.yml'; sequence = @{}; kind = 'guest' }
     function script:Invoke-Resume {
-        param([hashtable]$Config = @{ testCycle = @{} }, [hashtable]$FailedRun)
+        param([hashtable]$Config = @{ cycle = @{} }, [hashtable]$FailedRun)
         if (-not $FailedRun) { $FailedRun = @{ ok = $false; vmName = 'test-vm'; guestKey = 'guest.ubuntu.server.26'; reason = 'x'; sequences = @('prereq', 'inner-a') } }
         & $script:Orchestrator {
             param($Entry, $Run, $Config)
@@ -77,17 +77,17 @@ Describe 'Invoke-OrchestratorWarmResume' {
     It 'stops at maxAttempts and returns the last failure' {
         $script:RunResults.Enqueue(@{ ok = $false; vmName = 'test-vm'; guestKey = 'g'; reason = 'again'; sequences = @('prereq', 'inner-a') })
         $script:RunResults.Enqueue(@{ ok = $false; vmName = 'test-vm'; guestKey = 'g'; reason = 'still'; sequences = @('prereq', 'inner-a') })
-        $result = Invoke-Resume -Config @{ testCycle = @{ warmResume = @{ enabled = $true; maxAttempts = 2 } } }
+        $result = Invoke-Resume -Config @{ cycle = @{ warmResume = @{ enabled = $true; maxAttempts = 2 } } }
         Assert-False $result.ok
         Assert-Equal -Expected 'still' -Actual $result.reason -Because 'the last attempt''s reason stands'
         Should -Invoke -ModuleName Test.Orchestrator Invoke-OrchestratorGuestRun -Times 2 -Exactly
     }
 
     It 'does not resume when <Case>' -TestCases @(
-        @{ Case = 'the class is not transient'; Class = 'plan_invalid'; Sequence = 'inner-a'; Step = 4; Config = @{ testCycle = @{} } }
-        @{ Case = 'the checkpoint names a sequence outside the chain'; Class = 'wait_timeout'; Sequence = 'other'; Step = 4; Config = @{ testCycle = @{} } }
-        @{ Case = 'no step was recorded'; Class = 'wait_timeout'; Sequence = 'inner-a'; Step = 0; Config = @{ testCycle = @{} } }
-        @{ Case = 'warm resume is turned off'; Class = 'wait_timeout'; Sequence = 'inner-a'; Step = 4; Config = @{ testCycle = @{ warmResume = @{ enabled = $false } } } }
+        @{ Case = 'the class is not transient'; Class = 'plan_invalid'; Sequence = 'inner-a'; Step = 4; Config = @{ cycle = @{} } }
+        @{ Case = 'the checkpoint names a sequence outside the chain'; Class = 'wait_timeout'; Sequence = 'other'; Step = 4; Config = @{ cycle = @{} } }
+        @{ Case = 'no step was recorded'; Class = 'wait_timeout'; Sequence = 'inner-a'; Step = 0; Config = @{ cycle = @{} } }
+        @{ Case = 'warm resume is turned off'; Class = 'wait_timeout'; Sequence = 'inner-a'; Step = 4; Config = @{ cycle = @{ warmResume = @{ enabled = $false } } } }
     ) {
         param([string]$Case, [string]$Class, [string]$Sequence, [int]$Step, [hashtable]$Config)
         $null = $Case
@@ -124,7 +124,7 @@ Describe 'Invoke-OrchestratorGuestRun resumes at the chain step of a sequence-lo
             param([string]$ResumeFromSequence = '', [int]$ResumeFromStep = 0)
             & $script:Orchestrator {
                 param($From, $Step)
-                Invoke-OrchestratorGuestRun -Sequence @{ baseline = @{ 'ubuntu.server.26' = 'x' } } -SequencePath '/seq/inner-a.yml' -Name 'inner-a' `
+                Invoke-OrchestratorGuestRun -Sequence @{ guestPrerequisites = @{ 'ubuntu.server.26' = 'x' } } -SequencePath '/seq/inner-a.yml' -Name 'inner-a' `
                     -RepoRoot '/repo' -SequencesDir '/seq' -HostType 'host.ubuntu.kvm' -Config @{ vmStart = @{} } `
                     -ResumeFromSequence $From -ResumeFromStep $Step
             } $ResumeFromSequence $ResumeFromStep
@@ -153,7 +153,7 @@ Describe 'Invoke-OrchestratorGuestRun resumes at the chain step of a sequence-lo
 
 Describe 'the orchestration consults warm resume for a failed guest entry' {
     It 'calls Invoke-OrchestratorWarmResume when the guest run failed, before scoring the entry' {
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.Orchestrator.psm1') -Name 'Invoke-OrchestrationSequence'
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.Orchestrator.psm1') -FunctionName 'Invoke-OrchestrationSequence'
         $branch = $fn.Body.Find({ param($n)
             $n -is [System.Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '-not $run.ok' }, $true)
         Assert-NotNull $branch 'the failed-run branch'

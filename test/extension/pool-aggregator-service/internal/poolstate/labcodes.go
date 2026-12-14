@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// labCodes is the lab connection token (dashboard enrollment code) state the
+// labCodes is the lab token (dashboard enrollment code) state the
 // rotation goroutine and the exchange route share.
 type labCodes struct {
 	codes    []string               // newest first: the current code, then the predecessors still accepted
@@ -21,7 +21,7 @@ func newLabCodes() labCodes {
 	return labCodes{fails: map[string][]time.Time{}, outcomes: map[string]int64{}}
 }
 
-// RotateLabCode makes code the current lab connection code, keeps at most keep
+// RotateLabCode makes code the current lab token, keeps at most keep
 // codes (newest first) for the exchange's grace window, and drops the failed
 // attempts at or before cut.
 func (v *View) RotateLabCode(code string, keep int, cut time.Time) {
@@ -35,7 +35,7 @@ func (v *View) RotateLabCode(code string, keep int, cut time.Time) {
 // LabCodes returns the accepted codes, newest first.
 func (v *View) LabCodes() []string { return append([]string(nil), v.lab.codes...) }
 
-// LabAttempt is the verdict on one redemption of a lab connection code.
+// LabAttempt is the verdict on one redemption of a lab token.
 type LabAttempt struct {
 	Recent    int    // the bucket's failed attempts after cut, before this one
 	Throttled bool   // Recent reached the limit, so the code was not compared

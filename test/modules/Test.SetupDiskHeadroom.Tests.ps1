@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4222be5f-22b8-4260-9b7d-89468f29bec6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -43,7 +43,7 @@ Describe 'setup preflight disk headroom' {
         $action = $preflight.CommandElements | Where-Object { $_ -is [Management.Automation.Language.ScriptBlockExpressionAst] }
         $disk = foreach ($statement in $action.ScriptBlock.EndBlock.Statements) {
             if ($statement.Extent.Text.Contains('Write-SetupMemoryHeadroom')) { break }
-            if ($statement.Extent.Text -match '\$(?:home_|freeGb)\b|\bWrite-SetupDiskHeadroom\b') {
+            if ($statement.Extent.Text -match '\$(?:storageVolumePath|freeGb)\b|\bWrite-SetupDiskHeadroom\b') {
                 $statement.Extent.Text
             }
         }
@@ -60,11 +60,11 @@ Describe 'setup preflight disk headroom' {
         }
         function Import-SetupModule { param([string]$Path) $null = $Path }
         function Get-YurunaConfigPath {
-            param([string]$Id, [string]$RepoRoot, [switch]$Template)
-            $null = $Id, $RepoRoot, $Template
+            param([string]$ID, [string]$RepoRoot, [switch]$Template)
+            $null = $ID, $RepoRoot, $Template
             return (Join-Path $TestRoot 'test.config.yml.template')
         }
-        function Get-YurunaConfigContent { param([string]$Id, [string]$Path) $null = $Id, $Path; $script:DiskConfig }
+        function Get-YurunaConfigContent { param([string]$ID, [string]$Path) $null = $ID, $Path; $script:DiskConfig }
         function Initialize-YurunaHost { param([string]$RepoRoot, [string]$HostType) $null = $RepoRoot, $HostType }
         function Get-GuestList { param([System.Collections.IDictionary]$Config) $Config.guestSequence }
         function Get-ImagePath { param([string]$GuestKey) Join-Path $TestDrive "$GuestKey.iso" }
@@ -73,10 +73,10 @@ Describe 'setup preflight disk headroom' {
             @{ BaseImageFile = (Join-Path $TestDrive "$HostType.ubuntu.extension.26.qcow2") }
         }
         function Invoke-SetupDiskFixture {
-            param([switch]$Worker, [bool]$RunTestGuests = $true)
+            param([switch]$Worker, [bool]$RunTestGuests = $true, [string]$HostType)
             $isWorker = [bool]$Worker
             $runTests = $RunTestGuests
-            $null = $isWorker, $runTests
+            $null = $isWorker, $runTests, $HostType
             . $script:PreflightDiskCheck
         }
     }
@@ -85,6 +85,13 @@ Describe 'setup preflight disk headroom' {
         $script:DiskWarnings = [Collections.Generic.List[string]]::new()
         $script:FixtureImagePath = Join-Path $TestDrive 'host.ubuntu.kvm.guest.ubuntu.server.24.iso'
         Mock Get-YurunaPathDriveInfo { [pscustomobject]@{ Resolved = $true; MountPoint = $TestDrive; DriveType = 'Fixed' } }
+    }
+
+    It 'checks the volume holding the KVM checkout' {
+        Mock Get-FreeSpaceGb { 100 }
+        Invoke-SetupDiskFixture -HostType 'host.ubuntu.kvm'
+        $checkout = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+        Should -Invoke Get-YurunaPathDriveInfo -Exactly -Times 1 -ParameterFilter { $Path -eq $checkout }
     }
 
     It 'clears the warning at 35.9 GB when a reusable 5 GB image is already cached' {

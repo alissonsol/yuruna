@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42943432-e3ca-4bf8-aed1-54ee11042ee9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     and Windows) and
     Initialize-HostSetupModule -SkipModuleInstall are the two switches that
     take the prompts out of the settings recipe: no consent dialog, no Dock or
-    screen saver restart, no PSGallery install, no sudo prompt and no
+    screensaver restart, no PSGallery install, no sudo prompt and no
     networkStorage questionnaire.
 
     The script is exercised as the real file, copied byte for byte into a
@@ -665,7 +665,7 @@ Describe 'Enable-TestAutomation.ps1 source shape' {
     It 'pairs with a host-condition module that declares -NoGuiDisruption' {
         # Without it every -NoOperatorPrompt run refuses; read from the AST so
         # the check imports and runs nothing.
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot 'test/modules/Test.HostCondition.Mac.psm1') -Name 'Set-MacHostConditionSet'
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot 'test/modules/Test.HostCondition.Mac.psm1') -FunctionName 'Set-MacHostConditionSet'
         Assert-NotNull $fn 'Set-MacHostConditionSet exists'
         $names = @($fn.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
         Assert-True ($names -contains 'NoGuiDisruption') ('parameters: ' + ($names -join ', '))
@@ -798,6 +798,13 @@ Describe 'Enable-TestAutomation.ps1 -NoOperatorPrompt on Ubuntu and Windows (the
         }
     }
 
+    It 'includes a notice if sudo asks during an approved Ubuntu package install' {
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'host/ubuntu.kvm/Enable-TestAutomation.ps1')
+        $prompt = @(Get-CommandCall -Ast $ast -Name 'Get-YurunaSudoPrompt' | Where-Object { $_.Extent.Text -match 'apt-get' })
+        Assert-Equal 1 $prompt.Count 'update and install share the package-specific prompt'
+        Assert-True (Test-CallHasParameter $prompt[0] 'IncludeNotice') 'the explicit -p prompt overrides SUDO_PROMPT'
+    }
+
     It 'adds the firewall rules through sudo -n under the switch on Ubuntu' {
         # Without -NonInteractive the firewall module runs plain sudo, which
         # asks for a password on the terminal when no credential is cached.
@@ -837,6 +844,41 @@ Export-ModuleMember -Function Format-YurunaOperatorMessage
     }
 }
 
+
+Describe 'Standalone host maintenance sudo requests' {
+    It 'explains the macOS DHCP cleanup at the privileged write' {
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'host/macos.utm/Remove-StaleDhcpLease.ps1')
+        $writes = @($ast.FindAll({ param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Invoke-YurunaSudo'
+        }, $true))
+        Assert-Equal 1 $writes.Count 'only the write needs sudo'
+        $reason = Get-YurunaTestCommandArgumentAst -Command $writes[0] -Name Reason
+        Assert-Match 'DHCP.*lease' $reason.Extent.Text 'the operator needs to know what tee will change'
+    }
+
+    It 'primes for host proxy changes only on the requested host (<Platform>, set=<Promote>, interactive=<Interactive>)' -ForEach @(
+        @{ Platform = 'Linux'; Promote = $true; Interactive = $true; Expected = '/etc/environment.*apt' }
+        @{ Platform = 'Linux'; Promote = $false; Interactive = $true; Expected = '' }
+        @{ Platform = 'Linux'; Promote = $true; Interactive = $false; Expected = '' }
+        @{ Platform = 'MacOS'; Promote = $true; Interactive = $true; Expected = 'networksetup' }
+        @{ Platform = 'Windows'; Promote = $true; Interactive = $true; Expected = '' }
+    ) {
+        # Run just the preflight for each platform without network probes or host writes.
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/Test-CachingProxyService.ps1')
+        $prime = $ast.EndBlock.Statements | Where-Object { Get-YurunaTestCommandCallCount $_ 'Initialize-SudoCache' }
+        $source = ($prime.Extent.Text -join "`n").Replace('$IsLinux', '($Platform -eq ''Linux'')').Replace('$IsMacOS', '($Platform -eq ''MacOS'')')
+        $requests = [Collections.Generic.List[string]]::new()
+        function Initialize-SudoCache { param([string[]]$Reasons) $requests.Add($Reasons -join ' ') }
+        function Test-YurunaCanPrompt { $Interactive }
+        & ([scriptblock]::Create('param($SetHostProxy)' + "`n" + $source)) $Promote
+        if ($Expected) {
+            Assert-Equal 1 $requests.Count 'one preflight request'
+            Assert-Match $Expected $requests[0] 'the reason identifies the host proxy settings'
+        } else {
+            Assert-Equal 0 $requests.Count 'a probe or unattended run cannot ask for sudo'
+        }
+    }
+}
 
 Describe 'Initialize-HostSetupModule -SkipModuleInstall' {
     BeforeAll {

@@ -420,7 +420,7 @@ func (c *mirrorCoordinator) refresh(ctx context.Context, repo string, previous m
 	if population {
 		phase = "staging"
 		// Each systemd ReadWritePaths entry is its own bind mount, and rename(2)
-		// between two of them fails with EXDEV even on one filesystem. Staging
+		// between two of them fails with EXDEV even on one file system. Staging
 		// beside the published path keeps the publish on one mount; the leading
 		// dot fails mirrorSlug, so no reader can name an unpublished stage.
 		if err = os.MkdirAll(filepath.Dir(path), 0750); err != nil {

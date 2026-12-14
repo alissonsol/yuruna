@@ -87,7 +87,7 @@ func TestHostFactsRelayAnswersAndKeepSilentHosts(t *testing.T) {
 		got.ProjectURL != "https://github.com/alius-git/private" {
 		t.Errorf("42aa repository urls not relayed verbatim: %+v", got)
 	}
-	// The resident runner's commit and start time, as the host reported them:
+	// The outer runner's commit and start time, as the host reported them:
 	// a runner keeps the code it loaded until it restarts.
 	if got.RunnerCommitSHA != "a507e41ad0123456789abcdef0123456789abcde" ||
 		got.RunnerStartedAtUTC != "2026-10-25T03:13:08.0000000Z" {

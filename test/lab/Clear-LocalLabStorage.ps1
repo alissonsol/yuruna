@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42630144-53bf-4e35-a4c0-971c1bcc65a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -88,10 +88,13 @@ $PSNativeCommandUseErrorActionPreference = $false
 # it, tier for tier: this script withdraws what that one publishes.
 $PoolAccount  = 'yuruna-pool'
 $StashAccount = 'yuruna-stash'
+$ImagesAccount = 'yuruna-images'
 $PoolServer   = 'ypool-nas'
 $StashServer  = 'ystash-nas'
+$ImagesServer = 'yimages-nas'
 $PoolShare    = 'yuruna.pool'
 $StashShare   = 'yuruna.stash'
+$ImagesShare  = 'yuruna.images'
 
 # --- REGION: Modules
 # $WhatIfPreference is suppressed across the imports and restored immediately
@@ -136,13 +139,13 @@ $served = [ordered]@{}
 $PreviousWhatIf = $WhatIfPreference
 try {
     $WhatIfPreference = $false
-    foreach ($share in @($PoolShare, $StashShare)) {
+    foreach ($share in @($PoolShare, $StashShare, $ImagesShare)) {
         $served[$share] = Get-LocalLabStorageSharePath -ShareName $share -Platform $platform
     }
 } finally {
     $WhatIfPreference = $PreviousWhatIf
 }
-foreach ($share in @($PoolShare, $StashShare)) {
+foreach ($share in @($PoolShare, $StashShare, $ImagesShare)) {
     if ($served[$share]) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_247d842524300420' -Arguments @{ share = "$share"; share2 = "$($served[$share])" }) -InformationAction Continue
     } else {
@@ -158,7 +161,8 @@ $publishedCount = @($served.Values | Where-Object { $_ }).Count
 # from, which is exactly when -Root is worth passing.
 Write-ClearStep -Number 2 -Title 'Storage root and the data it holds'
 if ([string]::IsNullOrWhiteSpace($Root)) {
-    foreach ($pair in @(@{ Share = $PoolShare; Server = $PoolServer }, @{ Share = $StashShare; Server = $StashServer })) {
+    foreach ($pair in @(@{ Share = $PoolShare; Server = $PoolServer }, @{ Share = $StashShare; Server = $StashServer },
+            @{ Share = $ImagesShare; Server = $ImagesServer })) {
         $networkPath = if ($platform -eq 'windows') { "\\$($pair.Server)\$($pair.Share)" } else { "//$($pair.Server)/$($pair.Share)" }
         $candidate = Get-LocalLabStorageRootFromShare -NetworkPath $networkPath -Platform $platform
         if ($candidate) { $Root = $candidate; break }
@@ -171,7 +175,7 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 } else {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_102bce84c0fe2170' -Arguments @{ root = "$Root" }) -InformationAction Continue
     $sep = if ($platform -eq 'windows') { '\' } else { '/' }
-    foreach ($folder in @($PoolShare, $StashShare)) {
+    foreach ($folder in @($PoolShare, $StashShare, $ImagesShare)) {
         $report = Get-LocalLabStorageFolderReport -Path "$($Root.TrimEnd('\', '/'))$sep$folder"
         $reports += $report
         if ($report.Exists) {
@@ -205,8 +209,10 @@ if (-not $Force -and -not $WhatIfPreference) {
     Write-Information '' -InformationAction Continue
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0e6b41a9acea21ce') -InformationAction Continue
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a08b0dfba775c345' -Arguments @{ poolShare = "$PoolShare"; stashShare = "$StashShare" }) -InformationAction Continue
+    Write-Information "  $ImagesShare ($ImagesServer)" -InformationAction Continue
     if (-not $KeepAccount) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_be6b3e41a035805e' -Arguments @{ poolAccount = "$PoolAccount"; stashAccount = "$StashAccount" }) -InformationAction Continue
+        Write-Information "  $ImagesAccount" -InformationAction Continue
     }
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a01609a1cf43f19f' -Arguments @{ poolServer = "$PoolServer"; stashServer = "$StashServer" }) -InformationAction Continue
     Write-Information '' -InformationAction Continue
@@ -225,8 +231,8 @@ if (-not $Force -and -not $WhatIfPreference) {
 # share nobody can reach, which reads as a broken mount rather than as a
 # finished teardown.
 Write-ClearStep -Number 3 -Title 'Withdraw the SMB shares'
-$shareResult = Remove-LocalLabStorageShare -ShareName @($PoolShare, $StashShare)
-foreach ($name in @($PoolShare, $StashShare)) {
+$shareResult = Remove-LocalLabStorageShare -ShareName @($PoolShare, $StashShare, $ImagesShare)
+foreach ($name in @($PoolShare, $StashShare, $ImagesShare)) {
     $state = if ($shareResult.Contains($name)) { $shareResult[$name] } else { 'absent' }
     Write-Information "  $name -> $state" -InformationAction Continue
 }
@@ -237,7 +243,7 @@ if ($KeepAccount) {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_5186836962e30a5a') -InformationAction Continue
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_4a30b7a4236eecee') -InformationAction Continue
 } else {
-    foreach ($account in @($PoolAccount, $StashAccount)) {
+    foreach ($account in @($PoolAccount, $StashAccount, $ImagesAccount)) {
         $state = Remove-LocalLabStorageAccount -Name $account
         Write-Information "  $account -> $state" -InformationAction Continue
     }
@@ -246,11 +252,11 @@ if ($KeepAccount) {
 # --- REGION: Loopback exemption and aliases
 # See https://yuruna.link/42010605-0068
 Write-ClearStep -Number 5 -Title 'Loopback exemption and hosts aliases'
-$exemption = Remove-LocalLabStorageLoopbackException -Name @($PoolServer, $StashServer)
+$exemption = Remove-LocalLabStorageLoopbackException -Name @($PoolServer, $StashServer, $ImagesServer)
 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_763a5e41017336a8' -Arguments @{ exemption = "$exemption" }) -InformationAction Continue
 
 $resolution = @{}
-foreach ($name in @($PoolServer, $StashServer)) {
+foreach ($name in @($PoolServer, $StashServer, $ImagesServer)) {
     $address = ''
     try {
         $addrs = @([System.Net.Dns]::GetHostAddresses($name))
@@ -262,7 +268,7 @@ foreach ($name in @($PoolServer, $StashServer)) {
     }
     $resolution[$name] = $address
 }
-$aliasPlan = Get-PoolWorkerAliasPlan -CandidateName @($PoolServer, $StashServer) -ConfiguredServer @() -Resolution $resolution
+$aliasPlan = Get-PoolWorkerAliasPlan -CandidateName @($PoolServer, $StashServer, $ImagesServer) -ConfiguredServer @() -Resolution $resolution
 foreach ($outcome in @(Remove-PoolWorkerAlias -RepoRoot $paths.RepoRoot -Plan $aliasPlan)) {
     Write-Information "  $($outcome.Name) -> $($outcome.Action) ($($outcome.Message))" -InformationAction Continue
 }

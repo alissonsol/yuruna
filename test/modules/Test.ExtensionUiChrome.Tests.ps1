@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a98740-f91d-4449-a691-90bbcafc57af
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -68,7 +68,7 @@ function Get-RelLuminance([string]$hex) {
 # so it marks nothing.
 $services = @(
     @{
-        Name  = 'Yuruna Pool Control'
+        Name  = 'Yuruna pool control service'
         Dir   = 'pool-control-service'
         Guide = 'https://yuruna.link/4207d71a-000c'
         Links = @('/', '/hosts', '/pools', '/diagnostics')
@@ -80,18 +80,18 @@ $services = @(
         )
     }
     @{
-        Name  = 'Yuruna Stash'
+        Name  = 'Yuruna stash'
         Dir   = 'stash-service'
         Guide = 'https://yuruna.link/42f5e921'
         Links = @('/', '/new')
         Pages = @(
-            @{ File = 'index.html'; Title = 'Stashes'; Current = '/' }
-            @{ File = 'new.html'; Title = 'New stash'; Current = '/new' }
-            @{ File = 'stash.html'; Title = 'Stash'; Current = '' }
+            @{ File = 'index.html'; Title = 'Stash entries'; Current = '/' }
+            @{ File = 'new.html'; Title = 'New stash entry'; Current = '/new' }
+            @{ File = 'stash.html'; Title = 'Stash entry'; Current = '' }
         )
     }
     @{
-        Name  = 'Yuruna Download Agent'
+        Name  = 'Yuruna download agent'
         Dir   = 'download-agent-service'
         Guide = 'https://yuruna.link/4268e4cb'
         Links = @('/')
@@ -731,15 +731,7 @@ Describe 'async behavior: focus survives, results are announced, deletes ask' {
     }
 
     It 'guards every repaint that wipes a list of controls' {
-        # A repaint that empties a container removes whatever holds focus, so a
-        # keyboard user on a 5-second poll cannot finish a row action before the
-        # row is rebuilt under them -- and a half-typed value goes with it.
-        #
-        # Scoped to the containers that hold ROW CONTROLS, by id. A blanket rule
-        # over every textContent='' would also catch the ones that should NOT be
-        # held: an error panel that must always paint, the scan progress ticker
-        # (2.2.2's essential-activity case), and single-value cells that hold
-        # nothing focusable.
+        # See https://yuruna.link/42e220c4-0014
         $guarded = @{
             'image-rows'    = 'images.js'
             'host-rows'     = 'hosts.js'

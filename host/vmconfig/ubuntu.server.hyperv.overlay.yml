@@ -39,11 +39,7 @@
 # === YURUNA_OVERLAY_LATE_HOST_AGENT ===
     # --- REGION: Copy the journal to the serial console
     # See https://yuruna.link/42dc5bb9-0004
-    # Copy the journal to the COM1 UART this architecture has (ttyS0 on x64, ttyAMA0
-    # on ARM64); the installer kernel already runs the target's architecture.
-    # The service keeps a UART that stops draining from blocking journald, and sudo
-    # and sshd behind it.
-    # The unit's heredoc stays unquoted so $tty expands.
+    # Keep serial I/O out of journald so a stalled UART cannot block it.
     - |
       tty=ttyS0; [ "$(uname -m)" = aarch64 ] && tty=ttyAMA0
       mkdir -p /target/usr/local/lib/yuruna /target/etc/systemd/system/sysinit.target.wants
@@ -56,6 +52,7 @@
       done
       EOF
       chmod 0755 /target/usr/local/lib/yuruna/serial-journal
+      # The unquoted heredoc expands the selected UART into the unit.
       cat > /target/etc/systemd/system/yuruna-serial-journal.service << EOF
       # --- REGION: [Unit]
       [Unit]

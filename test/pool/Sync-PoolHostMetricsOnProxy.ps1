@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42208271-79d6-4f13-84cb-51fe46e67ef4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -8,6 +8,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Update the host-metric filter on a running proxy without rebuilding its services.
@@ -17,7 +18,7 @@
     reload restores and reloads the previous configuration. Requires the harness SSH
     key and noninteractive sudo on the proxy. See https://yuruna.link/429f3d06-0046.
 .PARAMETER ProxyAddress
-    Proxy address; defaults to the configured or persisted caching-proxy endpoint.
+    Proxy address; defaults to the configured or persisted caching proxy endpoint.
 .PARAMETER User
     Proxy SSH user.
 .PARAMETER TimeoutSeconds
@@ -54,13 +55,13 @@ try {
 
 # --- REGION: Resolve the proxy address
 if (-not $ProxyAddress) {
-    $configIp = ''
+    $configIP = ''
     $configPath = $paths.ConfigPath
     if (Test-Path -LiteralPath $configPath) {
-        $config = Get-YurunaConfigContent -Id test-config -Path $configPath
-        if ($config.vmStart) { $configIp = [string]$config.vmStart.cachingProxyIp }
+        $config = Get-YurunaConfigContent -ID test-config -Path $configPath
+        if ($config.vmStart) { $configIP = [string]$config.vmStart.cachingProxyIPAddress }
     }
-    $endpoint = Resolve-CachingProxyServiceEndpoint -ConfigIp $configIp -EnvIp "$env:YURUNA_CACHING_PROXY_SERVICE_IP"
+    $endpoint = Resolve-CachingProxyServiceEndpoint -ConfigIP $configIP -EnvIP "$env:YURUNA_CACHING_PROXY_SERVICE_IP"
     $ProxyAddress = [string]$endpoint.EffectiveIp
     if (-not $ProxyAddress) { $ProxyAddress = [string](Read-CachingProxyServiceState).ipAddress }
 }

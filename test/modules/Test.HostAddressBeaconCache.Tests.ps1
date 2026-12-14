@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42daa1e0-4503-4661-8ae0-fcc1c9318aaf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -134,9 +134,9 @@ Describe 'the beacon loop and its static source' {
         $tickCall | Should -Not -BeNullOrEmpty
         (Get-YurunaTestCommandArgumentAst -Command $tickCall -Name 'CurrentAddress').Extent.Text | Should -Be '$current'
     }
-    It 'resolves through the cached Get-BeaconHostAddress, not Get-BestHostIp on every tick' {
+    It 'resolves through the cached Get-BeaconHostAddress, not Get-BestHostIP on every tick' {
         $text = Get-Content -Raw -LiteralPath $script:BeaconScriptPath
         $text | Should -Match '\$current\s*=\s*\[string\]\(Get-BeaconHostAddress\)'
-        $text | Should -Not -Match '\$current\s*=\s*\[string\]\(Get-BestHostIp\)'
+        $text | Should -Not -Match '\$current\s*=\s*\[string\]\(Get-BestHostIP\)'
     }
 }

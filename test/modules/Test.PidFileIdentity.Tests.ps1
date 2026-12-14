@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42da5cce-810b-4f7b-9c05-6d1901f4e6b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,7 +54,7 @@ function Write-TempPidFile {
 # discovery and its variables are discarded before any It runs -- an in-Describe
 # $script:me would reach the assertions as $null, quietly turning every case into the
 # null-process case.
-$script:me = Get-Process -Id $PID
+$script:me = Get-Process -ID $PID
 
 }
 

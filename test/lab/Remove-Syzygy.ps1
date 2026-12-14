@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c44c90-c97c-4429-b655-9325c8a6aa34
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,13 +18,14 @@
 
 <#
 .SYNOPSIS
-    Stop a Syzygy and remove its saved pool and stash storage.
+    Stop a Syzygy and remove its saved lab-owned storage.
 .DESCRIPTION
     Lists the saved storage paths and active local Syzygy service VMs. The
     destructive confirmation covers these VMs and their files, the host
     services, and the listed storage. After confirmation, it opens the
-    saved storage and checks syzygy.tag in each existing tier. A missing tag
-    or a tag from another host needs a second destructive confirmation.
+    lab-owned storage and checks syzygy.tag in each existing tier. A missing
+    tag or a tag from another host needs a second destructive confirmation.
+    In NAS mode it reports the location of yuruna.images for manual removal.
     Releases affected mounts without forcing files closed. Removes an approved
     tier's LabFolder if empty. Its parents, sibling content, configuration and
     credentials are kept. WhatIf lists the saved paths without mounting them.
@@ -58,7 +59,9 @@ function Get-SyzygyRemovalTier {
     param([Parameter(Mandatory)][Collections.IDictionary]$Storage, [Parameter(Mandatory)][string]$Folder,
         [string]$LocalParent)
 
-    foreach ($kind in 'pool', 'stash') {
+    $kinds = @('pool', 'stash')
+    if ($LocalParent -and $Storage['imagesStorageNetworkPath']) { $kinds += 'images' }
+    foreach ($kind in $kinds) {
         $leaf = "yuruna.$kind"
         $raw = ([string]$Storage["${kind}StorageNetworkPath"]).Trim()
         if ($LocalParent) {
@@ -77,7 +80,8 @@ function Get-SyzygyRemovalTier {
         }
         $parent = $target.Substring(0, $target.Length - $suffix.Length)
         if ($parent -notmatch '^//[^/@]+/[^/]+(?:/[^/]+)*$') { throw "The saved $kind NAS path has no parent share before '$suffix'." }
-        $user = ([string]$Storage["${kind}StorageNetworkUser"]).Trim()
+        $accountKey = if ($kind -eq 'images') { 'imagesStorageNetworkUser' } else { "${kind}StorageSmbAccount" }
+        $user = ([string]$Storage[$accountKey]).Trim()
         if (-not $user) { throw "The saved $kind NAS account is missing. Configure the account before running Remove-Syzygy.ps1." }
         $parts = $parent.TrimStart('/').Split('/', 3)
         [pscustomobject]@{ Kind = $kind; Leaf = $leaf; Parent = $parent; LabTarget = "$parent/$Folder"; Target = $target
@@ -173,7 +177,7 @@ function Assert-SyzygyMountBoundary {
         $prefix = $point.TrimEnd('/') + '/'
         if ($prefix.Equals($basePrefix, $comparison) -or -not $prefix.StartsWith($basePrefix, $comparison)) { continue }
         if ($targetPrefix.StartsWith($prefix, $comparison) -or $prefix.StartsWith($targetPrefix, $comparison)) {
-            throw "Refusing to remove '$Target': a separate filesystem is mounted at '$point'."
+            throw "Refusing to remove '$Target': a separate file system is mounted at '$point'."
         }
     }
 }
@@ -244,6 +248,17 @@ function Get-SyzygyRemovalState {
     $labExists = Test-SyzygyDirectoryComponent -Path $lab
     $tree = Join-Path $lab $Entry.Leaf
     $treeExists = $labExists -and (Test-SyzygyDirectoryComponent -Path $tree)
+    if ($Entry.Kind -eq 'images') {
+        $platform = Get-LocalLabStoragePlatform
+        if ((Get-LocalLabStorageShareName -NetworkPath $Entry.PublishedPath) -ine $Entry.Leaf) {
+            throw "The saved local images path '$($Entry.PublishedPath)' does not name the $($Entry.Leaf) share."
+        }
+        $published = Get-LocalLabStorageSharePath -ShareName $Entry.Leaf -Platform $platform
+        $comparison = if ($platform -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+        if ($published -and -not [string]::Equals($published, $Entry.Target, $comparison)) {
+            throw "Local images share '$($Entry.PublishedPath)' publishes '$published' instead of the approved path '$($Entry.Target)'."
+        }
+    }
     $tag = if ($treeExists) { Get-SyzygyVerifiedTag -Path $tree }
     if ($Revalidate -and (($labExists -and -not $Entry.ApprovedState.LabExists) -or
             ($treeExists -and (-not $Entry.ApprovedState.TreeExists -or $tag -cne $Entry.ApprovedState.Tag)))) {
@@ -256,7 +271,7 @@ function Assert-SyzygyGuestsStopped {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostType)
 
-    $active = @(Get-SyzygyActiveServiceVm -RepoRoot $RepoRoot -HostType $HostType)
+    $active = @(Get-SyzygyActiveServiceVM -RepoRoot $RepoRoot -HostType $HostType)
     if ($active.Count) {
         throw "Syzygy service VMs are still active: $($active.VMName -join ', '). No LabFolder was removed."
     }
@@ -558,10 +573,11 @@ function Assert-SyzygySavedStorage {
     param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$Path,
         [Parameter(Mandatory)][Collections.IDictionary]$Storage)
 
-    $current = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $Path -NoCache -ThrowOnError
+    $current = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $Path -NoCache -ThrowOnError
     if ($current['networkStorage'] -isnot [Collections.IDictionary]) { throw 'The saved Syzygy storage settings changed during removal.' }
-    foreach ($key in 'labFolder', 'labStorageRoot', 'poolStorageNetworkPath', 'poolStorageNetworkUser', 'poolStorageLocalPath',
-        'stashStorageNetworkPath', 'stashStorageNetworkUser', 'stashStorageLocalPath') {
+    foreach ($key in 'labFolder', 'labStorageRoot', 'poolStorageNetworkPath', 'poolStorageSmbAccount', 'poolStorageMountPoint',
+        'stashStorageNetworkPath', 'stashStorageSmbAccount', 'stashStorageMountPoint',
+        'imagesStorageNetworkPath', 'imagesStorageNetworkUser', 'imagesStorageLocalPath') {
         if ([string]$current['networkStorage'][$key] -cne [string]$Storage[$key]) {
             throw "The saved Syzygy storage setting networkStorage.$key changed during removal. Review the settings and rerun Remove-Syzygy.ps1."
         }
@@ -569,8 +585,8 @@ function Assert-SyzygySavedStorage {
 }
 
 # --- REGION: Configuration
-$configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot
-$config = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $configPath -NoCache -ThrowOnError
+$configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot
+$config = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $configPath -NoCache -ThrowOnError
 $storage = $config['networkStorage']
 if ($storage -isnot [Collections.IDictionary] -or [string]::IsNullOrWhiteSpace($storage['labFolder'])) {
     throw "No LabFolder is saved in '$configPath'. Configure the lab storage before running Remove-Syzygy.ps1."
@@ -589,6 +605,10 @@ if ($localParent) {
     if (-not $IsWindows -and $localParent.Contains('\')) { throw 'The saved local lab storage parent cannot contain a backslash on this platform.' }
     $localParent = [IO.Path]::GetFullPath($localParent)
 }
+$sharedImages = if (-not $localParent) { ([string]$storage['imagesStorageNetworkPath']).Trim() }
+if ($sharedImages) {
+    Assert-YurunaImagesNasPath -NetworkPath $sharedImages -Storage $storage
+}
 $tiers = @(Get-SyzygyRemovalTier -Storage $storage -Folder $folder -LocalParent $localParent)
 $targetPaths = @($tiers.Target)
 $labTargets = @($tiers.LabTarget | Sort-Object -CaseSensitive -Unique)
@@ -598,6 +618,10 @@ $targetDescriptions = foreach ($entry in $tiers) {
 }
 
 # --- REGION: Preview the removal
+if ($sharedImages) {
+    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.syzygy.images_retained' -Arguments @{ networkPath = $sharedImages })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.syzygy.images_manual_delete')
+}
 if ($WhatIfPreference) {
     foreach ($description in $targetDescriptions) { Write-Information "What if: remove $description if present and approved." -InformationAction Continue }
     foreach ($lab in $labTargets) { Write-Information "What if: remove LabFolder $lab if empty and a tier is approved." -InformationAction Continue }
@@ -609,14 +633,14 @@ if ($WhatIfPreference) {
 if (-not (Test-YurunaCanPrompt)) { throw 'Removing Syzygy storage requires an interactive terminal.' }
 if ($IsWindows) {
     if (-not (Yuruna.Common\Test-IsAdministrator)) { throw 'Remove-Syzygy.ps1 requires Administrator rights on Windows. Open PowerShell with Run as Administrator and rerun the command.' }
-} elseif (-not (Initialize-SudoCache -Reasons @('stop the Syzygy service VMs, mount lab storage, and remove local LabFolder trees'))) {
+} elseif (-not (Initialize-SudoCache -ShowWhenAuthorized -Reasons @('stop the Syzygy service VMs, mount lab storage, and remove local LabFolder trees'))) {
     throw 'Sudo authorization is required for Syzygy teardown.'
 }
 
 # --- REGION: Confirm removal
 # An unattended libvirt group relaunch cannot collect the destructive confirmation.
 $hostType = Get-HostType
-$active = @(Get-SyzygyActiveServiceVm -RepoRoot $repoRoot -HostType $hostType)
+$active = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostType $hostType)
 if ($active.Count) {
     Write-Information 'Active Syzygy service VMs and their files to remove:' -InformationAction Continue
     foreach ($vm in $active) { Write-Information "  $($vm.VMName)" -InformationAction Continue }
@@ -708,13 +732,13 @@ try {
     # --- REGION: Stop the active Syzygy service VMs
     Assert-SyzygySavedStorage -RepoRoot $repoRoot -Path $configPath -Storage $storage
     foreach ($entry in $tiers) { $null = Get-SyzygyRemovalState -Entry $entry -Folder $folder -Revalidate }
-    $currentActive = @(Get-SyzygyActiveServiceVm -RepoRoot $repoRoot -HostType $hostType)
+    $currentActive = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostType $hostType)
     $unapproved = @($currentActive | Where-Object { $_.VMName -cnotin $active.VMName })
     if ($unapproved.Count) {
         throw "Unapproved Syzygy service VMs became active during confirmation: $($unapproved.VMName -join ', '). No Syzygy VMs or storage were removed."
     }
     if ($currentActive.Count) {
-        Invoke-SyzygyServiceVmStop -RepoRoot $repoRoot -Target $currentActive -StopParameters @{ Confirm = $false }
+        Invoke-SyzygyServiceVMStop -RepoRoot $repoRoot -Target $currentActive -StopParameters @{ Confirm = $false }
     }
     Assert-SyzygyGuestsStopped -RepoRoot $repoRoot -HostType $hostType
     if ($active.Count) { Stop-SyzygyLocalService -RepoRoot $repoRoot -StopParameters @{ Confirm = $false } }
@@ -739,8 +763,11 @@ try {
         Assert-SyzygySavedStorage -RepoRoot $repoRoot -Path $configPath -Storage $storage
         Assert-SyzygyGuestsStopped -RepoRoot $repoRoot -HostType $hostType
         $state = Get-SyzygyRemovalState -Entry $entry -Folder $folder -Revalidate
-        if (-not $state.TreeExists) { continue }
         try {
+            if ($entry.Kind -eq 'images') {
+                $null = Remove-LocalLabStorageShare -ShareName $entry.Leaf -ExpectedPath @{ $entry.Leaf = $entry.Target } -Confirm:$false
+            }
+            if (-not $state.TreeExists) { continue }
             Write-Information "Removing $($entry.Target); a large tree can take several minutes." -InformationAction Continue
             $held = @(Remove-SyzygyLabTree -Target $state.Tree -Tag $state.Tag -Elevated:$elevated -Confirm:$false)
             if ($held.Count -eq 0) {

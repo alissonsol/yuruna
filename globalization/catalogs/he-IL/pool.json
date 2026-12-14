@@ -59,8 +59,9 @@
       "message": "לוח"
     },
     "pool.board_yuruna_pool_control": {
-      "sourceHash": "0f4cc371f2f7fcf6b8a59fbaaa9fc9e9f0bc98a3c9b321eb40bb25cb42044da8",
-      "message": "לוח — Yuruna Pool Control"
+      "sourceHash": "0ab0937b5a0def5e2239a242bca4db32b7e9db56c8e63cad15f61d8074730e9b",
+      "message": "לוח — Yuruna Pool Control",
+      "origin": "machine"
     },
     "pool.cancel": {
       "sourceHash": "7cc0ad301c830f06a728f43def87c2d9b87be58537536627b3d0e7fc512da1ce",
@@ -282,8 +283,9 @@
       "message": "אבחון"
     },
     "pool.diagnostics_yuruna_pool_control": {
-      "sourceHash": "7c64226a674c81020860c812fdc57c369dbb59f51e7461edba746def62d980c2",
-      "message": "אבחון — Yuruna Pool Control"
+      "sourceHash": "9fcc8935e3f43e69b26260df983d15a58136bcf9c4206c8a55efbb663a94f0ba",
+      "message": "אבחון — Yuruna Pool Control",
+      "origin": "machine"
     },
     "pool.discovered": {
       "sourceHash": "8d35fe050f0861ae3dd871bdc780465d4e0d06808ffc2a4c8cae792819c22538",
@@ -319,8 +321,9 @@
       "message": "הזינו רשת, לדוגמה {value1}."
     },
     "pool.enter_a_pool_id": {
-      "sourceHash": "6aaabc8ca72a0d8d8caae0dc102d531fed2261a258656eb4b1855286139f86b1",
-      "message": "הזינו מזהה מאגר."
+      "sourceHash": "8b441865c2c8037a7c9e1e6236c00d997fec050210ef3ea16bb16cfba3c6398a",
+      "message": "הזינו מזהה מאגר.",
+      "origin": "machine"
     },
     "pool.enter_the_lab_token": {
       "sourceHash": "52b4e74049e5a33909ad6bbac521d21bdce6937a909775a199dd706f27915516",
@@ -432,8 +435,9 @@
       "message": "מזהה מארח"
     },
     "pool.host_id_to_add_to_pool_value1": {
-      "sourceHash": "b88caae59fe459ca0fa5cec752d9cd6efae3f0d29a2354dec91ed4550f7e72a3",
-      "message": "מזהה המארח להוספה למאגר {value1}"
+      "sourceHash": "1de4bc9c757fece01c26b7318322456a88fed28be5ef766cc57c0e9f37bdbd1a",
+      "message": "מזהה המארח להוספה למאגר {value1}",
+      "origin": "machine"
     },
     "pool.host_repair_body_invalid": {
       "sourceHash": "27048042b4b7086a14c2e87ca3f2a8a76736a3a2dbbd09f1f01826a454af2a7e",
@@ -456,8 +460,9 @@
       "message": "מרכז נתוני המאגר מכיר את המארח {hostId} אך אין לו כתובת עבורו."
     },
     "pool.host_repair_host_id_invalid": {
-      "sourceHash": "db6ff3526b69dc00b78da4db9612243b774ad58dcb99c1cf4ea1a515dc0c58f0",
-      "message": "hostId חייב להיות מזהה מארח הקסדצימלי באורך 32 תווים."
+      "sourceHash": "3b0109de00f8f913fed9dd9a49518cff9fa032c3efe599bcf9b9359c2e9f82d2",
+      "message": "hostId חייב להיות מזהה מארח הקסדצימלי באורך 32 תווים.",
+      "origin": "machine"
     },
     "pool.host_repair_host_refused": {
       "sourceHash": "1d27446eee4231507dd8fb3ba830ac393da2d60cf4ebf9b0fc956f254f16d057",
@@ -577,7 +582,7 @@
       "message": "המארח {hostId} לא הצליח להוסיף את העדכון לתור (HTTP {status}, {hostReason}); נסו שוב עם אותו מזהה בקשה {requestId}."
     },
     "pool.host_update_page_title": {
-      "sourceHash": "257e6b53126719c1645c26c6c7865b19f0b8738290a14a91d12a6ecf5f50db96",
+      "sourceHash": "a800f7fc621fd731e3343485360fda3c1610498ec850b8afe54a1391b75abb98",
       "origin": "machine",
       "message": "עדכון המארח — Yuruna Pool Control"
     },
@@ -725,8 +730,9 @@
       }
     },
     "pool.hosts_yuruna_pool_control": {
-      "sourceHash": "b09466d692c3e0f31733950585a359f1722d9586a3a4c4a9061482fe73d12233",
-      "message": "מארחים — Yuruna Pool Control"
+      "sourceHash": "d2118e3ef14ea8e73068057316811b4f12f24b8928164b1eb97ffc0c32333bf6",
+      "message": "מארחים — Yuruna Pool Control",
+      "origin": "machine"
     },
     "pool.ips": {
       "sourceHash": "671a7495c4f0ffa81ee3ef6e10e190063b3052b213024a5345fb718c161991d7",
@@ -927,8 +933,9 @@
       "message": "מזהה מאגר"
     },
     "pool.pool_id_66d3d3f3": {
-      "sourceHash": "9c715b3b6aae8389d99ac97d0cab22fe28c5af13e24af4f463dbf0731425201a",
-      "message": "מזהה מאגר"
+      "sourceHash": "e4c41facacf440a4359a34fda39b885286fac14c0f7b44a03cd095369db55560",
+      "message": "מזהה מאגר",
+      "origin": "machine"
     },
     "pool.pool_membership_moved_to_value1": {
       "sourceHash": "9f68e0c868954e6dba76cda27688188cd33ae5a6b1ef75b3647eb7f7f2da649e",
@@ -968,8 +975,9 @@
       "message": "מאגרים"
     },
     "pool.pools_yuruna_pool_control": {
-      "sourceHash": "30566421301773a8045b90e9361afa9cbe3d53f26e87a4f99021b012b828b0a2",
-      "message": "מאגרים — Yuruna Pool Control"
+      "sourceHash": "bdd92c6e5be55c77cc2933c21d771ead9efd3a4f5b88d257569b7695a1e299b4",
+      "message": "מאגרים — Yuruna Pool Control",
+      "origin": "machine"
     },
     "pool.process": {
       "sourceHash": "184b66ad22b17c6cb62cee7ffcac7bcbbbfd5916e864bf1ca6d6cc8c26d69256",
@@ -1061,16 +1069,19 @@
       "message": "מספר שורה"
     },
     "pool.runner": {
-      "sourceHash": "826522fded65c6cd289bc866e8839d0ca0124aad4bb9309bb508810f7dc7bb04",
-      "message": "מריץ"
+      "sourceHash": "f5905806c3313b35c45d495d37d2e65bae6fc1496eb5f292e791036b778c0673",
+      "message": "מריץ",
+      "origin": "machine"
     },
     "pool.runner_cell": {
-      "sourceHash": "3888dd780df453c5d669bd79bc33678b3758aa4b4578a5531e7d0c3d762188c7",
-      "message": "{commit} מאז {startedAt}"
+      "sourceHash": "a3676005cfd3197564e4d06aee87eb529b6cc45a170defc6b66e9e266bcdc17a",
+      "message": "{commit} מאז {startedAt}",
+      "origin": "machine"
     },
     "pool.runner_unreported": {
-      "sourceHash": "d1a08c12bd029ef76fbb404c1d85f791776411a1f6f5987ca2bbbd7a5b8e7034",
-      "message": "המריץ של המארח הזה לא דיווח על הקומיט ועל שעת ההפעלה שלו. מריץ שהופעל לפני שדיווח זה היה קיים ידווח עליהם לאחר ההפעלה מחדש הבאה שלו."
+      "sourceHash": "b9210297e89a0547f775a141f4d95c75c86f5faa327121052a0ff61089c31c44",
+      "message": "המריץ של המארח הזה לא דיווח על הקומיט ועל שעת ההפעלה שלו. מריץ שהופעל לפני שדיווח זה היה קיים ידווח עליהם לאחר ההפעלה מחדש הבאה שלו.",
+      "origin": "machine"
     },
     "pool.running": {
       "sourceHash": "5068f0a28be3a1e5a56a948a9a9fc9231b71fa9173cbf8590164eb0523bf18da",
@@ -1129,8 +1140,9 @@
       "message": "הסריקה נדחתה: {value1}"
     },
     "pool.scan_yuruna_pool_control": {
-      "sourceHash": "6ba0d4ad82818ce26edf798c25dbe0ac954d162f5b35cbe35008321d3536209d",
-      "message": "סריקה — Yuruna Pool Control"
+      "sourceHash": "3204e863664bc01946e0fccc8e35cfd45d1b11e664ad001d13f6c5aeb2664b47",
+      "message": "סריקה — Yuruna Pool Control",
+      "origin": "machine"
     },
     "pool.service_diagnostics": {
       "sourceHash": "25119c67b33b43aef151db44410dca4b1125c9b2567f3e5b2612c2f9e51d0b6b",
@@ -1347,8 +1359,9 @@
       "message": "איזו רשת? (בכתיב CIDR)"
     },
     "pool.yuruna_pool_control": {
-      "sourceHash": "3ce444e94389458f031101ae0bde100d3b959b679d87f20e1496fa7251b25820",
-      "message": "בקרת מאגר Yuruna"
+      "sourceHash": "88e4a68e8b3eaf681dfb14860d7124945a5cdc464e367216e87074a3c97fb08c",
+      "message": "בקרת מאגר Yuruna",
+      "origin": "machine"
     },
     "pool.diagnostic_git_not_found": {
       "sourceHash": "4886b285ff62e634e90e52387a6a209ba8ace97ed3f3251411477a47c82635d7",
@@ -1359,8 +1372,9 @@
       "message": "התקינו את PowerShell באורח. באתר ⁦packages.microsoft.com⁩ אין חבילת powershell לגרסת Ubuntu זו; השתמשו בארכיון tar של המהדורה באתר GitHub, ואז הפעילו מחדש את ⁦pool-control-service.service⁩."
     },
     "pool.diagnostic_configuration_configure": {
-      "sourceHash": "fbb8cfd4bce910c035b5730547352e230d6d65f6cc54f707ffaedc33c8da9a98",
-      "message": "תהליך ההקמה של האורח יוצר אחסון שניתן לכתוב אליו בהתקן NAS של המאגר אם אין כזה; ערך ריק כאן מציין שהתקן NAS לא היה מעוגן בעת ההקמה. הגדירו את POOL_CONTROL_CONFIGURATION_GIT_URL בקובץ ⁦/etc/yuruna/pool-control-service.env⁩ (נקרא מחדש בכל בקשה, אין צורך בהפעלה מחדש), או את ⁦pool.configurationGitUrl⁩ בקובץ ⁦config/current/test.config.yml⁩ לפני בנייה מחדש."
+      "sourceHash": "27078854560978e55be9ca9fc9b5f077ce77576d39852e86bcc7f8478822bac8",
+      "message": "תהליך ההקמה של האורח יוצר אחסון שניתן לכתוב אליו בהתקן NAS של המאגר אם אין כזה; ערך ריק כאן מציין שהתקן NAS לא היה מעוגן בעת ההקמה. הגדירו את POOL_CONTROL_CONFIGURATION_GIT_URL בקובץ ⁦/etc/yuruna/pool-control-service.env⁩ (נקרא מחדש בכל בקשה, אין צורך בהפעלה מחדש), או את ⁦pool.configurationRepositoryUrl⁩ בקובץ ⁦config/current/test.config.yml⁩ לפני בנייה מחדש.",
+      "origin": "machine"
     },
     "pool.diagnostic_configuration_initialize": {
       "sourceHash": "82aabbb5add0c4a8a7bc3f4f5ad5e35574b2829221a06fbecbfe1b052e1b1e26",
@@ -1474,28 +1488,32 @@
       "message": "ניקוי"
     },
     "pool.repositories_clear_label": {
-      "sourceHash": "011a1220da183a155fc50f15f5c5e98fc1a7daf943119db336420477c3733eb4",
-      "message": "ניקוי כתובות ה-framework והפרויקט של המאגר {pool}"
+      "sourceHash": "adc73aa67de8b7ef2aa71ae08e63cbcefbe392e76b449a807f1ccd1b95a32609",
+      "message": "ניקוי כתובות ה-framework והפרויקט של המאגר {pool}",
+      "origin": "machine"
     },
     "pool.repositories_cleared": {
       "sourceHash": "32bf298b2283796bcc36da96619e58db1b4f432284f63e0ce4492ccdd89535e8",
       "message": "כתובות ה-framework והפרויקט של המאגר {pool} נוקו. המארחים שלו יריצו את הפרויקטים שלהם מהמחזור הבא."
     },
     "pool.repositories_framework_label": {
-      "sourceHash": "1f8807f0c2099d7c33ab303d8cd26e83413879c0a270413c5d7995238eec33b3",
-      "message": "כתובת framework עבור המאגר {pool}"
+      "sourceHash": "149709eda756f2ddc0294a55fa4fb4f2570e2c847e06128067bbc9de38df30fd",
+      "message": "כתובת framework עבור המאגר {pool}",
+      "origin": "machine"
     },
     "pool.repositories_project_label": {
-      "sourceHash": "d18acad860117e9212b0b9450b870578bdd088620e0c93426845b361b52cc685",
-      "message": "כתובת פרויקט עבור המאגר {pool}"
+      "sourceHash": "14c88167b6f25cf018acbf08469a5ac36abf0a417215608d45113caa4133c51d",
+      "message": "כתובת פרויקט עבור המאגר {pool}",
+      "origin": "machine"
     },
     "pool.repositories_save": {
       "sourceHash": "241d1a008c7c72cfec18ff47620f0cf66662632610675b284250d5cf5e56b6e3",
       "message": "שמירה"
     },
     "pool.repositories_save_label": {
-      "sourceHash": "33344e7f0d2ea7cb00a5c36e93ddd56825a75119ad72fe609c641dc6efd6c31f",
-      "message": "שמירה של כתובות ה-framework והפרויקט של המאגר {pool}"
+      "sourceHash": "3f625d74d1cb23767f3516ba04d98c70ea66aa985f5440a458eadf198468fc6c",
+      "message": "שמירה של כתובות ה-framework והפרויקט של המאגר {pool}",
+      "origin": "machine"
     },
     "pool.repositories_saved": {
       "sourceHash": "c104ef3bb18ad72245077d4b4d8d33d9c747d4de0acddccc27cedf31486f9bcc",

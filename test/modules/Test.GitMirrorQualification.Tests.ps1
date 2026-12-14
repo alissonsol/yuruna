@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421020da-84c1-40cb-8831-6d1e4c24a63f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -335,17 +335,17 @@ Describe 'Native qualification executes identified production commands and measu
         $result = Invoke-GitMirrorNativeCommand $command $script:NativeContext $script:NativeRoot 2
         $result.timedOut | Should -BeTrue
         $clock.Elapsed.TotalSeconds | Should -BeLessThan 5
-        Get-Process -Id $result.processId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $result.processId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 
     It 'owns a background resident process until its explicit cleanup' {
         $command = @{ source = 'old'; path = 'wait.ps1'; arguments = @(); timeoutSeconds = 5; background = $true }
         $result = Invoke-GitMirrorNativeCommand $command $script:NativeContext $script:NativeRoot 3
         try {
-            Get-Process -Id $result.processId | Should -Not -BeNullOrEmpty
+            Get-Process -ID $result.processId | Should -Not -BeNullOrEmpty
             $script:NativeContext.background.Count | Should -Be 1
         } finally { Stop-GitMirrorNativeCommand $script:NativeContext -Confirm:$false }
-        Get-Process -Id $result.processId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $result.processId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         $script:NativeContext.background.Count | Should -Be 0
     }
 

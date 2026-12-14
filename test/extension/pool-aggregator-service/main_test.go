@@ -504,7 +504,7 @@ func TestEventStamps(t *testing.T) {
 // field survives, that lines without those keys pass through byte-for-byte, and
 // that the redaction is deterministic (so re-forwarding dedups idempotently).
 func TestRedactEventLine(t *testing.T) {
-	in := `{"cycleNumber":658,"hostname":"Alius202605a","event":"cycle_start","hostId":"4253419c","cycleStartUtc":"2026-06-10T15:44:32Z","cycleFolder":"000658.2026-06-10.15-44-31.Alius202605a","runId":"ce338d4c"}`
+	in := `{"cycleNumber":658,"hostname":"Alius202605a","event":"cycle_start","hostId":"4253419c","cycleStartTimeUtc":"2026-06-10T15:44:32Z","cycleFolder":"000658.2026-06-10.15-44-31.Alius202605a","runId":"ce338d4c"}`
 	out := redactEventLine(in)
 	var m map[string]any
 	if err := json.Unmarshal([]byte(out), &m); err != nil {
@@ -516,7 +516,7 @@ func TestRedactEventLine(t *testing.T) {
 	if _, ok := m["cycleFolder"]; ok {
 		t.Fatalf("cycleFolder (embeds hostname) must be removed: %s", out)
 	}
-	for _, k := range []string{"cycleNumber", "event", "hostId", "cycleStartUtc", "runId"} {
+	for _, k := range []string{"cycleNumber", "event", "hostId", "cycleStartTimeUtc", "runId"} {
 		if _, ok := m[k]; !ok {
 			t.Fatalf("non-hostname field %q must survive: %s", k, out)
 		}
@@ -703,7 +703,7 @@ func TestGitCommitsTolerantDecode(t *testing.T) {
 func TestHostInfoCommitLabels(t *testing.T) {
 	s := newPoolState("default", 8080)
 	hv := &hostView{HostId: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true, Version: "2026.10.30", PoolId: "lab", PoolGuid: "42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071"}
-	hv.Status = &hostStatus{HostId: "4253419c", Host: "host.windows.hyper-v", CycleStartUtc: "c1", OverallStatus: "pass"}
+	hv.Status = &hostStatus{HostId: "4253419c", Host: "host.windows.hyper-v", CycleStartTimeUTC: "c1", OverallStatus: "pass"}
 	hv.Status.GitCommits = append(hv.Status.GitCommits,
 		gitCommitRef{Sha: "1583275bcafef00d", RepoURL: "https://github.com/org/yuruna"})
 	s.view().Hosts[hv.HostId] = hv
@@ -783,7 +783,7 @@ func TestHostViewJSONHostnameFree(t *testing.T) {
 		HostId: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true,
 		Status: &hostStatus{
 			HostId: "4253419c", Host: "host.windows.hyper-v",
-			Hostname: "SECRET-HOSTNAME-MUST-NOT-LEAK", CycleStartUtc: "2026-06-10T15:44:32Z",
+			Hostname: "SECRET-HOSTNAME-MUST-NOT-LEAK", CycleStartTimeUTC: "2026-06-10T15:44:32Z",
 			OverallStatus: "fail",
 		},
 	}
@@ -1208,7 +1208,7 @@ func TestHandleGoCycle(t *testing.T) {
 	{
 		s := newPoolState("default", 8080)
 		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080",
-			Status: &hostStatus{CycleStartUtc: "c1", CycleFolderUrl: folder, StartedAt: "2026-06-12T10:48:00Z"}}
+			Status: &hostStatus{CycleStartTimeUTC: "c1", CycleFolderUrl: folder, StartedAt: "2026-06-12T10:48:00Z"}}
 		w := get(s, "host="+hid)
 		want := "http://10.0.0.5:8080/" + folder
 		if w.Code != http.StatusFound || w.Header().Get("Location") != want {
@@ -1255,7 +1255,7 @@ func TestHandleGoCycleShare(t *testing.T) {
 	{
 		s := newPoolState("default", 8080)
 		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080",
-			Status: &hostStatus{CycleStartUtc: "c1", CycleFolderUrl: "log/" + leaf + "/", StartedAt: "2026-06-12T10:48:00Z"}}
+			Status: &hostStatus{CycleStartTimeUTC: "c1", CycleFolderUrl: "log/" + leaf + "/", StartedAt: "2026-06-12T10:48:00Z"}}
 		w := get(s, "host="+hid)
 		want := "http://10.0.0.5:8080/share-cycle.html?cycle=" + leaf
 		if w.Code != http.StatusFound || w.Header().Get("Location") != want {
@@ -1267,7 +1267,7 @@ func TestHandleGoCycleShare(t *testing.T) {
 	{
 		s := newPoolState("default", 8080)
 		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080",
-			Status: &hostStatus{CycleStartUtc: "c1", CycleFolderUrl: "log/" + leaf + ".incomplete/", StartedAt: "2026-06-12T10:48:00Z"}}
+			Status: &hostStatus{CycleStartTimeUTC: "c1", CycleFolderUrl: "log/" + leaf + ".incomplete/", StartedAt: "2026-06-12T10:48:00Z"}}
 		w := get(s, "host="+hid)
 		want := "http://10.0.0.5:8080/share-cycle.html?cycle=" + leaf + ".incomplete"
 		if w.Header().Get("Location") != want {
@@ -1307,7 +1307,7 @@ func TestHandleGoHost(t *testing.T) {
 	{
 		s := newPoolState("default", 8080)
 		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080/",
-			Status: &hostStatus{CycleStartUtc: "c1", CycleFolderUrl: "status/log/000001." + hid + "/"}}
+			Status: &hostStatus{CycleStartTimeUTC: "c1", CycleFolderUrl: "status/log/000001." + hid + "/"}}
 		w := get(s, "host="+hid)
 		if w.Code != http.StatusFound || w.Header().Get("Location") != "http://10.0.0.5:8080" {
 			t.Fatalf("(c) root: code=%d loc=%q", w.Code, w.Header().Get("Location"))
@@ -1339,7 +1339,7 @@ func TestEventTailContinuesPastFetchWindow(t *testing.T) {
 			}))
 			defer host.Close()
 			s := newPoolState("default", 8080)
-			s.eventCur[testHostID] = &eventCursor{CycleStartUtc: "cycle", Offset: int64(len(prefix))}
+			s.eventCur[testHostID] = &eventCursor{CycleStartTimeUTC: "cycle", Offset: int64(len(prefix))}
 			s.tailEvents(host.Client(), "", "default", testHostID, host.URL, "cycle", "", time.Now().UTC())
 			if s.eventCur[testHostID].Offset != int64(len(body)) {
 				t.Fatalf("tail stuck at %d of %d bytes", s.eventCur[testHostID].Offset, len(body))

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f3d4d7-d8b5-4931-a70a-4825cc9dc2b2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     Resolve-OrphanIncompleteCycle archives it so a second sweep is a no-op.
 .DESCRIPTION
     The crash signal is a HIDDEN file: the cycle-folder marker is named
-    `.incomplete`, and the FileSystem provider treats a dot-prefixed name as
+    `.incomplete`, and the File system provider treats a dot-prefixed name as
     hidden on macOS/Linux. Cmdlets that skip hidden items without -Force
     therefore see a marker Test-Path says is present and then fail to open it,
     which strands every crashed cycle folder on disk (detected, never
@@ -62,7 +62,7 @@ function New-CrashedCycleFixture {
     # A transcript sibling proves the folder rename carries content along.
     [System.IO.File]::WriteAllText((Join-Path $folder ($script:CycleLeaf + '.html')), '<html></html>')
     if (-not $WithoutMarker) {
-        $payload = '{"cycleStartUtc":"2026-07-29T10:04:33Z","cycleNumber":4116,"cycleFolder":"' +
+        $payload = '{"cycleStartTimeUtc":"2026-07-29T10:04:33Z","cycleNumber":4116,"cycleFolder":"' +
                    $script:CycleLeaf + '","startedAtUtc":"2026-07-29T10:04:33Z","pid":47052,"hostname":"fixture.local"}'
         [System.IO.File]::WriteAllText((Join-Path $folder '.incomplete'), $payload)
     }
@@ -125,11 +125,11 @@ Describe 'Boot recovery archives what it detects (a second sweep is a no-op)' {
             $result  = Resolve-OrphanIncompleteCycle -MarkerPath $orphans[0].FullName -Confirm:$false
             Assert-Equal -Expected 47052 -Actual $result.markerPid -Because 'the crashed pid must survive into the archive'
             $final = Join-Path -Path $fx.LogDir -ChildPath $result.cycleFolder
-            # The archive is the forensic record a post-mortem reads, so assert
+            # The archive is the forensic record a postmortem reads, so assert
             # the payload on DISK, not the in-memory report: the cycle start has
             # to come back out with its UTC designator intact.
             $archived = Get-Content -Raw -LiteralPath (Join-Path -Path $final -ChildPath $result.archivedAs)
-            Assert-True ($archived -match '"cycleStartUtc"\s*:\s*"2026-07-29T10:04:33Z"') `
+            Assert-True ($archived -match '"cycleStartTimeUtc"\s*:\s*"2026-07-29T10:04:33Z"') `
                 "the crashed cycle start must survive into the archive verbatim, got: $archived"
             Assert-True ($archived -match '"recoverySignal"\s*:\s*"marker_file"') `
                 'the archive must record which crash signal recovered it'

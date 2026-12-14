@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427d5433-30b3-40c0-aa3e-59e31c0c828b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin gc
+.TAGS yuruna pool administrator gc
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -22,7 +22,7 @@
     replicated cycles) and strip it from every pool's members[].
 .DESCRIPTION
     See https://yuruna.link/42010605-0094.
-.PARAMETER HostId
+.PARAMETER HostID
     Stable hostId to purge -- the record's hostUuid / runtime/host.uuid:
     '42' + 30 hex. The GUID-dashed spelling every panel and UI reveals a full id
     in is accepted too, so a value copied off one works as pasted.
@@ -32,21 +32,21 @@
     test.config.yml to read the pool storage path from (default: the file YURUNA_CONFIG_PATH names, else config/current/test.config.yml).
 .PARAMETER ConfigurationGitUrl
     Writable URL/path of the bare configuration repo for the membership strip. Defaults
-    to pool.configurationGitUrl from test.config.yml. When neither is set, the storage
+    to pool.configurationRepositoryUrl from test.config.yml. When neither is set, the storage
     records are still removed and the membership step is skipped with a warning.
 .PARAMETER ConfigurationDir
     Local working clone. Defaults to <runtime>/pool-configuration-admin.
 .EXAMPLE
-    ./Remove-PoolHost.ps1 -HostId 42abcdef0123456789abcdef01234567
+    ./Remove-PoolHost.ps1 -HostID 42abcdef0123456789abcdef01234567
 .EXAMPLE
-    ./Remove-PoolHost.ps1 -HostId 42abcdef0123456789abcdef01234567 -WhatIf
+    ./Remove-PoolHost.ps1 -HostID 42abcdef0123456789abcdef01234567 -WhatIf
 .EXAMPLE
-    ./Remove-PoolHost.ps1 -HostId 42abcdef-0123-4567-89ab-cdef01234567
+    ./Remove-PoolHost.ps1 -HostID 42abcdef-0123-4567-89ab-cdef01234567
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [Parameter(Mandatory)][string]$HostId,
+    [Parameter(Mandatory)][string]$HostID,
     [switch]$Force,
     [string]$ConfigPath = $null,
     [string]$ConfigurationGitUrl,
@@ -90,21 +90,21 @@ $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 Import-Module powershell-yaml -ErrorAction Stop
 
 # --- REGION: Validate the arguments
-$canonicalHostId = ConvertTo-YurunaHostId -Value $HostId
-if (-not $canonicalHostId) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_5641829b01e1eb6c' -Arguments @{ hostId = "$HostId" }) -ErrorAction Continue
+$canonicalHostID = ConvertTo-YurunaHostID -Value $HostID
+if (-not $canonicalHostID) {
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_5641829b01e1eb6c' -Arguments @{ hostId = "$HostID" }) -ErrorAction Continue
     exit $ExitFailure
 }
-$HostId = $canonicalHostId
+$HostID = $canonicalHostID
 # The spelling every line below shows the operator, which is the one the
-# dashboard and the pool-control UI reveal a full id in; $HostId itself stays
+# dashboard and the pool-control UI reveal a full id in; $HostID itself stays
 # the canonical key the store is read and written with.
-$shownHostId = Format-YurunaHostId -HostId $HostId
+$shownHostID = Format-YurunaHostID -HostID $HostID
 
 # --- REGION: Resolve the pool storage path from test.config.yml
 $cfg = $null
-if (Test-Path -LiteralPath $ConfigPath) { $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath }
-# A GC tool only needs the poolStorageLocalPath to reach the share; whether this
+if (Test-Path -LiteralPath $ConfigPath) { $cfg = Get-YurunaConfigContent -ID test-config -Path $ConfigPath }
+# A GC tool only needs the poolStorageMountPoint to reach the share; whether this
 # host archives in copy or move mode is irrelevant to deleting another host's records.
 $storage = if ($cfg) { Get-YurunaPoolStorageConfig -Config $cfg } else { $null }
 if (-not $storage -or [string]::IsNullOrWhiteSpace($storage.LocalPath)) {
@@ -112,13 +112,13 @@ if (-not $storage -or [string]::IsNullOrWhiteSpace($storage.LocalPath)) {
     exit $ExitFailure
 }
 $localPath  = $storage.LocalPath
-$infoPath   = Join-Path $localPath (Join-Path 'hosts' "info.$HostId.yml")
+$infoPath   = Join-Path $localPath (Join-Path 'hosts' "info.$HostID.yml")
 # The host's archive root under the current layout, plus the frozen pre-unification
 # root a long-lived share may still carry. Both are deleted: this GC is the only
 # sanctioned deleter of the legacy roots, and in move mode the current root holds
 # the ONLY copy of this host's cycle results.
-$hostFolder = Get-PoolStorageHostFolderPath -Config $storage -HostId $HostId
-$legacyRoot = Join-Path $localPath $HostId
+$hostFolder = Get-PoolStorageHostFolderPath -Config $storage -HostID $HostID
+$legacyRoot = Join-Path $localPath $HostID
 
 if (-not (Test-Path -LiteralPath $localPath)) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_7eec910180112557' -Arguments @{ localPath = "$localPath" })
@@ -129,8 +129,8 @@ $runtimeDir  = Initialize-YurunaRuntimeDir
 $ownUuidFile = Join-Path $runtimeDir 'host.uuid'
 if (Test-Path -LiteralPath $ownUuidFile) {
     $ownUuid = ([string](Get-Content -Raw -LiteralPath $ownUuidFile)).Trim()
-    if ($ownUuid -and ($ownUuid -ieq $HostId) -and -not $Force) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_7385349d84f77b6d' -Arguments @{ shownHostId = "$shownHostId" }) -ErrorAction Continue
+    if ($ownUuid -and ($ownUuid -ieq $HostID) -and -not $Force) {
+        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_7385349d84f77b6d' -Arguments @{ shownHostId = "$shownHostID" }) -ErrorAction Continue
         exit $ExitFailure
     }
 }
@@ -149,7 +149,7 @@ if ((Test-Path -LiteralPath $infoPath) -and -not $Force) {
         }
     } catch { Write-Verbose "Could not parse lastSeenUtc from ${infoPath}: $($_.Exception.Message)" }
     if ($recentInfo) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_799b226f960c20de' -Arguments @{ shownHostId = "$shownHostId"; recentInfo = "$recentInfo" }) -ErrorAction Continue
+        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_799b226f960c20de' -Arguments @{ shownHostId = "$shownHostID"; recentInfo = "$recentInfo" }) -ErrorAction Continue
         exit $ExitFailure
     }
 }
@@ -209,18 +209,18 @@ if ([string]::IsNullOrWhiteSpace($t.ConfigurationGitUrl)) {
         foreach ($pool in @($doc['pools'])) {
             if ($pool -isnot [System.Collections.IDictionary]) { continue }
             $members = @($pool['members'])
-            $ringChanged = Update-YurunaPoolRingCanary -Pool $pool -HostId $HostId
-            if ($members -contains $HostId) {
-                $pool['members'] = @($members | Where-Object { $_ -ne $HostId })
+            $ringChanged = Update-YurunaPoolRingCanary -Pool $pool -HostID $HostID
+            if ($members -contains $HostID) {
+                $pool['members'] = @($members | Where-Object { $_ -ne $HostID })
                 [void]$changedPools.Add([string]$pool['poolId'])
             } elseif ($ringChanged) {
                 [void]$changedPools.Add([string]$pool['poolId'])
             }
         }
         if ($changedPools.Count -eq 0) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_ab09d4d54d248346' -Arguments @{ shownHostId = "$shownHostId" }) -InformationAction Continue
-        } elseif ($PSCmdlet.ShouldProcess("pools.yml [$($changedPools -join ', ')]", (Format-YurunaOperatorMessage -Key 'runner.operator_8660cf0175a55371' -Arguments @{ hostId = "$HostId" }))) {
-            $pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: purge host $HostId from members[]" -Confirm:$false
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_ab09d4d54d248346' -Arguments @{ shownHostId = "$shownHostID" }) -InformationAction Continue
+        } elseif ($PSCmdlet.ShouldProcess("pools.yml [$($changedPools -join ', ')]", (Format-YurunaOperatorMessage -Key 'runner.operator_8660cf0175a55371' -Arguments @{ hostId = "$HostID" }))) {
+            $pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: purge host $HostID from members[]" -Confirm:$false
             if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFailure }
             [void]$removed.Add("pool membership  [$($changedPools -join ', ')]")
         }
@@ -229,7 +229,7 @@ if ([string]::IsNullOrWhiteSpace($t.ConfigurationGitUrl)) {
 # --- REGION: Evict from the live dashboard view (aggregator forget-host, best-effort)
 # See https://yuruna.link/42010605-0093
 try {
-    if ($PSCmdlet.ShouldProcess('pool-aggregator-service :9400', (Format-YurunaOperatorMessage -Key 'runner.operator_243d23ca0fc2d079' -Arguments @{ hostId = "$HostId" }))) {
+    if ($PSCmdlet.ShouldProcess('pool-aggregator-service :9400', (Format-YurunaOperatorMessage -Key 'runner.operator_243d23ca0fc2d079' -Arguments @{ hostId = "$HostID" }))) {
         if (Get-Command Import-Extension -ErrorAction SilentlyContinue) {
             try { $null = Import-Extension -Area 'authentication' -RequireSingle } catch { $null = $_ }
         }
@@ -247,38 +247,38 @@ try {
                 }
             } catch { $null = $_ }
         }
-        $proxyIp = ''
+        $proxyIP = ''
         if (Get-Command Read-CachingProxyServiceState -ErrorAction SilentlyContinue) {
-            try { $st = Read-CachingProxyServiceState; if ($st -and $st.ipAddress) { $proxyIp = [string]$st.ipAddress } } catch { $null = $_ }
+            try { $st = Read-CachingProxyServiceState; if ($st -and $st.ipAddress) { $proxyIP = [string]$st.ipAddress } } catch { $null = $_ }
         }
-        if ([string]::IsNullOrWhiteSpace($proxyIp) -and $cfg.vmStart.cachingProxyIp) { $proxyIp = [string]$cfg.vmStart.cachingProxyIp }
-        if ([string]::IsNullOrWhiteSpace($proxyIp) -and $env:YURUNA_CACHING_PROXY_SERVICE_IP) { $proxyIp = $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() }
+        if ([string]::IsNullOrWhiteSpace($proxyIP) -and $cfg.vmStart.cachingProxyIPAddress) { $proxyIP = [string]$cfg.vmStart.cachingProxyIPAddress }
+        if ([string]::IsNullOrWhiteSpace($proxyIP) -and $env:YURUNA_CACHING_PROXY_SERVICE_IP) { $proxyIP = $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() }
 
         if ([string]::IsNullOrWhiteSpace($token)) {
             Write-Verbose 'forget-host: no internal authentication key configured; skipping live-view eviction (the panel clears on the aggregator host TTL).'
-        } elseif ([string]::IsNullOrWhiteSpace($proxyIp)) {
+        } elseif ([string]::IsNullOrWhiteSpace($proxyIP)) {
             Write-Verbose 'forget-host: no caching-proxy-service IP known; skipping live-view eviction.'
         } elseif (Get-Command Invoke-PoolForgetHost -ErrorAction SilentlyContinue) {
-            $f = Invoke-PoolForgetHost -ProxyIp $proxyIp -HostId $HostId -Token $token -RuntimeDir $runtimeDir
-            if ($f.ok) { [void]$removed.Add("dashboard view   pool-aggregator-service forgot $HostId") }
-            else { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_e2c9fb708e765fa2' -Arguments @{ shownHostId = "$shownHostId"; reason = "$($f.reason)" }) }
+            $f = Invoke-PoolForgetHost -ProxyIP $proxyIP -HostID $HostID -Token $token -RuntimeDir $runtimeDir
+            if ($f.ok) { [void]$removed.Add("dashboard view   pool-aggregator-service forgot $HostID") }
+            else { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_e2c9fb708e765fa2' -Arguments @{ shownHostId = "$shownHostID"; reason = "$($f.reason)" }) }
         }
     }
 } catch {
-    Write-Warning "forget-host (non-fatal): $($_.Exception.Message)"
+    Write-Warning "forget-host (nonfatal): $($_.Exception.Message)"
 }
 
 # --- REGION: Summary
 if ($removed.Count -eq 0) {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_8417703f46733c00' -Arguments @{ shownHostId = "${shownHostId}" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_8417703f46733c00' -Arguments @{ shownHostId = "${shownHostID}" }) -InformationAction Continue
 } else {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_63f2c3fd9bb2e4f0' -Arguments @{ shownHostId = "${shownHostId}" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_63f2c3fd9bb2e4f0' -Arguments @{ shownHostId = "${shownHostID}" }) -InformationAction Continue
     foreach ($r in $removed) { Write-Information "  - $r" -InformationAction Continue }
 }
 # Membership and the dashboard eviction already ran; only the NAS delete is unfinished,
 # and re-running is a safe no-op for everything that did succeed.
 if ($storageIncomplete) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f9654b9bc37f4396' -Arguments @{ shownHostId = "${shownHostId}"; localPath = "$localPath" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f9654b9bc37f4396' -Arguments @{ shownHostId = "${shownHostID}"; localPath = "$localPath" }) -ErrorAction Continue
     exit $ExitFailure
 }
 exit $ExitOk

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f92ea6-5c9c-4bf9-bc5d-26645804dc86
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@
     directory ($HOME/.yuruna/host-repair/authority).
 .PARAMETER ExportHostKey
     Write one host's verifier key to -OutputPath.
-.PARAMETER HostId
+.PARAMETER HostID
     The host whose key -ExportHostKey writes (the id pool-control lists).
 .PARAMETER OutputPath
     The key file to create; an existing file is refused.
@@ -64,7 +64,7 @@
 .EXAMPLE
     pwsh test/lab/Set-HostRepairCredential.ps1 -NewAuthority
 .EXAMPLE
-    pwsh test/lab/Set-HostRepairCredential.ps1 -ExportHostKey -HostId 42aa...aa -OutputPath ./42aa.key
+    pwsh test/lab/Set-HostRepairCredential.ps1 -ExportHostKey -HostID 42aa...aa -OutputPath ./42aa.key
 .EXAMPLE
     pwsh test/lab/Set-HostRepairCredential.ps1 -InstallHostKey -KeyPath ./42aa.key
 .EXAMPLE
@@ -91,7 +91,7 @@ param(
     [ValidateNotNullOrEmpty()][string]$AuthorityDirectory,
     [Parameter(ParameterSetName = 'Export', Mandatory)][switch]$ExportHostKey,
     [Parameter(ParameterSetName = 'Export', Mandatory)]
-    [ValidatePattern('\A[0-9A-Fa-f-]{32,36}\z')][string]$HostId,
+    [ValidatePattern('\A[0-9A-Fa-f-]{32,36}\z')][string]$HostID,
     [Parameter(ParameterSetName = 'Export', Mandatory)][ValidateNotNullOrEmpty()][string]$OutputPath,
     [Parameter(ParameterSetName = 'InstallFromFile', Mandatory)]
     [Parameter(ParameterSetName = 'InstallFromAuthority', Mandatory)][switch]$InstallHostKey,
@@ -141,8 +141,8 @@ function Get-HostRepairCredentialPrivateRoot {
     return [string]$root.Path
 }
 
-# --- REGION: Get-HostRepairCredentialHostId
-function Get-HostRepairCredentialHostId {
+# --- REGION: Get-HostRepairCredentialHostID
+function Get-HostRepairCredentialHostID {
     # This host's id, read only: host.uuid is created by the runner, and an
     # id minted here would name a host the pool has never seen.
     [CmdletBinding()]
@@ -185,7 +185,7 @@ try {
         'Export' {
             $dir = $AuthorityDirectory
             if (-not $dir) { $dir = [IO.Path]::Combine((Get-HostRepairCredentialPrivateRoot -Preview $true), 'authority') }
-            $r = Export-YurunaHostRepairHostKey -AuthorityDirectory $dir -HostId $HostId -OutputPath $OutputPath -WhatIf:$preview -Confirm:$false
+            $r = Export-YurunaHostRepairHostKey -AuthorityDirectory $dir -HostID $HostID -OutputPath $OutputPath -WhatIf:$preview -Confirm:$false
             if ($r.Reason -ceq 'exists') {
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.host_repair_credential_output_exists' -Arguments @{ path = "$OutputPath" })
                 $exitCode = 1
@@ -195,7 +195,7 @@ try {
             }
         }
         { $_ -in 'InstallFromFile', 'InstallFromAuthority' } {
-            $thisHost = Get-HostRepairCredentialHostId -RuntimeDirectory $RuntimeDirectory
+            $thisHost = Get-HostRepairCredentialHostID -RuntimeDirectory $RuntimeDirectory
             if ($PSCmdlet.ParameterSetName -ceq 'InstallFromFile') {
                 $info = [IO.FileInfo]::new([IO.Path]::GetFullPath($KeyPath))
                 # A key file is one short line; the cap keeps a wrong path from
@@ -207,8 +207,8 @@ try {
                 $keyText = [IO.File]::ReadAllText($info.FullName)
             } else {
                 $authority = Read-YurunaHostRepairAuthority -Directory $AuthorityDirectory
-                [byte[]]$derived = Get-YurunaHostRepairHostKey -AuthorityKey ([byte[]]$authority.Authority) -HostId $thisHost
-                $keyText = ConvertTo-YurunaHostRepairHostKeyLine -HostId $thisHost -Key $derived
+                [byte[]]$derived = Get-YurunaHostRepairHostKey -AuthorityKey ([byte[]]$authority.Authority) -HostID $thisHost
+                $keyText = ConvertTo-YurunaHostRepairHostKeyLine -HostID $thisHost -Key $derived
             }
             $root = Get-HostRepairCredentialPrivateRoot -Preview $preview
             $install = @{ KeyText = $keyText; HostId = $thisHost; PrivateRoot = $root; WhatIf = $preview; Confirm = $false }
@@ -261,8 +261,8 @@ try {
             }
         }
         default {
-            $thisHost = Get-HostRepairCredentialHostId -RuntimeDirectory $RuntimeDirectory -AllowMissing
-            $state = Get-YurunaHostRepairRemoteState -HostId $thisHost
+            $thisHost = Get-HostRepairCredentialHostID -RuntimeDirectory $RuntimeDirectory -AllowMissing
+            $state = Get-YurunaHostRepairRemoteState -HostID $thisHost
             $dir = $AuthorityDirectory
             if (-not $dir) { $dir = [IO.Path]::Combine((Get-HostRepairCredentialPrivateRoot -Preview $true), 'authority') }
             $authorityState = 'absent'

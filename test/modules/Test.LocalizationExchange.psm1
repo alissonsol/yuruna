@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b6c05e-7d19-4a83-95f2-c81d3e6470ab
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -95,7 +95,7 @@ function New-LocalizationRow {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [Parameter(Mandatory)][ValidateSet('term', 'ruling', 'style-rule', 'message', 'document', 'project-scalar')]
         [string]$Kind,
         [Parameter(Mandatory)][string]$File,
@@ -106,7 +106,7 @@ function New-LocalizationRow {
     )
 
     return [ordered]@{
-        id = $Id
+        id = $ID
         kind = $Kind
         repo = $Repo
         file = $File
@@ -140,7 +140,7 @@ function Get-TerminologyRow {
             $source = [string]$term.sourceTerm
             $meaning = [string]$term.meaning
             $headings = @($term.PSObject.Properties.Name -contains 'sourceHeadings' ? $term.sourceHeadings : @())
-            $rows.Add((New-LocalizationRow -Id ('term:{0}' -f $source) -Kind 'term' `
+            $rows.Add((New-LocalizationRow -ID ('term:{0}' -f $source) -Kind 'term' `
                         -File 'glossary/terms.json' -Pointer $source `
                         -English ("{0}`n{1}" -f $source, $meaning) `
                         -Context (@($headings | ForEach-Object { [string]$_ }) -join '; ')))
@@ -152,7 +152,7 @@ function Get-TerminologyRow {
             $id = if ($names -contains 'retired') { [string]$ruling.retired } else { '' }
             if (-not $id) { throw 'a retired-name ruling names no retired spelling' }
             $text = ConvertTo-Json -InputObject $ruling -Depth 10 -Compress
-            $rows.Add((New-LocalizationRow -Id ('ruling:{0}' -f $id) -Kind 'ruling' `
+            $rows.Add((New-LocalizationRow -ID ('ruling:{0}' -f $id) -Kind 'ruling' `
                         -File 'glossary/rulings.json' -Pointer $id -English $text))
         }
     }
@@ -164,7 +164,7 @@ function Get-TerminologyRow {
             # rule is authored for the locale rather than translated from
             # English, so putting the guidance in the row's source would make
             # every rewrite of it reopen the row that produced the rewrite.
-            $rows.Add((New-LocalizationRow -Id ('style-rule:{0}' -f [string]$rule.id) -Kind 'style-rule' `
+            $rows.Add((New-LocalizationRow -ID ('style-rule:{0}' -f [string]$rule.id) -Kind 'style-rule' `
                         -File 'glossary/style-guide.json' -Pointer ([string]$rule.id) `
                         -English ([string]$rule.topic) -Context ([string]$rule.guidance)))
         }
@@ -219,7 +219,7 @@ function Get-MessageRow {
                 ConvertTo-Json -InputObject $variants -Depth 20 -Compress
             }
             $description = if ($names -contains 'description') { [string]$entry.description } else { '' }
-            $row = New-LocalizationRow -Id ('message:{0}:{1}' -f $domain, $code) -Kind 'message' `
+            $row = New-LocalizationRow -ID ('message:{0}:{1}' -f $domain, $code) -Kind 'message' `
                 -File ('messages/{0}.json' -f $domain) -Pointer $code -English $text -Context $description
             $row.sourceSha256 = Get-LocalizationMessageHash -Key $code -Message $entry
             $rows.Add($row)
@@ -260,7 +260,7 @@ function Get-DocumentRow {
         $full = Join-Path $tree $source
         if (-not [IO.File]::Exists($full)) { continue }
         $text = [IO.File]::ReadAllText($full).Replace("`r`n", "`n")
-        $row = New-LocalizationRow -Id ('document:{0}:{1}' -f $repo, $source) -Kind 'document' `
+        $row = New-LocalizationRow -ID ('document:{0}:{1}' -f $repo, $source) -Kind 'document' `
             -Repo $repo -File ('documents/{0}/{1}' -f $repo, $source) -Pointer $source `
             -English $text -Context ([string]$document.translated)
         # A release sweep rewrites only the version sites, and the document's
@@ -302,7 +302,7 @@ function Get-ProjectScalarRow {
         }
         $english = Get-YamlPointerValue -Document $cache[$path] -Pointer $pointer
         if (-not $english) { throw "Missing project display scalar: $path#$pointer" }
-        $row = New-LocalizationRow -Id ('project-scalar:{0}:{1}' -f $path, $pointer) -Kind 'project-scalar' `
+        $row = New-LocalizationRow -ID ('project-scalar:{0}:{1}' -f $path, $pointer) -Kind 'project-scalar' `
             -Repo 'yuruna-project' -File 'project/display-map.json' -Pointer $pointer -English $english -Context $path
         $row.sourceSha256 = Get-TextSha256 -Text $english.Normalize([Text.NormalizationForm]::FormC)
         $rows.Add($row)
@@ -444,12 +444,12 @@ function Get-LocalizationRow {
     $rows.AddRange([object[]]@(Get-DocumentRow -Root $Root -ProjectRoot $ProjectRoot -Locale $Locale))
     $rows.AddRange([object[]]@(Get-ProjectScalarRow -ProjectRoot $ProjectRoot -Locale $Locale))
 
-    $byId = @{}
+    $byID = @{}
     foreach ($row in $rows) {
-        if ($byId.ContainsKey([string]$row.id)) { throw "Duplicate localization row: $($row.id)" }
-        $byId[[string]$row.id] = $row
+        if ($byID.ContainsKey([string]$row.id)) { throw "Duplicate localization row: $($row.id)" }
+        $byID[[string]$row.id] = $row
     }
-    $ordered = foreach ($id in (Get-OrdinalSortedName -Name @($byId.Keys | Where-Object { $_ }))) { $byId[$id] }
+    $ordered = foreach ($id in (Get-OrdinalSortedName -Name @($byID.Keys | Where-Object { $_ }))) { $byID[$id] }
     # Emitted rather than wrapped: every caller re-collects this with @(), and a
     # wrapper would arrive there as one nested array instead of the rows.
     return @($ordered)
@@ -584,7 +584,7 @@ function Read-LocalizationAnswer {
     .SYNOPSIS
         Every answer a returned bundle carries, keyed by row identity.
     .DESCRIPTION
-        A row is answered when its translation is non-empty. A row present in
+        A row is answered when its translation is nonempty. A row present in
         the bundle but left blank is not an answer, which is what lets a
         partial return be re-exported with exactly the unanswered rows reopened
         rather than the whole language restarted.

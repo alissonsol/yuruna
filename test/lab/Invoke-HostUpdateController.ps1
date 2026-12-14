@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4200c0e5-3caa-4228-ae7d-cbd3cb6ac10c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,17 +46,23 @@ param(
     [Parameter(Mandatory)][ValidateScript({ [System.IO.Path]::IsPathRooted($_) })][string]$Checkout
 )
 
+# --- REGION: Initialize environment
 $env:YURUNA_ROOT = $Checkout
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $env:YURUNA_NONINTERACTIVE = '1'
 $ConfirmPreference = 'None'
 $exitCode = 1
 try {
+    # --- REGION: Import operation modules
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.Prelude.psm1') -Global -Force -DisableNameChecking
     Initialize-YurunaEntryPointModuleSet -For HostUpdateController -ModulesDir (Join-Path $PSScriptRoot '../modules')
+
+    # --- REGION: Run the controller
     $exitCode = Invoke-HostUpdateController -ControllerRoot $ControllerRoot -Snapshot $Snapshot -Checkout $Checkout
 } catch {
     [Console]::Error.WriteLine("yuruna-host-controller: event=startup-failed type=$($_.Exception.GetType().Name)")
     $exitCode = 1
 }
+
+# --- REGION: Completion
 exit $exitCode

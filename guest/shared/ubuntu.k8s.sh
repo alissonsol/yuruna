@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42e147b6-3807-47cd-b9b8-01e8085703d7
@@ -120,7 +120,7 @@ wait_for_kubernetes_network() {
     if ! kubectl --kubeconfig="${REAL_HOME}/.kube/config" wait --for=condition=ready node --all --timeout=180s; then
         echo "ERROR: node did not reach Ready within 180s; the CNI plugin never initialized." >&2
         # The three facts that identify the usual cause (a stalled flannel image
-        # pull) without needing a post-mortem diagnostic dump.
+        # pull) without needing a postmortem diagnostic dump.
         kubectl --kubeconfig="${REAL_HOME}/.kube/config" get nodes -o wide >&2 || true
         kubectl --kubeconfig="${REAL_HOME}/.kube/config" -n kube-flannel get pods -o wide >&2 || true
         echo "Contents of /etc/cni/net.d (empty means no CNI config was installed):" >&2
@@ -147,9 +147,10 @@ apt_retry sudo apt-get install -y \
 sudo systemctl enable --now ssh
 sudo systemctl is-active ssh > /dev/null 2>&1 || echo "Note: SSH service status unknown"
 
-# --- REGION: https://yuruna.link/4220a755-001e
-# arg1 = key file; remaining args = ALLOWED primary fingerprints, FIRST also required.
 if ! command -v _yuruna_verify_key_fpr >/dev/null 2>&1; then
+# --- REGION: _yuruna_verify_key_fpr
+# See https://yuruna.link/4220a755-001e
+# After the key file, list allowed primary fingerprints with the required one first.
 _yuruna_verify_key_fpr() {
     local keyfile="$1"; shift
     local required="${1^^}" allowed=("$@") present a fpr ok found=0

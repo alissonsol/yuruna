@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fe0370-a18f-43cd-81a7-83529d1edc9d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,15 +51,7 @@ $DiscoveryModule = Join-Path $DiscoveryRoot 'host/macos.utm/modules/Yuruna.Host.
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
-# Pester is not installed on every host that runs this repo's scripts, and the
-# assertions here are plain throws, so the harness the file needs is three
-# functions. Defined only when the real ones are absent.
-#
-# Every fixture below lives in this BeforeAll rather than at file scope. Pester
-# executes file scope during the DISCOVERY pass only, in a session state it does
-# not carry into the run pass: a function or a variable defined out there is
-# already gone by the time the first It executes. BeforeAll is the scope the It
-# blocks share, so it is the only place the substitution helpers can live.
+# See https://yuruna.link/42e220c4-0014
 if (-not (Get-Command -Name 'Describe' -ErrorAction SilentlyContinue)) {
     function Describe { param([string]$Name, [scriptblock]$Fixture) Write-Output "Describe: $Name"; & $Fixture }
     function Context  { param([string]$Name, [scriptblock]$Fixture) Write-Output "  Context: $Name"; & $Fixture }
@@ -120,7 +112,7 @@ $script:ArpDecoyOnly = @(
 $script:GuestMac    = 'E6:01:BC:6D:21:CD'
 $script:GuestName   = 'yuruna-stash-service'
 $script:LanPrefix   = '192.168.7.'
-$script:LanHostIp   = '192.168.7.101'
+$script:LanHostIP   = '192.168.7.101'
 
 function New-BundleNetwork {
     <#
@@ -145,7 +137,7 @@ function New-BundleNetwork {
 function Invoke-InModule {
     <#
     .SYNOPSIS
-        Run a scriptblock against the driver's private functions. A rung is
+        Run a script block against the driver's private functions. A rung is
         module-private, so it is reachable only in the module's own session
         state -- a bare call from here would not resolve at all.
     #>
@@ -182,8 +174,8 @@ function Set-DiscoveryRungSubstitute {
     .DESCRIPTION
         `function script:<name>` inside `& $module { }` writes into the module
         scope itself, which is where a module-private call resolves -- a plain
-        `function` there would land in the scriptblock's own child scope and be
-        gone before Get-VMIp ran. The module is re-imported first so each case
+        `function` there would land in the script block's own child scope and be
+        gone before Get-VMIP ran. The module is re-imported first so each case
         starts from the real rungs rather than the previous case's stand-ins.
 
         Declared as a function a case CALLS, not at file scope: Pester scans
@@ -217,24 +209,24 @@ function Set-DiscoveryRungSubstitute {
             $global:DiscoveryRungCall += 'bundle'
             return [pscustomobject]@{ VMName = $VMName; PlistPath = "/nonexistent/$VMName.utm/config.plist"; Mode = 'Bridged'; MacAddress = 'E6:01:BC:6D:21:CD' }
         }
-        function script:Get-UtmAgentReportedIp {
+        function script:Get-UtmAgentReportedIP {
             param([Parameter(Mandatory)][string]$VMName, [string[]]$UtmctlLine)
             $global:DiscoveryRungCall += 'agent'
             $global:DiscoveryRungAsk += [pscustomobject]@{ Rung = 'agent'; VMName = $VMName; Detail = ($UtmctlLine -join '|') }
             if ($global:DiscoveryAgentReply) { return $global:DiscoveryAgentReply }
             return $null
         }
-        function script:Get-UtmSharedLeaseIp {
+        function script:Get-UtmSharedLeaseIP {
             param([Parameter(Mandatory)][string]$VMName, [psobject]$BundleNetwork, [string]$LeaseText)
             $global:DiscoveryRungCall += 'lease'
             $global:DiscoveryRungAsk += [pscustomobject]@{ Rung = 'lease'; VMName = $VMName; Detail = "$($BundleNetwork.VMName)/$LeaseText" }
             if ($global:DiscoveryLeaseReply) { return $global:DiscoveryLeaseReply }
             return $null
         }
-        function script:Get-UtmBridgedGuestIp {
-            param([Parameter(Mandatory)][string]$VMName, [psobject]$BundleNetwork, [string]$SubnetPrefix, [string]$HostIp, [string[]]$ArpLine)
+        function script:Get-UtmBridgedGuestIP {
+            param([Parameter(Mandatory)][string]$VMName, [psobject]$BundleNetwork, [string]$SubnetPrefix, [string]$HostIP, [string[]]$ArpLine)
             $global:DiscoveryRungCall += 'arp'
-            $global:DiscoveryRungAsk += [pscustomobject]@{ Rung = 'arp'; VMName = $VMName; Detail = "$($BundleNetwork.VMName)/$SubnetPrefix/$HostIp/$($ArpLine.Count)" }
+            $global:DiscoveryRungAsk += [pscustomobject]@{ Rung = 'arp'; VMName = $VMName; Detail = "$($BundleNetwork.VMName)/$SubnetPrefix/$HostIP/$($ArpLine.Count)" }
             if ($global:DiscoveryArpReply) { return $global:DiscoveryArpReply }
             return $null
         }
@@ -264,20 +256,20 @@ function Set-SweepSubstitute {
     param([string]$SweepAnswer = '', [string]$VMState = 'running')
     $global:DiscoverySweepCall   = @()
     $global:DiscoverySweepReply  = $SweepAnswer
-    $global:DiscoveryVmState     = $VMState
-    $global:DiscoveryVmStateCall = @()
+    $global:DiscoveryVMState     = $VMState
+    $global:DiscoveryVMStateCall = @()
     Reset-DiscoveryModule
     Invoke-InModule -Body {
         function script:Get-VMState {
             param([Parameter(Mandatory)][string]$VMName)
-            $global:DiscoveryVmStateCall += $VMName
-            return $global:DiscoveryVmState
+            $global:DiscoveryVMStateCall += $VMName
+            return $global:DiscoveryVMState
         }
-        function script:Resolve-UtmGuestIpByMac {
+        function script:Resolve-UtmGuestIPByMac {
             param(
                 [Parameter(Mandatory)][string]$PlistPath,
                 [Parameter(Mandatory)][string]$SubnetPrefix,
-                [string]$HostIp,
+                [string]$HostIP,
                 [int]$ProbePort = 0,
                 [int]$TimeoutMinutes = 15,
                 [int]$PollSeconds = 5,
@@ -286,7 +278,7 @@ function Set-SweepSubstitute {
             $global:DiscoverySweepCall += [pscustomobject]@{
                 PlistPath      = $PlistPath
                 SubnetPrefix   = $SubnetPrefix
-                HostIp         = $HostIp
+                HostIp         = $HostIP
                 ProbePort      = $ProbePort
                 TimeoutMinutes = $TimeoutMinutes
                 PollSeconds    = $PollSeconds
@@ -307,7 +299,7 @@ function Set-HostAddressSubstitute {
     .DESCRIPTION
         Rung 3 needs two things the host's default route decides: the /24 to
         look on, and the host's own address on it. Each independent resolution
-        of those is a `route` plus an `ipconfig` spawn, on a path Wait-VMIp
+        of those is a `route` plus an `ipconfig` spawn, on a path Wait-VMIP
         polls -- so the CALL COUNT is the assertion. A chain that resolves them
         separately returns exactly the same address for twice the cost, which
         no result-only check can see.
@@ -318,23 +310,23 @@ function Set-HostAddressSubstitute {
         Justification = 'Test fixture: the substitute runs inside module session state, so its record has to live where both session states agree.')]
     [CmdletBinding()]
     param([string]$Answer = '192.168.7.101')
-    $global:DiscoveryHostIpCall  = 0
-    $global:DiscoveryHostIpReply = $Answer
+    $global:DiscoveryHostIPCall  = 0
+    $global:DiscoveryHostIPReply = $Answer
     Invoke-InModule -Body {
-        function script:Get-BestHostIp {
-            $global:DiscoveryHostIpCall++
-            return $global:DiscoveryHostIpReply
+        function script:Get-BestHostIP {
+            $global:DiscoveryHostIPCall++
+            return $global:DiscoveryHostIPReply
         }
     }
 }
 
-function Get-DiscoveryHostIpCallCount {
+function Get-DiscoveryHostIPCallCount {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
         Justification = 'Test fixture: reads the record the substituted host lookup keeps; see Set-HostAddressSubstitute.')]
     [CmdletBinding()]
     [OutputType([int])]
     param()
-    return [int]$global:DiscoveryHostIpCall
+    return [int]$global:DiscoveryHostIPCall
 }
 
 function Get-DiscoveryRungCall {
@@ -373,13 +365,13 @@ function Get-DiscoverySweepCall {
     return [object[]]@($global:DiscoverySweepCall)
 }
 
-function Get-DiscoveryVmStateCallCount {
+function Get-DiscoveryVMStateCallCount {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
         Justification = 'Test fixture: reads the record the substituted state query keeps; see Set-SweepSubstitute.')]
     [CmdletBinding()]
     [OutputType([int])]
     param()
-    return [int]@($global:DiscoveryVmStateCall).Count
+    return [int]@($global:DiscoveryVMStateCall).Count
 }
 
 function Set-DiscoveryModulePath {
@@ -405,7 +397,7 @@ Describe 'The rungs run cheapest-first and stop at the first answer' {
 
     It 'takes the guest agent answer and asks nothing else' {
         Set-DiscoveryRungSubstitute -AgentAnswer '192.168.64.5' -LeaseAnswer '192.168.64.9' -ArpAnswer '192.168.7.51'
-        Assert-StringEqual -Expected '192.168.64.5' -Actual (Get-VMIp -VMName $script:GuestName) -Because 'the cheapest rung answered'
+        Assert-StringEqual -Expected '192.168.64.5' -Actual (Get-VMIP -VMName $script:GuestName) -Because 'the cheapest rung answered'
         Assert-StringEqual -Expected 'agent' -Actual ((Get-DiscoveryRungCall) -join ',') -Because 'no rung below it was consulted'
     }
 
@@ -413,19 +405,19 @@ Describe 'The rungs run cheapest-first and stop at the first answer' {
         # The ARP rung is the only one that can cost seconds. A Shared-NAT
         # guest, which the lease file answers for, must never reach it.
         Set-DiscoveryRungSubstitute -LeaseAnswer '192.168.64.9' -ArpAnswer '192.168.7.51'
-        Assert-StringEqual -Expected '192.168.64.9' -Actual (Get-VMIp -VMName $script:GuestName)
+        Assert-StringEqual -Expected '192.168.64.9' -Actual (Get-VMIP -VMName $script:GuestName)
         Assert-StringEqual -Expected 'agent,lease' -Actual ((Get-DiscoveryRungCall) -join ',') -Because 'the expensive rung stays unreached'
     }
 
     It 'reaches the ARP rung only when both cheap rungs decline' {
         Set-DiscoveryRungSubstitute -ArpAnswer '192.168.7.51'
-        Assert-StringEqual -Expected '192.168.7.51' -Actual (Get-VMIp -VMName $script:GuestName) -Because 'the bridged guest is found'
+        Assert-StringEqual -Expected '192.168.7.51' -Actual (Get-VMIP -VMName $script:GuestName) -Because 'the bridged guest is found'
         Assert-StringEqual -Expected 'agent,lease,arp' -Actual ((Get-DiscoveryRungCall) -join ',') -Because 'in that order, every time'
     }
 
     It 'resolves nothing, and says every rung was tried, when all three decline' {
         Set-DiscoveryRungSubstitute
-        $emitted = @(Get-VMIp -VMName $script:GuestName -Verbose 4>&1)
+        $emitted = @(Get-VMIP -VMName $script:GuestName -Verbose 4>&1)
         $verbose = @($emitted | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] } | ForEach-Object { "$_" })
         $ip = @($emitted | Where-Object { $_ -isnot [System.Management.Automation.VerboseRecord] }) | Select-Object -First 1
         Assert-Null $ip 'nothing was discovered'
@@ -437,7 +429,7 @@ Describe 'The rungs run cheapest-first and stop at the first answer' {
         # Both lower rungs need the bundle; each reading it on its own would
         # shell out to plutil twice per call, in a per-cycle path.
         Set-DiscoveryRungSubstitute
-        $null = Get-VMIp -VMName $script:GuestName
+        $null = Get-VMIP -VMName $script:GuestName
         Assert-StringEqual -Expected 1 -Actual (Get-DiscoveryBundleReadCount) -Because 'one plist read serves the chain'
     }
 
@@ -445,7 +437,7 @@ Describe 'The rungs run cheapest-first and stop at the first answer' {
         # A chain that runs its rungs in order but hands one of them the
         # wrong name, or a bundle it did not read, resolves someone else.
         Set-DiscoveryRungSubstitute
-        $null = Get-VMIp -VMName $script:GuestName
+        $null = Get-VMIP -VMName $script:GuestName
         foreach ($ask in (Get-DiscoveryRungAsk)) {
             Assert-StringEqual -Expected $script:GuestName -Actual $ask.VMName -Because "rung '$($ask.Rung)' was asked about the wrong VM"
         }
@@ -460,7 +452,7 @@ Describe 'A bridged guest the cheap rungs cannot see' {
         # The exit code cannot be the test for "an address came back"; only
         # the parse can.
         Reset-DiscoveryModule
-        $ip = Invoke-InModule -Body { param($n, $lines) Get-UtmAgentReportedIp -VMName $n -UtmctlLine $lines } -ArgumentList @($script:GuestName, $script:UtmctlAgentAbsent)
+        $ip = Invoke-InModule -Body { param($n, $lines) Get-UtmAgentReportedIP -VMName $n -UtmctlLine $lines } -ArgumentList @($script:GuestName, $script:UtmctlAgentAbsent)
         Assert-Null $ip 'an agent complaint is not an address'
     }
 
@@ -469,46 +461,46 @@ Describe 'A bridged guest the cheap rungs cannot see' {
         # looks exactly like a good answer. Returning it would hide the
         # guest's real LAN address behind a dead one for the rest of the run.
         Reset-DiscoveryModule
-        $ip = Invoke-InModule -Body { param($n, $b, $t) Get-UtmSharedLeaseIp -VMName $n -BundleNetwork $b -LeaseText $t -OnLinkVerdict { 'onlink' } } `
+        $ip = Invoke-InModule -Body { param($n, $b, $t) Get-UtmSharedLeaseIP -VMName $n -BundleNetwork $b -LeaseText $t -OnLinkVerdict { 'onlink' } } `
             -ArgumentList @($script:GuestName, (New-BundleNetwork -Mode 'Bridged'), $script:LeaseWithStaleSharedBlock)
         Assert-Null $ip 'a bridged guest never leases from the shared-NAT server'
         # Same name, same file, mode flipped: the block IS there and IS
         # selectable, so it is the Bridged verdict -- nothing else -- that
         # keeps it from being handed out.
-        $wouldHave = Invoke-InModule -Body { param($n, $b, $t) Get-UtmSharedLeaseIp -VMName $n -BundleNetwork $b -LeaseText $t -OnLinkVerdict { 'onlink' } } `
+        $wouldHave = Invoke-InModule -Body { param($n, $b, $t) Get-UtmSharedLeaseIP -VMName $n -BundleNetwork $b -LeaseText $t -OnLinkVerdict { 'onlink' } } `
             -ArgumentList @($script:GuestName, (New-BundleNetwork -Mode 'Shared'), $script:LeaseWithStaleSharedBlock)
         Assert-StringEqual -Expected '192.168.64.11' -Actual $wouldHave -Because 'the dead address a mode-blind lookup would return'
     }
 
     It 'resolves at rung 3: the bundle MAC is in the host ARP table' {
         Set-SweepSubstitute
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIp, $script:ArpWithGuest)
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIP, $script:ArpWithGuest)
         Assert-StringEqual -Expected '192.168.7.51' -Actual $ip -Because 'the guest was serving the whole time; only discovery was missing'
         Assert-StringEqual -Expected 0 -Actual (Get-DiscoverySweepCall).Count -Because 'an entry already in the table costs no sweep'
     }
 
     It 'derives the /24 and the host address from ONE default-route lookup' {
-        # Neither is supplied here, which is how Get-VMIp calls this rung. Both
+        # Neither is supplied here, which is how Get-VMIP calls this rung. Both
         # come from the same default route, and resolving them independently
         # costs a second `route` + `ipconfig` pair every poll -- and lets the
         # two answers come from different uplinks if the route changes between
         # the reads.
         Set-SweepSubstitute
-        Set-HostAddressSubstitute -Answer $script:LanHostIp
-        $ip = Invoke-InModule -Body { param($n, $b, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -ArpLine $a } `
+        Set-HostAddressSubstitute -Answer $script:LanHostIP
+        $ip = Invoke-InModule -Body { param($n, $b, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -ArpLine $a } `
             -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:ArpWithGuest)
         Assert-StringEqual -Expected '192.168.7.51' -Actual $ip -Because 'the derived prefix is the one the guest is on'
-        Assert-StringEqual -Expected 1 -Actual (Get-DiscoveryHostIpCallCount) -Because 'asked once, used for both'
+        Assert-StringEqual -Expected 1 -Actual (Get-DiscoveryHostIPCallCount) -Because 'asked once, used for both'
     }
 
     It 'sweeps ONCE, never in a retry loop, when the table has no entry yet' {
-        # Get-VMIp is called per cycle by the runner and inside Wait-VMIp's
+        # Get-VMIP is called per cycle by the runner and inside Wait-VMIP's
         # poll loop. The poll loop is the retry; a rung that retried here
         # would block those callers for minutes.
         Set-SweepSubstitute -SweepAnswer '192.168.7.51'
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIp, @())
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIP, @())
         Assert-StringEqual -Expected '192.168.7.51' -Actual $ip
         $calls = Get-DiscoverySweepCall
         Assert-StringEqual -Expected 1 -Actual $calls.Count -Because 'exactly one escalation'
@@ -524,8 +516,8 @@ Describe 'The ARP rung refuses what it cannot prove, and skips what it cannot he
         # cached elsewhere would otherwise be returned -- and, since the first
         # match wins, returned again on every poll.
         Set-SweepSubstitute
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIp, $script:ArpDecoyOnly)
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIP, $script:ArpDecoyOnly)
         Assert-Null $ip 'an entry outside the swept subnet is not this guest'
     }
 
@@ -533,8 +525,8 @@ Describe 'The ARP rung refuses what it cannot prove, and skips what it cannot he
         # It lives on the vmnet subnet, not the host LAN, so the sweep could
         # not match it -- and the lease file already answered for it.
         Set-SweepSubstitute -SweepAnswer '192.168.7.51'
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @($script:GuestName, (New-BundleNetwork -Mode 'Shared'), $script:LanPrefix, $script:LanHostIp, $script:ArpWithGuest)
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @($script:GuestName, (New-BundleNetwork -Mode 'Shared'), $script:LanPrefix, $script:LanHostIP, $script:ArpWithGuest)
         Assert-Null $ip 'a NAT guest is not looked for on the LAN'
         Assert-StringEqual -Expected 0 -Actual (Get-DiscoverySweepCall).Count -Because 'and costs nothing to skip'
     }
@@ -542,15 +534,15 @@ Describe 'The ARP rung refuses what it cannot prove, and skips what it cannot he
     It 'still runs for a bundle whose mode cannot be read' {
         # An unreadable mode is not evidence the guest is on NAT.
         Set-SweepSubstitute
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @($script:GuestName, (New-BundleNetwork -Mode ''), $script:LanPrefix, $script:LanHostIp, $script:ArpWithGuest)
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @($script:GuestName, (New-BundleNetwork -Mode ''), $script:LanPrefix, $script:LanHostIP, $script:ArpWithGuest)
         Assert-StringEqual -Expected '192.168.7.51' -Actual $ip
     }
 
     It 'declines when the bundle carries no MAC' {
         Set-SweepSubstitute -SweepAnswer '192.168.7.51'
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @($script:GuestName, (New-BundleNetwork -MacAddress ''), $script:LanPrefix, $script:LanHostIp, $script:ArpWithGuest)
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @($script:GuestName, (New-BundleNetwork -MacAddress ''), $script:LanPrefix, $script:LanHostIP, $script:ArpWithGuest)
         Assert-Null $ip 'there is no identity to match on'
         Assert-StringEqual -Expected 0 -Actual (Get-DiscoverySweepCall).Count -Because 'and nothing to sweep for'
     }
@@ -558,7 +550,7 @@ Describe 'The ARP rung refuses what it cannot prove, and skips what it cannot he
     It 'declines when this host has no LAN of its own' {
         # No default-route IPv4 means no subnet a bridged guest could be on.
         Set-SweepSubstitute -SweepAnswer '192.168.7.51'
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
             -ArgumentList @($script:GuestName, (New-BundleNetwork), '', '', $script:ArpWithGuest)
         Assert-Null $ip 'nothing to look at'
         Assert-StringEqual -Expected 0 -Actual (Get-DiscoverySweepCall).Count -Because 'and nowhere to sweep'
@@ -566,8 +558,8 @@ Describe 'The ARP rung refuses what it cannot prove, and skips what it cannot he
 
     It 'declines when there is no bundle on this host' {
         Set-SweepSubstitute -SweepAnswer '192.168.7.51'
-        $ip = Invoke-InModule -Body { param($n, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $null -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @('no-such-vm', $script:LanPrefix, $script:LanHostIp, $script:ArpWithGuest)
+        $ip = Invoke-InModule -Body { param($n, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $null -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @('no-such-vm', $script:LanPrefix, $script:LanHostIP, $script:ArpWithGuest)
         Assert-Null $ip 'a VM this host never built has no MAC to match'
     }
 }
@@ -579,8 +571,8 @@ Describe 'The sweep is escalation, and what it costs a repeat caller is bounded'
         # ordinary state of a stopped service -- not an edge case. Nothing
         # powered off answers ICMP, so the sweep could only come back empty.
         Set-SweepSubstitute -SweepAnswer '192.168.7.51' -VMState 'stopped'
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIp, @())
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIP, @())
         Assert-Null $ip 'a stopped guest has no address to find'
         Assert-StringEqual -Expected 0 -Actual (Get-DiscoverySweepCall).Count -Because 'one state query answers what a /24 of ICMP would take seconds to'
     }
@@ -590,19 +582,19 @@ Describe 'The sweep is escalation, and what it costs a repeat caller is bounded'
         # query at all on a hit would put a utmctl call in a per-cycle path
         # that does not need one.
         Set-SweepSubstitute
-        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a } `
-            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIp, $script:ArpWithGuest)
+        $ip = Invoke-InModule -Body { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a } `
+            -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIP, $script:ArpWithGuest)
         Assert-StringEqual -Expected '192.168.7.51' -Actual $ip
-        Assert-StringEqual -Expected 0 -Actual (Get-DiscoveryVmStateCallCount) -Because 'nothing is escalated, so nothing is asked'
+        Assert-StringEqual -Expected 0 -Actual (Get-DiscoveryVMStateCallCount) -Because 'nothing is escalated, so nothing is asked'
     }
 
     It 'does not re-sweep straight away after a sweep that found nothing' {
-        # Wait-YurunaServiceVmEndpoint re-resolves on EVERY poll, at three
+        # Wait-YurunaServiceVMEndpoint re-resolves on EVERY poll, at three
         # seconds. Without this, a bridged guest that never appears turns each
         # of those polls into a full /24 of ICMP for the whole budget.
         Set-SweepSubstitute
-        $body = { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a }
-        $callArgs = @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIp, @())
+        $body = { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a }
+        $callArgs = @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIP, @())
         foreach ($i in 1..5) { Assert-Null (Invoke-InModule -Body $body -ArgumentList $callArgs) "call $i found nothing" }
         Assert-StringEqual -Expected 1 -Actual (Get-DiscoverySweepCall).Count -Because 'five polls, one sweep'
     }
@@ -613,9 +605,9 @@ Describe 'The sweep is escalation, and what it costs a repeat caller is bounded'
         # next poll, at the passive read's ~20 ms -- suppressing that too
         # would trade one stall for a shorter one.
         Set-SweepSubstitute
-        $body = { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a }
-        Assert-Null (Invoke-InModule -Body $body -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIp, @())) 'nothing yet'
-        $ip = Invoke-InModule -Body $body -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIp, $script:ArpWithGuest)
+        $body = { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a }
+        Assert-Null (Invoke-InModule -Body $body -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIP, @())) 'nothing yet'
+        $ip = Invoke-InModule -Body $body -ArgumentList @($script:GuestName, (New-BundleNetwork), $script:LanPrefix, $script:LanHostIP, $script:ArpWithGuest)
         Assert-StringEqual -Expected '192.168.7.51' -Actual $ip -Because 'the guest appeared, and the cooldown did not hide it'
         Assert-StringEqual -Expected 1 -Actual (Get-DiscoverySweepCall).Count -Because 'and it cost no second sweep'
     }
@@ -624,20 +616,20 @@ Describe 'The sweep is escalation, and what it costs a repeat caller is bounded'
         # A hit retires the memo. Otherwise a guest that appears and then moves
         # would be stuck behind a cooldown recorded before it was ever seen.
         Set-SweepSubstitute
-        $body = { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a }
+        $body = { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a }
         $bundle = New-BundleNetwork
-        Assert-Null  (Invoke-InModule -Body $body -ArgumentList @($script:GuestName, $bundle, $script:LanPrefix, $script:LanHostIp, @()))            'miss: memo recorded'
-        Assert-StringEqual -Expected '192.168.7.51' -Actual (Invoke-InModule -Body $body -ArgumentList @($script:GuestName, $bundle, $script:LanPrefix, $script:LanHostIp, $script:ArpWithGuest)) -Because 'hit: memo retired'
-        Assert-Null  (Invoke-InModule -Body $body -ArgumentList @($script:GuestName, $bundle, $script:LanPrefix, $script:LanHostIp, @()))            'gone again'
+        Assert-Null  (Invoke-InModule -Body $body -ArgumentList @($script:GuestName, $bundle, $script:LanPrefix, $script:LanHostIP, @()))            'miss: memo recorded'
+        Assert-StringEqual -Expected '192.168.7.51' -Actual (Invoke-InModule -Body $body -ArgumentList @($script:GuestName, $bundle, $script:LanPrefix, $script:LanHostIP, $script:ArpWithGuest)) -Because 'hit: memo retired'
+        Assert-Null  (Invoke-InModule -Body $body -ArgumentList @($script:GuestName, $bundle, $script:LanPrefix, $script:LanHostIP, @()))            'gone again'
         Assert-StringEqual -Expected 2 -Actual (Get-DiscoverySweepCall).Count -Because 'the second disappearance is escalated on its own merits'
     }
 
     It 'holds the memo per VM, not for the host' {
         # One service that is down must not stop another from being looked for.
         Set-SweepSubstitute
-        $body = { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIp -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIp $h -ArpLine $a }
-        Assert-Null (Invoke-InModule -Body $body -ArgumentList @('yuruna-stash-service',        (New-BundleNetwork -VMName 'yuruna-stash-service'),        $script:LanPrefix, $script:LanHostIp, @()))
-        Assert-Null (Invoke-InModule -Body $body -ArgumentList @('yuruna-pool-control-service', (New-BundleNetwork -VMName 'yuruna-pool-control-service'), $script:LanPrefix, $script:LanHostIp, @()))
+        $body = { param($n, $b, $p, $h, $a) Get-UtmBridgedGuestIP -VMName $n -BundleNetwork $b -SubnetPrefix $p -HostIP $h -ArpLine $a }
+        Assert-Null (Invoke-InModule -Body $body -ArgumentList @('yuruna-stash-service',        (New-BundleNetwork -VMName 'yuruna-stash-service'),        $script:LanPrefix, $script:LanHostIP, @()))
+        Assert-Null (Invoke-InModule -Body $body -ArgumentList @('yuruna-pool-control-service', (New-BundleNetwork -VMName 'yuruna-pool-control-service'), $script:LanPrefix, $script:LanHostIP, @()))
         Assert-StringEqual -Expected 2 -Actual (Get-DiscoverySweepCall).Count -Because 'each VM gets its own escalation'
     }
 }
@@ -649,7 +641,7 @@ Describe 'A Shared-NAT guest is answered by the lease file, and only by it' {
         # The on-link judgment is pinned: whether 192.168.64.x is reachable
         # depends on the vmnet bridge existing on the machine running this,
         # and that is not what the case is about.
-        $ip = Invoke-InModule -Body { param($n, $b, $t) Get-UtmSharedLeaseIp -VMName $n -BundleNetwork $b -LeaseText $t -OnLinkVerdict { 'onlink' } } `
+        $ip = Invoke-InModule -Body { param($n, $b, $t) Get-UtmSharedLeaseIP -VMName $n -BundleNetwork $b -LeaseText $t -OnLinkVerdict { 'onlink' } } `
             -ArgumentList @('test-ubuntu-desktop01', (New-BundleNetwork -Mode 'Shared' -VMName 'test-ubuntu-desktop01'), $script:LeaseWithStaleSharedBlock)
         Assert-StringEqual -Expected '192.168.64.77' -Actual $ip -Because 'the lease file is authoritative for a Shared-NAT guest'
     }
@@ -658,7 +650,7 @@ Describe 'A Shared-NAT guest is answered by the lease file, and only by it' {
         # Only an explicit 'offlink' rejects. The guard is what keeps a
         # predecessor's lease on a retired subnet from being handed out.
         Reset-DiscoveryModule
-        $ip = Invoke-InModule -Body { param($n, $b, $t) Get-UtmSharedLeaseIp -VMName $n -BundleNetwork $b -LeaseText $t -OnLinkVerdict { 'offlink' } } `
+        $ip = Invoke-InModule -Body { param($n, $b, $t) Get-UtmSharedLeaseIP -VMName $n -BundleNetwork $b -LeaseText $t -OnLinkVerdict { 'offlink' } } `
             -ArgumentList @('test-ubuntu-desktop01', (New-BundleNetwork -Mode 'Shared' -VMName 'test-ubuntu-desktop01'), $script:LeaseWithStaleSharedBlock)
         Assert-Null $ip 'an unreachable lease is not an answer'
     }
@@ -668,7 +660,7 @@ Describe 'A Shared-NAT guest is answered by the lease file, and only by it' {
         # The seam replaces the source, not the behavior: unbound, the rung
         # must still go to the file. A host with no shared-NAT guest history
         # has no file, and declining is the correct answer there too.
-        $ip = Invoke-InModule -Body { param($n, $b) Get-UtmSharedLeaseIp -VMName $n -BundleNetwork $b } `
+        $ip = Invoke-InModule -Body { param($n, $b) Get-UtmSharedLeaseIP -VMName $n -BundleNetwork $b } `
             -ArgumentList @('yuruna-no-such-guest-anywhere', (New-BundleNetwork -Mode 'Shared' -VMName 'yuruna-no-such-guest-anywhere'))
         Assert-Null $ip 'no guest by that name has ever leased here'
     }
@@ -691,7 +683,7 @@ Describe 'The MAC needle matches the form macOS prints' {
     It 'matches an entry the bundle MAC produced, in either written form' {
         Reset-DiscoveryModule
         $needle = Invoke-InModule -Body { param($m) ConvertTo-ArpMacNeedle -MacAddress $m } -ArgumentList @($script:GuestMac)
-        $ip = Invoke-InModule -Body { param($a, $n, $p) Select-ArpIpByMac -ArpLine $a -MacNeedle $n -SubnetPrefix $p } `
+        $ip = Invoke-InModule -Body { param($a, $n, $p) Select-ArpIPByMac -ArpLine $a -MacNeedle $n -SubnetPrefix $p } `
             -ArgumentList @($script:ArpWithGuest, $needle, $script:LanPrefix)
         Assert-StringEqual -Expected '192.168.7.51' -Actual $ip
     }
@@ -701,14 +693,14 @@ Describe 'The MAC needle matches the form macOS prints' {
         # The prefix is dot-terminated, so '192.168.7.' cannot swallow
         # 192.168.70.x.
         $lines = @('? (192.168.70.51) at e6:1:bc:6d:21:cd on en0 ifscope [ethernet]')
-        $ip = Invoke-InModule -Body { param($a, $n, $p) Select-ArpIpByMac -ArpLine $a -MacNeedle $n -SubnetPrefix $p } `
+        $ip = Invoke-InModule -Body { param($a, $n, $p) Select-ArpIPByMac -ArpLine $a -MacNeedle $n -SubnetPrefix $p } `
             -ArgumentList @($lines, 'e6:1:bc:6d:21:cd', $script:LanPrefix)
         Assert-Null $ip 'a neighboring subnet is not this LAN'
     }
 
     It 'returns nothing for an empty table' {
         Reset-DiscoveryModule
-        $ip = Invoke-InModule -Body { param($n, $p) Select-ArpIpByMac -ArpLine @() -MacNeedle $n -SubnetPrefix $p } `
+        $ip = Invoke-InModule -Body { param($n, $p) Select-ArpIPByMac -ArpLine @() -MacNeedle $n -SubnetPrefix $p } `
             -ArgumentList @('e6:1:bc:6d:21:cd', $script:LanPrefix)
         Assert-Null $ip
     }
@@ -718,28 +710,21 @@ Describe 'Rung 1 reads what utmctl reports when it does answer' {
 
     It 'takes the routable address and skips loopback and link-local' {
         Reset-DiscoveryModule
-        $ip = Invoke-InModule -Body { param($n, $lines) Get-UtmAgentReportedIp -VMName $n -UtmctlLine $lines } `
+        $ip = Invoke-InModule -Body { param($n, $lines) Get-UtmAgentReportedIP -VMName $n -UtmctlLine $lines } `
             -ArgumentList @($script:GuestName, (@('127.0.0.1', '169.254.3.4') + $script:UtmctlAnswered))
         Assert-StringEqual -Expected '192.168.7.51' -Actual $ip
     }
 
     It 'takes a routable IPv6 when that is all there is' {
         Reset-DiscoveryModule
-        $ip = Invoke-InModule -Body { param($n, $lines) Get-UtmAgentReportedIp -VMName $n -UtmctlLine $lines } `
+        $ip = Invoke-InModule -Body { param($n, $lines) Get-UtmAgentReportedIP -VMName $n -UtmctlLine $lines } `
             -ArgumentList @($script:GuestName, @('fe80::1', '2001:db8::42'))
         Assert-StringEqual -Expected '2001:db8::42' -Actual $ip -Because 'a v6-only guest is not invisible'
     }
 }
 
-# Leaves the module as the rest of the session expects to find it. The
-# substitutes the cases install are written into the module's own session state
-# and the module is imported -Global, so they outlive this file: every later file
-# sharing the runspace would call a stand-in instead of the real rung, and pass
-# or fail against it.
-#
-# This has to be AfterAll, not file scope. File-scope statements run in the
-# discovery pass, which completes before the first case -- and therefore before
-# the first substitute -- exists, so a restore placed there undoes nothing.
+# Restore the globally imported module before another suite uses it.
+# See https://yuruna.link/42e220c4-0014
 AfterAll {
     Reset-DiscoveryModule
 }

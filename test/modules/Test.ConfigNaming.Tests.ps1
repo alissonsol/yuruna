@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42acc4f5-2748-4b33-95f6-25b431645860
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,9 +28,9 @@
     The cases that matter are the ones a naive implementation gets wrong:
 
       * A leaf name alone is ambiguous. `enabled` lives under pool, guestQuarantine,
-        warmResume, perfLog, hostService and configService; detection has to match
+        warmResume, perfLog, hostService and configurationService; detection has to match
         the whole dotted path or `pool.enabled` reads as `statusService.isEnabled`.
-      * `cachingProxyIP` and `cachingProxyIp` differ only in acronym casing. The YAML
+      * `cachingProxyIP` is a prefix of `cachingProxyIPAddress`. The YAML
         parser returns case-INSENSITIVE dictionaries, so detection has to be
         case-sensitive and text-based to see the difference at all.
       * A unit change is not a rename: minutes and hours have to be multiplied, and
@@ -60,7 +60,7 @@ Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -Disa
 # leaf-only detection wrong and the acronym key that makes a case-insensitive
 # lookup wrong.
 $script:OldConfig = @'
-configService:
+configurationService:
   isEnabled: true
   port: 8443
 networkStorage:
@@ -76,7 +76,7 @@ repositories:
 statusService:
   isEnabled: true
   port: 8080
-testCycle:
+cycle:
   autoRemediationEnabled: true
   autoRemediationMaxAttemptsPerCycle: 4
   guestQuarantine:
@@ -96,7 +96,7 @@ vmStart:
 # thrown exception instead ($ErrorActionPreference is Stop inside the tool).
 function Invoke-MigrateTool {
     param([string]$ConfigPath)
-    $pwshExe = (Get-Process -Id $PID).Path
+    $pwshExe = (Get-Process -ID $PID).Path
     if (-not $pwshExe) { $pwshExe = 'pwsh' }
     $out = & $pwshExe -NoProfile -File $script:MigrateTool -ConfigPath $ConfigPath 2>&1
     return @{ ExitCode = $LASTEXITCODE; Output = ($out -join "`n") }
@@ -154,21 +154,23 @@ AfterAll { Remove-YurunaTestTempDir $script:NamingRoot }
 Describe 'Test-RetiredConfigKeyLine (whole-path, case-sensitive)' {
     It 'matches a retired key at its own path' {
         Assert-True (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'statusService.isEnabled') 'nested retired key'
-        Assert-True (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'testCycle.stepTimeoutMinutes') 'duration key'
+        Assert-True (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'cycle.stepTimeoutMinutes') 'duration key'
     }
     It 'does not confuse a same-named leaf under a different parent' {
         # pool.enabled and guestQuarantine.enabled are current keys and must not
-        # read as statusService.enabled / configService.enabled.
+        # read as statusService.enabled / configurationService.enabled.
         Assert-True  (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'pool.enabled') 'pool.enabled really is there'
         Assert-False (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'statusService.enabled') 'the new form is NOT present'
-        Assert-False (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'configService.enabled') 'the new form is NOT present'
+        Assert-False (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'configurationService.enabled') 'the new form is NOT present'
     }
-    It 'is case-sensitive, which is what makes an acronym-only rename detectable' {
+    It 'matches the entire key with exact casing' {
+        Assert-False (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'vmStart.cachingProxyIp') 'different case'
+        Assert-False (Test-RetiredConfigKeyLine -Text "vmStart:`n  cachingProxyIPAddress: 192.0.2.1" -DottedPath 'vmStart.cachingProxyIP') 'prefix of current key'
         Assert-True  (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'vmStart.cachingProxyIP') 'retired casing found'
-        Assert-False (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'vmStart.cachingProxyIp') 'current casing absent'
+        Assert-False (Test-RetiredConfigKeyLine -Text $script:OldConfig -DottedPath 'vmStart.cachingProxyIPAddress') 'current casing absent'
     }
     It 'returns false for an empty document' {
-        Assert-False (Test-RetiredConfigKeyLine -Text '' -DottedPath 'testCycle.stepTimeoutMinutes') 'empty text'
+        Assert-False (Test-RetiredConfigKeyLine -Text '' -DottedPath 'cycle.stepTimeoutMinutes') 'empty text'
     }
 }
 
@@ -176,14 +178,14 @@ Describe 'Get-RetiredConfigKeyPresent' {
     It 'reports every retired key with its replacement and conversion factor' {
         $found = @(Get-RetiredConfigKeyPresent -Text $script:OldConfig)
         Assert-Equal -Expected 14 -Actual $found.Count -Because 'every retired key in the fixture'
-        $step = $found | Where-Object { $_.Old -eq 'testCycle.stepTimeoutMinutes' }
-        Assert-Equal -Expected 'testCycle.stepTimeoutSeconds' -Actual $step.New -Because 'replacement named'
+        $step = $found | Where-Object { $_.Old -eq 'cycle.stepTimeoutMinutes' }
+        Assert-Equal -Expected 'cycle.stepTimeoutSeconds' -Actual $step.New -Because 'replacement named'
         Assert-Equal -Expected 60 -Actual $step.Factor -Because 'minutes -> seconds'
-        $nested = $found | Where-Object { $_.Old -eq 'testCycle.autoRemediationEnabled' }
-        Assert-Equal -Expected 'testCycle.autoRemediation.enabled' -Actual $nested.New -Because 'flat key moves into the block'
+        $nested = $found | Where-Object { $_.Old -eq 'cycle.autoRemediationEnabled' }
+        Assert-Equal -Expected 'cycle.automaticRepair.enabled' -Actual $nested.New -Because 'flat key moves into the block'
     }
     It 'reports nothing for a config already in the current form' {
-        $current = "hostService:`n  enabled: true`ntestCycle:`n  stepTimeoutSeconds: 2700`n"
+        $current = "hostService:`n  enabled: true`ncycle:`n  stepTimeoutSeconds: 2700`n"
         Assert-Equal -Expected 0 -Actual (@(Get-RetiredConfigKeyPresent -Text $current)).Count -Because 'nothing retired'
     }
 }
@@ -205,19 +207,19 @@ Describe 'Update-TestConfigNaming.ps1 (converts, then no-ops)' {
     }
     It 'converts the values whose unit changed, as integers' {
         Assert-True ($script:Doc -match '(?m)^\s+stepTimeoutSeconds:\s*2700\s*$') "45 minutes -> 2700 seconds; got: $script:Doc"
-        Assert-True ($script:Doc -match '(?m)^\s+refreshSeconds:\s*604800\s*$')   '168 hours -> 604800 seconds'
+        Assert-True ($script:Doc -match '(?m)^\s+refreshIntervalSeconds:\s*604800\s*$')   '168 hours -> 604800 seconds'
     }
     It 'moves the flat auto-remediation keys into the nested block' {
-        Assert-True (Test-RetiredConfigKeyLine -Text $script:Doc -DottedPath 'testCycle.autoRemediation.enabled') 'nested enabled'
-        Assert-True (Test-RetiredConfigKeyLine -Text $script:Doc -DottedPath 'testCycle.autoRemediation.maxAttemptsPerCycle') 'nested cap'
-        Assert-True ($script:Doc -match '(?m)^\s+maxAttemptsPerCycle:\s*4\s*$') 'operator value carried'
+        Assert-True (Test-RetiredConfigKeyLine -Text $script:Doc -DottedPath 'cycle.automaticRepair.enabled') 'nested enabled'
+        Assert-True (Test-RetiredConfigKeyLine -Text $script:Doc -DottedPath 'cycle.automaticRepair.repairAttemptLimit') 'nested cap'
+        Assert-True ($script:Doc -match '(?m)^\s+repairAttemptLimit:\s*4\s*$') 'operator value carried'
     }
     It 'keeps operator values, including the secret' {
-        Assert-True ($script:Doc -match '(?m)^\s+ghToken:\s*"?tok"?\s*$') 'token carried under the new key'
-        Assert-True ($script:Doc -match '(?m)^\s+cachingProxyIp:\s*192\.168\.7\.42\s*$') 'acronym-cased key carries the address'
+        Assert-True ($script:Doc -match '(?m)^\s+gitHubToken:\s*"?tok"?\s*$') 'token carried under the new key'
+        Assert-True ($script:Doc -match '(?m)^\s+cachingProxyIPAddress:\s*192\.168\.7\.42\s*$') 'acronym-cased key carries the address'
     }
     It 'keeps the previous copy in shared history without creating a legacy sibling' {
-        $history = @(Get-YurunaConfigHistory -Id test-config -Path $script:Cfg)
+        $history = @(Get-YurunaConfigHistory -ID test-config -Path $script:Cfg)
         $history.Count | Should -Be 1
         $history[0].Writer | Should -BeExactly 'config-naming'
         Test-Path -LiteralPath "$($script:Cfg).pre-renaming" | Should -BeFalse
@@ -237,7 +239,7 @@ Describe 'Update-TestConfigNaming.ps1 (refuses to guess)' {
         try {
             (Invoke-MigrateTool -ConfigPath $cfg).ExitCode | Should -Be 0
             $doc = Get-Content -Raw -LiteralPath $cfg | ConvertFrom-Yaml
-            $doc.pool.configurationGitUrl | Should -Be 'https://example.invalid/custom/pool-intent.git'
+            $doc.pool.configurationRepositoryUrl | Should -Be 'https://example.invalid/custom/pool-intent.git'
             $doc.pool.ContainsKey('intentGitUrl') | Should -BeFalse
         } finally {
             Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue
@@ -254,7 +256,7 @@ Describe 'Update-TestConfigNaming.ps1 (refuses to guess)' {
             $run = Invoke-MigrateTool -ConfigPath $cfg
             Assert-Equal -Expected 1 -Actual $run.ExitCode -Because 'ambiguous input is an operator decision'
             Assert-Equal -Expected $onDisk -Actual (Get-Content -Raw -LiteralPath $cfg) -Because 'nothing rewritten'
-            Assert-Equal -Expected 0 -Actual (@(Get-YurunaConfigHistory -Id test-config -Path $cfg).Count) -Because 'no backup taken when nothing was written'
+            Assert-Equal -Expected 0 -Actual (@(Get-YurunaConfigHistory -ID test-config -Path $cfg).Count) -Because 'no backup taken when nothing was written'
         } finally {
             # The backup too: a regression that does write one fails the assert
             # above, and must not then leave it behind.
@@ -290,20 +292,20 @@ Describe 'strict local key migration preparation' {
     BeforeAll { Import-Module powershell-yaml -ErrorAction Stop }
 
     It 'restores a blank canonical value and leaves the original config untouched' {
-        $inputConfig = [ordered]@{ pool = [ordered]@{ intentGitUrl = 'https://example.invalid/Original.git'; configurationGitUrl = ' ' } }
+        $inputConfig = [ordered]@{ pool = [ordered]@{ intentGitUrl = 'https://example.invalid/Original.git'; configurationRepositoryUrl = ' ' } }
         $result = ConvertTo-ConfigNamingMigration -Config $inputConfig
-        $result.Config.pool.configurationGitUrl | Should -BeExactly 'https://example.invalid/Original.git'
+        $result.Config.pool.configurationRepositoryUrl | Should -BeExactly 'https://example.invalid/Original.git'
         $result.Config.pool.Contains('intentGitUrl') | Should -BeFalse
-        $inputConfig.pool.configurationGitUrl | Should -BeExactly ' '
+        $inputConfig.pool.configurationRepositoryUrl | Should -BeExactly ' '
         $inputConfig.pool.intentGitUrl | Should -BeExactly 'https://example.invalid/Original.git'
     }
 
     It 'accepts duplicate values after unit conversion and converts a parked duration once' {
-        $config = [ordered]@{ testCycle = [ordered]@{ stepTimeoutMinutes = 45; stepTimeoutSeconds = 2700 } }
+        $config = [ordered]@{ cycle = [ordered]@{ stepTimeoutMinutes = 45; stepTimeoutSeconds = 2700 } }
         $first = ConvertTo-ConfigNamingMigration -Config $config -ObsoleteEntry ([ordered]@{ 'vmImage.refreshHours' = '1.5' })
-        $first.Config.testCycle.stepTimeoutSeconds | Should -Be 2700
-        $first.Config.vmImage.refreshSeconds | Should -Be 5400
-        $first.Config.testCycle.Contains('stepTimeoutMinutes') | Should -BeFalse
+        $first.Config.cycle.stepTimeoutSeconds | Should -Be 2700
+        $first.Config.vmImage.refreshIntervalSeconds | Should -Be 5400
+        $first.Config.cycle.Contains('stepTimeoutMinutes') | Should -BeFalse
         $first.Obsolete.Count | Should -Be 0
         (ConvertTo-ConfigNamingMigration -Config $first.Config -ObsoleteEntry $first.Obsolete).Changes.Count | Should -Be 0
     }
@@ -311,40 +313,40 @@ Describe 'strict local key migration preparation' {
     It 'preserves false and zero as meaningful canonical values rather than empty defaults' {
         $boolean = [ordered]@{ statusService = [ordered]@{ isEnabled = $true; enabled = $false } }
         { ConvertTo-ConfigNamingMigration -Config $boolean } | Should -Throw '*conflict*'
-        $duration = [ordered]@{ testCycle = [ordered]@{ stepTimeoutMinutes = 45; stepTimeoutSeconds = 0 } }
+        $duration = [ordered]@{ cycle = [ordered]@{ stepTimeoutMinutes = 45; stepTimeoutSeconds = 0 } }
         { ConvertTo-ConfigNamingMigration -Config $duration } | Should -Throw '*conflict*'
         $boolean.statusService.enabled | Should -BeFalse
-        $duration.testCycle.stepTimeoutSeconds | Should -Be 0
+        $duration.cycle.stepTimeoutSeconds | Should -Be 0
     }
 
     It 'preserves a meaningful canonical value when the retired copy is empty' {
-        $config = [ordered]@{ pool = [ordered]@{ intentGitUrl = ''; configurationGitUrl = 'https://example.invalid/current.git' } }
-        (ConvertTo-ConfigNamingMigration -Config $config).Config.pool.configurationGitUrl | Should -Be 'https://example.invalid/current.git'
+        $config = [ordered]@{ pool = [ordered]@{ intentGitUrl = ''; configurationRepositoryUrl = 'https://example.invalid/current.git' } }
+        (ConvertTo-ConfigNamingMigration -Config $config).Config.pool.configurationRepositoryUrl | Should -Be 'https://example.invalid/current.git'
     }
 
     It 'migrates exact acronym casing without disturbing a current key on a repeated pass' {
         $config = [ordered]@{ vmStart = [ordered]@{ cachingProxyIP = '192.0.2.42' } }
         $first = ConvertTo-ConfigNamingMigration -Config $config
-        @($first.Config.vmStart.Keys)[0] | Should -BeExactly 'cachingProxyIp'
-        $first.Config.vmStart.cachingProxyIp | Should -Be '192.0.2.42'
+        @($first.Config.vmStart.Keys)[0] | Should -BeExactly 'cachingProxyIPAddress'
+        $first.Config.vmStart.cachingProxyIPAddress | Should -Be '192.0.2.42'
         (ConvertTo-ConfigNamingMigration -Config $first.Config).Changes.Count | Should -Be 0
     }
 
     It 'rejects a blocked destination without partially migrating the caller config' {
         $config = [ordered]@{
             pool = [ordered]@{ intentGitUrl = 'https://example.invalid/keep.git' }
-            testCycle = [ordered]@{ autoRemediationEnabled = $true; autoRemediation = 'invalid scalar' }
+            cycle = [ordered]@{ autoRemediationEnabled = $true; automaticRepair = 'invalid scalar' }
         }
         { ConvertTo-ConfigNamingMigration -Config $config } | Should -Throw '*scalar blocks*'
         $config.pool.intentGitUrl | Should -Be 'https://example.invalid/keep.git'
-        $config.pool.Contains('configurationGitUrl') | Should -BeFalse
-        $config.testCycle.autoRemediationEnabled | Should -BeTrue
+        $config.pool.Contains('configurationRepositoryUrl') | Should -BeFalse
+        $config.cycle.autoRemediationEnabled | Should -BeTrue
     }
 
     It 'rejects an invalid duration without silently moving it into seconds' {
-        $config = [ordered]@{ testCycle = [ordered]@{ stepTimeoutMinutes = 'not a number' } }
+        $config = [ordered]@{ cycle = [ordered]@{ stepTimeoutMinutes = 'not a number' } }
         { ConvertTo-ConfigNamingMigration -Config $config } | Should -Throw '*numeric duration*'
-        $config.testCycle.stepTimeoutMinutes | Should -Be 'not a number'
+        $config.cycle.stepTimeoutMinutes | Should -Be 'not a number'
     }
 
     It 'rejects a parked YAML collection rather than treating it as a scalar URL' {
@@ -356,17 +358,17 @@ Describe 'strict local key migration preparation' {
 
 Describe 'naming tool recovery of an already reconciled configuration' {
     It 'recovers parked registered values, preserves unrelated evidence, and then no-ops' {
-        $cfg = New-TempConfig "pool:`n  enabled: true`n  configurationGitUrl: ''`n# --- Obsolete keys ---`n#   pool.intentGitUrl: https://Example.invalid/Custom/pool-intent.git`n#   unregistered.savedPath: /mnt/keep-me`n"
+        $cfg = New-TempConfig "pool:`n  enabled: true`n  configurationRepositoryUrl: ''`n# --- Obsolete keys ---`n#   pool.intentGitUrl: https://Example.invalid/Custom/pool-intent.git`n#   unregistered.savedPath: /mnt/keep-me`n"
         try {
             $inputText = [IO.File]::ReadAllText($cfg)
             (Invoke-MigrateTool -ConfigPath $cfg).ExitCode | Should -Be 0
             $firstText = [IO.File]::ReadAllText($cfg)
             $doc = ConvertFrom-Yaml -Yaml $firstText -Ordered
             $doc.pool.enabled | Should -BeTrue
-            $doc.pool.configurationGitUrl | Should -BeExactly 'https://Example.invalid/Custom/pool-intent.git'
+            $doc.pool.configurationRepositoryUrl | Should -BeExactly 'https://Example.invalid/Custom/pool-intent.git'
             $firstText | Should -Match '#   unregistered.savedPath: /mnt/keep-me'
             $firstText | Should -Not -Match '#   pool.intentGitUrl:'
-            $history = @(Get-YurunaConfigHistory -Id test-config -Path $cfg)
+            $history = @(Get-YurunaConfigHistory -ID test-config -Path $cfg)
             $history.Count | Should -Be 1
             [IO.File]::ReadAllText($history[0].Path) | Should -BeExactly $inputText
             (Invoke-MigrateTool -ConfigPath $cfg).ExitCode | Should -Be 0
@@ -375,12 +377,12 @@ Describe 'naming tool recovery of an already reconciled configuration' {
     }
 
     It 'leaves conflicting parked values untouched with no migration backup' {
-        $cfg = New-TempConfig "pool:`n  configurationGitUrl: https://example.invalid/current.git`n# --- Obsolete keys ---`n#   pool.intentGitUrl: https://example.invalid/other.git`n"
+        $cfg = New-TempConfig "pool:`n  configurationRepositoryUrl: https://example.invalid/current.git`n# --- Obsolete keys ---`n#   pool.intentGitUrl: https://example.invalid/other.git`n"
         try {
             $inputText = [IO.File]::ReadAllText($cfg)
             (Invoke-MigrateTool -ConfigPath $cfg).ExitCode | Should -Be 1
             [IO.File]::ReadAllText($cfg) | Should -BeExactly $inputText
-            @(Get-YurunaConfigHistory -Id test-config -Path $cfg).Count | Should -Be 0
+            @(Get-YurunaConfigHistory -ID test-config -Path $cfg).Count | Should -Be 0
         } finally { Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
@@ -392,13 +394,13 @@ Describe 'naming tool preservation of YAML scalar content' {
             $before = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             (Invoke-MigrateTool -ConfigPath $cfg).ExitCode | Should -Be 0
             $after = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
-            $after.repositories.ghToken | Should -BeExactly $before.repositories.GH_TOKEN
+            $after.repositories.gitHubToken | Should -BeExactly $before.repositories.GH_TOKEN
             [IO.File]::ReadAllText($cfg) | Should -Match '#   unregistered.keep: evidence'
         } finally { Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
-Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls keeps the operator value' {
+Describe 'cycle.autoRefreshAfterStalls -> cycle.automaticHostRepairStallThreshold keeps the operator value' {
     # The operator-configuration rule: every writer of test.config.yml keeps a
     # value the operator set, reports the rename as previous -> new before the
     # write, and names where the previous file is kept. The seeded value 3 is
@@ -407,24 +409,24 @@ Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls ke
     BeforeAll {
         Import-Module powershell-yaml -ErrorAction Stop
         Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -DisableNameChecking
-        $script:KnobTemplate = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot -Template
+        $script:KnobTemplate = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot -Template
         $templateText = [IO.File]::ReadAllText($script:KnobTemplate)
-        if ($templateText -notmatch '(?m)^  autoRepairAfterStalls: 0\s*$') { throw 'The template no longer carries testCycle.autoRepairAfterStalls with its default 0.' }
-        $script:KnobSeed = $templateText -replace '(?m)^  autoRepairAfterStalls: 0(\s*)$', '  autoRefreshAfterStalls: 3$1'
-        $script:KnobReport = 'testCycle.autoRefreshAfterStalls: 3 -> testCycle.autoRepairAfterStalls: 3'
+        if ($templateText -notmatch '(?m)^  automaticHostRepairStallThreshold: 0\s*$') { throw 'The template no longer carries cycle.automaticHostRepairStallThreshold with its default 0.' }
+        $script:KnobSeed = $templateText -replace '(?m)^  automaticHostRepairStallThreshold: 0(\s*)$', '  autoRefreshAfterStalls: 3$1'
+        $script:KnobReport = 'cycle.autoRefreshAfterStalls: 3 -> cycle.automaticHostRepairStallThreshold: 3'
         function Confirm-KnobMigrated {
             param([string]$ConfigPath)
             $text = [IO.File]::ReadAllText($ConfigPath)
             $doc = ConvertFrom-Yaml -Yaml $text -Ordered
-            $doc.testCycle.autoRepairAfterStalls | Should -Be 3 -Because 'the operator value survives on disk under the new key'
-            Test-RetiredConfigKeyLine -Text $text -DottedPath 'testCycle.autoRefreshAfterStalls' | Should -BeFalse
+            $doc.cycle.automaticHostRepairStallThreshold | Should -Be 3 -Because 'the operator value survives on disk under the new key'
+            Test-RetiredConfigKeyLine -Text $text -DottedPath 'cycle.autoRefreshAfterStalls' | Should -BeFalse
         }
     }
 
     It 'is a registered retired key' {
         $found = @(Get-RetiredConfigKeyPresent -Text $script:KnobSeed)
         $found.Count | Should -Be 1
-        $found[0].New | Should -Be 'testCycle.autoRepairAfterStalls'
+        $found[0].New | Should -Be 'cycle.automaticHostRepairStallThreshold'
         $found[0].Factor | Should -Be 1
     }
 
@@ -432,8 +434,8 @@ Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls ke
         @{ Writer = 'template-overlay' }, @{ Writer = 'validator' }
     ) {
         $fixtureRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        $template = Get-YurunaConfigPath -Id test-config -RepoRoot $fixtureRoot -Template
-        $cfg = Get-YurunaConfigPath -Id test-config -RepoRoot $fixtureRoot
+        $template = Get-YurunaConfigPath -ID test-config -RepoRoot $fixtureRoot -Template
+        $cfg = Get-YurunaConfigPath -ID test-config -RepoRoot $fixtureRoot
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $template))
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $cfg))
         [IO.File]::Copy($script:KnobTemplate, $template)
@@ -444,7 +446,7 @@ Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls ke
             $script:KnobSeen.Add([pscustomobject]@{ Message = [string]$Message; OnDisk = [IO.File]::ReadAllText($script:KnobPath) })
         }
 
-        $result = Update-YurunaConfigDocument -Id test-config -RepoRoot $fixtureRoot -Writer $Writer -Confirm:$false
+        $result = Update-YurunaConfigDocument -ID test-config -RepoRoot $fixtureRoot -Writer $Writer -Confirm:$false
         $result.Wrote | Should -BeTrue
         [IO.File]::ReadAllText($result.PreviousPath) | Should -BeExactly $script:KnobSeed
         Confirm-KnobMigrated -ConfigPath $cfg
@@ -461,8 +463,8 @@ Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls ke
             $run = Invoke-MigrateTool -ConfigPath $cfg
             $run.ExitCode | Should -Be 0 -Because $run.Output
             $doc = ConvertFrom-Yaml -Yaml ([IO.File]::ReadAllText($cfg)) -Ordered
-            $doc.testCycle.autoRepairAfterStalls | Should -Be 3
-            $history = @(Get-YurunaConfigHistory -Id test-config -Path $cfg)
+            $doc.cycle.automaticHostRepairStallThreshold | Should -Be 3
+            $history = @(Get-YurunaConfigHistory -ID test-config -Path $cfg)
             $history.Count | Should -Be 1
             [IO.File]::ReadAllText($history[0].Path) | Should -BeExactly $script:KnobSeed
             $run.Output | Should -Match ([regex]::Escape($script:KnobReport))
@@ -479,8 +481,8 @@ Describe 'validator reconciliation before retired-key validation' {
         $script:ValidatorNamingRoot = New-YurunaTestTempDir -Prefix 'yrn-validator-naming'
         $script:ValidatorNamingHarness = Join-Path $script:ValidatorNamingRoot 'gate-sections.ps1'
         $script:ValidatorNamingModules = $here
-        $realTemplate = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot -Template
-        $script:ValidatorNamingTemplate = Get-YurunaConfigPath -Id test-config -RepoRoot $script:ValidatorNamingRoot -Template
+        $realTemplate = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot -Template
+        $script:ValidatorNamingTemplate = Get-YurunaConfigPath -ID test-config -RepoRoot $script:ValidatorNamingRoot -Template
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:ValidatorNamingTemplate))
         [IO.File]::Copy($realTemplate, $script:ValidatorNamingTemplate)
         $production = [IO.File]::ReadAllText((Join-Path $repoRoot 'test/Test-Config.ps1'))
@@ -488,7 +490,7 @@ Describe 'validator reconciliation before retired-key validation' {
         $end = $production.IndexOf('# --- REGION: Section 3:')
         if ($start -lt 0 -or $end -le $start) { throw 'Validator configuration section boundaries are missing.' }
         $ast = [Management.Automation.Language.Parser]::ParseInput($production, [ref]$null, [ref]$null)
-        $secretCheck = (Get-YurunaTestFunctionAst -Ast $ast -Name 'Get-ConfigSecretForValidation').Extent.Text
+        $secretCheck = (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Get-ConfigSecretForValidation').Extent.Text
         $header = @'
 param([string]$ConfigPath, [string]$RepoRoot, [string]$TemplatePath, [string]$ReportPath, [string]$ModulesDir)
 $ErrorActionPreference = 'Stop'
@@ -499,7 +501,7 @@ Import-Module (Join-Path $ModulesDir '../../automation/Yuruna.Configuration.psm1
 Import-Module (Join-Path $ModulesDir 'Test.Output.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Global -DisableNameChecking
 Initialize-OutputState
-$Config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
+$Config = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
 $ApplyConfigMigration = $false
 $OnConfigSchemaDrift = 'Fail'
 '@
@@ -507,7 +509,7 @@ $OnConfigSchemaDrift = 'Fail'
 $state = Get-OutputState
 $report = @{
     failCount = $state.FailCount; failures = $state.Failures
-    configuredUrl = $Config.pool.configurationGitUrl
+    configuredUrl = $Config.pool.configurationRepositoryUrl
     previousPath = $res.PreviousPath
 }
 [IO.File]::WriteAllText($ReportPath, ($report | ConvertTo-Json -Depth 10))
@@ -534,7 +536,7 @@ exit 0
     It 'accepts an active retired pool URL on the first gate after successful migration' {
         $cfg = Join-Path $script:ValidatorNamingRoot 'active-old.yml'
         $templateText = [IO.File]::ReadAllText($script:ValidatorNamingTemplate)
-        $oldText = $templateText -creplace 'configurationGitUrl:', 'intentGitUrl:'
+        $oldText = $templateText -creplace 'configurationRepositoryUrl:', 'intentGitUrl:'
         $previous = ConvertFrom-Yaml -Yaml $oldText -Ordered
         $previous.pool.enabled = $true
         $previous.pool.intentGitUrl = 'https://Example.invalid/Operator/pool-intent.git'
@@ -556,7 +558,7 @@ exit 0
         $templateText = [IO.File]::ReadAllText($script:ValidatorNamingTemplate)
         $current = ConvertFrom-Yaml -Yaml $templateText -Ordered
         $current.pool.enabled = $true
-        $current.pool.configurationGitUrl = ''
+        $current.pool.configurationRepositoryUrl = ''
         $inputText = ConvertTo-DocumentedConfigYaml -TemplateText $templateText -Config $current `
             -ObsoleteEntry ([ordered]@{ 'pool.intentGitUrl' = 'https://Example.invalid/Original/pool-intent.git' })
         [IO.File]::WriteAllText($cfg, $inputText)
@@ -572,9 +574,9 @@ exit 0
         $templateText = [IO.File]::ReadAllText($script:ValidatorNamingTemplate)
         $current = ConvertFrom-Yaml -Yaml $templateText -Ordered
         $current.pool.enabled = $true
-        $current.pool.configurationGitUrl = 'https://example.invalid/current.git'
+        $current.pool.configurationRepositoryUrl = 'https://example.invalid/current.git'
         $inputText = ConvertTo-DocumentedConfigYaml -TemplateText $templateText -Config $current
-        $inputText = $inputText -creplace '(?m)^(  configurationGitUrl:.*)$', "`$1`n  intentGitUrl: https://example.invalid/conflicting.git"
+        $inputText = $inputText -creplace '(?m)^(  configurationRepositoryUrl:.*)$', "`$1`n  intentGitUrl: https://example.invalid/conflicting.git"
         [IO.File]::WriteAllText($cfg, $inputText)
         $result = Invoke-ValidatorNamingGate -ConfigPath $cfg
         $result.ExitCode | Should -Be 1 -Because $result.Output

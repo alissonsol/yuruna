@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42771d17-19c8-478e-adde-9418cf0f9f10
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin configuration git yaml
+.TAGS yuruna pool administrator configuration git yaml
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -22,7 +22,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.PoolSync.psm1') -Global -DisableNam
 Import-Module (Join-Path $PSScriptRoot 'Test.LocalizationExchange.psm1') -DisableNameChecking
 
 
-# Shared helpers for the pool admin CLI (New-Pool / Add-HostToPool / ... /
+# Shared helpers for the pool administrator CLI (New-Pool / Add-HostToPool / ... /
 # Test-PoolConfiguration). See ../../docs/pool-admin.md#before-you-start for the
 # write path vs the runner's read-only pull path. -- Test.PoolAdmin.psm1
 
@@ -170,7 +170,7 @@ The lock is an exclusively opened file NEXT TO the clone (<ConfigurationDir>.loc
 `git add -A` cannot stage it and a clone that does not exist yet can still be locked. Re-entrant
 within a process: a second call for the same clone returns at once. Returns @{ Ok; Error }; Ok=$false
 only when another command still holds the clone after the wait. A lock that cannot be created for
-any other reason (an unwritable directory, a filesystem without file locking) is skipped, not
+any other reason (an unwritable directory, a file system without file locking) is skipped, not
 fatal: the caller's own clone or fetch reports the real problem, and this guard must not become a
 new way for an admin command to fail.
 .PARAMETER ConfigurationDir
@@ -261,7 +261,7 @@ function Open-YurunaPoolConfiguration {
     if (-not (Get-Command Invoke-PoolSyncGit -ErrorAction SilentlyContinue)) {
         return @{ Ok = $false; Error = 'Test.PoolSync (Invoke-PoolSyncGit) not loaded.' }
     }
-    if (-not $PSCmdlet.ShouldProcess($ConfigurationDir, (Format-YurunaOperatorMessage -Key 'runner.operator_811a9975fa1a2df7' -Arguments @{ configurationGitUrl = "$ConfigurationGitUrl" }))) { return @{ Ok = $true; Error = '' } }
+    if (-not $PSCmdlet.ShouldProcess($ConfigurationDir, (Format-YurunaOperatorMessage -Key 'runner.operator_811a9975fa1a2df7' -Arguments @{ configurationRepositoryUrl = "$ConfigurationGitUrl" }))) { return @{ Ok = $true; Error = '' } }
     $locked = Lock-YurunaPoolConfigurationClone -ConfigurationDir $ConfigurationDir -WaitSeconds $script:PoolAdminLockWaitSeconds
     if (-not $locked.Ok) { return @{ Ok = $false; Error = $locked.Error } }
     try { $storeArguments = Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $ConfigurationGitUrl }
@@ -362,7 +362,7 @@ function Save-YurunaPoolDoc {
 <#
 .SYNOPSIS
 Returns the push arguments the admin clone's origin needs: the per-store ownership exception
-when origin is a filesystem path (see Get-PoolConfigurationStoreGitArgument), else none.
+when origin is a file system path (see Get-PoolConfigurationStoreGitArgument), else none.
 .DESCRIPTION
 An origin that cannot be read, or that names a drive this session lacks, adds nothing; the
 push itself then reports the real problem.
@@ -443,7 +443,7 @@ function Publish-YurunaPoolConfiguration {
 .SYNOPSIS
 Fills the WRITABLE configuration url + the admin working clone dir with sensible defaults.
 .DESCRIPTION
-The url falls back to pool.configurationGitUrl from test.config.yml; the clone dir defaults to
+The url falls back to pool.configurationRepositoryUrl from test.config.yml; the clone dir defaults to
 <runtime>/pool-configuration-admin (kept separate from the runner's read-only pool-configuration clone so admin
 edits never race the runner's reset --hard).
 #>
@@ -466,17 +466,17 @@ function Resolve-YurunaPoolAdminTarget {
 
 <#
 .SYNOPSIS
-Returns the pool object with $PoolId from $Doc, or $null.
+Returns the pool object with $PoolID from $Doc, or $null.
 #>
 function Get-YurunaPoolFromDoc {
     [CmdletBinding()]
     [OutputType([System.Collections.IDictionary])]
     param(
         [Parameter(Mandatory)]$Doc,
-        [Parameter(Mandatory)][string]$PoolId
+        [Parameter(Mandatory)][string]$PoolID
     )
     foreach ($p in @($Doc['pools'])) {
-        if (($p -is [System.Collections.IDictionary]) -and ([string]$p['poolId'] -eq $PoolId)) { return $p }
+        if (($p -is [System.Collections.IDictionary]) -and ([string]$p['poolId'] -eq $PoolID)) { return $p }
     }
     return $null
 }
@@ -484,7 +484,7 @@ function Get-YurunaPoolFromDoc {
 <#
 .SYNOPSIS
 Keeps a pool's frameworkRing.canaryMembers in step with a change to its members[]:
--NewHostId replaces $HostId, its absence removes it. Returns $true when the list changed.
+-NewHostID replaces $HostID, its absence removes it. Returns $true when the list changed.
 .DESCRIPTION
 A canary that left the pool, or kept a retired id, would leave the ring waiting on
 passes no member can produce. Removing the last canary leaves an empty list, which
@@ -497,16 +497,16 @@ function Update-YurunaPoolRingCanary {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Pool,
-        [Parameter(Mandatory)][string]$HostId,
-        [string]$NewHostId = ''
+        [Parameter(Mandatory)][string]$HostID,
+        [string]$NewHostID = ''
     )
     $ring = $Pool['frameworkRing']
     if ($ring -isnot [System.Collections.IDictionary] -or -not $ring.Contains('canaryMembers')) { return $false }
     $current = @($ring['canaryMembers'] | Where-Object { $null -ne $_ })
-    if ($current -notcontains $HostId) { return $false }
+    if ($current -notcontains $HostID) { return $false }
     $next = foreach ($id in $current) {
-        if ($id -ne $HostId) { $id }
-        elseif ($NewHostId -and $current -notcontains $NewHostId) { $NewHostId }
+        if ($id -ne $HostID) { $id }
+        elseif ($NewHostID -and $current -notcontains $NewHostID) { $NewHostID }
     }
     $ring['canaryMembers'] = @($next)
     return $true
@@ -519,12 +519,12 @@ separators). Returns $null when the value is not a host uuid in any accepted for
 .DESCRIPTION
 The stored and on-wire form is always the bare 32 hex chars, but every surface that
 shows an operator a FULL id spells it GUID-formatted (8-4-4-4-12, what
-Format-YurunaHostId renders) because a dozen near-identical 42-prefixed ids are not
-tellable apart without the dashes -- the Grafana pool dashboard reveals one that way
+Format-YurunaHostID renders) because a dozen near-identical 42-prefixed ids are not
+tellable apart without the dashes -- the Grafana Yuruna hosts dashboard reveals one that way
 from its Host ID column, and so does the pool-control UI. An operator copying a
 hostId off either therefore pastes a hyphenated string that no store ever contains,
 so accept it here and hand callers the canonical form. This is the inverse of
-Format-YurunaHostId; the pair is what makes an id readable in one place and usable
+Format-YurunaHostID; the pair is what makes an id readable in one place and usable
 in the other. Braces and surrounding whitespace are
 tolerated for the same reason -- they come free with a copy from other tooling. Case
 is preserved as lowercase: hex comparisons against pools.yml members[] and the NAS
@@ -532,7 +532,7 @@ record filenames are ordinal, and every producer writes lowercase.
 .OUTPUTS
 System.String -- the canonical hostId, or $null if $Value is not one.
 #>
-function ConvertTo-YurunaHostId {
+function ConvertTo-YurunaHostID {
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$Value)
@@ -544,7 +544,7 @@ function ConvertTo-YurunaHostId {
 
 <#
 .SYNOPSIS
-    Create a bare pool-configuration repository, seeded with an empty schema-valid pools.yml.
+    Create a bare pool configuration repository, seeded with an empty schema-valid pools.yml.
 .DESCRIPTION
     The only other implementations live in shell, inside the caching-proxy-service
     and pool-control-service cloud-init, so this is the host side's way to create a
@@ -566,7 +566,7 @@ function ConvertTo-YurunaHostId {
     the step, the store and git's own reason. A store on a share another account
     owns works too (see Get-PoolConfigurationStoreGitArgument).
 .PARAMETER Path
-    Filesystem path of the bare repository to create. A relative path is resolved
+    File system path of the bare repository to create. A relative path is resolved
     against the PowerShell location.
 .PARAMETER Force
     Also apply the two settings and refresh info/refs on a store that already has
@@ -629,7 +629,7 @@ function New-YurunaPoolConfigurationStore {
             $pushArguments = @((Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $store).Push)
             $push = Invoke-PoolSyncGitCapture -ArgumentList (@("--git-dir=$seedGit", 'push', '--quiet') + $pushArguments + @('--', $store, 'HEAD:main')) -TimeoutSeconds $timeout
             if ($push.ExitCode -ne 0) {
-                # Another writer may have seeded the store meanwhile (the pool-control VM
+                # Another writer may have seeded the store meanwhile (the pool control VM
                 # seeds the same share); its main is kept as it is.
                 if ((Get-PoolAdminStoreState -Path $store).State -ne 'ready') {
                     throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_a4fb11bebe1b1114' -Arguments @{ path = "$store"; lASTEXITCODE = "$($push.ExitCode)"; detail = (Get-PoolAdminGitReason -Result $push) })
@@ -674,7 +674,7 @@ function Get-PoolAdminGitReason {
 
 <#
 .SYNOPSIS
-Classifies the path of a pool-configuration store: absent (no refs folder), empty (a
+Classifies the path of a pool configuration repository: absent (no refs folder), empty (a
 repository without a branch: git init ran but the seed never arrived), ready (main exists),
 other (branches, none of them main) or unreadable (git cannot read it as a repository).
 Returns @{ State; Message }; Message names the store and git's reason when unreadable.
@@ -703,7 +703,7 @@ function Get-PoolAdminStoreState {
 
 <#
 .SYNOPSIS
-    Make a WRITABLE filesystem configuration target openable: seed the bare repository
+    Make a WRITABLE file system configuration target openable: seed the bare repository
     when the path carries none yet. Returns @{ Ok; Created; Exists; Reason }; Exists says
     whether a failure concerns a store that is already there.
 .DESCRIPTION
@@ -771,7 +771,7 @@ function Initialize-YurunaPoolConfigurationStorePath {
 function Open-YurunaPoolAdminStore {
     <#
     .SYNOPSIS
-        Resolve and open the pool configuration store with one consistent error contract.
+        Resolve and open the pool configuration repository with one consistent error contract.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
@@ -782,7 +782,7 @@ function Open-YurunaPoolAdminStore {
     }
     if (-not $PSCmdlet.ShouldProcess($target.ConfigurationDir, 'Open pool configuration store')) { return @{ Ok = $false; Target = $target; Error = 'Open declined.' } }
     $opened = Open-YurunaPoolConfiguration -ConfigurationGitUrl $target.ConfigurationGitUrl -ConfigurationDir $target.ConfigurationDir -Confirm:$false
-    $errorText = if ($opened.Ok) { '' } else { Format-YurunaOperatorMessage -Key 'runner.operator_5080fa98b3c9b51c' -Arguments @{ configurationGitUrl = "$($target.ConfigurationGitUrl)"; error = "$($opened.Error)" } }
+    $errorText = if ($opened.Ok) { '' } else { Format-YurunaOperatorMessage -Key 'runner.operator_5080fa98b3c9b51c' -Arguments @{ configurationRepositoryUrl = "$($target.ConfigurationGitUrl)"; error = "$($opened.Error)" } }
     return @{ Ok = [bool]$opened.Ok; Target = $target; Error = $errorText }
 }
 
@@ -813,5 +813,5 @@ Export-ModuleMember -Function Open-YurunaPoolAdminStore, Publish-YurunaPoolDocCh
     Resolve-YurunaPoolSchemaPath, Test-YurunaPoolDocValid, Test-YurunaPoolConfigurationFile, `
     Lock-YurunaPoolConfigurationClone, Unlock-YurunaPoolConfigurationClone, `
     Open-YurunaPoolConfiguration, Read-YurunaPoolsDoc, Save-YurunaPoolDoc, Publish-YurunaPoolConfiguration, `
-    Get-YurunaPoolFromDoc, Update-YurunaPoolRingCanary, Resolve-YurunaPoolAdminTarget, ConvertTo-YurunaHostId, `
+    Get-YurunaPoolFromDoc, Update-YurunaPoolRingCanary, Resolve-YurunaPoolAdminTarget, ConvertTo-YurunaHostID, `
     New-YurunaPoolConfigurationStore, Initialize-YurunaPoolConfigurationStorePath

@@ -1,11 +1,11 @@
 # Network information artifacts diagram
 
-The `network:` namespace, `https://yuruna.com/ontology/2026/10/network#`, holds
+The `network:` namespace, `https://yuruna.com/ontology/2026/12/network#`, holds
 the networking vocabulary: protocols, interfaces, links, addressing, name
 resolution, routing, proxies and caches, and the network conditions, failures,
 and checks. This page draws the information artifacts of the network namespace:
 these classes, the object properties of the namespace drawn here, and the
-existential restrictions on these classes, from version 2026/10 of the [Yuruna
+existential restrictions on these classes, from version 2026/12 of the [Yuruna
 ontology](../yuruna.owl).
 
 The namespace's other pages: [Network system elements](network-elements.md),
@@ -94,6 +94,7 @@ network:SocketReceiveQueue((network:SocketReceiveQueue)) -- subClassOf --> y:Qua
 network:SocketSendQueue((network:SocketSendQueue)) -- subClassOf --> y:Quantity[y:Quantity]
 network:StaleContent((network:StaleContent)) -- subClassOf --> y:InformationArtifact[y:InformationArtifact]
 network:StaticHostMapping((network:StaticHostMapping)) -- subClassOf --> y:ConfigurationArtifact[y:ConfigurationArtifact]
+network:StoreID((network:StoreID)) -- subClassOf --> y:Identifier[y:Identifier]
 network:TCP((network:TCP)) -- subClassOf --> network:Protocol((network:Protocol))
 network:TLS((network:TLS)) -- subClassOf --> network:Protocol((network:Protocol))
 network:Throughput((network:Throughput)) -- subClassOf --> y:Quantity[y:Quantity]
@@ -122,6 +123,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna ontology diagrams](../../../README.md#425aed30-0005)

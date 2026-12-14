@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424af90f-0493-4e12-badc-35ef158c7076
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,10 +38,10 @@ Describe 'Configuration provider contract for <ProviderName>' -ForEach @(
         $null = New-Item -ItemType Directory -Path $root
         Set-YurunaConfigRoot $root
         InModuleScope Yuruna.Configuration -Parameters @{
-            FixtureRoot = $root; ProviderName = $ProviderName; DocumentId = $DocumentId; Family = $Family
+            FixtureRoot = $root; ProviderName = $ProviderName; DocumentId = $DocumentID; Family = $Family
         } {
-            param($FixtureRoot, $ProviderName, $DocumentId, $Family)
-            $location = Resolve-YurunaConfigLocation -Id $DocumentId -RepoRoot $FixtureRoot
+            param($FixtureRoot, $ProviderName, $DocumentID, $Family)
+            $location = Resolve-YurunaConfigLocation -ID $DocumentID -RepoRoot $FixtureRoot
             if ($ProviderName -eq 'memory') {
                 $script:FixtureProviderDocuments = @{}
                 $script:FixtureProviderHistory = @{}
@@ -139,7 +139,7 @@ Describe 'Configuration provider contract for <ProviderName>' -ForEach @(
                 $record.Revision | Should -BeExactly $revision
                 (Invoke-YurunaConfigProvider -Location $location -Operation Exists) | Should -BeTrue
                 @(Invoke-YurunaConfigProvider -Location $location -Operation List -Arguments @{ Family = $Family }) |
-                    Should -Contain $DocumentId
+                    Should -Contain $DocumentID
 
                 {
                     Invoke-YurunaConfigProvider -Location $location -Operation Write -Arguments @{
@@ -182,11 +182,11 @@ Describe 'Configuration provider contract for <ProviderName>' -ForEach @(
                     $previousProvider = $descriptor.Provider
                     $descriptor.Provider = 'memory'
                     try {
-                        $null = New-YurunaConfigDocument -Id $DocumentId -RepoRoot $FixtureRoot -Writer 'public-create' -Text $text -Confirm:$false
-                        $public = Get-YurunaConfigDocument -Id $DocumentId -RepoRoot $FixtureRoot
+                        $null = New-YurunaConfigDocument -ID $DocumentID -RepoRoot $FixtureRoot -Writer 'public-create' -Text $text -Confirm:$false
+                        $public = Get-YurunaConfigDocument -ID $DocumentID -RepoRoot $FixtureRoot
                         $public.Text | Should -BeExactly $text
-                        $null = Set-YurunaConfigDocument -Id $DocumentId -RepoRoot $FixtureRoot -Writer 'public-update' -Text $next -ExpectedRevision $public.Revision -Confirm:$false
-                        (Get-YurunaConfigDocument -Id $DocumentId -RepoRoot $FixtureRoot).Text | Should -BeExactly $next
+                        $null = Set-YurunaConfigDocument -ID $DocumentID -RepoRoot $FixtureRoot -Writer 'public-update' -Text $next -ExpectedRevision $public.Revision -Confirm:$false
+                        (Get-YurunaConfigDocument -ID $DocumentID -RepoRoot $FixtureRoot).Text | Should -BeExactly $next
                         [IO.File]::Exists($location.Path) | Should -BeFalse
                     } finally {
                         if ($previousProvider) { $descriptor.Provider = $previousProvider } else { $descriptor.Remove('Provider') }
@@ -208,8 +208,8 @@ Describe 'Configuration documents at an isolated checkout root' {
         $script:FixtureRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $script:FixtureRoot
         Set-YurunaConfigRoot $script:FixtureRoot
-        $script:CurrentPath = Get-YurunaConfigPath -Id 'test-config'
-        $script:TemplatePath = Get-YurunaConfigPath -Id 'test-config' -Template
+        $script:CurrentPath = Get-YurunaConfigPath -ID 'test-config'
+        $script:TemplatePath = Get-YurunaConfigPath -ID 'test-config' -Template
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:TemplatePath))
         $script:TemplateText = "repositories:`n  projectUrl: file:///template/project`n"
         $script:OperatorText = $script:TemplateText.Replace('file:///template/project', 'file:///operator/project')
@@ -217,40 +217,40 @@ Describe 'Configuration documents at an isolated checkout root' {
     }
 
     It 'reads a missing copy without creating it and seeds exclusively' {
-        $document = Get-YurunaConfigDocument -Id 'test-config'
+        $document = Get-YurunaConfigDocument -ID 'test-config'
         $document.Path | Should -BeExactly $script:CurrentPath
         $document.Exists | Should -BeFalse
         $document.Revision | Should -BeExactly 'absent'
         $document.Content.repositories.projectUrl | Should -BeExactly 'file:///template/project'
-        Get-YurunaConfigContent -Id 'test-config' | Should -BeNullOrEmpty
+        Get-YurunaConfigContent -ID 'test-config' | Should -BeNullOrEmpty
         [IO.File]::Exists($script:CurrentPath) | Should -BeFalse
         [IO.File]::Exists("$script:CurrentPath.lock") | Should -BeFalse
 
-        $null = New-YurunaConfigDocument -Id 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
-        { New-YurunaConfigDocument -Id 'test-config' -Writer 'seed' -Confirm:$false } | Should -Throw
+        $null = New-YurunaConfigDocument -ID 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
+        { New-YurunaConfigDocument -ID 'test-config' -Writer 'seed' -Confirm:$false } | Should -Throw
         [IO.File]::ReadAllText($script:CurrentPath) | Should -BeExactly $script:OperatorText
-        @(Get-YurunaConfigHistory -Id 'test-config').Count | Should -Be 0
+        @(Get-YurunaConfigHistory -ID 'test-config').Count | Should -Be 0
     }
 
     It 'reconciles defaults while preserving operator values and returning dropped keys' {
         $template = "# Operator configuration`n" + $script:TemplateText + "mode: review`n"
         [IO.File]::WriteAllText($script:TemplatePath, $template)
-        $seed = Update-YurunaConfigDocument -Id 'test-config' -Writer 'seed' -Confirm:$false
+        $seed = Update-YurunaConfigDocument -ID 'test-config' -Writer 'seed' -Confirm:$false
         $seed.Seeded | Should -BeTrue
         [IO.File]::ReadAllText($script:CurrentPath) | Should -BeExactly $template
 
         $previous = $script:OperatorText + "retiredKnob: operator-value`n"
         [IO.File]::WriteAllText($script:CurrentPath, $previous)
-        $preview = Update-YurunaConfigDocument -Id 'test-config' -Writer 'preview' -WhatIf
+        $preview = Update-YurunaConfigDocument -ID 'test-config' -Writer 'preview' -WhatIf
         $preview.Wrote | Should -BeFalse
         [IO.File]::ReadAllText($script:CurrentPath) | Should -BeExactly $previous
-        @(Get-YurunaConfigHistory -Id 'test-config').Count | Should -Be 0
+        @(Get-YurunaConfigHistory -ID 'test-config').Count | Should -Be 0
 
-        $updated = Update-YurunaConfigDocument -Id 'test-config' -Writer 'reconcile' -Confirm:$false
+        $updated = Update-YurunaConfigDocument -ID 'test-config' -Writer 'reconcile' -Confirm:$false
         $updated.Wrote | Should -BeTrue
         $updated.Removed | Should -Contain 'retiredKnob'
         $updated.Added | Should -Contain 'mode'
-        $after = Get-YurunaConfigDocument -Id 'test-config'
+        $after = Get-YurunaConfigDocument -ID 'test-config'
         $after.Content.repositories.projectUrl | Should -BeExactly 'file:///operator/project'
         $after.Content.mode | Should -BeExactly 'review'
         $after.Content.Contains('retiredKnob') | Should -BeFalse
@@ -263,32 +263,32 @@ Describe 'Configuration documents at an isolated checkout root' {
         $padding = '# ' + ('x' * 66000) + "`n"
         $before = $padding + $script:OperatorText
         $after = $before.Replace('file:///operator/project', 'file:///operator/changed')
-        $null = New-YurunaConfigDocument -Id 'test-config' -Writer 'fixture' -Text $before -Confirm:$false
-        $first = Get-YurunaConfigDocument -Id 'test-config'
+        $null = New-YurunaConfigDocument -ID 'test-config' -Writer 'fixture' -Text $before -Confirm:$false
+        $first = Get-YurunaConfigDocument -ID 'test-config'
         $first.Content.repositories.projectUrl = 'file:///memory-only/project'
-        (Get-YurunaConfigContent -Id 'test-config').repositories.projectUrl | Should -BeExactly 'file:///operator/project'
+        (Get-YurunaConfigContent -ID 'test-config').repositories.projectUrl | Should -BeExactly 'file:///operator/project'
         $stamp = [IO.File]::GetLastWriteTimeUtc($script:CurrentPath)
         [IO.File]::WriteAllText($script:CurrentPath, $after)
         [IO.File]::SetLastWriteTimeUtc($script:CurrentPath, $stamp)
 
-        $second = Get-YurunaConfigDocument -Id 'test-config'
+        $second = Get-YurunaConfigDocument -ID 'test-config'
         $second.Revision | Should -Not -BeExactly $first.Revision
         $second.Revision | Should -BeExactly (Get-FileHash -LiteralPath $script:CurrentPath -Algorithm SHA256).Hash.ToLowerInvariant()
         $second.Content.repositories.projectUrl | Should -BeExactly 'file:///operator/changed'
         {
-            Set-YurunaConfigDocument -Id 'test-config' -Writer 'stale' -Text $before -ExpectedRevision $first.Revision -Confirm:$false
+            Set-YurunaConfigDocument -ID 'test-config' -Writer 'stale' -Text $before -ExpectedRevision $first.Revision -Confirm:$false
         } | Should -Throw 'config-revision-conflict:*'
         [IO.File]::ReadAllText($script:CurrentPath) | Should -BeExactly $after
-        @(Get-YurunaConfigHistory -Id 'test-config').Count | Should -Be 0
+        @(Get-YurunaConfigHistory -ID 'test-config').Count | Should -Be 0
     }
 
     It 'keeps nothing for a no-op and saves the previous copy when restoring' {
-        $null = New-YurunaConfigDocument -Id 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
-        $revision = (Get-YurunaConfigDocument -Id 'test-config').Revision
-        $noop = Set-YurunaConfigDocument -Id 'test-config' -Writer 'noop' -Text $script:OperatorText -ExpectedRevision $revision -Confirm:$false
+        $null = New-YurunaConfigDocument -ID 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
+        $revision = (Get-YurunaConfigDocument -ID 'test-config').Revision
+        $noop = Set-YurunaConfigDocument -ID 'test-config' -Writer 'noop' -Text $script:OperatorText -ExpectedRevision $revision -Confirm:$false
         $noop.Wrote | Should -BeFalse
         $noop.Revision | Should -BeExactly $revision
-        @(Get-YurunaConfigHistory -Id 'test-config').Count | Should -Be 0
+        @(Get-YurunaConfigHistory -ID 'test-config').Count | Should -Be 0
 
         if (-not [OperatingSystem]::IsWindows()) {
             $currentDirectory = Split-Path -Parent $script:CurrentPath
@@ -298,25 +298,25 @@ Describe 'Configuration documents at an isolated checkout root' {
             $permissionIssues.Path | Should -Contain $currentDirectory
             $permissionIssues.Path | Should -Contain $script:CurrentPath
         }
-        $null = Set-YurunaConfigDocument -Id 'test-config' -Writer 'replace' -Text $script:TemplateText -ExpectedRevision $revision -Confirm:$false
-        $history = @(Get-YurunaConfigHistory -Id 'test-config')
+        $null = Set-YurunaConfigDocument -ID 'test-config' -Writer 'replace' -Text $script:TemplateText -ExpectedRevision $revision -Confirm:$false
+        $history = @(Get-YurunaConfigHistory -ID 'test-config')
         $history.Count | Should -Be 1
         $history[0].Name | Should -Match '-replace\.yml$'
         [IO.Path]::GetDirectoryName($history[0].Path) | Should -BeExactly (Join-Path $script:FixtureRoot 'config/previous/test.config.yml')
         [IO.File]::ReadAllText($history[0].Path) | Should -BeExactly $script:OperatorText
         @(Get-YurunaConfigPermissionIssue -RepoRoot $script:FixtureRoot).Count | Should -Be 0
 
-        $null = Restore-YurunaConfigDocument -Id 'test-config' -Version $history[0].Name -Writer 'restore' -Confirm:$false
+        $null = Restore-YurunaConfigDocument -ID 'test-config' -Version $history[0].Name -Writer 'restore' -Confirm:$false
         [IO.File]::ReadAllText($script:CurrentPath) | Should -BeExactly $script:OperatorText
-        $restoredHistory = @(Get-YurunaConfigHistory -Id 'test-config')
+        $restoredHistory = @(Get-YurunaConfigHistory -ID 'test-config')
         $restoredHistory.Count | Should -Be 2
         $saved = $restoredHistory | Where-Object Writer -eq 'restore'
         [IO.File]::ReadAllText($saved.Path) | Should -BeExactly $script:TemplateText
     }
 
     It 'reports replacements before changing the file and masks a removed token' {
-        $previous = $script:OperatorText + "  ghToken: fixture-only-token-value`n"
-        $null = New-YurunaConfigDocument -Id 'test-config' -Writer 'fixture' -Text $previous -Confirm:$false
+        $previous = $script:OperatorText + "  gitHubToken: fixture-only-token-value`n"
+        $null = New-YurunaConfigDocument -ID 'test-config' -Writer 'fixture' -Text $previous -Confirm:$false
         $script:ObservedReports = [Collections.Generic.List[object]]::new()
         Mock -ModuleName Yuruna.Configuration Write-Warning {
             $script:ObservedReports.Add([pscustomobject]@{
@@ -325,7 +325,7 @@ Describe 'Configuration documents at an isolated checkout root' {
             })
         }
 
-        $write = Set-YurunaConfigDocument -Id 'test-config' -Writer 'replace' -Text $script:TemplateText -Confirm:$false
+        $write = Set-YurunaConfigDocument -ID 'test-config' -Writer 'replace' -Text $script:TemplateText -Confirm:$false
         $script:ObservedReports.Count | Should -Be 2
         foreach ($report in $script:ObservedReports) {
             $report.OnDisk | Should -BeExactly $previous
@@ -333,29 +333,29 @@ Describe 'Configuration documents at an isolated checkout root' {
             $report.Message | Should -Not -Match 'fixture-only-token-value'
         }
         ($script:ObservedReports.Message -join "`n") | Should -Match 'repositories\.projectUrl: file:///operator/project -> file:///template/project'
-        ($script:ObservedReports.Message -join "`n") | Should -Match 'repositories\.ghToken: <set> -> <unset>'
+        ($script:ObservedReports.Message -join "`n") | Should -Match 'repositories\.gitHubToken: <set> -> <unset>'
         [IO.File]::ReadAllText($write.PreviousPath) | Should -BeExactly $previous
         [IO.File]::ReadAllText($script:CurrentPath) | Should -BeExactly $script:TemplateText
     }
 
     It 'reads template defaults and updates a single dotted key when given path segments' {
-        $default = Get-YurunaConfigValue -Id 'test-config' -Key 'repositories.projectUrl'
+        $default = Get-YurunaConfigValue -ID 'test-config' -Key 'repositories.projectUrl'
         $default.Source | Should -BeExactly 'template'
         $default.Value | Should -BeExactly 'file:///template/project'
         $users = "users:`n  operator.example:`n    localOsUser: previous-user`n  other:`n    localOsUser: preserved-user`n"
-        $null = New-YurunaConfigDocument -Id 'users' -Text $users -Writer 'fixture' -Confirm:$false
+        $null = New-YurunaConfigDocument -ID 'users' -Text $users -Writer 'fixture' -Confirm:$false
         $key = @('users', 'operator.example', 'localOsUser')
-        $null = Set-YurunaConfigValue -Id 'users' -Key $key -Value 'changed-user' -Writer 'change-key' -Confirm:$false
+        $null = Set-YurunaConfigValue -ID 'users' -Key $key -Value 'changed-user' -Writer 'change-key' -Confirm:$false
 
-        $current = Get-YurunaConfigValue -Id 'users' -Key $key
+        $current = Get-YurunaConfigValue -ID 'users' -Key $key
         $current.Source | Should -BeExactly 'current'
         $current.Value | Should -BeExactly 'changed-user'
-        (Get-YurunaConfigValue -Id 'users' -Key 'users.other.localOsUser').Value | Should -BeExactly 'preserved-user'
+        (Get-YurunaConfigValue -ID 'users' -Key 'users.other.localOsUser').Value | Should -BeExactly 'preserved-user'
     }
 
     It 'reports the launch-record log level and a complete pool repository assignment' {
         Import-Module (Join-Path $PSScriptRoot 'Test.SingleInstance.psm1') -DisableNameChecking -ErrorAction Stop
-        $null = New-YurunaConfigDocument -Id 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
+        $null = New-YurunaConfigDocument -ID 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
         $runtime = Join-Path $script:FixtureRoot 'runtime'
         $private = Join-Path $script:FixtureRoot 'private'
         $null = [IO.Directory]::CreateDirectory($runtime)
@@ -379,66 +379,66 @@ Describe 'Configuration documents at an isolated checkout root' {
     "frameworkUrl": "https://fixture:fixture-only-value@example.org/framework.git?token=fixture-only-value",
     "projectUrl": "file:///pool/project"
   },
-  "config": { "testCycle": { "cycleDelaySeconds": 321 } }
+  "config": { "cycle": { "cycleDelaySeconds": 321 } }
 }
 '@)
 
-        $overrides = Get-YurunaConfigOverride -Id 'test-config' -RuntimeDir $runtime -PrivateRoot $private
+        $overrides = Get-YurunaConfigOverride -ID 'test-config' -RuntimeDir $runtime -PrivateRoot $private
         $overrides.Count | Should -Be 3
         $overrides.logLevel.source | Should -BeExactly 'launch-record'
         $overrides.logLevel.value | Should -BeExactly 'Debug'
         $overrides['repositories.frameworkUrl'].value | Should -BeExactly 'https://example.org/framework.git'
         $overrides['repositories.projectUrl'].source | Should -BeExactly 'pool-manifest'
         $overrides['repositories.projectUrl'].value | Should -BeExactly 'file:///pool/project'
-        $overrides.Contains('testCycle.cycleDelaySeconds') | Should -BeFalse
+        $overrides.Contains('cycle.cycleDelaySeconds') | Should -BeFalse
 
         [IO.File]::WriteAllText($poolPath, '{"repositories":{"frameworkUrl":"file:///pool/framework"}}')
-        (Get-YurunaConfigOverride -Id 'test-config' -RuntimeDir $runtime -PrivateRoot $private).Count | Should -Be 1
+        (Get-YurunaConfigOverride -ID 'test-config' -RuntimeDir $runtime -PrivateRoot $private).Count | Should -Be 1
     }
 
     It 'will not write with a revision when a lock file cannot be opened' {
-        $null = New-YurunaConfigDocument -Id 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
-        $revision = (Get-YurunaConfigDocument -Id 'test-config').Revision
+        $null = New-YurunaConfigDocument -ID 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
+        $revision = (Get-YurunaConfigDocument -ID 'test-config').Revision
         $lockPath = "$script:CurrentPath.lock"
         if ([IO.File]::Exists($lockPath)) { [IO.File]::Delete($lockPath) }
         $null = [IO.Directory]::CreateDirectory($lockPath)
 
         {
-            Set-YurunaConfigDocument -Id 'test-config' -Writer 'revision-required' -Text $script:TemplateText -ExpectedRevision $revision -Confirm:$false
+            Set-YurunaConfigDocument -ID 'test-config' -Writer 'revision-required' -Text $script:TemplateText -ExpectedRevision $revision -Confirm:$false
         } | Should -Throw 'config-lock-busy:*'
         [IO.File]::ReadAllText($script:CurrentPath) | Should -BeExactly $script:OperatorText
-        @(Get-YurunaConfigHistory -Id 'test-config').Count | Should -Be 0
+        @(Get-YurunaConfigHistory -ID 'test-config').Count | Should -Be 0
     }
 
     It 'preserves the unreadable bytes when removing a corrupt copy' {
-        $null = New-YurunaConfigDocument -Id 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
-        (Get-YurunaConfigContent -Id 'test-config').repositories.projectUrl | Should -BeExactly 'file:///operator/project'
+        $null = New-YurunaConfigDocument -ID 'test-config' -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
+        (Get-YurunaConfigContent -ID 'test-config').repositories.projectUrl | Should -BeExactly 'file:///operator/project'
         $bad = "repositories: [`n"
         [IO.File]::WriteAllText($script:CurrentPath, $bad)
-        (Get-YurunaConfigContent -Id 'test-config' -LastGoodOnError -WarningAction SilentlyContinue).repositories.projectUrl |
+        (Get-YurunaConfigContent -ID 'test-config' -LastGoodOnError -WarningAction SilentlyContinue).repositories.projectUrl |
             Should -BeExactly 'file:///operator/project'
         {
-            Set-YurunaConfigDocument -Id 'test-config' -Writer 'would-overwrite' -Text $script:TemplateText -Confirm:$false
+            Set-YurunaConfigDocument -ID 'test-config' -Writer 'would-overwrite' -Text $script:TemplateText -Confirm:$false
         } | Should -Throw 'config-corrupt:*'
         [IO.File]::ReadAllText($script:CurrentPath) | Should -BeExactly $bad
 
-        $null = Remove-YurunaConfigDocument -Id 'test-config' -Writer 'repair' -Confirm:$false
+        $null = Remove-YurunaConfigDocument -ID 'test-config' -Writer 'repair' -Confirm:$false
         [IO.File]::Exists($script:CurrentPath) | Should -BeFalse
-        $history = @(Get-YurunaConfigHistory -Id 'test-config')
+        $history = @(Get-YurunaConfigHistory -ID 'test-config')
         $history.Count | Should -Be 1
         [IO.File]::ReadAllText($history[0].Path) | Should -BeExactly $bad
     }
 
     It 'refuses a traversal id and keeps history separate for alternate files' {
-        { Get-YurunaConfigPath -Id 'lab:../escape' } | Should -Throw
+        { Get-YurunaConfigPath -ID 'lab:../escape' } | Should -Throw
         $other = Join-Path $script:FixtureRoot 'alternate.yml'
-        $null = New-YurunaConfigDocument -Id 'test-config' -Path $other -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
-        $null = Set-YurunaConfigDocument -Id 'test-config' -Path $other -Writer 'alternate' -Text $script:TemplateText -Confirm:$false
-        $otherHistory = @(Get-YurunaConfigHistory -Id 'test-config' -Path $other)
+        $null = New-YurunaConfigDocument -ID 'test-config' -Path $other -Writer 'fixture' -Text $script:OperatorText -Confirm:$false
+        $null = Set-YurunaConfigDocument -ID 'test-config' -Path $other -Writer 'alternate' -Text $script:TemplateText -Confirm:$false
+        $otherHistory = @(Get-YurunaConfigHistory -ID 'test-config' -Path $other)
         $otherHistory.Count | Should -Be 1
         [IO.Path]::GetDirectoryName($otherHistory[0].Path) | Should -BeExactly "$other.previous"
         [IO.File]::ReadAllText($otherHistory[0].Path) | Should -BeExactly $script:OperatorText
-        @(Get-YurunaConfigHistory -Id 'test-config').Count | Should -Be 0
+        @(Get-YurunaConfigHistory -ID 'test-config').Count | Should -Be 0
         [IO.File]::Exists($script:CurrentPath) | Should -BeFalse
     }
 }

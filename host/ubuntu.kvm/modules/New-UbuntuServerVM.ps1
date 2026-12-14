@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ada8e8-3ff4-49bc-88b3-4e1d20a217de
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,6 +42,7 @@ param(
 )
 
 Import-Module (Join-Path $GuestScriptRoot '../../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $GuestScriptRoot '../../../automation/Yuruna.Common.psm1') -DisableNameChecking
 
 # --- REGION: Log level from environment
 # See https://yuruna.link/42e220c4-0003
@@ -52,11 +53,14 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 
+# --- REGION: Validate the guest hostname
+# Use the durable name for DHCP even when the VM slot has a temporary name.
 if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3127c22c5596f553' -Arguments @{ hostname = "$Hostname" }) -ErrorAction Continue
     exit 1
@@ -74,17 +78,8 @@ if (-not $IsLinux) {
 $ErrorActionPreference = 'Stop'
 $ScriptDir = $GuestScriptRoot
 
-# --- REGION: libvirt-qemu search ACL on $HOME
-# See https://yuruna.link/42e220c4-0004
-# Grant libvirt-qemu traverse-only access to the VM storage below this home directory.
-if (Get-Command -Name 'setfacl' -ErrorAction SilentlyContinue) {
-    & getent passwd libvirt-qemu *>$null
-    if ($LASTEXITCODE -eq 0) {
-        & setfacl -m 'u:libvirt-qemu:--x' $HOME 2>$null
-    }
-}
-
-# --- REGION: Host architecture and mirror
+# --- REGION: Host architecture
+# Ubuntu publishes native and ports packages on separate mirrors.
 $arch = (& uname -m).Trim()
 switch ($arch) {
     'x86_64'  { $virtArch = 'x86_64';  $primaryUri = 'http://archive.ubuntu.com/ubuntu' }
@@ -92,10 +87,24 @@ switch ($arch) {
     default   { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fdfd0961eabd7db1' -Arguments @{ arch = "$arch" }) -ErrorAction Continue; exit 1 }
 }
 
+# --- REGION: Locate cloud-init templates
+# See https://yuruna.link/42e220c4-0004
+$repoRoot         = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GuestScriptRoot))
+$hostVMConfigDir  = Join-Path $repoRoot 'host/vmconfig'
+$baseUserData     = Join-Path $hostVMConfigDir 'ubuntu.server.base.user-data'
+$overlayUserData  = Join-Path $hostVMConfigDir 'ubuntu.server.kvm.overlay.yml'
+$metaDataTemplate = Join-Path $hostVMConfigDir 'ubuntu.server.meta-data'
+foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
+    if (-not (Test-Path -LiteralPath $f)) {
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
+        exit 1
+    }
+}
+
 # --- REGION: Seek the base image
 # See https://yuruna.link/42e220c4-0003
 # Fetch missing media once; fail if manual-download requirements remain unmet.
-$downloadDir   = "$HOME/yuruna/image/ubuntu.env"
+$downloadDir   = (Join-Path (Get-YurunaHostDataRoot) 'image/ubuntu.env')
 $baseImageName = "host.ubuntu.kvm.guest.ubuntu.server.$Release"
 $baseImageFile = Join-Path $downloadDir "$baseImageName.iso"
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $GuestScriptRoot)) 'modules/Yuruna.Image.psm1') -Force
@@ -104,7 +113,6 @@ if (-not (Assert-YurunaBaseImage -BaseImageFile $baseImageFile -GuestFolder $Gue
 # --- REGION: Vault user password
 # See https://yuruna.link/42e220c4-0004
 # KVM retains its documented ad hoc environment override before using the vault.
-$repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
 # The hash below needs openssl; check it before any credential is read.
 if (-not (Get-Command openssl -ErrorAction SilentlyContinue)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_356561278d80158b') -ErrorAction Continue
@@ -143,16 +151,20 @@ Import-Module (Join-Path (Split-Path -Parent $ScriptDir) 'modules/Yuruna.Host.ps
 
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
+# Check the seed templates and base image before removing the working VM.
 $virshUri = 'qemu:///system'
 Remove-KvmDomainDefinition -VMName $VMName -Confirm:$false
 
 # --- REGION: Create copies and files for VM
-$vmDir   = Join-Path $HOME "yuruna/vms/$VMName"
+$vmDir   = Join-Path (Get-YurunaHostDataRoot) "vms/$VMName"
 $diskImg = Join-Path $vmDir "$VMName.qcow2"
 $seedImg = Join-Path $vmDir 'seed.iso'
 New-Item -ItemType Directory -Force -Path $vmDir | Out-Null
+
+# --- REGION: KVM storage search ACL
+# See https://yuruna.link/42e220c4-0004
+Import-Module (Join-Path $PSScriptRoot 'Yuruna.KvmStorage.psm1') -DisableNameChecking
+Grant-KvmStorageSearchAccess -Directory @($vmDir, $downloadDir) -Confirm:$false
 # --- REGION: Stage the cloud-init seed directory
 # The seed carries the autoinstall password hash and the harness key. It is
 # staged in a private (0700) workspace beside the disk and published as an
@@ -174,14 +186,14 @@ try {
     $sshPub = Get-YurunaSshPublicKey
     if (-not $sshPub) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
-    # --- REGION: Detect the caching-proxy service
+    # --- REGION: Detect the caching proxy
     # See https://yuruna.link/42e220c4-0004
     # A bound URL, including empty for direct fetching, overrides discovery. A missing
     # or stopped cache permits direct fetching; a running but unresponsive cache fails.
     if (-not $PSBoundParameters.ContainsKey('CachingProxyServiceUrl')) {
         $CachingProxyServiceUrl = Test-CachingProxyServiceAvailable
         if (-not $CachingProxyServiceUrl -and
-            (Get-VMState -VMName (Get-CachingProxyServiceVmName)) -eq 'running') {
+            (Get-VMState -VMName (Get-CachingProxyServiceVMName)) -eq 'running') {
             Write-Error (Format-YurunaOperatorMessage -Key 'host.kvm_running_cache_unreachable') -ErrorAction Continue
             exit 1
         }
@@ -202,22 +214,22 @@ try {
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
     # Bake the host-service address reachable through the selected guest network.
-    $hostIp = $guestBinding.HostIp
+    $hostIP = $guestBinding.HostIp
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1') -Global -Force
     $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot
     $hostPort = $_statusSeed.Port
 
-    # --- REGION: Fetch caching-proxy-service CA cert
+    # --- REGION: Fetch the proxy CA cert
     # Embedded in the seed as base64.
     # See https://yuruna.link/4220a755-0015
-    # An empty $CaCertBase64 is NOT a harmless no-op (curl rc=60 SSL-bump gate).
-    $CaCertBase64 = ""
+    # An empty $CACertBase64 is NOT a harmless no-op (curl rc=60 SSL-bump gate).
+    $CACertBase64 = ""
     if ($CachingProxyServiceUrl) {
         Import-Module -Name (Join-Path $GuestScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Force -DisableNameChecking
         $uri = [System.Uri]$CachingProxyServiceUrl
-        $cacheHost = Format-IpUrlHost $uri.IdnHost
-        $ca = Get-CachingProxyServiceCaCertBase64 -CacheCaUrl "http://$cacheHost/yuruna-squid-ca.crt" -CacheHost $uri.IdnHost
-        $CaCertBase64 = $ca.CaCertBase64
+        $cacheHost = Format-IPUrlHost $uri.IdnHost
+        $ca = Get-CachingProxyServiceCACertBase64 -CacheCAUrl "http://$cacheHost/yuruna-squid-ca.crt" -CacheHost $uri.IdnHost
+        $CACertBase64 = $ca.CaCertBase64
         if ($ca.Exhausted) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_f2bb24df290cd0c1')
         }
@@ -229,25 +241,10 @@ try {
         }
     }
 
-    # --- REGION: Locate cloud-init templates
-    # user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
-    # byte-identical across the three host platforms; ubuntu.server.24 and .26
-    # share one file). Anchor contract: automation/Yuruna.CloudInitTemplate.psm1.
-    $metaDataTemplate = Join-Path $repoRoot 'host/vmconfig/ubuntu.server.meta-data'
-    $hostVmConfigDir  = Join-Path $repoRoot 'host/vmconfig'
-    $baseUserData     = Join-Path $hostVmConfigDir 'ubuntu.server.base.user-data'
-    $overlayUserData  = Join-Path $hostVmConfigDir 'ubuntu.server.kvm.overlay.yml'
-    foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
-        if (-not (Test-Path -LiteralPath $f)) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
-            exit 1
-        }
-    }
-    Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
-
     # --- REGION: Render user-data / meta-data
     # See https://yuruna.link/4220a755-0003
     # Embed the guest libraries as base64 write_files entries so bootstrap needs no download.
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
     $userData = New-CloudInitUserData `
         -BasePath    $baseUserData `
         -OverlayPath $overlayUserData `
@@ -259,8 +256,8 @@ try {
             HASH_PLACEHOLDER               = $PasswordHash
             APT_PROXY_BLOCK_PLACEHOLDER    = $AptProxyBlock
             CACHING_PROXY_URL_PLACEHOLDER  = ($CachingProxyServiceUrl ?? '')
-            CA_CERT_BASE64_PLACEHOLDER     = $CaCertBase64
-            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $hostIp
+            CA_CERT_BASE64_PLACEHOLDER     = $CACertBase64
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $hostIP
             YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $hostPort
         } -Confirm:$false
     $metaData = (Get-Content -Raw -LiteralPath $metaDataTemplate).
@@ -270,11 +267,11 @@ try {
     Set-Content -LiteralPath (Join-Path $seedDir 'meta-data') -Value $metaData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
     # The shared network-config pins DHCP identity during installation and after reboot.
-    Copy-Item -LiteralPath (Join-Path $hostVmConfigDir 'guest-dhcp.network-config') `
+    Copy-Item -LiteralPath (Join-Path $hostVMConfigDir 'guest-dhcp.network-config') `
         -Destination (Join-Path $seedDir 'network-config') -Force
 
     # --- REGION: Generate cloud-init seed ISO
-    # CIDATA volume label is what cloud-init's NoCloud datasource scans for.
+    # CIDATA volume label is what cloud-init's NoCloud data source scans for.
     & genisoimage -output $seedWorkspace.Image -volid cidata -joliet -rock `
         (Join-Path $seedDir 'user-data') (Join-Path $seedDir 'meta-data') `
         (Join-Path $seedDir 'network-config') 2>&1 | Out-Null

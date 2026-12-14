@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d2a293-af6c-4dd9-a606-42daae4a745b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test pool admin repositories migration pester
+.TAGS yuruna test pool administrator repositories migration pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -89,8 +89,8 @@ BeforeAll {
         return ($LASTEXITCODE -eq 0)
     }
     function Get-FixturePool {
-        param($Doc, [string]$PoolId)
-        return (@($Doc['pools']) | Where-Object { [string]$_['poolId'] -ceq $PoolId } | Select-Object -First 1)
+        param($Doc, [string]$PoolID)
+        return (@($Doc['pools']) | Where-Object { [string]$_['poolId'] -ceq $PoolID } | Select-Object -First 1)
     }
     function Get-V4PoolDocument {
         param([switch]$LabRepositories, [switch]$TargetRepositories)
@@ -129,7 +129,7 @@ AfterAll {
 Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
     It 'sets the trimmed pair on the pool and commits it' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument)
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'lab', '-FrameworkUrl', " $($script:Fw) ", '-ProjectUrl', "$($script:Proj)`t", '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', 'lab', '-FrameworkUrl', " $($script:Fw) ", '-ProjectUrl', "$($script:Proj)`t", '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Be 0 -Because 'a valid pair is accepted'
         $lab = Get-FixturePool (Get-StorePoolDocument $f) 'lab'
         $lab['repositories']['frameworkUrl'] | Should -BeExactly $script:Fw
@@ -142,7 +142,7 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
         (Get-FixturePool $doc 'lab')['repositories']['frameworkUrl'] = $oldFramework
         $f = New-PoolStoreFixture -Pools $doc
         $newProject = "$($script:Proj)#fixture-fragment"
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'lab', '-FrameworkUrl', $script:Fw, '-ProjectUrl', $newProject, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', 'lab', '-FrameworkUrl', $script:Fw, '-ProjectUrl', $newProject, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Be 0
         $lab = Get-FixturePool (Get-StorePoolDocument $f) 'lab'
         $lab['repositories']['frameworkUrl'] | Should -BeExactly $script:Fw
@@ -156,7 +156,7 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
     }
     It 'clears the pair with -Clear' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument -LabRepositories)
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'lab', '-Clear', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', 'lab', '-Clear', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Be 0
         (Get-FixturePool (Get-StorePoolDocument $f) 'lab').Contains('repositories') | Should -BeFalse
         Get-StoreSubject $f | Should -BeExactly 'pool: clear repositories on lab'
@@ -166,14 +166,14 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
     It 'treats -Clear on a pool without repositories as done, with no commit' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument)
         $before = Get-StoreHead $f
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'lab', '-Clear', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', 'lab', '-Clear', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Be 0
         Get-StoreHead $f | Should -BeExactly $before
     }
     It 'refuses a single URL and leaves the store untouched' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument)
         $before = Get-StoreHead $f
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'lab', '-FrameworkUrl', $script:Fw, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', 'lab', '-FrameworkUrl', $script:Fw, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Not -Be 0
         Get-StoreHead $f | Should -BeExactly $before
     }
@@ -186,7 +186,7 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
     ) {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument)
         $before = Get-StoreHead $f
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' (@('-PoolId', 'lab') + $Arguments + @('-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone))
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' (@('-PoolID', 'lab') + $Arguments + @('-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone))
         $run.Code | Should -Not -Be 0
         $run.Text | Should -Match 'FrameworkUrl'
         Get-StoreHead $f | Should -BeExactly $before
@@ -194,7 +194,7 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
     It 'refuses an unknown pool' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument)
         $before = Get-StoreHead $f
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'nope', '-FrameworkUrl', $script:Fw, '-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', 'nope', '-FrameworkUrl', $script:Fw, '-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Not -Be 0
         Get-StoreHead $f | Should -BeExactly $before
     }
@@ -203,8 +203,8 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
         $before = Get-StoreHead $f
         $framework = 'https://operator:fixture-refused@example.invalid/framework.git'
         foreach ($typed in @('default', 'DEFAULT')) {
-            $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', $typed, '-FrameworkUrl', $framework, '-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
-            $run.Code | Should -Not -Be 0 -Because "-PoolId $typed names the target pool"
+            $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', $typed, '-FrameworkUrl', $framework, '-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+            $run.Code | Should -Not -Be 0 -Because "-PoolID $typed names the target pool"
             $run.Text | Should -Match 'Set-PoolRepository\.ps1'
             $run.Text | Should -Not -Match 'fixture-refused'
         }
@@ -212,7 +212,7 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
     }
     It 'clears repositories the auto-enrollment target pool should not carry' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument -TargetRepositories)
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'default', '-Clear', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', 'default', '-Clear', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Be 0
         (Get-FixturePool (Get-StorePoolDocument $f) 'default').Contains('repositories') | Should -BeFalse
     }
@@ -413,7 +413,7 @@ Describe 'Test-PoolConfiguration.ps1 judges pools.yml as stored' {
         $run = Invoke-PoolCli 'Test-PoolConfiguration.ps1' @('-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Not -Be 0
         $run.Text | Should -Match 'target-pool-no-repositories'
-        $cleared = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'default', '-Clear', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $cleared = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolID', 'default', '-Clear', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $cleared.Code | Should -Be 0
         $again = Invoke-PoolCli 'Test-PoolConfiguration.ps1' @('-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $again.Code | Should -Be 0
@@ -428,7 +428,7 @@ Describe 'Get-PoolConfiguration.ps1 emits the v4 shape' {
         $doc['pools'][0]['repositories']['projectUrl'] = 'file:///operator/project.git'
         $f = New-PoolStoreFixture -Pools $doc
         $before = Get-StoreHead $f
-        $run = Invoke-PoolCli 'Set-PoolConfiguredState.ps1' @('-PoolId', 'lab', '-State', 'run', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $run = Invoke-PoolCli 'Set-PoolConfiguredState.ps1' @('-PoolID', 'lab', '-State', 'run', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Be 0
         $run.Text | Should -Match 'pools\.lab\.configuredState: paused -> run'
         $saved = Get-StorePoolDocument $f
@@ -468,7 +468,7 @@ Describe 'Get-PoolConfiguration.ps1 emits the v4 shape' {
         $lab['configuredState'] | Should -BeExactly 'drain'
         $lab.ContainsKey('desiredState') | Should -BeFalse
         Get-StoreHead $f | Should -BeExactly $before
-        $set = Invoke-PoolCli 'Set-PoolConfiguredState.ps1' @('-PoolId', 'lab', '-State', 'paused', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $set = Invoke-PoolCli 'Set-PoolConfiguredState.ps1' @('-PoolID', 'lab', '-State', 'paused', '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $set.Code | Should -Be 0
         $saved = Get-StorePoolDocument $f
         $saved['schemaVersion'] | Should -Be 4

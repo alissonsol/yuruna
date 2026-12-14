@@ -117,7 +117,7 @@ const configurationURLKey = "POOL_CONTROL_CONFIGURATION_GIT_URL="
 const legacyConfigurationURLKey = "POOL_CONTROL_INTENT_GIT_URL="
 
 // resolveConfigurationURL returns the live configuration URL: the ConfigPath value when the
-// file supplies a non-empty one, else the value fixed at startup. An unreadable
+// file supplies a nonempty one, else the value fixed at startup. An unreadable
 // or key-less file is not an error -- it just means nothing overrides startup.
 func (r *Runner) resolveConfigurationURL() string {
 	if r.ConfigPath == "" {

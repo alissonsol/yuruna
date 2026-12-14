@@ -4,12 +4,12 @@
   "locale": "en-US",
   "messages": {
     "cache.caching_proxy_service": {
-      "message": "Caching proxy service",
+      "message": "Caching proxy",
       "description": "Visible text in test/extension/caching-proxy-service/ui.go; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
     "cache.caching_proxy_service_value1": {
-      "message": "Caching proxy service - {value1}",
+      "message": "Caching proxy - {value1}",
       "description": "Visible heading in test/extension/caching-proxy-service/ui.go, followed by the machine name, which is the service VM's name; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active",
       "placeholders": {
@@ -58,7 +58,7 @@
       }
     },
     "cache.remote_mode_the_switches_are_readable_here_but_can_only_be_applie": {
-      "message": "Remote mode: the switches are readable here but can only be applied by the daemon on the proxy VM itself.",
+      "message": "Remote mode: the switches are readable here but can only be applied by the daemon on the cache VM itself.",
       "description": "Operator-facing browser message in test/extension/caching-proxy-service/ui.go. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -212,8 +212,48 @@
       "description": "Server-rendered service landing page; links and discovered addresses remain machine values.",
       "lifecycle": "active"
     },
+    "cache.storage": {
+      "message": "Storage",
+      "description": "Heading for read-only NAS settings on the Syzygy landing page.",
+      "lifecycle": "active"
+    },
+    "cache.pool_parent_directory": {
+      "message": "NAS parent directory for the pool:",
+      "description": "Label for the NAS directory containing the lab's pool data.",
+      "lifecycle": "active"
+    },
+    "cache.pool_account": {
+      "message": "Pool NAS account:",
+      "description": "Label for the account used to access pool storage on the NAS.",
+      "lifecycle": "active"
+    },
+    "cache.stash_parent_directory": {
+      "message": "NAS parent directory for the stash:",
+      "description": "Label for the NAS directory containing the lab's stash data.",
+      "lifecycle": "active"
+    },
+    "cache.stash_account": {
+      "message": "Stash NAS account:",
+      "description": "Label for the account used to access stash storage on the NAS.",
+      "lifecycle": "active"
+    },
+    "cache.images_parent_directory": {
+      "message": "NAS parent directory for images:",
+      "description": "Label for the NAS directory containing shared guest images.",
+      "lifecycle": "active"
+    },
+    "cache.images_account": {
+      "message": "Images NAS account:",
+      "description": "Label for the account used to access guest images on the NAS.",
+      "lifecycle": "active"
+    },
+    "cache.storage_unavailable": {
+      "message": "Unavailable",
+      "description": "Shown in place of a NAS directory or account the Syzygy did not report.",
+      "lifecycle": "active"
+    },
     "cache.yuruna_hosts": {
-      "message": "Yuruna hosts",
+      "message": "Yuruna hosts dashboard",
       "description": "Server-rendered service landing page; links and discovered addresses remain machine values.",
       "lifecycle": "active"
     },
@@ -223,7 +263,7 @@
       "lifecycle": "active"
     },
     "cache.yuruna_caching_proxy_service": {
-      "message": "Yuruna caching-proxy service",
+      "message": "Caching proxy dashboard",
       "description": "Server-rendered service landing page; links and discovered addresses remain machine values.",
       "lifecycle": "active"
     },
@@ -248,7 +288,7 @@
       "lifecycle": "active"
     },
     "cache.download_agent_service": {
-      "message": "Download-agent service",
+      "message": "Download agent",
       "description": "Server-rendered service landing page; links and discovered addresses remain machine values.",
       "lifecycle": "active"
     },
@@ -258,7 +298,7 @@
       "lifecycle": "active"
     },
     "cache.pool_control_service": {
-      "message": "Pool-control service",
+      "message": "Pool control service",
       "description": "Server-rendered service landing page; links and discovered addresses remain machine values.",
       "lifecycle": "active"
     },
@@ -290,8 +330,8 @@
       }
     },
     "cache.landing_caching_proxy_service": {
-      "message": "Caching-proxy service",
-      "description": "Name of the caching proxy service in the service landing directory.",
+      "message": "Caching proxy",
+      "description": "Name of the caching proxy in the service landing directory.",
       "lifecycle": "active"
     },
     "cache.upstream_fetch_refused": {
@@ -305,7 +345,7 @@
       "lifecycle": "active"
     },
     "cache.no_upstream_instruction": {
-      "message": "To let it through, run {command} on the caching-proxy VM, re-run the fetch, then turn it back on.",
+      "message": "To let it through, run {command} on the cache VM, re-run the fetch, then turn it back on.",
       "description": "Squid no-upstream static error page, localized at VM provisioning using the configured language or provisioning host culture. The URL macro remains Squid-owned data.",
       "lifecycle": "active",
       "placeholders": {

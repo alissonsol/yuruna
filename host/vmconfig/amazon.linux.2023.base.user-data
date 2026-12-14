@@ -125,8 +125,7 @@ write_files:
       [Install]
       WantedBy=multi-user.target
   # --- REGION: https://yuruna.link/42fa6f45-000c
-  # git does NOT read GH_TOKEN (a gh(1) convention); without this GIT_ASKPASS shim a private
-  # clone hangs on a username prompt -- "Private repositories" in the REGION topic above.
+  # Git needs an askpass helper to use GH_TOKEN without prompting.
   - path: /usr/local/lib/yuruna/git-askpass.sh
     permissions: '0755'
     content: |
@@ -141,9 +140,9 @@ write_files:
               else echo ""; fi ;;
           *) echo "" ;;
       esac
-  # The URL-scoped helper is git's own way to keep a credential to one host:
-  # git consults it for https://github.com remotes only. The askpass shim above
-  # stays for a git that reaches the prompt anyway.
+  # --- REGION: GitHub credential helper
+  # See https://yuruna.link/42fa6f45-000c
+  # Scope the helper to GitHub. Askpass covers any remaining prompts.
   - path: /usr/local/lib/yuruna/git-credential-github
     permissions: '0755'
     content: |
@@ -257,21 +256,23 @@ runcmd:
   - mkdir -p /etc/yuruna
   - |
     cat > /etc/yuruna/host.env << 'EOF'
+    YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
     YURUNA_HOST_SERVICE_IP=YURUNA_HOST_SERVICE_IP_PLACEHOLDER
     YURUNA_HOST_SERVICE_PORT=YURUNA_HOST_SERVICE_PORT_PLACEHOLDER
+    YURUNA_CACHING_PROXY_SERVICE_IP=YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER
+    YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
     YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
     YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
     YURUNA_FRAMEWORK_URL=YURUNA_FRAMEWORK_URL_PLACEHOLDER
     YURUNA_PROJECT_URL=YURUNA_PROJECT_URL_PLACEHOLDER
-    YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
-    YURUNA_CACHING_PROXY_SERVICE_IP=YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER
-    YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
     EOF
-  # The host's guest-channel key: host-locate and fetch-and-execute accept a
-  # host service only when it proves this key; empty leaves them unverified.
+  # --- REGION: Guest-channel key
+  # See https://yuruna.link/42fa6f45-0006
+  # An empty key leaves host discovery probes unverified.
   - |
     printf '%s\n' 'YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER' > /etc/yuruna/guest-channel.key
     chmod 0644 /etc/yuruna/guest-channel.key
+  # --- REGION: Host alias
   - bash -c 'grep -q yuruna-host /etc/hosts || echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts'
   # --- REGION: https://yuruna.link/429f3d06-002b
   - |
@@ -319,7 +320,7 @@ runcmd:
   # --- REGION: https://yuruna.link/429f3d06-002d
   - timedatectl set-ntp true
   - |
-    # Best-effort timezone from geo-IP; explicit branches so a failure names its
+    # Best-effort time zone from geo-IP; explicit branches so a failure names its
     # cause (curl missing / fetch error / empty response / timedatectl reject).
     set +e
     if ! command -v curl >/dev/null 2>&1; then

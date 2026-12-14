@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a3e685-78ad-4652-bb9e-5eca911727a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,10 +49,13 @@ Import-Module (Join-Path -Path (Split-Path -Parent $PSScriptRoot) -ChildPath "mo
 $null = Initialize-YurunaRuntimeDir
 $StateDir = if ($Role -eq 'Syzygy') { Join-Path $env:YURUNA_RUNTIME_DIR 'syzygy-service' } else { $env:YURUNA_RUNTIME_DIR }
 $PidFile = Join-Path $StateDir "server.pid"
+
+# --- REGION: Clear the service marker
 # A marker outliving the service it describes is worse than none: it reads as
 # authoritative, and a caller sends its whole timeout to an address nothing is
 # listening on.
 $ServiceMarkerFile = Join-Path $StateDir "$ServiceName.json"
 Remove-Item -LiteralPath $ServiceMarkerFile -Force -ErrorAction SilentlyContinue
 
+# --- REGION: Stop the service process
 Stop-YurunaPidFileService -PidFile $PidFile -ServiceName $ServiceLabel -Confirm:$false

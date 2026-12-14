@@ -76,8 +76,8 @@ func TestDiagnosticsEndpointServes200WhenFailing(t *testing.T) {
 	environment, ok := body["environment"].(map[string]any)
 	if !ok {
 		t.Error("payload carries no environment block")
-	} else if _, ok := environment["configurationGitUrl"]; !ok {
-		t.Error("environment carries no configurationGitUrl")
+	} else if _, ok := environment["configurationRepositoryUrl"]; !ok {
+		t.Error("environment carries no configurationRepositoryUrl")
 	}
 	if _, ok := body["configurationProbe"].(map[string]any); !ok {
 		t.Error("payload carries no configurationProbe block")
@@ -201,7 +201,7 @@ func TestDiagnosticsFlagsEmptyConfigurationGitURL(t *testing.T) {
 	if c.OK {
 		t.Fatal("configuration-git-url passed while empty")
 	}
-	if !strings.Contains(c.Hint, "pool.configurationGitUrl") {
+	if !strings.Contains(c.Hint, "pool.configurationRepositoryUrl") {
 		t.Errorf("hint does not name the config key to set: %q", c.Hint)
 	}
 }
@@ -232,7 +232,7 @@ func TestDiagnosticsLeavesLocalConfigurationPathIntact(t *testing.T) {
 	s := New(&fakeConfiguration{}, Options{Version: "test", ConfigurationGitURL: p})
 
 	if got := s.collectDiagnostics(context.Background()).Environment.ConfigurationGitURL; got != p {
-		t.Errorf("configurationGitUrl = %q, want %q", got, p)
+		t.Errorf("configurationRepositoryUrl = %q, want %q", got, p)
 	}
 }
 
@@ -317,7 +317,7 @@ func TestDiagnosticsReportsLiveConfigurationURL(t *testing.T) {
 		collectDiagnostics(context.Background())
 
 	if d.Environment.ConfigurationGitURL != "/mnt/yuruna-pool/pool-configuration.git" {
-		t.Errorf("configurationGitUrl = %q, want the live resolved value", d.Environment.ConfigurationGitURL)
+		t.Errorf("configurationRepositoryUrl = %q, want the live resolved value", d.Environment.ConfigurationGitURL)
 	}
 	c := checkByName(t, d, "configuration-git-url")
 	if !strings.Contains(c.Detail, "overrides the launch flag") {

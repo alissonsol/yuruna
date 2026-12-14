@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421c8f6e-9b0a-4c1d-8e2f-3a4b5c6d7e8f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     All six operator options (-ConfigPath, -NoGitPull, -NoHostService,
     -NoConfigGate, -CycleDelaySeconds, -logLevel) actually reach the
     per-cycle child process, not just -Cycle: an option the dispatch does
-    not pass reverts to Invoke-TestCycleRunner.ps1's own default on every
+    not pass reverts to Invoke-CycleWorker.ps1's own default on every
     cycle, silently. The runner-issued cycle generation travels the same
     way, and only when the loop issued one.
 #>
@@ -140,8 +140,8 @@ Describe 'Invoke-OuterCycleDispatch -- forwards the cycle generation' {
 }
 
 Describe 'Real three-process option propagation: outer dispatch -> cycle script -> inner argv' {
-    It 'a real Invoke-TestCycleRunner.ps1-shaped script receives and re-forwards -NoConfigGate through New-InnerRunnerArgList' {
-        # Not a mock: spawns a real, minimal stand-in for Invoke-TestCycleRunner
+    It 'a real Invoke-CycleWorker.ps1-shaped script receives and re-forwards -NoConfigGate through New-InnerRunnerArgList' {
+        # Not a mock: spawns a real, minimal stand-in for Invoke-CycleWorker
         # .ps1 that imports the real Test.InnerSpawn.psm1 and writes out the
         # argv it would hand the inner, so this asserts the actual chain
         # (Invoke-OuterCycleDispatch's argv -> the child's own $PSBoundParameters
@@ -167,7 +167,7 @@ Import-Module '$innerSpawnModule' -Force -DisableNameChecking
 `$fakeInner = Join-Path (Split-Path -Parent '$captureFile') 'fake-inner.ps1'
 `$argv = New-InnerRunnerArgList -ScriptPath `$fakeInner -Parameters `$PSBoundParameters -ExcludeParameter @('Cycle')
 Set-Content -LiteralPath '$captureFile' -Value (`$argv -join "``n") -Encoding utf8
-# The runner scores a cycle only from the record the cycle process leaves, so
+# The runner scores a cycle only from the record the cycle worker leaves, so
 # the stand-in leaves one exactly as the real script does.
 [ordered]@{ outcome = 'completed'; exitCode = 0; cycleGeneration = `$null } | ConvertTo-Json -Compress |
     Set-Content -LiteralPath (Join-Path `$env:YURUNA_RUNTIME_DIR 'runner.cycle.outcome.json') -Encoding utf8
@@ -177,7 +177,7 @@ exit 0
 
         $state = @{
             CycleScript       = $stubCycleScript
-            PwshExe           = (Get-Process -Id $PID).Path
+            PwshExe           = (Get-Process -ID $PID).Path
             ShutdownState     = @{ Requested = $false }
             NoConfigGate      = $true
             CycleDelaySeconds = 9

@@ -123,18 +123,18 @@ func Render(view *poolstate.View, in Inputs) string {
 		if hv == nil {
 			continue
 		}
-		hostType, cycleStartUtc, cfu := "", "", ""
+		hostType, cycleStartTimeUtc, cfu := "", "", ""
 		commitDisplay, commitURLVal, projectCommitURL := "", "", ""
 		if hv.Status != nil {
-			hostType, cycleStartUtc, cfu = hv.Status.Host, hv.Status.CycleStartUtc, hv.Status.CycleFolderUrl
+			hostType, cycleStartTimeUtc, cfu = hv.Status.Host, hv.Status.CycleStartTimeUTC, hv.Status.CycleFolderUrl
 			// commit is the current cycle's short SHAs (framework, project); the two
 			// URL labels are the per-repo deep-links the table's Commit cell resolves.
 			commitDisplay, commitURLVal, projectCommitURL = CommitCells(hv.Status)
 		}
 		// The labels stay hostname-free, and control is the state name only.
 		// See https://yuruna.link/42c29d04-0014.
-		fmt.Fprintf(&b, "yuruna_pool_host_info{pool=%q,poolGuid=%q,hostId=%q,hostIdDashed=%q,hostType=%q,version=%q,commit=%q,commitUrl=%q,projectCommitUrl=%q,baseUrl=%q,cycleStartUtc=%q,cycleFolderUrl=%q,status=%q,control=%q} %d\n",
-			pool(h), hv.PoolGuid, h, poolstate.DashedHostID(h), hostType, hv.Version, commitDisplay, commitURLVal, projectCommitURL, hv.BaseURL, cycleStartUtc, cfu, hv.StatusLabel(), hv.ControlLabel(), hv.LastSeenUnixMs/1000)
+		fmt.Fprintf(&b, "yuruna_pool_host_info{pool=%q,poolGuid=%q,hostId=%q,hostIdDashed=%q,hostType=%q,version=%q,commit=%q,commitUrl=%q,projectCommitUrl=%q,baseUrl=%q,cycleStartTimeUtc=%q,cycleFolderUrl=%q,status=%q,control=%q} %d\n",
+			pool(h), hv.PoolGuid, h, poolstate.DashedHostID(h), hostType, hv.Version, commitDisplay, commitURLVal, projectCommitURL, hv.BaseURL, cycleStartTimeUtc, cfu, hv.StatusLabel(), hv.ControlLabel(), hv.LastSeenUnixMs/1000)
 	}
 	// Grafana joins the original Loki hostId on this mapping, then groups the
 	// cycle counts by canonicalHostId. Include the identity row for every live
@@ -298,7 +298,7 @@ func Render(view *poolstate.View, in Inputs) string {
 	for _, c := range in.Extensions {
 		// A service VM is a machine of its own, at its own address, even when
 		// the Syzygy built it, so its row is kept. What runs directly on the
-		// Syzygy machine, its Syzygy service, is never an extension entry.
+		// Syzygy host, its Syzygy service, is never an extension entry.
 		baseURL := ""
 		if hv := view.Hosts[c.HostID]; hv != nil {
 			baseURL = hv.BaseURL
@@ -337,7 +337,7 @@ func Render(view *poolstate.View, in Inputs) string {
 			// goPath is the dashboard's link for this row, ready-made. The Extension
 			// cell cannot build it from the columns beside it: a Grafana data link
 			// interpolates a field's DISPLAYED value, and that column is value-mapped
-			// to prose ("Download-agent service"), so ${__data.fields.Extension} would
+			// to prose ("Download agent"), so ${__data.fields.Extension} would
 			// put the label where the area slug belongs. Precomputing it here is the
 			// same answer the hidden baseUrl and target columns already are.
 			goPath := "/go/stash?host=" + url.QueryEscape(e.host) + "&area=" + url.QueryEscape(e.area)
@@ -378,7 +378,7 @@ func Render(view *poolstate.View, in Inputs) string {
 		}
 		fmt.Fprintf(&b, "# HELP yuruna_pool_loki_outbox_pending Pushes the collector holds until Loki accepts them; the limit is DefaultMaxItems in internal/loki/outbox.go.\n# TYPE yuruna_pool_loki_outbox_pending gauge\nyuruna_pool_loki_outbox_pending{pool=%q,durable=\"%d\"} %d\n", in.Pool, durable, in.Outbox.Pending)
 	}
-	// Lab connection token: the dashboard's "Lab token" tile reads the CURRENT
+	// Lab token: the dashboard's "Lab token" tile reads the CURRENT
 	// code as a label (the info-metric pattern host_extension uses -- the only
 	// channel the provisioned Prometheus/Loki datasources offer for a string).
 	// Exported only while the exchange is live, so a disabled feature shows
@@ -557,7 +557,7 @@ func commitURL(repoURL, sha string) string {
 // Returns the display string (8-char short SHAs, comma-joined, both repos) plus
 // the framework and project commit deep-link URLs the table's two data-links
 // resolve; any return is "" when the host has not reported that piece. The
-// short-SHA + link policy mirrors the host status page's Commit block
+// short-SHA + link policy mirrors the status page's Commit block
 // (renderCommitLinks in yuruna.common.js) so the pool view and the host page
 // agree on what a commit looks like and when it is clickable.
 func CommitCells(st *hostpoll.HostStatus) (display, frameworkURL, projectURL string) {
@@ -575,7 +575,7 @@ func CommitCells(st *hostpoll.HostStatus) (display, frameworkURL, projectURL str
 			short = short[:8]
 		}
 		// Keep persisted verification codes compatible with older hosts while
-		// presenting the same concise labels as the host status page.
+		// presenting the same concise labels as the status page.
 		label := ""
 		switch c.Verification {
 		case "origin-direct":

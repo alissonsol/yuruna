@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423477ea-a0ec-419b-b7b3-939dd00dc84a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -824,7 +824,7 @@ users:
 '@
         [IO.File]::WriteAllText((Join-Path $script:AuthRoot 'config/template/users.yml.template'), $template)
         $result = & $script:AuthModule {
-            Update-YurunaConfigDocument -Id users -RepoRoot $script:RepoRoot -Writer 'fixture' -Confirm:$false
+            Update-YurunaConfigDocument -ID users -RepoRoot $script:RepoRoot -Writer 'fixture' -Confirm:$false
         }
         $result.Wrote | Should -BeTrue
         $result.Added | Should -BeExactly 'new-user'
@@ -939,7 +939,7 @@ users:
             $null = [IO.Directory]::CreateDirectory($script:VaultFile)
             $before = Get-VaultStateSnapshot
             { & $script:AuthModule { Get-StoredCredentialStatus -LogicalUser 'github-mirror-token' } } |
-                Should -Throw -ExpectedMessage 'Authentication vault could not be read as valid YAML.'
+                Should -Throw -ExpectedMessage 'Host vault could not be read as valid YAML.'
             Get-VaultStateSnapshot | Should -BeExactly $before
         }
     }
@@ -1582,7 +1582,7 @@ Describe 'loaded-module lookup by file path' {
     It 'matches a loaded module when the requested path differs only by letter case' {
         # A module keeps the spelling it was imported with -- a lower-case drive
         # letter, a differently cased folder -- so the lookup has to ignore case
-        # or it reports a loaded module as missing. The upper-case name is never
+        # or it reports a loaded module as missing. The uppercase name is never
         # looked up on disk here, which keeps the test valid on a case-sensitive
         # file system.
         $null = Import-Extension -Area 'yzsolo' -WarningAction SilentlyContinue

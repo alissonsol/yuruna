@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4229b3e5-247e-423a-a9c5-8ffd8e93a5ab
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -479,7 +479,7 @@ function Remove-HostUpdateStaleSnapshot {
         elseif ($name -cmatch '\Astaging\.tmp-([0-9]{1,10})\z') {
             $owner = 0
             [void][int]::TryParse($Matches[1], [ref]$owner)
-            $remove = $owner -ne $PID -and -not (Get-Process -Id $owner -ErrorAction SilentlyContinue)
+            $remove = $owner -ne $PID -and -not (Get-Process -ID $owner -ErrorAction SilentlyContinue)
         }
         if ($remove -and $PSCmdlet.ShouldProcess($directory, (Format-YurunaOperatorMessage -Key 'runner.operator_40eeaa317b25e65f'))) {
             if (Remove-HostUpdateTreeQuietly -Path $directory -Confirm:$false) { $removed.Add($name) }
@@ -1013,7 +1013,7 @@ function Get-HostUpdateControllerAttachCommand {
     return "screen -r $($script:HostUpdateControllerSessionName)"
 }
 
-function Get-HostUpdateScreenSessionId {
+function Get-HostUpdateScreenSessionID {
     <#
     .SYNOPSIS
         The live screen sessions named yuruna-controller, as <pid>.<name>,
@@ -1048,7 +1048,7 @@ function Test-HostUpdateControllerSessionExist {
     $r = & $Calls.Native $Multiplexer.Path @('-ls') 5 @()
     if (-not $r -or $r.TimedOut -or -not $r.Started) { return 'unknown' }
     # screen -ls exits non-zero with sessions and without; its listing decides.
-    if ((Get-HostUpdateScreenSessionId -Text ([string]$r.StdOut)).Count -gt 0) { return 'yes' }
+    if ((Get-HostUpdateScreenSessionID -Text ([string]$r.StdOut)).Count -gt 0) { return 'yes' }
     return 'no'
 }
 
@@ -1170,7 +1170,7 @@ function Stop-HostUpdateControllerSession {
         $r = & $calls.Native $screen @('-ls') 5 @()
         if (-not $r -or $r.TimedOut -or -not $r.Started) { $failed = $true }
         else {
-            foreach ($id in (Get-HostUpdateScreenSessionId -Text ([string]$r.StdOut))) {
+            foreach ($id in (Get-HostUpdateScreenSessionID -Text ([string]$r.StdOut))) {
                 $quit = & $calls.Native $screen @('-S', $id, '-X', 'quit') 10 @()
                 if ($quit -and -not $quit.TimedOut -and [int]$quit.ExitCode -eq 0) { $ended = $true } else { $failed = $true }
             }
@@ -1684,10 +1684,10 @@ function Get-HostUpdateProcessLiveness {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowNull()]$ProcessId, [AllowNull()]$StartTimeUnixMs)
+    param([AllowNull()]$ProcessID, [AllowNull()]$StartTimeUnixMs)
     $number = 0
-    if (-not [int]::TryParse("$ProcessId", [ref]$number) -or $number -le 0) { return 'unknown' }
-    $table = Get-YurunaProcessTable -ProcessId @($number) -TimeoutSeconds 10
+    if (-not [int]::TryParse("$ProcessID", [ref]$number) -or $number -le 0) { return 'unknown' }
+    $table = Get-YurunaProcessTable -ProcessID @($number) -TimeoutSeconds 10
     if (-not $table -or -not $table.Complete) { return 'unknown' }
     $row = @($table.Rows | Where-Object { [int]$_.Pid -eq $number })[0]
     if (-not $row) { return 'dead' }
@@ -1715,8 +1715,8 @@ function Get-HostUpdateProcessTreeMember {
     foreach ($process in $Row) { $byPid[[int]$process.Pid] = $process }
     $seen = [System.Collections.Generic.HashSet[int]]::new()
     $queue = [System.Collections.Generic.Queue[object]]::new()
-    foreach ($rootId in $RootPid) {
-        if ($byPid.ContainsKey($rootId)) { $queue.Enqueue(@{ Process = $byPid[$rootId]; Kind = $Kind[$rootId] }) }
+    foreach ($rootID in $RootPid) {
+        if ($byPid.ContainsKey($rootID)) { $queue.Enqueue(@{ Process = $byPid[$rootID]; Kind = $Kind[$rootID] }) }
     }
     $members = [System.Collections.Generic.List[object]]::new()
     while ($queue.Count -gt 0) {
@@ -1772,7 +1772,7 @@ function Get-HostUpdateMacElevatedWork {
         says whether it is one. A root process that its parent left is
         reparented and no longer found here: callers take this snapshot
         before they end anything.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER Checkout
         The checkouts whose Enable runs belong to the update; by default the
@@ -1786,7 +1786,7 @@ function Get-HostUpdateMacElevatedWork {
     [CmdletBinding()]
     [OutputType([object[]])]
     param(
-        [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z', Options = 'None')][string]$RequestId,
+        [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z', Options = 'None')][string]$RequestID,
         [ValidateNotNullOrEmpty()][string[]]$Checkout = @([System.IO.Path]::Combine($PSScriptRoot, '..', '..')),
         [hashtable]$Service = @{}
     )
@@ -1810,7 +1810,7 @@ function Get-HostUpdateMacElevatedWork {
             if ($token.EndsWith('/install/macos.utm.sh', [StringComparison]::Ordinal) -or $token -ceq 'install/macos.utm.sh') {
                 $rest = @($argv | Select-Object -Skip ($i + 1))
                 $at = [array]::IndexOf([string[]]$rest, '--request-id')
-                if ($rest -ccontains '--unattended' -and $at -ge 0 -and $at + 1 -lt $rest.Count -and $rest[$at + 1] -ceq $RequestId) { $found = 'install' }
+                if ($rest -ccontains '--unattended' -and $at -ge 0 -and $at + 1 -lt $rest.Count -and $rest[$at + 1] -ceq $RequestID) { $found = 'install' }
                 break
             }
             if ([System.IO.Path]::GetFileName($token) -ceq 'Enable-TestAutomation.ps1' -and [System.IO.Path]::GetFileName($argv[0]) -like 'pwsh*' -and
@@ -1867,8 +1867,8 @@ function Stop-HostUpdateMacElevatedWork {
     )
     if ($null -eq $Work) { return $false }
     $calls = @{
-        Liveness    = { param($ProcessId, $StartTimeUnixMs) Get-HostUpdateProcessLiveness -ProcessId $ProcessId -StartTimeUnixMs $StartTimeUnixMs }
-        StopProcess = { param($ProcessId) Stop-YurunaProcessTree -ProcessId $ProcessId -GraceMilliseconds 2000 -Confirm:$false }
+        Liveness    = { param($ProcessID, $StartTimeUnixMs) Get-HostUpdateProcessLiveness -ProcessID $ProcessID -StartTimeUnixMs $StartTimeUnixMs }
+        StopProcess = { param($ProcessID) Stop-YurunaProcessTree -ProcessID $ProcessID -GraceMilliseconds 2000 -Confirm:$false }
         Sleep       = { param([int]$Milliseconds) Start-Sleep -Milliseconds $Milliseconds }
     }
     foreach ($key in @($Service.Keys)) { $calls[$key] = $Service[$key] }
@@ -1905,14 +1905,14 @@ function Stop-HostUpdateMacStepTree {
         With no complete process table, only the test-account tree is ended.
     #>
     [CmdletBinding(SupportsShouldProcess)]
-    param([Parameter(Mandatory)][int]$ProcessId, [AllowNull()][scriptblock]$Native)
-    if (-not $PSCmdlet.ShouldProcess("$ProcessId", (Format-YurunaOperatorMessage -Key 'runner.host_update_elevated_work_action'))) { return }
+    param([Parameter(Mandatory)][int]$ProcessID, [AllowNull()][scriptblock]$Native)
+    if (-not $PSCmdlet.ShouldProcess("$ProcessID", (Format-YurunaOperatorMessage -Key 'runner.host_update_elevated_work_action'))) { return }
     $table = Get-YurunaProcessTable -TimeoutSeconds 20
     if (-not $table -or -not $table.Complete) {
-        Stop-YurunaProcessTree -ProcessId $ProcessId -Confirm:$false
+        Stop-YurunaProcessTree -ProcessID $ProcessID -Confirm:$false
         return
     }
-    $work = Get-HostUpdateProcessTreeMember -Row @($table.Rows | Where-Object { $_ }) -RootPid @($ProcessId) -Kind @{ $ProcessId = 'step' }
+    $work = Get-HostUpdateProcessTreeMember -Row @($table.Rows | Where-Object { $_ }) -RootPid @($ProcessID) -Kind @{ $ProcessID = 'step' }
     $null = Stop-HostUpdateMacElevatedWork -Work $work -Native $Native -Confirm:$false
 }
 
@@ -1993,15 +1993,15 @@ function New-HostUpdateControllerContext {
         TickMs       = { [Environment]::TickCount64 }
         Sleep        = { param([int]$Milliseconds) Start-Sleep -Milliseconds $Milliseconds }
         StartStep    = { param($Launch) Start-HostUpdateStepProcess -Launch $Launch }
-        StepLiveness = { param($ProcessId, $StartTimeUnixMs) Get-YurunaProcessIdentityLiveness -ProcessId $ProcessId -StartTimeUnixMs $StartTimeUnixMs }
+        StepLiveness = { param($ProcessID, $StartTimeUnixMs) Get-YurunaProcessIdentityLiveness -ProcessID $ProcessID -StartTimeUnixMs $StartTimeUnixMs }
         # On macOS a step child of a privileged phase can have root
         # descendants the test account cannot signal.
         StopStep     = {
-            param($ProcessId, $HostType, $Native)
-            if ($HostType -ceq 'host.macos.utm') { Stop-HostUpdateMacStepTree -ProcessId $ProcessId -Native $Native -Confirm:$false }
-            else { Stop-YurunaProcessTree -ProcessId $ProcessId -Confirm:$false }
+            param($ProcessID, $HostType, $Native)
+            if ($HostType -ceq 'host.macos.utm') { Stop-HostUpdateMacStepTree -ProcessID $ProcessID -Native $Native -Confirm:$false }
+            else { Stop-YurunaProcessTree -ProcessID $ProcessID -Confirm:$false }
         }
-        FindStep     = { param($Phase, $RequestId) Find-HostUpdateStepProcess -Phase $Phase -RequestId $RequestId }
+        FindStep     = { param($Phase, $RequestID) Find-HostUpdateStepProcess -Phase $Phase -RequestID $RequestID }
         Log          = { param([string]$Line) Write-HostUpdateControllerLine -Line $Line }
         SupportedScope = { param($HostType) Get-HostUpdateSupportedScope -HostType $HostType }
         ElevationProbe = {
@@ -2013,7 +2013,7 @@ function New-HostUpdateControllerContext {
             if ($HostType -ceq 'host.macos.utm') { Invoke-HostUpdateMacSessionProbe -SnapshotRoot $SnapshotRoot -Native $Native } else { $null }
         }
         StopListener = { param([string]$RuntimeDir) Stop-HostUpdateListenerProcess -RuntimeDir $RuntimeDir -Confirm:$false }
-        ElevatedWork = { param($RequestId, $Checkout) Get-HostUpdateMacElevatedWork -RequestId $RequestId -Checkout $Checkout }
+        ElevatedWork = { param($RequestID, $Checkout) Get-HostUpdateMacElevatedWork -RequestID $RequestID -Checkout $Checkout }
         StopElevatedWork = { param($Work, $Native) Stop-HostUpdateMacElevatedWork -Work $Work -Native $Native -Confirm:$false }
         Native       = $null
         ShouldStop   = $null
@@ -2418,11 +2418,11 @@ function ConvertTo-HostUpdatePublicState {
     $terminal = if ($state -eq 'terminal') {
         if ($Row['terminalUtc']) { [string]$Row['terminalUtc'] } elseif ($expired) { $Now.UtcDateTime.ToString('o') } else { $null }
     } else { $null }
-    $requestId = [string]$Row['requestId']
+    $requestID = [string]$Row['requestId']
     $superseded = [string]$update['supersededBy']
     return [ordered]@{
         schemaVersion           = 1
-        requestId               = if ($requestId -cmatch $idPattern) { $requestId } else { $null }
+        requestId               = if ($requestID -cmatch $idPattern) { $requestID } else { $null }
         scope                   = Get-HostUpdateTokenValue -Value $request['scope'] -Allowed @('restart', 'full')
         channel                 = Get-HostUpdateTokenValue -Value $Row['channel'] -Allowed @('listener', 'local', 'remote')
         state                   = $state
@@ -2512,7 +2512,7 @@ function Step-HostUpdateHeartbeat {
     $Context.LastPublishTick = $tick
     $null = Write-HostUpdateControllerState -Context $Context -Confirm:$false
     if ($Context.ActiveRequestId) {
-        $row = Get-HostUpdateRequest -RequestId $Context.ActiveRequestId
+        $row = Get-HostUpdateRequest -RequestID $Context.ActiveRequestId
         if ($row) { $null = Write-HostUpdatePublicState -Context $Context -Row $row -Confirm:$false }
     }
 }
@@ -2526,8 +2526,8 @@ function Get-HostUpdateRow {
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.IDictionary])]
-    param([Parameter(Mandatory)][string]$RequestId)
-    $row = Get-HostUpdateRequest -RequestId $RequestId
+    param([Parameter(Mandatory)][string]$RequestID)
+    $row = Get-HostUpdateRequest -RequestID $RequestID
     if (-not $row) { Stop-HostUpdateOperation -Reason 'row-unreadable' }
     return $row
 }
@@ -2543,17 +2543,17 @@ function Write-HostUpdatePhaseRecord {
     [OutputType([int])]
     param(
         [Parameter(Mandatory)][hashtable]$Context,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][hashtable]$Change
     )
-    $arguments = @{ RequestId = $RequestId; ControllerPid = $Context.ControllerPid; UtcNow = $Context.Service.UtcNow; Confirm = $false }
+    $arguments = @{ RequestId = $RequestID; ControllerPid = $Context.ControllerPid; UtcNow = $Context.Service.UtcNow; Confirm = $false }
     foreach ($key in $Change.Keys) { if ($null -ne $Change[$key]) { $arguments[$key] = $Change[$key] } }
     $write = Set-HostUpdatePhase @arguments
     if (-not $write.Written) {
-        Write-HostUpdateControllerLog -Context $Context -EventName 'journal-write-failed' -Detail @{ requestId = $RequestId; phase = $Change.Phase; reason = $write.Reason }
+        Write-HostUpdateControllerLog -Context $Context -EventName 'journal-write-failed' -Detail @{ requestId = $RequestID; phase = $Change.Phase; reason = $write.Reason }
         Stop-HostUpdateOperation -Reason 'journal-write-failed'
     }
-    $row = Get-HostUpdateRequest -RequestId $RequestId
+    $row = Get-HostUpdateRequest -RequestID $RequestID
     if ($row) { $null = Write-HostUpdatePublicState -Context $Context -Row $row -Confirm:$false }
     if ($Context.Service.OnPhaseWritten) { & $Context.Service.OnPhaseWritten $Change }
     return [int]$write.Attempts
@@ -2570,18 +2570,18 @@ function Set-HostUpdateObligationRecord {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][hashtable]$Context,
-        [Parameter(Mandatory)][string]$RequestId,
-        [Parameter(Mandatory)][string]$ObligationId,
+        [Parameter(Mandatory)][string]$RequestID,
+        [Parameter(Mandatory)][string]$ObligationID,
         [Parameter(Mandatory)][string]$State,
         [string]$Evidence,
         [string]$Actor
     )
-    $arguments = @{ RequestId = $RequestId; ControllerPid = $Context.ControllerPid; ObligationId = $ObligationId; State = $State; UtcNow = $Context.Service.UtcNow; Confirm = $false }
+    $arguments = @{ RequestId = $RequestID; ControllerPid = $Context.ControllerPid; ObligationId = $ObligationID; State = $State; UtcNow = $Context.Service.UtcNow; Confirm = $false }
     if ($Evidence) { $arguments.Evidence = $Evidence }
     if ($Actor) { $arguments.Actor = $Actor }
     $write = Set-HostUpdateObligation @arguments
     if (-not $write.Written -and $write.Reason -notin @('disposed', 'unchanged', 'absent')) {
-        Write-HostUpdateControllerLog -Context $Context -EventName 'journal-write-failed' -Detail @{ requestId = $RequestId; obligation = $ObligationId; reason = $write.Reason }
+        Write-HostUpdateControllerLog -Context $Context -EventName 'journal-write-failed' -Detail @{ requestId = $RequestID; obligation = $ObligationID; reason = $write.Reason }
         Stop-HostUpdateOperation -Reason 'journal-write-failed'
     }
 }
@@ -2660,7 +2660,7 @@ function Set-HostUpdateGateRecord {
         [Parameter(Mandatory)][string]$State,
         [Parameter(Mandatory)]$Gate
     )
-    return (Set-YurunaRunnerGate -State $State -RequestId ([string]$Row['requestId']) -Attempt 1 -RuntimeDir ([string]$Row['runtimeDir']) `
+    return (Set-YurunaRunnerGate -State $State -RequestID ([string]$Row['requestId']) -Attempt 1 -RuntimeDir ([string]$Row['runtimeDir']) `
             -ExpectedGeneration ([string]$Gate.Generation) -OwnerPid $Context.ControllerPid -OwnerRole controller -PrivateRoot $Context.PrivateRoot -Confirm:$false)
 }
 
@@ -2779,7 +2779,7 @@ function Read-HostUpdateStepResult {
     param(
         [Parameter(Mandatory)][string]$Path,
         [Parameter(Mandatory)][string]$Step,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][int]$Attempt
     )
     try {
@@ -2791,7 +2791,7 @@ function Read-HostUpdateStepResult {
         return $null
     }
     if ($result -isnot [hashtable] -or "$($result['schemaVersion'])" -ne '1' -or [string]$result['step'] -cne $Step -or
-        [string]$result['requestId'] -cne $RequestId -or "$($result['attempt'])" -ne "$Attempt" -or
+        [string]$result['requestId'] -cne $RequestID -or "$($result['attempt'])" -ne "$Attempt" -or
         [string]$result['outcome'] -cnotin @('done', 'skipped', 'failed')) { return $null }
     return $result
 }
@@ -2803,10 +2803,10 @@ function Get-HostUpdateWorkDirectory {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId)
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID)
     $work = New-HostUpdatePrivateDirectory -Parent $Context.ControllerRoot -Name 'work' -Confirm:$false
     if (-not $work) { Stop-HostUpdateOperation -Reason 'work-unavailable' }
-    $directory = New-HostUpdatePrivateDirectory -Parent $work -Name $RequestId -Confirm:$false
+    $directory = New-HostUpdatePrivateDirectory -Parent $work -Name $RequestID -Confirm:$false
     if (-not $directory) { Stop-HostUpdateOperation -Reason 'work-unavailable' }
     return $directory
 }
@@ -2818,13 +2818,13 @@ function Wait-HostUpdateStepChild {
         clock, then end its tree.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)]$ProcessId, [AllowNull()]$StartTimeUnixMs, [Parameter(Mandatory)][long]$ExpiryTick)
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)]$ProcessID, [AllowNull()]$StartTimeUnixMs, [Parameter(Mandatory)][long]$ExpiryTick)
     while ($true) {
-        $live = & $Context.Service.StepLiveness $ProcessId $StartTimeUnixMs
+        $live = & $Context.Service.StepLiveness $ProcessID $StartTimeUnixMs
         if ($live -eq 'dead') { return }
         if ((Get-HostUpdateTick -Context $Context) -ge $ExpiryTick) {
-            if ($live -eq 'alive') { & $Context.Service.StopStep $ProcessId $Context.HostType $Context.Service.Native }
-            Write-HostUpdateControllerLog -Context $Context -EventName 'step-bound-reached' -Detail @{ pid = "$ProcessId" }
+            if ($live -eq 'alive') { & $Context.Service.StopStep $ProcessID $Context.HostType $Context.Service.Native }
+            Write-HostUpdateControllerLog -Context $Context -EventName 'step-bound-reached' -Detail @{ pid = "$ProcessID" }
             return
         }
         Wait-HostUpdateInterval -Context $Context -Milliseconds 1000
@@ -2847,7 +2847,7 @@ function Find-HostUpdateStepProcess {
         process and is skipped.
     .PARAMETER Phase
         The step.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER ProcessTable
         A Get-YurunaProcessTable result; read when not given.
@@ -2856,17 +2856,17 @@ function Find-HostUpdateStepProcess {
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][string]$Phase, [Parameter(Mandatory)][string]$RequestId, [psobject]$ProcessTable)
+    param([Parameter(Mandatory)][string]$Phase, [Parameter(Mandatory)][string]$RequestID, [psobject]$ProcessTable)
     $table = if ($ProcessTable) { $ProcessTable } else { Get-YurunaProcessTable }
     foreach ($process in @($table.Rows)) {
         $argv = Get-HostUpdateProcessArgument -Process $process
         if ($argv.Count -lt 2 -or [System.IO.Path]::GetFileName($argv[0].Replace('\', '/')) -notlike 'pwsh*') { continue }
         $named = @{}
         for ($i = 1; $i -lt $argv.Count - 1; $i++) {
-            if ($argv[$i] -cin @('-File', '-Step', '-RequestId', '-Attempt') -and -not $named.ContainsKey($argv[$i])) { $named[$argv[$i]] = $argv[$i + 1] }
+            if ($argv[$i] -cin @('-File', '-Step', '-RequestID', '-Attempt') -and -not $named.ContainsKey($argv[$i])) { $named[$argv[$i]] = $argv[$i + 1] }
         }
         if ([System.IO.Path]::GetFileName(([string]$named['-File']).Replace('\', '/')) -cne 'Invoke-HostUpdateStep.ps1' -or
-            [string]$named['-Step'] -cne $Phase -or [string]$named['-RequestId'] -cne $RequestId) { continue }
+            [string]$named['-Step'] -cne $Phase -or [string]$named['-RequestID'] -cne $RequestID) { continue }
         $attempt = 0
         if (-not [int]::TryParse([string]$named['-Attempt'], [ref]$attempt) -or $attempt -le 0) { continue }
         [pscustomobject]@{ Pid = [int]$process.Pid; StartTimeUnixMs = $process.StartTimeUnixMs; Attempt = $attempt }
@@ -2893,12 +2893,12 @@ function Resume-HostUpdateUnrecordedStep {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][hashtable]$Context,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Phase,
         [Parameter(Mandatory)][int]$Attempt
     )
     $adopted = $false
-    foreach ($child in @(& $Context.Service.FindStep $Phase $RequestId)) {
+    foreach ($child in @(& $Context.Service.FindStep $Phase $RequestID)) {
         if (-not $child -or (& $Context.Service.StepLiveness $child.Pid $child.StartTimeUnixMs) -eq 'dead') { continue }
         if (-not $adopted -and [int]$child.Attempt -eq $Attempt) {
             $remaining = [long]$Context.Bound[$Phase] * 1000
@@ -2909,19 +2909,19 @@ function Resume-HostUpdateUnrecordedStep {
             if ($remaining -gt 0) {
                 $expiry = (Get-HostUpdateTick -Context $Context) + $remaining
                 $record = @{ pid = $child.Pid; startTimeUnixMs = $child.StartTimeUnixMs; expiryTick = $expiry; bootEpochMs = (Get-HostUpdateBootEpoch -Context $Context) }
-                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = $Phase; State = 'started'; ChildOnly = $true; Child = $record }
-                Write-HostUpdateControllerLog -Context $Context -EventName 'step-adopted' -Detail @{ requestId = $RequestId; step = $Phase; attempt = "$Attempt"; recorded = 'no' }
-                Wait-HostUpdateStepChild -Context $Context -ProcessId $child.Pid -StartTimeUnixMs $child.StartTimeUnixMs -ExpiryTick $expiry
+                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = $Phase; State = 'started'; ChildOnly = $true; Child = $record }
+                Write-HostUpdateControllerLog -Context $Context -EventName 'step-adopted' -Detail @{ requestId = $RequestID; step = $Phase; attempt = "$Attempt"; recorded = 'no' }
+                Wait-HostUpdateStepChild -Context $Context -ProcessID $child.Pid -StartTimeUnixMs $child.StartTimeUnixMs -ExpiryTick $expiry
                 $adopted = $true
                 continue
             }
         }
-        Write-HostUpdateControllerLog -Context $Context -EventName 'step-unrecorded-stopped' -Detail @{ requestId = $RequestId; step = $Phase; attempt = "$($child.Attempt)" }
+        Write-HostUpdateControllerLog -Context $Context -EventName 'step-unrecorded-stopped' -Detail @{ requestId = $RequestID; step = $Phase; attempt = "$($child.Attempt)" }
         & $Context.Service.StopStep $child.Pid $Context.HostType $Context.Service.Native
         $deadline = (Get-HostUpdateTick -Context $Context) + 10000
         while ((& $Context.Service.StepLiveness $child.Pid $child.StartTimeUnixMs) -ne 'dead') {
             if ((Get-HostUpdateTick -Context $Context) -ge $deadline) {
-                Write-HostUpdateControllerLog -Context $Context -EventName 'step-not-stopped' -Detail @{ requestId = $RequestId; step = $Phase; pid = "$($child.Pid)" }
+                Write-HostUpdateControllerLog -Context $Context -EventName 'step-not-stopped' -Detail @{ requestId = $RequestID; step = $Phase; pid = "$($child.Pid)" }
                 Stop-HostUpdateOperation -Reason 'step-not-stopped'
             }
             Wait-HostUpdateInterval -Context $Context -Milliseconds 1000
@@ -2944,8 +2944,8 @@ function Test-HostUpdateStepResultCurrent {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Phase,
-        [Parameter(Mandatory)][string]$RequestId, [Parameter(Mandatory)][int]$Attempt)
-    if ($Attempt -le 0 -or -not (Read-HostUpdateStepResult -Path $Path -Step $Phase -RequestId $RequestId -Attempt $Attempt)) { return $false }
+        [Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)][int]$Attempt)
+    if ($Attempt -le 0 -or -not (Read-HostUpdateStepResult -Path $Path -Step $Phase -RequestID $RequestID -Attempt $Attempt)) { return $false }
     try { $written = [DateTimeOffset]::new([System.IO.File]::GetLastWriteTimeUtc($Path)).ToUnixTimeMilliseconds() } catch {
         Write-Verbose "Test-HostUpdateStepResultCurrent: '$Path' time unreadable: $($_.Exception.Message)"
         return $false
@@ -2975,17 +2975,17 @@ function Invoke-HostUpdateStepPhase {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][hashtable]$Context,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Phase,
         [string]$ScriptPath,
         [hashtable]$StartChange = @{},
         [switch]$Unlimited
     )
     if (-not $ScriptPath) { $ScriptPath = $Context.CheckoutStepScript }
-    $work = Get-HostUpdateWorkDirectory -Context $Context -RequestId $RequestId
+    $work = Get-HostUpdateWorkDirectory -Context $Context -RequestID $RequestID
     $bound = [long]$Context.Bound[$Phase]
     while ($true) {
-        $row = Get-HostUpdateRow -RequestId $RequestId
+        $row = Get-HostUpdateRow -RequestID $RequestID
         $entry = Get-HostUpdatePhaseEntry -Row $row -Phase $Phase
         $attempt = 0
         $adopted = $false
@@ -2995,51 +2995,51 @@ function Invoke-HostUpdateStepPhase {
                 $child = $entry['child']
                 $sameBoot = [Math]::Abs([long]$child['bootEpochMs'] - (Get-HostUpdateBootEpoch -Context $Context)) -le $script:HostUpdateBootSlackMs
                 if ($sameBoot -and (& $Context.Service.StepLiveness $child['pid'] $child['startTimeUnixMs']) -ne 'dead') {
-                    Write-HostUpdateControllerLog -Context $Context -EventName 'step-adopted' -Detail @{ requestId = $RequestId; step = $Phase; attempt = "$journaled" }
-                    Wait-HostUpdateStepChild -Context $Context -ProcessId $child['pid'] -StartTimeUnixMs $child['startTimeUnixMs'] -ExpiryTick ([long]$child['expiryTick'])
+                    Write-HostUpdateControllerLog -Context $Context -EventName 'step-adopted' -Detail @{ requestId = $RequestID; step = $Phase; attempt = "$journaled" }
+                    Wait-HostUpdateStepChild -Context $Context -ProcessID $child['pid'] -StartTimeUnixMs $child['startTimeUnixMs'] -ExpiryTick ([long]$child['expiryTick'])
                     $adopted = $true
                 }
             }
-            if (-not $adopted) { $adopted = Resume-HostUpdateUnrecordedStep -Context $Context -RequestId $RequestId -Phase $Phase -Attempt $journaled }
+            if (-not $adopted) { $adopted = Resume-HostUpdateUnrecordedStep -Context $Context -RequestID $RequestID -Phase $Phase -Attempt $journaled }
             if (-not $adopted) {
                 $adopted = Test-HostUpdateStepResultCurrent -Context $Context -Path ([System.IO.Path]::Combine($work, "$Phase.$journaled.result.json")) `
-                    -Phase $Phase -RequestId $RequestId -Attempt $journaled
+                    -Phase $Phase -RequestID $RequestID -Attempt $journaled
             }
             if ($adopted) { $attempt = $journaled }
         }
         if (-not $adopted) {
             if (-not $Unlimited -and $entry -and [int]$entry['attempts'] -ge $script:HostUpdatePhaseMaxStart) {
-                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = $Phase; State = 'finished'; Outcome = 'failed'; Reason = 'step_interrupted' }
+                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = $Phase; State = 'finished'; Outcome = 'failed'; Reason = 'step_interrupted' }
                 return [pscustomobject]@{ Outcome = 'failed'; Reason = 'step_interrupted'; Action = $null; Remarks = [string[]]@(); Result = $null }
             }
             $change = @{ Phase = $Phase; State = 'started' }
             foreach ($key in $StartChange.Keys) { $change[$key] = $StartChange[$key] }
-            $attempt = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change $change
+            $attempt = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change $change
             $resultPath = [System.IO.Path]::Combine($work, "$Phase.$attempt.result.json")
-            $arguments = @('-Step', $Phase, '-RequestId', $RequestId, '-Attempt', "$attempt", '-ResultPath', $resultPath, '-RepoRoot', $Context.Checkout)
+            $arguments = @('-Step', $Phase, '-RequestID', $RequestID, '-Attempt', "$attempt", '-ResultPath', $resultPath, '-RepoRoot', $Context.Checkout)
             if ($Phase -eq 'start_runner') { $arguments += @('-ControllerPid', "$($Context.ControllerPid)") }
             $launch = @{
                 ScriptPath = $ScriptPath; ArgumentList = [string[]]$arguments; WorkingDirectory = $Context.Checkout
                 Environment = @{ YURUNA_RUNTIME_DIR = [string]$row['runtimeDir'] }
                 StdOutPath = [System.IO.Path]::Combine($work, "$Phase.$attempt.out"); StdErrPath = [System.IO.Path]::Combine($work, "$Phase.$attempt.err")
-                PrivateDirectory = $work; Step = $Phase; Attempt = $attempt; ResultPath = $resultPath; RequestId = $RequestId
+                PrivateDirectory = $work; Step = $Phase; Attempt = $attempt; ResultPath = $resultPath; RequestId = $RequestID
             }
             $started = & $Context.Service.StartStep $launch
             if ($started.Launched) {
                 $expiry = (Get-HostUpdateTick -Context $Context) + $bound * 1000
                 $child = @{ pid = $started.Pid; startTimeUnixMs = $started.StartTimeUnixMs; expiryTick = $expiry; bootEpochMs = (Get-HostUpdateBootEpoch -Context $Context) }
-                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = $Phase; State = 'started'; ChildOnly = $true; Child = $child }
-                Wait-HostUpdateStepChild -Context $Context -ProcessId $started.Pid -StartTimeUnixMs $started.StartTimeUnixMs -ExpiryTick $expiry
+                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = $Phase; State = 'started'; ChildOnly = $true; Child = $child }
+                Wait-HostUpdateStepChild -Context $Context -ProcessID $started.Pid -StartTimeUnixMs $started.StartTimeUnixMs -ExpiryTick $expiry
             } else {
-                Write-HostUpdateControllerLog -Context $Context -EventName 'step-launch-failed' -Detail @{ requestId = $RequestId; step = $Phase; reason = $started.Reason }
+                Write-HostUpdateControllerLog -Context $Context -EventName 'step-launch-failed' -Detail @{ requestId = $RequestID; step = $Phase; reason = $started.Reason }
                 # The launcher can fail after it forked the child.
-                $null = Resume-HostUpdateUnrecordedStep -Context $Context -RequestId $RequestId -Phase $Phase -Attempt $attempt
+                $null = Resume-HostUpdateUnrecordedStep -Context $Context -RequestID $RequestID -Phase $Phase -Attempt $attempt
             }
         }
-        $result = Read-HostUpdateStepResult -Path ([System.IO.Path]::Combine($work, "$Phase.$attempt.result.json")) -Step $Phase -RequestId $RequestId -Attempt $attempt
+        $result = Read-HostUpdateStepResult -Path ([System.IO.Path]::Combine($work, "$Phase.$attempt.result.json")) -Step $Phase -RequestID $RequestID -Attempt $attempt
         if (-not $result) {
-            Write-HostUpdateControllerLog -Context $Context -EventName 'step-interrupted' -Detail @{ requestId = $RequestId; step = $Phase; attempt = "$attempt" }
-            $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = $Phase; State = 'finished'; Outcome = 'interrupted' }
+            Write-HostUpdateControllerLog -Context $Context -EventName 'step-interrupted' -Detail @{ requestId = $RequestID; step = $Phase; attempt = "$attempt" }
+            $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = $Phase; State = 'finished'; Outcome = 'interrupted' }
             continue
         }
         $outcome = [string]$result['outcome']
@@ -3056,11 +3056,11 @@ function Invoke-HostUpdateStepPhase {
         if ($Phase -eq 'update_source' -and $outcome -eq 'done' -and $result['commit'] -is [System.Collections.IDictionary]) {
             # An earlier attempt may already have moved the checkout: compare
             # with the commit the journal recorded first.
-            $journaledCommit = (Get-HostUpdateRowBlock -Row (Get-HostUpdateRow -RequestId $RequestId))['commit']
+            $journaledCommit = (Get-HostUpdateRowBlock -Row (Get-HostUpdateRow -RequestID $RequestID))['commit']
             $before = if ($journaledCommit -is [System.Collections.IDictionary] -and $journaledCommit['before']) { [string]$journaledCommit['before'] } else { [string]$result['commit']['before'] }
             if ($before -cne [string]$result['commit']['after']) { $change.Mutated = $true }
         }
-        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change $change
+        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change $change
         return [pscustomobject]@{
             Outcome = $outcome; Reason = $reason; Remarks = $remarks; Result = $result
             Action = Get-HostUpdateTokenValue -Value $result['operatorAction'] -Allowed $script:HostUpdateActionToken
@@ -3130,39 +3130,39 @@ function Complete-HostUpdateOperation {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][hashtable]$Context,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Verdict,
         [Parameter(Mandatory)][string]$Action,
         [string]$Reason
     )
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    $row = Get-HostUpdateRow -RequestID $RequestID
     if ((Get-HostUpdateArmedObligation -Row $row) -ccontains 'gate') {
         $open = Open-HostUpdateGate -Context $Context -Row $row -Confirm:$false
         if ($open -eq 'failed') {
-            Write-HostUpdateControllerLog -Context $Context -EventName 'gate-not-opened' -Detail @{ requestId = $RequestId }
+            Write-HostUpdateControllerLog -Context $Context -EventName 'gate-not-opened' -Detail @{ requestId = $RequestID }
             Stop-HostUpdateOperation -Reason 'gate-not-opened'
         }
-        Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'gate' -State 'discharged' -Evidence 'gate-open'
+        Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'gate' -State 'discharged' -Evidence 'gate-open'
     }
-    $armed = Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestId $RequestId)
+    $armed = Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestID $RequestID)
     $debt = @($armed | Where-Object { $_ -in @('listener', 'elevation') })
     $arguments = @{
-        RequestId = $RequestId; ControllerPid = $Context.ControllerPid; Verdict = $Verdict; OperatorAction = $Action
+        RequestId = $RequestID; ControllerPid = $Context.ControllerPid; Verdict = $Verdict; OperatorAction = $Action
         UtcNow = $Context.Service.UtcNow; Confirm = $false
     }
     if ($Reason) { $arguments.Reason = $Reason }
     if ($debt.Count -gt 0) { $arguments.Debt = [string[]]$debt }
     $write = Complete-HostUpdate @arguments
     if (-not $write.Written) {
-        Write-HostUpdateControllerLog -Context $Context -EventName 'journal-write-failed' -Detail @{ requestId = $RequestId; verdict = $Verdict; reason = $write.Reason }
+        Write-HostUpdateControllerLog -Context $Context -EventName 'journal-write-failed' -Detail @{ requestId = $RequestID; verdict = $Verdict; reason = $write.Reason }
         Stop-HostUpdateOperation -Reason 'journal-write-failed'
     }
-    Write-HostUpdateControllerLog -Context $Context -EventName 'verdict' -Detail @{ requestId = $RequestId; verdict = $Verdict; reason = $Reason }
-    $row = Get-HostUpdateRequest -RequestId $RequestId
+    Write-HostUpdateControllerLog -Context $Context -EventName 'verdict' -Detail @{ requestId = $RequestID; verdict = $Verdict; reason = $Reason }
+    $row = Get-HostUpdateRequest -RequestID $RequestID
     if ($row) {
         Set-HostUpdateLastVerdict -Context $Context -Row $row
         $hash = Write-HostUpdatePublicState -Context $Context -Row $row -Confirm:$false
-        if ($hash) { $Context.LastProjection[$RequestId] = $hash }
+        if ($hash) { $Context.LastProjection[$RequestID] = $hash }
         Remove-HostUpdateInstallerCopy -Row $row -Confirm:$false
     }
     Exit-HostUpdateLifetimeLock -Context $Context
@@ -3229,14 +3229,14 @@ function Resolve-HostUpdateRefusal {
     [OutputType([object], [int])]
     param(
         [Parameter(Mandatory)][hashtable]$Context,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Reason,
         [AllowNull()][string]$Action
     )
-    $row = Get-HostUpdateRow -RequestId $RequestId
-    if (Test-HostUpdateInherited -Row $row) { return (Invoke-HostUpdateRestore -Context $Context -RequestId $RequestId -Reason $Reason) }
+    $row = Get-HostUpdateRow -RequestID $RequestID
+    if (Test-HostUpdateInherited -Row $row) { return (Invoke-HostUpdateRestore -Context $Context -RequestID $RequestID -Reason $Reason) }
     $verdict = if ($Reason -eq 'drain_timeout') { 'drain_timeout' } else { 'refused' }
-    Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict $verdict -Action (Get-HostUpdateFailureAction -Reason $Reason -Action $Action) -Reason $Reason
+    Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict $verdict -Action (Get-HostUpdateFailureAction -Reason $Reason -Action $Action) -Reason $Reason
     return $null
 }
 
@@ -3246,7 +3246,7 @@ function Test-HostUpdateParkedCycle {
         Whether the cycle is parked on "Pause after cycle".
     .DESCRIPTION
         No durable marker says so; all three must hold: the pause flag, a
-        live owned cycle process, and the cycle's last event a cycle-scope
+        live owned cycle worker, and the cycle's last event a cycle-scope
         sequence_paused. Anything less is not parked, because a false
         positive would end a running cycle.
     #>
@@ -3286,7 +3286,7 @@ function Test-HostUpdateParkedCycle {
 function Get-HostUpdateResidentState {
     <#
     .SYNOPSIS
-        The resident runner's record state in a runtime directory.
+        The outer runner's record state in a runtime directory.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -3302,9 +3302,9 @@ function Add-HostUpdateDrainLog {
         One line per drain check in the work folder.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId, [Parameter(Mandatory)][string]$Line)
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)][string]$Line)
     try {
-        $work = Get-HostUpdateWorkDirectory -Context $Context -RequestId $RequestId
+        $work = Get-HostUpdateWorkDirectory -Context $Context -RequestID $RequestID
         $stamp = ([DateTimeOffset](& $Context.Service.UtcNow)).UtcDateTime.ToString('o')
         [System.IO.File]::AppendAllText([System.IO.Path]::Combine($work, 'drain.log'), "$stamp $Line`n")
     } catch {
@@ -3322,28 +3322,28 @@ function Invoke-HostUpdateDrain {
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId)
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID)
     $answer = {
         param([string]$Outcome, [string]$Reason)
         $change = @{ Phase = 'drain'; State = 'finished'; Outcome = $Outcome }
         if ($Reason) { $change.Reason = $Reason }
-        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change $change
+        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change $change
         [pscustomobject]@{ Outcome = $Outcome; Reason = $Reason }
     }
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    $row = Get-HostUpdateRow -RequestID $RequestID
     $entry = Get-HostUpdatePhaseEntry -Row $row -Phase 'drain'
     if ($entry -and [int]$entry['attempts'] -ge $script:HostUpdatePhaseMaxStart) { return (& $answer 'failed' 'step_interrupted') }
-    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{
+    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{
         Phase = 'drain'; State = 'started'; Drain = @{ startedUnixMs = (Get-HostUpdateWallClock -Context $Context) }
     }
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    $row = Get-HostUpdateRow -RequestID $RequestID
     $runtime = [string]$row['runtimeDir']
     $gate = Get-HostUpdateGate -Context $Context -Row $row
     if ($gate.State -ne 'open' -and -not (Test-HostUpdateGateOwnership -Gate $gate -Row $row)) { return (& $answer 'failed' 'gate_busy') }
-    Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'gate' -State 'armed'
+    Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'gate' -State 'armed'
     if ((Close-HostUpdateGate -Context $Context -Row $row -Confirm:$false) -ne 'closed') {
         # Nothing was taken away: the gate was never this update's.
-        Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'gate' -State 'discharged' -Evidence 'not-closed'
+        Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'gate' -State 'discharged' -Evidence 'not-closed'
         return (& $answer 'failed' 'gate_busy')
     }
     if ((Get-YurunaOneShotLeaseState -RuntimeDir $runtime).State -eq 'Held') { return (& $answer 'failed' 'one_shot_active') }
@@ -3355,19 +3355,19 @@ function Invoke-HostUpdateDrain {
     $cycleFree = 0
     $parked = 0
     while ($true) {
-        if (Get-DiagnosticVmPreservation -RuntimeDir $runtime) {
-            Add-HostUpdateDrainLog -Context $Context -RequestId $RequestId -Line 'diagnostic-hold'
+        if (Get-DiagnosticVMPreservation -RuntimeDir $runtime) {
+            Add-HostUpdateDrainLog -Context $Context -RequestID $RequestID -Line 'diagnostic-hold'
             return (& $answer 'failed' 'diagnostic_hold')
         }
         $resident = Get-HostUpdateResidentState -RuntimeDir $runtime -Checkout $Context.Checkout
         if ($resident -ne 'AliveOwned') {
-            Add-HostUpdateDrainLog -Context $Context -RequestId $RequestId -Line "resident=$resident done"
+            Add-HostUpdateDrainLog -Context $Context -RequestID $RequestID -Line "resident=$resident done"
             return (& $answer 'done' $null)
         }
         $cycle = [string](Read-YurunaRunnerCycleRecord -RuntimeDir $runtime).State
         $cycleFree = if ($cycle -in @('Missing', 'DeadOrRecycled')) { $cycleFree + 1 } else { 0 }
         $parked = if (Test-HostUpdateParkedCycle -RuntimeDir $runtime -Checkout $Context.Checkout -LaunchRecord $launch) { $parked + 1 } else { 0 }
-        Add-HostUpdateDrainLog -Context $Context -RequestId $RequestId -Line "resident=$resident cycle=$cycle cycleFree=$cycleFree parked=$parked"
+        Add-HostUpdateDrainLog -Context $Context -RequestID $RequestID -Line "resident=$resident cycle=$cycle cycleFree=$cycleFree parked=$parked"
         if ($cycleFree -ge 2 -or $parked -ge 2) { return (& $answer 'done' $null) }
         if ((Get-HostUpdateWallClock -Context $Context) - $startedMs -ge $limitMs) { return (& $answer 'failed' 'drain_timeout') }
         Wait-HostUpdateInterval -Context $Context -Milliseconds 5000
@@ -3422,17 +3422,17 @@ function Invoke-HostUpdateStartRunner {
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId, [switch]$Unlimited)
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID, [switch]$Unlimited)
+    $row = Get-HostUpdateRow -RequestID $RequestID
     $plan = (Get-HostUpdateRowBlock -Row $row)['runnerPlan']
     $wanted = ((Get-HostUpdateArmedObligation -Row $row) -ccontains 'runner') -or ($plan -is [System.Collections.IDictionary] -and [bool]$plan['start'])
     if (-not $wanted) { return [pscustomobject]@{ Outcome = 'none'; Reason = $null; Action = $null } }
-    $step = Invoke-HostUpdateStepPhase -Context $Context -RequestId $RequestId -Phase 'start_runner' -Unlimited:$Unlimited
+    $step = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase 'start_runner' -Unlimited:$Unlimited
     if ($step.Outcome -eq 'failed') { return [pscustomobject]@{ Outcome = 'failed'; Reason = $step.Reason; Action = $step.Action } }
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    $row = Get-HostUpdateRow -RequestID $RequestID
     $open = Open-HostUpdateGate -Context $Context -Row $row -Confirm:$false
     if ($open -eq 'failed') { Stop-HostUpdateOperation -Reason 'gate-not-opened' }
-    Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'runner' -State 'discharged' -Evidence 'runner-ready'
+    Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'runner' -State 'discharged' -Evidence 'runner-ready'
     return [pscustomobject]@{ Outcome = 'done'; Reason = $null; Action = $null }
 }
 
@@ -3478,30 +3478,30 @@ function Invoke-HostUpdateRestore {
     #>
     [CmdletBinding()]
     [OutputType([object], [int])]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId, [Parameter(Mandatory)][string]$Reason)
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)][string]$Reason)
+    $row = Get-HostUpdateRow -RequestID $RequestID
     $entry = Get-HostUpdatePhaseEntry -Row $row -Phase 'restore'
     if ($entry -and [string]$entry['state'] -ne 'finished' -and [int]$entry['attempts'] -ge $script:HostUpdatePhaseMaxStart) {
-        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'restore'; State = 'finished'; Outcome = 'failed'; Reason = 'step_interrupted' }
-        return (Invoke-HostUpdateRecovering -Context $Context -RequestId $RequestId -Reason 'step_interrupted' -Action $null -Enter)
+        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'restore'; State = 'finished'; Outcome = 'failed'; Reason = 'step_interrupted' }
+        return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason 'step_interrupted' -Action $null -Enter)
     }
-    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'restore'; State = 'started' }
+    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'restore'; State = 'started' }
     # The transient units end and the sudo rule goes first: nothing of a
     # privileged phase may outlive the restore.
-    if ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestId $RequestId)) -ccontains 'elevation') {
-        $null = Clear-HostUpdateElevation -Context $Context -RequestId $RequestId
+    if ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestID $RequestID)) -ccontains 'elevation') {
+        $null = Clear-HostUpdateElevation -Context $Context -RequestID $RequestID
     }
-    if ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestId $RequestId)) -ccontains 'listener') {
-        $listener = Invoke-HostUpdateStepPhase -Context $Context -RequestId $RequestId -Phase 'start_listener'
-        if ($listener.Outcome -ne 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'listener' -State 'discharged' -Evidence 'listener-ready' }
+    if ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestID $RequestID)) -ccontains 'listener') {
+        $listener = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase 'start_listener'
+        if ($listener.Outcome -ne 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'discharged' -Evidence 'listener-ready' }
     }
-    $runner = Invoke-HostUpdateStartRunner -Context $Context -RequestId $RequestId
+    $runner = Invoke-HostUpdateStartRunner -Context $Context -RequestID $RequestID
     if ($runner.Outcome -eq 'failed') {
-        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'restore'; State = 'finished'; Outcome = 'failed'; Reason = $runner.Reason }
-        return (Invoke-HostUpdateRecovering -Context $Context -RequestId $RequestId -Reason $runner.Reason -Action $runner.Action -Enter)
+        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'restore'; State = 'finished'; Outcome = 'failed'; Reason = $runner.Reason }
+        return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason $runner.Reason -Action $runner.Action -Enter)
     }
-    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'restore'; State = 'finished'; Outcome = 'done' }
-    Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'failed_restored' -Action 'read_remarks' -Reason $Reason
+    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'restore'; State = 'finished'; Outcome = 'done' }
+    Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'failed_restored' -Action 'read_remarks' -Reason $Reason
     return $null
 }
 
@@ -3512,18 +3512,18 @@ function Invoke-HostUpdateRelease {
         runner for the operator who asked, and end as released.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId)
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID)
     Enter-HostUpdateLifetimeLock -Context $Context
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    $row = Get-HostUpdateRow -RequestID $RequestID
     $release = (Get-HostUpdateRowBlock -Row $row)['release']
     $actor = if ($release -is [System.Collections.IDictionary] -and $release['by']) { [string]$release['by'] } else { [Environment]::UserName }
-    if ((Get-HostUpdateArmedObligation -Row $row) -ccontains 'elevation') { $null = Clear-HostUpdateElevation -Context $Context -RequestId $RequestId }
+    if ((Get-HostUpdateArmedObligation -Row $row) -ccontains 'elevation') { $null = Clear-HostUpdateElevation -Context $Context -RequestID $RequestID }
     $open = Open-HostUpdateGate -Context $Context -Row $row -Confirm:$false
     if ($open -eq 'failed') { Stop-HostUpdateOperation -Reason 'gate-not-opened' }
     foreach ($id in @('gate', 'runner')) {
-        Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId $id -State 'disposed' -Actor $actor -Evidence 'released'
+        Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID $id -State 'disposed' -Actor $actor -Evidence 'released'
     }
-    Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'released' -Action 'none'
+    Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'released' -Action 'none'
 }
 
 function Invoke-HostUpdateRecovering {
@@ -3544,24 +3544,24 @@ function Invoke-HostUpdateRecovering {
     [OutputType([object], [int])]
     param(
         [Parameter(Mandatory)][hashtable]$Context,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [AllowNull()][string]$Reason,
         [AllowNull()][string]$Action,
         [switch]$Enter
     )
     $schedule = {
         param([string]$Why, [string]$What)
-        $row = Get-HostUpdateRow -RequestId $RequestId
+        $row = Get-HostUpdateRow -RequestID $RequestID
         $recover = Get-HostUpdatePhaseEntry -Row $row -Phase 'recover'
         $attempts = if ($recover) { [int]$recover['attempts'] } else { 0 }
         $minutes = $script:HostUpdateRecoverBackoffMinutes[[Math]::Min($attempts, $script:HostUpdateRecoverBackoffMinutes.Count - 1)]
         $next = (Get-HostUpdateWallClock -Context $Context) + [long]$minutes * 60000
         $why = if ($Why -cin $script:HostUpdateReasonToken) { $Why } else { 'runner_start_failed' }
-        $write = Set-HostUpdateRecovering -RequestId $RequestId -ControllerPid $Context.ControllerPid -OperatorAction (Get-HostUpdateRecoveringAction -Reason $why -Action $What) `
+        $write = Set-HostUpdateRecovering -RequestID $RequestID -ControllerPid $Context.ControllerPid -OperatorAction (Get-HostUpdateRecoveringAction -Reason $why -Action $What) `
             -Reason $why -NextUnixMs $next -UtcNow $Context.Service.UtcNow -Confirm:$false
         if (-not $write.Written) { Stop-HostUpdateOperation -Reason 'journal-write-failed' }
-        Write-HostUpdateControllerLog -Context $Context -EventName 'recovering' -Detail @{ requestId = $RequestId; reason = $why; minutes = "$minutes" }
-        $fresh = Get-HostUpdateRequest -RequestId $RequestId
+        Write-HostUpdateControllerLog -Context $Context -EventName 'recovering' -Detail @{ requestId = $RequestID; reason = $why; minutes = "$minutes" }
+        $fresh = Get-HostUpdateRequest -RequestID $RequestID
         if ($fresh) { $null = Write-HostUpdatePublicState -Context $Context -Row $fresh -Confirm:$false }
         Exit-HostUpdateLifetimeLock -Context $Context
     }
@@ -3571,55 +3571,55 @@ function Invoke-HostUpdateRecovering {
         $tick = Get-HostUpdateTick -Context $Context
         if ($lastCheck -eq [long]::MinValue -or $tick - $lastCheck -ge 2000) {
             $lastCheck = $tick
-            $row = Get-HostUpdateRequest -RequestId $RequestId
+            $row = Get-HostUpdateRequest -RequestID $RequestID
             if (-not $row -or [string]$row['state'] -ne 'recovery-pending') {
-                Write-HostUpdateControllerLog -Context $Context -EventName 'recovering-ended' -Detail @{ requestId = $RequestId; state = if ($row) { [string]$row['state'] } else { 'gone' } }
+                Write-HostUpdateControllerLog -Context $Context -EventName 'recovering-ended' -Detail @{ requestId = $RequestID; state = if ($row) { [string]$row['state'] } else { 'gone' } }
                 return $null
             }
             $update = Get-HostUpdateRowBlock -Row $row
-            if ($update['release'] -is [System.Collections.IDictionary]) { Invoke-HostUpdateRelease -Context $Context -RequestId $RequestId; return $null }
+            if ($update['release'] -is [System.Collections.IDictionary]) { Invoke-HostUpdateRelease -Context $Context -RequestID $RequestID; return $null }
             $next = [long]0
             if ($update['recovering'] -is [System.Collections.IDictionary]) { [void][long]::TryParse("$($update['recovering']['nextUnixMs'])", [ref]$next) }
             if ((Get-HostUpdateWallClock -Context $Context) -ge $next) {
                 Enter-HostUpdateLifetimeLock -Context $Context
-                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'recover'; State = 'started' }
-                $source = Invoke-HostUpdateStepPhase -Context $Context -RequestId $RequestId -Phase 'update_source' -ScriptPath $Context.SnapshotStepScript -Unlimited
+                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'recover'; State = 'started' }
+                $source = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase 'update_source' -ScriptPath $Context.SnapshotStepScript -Unlimited
                 if ($source.Outcome -eq 'failed') {
-                    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'failed'; Reason = $source.Reason }
+                    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'failed'; Reason = $source.Reason }
                     & $schedule $source.Reason $null
                     continue
                 }
                 $protocol = Test-HostUpdateProtocolAfterSource -Context $Context -Protocol $source.Result['protocol']
                 if ($protocol.Disposition -eq 'exit') { return 75 }
                 if ($protocol.Disposition -eq 'cannot-stage') {
-                    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'failed'; Reason = 'protocol_mismatch' }
+                    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'failed'; Reason = 'protocol_mismatch' }
                     & $schedule 'protocol_mismatch' 'repair_checkout'
                     continue
                 }
-                $row = Get-HostUpdateRow -RequestId $RequestId
+                $row = Get-HostUpdateRow -RequestID $RequestID
                 $listenerEntry = Get-HostUpdatePhaseEntry -Row $row -Phase 'start_listener'
                 if (-not (Get-HostUpdatePhaseEntry -Row $row -Phase 'restore') -and -not ($listenerEntry -and [string]$listenerEntry['state'] -eq 'finished')) {
-                    $listener = Invoke-HostUpdateStepPhase -Context $Context -RequestId $RequestId -Phase 'start_listener' -Unlimited
-                    if ($listener.Outcome -eq 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'listener' -State 'armed' }
-                    elseif ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestId $RequestId)) -ccontains 'listener') {
-                        Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'listener' -State 'discharged' -Evidence 'listener-ready'
+                    $listener = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase 'start_listener' -Unlimited
+                    if ($listener.Outcome -eq 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'armed' }
+                    elseif ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestID $RequestID)) -ccontains 'listener') {
+                        Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'discharged' -Evidence 'listener-ready'
                     }
                 }
-                $start = Invoke-HostUpdateStartRunner -Context $Context -RequestId $RequestId -Unlimited
+                $start = Invoke-HostUpdateStartRunner -Context $Context -RequestID $RequestID -Unlimited
                 if ($start.Outcome -eq 'failed') {
-                    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'failed'; Reason = $start.Reason }
+                    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'failed'; Reason = $start.Reason }
                     & $schedule $start.Reason $start.Action
                     continue
                 }
-                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'done' }
-                $row = Get-HostUpdateRow -RequestId $RequestId
+                $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'done' }
+                $row = Get-HostUpdateRow -RequestID $RequestID
                 $restored = $null -ne (Get-HostUpdatePhaseEntry -Row $row -Phase 'restore')
                 if ($restored) {
-                    Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'failed_restored' -Action 'read_remarks' -Reason (Get-HostUpdateFirstFailure -Row $row)
+                    Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'failed_restored' -Action 'read_remarks' -Reason (Get-HostUpdateFirstFailure -Row $row)
                 } elseif ($start.Outcome -eq 'none') {
-                    Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'updated_not_started' -Action 'start_runner'
+                    Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'updated_not_started' -Action 'start_runner'
                 } else {
-                    Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'updated_with_remarks' -Action 'read_remarks'
+                    Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'updated_with_remarks' -Action 'read_remarks'
                 }
                 return $null
             }
@@ -3655,10 +3655,10 @@ function Stop-HostUpdateListenerProcess {
     }
     if (-not $owned -or -not $record.Pid) { return $true }
     if (-not $PSCmdlet.ShouldProcess("$($record.Pid)", (Format-YurunaOperatorMessage -Key 'runner.host_update_elevation_action'))) { return $false }
-    $null = Stop-YurunaProcessTree -ProcessId ([int]$record.Pid) -Confirm:$false
+    $null = Stop-YurunaProcessTree -ProcessID ([int]$record.Pid) -Confirm:$false
     $deadline = [Environment]::TickCount64 + $script:HostUpdateListenerStopMs
     while ([Environment]::TickCount64 -lt $deadline) {
-        if ((Get-YurunaProcessIdentityLiveness -ProcessId $record.Pid -StartTimeUnixMs $record.LiveStartTimeUnixMs) -eq 'dead') { return $true }
+        if ((Get-YurunaProcessIdentityLiveness -ProcessID $record.Pid -StartTimeUnixMs $record.LiveStartTimeUnixMs) -eq 'dead') { return $true }
         Start-Sleep -Milliseconds 250
     }
     return $false
@@ -3677,8 +3677,8 @@ function Stop-HostUpdateListener {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'The journal writer and the stop service it calls gate each change.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId, [Parameter(Mandatory)][string]$After)
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)][string]$After)
+    $row = Get-HostUpdateRow -RequestID $RequestID
     $phases = Get-HostUpdateScopePhase -Scope ([string](Get-HostUpdateRowBlock -Row $row)['request']['scope'])
     $seconds = 0
     for ($i = [array]::IndexOf($phases, $After); $i -ge 0 -and $i -lt $phases.Count -and $phases[$i] -ne 'start_runner'; $i++) {
@@ -3686,15 +3686,15 @@ function Stop-HostUpdateListener {
     }
     if ($After -eq 'upgrade_pwsh') { $seconds += [int]$Context.Bound['upgrade_pwsh'] }
     $back = ([DateTimeOffset](& $Context.Service.UtcNow)).AddSeconds($seconds).UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture)
-    $write = Set-HostUpdateObligation -RequestId $RequestId -ControllerPid $Context.ControllerPid -ObligationId listener -State armed -ListenerExpectedBackUtc $back `
+    $write = Set-HostUpdateObligation -RequestID $RequestID -ControllerPid $Context.ControllerPid -ObligationID listener -State armed -ListenerExpectedBackUtc $back `
         -UtcNow $Context.Service.UtcNow -Confirm:$false
     if (-not $write.Written -and $write.Reason -notin @('unchanged', 'disposed')) { Stop-HostUpdateOperation -Reason 'journal-write-failed' }
     # Published before the stop: the page that loses its host reads why and
     # until when from this file.
-    $armed = Get-HostUpdateRequest -RequestId $RequestId
+    $armed = Get-HostUpdateRequest -RequestID $RequestID
     if ($armed) { $null = Write-HostUpdatePublicState -Context $Context -Row $armed -Confirm:$false }
     $stopped = [bool](& $Context.Service.StopListener ([string]$row['runtimeDir']))
-    Write-HostUpdateControllerLog -Context $Context -EventName 'listener-stopped' -Detail @{ requestId = $RequestId; after = $After; stopped = "$stopped" }
+    Write-HostUpdateControllerLog -Context $Context -EventName 'listener-stopped' -Detail @{ requestId = $RequestID; after = $After; stopped = "$stopped" }
 }
 
 function Clear-HostUpdateElevation {
@@ -3716,15 +3716,15 @@ function Clear-HostUpdateElevation {
         Justification = 'The unit and rule helpers it calls gate each change.')]
     [CmdletBinding()]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId)
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID)
     if ($Context.HostType -ceq 'host.windows.hyper-v') { return $true }
     if ($Context.HostType -ceq 'host.macos.utm') {
-        $work = & $Context.Service.ElevatedWork $RequestId $Context.Checkout
+        $work = & $Context.Service.ElevatedWork $RequestID $Context.Checkout
         $ended = ($null -ne $work) -and [bool](& $Context.Service.StopElevatedWork $work $Context.Service.Native)
         $removed = Remove-HostUpdateSudoRule -Native $Context.Service.Native -HostType $Context.HostType -Confirm:$false
-        Write-HostUpdateControllerLog -Context $Context -EventName 'elevation-cleared' -Detail @{ requestId = $RequestId; work = "$ended"; rule = "$removed" }
+        Write-HostUpdateControllerLog -Context $Context -EventName 'elevation-cleared' -Detail @{ requestId = $RequestID; work = "$ended"; rule = "$removed" }
         if ($ended -and $removed) {
-            Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'elevation' -State 'discharged' -Evidence 'rule-removed'
+            Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'elevation' -State 'discharged' -Evidence 'rule-removed'
             return $true
         }
         return $false
@@ -3734,9 +3734,9 @@ function Clear-HostUpdateElevation {
     $units = Get-HostUpdateElevatedUnit -Native $Context.Service.Native
     $stopped = ($null -ne $units) -and ((@($units).Count -eq 0) -or (Stop-HostUpdateElevatedUnit -Unit $units -Native $Context.Service.Native -Confirm:$false))
     $removed = Remove-HostUpdateSudoRule -Native $Context.Service.Native -Confirm:$false
-    Write-HostUpdateControllerLog -Context $Context -EventName 'elevation-cleared' -Detail @{ requestId = $RequestId; units = "$stopped"; rule = "$removed" }
+    Write-HostUpdateControllerLog -Context $Context -EventName 'elevation-cleared' -Detail @{ requestId = $RequestID; units = "$stopped"; rule = "$removed" }
     if ($stopped -and $removed) {
-        Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'elevation' -State 'discharged' -Evidence 'rule-removed'
+        Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'elevation' -State 'discharged' -Evidence 'rule-removed'
         return $true
     }
     return $false
@@ -3751,10 +3751,10 @@ function Invoke-HostUpdatePrivilegedPhase {
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId, [Parameter(Mandatory)][ValidateSet('install', 'enable')][string]$Phase)
-    if ($Context.HostType -cne 'host.windows.hyper-v') { Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'elevation' -State 'armed' }
-    $run = Invoke-HostUpdateStepPhase -Context $Context -RequestId $RequestId -Phase $Phase
-    $null = Clear-HostUpdateElevation -Context $Context -RequestId $RequestId
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)][ValidateSet('install', 'enable')][string]$Phase)
+    if ($Context.HostType -cne 'host.windows.hyper-v') { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'elevation' -State 'armed' }
+    $run = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase $Phase
+    $null = Clear-HostUpdateElevation -Context $Context -RequestID $RequestID
     return $run
 }
 
@@ -3776,24 +3776,24 @@ function Invoke-HostUpdatePwshUpgrade {
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId)
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID)
     $requestPath = [System.IO.Path]::Combine($Context.ControllerRoot, 'pwsh-upgrade.request')
     $resultPath = [System.IO.Path]::Combine($Context.ControllerRoot, 'pwsh-upgrade.result')
     $finish = {
         param([string]$Outcome, [bool]$Failed)
         $change = @{ Phase = 'upgrade_pwsh'; State = 'finished'; Outcome = $Outcome }
         if ($Failed) { $change.Remarks = [string[]]@('pwsh_upgrade_failed') }
-        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change $change
+        $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change $change
         [pscustomobject]@{ Outcome = $Outcome; Exit = $null }
     }
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    $row = Get-HostUpdateRow -RequestID $RequestID
     $entry = Get-HostUpdatePhaseEntry -Row $row -Phase 'upgrade_pwsh'
     if ($entry -and [string]$entry['state'] -eq 'started') {
         $reason = $null
         try {
             if ([System.IO.File]::Exists($resultPath)) { $reason = [string](([System.IO.File]::ReadAllText($resultPath) | ConvertFrom-Json -AsHashtable -ErrorAction Stop)['reason']) }
         } catch { Write-Verbose "Invoke-HostUpdatePwshUpgrade: result unreadable: $($_.Exception.Message)" }
-        Write-HostUpdateControllerLog -Context $Context -EventName 'pwsh-upgrade-read' -Detail @{ requestId = $RequestId; reason = if ($reason) { $reason } else { 'none' } }
+        Write-HostUpdateControllerLog -Context $Context -EventName 'pwsh-upgrade-read' -Detail @{ requestId = $RequestID; reason = if ($reason) { $reason } else { 'none' } }
         # Journaled before the file goes: a controller stopped in between
         # reads the same result again.
         $done = & $finish 'done' ($reason -cne 'ok')
@@ -3802,9 +3802,9 @@ function Invoke-HostUpdatePwshUpgrade {
     }
     $install = Get-HostUpdatePhaseEntry -Row $row -Phase 'install'
     $pending = $IsWindows -and $install -and $install['result'] -is [System.Collections.IDictionary] -and [bool]$install['result']['pwshUpgradePending']
-    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestId $RequestId -Change @{ Phase = 'upgrade_pwsh'; State = 'started' }
+    $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'upgrade_pwsh'; State = 'started' }
     if (-not $pending) { return (& $finish 'skipped' $false) }
-    $copyDirectory = Get-HostUpdateInstallerCopyDirectory -RequestId $RequestId -Attempt ([Math]::Max(1, [int]$install['attempts']))
+    $copyDirectory = Get-HostUpdateInstallerCopyDirectory -RequestID $RequestID -Attempt ([Math]::Max(1, [int]$install['attempts']))
     $copy = if ($copyDirectory) { [System.IO.Path]::Combine($copyDirectory, 'windows.hyper-v.ps1') } else { $null }
     # The shim runs the copy elevated, maybe long after the install phase made
     # it: it must still be the file the install phase checked, in a folder only
@@ -3816,11 +3816,11 @@ function Invoke-HostUpdatePwshUpgrade {
         [System.IO.File]::WriteAllText($temp, $copy)
         [System.IO.File]::Move($temp, $requestPath, $true)
     } catch {
-        Write-HostUpdateControllerLog -Context $Context -EventName 'pwsh-upgrade-request-failed' -Detail @{ requestId = $RequestId }
+        Write-HostUpdateControllerLog -Context $Context -EventName 'pwsh-upgrade-request-failed' -Detail @{ requestId = $RequestID }
         return (& $finish 'done' $true)
     }
-    Stop-HostUpdateListener -Context $Context -RequestId $RequestId -After 'upgrade_pwsh'
-    Write-HostUpdateControllerLog -Context $Context -EventName 'pwsh-upgrade-requested' -Detail @{ requestId = $RequestId }
+    Stop-HostUpdateListener -Context $Context -RequestID $RequestID -After 'upgrade_pwsh'
+    Write-HostUpdateControllerLog -Context $Context -EventName 'pwsh-upgrade-requested' -Detail @{ requestId = $RequestID }
     return [pscustomobject]@{ Outcome = 'started'; Exit = 77 }
 }
 
@@ -3870,7 +3870,7 @@ function Remove-HostUpdateInstallerCopy {
     $install = Get-HostUpdatePhaseEntry -Row $Row -Phase 'install'
     if (-not $install) { return }
     for ($n = 1; $n -le [int]$install['attempts']; $n++) {
-        $directory = Get-HostUpdateInstallerCopyDirectory -RequestId ([string]$Row['requestId']) -Attempt $n
+        $directory = Get-HostUpdateInstallerCopyDirectory -RequestID ([string]$Row['requestId']) -Attempt $n
         if (-not $directory -or -not [System.IO.Directory]::Exists($directory)) { continue }
         if (-not $PSCmdlet.ShouldProcess($directory, (Format-YurunaOperatorMessage -Key 'runner.host_update_elevation_action'))) { continue }
         try { [System.IO.Directory]::Delete($directory, $true) } catch { Write-Verbose "Remove-HostUpdateInstallerCopy: '$directory' left: $($_.Exception.Message)" }
@@ -3896,8 +3896,8 @@ function Invoke-HostUpdateOperation {
     #>
     [CmdletBinding()]
     [OutputType([object], [int])]
-    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestId, [switch]$Continuation)
-    $row = Get-HostUpdateRow -RequestId $RequestId
+    param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID, [switch]$Continuation)
+    $row = Get-HostUpdateRow -RequestID $RequestID
     if ([string]$row['state'] -notin @('running', 'recovery-pending')) { return $null }
     $update = Get-HostUpdateRowBlock -Row $row
     # After a restart of the host the listener is started first, once in
@@ -3913,38 +3913,38 @@ function Invoke-HostUpdateOperation {
             try { $finishedMs = [DateTimeOffset]::Parse([string]$listenerEntry['finishedUtc'], [Globalization.CultureInfo]::InvariantCulture).ToUnixTimeMilliseconds() } catch { $finishedMs = 0 }
         }
         if ($finishedMs -lt $thisBoot) {
-            Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'listener' -State 'armed'
-            $listener = Invoke-HostUpdateStepPhase -Context $Context -RequestId $RequestId -Phase 'start_listener'
-            if ($listener.Outcome -ne 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'listener' -State 'discharged' -Evidence 'listener-ready' }
+            Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'armed'
+            $listener = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase 'start_listener'
+            if ($listener.Outcome -ne 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'discharged' -Evidence 'listener-ready' }
         }
-        $row = Get-HostUpdateRow -RequestId $RequestId
+        $row = Get-HostUpdateRow -RequestID $RequestID
     }
-    if ([string]$row['state'] -eq 'recovery-pending') { return (Invoke-HostUpdateRecovering -Context $Context -RequestId $RequestId -Reason $null -Action $null) }
+    if ([string]$row['state'] -eq 'recovery-pending') { return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason $null -Action $null) }
     $scope = [string]$update['request']['scope']
     if (@(& $Context.Service.SupportedScope $Context.HostType) -cnotcontains $scope) {
-        if (Test-HostUpdateInherited -Row $row) { return (Invoke-HostUpdateRestore -Context $Context -RequestId $RequestId -Reason 'scope_unavailable') }
-        Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'refused' -Action 'none' -Reason 'scope_unavailable'
+        if (Test-HostUpdateInherited -Row $row) { return (Invoke-HostUpdateRestore -Context $Context -RequestID $RequestID -Reason 'scope_unavailable') }
+        Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'refused' -Action 'none' -Reason 'scope_unavailable'
         return $null
     }
     $restore = Get-HostUpdatePhaseEntry -Row $row -Phase 'restore'
     if ($restore) {
         if ([string]$restore['state'] -eq 'finished' -and [string]$restore['outcome'] -eq 'done') {
-            Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'failed_restored' -Action 'read_remarks' -Reason (Get-HostUpdateFirstFailure -Row $row)
+            Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'failed_restored' -Action 'read_remarks' -Reason (Get-HostUpdateFirstFailure -Row $row)
             return $null
         }
         if ([string]$restore['state'] -eq 'finished' -and [string]$restore['outcome'] -eq 'failed') {
-            return (Invoke-HostUpdateRecovering -Context $Context -RequestId $RequestId -Reason ([string]$restore['reason']) -Action $null -Enter)
+            return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason ([string]$restore['reason']) -Action $null -Enter)
         }
-        return (Invoke-HostUpdateRestore -Context $Context -RequestId $RequestId -Reason (Get-HostUpdateFirstFailure -Row $row))
+        return (Invoke-HostUpdateRestore -Context $Context -RequestID $RequestID -Reason (Get-HostUpdateFirstFailure -Row $row))
     }
     # A controller stopped after a privileged phase was journaled finished,
     # and before it cleared the elevation, left the obligation armed. No
     # privileged phase runs here; one that has not finished arms it again.
-    if ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestId $RequestId)) -ccontains 'elevation') {
-        $null = Clear-HostUpdateElevation -Context $Context -RequestId $RequestId
+    if ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestID $RequestID)) -ccontains 'elevation') {
+        $null = Clear-HostUpdateElevation -Context $Context -RequestID $RequestID
     }
     foreach ($phase in (Get-HostUpdateScopePhase -Scope $scope)) {
-        $row = Get-HostUpdateRow -RequestId $RequestId
+        $row = Get-HostUpdateRow -RequestID $RequestID
         $entry = Get-HostUpdatePhaseEntry -Row $row -Phase $phase
         $finished = $entry -and [string]$entry['state'] -eq 'finished' -and [string]$entry['outcome'] -in @('done', 'skipped', 'failed')
         # A start that passed is always followed by the discharge of the
@@ -3961,41 +3961,41 @@ function Invoke-HostUpdateOperation {
         if (-not $finished) {
             switch ($phase) {
                 'install' {
-                    $run = Invoke-HostUpdatePrivilegedPhase -Context $Context -RequestId $RequestId -Phase 'install'
+                    $run = Invoke-HostUpdatePrivilegedPhase -Context $Context -RequestID $RequestID -Phase 'install'
                     $outcome = $run.Outcome; $reason = $run.Reason; $action = $run.Action; $result = $run.Result
                 }
                 'enable' {
-                    $run = Invoke-HostUpdatePrivilegedPhase -Context $Context -RequestId $RequestId -Phase 'enable'
+                    $run = Invoke-HostUpdatePrivilegedPhase -Context $Context -RequestID $RequestID -Phase 'enable'
                     $outcome = $run.Outcome; $reason = $run.Reason; $action = $run.Action
                 }
                 'upgrade_pwsh' {
-                    $run = Invoke-HostUpdatePwshUpgrade -Context $Context -RequestId $RequestId
+                    $run = Invoke-HostUpdatePwshUpgrade -Context $Context -RequestID $RequestID
                     if ($run.Exit) { return [int]$run.Exit }
                     $outcome = $run.Outcome
                 }
                 'drain' {
-                    $run = Invoke-HostUpdateDrain -Context $Context -RequestId $RequestId
+                    $run = Invoke-HostUpdateDrain -Context $Context -RequestID $RequestID
                     $outcome = $run.Outcome; $reason = $run.Reason
                 }
                 'stop_runner' {
-                    $current = Get-HostUpdateRow -RequestId $RequestId
+                    $current = Get-HostUpdateRow -RequestID $RequestID
                     $startChange = @{}
                     if ((Get-HostUpdateRowBlock -Row $current)['runnerPlan'] -isnot [System.Collections.IDictionary]) { $startChange.Plan = Get-HostUpdateRunnerPlan -Context $Context -Row $current }
                     $planned = if ($startChange.Plan) { [bool]$startChange.Plan.start } else { [bool](Get-HostUpdateRowBlock -Row $current)['runnerPlan']['start'] }
-                    if ($planned) { Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'runner' -State 'armed' }
-                    $run = Invoke-HostUpdateStepPhase -Context $Context -RequestId $RequestId -Phase 'stop_runner' -StartChange $startChange
+                    if ($planned) { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'runner' -State 'armed' }
+                    $run = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase 'stop_runner' -StartChange $startChange
                     $outcome = $run.Outcome; $reason = $run.Reason; $action = $run.Action
                 }
                 'start_runner' {
-                    $run = Invoke-HostUpdateStartRunner -Context $Context -RequestId $RequestId
+                    $run = Invoke-HostUpdateStartRunner -Context $Context -RequestID $RequestID
                     if ($run.Outcome -eq 'none') {
-                        Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'updated_not_started' -Action 'start_runner'
+                        Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'updated_not_started' -Action 'start_runner'
                         return $null
                     }
                     $outcome = $run.Outcome; $reason = $run.Reason; $action = $run.Action
                 }
                 default {
-                    $run = Invoke-HostUpdateStepPhase -Context $Context -RequestId $RequestId -Phase $phase
+                    $run = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase $phase
                     $outcome = $run.Outcome; $reason = $run.Reason; $action = $run.Action
                     if ($run.Result) { $protocol = $run.Result['protocol'] }
                 }
@@ -4003,64 +4003,64 @@ function Invoke-HostUpdateOperation {
         }
         switch ($phase) {
             'preflight' {
-                if ($outcome -eq 'failed') { return (Resolve-HostUpdateRefusal -Context $Context -RequestId $RequestId -Reason $reason -Action $action) }
+                if ($outcome -eq 'failed') { return (Resolve-HostUpdateRefusal -Context $Context -RequestID $RequestID -Reason $reason -Action $action) }
             }
             'drain' {
-                if ($outcome -eq 'failed') { return (Resolve-HostUpdateRefusal -Context $Context -RequestId $RequestId -Reason $reason -Action $null) }
+                if ($outcome -eq 'failed') { return (Resolve-HostUpdateRefusal -Context $Context -RequestID $RequestID -Reason $reason -Action $null) }
             }
             'stop_runner' {
                 if ($outcome -eq 'failed') {
-                    $current = Get-HostUpdateRow -RequestId $RequestId
+                    $current = Get-HostUpdateRow -RequestID $RequestID
                     $open = Open-HostUpdateGate -Context $Context -Row $current -Confirm:$false
                     if ($open -eq 'failed') { Stop-HostUpdateOperation -Reason 'gate-not-opened' }
-                    Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'runner' -State 'disposed' -Evidence 'stop_failed'
-                    Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'stop_failed' -Action 'stop_runner_by_hand' -Reason $reason
+                    Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'runner' -State 'disposed' -Evidence 'stop_failed'
+                    Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'stop_failed' -Action 'stop_runner_by_hand' -Reason $reason
                     return $null
                 }
             }
             'update_source' {
-                if ($outcome -eq 'failed') { return (Invoke-HostUpdateRestore -Context $Context -RequestId $RequestId -Reason $reason) }
+                if ($outcome -eq 'failed') { return (Invoke-HostUpdateRestore -Context $Context -RequestID $RequestID -Reason $reason) }
                 $check = Test-HostUpdateProtocolAfterSource -Context $Context -Protocol $protocol
                 if ($check.Disposition -eq 'exit') { return 75 }
                 if ($check.Disposition -eq 'cannot-stage') {
-                    return (Invoke-HostUpdateRecovering -Context $Context -RequestId $RequestId -Reason 'protocol_mismatch' -Action 'repair_checkout' -Enter)
+                    return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason 'protocol_mismatch' -Action 'repair_checkout' -Enter)
                 }
             }
             'install' {
-                if ($outcome -eq 'failed') { return (Invoke-HostUpdateRestore -Context $Context -RequestId $RequestId -Reason $reason) }
+                if ($outcome -eq 'failed') { return (Invoke-HostUpdateRestore -Context $Context -RequestID $RequestID -Reason $reason) }
                 # A PowerShell the installer moved in place: every later phase,
                 # and the listener, runs on the new runtime. Only the run that
                 # just finished does this; a controller that continues the
                 # walk already runs on it.
                 if ($result -is [System.Collections.IDictionary] -and [bool]$result['pwshChanged']) {
-                    Stop-HostUpdateListener -Context $Context -RequestId $RequestId -After 'install'
+                    Stop-HostUpdateListener -Context $Context -RequestID $RequestID -After 'install'
                     return 75
                 }
             }
             'enable' {
-                if ($outcome -eq 'failed') { return (Invoke-HostUpdateRestore -Context $Context -RequestId $RequestId -Reason $reason) }
+                if ($outcome -eq 'failed') { return (Invoke-HostUpdateRestore -Context $Context -RequestID $RequestID -Reason $reason) }
             }
             'start_listener' {
-                if ($outcome -eq 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'listener' -State 'armed' }
-                elseif ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestId $RequestId)) -ccontains 'listener') {
-                    Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'listener' -State 'discharged' -Evidence 'listener-ready'
+                if ($outcome -eq 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'armed' }
+                elseif ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestID $RequestID)) -ccontains 'listener') {
+                    Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'discharged' -Evidence 'listener-ready'
                 }
             }
             'start_runner' {
-                if ($outcome -eq 'failed' -and (Test-HostUpdateRebootRequired -Row (Get-HostUpdateRow -RequestId $RequestId))) {
+                if ($outcome -eq 'failed' -and (Test-HostUpdateRebootRequired -Row (Get-HostUpdateRow -RequestID $RequestID))) {
                     # Only a restart of Windows can help: nothing is tried again.
-                    Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'runner' -State 'disposed' -Evidence 'reboot_required'
-                    Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'reboot_required' -Action 'reboot_host' -Reason $reason
+                    Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'runner' -State 'disposed' -Evidence 'reboot_required'
+                    Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'reboot_required' -Action 'reboot_host' -Reason $reason
                     return $null
                 }
-                if ($outcome -eq 'failed') { return (Invoke-HostUpdateRecovering -Context $Context -RequestId $RequestId -Reason $reason -Action $action -Enter) }
-                $current = Get-HostUpdateRow -RequestId $RequestId
+                if ($outcome -eq 'failed') { return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason $reason -Action $action -Enter) }
+                $current = Get-HostUpdateRow -RequestID $RequestID
                 if ((Get-HostUpdateArmedObligation -Row $current) -ccontains 'runner') {
-                    Set-HostUpdateObligationRecord -Context $Context -RequestId $RequestId -ObligationId 'runner' -State 'discharged' -Evidence 'runner-ready'
+                    Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'runner' -State 'discharged' -Evidence 'runner-ready'
                 }
                 $remarks = Get-HostUpdateTokenList -Value (Get-HostUpdateRowBlock -Row $current)['remarks'] -Allowed $script:HostUpdateRemarkToken
-                if ($remarks.Count -gt 0) { Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'updated_with_remarks' -Action 'read_remarks' }
-                else { Complete-HostUpdateOperation -Context $Context -RequestId $RequestId -Verdict 'updated' -Action 'none' }
+                if ($remarks.Count -gt 0) { Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'updated_with_remarks' -Action 'read_remarks' }
+                else { Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'updated' -Action 'none' }
                 return $null
             }
         }
@@ -4084,28 +4084,28 @@ function Invoke-HostUpdateClaimed {
     [OutputType([object], [int])]
     param(
         [Parameter(Mandatory)][hashtable]$Context,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('claim', 'continue')][string]$Mode,
         [ValidateSet('protocol_mismatch')][string]$RecoverReason
     )
-    $Context.ActiveRequestId = $RequestId
+    $Context.ActiveRequestId = $RequestID
     try {
         Enter-HostUpdateLifetimeLock -Context $Context
-        $claim = Confirm-HostUpdateClaim -RequestId $RequestId -LifetimeLock $Context.LifetimeLock -ControllerPid $Context.ControllerPid `
+        $claim = Confirm-HostUpdateClaim -RequestID $RequestID -LifetimeLock $Context.LifetimeLock -ControllerPid $Context.ControllerPid `
             -ControllerStartTimeUnixMs ([long]$Context.ControllerStartTimeUnixMs) -Snapshot $Context.Snapshot -RepoRoot $Context.Checkout -Mode $Mode `
             -UtcNow $Context.Service.UtcNow -Confirm:$false
         if (-not $claim.Accepted) {
-            Write-HostUpdateControllerLog -Context $Context -EventName 'claim-refused' -Detail @{ requestId = $RequestId; mode = $Mode; reason = $claim.Reason }
+            Write-HostUpdateControllerLog -Context $Context -EventName 'claim-refused' -Detail @{ requestId = $RequestID; mode = $Mode; reason = $claim.Reason }
             return $null
         }
-        Write-HostUpdateControllerLog -Context $Context -EventName "claim-$Mode" -Detail @{ requestId = $RequestId }
+        Write-HostUpdateControllerLog -Context $Context -EventName "claim-$Mode" -Detail @{ requestId = $RequestID }
         # A first claim registers the journal owner, whose runtime directory
         # then holds this controller's state file too.
         $Context.RuntimeDir = Resolve-HostUpdateControllerRuntime -Context $Context -Journal (Read-HostOperationJournal).Journal
         if ($Mode -eq 'continue' -or $RecoverReason) { $null = Update-HostUpdateGateOwner -Context $Context -Row $claim.Row -Confirm:$false }
         Step-HostUpdateHeartbeat -Context $Context -Force
-        if ($RecoverReason) { return (Invoke-HostUpdateRecovering -Context $Context -RequestId $RequestId -Reason $RecoverReason -Action 'repair_checkout' -Enter) }
-        return (Invoke-HostUpdateOperation -Context $Context -RequestId $RequestId -Continuation:($Mode -eq 'continue'))
+        if ($RecoverReason) { return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason $RecoverReason -Action 'repair_checkout' -Enter) }
+        return (Invoke-HostUpdateOperation -Context $Context -RequestID $RequestID -Continuation:($Mode -eq 'continue'))
     } finally {
         Exit-HostUpdateLifetimeLock -Context $Context
         $Context.ActiveRequestId = $null
@@ -4311,7 +4311,7 @@ function Invoke-HostUpdateController {
                 $queue = Get-HostUpdateQueue -UtcNow $Context.Service.UtcNow
                 $exit = $null
                 if ($queue.Claimed) {
-                    $exit = Invoke-HostUpdateClaimed -Context $Context -RequestId ([string]$queue.Claimed['requestId']) -Mode continue
+                    $exit = Invoke-HostUpdateClaimed -Context $Context -RequestID ([string]$queue.Claimed['requestId']) -Mode continue
                 } elseif ($queue.Queued) {
                     $id = [string]$queue.Queued['requestId']
                     $compare = Compare-HostUpdateSnapshot -Context $Context
@@ -4322,9 +4322,9 @@ function Invoke-HostUpdateController {
                         # gate: left queued, nothing would ever give them back.
                         # Recovering pulls with the snapshot's code and starts
                         # nothing from the checkout until its protocol matches.
-                        $exit = Invoke-HostUpdateClaimed -Context $Context -RequestId $id -Mode claim -RecoverReason protocol_mismatch
+                        $exit = Invoke-HostUpdateClaimed -Context $Context -RequestID $id -Mode claim -RecoverReason protocol_mismatch
                     } elseif ($compare.Action -eq 'cannot-stage' -and $compare.ProtocolDiffers) {
-                        $blocked = Set-HostUpdateClaimBlocked -RequestId $id -Reason protocol_mismatch -UtcNow $Context.Service.UtcNow -Confirm:$false
+                        $blocked = Set-HostUpdateClaimBlocked -RequestID $id -Reason protocol_mismatch -UtcNow $Context.Service.UtcNow -Confirm:$false
                         if ($blocked.Written -and $blocked.Reason -eq 'written') { Write-HostUpdateControllerLog -Context $Context -EventName 'claim-blocked' -Detail @{ requestId = $id; reason = 'protocol_mismatch' } }
                     } else {
                         # On macOS the elevation probe is the controller's
@@ -4343,7 +4343,7 @@ function Invoke-HostUpdateController {
                             Step-HostUpdateHeartbeat -Context $Context -Force
                             $Context.PreClaimProbe = @{ RequestId = $id; Tick = $tick }
                         }
-                        $exit = Invoke-HostUpdateClaimed -Context $Context -RequestId $id -Mode claim
+                        $exit = Invoke-HostUpdateClaimed -Context $Context -RequestID $id -Mode claim
                     }
                 }
                 if ($null -ne $exit) { return [int]$exit }

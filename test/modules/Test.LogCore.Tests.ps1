@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422984c1-a8cf-44a9-a11d-01ec2ed555b0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 Import-Module $logLevel -Force -DisableNameChecking
 Import-Module $logRot -Force -DisableNameChecking
 
-# Scriptblock (not a Verb-Noun function) so PSUseShouldProcessForStateChangingFunctions
+# Script block (not a Verb-Noun function) so PSUseShouldProcessForStateChangingFunctions
 # does not fire on a trivial test-state reset.
 #
 # The capture slot is a RUNSPACE global, not module state, so the reset reaches it

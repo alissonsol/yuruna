@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f6a7b8-9c0d-4e1f-af2a-3b4c5d6e7f8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,16 +35,16 @@
 .PARAMETER AllowHardStop
     Permit a hard stop of UTM and its guest helpers when a graceful quit
     does not finish. Local requests only.
-.PARAMETER RestoreServiceVmName
+.PARAMETER RestoreServiceVMName
     Service VMs of unknown state to restore after a hypervisor restart.
-.PARAMETER LeaveStoppedServiceVmName
+.PARAMETER LeaveStoppedServiceVMName
     Service VMs of unknown state to leave stopped.
 .PARAMETER Resume
     Retry the one unresolved request with its stored policy.
 .PARAMETER DisposeObligation
     Record that outstanding obligations (service:<key>, endpoint:<key>,
     runner, listener, controls) were handled outside the repair.
-.PARAMETER RequestId
+.PARAMETER RequestID
     A request already admitted by the listener, pool-control or the runner;
     it carries no policy of its own.
 .PARAMETER DeadlineTickMs
@@ -67,15 +67,16 @@ param(
     [Parameter(ParameterSetName = 'New')][ValidateNotNullOrEmpty()][string]$ConfigPath,
     [Parameter(ParameterSetName = 'New')][switch]$Force,
     [Parameter(ParameterSetName = 'New')][switch]$AllowHardStop,
-    [Parameter(ParameterSetName = 'New')][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$')][string[]]$RestoreServiceVmName,
-    [Parameter(ParameterSetName = 'New')][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$')][string[]]$LeaveStoppedServiceVmName,
+    [Parameter(ParameterSetName = 'New')][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$')][string[]]$RestoreServiceVMName,
+    [Parameter(ParameterSetName = 'New')][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$')][string[]]$LeaveStoppedServiceVMName,
     [Parameter(ParameterSetName = 'Resume', Mandatory)][switch]$Resume,
     [Parameter(ParameterSetName = 'Dispose', Mandatory)][ValidatePattern('^(service:[a-z0-9][a-z0-9-]{0,62}|endpoint:[a-z0-9][a-z0-9-]{0,62}|runner|listener|controls)$')][string[]]$DisposeObligation,
-    [Parameter(ParameterSetName = 'Internal', Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestId,
+    [Parameter(ParameterSetName = 'Internal', Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestID,
     [ValidateRange(1, [long]::MaxValue)][long]$DeadlineTickMs,
     [ValidateRange(1, [long]::MaxValue)][long]$PreAdmissionDeadlineTickMs
 )
 
+# --- REGION: Initialize environment
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 # $WhatIfPreference is process-ambient: left set, every SupportsShouldProcess
 # function reached transitively -- module-initialization helpers included --
@@ -102,6 +103,7 @@ $env:YURUNA_NONINTERACTIVE = '1'
 $exitCode = 1
 $phase = 'startup'
 try {
+    # --- REGION: Import operation modules
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.Prelude.psm1') -Global -Force -DisableNameChecking
     $paths = Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfolder
     $moduleSet = (Get-Command Initialize-YurunaEntryPointModuleSet).Parameters['For'].Attributes |
@@ -154,6 +156,7 @@ try {
         }
     }
 
+    # --- REGION: Initialize host access
     $phase = 'driver'
     [void](Initialize-YurunaHost -RepoRoot $paths.RepoRoot -HostType $hostType)
     $driver = Assert-HostRepairCommandSet -HostType $hostType -Stage Driver
@@ -164,6 +167,7 @@ try {
         exit 1
     }
 
+    # --- REGION: Resolve the repair context
     $phase = 'context'
     $mode = switch ($PSCmdlet.ParameterSetName) {
         'Internal' { 'Claim' }
@@ -173,7 +177,7 @@ try {
     }
     $contextArguments = @{ Paths = $paths; HostType = $hostType; Preview = $script:HostRepairPreview; Deadline = $preAdmission }
     $targetRequest = $null
-    if ($mode -eq 'Claim') { $targetRequest = Read-YurunaHostRepairRequest -RequestId $RequestId }
+    if ($mode -eq 'Claim') { $targetRequest = Read-YurunaHostRepairRequest -RequestID $RequestID }
     elseif ($mode -in @('Resume', 'Dispose')) { $targetRequest = Get-HostOperationActiveRequest }
     # A host update shares the journal; its controller continues it and its
     # own command releases it, so a repair never adopts one.
@@ -209,6 +213,7 @@ try {
         Write-HostRepairLog -Key 'runner.host_repair_session_passive' -Arguments @{ sessionKind = "$($identity.SessionKind)" } -Preview:$script:HostRepairPreview
     }
 
+    # --- REGION: Run the repair worker
     $phase = 'worker'
     $workerArguments = @{
         Context = $context; Budget = $budget; Identity = $identity; Mode = $mode; Preview = $script:HostRepairPreview; Confirm = $false
@@ -216,10 +221,10 @@ try {
     if ($mode -eq 'New') {
         $workerArguments.Policy = @{
             tier = $Tier; maxRung = $MaxRung; force = [bool]$Force; allowHardStop = [bool]$AllowHardStop
-            restoreServiceVmName = [string[]]@($RestoreServiceVmName); leaveStoppedServiceVmName = [string[]]@($LeaveStoppedServiceVmName)
+            restoreServiceVmName = [string[]]@($RestoreServiceVMName); leaveStoppedServiceVmName = [string[]]@($LeaveStoppedServiceVMName)
         }
     }
-    if ($mode -eq 'Claim') { $workerArguments.RequestId = $RequestId }
+    if ($mode -eq 'Claim') { $workerArguments.RequestId = $RequestID }
     if ($mode -eq 'Dispose') { $workerArguments.DisposeObligation = $DisposeObligation }
     $result = Invoke-HostRepairWorker @workerArguments
     if ($script:HostRepairPreview) { Write-Output $result.plan }
@@ -233,8 +238,9 @@ try {
     }
     $exitCode = 1
 } finally {
+    # --- REGION: Restore the caller environment
     # The environment first: once the caller's confirmation preference is
-    # back, Remove-Item could ask to confirm, and a non-interactive session
+    # back, Remove-Item could ask to confirm, and a noninteractive session
     # would then leave the variable behind.
     foreach ($name in $savedEnvironment.Keys) {
         if ($savedEnvironment[$name].Present) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name].Value) }
@@ -244,4 +250,6 @@ try {
     $ErrorActionPreference = $savedPreference.ErrorAction
     $InformationPreference = $savedPreference.Information
 }
+
+# --- REGION: Completion
 exit $exitCode

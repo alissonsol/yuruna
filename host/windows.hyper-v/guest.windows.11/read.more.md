@@ -23,7 +23,7 @@ to is the same either way.
 [`New-VM.ps1`](./New-VM.ps1) creates a Gen 2 VM (12 GB RAM, max(4, host
 cores / 2) virtual processors (nested virtualization is opt-in), UEFI + Secure
 Boot with the Microsoft Windows template, Yuruna-External vSwitch when
-available -- falls back to Default Switch, virtual TPM), mounts the
+available -- falls back to the Hyper-V Default Switch, virtual TPM), mounts the
 Windows ISO and autounattend seed ISO as DVDs, sets DVD as first boot,
 and enables Guest Service Interface. It then starts the VM and sends Space
 directly to its virtual keyboard during the initial DVD boot prompt. No
@@ -52,6 +52,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

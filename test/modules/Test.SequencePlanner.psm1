@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423c7308-8393-45aa-a74f-97c52bf1c3df
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,11 +19,11 @@
 <#
 .SYNOPSIS
     Builds the per-cycle execution plan from project/test/test.runner.yml
-    and the per-sequence baseline fields.
+    and the guest prerequisites of each sequence.
 
 .DESCRIPTION
     The runner config (project/test/test.runner.yml) lists top-level
-    sequence names. Each sequence has a baseline field keyed by guest OS,
+    sequence names. Each guest sequence has a guestPrerequisites map keyed by OS,
     pointing at one or more prerequisite sequences. Walking the prereq
     graph depth-first produces an ordered chain ending in the top-level
     sequence; partitioning by name prefix yields the start (Start-GuestOS)
@@ -180,14 +180,14 @@ function Get-ProjectLabelMap {
 }
 
 # Internal helper: $true when a parsed sequence is an orchestration sequence
-# (no `baseline:`, a non-empty `steps:`, first step action InvokeTestSequence).
+# (no `guestPrerequisites:`, a nonempty `steps:`, first step action InvokeTestSequence).
 # Inlined mirror of Test.Orchestrator\Test-IsOrchestrationSequence so the planner
 # classifies entries without a runtime dependency on Test.Orchestrator (keeps this
 # module unit-testable in isolation). Keep in sync with that canonical predicate.
 function Test-PlannerSequenceIsOrchestration {
     param([Parameter(Mandatory)]$Sequence)
     if ($Sequence -isnot [System.Collections.IDictionary]) { return $false }
-    if ($Sequence.Contains('baseline')) { return $false }
+    if ($Sequence.Contains('guestPrerequisites')) { return $false }
     if (-not $Sequence.Contains('steps') -or -not $Sequence['steps']) { return $false }
     $first = @($Sequence['steps'])[0]
     if ($first -isnot [System.Collections.IDictionary] -or -not $first.Contains('action')) { return $false }
@@ -229,8 +229,8 @@ function Add-CyclePrereqChainEntry {
         throw (New-SequencePlannerException -Key 'exceptions.runner_f1bde95b1f050137' -Arguments @{ sequenceName = "$SequenceName"; list = "$list" })
     }
     $seq = Read-SequenceFile -Path $path
-    if ($seq.baseline -and $seq.baseline.Contains($OsKey)) {
-        foreach ($prereq in $seq.baseline[$OsKey]) {
+    if ($seq.guestPrerequisites -and $seq.guestPrerequisites.Contains($OsKey)) {
+        foreach ($prereq in $seq.guestPrerequisites[$OsKey]) {
             Add-CyclePrereqChainEntry -SequenceName $prereq -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType -OsKey $OsKey -Chain $Chain -Visited $Visited -Visiting $Visiting
         }
     }
@@ -329,18 +329,18 @@ function Add-CyclePlanEntriesForTopLevel {
         throw (New-SequencePlannerException -Key 'exceptions.runner_d72dd7b3536de5e5' -Arguments @{ topName = "$TopName"; sourceLabel = "$(if ($SourceLabel) { " $SourceLabel" })"; list = "$list" })
     }
     $topSeq = Read-SequenceFile -Path $topPath
-    if (-not $topSeq.baseline) {
-        # Orchestration sequences (InvokeTestSequence steps, no resource:/
-        # baseline) are valid top-level entries -- the runner dispatches them via
+    if (-not $topSeq.guestPrerequisites) {
+        # Orchestration sequences (InvokeTestSequence steps, no guest prerequisites)
+        # are valid top-level entries -- the runner dispatches them via
         # Get-CycleOrchestrationList + Invoke-OrchestrationSequence, not the
         # per-guest chain planner -- so they contribute no guest plan entries and
-        # must not warn. Anything else with no baseline is a genuine misconfig.
+        # must not warn. Other entries must declare which guests they support.
         if (-not (Test-PlannerSequenceIsOrchestration -Sequence $topSeq)) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_45a07fd31e96a1d6' -Arguments @{ topName = "$TopName" })
         }
         return
     }
-    foreach ($osKey in $topSeq.baseline.Keys) {
+    foreach ($osKey in $topSeq.guestPrerequisites.Keys) {
         $guestKey = "guest.$osKey"
         # Host filter: a host emits only the guests it can run.
         if ($null -ne $RestrictGuests -and ($RestrictGuests -notcontains $guestKey)) { continue }
@@ -396,10 +396,10 @@ function Add-CyclePlanEntriesForTopLevel {
 
 <#
 .SYNOPSIS
-    Resolves the cycle baseline into ordered (topLevel, guestKey, fullChain) entries.
+    Resolves the cycle plan into ordered (topLevel, guestKey, fullChain) entries.
 .DESCRIPTION
     For each top-level sequence in the project/test/test.runner.yml sequences
-    list, iterates the supported guest OSes (keys of the sequence's own baseline
+    list, iterates the supported guest OSes (keys of the sequence's guestPrerequisites
     field) and produces one entry per (top-level, OS) pair. Each entry
     carries:
       - topLevel:          the top-level sequence name from the cycle config
@@ -439,7 +439,7 @@ function Resolve-CyclePlan {
 <#
 .SYNOPSIS
     Returns the project/test/test.runner.yml entries that are ORCHESTRATION
-    sequences (InvokeTestSequence steps, no resource:/baseline), each as
+    sequences (InvokeTestSequence steps, no guest prerequisites), each as
     [pscustomobject]@{ name; path }. Empty when there are none.
 .DESCRIPTION
     Orchestration sequences own their own status cycle + transcript via
@@ -477,7 +477,7 @@ function Get-CycleOrchestrationList {
 .SYNOPSIS
     Returns the deduplicated guest list from a cycle plan, in first-appearance order.
 .DESCRIPTION
-    The runner uses this for pre-flight folder checks, image refresh, and
+    The runner uses this for preflight folder checks, image refresh, and
     VM-name allocation -- places that operate per unique guest rather than
     per plan entry. The relative order matches the order entries appear in
     the plan, which is itself the order top-level sequences appear in
@@ -608,7 +608,7 @@ function Get-CyclePlanSequencesForGuest {
 
 <#
 .SYNOPSIS
-    Walks the baseline chain of a single named sequence (Debug-TestSequence helper).
+    Walks the dependency chain of a single named sequence (Debug-TestSequence helper).
 .DESCRIPTION
     Resolve-CyclePlan keys off project/test/test.runner.yml, which the
     runner consumes but Debug-TestSequence does not. This sibling takes a top-
@@ -620,12 +620,12 @@ function Get-CyclePlanSequencesForGuest {
       / effectiveMemoryStartupBytes / effectiveCores
       / effectiveExposeVirtualizationExtensions / chainPaths
 
-    When the named sequence has no `baseline:` block (rare -- the framework
+    When the named sequence has no `guestPrerequisites:` block (rare -- the framework
     convention is that every workload declares the prereq it needs), the
     chain degenerates to the sequence itself.
 
     -OsKey is optional; absent, the first key of the sequence's own
-    `baseline:` map is used. Pass it explicitly when a sequence supports
+    `guestPrerequisites:` map is used. Pass it explicitly when a sequence supports
     more than one OS and the caller wants a specific one (Debug-TestSequence
     derives it from the resolved GuestKey, stripping the "guest." prefix).
 
@@ -633,7 +633,7 @@ function Get-CyclePlanSequencesForGuest {
     setups where the project repo is NOT cloned under <RepoRoot>/project/
     (e.g. yuruna-project as a sibling working tree). When provided, the
     walker uses that path verbatim for the top-level sequence -- but still
-    walks its `baseline:` chain via Resolve-SequencePath, so prereqs that
+    walks its dependency chain via Resolve-SequencePath, so prereqs that
     live in the framework tree (test/sequences/) resolve normally.
     Prereqs outside both standard search paths still fail with the usual
     PlannerFatal error.
@@ -661,18 +661,18 @@ function Resolve-NamedSequenceChain {
     }
     $topSeq = Read-SequenceFile -Path $topPath
 
-    # Resolve the OS key once. Sequences without a baseline are run
+    # Resolve the OS key once. Sequences without guest prerequisites are run
     # standalone (no prereq chain); the operator sees just the named
     # sequence in the printed plan.
     if (-not $OsKey) {
-        if ($topSeq.baseline -and $topSeq.baseline.Keys.Count -gt 0) {
-            $OsKey = @($topSeq.baseline.Keys)[0]
+        if ($topSeq.guestPrerequisites -and $topSeq.guestPrerequisites.Keys.Count -gt 0) {
+            $OsKey = @($topSeq.guestPrerequisites.Keys)[0]
         }
     }
 
     $guestKey = if ($OsKey) { "guest.$OsKey" } else { '' }
 
-    # No-baseline degenerate chain: just the top-level. chainPaths is
+    # Only the top-level sequence runs without an OS key. chainPaths is
     # still populated so callers can use one lookup path.
     if (-not $OsKey) {
         $vars = if ($topSeq.variables) { $topSeq.variables } else { [ordered]@{} }
@@ -706,8 +706,8 @@ function Resolve-NamedSequenceChain {
     # when the project tree is not under <RepoRoot>/project/).
     $chain   = New-Object System.Collections.Generic.List[string]
     $visited = [System.Collections.Generic.HashSet[string]]::new()
-    if ($topSeq.baseline -and $topSeq.baseline.Contains($OsKey)) {
-        foreach ($prereq in $topSeq.baseline[$OsKey]) {
+    if ($topSeq.guestPrerequisites -and $topSeq.guestPrerequisites.Contains($OsKey)) {
+        foreach ($prereq in $topSeq.guestPrerequisites[$OsKey]) {
             Add-CyclePrereqChainEntry -SequenceName $prereq -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType -OsKey $OsKey -Chain $chain -Visited $visited
         }
     }

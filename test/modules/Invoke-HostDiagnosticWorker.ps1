@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427e5cfa-1fd6-4fde-89f5-c7a1f409aa07
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@
     Exit codes: 0 when the run completed (or another worker already holds the
     run), 1 when it failed or was refused.
 
-.PARAMETER RunId
+.PARAMETER RunID
     The run's id, a canonical lowercase UUID the listener minted. It names
     nothing on disk except through this validation.
 
@@ -71,7 +71,7 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$RunId,
+    [Parameter(Mandatory)][string]$RunID,
     [Parameter(Mandatory)][string]$DiagnosticScriptPath,
     [Parameter(Mandatory)][string]$WorkDirectory,
     [Parameter(Mandatory)][string]$WorkingDirectory,
@@ -157,7 +157,7 @@ $lock = $null
 $state = $null
 $statePath = $null
 try {
-    if ($RunId -cnotmatch '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z') {
+    if ($RunID -cnotmatch '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z') {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_refused' -Arguments @{ runId = '-'; reason = 'invalid_run_id' })
         exit 1
     }
@@ -169,20 +169,20 @@ try {
     $comparison = if ($IsLinux) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     if (-not $expected.Resolved -or -not [string]::Equals([System.IO.Path]::GetFullPath($expected.Path).TrimEnd([System.IO.Path]::DirectorySeparatorChar), $given, $comparison)) {
         $why = if ($expected.Resolved) { 'directory_mismatch' } else { "private_state_$(([string]$expected.Reason).Replace('-', '_'))" }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_refused' -Arguments @{ runId = $RunId; reason = $why })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_refused' -Arguments @{ runId = $RunID; reason = $why })
         exit 1
     }
     $statePath = Join-Path $given 'state.json'
     $resultPath = Join-Path $given 'result.txt'
 
     $lock = Enter-YurunaSingleFlightLock -Path (Join-Path $given 'host-diagnostic.lock') -WaitMilliseconds 0 `
-        -Metadata @{ purpose = 'host-diagnostic'; runId = $RunId }
+        -Metadata @{ purpose = 'host-diagnostic'; runId = $RunID }
     if (-not $lock.Held) {
         if ($lock.Reason -in @('held-elsewhere', 'held-by-this-process')) {
             Write-Verbose "Invoke-HostDiagnosticWorker: another run holds the diagnostic; this one writes nothing."
             $exitCode = 0
         } else {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_refused' -Arguments @{ runId = $RunId; reason = ([string]$lock.Reason).Replace('-', '_') })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_refused' -Arguments @{ runId = $RunID; reason = ([string]$lock.Reason).Replace('-', '_') })
             $exitCode = 1
         }
         exit $exitCode
@@ -191,7 +191,7 @@ try {
     $startedUtc = [DateTime]::UtcNow
     $state = [ordered]@{
         schemaVersion = 1
-        runId         = $RunId
+        runId         = $RunID
         phase         = 'running'
         startedUtc    = $startedUtc.ToString('o')
         deadlineUtc   = $startedUtc.AddSeconds($TimeoutSeconds).ToString('o')
@@ -246,13 +246,13 @@ try {
     $state.reason = $reason
     $null = Write-HostDiagnosticState -Path $statePath -State $state -Confirm:$false
     if ($reason) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_failed' -Arguments @{ runId = $RunId; reason = $reason })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_failed' -Arguments @{ runId = $RunID; reason = $reason })
         $exitCode = 1
     } else {
         $exitCode = 0
     }
 } catch {
-    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_failed' -Arguments @{ runId = $RunId; reason = 'internal_error' })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.host_diagnostic_worker_failed' -Arguments @{ runId = $RunID; reason = 'internal_error' })
     Write-Verbose "Invoke-HostDiagnosticWorker: $($_.Exception.GetType().FullName): $($_.Exception.Message)"
     # A running state left behind would read as pending until its deadline;
     # say the run is over so the next request can start another.

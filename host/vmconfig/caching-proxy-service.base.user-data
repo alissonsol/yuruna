@@ -11,7 +11,7 @@ hostname: yuruna-caching-proxy-service
 # See https://yuruna.link/429f3d06-0034
 users:
   - name: caching-proxy-service-admin
-    gecos: caching-proxy-service debug user
+    gecos: caching proxy debug user
     sudo: ALL=(ALL) NOPASSWD:ALL
     shell: /bin/bash
     lock_passwd: false
@@ -107,7 +107,7 @@ packages:
   # --- REGION: https://yuruna.link/429f3d06-003d
   - cifs-utils
   - sqlite3
-  # jq: parse the config service JSON (NAS creds) without shell-quoting the password.
+  # jq: parse the configuration service JSON (NAS creds) without shell-quoting the password.
   - jq
   # === YURUNA_OVERLAY_HOST_AGENT_PKG ===
 # --- REGION: write_files
@@ -273,7 +273,7 @@ write_files:
       negative_ttl 0 seconds
 
       # --- REGION: https://yuruna.link/42f6b05f-0015
-      offline_mode on
+      # Only yuruna-offline.conf sets offline_mode so removing it restores revalidation.
 
       # Expose the RUNTIME config on /squid-internal-mgr/config for
       # squid-meta-exporter.sh; the stock `localhost manager` ACL keeps it off the LAN.
@@ -694,7 +694,7 @@ write_files:
       <h1 data-i18n="cache.upstream_fetch_refused">Upstream fetch refused</h1>
       <p data-i18n="cache.no_upstream_explanation">This cache is in no-upstream mode. The object below is not stored locally, and this cache will not fetch it.</p>
       <p><b>%U</b></p>
-      <p data-i18n="cache.no_upstream_instruction" data-i18n-args="{&quot;command&quot;:&quot;sudo yuruna-no-upstream off&quot;}">To let it through, run sudo yuruna-no-upstream off on the caching-proxy VM, re-run the fetch, then turn it back on.</p>
+      <p data-i18n="cache.no_upstream_instruction" data-i18n-args="{&quot;command&quot;:&quot;sudo yuruna-no-upstream off&quot;}">To let it through, run sudo yuruna-no-upstream off on the cache VM, re-run the fetch, then turn it back on.</p>
       </main>
       </body>
       </html>
@@ -758,7 +758,7 @@ write_files:
     owner: root:root
     content: |
       # Loopback only, matching prometheus itself: the LAN reaches these numbers
-      # through Grafana's datasource proxy, and the node exporter's default bind
+      # through Grafana's data source proxy, and the node exporter's default bind
       # would otherwise publish host inventory to every guest.
       ARGS="--web.listen-address=127.0.0.1:9100"
   - path: /etc/prometheus/prometheus.yml
@@ -1707,10 +1707,10 @@ write_files:
       # HELP yuruna_dockerhub_ratelimit_remaining Pulls left in the current window; an anonymous window is shared by every guest behind this egress IP
       # TYPE yuruna_dockerhub_ratelimit_remaining gauge
       yuruna_dockerhub_ratelimit_remaining $HUB_REMAINING
-      # HELP yuruna_zot_storage_free_bytes Free space on the filesystem holding /var/lib/zot
+      # HELP yuruna_zot_storage_free_bytes Free space on the file system holding /var/lib/zot
       # TYPE yuruna_zot_storage_free_bytes gauge
       yuruna_zot_storage_free_bytes $ZOT_FREE
-      # HELP yuruna_squid_cache_free_bytes Free space on the filesystem holding the squid cache_dir
+      # HELP yuruna_squid_cache_free_bytes Free space on the file system holding the squid cache_dir
       # TYPE yuruna_squid_cache_free_bytes gauge
       yuruna_squid_cache_free_bytes $SQUID_FREE
       # HELP yuruna_prewarm_state_available 1 if a warm run has recorded residency for the image sets a guest pulls; 0 means the counts below are absent, not zero
@@ -2028,8 +2028,8 @@ write_files:
       # See https://yuruna.link/429f3d06-004c
       YR_BASE="https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/"
       YR_SRC="github"
-      # Safe to source: host.env holds only host-baked keys (the host id, the Syzygy
-      # service and caching-proxy addresses and port, the CA hash, the framework
+      # Safe to source: host.env holds only host-baked keys (the host ID, the Syzygy
+      # service and caching proxy addresses and port, the CA hash, the framework
       # repository and ref), written from validated values and never from operator
       # free text, so sourcing it cannot run a command.
       if [ -r /etc/yuruna/host.env ]; then
@@ -2131,7 +2131,7 @@ write_files:
       for r in $CNI_REFS; do printf 'cni\t%s\n' "$r" >> "$SET_TMP"; done
       [ -s "$SET_TMP" ] && install -m 0644 "$SET_TMP" "$SET_FILE"
 
-      # --- REGION: Warm the set and time it
+      # --- REGION: warm_one
       warm_one() {
           W_SET=$1
           W_REF=$2
@@ -2179,6 +2179,7 @@ write_files:
           printf '%s\t%s\t%s\t%s\t%s\n' "$W_SET" "$W_REF" "${W_CODE:-000}" "$W_SEC" "$W_STATE" >> "$ROWS_TMP"
       }
 
+      # --- REGION: Warm the set and record timings
       for r in $K8S_REFS; do warm_one k8s "$r"; done
       for r in $CNI_REFS; do warm_one cni "$r"; done
       for r in $WORKLOAD_REFS; do warm_one workload "$r"; done
@@ -2855,7 +2856,7 @@ write_files:
       import json, re, sys
       d = json.load(sys.stdin)
 
-      # 1) Rebind every datasource reference to our Prometheus.
+      # 1) Rebind every data source reference to our Prometheus.
       def rebind(obj):
           if isinstance(obj, dict):
               ds = obj.get('datasource')
@@ -3112,7 +3113,7 @@ write_files:
   # --- REGION: https://yuruna.link/429f3d06-0029
   # See https://yuruna.link/429f3d06-0054
   # Empty IP/PORT falls back to GitHub raw for the daemon source fetch.
-  # This VM is the cache, so the caching-proxy address is its own loopback.
+  # This VM is the cache, so the caching proxy address is its own loopback.
   - path: /etc/yuruna/host.env
     permissions: '0644'
     owner: root:root
@@ -3124,17 +3125,17 @@ write_files:
       YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
       YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
       YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
-  # The host's guest-channel key: host-locate and fetch-and-execute accept a
-  # Syzygy service only when it proves this key. An empty file (a host with no
-  # key) leaves those probes unverified.
+  # --- REGION: Guest-channel key
+  # See https://yuruna.link/42fa6f45-0006
+  # An empty key leaves host discovery probes unverified.
   - path: /etc/yuruna/guest-channel.key
     permissions: '0644'
     owner: root:root
     content: |
       YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER
-  # Names the management daemon answers to besides its addresses, host name
-  # and localhost, from the building host's configuration. Read with sed by
-  # the build below, never sourced.
+  # --- REGION: Service host names
+  # See https://yuruna.link/42b11c32-0015
+  # Read the configured aliases with sed. Never source this file.
   - path: /etc/yuruna/service-host-names.env
     permissions: '0644'
     owner: root:root
@@ -3205,7 +3206,7 @@ write_files:
     encoding: b64
     content: 'YURUNA_CONFIG_SERVICE_CLIENT_KEY_BASE64_PLACEHOLDER'
   # --- REGION: https://yuruna.link/429f3d06-0060
-  # The ssl-bump CA the building host keeps across rebuilds; runcmd installs it
+  # The proxy CA the building host keeps across rebuilds; runcmd installs it
   # for squid and removes the key copy.
   - path: /etc/yuruna/bump-ca/ca.pem
     permissions: '0644'
@@ -3242,8 +3243,8 @@ write_files:
       set -u
       NAME="${1:-stash}"
       CDIR=/etc/yuruna/host-config
-      # host.env holds only host-baked keys (the host id, the Syzygy service and
-      # caching-proxy addresses and port, the CA hash, the framework repository and
+      # host.env holds only host-baked keys (the host ID, the Syzygy service and
+      # caching proxy addresses and port, the CA hash, the framework repository and
       # ref), written from validated values and never from operator free text, so
       # sourcing is safe; operator-supplied env files must instead be sed-extracted.
       [ -r /etc/yuruna/host.env ] && . /etc/yuruna/host.env
@@ -3279,7 +3280,7 @@ write_files:
       [ -s "$CDIR/client.crt" ] && [ -s "$CDIR/client.key" ] && [ -s "$CDIR/ca.crt" ] || { note "no-client-cert (mTLS materials absent)"; exit 0; }
       command -v curl >/dev/null 2>&1 || { note "curl-missing"; exit 0; }
       command -v jq   >/dev/null 2>&1 || { note "jq-missing"; exit 0; }
-      # Retry burst: at guest boot the host config service may not be accepting yet
+      # Retry burst: at guest boot the configuration service may not be accepting yet
       # (host bring-up races VM boot); idempotent, so harmless on the hourly path.
       JSON=''
       i=1
@@ -3289,9 +3290,9 @@ write_files:
       done
       if [ -z "$JSON" ]; then
         # Distinguish "host unreachable at the baked IP (stale after a host DHCP
-        # change)" from "host up but the config service is down/refusing".
+        # change)" from "host up but the configuration service is down/refusing".
         if curl -s --max-time 5 -o /dev/null "http://$HOST_IP:$HOST_PORT/livecheck" 2>/dev/null; then
-          note "config-service-down-at-$HOST_IP:$PORT (host reachable; start the config service)"
+          note "config-service-down-at-$HOST_IP:$PORT (host reachable; start the configuration service)"
         else
           note "host-unreachable-at-$HOST_IP (baked host IP may be stale; rebuild the VM or fix host networking)"
         fi
@@ -3313,7 +3314,7 @@ write_files:
         case "$NAS_IP" in *[!0-9a-fA-F:.]*) note 'nas-address-invalid'; exit 1 ;; esac
         IPOPT=",ip=$NAS_IP"
       elif [ -z "$NAS_HOST" ] || ! getent hosts "$NAS_HOST" >/dev/null 2>&1; then
-        note 'nas-address-unresolved (restart the host config service to publish its NAS address)'
+        note 'nas-address-unresolved (restart the configuration service to publish its NAS address)'
         exit 1
       fi
       umask 077
@@ -3380,7 +3381,7 @@ write_files:
     content: |
       # --- REGION: [Unit]
       [Unit]
-      Description=Yuruna Host Config fetch (%i) over mTLS
+      Description=Yuruna configuration service fetch (%i) over mTLS
       After=network-online.target
       Wants=network-online.target
       # --- REGION: [Service]
@@ -3395,7 +3396,7 @@ write_files:
     content: |
       # --- REGION: [Unit]
       [Unit]
-      Description=Run Yuruna Host Config fetch (%i) at boot and hourly
+      Description=Run Yuruna configuration service fetch (%i) at boot and hourly
       # --- REGION: [Timer]
       [Timer]
       OnBootSec=30s
@@ -3508,7 +3509,7 @@ write_files:
     content: |
       {
         "uid": "yuruna-pool",
-        "title": "Yuruna hosts",
+        "title": "Yuruna hosts dashboard",
         "tags": ["yuruna", "pool"],
         "schemaVersion": 39,
         "version": 13,
@@ -3539,7 +3540,7 @@ write_files:
             "id": 18,
             "type": "stat",
             "title": "Lab token",
-            "description": "The lab connection token and the collector's health. Blue when enrollment is open: a joining host redeems the 6-character code (pwsh test/lab/Set-LabToken.ps1 -LabToken CODE); the code is select-and-copy text -- there is no need to retype it. It omits i, l, o, 0 and 1, and a code you have just read stays valid for about three minutes, so there is no need to rush it. Red when the collector behind this dashboard has stopped: every panel may be stale. Gray when the token exchange is off. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "The lab token and the pool aggregator's health. Blue when enrollment is open: a host redeems the six-character lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken CODE); copy and paste the token. It omits i, l, o, 0 and 1, and a token you have just read stays valid for about three minutes, so there is no need to rush it. Red when the pool aggregator behind this dashboard has stopped: every panel may be stale. Gray when the token exchange is off. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
@@ -3553,7 +3554,7 @@ write_files:
             "id": 2,
             "type": "stat",
             "title": "Hosts total",
-            "description": "Distinct pool hosts seen within the aggregator's host TTL (24h by default, -host-ttl), keyed on the stable hostId (reachable or not). Driven by yuruna_pool_hosts_total from the pool-aggregator-service. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "Distinct pool hosts seen within the aggregator's host TTL (24h by default, -host-ttl), keyed on the stable hostId (reachable or not). Driven by yuruna_pool_hosts_total from the pool-aggregator-service. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
@@ -3566,7 +3567,7 @@ write_files:
             "id": 19,
             "type": "stat",
             "title": "Success%",
-            "description": "Share of terminal cycles lab-wide that passed, within the selected time range (top-right). Includes historical cycles from hosts no longer in the live table. Shows 'n/a' when no cycle finished in range -- deliberately not 100%, so an idle pool cannot look healthy. Red below 95%, amber below 100%, green at 100%. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "Share of terminal cycles lab-wide that passed, within the selected time range (top-right). Includes historical cycles from hosts no longer in the live table. Shows 'n/a' when no cycle finished in range -- deliberately not 100%, so an idle pool cannot look healthy. Red below 95%, amber below 100%, green at 100%. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
             "datasource": { "type": "loki", "uid": "yuruna-loki" },
             "targets": [
@@ -3579,7 +3580,7 @@ write_files:
             "id": 4,
             "type": "stat",
             "title": "Failed cycles",
-            "description": "Cycles that finished 'fail' across the whole LAB within the dashboard's selected time range (top-right), including hosts no longer in the live table. Counted from the Loki transition log (exact; reaches back to Loki retention, unlike a Prometheus counter window). Green when zero; red when any. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "Cycles that finished 'fail' across the whole LAB within the dashboard's selected time range (top-right), including hosts no longer in the live table. Counted from the Loki transition log (exact; reaches back to Loki retention, unlike a Prometheus counter window). Green when zero; red when any. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
             "datasource": { "type": "loki", "uid": "yuruna-loki" },
             "targets": [
@@ -3592,7 +3593,7 @@ write_files:
             "id": 20,
             "type": "stat",
             "title": "Total cycles",
-            "description": "Terminal cycles lab-wide within the selected time range, including hosts no longer in the live table; also the denominator behind Success%. A still-running cycle has no terminal status and is not counted. The dashboard is lab-wide -- per-pool figures live on the pool-control board. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "Terminal cycles lab-wide within the selected time range, including hosts no longer in the live table; also the denominator behind Success%. A still-running cycle has no terminal status and is not counted. The dashboard is lab-wide -- per-pool figures live on the pool-control board. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
             "datasource": { "type": "loki", "uid": "yuruna-loki" },
             "targets": [
@@ -3605,7 +3606,7 @@ write_files:
             "id": 21,
             "type": "stat",
             "title": "Addresses in use",
-            "description": "MEASURED count of IPv4 addresses the lab holds now: the proxy's observed clients plus registered hosts' addresses, deduplicated. A FLOOR, not a ceiling -- whatever is invisible to both sources is not counted. It says nothing about the DHCP pool: scope size and free leases live on the DHCP server; read those before concluding exhaustion. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "MEASURED count of IPv4 addresses the lab holds now: the proxy's observed clients plus registered hosts' addresses, deduplicated. A FLOOR, not a ceiling -- whatever is invisible to both sources is not counted. It says nothing about the DHCP pool: scope size and free leases live on the DHCP server; read those before concluding exhaustion. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
@@ -3618,7 +3619,7 @@ write_files:
             "id": 17,
             "type": "table",
             "title": "Extension hosts",
-            "description": "Extension services (e.g. stash, pool-control, download-agent), one row per service. Address is the machine that serves it, usually a service VM at its own address; Host ID is the host that registered it, from the same Host ID namespace as Pool hosts. The Extension link opens that service's UI, already unlocked unless the proxy mints no token. Extension-only hosts have no status page: open hosts from the Pool hosts table instead. Click a Host ID for its full GUID form. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "Extension services (e.g. stash, pool-control, download-agent), one row per service. Address is the machine that serves it, usually a service VM at its own address; Host ID is the host that registered it, from the same Host ID namespace as Pool hosts. The Extension link opens that service's UI, already unlocked unless the proxy mints no token. Extension-only hosts have no status page: open hosts from the Pool hosts table instead. Click a Host ID for its full GUID form. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 24, "x": 0, "y": 22 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
@@ -3653,7 +3654,7 @@ write_files:
                   "matcher": { "id": "byName", "options": "Extension" },
                   "properties": [
                     { "id": "custom.width", "value": 240 },
-                    { "id": "mappings", "value": [ { "type": "value", "options": { "stash-service": { "text": "Stash service", "index": 0 }, "pool-control-service": { "text": "Pool-control service", "index": 1 }, "download-agent-service": { "text": "Download-agent service", "index": 2 }, "caching-proxy-service": { "text": "Caching-proxy service", "index": 3 } } } ] },
+                    { "id": "mappings", "value": [ { "type": "value", "options": { "stash-service": { "text": "Stash service", "index": 0 }, "pool-control-service": { "text": "Pool control service", "index": 1 }, "download-agent-service": { "text": "Download agent", "index": 2 }, "caching-proxy-service": { "text": "Caching proxy", "index": 3 } } } ] },
                     { "id": "links", "value": [ { "title": "Open extension service UI", "url": "${aggregator}${__data.fields.goPath}", "targetBlank": true } ] }
                   ]
                 },
@@ -3670,7 +3671,7 @@ write_files:
             "id": 6,
             "type": "table",
             "title": "Pool hosts",
-            "description": "One row per discovered host, named only by its opaque Host ID -- hostname-free, safe to expose unauthenticated. Pass and Fail combine cycles from this ID and any prior ID handed over to it within the selected time range. Yellow preflight failures are runner attempts, excluded from cycle counts. Watch Status first: 'runner stopped' means the results below are a record, not a live reading, and 'runner lost mid-cycle' means the runner died inside a cycle and nothing restarted it. Control says whether the host link will let you drive the host ('remote' works; 'onsite' will 403); the link always opens read-only. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "One row per discovered host, named only by its opaque Host ID -- hostname-free, safe to expose unauthenticated. Pass and Fail combine cycles from this ID and any prior ID handed over to it within the selected time range. Yellow preflight failures are runner attempts, excluded from cycle counts. Watch Status first: 'runner stopped' means the results below are a record, not a live reading, and 'runner lost mid-cycle' means the runner died inside a cycle and nothing restarted it. Control says whether the host link will let you drive the host ('remote' works; 'onsite' will 403); the link always opens read-only. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 9, "w": 24, "x": 0, "y": 13 },
             "datasource": { "type": "datasource", "uid": "-- Mixed --" },
             "targets": [
@@ -3692,7 +3693,7 @@ write_files:
                 "Value #D": { "aggregations": ["sum"], "operation": "aggregate" },
                 "Value #C": { "aggregations": ["sum"], "operation": "aggregate" },
                 "Value #B": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
-                "cycleStartUtc": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
+                "cycleStartTimeUtc": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
                 "baseUrl": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
                 "cycleFolderUrl": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
                 "commitUrl": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
@@ -3711,7 +3712,7 @@ write_files:
                     "version (lastNotNull)": "Version",
                     "commit (lastNotNull)": "Commit",
                     "status (lastNotNull)": "Status",
-                    "cycleStartUtc (lastNotNull)": "Last cycle",
+                    "cycleStartTimeUtc (lastNotNull)": "Last cycle",
                     "Value #B (lastNotNull)": "Last seen",
                     "Value #C (sum)": "Pass",
                     "Value #D (sum)": "Fail",
@@ -3731,7 +3732,7 @@ write_files:
                     "Value #D (sum)": 6,
                     "Value #C (sum)": 7,
                     "Value #B (lastNotNull)": 8,
-                    "cycleStartUtc (lastNotNull)": 9,
+                    "cycleStartTimeUtc (lastNotNull)": 9,
                     "baseUrl (lastNotNull)": 10,
                     "cycleFolderUrl (lastNotNull)": 11,
                     "commitUrl (lastNotNull)": 12,
@@ -3777,7 +3778,7 @@ write_files:
                     { "id": "mappings", "value": [ { "type": "regex", "options": { "pattern": "^(.{8}).*$", "result": { "text": "$1" } } } ] },
                     { "id": "links", "value": [
                       { "title": "${__data.fields.hostIdDashed}", "url": "#" },
-                      { "title": "Open host status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true }
+                      { "title": "Open status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true }
                     ] }
                   ]
                 },
@@ -3793,7 +3794,7 @@ write_files:
                       "skew": { "text": "onsite (clock skew)", "color": "#eab308", "index": 3 },
                       "unknown": { "text": "unknown", "color": "#9ca3af", "index": 4 }
                     } } ] },
-                    { "id": "links", "value": [ { "title": "Open host status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true } ] }
+                    { "id": "links", "value": [ { "title": "Open status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true } ] }
                   ]
                 },
                 {
@@ -3861,7 +3862,7 @@ write_files:
             "id": 7,
             "type": "state-timeline",
             "title": "Host state over time (host x UTC time)",
-            "description": "One row per host, one color per observed host state; times are UTC. Yellow preflight failures happen before a cycle starts and do not count as failed cycles. Red means a test cycle or another runner failure. Violet means the runner died inside a cycle. Open results or diagnostics to inspect the matching attempt or cycle; share applies to cycles. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "One row per host, one color per observed host state; times are UTC. Yellow preflight failures happen before a cycle starts and do not count as failed cycles. Red means a cycle or another runner failure. Violet means the runner died inside a cycle. Open results or diagnostics to inspect the matching attempt or cycle; share applies to cycles. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 9, "w": 24, "x": 0, "y": 4 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
@@ -3885,7 +3886,7 @@ write_files:
                     "targetBlank": true
                   },
                   {
-                    "title": "Open host status page",
+                    "title": "Open status page",
                     "url": "${aggregator}/go/host?host=${__field.labels.hostId}&pool=${pool}",
                     "targetBlank": true
                   },
@@ -3926,7 +3927,7 @@ write_files:
                 "id": 13,
                 "type": "logs",
                 "title": "Incidents (open / resolved)",
-                "description": "Incident lifecycle: a host opens an incident at N or more failed cycles within a trailing window (default 3 in 2h) and resolves once the window clears. Each line carries the incident's failure class; a cross-host incident requires the same class on every host. From the aggregator's incident correlation (src=incident in Loki). Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "Incident lifecycle: a host opens an incident at N or more failed cycles within a trailing window (default 3 in 2h) and resolves once the window clears. Each line carries the incident's failure class; a cross-host incident requires the same class on every host. From the aggregator's incident correlation (src=incident in Loki). Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -3938,7 +3939,7 @@ write_files:
                 "id": 15,
                 "type": "table",
                 "title": "Failures by class & severity (window)",
-                "description": "The failure-class histogram: step_failure events over the dashboard time range, grouped by failureClass + severity. Driven by the per-step NDJSON tailed into Loki (src=event, event=step_failure). Click a failure class for its meaning and first checks. Sorted by count -- the dominant failure modes across the pool. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "The failure-class histogram: step_failure events over the dashboard time range, grouped by failureClass + severity. Driven by the per-step NDJSON tailed into Loki (src=event, event=step_failure). Click a failure class for its meaning and first checks. Sorted by count -- the dominant failure modes across the pool. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": {"h": 8, "w": 24, "x": 0, "y": 32},
                 "datasource": {"type": "loki", "uid": "yuruna-loki"},
                 "targets": [
@@ -3966,7 +3967,7 @@ write_files:
                 "id": 10,
                 "type": "logs",
                 "title": "Recent step failures across the pool (which step failed)",
-                "description": "step_failure events tailed from each host's per-cycle NDJSON: the failing step's action, number, failure class, severity and reason, per host/cycle. Expand a line for full detail; the table's deep-links open that host's full cycle artifacts. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "step_failure events tailed from each host's per-cycle NDJSON: the failing step's action, number, failure class, severity and reason, per host/cycle. Expand a line for full detail; the table's deep-links open that host's full cycle artifacts. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 24, "x": 0, "y": 40 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -3978,7 +3979,7 @@ write_files:
                 "id": 33,
                 "type": "logs",
                 "title": "Host restarts and runner faults across the pool",
-                "description": "host_restart, runner_ended_by_signal and runner_fault events from each host's per-cycle NDJSON: a host that booted after a cycle's last write (the aborted cycle, its last write, the boot time and the seconds from that write to the boot, not downtime), a runner a signal ended on a host that has not rebooted since, and a fault the outer runner published (failure class, stage, message and the path of the attempt's record). The runner queues these while no cycle is open, so each arrives with that host's next cycle, under its own timestamp. Beside them, what the collector observed itself, when it observed it: runner_lost (a runner that died mid-cycle while its host kept answering: the signal, when, and how the runner was started), host_unreachable (a host silent for 5 minutes: when it was last seen and why the last probe failed) and host_dropped (a host the host TTL removed from the view). Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "host_restart, runner_ended_by_signal and runner_fault events from each host's per-cycle NDJSON: a host that booted after a cycle's last write (the aborted cycle, its last write, the boot time and the seconds from that write to the boot, not downtime), a runner a signal ended on a host that has not rebooted since, and a fault the outer runner published (failure class, stage, message and the path of the attempt's record). The runner queues these while no cycle is open, so each arrives with that host's next cycle, under its own timestamp. Beside them, what the collector observed itself, when it observed it: runner_lost (a runner that died mid-cycle while its host kept answering: the signal, when, and how the runner was started), host_unreachable (a host silent for 5 minutes: when it was last seen and why the last probe failed) and host_dropped (a host the host TTL removed from the view). Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 24, "x": 0, "y": 49 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -3990,7 +3991,7 @@ write_files:
                 "id": 11,
                 "type": "logs",
                 "title": "Cycle event stream across the pool (all steps)",
-                "description": "Every per-cycle NDJSON event (cycle_start / step_end / step_failure / typed sub-events) tailed from each host. Use the Grafana log search to filter, e.g. cycleStartUtc=... or event=step_end. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "Every per-cycle NDJSON event (cycle_start / step_end / step_failure / typed sub-events) tailed from each host. Use the Grafana log search to filter, e.g. cycleStartTimeUtc=... or event=step_end. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 10, "w": 24, "x": 0, "y": 58 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4002,7 +4003,7 @@ write_files:
                 "id": 9,
                 "type": "logs",
                 "title": "Cycle status transitions across the pool (24h)",
-                "description": "One line each time a host's cycle changes state (running -> pass/fail), from the status.json poll: hostId, cycleStartUtc, overallStatus and a baseUrl for drill-down. The cycle-level audit trail behind the table and timeline above. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "One line each time a host's cycle changes state (running -> pass/fail), from the status.json poll: hostId, cycleStartTimeUtc, overallStatus and a baseUrl for drill-down. The cycle-level audit trail behind the table and timeline above. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 24, "x": 0, "y": 68 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4014,7 +4015,7 @@ write_files:
                 "id": 16,
                 "type": "table",
                 "title": "Incidents by failure class (window)",
-                "description": "Per-host incidents over the dashboard time range, grouped by the dominant failure class carried ON the incident object (dominantClass on the src=incident open line). Distinct from 'Failures by class & severity' above, which counts step_failure events regardless of whether they formed an incident -- this counts the incidents themselves. Sorted by count. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "Per-host incidents over the dashboard time range, grouped by the dominant failure class carried ON the incident object (dominantClass on the src=incident open line). Distinct from 'Failures by class & severity' above, which counts step_failure events regardless of whether they formed an incident -- this counts the incidents themselves. Sorted by count. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 8, "w": 24, "x": 0, "y": 77 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4038,7 +4039,7 @@ write_files:
                 "id": 26,
                 "type": "stat",
                 "title": "zot /v2/ liveness",
-                "description": "Whether the registry cache on the proxy VM answers GET /v2/ -- the check every guest-side gate performs before a pull. Green 'up' when it does, red 'DOWN' when it does not, 'n/a' when the probe has not run. Green here, with every other guest still present in the per-client panels below, means a guest that blamed the caching proxy lost its own path to the lab, not the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "Whether the registry cache on the proxy VM answers GET /v2/ -- the check every guest-side gate performs before a pull. Green 'up' when it does, red 'DOWN' when it does not, 'n/a' when the probe has not run. Green here, with every other guest still present in the per-client panels below, means a guest that blamed the caching proxy lost its own path to the lab, not the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 4, "w": 6, "x": 0, "y": 28 },
                 "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
                 "targets": [
@@ -4051,7 +4052,7 @@ write_files:
                 "id": 27,
                 "type": "stat",
                 "title": "Guest pull path",
-                "description": "The pull a guest actually makes -- a manifest GET through the cache's ns= path -- judged by the deadline a real client applies. Green 'ok' when a pull started now would succeed; red 'FAILING' when a client would have abandoned it, whether the cache answered late or not at all. 'n/a' when the probe has not run. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "The pull a guest actually makes -- a manifest GET through the cache's ns= path -- judged by the deadline a real client applies. Green 'ok' when a pull started now would succeed; red 'FAILING' when a client would have abandoned it, whether the cache answered late or not at all. 'n/a' when the probe has not run. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 4, "w": 6, "x": 6, "y": 28 },
                 "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
                 "targets": [
@@ -4064,7 +4065,7 @@ write_files:
                 "id": 28,
                 "type": "stat",
                 "title": "Manifest path",
-                "description": "The canary manifest HEAD against the cache, judged by the same client deadline. Red here beside a green liveness tile is the signature of a sync stall: /v2/ answers in milliseconds while every pull times out, so a guest reports the proxy as unreachable although the endpoint is up. 'n/a' when the probe has not run. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "The canary manifest HEAD against the cache, judged by the same client deadline. Red here beside a green liveness tile is the signature of a sync stall: /v2/ answers in milliseconds while every pull times out, so a guest reports the proxy as unreachable although the endpoint is up. 'n/a' when the probe has not run. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 4, "w": 6, "x": 12, "y": 28 },
                 "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
                 "targets": [
@@ -4077,7 +4078,7 @@ write_files:
                 "id": 29,
                 "type": "stat",
                 "title": "Docker Hub budget",
-                "description": "Pulls left in the current Docker Hub window for the proxy's egress address, shared by every guest behind it. Green at 25 or more, amber from 10, red below. Exhaustion never reaches a guest as a clean 429 -- the guest sees a cache that stopped answering in time. 'n/a' when the budget could not be read, deliberately not painted as zero: the value is gated on the probe gauge. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "Pulls left in the current Docker Hub window for the proxy's egress address, shared by every guest behind it. Green at 25 or more, amber from 10, red below. Exhaustion never reaches a guest as a clean 429 -- the guest sees a cache that stopped answering in time. 'n/a' when the budget could not be read, deliberately not painted as zero: the value is gated on the probe gauge. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 4, "w": 6, "x": 18, "y": 28 },
                 "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
                 "targets": [
@@ -4090,7 +4091,7 @@ write_files:
                 "id": 30,
                 "type": "timeseries",
                 "title": "zot requests per client, per minute",
-                "description": "Every request the registry cache served, counted per minute and split by the address it came from; the source port is stripped so one guest is one line. This is the cache's own account of who it was talking to. A line that stops while the others carry on, under a green liveness tile, is a guest that lost its path to the lab -- the cache never saw it leave. 127.0.0.1 is the proxy VM's own probe. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "Every request the registry cache served, counted per minute and split by the address it came from; the source port is stripped so one guest is one line. This is the cache's own account of who it was talking to. A line that stops while the others carry on, under a green liveness tile, is a guest that lost its path to the lab -- the cache never saw it leave. 127.0.0.1 is the proxy VM's own probe. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 12, "x": 0, "y": 32 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4103,7 +4104,7 @@ write_files:
                 "id": 31,
                 "type": "timeseries",
                 "title": "squid requests per client, per minute",
-                "description": "Every request the web cache served, counted per minute and split by client address, from squid's own access log: the third field of each line is the client. Read it with the zot panel beside it -- a guest fetches packages through squid and images through zot, so a guest missing from both in the failing minute never reached the proxy VM at all, while a guest present here and absent from zot had a registry problem, not a network one. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "Every request the web cache served, counted per minute and split by client address, from squid's own access log: the third field of each line is the client. Read it with the zot panel beside it -- a guest fetches packages through squid and images through zot, so a guest missing from both in the failing minute never reached the proxy VM at all, while a guest present here and absent from zot had a registry problem, not a network one. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 12, "x": 12, "y": 32 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4116,7 +4117,7 @@ write_files:
                 "id": 32,
                 "type": "logs",
                 "title": "Step failures that name the caching proxy",
-                "description": "The step_failure events whose reason or console tail mentions the caching proxy -- the place to start when a cycle blames the cache. Read each line against the tiles above and the per-client panels: a failure logged while liveness and the pull path were green, and while the other guests' lines carried on, is a guest that lost its own path to the lab, not a proxy outage. Expand a line for the host, the cycle and the console text that named the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+                "description": "The step_failure events whose reason or console tail mentions the caching proxy -- the place to start when a cycle blames the cache. Read each line against the tiles above and the per-client panels: a failure logged while liveness and the pull path were green, and while the other guests' lines carried on, is a guest that lost its own path to the lab, not a proxy outage. Expand a line for the host, the cycle and the console text that named the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 24, "x": 0, "y": 41 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4167,7 +4168,7 @@ write_files:
                         {"id": "custom.width", "value": 110},
                         {"id": "custom.align", "value": "left"},
                         {"id": "mappings", "value": [{"type": "regex", "options": {"pattern": "^(.{8}).*$", "result": {"text": "$1"}}}]},
-                        {"id": "links", "value": [{"title": "${__data.fields.hostIdDashed}", "url": "#"}, {"title": "Open host status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true}]}
+                        {"id": "links", "value": [{"title": "${__data.fields.hostIdDashed}", "url": "#"}, {"title": "Open status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true}]}
                       ]
                     },
                     {"matcher": {"id": "byName", "options": "hostIdDashed"}, "properties": [{"id": "custom.hidden", "value": true}]},
@@ -4259,7 +4260,7 @@ write_files:
                         {"id": "custom.width", "value": 110},
                         {"id": "custom.align", "value": "left"},
                         {"id": "mappings", "value": [{"type": "regex", "options": {"pattern": "^(.{8}).*$", "result": {"text": "$1"}}}]},
-                        {"id": "links", "value": [{"title": "${__data.fields.hostIdDashed}", "url": "#"}, {"title": "Open host status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true}]}
+                        {"id": "links", "value": [{"title": "${__data.fields.hostIdDashed}", "url": "#"}, {"title": "Open status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true}]}
                       ]
                     },
                     {"matcher": {"id": "byName", "options": "hostIdDashed"}, "properties": [{"id": "custom.hidden", "value": true}]},
@@ -5187,7 +5188,7 @@ write_files:
     content: |
       {
         "uid": "yuruna-squid",
-        "title": "Yuruna caching-proxy service",
+        "title": "Caching proxy dashboard",
         "tags": ["yuruna"],
         "schemaVersion": 39,
         "version": 1,
@@ -5198,7 +5199,7 @@ write_files:
             "id": 6,
             "type": "timeseries",
             "title": "Client HTTP(S) data served (kB/s): total vs cached",
-            "description": "Throughput delivered to clients over a 5-minute window: 'Total' (solid) is every response, 'Cached' (dashed) is the subset answered from cache. The gap = upstream bandwidth needed. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Throughput delivered to clients over a 5-minute window: 'Total' (solid) is every response, 'Cached' (dashed) is the subset answered from cache. The gap = upstream bandwidth needed. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 0, "y": 0, "w": 24, "h": 8},
             "fieldConfig": {
@@ -5226,7 +5227,7 @@ write_files:
             "id": 7,
             "type": "logs",
             "title": "Recent 100 requests (client IP / status / size / method / URL / User-Agent)",
-            "description": "The last 100 client requests through the proxy -- the per-request forensic view behind the throughput panel above, pulled from squid's access log via Loki. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "The last 100 client requests through the proxy -- the per-request forensic view behind the throughput panel above, pulled from squid's access log via Loki. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "loki", "uid": "yuruna-loki"},
             "gridPos": {"x": 0, "y": 16, "w": 24, "h": 12},
             "options": {
@@ -5251,7 +5252,7 @@ write_files:
             "id": 8,
             "type": "stat",
             "title": "Served (7 days)",
-            "description": "Total bytes squid served to clients over the last 7 days, from cache OR fetched from origin on a miss. Driven by squid_client_http_kbytes_out_kbytes_total from squid-exporter. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Total bytes squid served to clients over the last 7 days, from cache OR fetched from origin on a miss. Driven by squid_client_http_kbytes_out_kbytes_total from squid-exporter. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 0, "y": 8, "w": 6, "h": 4},
             "options": {
@@ -5274,7 +5275,7 @@ write_files:
             "id": 9,
             "type": "stat",
             "title": "From cache (7 days)",
-            "description": "Bytes served from cache hits over the last 7 days -- memory (TCP_MEM_HIT) and disk (TCP_HIT). Driven by squid_client_http_hit_kbytes_out_bytes_total from squid-exporter. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Bytes served from cache hits over the last 7 days -- memory (TCP_MEM_HIT) and disk (TCP_HIT). Driven by squid_client_http_hit_kbytes_out_bytes_total from squid-exporter. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 6, "y": 8, "w": 6, "h": 4},
             "options": {
@@ -5297,7 +5298,7 @@ write_files:
             "id": 10,
             "type": "stat",
             "title": "Served (24 hours)",
-            "description": "Total bytes squid served to clients over the last 24 hours, from cache OR fetched from origin on a miss. Driven by squid_client_http_kbytes_out_kbytes_total from squid-exporter. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Total bytes squid served to clients over the last 24 hours, from cache OR fetched from origin on a miss. Driven by squid_client_http_kbytes_out_kbytes_total from squid-exporter. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 12, "y": 8, "w": 6, "h": 4},
             "options": {
@@ -5320,7 +5321,7 @@ write_files:
             "id": 11,
             "type": "stat",
             "title": "From cache (24 hours)",
-            "description": "Bytes served from cache hits over the last 24 hours -- memory (TCP_MEM_HIT) and disk (TCP_HIT). Driven by squid_client_http_hit_kbytes_out_bytes_total from squid-exporter. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Bytes served from cache hits over the last 24 hours -- memory (TCP_MEM_HIT) and disk (TCP_HIT). Driven by squid_client_http_hit_kbytes_out_bytes_total from squid-exporter. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 18, "y": 8, "w": 6, "h": 4},
             "options": {
@@ -5343,7 +5344,7 @@ write_files:
             "id": 12,
             "type": "stat",
             "title": "Internet connectivity",
-            "description": "Whether the cache VM can reach the upstream internet. Green 'On' when a direct no-proxy HTTPS probe succeeds within 5s; red 'Off' when upstream is unreachable, so cache misses cannot be fetched -- what still gets served depends on Offline mode beside this. 'Unknown' means the probe has not reported. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Whether the cache VM can reach the upstream internet. Green 'On' when a direct no-proxy HTTPS probe succeeds within 5s; red 'Off' when upstream is unreachable, so cache misses cannot be fetched -- what still gets served depends on Offline mode beside this. 'Unknown' means the probe has not reported. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 0, "y": 12, "w": 6, "h": 4},
             "options": {
@@ -5369,7 +5370,7 @@ write_files:
             "id": 13,
             "type": "stat",
             "title": "Offline mode support",
-            "description": "Whether squid will keep serving cache hits when upstream fails. Green 'On' when the running config has offline_mode on: cache hits are served unconditionally on upstream 5xx. Red 'Off' otherwise. Queried live from the daemon's own config, so it reflects what is actually applied; 'Unknown' means that query has not answered. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Whether squid will keep serving cache hits when upstream fails. Green 'On' when the running config has offline_mode on: cache hits are served unconditionally on upstream 5xx. Red 'Off' otherwise. Queried live from the daemon's own config, so it reflects what is actually applied; 'Unknown' means that query has not answered. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 6, "y": 12, "w": 6, "h": 4},
             "options": {
@@ -5395,7 +5396,7 @@ write_files:
             "id": 14,
             "type": "stat",
             "title": "Cached (Mem)",
-            "description": "Currently cached content in memory ready to be served. Driven by squid_info_Storage_Mem_size (KB) from squid-exporter; converted to bytes for display. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Currently cached content in memory ready to be served. Driven by squid_info_Storage_Mem_size (KB) from squid-exporter; converted to bytes for display. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 12, "y": 12, "w": 6, "h": 4},
             "options": {
@@ -5418,7 +5419,7 @@ write_files:
             "id": 15,
             "type": "stat",
             "title": "Cached (Disk)",
-            "description": "Currently cached content on disk ready to be served. Driven by squid_info_Storage_Swap_size (KB) from squid-exporter; converted to bytes for display. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching-proxy dashboard</a> guide.",
+            "description": "Currently cached content on disk ready to be served. Driven by squid_info_Storage_Swap_size (KB) from squid-exporter; converted to bytes for display. Details: <a href=\"https://yuruna.link/4227a895-000e\" target=\"_blank\" rel=\"noopener\">Caching proxy dashboard</a> guide.",
             "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"},
             "gridPos": {"x": 18, "y": 12, "w": 6, "h": 4},
             "options": {
@@ -5738,8 +5739,9 @@ write_files:
       WantedBy=timers.target
 # --- REGION: runcmd
 runcmd:
-  # sshd is already up by the time write_files lands, so the drop-in above needs
-  # a reload to take effect on this boot rather than only on the next one.
+  # --- REGION: Apply SSH keepalive settings
+  # See https://yuruna.link/4220a755-004c
+  # Reload the running daemon so the drop-in takes effect on this boot.
   - systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
   # === YURUNA_OVERLAY_RUNCMD_NET ===
   # --- REGION: https://yuruna.link/429f3d06-002a
@@ -5782,7 +5784,7 @@ runcmd:
       install -m 0600 /etc/yuruna/bump-ca/ca.key "$CA_DIR/ca.key"
       chown -R proxy:proxy "$CA_DIR"
       chmod 700 "$CA_DIR"
-      echo "yuruna: squid ssl-bump CA installed from the seed"
+      echo "yuruna: proxy CA installed from the seed"
     fi
     rm -f /etc/yuruna/bump-ca/ca.key
     if [ ! -f "$CA_DIR/ca.pem" ]; then
@@ -5802,8 +5804,8 @@ runcmd:
       chmod 600 "$CA_DIR/ca.key"
       chmod 644 "$CA_DIR/ca.pem"
     fi
-    ) || echo "== YURUNA: squid ssl-bump CA bootstrap FAILED -- :3129 cannot bind =="
-    [ -f /etc/squid/ssl_cert/ca.pem ] && echo "yuruna: squid ssl-bump CA present"
+    ) || echo "== YURUNA: proxy CA bootstrap FAILED -- :3129 cannot bind =="
+    [ -f /etc/squid/ssl_cert/ca.pem ] && echo "yuruna: proxy CA present"
   # --- REGION: https://yuruna.link/429f3d06-0064
   - |
     # --- REGION: https://yuruna.link/429f3d06-0060
@@ -5930,8 +5932,8 @@ runcmd:
   - rm -f /etc/apt/apt.conf.d/99yuruna-prewarm-proxy
   # --- REGION: https://yuruna.link/429f3d06-006e
   - |
+    # A hit skips revalidation. A miss still goes to the origin.
     cat > /etc/squid/conf.d/yuruna-offline.conf << 'EOF'
-    # Offline mode serves hits without revalidating them; a miss still goes to origin. Delete this file and run squid -k reconfigure to revalidate again.
     offline_mode on
     EOF
   - squid -k reconfigure
@@ -5957,8 +5959,8 @@ runcmd:
     YR_FLAGS=""
     YR_SRC="github"
     YR_BUILD_SOURCE=github
-    # Safe to source: host.env holds only host-baked keys (the host id, the Syzygy service
-    # and caching-proxy addresses and port, the CA hash, the framework repository and ref),
+    # Safe to source: host.env holds only host-baked keys (the host ID, the Syzygy service
+    # and caching proxy addresses and port, the CA hash, the framework repository and ref),
     # written from validated values and never from operator free text, so sourcing it
     # cannot run a command or abort this runcmd phase.
     if [ -r /etc/yuruna/host.env ]; then
@@ -6244,11 +6246,11 @@ runcmd:
     if grep -qx "YPOOL_NAS_REPLICATE='true'" /etc/yuruna/ypool-nas.env 2>/dev/null; then
       systemctl daemon-reload
       systemctl enable --now ypool-nas-replicate.timer || true
-      # Prime the ypool-nas mount + credential now via the config service (mTLS)
+      # Prime the ypool-nas mount + credential now via the configuration service (mTLS)
       # so the first replication has a mounted share; gated on a baked client cert.
       if [ -s /etc/yuruna/host-config/client.crt ]; then
         /usr/local/bin/yuruna-config-fetch.sh pool || true
-        echo "yuruna ypool-nas: replication enabled (credential served by the config service, refreshed on rotation)"
+        echo "yuruna ypool-nas: replication enabled (credential served by the configuration service, refreshed on rotation)"
       else
         echo "yuruna ypool-nas: replication enabled but no client certificate baked (mTLS materials absent); share stays unmounted until a cert is present"
       fi
@@ -6440,7 +6442,7 @@ runcmd:
       printf '  %-16s %s\n' "$svc" "$(systemctl is-active "$svc" 2>/dev/null || echo inactive)"
     done
     # The Go daemons are built on this boot and their build failures are
-    # deliberately non-fatal, so a missing binary is otherwise visible only as
+    # deliberately nonfatal, so a missing binary is otherwise visible only as
     # a banner far up this log while cloud-init still reports success.
     for svc in caching-proxy-parser-service pool-aggregator-service caching-proxy-service; do
       if [ -x "/usr/local/bin/$svc" ]; then

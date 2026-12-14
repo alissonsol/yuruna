@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4266a8d2-4adb-4edb-a8b6-0875ae9138c8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -120,7 +120,7 @@ AfterAll {
     Remove-YurunaTestTempDir $script:FakeBinDir
 }
 
-Describe 'Test-VirtualizationResponsive -- real libvirtd on this host' {
+Describe 'Test-VirtualizationResponsive -- real libvirtd on this host' -Tag 'Host:linux' {
     It 'reports Responsive against a genuinely reachable libvirtd' {
         if (-not $script:HasRealLibvirt) { Set-ItResult -Skipped -Because 'no reachable libvirtd on this host'; return }
         $r = Test-VirtualizationResponsive

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429e84c5-0bc5-487b-b851-b34fccf102c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
 .DESCRIPTION
     Three properties are covered, each of which fails silently in production.
 
-    The page format lives in the caching-proxy seed and the patterns that read
+    The page format lives in the caching proxy seed and the patterns that read
     it live in Get-SystemDiagnostic.ps1, so the two are extracted from their own
     files and matched against each other rather than against a hand-written
     fixture -- a format change on either side has to keep them agreeing.
@@ -80,7 +80,7 @@ $script:ResidencyReader = (Get-DiagFunctionText -Name 'Get-PrometheusReading') +
     (Get-DiagFunctionText -Name 'Get-RegistryResidencyShortfall')
 
 # Keep the collection boundary identical to the report's foreach. An extra
-# scriptblock output boundary can flatten an empty nested array and hide a
+# script block output boundary can flatten an empty nested array and hide a
 # false row before the assertion sees it.
 $registryLoop = (Get-DiagAst).Find({ param($node)
     $node -is [System.Management.Automation.Language.ForEachStatementAst] -and

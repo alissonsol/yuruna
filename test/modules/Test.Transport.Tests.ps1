@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42869a92-a8d2-410d-9364-cdfba1a4ed8e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -91,16 +91,16 @@ $script:BashPath = if ($IsWindows) {
 # against the imported module object, which no other scope can resolve.
 $script:TransportModule = Get-Module Test.Transport
 & $script:TransportModule {
-    function script:Connect-VNC {
+    function script:Connect-Vnc {
         # The unused parameters are the point: the code under test binds these
         # by name, so the stub has to accept the same signature as the real
         # primitive. It hands back a sentinel instead of opening a socket.
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
-            Justification = 'Shadow stub; the signature must match the real Connect-VNC for the caller to bind, and there is nothing to connect to.')]
+            Justification = 'Shadow stub; the signature must match the real Connect-Vnc for the caller to bind, and there is nothing to connect to.')]
         param($VMName, $Port)
         [pscustomobject]@{ Fake = $true }
     }
-    function script:Disconnect-VNC { $script:disconnected = $true }
+    function script:Disconnect-Vnc { $script:disconnected = $true }
     function script:Send-VncKeyEvent {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
             Justification = 'Shadow stub; $Client is the connection handle the real primitive writes to, and this one records the press/release stream instead.')]
@@ -189,7 +189,7 @@ Describe 'UTM shell text round trips' {
 Describe 'transport configuration character delay' {
     It 'accepts an explicit zero from refreshed configuration' {
         $before = & $script:TransportModule { $script:DefaultCharDelayMs }
-        Mock Get-YurunaConfigContent -ModuleName Test.Transport { @{ vmCommunication = @{ charDelayMs = 0 } } }
+        Mock Get-YurunaConfigContent -ModuleName Test.Transport { @{ vmCommunication = @{ delayBetweenCharactersMs = 0 } } }
         try {
             Update-TransportDefault -Force
             Assert-Equal -Expected 0 -Actual (& $script:TransportModule { $script:DefaultCharDelayMs }) -Because 'zero disables per-character pacing'
@@ -227,7 +227,7 @@ Describe 'Control-chord support across the Send-Key backends' {
         # names, so a backend that checks only the named map reports
         # "Unknown key 'CtrlU'" and sends nothing.
         foreach ($pair in @(
-            @{ fn = 'Send-KeyVNC';    map = 'X11Chords' }
+            @{ fn = 'Send-KeyVnc';    map = 'X11Chords' }
             @{ fn = 'Send-KeyHyperV'; map = 'Ps2Chords' }
         )) {
             $text = Get-TransportFunctionText -Name $pair.fn
@@ -271,7 +271,7 @@ Describe 'VNC sends never leave a key held in the guest' {
 
     It 'pairs every press with a release on a clean text send' {
         Reset-KeyRecording
-        Assert-True ((Send-TextVNC -VMName 'vm' -Text 'aB c' -CharDelayMs 0) -eq $true) 'clean send must report success'
+        Assert-True ((Send-TextVnc -VMName 'vm' -Text 'aB c' -CharDelayMs 0) -eq $true) 'clean send must report success'
         Assert-True ((Get-HeldKeySym).Count -eq 0) "clean send left keys held: $(Get-HeldKeySym)"
     }
 
@@ -280,7 +280,7 @@ Describe 'VNC sends never leave a key held in the guest' {
         # write is the exact shape seen in production -- the press landed in
         # the guest, the release never did, and 'b' auto-repeated forever.
         Reset-KeyRecording -FailAt 4
-        Assert-True ((Send-TextVNC -VMName 'vm' -Text 'ab' -CharDelayMs 0 3>$null) -eq $false) `
+        Assert-True ((Send-TextVnc -VMName 'vm' -Text 'ab' -CharDelayMs 0 3>$null) -eq $false) `
             'an interrupted send must report failure'
         Assert-True ((Get-HeldKeySym).Count -eq 0) "interrupted send left keys held: $(Get-HeldKeySym)"
     }
@@ -288,21 +288,21 @@ Describe 'VNC sends never leave a key held in the guest' {
     It 'releases Shift too when the send dies inside a shifted character' {
         # 'A' emits down(Shift) down(a) up(a) up(Shift); fail the 3rd write.
         Reset-KeyRecording -FailAt 3
-        Send-TextVNC -VMName 'vm' -Text 'A' -CharDelayMs 0 3>$null | Out-Null
+        Send-TextVnc -VMName 'vm' -Text 'A' -CharDelayMs 0 3>$null | Out-Null
         Assert-True ((Get-HeldKeySym).Count -eq 0) "shifted interrupt left keys held: $(Get-HeldKeySym)"
     }
 
-    It 'releases the key when a single Send-KeyVNC dies mid-pair' {
+    It 'releases the key when a single Send-KeyVnc dies mid-pair' {
         # This is the path that sends Enter after every typed command.
         Reset-KeyRecording -FailAt 2
-        Send-KeyVNC -VMName 'vm' -KeyName 'Enter' 3>$null | Out-Null
+        Send-KeyVnc -VMName 'vm' -KeyName 'Enter' 3>$null | Out-Null
         Assert-True ((Get-HeldKeySym).Count -eq 0) "interrupted Enter left keys held: $(Get-HeldKeySym)"
     }
 
     It 'releases both halves when a chord dies between the base press and release' {
         # CtrlU emits down(Ctrl) down(u) up(u) up(Ctrl); fail the 3rd write.
         Reset-KeyRecording -FailAt 3
-        Send-KeyVNC -VMName 'vm' -KeyName 'CtrlU' 3>$null | Out-Null
+        Send-KeyVnc -VMName 'vm' -KeyName 'CtrlU' 3>$null | Out-Null
         Assert-True ((Get-HeldKeySym).Count -eq 0) "interrupted chord left keys held: $(Get-HeldKeySym)"
     }
 }
@@ -316,9 +316,9 @@ Describe 'Successful GUI input dispatch evidence' {
     }
 
     It 'records VNC text and normal or chord keys without recording the text' {
-        Send-TextVNC -VMName 'vm' -Text 'private-token' -CharDelayMs 0 | Should -BeTrue
-        Send-KeyVNC -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
-        Send-KeyVNC -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
+        Send-TextVnc -VMName 'vm' -Text 'private-token' -CharDelayMs 0 | Should -BeTrue
+        Send-KeyVnc -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
+        Send-KeyVnc -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
         $events = @(Get-VncConnectionEvent -VMName 'vm')
         ($events.Kind -join ',') | Should -BeExactly 'text-dispatched,key-dispatched,key-dispatched'
         ($events.Detail -join '|') | Should -BeExactly 'backend=VNC chars=13 charDelayMs=0|backend=VNC keyName=Enter|backend=VNC keyName=CtrlU'
@@ -337,14 +337,14 @@ Describe 'Successful GUI input dispatch evidence' {
 
     It 'records no successful dispatch for interrupted VNC or failed UTM sends' {
         Reset-KeyRecording -FailAt 2
-        Send-TextVNC -VMName 'vm' -Text 'ab' -CharDelayMs 0 3>$null | Should -BeFalse
+        Send-TextVnc -VMName 'vm' -Text 'ab' -CharDelayMs 0 3>$null | Should -BeFalse
         Reset-KeyRecording -FailAt 2
-        Send-KeyVNC -VMName 'vm' -KeyName 'Enter' 3>$null | Should -BeFalse
+        Send-KeyVnc -VMName 'vm' -KeyName 'Enter' 3>$null | Should -BeFalse
         Mock Invoke-OsaScriptFile -ModuleName Test.Transport { 'window_not_found' }
         Send-TextUTM -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeFalse
         Send-KeyUTM -VMName 'vm' -KeyName 'Enter' | Should -BeFalse
         Send-KeyUTM -VMName 'vm' -KeyName 'CtrlU' | Should -BeFalse
-        Send-KeyVNC -VMName 'vm' -KeyName 'NoSuchKey' 3>$null | Should -BeFalse
+        Send-KeyVnc -VMName 'vm' -KeyName 'NoSuchKey' 3>$null | Should -BeFalse
         Send-KeyUTM -VMName 'vm' -KeyName 'NoSuchKey' 3>$null | Should -BeFalse
         Send-ChordUTM -VMName 'vm' -KeyName 'CtrlNope' 3>$null | Should -BeFalse
         @(Get-VncConnectionEvent -VMName 'vm' | Where-Object Kind -Like '*-dispatched').Count | Should -Be 0
@@ -352,7 +352,7 @@ Describe 'Successful GUI input dispatch evidence' {
 
     It 'keeps successful dispatch evidence in the existing bounded VM-filtered ring' {
         foreach ($index in 1..70) {
-            Send-TextVNC -VMName "vm-$index" -Text 'a' -CharDelayMs 0 | Should -BeTrue
+            Send-TextVnc -VMName "vm-$index" -Text 'a' -CharDelayMs 0 | Should -BeTrue
         }
         $events = @(& $script:TransportModule { $script:VncConnectionEvents.ToArray() })
         $events.Count | Should -Be 64
@@ -364,9 +364,9 @@ Describe 'Successful GUI input dispatch evidence' {
 
     It 'does not turn successful sends into failures when evidence recording fails' {
         Mock Add-VncConnectionEvent -ModuleName Test.Transport { throw 'injected diagnostic failure' }
-        Send-TextVNC -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeTrue
-        Send-KeyVNC -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
-        Send-KeyVNC -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
+        Send-TextVnc -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeTrue
+        Send-KeyVnc -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
+        Send-KeyVnc -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
         Send-TextUTM -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeTrue
         Send-KeyUTM -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
         Send-KeyUTM -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
@@ -383,7 +383,7 @@ Describe 'VNC key taps reach the server with their release' {
         $tap = [System.Management.Automation.Language.Parser]::ParseInput((Get-TransportFunctionText -Name 'Send-VncKeyTap'), [ref]$null, [ref]$null)
         $writes = @($tap.FindAll({ param($n) $n -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Member.Extent.Text -eq 'Write' }, $true))
         Assert-Equal -Expected 1 -Actual $writes.Count -Because 'both KeyEvent messages go out in a single write'
-        foreach ($keySender in 'Send-TextVNC', 'Send-KeyVNC') {
+        foreach ($keySender in 'Send-TextVnc', 'Send-KeyVnc') {
             Assert-True ((Get-TransportFunctionText -Name $keySender) -match 'Send-VncKeyTap') "$keySender types each ordinary key as one tap"
         }
     }
@@ -405,7 +405,7 @@ Describe 'VNC key taps reach the server with their release' {
     }
 
     It 'turns off Nagle on the VNC connection' {
-        Assert-True ((Get-TransportFunctionText -Name 'Connect-VNC') -match '\$tcp\.NoDelay\s*=\s*\$true') 'Connect-VNC sets TcpClient.NoDelay'
+        Assert-True ((Get-TransportFunctionText -Name 'Connect-Vnc') -match '\$tcp\.NoDelay\s*=\s*\$true') 'Connect-Vnc sets TcpClient.NoDelay'
     }
 }
 
@@ -418,7 +418,7 @@ Describe 'VNC connection reuse after its server closed it' {
         # The real primitives, outside the module whose copies the file-level
         # BeforeAll shadows, over the one key and no chords.
         $names = 'Read-VncBuffer', 'Add-VncConnectionEvent', 'Get-VncConnectionEvent', 'Test-VncConnectionOpen',
-            'Connect-VNC', 'Disconnect-VNC', 'Send-VncKeyEvent', 'Send-VncKeyTap', 'Send-KeyVNC'
+            'Connect-Vnc', 'Disconnect-Vnc', 'Send-VncKeyEvent', 'Send-VncKeyTap', 'Send-KeyVnc'
         $functions = ($names | ForEach-Object { Get-TransportFunctionText -Name $_ }) -join "`n`n"
         $state = @'
 $script:VncConnectionEvents = [System.Collections.Generic.List[object]]::new()
@@ -464,7 +464,7 @@ function Format-YurunaOperatorMessage { param($Key, $Arguments) $null = $Argumen
             [void]$server.AddScript($script:FakeRfbServer).AddArgument($listener).AddArgument(2).AddArgument($taps)
             $serving = $server.BeginInvoke()
             $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
-            Assert-True (& $script:wireModule { param($p) Send-KeyVNC -VMName 'vm' -KeyName 'Enter' -Port $p } $port) 'the first key is sent'
+            Assert-True (& $script:wireModule { param($p) Send-KeyVnc -VMName 'vm' -KeyName 'Enter' -Port $p } $port) 'the first key is sent'
             # The scenario starts once the server has closed its end and the
             # close has reached the client.
             $deadline = [DateTime]::UtcNow.AddSeconds(10)
@@ -472,7 +472,7 @@ function Format-YurunaOperatorMessage { param($Key, $Arguments) $null = $Argumen
             $cached = & $script:wireModule { $script:CachedVnc }
             while (-not $cached.Client.Poll(0, [System.Net.Sockets.SelectMode]::SelectRead) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 20 }
             Assert-True $cached.Connected 'the closed connection still reads as connected'
-            Assert-True (& $script:wireModule { param($p) Send-KeyVNC -VMName 'vm' -KeyName 'Enter' -Port $p 6>$null } $port) 'the second key is sent'
+            Assert-True (& $script:wireModule { param($p) Send-KeyVnc -VMName 'vm' -KeyName 'Enter' -Port $p 6>$null } $port) 'the second key is sent'
             Assert-True ($serving.AsyncWaitHandle.WaitOne(20000)) 'the fake server finished'
             Assert-Equal -Expected '040100000000FF0D040000000000FF0D|040100000000FF0D040000000000FF0D' -Actual ($taps.ToArray() -join '|') `
                 -Because "the second Enter reaches the server on a new connection; server errors: $($server.Streams.Error -join '; ')"
@@ -480,7 +480,7 @@ function Format-YurunaOperatorMessage { param($Key, $Arguments) $null = $Argumen
             Assert-Equal -Expected 'opened,key-dispatched,server-closed,opened,key-dispatched' -Actual ($kinds -join ',') -Because 'the closed connection is recorded between the two opens and successful dispatches'
         } finally {
             $listener.Stop()
-            & $script:wireModule { Disconnect-VNC }
+            & $script:wireModule { Disconnect-Vnc }
             $server.Dispose()
         }
     }
@@ -660,7 +660,7 @@ Describe 'Text a transport has no key for is refused before anything is typed' {
     It 'types nothing over VNC and records a deterministic fault naming the code point' {
         Reset-KeyRecording
         Clear-HostInputFault
-        $ok = Send-TextVNC -VMName 'vm' -Text ('ab' + [char]0xE9) -CharDelayMs 0 3>$null
+        $ok = Send-TextVnc -VMName 'vm' -Text ('ab' + [char]0xE9) -CharDelayMs 0 3>$null
         Assert-True ($ok -eq $false) 'an unmappable character must fail the send'
         $rec = & $script:TransportModule { , $script:rec.ToArray() }
         Assert-Equal -Expected 0 -Actual $rec.Count -Because 'no key of the text may reach the guest'
@@ -673,7 +673,7 @@ Describe 'Text a transport has no key for is refused before anything is typed' {
 
     It 'warns once for the whole text, not once per character' {
         Reset-KeyRecording
-        $warnings = @(Send-TextVNC -VMName 'vm' -Text ([string][char]0xE9 + [char]0x20AC) -CharDelayMs 0 3>&1 |
+        $warnings = @(Send-TextVnc -VMName 'vm' -Text ([string][char]0xE9 + [char]0x20AC) -CharDelayMs 0 3>&1 |
             Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
         Assert-Equal -Expected 1 -Actual $warnings.Count
         Assert-True ("$($warnings[0])" -match 'U\+00E9 at 0, U\+20AC at 1') "the warning lists both: $($warnings[0])"
@@ -681,7 +681,7 @@ Describe 'Text a transport has no key for is refused before anything is typed' {
 
     It 'records an unknown key name as deterministic' {
         Clear-HostInputFault
-        Assert-True ((Send-KeyVNC -VMName 'vm' -KeyName 'NoSuchKey' 3>$null) -eq $false) 'an unknown key must fail'
+        Assert-True ((Send-KeyVnc -VMName 'vm' -KeyName 'NoSuchKey' 3>$null) -eq $false) 'an unknown key must fail'
         Assert-Equal -Expected 'unknown-key' -Actual (Get-HostInputFault).reason
         Assert-Equal -Expected 'deterministic' -Actual (Get-HostInputFault).kind
     }
@@ -693,7 +693,7 @@ Describe 'A VNC text send that dies part-way says how much went out' {
         # write leaves a and b in the guest and c released by the finally.
         Reset-KeyRecording -FailAt 5
         Clear-HostInputFault
-        Assert-True ((Send-TextVNC -VMName 'vm' -Text 'abc' -CharDelayMs 0 3>$null) -eq $false) 'the send must fail'
+        Assert-True ((Send-TextVnc -VMName 'vm' -Text 'abc' -CharDelayMs 0 3>$null) -eq $false) 'the send must fail'
         $fault = Get-HostInputFault
         Assert-Equal -Expected 'transient' -Actual $fault.kind -Because 'a refused write may clear on a new connection'
         Assert-Equal -Expected 'write-failed' -Actual $fault.reason

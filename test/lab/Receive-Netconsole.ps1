@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4253d862-e3c2-431e-ad10-71ce27db3462
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,7 +48,7 @@
 
 .PARAMETER OutputDirectory
     Where the logs go: netconsole-<sender address>-<yyyyMMdd>.log. Default:
-    yuruna/netconsole under the home directory.
+    .yuruna/netconsole under the home directory.
 
 .PARAMETER MaxFileBytes
     Size at which a log moves to <name>.1.
@@ -77,7 +77,7 @@ param(
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $ErrorActionPreference = 'Stop'
 
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $HOME 'yuruna/netconsole' }
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $HOME '.yuruna/netconsole' }
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 
 # --- REGION: ConvertFrom-NetconsoleDatagram

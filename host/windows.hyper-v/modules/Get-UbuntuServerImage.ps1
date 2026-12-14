@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423f79d6-9915-4deb-9ea1-8dfbc55e6cf8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,8 +38,8 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 # --- REGION: Failure records
-# A failure this script can name is recorded for the runner before it exits:
-# https://yuruna.link/42820e91-000a
+# See https://yuruna.link/42820e91-000a
+# Record named failures before they reach the runner.
 Import-Module (Join-Path $GuestScriptRoot '../../modules/Yuruna.HostProvision.psm1') -DisableNameChecking
 
 # --- REGION: Platform guard
@@ -71,7 +71,7 @@ switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_5d5bccb746b0bc5e' -Arguments @{ hostArch = "$hostArch" })
 
-# --- REGION: Configuration
+# --- REGION: Resolve the image directory
 $downloadDir = (Get-VMHost).VirtualHardDiskPath
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e30f6e2006f710fa' -Arguments @{ downloadDir = "$downloadDir" })
 if (!(Test-Path -Path $downloadDir)) {

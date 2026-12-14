@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426a341c-7627-4ced-878b-96844d5d7165
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Common.psm1') -Global -Force
 # -Global -Force, as for its two neighbors: a private copy would be re-exported
 # by the Export-ModuleMember -Function * below and replace the importer's own.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
-# The deploy phase ledger: a retry after a later phase failed reuses this
+# The deployment phase ledger: a retry after a later phase failed reuses this
 # phase's pass when its inputs and outputs are unchanged.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeployLedger.psm1') -Global -Force
 
@@ -98,13 +98,13 @@ function Publish-ResourceListHelper {
         # drawn again at every run made the second run create a second set of
         # resources beside the first, which nothing then managed or destroyed.
         # The value an earlier run recorded is kept.
-        $recordedRunId = $null
+        $recordedRunID = $null
         $recordedOutputFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.output.yml"
         if (Test-Path -LiteralPath $recordedOutputFile) {
             $recorded = ConvertFrom-File $recordedOutputFile
             if ($recorded -is [System.Collections.IDictionary] -and $recorded['globalVariables'] -is [System.Collections.IDictionary] -and
                 -not [string]::IsNullOrWhiteSpace([string]$recorded['globalVariables']['runId'])) {
-                $recordedRunId = [string]$recorded['globalVariables']['runId']
+                $recordedRunID = [string]$recorded['globalVariables']['runId']
             }
         }
         # Global variables are saved expanded after first time so resources.output
@@ -112,9 +112,9 @@ function Publish-ResourceListHelper {
         if ((-Not ($null -eq $yaml.globalVariables)) -and (-Not ($null -eq $yaml.globalVariables.Keys))) {
             $keys = @($yaml.globalVariables.Keys)
             foreach ($key in $keys) {
-                $value = if ($key -ceq 'runId' -and $recordedRunId) {
-                    Write-Verbose "resources.globalVariables[runId] keeps $recordedRunId, recorded by an earlier run."
-                    $recordedRunId
+                $value = if ($key -ceq 'runId' -and $recordedRunID) {
+                    Write-Verbose "resources.globalVariables[runId] keeps $recordedRunID, recorded by an earlier run."
+                    $recordedRunID
                 } else { $ExecutionContext.InvokeCommand.ExpandString($yaml.globalVariables[$key]) }
                 Write-Debug "resources.globalVariables[$key] = $value"
                 Set-Item -Path Env:$key -Value ${value}
@@ -268,7 +268,7 @@ function Publish-ResourceListHelper {
                 $tofuLogFile = Join-Path -Path $workFolder -ChildPath "tofu.stderr.log"
                 Remove-Item -LiteralPath $tofuLogFile -Force -ErrorAction SilentlyContinue
                 # Exit-code sidecar (tofu.rc) next to tofu.stderr.log so the
-                # post-mortem diagnostic's rc-scan resolves the tofu outcome; the
+                # postmortem diagnostic's rc-scan resolves the tofu outcome; the
                 # retry helper rewrites it on each init / apply / output pass.
                 $tofuRcFile = Join-Path -Path $workFolder -ChildPath "tofu.rc"
                 Remove-Item -LiteralPath $tofuRcFile -Force -ErrorAction SilentlyContinue
@@ -280,18 +280,18 @@ function Publish-ResourceListHelper {
                 # the documented az-login flow keeps working; an operator who
                 # exports ARM_SUBSCRIPTION_ID beforehand takes precedence.
                 if (($resourceTemplate -like 'azure/*') -and [string]::IsNullOrEmpty($env:ARM_SUBSCRIPTION_ID)) {
-                    $azSubscriptionId = ''
+                    $azSubscriptionID = ''
                     $azOutcome = @{}
                     $azSeconds = (Get-YurunaCommandTimeout -Call 'az account' -Entry $resource -GlobalVariables $yaml.globalVariables).Seconds
                     try {
                         $azLines = @(Invoke-YurunaToolWithDeadline -Label 'az account show' -TimeoutSeconds $azSeconds -Outcome $azOutcome -ScriptBlock { & az account show --query id --output tsv 2>$null } 3>$null)
-                        if (-not $azOutcome['TimedOut']) { $azSubscriptionId = [string]($azLines | Select-Object -First 1) }
-                    } catch { $azSubscriptionId = '' }
-                    if ([string]::IsNullOrWhiteSpace($azSubscriptionId)) {
+                        if (-not $azOutcome['TimedOut']) { $azSubscriptionID = [string]($azLines | Select-Object -First 1) }
+                    } catch { $azSubscriptionID = '' }
+                    if ([string]::IsNullOrWhiteSpace($azSubscriptionID)) {
                         Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_227db199c3c8f906')
                     }
                     else {
-                        Set-Item -Path Env:ARM_SUBSCRIPTION_ID -Value $azSubscriptionId.Trim()
+                        Set-Item -Path Env:ARM_SUBSCRIPTION_ID -Value $azSubscriptionID.Trim()
                         Write-Verbose "ARM_SUBSCRIPTION_ID derived from the Azure CLI active subscription."
                     }
                 }
@@ -460,7 +460,7 @@ function Test-ResourceOutputPresent {
 
 <#
 .SYNOPSIS
-    Publish the resources of a configuration through the deploy phase ledger.
+    Publish the resources of a configuration through the deployment phase ledger.
 .DESCRIPTION
     The inputs are resources.yml and the project and framework template
     folders; a retry after a later phase failed reuses an earlier pass while

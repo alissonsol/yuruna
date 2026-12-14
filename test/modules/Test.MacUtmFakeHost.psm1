@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d9bcb8-2e31-4e63-94f1-fc3ab0b50782
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -154,7 +154,7 @@ case "$cmd" in
       fail) echo "$OSERR"; exit 0 ;;
       *)
         [ -n "$vm" ] || exit 1
-        b="$YRN_FAKE_HOME/yuruna/guest.nosync/$vm.utm"
+        b="$YRN_FAKE_HOME/.yuruna/guest.nosync/$vm.utm"
         if [ -d "$b" ]; then rm -rf "$b"; rm -f "$S/vm/$vm"; exit 0; fi
         echo "$OSERR"; exit 0 ;;
     esac ;;
@@ -426,7 +426,7 @@ function New-MacUtmFakeHost {
         Saved  = @{}
     }
     foreach ($dir in @($fake.Bin, $fake.SupportBin, $fake.UtmBin, $fake.State, $fake.Proc, (Join-Path $fake.State 'vm'),
-            (Join-Path $fake.Home 'yuruna/guest.nosync'), (Join-Path $fake.Home 'yuruna/image'),
+            (Join-Path $fake.Home '.yuruna/guest.nosync'), (Join-Path $fake.Home '.yuruna/image'),
             (Join-Path $fake.Home 'Library/Containers/com.utmapp.UTM/Data/Library/Preferences'))) {
         $null = New-Item -ItemType Directory -Force -Path $dir
     }
@@ -515,10 +515,10 @@ function Enter-MacUtmFakeHost {
             }
             foreach ($key in $ToolPath.Keys) { $script:UtmHostTool[$key] = $ToolPath[$key] }
             $script:UtmctlBundlePath = $BundlePath
-            $script:WatchdogPidFile = Join-Path $FakeHome 'yuruna/image/utm-dialog-watchdog.pid'
-            $script:WatchdogScriptPath = Join-Path $FakeHome 'yuruna/image/utm-dialog-watchdog.applescript'
-            $script:WatchdogLogPath = Join-Path $FakeHome 'yuruna/image/utm-dialog-watchdog.log'
-            $script:WatchdogIdentityPath = Join-Path $FakeHome 'yuruna/image/utm-dialog-watchdog.identity.json'
+            $script:WatchdogPidFile = Join-Path $FakeHome '.yuruna/image/utm-dialog-watchdog.pid'
+            $script:WatchdogScriptPath = Join-Path $FakeHome '.yuruna/image/utm-dialog-watchdog.applescript'
+            $script:WatchdogLogPath = Join-Path $FakeHome '.yuruna/image/utm-dialog-watchdog.log'
+            $script:WatchdogIdentityPath = Join-Path $FakeHome '.yuruna/image/utm-dialog-watchdog.identity.json'
             $script:WatchdogInterpreterPath = $Interpreter
             $script:UtmStatePollMilliseconds = 50
             $script:UtmStartSettlePollMilliseconds = 50
@@ -624,7 +624,7 @@ function Add-MacUtmFakeProcess {
     [OutputType([void])]
     param(
         [Parameter(Mandatory)][pscustomobject]$FakeHost,
-        [Parameter(Mandatory)][int]$ProcessId,
+        [Parameter(Mandatory)][int]$ProcessID,
         [Parameter(Mandatory)][string]$Name,
         [string]$Uid,
         [string]$StartText = 'Thu Sep 25 01:00:00 2026',
@@ -634,7 +634,7 @@ function Add-MacUtmFakeProcess {
     if (-not $Uid) { $Uid = $FakeHost.Uid }
     if (-not $Command) { $Command = if ($Name -eq 'UTM') { '/Applications/UTM.app/Contents/MacOS/UTM' } else { "/Applications/UTM.app/Contents/XPCServices/$Name.xpc/Contents/MacOS/$Name" } }
     $row = @($Uid, $Name, $StartText, $Command, $User, '') -join "`n"
-    [System.IO.File]::WriteAllText((Join-Path $FakeHost.Proc "$ProcessId"), "$row`n")
+    [System.IO.File]::WriteAllText((Join-Path $FakeHost.Proc "$ProcessID"), "$row`n")
 }
 
 function Add-MacUtmFakeVM {
@@ -657,11 +657,11 @@ function Add-MacUtmFakeVM {
         [ValidateSet('Shared', 'Bridged', '')][string]$Mode = 'Shared',
         [int]$Display = 47,
         [ValidateRange(0, 8)][int]$DiskCount = 0,
-        [string]$VmState
+        [string]$VMState
     )
     if (-not $Unregistered) { Set-MacUtmFakeState -FakeHost $FakeHost -Key "vm/$Name" -Value $Status }
     if ($WithBundle) {
-        $bundle = Join-Path $FakeHost.Home "yuruna/guest.nosync/$Name.utm"
+        $bundle = Join-Path $FakeHost.Home ".yuruna/guest.nosync/$Name.utm"
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $bundle 'Data')
         $plist = Join-Path $bundle 'config.plist'
         [System.IO.File]::WriteAllText($plist, "<plist/>`n")
@@ -672,7 +672,7 @@ function Add-MacUtmFakeVM {
         }
         [System.IO.File]::WriteAllText("$plist.json", ($json | ConvertTo-Json -Depth 5))
         for ($i = 0; $i -lt $DiskCount; $i++) { [System.IO.File]::WriteAllText((Join-Path $bundle "Data/disk$i.qcow2"), "qcow2 $i") }
-        if ($PSBoundParameters.ContainsKey('VmState')) { [System.IO.File]::WriteAllText((Join-Path $bundle 'Data/vmstate'), $VmState) }
+        if ($PSBoundParameters.ContainsKey('VMState')) { [System.IO.File]::WriteAllText((Join-Path $bundle 'Data/vmstate'), $VMState) }
     }
 }
 
@@ -691,7 +691,7 @@ function Reset-MacUtmFakeHost {
         if ($item.Name -in @('vm', 'proc', 'spawned')) { continue }
         Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
     }
-    foreach ($dir in @((Join-Path $FakeHost.State 'vm'), $FakeHost.Proc, (Join-Path $FakeHost.Home 'yuruna/guest.nosync'), (Join-Path $FakeHost.Home 'yuruna/image'))) {
+    foreach ($dir in @((Join-Path $FakeHost.State 'vm'), $FakeHost.Proc, (Join-Path $FakeHost.Home '.yuruna/guest.nosync'), (Join-Path $FakeHost.Home '.yuruna/image'))) {
         Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     }
     Clear-MacUtmFakeCall -FakeHost $FakeHost
@@ -766,12 +766,12 @@ function Remove-MacUtmFakeHost {
         foreach ($line in [System.IO.File]::ReadAllLines($spawned)) {
             $value = 0
             if (-not [int]::TryParse($line.Trim(), [ref]$value) -or $value -le 0) { continue }
-            $proc = Get-Process -Id $value -ErrorAction SilentlyContinue
+            $proc = Get-Process -ID $value -ErrorAction SilentlyContinue
             # Only the stand-in itself: the pid still runs the sleep the
             # stand-in replaced itself with, started after this fake host was
             # built, so a reused pid is never signaled.
             if ($proc -and "$($proc.Path)$($proc.CommandLine)" -match 'sleep' -and $proc.StartTime -ge $FakeHost.Created) {
-                Stop-Process -Id $value -Force -ErrorAction SilentlyContinue
+                Stop-Process -ID $value -Force -ErrorAction SilentlyContinue
             }
         }
     }

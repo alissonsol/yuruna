@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42904e1e-c247-4036-a38b-fb377e975d26
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,29 +21,10 @@
     Structural Pester guards on guest hostname propagation and first-login
     credential persistence.
 .DESCRIPTION
-    The value crosses four files per guest (planner -> runner -> the
-    Invoke-PerGuestNewVm dispatcher -> the per-guest New-VM.ps1), and the
-    dispatcher forwards -Hostname only to scripts that DECLARE it, dropping
-    it on the Verbose stream otherwise. A guest script that templates a
-    hostname but forgets the parameter therefore fails silently: the VM
-    builds, and the hostname is just wrong. These guards make that omission
-    a test failure instead.
-
-    Every per-guest New-VM.ps1 that substitutes HOSTNAME_PLACEHOLDER must
-    declare -Hostname, resolve it against a VM-name fallback, and feed the
-    placeholder from that resolved value. Guests with a fixed hostname baked
-    into their template (caching-proxy-service, stash-service) never substitute the
-    placeholder and are correctly out of scope.
-
-    The credential guard keeps SetPassword out of password-rotation retries,
-    requires the resulting shell to compute a freshly observed token first,
-    and rejects login logic that tries both the old and new passwords.
-
-    Source-text only, with one exception: the dispatcher's declare-or-drop
-    forwarding of -Hostname is exercised by running the real
-    Invoke-PerGuestNewVm against a throwaway guest script that only echoes
-    what it was handed. No host driver is imported and no VM is touched.
-    Throw-based assertions so the file runs under Pester 3.4 and Pester 5+.
+    Checks hostname forwarding and fallback, Windows computer names, and
+    password persistence after a verified login. Exercises the dispatcher
+    against a temporary script without operating a hypervisor.
+    See https://yuruna.link/428e4df6-0006 and https://yuruna.link/42e220c4-0007
 #>
 
 BeforeAll {
@@ -99,7 +80,7 @@ function Invoke-DispatcherFixture {
             @('Write-Output "undeclared=$($args -join '' '')"')
         Set-Content -LiteralPath (Join-Path $guestDir 'New-VM.ps1') -Value $lines
         $relayed = $null
-        $emitted = @(Invoke-PerGuestNewVm -HostSubdir 'fixture.host' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'vm-fixture' @Bind `
+        $emitted = @(Invoke-PerGuestNewVM -HostSubdir 'fixture.host' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'vm-fixture' @Bind `
                 -Confirm:$false -Verbose -InformationVariable relayed 4>&1)
         return @{
             Result  = @($emitted | Where-Object { $_ -is [hashtable] })[0]
@@ -143,6 +124,22 @@ $metaCase = @(
 # repo that need not be cloned here, so they are scanned only when present.
 $seqFile = @(
     Get-ChildItem -Path (Join-Path $discoveryRepoRoot 'test/sequences') -Filter '*.yml' -Recurse -File
+    # The workspace examples keep console and SSH sequences side by side.
+    $projectRoot = Join-Path (Split-Path -Parent $discoveryRepoRoot) 'yuruna-project'
+    if (Test-Path -LiteralPath (Join-Path $projectRoot '.git')) {
+        $paths = @(& git -C $projectRoot ls-files --cached --others --exclude-standard -- '*.yml' '*.yaml')
+        if ($LASTEXITCODE -ne 0) { throw "Could not inventory project sequences in $projectRoot." }
+        foreach ($relative in $paths | Sort-Object -Unique) {
+            if ($relative -notmatch '(^|/)test/' -or
+                $relative -match '(^|/)(?:\.test-results|bin|obj|node_modules|vendor|runtime)(/|$)') { continue }
+            $path = Join-Path $projectRoot $relative
+            if ((Test-Path -LiteralPath $path -PathType Leaf) -and
+                (Get-Content -LiteralPath $path -Raw) -match '(?m)^(?:sequenceGuid|sequenceRevision|guestPrerequisites|component|workload):') {
+                Get-Item -LiteralPath $path
+            }
+        }
+    }
+    # Keep the separate gui/ssh layout of older runtime projects in scope.
     $projDir = Join-Path $discoveryRepoRoot 'project'
     if (Test-Path -LiteralPath $projDir) {
         Get-ChildItem -Path $projDir -Filter '*.yml' -Recurse -File |
@@ -191,14 +188,14 @@ Describe 'guest-hostname -- variables.hostname reaches cloud-init local-hostname
         param($name, $path)
         $src = Get-Content -Raw -LiteralPath $path
         Assert-True ($src -match '(?m)^\s*\[string\]\$Hostname\s*=\s*''''') `
-            "$name templates a hostname but has no [string]`$Hostname = '' parameter; Invoke-PerGuestNewVm would drop the cascade to Verbose"
+            "$name templates a hostname but has no [string]`$Hostname = '' parameter; Invoke-PerGuestNewVM would drop the cascade to Verbose"
     }
 
     It 'a wrapper declares -Hostname so the dispatcher forwards it: <name>' -TestCases $wrapperCase {
         param($name, $path)
         $src = Get-Content -Raw -LiteralPath $path
         Assert-True ($src -match '(?m)^\s*\[string\]\$Hostname\s*=\s*''''') `
-            "$name has no [string]`$Hostname = '' parameter; Invoke-PerGuestNewVm would drop the cascade to Verbose"
+            "$name has no [string]`$Hostname = '' parameter; Invoke-PerGuestNewVM would drop the cascade to Verbose"
     }
 
     It 'a wrapper hands every bound parameter to the shared builder: <name>' -TestCases $wrapperCase {
@@ -218,8 +215,8 @@ Describe 'guest-hostname -- variables.hostname reaches cloud-init local-hostname
     It 'feeds HOSTNAME_PLACEHOLDER from the resolved value, not the VM name: <name>' -TestCases $guestCase {
         param($name, $path)
         $src = Get-Content -Raw -LiteralPath $path
-        $fromVmName = [regex]::Matches($src, 'HOSTNAME_PLACEHOLDER''?\s*(?:,|=)\s*\$VMName')
-        Assert-True ($fromVmName.Count -eq 0) `
+        $fromVMName = [regex]::Matches($src, 'HOSTNAME_PLACEHOLDER''?\s*(?:,|=)\s*\$VMName')
+        Assert-True ($fromVMName.Count -eq 0) `
             "$name still substitutes HOSTNAME_PLACEHOLDER from `$VMName, so a pinned hostname is ignored"
         Assert-True ($src -match 'HOSTNAME_PLACEHOLDER''?\s*(?:,|=)\s*\$GuestHostname') `
             "$name must substitute HOSTNAME_PLACEHOLDER from `$GuestHostname"
@@ -248,7 +245,7 @@ Describe 'guest-hostname -- the dispatcher forwards under the declare-or-drop ru
         $run = Invoke-DispatcherFixture -Bind @{ Hostname = 'node-a' }
         Assert-True $run.Result.success "a guest script that does not declare -Hostname must still run: $($run.Result.errorMessage)"
         Assert-True ($run.Child -ccontains 'undeclared=') `
-            "Invoke-PerGuestNewVm must probe for -Hostname before forwarding; the guest script was handed: $($run.Child -join ' | ')"
+            "Invoke-PerGuestNewVM must probe for -Hostname before forwarding; the guest script was handed: $($run.Child -join ' | ')"
         Assert-True (@($run.Verbose | Where-Object { $_ -cmatch "^Cascaded -Hostname 'node-a' NOT forwarded: .* does not declare a -Hostname parameter\.$" }).Count -eq 1) `
             'a dropped -Hostname must be reported on the Verbose stream'
     }
@@ -348,7 +345,7 @@ Describe 'agetty periodic redraw -- Ubuntu cold installs keep one wait deadline'
         foreach ($confirmStep in $confirmSteps) {
             foreach ($laterState in @($confirmStep['pattern']) + @($confirmStep['skipInputPattern']) | Where-Object { $_ -ne 'Continue with autoinstall?' }) {
                 foreach ($line in $preConfirmation) {
-                    Assert-False (Test-OCRMatch -Text $line -Pattern $laterState -NoSegmentMatch) `
+                    Assert-False (Test-OcrMatch -Text $line -Pattern $laterState -NoSegmentMatch) `
                         "$name must not treat '$line' as past the prompt via '$laterState'"
                 }
             }
@@ -441,7 +438,7 @@ Describe 'credential rotation -- persist only after a confirmed shell login' {
                 $_.Step['action'] -eq 'callExtension' -and $_.Step['method'] -eq 'authentication.SetPassword'
             })
         $tokenInputs = @($records | Where-Object {
-                $_.Depth -eq 0 -and $_.Step['action'] -eq 'inputTextAndEnter' -and
+                $_.Depth -eq 0 -and $_.Step['action'] -eq 'typeTextAndPressEnter' -and
                 $_.Step['text'] -eq ' echo yuruna_$(seq -s '''' 1 9)_ok'
             })
         $tokenWaits = @($records | Where-Object {
@@ -566,7 +563,7 @@ Describe 'console workload login confirmation' {
             $sequence = Read-SequenceFile -Path $path -NoCache
             $records = @(Get-SequenceStepRecord -Steps $sequence['steps'])
             $inputs = @($records | Where-Object {
-                    $_.Step['action'] -eq 'inputTextAndEnter' -and
+                    $_.Step['action'] -eq 'typeTextAndPressEnter' -and
                     $_.Step['text'] -eq ' echo yuruna_$(seq -s '''' 1 9)_ok'
                 })
             $waits = @($records | Where-Object {
@@ -602,7 +599,7 @@ Describe 'console workload login confirmation' {
         $sequence = Read-SequenceFile -Path $path -NoCache
         $records = @(Get-SequenceStepRecord -Steps $sequence['steps'])
         $install = @($records | Where-Object {
-                $_.Step['action'] -eq 'inputTextAndEnter' -and $_.Step['text'] -like '*groupinstall*'
+                $_.Step['action'] -eq 'typeTextAndPressEnter' -and $_.Step['text'] -like '*groupinstall*'
             }) | Select-Object -First 1
         Assert-True ($null -ne $install) 'the Desktop install command must exist'
         Assert-True ($install.Step['text'] -notlike '*DESKTOP_INSTALL_DONE*') 'typing the command cannot prove it succeeded'
@@ -639,7 +636,7 @@ Describe 'Windows answer-file computer names' {
         $template = Join-Path (Split-Path -Parent $source) 'vmconfig/autounattend.xml'
         $bootstrap = @{ EncodedCommand = 'fixture-bootstrap' }
         $variables = @{ VMName = $Name; autoTemplate = $template; AnswerFileTemplate = $template
-            _kvmBootstrap = $bootstrap; _utmBootstrap = $bootstrap; guestBootstrap = $bootstrap; answerArch = 'amd64' }
+            guestBootstrap = $bootstrap; answerArch = 'amd64' }
         foreach ($variable in $variables.GetEnumerator()) { Set-Variable -Name $variable.Key -Value $variable.Value }
         $rendered = [xml](& ([scriptblock]::Create($assignment.Right.Extent.Text)))
         $computerNames = @($rendered.SelectNodes('//*[local-name()="ComputerName"]'))

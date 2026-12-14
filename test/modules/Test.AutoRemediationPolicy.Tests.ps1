@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c9b3e7-1d58-4a06-9e24-7f3b5c8d1a60
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Which failures the runner may retry unattended, and the guarantee that the
     decision has exactly one home.
 .DESCRIPTION
-    Auto-remediation ends a failure pause early so the next cycle starts
+    Automatic repair ends a failure pause early so the next cycle starts
     immediately. That is a real action taken with no operator watching, so the
     set of classes it applies to is a policy and is pinned here.
 
@@ -62,15 +62,7 @@ Describe 'the auto-remediation allow-list' {
     }
 
     It 'refuses the classes where a retry cannot help or destroys evidence' {
-        # Each of these has a registered handler that recommends something other
-        # than a retry: a bad plan, a missing payload, a full disk and an
-        # unclassified failure all need a human before the next attempt.
-        # credential_expired belongs with them -- its handler asks for an
-        # operator, and a credential the vault cannot satisfy is not repaired
-        # by shortening the pause before the next attempt.
-        # hypervisor_unresponsive joins them: the control channel that stopped
-        # acting is repaired by restarting the hypervisor application, which
-        # no retry performs.
+        # See https://yuruna.link/42e220c4-0014
         foreach ($c in @('plan_invalid', 'payload_unavailable', 'pool_storage_full',
                 'project_access_denied', 'elevation_required', 'script_error',
                 'credential_expired', 'host_network_degraded', 'hypervisor_unresponsive', 'web_step_failed', 'unknown')) {
@@ -91,7 +83,7 @@ Describe 'the auto-remediation allow-list' {
     }
 
     It 'names only classes the registry can actually classify' {
-        # An allow-list entry with no handler would let the loop retry a failure
+        # An allowlist entry with no handler would let the loop retry a failure
         # nothing has reasoned about.
         $known = @(Get-RegisteredFailureClass)
         Assert-True ($known.Count -gt 0) 'the registry must have handlers registered'

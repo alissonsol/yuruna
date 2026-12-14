@@ -97,12 +97,8 @@ func (d *daemon) applyOffline(on bool) error {
 		return fmt.Errorf("cannot read the current drop-in, so a failed change could not be rolled back: %w", readErr)
 	}
 	if on {
-		body := "" +
-			"# Serve only from cache; never contact origin. Miss returns 504. To\n" +
-			"# refresh against origin: delete this file and `squid -k reconfigure`\n" +
-			"# (or `systemctl reload squid`).\n" +
-			"offline_mode on\n"
-		if err := writeFileAtomic(d.offlinePath, body); err != nil {
+		// Hits skip revalidation. Only the no-upstream switch blocks misses.
+		if err := writeFileAtomic(d.offlinePath, "offline_mode on\n"); err != nil {
 			return err
 		}
 	} else if err := removeIfPresent(d.offlinePath); err != nil {

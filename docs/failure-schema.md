@@ -1,6 +1,8 @@
 <a id="42820e91-0001"></a>
 
-# Failure record schema
+<a id="failure-record-schema"></a>
+
+# Failure records and remediation
 
 When a sequence step fails (or the engine crashes mid-step), the runner
 writes `$YURUNA_LOG_DIR/last_failure.json` and emits one `step_failure`
@@ -10,7 +12,7 @@ in the slot-owning module -- so the record and the event stream cannot
 drift on classification or fields. The
 [remediation dispatcher](#remediation-dispatcher) routes on `failureClass`; the
 class/severity/recovery vocabulary comes from each verb's registration
-(see [handler contract](test-sequences.md#handler-contract)).
+(see [action handler contract](test-sequences.md#428e4df6-0029)).
 
 The slots that record lands in are a **shared, cross-module store**, not a
 per-module `$script:` variable. The engine's verb handlers and the SSH/OCR
@@ -70,13 +72,13 @@ Top-level fields, in order:
 | `vmName` / `guestKey` | string | Failing guest identity. |
 | `timestamp` | string | UTC `yyyy-MM-dd HH:mm:ss`. |
 | `failureClass` | enum | Machine-routable class. The canonical set lives in [`Test.FailureTaxonomy`](../test/modules/Test.FailureTaxonomy.psm1) (one source of truth for the verb `ValidateSet` and the event-schema validator). Guest/sequence classes come from the failing verb's registration; `unknown` when the verb is unresolved; `pattern_matched_failure` when `Wait-ForText` short-circuited on a hard-block pattern; the host infra classes `provisioning_failure` / `bootstrap_sync` / `plan_invalid` / `network_timeout` / `hypervisor_unresponsive` come from the runner's infra stages (see [Infra-stage records](#infra-stage-records)). |
-| `docUrl` | string | Where the class's meaning and first check are documented: the failure schema's link with the class's anchor, as in `https://yuruna.link/42820e91#failure-class-network_timeout`, the [class table](#why-each-infra-failure-class-exists) row the pool dashboard also links to; the schema itself for a value outside the taxonomy. Mirrored on the event. |
+| `docUrl` | string | Where the class's meaning and first check are documented: the failure schema's link with the class's anchor, as in `https://yuruna.link/42820e91#failure-class-network_timeout`, the [class table](#why-each-infra-failure-class-exists) row the Yuruna hosts dashboard also links to; the schema itself for a value outside the taxonomy. Mirrored on the event. |
 | `severity` | enum | `hard` / `soft` from the verb; `unknown` when unresolved. |
 | `suggestedRecoveries` | string[] | Verb's `SuggestedRecoveries` (always a JSON array, never `null`). |
 | `actionVerb` | string | The failing verb name (`script_error` for an unattributed crash; the stage name for an infra record). |
-| `reason` | enum | `step` (a step failed), `crash` (engine crashed mid-step), `infra` (a host stage failed outside the sequence engine), or `watchdog_kill` (the outer watchdog SIGKILLed a wedged inner; see [Synthetic records](#synthetic--infra-records)). |
+| `reason` | enum | `step` (a step failed), `crash` (engine crashed mid-step), `infra` (a host stage failed outside the sequence engine), or `watchdog_kill` (the step watchdog SIGKILLed a wedged inner; see [Synthetic records](#synthetic--infra-records)). |
 | `classificationSource` | enum | How `failureClass` was derived: `verb-registry`, `pattern-match` (a hard-block OCR pattern reclassified the step), `unresolved-verb` (`unknown` only because the verb carries no registration -- register it, don't escalate), `handler-exception` (the step's handler threw: the step failed like any other, so a `retry` around it ran it again, and the class is `unknown` because the exception says nothing about the verb's own class), `deploy-result` (an ssh verb read the guest's `YURUNA_RESULT` line: a deploy entry point or an example workload named its own failure class, which replaces the verb's `script_error`), `crash`, `infra-stage` (a runner infra stage), or `synthetic` (a watchdog-synthesized record). Lets a consumer distinguish a genuinely-novel cause from missing metadata. |
-| `sequenceName` | string | Failing sequence's base name (no `.yml`) -- first-class identity for routing and repro (the path is still under `context.sequencePath`). |
+| `sequenceName` | string | Failing sequence's filename stem (no `.yml`) -- first-class identity for routing and repro (the path is still under `context.sequencePath`). |
 | `stepInvocationId` / `sequenceInvocationId` | string | Failed outer invocation identities, shared with that step's events. A failed retry retains its wrapper's IDs. Empty when a crash or infrastructure failure occurred before an invocation existed. |
 | `originatingStepInvocationId` / `originatingSequenceInvocationId` | string | Failed leaf identities when a retry propagates an inner failure, joining its fetch evidence and progress advisory. Otherwise the failed invocation's own IDs, including when an outer handler throws a distinct error. |
 | `repro` | object | Ready-to-run reproduction; see [repro](#repro). |
@@ -95,7 +97,7 @@ A reproduction an operator or autonomous remediator can run without reconstructi
 
 | Field | Notes |
 |---|---|
-| `command` | `pwsh test/Debug-TestSequence.ps1 -SequenceName <name> [-GuestKey <k>] [-VMName <vm>] -logLevel Debug`. Re-runs the failing sequence (and its resource chain) deterministically. It deliberately **omits** `-StartStep`: `stepNumber` / `resumeFromStep` are **file-local** (1-based within this sequence file), but `Debug-TestSequence -StartStep` is **chain-global**, so a naive `-StartStep` would mis-target a leaf that still has an unbuilt baseline. |
+| `command` | `pwsh test/Debug-TestSequence.ps1 -SequenceName <name> [-GuestKey <k>] [-VMName <vm>] -logLevel Debug`. Re-runs the failing sequence (and its dependency chain) deterministically. It deliberately **omits** `-StartStep`: `stepNumber` / `resumeFromStep` are **file-local** (1-based within this sequence file), but `Debug-TestSequence -StartStep` is **chain-global**, so a naive `-StartStep` would mis-target a leaf that still has an unbuilt baseline. |
 | `runnerScript` / `entrypoint` | `test/Debug-TestSequence.ps1` / `Debug-TestSequence`. |
 | `sequenceName` | Same as the top-level field. |
 | `resumeFromStep` | The file-local failing step. Safe to pass as `-StartStep` only when the sequence has no unbuilt baseline (the warm / `requiresSnapshot` path, or a baseline-less sequence). |
@@ -108,7 +110,7 @@ These appear on **both** step and crash records (a crash after step N began stil
 
 | Field | Type | Notes |
 |---|---|---|
-| `lastSucceededStepNumber` | int | Replay boundary -- step N succeeded; the failure landed on N+1. A "what's safe to replay past" marker, not an auto-resume pointer. |
+| `lastSucceededStepNumber` | int | Last successful step number. Step N succeeded; the failure landed on N+1. A "what's safe to replay past" marker, not an auto-resume pointer. |
 | `stepEffect` / `stepEffectSource` | string / string | What the failing step is proven to have done to the guest: `none-proven` when its own handler showed that nothing ran, with how it knows -- `address-unresolved` (no address was discovered and ssh itself failed, so no session opened), `no-source-served` (the fetch wrapper reported that no source served its script) or `web-not-dispatched` (a page step ended before it handed the browser anything that changes the page) -- else `unknown` and `''`. Only the failing step's own proof counts, so a `retry` wrapper never inherits one from a step inside it, and a matched failure pattern or a thrown handler leaves it `unknown`. Crash records carry `unknown`. Mirrored on the event. Warm resume replays a `none-proven` step where it failed ([rewind](#42820e91-0010)); a proven page step that needs an open page (every page verb but `webOpen` and `webClose`) is still not replayed in place, because its page closed with the failed run. |
 | `innerActionVerb` / `innerFailureClass` / `innerSeverity` / `innerSuggestedRecoveries` | string / string / string / string[] | Set only when the failure bubbled through an exhausted `retry`; carry the deepest inner verb's classification so a remediator routes on the inner cause rather than the outer `retry_exhausted`. The [dispatcher](#remediation-dispatcher) routes on `innerFailureClass` when the outer class is `retry_exhausted` and an inner handler exists. `null` (array empty) otherwise. |
 
@@ -137,6 +139,12 @@ These appear on **both** step and crash records (a crash after step N began stil
 
 #### `causeDetail` fields that describe the screen
 
+The independent console check bypasses the viewer. Hyper-V compares two WMI
+thumbnails without using VMConnect. UTM requests two full frames over separate
+QEMU VNC connections without using the UTM window. Downsampling can hide small
+changes, and a blinking cursor can change a frame while the guest is stalled.
+Use the comparison alongside the other measurements to judge guest progress.
+
 | Field | Notes |
 |---|---|
 | `freshWindowNearMiss` | Set when a `freshMatch` wait timed out on text the OCR engines DID read but that had scrolled above the tail window; names the engine, the pattern and how many lines above. `[]` covers three unrelated screens -- no window was in force, the window covered the whole frame, or the text was genuinely nowhere on it -- so it is never on its own evidence that nothing resembled the pattern. Read it with `closestOnScreen`. |
@@ -144,12 +152,12 @@ These appear on **both** step and crash records (a crash after step N began stil
 | `consoleFlood` | Set when the console filled with one repeating line while the wait was seeking its pattern; carries the dominant line and its share of the screen. `''` when the screen was not repetitive. `null` when the wait confined its match to the console tail (`freshMatch`): that path reads the same frames but runs no flood check, so the field says "not looked at" rather than "not repetitive". |
 | `consoleStaticSeconds` | The longest run, in seconds, that the console CONTENT did not change during the wait. Repetition is counted within a single frame, so a wall of text that scrolled by earlier and then stopped reads as a flood -- this is what tells the two apart. A high value means a guest that is waiting, not one that is working, and a guest that is waiting can often be unblocked by answering it. `0` when the screen kept moving, and `null` when the wait confined its match to the console tail (`freshMatch`) and never measured it -- `0` is a reading, `null` is the absence of one, and only the first supports a conclusion about the guest. For a `freshMatch` timeout the screen evidence is `freshWindowNearMiss` and `ocrTail` instead. |
 | `blankScreenSeconds` | Seconds the console had read blank -- no OCR engine found any text -- when the wait ended; `0` when its last frame carried text. A blank console leaves `ocrTail` empty and `consoleStaticSeconds` unmeasured, since both read text, so this is the field that says the screen went black rather than that nothing was compared. Mirrored on the event as `causeBlankScreenSeconds`. On a step declared `expectBlankConsole: true` the no-text repair does not run, so a capture feed that stayed blank to the timeout is recorded here rather than repaired. |
-| `guestLivelock` | The hypervisor's view of the guest when the wait ended, from the host sampler's recording: `{ verdict, livelockedSeconds, minimumSeconds, virtualProcessors, guestRunPercent, hypervisorRunPercent, interceptsPerSecond, dominantIntercept, interceptBreakdown, sampleCount, newestSampleUtc, reason }`. `verdict` is `livelocked` when every virtual processor sat at least 80% busy with the hypervisor holding at least 88% of that time for `minimumSeconds` (300), `not-livelocked` otherwise, and `unavailable` when the recording had no recent readings for the VM. `interceptBreakdown` averages the per-cause intercept rates over the run, highest first, and `dominantIntercept` names the top one. `null` when the host keeps no recording (every host but Windows, or sampling turned off): not measured, which is not the same reading as measured and found running. On macOS UTM, a login wait inside a cold-restart retry can instead record a display verdict with the same fields: `livelocked` after 300 seconds of QEMU's `Display output is not active.` with a `guest-wedged` console probe, no processor readings, and a `reason` naming that evidence (see [retry](test-sequences.md#428e4df6-001c)). A `livelocked` verdict with processor readings files the step as `guest_kernel_stalled`; the display verdict, which has none, leaves the verb's class. Mirrored on the event as `causeGuestLivelocked` / `causeGuestLivelockedSeconds`. |
-| `guestKernelStallEnd` | Why a wait that ends on a livelock ended before its deadline on a wedged guest kernel, though `guestLivelock` was not `livelocked`: `{ basis, processors, noInterruptsServicedSeconds, noInterruptsServicedSinceUtc, kinds, outputStaticSeconds, recorderUploadAgeSeconds, waitedSeconds }`. Every such end needs a kernel fault report that reached the serial console after the wait began (`kinds`, read as `guestKernelFault.serial` reads it). `basis` names the rule that held with it: `no-interrupts-serviced` when a virtual processor has serviced no interrupt for at least 180 seconds (`processors` lists each, and the next two fields describe the longest run, from `guestLivelock.processorWindow`); otherwise `guest-silent` when the console's text has stayed unchanged (`outputStaticSeconds`) and the guest recorder's upload has not reached the host (`recorderUploadAgeSeconds`, by the host's clock) for at least 180 seconds each, in which case `processors` is empty and the two fields after it are `null`. Both silence readings are kept under either basis, `null` when not measured; a wait whose caller names no recorder upload never ends as `guest-silent`. `waitedSeconds` is how long the wait ran. Only the Windows Hyper-V driver offers the live serial reading both rules need, so no other host ends a wait this way. A wait that ended so files the step as `guest_kernel_stalled`. `null` when the wait did not end so. |
+| `guestLivelock` | The hypervisor's view of the guest when the wait ended, from the host sampler's recording: `{ verdict, livelockedSeconds, minimumSeconds, virtualProcessors, guestRunPercent, hypervisorRunPercent, interceptsPerSecond, dominantIntercept, interceptBreakdown, sampleCount, newestSampleUtc, reason }`. `verdict` is `livelocked` when every vCPU sat at least 80% busy with the hypervisor holding at least 88% of that time for `minimumSeconds` (300), `not-livelocked` otherwise, and `unavailable` when the recording had no recent readings for the VM. `interceptBreakdown` averages the per-cause intercept rates over the run, highest first, and `dominantIntercept` names the top one. `null` when the host keeps no recording (every host but Windows, or sampling turned off): not measured, which is not the same reading as measured and found running. On macOS UTM, a login wait inside a cold-restart retry can instead record a display verdict with the same fields: `livelocked` after 300 seconds of QEMU's `Display output is not active.` with a `guest-wedged` console probe, no processor readings, and a `reason` naming that evidence (see [retry](test-sequences.md#428e4df6-001c)). A `livelocked` verdict with processor readings files the step as `guest_kernel_stalled`; the display verdict, which has none, leaves the verb's class. Mirrored on the event as `causeGuestLivelocked` / `causeGuestLivelockedSeconds`. |
+| `guestKernelStallEnd` | Why a wait that ends on a livelock ended before its deadline on a wedged guest kernel, though `guestLivelock` was not `livelocked`: `{ basis, processors, noInterruptsServicedSeconds, noInterruptsServicedSinceUtc, kinds, outputStaticSeconds, recorderUploadAgeSeconds, waitedSeconds }`. Every such end needs a kernel fault report that reached the serial console after the wait began (`kinds`, read as `guestKernelFault.serial` reads it). `basis` names the rule that held with it: `no-interrupts-serviced` when a vCPU has serviced no interrupt for at least 180 seconds (`processors` lists each, and the next two fields describe the longest run, from `guestLivelock.processorWindow`); otherwise `guest-silent` when the console's text has stayed unchanged (`outputStaticSeconds`) and the guest recorder's upload has not reached the host (`recorderUploadAgeSeconds`, by the host's clock) for at least 180 seconds each, in which case `processors` is empty and the two fields after it are `null`. Both silence readings are kept under either basis, `null` when not measured; a wait whose caller names no recorder upload never ends as `guest-silent`. `waitedSeconds` is how long the wait ran. Only the Windows Hyper-V driver offers the live serial reading both rules need, so no other host ends a wait this way. A wait that ended so files the step as `guest_kernel_stalled`. `null` when the wait did not end so. |
 | `guestDisplayStallEnd` | Why a login or untyped first-login password wait that a cold-restart `retry` runs ended before its deadline on a display that stopped presenting frames: `{ driver, reports, firstUptimeSeconds, lastUptimeSeconds, spanSeconds, newestRecordUptimeSeconds, consoleUnchangedSeconds, text, waitedSeconds }`. It needs at least six page-flip timeout reports from `hyperv_drm` or `virtio_gpu` that reached the serial console after the wait began (read as `guestKernelFault.serial.displayStall` reads them), spanning at least 20 seconds (`spanSeconds`), the newest within 30 seconds of the newest record of the same boot (`newestRecordUptimeSeconds`), and the console's text, or its blank run, unchanged for at least 30 seconds (`consoleUnchangedSeconds`). The DRM core waits ten seconds for a flip and a stalled commit prints two lines, so six are three commits in a row that never reached the screen. Only the eligible waits the retry hands down end this way. The retry cold-restarts the guest and replays from login; a password prompt that has started typing never permits that restart. The confirming entry ends the retry block, so later failures cannot replay a committed password. Every other wait keeps the stall as a diagnostic. It is no kernel fault. A wait that ended this way files as `guest_display_stalled`, including after the bounded cold-restart attempts are exhausted. `waitedSeconds` is how long the wait ran. `null` when the wait did not end so. |
 | `consoleSecondOpinion` | The independent host-side console probe taken after capture repair was exhausted: verdict, explanation, and available measurements. On UTM these include the VM state, VM-specific QEMU PID and VNC port, two direct-frame hashes, CPU samples, interval, and observation time. Missing readings remain null. `guest-wedged` describes unchanged output with a busy emulator; it does not identify a kernel or hypervisor defect, and CPU activity without readable frames cannot clear the capture path. The object survives retry exhaustion and nested failures and is also retained with attempt evidence. It is not permission for an arbitrary workload restart. |
 | `installerStage` / `installerStageUnchangedSeconds` | The last `start:` or `finish:` marker for a substantive Subiquity Install or Mirror stage visible during this wait, and seconds since that marker changed. Network update chatter is excluded. This records the last observed marker, not proof that its command is still running. `''` / `0` when no stage was seen. Mirrored on the event as `causeInstallerStage` / `causeInstallerStageUnchangedSeconds`. |
-| `progressAdvisory` | Independent observations: `outputStaticSeconds`, `heartbeatAgeSeconds`, SSH responsiveness, `clockWarnings` and an advisory verdict. `sshResponsiveness` is `unresponsive` when the harness killed the evidence client or when the client itself reported a dead path (exit 255 with a connect timeout, no route, an unreachable network, a refusal or a name that did not resolve); it is `unavailable` only when no transport was measured. `clockWarnings` lists the codes the clock analysis of the step's recorder samples raised (for example `cpu-idle-exceeds-boot-uptime`), and a non-empty list adds the `guest-clock-anomaly` signal, which is evidence about the guest's time base and never a stall signal on its own. `kernelFaults` lists the kinds counted for the step, those in `causeGuestKernelFault`, and a non-empty list adds the `guest-kernel-fault` signal, likewise listed and never scored: a report that reached the console says the kernel saw a stall, not how long the guest stopped, and `clock-jump` says the guest's time base moved, not that the guest stopped. `noInterruptsServicedSeconds` is the longest run of any processor that serviced no interrupt in the failed wait's `guestLivelock.processorWindow`, `null` when no host recording read the processors, and a run of at least 60 seconds adds the `no-interrupts-serviced` signal: healthy processors show such a run for a sample interval or two, so it names a processor the guest kernel stopped servicing before the window's own 120-second list or the livelock verdict does. It is listed only and left out of the verdict, which reads as it would without it. At least two sustained stall signals yield `progress-suspect`; absent measurements stay null/unavailable. Output is observed during tail-confined waits too, without enabling their disabled recovery signals. `automaticRecoveryAllowed` is always false. |
+| `progressAdvisory` | Independent observations: `outputStaticSeconds`, `heartbeatAgeSeconds`, SSH responsiveness, `clockWarnings` and an advisory verdict. `sshResponsiveness` is `unresponsive` when the harness killed the evidence client or when the client itself reported a dead path (exit 255 with a connect timeout, no route, an unreachable network, a refusal or a name that did not resolve); it is `unavailable` only when no transport was measured. `clockWarnings` lists the codes the clock analysis of the step's recorder samples raised (for example `cpu-idle-exceeds-boot-uptime`), and a nonempty list adds the `guest-clock-anomaly` signal, which is evidence about the guest's time base and never a stall signal on its own. `kernelFaults` lists the kinds counted for the step, those in `causeGuestKernelFault`, and a nonempty list adds the `guest-kernel-fault` signal, likewise listed and never scored: a report that reached the console says the kernel saw a stall, not how long the guest stopped, and `clock-jump` says the guest's time base moved, not that the guest stopped. `noInterruptsServicedSeconds` is the longest run of any processor that serviced no interrupt in the failed wait's `guestLivelock.processorWindow`, `null` when no host recording read the processors, and a run of at least 60 seconds adds the `no-interrupts-serviced` signal: healthy processors show such a run for a sample interval or two, so it names a processor the guest kernel stopped servicing before the window's own 120-second list or the livelock verdict does. It is listed only and left out of the verdict, which reads as it would without it. At least two sustained stall signals yield `progress-suspect`; absent measurements stay null/unavailable. Output is observed during tail-confined waits too, without enabling their disabled recovery signals. `automaticRecoveryAllowed` is always false. |
 | `pauseBeforeStepSeconds` | Seconds an operator hold ran, when one was released before the failing step. The pause gate holds the runner and not the guest, so a prompt the guest printed once during the hold is off the screen the resumed step then has to read -- which looks identical to a prompt that never printed. `0` when there was no hold. |
 | `pauseReleasedAtUtc` | When that hold ended, so it can be placed against the step's own start. `''` when there was no hold. |
 | `vmState` / `vmStateWaitedSeconds` / `vmStateRequestedAtUtc` | Set by `stopVm` and `startVm` when the guest never reached the stopped state: the state the host reported when the wait gave up, how long it waited, and when the shutdown was requested. The class is then `vm_not_stopped`, and the event carries `causeVmState` and `causeVmStateWaitedSeconds`. A `startVm` step with `installPowerOff` waits for an install's own power-off and requested no shutdown, so when the power-off never comes it keeps the verb's `provisioning_failure`. `''` and `0` otherwise. |
@@ -161,7 +169,7 @@ These appear on **both** step and crash records (a crash after step N began stil
 | `installerFailure` | What an Ubuntu installer that failed during the step reported through the seed's [error-commands upload](vmconfig.md#429f3d06-002f), from the newest bucket written since the step started: `{ kind, summary, missingPackages, lines, artifacts }`. `kind` is `package-index-inconsistent` (the apt index requires packages it does not carry, named in `missingPackages`), `apt-unreachable` (apt could not connect; `summary` names the endpoint, which is the caching proxy when the install went through it), `apt-fetch-failed`, `apt-error`, or `unclassified` (apt stated nothing, as when storage failed first). `lines` holds apt's own words and `artifacts` the bucket's path under the host service. The event carries `causeInstallerFailure`, including on the `initialize-lab` infra event a lab stage sends. `null` when no installer reported a failure. |
 | `loginEcho` | The user name the guest's `login` refused with keystrokes missing, read when a console wait failed (`waitForText`, `waitForTextWithNudge`, `waitForAndEnter`, or a `passwdPrompt` still waiting for its prompt, before it typed): `{ expected, received, source, lostLeadingCharacters }`. `expected` is the sequence's `username` variable, which step descriptions already show. `source` `serial` reads `login`'s own `FAILED LOGIN <n> FROM <tty> FOR <name>,` lines on the serial console after the step's mark (Hyper-V only), where the newest refusal decides; `ocr` reads, on the wait's last screen, each `<host> login: <name>` echo followed by `Login incorrect`, so an OCR misreading of a name `login` accepted is never reported. A refusal stops counting once `login` accepted a name after it: on the serial console, `login`'s `pam_unix(login:session)` line; on the screen, a shell prompt (`<user>@<host>:`). A later attempt that sent the name intact therefore records nothing, whether `login` accepted it or refused its password (a refusal of `expected` itself is a rejected password, never a lost keystroke). The serial console decides whenever it holds a refusal of the name, even one a later login dropped; the screen is read only when it holds none. The screen's text holds each OCR engine's reading, one after another, in engine order rather than in the order of the attempts, so the screen decides only when every refusal it still shows names the same name, and records nothing when they differ. `received` only ever holds characters of `expected`, in order: anything else typed at a login prompt, such as a command or a password sent to the wrong prompt, is never recorded. `lostLeadingCharacters` counts the missing leading characters when `received` is a suffix of `expected`, else `null`. Evidence only: the class, the advisory and the recovery are unchanged. `null` when the step is `sensitive`, when it is a `passwdPrompt` that failed while typing its always-sensitive text, when the sequence has no `username`, or when no such refusal was found. Mirrored on the event as `causeLoginEcho`: `<received> for <expected> (<source>, <n> leading lost)`, without the count when it is `null`, and `''` when none. |
 | `hostInputFault` | Set when the step's last key, text or click send failed, as the transport reported it: `{ action, kind, reason, transport, detail, delivered, total }`. `kind` `deterministic` is a send that fails the same way on every attempt -- `reason` `unmappable-character` for text the transport's key map cannot type, with `detail` naming each character by code point and position, never by value; `unknown-key` for a key name no map defines; `action-unavailable` for an action the host never registered; `click-kind-unsupported` for a click kind the host's pointer provider cannot send (`detail` the kind); `invalid-frame` for a KVM click with no usable frame size; `no-absolute-pointer` for a KVM guest with no absolute pointer device; and, recorded by `tapOn` before or instead of a click, `invalid-argument` for a step option it cannot use (`detail` names the field and value), `ambiguous-label` for a whole-word label read more than once without `nth`, and `locator-unavailable` for a host without Tesseract -- and files the step as `plan_invalid` with `pause_and_inspect`, where the input verbs register the retryable `host_io_blocked`; a sequence `retry` around it stops after that attempt with `retrySuppressionReason` `deterministic-input-fault`. `kind` `transient` (`connection-unavailable`, `write-failed`, `send-failed`, `delivery-unknown`, `provider-error`, `unspecified`) keeps the verb's class. `delivered` counts the characters written before the failure, `-1` when that is unknown. For a click, `delivered` and `total` count the button events QEMU acknowledged and the events the click planned, `delivered` being `-1` when a press may have reached the guest unconfirmed; `send-failed` on a click means the failing monitor call sent nothing, while `delivered` keeps the events acknowledged before it. Nothing is typed when a character has no key, so the guest never receives a different string than the step asked for. `null` when no send failed, or when a later send of the step succeeded. Mirrored on the event as `causeHostInputFault` (the reason, `''` when none). |
-| `web` | A page step's own account of how it ended: `{ verb, kind, effect, locator, candidates, matchCount, url, title, detail, waitedSeconds }`. `kind` is `not_found` (no element matched the locator), `ambiguous` (more than one matched and the step gave no `nth`), `not_actionable` (the element never became ready for input), `expectation` (a `webExpect` condition, or the value read back after an input, did not hold), `navigation` (a load failed), `unsupported` (the page opened a dialog, a new window or a download) or `page_lost` (the page crashed, closed or stopped answering), each filed as `web_step_failed`; `transport` (the tunnel, the socket or the endpoint was lost), filed as `network_timeout`; `address_unresolved` (no guest address was found), filed as `ip_not_discovered`; or `browser_unavailable` (the guest has no browser that starts), `protocol` (the browser refused a command the channel needs) or `invalid_step` (the step cannot run as written), filed as `plan_invalid`. `effect` is `none-proven` when the step handed the browser nothing that changes the page, `applied` when every such command was sent and answered without an error, else `uncertain`. `locator` holds the step's non-empty `role` (at most 40 characters), `name` (200), `match` (20), `css` (200), `text` (200) and `nth`; `candidates` the first 10 matches as `{ role, name }` (40 and 120 characters); `matchCount` how many elements matched; `url` keeps scheme, host, port and path, at most 300 characters, with no user information, query or fragment; `title` is cut at 120 and `detail` at 300 characters. No typed value is recorded, and the sought `text` of a `sensitive` step reads `***`. Mirrored on the event as `causeWeb` (the kind, `''` when none). `null` for any other step. An exhausted `retry` keeps its leaf's object. The screenshot pointers of such a record show the guest's console, because the browser is headless. |
+| `web` | A page step's own account of how it ended: `{ verb, kind, effect, locator, candidates, matchCount, url, title, detail, waitedSeconds }`. `kind` is `not_found` (no element matched the locator), `ambiguous` (more than one matched and the step gave no `nth`), `not_actionable` (the element never became ready for input), `expectation` (a `webExpect` condition, or the value read back after an input, did not hold), `navigation` (a load failed), `unsupported` (the page opened a dialog, a new window or a download) or `page_lost` (the page crashed, closed or stopped answering), each filed as `web_step_failed`; `transport` (the tunnel, the socket or the endpoint was lost), filed as `network_timeout`; `address_unresolved` (no guest address was found), filed as `ip_not_discovered`; or `browser_unavailable` (the guest has no browser that starts), `protocol` (the browser refused a command the channel needs) or `invalid_step` (the step cannot run as written), filed as `plan_invalid`. `effect` is `none-proven` when the step handed the browser nothing that changes the page, `applied` when every such command was sent and answered without an error, else `uncertain`. `locator` holds the step's nonempty `role` (at most 40 characters), `name` (200), `match` (20), `css` (200), `text` (200) and `nth`; `candidates` the first 10 matches as `{ role, name }` (40 and 120 characters); `matchCount` how many elements matched; `url` keeps scheme, host, port and path, at most 300 characters, with no user information, query or fragment; `title` is cut at 120 and `detail` at 300 characters. No typed value is recorded, and the sought `text` of a `sensitive` step reads `***`. Mirrored on the event as `causeWeb` (the kind, `''` when none). `null` for any other step. An exhausted `retry` keeps its leaf's object. The screenshot pointers of such a record show the guest's console, because the browser is headless. |
 | `guestKernelFault` | The guest kernel's own reports for the failing step: `{ serial, recorder }`. `serial` reads the VM's serial console from where it ended when the step started (Hyper-V only); `recorder` reads the first stall the guest recorder froze while the step's payload ran (the `--- first observed kernel stall ---` section of its upload). Each holds `{ source, boots, records, kernelRecords, faultRecords, kinds, firstFault, lastFault, lastNormalRecordUptimeSeconds, newestRecordUptimeSeconds, softLockups, rcuStalledCpus, largestStallJiffies, largestForwardLeap, uptimeLimitSeconds, clockJump }`. `serial` adds `bytesRead`, `truncated` and `replaced`: the capture was re-armed by a VM restart after the step's mark and holds only what followed, so a reading without a fault does not clear the whole step. It also adds `totalBytes`, how much the capture held when it was read, and `lastByteUtc`, when the reader last wrote to it (`null` for an empty capture), so a reading with `bytesRead` `0` says the console has been silent since that moment, not that the reader stopped. `recorder` adds `firstStallSampleIndex` and `mayPredateStep`: each recorder sample is the newest 256 kernel records of the boot, so the recorder's first sample (index 0) can hold reports from before the step began, and a reading that may predate the step keeps its kinds out of `causeGuestKernelFault` and the advisory's `kernelFaults`. `kinds` names any of `soft-lockup`, `hard-lockup`, `rcu-stall`, `rcu-kthread-starved`, `rcu-timer-wakeup-missed`, `hung-task`, `oops` and `panic`, and in `serial` also `clock-jump`. Only kernel records count as faults: lines journald forwards to the console are skipped, so a script that quotes a kernel message is not a fault unless the quote carries a printk timestamp of its own. Times are guest uptime seconds as printed, and in serial text a timestamp that falls back to an early one, or any earlier timestamp after a `reboot: ` or panic record, starts a new boot, which every fault names; once each has a record in the boot, kernel records and forwarded journal lines fall back on their own clocks, because a clock jump can move one and leave the other, though kernel records printed by different processors can still carry different clocks. `softLockups[].longestStuckSeconds` is the largest stuck count any of that CPU's reports printed in the boot; `task`, `pid`, `lastUptimeSeconds` and `lastStuckSeconds` come from its newest report, which can belong to a later lockup on the same CPU. `largestStallJiffies` is the largest jiffies count an RCU report printed; one far beyond the guest's uptime is a clock jump (see [guest kernel wedges](host-hyperv.md#42dc5bb9-0014)). `largestForwardLeap` is the newest boot's largest step forward within one kind of record, from the largest timestamp of that kind before a record to that record's, `{ boot, recordKind, fromUptimeSeconds, toUptimeSeconds, seconds }` with `recordKind` `kernel` or `forwarded`, so a record the console flushed late starts none; the first record of its kind steps from the other kind's largest earlier timestamp not above it. `serial` judges the guest's clock against `uptimeLimitSeconds`, the seconds since Hyper-V created the VM, which no boot of it can have exceeded: a timestamp more than a minute past it names the kind `clock-jump` and sets `clockJump` `{ boot, uptimeSeconds, minimumJumpSeconds }`, that record and the least the clock jumped. Kernel records and forwarded journal lines both count there: journald stamps a forwarded line with the guest's `CLOCK_MONOTONIC` as it forwards it, a kernel record carries printk's clock, and a jump can move one and leave the other alone. When the jump happened inside the newest boot of the text, the leap that spans it is the most the clock jumped and its `fromUptimeSeconds` dates it; a leap shorter than `minimumJumpSeconds`, or in another boot than `clockJump.boot`, is not the jump. A clock that jumped by its partition's counter offset reads about the hypervisor's time, which restarts with the host, so no jump is named on a VM created before the host last started, nor on one created less than about a minute, plus the time the console was silent before the step failed, after the host started. `uptimeLimitSeconds` and `clockJump` are `null` when no clock was judged: the host named no creation time, or the reading is `recorder`'s. A kernel whose CPUs are wedged can hold console output and flush it after the step fails, so few reports do not bound the hang; `serial-console.kernel.json` beside the saved `serial-console.log` reads the newest 16 MiB of it again, every boot within them, once the capture closes, and its `truncated` says when older bytes were left out; it judges no clock, because a log an orphaned reader kept open can hold an earlier VM's boots, which this VM's creation time does not bound. A reading's `displayStall` names a display driver whose page flips timed out, `{ driver, reports, boot, firstUptimeSeconds, lastUptimeSeconds, text }`: the framebuffer a console wait reads stopped changing while the guest ran, which explains a text wait that timed out on a live guest. It is no fault, so it adds no kind and changes no class. A source that could not be read is `null`; a serial console that was read and held no fault is a reading with `faultRecords` `0`. The field is `null` when neither source could be read. Mirrored on the event as `guestKernelFault`, and flat as `causeGuestKernelFault` (the kinds counted for the step, comma-separated, `''` when none). |
 
 The write is atomic (temp-file + rename via `Write-YurunaStateFile`) so a
@@ -212,9 +220,9 @@ boot, how long the guest stalled on I/O (`ioFullStallSeconds`, from the PSI io
 `full` total) and how long each device took per completed write and per flush
 (`writeMsPerOp` and `flushMsPerOp`, from `/proc/diskstats`). Partitions are left
 out because the kernel counts their I/O on the whole disk too. A device-mapper
-volume, such as the LVM volume that holds the guest's root filesystem and
+volume, such as the LVM volume that holds the guest's root file system and
 etcd's data, gets rows of its own with `wholeDisk` false: it counts each
-request as the filesystem submitted it, before the disk merges requests,
+request as the file system submitted it, before the disk merges requests,
 including the time spent below the volume, and counts flushes among its
 writes, so its flush fields are null. `intervals` holds one row per interval
 and device that completed a write or flush, at most 64 (`rowsOmitted` counts
@@ -302,7 +310,7 @@ authoritative one durable:
   on the stream, and
 - `last_remediation.json` is the dispatcher's **decision** -- the single
   recommendation a consumer should act on -- written as a self-contained file
-  so a filesystem-polling consumer (dashboard, pool-aggregator service, a
+  so a filesystem-polling consumer (dashboard, pool aggregator, a
   future autonomous loop) never has to tail the event stream or re-run the
   dispatcher to recover it.
 
@@ -317,7 +325,7 @@ wrapper, and the correlation fields (`vmName`, `guestKey`, `hostType`,
 `autoApply` is **always `false` today**: the dispatcher records what should
 happen; it never performs the action. Acting on the recommendation is a
 separate, default-off capability gated behind a per-cycle attempt cap, a
-class allow-list, and enough human review of these records first -- which is
+class allowlist, and enough human review of these records first -- which is
 why the decision is persisted ahead of any actor that consumes it.
 
 `Stop-LogFile` archives the file into the per-cycle folder on a non-pass
@@ -359,7 +367,7 @@ reported the channel hung -- `operator_intervention_required`). A GetImage or
 New-VM stage that knows why it failed says so before it exits:
 `Write-YurunaProvisionResult` writes `{ kind, failureClass, message }` to
 `<log>/provision/<guestKey>.<stage>.json` (`GetImage` or `NewVM`), the path
-`Invoke-GetImage` and `Invoke-PerGuestNewVm` name in `YURUNA_PROVISION_RESULT`
+`Invoke-GetImage` and `Invoke-PerGuestNewVM` name in `YURUNA_PROVISION_RESULT`
 for that run after deleting any earlier record. `kind` is closed: `network`
 (`network_timeout`), `integrity` (`source_integrity`: a checksum or signature
 failure, which another download of the same bytes repeats), `unsupported`
@@ -412,12 +420,12 @@ A measured shortage or numeric disk-full error (`0x80070070` / `0x80070027`)
 requires operator intervention; the remediation proposal does not recommend
 blind retries. A probe that could not measure capacity retains the existing
 retry policy. Storage admission before a cycle uses the configuration-gate
-failure path (yellow on the pool dashboard); a VM startup failure during a
+failure path (yellow on the Yuruna hosts dashboard); a VM startup failure during a
 cycle remains a provisioning failure with its original evidence.
 
 Two classes carry top-level fields that their recovery handler quotes. A
 record filed or re-filed as `host_network_degraded` carries `hostNetworkSwitch`
-(the host's External virtual switches, comma-separated) and
+(the host's External vSwitches, comma-separated) and
 `hostNetworkVerdict` (the classifier's verdict for each, in the same order). A
 `dhcp_identity_unbounded` record carries `previousAddress` and
 `currentAddress`, the two addresses of the first guest that was rebuilt under
@@ -430,7 +438,7 @@ no failure to everything downstream.
 
 ### Synthetic (watchdog-kill) record
 
-When the outer watchdog SIGKILLs a wedged inner, the inner's failure path
+When the step watchdog SIGKILLs a wedged inner, the inner's failure path
 cannot run, so the outer synthesizes a schema-v2 record: `reason` =
 `watchdog_kill`, `classificationSource` = `synthetic`, `failureClass` =
 `wait_timeout` (so the streak-capped auto-retry can end the pause early).
@@ -444,7 +452,7 @@ outer writes the row itself: `overallStatus` = `fail`, a `finishedAt` of its
 own (the cycle never recorded one), and `cycleFolderUrl` still carrying its
 `.incomplete/` suffix, because only the completion path renames that folder
 and the partial results are under the suffixed name. The row is keyed on
-`cycleStartUtc`, so the `fault` -> `paused` pair one kill produces writes one
+`cycleStartTimeUtc`, so the `fault` -> `paused` pair one kill produces writes one
 row, and a cycle that did reach `Complete-Run` keeps its own richer row. The
 record's `failureClass` is copied onto the live `lastFailure` when the inner
 left none, which is what stops a killed cycle from reaching the pool
@@ -535,9 +543,11 @@ evidence around it reached disk.
 
 <a id="42820e91-000d"></a>
 
-## `guest_quarantined` event (circuit breaker)
+<a id="guest_quarantined-event-circuit-breaker"></a>
 
-The guest-quarantine circuit breaker (`Test.GuestQuarantine.psm1`) tracks a
+## Guest quarantine event (`guest_quarantined`)
+
+The guest quarantine policy (`Test.GuestQuarantine.psm1`) tracks a
 per-guest consecutive-failure count keyed by `failureClass` in
 `runner.quarantine.json` (sibling of `runner.gating.json` in the runtime dir,
 surviving the single-cycle inner respawn). After `failuresToQuarantine`
@@ -546,7 +556,7 @@ failures of the **same** class (default 3), the guest is skipped for up to
 whichever comes first -- so a deterministically-broken guest stops costing a
 full provision+deploy every cycle, while a guest that fails a *different* way
 each time is never trapped. Enabled by default; set
-`testCycle.guestQuarantine.enabled: false` to disable. Tripping the threshold
+`cycle.guestQuarantine.enabled: false` to disable. Tripping the threshold
 emits one `guest_quarantined` event: `event` = `guest_quarantined`,
 `timestamp`, `guestKey`, `failureClass`, `consecutiveFailures`, `skipCycles`,
 `quarantinedUntilCommit` (and `vmName` / `hostType` /
@@ -561,7 +571,7 @@ skip is loud, never a silent pass. The emit is best-effort
 ## The lab-health gate (`lab_health_*` events)
 
 A cycle step needs the lab's services -- the stash it uploads binaries to, the
-caching-proxy-service its guests fetch through -- and a service being rebuilt is away for
+caching proxy its guests fetch through -- and a service being rebuilt is away for
 minutes to tens of minutes. Long enough that the preflight retry windows sized
 for a DHCP renew cannot cover it, and short enough that failing the cycle throws
 away a pass for a condition that cures itself.
@@ -577,12 +587,12 @@ returns.
 declares `healthPort`/`healthPath` in its `service:` block
 ([extensions-api.md](extensions-api.md)), so an area that ships tomorrow is gated
 the day it lands. An area exporting the contract verb `Test-<Area>Host` is probed
-through it instead: the caching-proxy-service's `healthPort` is Squid's 3128 while its
+through it instead: the caching proxy's `healthPort` is Squid's 3128 while its
 daemon answers `/healthz` on 9310, and a manifest-driven probe there would report
 a dead daemon on every healthy proxy in the lab.
 
 **A hold needs a change of condition, not an absent service.** An area arms only
-when this host reached it inside `testCycle.labHealth.armWindowHours` (default
+when this host reached it inside `cycle.labHealth.armWindowHours` (default
 24), and that record -- `runtime/lab-health.json` -- is read **across cycles**. A
 service stopped for a rebuild is already gone when the next cycle starts, so a
 baseline captured at cycle start would never see the transition the gate exists
@@ -591,7 +601,7 @@ holding would park a fresh host on its first cycle, where a preflight gives a
 faster and more accurate "there is no stash here".
 
 **Cost.** An armed area is probed at its last known address first, with no
-discovery at all -- one HTTP call per armed area, no pool round-trip -- and its
+discovery at all -- one HTTP call per armed area, no pool round trip -- and its
 verdict is reused for `minIntervalSeconds` (default 30). An area the gate is not
 watching is re-asked only every `discoveryIntervalSeconds` (default 600), because
 its lookup is the expensive one and its answer is the one that almost never
@@ -624,19 +634,21 @@ had parked and walked away from.
 
 <a id="42820e91-000f"></a>
 
-## `warm_resume` event (checkpoint resume)
+<a id="warm_resume-event-checkpoint-resume"></a>
+
+## `warm_resume` event (warm resume)
 
 Warm-resume checkpointing (`Test.WarmResume.psm1`) turns a late-step transient
-into an in-place retry instead of redoing the whole install. When a workload
+into a warm resume instead of redoing the whole install. When a workload
 sequence fails with a **transient** class (`network_timeout`, `wait_timeout`,
 `instrumentation_failure`, `host_io_blocked`, `ip_not_discovered`,
 `payload_unavailable`, `input_lost` -- `Get-WarmResumeEligibleClass`), the runner re-runs the
 *failed* sequence from `repro.resumeFromStep`
 on the **same still-alive VM** (the teardown fires only on the final result),
-up to `testCycle.warmResume.maxAttempts` (default 2), then continues any
+up to `cycle.warmResume.maxAttempts` (default 2), then continues any
 remaining workload sequences. On exhaustion or an ineligible class it falls
 through to the normal teardown + cold re-provision, so warm resume is
-safe-on-failure. Enabled by default; set `testCycle.warmResume.enabled: false`
+safe-on-failure. Enabled by default; set `cycle.warmResume.enabled: false`
 to disable. Each attempt emits a `warm_resume` event: `event` = `warm_resume`,
 `timestamp`, `guestKey`, `sequenceName`, `resumeFromStep`, `attempt`, plus
 `failureClass` / `vmName` / `hostType` when known -- so a run that only passed
@@ -919,7 +931,7 @@ recommendation, and applying that recommendation is someone else's job. Nothing
 in the tree calls `Repair-Credential`, for instance. The only code that acts on a
 failure is the set of bounded repairs described under
 [Recovery result and ledger](#recovery-result-and-ledger): they are off by
-default, limited to a short allow-list, and capped per failure fingerprint in a
+default, limited to a short allowlist, and capped per failure fingerprint in a
 ledger that survives a runner restart, so that a misclassified failure cannot
 drive a repair in a loop.
 
@@ -948,7 +960,7 @@ choosing a recovery. The canonical list comes from
 | <a id="failure-class-plan_invalid"></a>`plan_invalid` | The configured cycle plan is ambiguous or cannot run on this host. | Check duplicate sequences, required backends and host commands, and missing guest configuration. |
 | <a id="failure-class-elevation_required"></a>`elevation_required` | A required privileged command needs operator authentication. | Resolve the elevation requirement at the host console. |
 | <a id="failure-class-project_access_denied"></a>`project_access_denied` | The host's credential cannot read the project assigned by the pool. | Have the pool administrator verify the assignment and repository access. |
-| <a id="failure-class-host_network_degraded"></a>`host_network_degraded` | The host's guest-network path is broken, affecting guests attached to it. | Inspect the virtual switch or bridge, uplink binding, and carrier state. |
+| <a id="failure-class-host_network_degraded"></a>`host_network_degraded` | The host's guest-network path is broken, affecting guests attached to it. | Inspect the vSwitch or bridge, uplink binding, and carrier state. |
 | <a id="failure-class-ip_not_discovered"></a>`ip_not_discovered` | No host-side discovery probe found an address for the guest. | Check DHCP and hypervisor address-discovery data before retrying discovery. |
 | <a id="failure-class-payload_unavailable"></a>`payload_unavailable` | The guest fetch wrapper ran, but no source supplied its script. | Check the host's current address, payload-serving endpoint, and fallback access. |
 | <a id="failure-class-pool_storage_full"></a>`pool_storage_full` | The pool share lacks room for cycle results. | Compare the reported free and required space; free or expand storage before resuming. |
@@ -959,7 +971,7 @@ choosing a recovery. The canonical list comes from
 | <a id="failure-class-source_integrity"></a>`source_integrity` | Signed source evidence or fetched content failed verification. A verified origin fallback may still succeed while preserving this warning. | Inspect the receipt, enrolled key IDs, selected commit and transport attempts. Never bypass signature or commit verification. |
 | <a id="failure-class-vm_not_stopped"></a>`vm_not_stopped` | The guest never reached the stopped state the step waited for: it ignored the shutdown request. Not a wait to repeat -- waiting again only waits for the shutdown it already ignored. | Power the VM off from the host (a `stopVm` step with `forceOnTimeout: true` does it in the sequence, or turn it off from the hypervisor), then inspect the console if it recurs. |
 | <a id="failure-class-guest_run_lost"></a>`guest_run_lost` | The guest's supervisor answered but could not account for the run, so the payload's process is gone. Not an instrumentation fault to re-run, and not a network fault to reconnect. | Restore the last good snapshot and read the guest's execution log for what ended the process. |
-| <a id="failure-class-guest_kernel_stalled"></a>`guest_kernel_stalled` | The step's wait ended on a wedged guest kernel: a kernel fault report on the serial console with a processor or the whole guest silent, or every virtual processor held in the hypervisor. Not a slow mirror or a payload fault, and the same boot does not recover. | Read `causeDetail.guestKernelStallEnd`, `causeDetail.guestLivelock` and the kernel's reports in the guest folder's `serial-console.log`; on the ARM64 Hyper-V host, date the wedge with [guest kernel wedges](host-hyperv.md#42dc5bb9-0014). |
+| <a id="failure-class-guest_kernel_stalled"></a>`guest_kernel_stalled` | The step's wait ended on a wedged guest kernel: a kernel fault report on the serial console with a processor or the whole guest silent, or every vCPU held in the hypervisor. Not a slow mirror or a payload fault, and the same boot does not recover. | Read `causeDetail.guestKernelStallEnd`, `causeDetail.guestLivelock` and the kernel's reports in the guest folder's `serial-console.log`; on the ARM64 Hyper-V host, date the wedge with [guest kernel wedges](host-hyperv.md#42dc5bb9-0014). |
 | <a id="failure-class-guest_display_stalled"></a>`guest_display_stalled` | The step's wait ended on serial-backed display-driver page-flip timeouts while the console stayed unchanged. The guest can still run behind the stalled display; this is distinct from a wedged kernel or an OCR capture failure. | Read `causeDetail.guestDisplayStallEnd`, the saved console evidence and `serial-console.log`; restore a clean snapshot or boot the guest again before rerunning. |
 | <a id="failure-class-web_step_failed"></a>`web_step_failed` | A page step ended on what its page showed: the element was not found, more than one matched, it could not take input, an expectation did not hold, a navigation failed, or the page opened a dialog or a new window, crashed or closed. A lost tunnel or socket is `network_timeout`; a step this guest cannot run is `plan_invalid`. | Read `causeDetail.web`: `kind`, `locator`, `candidates` and `effect`. Correct the step or the site, then replay with `Debug-TestSequence.ps1`. |
 | <a id="failure-class-unknown"></a>`unknown` | The failure has no usable classification. | Read `classificationSource` and the artifacts; check for missing verb registration before assigning a cause. |
@@ -978,7 +990,7 @@ unattended, whether a step that failed with it may be resumed in place,
 whether it is a transport-only network refusal, and whether a guest whose
 start or workload stage failed with it is built again once in the same cycle
 -- is one table in `Test.FailureTaxonomy`, which the auto-remediation
-allow-list, warm resume, the network gates and the guest loop all read. A
+allowlist, warm resume, the network gates and the guest loop all read. A
 class the table does not name is routed nowhere.
 
 - **`elevation_required`** -- the host asked for a sudo password with no operator
@@ -989,7 +1001,7 @@ class the table does not name is routed nowhere.
 - **`project_access_denied`** -- a pool assigned this host a `projectUrl` its
   credential cannot read. Distinct from `bootstrap_sync` (this host's own
   project failing to clone) because the fix belongs to a different person -- the
-  pool admin who made the assignment, not the host owner -- and distinct from
+  pool administrator who made the assignment, not the host owner -- and distinct from
   `network_timeout` because no retry can ever succeed.
 - **`host_network_degraded`** -- the HOST's own guest-network path is broken, so
   every network-touching guest on it fails identically for a reason no
@@ -1017,7 +1029,7 @@ class the table does not name is routed nowhere.
   script to debug and no guest state to distrust, which is what makes replaying
   the step sound. The usual cause is a host that renumbered under DHCP while the
   guest still held its old address; the guest re-asks the pool directory and
-  normally recovers, so this belongs in the warm-resume allow-list, though not in auto-remediation's. It
+  normally recovers, so this belongs in the warm-resume allowlist, though not in auto-remediation's. It
   stays ONE class rather than splitting on which leg failed: whether the payload
   arrives next time depends on the host becoming reachable again, not on the
   GitHub fallback, so a terminal 404 from that fallback does not make the
@@ -1076,7 +1088,7 @@ class the table does not name is routed nowhere.
   sits in the hypervisor application's own process, where neither a retry nor
   a rebuild reaches it -- each retry only adds another timeout, and the VMs
   are untouched -- so it routes to `operator_intervention_required` and stays
-  out of every retry allow-list. Distinct from `provisioning_failure`, where
+  out of every retry allowlist. Distinct from `provisioning_failure`, where
   the hypervisor acted and the VM did not come up, and from `unknown`, which
   is what the same outage is filed as when nothing probes the lifecycle path.
   Recognized either by the pre-cycle control gate, which sends one no-op
@@ -1102,7 +1114,7 @@ class the table does not name is routed nowhere.
 - **`guest_kernel_stalled`** -- a wait ended on a wedged guest kernel, by
   evidence the wait itself recorded: `causeDetail.guestKernelStallEnd` (a kernel
   fault report on the serial console with a processor or the whole guest
-  silent), or a `livelocked` host verdict that held every virtual processor in
+  silent), or a `livelocked` host verdict that held every vCPU in
   the hypervisor. Split out of `wait_timeout`, which a wedged fetch was filed
   as, and out of the screen-wait classes, which never retried it unattended:
   the kernel cannot finish the step and the same boot does not recover, so the
@@ -1126,7 +1138,7 @@ class the table does not name is routed nowhere.
   folder only where it produces them, and the status document keeps the first
   build's results for the stages the rebuilt guest did not reach, with the
   stage that wedged shown as `skipped`. A cycle that fails with
-  this class is retried unattended on a runner-minute budget of its own
+  this class is retried unattended on a rolling 24-hour retry budget of its own
   (`RetryMinutesPerDay` 180), so a host whose guests keep wedging cannot spend
   the budget real step timeouts are retried on; once the budget is spent, the
   usual failure pause runs its length. No warm resume: a resume in place would
@@ -1160,7 +1172,7 @@ class the table does not name is routed nowhere.
   without an address and `plan_invalid` for a guest without a browser, a
   protocol refusal or a step that cannot run. It has no unattended retry,
   because a rerun meets the same page, and no warm resume, because a page ends
-  with the sequence that opened it and an in-place resume finds none.
+  with the sequence that opened it and an warm resume finds none.
   Remediation recommends
   `pause_and_inspect`, and repeated failures quarantine the guest as for any
   class.
@@ -1266,7 +1278,7 @@ validator that gates the cycle event stream.
    [`Test.Remediation`](../test/modules/Test.Remediation.psm1)'s
    built-in block, or from an external module via
    `Register-RecoveryHandler`.
-3. The handler is a `param([hashtable]$c)` scriptblock that reads
+3. The handler is a `param([hashtable]$c)` script block that reads
    `$c.Failure` (the parsed last_failure.json) and `$c.Context`
    (`vmName`, `guestKey`, `hostType`, `stepNumber`, `actionVerb`,
    `severity`, `suggestedRecoveries`, `failureClass`, plus the
@@ -1307,7 +1319,9 @@ The code is in [`Test.RecoveryContract`](../test/modules/Test.RecoveryContract.p
 
 <a id="42820e91-0020"></a>
 
-### `recovery.result.json` (the typed result)
+<a id="recoveryresultjson-the-typed-result"></a>
+
+### `recovery.result.json` (the recovery result)
 
 Written under `$YURUNA_RUNTIME_DIR` by every entry point when a run ends, and
 replaced each time; `recovery.results.ndjson` beside it keeps one compact line per
@@ -1320,7 +1334,7 @@ how the run ends.
 | `resultId` | A new GUID (N format) per result. |
 | `entryPoint` | `runner`, `project` or `sequence`. |
 | `cycleGeneration` | `<runnerInstanceId>:<cycle>` for the runner. A one-shot entry point mints `<new guid>:1`, exports it as `YURUNA_CYCLE_GENERATION`, and everything it starts shares it. |
-| `durationSeconds` | How long the run took, from its spawn to the result; `0` for a one-shot entry point. The runner-minute budget of a failure class adds up the durations of the runner cycles that failed with it. |
+| `durationSeconds` | How long the run took, from its spawn to the result; `0` for a one-shot entry point. The rolling 24-hour retry budget of a failure class adds up the durations of the runner cycles that failed with it. |
 | `outcome` | `passed`; `degraded` (nothing failed, but the cycle skipped a planned guest, a quarantined one; exit code 75); `failed` (the tests ran and failed); `infrastructure-fault` (the machinery around the tests failed); `cannot-run` (a precondition such as VM admission refused the cycle); `aborted` (a child died before it could run a cycle). |
 | `exitCode` | The exit code the entry point (or, for the runner, the cycle) ended with. |
 | `failureClass` | Empty, a [failure class](#why-each-infra-failure-class-exists) of the shared taxonomy, or a runner fault class (below). |
@@ -1352,13 +1366,13 @@ handler:
 | Class | Meaning |
 |---|---|
 | `config_gate_failed` | Configuration validation refused to start a cycle; a failed validation is distinct from a stalled validator. |
-| `inner_exited` | The inner process exited unexpectedly without matching configuration-gate or watchdog evidence. |
+| `inner_exited` | The inner runner exited unexpectedly without matching configuration-gate or watchdog evidence. |
 | `outcome_unrecorded` | A cycle left no usable outcome record. |
 | `vm_admission_occupied` | The cycle-start admission check found an occupied host. |
 | `vm_admission_unknown` | The cycle-start admission check could not establish whether the host was available. |
-| `preamble_stall` | The watchdog stopped the inner process after its heartbeat expired during a named preamble phase. |
-| `cycle_killed` | The legacy classification for an abrupt or aborted cycle, including a cycle process that exited before reporting an outcome. |
-| `cycle_spawn_failed` | The cycle process could not be started. |
+| `preamble_stall` | The watchdog stopped the inner runner after its heartbeat expired during a named preamble phase. |
+| `cycle_killed` | The legacy classification for an abrupt or aborted cycle, including a cycle worker that exited before reporting an outcome. |
+| `cycle_spawn_failed` | The cycle worker could not be started. |
 
 A watchdog stop during an active cycle uses `wait_timeout` from the shared
 taxonomy. `cycle_killed` does not establish that the watchdog stopped a process;
@@ -1374,7 +1388,7 @@ classes may also appear in a typed result's `failureClass`.
 
 A cycle whose runner was ended from outside -- a host restart, or a signal such
 as the SIGHUP of a closed terminal -- leaves no failure record: every process
-that would write one is gone. The next runner's boot sweep archives the cycle
+that would write one is gone. The next runner's startup recovery archives the cycle
 as `.aborted.<UTC>` and reports it as `host_restart` when the host has rebooted
 since the cycle's last write, and as `runner_ended_by_signal` when it has not
 rebooted by the time the sweep runs. A `host_restart` names in `endedBy` what
@@ -1398,14 +1412,14 @@ ones. Each returns the same shape: `Step`, `Ok`, `Skipped`, `FailureClass`,
 | Step | Wraps | Fails as |
 |---|---|---|
 | `Invoke-CycleCheckoutStep` | `Update-ProjectClone` (clone beside, verify, swap) | `bootstrap_sync`, stage `ProjectClone` |
-| `Invoke-CycleAdmissionStep` | `Invoke-HostVmAdmission` | `vm_admission_occupied` (exit 1) or `vm_admission_unknown` (exit 2) |
+| `Invoke-CycleAdmissionStep` | `Invoke-HostVMAdmission` | `vm_admission_occupied` (exit 1) or `vm_admission_unknown` (exit 2) |
 | `Resolve-CycleReplayStep` | `Resolve-WarmResumeReplayPlan` | not a failure: `Ok` is false with a reason (`no-restore-point`, `restore-point-missing`, `safety-check-unavailable`, `page-session-ended`) and the original failure stands |
 | `Publish-CycleOutcomeRecord` / `Read-CycleOutcomeRecord` | the cycle outcome record | `outcome_unrecorded` |
 
 The outcome record may also carry `failureClass` and `detail` (redacted, at most
 300 characters), written only when the cycle knows them. They never decide whether
-a record is valid. The framework pull is the case that needs them: it runs in the
-cycle process, and the runner has to tell a stale git lock from a network failure.
+a record is valid. The framework update is the case that needs them: it runs in the
+cycle worker, and the runner has to tell a stale git lock from a network failure.
 
 <a id="42820e91-0023"></a>
 
@@ -1430,8 +1444,8 @@ Rules:
    budget, not an empty one.
 2. **The budget** for a fingerprint and a repair is the number of `started` lines
    after the latest covering `resolved` line and within the last 24 hours. It is
-   spent when that number reaches the repair's cap (`testCycle.autoRemediation.
-   maxAttemptsPerCycle`, default 2; a repair may lower it).
+   spent when that number reaches the repair's cap (`cycle.automaticRepair.
+   repairAttemptLimit`, default 2; a repair may lower it).
 3. **A crash is an attempt.** A `started` line with no terminal line younger than
    10 minutes is another process still working: the repair declines
    (`attempt-in-progress`). Older, it is abandoned: one `abandoned` line is
@@ -1441,7 +1455,7 @@ Rules:
 5. Two runner processes can append at the same moment, and .NET appends do not
    serialize across processes: without a guard, lines were lost silently. Every
    append and every compaction therefore holds the companion file
-   `recovery.ledger.guard`, opened exclusively; the operating system releases it
+   `recovery.ledger.guard`, opened exclusively; the OS releases it
    when its holder dies. A writer that cannot get the guard within about two
    seconds treats the line as not written, which means no repair.
 6. The file is compacted past 256 KB, keeping seven days, every unfinished attempt
@@ -1459,8 +1473,8 @@ Rules:
 
 ### The repairs
 
-Automatic repair is off by default (`testCycle.autoRemediation.enabled`, see
-[test-config.md](test-config.md#testcycleautoremediation)). With it off, nothing
+Automatic repair is off by default (`cycle.automaticRepair.enabled`, see
+[test-config.md](test-config.md#42b11c32-000d)). With it off, nothing
 is written to the ledger and a result carries `recovery.state` `advised` with the
 names of the repairs that would have applied. With it on, the runner tries the
 repairs that apply, in this order, and stops at the first that was applied. Each is
@@ -1476,13 +1490,13 @@ repositories and stand-in functions.
 | `end_failure_pause_on_probe` | a failure class with a registered recovery probe (`hypervisor_unresponsive`, `host_network_degraded`, `pool_storage_full`) | the probe, run by the pause in a short-lived process, says the condition has cleared | none: the effect is that the pause ends | always | none |
 
 `clear_stale_git_lock` and `reclone_project` run before the failure pause (and
-`clear_stale_git_lock` also before the hold that follows a failed framework pull);
+`clear_stale_git_lock` also before the hold that follows a failed framework update);
 `end_failure_pause_early` runs inside the pause, after a hold of one poll interval
 that doubles with each early end the ledger already holds for the fingerprint, to
 at most 15 minutes, and `end_failure_pause_on_probe` runs there too, writing its
 ledger lines only once a probe says the condition cleared. Both decline with
 `class-budget-spent` once the runner cycles that failed with the class took its
-runner-minute budget (`RetryMinutesPerDay`, 180 by default) in the last 24 hours. A repair that applied replaces the pause, and the next cycle is its
+rolling 24-hour retry budget (`RetryMinutesPerDay`, 180 by default) in the last 24 hours. A repair that applied replaces the pause, and the next cycle is its
 proof: a pass re-arms every budget, and a repeat of the same fingerprint spends it.
 When a budget is spent the result says `exhausted` and the normal failure pause
 applies.
@@ -1498,7 +1512,7 @@ still emitted for the early pause end, now with the `attemptId`.
 
 ## Related
 
-- [Handler contract](test-sequences.md#handler-contract) -- where the class / severity / recovery vocabulary is declared.
+- [Action handler contract](test-sequences.md#428e4df6-0029) -- where the class / severity / recovery vocabulary is declared.
 - [Test harness](test-harness.md) -- overall architecture.
 - [Watchdog and heartbeat protocol](runner-outer-loop.md#watchdog-and-heartbeat-protocol) -- the kill side of self-healing.
 - [Runner state machine](runner-outer-loop.md#runner-state-machine) -- the lifecycle that surfaces a fault transition.
@@ -1510,6 +1524,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

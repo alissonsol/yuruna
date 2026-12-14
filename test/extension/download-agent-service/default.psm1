@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420389b6-78fe-457b-a0ce-b1bc197ec2b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service
+.TAGS yuruna download agent extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -45,7 +45,7 @@ function Get-DownloadAgentServiceInfo {
 function Test-DownloadAgentServiceHost {
     <#
     .SYNOPSIS
-        Reachability probe for a download-agent service:
+        Reachability probe for a download agent:
         GET http://<address>/healthz.
     .DESCRIPTION
         /healthz is served unconditionally -- neither the UI's lab-token unlock
@@ -64,10 +64,10 @@ function Test-DownloadAgentServiceHost {
         that is genuinely down misses every attempt.
 
         -NoProxy is deliberate: the agent sits on the lab LAN and the host may
-        have a caching-proxy service in its environment that would neither reach
+        have a caching proxy in its environment that would neither reach
         it nor be meant to.
     .PARAMETER Address
-        Host name, IP literal, or host:port authority of the download-agent
+        Host name, IP literal, or host:port authority of the download agent
         service. A bare address is probed on the daemon's default port (80); an
         authority that already carries a port -- the UTM Shared-NAT forward, for
         instance -- is used verbatim.

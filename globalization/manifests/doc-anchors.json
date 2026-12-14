@@ -77,8 +77,8 @@
       "anchors": [
         {
           "id": "42ec79c4-0001",
-          "heading": "Email for each failed test cycle",
-          "slug": "email-for-each-failed-test-cycle"
+          "heading": "Email for each failed cycle",
+          "slug": "email-for-each-failed-cycle"
         },
         {
           "id": "42ec79c4-0002",
@@ -115,7 +115,7 @@
       "anchors": [
         {
           "id": "42e568c8-0001",
-          "heading": "Yuruna Architecture",
+          "heading": "Yuruna architecture",
           "slug": "yuruna-architecture"
         },
         {
@@ -180,8 +180,8 @@
         },
         {
           "id": "42e568c8-0010",
-          "heading": "Deploy phase ledger",
-          "slug": "deploy-phase-ledger"
+          "heading": "Deployment phase ledger",
+          "slug": "deployment-phase-ledger"
         },
         {
           "id": "42e568c8-000d",
@@ -205,8 +205,8 @@
       "anchors": [
         {
           "id": "427ac634-0001",
-          "heading": "Yuruna Authentication Instructions",
-          "slug": "yuruna-authentication-instructions"
+          "heading": "Authentication",
+          "slug": "authentication"
         },
         {
           "id": "427ac634-0002",
@@ -265,8 +265,8 @@
         },
         {
           "id": "427ac634-000d",
-          "heading": "Test-harness vault — threat model",
-          "slug": "test-harness-vault--threat-model"
+          "heading": "Host vault threat model",
+          "slug": "host-vault-threat-model"
         },
         {
           "id": "427ac634-000e",
@@ -283,13 +283,13 @@
       "anchors": [
         {
           "id": "4227a895-0001",
-          "heading": "Yuruna caching-proxy VM dashboards -- what each panel means",
-          "slug": "yuruna-caching-proxy-vm-dashboards----what-each-panel-means"
+          "heading": "Cache VM dashboards",
+          "slug": "cache-vm-dashboards"
         },
         {
           "id": "4227a895-0002",
-          "heading": "Cache health dashboard (registry path)",
-          "slug": "cache-health-dashboard-registry-path"
+          "heading": "Cache health dashboard",
+          "slug": "cache-health-dashboard"
         },
         {
           "id": "4227a895-0003",
@@ -368,8 +368,8 @@
         },
         {
           "id": "4227a895-000e",
-          "heading": "Caching-proxy dashboard (web path)",
-          "slug": "caching-proxy-dashboard-web-path"
+          "heading": "Caching proxy dashboard",
+          "slug": "caching-proxy-dashboard"
         },
         {
           "id": "4227a895-000f",
@@ -426,8 +426,8 @@
         },
         {
           "id": "42f6b05f-0003",
-          "heading": "Squid cache VM",
-          "slug": "squid-cache-vm"
+          "heading": "Cache VM",
+          "slug": "cache-vm"
         },
         {
           "id": "42f6b05f-0004",
@@ -466,8 +466,8 @@
         },
         {
           "id": "42f6b05f-000b",
-          "heading": "Pre-warm on first boot",
-          "slug": "pre-warm-on-first-boot"
+          "heading": "Cache warming on first boot",
+          "slug": "cache-warming-on-first-boot"
         },
         {
           "id": "42f6b05f-000c",
@@ -576,7 +576,7 @@
         },
         {
           "id": "42f6b05f-001e",
-          "heading": "Zot OCI registry",
+          "heading": "zot OCI registry",
           "slug": "zot-oci-registry"
         },
         {
@@ -741,8 +741,8 @@
         },
         {
           "id": "42f6b05f-003c",
-          "heading": "Caching-proxy service — test-harness operator reference",
-          "slug": "caching-proxy-service--test-harness-operator-reference"
+          "heading": "Caching proxy operator guide",
+          "slug": "caching-proxy-operator-guide"
         },
         {
           "id": "42f6b05f-003d",
@@ -771,8 +771,8 @@
         },
         {
           "id": "42f6b05f-0042",
-          "heading": "Cache-VM NAS and config service",
-          "slug": "cache-vm-nas-and-config-service"
+          "heading": "Cache VM NAS and configuration service",
+          "slug": "cache-vm-nas-and-configuration-service"
         },
         {
           "id": "42f6b05f-0043",
@@ -801,8 +801,8 @@
         },
         {
           "id": "42f6b05f-0048",
-          "heading": "Updating the pool dashboard without a rebuild",
-          "slug": "updating-the-pool-dashboard-without-a-rebuild"
+          "heading": "Updating the Yuruna hosts dashboard without a rebuild",
+          "slug": "updating-the-yuruna-hosts-dashboard-without-a-rebuild"
         },
         {
           "id": "42f6b05f-0049",
@@ -821,8 +821,8 @@
         },
         {
           "id": "42f6b05f-004c",
-          "heading": "Migrating to a replacement cache VM",
-          "slug": "migrating-to-a-replacement-cache-vm"
+          "heading": "Cache VM migration",
+          "slug": "cache-vm-migration"
         },
         {
           "id": "42f6b05f-004d",
@@ -889,8 +889,8 @@
       "anchors": [
         {
           "id": "42185271-0001",
-          "heading": "Yuruna control routes -- who is allowed to drive a host",
-          "slug": "yuruna-control-routes----who-is-allowed-to-drive-a-host"
+          "heading": "Host control permissions",
+          "slug": "host-control-permissions"
         },
         {
           "id": "42185271-0002",
@@ -919,8 +919,8 @@
         },
         {
           "id": "42185271-0007",
-          "heading": "When a control button returns 403",
-          "slug": "when-a-control-button-returns-403"
+          "heading": "HTTP 403 errors in host controls",
+          "slug": "http-403-errors-in-host-controls"
         },
         {
           "id": "42185271-0008",
@@ -969,8 +969,8 @@
         },
         {
           "id": "42185271-000d",
-          "heading": "File serving: URL-prefix dispatch and deny-list",
-          "slug": "file-serving-url-prefix-dispatch-and-deny-list"
+          "heading": "File serving: URL-prefix dispatch and denylist",
+          "slug": "file-serving-url-prefix-dispatch-and-denylist"
         },
         {
           "id": "42185271-000e",
@@ -997,8 +997,8 @@
       "anchors": [
         {
           "id": "42fa6f45-0001",
-          "heading": "Yuruna definitions",
-          "slug": "yuruna-definitions"
+          "heading": "Glossary",
+          "slug": "glossary"
         },
         {
           "id": "42fa6f45-0002",
@@ -1147,8 +1147,8 @@
         },
         {
           "id": "42fa6f45-001f",
-          "heading": "Defining the status-page caching-proxy-service banner",
-          "slug": "defining-the-status-page-caching-proxy-service-banner"
+          "heading": "Defining the status-page caching proxy banner",
+          "slug": "defining-the-status-page-caching-proxy-banner"
         },
         {
           "id": "42fa6f45-0020",
@@ -1207,8 +1207,8 @@
         },
         {
           "id": "42fa6f45-002b",
-          "heading": "Defining the cycle folder identity",
-          "slug": "defining-the-cycle-folder-identity"
+          "heading": "Defining the cycle directory base name",
+          "slug": "defining-the-cycle-directory-base-name"
         },
         {
           "id": "42fa6f45-002c",
@@ -1358,8 +1358,8 @@
       "anchors": [
         {
           "id": "4268e4cb-0001",
-          "heading": "Yuruna download-agent service -- one download for the whole lab",
-          "slug": "yuruna-download-agent-service----one-download-for-the-whole-lab"
+          "heading": "Download agent",
+          "slug": "download-agent"
         },
         {
           "id": "4268e4cb-0002",
@@ -1483,8 +1483,8 @@
         },
         {
           "id": "42fffc2c-0003",
-          "heading": "Filesystem layout",
-          "slug": "filesystem-layout"
+          "heading": "File system layout",
+          "slug": "file-system-layout"
         },
         {
           "id": "42fffc2c-0004",
@@ -1508,8 +1508,8 @@
         },
         {
           "id": "42fffc2c-0008",
-          "heading": "3. The host-side module — the runtime marker",
-          "slug": "3-the-host-side-module--the-runtime-marker"
+          "heading": "3. The host-side module — the service marker",
+          "slug": "3-the-host-side-module--the-service-marker"
         },
         {
           "id": "42fffc2c-0009",
@@ -1538,8 +1538,8 @@
         },
         {
           "id": "42fffc2c-000e",
-          "heading": "Running the caching-proxy service from another host",
-          "slug": "running-the-caching-proxy-service-from-another-host"
+          "heading": "Running the caching proxy from another host",
+          "slug": "running-the-caching-proxy-from-another-host"
         },
         {
           "id": "42fffc2c-000f",
@@ -1638,8 +1638,8 @@
       "anchors": [
         {
           "id": "42820e91-0001",
-          "heading": "Failure record schema",
-          "slug": "failure-record-schema"
+          "heading": "Failure records and remediation",
+          "slug": "failure-records-and-remediation"
         },
         {
           "id": "42820e91-0002",
@@ -1708,8 +1708,8 @@
         },
         {
           "id": "42820e91-000d",
-          "heading": "`guest_quarantined` event (circuit breaker)",
-          "slug": "guest_quarantined-event-circuit-breaker"
+          "heading": "Guest quarantine event (`guest_quarantined`)",
+          "slug": "guest-quarantine-event-guest_quarantined"
         },
         {
           "id": "42820e91-000e",
@@ -1718,8 +1718,8 @@
         },
         {
           "id": "42820e91-000f",
-          "heading": "`warm_resume` event (checkpoint resume)",
-          "slug": "warm_resume-event-checkpoint-resume"
+          "heading": "`warm_resume` event (warm resume)",
+          "slug": "warm_resume-event-warm-resume"
         },
         {
           "id": "42820e91-0010",
@@ -1793,8 +1793,8 @@
         },
         {
           "id": "42820e91-0020",
-          "heading": "`recovery.result.json` (the typed result)",
-          "slug": "recoveryresultjson-the-typed-result"
+          "heading": "`recovery.result.json` (the recovery result)",
+          "slug": "recoveryresultjson-the-recovery-result"
         },
         {
           "id": "42820e91-0021",
@@ -1878,7 +1878,7 @@
         },
         {
           "id": "4213a0b3-000a",
-          "heading": "automation/Yuruna.Common.psm1: Get-ServiceVmMemoryVerdict",
+          "heading": "automation/Yuruna.Common.psm1: Get-ServiceVMMemoryVerdict",
           "slug": "automationyurunacommonpsm1-get-servicevmmemoryverdict"
         },
         {
@@ -1918,13 +1918,13 @@
         },
         {
           "id": "4213a0b3-0012",
-          "heading": "test/modules/Invoke-PoolStorageDrain.ps1: One-shot poolStorage drain, run by hand",
-          "slug": "testmodulesinvoke-poolstoragedrainps1-one-shot-poolstorage-drain-run-by-hand"
+          "heading": "test/modules/Invoke-PoolStorageDrain.ps1: Manual pool storage replication",
+          "slug": "testmodulesinvoke-poolstoragedrainps1-manual-pool-storage-replication"
         },
         {
           "id": "4213a0b3-0013",
-          "heading": "test/modules/Invoke-TestCycleRunner.ps1: Run one cycle",
-          "slug": "testmodulesinvoke-testcyclerunnerps1-run-one-cycle"
+          "heading": "test/modules/Invoke-CycleWorker.ps1: Run one cycle",
+          "slug": "testmodulesinvoke-cycleworkerps1-run-one-cycle"
         },
         {
           "id": "4213a0b3-0014",
@@ -1933,8 +1933,8 @@
         },
         {
           "id": "4213a0b3-0015",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Single-instance guard",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-single-instance-guard"
+          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Single-instance check",
+          "slug": "testmodulesinvoke-testrunnerinnerloopps1-single-instance-check"
         },
         {
           "id": "4213a0b3-0016",
@@ -1958,8 +1958,8 @@
         },
         {
           "id": "4213a0b3-001a",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Pre-cycle config gate",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-pre-cycle-config-gate"
+          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Pre-cycle configuration check",
+          "slug": "testmodulesinvoke-testrunnerinnerloopps1-pre-cycle-configuration-check"
         },
         {
           "id": "4213a0b3-001b",
@@ -2003,8 +2003,8 @@
         },
         {
           "id": "4213a0b3-0023",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Cycle-start caching-proxy-service gate",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-cycle-start-caching-proxy-service-gate"
+          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Cycle-start caching proxy gate",
+          "slug": "testmodulesinvoke-testrunnerinnerloopps1-cycle-start-caching-proxy-gate"
         },
         {
           "id": "4213a0b3-0024",
@@ -2038,7 +2038,7 @@
         },
         {
           "id": "4213a0b3-002a",
-          "heading": "test/modules/Test.CachingProxyServiceLock.psm1: Caching-proxy serialization lock + adopt-if-healthy decision.",
+          "heading": "test/modules/Test.CachingProxyServiceLock.psm1: Caching proxy serialization lock + adopt-if-healthy decision.",
           "slug": "testmodulestestcachingproxyservicelockpsm1-caching-proxy-serialization-lock--adopt-if-healthy-decision"
         },
         {
@@ -2088,8 +2088,8 @@
         },
         {
           "id": "4213a0b3-0035",
-          "heading": "test/modules/Test.ConfigPreflight.psm1: Pre-cycle config gate: spawn Test-Config.ps1 in a fresh pwsh so an",
-          "slug": "testmodulestestconfigpreflightpsm1-pre-cycle-config-gate-spawn-test-configps1-in-a-fresh-pwsh-so-an"
+          "heading": "test/modules/Test.ConfigPreflight.psm1: Pre-cycle configuration check: spawn Test-Config.ps1 in a fresh pwsh so an",
+          "slug": "testmodulestestconfigpreflightpsm1-pre-cycle-configuration-check-spawn-test-configps1-in-a-fresh-pwsh-so-an"
         },
         {
           "id": "4213a0b3-0036",
@@ -2103,8 +2103,8 @@
         },
         {
           "id": "4213a0b3-0038",
-          "heading": "test/modules/Test.ConfigServiceCA.psm1: Per-host Config CA backing the config service (mTLS): one SERVER leaf",
-          "slug": "testmodulestestconfigservicecapsm1-per-host-config-ca-backing-the-config-service-mtls-one-server-leaf"
+          "heading": "test/modules/Test.ConfigServiceCA.psm1: Per-host Config CA backing the configuration service (mTLS): one SERVER leaf",
+          "slug": "testmodulestestconfigservicecapsm1-per-host-config-ca-backing-the-configuration-service-mtls-one-server-leaf"
         },
         {
           "id": "4213a0b3-0039",
@@ -2113,7 +2113,7 @@
         },
         {
           "id": "4213a0b3-003a",
-          "heading": "test/modules/Test.ConfigServiceCA.psm1: Get-YurunaConfigCaPublicCertificate",
+          "heading": "test/modules/Test.ConfigServiceCA.psm1: Get-YurunaConfigCAPublicCertificate",
           "slug": "testmodulestestconfigservicecapsm1-get-yurunaconfigcapubliccertificate"
         },
         {
@@ -2168,8 +2168,8 @@
         },
         {
           "id": "4213a0b3-0045",
-          "heading": "test/Invoke-TestRunnerInnerLoop.ps1: Reconciliation with populated removed settings",
-          "slug": "testinvoke-testrunnerinnerloopps1-reconciliation-with-populated-removed-settings"
+          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Reconciliation with populated removed settings",
+          "slug": "testmodulesinvoke-testrunnerinnerloopps1-reconciliation-with-populated-removed-settings"
         },
         {
           "id": "4213a0b3-0046",
@@ -2488,8 +2488,8 @@
         },
         {
           "id": "4213a0b3-0085",
-          "heading": "test/modules/Test.HostIO.psm1: Two-level table: { HostType -> { Action -> scriptblock } }",
-          "slug": "testmodulestesthostiopsm1-two-level-table--hosttype----action---scriptblock--"
+          "heading": "test/modules/Test.HostIO.psm1: Two-level table: { HostType -> { Action -> script block } }",
+          "slug": "testmodulestesthostiopsm1-two-level-table--hosttype----action---script-block--"
         },
         {
           "id": "4213a0b3-0086",
@@ -2528,8 +2528,8 @@
         },
         {
           "id": "4213a0b3-008d",
-          "heading": "test/modules/Test.HostRepairTrigger.psm1: The automatic host-repair policy: when the resident runner may start a",
-          "slug": "testmodulestesthostrepairtriggerpsm1-the-automatic-host-repair-policy-when-the-resident-runner-may-start-a"
+          "heading": "test/modules/Test.HostRepairTrigger.psm1: The automatic host-repair policy: when the outer runner may start a",
+          "slug": "testmodulestesthostrepairtriggerpsm1-the-automatic-host-repair-policy-when-the-outer-runner-may-start-a"
         },
         {
           "id": "4213a0b3-008e",
@@ -2713,7 +2713,7 @@
         },
         {
           "id": "4213a0b3-00b2",
-          "heading": "test/modules/Test.OcrMatch.psm1: Test-OCRMatch",
+          "heading": "test/modules/Test.OcrMatch.psm1: Test-OcrMatch",
           "slug": "testmodulestestocrmatchpsm1-test-ocrmatch"
         },
         {
@@ -2798,8 +2798,8 @@
         },
         {
           "id": "4213a0b3-00c3",
-          "heading": "test/modules/Test.PoolStorage.psm1: Invoke-PoolStorageBoundedScript runs a scriptblock under a wall-clock cap via a",
-          "slug": "testmodulestestpoolstoragepsm1-invoke-poolstorageboundedscript-runs-a-scriptblock-under-a-wall-clock-cap-via-a"
+          "heading": "test/modules/Test.PoolStorage.psm1: Invoke-PoolStorageBoundedScript runs a script block under a wall-clock cap via a",
+          "slug": "testmodulestestpoolstoragepsm1-invoke-poolstorageboundedscript-runs-a-script-block-under-a-wall-clock-cap-via-a"
         },
         {
           "id": "4213a0b3-00c4",
@@ -2833,8 +2833,8 @@
         },
         {
           "id": "4213a0b3-00ca",
-          "heading": "test/modules/Test.PoolStorage.psm1: Replicator: async, fail-fast, atomic, backlog-draining",
-          "slug": "testmodulestestpoolstoragepsm1-replicator-async-fail-fast-atomic-backlog-draining"
+          "heading": "test/modules/Test.PoolStorage.psm1: Asynchronous pool storage replication",
+          "slug": "testmodulestestpoolstoragepsm1-asynchronous-pool-storage-replication"
         },
         {
           "id": "4213a0b3-00cb",
@@ -2953,8 +2953,8 @@
         },
         {
           "id": "4213a0b3-00e2",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Helper: pre-step caching-proxy-service reachability check",
-          "slug": "testmodulestestrunnerinnerlooppsm1-helper-pre-step-caching-proxy-service-reachability-check"
+          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Helper: pre-step caching proxy reachability check",
+          "slug": "testmodulestestrunnerinnerlooppsm1-helper-pre-step-caching-proxy-reachability-check"
         },
         {
           "id": "4213a0b3-00e3",
@@ -3708,7 +3708,7 @@
         },
         {
           "id": "4213a0b3-0179",
-          "heading": "test/modules/Test.Ssh.psm1: Wait-YurunaServiceVmDaemon",
+          "heading": "test/modules/Test.Ssh.psm1: Wait-YurunaServiceVMDaemon",
           "slug": "testmodulestestsshpsm1-wait-yurunaservicevmdaemon"
         },
         {
@@ -3758,12 +3758,12 @@
         },
         {
           "id": "4213a0b3-0183",
-          "heading": "test/modules/Test.Transport.psm1: Send-TextVNC",
+          "heading": "test/modules/Test.Transport.psm1: Send-TextVnc",
           "slug": "testmodulestesttransportpsm1-send-textvnc"
         },
         {
           "id": "4213a0b3-0184",
-          "heading": "test/modules/Test.Transport.psm1: Send-TextVNC",
+          "heading": "test/modules/Test.Transport.psm1: Send-TextVnc",
           "slug": "testmodulestesttransportpsm1-send-textvnc"
         },
         {
@@ -3823,7 +3823,7 @@
         },
         {
           "id": "4213a0b3-0190",
-          "heading": "test/modules/Test.VMUtility.psm1: Wait-YurunaServiceVmEndpoint",
+          "heading": "test/modules/Test.VMUtility.psm1: Wait-YurunaServiceVMEndpoint",
           "slug": "testmodulestestvmutilitypsm1-wait-yurunaservicevmendpoint"
         },
         {
@@ -3838,7 +3838,7 @@
         },
         {
           "id": "4213a0b3-0193",
-          "heading": "test/modules/Test.YurunaDir.psm1: Get-YurunaHostId",
+          "heading": "test/modules/Test.YurunaDir.psm1: Get-YurunaHostID",
           "slug": "testmodulestestyurunadirpsm1-get-yurunahostid"
         },
         {
@@ -4077,8 +4077,8 @@
       "anchors": [
         {
           "id": "42ec97cd-0001",
-          "heading": "Guest image setup -- common pattern",
-          "slug": "guest-image-setup----common-pattern"
+          "heading": "Guest image setup",
+          "slug": "guest-image-setup"
         },
         {
           "id": "42ec97cd-0002",
@@ -4102,8 +4102,8 @@
         },
         {
           "id": "42ec97cd-0006",
-          "heading": "Skip-if-same-source guard",
-          "slug": "skip-if-same-source-guard"
+          "heading": "Image reuse check",
+          "slug": "image-reuse-check"
         },
         {
           "id": "42ec97cd-0007",
@@ -4172,8 +4172,8 @@
         },
         {
           "id": "42ec97cd-0013",
-          "heading": "Caching-proxy-service",
-          "slug": "caching-proxy-service"
+          "heading": "Caching proxy",
+          "slug": "caching-proxy"
         },
         {
           "id": "42ec97cd-0014",
@@ -4207,7 +4207,7 @@
         },
         {
           "id": "42ec97cd-001a",
-          "heading": "Download-agent client: `Yuruna.DownloadAgent.psm1`",
+          "heading": "Download agent client: `Yuruna.DownloadAgent.psm1`",
           "slug": "download-agent-client-yurunadownloadagentpsm1"
         },
         {
@@ -4225,8 +4225,8 @@
       "anchors": [
         {
           "id": "42dc5bb9-0001",
-          "heading": "Windows Hyper-V host -- troubleshooting",
-          "slug": "windows-hyper-v-host----troubleshooting"
+          "heading": "Windows Hyper-V host troubleshooting",
+          "slug": "windows-hyper-v-host-troubleshooting"
         },
         {
           "id": "42dc5bb9-0002",
@@ -4320,8 +4320,8 @@
         },
         {
           "id": "42dc5bb9-0011",
-          "heading": "A Hyper-V virtual switch that looks fine but is not bridging",
-          "slug": "a-hyper-v-virtual-switch-that-looks-fine-but-is-not-bridging"
+          "heading": "A Hyper-V vSwitch that looks fine but is not bridging",
+          "slug": "a-hyper-v-vswitch-that-looks-fine-but-is-not-bridging"
         }
       ]
     },
@@ -4350,7 +4350,7 @@
         },
         {
           "id": "42e5cdfd-0004",
-          "heading": "host/macos.utm/modules/Yuruna.Host.LifecycleHelpers.ps1: Assert-NoConcurrentUtmVm",
+          "heading": "host/macos.utm/modules/Yuruna.Host.LifecycleHelpers.ps1: Assert-NoConcurrentUtmVM",
           "slug": "hostmacosutmmodulesyurunahostlifecyclehelpersps1-assert-noconcurrentutmvm"
         },
         {
@@ -4425,7 +4425,7 @@
         },
         {
           "id": "42e5cdfd-0013",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-KvmNeighborIp",
+          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-KvmNeighborIP",
           "slug": "hostubuntukvmmodulesyurunahostpsm1-get-kvmneighborip"
         },
         {
@@ -4435,7 +4435,7 @@
         },
         {
           "id": "42e5cdfd-0015",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIp",
+          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIP",
           "slug": "hostubuntukvmmodulesyurunahostpsm1-get-vmip"
         },
         {
@@ -4530,8 +4530,8 @@
         },
         {
           "id": "42e5cdfd-0028",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.CacheDiscovery.ps1: Caching-proxy service IP discovery",
-          "slug": "hostwindowshyper-vmodulesyurunahostcachediscoveryps1-caching-proxy-service-ip-discovery"
+          "heading": "host/windows.hyper-v/modules/Yuruna.Host.CacheDiscovery.ps1: Caching proxy IP discovery",
+          "slug": "hostwindowshyper-vmodulesyurunahostcachediscoveryps1-caching-proxy-ip-discovery"
         },
         {
           "id": "42e5cdfd-0029",
@@ -4560,7 +4560,7 @@
         },
         {
           "id": "42e5cdfd-002e",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIp",
+          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIP",
           "slug": "hostwindowshyper-vmodulesyurunahostpsm1-get-besthostip"
         },
         {
@@ -4595,13 +4595,13 @@
         },
         {
           "id": "42e5cdfd-0035",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the host config service",
-          "slug": "testservicestart-cachingproxyservicevmps1-start-the-host-config-service"
+          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service",
+          "slug": "testservicestart-cachingproxyservicevmps1-start-the-configuration-service"
         },
         {
           "id": "42e5cdfd-0036",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the host config service",
-          "slug": "testservicestart-cachingproxyservicevmps1-start-the-host-config-service"
+          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service",
+          "slug": "testservicestart-cachingproxyservicevmps1-start-the-configuration-service"
         },
         {
           "id": "42e5cdfd-0037",
@@ -4610,18 +4610,18 @@
         },
         {
           "id": "42e5cdfd-0038",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Step 5: macOS bridged -- wait for the cache VM to DHCP and squid to listen",
-          "slug": "testservicestart-cachingproxyservicevmps1-step-5-macos-bridged----wait-for-the-cache-vm-to-dhcp-and-squid-to-listen"
+          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Resolve the VM address",
+          "slug": "testservicestart-cachingproxyservicevmps1-resolve-the-vm-address"
         },
         {
           "id": "42e5cdfd-0039",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Step 6: macOS bridged -- tear down legacy host-side forwarders",
-          "slug": "testservicestart-cachingproxyservicevmps1-step-6-macos-bridged----tear-down-legacy-host-side-forwarders"
+          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Remove legacy host-side forwarders",
+          "slug": "testservicestart-cachingproxyservicevmps1-remove-legacy-host-side-forwarders"
         },
         {
           "id": "42e5cdfd-003a",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Linux -- re-query the cache VM IP for persistence + summary",
-          "slug": "testservicestart-cachingproxyservicevmps1-linux----re-query-the-cache-vm-ip-for-persistence--summary"
+          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Configure port forwarding",
+          "slug": "testservicestart-cachingproxyservicevmps1-configure-port-forwarding"
         },
         {
           "id": "42e5cdfd-003b",
@@ -4680,12 +4680,12 @@
         },
         {
           "id": "42e5cdfd-0046",
-          "heading": "test/service/Start-HostService.ps1: Host-address beacon",
+          "heading": "test/service/Start-HostService.ps1: Host address beacon",
           "slug": "testservicestart-hostserviceps1-host-address-beacon"
         },
         {
           "id": "42e5cdfd-0047",
-          "heading": "test/service/Start-HostService.ps1: Host-address beacon",
+          "heading": "test/service/Start-HostService.ps1: Host address beacon",
           "slug": "testservicestart-hostserviceps1-host-address-beacon"
         },
         {
@@ -4700,8 +4700,8 @@
         },
         {
           "id": "42e5cdfd-004a",
-          "heading": "test/service/Stop-CachingProxyServiceVM.ps1: Clear an abandoned caching-proxy-service bring-up lock",
-          "slug": "testservicestop-cachingproxyservicevmps1-clear-an-abandoned-caching-proxy-service-bring-up-lock"
+          "heading": "test/service/Stop-CachingProxyServiceVM.ps1: Clear an abandoned caching proxy bring-up lock",
+          "slug": "testservicestop-cachingproxyservicevmps1-clear-an-abandoned-caching-proxy-bring-up-lock"
         },
         {
           "id": "42e5cdfd-004b",
@@ -4786,8 +4786,8 @@
       "anchors": [
         {
           "id": "42885ada-0001",
-          "heading": "macOS UTM host -- troubleshooting",
-          "slug": "macos-utm-host----troubleshooting"
+          "heading": "macOS UTM host troubleshooting",
+          "slug": "macos-utm-host-troubleshooting"
         },
         {
           "id": "42885ada-0015",
@@ -4924,7 +4924,7 @@
         },
         {
           "id": "42f52e37-0005",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIp",
+          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIP",
           "slug": "hostubuntukvmmodulesyurunahostpsm1-get-vmip"
         },
         {
@@ -4964,7 +4964,7 @@
         },
         {
           "id": "42f52e37-000c",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-CacheVmCandidateIp",
+          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-CacheVMCandidateIP",
           "slug": "hostwindowshyper-vmodulesyurunahostpsm1-get-cachevmcandidateip"
         },
         {
@@ -4974,13 +4974,18 @@
         },
         {
           "id": "42f52e37-000e",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIp",
+          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIP",
           "slug": "hostwindowshyper-vmodulesyurunahostpsm1-get-besthostip"
         },
         {
           "id": "42f52e37-001e",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Serial console capture",
-          "slug": "hostwindowshyper-vmodulesyurunahostpsm1-serial-console-capture"
+          "heading": "Serial console capture",
+          "slug": "serial-console-capture"
+        },
+        {
+          "id": "42f52e37-0022",
+          "heading": "Hyper-V worker recovery",
+          "slug": "hyper-v-worker-recovery"
         },
         {
           "id": "42f52e37-001b",
@@ -4999,8 +5004,8 @@
         },
         {
           "id": "42f52e37-0010",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the host config service",
-          "slug": "testservicestart-cachingproxyservicevmps1-start-the-host-config-service"
+          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service",
+          "slug": "testservicestart-cachingproxyservicevmps1-start-the-configuration-service"
         },
         {
           "id": "42f52e37-0011",
@@ -5069,8 +5074,8 @@
       "anchors": [
         {
           "id": "429fb30b-0001",
-          "heading": "Yuruna install scripts -- rationale",
-          "slug": "yuruna-install-scripts----rationale"
+          "heading": "Installer design rationale",
+          "slug": "installer-design-rationale"
         },
         {
           "id": "429fb30b-0002",
@@ -5079,8 +5084,8 @@
         },
         {
           "id": "429fb30b-0003",
-          "heading": "Install log",
-          "slug": "install-log"
+          "heading": "Installation log",
+          "slug": "installation-log"
         },
         {
           "id": "429fb30b-0004",
@@ -5209,7 +5214,7 @@
         },
         {
           "id": "429fb30b-001c",
-          "heading": "winget --source winget pinning",
+          "heading": "WinGet --source WinGet pinning",
           "slug": "winget---source-winget-pinning"
         },
         {
@@ -5384,7 +5389,7 @@
       "anchors": [
         {
           "id": "42a76c30-0001",
-          "heading": "Kubernetes Deployment",
+          "heading": "Kubernetes deployment",
           "slug": "kubernetes-deployment"
         },
         {
@@ -5457,8 +5462,8 @@
       "anchors": [
         {
           "id": "4218e2fb-0001",
-          "heading": "Adding a machine to a lab -- detailed walkthrough",
-          "slug": "adding-a-machine-to-a-lab----detailed-walkthrough"
+          "heading": "Adding a machine to a lab",
+          "slug": "adding-a-machine-to-a-lab"
         },
         {
           "id": "4218e2fb-0002",
@@ -5492,7 +5497,7 @@
         },
         {
           "id": "4218e2fb-0008",
-          "heading": "7. Enroll with the Lab token, on the record",
+          "heading": "7. Enroll with the lab token, on the record",
           "slug": "7-enroll-with-the-lab-token-on-the-record"
         },
         {
@@ -5517,8 +5522,8 @@
       "anchors": [
         {
           "id": "42383647-0001",
-          "heading": "Yuruna lab operator guide",
-          "slug": "yuruna-lab-operator-guide"
+          "heading": "Lab operator guide",
+          "slug": "lab-operator-guide"
         },
         {
           "id": "42383647-0002",
@@ -5537,8 +5542,8 @@
         },
         {
           "id": "42383647-0005",
-          "heading": "A.3 Start the caching-proxy service (one per lab)",
-          "slug": "a3-start-the-caching-proxy-service-one-per-lab"
+          "heading": "A.3 Start the caching proxy (one per lab)",
+          "slug": "a3-start-the-caching-proxy-one-per-lab"
         },
         {
           "id": "42383647-0006",
@@ -5547,7 +5552,7 @@
         },
         {
           "id": "42383647-0007",
-          "heading": "A.5 Start the pool-control service",
+          "heading": "A.5 Start the pool control service",
           "slug": "a5-start-the-pool-control-service"
         },
         {
@@ -5567,8 +5572,8 @@
         },
         {
           "id": "42383647-000b",
-          "heading": "B.0 The guided setup script on a beacon",
-          "slug": "b0-the-guided-setup-script-on-a-beacon"
+          "heading": "B.0 Guided setup on a Syzygy host",
+          "slug": "b0-guided-setup-on-a-syzygy-host"
         },
         {
           "id": "42383647-000c",
@@ -5582,8 +5587,8 @@
         },
         {
           "id": "42383647-000e",
-          "heading": "B.3 Start the caching-proxy service + dashboards",
-          "slug": "b3-start-the-caching-proxy-service--dashboards"
+          "heading": "B.3 Start the caching proxy + dashboards",
+          "slug": "b3-start-the-caching-proxy--dashboards"
         },
         {
           "id": "42383647-000f",
@@ -5592,7 +5597,7 @@
         },
         {
           "id": "42383647-0010",
-          "heading": "B.5 Start the pool-control service",
+          "heading": "B.5 Start the pool control service",
           "slug": "b5-start-the-pool-control-service"
         },
         {
@@ -6156,8 +6161,8 @@
         },
         {
           "id": "4220a755-0015",
-          "heading": "Caching-proxy service CA cert rc60 gate",
-          "slug": "caching-proxy-service-ca-cert-rc60-gate"
+          "heading": "Proxy CA certificate check for rc60",
+          "slug": "proxy-ca-certificate-check-for-rc60"
         },
         {
           "id": "4220a755-0016",
@@ -6521,8 +6526,8 @@
         },
         {
           "id": "4220a755-005a",
-          "heading": "1. Check Packet Filter (PF) Status",
-          "slug": "1-check-packet-filter-pf-status"
+          "heading": "1. Check PF status",
+          "slug": "1-check-pf-status"
         },
         {
           "id": "4220a755-005b",
@@ -6600,46 +6605,23 @@
       ]
     },
     {
-      "id": "4268f34b",
+      "id": "42cc9789",
       "repo": "yuruna",
-      "source": "docs/ontology/2026/10/README.md",
+      "source": "docs/ontology/2026/12/README.md",
       "translations": {},
       "anchors": [
         {
-          "id": "4268f34b-0001",
+          "id": "42cc9789-0001",
           "heading": "Yuruna ontology",
           "slug": "yuruna-ontology"
         },
         {
-          "id": "4268f34b-0002",
+          "id": "42cc9789-0002",
           "heading": "Open and explore it",
           "slug": "open-and-explore-it"
         },
         {
-          "id": "4268f34b-0003",
-          "heading": "Reading a concept",
-          "slug": "reading-a-concept"
-        }
-      ]
-    },
-    {
-      "id": "420edacb",
-      "repo": "yuruna",
-      "source": "docs/ontology/2026/11/README.md",
-      "translations": {},
-      "anchors": [
-        {
-          "id": "420edacb-0001",
-          "heading": "Yuruna ontology",
-          "slug": "yuruna-ontology"
-        },
-        {
-          "id": "420edacb-0002",
-          "heading": "Open and explore it",
-          "slug": "open-and-explore-it"
-        },
-        {
-          "id": "420edacb-0003",
+          "id": "42cc9789-0003",
           "heading": "Reading a concept",
           "slug": "reading-a-concept"
         }
@@ -6678,8 +6660,8 @@
       "anchors": [
         {
           "id": "42ad660e-0001",
-          "heading": "Yuruna operator guide",
-          "slug": "yuruna-operator-guide"
+          "heading": "Single-host operator guide",
+          "slug": "single-host-operator-guide"
         },
         {
           "id": "42ad660e-0002",
@@ -6718,8 +6700,8 @@
         },
         {
           "id": "42ad660e-0009",
-          "heading": "A.6 Start the caching-proxy service",
-          "slug": "a6-start-the-caching-proxy-service"
+          "heading": "A.6 Start the caching proxy",
+          "slug": "a6-start-the-caching-proxy"
         },
         {
           "id": "42ad660e-000a",
@@ -6728,8 +6710,8 @@
         },
         {
           "id": "42ad660e-000b",
-          "heading": "A.8 Run one test cycle",
-          "slug": "a8-run-one-test-cycle"
+          "heading": "A.8 Run one cycle",
+          "slug": "a8-run-one-cycle"
         },
         {
           "id": "42ad660e-000c",
@@ -6773,8 +6755,8 @@
         },
         {
           "id": "42ad660e-0014",
-          "heading": "B.2 Preflight dependencies",
-          "slug": "b2-preflight-dependencies"
+          "heading": "B.2 Host prerequisites",
+          "slug": "b2-host-prerequisites"
         },
         {
           "id": "42ad660e-0015",
@@ -6818,8 +6800,8 @@
         },
         {
           "id": "42ad660e-001d",
-          "heading": "B.8 Start the caching-proxy service + dashboards",
-          "slug": "b8-start-the-caching-proxy-service--dashboards"
+          "heading": "B.8 Start the caching proxy + dashboards",
+          "slug": "b8-start-the-caching-proxy--dashboards"
         },
         {
           "id": "42ad660e-001e",
@@ -6828,8 +6810,8 @@
         },
         {
           "id": "42ad660e-001f",
-          "heading": "B.10 Run one test cycle",
-          "slug": "b10-run-one-test-cycle"
+          "heading": "B.10 Run one cycle",
+          "slug": "b10-run-one-cycle"
         },
         {
           "id": "42ad660e-0020",
@@ -6861,8 +6843,8 @@
       "anchors": [
         {
           "id": "42ffbeba-0001",
-          "heading": "Yuruna Contributor Opportunities",
-          "slug": "yuruna-contributor-opportunities"
+          "heading": "Contributor opportunities",
+          "slug": "contributor-opportunities"
         },
         {
           "id": "42ffbeba-0002",
@@ -6916,8 +6898,8 @@
       "anchors": [
         {
           "id": "4207d71a-0001",
-          "heading": "Yuruna pool admin guide -- assign test sequences to a host pool",
-          "slug": "yuruna-pool-admin-guide----assign-test-sequences-to-a-host-pool"
+          "heading": "Pool administration guide",
+          "slug": "pool-administration-guide"
         },
         {
           "id": "4207d71a-0002",
@@ -6981,7 +6963,7 @@
         },
         {
           "id": "4207d71a-000c",
-          "heading": "Pool-control service",
+          "heading": "Pool control service",
           "slug": "pool-control-service"
         },
         {
@@ -7061,8 +7043,8 @@
         },
         {
           "id": "4207d71a-0016",
-          "heading": "Download-agent service",
-          "slug": "download-agent-service"
+          "heading": "Download agent",
+          "slug": "download-agent"
         },
         {
           "id": "4207d71a-0017",
@@ -7096,8 +7078,8 @@
         },
         {
           "id": "4207d71a-0026",
-          "heading": "Advanced: the framework canary ring",
-          "slug": "advanced-the-framework-canary-ring"
+          "heading": "Advanced: the canary ring",
+          "slug": "advanced-the-canary-ring"
         },
         {
           "id": "4207d71a-001d",
@@ -7204,7 +7186,7 @@
         },
         {
           "id": "42c29d04-0012",
-          "heading": "Dashed host ids",
+          "heading": "Dashed host IDs",
           "slug": "dashed-host-ids"
         },
         {
@@ -7224,8 +7206,8 @@
         },
         {
           "id": "42c29d04-0016",
-          "heading": "The collector's HTTP client",
-          "slug": "the-collectors-http-client"
+          "heading": "The pool aggregator's HTTP client",
+          "slug": "the-pool-aggregators-http-client"
         },
         {
           "id": "42c29d04-0017",
@@ -7239,8 +7221,8 @@
         },
         {
           "id": "42c29d04-0025",
-          "heading": "Events the collector observes",
-          "slug": "events-the-collector-observes"
+          "heading": "Events the pool aggregator observes",
+          "slug": "events-the-pool-aggregator-observes"
         },
         {
           "id": "42c29d04-0019",
@@ -7264,8 +7246,8 @@
         },
         {
           "id": "42c29d04-001d",
-          "heading": "The lab connection token",
-          "slug": "the-lab-connection-token"
+          "heading": "The lab token",
+          "slug": "the-lab-token"
         },
         {
           "id": "42c29d04-001e",
@@ -7312,8 +7294,8 @@
       "anchors": [
         {
           "id": "422226cb-0001",
-          "heading": "Yuruna hosts dashboard -- what each panel means",
-          "slug": "yuruna-hosts-dashboard----what-each-panel-means"
+          "heading": "Yuruna hosts dashboard",
+          "slug": "yuruna-hosts-dashboard"
         },
         {
           "id": "422226cb-0002",
@@ -7385,8 +7367,8 @@
       "anchors": [
         {
           "id": "428405a0-0001",
-          "heading": "poolStorage (ypool-nas) -- NAS-backed durable replication",
-          "slug": "poolstorage-ypool-nas----nas-backed-durable-replication"
+          "heading": "Pool storage",
+          "slug": "pool-storage"
         },
         {
           "id": "428405a0-0002",
@@ -7400,8 +7382,8 @@
         },
         {
           "id": "428405a0-0003",
-          "heading": "How replication works -- the PoolStorageReplicator",
-          "slug": "how-replication-works----the-poolstoragereplicator"
+          "heading": "How pool storage replication works",
+          "slug": "how-pool-storage-replication-works"
         },
         {
           "id": "428405a0-0004",
@@ -7450,13 +7432,13 @@
         },
         {
           "id": "428405a0-000d",
-          "heading": "Service replication (caching-proxy-service)",
-          "slug": "service-replication-caching-proxy-service"
+          "heading": "Service replication (caching proxy)",
+          "slug": "service-replication-caching-proxy"
         },
         {
           "id": "428405a0-000e",
-          "heading": "Restoring the caching-proxy-service after a reimage (manual)",
-          "slug": "restoring-the-caching-proxy-service-after-a-reimage-manual"
+          "heading": "Restoring the caching proxy after a reimage (manual)",
+          "slug": "restoring-the-caching-proxy-after-a-reimage-manual"
         },
         {
           "id": "428405a0-000f",
@@ -7540,13 +7522,13 @@
         },
         {
           "id": "42010605-0309",
-          "heading": "Resolve caching-proxy service URL",
-          "slug": "resolve-caching-proxy-service-url"
+          "heading": "Resolve caching proxy URL",
+          "slug": "resolve-caching-proxy-url"
         },
         {
           "id": "42010605-000a",
-          "heading": "Resolve the caching-proxy-service endpoint from config + env",
-          "slug": "resolve-the-caching-proxy-service-endpoint-from-config--env"
+          "heading": "Resolve the caching proxy endpoint from config + env",
+          "slug": "resolve-the-caching-proxy-endpoint-from-config--env"
         },
         {
           "id": "42010605-000b",
@@ -7565,8 +7547,8 @@
         },
         {
           "id": "42010605-000e",
-          "heading": "Derive GuestKey from the sequence's resource map",
-          "slug": "derive-guestkey-from-the-sequences-resource-map"
+          "heading": "Derive GuestKey from the guest prerequisites",
+          "slug": "derive-guestkey-from-the-guest-prerequisites"
         },
         {
           "id": "42010605-000f",
@@ -7590,8 +7572,8 @@
         },
         {
           "id": "42010605-0013",
-          "heading": "Single-instance guard",
-          "slug": "single-instance-guard"
+          "heading": "Single-instance check",
+          "slug": "single-instance-check"
         },
         {
           "id": "42010605-0014",
@@ -7605,8 +7587,8 @@
         },
         {
           "id": "42010605-0016",
-          "heading": "Pre-cycle config gate",
-          "slug": "pre-cycle-config-gate"
+          "heading": "Pre-cycle configuration check",
+          "slug": "pre-cycle-configuration-check"
         },
         {
           "id": "42010605-0017",
@@ -7660,8 +7642,8 @@
         },
         {
           "id": "42010605-0021",
-          "heading": "One-shot project test: one runner cycle against a fresh project clone",
-          "slug": "one-shot-project-test-one-runner-cycle-against-a-fresh-project-clone"
+          "heading": "Project run: one runner cycle against a fresh project clone",
+          "slug": "project-run-one-runner-cycle-against-a-fresh-project-clone"
         },
         {
           "id": "42010605-0022",
@@ -7690,8 +7672,8 @@
         },
         {
           "id": "42010605-0027",
-          "heading": "A path at or beside the filesystem root is a damaged account record rather than a home directory --",
-          "slug": "a-path-at-or-beside-the-filesystem-root-is-a-damaged-account-record-rather-than-a-home-directory---"
+          "heading": "A path at or beside the file system root is a damaged account record rather than a home directory --",
+          "slug": "a-path-at-or-beside-the-file-system-root-is-a-damaged-account-record-rather-than-a-home-directory---"
         },
         {
           "id": "42010605-0028",
@@ -7860,13 +7842,13 @@
         },
         {
           "id": "42010605-0049",
-          "heading": "Free space, checked ONLY behind a succeeded pre-flight. On Linux/macOS `df` against an existing-but-",
-          "slug": "free-space-checked-only-behind-a-succeeded-pre-flight-on-linuxmacos-df-against-an-existing-but-"
+          "heading": "Free space, checked ONLY behind a succeeded preflight. On Linux/macOS `df` against an existing-but-",
+          "slug": "free-space-checked-only-behind-a-succeeded-preflight-on-linuxmacos-df-against-an-existing-but-"
         },
         {
           "id": "42010605-004a",
-          "heading": "ACTIVE write-path pre-flight: actually mount localPath and create the per-host folder '<localPath>/<",
-          "slug": "active-write-path-pre-flight-actually-mount-localpath-and-create-the-per-host-folder-localpath"
+          "heading": "ACTIVE write-path preflight: actually mount localPath and create the per-host folder '<localPath>/<",
+          "slug": "active-write-path-preflight-actually-mount-localpath-and-create-the-per-host-folder-localpath"
         },
         {
           "id": "42010605-004b",
@@ -8060,17 +8042,17 @@
         },
         {
           "id": "42010605-0071",
-          "heading": "Show, step by step, where a Lab token exchange stops",
+          "heading": "Show, step by step, where a lab token exchange stops",
           "slug": "show-step-by-step-where-a-lab-token-exchange-stops"
         },
         {
           "id": "42010605-0072",
-          "heading": "Pool-configuration repository",
+          "heading": "Pool configuration repository",
           "slug": "pool-configuration-repository"
         },
         {
           "id": "42010605-0073",
-          "heading": "Create a lab: its storage folders, its credential vault, and its pool-configuration repository",
+          "heading": "Create a lab: its storage folders, its credential vault, and its pool configuration repository",
           "slug": "create-a-lab-its-storage-folders-its-credential-vault-and-its-pool-configuration-repository"
         },
         {
@@ -8105,8 +8087,8 @@
         },
         {
           "id": "42010605-007a",
-          "heading": "Turn THIS machine into its own pool and stash storage server: create the folders, the two storage ac",
-          "slug": "turn-this-machine-into-its-own-pool-and-stash-storage-server-create-the-folders-the-two-storage-ac"
+          "heading": "Set up local SMB shares for the pool, stash, and images",
+          "slug": "set-up-local-smb-shares-for-the-pool-stash-and-images"
         },
         {
           "id": "42010605-007b",
@@ -8125,8 +8107,8 @@
         },
         {
           "id": "42010605-007e",
-          "heading": "Seed the pool configuration store binding",
-          "slug": "seed-the-pool-configuration-store-binding"
+          "heading": "Seed the pool configuration repository binding",
+          "slug": "seed-the-pool-configuration-repository-binding"
         },
         {
           "id": "42010605-007f",
@@ -8225,8 +8207,8 @@
         },
         {
           "id": "42010605-0092",
-          "heading": "autoEnrollment is projected alongside pools because this CLI is the ONLY read path the pool-control",
-          "slug": "autoenrollment-is-projected-alongside-pools-because-this-cli-is-the-only-read-path-the-pool-control"
+          "heading": "autoEnrollment is projected alongside pools because this CLI is the ONLY read path the pool control service",
+          "slug": "autoenrollment-is-projected-alongside-pools-because-this-cli-is-the-only-read-path-the-pool-control-service"
         },
         {
           "id": "42010605-0093",
@@ -8250,8 +8232,8 @@
         },
         {
           "id": "42010605-0097",
-          "heading": "Push the repo's canonical Yuruna hosts dashboard onto a RUNNING caching-proxy service VM, so a dashb",
-          "slug": "push-the-repos-canonical-yuruna-hosts-dashboard-onto-a-running-caching-proxy-service-vm-so-a-dashb"
+          "heading": "Push the repo's canonical Yuruna hosts dashboard onto a RUNNING cache VM, so a dashb",
+          "slug": "push-the-repos-canonical-yuruna-hosts-dashboard-onto-a-running-cache-vm-so-a-dashb"
         },
         {
           "id": "42010605-0098",
@@ -8260,13 +8242,13 @@
         },
         {
           "id": "42010605-0099",
-          "heading": "Validate every file in the pool configuration store against its schema",
-          "slug": "validate-every-file-in-the-pool-configuration-store-against-its-schema"
+          "heading": "Validate every file in the pool configuration repository against its schema",
+          "slug": "validate-every-file-in-the-pool-configuration-repository-against-its-schema"
         },
         {
           "id": "42010605-009a",
-          "heading": "Migrate the pool configuration store to pools",
-          "slug": "migrate-the-pool-configuration-store-to-pools"
+          "heading": "Migrate the pool configuration repository to pools",
+          "slug": "migrate-the-pool-configuration-repository-to-pools"
         },
         {
           "id": "42010605-009b",
@@ -8365,8 +8347,8 @@
         },
         {
           "id": "42010605-00ae",
-          "heading": "Stash-service pre-flight shared by the AmisAd entry points that build the topology (test/Initialize-",
-          "slug": "stash-service-pre-flight-shared-by-the-amisad-entry-points-that-build-the-topology-testinitialize-"
+          "heading": "Stash service preflight shared by the AmisAd entry points that build the topology (test/Initialize-",
+          "slug": "stash-service-preflight-shared-by-the-amisad-entry-points-that-build-the-topology-testinitialize-"
         },
         {
           "id": "42010605-00af",
@@ -8680,8 +8662,8 @@
       "anchors": [
         {
           "id": "42f909ad-0001",
-          "heading": "Test runner -- setup, outer-loop dispatcher, watchdog, and state machine",
-          "slug": "test-runner----setup-outer-loop-dispatcher-watchdog-and-state-machine"
+          "heading": "Test runner setup and outer loop",
+          "slug": "test-runner-setup-and-outer-loop"
         },
         {
           "id": "42f909ad-0002",
@@ -8725,8 +8707,8 @@
         },
         {
           "id": "42f909ad-000a",
-          "heading": "Pre-cycle config gate",
-          "slug": "pre-cycle-config-gate"
+          "heading": "Pre-cycle configuration check",
+          "slug": "pre-cycle-configuration-check"
         },
         {
           "id": "42f909ad-000b",
@@ -8800,8 +8782,8 @@
         },
         {
           "id": "42f909ad-0027",
-          "heading": "A cycle is scored from its outcome record",
-          "slug": "a-cycle-is-scored-from-its-outcome-record"
+          "heading": "Scoring a cycle from its cycle outcome record",
+          "slug": "scoring-a-cycle-from-its-cycle-outcome-record"
         },
         {
           "id": "42f909ad-0029",
@@ -8810,8 +8792,8 @@
         },
         {
           "id": "42f909ad-002a",
-          "heading": "When the resident runner itself is the problem",
-          "slug": "when-the-resident-runner-itself-is-the-problem"
+          "heading": "When the outer runner itself is the problem",
+          "slug": "when-the-outer-runner-itself-is-the-problem"
         },
         {
           "id": "42f909ad-0011",
@@ -8830,8 +8812,8 @@
         },
         {
           "id": "42f909ad-0014",
-          "heading": "Watchdog job",
-          "slug": "watchdog-job"
+          "heading": "Step watchdog",
+          "slug": "step-watchdog"
         },
         {
           "id": "42f909ad-0015",
@@ -8845,8 +8827,8 @@
         },
         {
           "id": "42f909ad-0017",
-          "heading": "Tuning `testCycle.stepTimeoutSeconds`",
-          "slug": "tuning-testcyclesteptimeoutseconds"
+          "heading": "Tuning `cycle.stepTimeoutSeconds`",
+          "slug": "tuning-cyclesteptimeoutseconds"
         },
         {
           "id": "42f909ad-0018",
@@ -8885,8 +8867,8 @@
         },
         {
           "id": "42f909ad-001f",
-          "heading": "Boot recovery",
-          "slug": "boot-recovery"
+          "heading": "Startup recovery",
+          "slug": "startup-recovery"
         },
         {
           "id": "42f909ad-0020",
@@ -9056,8 +9038,8 @@
       "anchors": [
         {
           "id": "42f5e921-0001",
-          "heading": "Yuruna Stash -- user guide",
-          "slug": "yuruna-stash----user-guide"
+          "heading": "Stash service user guide",
+          "slug": "stash-service-user-guide"
         },
         {
           "id": "42f5e921-0002",
@@ -9232,8 +9214,8 @@
       "anchors": [
         {
           "id": "423ef7f5-0001",
-          "heading": "Get-SystemDiagnostic -- design and per-section rationale",
-          "slug": "get-systemdiagnostic----design-and-per-section-rationale"
+          "heading": "System diagnostics",
+          "slug": "system-diagnostics"
         },
         {
           "id": "423ef7f5-0002",
@@ -9375,8 +9357,8 @@
       "anchors": [
         {
           "id": "42b11c32-0001",
-          "heading": "test.config.yml -- runner configuration reference",
-          "slug": "testconfigyml----runner-configuration-reference"
+          "heading": "Runner configuration",
+          "slug": "runner-configuration"
         },
         {
           "id": "42b11c32-0013",
@@ -9405,8 +9387,8 @@
         },
         {
           "id": "42b11c32-0005",
-          "heading": "configService -- host mTLS credential service",
-          "slug": "configservice----host-mtls-credential-service"
+          "heading": "configurationService — configuration service",
+          "slug": "configurationservice--configuration-service"
         },
         {
           "id": "42b11c32-0011",
@@ -9415,8 +9397,8 @@
         },
         {
           "id": "42b11c32-0006",
-          "heading": "downloadAgentService — the pool-wide image downloader",
-          "slug": "downloadagentservice--the-pool-wide-image-downloader"
+          "heading": "downloadAgentService — download agent",
+          "slug": "downloadagentservice--download-agent"
         },
         {
           "id": "42b11c32-0007",
@@ -9432,6 +9414,11 @@
           "id": "42b11c32-0009",
           "heading": "Stash storage (the stash service's own durable store)",
           "slug": "stash-storage-the-stash-services-own-durable-store"
+        },
+        {
+          "id": "42b11c32-0016",
+          "heading": "Image storage",
+          "slug": "image-storage"
         },
         {
           "id": "42b11c32-000a",
@@ -9450,23 +9437,23 @@
         },
         {
           "id": "42b11c32-000d",
-          "heading": "testCycle.autoRemediation",
-          "slug": "testcycleautoremediation"
+          "heading": "cycle.automaticRepair",
+          "slug": "cycleautomaticrepair"
         },
         {
           "id": "42b11c32-0012",
-          "heading": "testCycle.autoRepairAfterStalls -- automatic host repair (default off)",
-          "slug": "testcycleautorepairafterstalls----automatic-host-repair-default-off"
+          "heading": "cycle.automaticHostRepairStallThreshold -- automatic host repair (default off)",
+          "slug": "cycleautomatichostrepairstallthreshold----automatic-host-repair-default-off"
         },
         {
           "id": "42b11c32-000e",
-          "heading": "testCycle.labHealth -- hold the cycle while a lab service is away",
-          "slug": "testcyclelabhealth----hold-the-cycle-while-a-lab-service-is-away"
+          "heading": "cycle.labHealth -- hold the cycle while a lab service is away",
+          "slug": "cyclelabhealth----hold-the-cycle-while-a-lab-service-is-away"
         },
         {
           "id": "42b11c32-000f",
-          "heading": "vmStart.cachingProxyIp -- external cache source (probed first)",
-          "slug": "vmstartcachingproxyip----external-cache-source-probed-first"
+          "heading": "vmStart.cachingProxyIPAddress -- external cache source (probed first)",
+          "slug": "vmstartcachingproxyipaddress----external-cache-source-probed-first"
         },
         {
           "id": "42b11c32-0015",
@@ -9490,8 +9477,8 @@
       "anchors": [
         {
           "id": "42d38664-0001",
-          "heading": "Test harness -- architecture",
-          "slug": "test-harness----architecture"
+          "heading": "Test harness architecture",
+          "slug": "test-harness-architecture"
         },
         {
           "id": "42d38664-0002",
@@ -9565,8 +9552,8 @@
         },
         {
           "id": "42d38664-000f",
-          "heading": "Capability matrix and cycle-plan gate",
-          "slug": "capability-matrix-and-cycle-plan-gate"
+          "heading": "Capability matrix and cycle plan checks",
+          "slug": "capability-matrix-and-cycle-plan-checks"
         },
         {
           "id": "42d38664-0010",
@@ -9575,13 +9562,13 @@
         },
         {
           "id": "42d38664-0011",
-          "heading": "The cycle-plan gate",
-          "slug": "the-cycle-plan-gate"
+          "heading": "Cycle plan checks",
+          "slug": "cycle-plan-checks"
         },
         {
           "id": "42d38664-0012",
-          "heading": "Unknown verbs are warnings, not failures",
-          "slug": "unknown-verbs-are-warnings-not-failures"
+          "heading": "Unknown actions produce warnings",
+          "slug": "unknown-actions-produce-warnings"
         },
         {
           "id": "42d38664-0013",
@@ -9688,8 +9675,8 @@
       "anchors": [
         {
           "id": "42185285-0001",
-          "heading": "Per-step perf log",
-          "slug": "per-step-perf-log"
+          "heading": "Per-step performance log",
+          "slug": "per-step-performance-log"
         },
         {
           "id": "42185285-0002",
@@ -9821,8 +9808,8 @@
         },
         {
           "id": "428e4df6-000a",
-          "heading": "Snippets (reusable step lists)",
-          "slug": "snippets-reusable-step-lists"
+          "heading": "Snippets",
+          "slug": "snippets"
         },
         {
           "id": "428e4df6-000b",
@@ -9846,8 +9833,8 @@
         },
         {
           "id": "428e4df6-003d",
-          "heading": "Writing a sentence step",
-          "slug": "writing-a-sentence-step"
+          "heading": "Writing a step sentence",
+          "slug": "writing-a-step-sentence"
         },
         {
           "id": "428e4df6-003e",
@@ -9866,8 +9853,8 @@
         },
         {
           "id": "428e4df6-000f",
-          "heading": "break",
-          "slug": "break"
+          "heading": "breakpoint",
+          "slug": "breakpoint"
         },
         {
           "id": "428e4df6-0010",
@@ -9901,8 +9888,8 @@
         },
         {
           "id": "428e4df6-0016",
-          "heading": "inputTextAndEnter",
-          "slug": "inputtextandenter"
+          "heading": "typeTextAndPressEnter",
+          "slug": "typetextandpressenter"
         },
         {
           "id": "428e4df6-0017",
@@ -9938,6 +9925,11 @@
           "id": "428e4df6-0039",
           "heading": "startVm",
           "slug": "startvm"
+        },
+        {
+          "id": "428e4df6-0048",
+          "heading": "Windows Setup media prompt",
+          "slug": "windows-setup-media-prompt"
         },
         {
           "id": "428e4df6-003b",
@@ -10051,8 +10043,8 @@
         },
         {
           "id": "428e4df6-0029",
-          "heading": "Handler contract",
-          "slug": "handler-contract"
+          "heading": "Action handler contract",
+          "slug": "action-handler-contract"
         },
         {
           "id": "428e4df6-002a",
@@ -10076,8 +10068,8 @@
         },
         {
           "id": "428e4df6-002e",
-          "heading": "How a new verb gets added",
-          "slug": "how-a-new-verb-gets-added"
+          "heading": "How a new action gets added",
+          "slug": "how-a-new-action-gets-added"
         },
         {
           "id": "428e4df6-002f",
@@ -10141,8 +10133,8 @@
       "anchors": [
         {
           "id": "429f3d06-0001",
-          "heading": "vmconfig topic reference",
-          "slug": "vmconfig-topic-reference"
+          "heading": "VM configuration",
+          "slug": "vm-configuration"
         },
         {
           "id": "429f3d06-0002",
@@ -10371,8 +10363,8 @@
         },
         {
           "id": "429f3d06-002d",
-          "heading": "Timezone via IP geolocation and NTP",
-          "slug": "timezone-via-ip-geolocation-and-ntp"
+          "heading": "Time zone via IP geolocation and NTP",
+          "slug": "time-zone-via-ip-geolocation-and-ntp"
         },
         {
           "id": "429f3d06-002e",
@@ -10396,8 +10388,8 @@
         },
         {
           "id": "429f3d06-0032",
-          "heading": "Caching-proxy-service seed topics",
-          "slug": "caching-proxy-service-seed-topics"
+          "heading": "Cache VM cloud-init seed",
+          "slug": "cache-vm-cloud-init-seed"
         },
         {
           "id": "429f3d06-0033",
@@ -10466,8 +10458,8 @@
         },
         {
           "id": "429f3d06-0040",
-          "heading": "Pool configuration store over read-only HTTP",
-          "slug": "pool-configuration-store-over-read-only-http"
+          "heading": "Pool configuration repository over read-only HTTP",
+          "slug": "pool-configuration-repository-over-read-only-http"
         },
         {
           "id": "429f3d06-0041",
@@ -10526,8 +10518,8 @@
         },
         {
           "id": "429f3d06-004c",
-          "heading": "zot prewarm",
-          "slug": "zot-prewarm"
+          "heading": "zot cache warming",
+          "slug": "zot-cache-warming"
         },
         {
           "id": "429f3d06-004d",
@@ -10541,8 +10533,8 @@
         },
         {
           "id": "429f3d06-004f",
-          "heading": "Grafana datasources pinned UIDs",
-          "slug": "grafana-datasources-pinned-uids"
+          "heading": "Grafana data sources pinned UIDs",
+          "slug": "grafana-data-sources-pinned-uids"
         },
         {
           "id": "429f3d06-0050",
@@ -10616,8 +10608,8 @@
         },
         {
           "id": "429f3d06-005e",
-          "heading": "Config service client materials and NAS credential fetch",
-          "slug": "config-service-client-materials-and-nas-credential-fetch"
+          "heading": "Configuration service client materials and NAS credential fetch",
+          "slug": "configuration-service-client-materials-and-nas-credential-fetch"
         },
         {
           "id": "429f3d06-005f",
@@ -10641,18 +10633,18 @@
         },
         {
           "id": "429f3d06-0063",
-          "heading": "SSL-bump CA bootstrap",
-          "slug": "ssl-bump-ca-bootstrap"
+          "heading": "Proxy CA bootstrap",
+          "slug": "proxy-ca-bootstrap"
         },
         {
           "id": "429f3d06-0064",
-          "heading": "Pool-aggregator service TLS leaf",
-          "slug": "pool-aggregator-service-tls-leaf"
+          "heading": "Pool aggregator TLS leaf",
+          "slug": "pool-aggregator-tls-leaf"
         },
         {
           "id": "429f3d06-0065",
-          "heading": "Resolve pool dashboard aggregator URL",
-          "slug": "resolve-pool-dashboard-aggregator-url"
+          "heading": "Resolve the pool aggregator URL",
+          "slug": "resolve-the-pool-aggregator-url"
         },
         {
           "id": "429f3d06-0066",
@@ -10661,8 +10653,8 @@
         },
         {
           "id": "429f3d06-0067",
-          "heading": "Publish squid CA cert",
-          "slug": "publish-squid-ca-cert"
+          "heading": "Publish proxy CA cert",
+          "slug": "publish-proxy-ca-cert"
         },
         {
           "id": "429f3d06-0068",
@@ -10671,8 +10663,8 @@
         },
         {
           "id": "429f3d06-0069",
-          "heading": "Pre-warm the cache",
-          "slug": "pre-warm-the-cache"
+          "heading": "Cache warming at first boot",
+          "slug": "cache-warming-at-first-boot"
         },
         {
           "id": "429f3d06-006a",
@@ -10681,18 +10673,18 @@
         },
         {
           "id": "429f3d06-006b",
-          "heading": "Prewarm download loop",
-          "slug": "prewarm-download-loop"
+          "heading": "Cache warming download loop",
+          "slug": "cache-warming-download-loop"
         },
         {
           "id": "429f3d06-006c",
-          "heading": "Reclaim apt cache after prewarm",
-          "slug": "reclaim-apt-cache-after-prewarm"
+          "heading": "Reclaim apt cache after cache warming",
+          "slug": "reclaim-apt-cache-after-cache-warming"
         },
         {
           "id": "429f3d06-006d",
-          "heading": "Remove prewarm apt proxy dropin",
-          "slug": "remove-prewarm-apt-proxy-dropin"
+          "heading": "Remove the apt proxy drop-in after cache warming",
+          "slug": "remove-the-apt-proxy-drop-in-after-cache-warming"
         },
         {
           "id": "429f3d06-006e",
@@ -10741,18 +10733,18 @@
         },
         {
           "id": "429f3d06-0077",
-          "heading": "Enable caching-proxy-parser service",
-          "slug": "enable-caching-proxy-parser-service"
+          "heading": "Enable Squid access log parser",
+          "slug": "enable-squid-access-log-parser"
         },
         {
           "id": "429f3d06-0078",
-          "heading": "Enable pool-aggregator service",
-          "slug": "enable-pool-aggregator-service"
+          "heading": "Enable pool aggregator",
+          "slug": "enable-pool-aggregator"
         },
         {
           "id": "429f3d06-0079",
-          "heading": "Pool configuration store seeding",
-          "slug": "pool-configuration-store-seeding"
+          "heading": "Pool configuration repository seeding",
+          "slug": "pool-configuration-repository-seeding"
         },
         {
           "id": "429f3d06-007a",
@@ -10811,7 +10803,7 @@
         },
         {
           "id": "429f3d06-0085",
-          "heading": "Stash-service seed topics",
+          "heading": "Stash service seed topics",
           "slug": "stash-service-seed-topics"
         },
         {
@@ -10831,8 +10823,8 @@
         },
         {
           "id": "429f3d06-0089",
-          "heading": "Download-agent-service seed topics",
-          "slug": "download-agent-service-seed-topics"
+          "heading": "Download agent seed topics",
+          "slug": "download-agent-seed-topics"
         },
         {
           "id": "429f3d06-008a",
@@ -10856,8 +10848,8 @@
         },
         {
           "id": "429f3d06-008e",
-          "heading": "Caching-proxy-service seed maintenance",
-          "slug": "caching-proxy-service-seed-maintenance"
+          "heading": "Cache VM seed maintenance",
+          "slug": "cache-vm-seed-maintenance"
         },
         {
           "id": "429f3d06-008f",
@@ -10936,8 +10928,8 @@
       "anchors": [
         {
           "id": "42aaf735-0001",
-          "heading": "Yuruna Workarounds and FAQ",
-          "slug": "yuruna-workarounds-and-faq"
+          "heading": "Workarounds and FAQ",
+          "slug": "workarounds-and-faq"
         },
         {
           "id": "42aaf735-0002",
@@ -11031,8 +11023,8 @@
         },
         {
           "id": "420f54a5-0006",
-          "heading": "Verified install (signed release)",
-          "slug": "verified-install-signed-release"
+          "heading": "Verified installation (signed release)",
+          "slug": "verified-installation-signed-release"
         },
         {
           "id": "420f54a5-0008",
@@ -11089,8 +11081,8 @@
       "anchors": [
         {
           "id": "42a0328b-0001",
-          "heading": "Project display text",
-          "slug": "project-display-text"
+          "heading": "Display text",
+          "slug": "display-text"
         }
       ]
     },
@@ -11134,8 +11126,8 @@
       "anchors": [
         {
           "id": "4286c679-0001",
-          "heading": "Yuruna Text-to-SQL Example",
-          "slug": "yuruna-text-to-sql-example"
+          "heading": "Yuruna Text-to-SQL",
+          "slug": "yuruna-text-to-sql"
         },
         {
           "id": "4286c679-0002",
@@ -11194,12 +11186,12 @@
       "anchors": [
         {
           "id": "42f64340-0001",
-          "heading": "frontend/website",
-          "slug": "frontendwebsite"
+          "heading": "Website front end",
+          "slug": "website-front-end"
         },
         {
           "id": "42f64340-0002",
-          "heading": "Client-side libraries (libman)",
+          "heading": "Client-side libraries (LibMan)",
           "slug": "client-side-libraries-libman"
         },
         {
@@ -11249,7 +11241,7 @@
       "anchors": [
         {
           "id": "42916cfc-0001",
-          "heading": "Yuruna Website Example",
+          "heading": "Yuruna website example",
           "slug": "yuruna-website-example"
         },
         {
@@ -11289,8 +11281,8 @@
       "anchors": [
         {
           "id": "4255e584-0001",
-          "heading": "yuruna-project",
-          "slug": "yuruna-project"
+          "heading": "Yuruna project repository",
+          "slug": "yuruna-project-repository"
         },
         {
           "id": "4255e584-0002",
@@ -11314,8 +11306,8 @@
       "anchors": [
         {
           "id": "42ae9029-0001",
-          "heading": "Yuruna Template Project",
-          "slug": "yuruna-template-project"
+          "heading": "Project template",
+          "slug": "project-template"
         },
         {
           "id": "42ae9029-0002",

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4215b6d6-9540-4f18-ba33-7b04aa95cf51
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@ function Remove-KvmDomainDefinition {
         $info = Invoke-VirshBounded -VirshArgs @('dominfo', $VMName)
         throw (Format-YurunaOperatorMessage -Key 'exceptions.host_9174df31c5ee6350' -Arguments @{ vMName = "$VMName"; dominfo = "$(Get-BoundedNativeOutputLine -Result $info | Out-String)" })
     }
-    $vmDir = Join-Path $script:VmRootDir $VMName
+    $vmDir = Join-Path $script:VMRootDir $VMName
     if ((Test-Path -LiteralPath $vmDir) -and -not (Test-KvmDirectoryFreeToDelete -Directory $vmDir)) {
         throw (Format-YurunaOperatorMessage -Key 'host.vm_build_storage_in_use' -Arguments @{ vMName = "$VMName"; vmDir = "$vmDir" })
     }

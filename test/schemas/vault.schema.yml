@@ -3,7 +3,7 @@
 # GUID: 42146a37-6e50-458e-9ec8-0bc304fc2b7b
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://yuruna.com/schemas/vault.schema.yml
-title: Yuruna authentication vault
+title: Yuruna host vault
 description: >
   Plaintext credential cache that persists across cycles: an existing vault is
   reused as-is, and passwords rotate only through an explicit Set-Password call.
@@ -26,7 +26,7 @@ properties:
         # auto-gen, populated by Set-Password when an existing entry is
         # overwritten. Either form is valid (no minLength), so the
         # schema accepts the empty-string default that fresh entries ship
-        # with as well as a non-empty rotation breadcrumb.
+        # with as well as a nonempty rotation breadcrumb.
         previousPassword: { type: string }
         updatedUtc:       { type: string, format: date-time }
     propertyNames:

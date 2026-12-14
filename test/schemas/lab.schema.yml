@@ -33,5 +33,5 @@ properties:
         description: Filesystem path of the lab's yuruna.stash folder.
         type: string
       configurationGitPath:
-        description: Path of the bare pool-configuration repository inside yuruna.pool.
+        description: Path of the bare pool configuration repository inside yuruna.pool.
         type: string

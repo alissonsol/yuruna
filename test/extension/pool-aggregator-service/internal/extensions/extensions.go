@@ -153,7 +153,7 @@ func TargetProblem(target string) string {
 }
 
 // Probe confirms an advertised address answers as a service: GET
-// <target>/healthz, 200. The same gate the host-side pre-flight
+// <target>/healthz, 200. The same gate the host-side preflight
 // (Test-StashServiceHost) and the guest workloads apply, asked from the POOL's
 // vantage point -- which is the whole point, since a host confirming its own VM
 // proves only that the host can reach it.

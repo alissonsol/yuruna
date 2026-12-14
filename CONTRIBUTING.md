@@ -90,7 +90,7 @@ Likely the best path for command-line use and environments like Linux.
     - For Windows, run under PowerShell: `windows.hyper-v.ps1`
 
   - Other scripts for convenience.
-    - `test/lab/Enable-TestAutomation.ps1`: Change host settings to avoid screen savers and other disruptions for long test cycles.
+    - `test/lab/Enable-TestAutomation.ps1`: Change host settings to avoid screen savers and other disruptions for long cycles.
     - `test/lab/Sync-HostConfiguration.ps1`: Copy host configuration (`test.config.yml`) parameters from another host.
     - `test/Test-CachingProxyService.ps1`: Test connectivity to the caching-proxy-service.
     - `test/Test-Config.ps1`: Test if the host configuration has valid values.
@@ -144,9 +144,11 @@ No assistance is provided for migrating changes made in the public repositories 
          projectUrl: file:///home/[username]/git/yuruna-project
       ```
 
-#### `repositories.ghToken` — reading a private framework/project repo
+<a id="repositoriesghtoken--reading-a-private-frameworkproject-repo"></a>
 
-Leave `ghToken: ""` if both `frameworkUrl` and `projectUrl` are public. You
+#### `repositories.gitHubToken` — reading a private framework/project repo
+
+Leave `gitHubToken: ""` if both `frameworkUrl` and `projectUrl` are public. You
 need it only when a guest has to read a **private** repo -- either to clone
 the framework/project, or to fetch its update script from GitHub when the host
 host service is unreachable.
@@ -174,7 +176,7 @@ The result looks like `github_pat_...`:
 ```
  repositories:
    frameworkUrl: https://github.com/alissonsol/yurunadev
-   ghToken: "github_pat_YourReadOnlyTokenGoesHere"
+   gitHubToken: "github_pat_YourReadOnlyTokenGoesHere"
    projectUrl: https://github.com/alissonsol/yurunadev-project
 ```
 
@@ -183,7 +185,7 @@ Two constraints before you generate one:
 - **A fine-grained token covers a single resource owner.** It works here because
   `frameworkUrl` and `projectUrl` live under the same account. If they ever move
   to different owners or orgs, no single fine-grained token can pull from both,
-  and `repositories.ghToken` holds only one -- you would need the repositories under a
+  and `repositories.gitHubToken` holds only one -- you would need the repositories under a
   common owner, or a GitHub App.
 - **A classic PAT is a poor fit.** Its smallest useful scope, `repo`, is
   read-**write** and reaches *every* repository the account can see. On a
@@ -194,7 +196,7 @@ The token never travels over the VM console (the host screenshots and OCRs that
 into the published run log) -- guests receive it on the cloud-init seed. It also
 stays out of `~/.gitconfig`, out of remote URLs, and out of the process list.
 `config/current/test.config.yml` is gitignored, so the real value is never committed; only
-the empty `ghToken: ""` in the template is.
+the empty `gitHubToken: ""` in the template is.
 
   - If you modify files that guest VMs fetch
    via the [fetch-and-execution contract](https://yuruna.link/42fa6f45-0002),
@@ -229,7 +231,7 @@ the empty `ghToken: ""` in the template is.
 ### 5. **Running Tests**
 
   - If not using a local caching-proxy-service, set the address of that server --
-    durably via `vmStart.cachingProxyIp` in `config/current/test.config.yml` (probed
+    durably via `vmStart.cachingProxyIPAddress` in `config/current/test.config.yml` (probed
     first at cycle start), or for the session only via the fallback env var
     (consulted only when the config key is empty or unreachable):
     ```
@@ -267,7 +269,7 @@ the empty `ghToken: ""` in the template is.
 
   - Start the Yuruna caching-proxy-service
     - Locally: `test/service/Start-CachingProxyServiceVM.ps1`
-    - For a remote cache: set `vmStart.cachingProxyIp` in `config/current/test.config.yml`, or the fallback env var (see step 5)
+    - For a remote cache: set `vmStart.cachingProxyIPAddress` in `config/current/test.config.yml`, or the fallback env var (see step 5)
     - Test: `test/Test-CachingProxyService.ps1`
   - Single test loop: `test/Invoke-TestProject.ps1`
   - For unattended tests, see the [Test runner](docs/runner-outer-loop.md) documentation.
@@ -375,7 +377,7 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
   when a staged file would publish the private repository's name outside the
   curated list the release publisher accepts
   (`dev-only/tools/Test-PrivateNameLeak.ps1`); the publisher refuses such a file.
-  When the caching-proxy seed or its zot qualification record is staged, the
+  When the caching proxy seed or its zot qualification record is staged, the
   hook checks that the pinned zot release, its configuration and the probe
   list still match the last live sync on record. Most seed edits settle that
   offline in well under a second. A change to any of the three runs
@@ -423,7 +425,7 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
   PowerShell keeps all three in the `<#PSScriptInfo` block (`.LICENSEURI`,
   `.COPYRIGHT`, `.GUID`), and a sequence YAML is named by its top-level
   `sequenceGuid` instead of a GUID line. A guest sequence (one with a top-level
-  `resource:` or `keystrokeMechanism:` key) must use `sequenceGuid`, which perf
+  `guestPrerequisites:` or `keystrokeMechanism:` key) must use `sequenceGuid`, which perf
   rows join on; an orchestration or host-action sequence, whose schema has no
   `sequenceGuid`, takes the GUID line. JSON, Markdown, lock files, images and
   `.template` skeletons (whose comments are copied into operator files) are not
@@ -531,6 +533,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](README.md)

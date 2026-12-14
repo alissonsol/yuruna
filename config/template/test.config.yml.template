@@ -1,10 +1,11 @@
-configService:
+configurationService:
   enabled: true
   port: 8443
-# The download-agent service VM: one pool-wide downloader that keeps guest
-# images on the pool share fresh, so a host fetches an image from the origin
-# only when the agent cannot serve it.
+# The download agent VM serves verified media from yuruna.images.
+# NAS labs coordinate downloads across all Syzygies that use the same store.
 downloadAgentService:
+  # Lab enrollment records the advertised image storage mode.
+  imageStorageMode: ""
   # Pre-download the stable image families for the host types the aggregator
   # reports, instead of waiting for a host to ask for one.
   autoSeed: true
@@ -16,7 +17,7 @@ downloadAgentService:
   freshnessSeconds: 86400
   # The scanner refreshes anything whose freshness expires within this window.
   prefetchLeadSeconds: 7200
-  # How often the agent walks the pool looking for work.
+  # How often the agent scans the images store for work.
   scanIntervalSeconds: 900
 guestSequence:
 - guest.amazon.linux.2023
@@ -40,27 +41,32 @@ networkStorage:
   labStorageRoot: ""
   # Populating all three pool paths IS the opt-in to archiving finished cycle
   # results to the share; moveLogsToPoolStorage then selects the mode.
-  poolStorageLocalPath: ""
+  poolStorageMountPoint: ""
   poolStorageNetworkPath: ""
-  poolStorageNetworkUser: ""
+  poolStorageSmbAccount: ""
   # Move finished cycle results to the pool share instead of copying them: each
   # cycle is copied, verified, and only then deleted locally, so the share holds
   # the only copy. false = copy and keep the local folder.
   moveLogsToPoolStorage: false
-  stashStorageLocalPath: ""
+  stashStorageMountPoint: ""
   stashStorageNetworkPath: ""
-  stashStorageNetworkUser: ""
+  stashStorageSmbAccount: ""
+  imagesStorageLocalPath: ""
+  imagesStorageNetworkPath: ""
+  imagesStorageNetworkUser: ""
+  # Seconds the first NAS download has before a second Syzygy can join it.
+  single-download-limit: 10800
 notification:
   failuresBeforeAlert: 2
   successesBeforeRearm: 5
 pool:
   enabled: false
-  configurationGitUrl: ""
+  configurationRepositoryUrl: ""
   localClonePath: ""
   pullTimeoutSeconds: 30
 repositories:
   frameworkUrl: https://github.com/alissonsol/yuruna
-  ghToken: ""
+  gitHubToken: ""
   mirror:
     # prefer tries an enrolled LAN mirror before GitHub; fallback tries GitHub
     # first; off uses the configured origin directly. No keys means no mirror.
@@ -81,15 +87,15 @@ hostService:
 # starts it.
 syzygyService:
   port: 8081
-testCycle:
-  # Auto-remediation: after a cycle fails, run the recovery handler chosen from
-  # last_failure.json before the next spawn, up to maxAttemptsPerCycle tries per
+cycle:
+  # Automatic repair: after a cycle fails, run the recovery handler chosen from
+  # last_failure.json before the next spawn, up to repairAttemptLimit tries per
   # consecutive-failure streak. Default off -- a host opts in.
-  autoRemediation:
+  automaticRepair:
     enabled: false
-    maxAttemptsPerCycle: 2
+    repairAttemptLimit: 2
   # See https://yuruna.link/42d38664-0023
-  autoRepairAfterStalls: 0
+  automaticHostRepairStallThreshold: 0
   cycleDelaySeconds: 300
   # Circuit breaker: skip a guest that keeps failing the same way, so it stops
   # burning a full provision+deploy every cycle. After failuresToQuarantine
@@ -122,7 +128,7 @@ testCycle:
     maxHoldAttempts: 999
     # Extra areas to probe even where this host has never seen them healthy.
     require: []
-  # Bound on one cycle process's working time, enforced by the resident runner
+  # Bound on one cycle worker's working time, enforced by the outer runner
   # even when the step watchdog stands down; 0 disables it. Pauses, lab holds
   # and debug breaks do not count, and a cycle that plans more runs than this
   # covers at two step timeouts each gets that longer bound.
@@ -154,7 +160,7 @@ vmCommunication:
   # an ARM64 host, batched elsewhere); true or false overrides it.
   # See https://yuruna.link/4222e5f2-0005
   batchedTextSend: null
-  charDelayMs: 10
+  delayBetweenCharactersMs: 10
   pollSeconds: 5
   # How many raw console frames the wait loop keeps per VM. A guest that PASSES
   # has them all deleted; a guest that FAILS keeps them, so this is exactly how
@@ -172,12 +178,12 @@ vmCommunication:
   vncPort: 5900
 vmImage:
   alwaysRedownload: false
-  refreshSeconds: 604800
+  refreshIntervalSeconds: 604800
 vmStart:
   bootDelaySeconds: 15
-  # Seed-time setting; rebuild the caching-proxy VM to apply a changed interval.
+  # Seed-time setting; rebuild the cache VM to apply a changed interval.
   cachingProxyGitMirrorRefreshSeconds: 60
-  cachingProxyIp: ""
+  cachingProxyIPAddress: ""
   # The longest a Kubernetes guest entry waits for the cache's registry path to
   # settle before it starts.
   # See https://yuruna.link/42f6b05f-0055
@@ -187,8 +193,8 @@ vmStart:
   # See https://yuruna.link/42f6b05f-0056
   cachingProxyZotSha256: ""
   cachingProxyZotVersion: ""
-  # Names hosts and browsers use to reach the stash, download-agent and
-  # caching-proxy VMs built here, besides their addresses, host names,
+  # Names hosts and browsers use to reach the stash, download agent and
+  # cache VMs built here, besides their addresses, host names,
   # localhost and the proxy names this file already holds; a request naming
   # any other host is refused. Seed-time setting; rebuild those VMs to apply.
   serviceHostNames: []

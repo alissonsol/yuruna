@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d1c86a-7fb3-4e59-90a2-63b4e0d7185f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,7 +54,7 @@ function Get-FunctionFromServer {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Name)
-    $found = Get-YurunaTestFunctionAst -Ast $script:ServerAst -Name $Name
+    $found = Get-YurunaTestFunctionAst -Ast $script:ServerAst -FunctionName $Name
     if (-not $found) { return '' }
     return $found.Extent.Text
 }
@@ -934,7 +934,7 @@ Describe 'the server comes up holding the commands its pages call' {
         # server's own statements, in the server's own order, answers the
         # question the server asks -- which is whether the commands are there
         # when the first request arrives.
-        $pwshPath = (Get-Process -Id $PID).Path
+        $pwshPath = (Get-Process -ID $PID).Path
         if (-not $pwshPath) { $pwshPath = 'pwsh' }
         if (-not (Get-Command -Name $pwshPath -ErrorAction SilentlyContinue)) {
             Set-ItResult -Skipped -Because 'no pwsh executable on this host to open a fresh runspace with'
@@ -1132,7 +1132,7 @@ Describe 'cataloged status API error responses' {
         )
         Assert-False (@($definitions) -contains '') 'the actual generated error helpers are incomplete'
         $harness = [scriptblock]::Create(($definitions -join "`n") + @'
-function Get-YurunaConfigContent { param($Id, $RepoRoot, $Path) $null = $Id, $RepoRoot, $Path; return @{ language = 'auto' } }
+function Get-YurunaConfigContent { param($ID, $RepoRoot, $Path) $null = $ID, $RepoRoot, $Path; return @{ language = 'auto' } }
 function Get-TestConfigValue { param($Config, $Path) return $Config[$Path] }
 $headers = [Net.WebHeaderCollection]::new()
 $headers.Set('Accept-Language', [string]$args[0])

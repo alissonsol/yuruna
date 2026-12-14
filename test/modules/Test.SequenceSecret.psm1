@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4211e74f-c194-4278-bd89-51736e031e9c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,18 +16,9 @@
 
 #requires -version 7
 
-# The secret filter of a workload authoring session. Every value a session
-# learns to be secret (a variable named like a password, an authentication
-# extension result, a value a sensitive step uses) is registered here, and
-# everything the session returns or writes passes through
-# Protect-SequenceSecretText or Protect-SequenceSecretObject first.
-#
-# The engine loads this module in every process, so a runner cycle carries it
-# too; the filter stays off there. It is on only when YURUNA_SECRET_FILTER is
-# 1 when the module first loads, or after Enable-SequenceSecretFilter, which
-# the workload worker calls. Both stores are anchored registries, so a forced
-# re-import of the engine (which re-imports this module) keeps the registered
-# values and the switch.
+# Only enabled sessions register secrets. Forced imports must preserve
+# both the registered values and the switch.
+# See https://yuruna.link/428e4df6-0002
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
     Justification = 'Test.Registry anchors both stores under a global name so a -Force re-import keeps the registered values.')]
@@ -289,10 +280,10 @@ function Protect-SequenceSecretText {
     foreach ($spelling in (Get-SequenceSecretSpelling)) {
         $result = $result.Replace($spelling, $script:SecretMask, [StringComparison]::Ordinal)
     }
-    if ($OcrTolerant -and (Get-Command Get-OCRNormalized -ErrorAction SilentlyContinue)) {
+    if ($OcrTolerant -and (Get-Command Get-OcrNormalized -ErrorAction SilentlyContinue)) {
         $normalizedValues = [Collections.Generic.List[string]]::new()
         foreach ($value in @($script:SecretValueRegistry.Store[0].Keys)) {
-            $normalized = Get-OCRNormalized -Text ([string]$value)
+            $normalized = Get-OcrNormalized -Text ([string]$value)
             if ($normalized.Length -ge $script:SecretMinimumNormalizedLength) { $normalizedValues.Add($normalized) }
         }
         if ($normalizedValues.Count -gt 0) {
@@ -300,7 +291,7 @@ function Protect-SequenceSecretText {
             for ($i = 0; $i -lt $lines.Count; $i++) {
                 $line = $lines[$i]
                 $body = $line.TrimEnd("`r")
-                $lineNormalized = Get-OCRNormalized -Text $body
+                $lineNormalized = Get-OcrNormalized -Text $body
                 foreach ($normalized in $normalizedValues) {
                     if ($lineNormalized.Contains($normalized, [StringComparison]::Ordinal)) {
                         $lines[$i] = $script:SecretMask + $line.Substring($body.Length)

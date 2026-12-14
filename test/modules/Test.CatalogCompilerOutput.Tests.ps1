@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42983c1f-31e3-40bb-a130-e4b666739c19
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -122,7 +122,12 @@ Describe 'the compiler generates the same bytes every time' {
 
             if ($domain -eq 'status' -and (Get-Command node -ErrorAction SilentlyContinue)) {
                 $read = 'process.stdout.write(JSON.stringify(require(process.argv[1]).YurunaCatalog["en-US"].status))'
-                $table = & node -e $read $path | ConvertFrom-Json -AsHashtable
+                # Node writes UTF-8, but PowerShell decodes native output using the console code page.
+                $priorEncoding = [Console]::OutputEncoding
+                try {
+                    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+                    $table = & node -e $read $path | ConvertFrom-Json -AsHashtable
+                } finally { [Console]::OutputEncoding = $priorEncoding }
                 Assert-Equal 0 $LASTEXITCODE 'the browser can load the compact artifact'
                 $plain = 'Nothing is running.' + [char]0x00e1 + [char]0x2028 + '</script><!--x-->&'
                 Assert-StringEqual $plain $table['status.plain'] 'a compact literal keeps its full key and content'

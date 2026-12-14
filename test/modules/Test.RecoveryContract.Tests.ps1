@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42994830-6205-4cf7-a39c-84254b1669c3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -627,9 +627,9 @@ Describe 'The step functions' {
             if ($global:__rcSteps.CloneThrows) { throw 'the clone helper blew up' }
             if ($PSCmdlet.ShouldProcess($ProjectUrl, 'clone')) { return $global:__rcSteps.Clone }
         }
-        function global:Invoke-HostVmAdmission {
-            param([string]$HostType, [string]$ExceptVmName)
-            $global:__rcSteps.Seen['admission'] = @{ HostType = $HostType; ExceptVmName = $ExceptVmName }
+        function global:Invoke-HostVMAdmission {
+            param([string]$HostType, [string]$ExceptVMName)
+            $global:__rcSteps.Seen['admission'] = @{ HostType = $HostType; ExceptVmName = $ExceptVMName }
             return $global:__rcSteps.Admission
         }
         function Install-PlanStub {
@@ -645,7 +645,7 @@ Describe 'The step functions' {
     }
     AfterAll {
         # The path form: the scope-qualified spelling removes nothing.
-        Remove-Item -Path Function:\Update-ProjectClone, Function:\Invoke-HostVmAdmission, Function:\Resolve-WarmResumeReplayPlan -ErrorAction SilentlyContinue
+        Remove-Item -Path Function:\Update-ProjectClone, Function:\Invoke-HostVMAdmission, Function:\Resolve-WarmResumeReplayPlan -ErrorAction SilentlyContinue
         Remove-Variable __rcSteps -Scope Global -ErrorAction SilentlyContinue
     }
     BeforeEach {
@@ -694,7 +694,7 @@ Describe 'The step functions' {
     Context 'Invoke-CycleAdmissionStep' {
         It 'is ok and exits 0 when the host is clear, and hands the wrapped check what it was given' {
             $global:__rcSteps.Admission = [pscustomobject]@{ State = 'clear'; Reason = 'ok'; Occupants = @(); Probes = 1; Detail = '' }
-            $s = Invoke-CycleAdmissionStep -HostType 'host.test' -ExceptVmName 'dev-vm'
+            $s = Invoke-CycleAdmissionStep -HostType 'host.test' -ExceptVMName 'dev-vm'
             $s.Ok | Should -BeTrue
             $s.ExitCode | Should -Be 0
             $s.FailureClass | Should -Be ''
@@ -743,7 +743,7 @@ Describe 'The step functions' {
         }
         It 'carries the reason and class of a declined plan' {
             Install-PlanStub
-            $global:__rcSteps.Plan = [pscustomobject]@{ ResumeFromStep = 4; Rewound = $false; BoundaryStep = 0; Actions = @('inputTextAndEnter'); Classes = @('input'); DeclineReason = 'no-restore-point'; ReplayClass = 'input' }
+            $global:__rcSteps.Plan = [pscustomobject]@{ ResumeFromStep = 4; Rewound = $false; BoundaryStep = 0; Actions = @('typeTextAndPressEnter'); Classes = @('input'); DeclineReason = 'no-restore-point'; ReplayClass = 'input' }
             $s = Resolve-CycleReplayStep -Decision ([pscustomobject]@{ ResumeSequence = 's' }) -Checkpoint ([pscustomobject]@{ ResumeFromStep = 4; FailureClass = 'wait_timeout' })
             $s.Ok | Should -BeFalse
             $s.Reason | Should -Be 'no-restore-point'

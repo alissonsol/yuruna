@@ -136,6 +136,16 @@ function bodyFor(url, state) {
   for (const [route, body] of ROUTES) {
     if (p === route) {
       const copy = JSON.parse(JSON.stringify(body));
+      if (state === 'slow-storage' && route === '/api/v1/images') copy.catalogPendingSeconds = 17;
+      if (state === 'first-scan' && route === '/api/v1/images') {
+        return {ok: false, reason: 'catalog-pending', error: 'Reading the image catalog from storage.'};
+      }
+      if (state === 'shared-images' && route === '/api/v1/images') {
+        copy.agent = {imagesMode: 'nas', poolAvailable: true};
+        copy.images[0].refreshInFlight = true;
+        copy.images[0].backupEligibleAt = '2026-08-22T03:00:00Z';
+        copy.images[0].previousBytes = 512;
+      }
       if (state === 'empty') {
         for (const name of ['pools', 'hosts', 'cards', 'images', 'stashes', 'checks']) if (Array.isArray(copy[name])) copy[name] = [];
         if (copy.diagnostics) copy.diagnostics.recentErrors = [];
@@ -160,9 +170,10 @@ function bodyFor(url, state) {
   return { ok: true };
 }
 
-// --- REGION: DOM stub
+// --- REGION: makeText
 function makeText(s) { return { nodeType: 3, textContent: String(s), parentNode: null, children: [] }; }
 
+// --- REGION: makeEl
 function makeEl(tag) {
   const el = {
     nodeType: 1,
@@ -384,6 +395,7 @@ function runPage(page, locale, capabilityOff, state, options) {
   return { box, byId, body, failures, settle: timers.settle };
 }
 
+// --- REGION: fire
 function fire(el, type) {
   const ev = {
     type, currentTarget: el, target: el, key: '', keyCode: 0,
@@ -404,6 +416,46 @@ async function checkTimerQueue() {
   }));
   await timers.settle();
   assert.deepStrictEqual(callbacks, ['outer', 'nested'], 'settling waits for nested real callbacks and honors cancellation');
+}
+
+async function checkSharedImagesPage(page) {
+  const fixture = runPage(page, 'en-US', true, 'shared-images');
+  await fixture.settle();
+  assert.deepStrictEqual(fixture.failures, [], 'shared download page must render');
+  assert.strictEqual(fixture.byId['ag-lease-card'].hidden, true, 'shared mode has no store-wide lease');
+  const labels = [];
+  function visit(node) {
+    if (node.textContent) labels.push(node.textContent);
+    (node.children || []).forEach(visit);
+  }
+  visit(fixture.byId['image-rows']);
+  const t = fixture.box.YurunaI18n.t;
+  const cutoff = bodyFor('/api/v1/images', 'shared-images').images[0].backupEligibleAt;
+  assert.ok(labels.includes(t('download.backup_eligible_at', {time: fixture.box.Y.stamp(cutoff)})), 'shared mode shows the backup cutoff');
+  assert.ok(labels.includes(t('download.force_refresh')), 'shared mode still allows refresh');
+  assert.ok(!labels.includes(t('download.delete')), 'shared mode has no Delete action');
+  assert.ok(!labels.includes(t('download.prune_previous')), 'shared mode has no Prune action');
+}
+
+async function checkSlowCatalog(page) {
+  const first = runPage(page, 'en-US', true, 'first-scan');
+  await first.settle();
+  assert.strictEqual(first.byId.notice.className, 'notice warn', 'a pending first scan is retried');
+  assert.ok(first.byId.notice.textContent.includes('image catalog'));
+  assert.strictEqual(first.byId['image-rows'].children.length, 0, 'do not claim the pool is empty');
+  for (const locale of deliveredLocales) {
+    const {box, byId, failures, settle} = runPage(page, locale, true, 'slow-storage');
+    await settle();
+    assert.ok(byId['image-rows'].children.length > 0, 'keep the last completed catalog visible');
+    assert.strictEqual(byId.notice.className, 'notice warn');
+    const time = box.Y.stamp(bodyFor('/api/v1/images', 'slow-storage').asOfUtc);
+    assert.strictEqual(byId.notice.textContent, box.YurunaI18n.t('download.catalog_refresh_pending', {seconds: 17, time}));
+    box.fetch = url => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve(bodyFor(url, 'data'))});
+    fire(byId['refresh-view'], 'click');
+    await settle();
+    assert.strictEqual(byId.notice.textContent, '', 'the next complete catalog clears the delay notice');
+    assert.deepStrictEqual(failures, []);
+  }
 }
 
 // --- REGION: Test run
@@ -485,6 +537,10 @@ async function runMatrix() {
   // Guards against a harness that quietly stops exercising anything.
   assert.strictEqual(menusOpened, selectedPages.length * deliveredLocales.length * states.length, 'every locale must exercise every menu');
   assert.strictEqual(regionsFilled, selectedPages.filter(page => page.fills).length * deliveredLocales.length * 2, 'every locale must exercise every populated region');
+
+  const downloadPage = selectedPages.find(page => page.service === 'download-agent-service' && page.file === 'index.html');
+  if (downloadPage) await checkSharedImagesPage(downloadPage);
+  if (downloadPage) await checkSlowCatalog(downloadPage);
 
   console.log(`PASS: ${PAGES.length} pages in English, expanded and mirrored locales with Intl and normalization unavailable, data/empty/error/hostile states; ${menusOpened} menus, ${regionsFilled} populated regions`);
 }

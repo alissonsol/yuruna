@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42311ad0-61e0-4919-8d94-c9e0e25c84a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,7 +76,7 @@ function Send-YurunaNotification {
         [hashtable]$EventData = $null,
         # Dispatch each extension's Send-Notification asynchronously via
         # Start-ThreadJob so the failure path is not blocked on a 1-5 s
-        # Resend HTTP roundtrip. Delivery becomes best-effort; CI
+        # Resend HTTP round trip. Delivery becomes best-effort; CI
         # callers that need synchronous delivery pass -Synchronous.
         [switch]$Synchronous
     )
@@ -137,7 +137,7 @@ function Send-YurunaNotification {
             $cycleFolder  = $global:__YurunaCycleFolder
             $null = Start-ThreadJob -Name "Send-Notification-$n" -ScriptBlock {
                 # Mirror $using: captures to locals at the top of the
-                # scriptblock so the rest of the body (including string
+                # script block so the rest of the body (including string
                 # interpolation) stays readable.
                 $cmd          = $using:cmd
                 $p            = $using:cmdParams
@@ -235,13 +235,13 @@ function Format-FailureMessage {
         [string]$GuestKey,
         [string]$StepName,
         [string]$ErrorMessage,
-        [string]$CycleStartUtc,
+        [string]$CycleStartTimeUtc,
         [string]$GitCommit,
         [hashtable]$EventData = $null
     )
     $body = Format-YurunaOperatorMessage -Key 'notification.failure_body' -Arguments @{
         host = $HostType; machine = $Hostname; guest = $GuestKey; step = $StepName
-        error = $ErrorMessage; cycleStart = $CycleStartUtc; commit = $GitCommit; time = [datetime]::UtcNow
+        error = $ErrorMessage; cycleStart = $CycleStartTimeUtc; commit = $GitCommit; time = [datetime]::UtcNow
     }
 
     if (-not $EventData) { return $body }
@@ -336,7 +336,7 @@ function Get-FailureEventData {
         [string]$VMName,
         [string]$StepName,
         [string]$ErrorMessage,
-        [string]$CycleStartUtc,
+        [string]$CycleStartTimeUtc,
         [string]$GitCommit,
         [string]$ProjectCommit,
         # Used when no last_failure.json exists (bootstrap stages
@@ -367,11 +367,11 @@ function Get-FailureEventData {
                     if ($VMName -and -not $candidate['OwnedByGuest']) {
                         # Location proves ownership for the per-guest mirror; for
                         # a shared copy only the record's own identity can.
-                        $recordVm    = [string]$parsed['vmName']
+                        $recordVM    = [string]$parsed['vmName']
                         $recordGuest = [string]$parsed['guestKey']
-                        if (($recordVm -and $recordVm -ne $VMName) -or
+                        if (($recordVM -and $recordVM -ne $VMName) -or
                             ($recordGuest -and $GuestKey -and $recordGuest -ne $GuestKey)) {
-                            Write-Verbose "Get-FailureEventData: $failureFile records guest '$recordGuest' on '$recordVm', not '$GuestKey' on '$VMName' -- skipped."
+                            Write-Verbose "Get-FailureEventData: $failureFile records guest '$recordGuest' on '$recordVM', not '$GuestKey' on '$VMName' -- skipped."
                             continue
                         }
                     }
@@ -398,7 +398,7 @@ function Get-FailureEventData {
 
     # Cycle-level context the failure file does not record. Set even
     # when fields are empty so consumers see a consistent shape.
-    $payload['cycleStartUtc']       = $CycleStartUtc
+    $payload['cycleStartTimeUtc']       = $CycleStartTimeUtc
     $payload['hostType']      = if ($HostType) { $HostType } else { $payload['hostType'] }
     $payload['hostname']      = $Hostname
     $payload['guestKey']      = if ($GuestKey) { $GuestKey } else { $payload['guestKey'] }
@@ -495,9 +495,9 @@ function Send-CycleFailureNotification {
         [string]$GuestKey,
         [string]$StepName,
         [string]$ErrorMessage,
-        [string]$CycleStartUtc,
+        [string]$CycleStartTimeUtc,
         [string]$GitCommit,
-        # Pre-built payload (in-cycle / post-loop sites remediate on it before
+        # Prebuilt payload (in-cycle / post-loop sites remediate on it before
         # the send). When supplied the internal Get-FailureEventData build is
         # skipped so the shipped payload is byte-identical to the remediated one.
         [hashtable]$EventData = $null,
@@ -517,7 +517,7 @@ function Send-CycleFailureNotification {
             -GuestKey            $GuestKey `
             -StepName            $StepName `
             -ErrorMessage        $ErrorMessage `
-            -CycleStartUtc             $CycleStartUtc `
+            -CycleStartTimeUtc             $CycleStartTimeUtc `
             -GitCommit           $GitCommit `
             -ProjectCommit       $ProjectCommit `
             -DefaultFailureClass $DefaultFailureClass `
@@ -529,7 +529,7 @@ function Send-CycleFailureNotification {
         -GuestKey     $GuestKey `
         -StepName     $StepName `
         -ErrorMessage $ErrorMessage `
-        -CycleStartUtc      $CycleStartUtc `
+        -CycleStartTimeUtc      $CycleStartTimeUtc `
         -GitCommit    $GitCommit `
         -EventData    $payload
     # -Synchronous: cycle-failure notifications are the delivery-critical path,

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4277d76d-71f9-4057-a9d2-4d6341c5dd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -110,7 +110,7 @@ function global:Send-Text {
 # The endpoint resolver reads test.config.yml and needs a discoverable guest
 # IP; replace it inside the module's own session state so the rung runs
 # without a host. `script:` is required: a bare `function` inside an invoked
-# scriptblock lands in a CHILD scope and is discarded the moment the block
+# script block lands in a CHILD scope and is discarded the moment the block
 # returns, leaving the real resolver in place.
 & (Get-Module Test.Diagnostic) {
     function script:Resolve-HostServiceEndpoint {

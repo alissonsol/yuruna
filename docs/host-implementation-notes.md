@@ -78,7 +78,7 @@ downstream steps before anything notices, and the eventual symptom
 
 <a id="42e5cdfd-0004"></a>
 
-## host/macos.utm/modules/Yuruna.Host.LifecycleHelpers.ps1: Assert-NoConcurrentUtmVm
+## host/macos.utm/modules/Yuruna.Host.LifecycleHelpers.ps1: Assert-NoConcurrentUtmVM
 
 Applies to:
 
@@ -106,7 +106,7 @@ FramebufferUpdateRequest after a fresh handshake): read
 straight into $fb so we skip the per-row PowerShell copy
 loop. Without this fast path, a 1080-row loop of
 [Array]::Copy in PowerShell takes ~10 s on a 1920x1080
-framebuffer because each iteration pays scriptblock
+framebuffer because each iteration pays script block
 dispatch overhead -- the bytes arrive in <50 ms, the
 loop is the bottleneck.
 
@@ -252,7 +252,7 @@ Applies to:
 
 Read VM UUID from a bundle's config.plist. utmctl list may only return
 running VMs; UUID-based `utmctl status` works for stopped VMs too --
-without this, a stopped service VM (e.g. caching-proxy-service) is misclassified
+without this, a stopped service VM (e.g. caching proxy) is misclassified
 as orphaned and deleted by the -Force cleanup path.
 
 `plutil -extract Information.UUID raw` (not `-convert json`):
@@ -271,7 +271,7 @@ Applies to:
 
 - [host/modules/Yuruna.DownloadAgent.psm1](../host/modules/Yuruna.DownloadAgent.psm1)
 
-Host-side client for the download-agent service: find an agent, ask it about
+Host-side client for the download agent: find an agent, ask it about
 an image, and take the bytes it already holds instead of pulling them from the
 origin once per host.
 
@@ -360,7 +360,7 @@ Applies to:
 - [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Per-VM artifact directory (qcow2, seed.iso, autounattend.iso, nvram).
-New-VM.ps1 places everything under ~/yuruna/vms/<vmname>/. This is
+New-VM.ps1 places everything under ~/git/yuruna/host-data/vms/<vmname>/. This is
 what actually deletes the per-VM disk; the virsh undefine above
 only drops the libvirt domain definition + tracked NVRAM file.
 
@@ -375,7 +375,7 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-0013"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-KvmNeighborIp
+## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-KvmNeighborIP
 
 Applies to:
 
@@ -410,7 +410,7 @@ answers.
 
 <a id="42e5cdfd-0015"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIp
+## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIP
 
 Applies to:
 
@@ -566,7 +566,7 @@ this connection" and the cache silently drops to NAT (the exact failure
 this branch now avoids). netplan (systemd-networkd) is the native backend
 there. When NM does manage the NIC (desktop / NM-rendered hosts) nmcli is
 correct; fall back to netplan if it fails anyway so a plugin/version quirk
-doesn't cost the LAN exposure + pool dashboard.
+doesn't cost the LAN exposure + Yuruna hosts dashboard.
 
 Additional implementation constraints are in the [host source rationale](https://yuruna.link/42f52e37-0008).
 
@@ -727,8 +727,8 @@ Applies to:
 
 Start-HostService binds http://*:<port>/ (every interface), but a host
 firewall silently DROPs inbound TCP on non-loopback interfaces without an
-allow rule -- so localhost answers while the pool-aggregator service (and an operator's
-browser) time out, and the host disappears from the pool dashboard. The
+allow rule -- so localhost answers while the pool aggregator (and an operator's
+browser) time out, and the host disappears from the Yuruna hosts dashboard. The
 Windows path opens this in Set-WindowsHostConditionSet; do the ufw equivalent
 here so an Ubuntu host is reachable too. This is the PERSISTENT fix: a host
 whose runner is stopped never re-runs the per-cycle status start, so the
@@ -736,7 +736,7 @@ host-service self-heal cannot fire there -- the rule set once at setup is
 what survives. Port from test.config.yml (8080 default), the same source
 Start-HostService reads. No-op when ufw is inactive/absent.
 
-The config service port (`configService.port`, 8443 by default) is the second
+The configuration service port (`configurationService.port`, 8443 by default) is the second
 inbound port a host answers on: service guests fetch their NAS credential from
 `test/service/Start-ConfigService.ps1` over mutual TLS, so a closed port shows
 up later as a guest whose NAS mount fails. Host setup opens it here too,
@@ -751,7 +751,7 @@ at each launch, without a sudo prompt
 marks the rule as one Disable-TestAutomation removes), which an unprivileged
 runner usually cannot pass, so the elevated rule from setup is the one that
 holds. Because the launcher is a no-op while the service stays
-up, it warns, naming the config service and quoting the helper's message,
+up, it warns, naming the configuration service and quoting the helper's message,
 whenever it cannot confirm the port is open: ufw absent (nftables/iptables
 are not managed), ufw unreadable without a cached sudo credential, the allow
 refused, or an error inside the helper.
@@ -866,7 +866,9 @@ platform this path is for.
 
 <a id="42e5cdfd-0028"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.CacheDiscovery.ps1: Caching-proxy service IP discovery
+<a id="hostwindowshyper-vmodulesyurunahostcachediscoveryps1-caching-proxy-service-ip-discovery"></a>
+
+## host/windows.hyper-v/modules/Yuruna.Host.CacheDiscovery.ps1: Caching proxy IP discovery
 
 Applies to:
 
@@ -911,6 +913,13 @@ declines here instead of falling through to the create path.
 Applies to:
 
 - [host/windows.hyper-v/modules/Yuruna.Host.ProxyAndPortMap.ps1](../host/windows.hyper-v/modules/Yuruna.Host.ProxyAndPortMap.ps1)
+
+New workers keep their PID files, logs and empty input file in
+`~/.yuruna/image/caching-proxy-service`, the same directory UTM uses.
+Cleanup can still find a worker in the previous `~/virtual/caching-proxy-service`
+directory. The current PID file takes precedence for a port. A reused PID
+can belong to another PowerShell process, so cleanup checks the forwarder
+script, port and PID file in the worker's command line before stopping it.
 
 -RedirectStandardInput against an empty file: without an explicit
 stdin redirect the detached forwarder inherits the parent
@@ -982,7 +991,7 @@ removes it -- stays bounded instead of growing with uptime.
 
 <a id="42e5cdfd-002e"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIp
+## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIP
 
 Applies to:
 
@@ -1088,7 +1097,7 @@ Applies to:
 
 Tear down any leftover host-side TCP forwarders from the retired
 shared-NAT path (forwarder.<port>.pid pwsh subprocesses under
-$HOME/yuruna/image/caching-proxy-service). With the bridged cache VM these
+$HOME/.yuruna/image/caching-proxy-service). With the bridged cache VM these
 forwarders are no longer needed -- and if left running on
 0.0.0.0:3128 they would conflict with anyone who later sets
 YURUNA_CACHING_PROXY_SERVICE_IP=<host-lan-ip> pointing back at this Mac.
@@ -1105,21 +1114,23 @@ Applies to:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
-The cache VM's cloud-init build block fetches the collector + parser source
+The cache VM's cloud-init build block fetches the pool aggregator and parser source
 from the LOCAL host working tree (http://<host>:<port>/yuruna-repo/) rather
 than the public github mirror -- this repo is the source of truth. That needs
 the Syzygy service (syzygyService.port, 8081 by default) running on this host
 when the guest builds (~20-35 min into first boot). Start it now (detached; it
 persists past this script's exit) so a standalone cache rebuild fetches local
 source. The start is best-effort: if it fails, the guest build falls back to
-github (the collector may be absent, but the inlined Grafana dashboards still
+GitHub (the pool aggregator may be absent, but the inlined Grafana dashboards still
 deploy). The aggregator reads the service registrations from the Syzygy service.
 When this machine also runs the test runner, its host service (8080 by default)
 publishes runner state to the pool.
 
 <a id="42e5cdfd-0035"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Start the host config service
+<a id="testservicestart-cachingproxyservicevmps1-start-the-host-config-service"></a>
+
+## test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service
 
 Applies to:
 
@@ -1128,24 +1139,26 @@ Applies to:
 The cache VM fetches the pool share credential from this service over mutual
 TLS at boot and hourly, so a password rotation reaches the VM without a
 rebuild. Each service VM carries a client certificate signed by the building
-host's Config CA. The detached config service survives the start script and
-honors `configService.enabled` (default `true`). The cache gets Extension
+host's Config CA. The detached configuration service survives the start script and
+honors `configurationService.enabled` (default `true`). The cache gets Extension
 hosts data from service registrations.
 
 <a id="42e5cdfd-0036"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Start the host config service
+<a id="testservicestart-cachingproxyservicevmps1-start-the-host-config-service-1"></a>
+
+## test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service
 
 Applies to:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
-When `configService.enabled` is true, verify the guest's mTLS handshake before
+When `configurationService.enabled` is true, verify the guest's mTLS handshake before
 Step 3 builds the cache VM. `New-VM` uses the host's Config CA to mint the
 client certificate. If the enabled listener fails the handshake, startup
 refuses the build. With the listener disabled, the cache can start but cannot
 fetch its pool share credential. The share remains unmounted until valid
-credentials become available through the config service.
+credentials become available through the configuration service.
 
 Additional implementation constraints are in the [host source rationale](https://yuruna.link/42f52e37-0010).
 
@@ -1175,8 +1188,8 @@ request is silently dropped -- the VM stays in 'stopped'. Verify the
 transition by parsing `utmctl status` output and retry a few times.
 `utmctl status` prints one of: started / paused / stopped / suspended.
 
-Matched as an ALLOW-list on the one state that means "running". A
-deny-list of the states known to be bad reads the same until UTM reports
+Matched as an Allowlist on the one state that means "running". A
+denylist of the states known to be bad reads the same until UTM reports
 something the list does not mention, and then it reads that as success:
 'suspended' is a VM whose RAM has been written to disk and whose CPU is
 not executing, which passes a "not stopped, not paused" test while being
@@ -1211,7 +1224,7 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-0038"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Step 5: macOS bridged -- wait for the cache VM to DHCP and squid to listen
+## test/service/Start-CachingProxyServiceVM.ps1: Resolve the VM address
 
 Applies to:
 
@@ -1220,10 +1233,10 @@ Applies to:
 In Bridged mode the cache VM's NIC attaches to the host's LAN interface,
 so the cache takes its address from the LAN's DHCP server. Before waiting,
 the start resolves the host's LAN /24 from its default-route IPv4
-(`Get-BestHostIp`); without one there is no subnet to search, and the start
+(`Get-BestHostIP`); without one there is no subnet to search, and the start
 stops with an error.
 
-Resolve-UtmGuestIpByMac then polls for up to 15 minutes, every 5 seconds.
+Resolve-UtmGuestIPByMac then polls for up to 15 minutes, every 5 seconds.
 Each round tries, in order:
 
 1. The address the guest agent reports through `utmctl ip-address`, kept
@@ -1249,7 +1262,8 @@ or that no address was found, and asks the operator to confirm first that
 the VM is still running (`utmctl status`): a VM stopped or suspended under
 the sweep looks the same as one that never got a lease. The bridged cache
 is reachable directly on the LAN, so this branch starts no host port
-forwarders and needs no sudo; Step 6 removes legacy host-side forwarders.
+forwarders and needs no sudo. It removes legacy host-side forwarders once
+the address is known.
 
 The Shared-NAT branch, whose discovery and sudo pointers also lead here,
 uses the same helper on the Shared NAT subnet (192.168.64.0/24, with the
@@ -1266,38 +1280,39 @@ through `sudo -E pwsh`. Discovery can outlast the ~5-minute sudo timestamp
 primed earlier in the run, and with a cold timestamp that sudo would prompt
 ASYNCHRONOUSLY on the TTY, showing a bare "Password:" mid-bring-up. The
 start therefore re-primes sudo first, with a stated reason; a
-non-interactive run without live authorization skips the :80 forwarder
+noninteractive run without live authorization skips the :80 forwarder
 instead of prompting. Declining costs only that forwarder (a remote-LAN
 CA-cert convenience); everything else still comes up.
 
 <a id="42e5cdfd-0039"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Step 6: macOS bridged -- tear down legacy host-side forwarders
+## test/service/Start-CachingProxyServiceVM.ps1: Remove legacy host-side forwarders
 
 Applies to:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
+On a bridged Mac, remove obsolete port mappings before saving the LAN address.
 Persist the cache VM's LAN IP so guest provisioners and the
 host service's fast path don't have to re-discover it. The
 host reaches the cache directly on the LAN (same /24); guest
 provisioners base64-embed the CA cert by fetching it via
 `curl http://<cacheIp>/yuruna-squid-ca.crt` from the host.
 
-The re-import is mandatory after Step 5's Initialize-YurunaHost:
+The re-import is mandatory after address discovery calls Initialize-YurunaHost:
 docs/workarounds.md#nested-non-global-import-evicts-a-callers-view-of-a-module
 
 Additional implementation constraints are in the [host source rationale](https://yuruna.link/42f52e37-0012).
 
 <a id="42e5cdfd-003a"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Linux -- re-query the cache VM IP for persistence + summary
+## test/service/Start-CachingProxyServiceVM.ps1: Configure port forwarding
 
 Applies to:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
-LAN exposure. On a network verified to use host bridging, the VM has
+On KVM, when the host confirms the network uses bridging, the VM has
 its own LAN IP and remote consumers reach it
 directly at $cacheIp. On the NAT 'default' network the VM is
 host-only, so Add-PortMap installs systemd socket-activated
@@ -1307,13 +1322,13 @@ Yuruna.Host.psm1 for why socket forwarding rather than nftables
 DNAT: libvirt's own forward chain rejects DNAT'd inbound to its
 NAT guests, and overriding that is firewall-backend-specific.
 
-The pool DASHBOARD does not work on this NAT path, and the forwarder
+The Yuruna hosts dashboard does not work on this NAT path, and the forwarder
 cannot make it work: systemd-socket-proxyd re-originates every
 connection from the host, so squid records ONE client IP (the NAT
-gateway 192.168.122.1) for the entire LAN. The pool-aggregator-service
+gateway 192.168.122.1) for the entire LAN. The pool aggregator
 discovers hosts by their real squid-log client IP, so it discovers
 none and http://<this-host>:3000/d/yuruna-pool/yuruna-hosts shows
-"No data". A caching-proxy service that only caches (same-host guests) is
+"No data". A caching proxy that only caches (same-host guests) is
 fine on NAT; the multi-host pool view needs the cache VM BRIDGED so
 squid sees real client IPs (the macOS UTM / Hyper-V cache VMs are
 bridged, which is why their pool dashboards populate).
@@ -1358,14 +1373,14 @@ Applies to:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
-Wi-Fi/Shared NAT: the cache is at $cacheIp (192.168.64.x). On macOS 26
+Wi-Fi/Shared NAT: the cache is at $cacheIP (192.168.64.x). On macOS 26
 UTM vmnet-shared every VM joins one bridge (192.168.64.1) and guests
 route to each other directly, so THIS host AND a test VM started on
-the same Mac reach the cache at $cacheIp with no env var and no
+the same Mac reach the cache at $cacheIP with no env var and no
 host-side forwarder -- the guest auto-discovers it. The pwsh
-forwarders at $cacheLanIp exist ONLY for remote LAN hosts and are
+forwarders at $cacheLanIP exist ONLY for remote LAN hosts and are
 best-effort: any cycle that runs Remove-PortMap (a test run, a
-host-service restart) tears them down, so $cacheLanIp is not a
+host-service restart) tears them down, so $cacheLanIP is not a
 reliable steady-state address.
 
 Additional implementation constraints are in the [host source rationale](https://yuruna.link/42f52e37-0014).
@@ -1424,7 +1439,7 @@ that times out against a listener whose lease reads idle within 90 s or busy
 within 600 s leaves it running, and any restart for new framework code waits
 for the next start (`runner.status_listener_busy`); a wedged or missing lease
 replaces it as before, naming the verdict. In the middle of a cycle the
-host-address beacon watches the same lease and, after two wedged passes and a
+host address beacon watches the same lease and, after two wedged passes and a
 probe that fails, runs `Start-HostService.ps1 -NonDestructive -ReplaceWedged`,
 which stops that listener and starts a new one without the full start's
 sweeps.
@@ -1537,7 +1552,7 @@ This script is reached IN-PROCESS by all four service bring-ups
 captured by whatever started them -- install/setup.ps1, a runner cycle.
 A password prompt there is invisible: the text goes to a log and the
 run waits on a keystroke nobody knows to press. So when the caller has
-declared the run non-interactive, probe with -n and report instead of
+declared the run noninteractive, probe with -n and report instead of
 asking. The trigger is a root-owned forwarder from an earlier
 bring-up, i.e. precisely the re-run case, which is why this fires on
 the machines least able to answer it.
@@ -1561,8 +1576,8 @@ cache there silently costs the whole cycle its downloads.
 
 Resolve the operator's configured cache FIRST. The probe consults only
 $Env:YURUNA_CACHING_PROXY_SERVICE_IP and this host's own cache-VM state
-file -- never vmStart.cachingProxyIp -- and that environment variable is
-published by the cycle's caching-proxy gate. A host service started by
+file -- never vmStart.cachingProxyIPAddress -- and that environment variable is
+published by the cycle's caching proxy gate. A host service started by
 anything other than a running cycle therefore probes with neither source
 set, finds nothing, and reports a remote cache that is up and serving as
 absent. The same file is where the Dashboards link comes from, so the
@@ -1577,7 +1592,7 @@ Add-PortMap dispatches per-platform via the host driver
 (netsh portproxy on Hyper-V, detached TcpListener
 forwarders on macOS/UTM). Both channels read
 the same caching-proxy-service.txt so banner and console stay
-in lock-step.
+in lockstep.
 
 Windows: port lists across callers MUST match -- Add-PortMap
 replaces the cache's netsh mappings with the list it is given, so
@@ -1603,10 +1618,10 @@ wrong 'external' verdict tears the forwarders down while
 a wrong 'local' verdict merely re-asserts a port map.
 
 Initialize-YurunaHost was already called above; Add-PortMap /
-Remove-PortMap / Get-BestHostIp are now resolvable via Yuruna.Host.
+Remove-PortMap / Get-BestHostIP are now resolvable via Yuruna.Host.
 
 Serialize the whole discriminate-and-write block against the
-runner's per-cycle refresh and against a caching-proxy-service
+runner's per-cycle refresh and against a caching proxy
 bring-up. Add-PortMap replaces the cache's forwarders with its
 list, so two writers whose port lists differ tear each other's
 netsh mappings, firewall rules and forwarders down; and a forwarder
@@ -1630,11 +1645,12 @@ subiquity sees "Connection failed [IP: 192.168.64.1
 the real VM IP from the yuruna-caching-proxy-service state
 file written by Start-CachingProxyServiceVM.ps1.
 
-macOS fallback: status startup selects ports 80 and 3000, plus the
-configured HTTP and HTTPS proxy remaps. Each port has its own pidfile,
-so refreshing one does not remove the others. The normal bridged-cache
-path removes host forwarders and uses the cache VM's LAN address.
-On Windows, all caching-proxy-service port mappings are repeated in every
+On the macOS fallback path, host service startup forwards 80 and 3000
+unchanged, maps SSH from 8022 to 22 and sends the configured HTTP and
+HTTPS proxy ports to 3138 and 3139. Each port has its own PID file so
+refreshing one preserves the others. A bridged cache uses its LAN address
+and removes the host forwarders.
+On Windows, all caching proxy port mappings are repeated in every
 caller's list because Add-PortMap replaces the cache's netsh and firewall
 state with the list it is given; omitting any here would tear it down each
 host-service restart.
@@ -1662,17 +1678,15 @@ its normal bridged-cache path needs no privileged host bind.
 Port values come from YURUNA_CACHING_PROXY_SERVICE_*_PORT
 env vars (defaults 3128 / 3129).
 
-The exposed-port set (incl. 9302 caching-proxy-parser-service
-live tail) comes from Get-CachingProxyServiceExposedPort so it
-cannot drift from Start-CachingProxyServiceVM's install list;
-Add-PortMap replaces the cache's forwarders with this set, so a
-dropped port goes dark on reinstall. macOS re-maps only the two ports an
-operator opens by hand: Grafana, and 80 -- which is
-where the caching-proxy VM's landing page lives, and
-therefore where the Dashboards link below points.
-Without 80 that link reaches nothing from a Mac host.
+On Windows, Get-CachingProxyServiceExposedPort keeps the host service
+and Start-CachingProxyServiceVM in sync, including 9302 for the parser
+live tail and 9400 for the pool aggregator. Add-PortMap replaces the
+forwarders, so omitting a port removes it. On macOS shared NAT, the VM
+launcher starts with the shared port set and the SSH remap. The host
+service and runner refresh use the smaller set above. Port 80 keeps
+the Dashboards link to the cache VM's landing page working.
 
-Port 80 on the caching-proxy VM, which serves that VM's landing
+Port 80 on the cache VM, which serves that VM's landing
 page: an index of the Grafana dashboards and the extension
 services, each linked only where it is actually reachable.
 Deliberately NOT a deep link into Grafana -- that page is a
@@ -1751,7 +1765,7 @@ bash invocation -- bash's redirection accepts the device name
 directly, so no sentinel file is needed there.
 
 On macOS/Linux, detach the host service from the test-runner shell's
-terminal job. `bash -c` runs a NON-interactive shell, so job control is
+terminal job. `bash -c` runs a Noninteractive shell, so job control is
 off and a bare `&` leaves the backgrounded process in the caller's
 process group: exiting that shell then lingers because its terminal job
 still has a live member. `set -m` turns job control on for this shell,
@@ -1765,13 +1779,13 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-0046"></a>
 
-## test/service/Start-HostService.ps1: Host-address beacon
+## test/service/Start-HostService.ps1: Host address beacon
 
 Applies to:
 
 - [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
-Host-address beacon. Guests resolve a moved host through the pool directory,
+Host address beacon. Guests resolve a moved host through the pool directory,
 and that directory can only be as current as what reaches it: its own
 discovery tails the squid access log, which is pull-only and so lags exactly
 when it matters -- a host appears there when it or its guests pull through
@@ -1787,7 +1801,7 @@ indefinitely for its next request (it wakes early only to finish a request
 body it is reading), so it has no periodic tick site.
 Same idiom as the pool push forwarder. Single-instance via its own lock, so
 the per-cycle Start-HostService call cannot stack beacons; spawn failure is
-non-fatal, exactly like every other best-effort pool hook.
+nonfatal, exactly like every other best-effort pool hook.
 
 -NonInteractive is load-bearing, not decoration: a cmdlet reached with a
 missing Mandatory parameter PROMPTS, and a prompt in a detached process with
@@ -1796,7 +1810,7 @@ into a logged throw the error file captures.
 
 <a id="42e5cdfd-0047"></a>
 
-## test/service/Start-HostService.ps1: Host-address beacon
+## test/service/Start-HostService.ps1: Host address beacon
 
 Applies to:
 
@@ -1826,7 +1840,7 @@ Applies to:
 - [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 A caller that just started this service should not have to guess its address.
-The pool-control service publishes a marker its callers read; with nothing
+The pool control service publishes a marker its callers read; with nothing
 equivalent here, a prober falls back to whatever constant it was configured
 with and can spend its whole timeout on a host this service never ran on.
 
@@ -1846,7 +1860,7 @@ Applies to:
 The server binds to http://*:$Port so the socket is on every interface, but a
 host firewall silently DROPs inbound TCP on non-loopback interfaces without an
 allow rule -- so the localhost probe above passes while a LAN browser (and the
-pool-aggregator service) time out. Best-effort SELF-HEAL: ensure the allow rule when
+pool aggregator) time out. Best-effort SELF-HEAL: ensure the allow rule when
 this start is privileged (Windows admin / Linux root|sudo), else warn with the
 durable-fix pointer only when we can positively determine it's blocked.
 -NonInteractive so an unprivileged start never prompts and hangs; an
@@ -1858,7 +1872,9 @@ configuration, and the listener it restores was reachable before.
 
 <a id="42e5cdfd-004a"></a>
 
-## test/service/Stop-CachingProxyServiceVM.ps1: Clear an abandoned caching-proxy-service bring-up lock
+<a id="testservicestop-cachingproxyservicevmps1-clear-an-abandoned-caching-proxy-service-bring-up-lock"></a>
+
+## test/service/Stop-CachingProxyServiceVM.ps1: Clear an abandoned caching proxy bring-up lock
 
 Applies to:
 

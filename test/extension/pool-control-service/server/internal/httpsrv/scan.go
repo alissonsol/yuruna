@@ -58,7 +58,7 @@ func (s *Server) scanCIDR() string {
 // An aggregator that cannot be reached yields an empty set, which is the safe
 // direction: the worst case is that an already-known host is added to this
 // daemon's list too, and the Hosts page renders one row for it either way
-// because the merge keys on host id.
+// because the merge keys on host ID.
 func (s *Server) knownElsewhere(ctx context.Context) map[string]struct{} {
 	out := map[string]struct{}{}
 	status, err := s.pool.Status(ctx)
@@ -69,7 +69,7 @@ func (s *Server) knownElsewhere(ctx context.Context) map[string]struct{} {
 		if h.HostID != "" {
 			out[h.HostID] = struct{}{}
 		}
-		if base := strings.TrimSpace(h.BaseURL); base != "" {
+		if base := strings.TrimSpace(h.HostBaseURL); base != "" {
 			out[base] = struct{}{}
 		}
 	}
@@ -193,7 +193,7 @@ func (s *Server) auditScan(action, target string) {
 	})
 }
 
-// hostSortKey orders the Hosts table. A host id when there is one, the address
+// hostSortKey orders the Hosts table. A host ID when there is one, the address
 // otherwise, so a discovered host that could not name itself still lands
 // somewhere meaningful instead of being sorted as a blank.
 func hostSortKey(h boardHost) string {

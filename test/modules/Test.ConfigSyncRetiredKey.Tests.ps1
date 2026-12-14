@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a6d0b4-8e17-4c92-b5a3-6f019d3ce7a2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,7 +74,7 @@ BeforeAll {
     "stashNetworkPath": "//ystash-nas/work/yuruna.stash",
     "stashNetworkUser": "yuruna-stash"
   },
-  "testCycle": { "stepTimeoutMinutes": 45 },
+  "cycle": { "stepTimeoutMinutes": 45 },
   "vmStart": { "cachingProxyIP": "192.168.7.9" }
 }
 '@
@@ -87,8 +87,8 @@ Describe 'Update-RetiredConfigKey' {
         $cfg = Get-RetiredReference
         $done = @(Update-RetiredConfigKey -Config $cfg -Confirm:$false)
         $ns = $cfg['networkStorage']
-        foreach ($k in 'poolStorageLocalPath', 'poolStorageNetworkPath', 'poolStorageNetworkUser',
-                       'stashStorageLocalPath', 'stashStorageNetworkPath', 'stashStorageNetworkUser') {
+        foreach ($k in 'poolStorageMountPoint', 'poolStorageNetworkPath', 'poolStorageSmbAccount',
+                       'stashStorageMountPoint', 'stashStorageNetworkPath', 'stashStorageSmbAccount') {
             Assert-True ([bool]"$($ns[$k])".Trim()) "the reference value never reached $k"
         }
         foreach ($k in 'poolNetworkPath', 'stashNetworkUser') {
@@ -103,38 +103,38 @@ Describe 'Update-RetiredConfigKey' {
         # 60x too short and every long step starts failing.
         $cfg = Get-RetiredReference
         [void](Update-RetiredConfigKey -Config $cfg -Confirm:$false)
-        Assert-Equal 2700 $cfg['testCycle']['stepTimeoutSeconds'] '45 minutes must arrive as 2700 seconds'
-        Assert-False ($cfg['testCycle'].Contains('stepTimeoutMinutes')) 'the retired duration key survived'
+        Assert-Equal 2700 $cfg['cycle']['stepTimeoutSeconds'] '45 minutes must arrive as 2700 seconds'
+        Assert-False ($cfg['cycle'].Contains('stepTimeoutMinutes')) 'the retired duration key survived'
     }
 
     It 'leaves a config that is already current completely alone' {
         # The case-only rename trap. A dictionary lookup for 'cachingProxyIP'
-        # succeeds on a config holding 'cachingProxyIp', so a migration that
+        # succeeds on a config holding 'cachingProxyIPAddress', so a migration that
         # trusted it would rewrite -- and briefly remove -- a correct key on
         # every single sync from a healthy reference host.
-        $clean = '{ "vmStart": { "cachingProxyIp": "192.168.7.9" }, "networkStorage": { "poolStorageNetworkPath": "//a/b" } }' |
+        $clean = '{ "vmStart": { "cachingProxyIPAddress": "192.168.7.9" }, "networkStorage": { "poolStorageNetworkPath": "//a/b" } }' |
             ConvertFrom-Json -AsHashtable
         $done = @(Update-RetiredConfigKey -Config $clean -Confirm:$false)
         Assert-Equal 0 $done.Count "a current config was migrated: $(($done | ForEach-Object { $_.Old }) -join ', ')"
-        Assert-StringEqual '192.168.7.9' $clean['vmStart']['cachingProxyIp'] 'the current value was disturbed'
-        Assert-StringEqual 'cachingProxyIp' (@($clean['vmStart'].Keys) -join ',') 'the stored key name changed spelling'
+        Assert-StringEqual '192.168.7.9' $clean['vmStart']['cachingProxyIPAddress'] 'the current value was disturbed'
+        Assert-StringEqual 'cachingProxyIPAddress' (@($clean['vmStart'].Keys) -join ',') 'the stored key name changed spelling'
     }
 
     It 'migrates a case-only rename when the config really does use the old spelling' {
         $cfg = Get-RetiredReference
         [void](Update-RetiredConfigKey -Config $cfg -Confirm:$false)
-        Assert-StringEqual '192.168.7.9' $cfg['vmStart']['cachingProxyIp'] 'the value did not arrive under the current name'
-        Assert-StringEqual 'cachingProxyIp' (@($cfg['vmStart'].Keys) -join ',') 'the key kept its retired spelling'
+        Assert-StringEqual '192.168.7.9' $cfg['vmStart']['cachingProxyIPAddress'] 'the value did not arrive under the current name'
+        Assert-StringEqual 'cachingProxyIPAddress' (@($cfg['vmStart'].Keys) -join ',') 'the key kept its retired spelling'
     }
 
     It 'keeps the current value when a config carries both spellings' {
         # The new name is what the host has been maintaining; the retired one is
         # what it stopped reading. Preferring the stale copy would move a host
         # BACKWARDS on every sync.
-        $both = '{ "networkStorage": { "poolNetworkUser": "old-account", "poolStorageNetworkUser": "yuruna-pool" } }' |
+        $both = '{ "networkStorage": { "poolNetworkUser": "old-account", "poolStorageSmbAccount": "yuruna-pool" } }' |
             ConvertFrom-Json -AsHashtable
         $done = @(Update-RetiredConfigKey -Config $both -Confirm:$false)
-        Assert-StringEqual 'yuruna-pool' $both['networkStorage']['poolStorageNetworkUser'] 'the retired value overwrote the current one'
+        Assert-StringEqual 'yuruna-pool' $both['networkStorage']['poolStorageSmbAccount'] 'the retired value overwrote the current one'
         Assert-False ($both['networkStorage'].Contains('poolNetworkUser')) 'the retired key was left behind'
         Assert-StringEqual 'superseded' (@($done | Where-Object { $_.Old -eq 'networkStorage.poolNetworkUser' })[0].Action) `
             'a dropped duplicate has to be reported as superseded, not as a migration'
@@ -154,7 +154,7 @@ Describe 'the reference-to-host conversion, after migration' {
         # mixes Windows, macOS and Ubuntu hosts.
         $expect = @{
             'host.windows.hyper-v' = @{ Pool = 'y:';                 Stash = 'z:';                 Sep = '\\' }
-            'host.macos.utm'       = @{ Pool = '~/Shares/ypool-nas'; Stash = '~/Shares/ystash-nas'; Sep = '//' }
+            'host.macos.utm'       = @{ Pool = '~/.yuruna/mounts/pool/ypool-nas'; Stash = '~/.yuruna/mounts/stash/ystash-nas'; Sep = '//' }
             'host.ubuntu.kvm'      = @{ Pool = '/mnt/ypool-nas';     Stash = '/mnt/ystash-nas';     Sep = '//' }
         }
         foreach ($hostType in $expect.Keys) {
@@ -163,16 +163,16 @@ Describe 'the reference-to-host conversion, after migration' {
             $merge = Merge-ConfigSyncReferenceConfig -Reference $cfg -Local $null -HostType $hostType
             $ns = $merge.Config['networkStorage']
 
-            Assert-StringEqual $expect[$hostType].Pool  $ns['poolStorageLocalPath']  "$hostType got the wrong pool mount point"
-            Assert-StringEqual $expect[$hostType].Stash $ns['stashStorageLocalPath'] "$hostType got the wrong stash mount point"
+            Assert-StringEqual $expect[$hostType].Pool  $ns['poolStorageMountPoint']  "$hostType got the wrong pool mount point"
+            Assert-StringEqual $expect[$hostType].Stash $ns['stashStorageMountPoint'] "$hostType got the wrong stash mount point"
             Assert-Match ([regex]::Escape($expect[$hostType].Sep)) $ns['poolStorageNetworkPath'] "$hostType got the wrong share-path slash style"
-            Assert-StringEqual 'yuruna-pool'  $ns['poolStorageNetworkUser']  "$hostType lost the pool user"
-            Assert-StringEqual 'yuruna-stash' $ns['stashStorageNetworkUser'] "$hostType lost the stash user"
+            Assert-StringEqual 'yuruna-pool'  $ns['poolStorageSmbAccount']  "$hostType lost the pool user"
+            Assert-StringEqual 'yuruna-stash' $ns['stashStorageSmbAccount'] "$hostType lost the stash user"
             Assert-True ([bool]$ns['moveLogsToPoolStorage']) "$hostType lost the archive mode that travels with the pool tier"
 
             # The users ARE the credential sync's work list: an empty list is why
             # no password ever followed the config across.
-            $users = @('poolStorageNetworkUser', 'stashStorageNetworkUser' |
+            $users = @('poolStorageSmbAccount', 'stashStorageSmbAccount' |
                 ForEach-Object { "$($ns[$_])".Trim() } | Where-Object { $_ })
             Assert-Equal 2 $users.Count "$hostType would sync credentials for $($users.Count) user(s), not 2"
         }
@@ -197,7 +197,7 @@ Describe 'the sync entry point' {
         # one that cannot: the freshness gate is a hard failure under
         # -NonInteractive, so judging first would fail a reference whose only
         # drift is a spelling this code can fix in flight.
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRootPath 'test/modules/Test.ConfigServiceSync.psm1') -Name 'Sync-HostConfiguration'
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRootPath 'test/modules/Test.ConfigServiceSync.psm1') -FunctionName 'Sync-HostConfiguration'
         Assert-NotNull $fn 'Sync-HostConfiguration went missing'
         $body = $fn.Extent.Text
         $migrateAt = $body.IndexOf('Update-RetiredConfigKey')

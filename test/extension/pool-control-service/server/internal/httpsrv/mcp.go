@@ -19,7 +19,7 @@ import (
 // a tool cannot answer differently from the route -- one body, produced once.
 //
 // The read tools wrap open routes and carry exactly their exposure. The
-// mutating tools rewrite the pool configuration store by shelling out to the
+// mutating tools rewrite the pool configuration repository by shelling out to the
 // pool-admin CLIs -- each one commits and pushes -- so they sit behind the
 // daemon's own write gate; see the mutating block below.
 func (s *Server) mcpRegistry() *mcp.Registry {

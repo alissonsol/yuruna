@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b0450c-414d-47ec-b744-a45b9c2c8588
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -811,7 +811,7 @@ Describe 'Deep diagnostics mode' {
 
         It 'refuses to plan over a state file it cannot read, changing nothing' {
             [void](New-FakeHost -File @{ $script:StatePath = '{ "schema": "something-else/v9" }' })
-            Assert-Throw -Script { Get-DeepDiagnosticsPlan } -Match '^host\.deep_diagnostics_state_unreadable\|' -Because 'an unknown state file stops the plan'
+            Assert-Throw -ScriptBlock { Get-DeepDiagnosticsPlan } -Match '^host\.deep_diagnostics_state_unreadable\|' -Because 'an unknown state file stops the plan'
             Assert-Equal 0 $script:Fake.Calls.Count 'nothing privileged ran'
         }
 
@@ -1017,7 +1017,7 @@ Describe 'Deep diagnostics mode' {
             }
         }
 
-        It 'reads package, core, NVMe and fan sensors from hwmon' -Skip:(-not $script:CanRunShell) {
+        It 'reads package, core, NVMe and fan sensors from hwmon' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             $root = New-YurunaTestTempDir -Prefix 'yuruna-hwmon'
             try {
                 $tree = @{
@@ -1036,7 +1036,7 @@ Describe 'Deep diagnostics mode' {
             } finally { Remove-YurunaTestTempDir $root }
         }
 
-        It 'routes to the gateway off the subnet and to the target on it' -Skip:(-not $script:CanRunShell) {
+        It 'routes to the gateway off the subnet and to the target on it' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             $bin = New-YurunaTestTempDir -Prefix 'yuruna-fake-ip'
             try {
                 [IO.File]::WriteAllText((Join-Path $bin 'ip'), "#!/bin/bash`ncase `"`$*`" in`n  *8.8.8.8*) echo '8.8.8.8 via 192.168.7.1 dev yuruna-br0 src 192.168.7.110 uid 0 \    cache' ;;`n  *) echo '192.168.7.50 dev yuruna-br0 src 192.168.7.110 uid 0 \    cache' ;;`nesac`n")
@@ -1047,7 +1047,7 @@ Describe 'Deep diagnostics mode' {
             } finally { Remove-YurunaTestTempDir $bin }
         }
 
-        It 'reads the target with a default port and rejects a malformed one' -Skip:(-not $script:CanRunShell) {
+        It 'reads the target with a default port and rejects a malformed one' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             $dir = New-YurunaTestTempDir -Prefix 'yuruna-netconsole-conf'
             try {
                 $conf = ($dir -replace '\\', '/') + '/netconsole.conf'
@@ -1062,7 +1062,7 @@ printf 'TARGET=receiver.lan\n' > '$conf'; netconsole_read_target '$conf' || echo
             } finally { Remove-YurunaTestTempDir $dir }
         }
 
-        It 'configures a netconsole target and then recognizes it as current' -Skip:(-not $script:CanRunShell) {
+        It 'configures a netconsole target and then recognizes it as current' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             $dir = New-YurunaTestTempDir -Prefix 'yuruna-configfs'
             try {
                 foreach ($name in @('dev_name', 'local_ip', 'remote_ip', 'remote_port', 'remote_mac', 'extended')) { [IO.File]::WriteAllText((Join-Path $dir $name), "`n") }
@@ -1080,7 +1080,7 @@ cat '$target/extended'
             } finally { Remove-YurunaTestTempDir $dir }
         }
 
-        It 'names one bundle per boot and finds the existing one' -Skip:(-not $script:CanRunShell) {
+        It 'names one bundle per boot and finds the existing one' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             $dir = New-YurunaTestTempDir -Prefix 'yuruna-evidence'
             try {
                 $target = $dir -replace '\\', '/'
@@ -1095,7 +1095,7 @@ echo done
             } finally { Remove-YurunaTestTempDir $dir }
         }
 
-        It 'reads the previous boot from the journal, its id in the dashed form bootId has' -Skip:(-not $script:CanRunShell) {
+        It 'reads the previous boot from the journal, its id in the dashed form bootId has' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             # The journal's export format writes _BOOT_ID as 32 hex digits.
             $bin = New-FakeJournalctl -Script @'
 #!/bin/bash
@@ -1110,7 +1110,7 @@ esac
             } finally { Remove-YurunaTestTempDir $bin }
         }
 
-        It 'adds the previous boot''s systemd watchdog lines, bounded, with those PID 1 logged through the kernel log' -Skip:(-not $script:CanRunShell) {
+        It 'adds the previous boot''s systemd watchdog lines, bounded, with those PID 1 logged through the kernel log' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             # PID 1 logs whether it armed the watchdog among its other lines. What it
             # logs while it re-executes, as Enable makes it do, reaches the journal
             # through /dev/kmsg and carries SYSLOG_PID=1 instead of _PID=1.
@@ -1138,7 +1138,7 @@ esac
             } finally { Remove-YurunaTestTempDir $bin }
         }
 
-        It 'lists the journal''s last 20 boots, which date the restarts without last' -Skip:(-not $script:CanRunShell) {
+        It 'lists the journal''s last 20 boots, which date the restarts without last' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             $bin = New-FakeJournalctl -Script @'
 #!/bin/bash
 case " $* " in
@@ -1151,7 +1151,7 @@ esac
             } finally { Remove-YurunaTestTempDir $bin }
         }
 
-        It 'bounds each section of the bundle' -Skip:(-not $script:CanRunShell) {
+        It 'bounds each section of the bundle' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunShell) {
             $r = Invoke-HelperFunction -Script 'yuruna-boot-evidence.sh' -Function @('evidence_section') -Body "evidence_section_bytes=100`nevidence_section 'big' head -c 5000 /dev/zero | tr '\0' x | wc -c"
             Assert-Equal '118' "$($r.Output)".Trim() 'a 5000-byte source is cut at 100 bytes, plus the title and newlines'
         }

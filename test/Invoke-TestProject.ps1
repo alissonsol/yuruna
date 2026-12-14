@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4245d5d1-5745-4e5e-b405-e37f1c12f700
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,8 +18,8 @@
 
 <#
 .SYNOPSIS
-    One-shot project test: wipe <RepoRoot>/project, re-clone from
-    repositories.projectUrl, then run a single test cycle exactly as
+    Project run: wipe <RepoRoot>/project, re-clone from
+    repositories.projectUrl, then run a single cycle exactly as
     Start-TestRunner would have. Not a loop -- exits when the cycle
     finishes.
 
@@ -35,7 +35,7 @@
     Concurrency: Invoke-TestProject holds the runtime's one-shot lease
     (oneshot.pid) from before the checkout is replaced until it exits, and
     refuses to start while a Start-TestRunner owns runner.pid or another
-    one-shot run holds the lease. Start-TestRunner refuses to start while
+    project run holds the lease. Start-TestRunner refuses to start while
     this run holds it.
 
     -WhatIf reports the replacement and stops before anything is changed;
@@ -78,7 +78,7 @@ $RepoRoot    = $paths.RepoRoot
 $ModulesDir  = $paths.ModulesDir
 $ConfigPath  = $paths.ConfigPath
 # Publish an operator-selected file so the inner runner's reloads use it.
-$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
+$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 $InnerScript = Join-Path $ModulesDir 'Invoke-TestRunnerInnerLoop.ps1'
 # Canonical module set for the Project entry-point: Test.Config,
 # Test.YurunaDir, Test.ConfigPreflight, Test.HostContract, Test.InnerSpawn.
@@ -161,7 +161,7 @@ Import-Module powershell-yaml -ErrorAction Stop
 # Test.InnerSpawn already imported by Initialize-YurunaEntryPointModuleSet above.
 
 try {
-    $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
+    $cfg = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -ThrowOnError
 } catch {
     Stop-WithReason -Code $ExitFailure -Step 'Pre-flight' `
         -Reason "Could not parse $ConfigPath as YAML: $($_.Exception.Message)"
@@ -194,7 +194,7 @@ if (-not $PSCmdlet.ShouldProcess((Join-Path $RepoRoot 'project'), (Format-Yuruna
 # See https://yuruna.link/42010605-001e
 if (-not (Initialize-YurunaOneShotEntryPoint -CallerName 'Invoke-TestProject')) {
     Stop-WithReason -Code $ExitFailure -Step 'Pre-flight (single-instance)' `
-        -Reason 'Another run owns this runtime dir (a live Start-TestRunner, or the one-shot run named above). Stop it before invoking Invoke-TestProject, or run from a different YURUNA_RUNTIME_DIR.'
+        -Reason 'Another run owns this runtime dir (a live Start-TestRunner, or the project run named above). Stop it before invoking Invoke-TestProject, or run from a different YURUNA_RUNTIME_DIR.'
 }
 
 # --- REGION: Ctrl+C handler
@@ -232,7 +232,7 @@ try {
     Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_4fb40cac594a7bbc' -Arguments @{ projectUrl = "$projectUrl" })
     Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_554a120b73560a96')
     $cycleState = @{
-        CycleScript     = Join-Path $ModulesDir 'Invoke-TestCycleRunner.ps1'
+        CycleScript     = Join-Path $ModulesDir 'Invoke-CycleWorker.ps1'
         RepoRoot        = $RepoRoot
         ConfigPath      = $ConfigPath
         PwshExe         = Get-PwshExePath

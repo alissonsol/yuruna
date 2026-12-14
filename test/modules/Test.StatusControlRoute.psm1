@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4296b755-95ac-439b-8cc9-62f9188e5c59
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@
 
     Imports only the globalization module and the shared primitives: it must
     load in the listener runspace, which never holds a host driver, and a
-    driver import there would pull the caching-proxy module and run the host
+    driver import there would pull the caching proxy module and run the host
     contract coverage check inside the request loop.
 #>
 
@@ -57,7 +57,7 @@ $script:HostRepairBodyKey = @('requestId', 'tier', 'maxRung')
 $script:HostRepairForbiddenFragment = @('force', 'hardstop', 'allowhardstop', 'restoreservicevm', 'leavestoppedservicevm', 'configpath')
 # Canonical lowercase UUID in the 8-4-4-4-12 form; \A and \z because '$' also
 # matches before a trailing newline.
-$script:StatusRouteRequestIdPattern = '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z'
+$script:StatusRouteRequestIDPattern = '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z'
 # A rejected field name is echoed back only in this shape; anything else is
 # replaced so a caller cannot make the reply carry arbitrary text.
 $script:StatusRouteEchoFieldPattern = '\A[A-Za-z0-9_.-]{1,64}\z'
@@ -128,17 +128,17 @@ function New-HostServiceLease {
         The in-memory lease a listener keeps and Update-HostServiceLease writes.
     .PARAMETER Path
         The lease file (<runtime>/server.lease.json).
-    .PARAMETER ProcessId
+    .PARAMETER ProcessID
         The listener process; this one by default.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds an in-memory record only; Update-HostServiceLease writes the file.')]
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][string]$Path, [int]$ProcessId = $PID)
+    param([Parameter(Mandatory)][string]$Path, [int]$ProcessID = $PID)
     $startTime = [long]0
-    try { $startTime = [DateTimeOffset]::new((Get-Process -Id $ProcessId -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds() } catch { $startTime = [long]0 }
-    return @{ Path = $Path; Pid = $ProcessId; StartTimeUnixMs = $startTime; State = ''; Route = ''; SinceTick = [long]0; SinceUtc = ''
+    try { $startTime = [DateTimeOffset]::new((Get-Process -ID $ProcessID -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds() } catch { $startTime = [long]0 }
+    return @{ Path = $Path; Pid = $ProcessID; StartTimeUnixMs = $startTime; State = ''; Route = ''; SinceTick = [long]0; SinceUtc = ''
         WrittenTick = [long]0; Served = [long]0; WriteFailed = $false }
 }
 
@@ -222,7 +222,7 @@ function Get-HostServiceLeaseVerdict {
         process behind the same PID; a caller treats it as no evidence.
     .PARAMETER Path
         The lease file.
-    .PARAMETER ProcessId
+    .PARAMETER ProcessID
         The listener PID from server.pid.
     .PARAMETER NowTick
         [Environment]::TickCount64 by default; tests pass a clock.
@@ -233,7 +233,7 @@ function Get-HostServiceLeaseVerdict {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][int]$ProcessId,
+        [Parameter(Mandatory)][int]$ProcessID,
         [long]$NowTick = [Environment]::TickCount64,
         [int]$IdleStaleSeconds = $script:StatusLeaseIdleStaleSeconds,
         [int]$BusyCeilingSeconds = $script:StatusLeaseBusyCeilingSeconds
@@ -243,9 +243,9 @@ function Get-HostServiceLeaseVerdict {
     $record = $null
     try { $record = [IO.File]::ReadAllText($Path) | ConvertFrom-Json -AsHashtable -ErrorAction Stop } catch { $record = $null }
     if ($record -isnot [System.Collections.IDictionary] -or [int]$record['schemaVersion'] -ne 1) { $verdict.Reason = 'lease-unreadable'; return [pscustomobject]$verdict }
-    if ([int]$record['pid'] -ne $ProcessId) { $verdict.Reason = 'lease-other-process'; return [pscustomobject]$verdict }
+    if ([int]$record['pid'] -ne $ProcessID) { $verdict.Reason = 'lease-other-process'; return [pscustomobject]$verdict }
     $liveStart = [long]0
-    try { $liveStart = [DateTimeOffset]::new((Get-Process -Id $ProcessId -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds() } catch { $liveStart = [long]0 }
+    try { $liveStart = [DateTimeOffset]::new((Get-Process -ID $ProcessID -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds() } catch { $liveStart = [long]0 }
     if ($liveStart -eq 0 -or [Math]::Abs($liveStart - [long]$record['startTimeUnixMs']) -gt 2000) { $verdict.Reason = 'lease-other-process'; return [pscustomobject]$verdict }
     $verdict.State = [string]$record['state']
     $verdict.Route = [string]$record['route']
@@ -306,7 +306,7 @@ function Invoke-StatusListenerWatch {
     $serverPid = 0
     try { [void][int]::TryParse(([IO.File]::ReadAllText((Join-Path $RuntimeDir 'server.pid'))).Trim(), [ref]$serverPid) } catch { $serverPid = 0 }
     if ($serverPid -le 0) { $State.WedgedPasses = 0; return 'no-listener' }
-    $lease = Get-HostServiceLeaseVerdict -Path (Join-Path $RuntimeDir 'server.lease.json') -ProcessId $serverPid -NowTick $NowTick
+    $lease = Get-HostServiceLeaseVerdict -Path (Join-Path $RuntimeDir 'server.lease.json') -ProcessID $serverPid -NowTick $NowTick
     if ($lease.Verdict -cne 'wedged') { $State.WedgedPasses = 0; return 'ok' }
     $State.WedgedPasses = [int]$State.WedgedPasses + 1
     if ($State.WedgedPasses -lt 2) { return 'wedged-pending' }
@@ -687,7 +687,7 @@ function ConvertFrom-HostRepairRequestBody {
         if ($values.ContainsKey('requestId')) {
             $candidate = [string]$values['requestId']
             $parsed = [Guid]::Empty
-            if ($candidate -cnotmatch $script:StatusRouteRequestIdPattern -or
+            if ($candidate -cnotmatch $script:StatusRouteRequestIDPattern -or
                 -not [Guid]::TryParseExact($candidate, 'D', [ref]$parsed) -or
                 -not [string]::Equals($parsed.ToString('D'), $candidate, [StringComparison]::Ordinal)) {
                 return (& $refuse 'invalid_value' 'requestId')
@@ -838,7 +838,7 @@ function Get-HostRepairAdmissionReply {
         }
     }
     $decision = [string](Get-StatusRouteField -Record $Admission -Name 'Decision')
-    $requestId = [string](Get-StatusRouteField -Record $Admission -Name 'RequestId')
+    $requestID = [string](Get-StatusRouteField -Record $Admission -Name 'RequestId')
     $recordCeiling = [string](Get-StatusRouteField -Record $Admission -Name 'Ceiling')
     $ceilingValue = if ($recordCeiling -cmatch $script:StatusRouteRungPattern) { $recordCeiling } elseif ($Ceiling -cmatch $script:StatusRouteRungPattern) { $Ceiling } else { '' }
     $state = ConvertTo-StatusRouteWireToken -Value (Get-StatusRouteField -Record $Admission -Name 'State')
@@ -846,33 +846,33 @@ function Get-HostRepairAdmissionReply {
     switch -CaseSensitive ($decision) {
         'spawn' {
             if ($null -ne $Launch -and [bool](Get-StatusRouteField -Record $Launch -Name 'Launched')) {
-                return (& $reply 202 ([ordered]@{ ok = $true; requestId = $requestId; action = 'spawned'; ceiling = $ceilingValue; stateUrl = $StateUrl }) '' $null)
+                return (& $reply 202 ([ordered]@{ ok = $true; requestId = $requestID; action = 'spawned'; ceiling = $ceilingValue; stateUrl = $StateUrl }) '' $null)
             }
             $launchReason = ConvertTo-StatusRouteWireToken -Value (Get-StatusRouteField -Record $Launch -Name 'Reason')
-            return (& $reply 503 ([ordered]@{ ok = $false; reason = 'launcher_failed'; requestId = $requestId; stateUrl = $StateUrl }) `
+            return (& $reply 503 ([ordered]@{ ok = $false; reason = 'launcher_failed'; requestId = $requestID; stateUrl = $StateUrl }) `
                     'status.api_worker_launcher_failed' @{ reason = $(if ($launchReason) { $launchReason } else { 'launcher_failed' }) })
         }
         'already-claimed' {
-            return (& $reply 202 ([ordered]@{ ok = $true; requestId = $requestId; action = 'already_claimed'; ceiling = $ceilingValue; stateUrl = $StateUrl }) '' $null)
+            return (& $reply 202 ([ordered]@{ ok = $true; requestId = $requestID; action = 'already_claimed'; ceiling = $ceilingValue; stateUrl = $StateUrl }) '' $null)
         }
         'completed' {
-            return (& $reply 200 ([ordered]@{ ok = $true; requestId = $requestId; action = 'completed'; state = $state; verdict = $verdict; ceiling = $ceilingValue; stateUrl = $StateUrl }) '' $null)
+            return (& $reply 200 ([ordered]@{ ok = $true; requestId = $requestID; action = 'completed'; state = $state; verdict = $verdict; ceiling = $ceilingValue; stateUrl = $StateUrl }) '' $null)
         }
         'busy' {
             $activeKind = ConvertTo-StatusRouteWireToken -Value (Get-StatusRouteField -Record $Admission -Name 'ActiveKind')
             if (@('host_repair', 'start_cycle', 'host_update') -cnotcontains $activeKind) { $activeKind = 'host_repair' }
             $activeUrl = switch -CaseSensitive ($activeKind) { 'start_cycle' { $StartCycleStateUrl } 'host_update' { $HostUpdateStateUrl } default { $StateUrl } }
             $busyKey = if ($activeKind -ceq 'host_update') { 'status.api_host_update_busy' } else { 'status.api_host_repair_busy' }
-            $activeRequestId = [string](Get-StatusRouteField -Record $Admission -Name 'ActiveRequestId')
-            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = $activeKind; activeRequestId = $activeRequestId; stateUrl = $activeUrl }) `
+            $activeRequestID = [string](Get-StatusRouteField -Record $Admission -Name 'ActiveRequestId')
+            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = $activeKind; activeRequestId = $activeRequestID; stateUrl = $activeUrl }) `
                     $busyKey $null)
         }
         'policy-mismatch' {
-            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'request_conflict'; requestId = $requestId; stateUrl = $StateUrl }) `
+            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'request_conflict'; requestId = $requestID; stateUrl = $StateUrl }) `
                     'status.api_host_repair_request_conflict' $null)
         }
         'stored' {
-            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'request_closed'; requestId = $requestId; state = $state; verdict = $verdict; stateUrl = $StateUrl }) `
+            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'request_closed'; requestId = $requestID; state = $state; verdict = $verdict; stateUrl = $StateUrl }) `
                     'status.api_host_repair_request_closed' @{ state = $(if ($state) { $state } else { 'unknown' }) })
         }
         'unavailable' {
@@ -902,7 +902,7 @@ function Get-StartCycleAdmissionReply {
         The reservation record.
     .PARAMETER Launch
         The worker launch result, for a reserved decision.
-    .PARAMETER OperationId
+    .PARAMETER OperationID
         The operation the listener minted.
     .PARAMETER StateUrl
         Where start-cycle progress is published.
@@ -919,7 +919,7 @@ function Get-StartCycleAdmissionReply {
     param(
         [Parameter(Mandatory)][AllowNull()][object]$Reservation,
         [AllowNull()][object]$Launch,
-        [Parameter(Mandatory)][string]$OperationId,
+        [Parameter(Mandatory)][string]$OperationID,
         [string]$StateUrl = $script:StartCycleStateUrl,
         [string]$RepairStateUrl = $script:HostRepairStateUrl,
         [string]$HostUpdateStateUrl = $script:HostUpdateStateUrl
@@ -935,25 +935,25 @@ function Get-StartCycleAdmissionReply {
     switch -CaseSensitive ($decision) {
         'reserved' {
             if ($null -ne $Launch -and [bool](Get-StatusRouteField -Record $Launch -Name 'Launched')) {
-                return (& $reply 202 ([ordered]@{ ok = $true; action = 'queued'; operationId = $OperationId; stateUrl = $StateUrl }) '' $null)
+                return (& $reply 202 ([ordered]@{ ok = $true; action = 'queued'; operationId = $OperationID; stateUrl = $StateUrl }) '' $null)
             }
             $launchReason = ConvertTo-StatusRouteWireToken -Value (Get-StatusRouteField -Record $Launch -Name 'Reason')
-            return (& $reply 503 ([ordered]@{ ok = $false; reason = 'launcher_failed'; operationId = $OperationId; stateUrl = $StateUrl }) `
+            return (& $reply 503 ([ordered]@{ ok = $false; reason = 'launcher_failed'; operationId = $OperationID; stateUrl = $StateUrl }) `
                     'status.api_worker_launcher_failed' @{ reason = $(if ($launchReason) { $launchReason } else { 'launcher_failed' }) })
         }
         'busy' {
             $activeKind = ConvertTo-StatusRouteWireToken -Value (Get-StatusRouteField -Record $Reservation -Name 'ActiveKind')
             if (@('host_repair', 'start_cycle', 'host_update') -cnotcontains $activeKind) { $activeKind = 'host_repair' }
-            $activeRequestId = [string](Get-StatusRouteField -Record $Reservation -Name 'ActiveRequestId')
+            $activeRequestID = [string](Get-StatusRouteField -Record $Reservation -Name 'ActiveRequestId')
             if ($activeKind -ceq 'start_cycle') {
-                return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = 'start_cycle'; activeRequestId = $activeRequestId; stateUrl = $StateUrl }) `
+                return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = 'start_cycle'; activeRequestId = $activeRequestID; stateUrl = $StateUrl }) `
                         'status.api_another_start_cycle_request_is_in_progress_3f51d139' $null)
             }
             if ($activeKind -ceq 'host_update') {
-                return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = 'host_update'; activeRequestId = $activeRequestId; stateUrl = $HostUpdateStateUrl }) `
+                return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = 'host_update'; activeRequestId = $activeRequestID; stateUrl = $HostUpdateStateUrl }) `
                         'status.api_host_update_busy' $null)
             }
-            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = 'host_repair'; activeRequestId = $activeRequestId; stateUrl = $RepairStateUrl }) `
+            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = 'host_repair'; activeRequestId = $activeRequestID; stateUrl = $RepairStateUrl }) `
                     'status.api_host_repair_busy' $null)
         }
         'unavailable' {
@@ -1044,7 +1044,7 @@ function ConvertFrom-HostUpdateRequestBody {
         if ($values.ContainsKey('requestId')) {
             $candidate = & $stringValue 'requestId'
             $parsed = [Guid]::Empty
-            if ($null -eq $candidate -or $candidate -cnotmatch $script:StatusRouteRequestIdPattern -or
+            if ($null -eq $candidate -or $candidate -cnotmatch $script:StatusRouteRequestIDPattern -or
                 -not [Guid]::TryParseExact($candidate, 'D', [ref]$parsed) -or
                 -not [string]::Equals($parsed.ToString('D'), $candidate, [StringComparison]::Ordinal)) {
                 return (& $refuse 'invalid_value' 'requestId')
@@ -1223,7 +1223,7 @@ function Get-HostUpdateAdmissionReply {
         An unrecognized decision is 500 internal_error.
     .PARAMETER Admission
         The admission record.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request id, reported when the record has none.
     .PARAMETER Scope
         The scope the request asked for.
@@ -1243,7 +1243,7 @@ function Get-HostUpdateAdmissionReply {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][AllowNull()][object]$Admission,
-        [AllowEmptyString()][string]$RequestId = '',
+        [AllowEmptyString()][string]$RequestID = '',
         [AllowEmptyString()][string]$Scope = 'restart',
         [string]$StateUrl = $script:HostUpdateStateUrl,
         [string]$RepairStateUrl = $script:HostRepairStateUrl,
@@ -1257,8 +1257,8 @@ function Get-HostUpdateAdmissionReply {
         }
     }
     $decision = [string](Get-StatusRouteField -Record $Admission -Name 'Decision')
-    $recordId = [string](Get-StatusRouteField -Record $Admission -Name 'RequestId')
-    $id = if ($recordId -cmatch $script:StatusRouteRequestIdPattern) { $recordId } elseif ($RequestId -cmatch $script:StatusRouteRequestIdPattern) { $RequestId } else { '' }
+    $recordID = [string](Get-StatusRouteField -Record $Admission -Name 'RequestId')
+    $id = if ($recordID -cmatch $script:StatusRouteRequestIDPattern) { $recordID } elseif ($RequestID -cmatch $script:StatusRouteRequestIDPattern) { $RequestID } else { '' }
     $scopeValue = if ($script:HostUpdateScope -ccontains $Scope) { $Scope } else { 'restart' }
     $state = ConvertTo-StatusRouteWireToken -Value (Get-StatusRouteField -Record $Admission -Name 'State')
     $verdict = ConvertTo-StatusRouteWireToken -Value (Get-StatusRouteField -Record $Admission -Name 'Verdict')
@@ -1266,7 +1266,7 @@ function Get-HostUpdateAdmissionReply {
         { $_ -cin @('queued', 'taken-over') } {
             $body = [ordered]@{ ok = $true; requestId = $id; action = 'queued'; scope = $scopeValue; stateUrl = $StateUrl }
             $superseded = [string](Get-StatusRouteField -Record $Admission -Name 'SupersededId')
-            if ($decision -ceq 'taken-over' -and $superseded -cmatch $script:StatusRouteRequestIdPattern) { $body['supersedes'] = $superseded }
+            if ($decision -ceq 'taken-over' -and $superseded -cmatch $script:StatusRouteRequestIDPattern) { $body['supersedes'] = $superseded }
             return (& $reply 202 $body '' $null)
         }
         'already-active' {
@@ -1281,8 +1281,8 @@ function Get-HostUpdateAdmissionReply {
             if (@('host_repair', 'start_cycle', 'host_update') -cnotcontains $activeKind) { $activeKind = 'host_repair' }
             $activeUrl = switch -CaseSensitive ($activeKind) { 'start_cycle' { $StartCycleStateUrl } 'host_update' { $StateUrl } default { $RepairStateUrl } }
             $busyKey = if ($activeKind -ceq 'host_update') { 'status.api_host_update_busy' } else { 'status.api_host_repair_busy' }
-            $activeRequestId = [string](Get-StatusRouteField -Record $Admission -Name 'ActiveRequestId')
-            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = $activeKind; activeRequestId = $activeRequestId; stateUrl = $activeUrl }) $busyKey $null)
+            $activeRequestID = [string](Get-StatusRouteField -Record $Admission -Name 'ActiveRequestId')
+            return (& $reply 409 ([ordered]@{ ok = $false; reason = 'busy'; activeKind = $activeKind; activeRequestId = $activeRequestID; stateUrl = $activeUrl }) $busyKey $null)
         }
         'policy-mismatch' {
             return (& $reply 409 ([ordered]@{ ok = $false; reason = 'request_conflict'; requestId = $id; stateUrl = $StateUrl }) `
@@ -1313,7 +1313,7 @@ function Test-StatusWorkerArgument {
         resolved with the script's ResolveParameter and must name one of the
         script's own parameters exactly: no abbreviation, no alias, no common
         parameter, no repetition. A switch takes no value; every other
-        parameter takes exactly one non-empty value free of NUL, CR and LF.
+        parameter takes exactly one nonempty value free of NUL, CR and LF.
         Positional values are refused.
     .PARAMETER ScriptPath
         The worker script.
@@ -1363,8 +1363,8 @@ function Test-StatusWorkerArgument {
             $metadata = $command.ResolveParameter($name)
         } catch {
             $inner = $_.Exception.InnerException
-            $errorId = if ($inner -is [System.Management.Automation.ParameterBindingException]) { [string]$inner.ErrorId } else { '' }
-            if ($errorId -eq 'AmbiguousParameter') { return (& $verdict 'ambiguous_parameter' $name) }
+            $errorID = if ($inner -is [System.Management.Automation.ParameterBindingException]) { [string]$inner.ErrorId } else { '' }
+            if ($errorID -eq 'AmbiguousParameter') { return (& $verdict 'ambiguous_parameter' $name) }
             return (& $verdict 'unknown_parameter' $name)
         }
         if ($null -eq $metadata) { return (& $verdict 'unknown_parameter' $name) }
@@ -1523,7 +1523,7 @@ function Get-HostDiagnosticRouteState {
         How long a spawn or an overdue running state is still presumed alive.
     .PARAMETER LastSpawnUtc
         When this listener last spawned a run.
-    .PARAMETER LastSpawnRunId
+    .PARAMETER LastSpawnRunID
         The run id of that spawn.
     .PARAMETER MaxServeBytes
         The largest result served.
@@ -1539,15 +1539,15 @@ function Get-HostDiagnosticRouteState {
         [ValidateRange(1, 3600)][int]$CooldownSeconds = 15,
         [ValidateRange(1, 3600)][int]$SpawnGraceSeconds = 15,
         [Nullable[DateTime]]$LastSpawnUtc,
-        [AllowEmptyString()][string]$LastSpawnRunId = '',
+        [AllowEmptyString()][string]$LastSpawnRunID = '',
         [ValidateRange(1, 67108864)][long]$MaxServeBytes = 4194304
     )
     $now = $NowUtc.ToUniversalTime()
-    $decision = { param([string]$Action, [string]$RunId, [string]$ResultPath, [string]$FailureReason)
-        [pscustomobject]@{ Action = $Action; RunId = $RunId; ResultPath = $ResultPath; FailureReason = $FailureReason }
+    $decision = { param([string]$Action, [string]$RunID, [string]$ResultPath, [string]$FailureReason)
+        [pscustomobject]@{ Action = $Action; RunId = $RunID; ResultPath = $ResultPath; FailureReason = $FailureReason }
     }
     $state = Read-StatusWorkerState -Path (Join-Path $WorkDirectory 'state.json')
-    $stateRunId = if ($state) { [string]$state['runId'] } else { '' }
+    $stateRunID = if ($state) { [string]$state['runId'] } else { '' }
     if ($state) {
         $phase = [string]$state['phase']
         $completed = ConvertTo-StatusRouteUtc -Value $state['completedUtc']
@@ -1556,35 +1556,35 @@ function Get-HostDiagnosticRouteState {
             $resultPath = Join-Path $WorkDirectory 'result.txt'
             $result = [System.IO.FileInfo]::new($resultPath)
             if (-not $result.Exists -or $result.LinkTarget) {
-                return (& $decision 'serve_failure' $stateRunId '' 'report_unavailable')
+                return (& $decision 'serve_failure' $stateRunID '' 'report_unavailable')
             }
             if ($result.Length -gt $MaxServeBytes) {
-                return (& $decision 'serve_failure' $stateRunId '' 'report_too_large')
+                return (& $decision 'serve_failure' $stateRunID '' 'report_too_large')
             }
-            return (& $decision 'serve' $stateRunId $resultPath '')
+            return (& $decision 'serve' $stateRunID $resultPath '')
         }
         if ($phase -ceq 'failed' -and $null -ne $completed -and ($now - $completed).TotalSeconds -lt $CooldownSeconds -and
             ($now - $completed).TotalSeconds -ge -60) {
             $failure = ConvertTo-StatusRouteWireToken -Value $state['reason']
-            return (& $decision 'serve_failure' $stateRunId '' $(if ($failure) { $failure } else { 'failed' }))
+            return (& $decision 'serve_failure' $stateRunID '' $(if ($failure) { $failure } else { 'failed' }))
         }
         if ($phase -ceq 'running') {
             $deadline = ConvertTo-StatusRouteUtc -Value $state['deadlineUtc']
             if ($null -ne $deadline -and $now -lt $deadline.AddSeconds($SpawnGraceSeconds)) {
-                return (& $decision 'pending' $stateRunId '' '')
+                return (& $decision 'pending' $stateRunID '' '')
             }
         }
     }
-    if ($null -ne $LastSpawnUtc -and $LastSpawnRunId -and $stateRunId -cne $LastSpawnRunId) {
+    if ($null -ne $LastSpawnUtc -and $LastSpawnRunID -and $stateRunID -cne $LastSpawnRunID) {
         $age = ($now - ([DateTime]$LastSpawnUtc).ToUniversalTime()).TotalSeconds
         if ($age -ge 0 -and $age -lt $SpawnGraceSeconds) {
-            return (& $decision 'pending' $LastSpawnRunId '' '')
+            return (& $decision 'pending' $LastSpawnRunID '' '')
         }
     }
     return (& $decision 'spawn' '' '' '')
 }
 
-function New-StatusOperationId {
+function New-StatusOperationID {
     <#
     .SYNOPSIS
         A new operation or request id in the canonical lowercase 8-4-4-4-12
@@ -1634,7 +1634,7 @@ function Test-StatusPathOutsideServedRoot {
         True when a path lies outside every served directory.
     .DESCRIPTION
         The listener serves the status, runtime and log directories and the
-        whole repository by deny-list, so a private record written under any
+        whole repository by denylist, so a private record written under any
         of them is public unless its name happens to be denied. Both sides
         are compared canonically (links resolved), and the containment test
         is separator-anchored so a sibling that shares a prefix is not
@@ -1711,21 +1711,21 @@ function Get-StatusServerOwnership {
         [Parameter(Mandatory)][string]$PidFile,
         [Parameter(Mandatory)][string]$ExpectedScriptPath
     )
-    $record = { param([string]$State, [int]$ProcessId, [long]$StartTime, [string]$Reason)
-        [pscustomobject]@{ State = $State; Pid = $ProcessId; StartTimeUnixMs = $StartTime; Reason = $Reason }
+    $record = { param([string]$State, [int]$ProcessID, [long]$StartTime, [string]$Reason)
+        [pscustomobject]@{ State = $State; Pid = $ProcessID; StartTimeUnixMs = $StartTime; Reason = $Reason }
     }
     # The PowerShell check for a candidate whose command line cannot be read:
     # a process that predates the pidfile and runs PowerShell.
-    $pidFileIdentity = { param([int]$ProcessId, [long]$StartTime)
+    $pidFileIdentity = { param([int]$ProcessID, [long]$StartTime)
         if (-not (Get-Command -Name 'Test-PidFileIdentity' -ErrorAction SilentlyContinue)) {
-            return (& $record 'Unknown' $ProcessId $StartTime 'identity-unavailable')
+            return (& $record 'Unknown' $ProcessID $StartTime 'identity-unavailable')
         }
-        $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
-        if (-not $process) { return (& $record 'DeadOrRecycled' $ProcessId 0 'process-absent') }
+        $process = Get-Process -ID $ProcessID -ErrorAction SilentlyContinue
+        if (-not $process) { return (& $record 'DeadOrRecycled' $ProcessID 0 'process-absent') }
         if (Test-PidFileIdentity -PidFile $PidFile -Process $process) {
-            return (& $record 'AliveOwned' $ProcessId $StartTime 'pidfile-identity')
+            return (& $record 'AliveOwned' $ProcessID $StartTime 'pidfile-identity')
         }
-        return (& $record 'AliveOther' $ProcessId $StartTime 'identity-mismatch')
+        return (& $record 'AliveOther' $ProcessID $StartTime 'identity-mismatch')
     }
     $classifier = Get-Command -Name 'Get-YurunaRunnerRecordState' -ErrorAction SilentlyContinue
     if ($classifier) {
@@ -1764,7 +1764,7 @@ function Get-StatusServerOwnership {
     if ($text -notmatch '\A[1-9][0-9]{0,9}\z' -or -not [int]::TryParse($text, [ref]$recordedPid)) {
         return (& $record 'Unknown' 0 0 'pidfile-malformed')
     }
-    $process = Get-Process -Id $recordedPid -ErrorAction SilentlyContinue
+    $process = Get-Process -ID $recordedPid -ErrorAction SilentlyContinue
     if (-not $process) { return (& $record 'DeadOrRecycled' $recordedPid 0 'process-absent') }
     $startTime = [long]0
     try { $startTime = [DateTimeOffset]::new($process.StartTime).ToUnixTimeMilliseconds() } catch { $startTime = [long]0 }
@@ -2038,7 +2038,7 @@ function Get-StartCycleRefusalReason {
 Export-ModuleMember -Function New-StatusBoundedBodyRead, Update-StatusBoundedBodyRead, Get-StatusBoundedBodyReadWait,
     Close-StatusBoundedBodyRead, Test-HostControlContentType, ConvertFrom-HostRepairRequestBody, Get-HostRepairControlSummary,
     Get-HostRepairAdmissionReply, Get-StartCycleAdmissionReply, Test-StatusWorkerArgument, Get-StatusWorkerDirectory,
-    Get-HostDiagnosticRouteState, Read-StatusWorkerState, New-StatusOperationId, Get-StatusRuntimeKey,
+    Get-HostDiagnosticRouteState, Read-StatusWorkerState, New-StatusOperationID, Get-StatusRuntimeKey,
     Test-StatusPathOutsideServedRoot, Get-StatusServerOwnership, Test-StatusRouteCommandSet,
     Get-StartCycleRunnerDecision, Get-StartCycleRunnerArgument, Save-StatusLaunchOutcome, Get-StatusWorkerTranscriptStem,
     Get-StartCycleRefusalReason, Get-StatusControlRouteGuard, New-HostServiceLease, Update-HostServiceLease, Get-HostServiceLeaseVerdict, Invoke-StatusListenerWatch,

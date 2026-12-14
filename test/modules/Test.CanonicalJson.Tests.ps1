@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d1c8b7-4e05-4a6f-9c31-6b0a7d2e5f48
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,7 +64,7 @@ Describe 'the canonical form is one text per value' {
         $value = [pscustomobject]@{ rows = @([pscustomobject]@{ id = 'a'; text = 'one' }) }
         $before = ConvertTo-CanonicalApprovalJson -Value $value
         $value.rows[0].text = 'two'
-        Assert-NotEqual -Expected $before -Actual (ConvertTo-CanonicalApprovalJson -Value $value) `
+        Assert-NotEqual -ExcludedValue $before -Actual (ConvertTo-CanonicalApprovalJson -Value $value) `
             -Because 'a digest that ignored a nested edit could not tell two requests apart'
     }
 

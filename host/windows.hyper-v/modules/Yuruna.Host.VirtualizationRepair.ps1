@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424c4d3c-cf14-4b3d-b338-493cb7892bac
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -330,33 +330,35 @@ function ConvertTo-HyperVStartTypeToken {
     return 'Unknown'
 }
 
-<#
-.SYNOPSIS
-    $true when a bounded-command result is a complete answer: the process
-    launched and none of TimedOut, DrainTimedOut, OutputTruncated or KillFailed
-    is set. A missing key counts as not set.
-.DESCRIPTION
-    An exit code read from an incomplete result can describe a process whose
-    output was cut, so nothing positive (responsive, absent, stopped) is ever
-    concluded from one.
-#>
+# --- REGION: Test-DriverNativeResultComplete
 function Test-DriverNativeResultComplete {
+    <#
+    .SYNOPSIS
+        $true when a bounded-command result is a complete answer: the process
+        launched and none of TimedOut, DrainTimedOut, OutputTruncated or KillFailed
+        is set. A missing key counts as not set.
+    .DESCRIPTION
+        An exit code read from an incomplete result can describe a process whose
+        output was cut, so nothing positive (responsive, absent, stopped) is ever
+        concluded from one.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][AllowNull()][hashtable]$Result)
     return (Test-BoundedNativeResultComplete -Result $Result)
 }
 
-<#
-.SYNOPSIS
-    Reduce captured native output to a single private diagnostic line of at most
-    1024 characters, with ANSI sequences and control characters removed.
-.DESCRIPTION
-    The probe record carries this for the worker's private log only. Stripping
-    control characters keeps a hostile or garbled tool from writing terminal
-    escapes or forged log lines through it.
-#>
+# --- REGION: Format-VirtualizationProbeDiagnostic
 function Format-VirtualizationProbeDiagnostic {
+    <#
+    .SYNOPSIS
+        Reduce captured native output to a single private diagnostic line of at most
+        1024 characters, with ANSI sequences and control characters removed.
+    .DESCRIPTION
+        The probe record carries this for the worker's private log only. Stripping
+        control characters keeps a hostile or garbled tool from writing terminal
+        escapes or forged log lines through it.
+    #>
     [CmdletBinding()]
     [OutputType([string])]
     param([AllowNull()][AllowEmptyString()][string]$Text)
@@ -468,11 +470,12 @@ function Get-HyperVServiceEvidence {
     }
 }
 
-<#
-.SYNOPSIS
-    Build one action row of a Yuruna.VirtualizationStartResult.
-#>
+# --- REGION: New-VirtualizationStartAction
 function New-VirtualizationStartAction {
+    <#
+    .SYNOPSIS
+        Build one action row of a Yuruna.VirtualizationStartResult.
+    #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds an in-memory record only; nothing on disk or in process state changes.')]
     [CmdletBinding()]
@@ -492,16 +495,17 @@ function New-VirtualizationStartAction {
     return (New-YurunaVirtualizationStartAction @PSBoundParameters)
 }
 
-<#
-.SYNOPSIS
-    Build a Yuruna.VirtualizationStartResult (schema version 1), deriving the
-    outcome from the actions unless one is given.
-.DESCRIPTION
-    Derived precedence: any failed action -> failed; else any unknown ->
-    unknown; else any started -> started; else any preview -> preview; else
-    already-running. The reason is the first matching action's reason.
-#>
+# --- REGION: New-VirtualizationStartResult
 function New-VirtualizationStartResult {
+    <#
+    .SYNOPSIS
+        Build a Yuruna.VirtualizationStartResult (schema version 1), deriving the
+        outcome from the actions unless one is given.
+    .DESCRIPTION
+        Derived precedence: any failed action -> failed; else any unknown ->
+        unknown; else any started -> started; else any preview -> preview; else
+        already-running. The reason is the first matching action's reason.
+    #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds an in-memory record only; nothing on disk or in process state changes.')]
     [CmdletBinding()]
@@ -718,9 +722,9 @@ function Get-YurunaVMAccountSid {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][guid]$VMId)
+    param([Parameter(Mandatory)][guid]$VMID)
 
-    $bytes = $VMId.ToByteArray()
+    $bytes = $VMID.ToByteArray()
     $parts = for ($i = 0; $i -lt 16; $i += 4) { [System.BitConverter]::ToUInt32($bytes, $i) }
     return 'S-1-5-83-1-' + ($parts -join '-')
 }
@@ -752,7 +756,7 @@ function Remove-OrphanedVMFileAccess {
 
     # A specific VM's virtual account is S-1-5-83-1-<RID derived from its
     # GUID>; the all-VMs group is S-1-5-83-0 and must be preserved.
-    $perVmSidPrefix = 'S-1-5-83-1-'
+    $perVMSidPrefix = 'S-1-5-83-1-'
 
     # Live set: translate each existing VM's virtual-account name to its SID.
     # If ANY translation fails we cannot prove which ACEs are stale, so we
@@ -760,7 +764,7 @@ function Remove-OrphanedVMFileAccess {
     $liveSids = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     try {
         foreach ($vm in (Hyper-V\Get-VM -ErrorAction Stop)) {
-            [void]$liveSids.Add((Get-YurunaVMAccountSid -VMId $vm.Id))
+            [void]$liveSids.Add((Get-YurunaVMAccountSid -VMID $vm.Id))
         }
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_710526e17721aa1a' -Arguments @{ message = "$($_.Exception.Message)"; path = "$Path" })
@@ -781,7 +785,7 @@ function Remove-OrphanedVMFileAccess {
                 $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
             }
         } catch { continue }   # un-translatable, non-VM principal -- leave it
-        if ($sidVal -like "$perVmSidPrefix*" -and -not $liveSids.Contains($sidVal)) {
+        if ($sidVal -like "$perVMSidPrefix*" -and -not $liveSids.Contains($sidVal)) {
             [void]$staleSids.Add($sidVal)
         }
     }
@@ -826,7 +830,7 @@ function Disable-HyperVHeartbeatForLinuxGuest {
 
         Nothing in the harness depends on the Hyper-V heartbeat. Only
         guest.caching-proxy-service/New-VM.ps1 reads it, as one line of a
-        readiness summary, and Get-VMIp resolves addresses through KVP and ARP
+        readiness summary, and Get-VMIP resolves addresses through KVP and ARP
         -- neither of which this touches.
     #>
     [CmdletBinding(SupportsShouldProcess)]

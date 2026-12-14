@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 42bcedaf-cf56-4cdd-a7de-021f1addaedb
-  Version: 2026.12.11
+  Version: 2026.12.13
 
   Framework-free checks for test/status/yuruna.common.js. Run: node yuruna.common.test.js
   (exit 0 = pass). No package.json / test runner in the repo, so this uses the Node
@@ -27,6 +27,7 @@ var src = fs.readFileSync(file, 'utf8');
 // U+2014 em-dash via char code so this test file stays plain ASCII.
 var EMDASH = String.fromCharCode(0x2014);
 
+// --- REGION: makeEl
 function makeEl() {
   return {
     textContent: '', innerHTML: '', className: '', value: '', style: {},
@@ -86,7 +87,7 @@ var bannerEl = makeEl();
 var getElementById = documentShim.getElementById;
 documentShim.getElementById = function (id) { return id === 'banner' ? bannerEl : null; };
 var faultData = {
-  overallStatus: 'pass', cycleStartUtc: '2026-10-12T12:44:04Z',
+  overallStatus: 'pass', cycleStartTimeUtc: '2026-10-12T12:44:04Z',
   runnerFault: {
     failureClass: 'config_gate_failed', errorMessage: '<script>bad()</script>',
     attemptStartedAtUtc: '2026-10-12T13:37:27Z', frameworkCommitSha: 'abc123',
@@ -104,7 +105,7 @@ Y.applyBanner({ overallStatus: 'pass', runnerFault: updateFault }, null, { runni
 assert.strictEqual(bannerEl.className, 'preflight-failed', 'a framework update failure is a yellow preflight refusal');
 Y.applyBanner({ runnerFault: { failureClass: 'bootstrap_sync', stage: 'GuestBootstrap' } }, null, { running: true });
 assert.strictEqual(bannerEl.className, 'fail', 'bootstrap failures inside a cycle must remain red');
-Y.applyBanner({ overallStatus: 'pass', cycleStartUtc: '2026-10-12T12:44:04Z' }, null, { running: true });
+Y.applyBanner({ overallStatus: 'pass', cycleStartTimeUtc: '2026-10-12T12:44:04Z' }, null, { running: true });
 assert.strictEqual(bannerEl.className, 'pass', 'a cleared update fault restores the completed verdict');
 Y.applyBanner({ runnerFault: { failureClass: 'inner_exited' } }, null, { running: true });
 assert.strictEqual(bannerEl.className, 'fail', 'runner crashes must remain red');
@@ -116,7 +117,7 @@ assert.strictEqual(bannerEl.className, 'stopped', 'verified stopped runner keeps
 //      past its bound, reads as degraded rather than as ordinary progress.
 var bannerTextEl = makeEl();
 documentShim.getElementById = function (id) { return id === 'banner' ? bannerEl : (id === 'banner-text' ? bannerTextEl : null); };
-var runningData = { overallStatus: 'running', cycleStartUtc: '2026-10-24T10:00:00Z', guests: [{}] };
+var runningData = { overallStatus: 'running', cycleStartTimeUtc: '2026-10-24T10:00:00Z', guests: [{}] };
 var lapse = '2026-10-24T10:03:00Z inner.pid never appeared in 180s [stepSeconds=3600 preambleSeconds=600]';
 Y.applyBanner(runningData, null, { running: true, liveness: 'ok', watchdogLapsed: null });
 assert.strictEqual(bannerEl.className, 'running', 'a guarded cycle making progress stays an ordinary run');
@@ -203,7 +204,7 @@ assert.match(attemptsEl.innerHTML, /runtime\/runner-attempts\/0123456789abcdef01
 Y.renderRunnerAttempts(attemptsEl, { schemaVersion: 1, attempts: [], olderFailures: 'not-a-list' });
 assert.doesNotMatch(attemptsEl.innerHTML, /<li\b/, 'a malformed list of older failures is ignored');
 
-// (1d) The resident runner's report: the commit it loaded and when it started.
+// (1d) The outer runner's report: the commit it loaded and when it started.
 //      A runner keeps that code until it restarts, so this is how a runner
 //      older than the host's checkout shows itself.
 assert.strictEqual(typeof Y.renderRunnerResident, 'function', 'Y.renderRunnerResident is exported');
@@ -466,7 +467,7 @@ assert.strictEqual(combo.attributes['aria-expanded'], 'false');
 var querySource = fs.readFileSync(path.join(__dirname, '../extension/download-agent-service/server/internal/httpsrv/web/assets/images.js'),'utf8').match(/function query\(img\)[\s\S]*?\n  \}/)[0];
 var query = new Function(querySource + '\nreturn query;')();
 assert.strictEqual(query({arch:'a&b',variant:'x y'}), '?arch=a%26b&variant=x%20y');
-var logSource = src.match(/function logFileUrl\(cycleStartUtc, hostKey, gitCommit, cycleFolderUrl\)[\s\S]*?\n    \}/)[0];
+var logSource = src.match(/function logFileUrl\(cycleStartTimeUtc, hostKey, gitCommit, cycleFolderUrl\)[\s\S]*?\n    \}/)[0];
 var logFile = new Function(logSource + '\nreturn logFileUrl;')();
 assert.strictEqual(logFile('', '', '', 'log/000001.date.host.incomplete/'), 'log/000001.date.host.incomplete/000001.date.host.html');
 assert.strictEqual(logFile('2026-09-18T12:00:00Z', 'host', 'abc', ''), 'log/2026-09-18T12-00-00Z.host.abc.html');

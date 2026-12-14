@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429cbb3b-d9b5-4a3c-af14-67208c19e773
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service
+.TAGS yuruna download agent extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Stop the Download-agent service and clear its marker.
+    Stop the Download agent and clear its marker.
 .DESCRIPTION
     Symmetric with Start-DownloadAgentServiceVM. Removes
     runtime/download-agent-service.json (so Test.Capability drops the
@@ -47,6 +47,7 @@ param(
     [string]$VMName = 'yuruna-download-agent-service'
 )
 
+# --- REGION: Dispatch the service operation
 if (-not $PSCmdlet.ShouldProcess($VMName, 'Stop and remove the service VM and withdraw its advertisement')) { return }
 & (Join-Path $PSScriptRoot 'Stop-ExtensionService.ps1') -VMName $VMName -ServiceKey 'download-agent' -Area 'download-agent-service' -ServiceName 'DownloadAgent' -CallerScript $PSCommandPath -Confirm:$false
 exit $LASTEXITCODE

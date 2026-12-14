@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42987493-0ebe-43b4-b8e8-475951cbb931
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,15 +34,15 @@ $script:HostIORegistry = New-YurunaRegistry -Name 'HostIO' -AnchorVar 'YurunaHos
 function Register-HostIOProvider {
     <#
     .SYNOPSIS
-        Bind a scriptblock to (HostType, Action). The block receives a
+        Bind a script block to (HostType, Action). The block receives a
         single hashtable of named arguments and must return [bool].
     .PARAMETER HostType
         Stable host identifier ('host.windows.hyper-v', 'host.macos.utm',
         'host.ubuntu.kvm').
     .PARAMETER Action
-        Action verb ('Send-Key', 'Send-Text', 'Send-Click', 'Get-VMScreenshot', ...).
+        Action ('Send-Key', 'Send-Text', 'Send-Click', 'Get-VMScreenshot', ...).
     .PARAMETER Implementation
-        Scriptblock signature: `param([hashtable]$a) ...` -- returns [bool]
+        Script block signature: `param([hashtable]$a) ...` -- returns [bool]
         for action verbs whose contract is success/failure.
     #>
     [CmdletBinding()]
@@ -82,13 +82,13 @@ function Test-HostIOActionAvailable {
 function Invoke-HostIOAction {
     <#
     .SYNOPSIS
-        Dispatch to the scriptblock registered for (HostType, Action).
+        Dispatch to the script block registered for (HostType, Action).
         Throws if the pair is not registered -- callers that need
         graceful degradation (the existing Send-Key/Send-Text/Send-Click
         dispatchers in Test.SequenceEngine.psm1) wrap with try/catch.
     .PARAMETER Arguments
         Hashtable forwarded as the single positional argument to the
-        scriptblock.
+        script block.
     #>
     [CmdletBinding()]
     param(

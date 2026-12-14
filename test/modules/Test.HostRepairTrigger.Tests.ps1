@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4265d6db-e190-47e6-b2ae-7119aa42d885
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -50,7 +50,7 @@ BeforeAll {
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
     $script:SuiteTemp = New-YurunaTestTempDir -Prefix 'hr-trigger'
     $script:Instance = 'a' * 32
-    $script:RequestId = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b'
+    $script:RequestID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b'
 
     # Stand-ins for the repair-journal and worker interfaces this module
     # resolves by name. Their parameter lists follow the declared interface,
@@ -60,33 +60,33 @@ BeforeAll {
         if ($NoCreate) { return $null }
         return $null
     }
-    function global:New-YurunaHostOperationRequestId { [CmdletBinding()] [OutputType([string])] param() [guid]::NewGuid().ToString('D') }
+    function global:New-YurunaHostOperationRequestID { [CmdletBinding()] [OutputType([string])] param() [guid]::NewGuid().ToString('D') }
     function global:Get-HostRepairAdmissionDecision {
         [CmdletBinding()]
         [OutputType([pscustomobject])]
-        param([string]$RequestId, [string]$Channel, [string]$Tier, [string]$MaxRung, [string]$RuntimeDir, [string]$HostType, $AdmissionLock, $UtcNow)
+        param([string]$RequestID, [string]$Channel, [string]$Tier, [string]$MaxRung, [string]$RuntimeDir, [string]$HostType, $AdmissionLock, $UtcNow)
         $null = $Channel, $Tier, $MaxRung, $RuntimeDir, $HostType, $AdmissionLock, $UtcNow
-        [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestId }
+        [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestID }
     }
     function global:Request-HostRepairAdmission {
         [CmdletBinding(SupportsShouldProcess)]
         [OutputType([pscustomobject])]
-        param([string]$RequestId, [string]$Channel, [string]$Tier, [string]$MaxRung, [string]$RuntimeDir, [string]$HostType,
-            [hashtable]$Context, $AdmissionLock, [int]$AdmissionWaitMilliseconds, $UtcNow)
-        $null = $Channel, $Tier, $MaxRung, $RuntimeDir, $HostType, $Context, $AdmissionLock, $AdmissionWaitMilliseconds, $UtcNow
-        $null = $PSCmdlet.ShouldProcess($RequestId)
-        [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestId }
+        param([string]$RequestID, [string]$Channel, [string]$Tier, [string]$MaxRung, [string]$RuntimeDir, [string]$HostType,
+            [hashtable]$Context, $AdmissionLock, [int]$AdmissionLockTimeoutMs, $UtcNow)
+        $null = $Channel, $Tier, $MaxRung, $RuntimeDir, $HostType, $Context, $AdmissionLock, $AdmissionLockTimeoutMs, $UtcNow
+        $null = $PSCmdlet.ShouldProcess($RequestID)
+        [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestID }
     }
     function global:Set-HostRepairLaunchOutcome {
-        [CmdletBinding(SupportsShouldProcess)] [OutputType([pscustomobject])] param([string]$RequestId, [string]$Outcome, $Launch)
+        [CmdletBinding(SupportsShouldProcess)] [OutputType([pscustomobject])] param([string]$RequestID, [string]$Outcome, $Launch)
         $null = $Outcome, $Launch
-        $null = $PSCmdlet.ShouldProcess($RequestId)
+        $null = $PSCmdlet.ShouldProcess($RequestID)
         [pscustomobject]@{ Saved = $true; Reason = 'saved' }
     }
     function global:Stop-HostRepairQueuedRequest {
-        [CmdletBinding(SupportsShouldProcess)] [OutputType([pscustomobject])] param([string]$RequestId, [string]$Reason)
+        [CmdletBinding(SupportsShouldProcess)] [OutputType([pscustomobject])] param([string]$RequestID, [string]$Reason)
         $null = $Reason
-        $null = $PSCmdlet.ShouldProcess($RequestId)
+        $null = $PSCmdlet.ShouldProcess($RequestID)
         [pscustomobject]@{ Stopped = $true; State = 'refused' }
     }
     function global:Get-HostOperationActiveRequest {
@@ -98,17 +98,17 @@ BeforeAll {
     # request's terminal time (unset while an obligation keeps it
     # recovery-pending), LastAttemptEndedUtc the newest attempt's end.
     function global:Get-HostRepairResult {
-        [CmdletBinding()] [OutputType([pscustomobject])] param([string]$RequestId, [string]$Generation)
+        [CmdletBinding()] [OutputType([pscustomobject])] param([string]$RequestID, [string]$Generation)
         $null = $Generation
         [pscustomobject]@{
-            Found = $false; RequestId = $RequestId; Channel = $null; Generation = $null; Attempt = 0; State = $null
+            Found = $false; RequestId = $RequestID; Channel = $null; Generation = $null; Attempt = 0; State = $null
             Verdict = $null; ExitCode = $null; Mutated = $false; FinalProbeState = $null; RunnerReadiness = 'unknown'
             Handoff = $null; CompletedUtc = $null; LastAttemptEndedUtc = $null; OutstandingObligation = [string[]]@(); OperatorAction = $null
         }
     }
     function global:Get-YurunaRunnerGateState {
-        [CmdletBinding()] [OutputType([pscustomobject])] param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-        $null = $RuntimeDir, $TokenId, $PrivateRoot
+        [CmdletBinding()] [OutputType([pscustomobject])] param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+        $null = $RuntimeDir, $TokenID, $PrivateRoot
         [pscustomobject]@{ SchemaVersion = 1; State = 'open'; SpawnAllowed = $true; PreflightAllowed = $false; Reason = 'no-gate' }
     }
     function global:New-HostRepairBudget {
@@ -117,13 +117,13 @@ BeforeAll {
         [pscustomobject]@{ PSTypeName = 'Yuruna.HostRepairBudget'; TotalExpiryTick = [long]915000 }
     }
     function global:New-HostRepairWorkerArgumentList {
-        [CmdletBinding()] [OutputType([string])] param([string]$RepoRoot, [string]$RequestId, $Budget, [switch]$IncludeInterpreterArgument)
+        [CmdletBinding()] [OutputType([string])] param([string]$RepoRoot, [string]$RequestID, $Budget, [switch]$IncludeInterpreterArgument)
         $null = $Budget
         $prefix = if ($IncludeInterpreterArgument) { @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', (Join-Path $RepoRoot 'test/lab/Invoke-HostRepair.ps1')) } else { @() }
-        $prefix + @('-RequestId', $RequestId, '-DeadlineTickMs', '1915000', '-PreAdmissionDeadlineTickMs', '1060000')
+        $prefix + @('-RequestID', $RequestID, '-DeadlineTickMs', '1915000', '-PreAdmissionDeadlineTickMs', '1060000')
     }
     $script:StubNames = @(
-        'Get-YurunaHostOperationAdmissionLockPath', 'New-YurunaHostOperationRequestId', 'Get-HostRepairAdmissionDecision',
+        'Get-YurunaHostOperationAdmissionLockPath', 'New-YurunaHostOperationRequestID', 'Get-HostRepairAdmissionDecision',
         'Request-HostRepairAdmission', 'Set-HostRepairLaunchOutcome', 'Stop-HostRepairQueuedRequest',
         'Get-HostOperationActiveRequest', 'Get-HostRepairResult', 'New-HostRepairBudget', 'New-HostRepairWorkerArgumentList',
         'Get-YurunaRunnerGateState')
@@ -226,7 +226,7 @@ BeforeAll {
         $null = New-Item -ItemType Directory -Path (Join-Path $dir 'test') -Force
         if ($Protocol) { Set-Content -LiteralPath (Join-Path $dir 'test/host-repair.protocol-version') -Value $Protocol }
         $config = Join-Path $dir 'test.config.yml'
-        Set-Content -LiteralPath $config -Value "testCycle:`n  autoRepairAfterStalls: $Threshold`n"
+        Set-Content -LiteralPath $config -Value "cycle:`n  automaticHostRepairStallThreshold: $Threshold`n"
         @{
             ConfigPath = $config; RepoRoot = $dir; PwshExe = 'pwsh'; ShutdownState = @{ Requested = $false }
             RunnerInstanceId = $script:Instance; CycleGeneration = (New-Generation -Cycle $Cycle)
@@ -397,7 +397,7 @@ Describe 'Write-/Read-HostRepairAutoEvidence -- the file across the process boun
         $clock = { Set-TestUtc '2026-09-25T10:11:12' }
         Write-HostRepairAutoEvidence -RuntimeDir $script:Rt -Generation (New-Generation 7) -Phase 'service-vm-restore' `
             -ServiceRestoreResult @(New-Row -ProbeReason 'timeout' -VMName 'secret-service-vm') -HostType 'host.macos.utm' `
-            -HostId '42ABCDEF0123456789abcdef01234567' -NowUtc $clock -Confirm:$false | Should -BeTrue
+            -HostID '42ABCDEF0123456789abcdef01234567' -NowUtc $clock -Confirm:$false | Should -BeTrue
         $text = Get-Content -LiteralPath $script:EvidencePath -Raw
         $text | Should -Not -Match 'secret-service-vm'
         $doc = $text | ConvertFrom-Json -AsHashtable
@@ -414,7 +414,7 @@ Describe 'Write-/Read-HostRepairAutoEvidence -- the file across the process boun
         Test-Path -LiteralPath $script:EvidencePath | Should -BeTrue -Because 'a read without -Consume leaves the file'
     }
     It 'drops a host type or host id of the wrong shape' {
-        Write-HostRepairAutoEvidence -RuntimeDir $script:Rt -Generation (New-Generation 2) -Phase 'service-vm-restore' -HostType 'host.evil' -HostId '../../etc' -Confirm:$false | Should -BeTrue
+        Write-HostRepairAutoEvidence -RuntimeDir $script:Rt -Generation (New-Generation 2) -Phase 'service-vm-restore' -HostType 'host.evil' -HostID '../../etc' -Confirm:$false | Should -BeTrue
         $doc = Get-Content -LiteralPath $script:EvidencePath -Raw | ConvertFrom-Json -AsHashtable
         $doc.hostType | Should -Be ''
         $doc.hostId | Should -Be ''
@@ -625,28 +625,28 @@ Describe 'The budget ledger -- reservation, outcome and failure modes' {
         @($b.Reservations).Count | Should -Be 0
     }
     It 'writes a reservation through the critical record and refuses a second one the same day' {
-        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestId $script:RequestId -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
+        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestID $script:RequestID -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
         $r.Written | Should -BeTrue
         $r.UtcDay | Should -Be '2026-09-25'
         $b = Get-HostRepairAutoBudget -BudgetPath $script:Budget
         $b.Status | Should -Be 'ok'
         $rows = @($b.Reservations)
         $rows.Count | Should -Be 1
-        $rows[0].requestId | Should -Be $script:RequestId
+        $rows[0].requestId | Should -Be $script:RequestID
         $rows[0].utcDay | Should -Be '2026-09-25'
         $rows[0].outcome | Should -BeNullOrEmpty
-        $second = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestId ([guid]::NewGuid().ToString('D')) -Generation (New-Generation 5) -HostType 'host.macos.utm' -NowUtc $script:Now.AddHours(1) -Confirm:$false
+        $second = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestID ([guid]::NewGuid().ToString('D')) -Generation (New-Generation 5) -HostType 'host.macos.utm' -NowUtc $script:Now.AddHours(1) -Confirm:$false
         $second.Written | Should -BeFalse
         $second.Reason | Should -Be 'daily-budget-used'
     }
     It 'refuses without the admission lock held' {
-        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock ([pscustomobject]@{ Held = $true; Handle = $null }) -RequestId $script:RequestId -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
+        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock ([pscustomobject]@{ Held = $true; Handle = $null }) -RequestID $script:RequestID -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
         $r.Reason | Should -Be 'admission-lock-not-held'
         Test-Path -LiteralPath $script:Budget | Should -BeFalse
     }
     It 'reports a failed critical write as unwritable' {
         Mock -ModuleName Test.HostRepairTrigger Write-YurunaCriticalRecord { [pscustomobject]@{ Committed = $false; Reason = 'disk-full' } }
-        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestId $script:RequestId -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
+        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestID $script:RequestID -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
         $r.Written | Should -BeFalse
         $r.Reason | Should -Be 'budget-unwritable'
     }
@@ -657,7 +657,7 @@ Describe 'The budget ledger -- reservation, outcome and failure modes' {
             })
         $seed = Write-YurunaCriticalRecord -Path $script:Budget -Kind 'host-repair-auto-budget' -Payload ([ordered]@{ schemaVersion = 1; kind = 'host-repair-auto-budget'; reservations = $rows }) -ExpectedGeneration 0 -Confirm:$false
         $seed.Committed | Should -BeTrue
-        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestId $script:RequestId -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
+        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestID $script:RequestID -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
         $r.Written | Should -BeTrue
         $after = @((Get-HostRepairAutoBudget -BudgetPath $script:Budget).Reservations)
         $after.Count | Should -Be 302 -Because 'days 100..400 ago stay (301 rows) and today is added'
@@ -667,7 +667,7 @@ Describe 'The budget ledger -- reservation, outcome and failure modes' {
     It 'never prunes or overrides a future row: the ledger refuses and stays unchanged' {
         $future = [ordered]@{ utcDay = '2026-10-01'; reservedUtc = '2026-10-01T01:00:00.0000000Z'; requestId = [guid]::NewGuid().ToString('D'); generation = ''; hostType = 'host.macos.utm'; outcome = $null; outcomeUtc = $null }
         $null = Write-YurunaCriticalRecord -Path $script:Budget -Kind 'host-repair-auto-budget' -Payload ([ordered]@{ schemaVersion = 1; kind = 'host-repair-auto-budget'; reservations = @($future) }) -ExpectedGeneration 0 -Confirm:$false
-        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestId $script:RequestId -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
+        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestID $script:RequestID -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
         $r.Reason | Should -Be 'clock-rollback'
         @((Get-HostRepairAutoBudget -BudgetPath $script:Budget).Reservations).Count | Should -Be 1
     }
@@ -680,7 +680,7 @@ Describe 'The budget ledger -- reservation, outcome and failure modes' {
         $dirPath = Join-Path (Split-Path -Parent $script:Budget) 'as-directory.record'
         $null = New-Item -ItemType Directory -Path $dirPath
         (Get-HostRepairAutoBudget -BudgetPath $dirPath).Status | Should -Be 'unreadable'
-        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestId $script:RequestId -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
+        $r = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $script:Lock -RequestID $script:RequestID -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
         $r.Reason | Should -Be 'budget-unreadable'
     }
     It 'reports a missing critical-record writer as writer-unavailable' {
@@ -692,15 +692,15 @@ Describe 'The budget ledger -- reservation, outcome and failure modes' {
     It 'records an outcome on the reservation row without freeing the day' {
         Exit-YurunaSingleFlightLock -Lock $script:Lock
         $held = Enter-YurunaSingleFlightLock -Path $script:LockPath -WaitMilliseconds 1000 -Rank (Get-YurunaLockRank -Name Admission)
-        $null = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $held -RequestId $script:RequestId -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
+        $null = Add-HostRepairAutoReservation -BudgetPath $script:Budget -AdmissionLock $held -RequestID $script:RequestID -Generation (New-Generation 4) -HostType 'host.macos.utm' -NowUtc $script:Now -Confirm:$false
         Exit-YurunaSingleFlightLock -Lock $held
-        Set-HostRepairAutoReservationOutcome -BudgetPath $script:Budget -RequestId $script:RequestId -Verdict 'partial' -NowUtc $script:Now.AddMinutes(20) -AdmissionLockPath $script:LockPath -Confirm:$false |
+        Set-HostRepairAutoReservationOutcome -BudgetPath $script:Budget -RequestID $script:RequestID -Verdict 'partial' -NowUtc $script:Now.AddMinutes(20) -AdmissionLockPath $script:LockPath -Confirm:$false |
             Should -BeTrue
         $rows = @((Get-HostRepairAutoBudget -BudgetPath $script:Budget).Reservations)
         $rows.Count | Should -Be 1
         $rows[0].outcome | Should -Be 'partial'
         (Test-HostRepairAutoBudgetAvailable -Reservation $rows -NowUtc $script:Now.AddHours(2)).Reason | Should -Be 'daily-budget-used'
-        Set-HostRepairAutoReservationOutcome -BudgetPath $script:Budget -RequestId ([guid]::NewGuid().ToString('D')) -Verdict 'failed' -NowUtc $script:Now -AdmissionLockPath $script:LockPath -Confirm:$false |
+        Set-HostRepairAutoReservationOutcome -BudgetPath $script:Budget -RequestID ([guid]::NewGuid().ToString('D')) -Verdict 'failed' -NowUtc $script:Now -AdmissionLockPath $script:LockPath -Confirm:$false |
             Should -BeFalse
         $script:Lock = $null
     }
@@ -719,38 +719,38 @@ Describe 'Get-HostRepairAutoThreshold -- the knob, the pool override and the flo
         }
     }
     It 'reads the local value, treats a missing key as off and raises 1 to 2' {
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 3") | Should -Be 3
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  cycleDelaySeconds: 30") | Should -Be 0
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 0") | Should -Be 0
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 1") | Should -Be 2
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 3") | Should -Be 3
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  cycleDelaySeconds: 30") | Should -Be 0
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 0") | Should -Be 0
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 1") | Should -Be 2
     }
     It 'lets a pool override win both ways, including a fleet-wide 0' {
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 0") -PoolTestCycleOverride @{ autoRepairAfterStalls = 2 } | Should -Be 2
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 2") -PoolTestCycleOverride @{ autoRepairAfterStalls = 0 } | Should -Be 0
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 0") -PoolTestCycleOverride @{ autoRepairAfterStalls = 1 } | Should -Be 2
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 0") -PoolCycleOverride @{ automaticHostRepairStallThreshold = 2 } | Should -Be 2
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 2") -PoolCycleOverride @{ automaticHostRepairStallThreshold = 0 } | Should -Be 0
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 0") -PoolCycleOverride @{ automaticHostRepairStallThreshold = 1 } | Should -Be 2
     }
     It 'never reads the retired pool key, and warns with its value and the key to set' {
-        $warnings = @(Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 0") -PoolTestCycleOverride @{ autoRefreshAfterStalls = 4 } 3>&1)
+        $warnings = @(Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 0") -PoolCycleOverride @{ autoRefreshAfterStalls = 4 } 3>&1)
         @($warnings | Where-Object { $_ -is [int] }) | Should -Be @(0) -Because 'the retired key does not turn automatic repair on'
         $retired = @($warnings | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
         $retired.Count | Should -Be 1
-        $retired[0].Message | Should -Match 'config\.testCycle\.autoRefreshAfterStalls'
+        $retired[0].Message | Should -Match 'config\.cycle\.autoRefreshAfterStalls'
         $retired[0].Message | Should -Match '\(4\)' -Because 'the pool value is named'
-        $retired[0].Message | Should -Match 'config\.testCycle\.autoRepairAfterStalls'
-        $both = @(Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 0") -PoolTestCycleOverride @{ autoRefreshAfterStalls = 0; autoRepairAfterStalls = 3 } 3>&1)
+        $retired[0].Message | Should -Match 'config\.cycle\.automaticHostRepairStallThreshold'
+        $both = @(Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 0") -PoolCycleOverride @{ autoRefreshAfterStalls = 0; automaticHostRepairStallThreshold = 3 } 3>&1)
         @($both | Where-Object { $_ -is [int] }) | Should -Be @(3) -Because 'the current key still wins beside the retired one'
         @($both | Where-Object { $_ -is [System.Management.Automation.WarningRecord] }).Count | Should -Be 1
-        @(Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 2") -PoolTestCycleOverride @{ autoRepairAfterStalls = 2 } 3>&1 |
+        @(Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 2") -PoolCycleOverride @{ automaticHostRepairStallThreshold = 2 } 3>&1 |
                 Where-Object { $_ -is [System.Management.Automation.WarningRecord] }).Count | Should -Be 0 -Because 'a pool on the current key is silent'
     }
     It 'ignores an invalid pool value' {
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 3") -PoolTestCycleOverride @{ autoRepairAfterStalls = 'lots' } | Should -Be 3
-        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 3") -PoolTestCycleOverride @{ autoRepairAfterStalls = -2 } | Should -Be 3
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 3") -PoolCycleOverride @{ automaticHostRepairStallThreshold = 'lots' } | Should -Be 3
+        Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 3") -PoolCycleOverride @{ automaticHostRepairStallThreshold = -2 } | Should -Be 3
     }
     It 'turns an invalid or negative local value off with a keyed warning' {
         Mock -ModuleName Test.HostRepairTrigger Format-YurunaOperatorMessage { "KEY:$Key" }
         foreach ($bad in 'two', '-1', '2.5') {
-            $warnings = @(Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "testCycle:`n  autoRepairAfterStalls: $bad") 3>&1)
+            $warnings = @(Get-HostRepairAutoThreshold -ConfigPath (New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: $bad") 3>&1)
             $value = @($warnings | Where-Object { $_ -is [int] })
             $value | Should -Be @(0) -Because $bad
             @($warnings | Where-Object { $_ -is [System.Management.Automation.WarningRecord] -and $_.Message -eq 'KEY:runner.host_repair_auto_knob_invalid' }).Count |
@@ -764,9 +764,9 @@ Describe 'Get-HostRepairAutoThreshold -- the knob, the pool override and the flo
     # The resident reads this knob for its whole life; a half-saved edit read
     # as no configuration would switch automatic repair off until the next save.
     It 'keeps the last threshold that parsed while an edit leaves the file broken' {
-        $path = New-KnobConfig "testCycle:`n  autoRepairAfterStalls: 3"
+        $path = New-KnobConfig "cycle:`n  automaticHostRepairStallThreshold: 3"
         Get-HostRepairAutoThreshold -ConfigPath $path | Should -Be 3 -Because 'fixture sanity'
-        Set-Content -LiteralPath $path -Value "testCycle: [unclosed"
+        Set-Content -LiteralPath $path -Value "cycle: [unclosed"
         Get-HostRepairAutoThreshold -ConfigPath $path -WarningAction SilentlyContinue | Should -Be 3
     }
 }
@@ -803,13 +803,13 @@ Describe 'Get-HostRepairAutoPoolContext -- the pulled pool configuration' {
         $c.ConfiguredState | Should -Be 'run'
         $c.Source | Should -Be 'no-pool-sync'
     }
-    It 'returns the configured state and the pool testCycle map' {
-        function global:Sync-YurunaPoolConfiguration { [CmdletBinding()] [OutputType([hashtable])] param() @{ configuredState = 'paused'; config = @{ testCycle = @{ autoRepairAfterStalls = 2 } } } }
+    It 'returns the configured state and the pool cycle map' {
+        function global:Sync-YurunaPoolConfiguration { [CmdletBinding()] [OutputType([hashtable])] param() @{ configuredState = 'paused'; config = @{ cycle = @{ automaticHostRepairStallThreshold = 2 } } } }
         function global:Resolve-YurunaPoolConfiguredState { [CmdletBinding()] [OutputType([string])] param($Pool) [string]$Pool['configuredState'] }
         $c = Get-HostRepairAutoPoolContext
         $c.ConfiguredState | Should -Be 'paused'
         $c.Source | Should -Be 'pull'
-        $c.TestCycleOverride['autoRepairAfterStalls'] | Should -Be 2
+        $c.CycleOverride['automaticHostRepairStallThreshold'] | Should -Be 2
     }
 }
 
@@ -827,7 +827,7 @@ Describe 'Request-HostRepairAutoAttempt -- budget, decision, reservation, reques
         Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAdmissionDecision {
             $script:Order.Add('decision')
             $script:Seen.DecisionLockOwned = Test-YurunaSingleFlightLockOwned -Lock $AdmissionLock
-            [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestId }
+            [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestID }
         }
         Mock -ModuleName Test.HostRepairTrigger Request-HostRepairAdmission {
             $script:Order.Add('request')
@@ -835,8 +835,8 @@ Describe 'Request-HostRepairAutoAttempt -- budget, decision, reservation, reques
             $script:Seen.Channel = $Channel
             $script:Seen.Tier = $Tier
             $script:Seen.Context = $Context
-            $script:Seen.ReservationFirst = (@((Get-HostRepairAutoBudget -BudgetPath $script:Budget).Reservations | Where-Object { $_.requestId -eq $RequestId }).Count -eq 1)
-            [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestId }
+            $script:Seen.ReservationFirst = (@((Get-HostRepairAutoBudget -BudgetPath $script:Budget).Reservations | Where-Object { $_.requestId -eq $RequestID }).Count -eq 1)
+            [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestID }
         }
         $script:Call = @{
             HostType = 'host.macos.utm'; Generation = (New-Generation 6); Streak = 2; MaxRung = 'restart-if-hung'
@@ -968,7 +968,7 @@ while (-not (Test-Path -LiteralPath '$release') -and [DateTime]::UtcNow -lt `$de
 Exit-YurunaSingleFlightLock -Lock `$l
 "@
         $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($holderScript))
-        $holder = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded) -PassThru
+        $holder = Start-Process -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded) -PassThru
         try {
             $wait = [DateTime]::UtcNow.AddSeconds(20)
             while (-not (Test-Path -LiteralPath $ready) -and [DateTime]::UtcNow -lt $wait -and -not $holder.HasExited) { Start-Sleep -Milliseconds 50 }
@@ -1020,7 +1020,7 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
     It 'launches the internal vector only, one element per argument, non-interactive, and restores the environment' {
         $script:Fake = New-FakeProcess -ExitAfterWaits 2 -ExitCode 0
         $starter = { param($FilePath, $ArgumentList) $script:Started.Add([pscustomobject]@{ File = $FilePath; Args = @($ArgumentList); NonInteractive = $env:YURUNA_NONINTERACTIVE }); $script:Fake }
-        $r = Invoke-HostRepairAutoWorker -RepoRoot '/srv/Yuruna Test/repo' -PwshExe 'pwsh' -RequestId $script:RequestId -Budget $script:Budget -ProcessStarter $starter -Confirm:$false
+        $r = Invoke-HostRepairAutoWorker -RepoRoot '/srv/Yuruna Test/repo' -PwshExe 'pwsh' -RequestID $script:RequestID -Budget $script:Budget -ProcessStarter $starter -Confirm:$false
         $r.Launched | Should -BeTrue
         $r.Reason | Should -Be 'exited'
         $r.ExitCode | Should -Be 0
@@ -1031,8 +1031,8 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
         $call.NonInteractive | Should -Be '1'
         $call.Args[0..3] -join ' ' | Should -Be '-NoLogo -NoProfile -NonInteractive -File'
         $call.Args[4] | Should -Be (Join-Path '/srv/Yuruna Test/repo' 'test/lab/Invoke-HostRepair.ps1') -Because 'a list element needs no quoting and must carry none'
-        $call.Args | Should -Contain '-RequestId'
-        $call.Args | Should -Contain $script:RequestId
+        $call.Args | Should -Contain '-RequestID'
+        $call.Args | Should -Contain $script:RequestID
         foreach ($token in $call.Args) { $token | Should -Not -Match '(?i)force|hardstop' }
         $env:YURUNA_NONINTERACTIVE | Should -BeNullOrEmpty -Because 'the variable was unset before the launch'
     }
@@ -1040,7 +1040,7 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
     It 'restores a caller value of YURUNA_NONINTERACTIVE' {
         $env:YURUNA_NONINTERACTIVE = 'caller'
         $script:Fake = New-FakeProcess
-        $null = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestId $script:RequestId -Budget $script:Budget -ProcessStarter { $script:Fake } -Confirm:$false
+        $null = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestID $script:RequestID -Budget $script:Budget -ProcessStarter { $script:Fake } -Confirm:$false
         $env:YURUNA_NONINTERACTIVE | Should -Be 'caller'
     }
 
@@ -1049,7 +1049,7 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
         $script:Ticks = 0L
         $clock = { $script:Ticks += 400000; $script:Ticks }
         Mock -ModuleName Test.HostRepairTrigger Write-HostRepairAutoLog { }
-        $r = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestId $script:RequestId -Budget $script:Budget -ProcessStarter { $script:Fake } -ClockTicks $clock -Confirm:$false
+        $r = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestID $script:RequestID -Budget $script:Budget -ProcessStarter { $script:Fake } -ClockTicks $clock -Confirm:$false
         $r.TimedOut | Should -BeTrue
         $r.Killed | Should -BeTrue
         $r.Reason | Should -Be 'worker-timeout'
@@ -1061,7 +1061,7 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
     It 'keeps waiting through a shutdown request and says so once' {
         $script:Fake = New-FakeProcess -ExitAfterWaits 4 -ExitCode 2
         Mock -ModuleName Test.HostRepairTrigger Write-HostRepairAutoLog { }
-        $r = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestId $script:RequestId -Budget $script:Budget -ShutdownState @{ Requested = $true } -ProcessStarter { $script:Fake } -Confirm:$false
+        $r = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestID $script:RequestID -Budget $script:Budget -ShutdownState @{ Requested = $true } -ProcessStarter { $script:Fake } -Confirm:$false
         $r.ExitCode | Should -Be 2
         $r.TimedOut | Should -BeFalse
         $script:Fake.KillCalls.Count | Should -Be 0
@@ -1070,27 +1070,27 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
 
     It 'reports a start failure as launch-failed' {
         Mock -ModuleName Test.HostRepairTrigger Write-HostRepairAutoLog { }
-        $r = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestId $script:RequestId -Budget $script:Budget -ProcessStarter { throw 'no such file' } -Confirm:$false
+        $r = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestID $script:RequestID -Budget $script:Budget -ProcessStarter { throw 'no such file' } -Confirm:$false
         $r.Launched | Should -BeFalse
         $r.Reason | Should -Be 'launch-failed'
         Should -Invoke Write-HostRepairAutoLog -ModuleName Test.HostRepairTrigger -Times 1 -Exactly -ParameterFilter { $Key -eq 'runner.host_repair_auto_worker_launch_failed' }
     }
 
     It 'refuses a vector that carries a policy switch, and launches nothing' {
-        Mock -ModuleName Test.HostRepairTrigger New-HostRepairWorkerArgumentList { @('-NoLogo', '-File', '/r/x.ps1', '-RequestId', $RequestId, '-AllowHardStop') }
-        $r = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestId $script:RequestId -Budget $script:Budget -ProcessStarter { throw 'must not start' } -Confirm:$false
+        Mock -ModuleName Test.HostRepairTrigger New-HostRepairWorkerArgumentList { @('-NoLogo', '-File', '/r/x.ps1', '-RequestID', $RequestID, '-AllowHardStop') }
+        $r = Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestID $script:RequestID -Budget $script:Budget -ProcessStarter { throw 'must not start' } -Confirm:$false
         $r.Reason | Should -Be 'worker-argv-refused'
         $r.Launched | Should -BeFalse
     }
 
     It 'refuses when the entry script does not accept the internal parameters' {
         Mock -ModuleName Test.HostRepairTrigger New-HostRepairWorkerArgumentList { throw 'RequestId is not a parameter of the entry script' }
-        (Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestId $script:RequestId -Budget $script:Budget -ProcessStarter { throw 'must not start' } -Confirm:$false).Reason |
+        (Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestID $script:RequestID -Budget $script:Budget -ProcessStarter { throw 'must not start' } -Confirm:$false).Reason |
             Should -Be 'worker-protocol-mismatch'
     }
 
     It 'launches nothing under -WhatIf' {
-        (Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestId $script:RequestId -Budget $script:Budget -ProcessStarter { throw 'must not start' } -WhatIf).Reason |
+        (Invoke-HostRepairAutoWorker -RepoRoot '/r' -PwshExe 'pwsh' -RequestID $script:RequestID -Budget $script:Budget -ProcessStarter { throw 'must not start' } -WhatIf).Reason |
             Should -Be 'preview'
     }
 
@@ -1099,14 +1099,14 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
         $entry = Join-Path $dir 'test/lab/Invoke-HostRepair.ps1'
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $entry) -Force
         $marker = Join-Path $dir 'ran.txt'
-        Set-Content -LiteralPath $entry -Value "param([string]`$RequestId, [long]`$DeadlineTickMs, [long]`$PreAdmissionDeadlineTickMs)`nSet-Content -LiteralPath '$marker' -Value `"`$RequestId `$env:YURUNA_NONINTERACTIVE`"`nexit 3"
-        $r = Invoke-HostRepairAutoWorker -RepoRoot $dir -PwshExe (Get-Process -Id $PID).Path -RequestId $script:RequestId -Budget $script:Budget -Confirm:$false
+        Set-Content -LiteralPath $entry -Value "param([string]`$RequestID, [long]`$DeadlineTickMs, [long]`$PreAdmissionDeadlineTickMs)`nSet-Content -LiteralPath '$marker' -Value `"`$RequestID `$env:YURUNA_NONINTERACTIVE`"`nexit 3"
+        $r = Invoke-HostRepairAutoWorker -RepoRoot $dir -PwshExe (Get-Process -ID $PID).Path -RequestID $script:RequestID -Budget $script:Budget -Confirm:$false
         $r.Reason | Should -Be 'exited'
         $r.ExitCode | Should -Be 3
-        (Get-Content -LiteralPath $marker -Raw).Trim() | Should -Be "$($script:RequestId) 1"
+        (Get-Content -LiteralPath $marker -Raw).Trim() | Should -Be "$($script:RequestID) 1"
     }
 
-    It 'keeps a real stand-in running through a SIGINT, on the handle it was started with' -Skip:([bool]$IsWindows) {
+    It 'keeps a real stand-in running through a SIGINT, on the handle it was started with' -Tag 'Host:linux,macos' -Skip:([bool]$IsWindows) {
         $dir = New-CaseDir -Name 'sigint'
         $entry = Join-Path $dir 'test/lab/Invoke-HostRepair.ps1'
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $entry) -Force
@@ -1114,7 +1114,7 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
         $sent = Join-Path $dir 'sent'
         $done = Join-Path $dir 'done'
         Set-Content -LiteralPath $entry -Value (@(
-                'param([string]$RequestId, [long]$DeadlineTickMs, [long]$PreAdmissionDeadlineTickMs)'
+                'param([string]$RequestID, [long]$DeadlineTickMs, [long]$PreAdmissionDeadlineTickMs)'
                 "Set-Content -LiteralPath '$pidFile' -Value `$PID"
                 "`$deadline = [DateTime]::UtcNow.AddSeconds(30)"
                 "while (-not (Test-Path -LiteralPath '$sent') -and [DateTime]::UtcNow -lt `$deadline) { Start-Sleep -Milliseconds 100 }"
@@ -1131,7 +1131,7 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
         }
         $signaler = [System.Diagnostics.Process]::Start($signalerInfo)
         try {
-            $r = Invoke-HostRepairAutoWorker -RepoRoot $dir -PwshExe (Get-Process -Id $PID).Path -RequestId $script:RequestId -Budget $script:Budget -TimeoutSeconds 60 -Confirm:$false
+            $r = Invoke-HostRepairAutoWorker -RepoRoot $dir -PwshExe (Get-Process -ID $PID).Path -RequestID $script:RequestID -Budget $script:Budget -TimeoutSeconds 60 -Confirm:$false
             Test-Path -LiteralPath $sent | Should -BeTrue -Because 'the signal was delivered'
             $r.Reason | Should -Be 'exited'
             $r.ExitCode | Should -Be 5 -Because 'a worker that SIGINT stopped would not reach its own exit'
@@ -1148,25 +1148,25 @@ Describe 'Invoke-HostRepairAutoWorker -- the synchronous, bounded launch' {
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $entry) -Force
         $script:ChildPidFile = Join-Path $dir 'child.pid'
         Set-Content -LiteralPath $entry -Value (@(
-                'param([string]$RequestId, [long]$DeadlineTickMs, [long]$PreAdmissionDeadlineTickMs)'
+                'param([string]$RequestID, [long]$DeadlineTickMs, [long]$PreAdmissionDeadlineTickMs)'
                 '$sleepCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Start-Sleep -Seconds 60"))'
-                '$c = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @("-NoProfile", "-EncodedCommand", $sleepCommand) -PassThru'
+                '$c = Start-Process -FilePath (Get-Process -ID $PID).Path -ArgumentList @("-NoProfile", "-EncodedCommand", $sleepCommand) -PassThru'
                 "Set-Content -LiteralPath '$($script:ChildPidFile)' -Value `$c.Id"
                 'Start-Sleep -Seconds 60'
             ) -join "`n")
         $script:Origin = [System.Environment]::TickCount64
         $clock = { $elapsed = [System.Environment]::TickCount64 - $script:Origin; if (Test-Path -LiteralPath $script:ChildPidFile) { $elapsed + 10000000 } else { $elapsed } }
         Mock -ModuleName Test.HostRepairTrigger Write-HostRepairAutoLog { }
-        $r = Invoke-HostRepairAutoWorker -RepoRoot $dir -PwshExe (Get-Process -Id $PID).Path -RequestId $script:RequestId -Budget $script:Budget -TimeoutSeconds 60 -ClockTicks $clock -Confirm:$false
+        $r = Invoke-HostRepairAutoWorker -RepoRoot $dir -PwshExe (Get-Process -ID $PID).Path -RequestID $script:RequestID -Budget $script:Budget -TimeoutSeconds 60 -ClockTicks $clock -Confirm:$false
         $grandchild = $null
         try {
             $r.TimedOut | Should -BeTrue
             $r.Killed | Should -BeTrue
-            Get-Process -Id $r.WorkerPid -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because 'the worker itself was stopped'
+            Get-Process -ID $r.WorkerPid -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because 'the worker itself was stopped'
             $grandchild = [int](Get-Content -LiteralPath $script:ChildPidFile -Raw)
-            Get-Process -Id $grandchild -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty -Because 'Kill($false) leaves the worker''s own children alone'
+            Get-Process -ID $grandchild -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty -Because 'Kill($false) leaves the worker''s own children alone'
         } finally {
-            if ($grandchild) { Stop-Process -Id $grandchild -Force -ErrorAction SilentlyContinue }
+            if ($grandchild) { Stop-Process -ID $grandchild -Force -ErrorAction SilentlyContinue }
         }
     }
 }
@@ -1180,19 +1180,19 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
         $script:Now = Set-TestUtc '2026-09-25T10:00:00'
         $script:Result = New-ResultRecord
         Mock -ModuleName Test.HostRepairTrigger Write-HostRepairAutoLog { $script:Log.Add($Key) }
-        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; TestCycleOverride = @{}; Source = 'pull' } }
+        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; CycleOverride = @{}; Source = 'pull' } }
         Mock -ModuleName Test.HostRepairTrigger Get-HostOperationActiveRequest { $null }
         Mock -ModuleName Test.HostRepairTrigger Request-HostRepairAutoAttempt {
             $script:Log.Add('admission')
-            [pscustomobject]@{ Admitted = $true; RequestId = $script:RequestId; Reason = 'admitted'; UtcDay = '2026-09-25'; MissingCommand = '' }
+            [pscustomobject]@{ Admitted = $true; RequestId = $script:RequestID; Reason = 'admitted'; UtcDay = '2026-09-25'; MissingCommand = '' }
         }
         Mock -ModuleName Test.HostRepairTrigger Get-HostRepairResult {
             $copy = $script:Result.Clone()
-            if (-not $copy.RequestId) { $copy.RequestId = $RequestId }
+            if (-not $copy.RequestId) { $copy.RequestId = $RequestID }
             [pscustomobject]$copy
         }
         Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoStatePath { '/unused/host-repair.auto-budget.record' }
-        Mock -ModuleName Test.HostRepairTrigger Set-HostRepairAutoReservationOutcome { $script:Recorded.Add("$RequestId=$Verdict"); $true }
+        Mock -ModuleName Test.HostRepairTrigger Set-HostRepairAutoReservationOutcome { $script:Recorded.Add("$RequestID=$Verdict"); $true }
         $script:Worker = { param($Parameter) $script:Log.Add('worker'); $script:Workers.Add($Parameter); [pscustomobject]@{ Launched = $true; ExitCode = 0; TimedOut = $false; Reason = 'exited' } }
         $script:Clock = { $script:Now }
     }
@@ -1206,7 +1206,7 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
     }
 
     It 'lets a pool override engage a host whose own config is off' {
-        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; TestCycleOverride = @{ autoRepairAfterStalls = 2 }; Source = 'pull' } }
+        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; CycleOverride = @{ automaticHostRepairStallThreshold = 2 }; Source = 'pull' } }
         $d = Invoke-HostRepairAutoDecision -State (New-DecisionState -Threshold 0) -Cycle 5 -Branch failure -Accounting (New-Accounting) -Support (New-QualifiedSupport) -WorkerInvoker $script:Worker -NowUtc $script:Clock -Confirm:$false
         $d.Threshold | Should -Be 2
         $d.Action | Should -Be 'attempted'
@@ -1227,7 +1227,7 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
     }
 
     It 'refuses while the pool is paused, draining or unknown, without reserving' {
-        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = $script:Desired; TestCycleOverride = @{}; Source = 'pull' } }
+        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = $script:Desired; CycleOverride = @{}; Source = 'pull' } }
         foreach ($desired in 'paused', 'drain', 'unknown') {
             $script:Desired = $desired
             $d = Invoke-HostRepairAutoDecision -State (New-DecisionState) -Cycle 5 -Branch failure -Accounting (New-Accounting) -Support (New-QualifiedSupport) -WorkerInvoker $script:Worker -NowUtc $script:Clock -Confirm:$false
@@ -1275,13 +1275,13 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
         $d = Invoke-HostRepairAutoDecision -State (New-DecisionState) -Cycle 5 -Branch failure -Accounting (New-Accounting) -Support (New-QualifiedSupport) -WorkerInvoker $script:Worker -NowUtc $script:Clock -Confirm:$false
         $d.Action | Should -Be 'attempted'
         $d.Verdict | Should -Be 'repaired'
-        $d.RequestId | Should -Be $script:RequestId
+        $d.RequestId | Should -Be $script:RequestID
         $d.SkipFailurePause | Should -BeTrue
         $order = @($script:Log | Where-Object { $_ -in 'admission', 'runner.host_repair_auto_starting', 'worker', 'runner.host_repair_auto_finished' })
         ($order -join ',') | Should -Be 'admission,runner.host_repair_auto_starting,worker,runner.host_repair_auto_finished'
-        $script:Workers[0].RequestId | Should -Be $script:RequestId
+        $script:Workers[0].RequestId | Should -Be $script:RequestID
         $script:Workers[0].Keys | Should -Not -Contain 'AllowHardStop'
-        $script:Recorded | Should -Be @("$($script:RequestId)=repaired")
+        $script:Recorded | Should -Be @("$($script:RequestID)=repaired")
         $script:Log | Should -Not -Contain 'runner.host_repair_auto_operator_action'
     }
 
@@ -1308,7 +1308,7 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
         $d = Invoke-HostRepairAutoDecision -State (New-DecisionState) -Cycle 5 -Branch failure -Accounting (New-Accounting) -Support (New-QualifiedSupport) -WorkerInvoker $script:Worker -NowUtc $script:Clock -Confirm:$false
         $d.Handoff.tokenId | Should -Be ('c' * 32)
         $d.Handoff.purpose | Should -Be 'resident-outer'
-        $d.Handoff.RequestId | Should -Be $script:RequestId -Because 'the outer completing the handoff needs the request it belongs to'
+        $d.Handoff.RequestId | Should -Be $script:RequestID -Because 'the outer completing the handoff needs the request it belongs to'
         $script:Result.Handoff = [pscustomobject]@{ tokenId = ('e' * 32); purpose = 'resident-outer'; requestId = 'kept-as-recorded' }
         (Invoke-HostRepairAutoDecision -State (New-DecisionState) -Cycle 6 -Branch failure -Accounting (New-Accounting) -Support (New-QualifiedSupport) -WorkerInvoker $script:Worker -NowUtc $script:Clock -Confirm:$false).Handoff.RequestId |
             Should -Be 'kept-as-recorded'
@@ -1327,8 +1327,8 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
         $d.SkipFailurePause | Should -BeFalse
         $d.Handoff.tokenId | Should -Be ('c' * 32)
         $d.Handoff.purpose | Should -Be 'resident-outer'
-        $d.Handoff.RequestId | Should -Be $script:RequestId
-        $script:Recorded | Should -Be @("$($script:RequestId)=partial")
+        $d.Handoff.RequestId | Should -Be $script:RequestID
+        $script:Recorded | Should -Be @("$($script:RequestID)=partial")
         $script:Log | Should -Not -Contain 'runner.host_repair_auto_verdict_mismatch'
     }
 
@@ -1420,7 +1420,7 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
     Context 'resuming an interrupted automatic request' {
         BeforeEach {
             $script:OwnStart = Get-OwnStartTime
-            $script:Active = @{ requestId = $script:RequestId; channel = 'automatic'; state = 'recovery-pending'; attempt = 1
+            $script:Active = @{ requestId = $script:RequestID; channel = 'automatic'; state = 'recovery-pending'; attempt = 1
                 createdUtc = '2026-09-25T09:00:00.0000000Z'
                 context = @{ configPath = '/cfg/test.config.yml'; callerOuter = @{ pid = $PID; startTimeUnixMs = $script:OwnStart }; trigger = $null }
                 attempts = @(@{ attempt = 1; finishedUtc = '2026-09-25T09:54:59.0000000Z'; worker = @{ pid = 999999; startTimeUnixMs = 1 } })
@@ -1430,8 +1430,8 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
         It 'relaunches the same request for restoration, with no new reservation, on any branch' {
             $d = Invoke-HostRepairAutoDecision -State (New-DecisionState) -Cycle 5 -Branch gated -Accounting (New-Accounting -Outcome 'gate-held' -Counted $false) -Support (New-QualifiedSupport) -WorkerInvoker $script:Worker -NowUtc $script:Clock -Confirm:$false
             $d.Action | Should -Be 'resumed'
-            $d.RequestId | Should -Be $script:RequestId
-            $script:Workers[0].RequestId | Should -Be $script:RequestId
+            $d.RequestId | Should -Be $script:RequestID
+            $script:Workers[0].RequestId | Should -Be $script:RequestID
             $script:Log | Should -Contain 'runner.host_repair_auto_resuming'
             Should -Invoke Request-HostRepairAutoAttempt -ModuleName Test.HostRepairTrigger -Times 0 -Exactly
         }
@@ -1507,10 +1507,10 @@ Describe 'Invoke-HostRepairAutoDecision -- the post-dispatch decision' {
             $script:Workers.Count | Should -Be 1
         }
         It 'holds a resume while the pool is not run or a shutdown is pending' {
-            Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'paused'; TestCycleOverride = @{}; Source = 'pull' } }
+            Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'paused'; CycleOverride = @{}; Source = 'pull' } }
             (Invoke-HostRepairAutoDecision -State (New-DecisionState) -Cycle 5 -Branch gated -Accounting (New-Accounting -Outcome 'gate-held') -Support (New-QualifiedSupport) -WorkerInvoker $script:Worker -NowUtc $script:Clock -Confirm:$false).Action |
                 Should -Be 'none'
-            Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; TestCycleOverride = @{}; Source = 'pull' } }
+            Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; CycleOverride = @{}; Source = 'pull' } }
             $state = New-DecisionState
             $state.ShutdownState.Requested = $true
             (Invoke-HostRepairAutoDecision -State $state -Cycle 6 -Branch gated -Accounting (New-Accounting -Outcome 'gate-held') -Support (New-QualifiedSupport) -WorkerInvoker $script:Worker -NowUtc $script:Clock -Confirm:$false).Action |
@@ -1531,12 +1531,12 @@ Describe 'A day of automatic attempts through the real admission and ledger' {
         $script:SavedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = New-CaseDir -Name 'runtime'
         Mock -ModuleName Test.HostRepairTrigger Write-HostRepairAutoLog { }
-        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; TestCycleOverride = @{}; Source = 'pull' } }
+        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; CycleOverride = @{}; Source = 'pull' } }
         Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoStatePath { $script:Budget }
         Mock -ModuleName Test.HostRepairTrigger Get-YurunaHostOperationAdmissionLockPath { $script:LockPath }
         Mock -ModuleName Test.HostRepairTrigger Get-HostRepairResult {
             $record = New-ResultRecord -Verdict 'partial' -State 'recovery-pending' -EndedUtc $script:Now.AddMinutes(5).ToString('o')
-            $record.RequestId = $RequestId
+            $record.RequestId = $RequestID
             [pscustomobject]$record
         }
         $script:Worker = { param($Parameter) $script:Launches.Add($Parameter.RequestId); [pscustomobject]@{ Launched = $true; ExitCode = 2; TimedOut = $false; Reason = 'exited' } }
@@ -1593,15 +1593,15 @@ $admitted = Request-HostRepairAutoAttempt -HostType 'host.ubuntu.kvm' -Generatio
     -RuntimeDir $Runtime -ConfigPath (Join-Path $Runtime 'test.config.yml') -CallerOuter @{ Pid = $PID; StartTimeUnixMs = $ownStart } -Evidence $evidence -Confirm:$false
 $lock = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -WaitMilliseconds 2000 -Rank (Get-YurunaLockRank -Name HostOperation)
 $worker = @{ pid = $PID; startTimeUnixMs = $ownStart; ownerId = [string][System.Environment]::UserName; parent = $null }
-$claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $admitted.RequestId -Worker $worker -RuntimeDir $Runtime -RepoRoot $RepoRoot -HostType 'host.ubuntu.kvm' -Confirm:$false
-$saved = Save-HostRepairRecoveryRecord -RequestId $admitted.RequestId -Generation $claim.Generation -Recovery @{ capturedUtc = [datetime]::UtcNow.ToString('o') } `
+$claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $admitted.RequestId -Worker $worker -RuntimeDir $Runtime -RepoRoot $RepoRoot -HostType 'host.ubuntu.kvm' -Confirm:$false
+$saved = Save-HostRepairRecoveryRecord -RequestID $admitted.RequestId -Generation $claim.Generation -Recovery @{ capturedUtc = [datetime]::UtcNow.ToString('o') } `
     -Obligation @(@{ id = 'service:caching-proxy'; kind = 'service'; target = 'caching-proxy'; required = $true }) -Confirm:$false
-$armed = Set-HostRepairObligationState -RequestId $admitted.RequestId -Generation $claim.Generation -ObligationId 'service:caching-proxy' -State armed -Confirm:$false
-$completed = Complete-HostRepairAttempt -RequestId $admitted.RequestId -Generation $claim.Generation -Verdict partial -Mutated $true -ReasonCode @('service-not-restored') `
+$armed = Set-HostRepairObligationState -RequestID $admitted.RequestId -Generation $claim.Generation -ObligationID 'service:caching-proxy' -State armed -Confirm:$false
+$completed = Complete-HostRepairAttempt -RequestID $admitted.RequestId -Generation $claim.Generation -Verdict partial -Mutated $true -ReasonCode @('service-not-restored') `
     -RungResult @() -FinalProbe @{ state = 'Responsive'; reason = 'responsive' } -RunnerReadiness caller-parked -Handoff @{ tokenId = ('c' * 32); purpose = 'resident-outer' } -Confirm:$false
 Exit-YurunaSingleFlightLock -Lock $lock
-$stored = Get-HostRepairResult -RequestId $admitted.RequestId
-$verdict = & $trigger { param($Id, $At) Get-HostRepairAutoVerdict -RequestId $Id -LaunchUtc $At } $admitted.RequestId $launchUtc
+$stored = Get-HostRepairResult -RequestID $admitted.RequestId
+$verdict = & $trigger { param($ID, $At) Get-HostRepairAutoVerdict -RequestID $ID -LaunchUtc $At } $admitted.RequestId $launchUtc
 $early = & $trigger { param($At) Get-HostRepairAutoResumeCandidate -NowUtc $At } ([datetime]::UtcNow)
 $later = & $trigger { param($At) Get-HostRepairAutoResumeCandidate -NowUtc $At } ([datetime]::UtcNow.AddMinutes(6))
 [ordered]@{
@@ -1614,7 +1614,7 @@ $later = & $trigger { param($At) Get-HostRepairAutoResumeCandidate -NowUtc $At }
     LaterEligible = [bool]$later.Eligible; LaterReason = [string]$later.Reason; LaterRestoration = [bool]$later.Restoration; LaterState = [string]$later.State
 } | ConvertTo-Json | Set-Content -LiteralPath $Out
 '@
-        $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+        $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
         foreach ($argument in @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $child, '-Modules', $here, '-Runtime', $runtime, '-RepoRoot', $script:RepoRoot, '-Out', $out)) {
             $info.ArgumentList.Add($argument)
         }
@@ -1657,14 +1657,14 @@ $later = & $trigger { param($At) Get-HostRepairAutoResumeCandidate -NowUtc $At }
 
 Describe 'Stop-HostRepairAutoQueuedRequest -- a queued automatic request does not outlive a drain' {
     BeforeEach {
-        $script:Active = @{ requestId = $script:RequestId; channel = 'automatic'; state = 'queued'; attempt = 0 }
+        $script:Active = @{ requestId = $script:RequestID; channel = 'automatic'; state = 'queued'; attempt = 0 }
         Mock -ModuleName Test.HostRepairTrigger Get-HostOperationActiveRequest { $script:Active }
         Mock -ModuleName Test.HostRepairTrigger Stop-HostRepairQueuedRequest { [pscustomobject]@{ Stopped = $true; State = 'refused' } }
         Mock -ModuleName Test.HostRepairTrigger Write-HostRepairAutoLog { }
     }
     It 'withdraws an unclaimed automatic request with the drain reason' {
         Stop-HostRepairAutoQueuedRequest -Reason pool-drain -Cycle 9 -Confirm:$false | Should -BeTrue
-        Should -Invoke Stop-HostRepairQueuedRequest -ModuleName Test.HostRepairTrigger -Times 1 -Exactly -ParameterFilter { $RequestId -eq $script:RequestId -and $Reason -eq 'pool-drain' }
+        Should -Invoke Stop-HostRepairQueuedRequest -ModuleName Test.HostRepairTrigger -Times 1 -Exactly -ParameterFilter { $RequestID -eq $script:RequestID -and $Reason -eq 'pool-drain' }
         Should -Invoke Write-HostRepairAutoLog -ModuleName Test.HostRepairTrigger -Times 1 -Exactly -ParameterFilter { $Key -eq 'runner.host_repair_auto_queued_revoked' }
     }
     It 'leaves a claimed, a foreign-channel or an absent request alone' {
@@ -1717,15 +1717,15 @@ Describe 'The resident-loop call sequence around a dispatch' {
         $script:Rt = New-CaseDir -Name 'loop-runtime'
         $script:StreakFile = Join-Path (New-CaseDir -Name 'loop-private') 'host-repair.auto-streak.json'
         Mock -ModuleName Test.HostRepairTrigger Write-HostRepairAutoLog { }
-        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; TestCycleOverride = @{}; Source = 'pull' } }
-        Mock -ModuleName Test.HostRepairTrigger Get-HostOperationActiveRequest { [pscustomobject]@{ requestId = $script:RequestId; channel = 'automatic'; state = 'queued'; attempt = 0 } }
+        Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoPoolContext { [pscustomobject]@{ ConfiguredState = 'run'; CycleOverride = @{}; Source = 'pull' } }
+        Mock -ModuleName Test.HostRepairTrigger Get-HostOperationActiveRequest { [pscustomobject]@{ requestId = $script:RequestID; channel = 'automatic'; state = 'queued'; attempt = 0 } }
         Mock -ModuleName Test.HostRepairTrigger Stop-HostRepairQueuedRequest { [pscustomobject]@{ Stopped = $true; State = 'refused' } }
         Mock -ModuleName Test.HostRepairTrigger Get-HostRepairAutoTriggerSupport { New-QualifiedSupport }
         Mock -ModuleName Test.HostRepairTrigger Request-HostRepairAutoAttempt {
-            [pscustomobject]@{ Admitted = $true; RequestId = $script:RequestId; Reason = 'admitted'; UtcDay = '2026-09-25'; MissingCommand = '' }
+            [pscustomobject]@{ Admitted = $true; RequestId = $script:RequestID; Reason = 'admitted'; UtcDay = '2026-09-25'; MissingCommand = '' }
         }
         Mock -ModuleName Test.HostRepairTrigger Invoke-HostRepairAutoRun {
-            [pscustomobject]@{ Action = 'attempted'; Reason = 'matched'; Streak = $Streak; Threshold = 2; RequestId = $RequestId; Verdict = 'repaired'
+            [pscustomobject]@{ Action = 'attempted'; Reason = 'matched'; Streak = $Streak; Threshold = 2; RequestId = $RequestID; Verdict = 'repaired'
                 SkipFailurePause = ($Branch -eq 'failure'); Handoff = $null }
         }
     }
@@ -1802,7 +1802,7 @@ Describe 'Invoke-RunnerOuterLoop -- the applied call sites' {
             Mock -ModuleName Test.RunnerOuterLoop Stop-HostRepairAutoQueuedRequest { $false }
             Mock -ModuleName Test.RunnerOuterLoop Invoke-HostRepairAutoDecision {
                 $script:Branches.Add($Branch)
-                [pscustomobject]@{ Action = 'attempted'; Reason = ''; Streak = 2; Threshold = 2; RequestId = $script:RequestId; Verdict = 'repaired'
+                [pscustomobject]@{ Action = 'attempted'; Reason = ''; Streak = 2; Threshold = 2; RequestId = $script:RequestID; Verdict = 'repaired'
                     SkipFailurePause = ($Branch -eq 'failure'); Handoff = $null }
             }
             Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
@@ -1813,7 +1813,7 @@ Describe 'Invoke-RunnerOuterLoop -- the applied call sites' {
                 [pscustomobject]@{ Outcome = 'completed'; ExitCode = $code; CycleGeneration = $State.CycleGeneration }
             }
             $config = Join-Path $runtime 'test.config.yml'
-            Set-Content -LiteralPath $config -Value "testCycle:`n  autoRepairAfterStalls: 2`n"
+            Set-Content -LiteralPath $config -Value "cycle:`n  automaticHostRepairStallThreshold: 2`n"
             $null = @(Invoke-RunnerOuterLoop -State @{
                     CycleScript = ''; RepoRoot = $runtime; ConfigPath = $config; InnerScript = 'x'; PwshExe = 'pwsh'; ArgList = @()
                     ForwardEnvSnapshot = @{}; ShutdownState = @{ Requested = $false }; NoGitPull = $true
@@ -1862,7 +1862,7 @@ Describe 'Source guards' {
     }
 }
 
-Describe 'Test-Config.ps1 -- the autoRepairAfterStalls check' {
+Describe 'Test-Config.ps1 -- the automaticHostRepairStallThreshold check' {
     # The check is lifted out of the script by its AST and run with stand-in
     # Write-Pass / Write-Warn helpers, so the real script's other checks (host
     # probes, notification sends) never run here.
@@ -1872,7 +1872,7 @@ Describe 'Test-Config.ps1 -- the autoRepairAfterStalls check' {
         $checks = @($ast.FindAll({
                     param($n)
                     $n -is [System.Management.Automation.Language.IfStatementAst] -and
-                    $n.Clauses[0].Item1.Extent.Text -match 'Contains\("autoRepairAfterStalls"\)'
+                    $n.Clauses[0].Item1.Extent.Text -match 'Contains\("automaticHostRepairStallThreshold"\)'
                 }, $true))
         $checks.Count | Should -Be 1
         $script:KnobCheck = [scriptblock]::Create($checks[0].Extent.Text)
@@ -1881,8 +1881,8 @@ Describe 'Test-Config.ps1 -- the autoRepairAfterStalls check' {
             [OutputType([string])]
             param([AllowNull()]$Value, [string]$HostType = 'host.macos.utm', [switch]$Missing)
             $said = [System.Collections.Generic.List[string]]::new()
-            $Config = @{ testCycle = @{} }
-            if (-not $Missing) { $Config.testCycle.autoRepairAfterStalls = $Value }
+            $Config = @{ cycle = @{} }
+            if (-not $Missing) { $Config.cycle.automaticHostRepairStallThreshold = $Value }
             $ModulesDir = $here
             function Write-Pass { param([string]$Message) $said.Add("PASS $Message") }
             function Write-Warn { param([string]$Message) $said.Add("WARN $Message") }
@@ -1900,11 +1900,11 @@ Describe 'Test-Config.ps1 -- the autoRepairAfterStalls check' {
         @(Invoke-KnobCheck -Value -1) | Should -Be @('WARN KEY:runner.operator_fffaa1debcc46863')
     }
     It 'passes 0 without an availability warning' {
-        @(Invoke-KnobCheck -Value 0) | Should -Be @("PASS 'testCycle.autoRepairAfterStalls' = 0")
+        @(Invoke-KnobCheck -Value 0) | Should -Be @("PASS 'cycle.automaticHostRepairStallThreshold' = 0")
     }
     It 'warns that 1 is raised to 2 and that this host cannot act on it' {
         $said = @(Invoke-KnobCheck -Value 1 -HostType 'host.macos.utm')
-        $said[0] | Should -Be "PASS 'testCycle.autoRepairAfterStalls' = 1"
+        $said[0] | Should -Be "PASS 'cycle.automaticHostRepairStallThreshold' = 1"
         $said | Should -Contain 'WARN KEY:runner.host_repair_auto_threshold_raised'
         $said | Should -Contain 'WARN KEY:runner.host_repair_auto_unavailable_on_host'
     }
@@ -1914,7 +1914,7 @@ Describe 'Test-Config.ps1 -- the autoRepairAfterStalls check' {
         }
     }
     It 'skips the availability warning when the host type is unknown' {
-        @(Invoke-KnobCheck -Value 2 -HostType '') | Should -Be @("PASS 'testCycle.autoRepairAfterStalls' = 2")
+        @(Invoke-KnobCheck -Value 2 -HostType '') | Should -Be @("PASS 'cycle.automaticHostRepairStallThreshold' = 2")
     }
     It 'keeps the missing-key warning' {
         @(Invoke-KnobCheck -Missing) | Should -Be @('WARN KEY:runner.operator_677303e3823afe8d')

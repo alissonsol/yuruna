@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42875271-1829-42b3-b731-1d7a16616cfd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,9 +45,9 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -DisableNameChecking -Global
     $script:Pwsh = (Get-Command -Name pwsh).Source
 
-    $script:ForbiddenName = @('Get-VMIp', 'Get-VMState', 'Get-VMStateRecord', 'Get-RunningVmName', 'Get-VMName',
-        'Test-UtmctlResponsive', 'Invoke-UtmctlProbe', 'Test-VirtualizationResponsive', 'Get-YurunaServiceVmAddress',
-        'Get-UtmBridgedGuestIp', 'Get-UtmAgentReportedIp', 'Resolve-UtmGuestIpByMac', 'utmctl', 'osascript', 'Start-VM', 'Stop-VM')
+    $script:ForbiddenName = @('Get-VMIP', 'Get-VMState', 'Get-VMStateRecord', 'Get-RunningVMName', 'Get-VMName',
+        'Test-UtmctlResponsive', 'Invoke-UtmctlProbe', 'Test-VirtualizationResponsive', 'Get-YurunaServiceVMAddress',
+        'Get-UtmBridgedGuestIP', 'Get-UtmAgentReportedIP', 'Resolve-UtmGuestIPByMac', 'utmctl', 'osascript', 'Start-VM', 'Stop-VM')
 
     function New-CensusRoot {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test fixture: builds private state under TestDrive only.')]
@@ -151,7 +151,7 @@ $json = ConvertTo-Json -InputObject $out -Compress
         param($Child, [int]$TimeoutMilliseconds = 60000)
         if (-not [System.IO.File]::Exists($Child.Release)) { Set-Content -LiteralPath $Child.Release -Value 'go' }
         if (-not $Child.Process.WaitForExit($TimeoutMilliseconds)) {
-            Stop-Process -Id $Child.Process.Id -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID $Child.Process.Id -Force -ErrorAction SilentlyContinue
             throw 'the disposable child did not finish in time'
         }
         if (-not [System.IO.File]::Exists($Child.Result)) { throw "the disposable child wrote no result: $(Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $Child.Result) 'stderr.txt') -ErrorAction SilentlyContinue)" }
@@ -534,7 +534,7 @@ Describe 'per-service operation locks' {
             }
             $null = Complete-CensusChild -Child $child
         } finally {
-            if (-not $child.Process.HasExited) { Stop-Process -Id $child.Process.Id -Force -ErrorAction SilentlyContinue }
+            if (-not $child.Process.HasExited) { Stop-Process -ID $child.Process.Id -Force -ErrorAction SilentlyContinue }
         }
     }
 
@@ -571,7 +571,7 @@ Describe 'per-service operation locks' {
     }
 
     It 'names a pending request in a busy message only while the process that made it still runs' {
-        $selfStart = [DateTimeOffset]::new((Get-Process -Id $PID).StartTime).ToUnixTimeMilliseconds()
+        $selfStart = [DateTimeOffset]::new((Get-Process -ID $PID).StartTime).ToUnixTimeMilliseconds()
         $running = [ordered]@{ generation = 2; operation = 'start'; result = 'pending'; script = 'running-start'; pid = $PID; processStartUnixMs = $selfStart }
         $reused = [ordered]@{ generation = 4; operation = 'stop'; result = 'pending'; script = 'reused-pid'; pid = $PID; processStartUnixMs = 1000 }
         $exited = [ordered]@{ generation = 3; operation = 'stop'; result = 'pending'; script = 'exited'; pid = 2147483000; processStartUnixMs = 0 }
@@ -608,7 +608,7 @@ Describe 'per-service operation locks' {
             $after.Held | Should -BeTrue
             Exit-YurunaServiceOperationLockSet -Context $after
         } finally {
-            if (-not $child.Process.HasExited) { Stop-Process -Id $child.Process.Id -Force -ErrorAction SilentlyContinue }
+            if (-not $child.Process.HasExited) { Stop-Process -ID $child.Process.Id -Force -ErrorAction SilentlyContinue }
         }
     }
 
@@ -629,7 +629,7 @@ Describe 'per-service operation locks' {
             $result.ExitResult | Should -Be 'superseded' -Because 'the start finished after a newer stop was recorded'
             (Get-YurunaServiceIntent -Key 'stash' -StateRoot $script:Env.StateRoot).RequestedState | Should -Be 'stopped'
         } finally {
-            if (-not $child.Process.HasExited) { Stop-Process -Id $child.Process.Id -Force -ErrorAction SilentlyContinue }
+            if (-not $child.Process.HasExited) { Stop-Process -ID $child.Process.Id -Force -ErrorAction SilentlyContinue }
         }
     }
 
@@ -658,7 +658,7 @@ Describe 'per-service operation locks' {
             $svc.intent.operation | Should -Be 'start'
             @($svc.history | Where-Object { $_.generation -eq $result.Generation })[0].result | Should -Be 'superseded'
         } finally {
-            if ($child -and -not $child.Process.HasExited) { Stop-Process -Id $child.Process.Id -Force -ErrorAction SilentlyContinue }
+            if ($child -and -not $child.Process.HasExited) { Stop-Process -ID $child.Process.Id -Force -ErrorAction SilentlyContinue }
         }
     }
 }
@@ -701,7 +701,7 @@ Describe 'stop and beacon interleaving' {
             @($census.Services['stash'].history).Count | Should -Be 8 -Because 'history is capped at eight entries'
             @($outcomes | Where-Object { $_ -notin @('ok', 'unchanged', 'lock-busy') }) | Should -BeNullOrEmpty
         } finally {
-            if (-not $child.Process.HasExited) { Stop-Process -Id $child.Process.Id -Force -ErrorAction SilentlyContinue }
+            if (-not $child.Process.HasExited) { Stop-Process -ID $child.Process.Id -Force -ErrorAction SilentlyContinue }
         }
     }
 }
@@ -710,7 +710,7 @@ Describe 'identity capture' {
     BeforeEach { $script:Env = New-CensusRoot }
 
     It 'agrees with the hard-coded list on this checkout, with every source recorded' {
-        $set = Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot
+        $set = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot
         $set.RosterAgreement | Should -BeTrue
         @($set.RosterDisagreement).Count | Should -Be 0
         @($set.Rows).Count | Should -Be 4
@@ -723,40 +723,40 @@ Describe 'identity capture' {
     }
 
     It 'reports roster drift in either direction' {
-        $extra = Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot `
+        $extra = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot `
             -HardCodedName @('yuruna-caching-proxy-service', 'yuruna-stash-service', 'yuruna-pool-control-service', 'yuruna-download-agent-service', 'yuruna-extra-service')
         $extra.RosterAgreement | Should -BeFalse
         $extra.RosterDisagreement | Should -Contain 'hard-coded-only:yuruna-extra-service'
         (@($extra.Rows | Where-Object Key -eq 'extra')[0]).Source | Should -Be 'hard-coded'
-        $missing = Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot `
+        $missing = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot `
             -HardCodedName @('yuruna-caching-proxy-service', 'yuruna-stash-service', 'yuruna-pool-control-service')
         $missing.RosterDisagreement | Should -Contain 'manifest-only:yuruna-download-agent-service'
     }
 
     It 'captures a custom VM name from the marker and flags a conflicting intent' {
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -VMName 'custom-stash')
-        $row = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'stash')[0]
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -VMName 'custom-stash')
+        $row = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'stash')[0]
         $row.VMName | Should -Be 'custom-stash'
         $row.VMNameSource | Should -Be 'marker'
         $row.Ambiguity | Should -Be ''
         $op = Enter-YurunaServiceOperation -Key 'stash' -VMName 'another-stash' -Operation Stop -StateRoot $script:Env.StateRoot -Confirm:$false
         $null = Exit-YurunaServiceOperation -Context $op -Result failed -Confirm:$false
-        $conflict = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'stash')[0]
+        $conflict = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'stash')[0]
         $conflict.Ambiguity | Should -Be 'conflicting-identity'
     }
 
     It 'takes the name from the newest intent when no marker remains' {
         $op = Enter-YurunaServiceOperation -Key 'stash' -VMName 'custom-stash' -Operation Stop -StateRoot $script:Env.StateRoot -Confirm:$false
         $null = Exit-YurunaServiceOperation -Context $op -Result confirmed -Confirm:$false
-        $row = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'stash')[0]
+        $row = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'stash')[0]
         $row.VMName | Should -Be 'custom-stash'
         $row.VMNameSource | Should -Be 'intent'
         $row.RequestedState | Should -Be 'stopped'
     }
 
     It 'flags a custom name that is another service''s default' {
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -VMName 'yuruna-pool-control-service')
-        $row = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'stash')[0]
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -VMName 'yuruna-pool-control-service')
+        $row = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'stash')[0]
         $row.Ambiguity | Should -Be 'duplicate-name'
     }
 
@@ -764,10 +764,10 @@ Describe 'identity capture' {
         $listener = New-YurunaTestTcpListener
         $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
         try {
-            [void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -HostingMode 'host-process' `
+            [void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -HostingMode 'host-process' `
                     -BaseUrl "http://127.0.0.1:$port/" -Extra ([ordered]@{ pid = 4242; port = $port; processStartUnixMs = 1790000000000 }))
-            $lookup = { param($ProcessId) $null = $ProcessId; [pscustomobject]@{ Name = 'pool-control-service'; Path = ''; StartUnixMs = [long]1790000000100 } }
-            $row = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -ProcessLookup $lookup).Rows | Where-Object Key -eq 'pool-control')[0]
+            $lookup = { param($ProcessID) $null = $ProcessID; [pscustomobject]@{ Name = 'pool-control-service'; Path = ''; StartUnixMs = [long]1790000000100 } }
+            $row = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -ProcessLookup $lookup).Rows | Where-Object Key -eq 'pool-control')[0]
             $row.HostingMode | Should -Be 'host-process'
             $row.HostProcess.Verified | Should -BeTrue
             $row.HostProcess.IdentityVerified | Should -BeTrue
@@ -782,28 +782,28 @@ Describe 'identity capture' {
         $listener = New-YurunaTestTcpListener
         $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
         try {
-            [void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -Extra ([ordered]@{ pid = 77; port = $port }))
-            $lookup = { param($ProcessId) $null = $ProcessId; [pscustomobject]@{ Name = 'pool-control-se'; Path = ''; StartUnixMs = [long]1 } }
-            $row = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -ProcessLookup $lookup).Rows | Where-Object Key -eq 'pool-control')[0]
+            [void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -Extra ([ordered]@{ pid = 77; port = $port }))
+            $lookup = { param($ProcessID) $null = $ProcessID; [pscustomobject]@{ Name = 'pool-control-se'; Path = ''; StartUnixMs = [long]1 } }
+            $row = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -ProcessLookup $lookup).Rows | Where-Object Key -eq 'pool-control')[0]
             $row.HostingMode | Should -Be 'host-process'
             $row.HostProcess.StartTimeMatches | Should -BeNullOrEmpty
         } finally { $listener.Stop() }
     }
 
     It 'calls a dead host process none, and an unverifiable one ambiguous' {
-        [void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -HostingMode 'host-process' -Extra ([ordered]@{ pid = 4242; port = 1 }))
-        $dead = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -ProcessLookup { param($ProcessId) $null = $ProcessId; $null }).Rows | Where-Object Key -eq 'pool-control')[0]
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -HostingMode 'host-process' -Extra ([ordered]@{ pid = 4242; port = 1 }))
+        $dead = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -ProcessLookup { param($ProcessID) $null = $ProcessID; $null }).Rows | Where-Object Key -eq 'pool-control')[0]
         $dead.HostingMode | Should -Be 'none'
         $dead.Ambiguity | Should -Be ''
-        $stranger = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot `
-                    -ProcessLookup { param($ProcessId) $null = $ProcessId; [pscustomobject]@{ Name = 'bash'; Path = ''; StartUnixMs = [long]1 } }).Rows | Where-Object Key -eq 'pool-control')[0]
+        $stranger = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot `
+                    -ProcessLookup { param($ProcessID) $null = $ProcessID; [pscustomobject]@{ Name = 'bash'; Path = ''; StartUnixMs = [long]1 } }).Rows | Where-Object Key -eq 'pool-control')[0]
         $stranger.HostingMode | Should -Be 'unknown'
         $stranger.Ambiguity | Should -Be 'host-side-unverified'
     }
 
     It 'reads the caching proxy''s advertised address from its state file' {
         Set-Content -LiteralPath (Join-Path $script:Env.RuntimeDir 'yuruna-caching-proxy-service.yml') -Value @('password: x', 'ipAddress: "192.168.64.9"')
-        $row = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'caching-proxy')[0]
+        $row = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot).Rows | Where-Object Key -eq 'caching-proxy')[0]
         $row.Advertised.Address | Should -Be '192.168.64.9'
         $row.Advertised.Port | Should -Be 3128
         $row.Advertised.Origin | Should -Be 'cp-state'
@@ -820,9 +820,9 @@ Describe 'identity capture' {
         }
         Install-ForbiddenTrap
         try {
-            $plain = Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -HostType 'host.macos.utm'
+            $plain = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -HostType 'host.macos.utm'
             $script:Passive.ContextCalls.Count | Should -Be 0
-            $set = Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -HostType 'host.macos.utm' -ResolveProvider
+            $set = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -HostType 'host.macos.utm' -ResolveProvider
             $stash = @($set.Rows | Where-Object Key -eq 'stash')[0]
             $stash.Provider.Kind | Should -Be 'utm'
             $stash.Provider.BundleMac | Should -Be 'AA:BB:CC:DD:EE:07'
@@ -838,9 +838,9 @@ Describe 'identity capture' {
     }
 
     It 'creates and writes nothing while capturing, reading or previewing' {
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true)
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true)
         $before = Get-RootListing -Path $script:Env.StateRoot
-        $null = Get-YurunaServiceVmIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot
+        $null = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot
         $null = Read-YurunaServiceCensus -StateRoot $script:Env.StateRoot
         $null = Get-YurunaServiceIntent -Key 'stash' -StateRoot $script:Env.StateRoot
         (Invoke-YurunaServiceCensusTick -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -WhatIf).Reason | Should -Be 'preview'
@@ -865,7 +865,7 @@ Describe 'the passive census tick' {
         $listener = New-YurunaTestTcpListener
         $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
         try {
-            [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl "http://127.0.0.1:$port")
+            [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl "http://127.0.0.1:$port")
             $tick = Invoke-YurunaServiceCensusTick -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Roster (& $script:StashRoster 80) -HardCodedName @('yuruna-stash-service') -Confirm:$false
         } finally { $listener.Stop() }
         $tick.Ran | Should -BeTrue
@@ -909,7 +909,7 @@ Describe 'the passive census tick' {
             BundlePath = '/b'; BundleMac = 'AA:BB:CC:DD:EE:01'; NetworkMode = 'Shared'; MacCorroborated = $false; Reason = 'lease-only'; ElapsedMs = 1 }
         $script:Passive.ArpMap = @{ '127.0.0.1' = 'AA:BB:CC:DD:EE:99' }
         try {
-            [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl "http://127.0.0.1:$port")
+            [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl "http://127.0.0.1:$port")
             $tick = Invoke-YurunaServiceCensusTick -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Roster (& $script:StashRoster $port) -HardCodedName @('yuruna-stash-service') -Confirm:$false
         } finally { $listener.Stop() }
         @($tick.Services | Where-Object Key -eq 'stash')[0].Positive | Should -BeFalse
@@ -978,16 +978,16 @@ Describe 'the passive census tick' {
     It 'finishes inside five seconds against four silent addresses and a slow resolver' {
         $script:Passive.ContextDelayMs = 1500
         $roster = @(
-            [pscustomobject]@{ Key = 'caching-proxy'; Area = 'caching-proxy-service'; VMName = 'yuruna-caching-proxy-service'; DisplayName = 'Caching-proxy service'; HealthPort = 3128 }
+            [pscustomobject]@{ Key = 'caching-proxy'; Area = 'caching-proxy-service'; VMName = 'yuruna-caching-proxy-service'; DisplayName = 'Caching proxy'; HealthPort = 3128 }
             [pscustomobject]@{ Key = 'stash'; Area = 'stash-service'; VMName = 'yuruna-stash-service'; DisplayName = 'Stash service'; HealthPort = 80 }
-            [pscustomobject]@{ Key = 'pool-control'; Area = 'pool-control-service'; VMName = 'yuruna-pool-control-service'; DisplayName = 'Pool-control service'; HealthPort = 80 }
-            [pscustomobject]@{ Key = 'download-agent'; Area = 'download-agent-service'; VMName = 'yuruna-download-agent-service'; DisplayName = 'Download-agent service'; HealthPort = 80 }
+            [pscustomobject]@{ Key = 'pool-control'; Area = 'pool-control-service'; VMName = 'yuruna-pool-control-service'; DisplayName = 'Pool control service'; HealthPort = 80 }
+            [pscustomobject]@{ Key = 'download-agent'; Area = 'download-agent-service'; VMName = 'yuruna-download-agent-service'; DisplayName = 'Download agent'; HealthPort = 80 }
         )
         # TEST-NET-1 (RFC 5737): routable nowhere, so every connect waits out its cap.
         Set-Content -LiteralPath (Join-Path $script:Env.RuntimeDir 'yuruna-caching-proxy-service.yml') -Value 'ipAddress: 192.0.2.4'
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl 'http://192.0.2.1')
-        [void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl 'http://192.0.2.2')
-        [void](Write-ExtensionServiceMarker -Area 'download-agent-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl 'http://192.0.2.3')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl 'http://192.0.2.1')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl 'http://192.0.2.2')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'download-agent-service' -RuntimeDir $script:Env.RuntimeDir -Active $true -BaseUrl 'http://192.0.2.3')
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $tick = Invoke-YurunaServiceCensusTick -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Roster $roster `
             -HardCodedName @($roster | ForEach-Object VMName) -Confirm:$false
@@ -999,7 +999,7 @@ Describe 'the passive census tick' {
         $script:Trap.Calls.Count | Should -Be 0
     }
 
-    It 'refuses to run as root and writes nothing' {
+    It 'refuses to run as root and writes nothing' -Tag 'Host:linux,macos' {
         $before = Get-RootListing -Path $script:Env.StateRoot
         $tick = Invoke-YurunaServiceCensusTick -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -UserName 'root' -Confirm:$false
         if ($IsWindows) { Set-ItResult -Skipped -Because 'the root refusal applies to Unix accounts only'; return }
@@ -1092,7 +1092,7 @@ Describe 'static guarantees' {
 
     It 'leaves the teardown loop to the stop scripts, which record their own intents' {
         $stateModule = Join-Path (Split-Path -Parent $script:CensusModule) 'Test.HostAutomationState.psm1'
-        $fn = Get-YurunaTestFunctionAst -Path $stateModule -Name 'Stop-YurunaServiceVMSet'
+        $fn = Get-YurunaTestFunctionAst -Path $stateModule -FunctionName 'Stop-YurunaServiceVMSet'
         $fn.Extent.Text | Should -Not -Match 'Enter-YurunaServiceOperation|Exit-YurunaServiceOperation|ServiceCensus'
     }
 }
@@ -1140,7 +1140,7 @@ Describe 'the beacon keeps announcing whatever the census does' -Skip:$IsWindows
         }
     }
 
-    It 'runs the tick on every pass with a working census, and writes its record under the private root' {
+    It 'runs the tick on every pass with a working census, and writes its record under the private root' -Tag 'Host:linux,macos' {
         if ($IsWindows) { Set-ItResult -Skipped -Because 'the stand-in home relies on HOME, which Windows does not read'; return }
         $homeDir = Join-Path $TestDrive 'home-ok'
         $runtime = Join-Path $TestDrive 'runtime-ok'
@@ -1152,7 +1152,7 @@ Describe 'the beacon keeps announcing whatever the census does' -Skip:$IsWindows
         Test-Path -LiteralPath (Join-Path $homeDir '.yuruna/host-repair/service-census.record') | Should -BeTrue
     }
 
-    It 'keeps looping, and ends only on the host-service signal, when the census cannot load' {
+    It 'keeps looping, and ends only on the host-service signal, when the census cannot load' -Tag 'Host:linux,macos' {
         if ($IsWindows) { Set-ItResult -Skipped -Because 'the stand-in home relies on HOME, which Windows does not read'; return }
         $homeDir = Join-Path $TestDrive 'home-broken'
         $runtime = Join-Path $TestDrive 'runtime-broken'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4202d0ff-c419-4c17-bf82-ec1f841f72c7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -289,7 +289,7 @@ if ($missingPkgs.Count -gt 0) {
             # so they can see the prompt and type into it. sudo is invoked
             # directly (not through Invoke-HostSudo) for the same reason -- its
             # prompt and apt's progress both belong on that terminal.
-            $sudoPrompt = Get-YurunaSudoPrompt -Reason 'install the missing host packages with apt-get'
+            $sudoPrompt = Get-YurunaSudoPrompt -Reason 'install the missing host packages with apt-get' -IncludeNotice
             & sudo -p $sudoPrompt apt-get update -q
             & sudo -p $sudoPrompt apt-get install -y @($missingPkgs | ForEach-Object { $_.Package })
             if ($LASTEXITCODE -eq 0) {
@@ -369,14 +369,14 @@ $hostServicePort = 8080
 $statusTc = $null
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Config.psm1') -Force
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Prelude.psm1') -Force
-$statusConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+$statusConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
 if (Test-Path -LiteralPath $statusConfigPath) {
     try {
-        $statusTc = Get-YurunaConfigContent -Id test-config -Path $statusConfigPath
+        $statusTc = Get-YurunaConfigContent -ID test-config -Path $statusConfigPath
         if ($statusTc -and $statusTc.hostService -and $statusTc.hostService.port) { $hostServicePort = [int]$statusTc.hostService.port }
-    } catch { Write-Verbose "status port read: $($_.Exception.Message)" }
+    } catch { Write-Verbose "host service port read: $($_.Exception.Message)" }
 }
-# Service guests fetch their NAS credential from the config service. Its
+# Service guests fetch their NAS credential from the configuration service. Its
 # launcher tries sudo only without a prompt, which a runner with no cached
 # credential cannot pass, so on an active ufw the rule that holds is the one
 # this elevated setup adds. The port, default included, is the one the runner
@@ -387,7 +387,7 @@ Invoke-Step -Description "Allow inbound TCP :$hostServicePort (host service) thr
     $fwResult = Set-YurunaStatusFirewallRule -Port $hostServicePort -NonInteractive:$NoOperatorPrompt
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_5bd7d6a7c4fb4e88' -Arguments @{ message = "$($fwResult.Message)" })
 }
-Invoke-Step -Description "Allow inbound TCP :$configPort (config service) through the host firewall (ufw)" -Action {
+Invoke-Step -Description "Allow inbound TCP :$configPort (configuration service) through the host firewall (ufw)" -Action {
     $fwResult = Set-YurunaStatusFirewallRule -Port $configPort -NonInteractive:$NoOperatorPrompt
     Write-Output (Format-YurunaOperatorMessage -Key 'host.kvm_config_port_firewall' -Arguments @{ message = "$($fwResult.Message)" })
 }
@@ -405,8 +405,8 @@ Invoke-Step -Description 'Put the host clock under NTP discipline (timedatectl s
 }
 
 # --- REGION: Yuruna image / VM storage layout
-$imgDir = Join-Path $HOME 'yuruna/image'
-$vmDir  = Join-Path $HOME 'yuruna/vms'
+$imgDir = Join-Path (Get-YurunaHostDataRoot) 'image'
+$vmDir  = Join-Path (Get-YurunaHostDataRoot) 'vms'
 foreach ($d in @($imgDir, $vmDir)) {
     if (-not (Test-Path -LiteralPath $d)) {
         Invoke-Step -Description "mkdir -p $d" -Action {
@@ -417,14 +417,14 @@ foreach ($d in @($imgDir, $vmDir)) {
 
 # --- REGION: networkStorage pool SMB mount point (optional NAS replication target)
 # See https://yuruna.link/42e5cdfd-0023
-$cfgPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+$cfgPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
 if (Test-Path -LiteralPath $cfgPath) {
     $modulesDir = Join-Path $RepoRoot 'test/modules'
     Import-Module (Join-Path $modulesDir 'Test.Config.psm1')      -Force
     Import-Module (Join-Path $modulesDir 'Test.PoolStorage.psm1') -Force
     $poolCfg = $null
     try {
-        $poolConfigDoc = Get-YurunaConfigContent -Id test-config -Path $cfgPath
+        $poolConfigDoc = Get-YurunaConfigContent -ID test-config -Path $cfgPath
         # Prepare the mount point whenever the three pool paths are populated:
         # that is the opt-in to archiving, so the mount is needed either way.
         # Returns $null (skip) when they are not all set.
@@ -457,20 +457,18 @@ if (Test-Path -LiteralPath $cfgPath) {
     }
 }
 
-# --- REGION: libvirt-qemu search ACL on $HOME
+# --- REGION: KVM storage search ACL
 # See https://yuruna.link/42e220c4-0004
-# Allow libvirt-qemu to traverse a private home without granting file access.
+# Grant search access along the paths to KVM disks and images.
 & getent passwd libvirt-qemu *> $null
 $haveLibvirtQemu = ($LASTEXITCODE -eq 0)
 $haveSetfacl    = [bool](Get-Command -Name 'setfacl' -ErrorAction SilentlyContinue)
 if (-not $libvirtReady) {
     Write-Verbose 'libvirt packages missing -- skipping the search-ACL step.'
 } elseif ($haveLibvirtQemu -and $haveSetfacl) {
-    Invoke-Step -Description "setfacl -m u:libvirt-qemu:--x $HOME" -Action {
-        & setfacl -m 'u:libvirt-qemu:--x' $HOME
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_e66e5fac2f0dcb7f' -Arguments @{ hOME = "$HOME" })
-        }
+    Import-Module (Join-Path $PSScriptRoot 'modules/Yuruna.KvmStorage.psm1') -DisableNameChecking
+    Invoke-Step -Description "Grant libvirt-qemu search access to reach $vmDir and $imgDir" -Action {
+        Grant-KvmStorageSearchAccess -Directory @($imgDir, $vmDir) -Confirm:$false
     }
 } elseif (-not $haveLibvirtQemu) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_20e79763dcd1fd23')

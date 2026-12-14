@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a641ab-18b0-4d5b-a99c-e837d2b17ef8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -71,7 +71,7 @@ function Test-CommandInFinally {
 
 # True when an if-statement whose condition references $VarName contains a
 # `continue` in its body -- pins the post-finally `if ($innerSpawnFailed){ continue }`.
-# The cycle body is its own function now (it runs in a per-cycle process), so the
+# The cycle body is its own function now (it runs in a cycle worker), so the
 # "skip the rest of this cycle" exit is a return rather than a loop continue.
 # Accept either, so the invariant is asserted rather than the shape that expressed it.
 function Test-ContinueGuardedByVar {
@@ -159,7 +159,7 @@ Describe 'Clear-TerminalNotifierJob reaps only terminal jobs' {
         $spinDeadline = [DateTime]::UtcNow.AddSeconds(10)
         while ($run.State -eq 'NotStarted' -and [DateTime]::UtcNow -lt $spinDeadline) { Start-Sleep -Milliseconds 50 }
         $run.State | Should -Be 'Running'
-        $cId = $c.Id; $fId = $f.Id
+        $cID = $c.Id; $fID = $f.Id
         $list = [System.Collections.Generic.List[object]]::new()
         $list.Add($c); $list.Add($f); $list.Add($run)
         $State = @{ LeakedNotifierJobs = $list }
@@ -171,8 +171,8 @@ Describe 'Clear-TerminalNotifierJob reaps only terminal jobs' {
         $State.LeakedNotifierJobs[0].Id  | Should -Be $run.Id
         # ...and Remove-Job actually ran (the reap's whole point): the terminal jobs
         # are gone from the job table, the running one is untouched (never -Force'd).
-        @(Get-Job -Id $cId, $fId -ErrorAction SilentlyContinue).Count | Should -Be 0
-        (Get-Job -Id $run.Id -ErrorAction SilentlyContinue)          | Should -Not -BeNullOrEmpty
+        @(Get-Job -ID $cID, $fID -ErrorAction SilentlyContinue).Count | Should -Be 0
+        (Get-Job -ID $run.Id -ErrorAction SilentlyContinue)          | Should -Not -BeNullOrEmpty
     }
     It 'is a no-op when nothing was ever leaked' {
         $State = @{}

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bf15a1-0a45-4de9-b937-54eada83f868
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -118,25 +118,29 @@ git clone -q '$Root/remote.git' '$Root/checkout'
         return $Root
     }
 
-    # A checkout with runtime state in three of the folders, a hidden file and
-    # a nested cycle folder among them, as a host that has run cycles has.
-    function Add-StatusFixture {
+    # The state includes a hidden SSH file, a nested cycle log, and the
+    # bytes of a VM disk and a locally served image.
+    $script:CheckoutStateFiles = @(
+        'host-data/lab-storage/syzygy/ubuntu/yuruna.images/ubuntu.img'
+        'host-data/vms/fixture/fixture.qcow2'
+        'test/status/log/010438.2026-11-20.13-24-18.h/cycle.events.ndjson'
+        'test/status/runtime/poolstorage.state.json'
+        'test/status/ssh/.known'
+    )
+    function Add-CheckoutStateFixture {
         param([Parameter(Mandatory)][string]$Checkout)
-        $status = Join-Path $Checkout 'test/status'
-        foreach ($file in 'log/010438.2026-11-20.13-24-18.h/cycle.events.ndjson', 'runtime/poolstorage.state.json', 'ssh/.known') {
-            $path = Join-Path $status $file
+        foreach ($file in $script:CheckoutStateFiles) {
+            $path = Join-Path $Checkout $file
             New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
             Set-Content -LiteralPath $path -Value "state of $file" -NoNewline
         }
     }
-    function Get-StatusFile {
+    function Get-CheckoutStateFile {
         param([Parameter(Mandatory)][string]$Checkout)
-        $status = Join-Path $Checkout 'test/status'
-        if (-not (Test-Path -LiteralPath $status)) { return @() }
-        return @(Get-ChildItem -LiteralPath $status -Recurse -File -Force | ForEach-Object {
-            [IO.Path]::GetRelativePath($status, $_.FullName) -replace '\\', '/' } | Sort-Object)
+        $roots = @((Join-Path $Checkout 'test/status'), (Join-Path $Checkout 'host-data'))
+        return @(Get-ChildItem -LiteralPath $roots -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object {
+            [IO.Path]::GetRelativePath($Checkout, $_.FullName) -replace '\\', '/' } | Sort-Object)
     }
-    $script:StatusFiles = @('log/010438.2026-11-20.13-24-18.h/cycle.events.ndjson', 'runtime/poolstorage.state.json', 'ssh/.known')
 }
 
 Describe 'shared checkout helpers' {
@@ -289,11 +293,12 @@ Describe 'test/status runtime state folders' {
         # only while the clone cannot bring one of its own to collide with.
         $subs = [regex]::Match($script:StatusSubdirLines['install/ubuntu.kvm.sh'], '\((.*)\)').Groups[1].Value -split ' '
         Assert-Equal -Expected 6 -Actual $subs.Count 'the state folder list is read'
-        foreach ($sub in $subs) {
-            $null = & git -C $script:RepoRoot check-ignore -q --no-index "test/status/$sub/probe"
-            Assert-Equal -Expected 0 -Actual $LASTEXITCODE "git does not ignore test/status/$sub/"
-            $tracked = @(& git -C $script:RepoRoot ls-files -- "test/status/$sub")
-            Assert-Equal -Expected 0 -Actual $tracked.Count "the repository tracks files in test/status/$sub/"
+        $paths = @('host-data') + @($subs | ForEach-Object { "test/status/$_" })
+        foreach ($path in $paths) {
+            $null = & git -C $script:RepoRoot check-ignore -q --no-index "$path/probe"
+            Assert-Equal -Expected 0 -Actual $LASTEXITCODE "git does not ignore $path/"
+            $tracked = @(& git -C $script:RepoRoot ls-files -- $path)
+            Assert-Equal -Expected 0 -Actual $tracked.Count "the repository tracks files in $path/"
         }
     }
 }
@@ -304,21 +309,27 @@ Describe 'test/status runtime state across a checkout update (<Installer>)' -For
 ) {
     It 'is moved into a fresh clone, never copied, leaving no second copy in the moved checkout' {
         $root = New-GitFixture -Root (Join-Path $TestDrive "status-reclone-$Slug")
-        Add-StatusFixture -Checkout (Join-Path $root 'checkout')
+        Add-CheckoutStateFixture -Checkout (Join-Path $root 'checkout')
         $r = Invoke-HelperShell -Installer $Installer -Body @"
 YURUNA_DIR='$root/checkout'; YURUNA_BRANCH='main'; YURUNA_BACKUP_CREATED='$root/checkout.backup'
 mv '$root/checkout' '$root/checkout.backup'
 before="`$(ls -di '$root/checkout.backup/test/status/log' | awk '{print `$1}')"
+disk_before="`$(ls -di '$root/checkout.backup/host-data/vms/fixture/fixture.qcow2' | awk '{print `$1}')"
 cp() { echo COPY-CALLED; return 1; }
 reclone_checkout '$root/checkout.backup' '$root/remote.git'
 after="`$(ls -di '$root/checkout/test/status/log' | awk '{print `$1}')"
+disk_after="`$(ls -di '$root/checkout/host-data/vms/fixture/fixture.qcow2' | awk '{print `$1}')"
 [[ -n "`$before" && "`$before" == "`$after" ]] && echo SAME-FOLDER
+[[ -n "`$disk_before" && "`$disk_before" == "`$disk_after" ]] && echo SAME-VM-DISK
 echo "AFTER backup-created=[`$YURUNA_BACKUP_CREATED]"
 "@
-        Assert-Equal -Expected ($script:StatusFiles -join ',') -Actual ((Get-StatusFile -Checkout (Join-Path $root 'checkout')) -join ',') 'the fresh clone carries every state file, hidden and nested ones included'
-        Assert-Equal -Expected 'state of runtime/poolstorage.state.json' -Actual (Get-Content -Raw -LiteralPath (Join-Path $root 'checkout/test/status/runtime/poolstorage.state.json')) 'the moved file holds the same content'
-        Assert-Equal -Expected '' -Actual ((Get-StatusFile -Checkout (Join-Path $root 'checkout.backup')) -join ',') 'the moved checkout keeps no second copy'
+        Assert-Equal -Expected ($script:CheckoutStateFiles -join ',') -Actual ((Get-CheckoutStateFile -Checkout (Join-Path $root 'checkout')) -join ',') 'the fresh clone carries every state file, hidden and nested ones included'
+        Assert-Equal -Expected 'state of test/status/runtime/poolstorage.state.json' -Actual (Get-Content -Raw -LiteralPath (Join-Path $root 'checkout/test/status/runtime/poolstorage.state.json')) 'the moved file holds the same content'
+        Assert-Equal -Expected '' -Actual ((Get-CheckoutStateFile -Checkout (Join-Path $root 'checkout.backup')) -join ',') 'the moved checkout keeps no second copy'
         Assert-Match 'SAME-FOLDER' $r.Output 'the folder in the clone is the same folder, renamed, not a new one filled by a copy'
+        Assert-Match 'SAME-VM-DISK' $r.Output 'the VM disk is still at its original path with the same inode'
+        $image = $script:CheckoutStateFiles[0]
+        Assert-Equal -Expected "state of $image" -Actual ([IO.File]::ReadAllText((Join-Path $root "checkout/$image"))) 'the share retains its original file contents'
         Assert-True (Test-Path -LiteralPath (Join-Path $root 'checkout.backup/marker.txt')) 'the moved checkout stays for the backup notice'
         Assert-Match ([regex]::Escape("AFTER backup-created=[$root/checkout.backup]")) $r.Output 'the backup notice still has its path'
         Assert-Match 'LOG Moving test/status runtime state from' $r.Output 'the move is announced'
@@ -326,13 +337,13 @@ echo "AFTER backup-created=[`$YURUNA_BACKUP_CREATED]"
     }
     It 'stays inside the checkout put back after a clone that cannot finish' {
         $root = New-GitFixture -Root (Join-Path $TestDrive "status-putback-$Slug")
-        Add-StatusFixture -Checkout (Join-Path $root 'checkout')
+        Add-CheckoutStateFixture -Checkout (Join-Path $root 'checkout')
         $r = Invoke-HelperShell -Installer $Installer -Body @"
 YURUNA_DIR='$root/checkout'; YURUNA_BRANCH='2099.01.01'; YURUNA_BACKUP_CREATED='$root/checkout.backup'
 mv '$root/checkout' '$root/checkout.backup'
 reclone_checkout '$root/checkout.backup' '$root/remote.git'
 "@
-        Assert-Equal -Expected ($script:StatusFiles -join ',') -Actual ((Get-StatusFile -Checkout (Join-Path $root 'checkout')) -join ',') 'the put-back checkout still has its state'
+        Assert-Equal -Expected ($script:CheckoutStateFiles -join ',') -Actual ((Get-CheckoutStateFile -Checkout (Join-Path $root 'checkout')) -join ',') 'the put-back checkout still has its state'
         Assert-True ($r.Output -notmatch 'Moving test/status') 'nothing is moved when the checkout itself comes back'
         Assert-True ($r.Output -notmatch 'ERR-TRAP-FIRED|DIE') 'the run continues'
     }
@@ -340,7 +351,7 @@ reclone_checkout '$root/checkout.backup' '$root/remote.git'
         # mv onto an existing directory would move the folder inside it, where
         # the harness never looks.
         $root = New-GitFixture -Root (Join-Path $TestDrive "status-occupied-$Slug")
-        Add-StatusFixture -Checkout (Join-Path $root 'checkout')
+        Add-CheckoutStateFixture -Checkout (Join-Path $root 'checkout')
         $r = Invoke-HelperShell -Installer $Installer -Body @"
 YURUNA_DIR='$root/checkout'; YURUNA_BRANCH='main'; YURUNA_BACKUP_CREATED='$root/checkout.backup'
 mv '$root/checkout' '$root/checkout.backup'
@@ -352,12 +363,12 @@ echo "AFTER issues=`${#YURUNA_ISSUES[@]}"
         Assert-Match ([regex]::Escape("ISSUE Did not move test/status/log from $root/checkout.backup: the fresh clone already has $root/checkout/test/status/log. The state is still at $root/checkout.backup/test/status/log.")) $r.Output 'the issue names the folder, the collision and where the state still is'
         Assert-True (Test-Path -LiteralPath (Join-Path $root 'checkout.backup/test/status/log/010438.2026-11-20.13-24-18.h/cycle.events.ndjson')) 'the state stays complete in the moved checkout'
         Assert-Equal -Expected 'placeholder' -Actual ((Get-ChildItem -LiteralPath (Join-Path $root 'checkout/test/status/log') -Force).Name -join ',') 'the clone''s folder is untouched, with nothing nested inside it'
-        Assert-Equal -Expected 'runtime/poolstorage.state.json,ssh/.known' -Actual (@((Get-StatusFile -Checkout (Join-Path $root 'checkout')) -ne 'log/placeholder') -join ',') 'the other folders are still moved'
+        Assert-Equal -Expected (($script:CheckoutStateFiles -notlike 'test/status/log/*') -join ',') -Actual (@((Get-CheckoutStateFile -Checkout (Join-Path $root 'checkout')) -ne 'test/status/log/placeholder') -join ',') 'the other folders are still moved'
         Assert-True ($r.Output -notmatch 'ERR-TRAP-FIRED|DIE') 'the run continues'
     }
     It 'records a folder that does not move and moves the rest' {
         $root = New-GitFixture -Root (Join-Path $TestDrive "status-movefail-$Slug")
-        Add-StatusFixture -Checkout (Join-Path $root 'checkout')
+        Add-CheckoutStateFixture -Checkout (Join-Path $root 'checkout')
         $r = Invoke-HelperShell -Installer $Installer -Body @"
 YURUNA_DIR='$root/checkout'; YURUNA_BRANCH='main'; YURUNA_BACKUP_CREATED='$root/checkout.backup'
 mv '$root/checkout' '$root/checkout.backup'
@@ -368,14 +379,14 @@ echo "AFTER issues=`${#YURUNA_ISSUES[@]}"
         Assert-Match 'AFTER issues=1' $r.Output 'one folder failed, one issue'
         Assert-Match ([regex]::Escape("ISSUE Could not move test/status/log from $root/checkout.backup into the fresh clone; it is still at $root/checkout.backup/test/status/log.")) $r.Output 'the issue names the folder and where it still is'
         Assert-True (Test-Path -LiteralPath (Join-Path $root 'checkout.backup/test/status/log/010438.2026-11-20.13-24-18.h/cycle.events.ndjson')) 'the folder that did not move is intact in the moved checkout'
-        Assert-Equal -Expected 'runtime/poolstorage.state.json,ssh/.known' -Actual ((Get-StatusFile -Checkout (Join-Path $root 'checkout')) -join ',') 'the other folders are still moved'
+        Assert-Equal -Expected (($script:CheckoutStateFiles -notlike 'test/status/log/*') -join ',') -Actual ((Get-CheckoutStateFile -Checkout (Join-Path $root 'checkout')) -join ',') 'the other folders are still moved'
         Assert-True ($r.Output -notmatch 'ERR-TRAP-FIRED|DIE') 'the run continues'
     }
     It 'moves a state folder that is a link as the link, leaving its target where it is' -Skip:$IsWindows {
         # An operator who points test/status/log at another disk keeps it there;
         # following the link would fill the clone's disk with the history.
         $root = New-GitFixture -Root (Join-Path $TestDrive "status-link-$Slug")
-        Add-StatusFixture -Checkout (Join-Path $root 'checkout')
+        Add-CheckoutStateFixture -Checkout (Join-Path $root 'checkout')
         $elsewhere = Join-Path $root 'elsewhere-log'
         Move-Item -LiteralPath (Join-Path $root 'checkout/test/status/log') -Destination $elsewhere
         New-Item -ItemType SymbolicLink -Path (Join-Path $root 'checkout/test/status/log') -Target $elsewhere | Out-Null
@@ -458,34 +469,34 @@ Describe 'Windows installer test/status runtime state' {
     It 'moves every state file into the fresh clone and leaves no second copy in the moved checkout' {
         $from = Join-Path $TestDrive 'win-from'; $to = Join-Path $TestDrive 'win-to'
         New-WinClone -Path $to
-        Add-StatusFixture -Checkout $from
+        Add-CheckoutStateFixture -Checkout $from
         Move-YurunaStatusFromCheckout -From $from -To $to
-        Assert-Equal -Expected (@('index.html') + $script:StatusFiles -join ',') -Actual ((Get-StatusFile -Checkout $to) -join ',') 'the fresh clone carries every state file, hidden and nested ones included'
-        Assert-Equal -Expected 'state of runtime/poolstorage.state.json' -Actual (Get-Content -Raw -LiteralPath (Join-Path $to 'test/status/runtime/poolstorage.state.json')) 'the moved file holds the same content'
-        Assert-Equal -Expected '' -Actual ((Get-StatusFile -Checkout $from) -join ',') 'the moved checkout keeps no second copy'
+        Assert-Equal -Expected ((@('test/status/index.html') + $script:CheckoutStateFiles | Sort-Object) -join ',') -Actual ((Get-CheckoutStateFile -Checkout $to) -join ',') 'the fresh clone carries every state file, hidden and nested ones included'
+        Assert-Equal -Expected 'state of test/status/runtime/poolstorage.state.json' -Actual (Get-Content -Raw -LiteralPath (Join-Path $to 'test/status/runtime/poolstorage.state.json')) 'the moved file holds the same content'
+        Assert-Equal -Expected '' -Actual ((Get-CheckoutStateFile -Checkout $from) -join ',') 'the moved checkout keeps no second copy'
         Assert-Equal -Expected 0 -Actual $script:WinIssues.Count 'a move that works copies nothing and reports nothing'
         Assert-Equal -Expected "Moving test/status runtime state from $from" -Actual ($script:WinSteps -join '|') 'the move is announced'
     }
     It 'renames each folder in place, so the clone holds the same folder' -Skip:$IsWindows {
         $from = Join-Path $TestDrive 'win-inode-from'; $to = Join-Path $TestDrive 'win-inode-to'
         New-WinClone -Path $to
-        Add-StatusFixture -Checkout $from
-        $before = (Get-Item -LiteralPath (Join-Path $from 'test/status/log')).UnixStat.Inode
+        Add-CheckoutStateFixture -Checkout $from
+        $before = (Get-Item -LiteralPath (Join-Path $from 'host-data')).UnixStat.Inode
         Move-YurunaStatusFromCheckout -From $from -To $to
-        Assert-Equal -Expected $before -Actual (Get-Item -LiteralPath (Join-Path $to 'test/status/log')).UnixStat.Inode 'the folder is renamed, not rebuilt by a copy'
+        Assert-Equal -Expected $before -Actual (Get-Item -LiteralPath (Join-Path $to 'host-data')).UnixStat.Inode 'the folder is renamed, not rebuilt by a copy'
     }
     It 'creates test/status in a clone that has none' {
         $from = Join-Path $TestDrive 'win-bare-from'; $to = Join-Path $TestDrive 'win-bare-to'
         New-Item -ItemType Directory -Path $to -Force | Out-Null
-        Add-StatusFixture -Checkout $from
+        Add-CheckoutStateFixture -Checkout $from
         Move-YurunaStatusFromCheckout -From $from -To $to
-        Assert-Equal -Expected ($script:StatusFiles -join ',') -Actual ((Get-StatusFile -Checkout $to) -join ',') 'every state file arrives'
+        Assert-Equal -Expected ($script:CheckoutStateFiles -join ',') -Actual ((Get-CheckoutStateFile -Checkout $to) -join ',') 'every state file arrives'
         Assert-Equal -Expected 0 -Actual $script:WinIssues.Count 'nothing is reported'
     }
     It 'leaves a folder the fresh clone already has in the moved checkout, never inside the clone''s' {
         $from = Join-Path $TestDrive 'win-occupied-from'; $to = Join-Path $TestDrive 'win-occupied-to'
         New-WinClone -Path $to
-        Add-StatusFixture -Checkout $from
+        Add-CheckoutStateFixture -Checkout $from
         New-Item -ItemType Directory -Path (Join-Path $to 'test/status/log') -Force | Out-Null
         Set-Content -LiteralPath (Join-Path $to 'test/status/log/placeholder') -Value 'clone'
         Move-YurunaStatusFromCheckout -From $from -To $to
@@ -498,7 +509,7 @@ Describe 'Windows installer test/status runtime state' {
     It 'records a folder that does not move and moves the rest' {
         $from = Join-Path $TestDrive 'win-fail-from'; $to = Join-Path $TestDrive 'win-fail-to'
         New-WinClone -Path $to
-        Add-StatusFixture -Checkout $from
+        Add-CheckoutStateFixture -Checkout $from
         # A file held open inside the folder fails the rename on Windows; the
         # other folders reach the real rename.
         $realRename = Get-Command Move-YurunaDirectory -CommandType Function
@@ -515,7 +526,7 @@ Describe 'Windows installer test/status runtime state' {
     It 'moves a state folder that is a link as the link, leaving its target where it is' -Skip:$IsWindows {
         $from = Join-Path $TestDrive 'win-link-from'; $to = Join-Path $TestDrive 'win-link-to'
         New-WinClone -Path $to
-        Add-StatusFixture -Checkout $from
+        Add-CheckoutStateFixture -Checkout $from
         $elsewhere = Join-Path $TestDrive 'win-elsewhere-log'
         Move-Item -LiteralPath (Join-Path $from 'test/status/log') -Destination $elsewhere
         New-Item -ItemType SymbolicLink -Path (Join-Path $from 'test/status/log') -Target $elsewhere | Out-Null
@@ -605,7 +616,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
     # it instead of parsing the closing text. The bash installers carry the
     # writer word for word; the Windows installer writes the same fields.
     BeforeAll {
-        $script:OutcomeFunctions = @('yuruna_json_string', 'write_install_result')
+        $script:OutcomeFunctions = @('yuruna_json_string', 'write_installation_result')
         $script:OutcomeBodies = @{}
         foreach ($installer in @('install/ubuntu.kvm.sh', 'install/macos.utm.sh')) {
             $script:OutcomeBodies[$installer] = ($script:OutcomeFunctions | ForEach-Object { Get-YurunaTestShellFunction -Text $script:Texts[$installer] -Name $_ }) -join "`n"
@@ -614,25 +625,25 @@ Describe 'installer outcome record' -Skip:$IsWindows {
             param([int]$Code, [string[]]$Issue = @(), [string]$Installer = 'ubuntu.kvm')
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $null = New-Item -ItemType Directory -Path (Join-Path $root 'state'), (Join-Path $root 'checkout'), (Join-Path $root 'logs') -Force
-            Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.11'
+            Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.13'
             $issueLines = ($Issue | ForEach-Object { "YURUNA_ISSUES+=('" + $_.Replace("'", "'\''") + "')" }) -join "`n"
             $body = @(
                 'set -euo pipefail', 'YURUNA_ISSUES=()', $issueLines,
-                "XDG_STATE_HOME='$root/state'; YURUNA_DIR='$root/checkout'; YURUNA_INSTALL_LOG='$root/logs/ubuntu.kvm.install.1.log'",
+                "HOME='$root/state'; YURUNA_DIR='$root/checkout'; YURUNA_INSTALL_LOG='$root/logs/ubuntu.kvm.install.1.log'",
                 '_yuruna_step="Installing libvirt"',
                 $script:OutcomeBodies['install/ubuntu.kvm.sh'],
-                "write_install_result $Code '$Installer'; echo rc=`$?"
+                "write_installation_result $Code '$Installer'; echo rc=`$?"
             ) -join "`n"
             $run = Invoke-YurunaTestShell -Body $body
-            $file = Join-Path $root 'state/yuruna/install-result.json'
+            $file = Join-Path $root 'state/.yuruna/install-result.json'
             return @{ Run = $run; File = $file; Root = $root }
         }
     }
 
     It 'is the same writer in both bash installers, called from the EXIT handler' {
         $script:OutcomeBodies['install/macos.utm.sh'] | Should -BeExactly $script:OutcomeBodies['install/ubuntu.kvm.sh']
-        $script:Texts['install/ubuntu.kvm.sh'] | Should -Match 'write_install_result "\$rc" "ubuntu\.kvm"\r?\n  _yuruna_flush_log'
-        $script:Texts['install/macos.utm.sh'] | Should -Match 'write_install_result "\$rc" "macos\.utm"\r?\n  _yuruna_flush_log'
+        $script:Texts['install/ubuntu.kvm.sh'] | Should -Match 'write_installation_result "\$rc" "ubuntu\.kvm"\r?\n  _yuruna_flush_log'
+        $script:Texts['install/macos.utm.sh'] | Should -Match 'write_installation_result "\$rc" "macos\.utm"\r?\n  _yuruna_flush_log'
     }
 
     It 'records a clean run as succeeded, beside the log too' {
@@ -641,7 +652,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         $record = Get-Content -LiteralPath $r.File -Raw | ConvertFrom-Json
         $record.outcome | Should -Be 'succeeded'
         $record.exitCode | Should -Be 0
-        $record.version | Should -Be '2026.12.11'
+        $record.version | Should -Be '2026.12.13'
         $record.step | Should -Be 'Installing libvirt'
         @($record.issues).Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path $r.Root 'logs/ubuntu.kvm.install.1.result.json') | Should -BeTrue
@@ -672,12 +683,12 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         @{ Installer = 'install/ubuntu.kvm.sh'; Name = 'ubuntu.kvm' }, @{ Installer = 'install/macos.utm.sh'; Name = 'macos.utm' }
     ) {
         $text = $script:Texts[$Installer]
-        $start = $text.IndexOf('# --- REGION: Machine-readable outcome', [StringComparison]::Ordinal)
+        $start = $text.IndexOf('# --- REGION: Machine-readable installation result', [StringComparison]::Ordinal)
         $end = $text.IndexOf('yuruna_install_cleanup() {', [StringComparison]::Ordinal)
         Assert-True ($start -ge 0 -and $end -gt $start) 'fixture sanity: the writer region is found'
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'state'), (Join-Path $root 'checkout'), (Join-Path $root 'bin') -Force
-        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.11'
+        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.13'
         # A pwsh that answers the version the test last wrote: the region asks
         # once when it is read and once more from the writer.
         Set-Content -LiteralPath (Join-Path $root 'pwsh.version') -Value '7.7.0' -NoNewline
@@ -687,15 +698,15 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         $body = @(
             'set -euo pipefail', 'YURUNA_ISSUES=()', 'YURUNA_UNATTENDED=1',
             "YURUNA_REQUEST_ID='0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90'; YURUNA_REQUEST_ATTEMPT=2; YURUNA_RESULT_REASON=not_provisioned",
-            "XDG_STATE_HOME='$root/state'; YURUNA_DIR='$root/checkout'; YURUNA_INSTALL_LOG=''",
+            "HOME='$root/state'; YURUNA_DIR='$root/checkout'; YURUNA_INSTALL_LOG=''",
             '_yuruna_step="Checking the unattended preconditions"',
             $text.Substring($start, $end - $start),
             "printf '7.7.1' > '$root/pwsh.version'",
-            "write_install_result 1 '$Name'; echo rc=`$?"
+            "write_installation_result 1 '$Name'; echo rc=`$?"
         ) -join "`n"
         $run = Invoke-YurunaTestShell -Body $body -Environment @{ PATH = "$root/bin:/usr/bin:/bin" }
         $run.Output | Should -Match 'rc=0' -Because $run.Output
-        $file = Join-Path $root 'state/yuruna/install-result.json'
+        $file = Join-Path $root 'state/.yuruna/install-result.json'
         Test-Path -LiteralPath $file | Should -BeTrue -Because "the writer must leave a record: $($run.Output)"
         $record = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable
         $record['installer'] | Should -Be $Name
@@ -717,13 +728,13 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'state') -Force
         $body = @(
             'set -euo pipefail', "YURUNA_ISSUES=('brew update exited non-zero')", 'YURUNA_REMARKS=(brew_update_failed utm_upgrade_deferred)',
-            "XDG_STATE_HOME='$root/state'; YURUNA_INSTALL_LOG=''", '_yuruna_step="Installing / upgrading required casks"',
+            "HOME='$root/state'; YURUNA_INSTALL_LOG=''", '_yuruna_step="Installing / upgrading required casks"',
             $script:OutcomeBodies['install/macos.utm.sh'],
-            "write_install_result 0 'macos.utm'; echo rc=`$?"
+            "write_installation_result 0 'macos.utm'; echo rc=`$?"
         ) -join "`n"
         $run = Invoke-YurunaTestShell -Body $body
         $run.Output | Should -Match 'rc=0'
-        $record = Get-Content -LiteralPath (Join-Path $root 'state/yuruna/install-result.json') -Raw | ConvertFrom-Json -AsHashtable
+        $record = Get-Content -LiteralPath (Join-Path $root 'state/.yuruna/install-result.json') -Raw | ConvertFrom-Json -AsHashtable
         $record['outcome'] | Should -Be 'succeeded-with-issues'
         @($record['remarks']) | Should -Be @('brew_update_failed', 'utm_upgrade_deferred')
         @($record['issues']) | Should -Be @('brew update exited non-zero')
@@ -739,25 +750,22 @@ Describe 'installer outcome record' -Skip:$IsWindows {
 
     It 'has the Windows installer write the same record at its end and from its trap' {
         $text = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
-        $text | Should -Match 'Write-InstallResult\r?\n# Close the transcript'
-        $text | Should -Match "trap \{\r?\n    Write-InstallResult -Outcome 'failed'\r?\n    break\r?\n\}"
+        $text | Should -Match 'Write-InstallationResult\r?\n# Close the transcript'
+        $text | Should -Match "trap \{\r?\n    Write-InstallationResult -Outcome 'failed'\r?\n    break\r?\n\}"
         $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null)
-        $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Write-InstallResult' }, $true)
+        $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Write-InstallationResult' }, $true)
         $root = Join-Path $TestDrive 'win'
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'checkout'), (Join-Path $root 'local') -Force
-        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.11'
-        $saved = Save-YurunaTestEnvironment -Name 'LOCALAPPDATA'
-        try {
-            $env:LOCALAPPDATA = Join-Path $root 'local'
-            $record = & ([scriptblock]::Create(@"
+        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.13'
+        $record = & ([scriptblock]::Create(@"
+Set-Variable -Name HOME -Scope Local -Value '$root/local' -Force
 `$YurunaDir = '$root/checkout'; `$LogPath = '$root/windows.hyper-v.install.1.log'
 `$script:RestartNeeded = `$false; `$script:InstallSucceeded = `$true
 `$script:YurunaIssue = [System.Collections.Generic.List[string]]::new(); `$script:YurunaIssue.Add('winget "x" failed')
 $($fn.Extent.Text)
-Write-InstallResult
-Get-Content -LiteralPath (Join-Path `$env:LOCALAPPDATA 'yuruna/install-result.json') -Raw | ConvertFrom-Json
+Write-InstallationResult
+Get-Content -LiteralPath (Join-Path `$HOME '.yuruna/install-result.json') -Raw | ConvertFrom-Json
 "@))
-        } finally { Restore-YurunaTestEnvironment -Saved $saved }
         $record.installer | Should -Be 'windows.hyper-v'
         $record.outcome | Should -Be 'succeeded-with-issues'
         @($record.issues) | Should -Be @('winget "x" failed')

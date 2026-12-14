@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42717e9e-cb41-455c-9848-aef41009bf87
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -66,7 +66,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Tool = Join-Path $script:RepoRoot 'tools/Test-DocTranslation.ps1'
-$script:PowerShell = (Get-Process -Id $PID).Path
+$script:PowerShell = (Get-Process -ID $PID).Path
 # A project-only entry: a bare 'README.md' would match the framework's document
 # too, and the mutation is supposed to reach exactly one repository.
 $script:ProjectOnlyDocument = 'template/README.md'
@@ -241,7 +241,7 @@ Describe 'accepting a translation against its English source' {
     }
 
     It 'a prose edit stales the row' {
-        $run = Invoke-EditedSourceCheck -Name 'prose-edit' -SourceBody "# Template`n`nLast review: 2026.12.11`n" `
+        $run = Invoke-EditedSourceCheck -Name 'prose-edit' -SourceBody "# Template`n`nLast review: 2026.12.13`n" `
             -Edit { param($text) $text + "A new sentence the translation does not have.`n" }
         Assert-Equal -Expected 1 -Actual $run.Code 'an English prose edit left the translation current'
         Assert-Match -Pattern 'changed since' -Actual $run.Output 'the stale document is not named'

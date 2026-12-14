@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d53dec-e62b-43b1-9917-a2b7d056b852
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
     /syzygy.json, the framework archives and their digest, the Git mirror
     seed, the CA certificate, the joining-host configuration routes and the
     service registration. It is not a pool host: it publishes no runner
-    state, so the pool dashboard never lists the Syzygy machine. Its state
+    state, so the Yuruna hosts dashboard never lists the Syzygy host. Its state
     lives in <runtime>/syzygy-service/, apart from a host service on 8080.
 .PARAMETER Port
     TCP port to listen on. Defaults to syzygyService.port in test.config.yml,
@@ -42,4 +42,5 @@ param(
     [switch]$Restart
 )
 
+# --- REGION: Dispatch the service operation
 & (Join-Path $PSScriptRoot 'Start-HostService.ps1') -Role Syzygy -Port $Port -Restart:$Restart

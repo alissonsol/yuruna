@@ -1,6 +1,8 @@
 <a id="42885ada-0001"></a>
 
-# macOS UTM host -- troubleshooting
+<a id="macos-utm-host----troubleshooting"></a>
+
+# macOS UTM host troubleshooting
 
 **Warning:** Instructions are intentionally brief -- don't follow them unless you know what you are doing.
 
@@ -183,7 +185,7 @@ So the harness does everything short of that:
 
 - **Detection without prompting.** `AXIsProcessTrusted` and
   `CGPreflightScreenCaptureAccess` read the current state and never raise a
-  dialog, so the pre-cycle gate can report them.
+  dialog, so the pre-cycle configuration check can report them.
 - **`Enable-TestAutomation.ps1` raises each dialog, opens the exact pane, and
   then waits and re-reads**, so the run confirms the grant rather than telling
   you to re-run and find out.
@@ -232,7 +234,7 @@ To see what is there: `sudo ls /etc/sudoers.d | grep yuruna`.
 
 `Test-Config.ps1` reports `[PASS] UTM.app installed.` and, one line later,
 `[FAIL] utmctl missing on PATH`; `Start-TestRunner.ps1` then refuses with
-**Pre-cycle config gate FAILED**. Nothing is broken about the UTM install --
+**Pre-cycle configuration check FAILED**. Nothing is broken about the UTM install --
 UTM keeps its command line **inside the app bundle**, at
 `/Applications/UTM.app/Contents/MacOS/utmctl`, and no UTM installer puts that
 directory on anyone's `PATH`. Every VM operation in the harness shells out to
@@ -314,9 +316,10 @@ are per-GUI-session, so a root run dies at "UTM did not register `<vm>`" long
 before anything mounts. Plain `sudo` also resets `HOME` to `/var/root`, so
 bundles, images, the harness SSH key and the vault land in root's home.
 
-Recovery: `sudo chown -R "$USER" ~/yuruna` (the whole tree -- removing a
-directory needs write permission on its *parent*, and `guest.nosync` is shared
-by every builder), then re-run unelevated.
+Restore ownership on the affected `~/.yuruna/image` or
+`~/.yuruna/guest.nosync` tree and re-run unelevated. If `~/.yuruna` itself
+has the wrong owner, restore ownership of that directory without recursion
+so its private state retains its existing permissions.
 
 <a id="42885ada-0008"></a>
 
@@ -438,13 +441,13 @@ Open an issue with:
 **Limitation:** before starting a `Start-TestRunner.ps1` cycle, stop
 (or pause) every other UTM VM in the library. Leaving an unrelated VM
 running is a known-bad state -- cloud-init in the test guests will fail
-to reach the host caching-proxy-service and the cycle will fail at the first
+to reach the host caching proxy and the cycle will fail at the first
 `fetch-and-execute` step.
 
 Symptom in the cycle log:
 
 ```
-cachingProxyIp: 192.168.7.46
+cachingProxyIPAddress: 192.168.7.46
 guest.<os> Start-VM: PASS ==> IP: 192.168.64.4
 Failure pattern matched: 'NONZERO SCRIPT EXIT:' -- aborting wait early
 ```
@@ -572,7 +575,7 @@ and resuming deletes the snapshot without shrinking the file, so a
 bundle suspended a few times carries gigabytes of dead space:
 
 ```
-qemu-img info -U ~/yuruna/guest.nosync/<vm>.utm/Data/efi_vars.fd
+qemu-img info -U ~/.yuruna/guest.nosync/<vm>.utm/Data/efi_vars.fd
 # virtual size: 64 MiB   disk size: 7.55 GiB   <- leaked suspend state
 ```
 
@@ -602,8 +605,8 @@ One name therefore accumulates one block per incarnation:
 grep -c 'name=yuruna-stash-service' /var/db/dhcpd_leases     # 3, on a host rebuilt twice
 ```
 
-`Get-VMIp` falls back to that file keyed on the guest name, and
-`Select-DhcpLeaseIpAddress` picks the largest `lease=` expiry among the
+`Get-VMIP` falls back to that file keyed on the guest name, and
+`Select-DhcpLeaseIPAddress` picks the largest `lease=` expiry among the
 matches. That is right once the live guest has taken its lease, and wrong for
 the seconds before it does -- the only blocks bearing the name then belong to
 guests that no longer exist, so the address handed back parses, sits on-link,
@@ -627,7 +630,7 @@ Two things follow, and both are guarded:
 
 `extensionTargets` in `host.registration.json` is a snapshot taken when the
 registration was last written, and the runner writes it *before* it refreshes
-the marker (the refresh needs `Get-VMIp`, wired later in startup). A corrected
+the marker (the refresh needs `Get-VMIP`, wired later in startup). A corrected
 address therefore reaches the dashboard on the next cycle, not the current one.
 
 <a id="42885ada-0010"></a>
@@ -901,6 +904,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

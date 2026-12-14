@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4276cc15-f279-45c9-88c0-ffee0bd5b030
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -93,7 +93,7 @@ BeforeAll {
         #>
         param([Parameter(Mandatory)][string]$Path)
         $parsed = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Yaml -Ordered
-        if ($parsed -isnot [System.Collections.IDictionary] -or -not $parsed.Contains('resource')) { return $null }
+        if ($parsed -isnot [System.Collections.IDictionary] -or -not $parsed.Contains('guestPrerequisites')) { return $null }
         if ((Split-Path -Leaf $Path) -match '^start\.') { return $null }
         $opening = @()
         if ($parsed.Contains('component') -and $parsed['component']) { $opening = @($parsed['component']) }
@@ -163,10 +163,10 @@ Describe 'every workload sequence opens by waiting for the guest' {
 
 Describe 'the provisioning iteration does not sleep on a running guest' {
     BeforeAll {
-        $script:StartWaitAst = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -Name 'Invoke-GuestProvisionIteration'
+        $script:StartWaitAst = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -FunctionName 'Invoke-GuestProvisionIteration'
     }
-    It 'binds the one-probe Wait-VMIp call' {
-        $calls = @($script:StartWaitAst.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Wait-VMIp' }, $true))
+    It 'binds the one-probe Wait-VMIP call' {
+        $calls = @($script:StartWaitAst.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Wait-VMIP' }, $true))
         $calls.Count | Should -Be 1
         (Get-YurunaTestCommandArgumentAst -Command $calls[0] -Name 'TimeoutSeconds').Extent.Text | Should -Be '1'
         (Get-YurunaTestCommandArgumentAst -Command $calls[0] -Name 'StableForSeconds').Extent.Text | Should -Be '0'
@@ -180,20 +180,20 @@ Describe 'the provisioning iteration does not sleep on a running guest' {
     }
 }
 
-Describe 'Invoke-WaitVmIp calls its resolver only as often as the one-probe arguments allow' {
+Describe 'Invoke-WaitVMIP calls its resolver only as often as the one-probe arguments allow' {
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'host/modules/Yuruna.HostProvision.psm1') -Force -DisableNameChecking
     }
     It 'calls the resolver once when the address answers, and at most twice when it does not' {
         $state = [pscustomobject]@{ Calls = 0 }
         $answers = { $state.Calls++; '192.0.2.9' }.GetNewClosure()
-        $answered = Invoke-WaitVmIp -VMName 'vm-fixture' -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0 -ResolveVmIp $answers
+        $answered = Invoke-WaitVMIP -VMName 'vm-fixture' -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0 -ResolveVMIP $answers
         $answered | Should -Be '192.0.2.9'
         $state.Calls | Should -Be 1
 
         $state.Calls = 0
         $silent = { $state.Calls++; '' }.GetNewClosure()
-        $unanswered = Invoke-WaitVmIp -VMName 'vm-fixture' -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0 -ResolveVmIp $silent
+        $unanswered = Invoke-WaitVMIP -VMName 'vm-fixture' -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0 -ResolveVMIP $silent
         $unanswered | Should -BeNullOrEmpty
         $state.Calls | Should -BeLessOrEqual 2
     }
@@ -214,7 +214,7 @@ Describe 'an opening sentence is judged by the steps it becomes' {
             $dir = Join-Path $TestDrive ('opening{0:D2}' -f $script:OpeningCase)
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             $path = Join-Path $dir 'workload.fixture.yml'
-            [IO.File]::WriteAllText($path, "description: t`nkeystrokeMechanism: gui`nresource:`n  ubuntu.server.26: []`ncomponent:`n$Component")
+            [IO.File]::WriteAllText($path, "description: t`nkeystrokeMechanism: gui`nguestPrerequisites:`n  ubuntu.server.26: []`ncomponent:`n$Component")
             return $path
         }
     }
@@ -232,7 +232,7 @@ Describe 'an opening sentence is judged by the steps it becomes' {
         foreach ($path in $typing, $retry) {
             $finding = Confirm-GuestSequenceOpensWithWait -Path $path
             Assert-NotNull $finding "$path was accepted"
-            Assert-True $finding.EndsWith("opens with 'inputTextAndEnter', not a guest wait") "finding: $finding"
+            Assert-True $finding.EndsWith("opens with 'typeTextAndPressEnter', not a guest wait") "finding: $finding"
         }
     }
 }

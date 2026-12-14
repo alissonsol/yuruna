@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42fc7e43-f135-4fab-9d9e-0dd25dc8e800
@@ -86,7 +86,7 @@ yr_terminate() {
 }
 
 # --- REGION: https://yuruna.link/4220a755-0039
-# Confirm the first claimant before starting a payload, including on unusual filesystems.
+# Confirm the first claimant before starting a payload, including on unusual file systems.
 # See https://yuruna.link/4220a755-0037
 # Atomic mkdir prevents two callers from starting the same payload.
 yr_claimed=0

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424ac6f6-cc32-4fff-beb1-ec808f35ab29
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ function Get-CredentialProviderMatrix {
         nothing calls this; it is kept because the shape it returns is the
         one such a matrix would need. Reads the active
         credential providers without exposing the Authenticator
-        scriptblock.
+        script block.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -66,7 +66,7 @@ function Repair-Credential {
         classifies a 401 as credential_expired and returns a recommendation
         rather than acting on it. Invoking a real `az acr login` / `docker
         login` from a failure path is a behavior change on a live push, and
-        needs a class allow-list plus an attempt cap first, so a misclassified
+        needs a class allowlist plus an attempt cap first, so a misclassified
         failure cannot drive repeated logins.
     #>
     [CmdletBinding(SupportsShouldProcess)]

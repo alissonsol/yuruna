@@ -85,7 +85,7 @@ type daemon struct {
 	// It is read over HTTP rather than imported: the parser holds a live ring in
 	// its own process, and it deliberately has no agent surface of its own.
 	parserURL string
-	// The three the landing page is built from. aggregatorURL and poolClient
+	// The three the lab dashboard is built from. aggregatorURL and poolClient
 	// answer where each extension service is; grafanaURL answers which
 	// dashboards exist. All three are read over loopback at request time -- see
 	// landing.go for why nothing there is cached.
@@ -101,7 +101,7 @@ type daemon struct {
 func main() {
 	mirrorOptions := mirrorFlags()
 	httpAddr := flag.String("http-addr", "0.0.0.0:9310", "address to serve the management API on; empty disables it")
-	mode := flag.String("mode", string(modeLocal), "local (on the proxy VM) or remote (reads only, over the squid and registry APIs)")
+	mode := flag.String("mode", string(modeLocal), "local (on the cache VM) or remote (reads only, over the squid and registry APIs)")
 	squidAddr := flag.String("squid-addr", "127.0.0.1:3128", "host:port of the squid HTTP port whose manager pages are read")
 	squidPassword := flag.String("squid-mgr-password-file", "", "file holding the cachemgr_passwd for the manager pages; empty for none")
 	registryURL := flag.String("registry-url", "http://127.0.0.1:5000", "base URL of the zot registry; empty disables the registry read")
@@ -113,7 +113,7 @@ func main() {
 	authTokenFile := flag.String("auth-token-file", "", "file holding the internal authentication key; absent disables the bearer path")
 	squidBinary := flag.String("squid-binary", "squid", "squid binary used for `-k reconfigure`")
 	parserURL := flag.String("parser-url", "http://127.0.0.1:9302", "base URL of the caching-proxy-parser-service on this VM, whose recent-request tail this service republishes; empty disables it")
-	grafanaURL := flag.String("grafana-url", "http://127.0.0.1:3000", "base URL of Grafana on this VM, asked which dashboards exist for the landing page; empty lists them all as unavailable")
+	grafanaURL := flag.String("grafana-url", "http://127.0.0.1:3000", "base URL of Grafana on this VM, asked which dashboards exist for the lab dashboard; empty lists them all as unavailable")
 	allowedHostNames := flag.String("allowed-host-names", "", "comma-separated names the management API answers to in the Host header besides its addresses, this VM's host name and localhost; a request naming any other host is refused (421)")
 	flag.Parse()
 	if mirrorOptions.Role != "management" {
@@ -139,7 +139,7 @@ func main() {
 		mirror:           newMirrorRelay(*mirrorOptions),
 		hostNames:        hostcheck.ParseNames(*allowedHostNames),
 	}
-	// The same read client the other services use, so the landing page resolves
+	// The same read client the other services use, so the lab dashboard resolves
 	// an extension area exactly the way the dashboard's Extension hosts cell
 	// does rather than inventing a second answer to the same question.
 	d.poolClient = pool.New(pool.Options{BaseURL: *aggregatorURL})
@@ -251,10 +251,10 @@ func (d *daemon) routes() http.Handler {
 	// act on, to an operator who clicked a link the dashboard offered them.
 	mux.HandleFunc("GET /{$}", handleIndex)
 	mux.HandleFunc("GET /index.html", handleIndex)
-	// The VM's landing page, which Apache proxies onto port 80 of this host --
+	// The VM's lab dashboard, which Apache proxies onto port 80 of this host --
 	// so it keeps a URL an operator can type, and this daemon's own port stays
 	// off the LAN. Distinct from the index above, which is this SERVICE's
-	// statistics page and is what the landing page's own Caching-proxy row
+	// statistics page and is what the lab dashboard's own Caching proxy row
 	// links to.
 	mux.HandleFunc("GET /landing", d.handleLanding)
 
@@ -378,7 +378,7 @@ func (d *daemon) applySwitch(w http.ResponseWriter, r *http.Request, apply func(
 			// exist here. Stock squid has no remote reconfigure, so this
 			// daemon can read the switch off the box but never apply one.
 			writeReason(w, http.StatusNotImplemented, "caching-proxy-remote-readonly",
-				"this daemon is in remote mode and cannot apply "+what+": squid has no remote reconfigure, so the change would be written and never loaded. Run the switch from the proxy VM's own daemon.")
+				"this daemon is in remote mode and cannot apply "+what+": squid has no remote reconfigure, so the change would be written and never loaded. Run the switch from the cache VM's own daemon.")
 			return
 		}
 		writeErr(w, http.StatusInternalServerError, fmt.Sprintf("could not apply %s: %v", what, err))

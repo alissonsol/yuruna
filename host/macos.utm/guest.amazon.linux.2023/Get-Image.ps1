@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f8008d-9acf-4ba5-8a9f-c29d843ce6a5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     platform; UTM on Apple Silicon uses kvm-arm64. The directory listing
     on the HTTPS endpoint exposes a single qcow2 plus a matching sha256
     sidecar per release; this script picks both, verifies, and stages the
-    file under ~/yuruna/image/amazon.linux.2023/.
+    file under ~/.yuruna/image/amazon.linux.2023/.
 #>
 
 # --- REGION: Log level from environment
@@ -38,8 +38,8 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 # --- REGION: Failure records
-# A failure this script can name is recorded for the runner before it exits:
-# https://yuruna.link/42820e91-000a
+# See https://yuruna.link/42820e91-000a
+# Record named failures before they reach the runner.
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1') -DisableNameChecking
 
 # --- REGION: Platform guard
@@ -55,24 +55,22 @@ $platformDir = 'kvm-arm64'
 
 # --- REGION: Configuration
 $sourceUrl     = "https://cdn.amazonlinux.com/al2023/os-images/latest/$platformDir/"
-$downloadDir   = "$HOME/yuruna/image/amazon.linux.2023"
+$downloadDir   = "$HOME/.yuruna/image/amazon.linux.2023"
 $baseImageName = "host.macos.utm.guest.amazon.linux.2023"
 $baseImageFile = Join-Path $downloadDir "$baseImageName.qcow2"
 $baseImageOrigin = Join-Path $downloadDir "$baseImageName.txt"
 $downloadFile = Join-Path $downloadDir 'downloaded.qcow2'
-# UTM boots the native qcow2 directly; any other artifact would be promoted to
-# the base image as-is and fail at first boot.
+# The guest boots the native qcow2 directly, so reject any other artifact.
 $expectedArtifactPattern = '\.qcow2$'
 
+# --- REGION: Resolve the image directory
 New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
 
 # --- REGION: Import host modules
 # See https://yuruna.link/42e220c4-0003
-# Import cache/agent discovery and the shared image sentinel helpers.
+# Load the driver's cache-aware Save-CachedHttpUri before the shared
+# image helpers. Both the agent and origin paths need those helpers.
 Import-Module -Name (Join-Path (Split-Path -Parent $PSScriptRoot) "modules/Yuruna.Host.psm1") -Force
-# Yuruna.Image.psm1 second, so its module scope never shadows the driver's
-# cache-injecting Save-CachedHttpUri. Invoke-DownloadAgentFirst lives in it,
-# so the import cannot sit inside the origin-only branch.
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "modules/Yuruna.Image.psm1") -Force
 
 # --- REGION: Try the download agent

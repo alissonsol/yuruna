@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424f9ac4-a8c5-484f-9b6f-760e69d94781
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,7 +52,7 @@ $script:HostRepairAutoBudgetKind = 'host-repair-auto-budget'
 $script:HostRepairAutoEvidenceKind = 'host-repair-evidence'
 $script:HostRepairAutoStreakKind = 'host-repair-auto-streak'
 $script:HostRepairAutoGenerationPattern = '^[0-9a-f]{32}:[1-9][0-9]{0,8}$'
-$script:HostRepairAutoRequestIdPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+$script:HostRepairAutoRequestIDPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 $script:HostRepairAutoTokenPattern = '^[a-z0-9][a-z0-9._:-]{0,191}$'
 # The evidence and streak files are a few hundred bytes; anything far larger
 # is not one of them and is refused rather than parsed.
@@ -64,7 +64,7 @@ $script:HostRepairAutoDependency = @{
     'New-HostRepairBudget'                  = 'Test.HostRepair'
     'New-HostRepairWorkerArgumentList'      = 'Test.HostRepair'
     'Get-YurunaHostOperationAdmissionLockPath' = 'Test.HostOperationJournal'
-    'New-YurunaHostOperationRequestId'         = 'Test.HostOperationJournal'
+    'New-YurunaHostOperationRequestID'         = 'Test.HostOperationJournal'
     'Get-HostRepairAdmissionDecision'       = 'Test.HostOperationJournal'
     'Request-HostRepairAdmission'           = 'Test.HostOperationJournal'
     'Set-HostRepairLaunchOutcome'           = 'Test.HostOperationJournal'
@@ -169,7 +169,7 @@ function ConvertTo-HostRepairAutoUtcDate {
 function Get-HostRepairAutoNow {
     <#
     .SYNOPSIS
-        The current UTC time from an injected clock (a scriptblock, a
+        The current UTC time from an injected clock (a script block, a
         DateTime or a DateTimeOffset), or the system clock.
     #>
     [CmdletBinding()]
@@ -309,7 +309,7 @@ function Get-HostRepairAutoProcessStartTime {
     if ($null -eq $script:HostRepairAutoProcessStartUnixMs) {
         $value = $null
         if (Get-Command -Name Get-YurunaProcessStartUnixMs -ErrorAction SilentlyContinue) {
-            try { $value = Get-YurunaProcessStartUnixMs -ProcessId $PID } catch { $value = $null }
+            try { $value = Get-YurunaProcessStartUnixMs -ProcessID $PID } catch { $value = $null }
         }
         if ($null -eq $value -or [long]$value -le 0) {
             try {
@@ -405,8 +405,8 @@ function Read-HostRepairAutoStreak {
 function Get-HostRepairAutoPoolOverride {
     <#
     .SYNOPSIS
-        The pool's config.testCycle map as a plain hashtable; empty for no
-        pool, no config or no testCycle block.
+        The pool's config.cycle map as a plain hashtable; empty for no
+        pool, no config or no cycle block.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -415,9 +415,9 @@ function Get-HostRepairAutoPoolOverride {
     if (-not ($Pool -is [System.Collections.IDictionary])) { return $out }
     $config = $Pool['config']
     if (-not ($config -is [System.Collections.IDictionary])) { return $out }
-    $testCycle = $config['testCycle']
-    if (-not ($testCycle -is [System.Collections.IDictionary])) { return $out }
-    foreach ($key in $testCycle.Keys) { $out[[string]$key] = $testCycle[$key] }
+    $cycleSettings = $config['cycle']
+    if (-not ($cycleSettings -is [System.Collections.IDictionary])) { return $out }
+    foreach ($key in $cycleSettings.Keys) { $out[[string]$key] = $cycleSettings[$key] }
     return $out
 }
 
@@ -463,9 +463,9 @@ function Get-HostRepairAutoProcessLiveness {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowNull()]$ProcessId, [AllowNull()]$StartTimeUnixMs)
+    param([AllowNull()]$ProcessID, [AllowNull()]$StartTimeUnixMs)
     if (-not (Resolve-HostRepairAutoCommand -Name 'Get-YurunaProcessIdentityLiveness').Resolved) { return 'unknown' }
-    return Get-YurunaProcessIdentityLiveness -ProcessId $ProcessId -StartTimeUnixMs $StartTimeUnixMs
+    return Get-YurunaProcessIdentityLiveness -ProcessID $ProcessID -StartTimeUnixMs $StartTimeUnixMs
 }
 
 function Get-HostRepairAutoResumeCandidate {
@@ -503,10 +503,10 @@ function Get-HostRepairAutoResumeCandidate {
     if (-not $resolved.Resolved) { $record.Reason = $resolved.Reason; return [pscustomobject]$record }
     $request = Get-HostOperationActiveRequest
     if ($null -eq $request) { return [pscustomobject]$record }
-    $requestId = [string](Get-HostRepairAutoField -InputObject $request -Name 'requestId')
-    $record.RequestId = $requestId
+    $requestID = [string](Get-HostRepairAutoField -InputObject $request -Name 'requestId')
+    $record.RequestId = $requestID
     if ([string](Get-HostRepairAutoField -InputObject $request -Name 'channel') -cne 'automatic') { $record.Reason = 'not-automatic'; return [pscustomobject]$record }
-    if ($requestId -cnotmatch $script:HostRepairAutoRequestIdPattern) { $record.Reason = 'request-id-invalid'; return [pscustomobject]$record }
+    if ($requestID -cnotmatch $script:HostRepairAutoRequestIDPattern) { $record.Reason = 'request-id-invalid'; return [pscustomobject]$record }
     $state = [string](Get-HostRepairAutoField -InputObject $request -Name 'state')
     $record.State = $state
     if ($state -cnotin @('recovery-pending', 'queued', 'running')) { $record.Reason = 'state-not-resumable'; return [pscustomobject]$record }
@@ -531,7 +531,7 @@ function Get-HostRepairAutoResumeCandidate {
     $final = if ($attempts.Count -gt 0) { $attempts[$attempts.Count - 1] } else { $null }
     if ($state -ceq 'running') {
         $worker = Get-HostRepairAutoField -InputObject $final -Name 'worker'
-        $liveness = Get-HostRepairAutoProcessLiveness -ProcessId (Get-HostRepairAutoField -InputObject $worker -Name 'pid') `
+        $liveness = Get-HostRepairAutoProcessLiveness -ProcessID (Get-HostRepairAutoField -InputObject $worker -Name 'pid') `
             -StartTimeUnixMs (Get-HostRepairAutoField -InputObject $worker -Name 'startTimeUnixMs')
         if ($liveness -ne 'dead') { $record.Reason = "worker-$liveness"; return [pscustomobject]$record }
     }
@@ -579,15 +579,15 @@ function Get-HostRepairAutoVerdict {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][datetime]$LaunchUtc
     )
     $record = [ordered]@{ Verdict = 'failed'; Matched = $false; Reason = 'result-missing'; Handoff = $null }
     $resolved = Resolve-HostRepairAutoCommand -Name 'Get-HostRepairResult'
     if (-not $resolved.Resolved) { $record.Reason = $resolved.Reason; return [pscustomobject]$record }
-    $result = Get-HostRepairResult -RequestId $RequestId
+    $result = Get-HostRepairResult -RequestID $RequestID
     if ($null -eq $result -or -not [bool](Get-HostRepairAutoField -InputObject $result -Name 'Found')) { return [pscustomobject]$record }
-    if ([string](Get-HostRepairAutoField -InputObject $result -Name 'RequestId') -cne $RequestId) { $record.Reason = 'request-mismatch'; return [pscustomobject]$record }
+    if ([string](Get-HostRepairAutoField -InputObject $result -Name 'RequestId') -cne $RequestID) { $record.Reason = 'request-mismatch'; return [pscustomobject]$record }
     if ([string](Get-HostRepairAutoField -InputObject $result -Name 'Channel') -cne 'automatic') { $record.Reason = 'channel-mismatch'; return [pscustomobject]$record }
     # After matching the request and channel, carry the handoff through the
     # freshness and verdict checks: a gate the worker left must be completed by this
@@ -604,7 +604,7 @@ function Get-HostRepairAutoVerdict {
             $copy = [ordered]@{}
             if ($handoff -is [System.Collections.IDictionary]) { foreach ($key in @($handoff.Keys)) { $copy[[string]$key] = $handoff[$key] } }
             else { foreach ($property in $handoff.PSObject.Properties) { $copy[$property.Name] = $property.Value } }
-            if (-not (Get-HostRepairAutoField -InputObject $copy -Name 'RequestId')) { $copy['RequestId'] = $RequestId }
+            if (-not (Get-HostRepairAutoField -InputObject $copy -Name 'RequestId')) { $copy['RequestId'] = $RequestID }
             $record.Handoff = $copy
         }
     }
@@ -677,7 +677,7 @@ function Invoke-HostRepairAutoRun {
         [Parameter(Mandatory)][hashtable]$State,
         [Parameter(Mandatory)][int]$Cycle,
         [Parameter(Mandatory)][string]$Branch,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('attempted', 'resumed')][string]$Mode,
         [int]$Streak,
         [int]$Threshold,
@@ -687,15 +687,15 @@ function Invoke-HostRepairAutoRun {
         [AllowNull()]$NowUtc
     )
     $result = [ordered]@{
-        Action = $Mode; Reason = ''; Streak = $Streak; Threshold = $Threshold; RequestId = $RequestId
+        Action = $Mode; Reason = ''; Streak = $Streak; Threshold = $Threshold; RequestId = $RequestID
         Verdict = $null; SkipFailurePause = $false; Handoff = $null
     }
     if ($Mode -eq 'resumed') {
         Write-HostRepairAutoLog -Key 'runner.host_repair_auto_resuming' -Arguments @{
-            cycle = "$Cycle"; requestId = $RequestId; attempt = "$($Attempt + 1)"; maxAttempts = "$($script:HostRepairAutoResumeMaxAttempts)" }
+            cycle = "$Cycle"; requestId = $RequestID; attempt = "$($Attempt + 1)"; maxAttempts = "$($script:HostRepairAutoResumeMaxAttempts)" }
     } else {
         Write-HostRepairAutoLog -Key 'runner.host_repair_auto_starting' -Arguments @{
-            cycle = "$Cycle"; requestId = $RequestId; streak = "$Streak"; maxRung = "$MaxRung" }
+            cycle = "$Cycle"; requestId = $RequestID; streak = "$Streak"; maxRung = "$MaxRung" }
     }
     $launchUtc = Get-HostRepairAutoNow -Clock $NowUtc
     $worker = $null
@@ -704,7 +704,7 @@ function Invoke-HostRepairAutoRun {
         $worker = [pscustomobject]@{ Launched = $false; TimedOut = $false; Reason = $resolved.Reason }
     } else {
         $workerParameter = @{
-            RepoRoot = [string]$State['RepoRoot']; PwshExe = [string]$State['PwshExe']; RequestId = $RequestId
+            RepoRoot = [string]$State['RepoRoot']; PwshExe = [string]$State['PwshExe']; RequestId = $RequestID
             Budget = (New-HostRepairBudget); ShutdownState = $State['ShutdownState']
         }
         $worker = if ($WorkerInvoker) { & $WorkerInvoker $workerParameter } else { Invoke-HostRepairAutoWorker @workerParameter -Confirm:$false }
@@ -716,32 +716,32 @@ function Invoke-HostRepairAutoRun {
         # A request whose worker never started would otherwise sit queued
         # until it expires and block every other channel meanwhile.
         if ((Resolve-HostRepairAutoCommand -Name 'Set-HostRepairLaunchOutcome').Resolved) {
-            try { $null = Set-HostRepairLaunchOutcome -RequestId $RequestId -Outcome 'launch-failed' -Confirm:$false }
+            try { $null = Set-HostRepairLaunchOutcome -RequestID $RequestID -Outcome 'launch-failed' -Confirm:$false }
             catch { Write-Verbose "Invoke-HostRepairAutoRun: recording the launch failure failed: $($_.Exception.Message)" }
         }
     } elseif ([bool](Get-HostRepairAutoField -InputObject $worker -Name 'TimedOut')) {
         $result.Verdict = 'worker-timeout'
         $result.Reason = 'worker-timeout'
     } else {
-        $read = Get-HostRepairAutoVerdict -RequestId $RequestId -LaunchUtc $launchUtc
+        $read = Get-HostRepairAutoVerdict -RequestID $RequestID -LaunchUtc $launchUtc
         $result.Verdict = $read.Verdict
         $result.Reason = $read.Reason
         $result.Handoff = $read.Handoff
         if (-not $read.Matched) {
             Write-HostRepairAutoLog -Key 'runner.host_repair_auto_verdict_mismatch' -Level Warning -Arguments @{
-                cycle = "$Cycle"; requestId = $RequestId; reason = "$($read.Reason)" }
+                cycle = "$Cycle"; requestId = $RequestID; reason = "$($read.Reason)" }
         }
     }
     $afterUtc = Get-HostRepairAutoNow -Clock $NowUtc
     $budgetPath = Get-HostRepairAutoStatePath -Name budget
     if ($budgetPath) {
-        $null = Set-HostRepairAutoReservationOutcome -BudgetPath $budgetPath -RequestId $RequestId -Verdict $result.Verdict -NowUtc $afterUtc -Confirm:$false
+        $null = Set-HostRepairAutoReservationOutcome -BudgetPath $budgetPath -RequestID $RequestID -Verdict $result.Verdict -NowUtc $afterUtc -Confirm:$false
     }
-    Write-HostRepairAutoLog -Key 'runner.host_repair_auto_finished' -Arguments @{ cycle = "$Cycle"; requestId = $RequestId; verdict = "$($result.Verdict)" }
+    Write-HostRepairAutoLog -Key 'runner.host_repair_auto_finished' -Arguments @{ cycle = "$Cycle"; requestId = $RequestID; verdict = "$($result.Verdict)" }
     if ($result.Verdict -notin @('repaired', 'already-healthy')) {
         $nextDay = Get-HostRepairAutoUtcDay -Utc $afterUtc.Date.AddDays(1)
         Write-HostRepairAutoLog -Key 'runner.host_repair_auto_operator_action' -Level Warning -Arguments @{
-            cycle = "$Cycle"; requestId = $RequestId; verdict = "$($result.Verdict)"; nextUtcDay = $nextDay }
+            cycle = "$Cycle"; requestId = $RequestID; verdict = "$($result.Verdict)"; nextUtcDay = $nextDay }
     }
     $result.SkipFailurePause = ($Branch -eq 'failure' -and $result.Verdict -eq 'repaired')
     return [pscustomobject]$result
@@ -877,10 +877,10 @@ function Write-HostRepairAutoEvidence {
         The Restore-YurunaServiceVM records of this cycle.
     .PARAMETER HostType
         The host type, recorded when it is one of the three long forms.
-    .PARAMETER HostId
-        The host id, recorded when it has the host-id shape.
+    .PARAMETER HostID
+        The host ID, recorded when it has the host-id shape.
     .PARAMETER NowUtc
-        A clock: a scriptblock returning a DateTime, or a DateTime.
+        A clock: a script block returning a DateTime, or a DateTime.
     .OUTPUTS
         [bool] $true when the file was written.
     #>
@@ -892,7 +892,7 @@ function Write-HostRepairAutoEvidence {
         [Parameter(Mandatory)][AllowNull()][AllowEmptyString()][string]$Phase,
         [AllowNull()][AllowEmptyCollection()][object[]]$ServiceRestoreResult,
         [AllowNull()][AllowEmptyString()][string]$HostType = '',
-        [AllowNull()][AllowEmptyString()][string]$HostId = '',
+        [AllowNull()][AllowEmptyString()][string]$HostID = '',
         [AllowNull()]$NowUtc
     )
     try {
@@ -903,7 +903,7 @@ function Write-HostRepairAutoEvidence {
         if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_action_write_evidence' -Arguments @{ generation = $Generation }))) { return $false }
         $evidence = ConvertTo-HostRepairAutoEvidence -ServiceRestoreResult $ServiceRestoreResult
         $safeHostType = if ($HostType -and $script:HostRepairAutoQualification.ContainsKey($HostType)) { $HostType.ToLowerInvariant() } else { '' }
-        $safeHostId = if ($HostId -cmatch '^[0-9A-Fa-f-]{32,36}$') { $HostId.ToLowerInvariant() } else { '' }
+        $safeHostID = if ($HostID -cmatch '^[0-9A-Fa-f-]{32,36}$') { $HostID.ToLowerInvariant() } else { '' }
         $now = Get-HostRepairAutoNow -Clock $NowUtc
         $record = [ordered]@{
             schemaVersion   = 1
@@ -916,7 +916,7 @@ function Write-HostRepairAutoEvidence {
             timeoutCount    = $evidence.TimeoutCount
             responsiveCount = $evidence.ResponsiveCount
             hostType        = $safeHostType
-            hostId          = $safeHostId
+            hostId          = $safeHostID
             observedUtc     = $now.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
             writerPid       = $PID
         }
@@ -1013,7 +1013,7 @@ function Update-HostRepairAutoEvidence {
     .PARAMETER StreakPath
         The streak file to use instead of the private-root default.
     .PARAMETER NowUtc
-        A clock: a scriptblock returning a DateTime, or a DateTime.
+        A clock: a script block returning a DateTime, or a DateTime.
     .OUTPUTS
         [pscustomobject] @{ Outcome; Evidence; Counted; Reset; Streak;
         StreakPersisted; Reason }.
@@ -1258,7 +1258,7 @@ function Add-HostRepairAutoReservation {
         The ledger.
     .PARAMETER AdmissionLock
         The held admission lock (Enter-YurunaSingleFlightLock).
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request the reservation is for.
     .PARAMETER Generation
         The cycle generation whose evidence triggered it.
@@ -1276,7 +1276,7 @@ function Add-HostRepairAutoReservation {
     param(
         [Parameter(Mandatory)][string]$BudgetPath,
         [Parameter(Mandatory)][AllowNull()]$AdmissionLock,
-        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestId,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestID,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Generation,
         [Parameter(Mandatory)][AllowEmptyString()][string]$HostType,
         [Parameter(Mandatory)][datetime]$NowUtc
@@ -1306,7 +1306,7 @@ function Add-HostRepairAutoReservation {
     $kept.Add([ordered]@{
         utcDay      = $today
         reservedUtc = $now.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
-        requestId   = $RequestId
+        requestId   = $RequestID
         generation  = ConvertTo-HostRepairAutoToken -Value $Generation -Fallback ''
         hostType    = ConvertTo-HostRepairAutoToken -Value $HostType -Fallback ''
         outcome     = $null
@@ -1337,7 +1337,7 @@ function Set-HostRepairAutoReservationOutcome {
         frees the day it reserved.
     .PARAMETER BudgetPath
         The ledger.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request whose row is updated.
     .PARAMETER Verdict
         The verdict token to record.
@@ -1354,7 +1354,7 @@ function Set-HostRepairAutoReservationOutcome {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$BudgetPath,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Verdict,
         [Parameter(Mandatory)][datetime]$NowUtc,
         [string]$AdmissionLockPath,
@@ -1379,7 +1379,7 @@ function Set-HostRepairAutoReservationOutcome {
             $found = $false
             $now = ConvertTo-HostRepairAutoUtcDate -Value $NowUtc
             foreach ($row in $rows) {
-                if ($row -is [System.Collections.IDictionary] -and [string]$row['requestId'] -ceq $RequestId) {
+                if ($row -is [System.Collections.IDictionary] -and [string]$row['requestId'] -ceq $RequestID) {
                     $row['outcome'] = $token
                     $row['outcomeUtc'] = $now.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
                     $found = $true
@@ -1402,22 +1402,22 @@ function Set-HostRepairAutoReservationOutcome {
 function Get-HostRepairAutoThreshold {
     <#
     .SYNOPSIS
-        The effective testCycle.autoRepairAfterStalls: 0 (off) or at least 2.
+        The effective cycle.automaticHostRepairStallThreshold: 0 (off) or at least 2.
     .DESCRIPTION
         Read fresh from test.config.yml on every call, so an edit takes
         effect at the next cycle without a runner restart. A pool's
-        config.testCycle override wins when it is a whole number of zero or
+        config.cycle override wins when it is a whole number of zero or
         more -- including 0, which turns automatic repair off fleet-wide; an
-        invalid pool value is ignored. A value that is not a non-negative
+        invalid pool value is ignored. A value that is not a nonnegative
         whole number turns it off and warns. 1 is raised to 2: an automatic
         restart needs the timeout observed in two completed cycles. A pool
-        that still sets the retired config.testCycle.autoRefreshAfterStalls
+        that still sets the retired config.cycle.autoRefreshAfterStalls
         gets a warning naming its value and the key to set; that key is
         never read.
     .PARAMETER ConfigPath
         The test.config.yml path.
-    .PARAMETER PoolTestCycleOverride
-        The pool's config.testCycle map.
+    .PARAMETER PoolCycleOverride
+        The pool's config.cycle map.
     .OUTPUTS
         [int]
     #>
@@ -1425,14 +1425,14 @@ function Get-HostRepairAutoThreshold {
     [OutputType([int])]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$ConfigPath,
-        [AllowNull()][hashtable]$PoolTestCycleOverride
+        [AllowNull()][hashtable]$PoolCycleOverride
     )
     $value = 0
     $raw = $null
     if ($ConfigPath -and (Resolve-HostRepairAutoCommand -Name @('Get-YurunaConfigContent', 'Get-TestConfigValue')).Resolved) {
         try {
-            $config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache -LastGoodOnError
-            $raw = Get-TestConfigValue -Config $config -Path 'testCycle.autoRepairAfterStalls'
+            $config = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache -LastGoodOnError
+            $raw = Get-TestConfigValue -Config $config -Path 'cycle.automaticHostRepairStallThreshold'
         } catch {
             Write-Verbose "Get-HostRepairAutoThreshold: reading '$ConfigPath' failed: $($_.Exception.Message)"
         }
@@ -1449,11 +1449,11 @@ function Get-HostRepairAutoThreshold {
     }
     # The retired pool key is never read: the pool repository is not a file
     # this host rewrites, so its owner is told which key to set instead.
-    if ($PoolTestCycleOverride -and $PoolTestCycleOverride.ContainsKey('autoRefreshAfterStalls')) {
-        Write-Warning -Message (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_pool_key_retired' -Arguments @{ value = "$($PoolTestCycleOverride['autoRefreshAfterStalls'])" })
+    if ($PoolCycleOverride -and $PoolCycleOverride.ContainsKey('autoRefreshAfterStalls')) {
+        Write-Warning -Message (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_pool_key_retired' -Arguments @{ value = "$($PoolCycleOverride['autoRefreshAfterStalls'])" })
     }
-    if ($PoolTestCycleOverride -and $PoolTestCycleOverride.ContainsKey('autoRepairAfterStalls')) {
-        $poolValue = $PoolTestCycleOverride['autoRepairAfterStalls']
+    if ($PoolCycleOverride -and $PoolCycleOverride.ContainsKey('automaticHostRepairStallThreshold')) {
+        $poolValue = $PoolCycleOverride['automaticHostRepairStallThreshold']
         if ([int]::TryParse("$poolValue".Trim(), $style, $culture, [ref]$number) -and $number -ge 0) { $value = $number }
     }
     if ($value -gt 0 -and $value -lt $script:HostRepairAutoMinimumThreshold) { $value = $script:HostRepairAutoMinimumThreshold }
@@ -1463,7 +1463,7 @@ function Get-HostRepairAutoThreshold {
 function Get-HostRepairAutoPoolContext {
     <#
     .SYNOPSIS
-        The pool's configured state and testCycle override, pulled fresh.
+        The pool's configured state and cycle override, pulled fresh.
     .DESCRIPTION
         The resident outer holds no pool state of its own -- the per-cycle
         process pulls it and exits -- so a decision about an unattended
@@ -1480,7 +1480,7 @@ function Get-HostRepairAutoPoolContext {
         unknown too.
     .OUTPUTS
         [pscustomobject] @{ ConfiguredState run|paused|drain|unknown;
-        TestCycleOverride [hashtable]; Source pull|no-pool-sync|
+        CycleOverride [hashtable]; Source pull|no-pool-sync|
         no-pool-record|error }.
     #>
     [CmdletBinding()]
@@ -1488,7 +1488,7 @@ function Get-HostRepairAutoPoolContext {
     param()
     if (-not (Get-Command -Name Sync-YurunaPoolConfiguration -ErrorAction SilentlyContinue) -or
         -not (Get-Command -Name Resolve-YurunaPoolConfiguredState -ErrorAction SilentlyContinue)) {
-        return [pscustomobject]@{ ConfiguredState = 'run'; TestCycleOverride = @{}; Source = 'no-pool-sync' }
+        return [pscustomobject]@{ ConfiguredState = 'run'; CycleOverride = @{}; Source = 'no-pool-sync' }
     }
     try {
         $pool = Sync-YurunaPoolConfiguration
@@ -1500,15 +1500,15 @@ function Get-HostRepairAutoPoolContext {
                 $poolConfig = Get-YurunaPoolConfig -WarningAction SilentlyContinue
                 $enabled = [bool]($poolConfig -and $poolConfig.Enabled)
             }
-            if ($enabled) { return [pscustomobject]@{ ConfiguredState = 'unknown'; TestCycleOverride = @{}; Source = 'no-pool-record' } }
-            return [pscustomobject]@{ ConfiguredState = 'run'; TestCycleOverride = @{}; Source = 'no-pool-sync' }
+            if ($enabled) { return [pscustomobject]@{ ConfiguredState = 'unknown'; CycleOverride = @{}; Source = 'no-pool-record' } }
+            return [pscustomobject]@{ ConfiguredState = 'run'; CycleOverride = @{}; Source = 'no-pool-sync' }
         }
         $desired = [string](Resolve-YurunaPoolConfiguredState -Pool $pool)
         if ($desired -notin @('run', 'paused', 'drain')) { $desired = 'unknown' }
-        return [pscustomobject]@{ ConfiguredState = $desired; TestCycleOverride = (Get-HostRepairAutoPoolOverride -Pool $pool); Source = 'pull' }
+        return [pscustomobject]@{ ConfiguredState = $desired; CycleOverride = (Get-HostRepairAutoPoolOverride -Pool $pool); Source = 'pull' }
     } catch {
         Write-Verbose "Get-HostRepairAutoPoolContext: $($_.Exception.Message)"
-        return [pscustomobject]@{ ConfiguredState = 'unknown'; TestCycleOverride = @{}; Source = 'error' }
+        return [pscustomobject]@{ ConfiguredState = 'unknown'; CycleOverride = @{}; Source = 'error' }
     }
 }
 
@@ -1544,7 +1544,7 @@ function Request-HostRepairAutoAttempt {
     .PARAMETER Evidence
         The evidence record the accounting consumed.
     .PARAMETER NowUtc
-        A clock: a scriptblock returning a DateTime, or a DateTime.
+        A clock: a script block returning a DateTime, or a DateTime.
     .PARAMETER AdmissionWaitMs
         How long to wait for the admission lock.
     .OUTPUTS
@@ -1598,20 +1598,20 @@ function Request-HostRepairAutoAttempt {
             if ($budget.Status -notin @('ok', 'missing')) { $record.Reason = 'budget-unreadable'; return [pscustomobject]$record }
             $available = Test-HostRepairAutoBudgetAvailable -Reservation @($budget.Reservations) -NowUtc $now
             if (-not $available.Available) { $record.Reason = $available.Reason; return [pscustomobject]$record }
-            $requestId = $null
-            if ((Resolve-HostRepairAutoCommand -Name 'New-YurunaHostOperationRequestId').Resolved) { $requestId = [string](New-YurunaHostOperationRequestId) }
-            if ($requestId -cnotmatch $script:HostRepairAutoRequestIdPattern) { $requestId = [guid]::NewGuid().ToString('D') }
-            $decision = Get-HostRepairAdmissionDecision -RequestId $requestId -Channel automatic -Tier restart -MaxRung $MaxRung `
+            $requestID = $null
+            if ((Resolve-HostRepairAutoCommand -Name 'New-YurunaHostOperationRequestID').Resolved) { $requestID = [string](New-YurunaHostOperationRequestID) }
+            if ($requestID -cnotmatch $script:HostRepairAutoRequestIDPattern) { $requestID = [guid]::NewGuid().ToString('D') }
+            $decision = Get-HostRepairAdmissionDecision -RequestID $requestID -Channel automatic -Tier restart -MaxRung $MaxRung `
                 -RuntimeDir $RuntimeDir -HostType $HostType -AdmissionLock $lock
             $decisionName = [string](Get-HostRepairAutoField -InputObject $decision -Name 'Decision')
             if ($decisionName -cne 'spawn') {
                 $record.Reason = if ($decisionName -ceq 'busy') { 'host-operation-active' } else { 'admission-' + (ConvertTo-HostRepairAutoToken -Value $decisionName -Fallback 'unknown') }
                 return [pscustomobject]$record
             }
-            $reservation = Add-HostRepairAutoReservation -BudgetPath $budgetPath -AdmissionLock $lock -RequestId $requestId -Generation $Generation `
+            $reservation = Add-HostRepairAutoReservation -BudgetPath $budgetPath -AdmissionLock $lock -RequestID $requestID -Generation $Generation `
                 -HostType $HostType -NowUtc $now -Confirm:$false
             if (-not $reservation.Written) { $record.Reason = [string]$reservation.Reason; return [pscustomobject]$record }
-            $record.RequestId = $requestId
+            $record.RequestId = $requestID
             $callerPid = 0
             $callerStart = [long]0
             $null = [int]::TryParse("$(Get-HostRepairAutoField -InputObject $CallerOuter -Name 'Pid')", [ref]$callerPid)
@@ -1627,7 +1627,7 @@ function Request-HostRepairAutoAttempt {
                     observedUtc  = [string](Get-HostRepairAutoField -InputObject $Evidence -Name 'ObservedUtc')
                 }
             }
-            $admission = Request-HostRepairAdmission -RequestId $requestId -Channel automatic -Tier restart -MaxRung $MaxRung `
+            $admission = Request-HostRepairAdmission -RequestID $requestID -Channel automatic -Tier restart -MaxRung $MaxRung `
                 -RuntimeDir $RuntimeDir -HostType $HostType -Context $context -AdmissionLock $lock -Confirm:$false
             if ([string](Get-HostRepairAutoField -InputObject $admission -Name 'Decision') -ceq 'spawn') {
                 $record.Admitted = $true
@@ -1681,7 +1681,7 @@ function Invoke-HostRepairAutoWorker {
         The repository root.
     .PARAMETER PwshExe
         The PowerShell executable.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The admitted request.
     .PARAMETER Budget
         The worker budget (New-HostRepairBudget).
@@ -1706,7 +1706,7 @@ function Invoke-HostRepairAutoWorker {
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$PwshExe,
-        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestId,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestID,
         [Parameter(Mandatory)][psobject]$Budget,
         [ValidateRange(60, 3600)][int]$TimeoutSeconds = 975,
         [AllowNull()][hashtable]$ShutdownState,
@@ -1717,7 +1717,7 @@ function Invoke-HostRepairAutoWorker {
     $resolved = Resolve-HostRepairAutoCommand -Name 'New-HostRepairWorkerArgumentList'
     if (-not $resolved.Resolved) { $record.Reason = $resolved.Reason; return [pscustomobject]$record }
     try {
-        $argv = @(New-HostRepairWorkerArgumentList -RepoRoot $RepoRoot -RequestId $RequestId -Budget $Budget -IncludeInterpreterArgument)
+        $argv = @(New-HostRepairWorkerArgumentList -RepoRoot $RepoRoot -RequestID $RequestID -Budget $Budget -IncludeInterpreterArgument)
     } catch {
         Write-Verbose "Invoke-HostRepairAutoWorker: argument vector refused: $($_.Exception.Message)"
         $record.Reason = 'worker-protocol-mismatch'
@@ -1725,12 +1725,12 @@ function Invoke-HostRepairAutoWorker {
     }
     $refused = @($argv | Where-Object { "$_" -match '^-(force|allowhardstop|tier|maxrung|restoreservicevmname|leavestoppedservicevmname|configpath)$' -or "$_".Contains('"') })
     $fileIndex = [array]::IndexOf([string[]]$argv, '-File')
-    $idIndex = [array]::IndexOf([string[]]$argv, '-RequestId')
-    if ($refused.Count -gt 0 -or $fileIndex -lt 0 -or $idIndex -lt 0 -or $idIndex + 1 -ge $argv.Count -or [string]$argv[$idIndex + 1] -cne $RequestId) {
+    $idIndex = [array]::IndexOf([string[]]$argv, '-RequestID')
+    if ($refused.Count -gt 0 -or $fileIndex -lt 0 -or $idIndex -lt 0 -or $idIndex + 1 -ge $argv.Count -or [string]$argv[$idIndex + 1] -cne $RequestID) {
         $record.Reason = 'worker-argv-refused'
         return [pscustomobject]$record
     }
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_action_run_worker' -Arguments @{ requestId = $RequestId }))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_action_run_worker' -Arguments @{ requestId = $RequestID }))) {
         $record.Reason = 'preview'
         return [pscustomobject]$record
     }
@@ -1746,7 +1746,7 @@ function Invoke-HostRepairAutoWorker {
         $process = & $starter $PwshExe ([string[]]@($argv))
     } catch {
         $record.Reason = 'launch-failed'
-        Write-HostRepairAutoLog -Key 'runner.host_repair_auto_worker_launch_failed' -Level Warning -Arguments @{ requestId = $RequestId; message = "$($_.Exception.Message)" }
+        Write-HostRepairAutoLog -Key 'runner.host_repair_auto_worker_launch_failed' -Level Warning -Arguments @{ requestId = $RequestID; message = "$($_.Exception.Message)" }
         return [pscustomobject]$record
     } finally {
         if ($null -eq $savedNonInteractive) { Remove-Item -LiteralPath 'Env:YURUNA_NONINTERACTIVE' -ErrorAction SilentlyContinue }
@@ -1754,7 +1754,7 @@ function Invoke-HostRepairAutoWorker {
     }
     if ($null -eq $process) {
         $record.Reason = 'launch-failed'
-        Write-HostRepairAutoLog -Key 'runner.host_repair_auto_worker_launch_failed' -Level Warning -Arguments @{ requestId = $RequestId; message = 'no process' }
+        Write-HostRepairAutoLog -Key 'runner.host_repair_auto_worker_launch_failed' -Level Warning -Arguments @{ requestId = $RequestID; message = 'no process' }
         return [pscustomobject]$record
     }
     $record.Launched = $true
@@ -1768,7 +1768,7 @@ function Invoke-HostRepairAutoWorker {
             if (-not $shutdownLogged -and $ShutdownState -and $ShutdownState['Requested']) {
                 $shutdownLogged = $true
                 Write-HostRepairAutoLog -Key 'runner.host_repair_auto_waiting_on_worker' -Arguments @{
-                    requestId = $RequestId; seconds = "$([long][Math]::Ceiling(($limitMs - $elapsed) / 1000))" }
+                    requestId = $RequestID; seconds = "$([long][Math]::Ceiling(($limitMs - $elapsed) / 1000))" }
             }
             $null = $process.WaitForExit(1000)
         }
@@ -1782,7 +1782,7 @@ function Invoke-HostRepairAutoWorker {
                 Write-Verbose "Invoke-HostRepairAutoWorker: stopping worker $($record.WorkerPid) failed: $($_.Exception.Message)"
             }
             try { $null = $process.WaitForExit(5000) } catch { $null = $_ }
-            Write-HostRepairAutoLog -Key 'runner.host_repair_auto_worker_timeout' -Level Warning -Arguments @{ requestId = $RequestId; seconds = "$TimeoutSeconds" }
+            Write-HostRepairAutoLog -Key 'runner.host_repair_auto_worker_timeout' -Level Warning -Arguments @{ requestId = $RequestID; seconds = "$TimeoutSeconds" }
         } else {
             $record.Reason = 'exited'
             try { $record.ExitCode = [int]$process.ExitCode } catch { $record.ExitCode = $null }
@@ -1852,7 +1852,7 @@ function Invoke-HostRepairAutoDecision {
         Replaces the worker run: receives the Invoke-HostRepairAutoWorker
         parameter hashtable and returns its record.
     .PARAMETER NowUtc
-        A clock: a scriptblock returning a DateTime, or a DateTime.
+        A clock: a script block returning a DateTime, or a DateTime.
     .OUTPUTS
         [pscustomobject] @{ Action none|disabled|below-threshold|unavailable|
         refused|attempted|resumed|error; Reason; Streak; Threshold; RequestId;
@@ -1896,10 +1896,10 @@ function Invoke-HostRepairAutoDecision {
                 # obligation still resumes, because that run only restores
                 # what an earlier attempt stopped.
                 if (-not $resume.Restoration) {
-                    $threshold = Get-HostRepairAutoThreshold -ConfigPath ([string]$State['ConfigPath']) -PoolTestCycleOverride $pool.TestCycleOverride
+                    $threshold = Get-HostRepairAutoThreshold -ConfigPath ([string]$State['ConfigPath']) -PoolCycleOverride $pool.CycleOverride
                 }
                 if ($resume.Restoration -or $threshold -ne 0) {
-                    return (Invoke-HostRepairAutoRun -State $State -Cycle $Cycle -Branch $Branch -RequestId $resume.RequestId -Mode resumed `
+                    return (Invoke-HostRepairAutoRun -State $State -Cycle $Cycle -Branch $Branch -RequestID $resume.RequestId -Mode resumed `
                         -Streak $streakValue -Attempt $resume.Attempt -WorkerInvoker $WorkerInvoker -NowUtc $NowUtc)
                 }
                 Write-HostRepairAutoLogOnce -Identity "resume-disabled:$($resume.RequestId)" -Key 'runner.host_repair_auto_resume_disabled' -Level Warning -Arguments @{
@@ -1918,8 +1918,8 @@ function Invoke-HostRepairAutoDecision {
         $counted = [bool](Get-HostRepairAutoField -InputObject $Accounting -Name 'Counted')
         if ($counted -and $null -eq $pool) { $pool = Get-HostRepairAutoPoolContext }
         if ($null -eq $threshold) {
-            $override = if ($pool) { $pool.TestCycleOverride } else { @{} }
-            $threshold = Get-HostRepairAutoThreshold -ConfigPath ([string]$State['ConfigPath']) -PoolTestCycleOverride $override
+            $override = if ($pool) { $pool.CycleOverride } else { @{} }
+            $threshold = Get-HostRepairAutoThreshold -ConfigPath ([string]$State['ConfigPath']) -PoolCycleOverride $override
         }
         $result.Threshold = $threshold
         if ($threshold -eq 0) { $result.Action = 'disabled'; $result.Reason = 'threshold-zero'; return [pscustomobject]$result }
@@ -1981,7 +1981,7 @@ function Invoke-HostRepairAutoDecision {
             }
             return (& $refuse 'refused' $reason)
         }
-        return (Invoke-HostRepairAutoRun -State $State -Cycle $Cycle -Branch $Branch -RequestId $attempt.RequestId -Mode attempted `
+        return (Invoke-HostRepairAutoRun -State $State -Cycle $Cycle -Branch $Branch -RequestID $attempt.RequestId -Mode attempted `
             -Streak $streakValue -Threshold $threshold -MaxRung $maxRung -WorkerInvoker $WorkerInvoker -NowUtc $NowUtc)
     } catch {
         $result.Action = 'error'
@@ -2022,12 +2022,12 @@ function Stop-HostRepairAutoQueuedRequest {
         if ($null -eq $request) { return $false }
         if ([string](Get-HostRepairAutoField -InputObject $request -Name 'channel') -cne 'automatic') { return $false }
         if ([string](Get-HostRepairAutoField -InputObject $request -Name 'state') -cne 'queued') { return $false }
-        $requestId = [string](Get-HostRepairAutoField -InputObject $request -Name 'requestId')
-        if ($requestId -cnotmatch $script:HostRepairAutoRequestIdPattern) { return $false }
-        if (-not $PSCmdlet.ShouldProcess($requestId, (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_action_withdraw' -Arguments @{ requestId = $requestId }))) { return $false }
-        $stop = Stop-HostRepairQueuedRequest -RequestId $requestId -Reason $Reason -Confirm:$false
+        $requestID = [string](Get-HostRepairAutoField -InputObject $request -Name 'requestId')
+        if ($requestID -cnotmatch $script:HostRepairAutoRequestIDPattern) { return $false }
+        if (-not $PSCmdlet.ShouldProcess($requestID, (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_action_withdraw' -Arguments @{ requestId = $requestID }))) { return $false }
+        $stop = Stop-HostRepairQueuedRequest -RequestID $requestID -Reason $Reason -Confirm:$false
         if ([bool](Get-HostRepairAutoField -InputObject $stop -Name 'Stopped')) {
-            Write-HostRepairAutoLog -Key 'runner.host_repair_auto_queued_revoked' -Arguments @{ cycle = "$Cycle"; requestId = $requestId }
+            Write-HostRepairAutoLog -Key 'runner.host_repair_auto_queued_revoked' -Arguments @{ cycle = "$Cycle"; requestId = $requestID }
             return $true
         }
         return $false

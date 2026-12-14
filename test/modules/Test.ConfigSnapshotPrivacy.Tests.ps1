@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ec7f23-19ab-4f5f-9dc3-533d820895fa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,14 +31,14 @@ Describe 'config reads do not publish credential snapshots' {
         $runtime = Join-Path $TestDrive 'runtime'
         $config = Join-Path $TestDrive 'config.yml'
         $null = New-Item -ItemType Directory -Path $runtime -Force
-        Set-Content -LiteralPath $config -Value "repositories:`n  ghToken: fixture-token`nsecrets:`n  password: fixture-password"
+        Set-Content -LiteralPath $config -Value "repositories:`n  gitHubToken: fixture-token`nsecrets:`n  password: fixture-password"
         try {
             $env:USERNAME = $fakeUser
             $env:YURUNA_RUNTIME_DIR = if ($RuntimeEnabled) { $runtime } else { '' }
             Clear-TestConfigCache -Confirm:$false
             foreach ($force in @($false, $false, $true)) {
                 $doc = Read-TestConfig -Path $config -NoCache:$force -ThrowOnError
-                $doc.repositories.ghToken | Should -Be 'fixture-token'
+                $doc.repositories.gitHubToken | Should -Be 'fixture-token'
                 $doc.secrets.password | Should -Be 'fixture-password'
             }
             @(Get-ChildItem -LiteralPath $runtime -Force).Count | Should -Be 0

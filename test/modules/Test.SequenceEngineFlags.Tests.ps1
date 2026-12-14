@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422650f8-dbc0-42cf-8dcf-e365f9c7de11
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,9 +54,9 @@ $enginePsm  = Join-Path $here 'Test.SequenceEngine.psm1'
 # Test.SequenceAction and calls Register-SequenceAction at load), so
 # Get-SequenceAction below reads the live registry the engine reads.
 Import-Module $handlerPsm -Force -DisableNameChecking -Global -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
-# Warm-resume owns the transient-class allow-list. A verb's registered failure
-# class and that allow-list are one decision, not two: a class chosen for its
-# retryability that the allow-list rejects yields a suggestion nothing acts on.
+# Warm-resume owns the transient-class allowlist. A verb's registered failure
+# class and that allowlist are one decision, not two: a class chosen for its
+# retryability that the allowlist rejects yields a suggestion nothing acts on.
 Import-Module (Join-Path $here 'Test.WarmResume.psm1') -Force -DisableNameChecking -Global -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking

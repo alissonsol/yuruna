@@ -32,7 +32,7 @@ properties:
       Present only for an area that runs as a service the pool can
       locate. It is the single source of truth every consumer reads:
       the host-side roster that restarts service VMs after a reboot,
-      the runtime marker the aggregator turns into the dashboard's
+      the service marker the aggregator turns into the dashboard's
       Extension hosts row, and the write-gate posture below. An area
       without this block is code the cycle loads (authentication,
       notification) or a sidecar inside another VM.

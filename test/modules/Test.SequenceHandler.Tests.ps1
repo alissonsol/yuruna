@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427227f6-5537-49d8-bd74-b53ec39ba8f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test sequence break pester
+.TAGS yuruna test sequence breakpoint pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,18 +18,18 @@
 
 <#
 .SYNOPSIS
-    Structural Pester guard on the `break` action handler in
+    Structural Pester guard on the `breakpoint` action handler in
     Test.SequenceHandler.psm1: snapshot-restore-on-Continue must stay gated
     behind the opt-in `restoreOnContinue` flag.
 .DESCRIPTION
     A plain breakpoint pauses and resumes in place. The step's `id` is a pure
     label and must NOT trigger Restore-VMDiskSnapshot + Start-VM on Continue --
-    a break id legitimately matches a real snapshot name (the workload's
+    a breakpoint ID legitimately matches a real snapshot name (the workload's
     requiresSnapshot / loadDiskSnapshot id) without meaning "rewind". The
     restore path is opt-in via `restoreOnContinue: true`.
 
-    This test parses the module (no host I/O), isolates the break handler's
-    scriptblock, and asserts the Restore-VMDiskSnapshot call is lexically nested
+    This test parses the module (no host I/O), isolates the breakpoint handler's
+    script block, and asserts the Restore-VMDiskSnapshot call is lexically nested
     inside an `if` whose condition references $restoreOnContinue. AST-only, so it
     runs under Pester 5+ with throw-based assertions.
 #>
@@ -55,7 +55,7 @@ function Get-NamedArg {
     return $null
 }
 
-# The scriptblock passed to Register-SequenceAction -Name 'break' -Handler { ... }.
+# The script block passed to Register-SequenceAction -Name 'breakpoint' -Handler { ... }.
 function Get-BreakHandlerScriptBlockAst {
     param([string]$Path)
     $tokens = $null; $errs = $null
@@ -67,15 +67,15 @@ function Get-BreakHandlerScriptBlockAst {
     }, $true)
     foreach ($call in $regs) {
         $nameArg = Get-NamedArg -Call $call -Name 'Name'
-        if ($nameArg -and ($nameArg.Extent.Text.Trim("'`"") -eq 'break')) {
+        if ($nameArg -and ($nameArg.Extent.Text.Trim("'`"") -eq 'breakpoint')) {
             $handler = Get-NamedArg -Call $call -Name 'Handler'
             if ($handler -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) { return $handler }
         }
     }
-    throw "break handler scriptblock not found in $Path"
+    throw "breakpoint handler script block not found in $Path"
 }
 
-# The scriptblock passed to Register-SequenceAction -Name '<action>' -Handler { ... }.
+# The script block passed to Register-SequenceAction -Name '<action>' -Handler { ... }.
 # Declared above every Describe: file-level code only executes as far as the
 # first Describe on the run pass, so a helper defined after one is never
 # redefined for the run and is unresolvable from an It body.
@@ -94,18 +94,42 @@ function Get-HandlerScriptBlockAst {
             if ($handler -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) { return $handler }
         }
     }
-    throw "$Name handler scriptblock not found in $Path"
+    throw "$Name handler script block not found in $Path"
 }
 
 # The 'type text -> drain N seconds -> press Enter' tail is shared by the
 # single Invoke-TypeDrainEnter helper. A Describe body is evaluated during
 # the discovery pass and its scope is discarded before any It runs, so this list
 # must be declared at file scope to reach the assertions.
-$script:typeDrainEnterVerbs = @('inputTextAndEnter', 'waitForAndEnter', 'passwdPrompt', 'fetchAndExecute')
+$script:typeDrainEnterVerbs = @('typeTextAndPressEnter', 'waitForAndEnter', 'passwdPrompt', 'fetchAndExecute')
 
 }
 
-Describe 'break handler gates snapshot-restore behind restoreOnContinue' {
+Describe 'breakpoint handler gates snapshot restore behind restoreOnContinue' {
+    It 'announces the breakpoint action and resumes when the marker is removed' {
+        $handler = (Get-BreakHandlerScriptBlockAst -Path $script:modulePath).ScriptBlock.GetScriptBlock()
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_BREAK_DISABLED'
+        $observed = @{}
+        function Get-CycleGuestDataFolder { $TestDrive }
+        function Get-YurunaConfigPath { Join-Path $TestDrive 'unused.yml' }
+        function Write-YurunaSidecarWithRetry {}
+        function Format-YurunaOperatorMessage { 'fixture' }
+        $context = @{
+            Step = @{ action = 'breakpoint'; timeoutSeconds = 1 }
+            StepNum = 2; StepCount = 4; RuntimeDir = $TestDrive
+            ExpandVariable = { $args[0] }
+            WriteCurrentAction = {
+                $observed.Action = $args[0]
+                Remove-Item -LiteralPath (Join-Path $TestDrive '.yuruna-break-002.lock') -Force -ErrorAction Stop
+            }
+        }
+        try {
+            $env:YURUNA_BREAK_DISABLED = '0'
+            Assert-True (& $handler $context)
+            Assert-Equal '[2/4] breakpoint (waiting for operator: .yuruna-break-002.lock)' $observed.Action
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
+    }
+
     It 'reads the restoreOnContinue flag from the step' {
         $handler = Get-BreakHandlerScriptBlockAst -Path $script:modulePath
         Assert-True ($handler.Extent.Text -match 'restoreOnContinue') 'handler must consult restoreOnContinue'
@@ -153,7 +177,7 @@ Describe 'explicit character pacing' {
     }
 }
 
-Describe 'break handler bounds the wait with an optional wall-clock deadline' {
+Describe 'breakpoint handler bounds the wait with an optional wall-clock deadline' {
     It 'consults step.timeoutSeconds / YURUNA_BREAK_MAX_SECONDS and a UtcNow deadline' {
         $handler = Get-BreakHandlerScriptBlockAst -Path $script:modulePath
         $t = $handler.Extent.Text
@@ -166,20 +190,18 @@ Describe 'break handler bounds the wait with an optional wall-clock deadline' {
         Assert-True ($handler.Extent.Text -match "resumedVia\s*=\s*'timeout'") 'a timeout must set resumedVia=timeout (the restore path only fires on continue-button)'
     }
     It 'parses the timeout defensively so a non-numeric value cannot throw and abort the cycle' {
-        # The [int] conversion of the (operator-typo-prone, schema-unconstrained)
-        # break timeout must sit in a try so a bad value defaults to unbounded
-        # rather than escaping the break's soft/return-$false envelope.
+        # An invalid timeout must fall back to the step deadline.
         $handler = Get-BreakHandlerScriptBlockAst -Path $script:modulePath
         Assert-True ($handler.Extent.Text -match 'try\s*\{\s*\$breakMaxSeconds\s*=\s*\[int\]') 'the break-timeout [int] parse must be inside a try/catch'
     }
 }
 
-# An unbounded break outlived the step watchdog's bound, and the watchdog killed
-# the whole cycle; the break now ends at that bound by itself.
-Describe 'break handler ends an unbounded break at the step bound' {
-    It 'defaults to testCycle.stepTimeoutSeconds and keeps the heartbeat moving while it holds' {
+# A breakpoint without an explicit timeout must end by the step deadline
+# so the watchdog does not terminate the entire cycle.
+Describe 'breakpoint handler respects the step deadline' {
+    It 'defaults to cycle.stepTimeoutSeconds and keeps the heartbeat moving while it holds' {
         $t = (Get-BreakHandlerScriptBlockAst -Path $script:modulePath).Extent.Text
-        $t | Should -Match 'testCycle\.stepTimeoutSeconds'
+        $t | Should -Match 'cycle\.stepTimeoutSeconds'
         $t | Should -Match '\$breakMaxSeconds = 2700'
         $loop = $t.Substring($t.IndexOf('while ($true)'))
         $loop.Substring(0, $loop.IndexOf('Start-Sleep -Milliseconds $breakPollMs')) | Should -Match 'breakBeat'
@@ -188,7 +210,7 @@ Describe 'break handler ends an unbounded break at the step bound' {
 
 # A wait its own timeout bounds read as a wedge once it outlasted the
 # watchdog's bound; each finished probe now moves the heartbeat.
-Describe 'Wait-VmStopped moves the step heartbeat while it waits' {
+Describe 'Wait-VMStopped moves the step heartbeat while it waits' {
     BeforeAll { Import-Module $script:modulePath -Force -DisableNameChecking }
     It 'beats once per probe until the VM stops' {
         # Closures carry the counters, so the stand-ins the module resolves
@@ -198,7 +220,7 @@ Describe 'Wait-VmStopped moves the step heartbeat while it waits' {
         Set-Item -Path function:global:Write-RunnerStepHeartbeat -Value ({ $counts.beats++ }.GetNewClosure())
         try {
             Mock -ModuleName Test.SequenceHandler Start-Sleep { }
-            $result = InModuleScope Test.SequenceHandler { Wait-VmStopped -Context @{ VMName = 'vm' } -TimeoutSeconds 60 -FrameIntervalSeconds 0 }
+            $result = InModuleScope Test.SequenceHandler { Wait-VMStopped -Context @{ VMName = 'vm' } -TimeoutSeconds 60 -FrameIntervalSeconds 0 }
             $result.Stopped | Should -BeTrue
             $counts.beats | Should -Be 3
         } finally {
@@ -257,7 +279,7 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
         $answerHandler = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'waitForAndEnter'
         Assert-True ($answerHandler.Extent.Text -match 'skipInputPattern') 'a boot recovery must be able to recognize a later state without typing'
         Assert-True ($answerHandler.Extent.Text -match 'Get-LastWaitVerdict') 'the skip decision must inspect the frame that satisfied the wait'
-        Assert-True ($answerHandler.Extent.Text -match 'Test-OCRMatch') 'skipInputPattern must use the ordinary OCR matcher'
+        Assert-True ($answerHandler.Extent.Text -match 'Test-OcrMatch') 'skipInputPattern must use the ordinary OCR matcher'
 
         # The VM-level recovery belongs to retry, not to the OCR verb: it must
         # run only between attempts and only for the measured ARM64 Hyper-V
@@ -578,7 +600,7 @@ Describe 'type-then-Enter verbs share Invoke-TypeDrainEnter (dedup)' {
         $pw = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'passwdPrompt'
         $pwCall = @($pw.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-TypeDrainEnter' }, $true))[0]
         Assert-True ($pwCall.Extent.Text -notmatch '-ShellEscape') 'passwdPrompt must NOT pass -ShellEscape (the password types literally)'
-        foreach ($name in 'inputTextAndEnter', 'waitForAndEnter', 'fetchAndExecute') {
+        foreach ($name in 'typeTextAndPressEnter', 'waitForAndEnter', 'fetchAndExecute') {
             $h = Get-HandlerScriptBlockAst -Path $script:modulePath -Name $name
             $call = @($h.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-TypeDrainEnter' }, $true))[0]
             Assert-True ($call.Extent.Text -match '-ShellEscape') "$name must pass -ShellEscape"
@@ -1798,8 +1820,8 @@ Describe 'saveDiskSnapshot carries the guest''s SSH host key pin to its new name
             function Save-VMDiskSnapshot {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([bool])]
-                param([string]$VMName, [string]$Id)
-                if (-not $PSCmdlet.ShouldProcess("$VMName/$Id", 'stub snapshot save')) { return $false }
+                param([string]$VMName, [string]$ID)
+                if (-not $PSCmdlet.ShouldProcess("$VMName/$ID", 'stub snapshot save')) { return $false }
                 return $script:SaveStub.Ok
             }
             function Move-GuestHostKeyPin {
@@ -1810,9 +1832,9 @@ Describe 'saveDiskSnapshot carries the guest''s SSH host key pin to its new name
             function Write-SnapshotManifest {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([string])]
-                param([string]$VMName, [string]$SnapshotId, [string]$HostType, [hashtable]$Extra)
+                param([string]$VMName, [string]$SnapshotID, [string]$HostType, [hashtable]$Extra)
                 $null = $HostType, $Extra
-                if (-not $PSCmdlet.ShouldProcess("$VMName/$SnapshotId", 'stub manifest write')) { return '' }
+                if (-not $PSCmdlet.ShouldProcess("$VMName/$SnapshotID", 'stub manifest write')) { return '' }
                 return 'manifest.json'
             }
         }
@@ -1844,15 +1866,15 @@ Describe 'saveDiskSnapshot carries the guest''s SSH host key pin to its new name
     }
 }
 
-Describe 'startVm and inputTextAndEnter leave evidence when the guest goes quiet' {
+Describe 'startVm and typeTextAndPressEnter leave evidence when the guest goes quiet' {
     It 'startVm observes the stopped boundary through the shared wait and records a timeout as not stopped' {
         $h = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'startVm'
-        $h.Extent.Text | Should -Match 'Wait-VmStopped' -Because 'the wait captures console frames while it runs'
-        $h.Extent.Text | Should -Match 'Save-VmNotStoppedEvidence' -Because 'a guest that never stops must leave its state, frame and counters behind'
+        $h.Extent.Text | Should -Match 'Wait-VMStopped' -Because 'the wait captures console frames while it runs'
+        $h.Extent.Text | Should -Match 'Save-VMNotStoppedEvidence' -Because 'a guest that never stops must leave its state, frame and counters behind'
         $h.Extent.Text | Should -Match 'Set-HyperVArm64LinuxGuestProcessorCount'
     }
-    It 'inputTextAndEnter can require the console to acknowledge what was typed' {
-        $h = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'inputTextAndEnter'
+    It 'typeTextAndPressEnter can require the console to acknowledge what was typed' {
+        $h = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'typeTextAndPressEnter'
         $h.Extent.Text | Should -Match 'acknowledgeWithinSeconds'
         $h.Extent.Text | Should -Match 'StepInputLost\s*=\s*\$true' -Because 'an unacknowledged command is an input_lost failure, not a pass'
         $h.Extent.Text | Should -Match 'Set-GuestSilenceMarker'
@@ -2235,7 +2257,7 @@ Describe 'the sequence schema types the blank-console expectation on the pure wa
             if ($Action -eq 'waitForTextWithNudge') { $step.nudgeKey = 'Enter'; $step.nudgeIntervalSeconds = 60 }
             return ([ordered]@{
                 description = 'schema probe'; keystrokeMechanism = 'gui'
-                resource = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
+                guestPrerequisites = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
                 component = @($step)
             } | ConvertTo-Json -Depth 32)
         }
@@ -2259,19 +2281,19 @@ Describe 'the sequence schema types the install power-off wait on startVm' {
         Import-Module powershell-yaml -ErrorAction Stop
         $schemaPath = Join-Path (Split-Path -Parent $here) 'schemas/sequence.schema.yml'
         $script:startSchemaJson = Get-Content -Raw -LiteralPath $schemaPath | ConvertFrom-Yaml -Ordered | ConvertTo-Json -Depth 32
-        function ConvertTo-StartVmSequenceJson {
+        function ConvertTo-StartVMSequenceJson {
             param($InstallPowerOff)
             return ([ordered]@{
                 description = 'schema probe'; keystrokeMechanism = 'gui'
-                resource = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
+                guestPrerequisites = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
                 component = @([ordered]@{ action = 'startVm'; timeoutSeconds = 2400; frameIntervalSeconds = 30; installPowerOff = $InstallPowerOff })
             } | ConvertTo-Json -Depth 32)
         }
     }
     It 'types installPowerOff on startVm as a boolean' {
-        Assert-True (Test-Json -Json (ConvertTo-StartVmSequenceJson -InstallPowerOff $true) -Schema $script:startSchemaJson -ErrorAction SilentlyContinue) `
+        Assert-True (Test-Json -Json (ConvertTo-StartVMSequenceJson -InstallPowerOff $true) -Schema $script:startSchemaJson -ErrorAction SilentlyContinue) `
             'a startVm step may declare installPowerOff: true'
-        Assert-False (Test-Json -Json (ConvertTo-StartVmSequenceJson -InstallPowerOff 'yes') -Schema $script:startSchemaJson -ErrorAction SilentlyContinue) `
+        Assert-False (Test-Json -Json (ConvertTo-StartVMSequenceJson -InstallPowerOff 'yes') -Schema $script:startSchemaJson -ErrorAction SilentlyContinue) `
             'a startVm step with a non-boolean installPowerOff is a schema violation'
     }
     It 'types failurePatterns on startVm as a pattern or a pattern list' {
@@ -2279,7 +2301,7 @@ Describe 'the sequence schema types the install power-off wait on startVm' {
             param($FailurePatterns)
             return ([ordered]@{
                 description = 'schema probe'; keystrokeMechanism = 'gui'
-                resource = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
+                guestPrerequisites = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
                 component = @([ordered]@{ action = 'startVm'; timeoutSeconds = 2400; failurePatterns = $FailurePatterns })
             } | ConvertTo-Json -Depth 32)
         }
@@ -2714,7 +2736,7 @@ Describe 'the sequence schema takes the sshWaitReady password fields only togeth
             foreach ($key in $Fields.Keys) { $step[$key] = $Fields[$key] }
             return ([ordered]@{
                 description = 'schema probe'; keystrokeMechanism = 'ssh'
-                resource = [ordered]@{ 'ubuntu.server.26' = @() }
+                guestPrerequisites = [ordered]@{ 'ubuntu.server.26' = @() }
                 component = @($step)
             } | ConvertTo-Json -Depth 32)
         }

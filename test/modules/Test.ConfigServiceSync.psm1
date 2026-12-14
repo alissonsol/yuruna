@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42523d00-1e52-4f07-92e7-2f54c6fa62da
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
 .DESCRIPTION
     A pool host's test.config.yml is almost entirely host-agnostic; the
     exceptions are the networkStorage local mount idioms (Windows drive
-    letters vs /mnt/<server> vs ~/Shares/<server>) and a handful of
+    letters vs /mnt/<server> vs ~/.yuruna/mounts/<tier>/<server>) and a handful of
     non-portable values (file:// repository URLs, absolute clone paths).
     Sync-HostConfiguration reads GET /control/test-config from the reference
     host's host or Syzygy service and converts those JSON values
@@ -72,28 +72,28 @@ $script:ConfigSyncCredentialLabel = 'yuruna-config-sync|v1'
 # refused attempt.
 $script:LabTokenEnvelopeLabel      = 'yuruna-lab-token|v1'
 $script:LabTokenEnvelopeIterations = 600000
+$script:HostImagesStorageKeys = @('imagesStorageNetworkPath', 'imagesStorageNetworkUser', 'imagesStorageLocalPath', 'single-download-limit')
 
 # --- REGION: Pure conversion helpers (no I/O; unit-tested directly)
 function Get-ConfigSyncLocalPathDefault {
     <#
     .SYNOPSIS
         Returns the conventional networkStorage local mount path for a host type:
-        Windows drive letters ('y:' pool / 'z:' stash), Linux '/mnt/<server>',
-        macOS '~/Shares/<server>'.
+        Windows drive letters, Linux '/mnt/<server>', macOS
+        '~/.yuruna/mounts/<tier>/<server>'.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$HostType,
-        [Parameter(Mandatory)][ValidateSet('pool', 'stash')][string]$Tier,
+        [Parameter(Mandatory)][ValidateSet('pool', 'stash', 'images')][string]$Tier,
         [Parameter()][AllowEmptyString()][string]$ServerName
     )
     if ($HostType -like '*windows*') {
-        if ($Tier -eq 'pool') { return 'y:' }
-        return 'z:'
+        return @{ pool = 'y:'; stash = 'z:'; images = 'w:' }[$Tier]
     }
     if ([string]::IsNullOrWhiteSpace($ServerName)) { return '' }
-    if ($HostType -like '*macos*') { return "~/Shares/$ServerName" }
+    if ($HostType -like '*macos*') { return "~/.yuruna/mounts/$Tier/$ServerName" }
     return "/mnt/$ServerName"
 }
 
@@ -101,7 +101,7 @@ function Get-ConfigSyncLocalPathDefault {
 .SYNOPSIS
     Converts a reference host's networkStorage node for the local host type:
     share paths get the local slash style, users copy verbatim, and each
-    tier's localPath keeps a non-empty local value (it reflects a working
+    tier's localPath keeps a nonempty local value (it reflects a working
     mount) or falls back to the per-OS convention. Syzygy folder selections
     belong to the host that provisions storage.
 .OUTPUTS
@@ -122,7 +122,7 @@ function Convert-ConfigSyncNetworkStorage {
     $out      = [ordered]@{}
     $warnings = [System.Collections.Generic.List[string]]::new()
     foreach ($tier in @('pool', 'stash')) {
-        $npKey = "${tier}StorageNetworkPath"; $nuKey = "${tier}StorageNetworkUser"; $lpKey = "${tier}StorageLocalPath"
+        $npKey = "${tier}StorageNetworkPath"; $nuKey = "${tier}StorageSmbAccount"; $lpKey = "${tier}StorageMountPoint"
         $refNp   = if ($refNs.Contains($npKey))   { "$($refNs[$npKey])".Trim() }   else { '' }
         $refNu   = if ($refNs.Contains($nuKey))   { "$($refNs[$nuKey])".Trim() }   else { '' }
         $localNp = if ($localNs.Contains($npKey)) { "$($localNs[$npKey])".Trim() } else { '' }
@@ -160,7 +160,7 @@ function Convert-ConfigSyncNetworkStorage {
             $out[$lpKey] = Get-ConfigSyncLocalPathDefault -HostType $HostType -Tier $tier -ServerName $server
         }
     }
-    foreach ($key in 'labFolder', 'labStorageRoot') {
+    foreach ($key in @('labFolder', 'labStorageRoot') + $script:HostImagesStorageKeys) {
         if ($localNs.Contains($key)) { $out[$key] = $localNs[$key] }
     }
     return @{ NetworkStorage = $out; Warnings = [string[]]@($warnings) }
@@ -203,7 +203,7 @@ function Merge-ConfigSyncReferenceConfig {
         # Strip the pool-membership nodes (pool + networkStorage) so a host can
         # sync a reference config WITHOUT joining the pool: no NAS mount, no cycle
         # replication, and thus no hosts/info.<hostId>.yml identity record on the
-        # share. vmStart / repositories (incl. the caching-proxy service) are untouched,
+        # share. vmStart / repositories (incl. the caching proxy) are untouched,
         # so cache reuse still works. For disposable / self-verification hosts
         # (e.g. example/nested.host) whose ephemeral hostId would otherwise
         # register a new dead entry in the pool set on every run.
@@ -226,6 +226,16 @@ function Merge-ConfigSyncReferenceConfig {
                 [void]$warnings.Add((Format-YurunaOperatorMessage -Key 'runner.operator_1892e8b52e72fec6' -Arguments @{ poolKey = "${poolKey}" }))
             }
         }
+        if ($merged['downloadAgentService'] -is [System.Collections.IDictionary]) {
+            [void]$merged['downloadAgentService'].Remove('imageStorageMode')
+        }
+        if ($Local -is [System.Collections.IDictionary] -and $Local['networkStorage'] -is [System.Collections.IDictionary]) {
+            $hostImagesStorage = [ordered]@{}
+            foreach ($key in $script:HostImagesStorageKeys) {
+                if ($Local['networkStorage'].Contains($key)) { $hostImagesStorage[$key] = $Local['networkStorage'][$key] }
+            }
+            if ($hostImagesStorage.Count) { $merged['networkStorage'] = $hostImagesStorage }
+        }
     } else {
         $localNs = $null
         if ($Local -is [System.Collections.IDictionary] -and $Local.Contains('networkStorage')) {
@@ -247,7 +257,7 @@ function Merge-ConfigSyncReferenceConfig {
         $merged['secrets'] = $Local['secrets']
     }
 
-    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -Id test-config | Where-Object Key -NE 'secrets') {
+    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -ID test-config | Where-Object Key -NE 'secrets') {
         $retiredPaths = @(Get-ConfigRetiredKeyPath -Key $descriptor.Key)
         foreach ($path in @($descriptor.Key) + $retiredPaths) {
             foreach ($leaf in @(Get-ConfigMappingLeaf -Mapping $merged -Segments ($path -split '\.'))) {
@@ -332,14 +342,14 @@ function Merge-ConfigSyncSyzygyConfig {
     foreach ($tier in 'pool', 'stash') {
         if ($referenceStorage -isnot [System.Collections.IDictionary] -or
             [string]::IsNullOrWhiteSpace([string]$referenceStorage["${tier}StorageNetworkPath"]) -or
-            [string]::IsNullOrWhiteSpace([string]$referenceStorage["${tier}StorageNetworkUser"])) {
+            [string]::IsNullOrWhiteSpace([string]$referenceStorage["${tier}StorageSmbAccount"])) {
             throw "The Syzygy reference host has no $tier share configuration."
         }
     }
     $keyWarnings = [Collections.Generic.List[string]]::new()
     $offeredKeys = @((Get-ConfigValueAtPath -Config $Reference -Path 'repositories.mirror.verificationPublicKeys').Value | Where-Object { $_ })
     $referenceKeys = @(foreach ($key in $offeredKeys) {
-            try { $null = Get-ConfigMirrorKeyId -Value $key; $key }
+            try { $null = Get-ConfigMirrorKeyID -Value $key; $key }
             catch { Write-Verbose "Syzygy mirror key refused: $($_.Exception.Message)" }
         })
     if ($referenceKeys.Count -lt $offeredKeys.Count) {
@@ -354,7 +364,7 @@ function Merge-ConfigSyncSyzygyConfig {
     # so the original values remain available for verification and reporting.
     $merged = [ordered]@{}
     foreach ($key in $Local.Keys) { $merged[$key] = $Local[$key] }
-    foreach ($section in 'vmStart', 'pool', 'networkStorage', 'repositories') {
+    foreach ($section in 'vmStart', 'pool', 'networkStorage', 'repositories', 'downloadAgentService') {
         $merged[$section] = [ordered]@{}
         if ($Local[$section] -is [System.Collections.IDictionary]) {
             foreach ($key in $Local[$section].Keys) { $merged[$section][$key] = $Local[$section][$key] }
@@ -367,14 +377,22 @@ function Merge-ConfigSyncSyzygyConfig {
     }
     $oldKeys = @(($merged.repositories.mirror['verificationPublicKeys']) | Where-Object { $_ })
     $origin = $ProxyBaseUrl.GetLeftPart([UriPartial]::Authority)
-    $merged.vmStart['cachingProxyIp'] = $ProxyBaseUrl.IdnHost
+    $merged.vmStart['cachingProxyIPAddress'] = $ProxyBaseUrl.IdnHost
     $merged.pool['enabled'] = $true
-    $merged.pool['configurationGitUrl'] = "$origin/pool-configuration.git"
+    $merged.pool['configurationRepositoryUrl'] = "$origin/pool-configuration.git"
     $merged.repositories.mirror['url'] = $origin
     $merged.repositories.mirror['verificationPublicKeys'] = @($oldKeys + @($referenceKeys) | Select-Object -Unique)
+    $mode = if ($Reference['downloadAgentService'] -is [System.Collections.IDictionary]) {
+        [string]$Reference['downloadAgentService']['imageStorageMode']
+    }
+    if ($mode -cin @('local', 'nas')) {
+        $merged.downloadAgentService['imageStorageMode'] = $mode
+    } else {
+        [void]$merged.downloadAgentService.Remove('imageStorageMode')
+    }
     $storageKeys = @($converted.NetworkStorage.Keys | Where-Object { $_ -ne 'moveLogsToPoolStorage' })
     foreach ($key in $storageKeys) { $merged.networkStorage[$key] = $converted.NetworkStorage[$key] }
-    $changes = foreach ($path in @('vmStart.cachingProxyIp', 'pool.enabled', 'pool.configurationGitUrl') + @($storageKeys | ForEach-Object { "networkStorage.$_" })) {
+    $changes = foreach ($path in @('vmStart.cachingProxyIPAddress', 'pool.enabled', 'pool.configurationRepositoryUrl', 'downloadAgentService.imageStorageMode') + @($storageKeys | ForEach-Object { "networkStorage.$_" })) {
         $old = (Get-ConfigValueAtPath -Config $Local -Path $path).Value
         $new = (Get-ConfigValueAtPath -Config $merged -Path $path).Value
         if ([string]$old -cne [string]$new) { [pscustomobject]@{ Path = $path; Previous = $old; Current = $new } }
@@ -443,7 +461,7 @@ function Test-ConfigSyncProof {
 .SYNOPSIS
     Mint the wire proof the host service's mutating /control/* routes accept: with
     -Audience the bound form "<expiryUnixSeconds>.<audience>.<base64 HMAC>". The
-    pool-aggregator service's /go/host mints the identical value in Go so a Grafana
+    pool aggregator's /go/host mints the identical value in Go so a Grafana
     deep-link can carry it to the browser UI. Without -Audience it mints the retired
     unbound form "<expiryUnixSeconds>.<base64 HMAC>", which no verifier accepts; it is
     kept for the shared golden vector.
@@ -453,7 +471,7 @@ function Test-ConfigSyncProof {
     Scoped proof  = base64( HMAC-SHA256(internal-auth-key, "yuruna-control|proof|v3|<audience>|<scope>|<expiry>") ).
     The internal authentication key is pool-wide, so an unbound proof would mean
     "authorized within the TTL" on every host, which is why it is refused; a bound one
-    names the one host (its host id) or service ("svc-<service>") it opens, and a scoped
+    names the one host (its host ID) or service ("svc-<service>") it opens, and a scoped
     one also names the one class of that target's routes it opens ("pause": the four
     pause and resume routes). The raw token never leaves the minting host (only the
     HMAC, the audience, the scope and the plaintext expiry travel).
@@ -488,7 +506,7 @@ function Get-YurunaControlProof {
 .DESCRIPTION
     Answers "does this host share the proxy's token?" without either end
     disclosing the token. The host publishes the tag on the open
-    /control/control-status route; the pool-aggregator service computes the same
+    /control/control-status route; the pool aggregator computes the same
     tag over ITS token and compares, which is what drives the dashboard's
     Control column. Equal tags mean a control proof minted by that proxy will
     verify here; unequal means it will not (the usual cause is a host enrolled
@@ -538,7 +556,7 @@ function Test-YurunaControlProof {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        # AllowEmptyString: the server gate calls this with whatever internal auth key it
+        # AllowEmptyString: the server gate calls this with whatever internal authentication key it
         # read -- possibly empty on a host that has none -- and must get $false, not a
         # binding throw that would break the route.
         [Parameter(Mandatory)][AllowEmptyString()][string]$Token,
@@ -548,7 +566,7 @@ function Test-YurunaControlProof {
         # proof on any host whose clock trails the proxy; the surplus is that
         # tolerance, not a longer replay window (the minted expiry still governs).
         [int]$MaxTtlSeconds = 1200,
-        # The target this verifier is: the host id on the host service.
+        # The target this verifier is: the host ID on the host service.
         [AllowEmptyString()][string]$Audience = '',
         # The scopes that cover the route being called; empty refuses every scoped proof.
         [AllowEmptyCollection()][string[]]$AllowedScope = @()
@@ -928,7 +946,7 @@ function Request-ConfigSyncVaultCredential {
     verdict. Pure (no I/O); the HTTP wrapper below feeds it the observed status.
 .DESCRIPTION
     The route checks its preconditions in a fixed order -- user referenced by
-    this host's config (404), internal auth key configured here (503), proof
+    this host's config (404), internal authentication key configured here (503), proof
     verifies (403), stored credential exists (404) -- so everything up to the
     proof check is observable WITHOUT the token. A deliberately wrong proof that
     comes back 403 therefore means "a correct token would have worked", which is
@@ -954,7 +972,7 @@ function Get-ConfigSyncCredentialReadiness {
         }
         403 {
             # Proof mismatch is the SUCCESS case for a probe: the reference holds
-            # an internal auth key and has a credential path for this user -- the
+            # an internal authentication key and has a credential path for this user -- the
             # only thing standing between us and the password is the right token.
             return @{ Ready = $true; Status = 403; Error = $null }
         }
@@ -985,7 +1003,7 @@ function Get-ConfigSyncCredentialReadiness {
     and never serves anything, so the probe cannot leak a credential even
     against a host that HAS the token) and hands the observed status to
     Get-ConfigSyncCredentialReadiness. This keeps the sync from begging for
-    input it cannot use: a reference host with no internal auth key of its own can
+    input it cannot use: a reference host with no internal authentication key of its own can
     never serve a credential, so prompting for the token -- and then for every
     password once the operator skips it -- would demand by hand precisely the
     values this sync exists to copy.
@@ -1049,7 +1067,7 @@ function Invoke-ConfigSyncHostAlias {
         if ($needsSudo) {
             # See https://yuruna.link/4213a0b3-003d
             $sudoArgs = Get-SudoPwshArgumentList -ScriptPath $aliasScript `
-                -ScriptArgument @('-ComputerName', $Name, '-IPAddress', $IPAddress) `
+                -ScriptArgument @('-Hostname', $Name, '-IPAddress', $IPAddress) `
                 -NonInteractive:$NonInteractive `
                 -Prompt (Format-YurunaOperatorMessage -Key 'configsync.operator_fd00a4e339d2a5c1' -Arguments @{ name = "$Name" })
             & sudo @sudoArgs | Out-Host
@@ -1058,7 +1076,7 @@ function Invoke-ConfigSyncHostAlias {
                 return $false
             }
         } else {
-            & $aliasScript -ComputerName $Name -IPAddress $IPAddress | Out-Host
+            & $aliasScript -Hostname $Name -IPAddress $IPAddress | Out-Host
         }
         return $true
     } catch {
@@ -1091,18 +1109,18 @@ function Sync-ConfigSyncHostAlias {
     # See https://yuruna.link/4213a0b3-003f
     $sudoRefused = $false
     foreach ($name in $names) {
-        $localIp = Get-ConfigSyncLocalAddress -Name $name
-        $refIp   = ''
+        $localIP = Get-ConfigSyncLocalAddress -Name $name
+        $refIP   = ''
         if ($referenceAliases -is [System.Collections.IDictionary] -and $referenceAliases.Contains($name)) {
-            $refIp = "$($referenceAliases[$name])".Trim()
+            $refIP = "$($referenceAliases[$name])".Trim()
         }
 
-        if (-not $refIp) {
+        if (-not $refIP) {
             # The reference could not name an address (endpoint unavailable, or
             # it does not resolve the name either). A working local mapping is
             # still a working local mapping -- keep it rather than re-prompting.
-            if ($localIp) {
-                Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fe82ced102a46bde' -Arguments @{ name = "$name"; localIp = "$localIp" }) -InformationAction Continue
+            if ($localIP) {
+                Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fe82ced102a46bde' -Arguments @{ name = "$name"; localIp = "$localIP" }) -InformationAction Continue
                 continue
             }
             if ($NonInteractive) {
@@ -1111,23 +1129,23 @@ function Sync-ConfigSyncHostAlias {
             }
             $typed = (Read-Host (Format-YurunaOperatorMessage -Key 'runner.operator_8f35c185912eb1c6' -Arguments @{ name = "$name" })).Trim()
             if (-not $typed) { continue }
-            $refIp = $typed
+            $refIP = $typed
         }
 
         $parsed = [System.Net.IPAddress]::Any
-        if (-not [System.Net.IPAddress]::TryParse($refIp, [ref]$parsed)) {
-            if ($Direct) { $refIp = '(invalid address)' }
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_377f048ed2d85082' -Arguments @{ refIp = "$refIp"; name = "$name" })
+        if (-not [System.Net.IPAddress]::TryParse($refIP, [ref]$parsed)) {
+            if ($Direct) { $refIP = '(invalid address)' }
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_377f048ed2d85082' -Arguments @{ refIp = "$refIP"; name = "$name" })
             continue
         }
         $target = $parsed.ToString()
 
-        if ($localIp -eq $target) {
+        if ($localIP -eq $target) {
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_5157cdf2a7a41e75' -Arguments @{ name = "$name"; target = "$target" }) -InformationAction Continue
             continue
         }
-        if ($localIp) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c8a1299ffd87dc6f' -Arguments @{ name = "$name"; localIp = "$localIp"; target = "$target" }) -InformationAction Continue
+        if ($localIP) {
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c8a1299ffd87dc6f' -Arguments @{ name = "$name"; localIp = "$localIP"; target = "$target" }) -InformationAction Continue
         } else {
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_93724a8a6a68d0e6' -Arguments @{ name = "$name"; target = "$target" }) -InformationAction Continue
         }
@@ -1231,7 +1249,7 @@ function Resolve-ConfigSyncInternalAuthKey {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f70223166f852c07') -InformationAction Continue
 
     # Resolved on demand: this module works on hosts that never reach an
-    # aggregator, and loading the caching-proxy resolver up front would make
+    # aggregator, and loading the caching proxy resolver up front would make
     # its absence a load error rather than a redemption that simply cannot run.
     $baseUrl = ''
     try {
@@ -1288,14 +1306,14 @@ function Sync-ConfigSyncVaultCredential {
         Converges every networkStorage user's vault entry onto the reference host's
         credential: probe before prompting, and rewrite on drift so re-runs converge.
     .DESCRIPTION
-        Resolves each of poolStorageNetworkUser / stashStorageNetworkUser through
+        Resolves each of poolStorageSmbAccount / stashStorageSmbAccount through
         the authentication extension to its vault key, fetches the reference host's
         value over the token-gated credential endpoint, and stores it when it is
         absent or disagrees. An entry that already matches is left untouched and no
         write happens, so a repeat run is a no-op.
 
         The internal authentication key is what makes the fetch possible: an explicit
-        -InternalAuthKey wins, else this host's stored key, else -- for a
+        -InternalAuthenticationKey wins, else this host's stored key, else -- for a
         genuinely missing credential in an interactive session -- a prompt.
 
         Emits one record per user, so a caller can tell a converged entry from a
@@ -1317,7 +1335,7 @@ function Sync-ConfigSyncVaultCredential {
         [Parameter(Mandatory)]$NetworkStorage,
         [Parameter(Mandatory)][string]$ReferenceHost,
         [Parameter()][int]$Port = 8080,
-        [Parameter()][Alias('SharedToken')][string]$InternalAuthKey = '',
+        [Parameter()][string]$InternalAuthenticationKey = '',
         [switch]$NonInteractive,
         # Refuse to keep a local entry the reference host did not supply, and
         # overwrite one that disagrees, instead of treating "an entry exists" as
@@ -1338,7 +1356,7 @@ function Sync-ConfigSyncVaultCredential {
     }
 
     $users = [System.Collections.Generic.List[string]]::new()
-    foreach ($key in @('poolStorageNetworkUser', 'stashStorageNetworkUser')) {
+    foreach ($key in @('poolStorageSmbAccount', 'stashStorageSmbAccount')) {
         $u = if ($NetworkStorage.Contains($key)) { "$($NetworkStorage[$key])".Trim() } else { '' }
         if ($u -and $users -notcontains $u) { [void]$users.Add($u) }
     }
@@ -1347,13 +1365,13 @@ function Sync-ConfigSyncVaultCredential {
     # and a rehearsal that stops to demand a password is not a rehearsal.
     $canPrompt = (-not $NonInteractive) -and (-not $WhatIfPreference)
 
-    # Acquire the key WITHOUT prompting: an explicit -InternalAuthKey wins,
-    # else this host's own stored internal auth key. Prompting is deferred to the
+    # Acquire the key WITHOUT prompting: an explicit -InternalAuthenticationKey wins,
+    # else this host's own stored internal authentication key. Prompting is deferred to the
     # point a genuinely MISSING credential needs it, so a re-run where every entry
     # is already present -- the common case -- never stops to ask for a key, yet
     # a key that is available (passed or stored) is still used to refresh a
     # rotated password silently.
-    $authKey = $InternalAuthKey
+    $authKey = $InternalAuthenticationKey
     if (-not $authKey) {
         $authKey = Get-InternalAuthKeyValue
         if ($authKey) {
@@ -1503,7 +1521,7 @@ function Sync-ConfigSyncVaultCredential {
 function Receive-ConfigSyncSharedSecret {
     param([string]$RepoRoot, [string]$ReferenceHost, [int]$Port, [string]$AuthKey, [switch]$Direct)
 
-    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -Id test-config -RepoRoot $RepoRoot -Shareable) {
+    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -ID test-config -RepoRoot $RepoRoot -Shareable) {
         $received = if ($AuthKey) {
             Request-ConfigSyncVaultCredential -ReferenceHost $ReferenceHost -Port $Port `
                 -Secret "$($descriptor.Id):$($descriptor.Key)" -Token $AuthKey -Direct:$Direct
@@ -1525,14 +1543,14 @@ function Set-ConfigSyncSharedSecret {
         Justification = 'The nested vault action applies the fetched values to the caller-owned mapping.')]
     param([string]$RepoRoot, [System.Collections.IDictionary]$Config, [object[]]$Shared)
 
-    $authentication = Get-YurunaConfigContent -Id 'extension:authentication' -RepoRoot $RepoRoot -ThrowOnError
+    $authentication = Get-YurunaConfigContent -ID 'extension:authentication' -RepoRoot $RepoRoot -ThrowOnError
     if ($authentication.active -ne 'default') {
         throw 'config-secret-resolver-unavailable: shared secret references require the file-backed authentication provider.'
     }
 
     # The caller holds the document lock. Lock the vault second so a comparison
     # and update cannot race another vault writer.
-    Use-YurunaConfigLock -Id vault -RepoRoot $RepoRoot -Action {
+    Use-YurunaConfigLock -ID vault -RepoRoot $RepoRoot -Action {
         foreach ($item in $Shared) {
             $descriptor = $item.Descriptor
             $retiredPaths = @(Get-ConfigRetiredKeyPath -Key $descriptor.Key)
@@ -1585,10 +1603,14 @@ function Test-ConfigSyncReferenceFreshness {
     }
     if (-not (Test-Path -LiteralPath $TemplatePath)) { return $result }
 
-    $template  = Get-YurunaConfigContent -Id test-config -Path $TemplatePath -ThrowOnError
+    $template  = Get-YurunaConfigContent -ID test-config -Path $TemplatePath -ThrowOnError
     $tplLeaves = Get-ConfigLeafValue -Config (Copy-HashtableWithoutSecretNode $template)
     $refLeaves = Get-ConfigLeafValue -Config (Copy-HashtableWithoutSecretNode $Reference)
-    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -Id test-config) {
+    foreach ($key in $script:HostImagesStorageKeys) {
+        [void]$tplLeaves.Remove("networkStorage.$key")
+        [void]$refLeaves.Remove("networkStorage.$key")
+    }
+    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -ID test-config) {
         foreach ($leaves in $tplLeaves, $refLeaves) {
             foreach ($key in @($leaves.Keys)) {
                 if ($key -ieq $descriptor.Key -or $key.StartsWith("$($descriptor.Key).", [StringComparison]::OrdinalIgnoreCase)) {
@@ -1660,7 +1682,7 @@ function Test-ConfigSyncReferenceFreshness {
 .PARAMETER RepoRoot
     Repository root to write into. Defaults to the checkout this module lives in.
 
-.PARAMETER InternalAuthKey
+.PARAMETER InternalAuthenticationKey
     Internal authentication key for the fetch. Empty means read it from local config.
 
 .PARAMETER NonInteractive
@@ -1700,7 +1722,7 @@ function Sync-HostConfiguration {
         [Parameter(Mandatory)][string]$ReferenceHost,
         [Parameter()][int]$ReferencePort = 8080,
         [Parameter()][string]$RepoRoot,
-        [Parameter()][Alias('SharedToken')][string]$InternalAuthKey = '',
+        [Parameter()][string]$InternalAuthenticationKey = '',
         [switch]$NonInteractive,
         [switch]$SkipValidation,
         [switch]$NoPool,
@@ -1746,7 +1768,7 @@ function Sync-HostConfiguration {
     # so and ask before overwriting, rather than discovering it at the next cycle.
     # A Syzygy join only consumes known binding keys, so optional settings
     # present or absent elsewhere on the reference cannot change this host.
-    $templatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Template
+    $templatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Template
     $freshness = if (-not $SyzygyProxyBaseUrl) {
         Test-ConfigSyncReferenceFreshness -Reference $reference -TemplatePath $templatePath
     }
@@ -1781,7 +1803,7 @@ function Sync-HostConfiguration {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_6f45c80f05654384' -Arguments @{ referenceHost = "${ReferenceHost}" }) -InformationAction Continue
     }
 
-    $localDocument = Get-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -NoCache
+    $localDocument = Get-YurunaConfigDocument -ID test-config -RepoRoot $RepoRoot -NoCache
     $configPath = $localDocument.Path
     $local = if ($localDocument.Exists) { $localDocument.Content }
 
@@ -1804,7 +1826,7 @@ function Sync-HostConfiguration {
     # Render through the documented writer so a synced config arrives carrying the
     # template's per-knob comments, exactly like a locally reconciled one.
     $yaml = if (-not $SyzygyProxyBaseUrl -and (Test-Path -LiteralPath $templatePath)) {
-        $template = Get-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $templatePath
+        $template = Get-YurunaConfigDocument -ID test-config -RepoRoot $RepoRoot -Path $templatePath
         ConvertTo-DocumentedConfigYaml -TemplateText $template.Text -Config $canonical
     } else { $canonical | ConvertTo-Yaml }
     $currentYaml = if ($localDocument.Exists) { $localDocument.Text }
@@ -1817,9 +1839,9 @@ function Sync-HostConfiguration {
         # Leave the current config and mirror trust in place if the selected
         # reference cannot serve credentials for both configured shares.
         $credentialResult = @(Sync-ConfigSyncVaultCredential -RepoRoot $RepoRoot -NetworkStorage $ns `
-            -ReferenceHost $ReferenceHost -Port $ReferencePort -InternalAuthKey $InternalAuthKey `
+            -ReferenceHost $ReferenceHost -Port $ReferencePort -InternalAuthenticationKey $InternalAuthenticationKey `
             -NonInteractive:$NonInteractive -RequireReferenceValue -Direct -ResolvedAuthKey ([ref]$authKey))
-        $users = @($ns.poolStorageNetworkUser, $ns.stashStorageNetworkUser | Select-Object -Unique)
+        $users = @($ns.poolStorageSmbAccount, $ns.stashStorageSmbAccount | Select-Object -Unique)
         $converged = @($credentialResult | Where-Object Converged | ForEach-Object User)
         $missing = @($users | Where-Object { $_ -notin $converged })
         if ($missing.Count) {
@@ -1830,7 +1852,7 @@ function Sync-HostConfiguration {
     $wrote = $false
     $backupPath = $null
     if (-not $shared.Count -and $yaml -ceq $currentYaml) {
-        $current = Get-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $RepoRoot -NoCache
+        $current = Get-YurunaConfigDocument -ID test-config -Path $configPath -RepoRoot $RepoRoot -NoCache
         if ($current.Revision -cne $localDocument.Revision) {
             throw "config-revision-conflict: $configPath changed while the reference configuration was merged; nothing was written. Run the sync again."
         }
@@ -1839,12 +1861,12 @@ function Sync-HostConfiguration {
         # The confirmations above run without the config's write lock, so under
         # it the file must still hold what the merge read: a write that landed
         # since is refused rather than overwritten with values read before it.
-        $write = Use-YurunaConfigLock -Id test-config -RepoRoot $RepoRoot -Path $configPath -RequireLock -Action {
-            $current = Get-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $RepoRoot -SkipParse
+        $write = Use-YurunaConfigLock -ID test-config -RepoRoot $RepoRoot -Path $configPath -RequireLock -Action {
+            $current = Get-YurunaConfigDocument -ID test-config -Path $configPath -RepoRoot $RepoRoot -SkipParse
             if ($current.Revision -cne $localDocument.Revision) {
                 throw "config-revision-conflict: $configPath changed while the reference configuration was merged; nothing was written. Run the sync again."
             }
-            $previousDirectory = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $configPath -Previous
+            $previousDirectory = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Path $configPath -Previous
             foreach ($change in (@($merge.BindingChanges | Where-Object { $_ }) + $mirrorChanges)) {
                 Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (previous versions: $previousDirectory)" -InformationAction Continue
             }
@@ -1853,7 +1875,7 @@ function Sync-HostConfiguration {
                 Set-ConfigSyncSharedSecret -RepoRoot $RepoRoot -Config $canonical -Shared $shared
                 $textToWrite = $canonical | ConvertTo-Yaml
             }
-            Set-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $RepoRoot -Text $textToWrite `
+            Set-YurunaConfigDocument -ID test-config -Path $configPath -RepoRoot $RepoRoot -Text $textToWrite `
                 -ExpectedRevision $localDocument.Revision -Writer 'config-sync' -Confirm:$false
         }
         $wrote = $write.Wrote
@@ -1873,13 +1895,13 @@ function Sync-HostConfiguration {
     if (-not $SyzygyProxyBaseUrl) {
         $storage = if ($ns -is [System.Collections.IDictionary]) { $ns } else { [ordered]@{} }
         $credentialResult = @(Sync-ConfigSyncVaultCredential -RepoRoot $RepoRoot -NetworkStorage $storage `
-            -ReferenceHost $ReferenceHost -Port $ReferencePort -InternalAuthKey $InternalAuthKey `
+            -ReferenceHost $ReferenceHost -Port $ReferencePort -InternalAuthenticationKey $InternalAuthenticationKey `
             -NonInteractive:$NonInteractive -RequireReferenceValue:$RequireReferenceCredential -ResolvedAuthKey ([ref]$authKey))
         if (-not $WhatIfPreference) {
             $shared = @(Receive-ConfigSyncSharedSecret -RepoRoot $RepoRoot -ReferenceHost $ReferenceHost -Port $ReferencePort -AuthKey $authKey)
             if ($shared.Count -and $PSCmdlet.ShouldProcess($configPath, 'Store the shared configuration credentials')) {
-                $secondWrite = Use-YurunaConfigLock -Id test-config -RepoRoot $RepoRoot -Path $configPath -RequireLock -Action {
-                    $current = Get-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $RepoRoot -NoCache
+                $secondWrite = Use-YurunaConfigLock -ID test-config -RepoRoot $RepoRoot -Path $configPath -RequireLock -Action {
+                    $current = Get-YurunaConfigDocument -ID test-config -Path $configPath -RepoRoot $RepoRoot -NoCache
                     if (-not $current.Exists) {
                         throw 'config-revision-conflict: test-config was removed while credentials were exchanged. Run the sync again.'
                     }
@@ -1887,7 +1909,7 @@ function Sync-HostConfiguration {
                     $render = if (Test-Path -LiteralPath $templatePath) {
                         @{ Content = $current.Content }
                     } else { @{ Text = ($current.Content | ConvertTo-Yaml) } }
-                    Set-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $RepoRoot @render `
+                    Set-YurunaConfigDocument -ID test-config -Path $configPath -RepoRoot $RepoRoot @render `
                         -ExpectedRevision $current.Revision -Writer 'config-sync' -Confirm:$false
                 }
                 if ($secondWrite.Wrote) {
@@ -2093,7 +2115,7 @@ function Get-InternalAuthKeyValue {
     code for a redeemable code, 400 for a malformed one, 403 for an
     unknown/expired one, 429 when the caller's address burned its
     failed-attempt budget, and 503 when the exchange is disabled (rotation off,
-    or the proxy holds no internal auth key). $StatusCode 0 denotes a transport
+    or the proxy holds no internal authentication key). $StatusCode 0 denotes a transport
     failure (the aggregator did not answer); the caller passes the token it
     managed to open, so an envelope that would not unseal arrives here as an
     empty -Token and is refused.
@@ -2139,7 +2161,7 @@ function Get-LabTokenExchangeVerdict {
 <#
 .SYNOPSIS
     Opens a lab-token envelope: AES-256-GCM under a PBKDF2 key derived from the
-    redeemed lab connection token. Returns '' when it does not authenticate.
+    redeemed lab token. Returns '' when it does not authenticate.
 .DESCRIPTION
     Twin of the aggregator's sealLabToken. The GCM tag is what authenticates the
     ANSWER: only a party holding the displayed code can produce an envelope this
@@ -2199,7 +2221,7 @@ function Unprotect-LabTokenEnvelope {
 
 <#
 .SYNOPSIS
-    Redeems a dashboard Lab token at the pool-aggregator service for the
+    Redeems a dashboard Lab token at the pool aggregator for the
     internal authentication key.
 .DESCRIPTION
     POSTs {labToken} to <base>/api/v1/lab-token and classifies the answer via
@@ -2210,7 +2232,7 @@ function Unprotect-LabTokenEnvelope {
     which a host being enrolled does not trust yet), and the seal is what keeps
     that from mattering. -MaximumRedirection 0 and -NoProxy keep the exchange
     where it was addressed: a redirect could bounce it to a listener of
-    someone else's choosing, and a host that has promoted the caching-proxy service
+    someone else's choosing, and a host that has promoted the caching proxy
     would otherwise re-originate it from the proxy's address, collapsing the
     aggregator's per-address throttle and audit onto one identity.
 .OUTPUTS

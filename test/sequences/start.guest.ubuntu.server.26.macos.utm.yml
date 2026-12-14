@@ -9,8 +9,8 @@ sequenceRevision: 2
 description: "Ubuntu Server 26.04 on macOS UTM: cold start after the install powers off, first login, change password, run update script, then power-cycle into the workload CPU count."
 keystrokeMechanism: gui
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   ubuntu.server.26: []
 variables:
   username: yuuser26
@@ -159,7 +159,7 @@ component:
     description: "Let the login shell finish drawing before typing at it"
 
   # A leading space absorbs a dropped first keystroke on ARM64 Hyper-V.
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: " echo yuruna_$(seq -s '' 1 9)_ok"
     description: "Ask the shell to expand a token agetty cannot"
 
@@ -211,10 +211,7 @@ workload:
     frameIntervalSeconds: 30
     description: "Power off after provisioning"
 
-  # ARM64 Hyper-V provisions with one vCPU to avoid the measured intercept
-  # storm, then returns to kubeadm's two-CPU minimum before later workloads.
-  # Other hosts retain their configured processor count; startVm just restarts
-  # the guest after the same host-observed shutdown.
+  # See https://yuruna.link/428e4df6-0039
   - action: startVm
     arm64HyperVProcessorCount: 2
     timeoutSeconds: 180
@@ -250,10 +247,7 @@ workload:
         expectBlankConsole: true
         description: "OCR: ${hostLabel} login:"
 
-  # Waits up to ten seconds for one SSH login (about 25 seconds in all when the
-  # wait gives up, with the readiness helper's closing handshake), then samples
-  # at the proven address; advisory, so it neither fails the step nor extends
-  # the boot recovery policy.
+  # See https://yuruna.link/428e4df6-003a
   - action: saveGuestClockSnapshot
     phase: after-cpu-restart
     description: "Capture clocks and CPU accounting after the processor restart"

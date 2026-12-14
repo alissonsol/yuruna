@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4238dc49-0c94-4ba6-a7be-b24343a6ca42
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -72,7 +72,7 @@ function Test-PoolConfigurationCloneOrigin {
         Returns $false only when the clone at -Path provably has an `origin` that differs
         from -Url. An unreadable origin (not a repository, git unrunnable, timeout) returns
         $true: the caller's own git step then reports the real failure. Without this check a
-        clone left over from an earlier configurationGitUrl keeps being fetched and pushed while
+        clone left over from an earlier configurationRepositoryUrl keeps being fetched and pushed while
         the operator's current URL is silently ignored.
     #>
     [CmdletBinding()]
@@ -95,7 +95,7 @@ function Test-PoolConfigurationCloneOrigin {
 function Resolve-PoolConfigurationStorePath {
     <#
     .SYNOPSIS
-        Returns the absolute filesystem path a pool configuration url names, or an empty
+        Returns the absolute file system path a pool configuration url names, or an empty
         string when the url names a store on another machine.
     .DESCRIPTION
         A scheme (http, https, ssh, git) or an scp-like [user@]host:path names a remote
@@ -126,7 +126,7 @@ function Get-PoolConfigurationStoreGitArgument {
     <#
     .SYNOPSIS
         Returns @{ StorePath; Clone; Push }: the per-command git arguments that let this
-        account clone from and push to a store reached as a filesystem path. Both argument
+        account clone from and push to a store reached as a file system path. Both argument
         lists are empty for a remote store.
     .DESCRIPTION
         git refuses a repository whose directory another account owns (safe.directory). A
@@ -135,7 +135,7 @@ function Get-PoolConfigurationStoreGitArgument {
         macOS mounts present the files as the mounting user's. The exception names exactly
         this store and lives only on the command line: nothing is written to any git
         configuration, and the trust it grants equals what Linux and macOS hosts, and the
-        pool-control VM's own configuration, already give the share. A clone reads the store
+        pool control VM's own configuration, already give the share. A clone reads the store
         in its own process, so -c reaches it; a push runs receive-pack as a separate git
         process, so the exception travels in --receive-pack. A fetch needs none, because git
         does not ownership-check upload-pack, and commands that run inside the store name it
@@ -160,7 +160,7 @@ function Get-YurunaPoolConfig {
     <#
     .SYNOPSIS
         Returns a normalized pool config object, or $null when the feature is off (no pool
-        block, enabled:false unless -IgnoreEnabled, or an empty configurationGitUrl).
+        block, enabled:false unless -IgnoreEnabled, or an empty configurationRepositoryUrl).
     .DESCRIPTION
         Accepts a parsed mapping or reads the current test-config document.
         The pool config carries no poolId: membership lives in pools.yml members[].
@@ -170,17 +170,17 @@ function Get-YurunaPoolConfig {
     param(
         [Parameter()][AllowNull()]$Config,
         # Return the normalized object even when enabled is false, as long as
-        # configurationGitUrl is set -- for pre-flight validation (Test-Config) of the
+        # configurationRepositoryUrl is set -- for preflight validation (Test-Config) of the
         # connection before an operator flips enabled to true. The returned
         # object's Enabled field still reflects the real flag. The runner never
         # passes this, so a false enabled stays a no-op there.
         [switch]$IgnoreEnabled
     )
     if (-not $Config) {
-        $cfgPath = Get-YurunaConfigPath -Id test-config
+        $cfgPath = Get-YurunaConfigPath -ID test-config
         if (-not [string]::IsNullOrWhiteSpace($cfgPath) -and (Test-Path -LiteralPath $cfgPath) -and
             (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
-            try { $Config = Get-YurunaConfigContent -Id test-config -Path $cfgPath } catch { Write-Verbose "Configuration read failed: $($_.Exception.Message)" }
+            try { $Config = Get-YurunaConfigContent -ID test-config -Path $cfgPath } catch { Write-Verbose "Configuration read failed: $($_.Exception.Message)" }
         } else {
             Write-Verbose 'Get-YurunaPoolConfig: no -Config and no readable configuration; feature off.'
             return $null
@@ -190,11 +190,11 @@ function Get-YurunaPoolConfig {
     $p = $Config['pool']
     if (-not ($p -is [System.Collections.IDictionary])) { return $null }
     $enabled      = ([string]$p['enabled']).Trim() -in @('true', 'yes', 'on', '1')
-    $configurationGitUrl = [string]$p['configurationGitUrl']
+    $configurationRepositoryUrl = [string]$p['configurationRepositoryUrl']
     $localClone   = [string]$p['localClonePath']
     $pullTimeout  = if ($p['pullTimeoutSeconds']) { [int]$p['pullTimeoutSeconds'] } else { $script:PoolSyncFetchTimeoutSeconds }
     if (-not $enabled -and -not $IgnoreEnabled) { return $null }
-    if ([string]::IsNullOrWhiteSpace($configurationGitUrl)) {
+    if ([string]::IsNullOrWhiteSpace($configurationRepositoryUrl)) {
         if ($enabled) { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_3ee74fe8c9b60225') }
         return $null
     }
@@ -204,7 +204,7 @@ function Get-YurunaPoolConfig {
     }
     return [pscustomobject]@{
         Enabled        = $enabled
-        ConfigurationGitUrl   = $configurationGitUrl.Trim()
+        ConfigurationGitUrl   = $configurationRepositoryUrl.Trim()
         LocalClonePath = $localClone
         PullTimeoutSeconds = $pullTimeout
     }
@@ -286,9 +286,9 @@ function Resolve-YurunaPoolForHost {
     [OutputType([System.Collections.IDictionary])]
     param(
         [Parameter()][AllowNull()]$Configuration,
-        [Parameter(Mandatory)][AllowEmptyString()][string]$HostId
+        [Parameter(Mandatory)][AllowEmptyString()][string]$HostID
     )
-    if ([string]::IsNullOrWhiteSpace($HostId)) { return $null }
+    if ([string]::IsNullOrWhiteSpace($HostID)) { return $null }
     if (-not ($Configuration -is [System.Collections.IDictionary]) -or -not $Configuration.Contains('pools')) { return $null }
     # A host belongs to AT MOST one pool (enforced by Add-HostToPool /
     # Test-PoolConfiguration). Collect every pool that lists this hostId so a multi-pool
@@ -304,12 +304,12 @@ function Resolve-YurunaPoolForHost {
             # ordinal-exact: hostId is a generated lowercase 42-prefixed hex string (32
             # chars), so an exact match is the correct identity test and a case/format
             # difference is a real authoring error, not a variant to accept.
-            $memberId = if ($member -is [System.Collections.IDictionary]) {
+            $memberID = if ($member -is [System.Collections.IDictionary]) {
                 if ($member.Contains('hostId'))  { [string]$member['hostId'] }
                 elseif ($member.Contains('name')) { [string]$member['name'] }
                 else { '' }
             } else { [string]$member }
-            if ([string]::Equals($memberId, $HostId, [System.StringComparison]::Ordinal)) { [void]$poolMatches.Add($pool); break }
+            if ([string]::Equals($memberID, $HostID, [System.StringComparison]::Ordinal)) { [void]$poolMatches.Add($pool); break }
         }
     }
     if ($poolMatches.Count -eq 0) { return $null }
@@ -317,7 +317,7 @@ function Resolve-YurunaPoolForHost {
     if ($poolMatches.Count -gt 1) {
         $ids = @()
         foreach ($pm in $poolMatches) { $ids += [string]$pm['poolId'] }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_5a025273229840cf' -Arguments @{ hostId = "$HostId"; join = "$($ids -join ', ')"; poolId = "$([string]$winner['poolId'])" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_5a025273229840cf' -Arguments @{ hostId = "$HostID"; join = "$($ids -join ', ')"; poolId = "$([string]$winner['poolId'])" })
     }
     return $winner
 }
@@ -417,7 +417,7 @@ function ConvertTo-PoolFrameworkRingRecord {
 # Write-YurunaPoolState persists the per-cycle pull result to
 # runtime/pool.state.json so the FRESH inner-runner process (which writes the host
 # registration record) can stamp the derived poolId + gating without re-pulling --
-# the filesystem is the cross-process channel (the inner process does not inherit the
+# the file system is the cross-process channel (the inner process does not inherit the
 # outer's $global). Atomic via Test.StateFile when available, else a direct write.
 # Gating is null when the pool authored none (so registration carries no gating ->
 # the aggregator observes the pool's gauges but never pages it).
@@ -426,14 +426,14 @@ function Write-YurunaPoolState {
     .SYNOPSIS
         Persists the per-cycle pull result to runtime/pool.state.json so the fresh
         inner-runner process can stamp the derived poolId + gating without re-pulling --
-        the filesystem is the cross-process channel. Atomic via Test.StateFile when
+        the file system is the cross-process channel. Atomic via Test.StateFile when
         available, else a direct write. Returns $true on success. Gating is null when the
         pool authored none.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
-        [Parameter()][AllowNull()][string]$PoolId,
+        [Parameter()][AllowNull()][string]$PoolID,
         [Parameter(Mandatory)][string]$ConfiguredState,
         [Parameter(Mandatory)][bool]$ConfigurationOk,
         [Parameter()][AllowNull()]$Gating,
@@ -446,7 +446,7 @@ function Write-YurunaPoolState {
     $path = Join-Path $runtimeDir 'pool.state.json'
     if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.operator_566ac18cb90d8da9'))) { return $false }
     $state = [ordered]@{
-        poolId       = $PoolId
+        poolId       = $PoolID
         poolGuid     = $PoolGuid
         configuredState = $ConfiguredState
         configurationOk     = $ConfigurationOk
@@ -488,7 +488,7 @@ function Write-YurunaPoolManifest {
         # declares one. Supplied by the caller because only it has read the
         # document; empty on every store that has not opted into auto-enrollment,
         # which makes the guard below inert.
-        [Parameter()][AllowEmptyString()][string]$AutoEnrollTargetPoolId = ''
+        [Parameter()][AllowEmptyString()][string]$AutoEnrollTargetPoolID = ''
     )
     $runtimeDir = $env:YURUNA_RUNTIME_DIR
     if ([string]::IsNullOrWhiteSpace($runtimeDir)) { return $false }
@@ -500,11 +500,11 @@ function Write-YurunaPoolManifest {
     # otherwise reach here and repoint the host. Ignore them loudly rather than
     # obey them -- a host that lands in the target pool automatically must keep
     # running its own project.
-    if ($repositories -and $AutoEnrollTargetPoolId -and ([string]$Pool['poolId'] -eq $AutoEnrollTargetPoolId)) {
+    if ($repositories -and $AutoEnrollTargetPoolID -and ([string]$Pool['poolId'] -eq $AutoEnrollTargetPoolID)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_68f76316350291c3' -Arguments @{ poolId = "$($Pool['poolId'])" })
         $repositories = $null
     }
-    # Both URLs must be non-blank. The runner never validates the store against
+    # Both URLs must be nonblank. The runner never validates the store against
     # its schema, and a manifest without a usable pair would still mark the
     # cycle as pooled (host-scoped VM names) while the inner runner kept the
     # host's own repositories.
@@ -561,11 +561,11 @@ function Sync-YurunaPoolConfiguration {
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'Reads $global:__YurunaHostId -- the cross-host identity channel the entry point sets -- to find this host in pools.yml members[].')]
+        Justification = 'Reads $global:__YurunaHostID -- the cross-host identity channel the entry point sets -- to find this host in pools.yml members[].')]
     [OutputType([System.Collections.IDictionary])]
     param(
         [Parameter()][AllowNull()]$Config,
-        [Parameter()][string]$HostId
+        [Parameter()][string]$HostID
     )
     $pcfg = Get-YurunaPoolConfig -Config $Config
     if (-not $pcfg -or -not $pcfg.Enabled) {
@@ -577,7 +577,7 @@ function Sync-YurunaPoolConfiguration {
         $null = Write-YurunaPoolManifest -Pool $null -Confirm:$false   # clear stale manifest -> inner runs single-host
         return $null
     }
-    if ([string]::IsNullOrWhiteSpace($HostId)) { $HostId = [string]$global:__YurunaHostId }
+    if ([string]::IsNullOrWhiteSpace($HostID)) { $HostID = [string]$global:__YurunaHostID }
 
     $clone   = $pcfg.LocalClonePath
     $gitDir  = Join-Path $clone '.git'
@@ -586,7 +586,7 @@ function Sync-YurunaPoolConfiguration {
     try {
         if (Test-Path -LiteralPath $gitDir) {
             # The clone is a disposable read-only cache: follow the configured URL when an
-            # earlier configurationGitUrl left a different origin behind.
+            # earlier configurationRepositoryUrl left a different origin behind.
             if (-not (Test-PoolConfigurationCloneOrigin -Path $clone -Url $pcfg.ConfigurationGitUrl)) {
                 $null = Invoke-PoolSyncGit -ArgumentList @('-C', $clone, 'remote', 'set-url', 'origin', $pcfg.ConfigurationGitUrl) -TimeoutSeconds 15
             }
@@ -619,11 +619,11 @@ function Sync-YurunaPoolConfiguration {
     $poolsPath = Join-Path $clone 'pools.yml'
     if (-not (Test-Path -LiteralPath $poolsPath)) {
         # No configuration available (first pull failed, nothing cached): behave single-host.
-        $null = Write-YurunaPoolState -PoolId $null -ConfiguredState 'run' -ConfigurationOk:$pullOk -Confirm:$false
+        $null = Write-YurunaPoolState -PoolID $null -ConfiguredState 'run' -ConfigurationOk:$pullOk -Confirm:$false
         $null = Write-YurunaPoolManifest -Pool $null -Confirm:$false   # clear stale manifest -> single-host
         if (-not $pullOk) {
             $why = if ($rc -eq 124) { 'timed out' } elseif ($rc -eq -1) { 'git not runnable' } else { "git rc=$rc" }
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_6a59b18694397dbf' -Arguments @{ configurationGitUrl = "$($pcfg.ConfigurationGitUrl)"; why = "$why" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_6a59b18694397dbf' -Arguments @{ configurationRepositoryUrl = "$($pcfg.ConfigurationGitUrl)"; why = "$why" })
         }
         return $null
     }
@@ -646,18 +646,18 @@ function Sync-YurunaPoolConfiguration {
         }
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_075bc59a36ee3ca1' -Arguments @{ message = "$($_.Exception.Message)" })
-        $null = Write-YurunaPoolState -PoolId $null -ConfiguredState 'run' -ConfigurationOk:$false -Confirm:$false
+        $null = Write-YurunaPoolState -PoolID $null -ConfiguredState 'run' -ConfigurationOk:$false -Confirm:$false
         $null = Write-YurunaPoolManifest -Pool $null -Confirm:$false
         return $null
     }
-    $pool = Resolve-YurunaPoolForHost -Configuration $configuration -HostId $HostId
+    $pool = Resolve-YurunaPoolForHost -Configuration $configuration -HostID $HostID
     if (-not $pool -and (Test-PoolConfigurationHasMember -Configuration $configuration)) {
         # pools.yml parsed and lists members, but none is this host: almost always a
         # hostId spelling/case typo in the configuration repo rather than a deliberate exclusion.
         # Surface it so the authoring error is observable instead of silently single-host.
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_47955cec68775797' -Arguments @{ hostId = "$HostId" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_47955cec68775797' -Arguments @{ hostId = "$HostID" })
     }
-    $poolId   = if ($pool) { [string]$pool['poolId'] } else { $null }
+    $poolID   = if ($pool) { [string]$pool['poolId'] } else { $null }
     $poolGuid = if ($pool) { [string]$pool['poolGuid'] } else { $null }
     $state  = Resolve-YurunaPoolConfiguredState -Pool $pool
     # Carry the authored gating policy (the advisory alert thresholds) to the
@@ -670,14 +670,14 @@ function Sync-YurunaPoolConfiguration {
     $ring = if (($pool -is [System.Collections.IDictionary]) -and $pool.Contains('frameworkRing')) {
         ConvertTo-PoolFrameworkRingRecord -Ring $pool['frameworkRing']
     } else { $null }
-    $null = Write-YurunaPoolState -PoolId $poolId -PoolGuid $poolGuid -ConfiguredState $state -ConfigurationOk:$pullOk -Gating $gating -FrameworkRing $ring -Confirm:$false
+    $null = Write-YurunaPoolState -PoolID $poolID -PoolGuid $poolGuid -ConfiguredState $state -ConfigurationOk:$pullOk -Gating $gating -FrameworkRing $ring -Confirm:$false
     # Publish (or clear, when this host is unpooled or its pool carries no
     # repositories) the pool's framework and project repositories for the
     # inner runner. The target-pool id is read from the same parsed document so
     # the manifest writer can refuse repositories on it (defense in depth --
     # neither the admin CLI nor Test-PoolConfiguration runs on this host).
     $autoTarget = if (($configuration -is [System.Collections.IDictionary]) -and $configuration['autoEnrollment']) { [string]$configuration['autoEnrollment']['targetPoolId'] } else { '' }
-    $null = Write-YurunaPoolManifest -Pool $pool -AutoEnrollTargetPoolId $autoTarget -Confirm:$false
+    $null = Write-YurunaPoolManifest -Pool $pool -AutoEnrollTargetPoolID $autoTarget -Confirm:$false
     return $pool
 }
 

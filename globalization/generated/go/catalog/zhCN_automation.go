@@ -507,13 +507,13 @@ const DatazhCNautomation = `{
     }
   ],
   "automation.operator_12ce8eb88f3b2110": [
-    "注意：本机只有系统驱动器（",
+    "建议的实验室存储根目录位于系统驱动器（",
     {
       "arg": "systemDrive",
       "type": "detail",
       "trust": "external"
     },
-    "），因此实验室的"
+    "）。资源池归档可能占满该驱动器。如果系统驱动器空间有限，请使用 NAS 存储。"
   ],
   "automation.operator_13047337e502a109": [
     "时间（本地）：",
@@ -1398,7 +1398,6 @@ const DatazhCNautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_43fd2598d28c6a0d": "      存储放在其上。池共享会无限增长（清理已退役的",
   "automation.operator_44307ca3abfeb77b": "源上下文不能为空",
   "automation.operator_44b14d5da1878689": [
     "将仅剩",
@@ -2428,7 +2427,6 @@ const DatazhCNautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_7a6f4736fc5e969c": "      在另一个驱动器上。",
   "automation.operator_7a8a2cc13729acb4": [
     "docker-generic身份验证器：设置YURUNA_REGISTRY_USERNAME和YURUNA_REGISTRY_PASSWORD环境变量，以启用对'",
     {
@@ -3085,7 +3083,6 @@ const DatazhCNautomation = `{
     },
     "。"
   ],
-  "automation.operator_9f3473ece2877e46": "      宿主机需手动完成），系统盘写满会导致整台机器宕机，",
   "automation.operator_a0085d33a3129918": [
     "CPU：当前电源计划（交流供电）将最大处理器状态限制为",
     {
@@ -4523,7 +4520,6 @@ const DatazhCNautomation = `{
   "automation.operator_e22147108d6ae87f": "  （未找到VERSION_CODENAME：正在探测目录索引，缓存无需访问源站即可响应）",
   "automation.operator_e288495c99f6fc3b": "Docker命令行工具已存在，但无法访问守护进程。",
   "automation.operator_e2efc72fae64b6d2": "耗时排名（前20项）：",
-  "automation.operator_e3409ddcbcaf5655": "      不仅限于实验室。请在应答文件中设置storage.localRoot以指定其存放位置",
   "automation.operator_e342099ae5f2fc9f": "    绑定的网卡：（此宿主机上不存在指定名称的适配器）",
   "automation.operator_e36c08286c075185": "虚拟化技术栈（UTM/QEMU/utmctl）",
   "automation.operator_e3804b3eb9e6aaab": [

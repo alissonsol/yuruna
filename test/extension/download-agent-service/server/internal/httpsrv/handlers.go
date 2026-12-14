@@ -162,7 +162,91 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, s.state.Health())
 }
 
-func (s *Server) handleStatus(w http.ResponseWriter, _ *http.Request) {
+// The startup probe waits five seconds and the browser waits ten. A mounted
+// SMB share can take longer to enumerate even when every file is readable.
+const catalogWait = 3 * time.Second
+
+type catalogRead struct {
+	started  time.Time
+	finished time.Time
+	done     chan struct{}
+	images   []imagestore.CatalogEntry
+	status   *imagestore.Status
+}
+
+// A file system call cannot be canceled by the HTTP client. Let every poll
+// join the same read until it completes, even if all its waiters have left.
+func (s *Server) startCatalogRead() *catalogRead {
+	s.catalogMu.Lock()
+	defer s.catalogMu.Unlock()
+	if s.reading != nil {
+		return s.reading
+	}
+	// Give the next five-second poll a chance to pick up a slow result
+	// without immediately waiting on a second full walk.
+	if last := s.last; last != nil && last.finished.Sub(last.started) >= catalogWait && time.Since(last.finished) < 5*time.Second {
+		return last
+	}
+	read := &catalogRead{started: time.Now(), done: make(chan struct{})}
+	s.reading = read
+	go func() {
+		// The launcher needs the mount verdict even while the first catalog
+		// is being assembled. Publish it without claiming zero images.
+		status := s.images.StatusWithTotals(read.started, imagestore.Totals{})
+		s.catalogMu.Lock()
+		read.status = &status
+		s.catalogMu.Unlock()
+		read.images, status.Totals = s.images.Catalog(read.started)
+		read.finished = time.Now()
+		s.catalogMu.Lock()
+		s.last, s.reading = read, nil
+		close(read.done)
+		s.catalogMu.Unlock()
+	}()
+	return read
+}
+
+func (s *Server) writeCatalog(w http.ResponseWriter, r *http.Request, out map[string]any, includeImages bool) {
+	read := s.startCatalogRead()
+	select {
+	case <-r.Context().Done():
+		return
+	case <-read.done:
+	case <-time.After(catalogWait):
+		seconds := int(time.Since(read.started) / time.Second)
+		s.catalogMu.Lock()
+		last, status := s.last, read.status
+		s.catalogMu.Unlock()
+		if last == nil {
+			if !includeImages && status != nil {
+				out["catalogPendingSeconds"] = seconds
+				out["agent"] = map[string]any{
+					"imagesMode": status.ImagesMode, "imagesAvailable": status.ImagesAvailable,
+					"imagesDir": status.ImagesDir, "poolDir": status.PoolDir, "poolAvailable": status.PoolAvailable,
+				}
+				writeJSON(w, http.StatusOK, out)
+				return
+			}
+			w.Header().Set("Retry-After", "5")
+			s.writeLocalizedError(w, r, http.StatusServiceUnavailable, "download.catalog_pending", "catalog-pending", map[string]any{"seconds": seconds})
+			return
+		}
+		if last != read {
+			out["catalogPendingSeconds"] = seconds
+		}
+		read = last
+	}
+	out["agent"] = read.status
+	out["asOfUtc"] = read.started.UTC().Format(time.RFC3339)
+	if includeImages {
+		out["poolAvailable"] = read.status.PoolAvailable
+		out["images"] = read.images
+		out["totals"] = read.status.Totals
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{
 		"ok":            true,
 		"version":       s.opts.Version,
@@ -179,10 +263,10 @@ func (s *Server) handleStatus(w http.ResponseWriter, _ *http.Request) {
 		},
 	}
 	if s.images != nil {
-		out["agent"] = s.images.Status(time.Now())
-	} else {
-		out["agent"] = map[string]any{"poolAvailable": false, "poolDir": s.opts.PoolDir}
+		s.writeCatalog(w, r, out, false)
+		return
 	}
+	out["agent"] = map[string]any{"poolAvailable": false, "poolDir": s.opts.PoolDir}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -190,24 +274,7 @@ func (s *Server) handleImages(w http.ResponseWriter, r *http.Request) {
 	if !s.available(w, r) {
 		return
 	}
-	now := time.Now()
-	images, totals := s.images.Catalog(now)
-	var agentStatus any
-	if snapshot, ok := s.images.(interface {
-		StatusWithTotals(time.Time, imagestore.Totals) imagestore.Status
-	}); ok {
-		agentStatus = snapshot.StatusWithTotals(now, totals)
-	} else {
-		agentStatus = s.images.Status(now)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":            true,
-		"poolAvailable": s.images.PoolAvailable(),
-		"agent":         agentStatus,
-		"images":        images,
-		"totals":        totals,
-		"asOfUtc":       now.UTC().Format(time.RFC3339),
-	})
+	s.writeCatalog(w, r, map[string]any{"ok": true}, true)
 }
 
 func (s *Server) handleImage(w http.ResponseWriter, r *http.Request) {
@@ -300,10 +367,23 @@ func (s *Server) handleEnsure(w http.ResponseWriter, r *http.Request) {
 	if res.Reason != "" {
 		body["reason"] = res.Reason
 	}
+	if mode := s.imagesMode(); mode != "" {
+		body["imageStorageMode"] = mode
+	}
+	if res.BackupEligibleAt != "" {
+		body["backupEligibleAt"] = res.BackupEligibleAt
+	}
 	if res.Error != "" {
 		body["error"] = res.Error
 	}
 	writeJSON(w, res.HTTPStatus, body)
+}
+
+func (s *Server) imagesMode() string {
+	if mode, ok := s.images.(interface{ ImagesMode() string }); ok {
+		return mode.ImagesMode()
+	}
+	return ""
 }
 
 // --- REGION: Diagnostics
@@ -356,12 +436,12 @@ func (s *Server) handleFidoTest(w http.ResponseWriter, r *http.Request) {
 // --- REGION: Refusal mapping
 // refusalReason maps a refusal onto the fixed machine-readable token the control
 // route contract promises. Anything the pool engine did not name -- a raw
-// filesystem error from walking the share, say -- collapses to one constant:
+// file system error from walking the share, say -- collapses to one constant:
 // relaying it verbatim would break the contract and echo the pool path on a
 // route that answers before any credential is checked.
 func refusalReason(err error) string {
 	switch msg := err.Error(); msg {
-	case imagestore.ReasonPoolUnavailable, imagestore.ReasonLeaseReadOnly, imagestore.ReasonUnsupported, imagestore.ReasonDeleting:
+	case imagestore.ReasonPoolUnavailable, imagestore.ReasonImagesUnavailable, imagestore.ReasonSharedRetention, imagestore.ReasonLeaseReadOnly, imagestore.ReasonUnsupported, imagestore.ReasonDeleting:
 		return msg
 	default:
 		return imagestore.ReasonPoolWalkFailed
@@ -382,6 +462,9 @@ func namedRefusal(err error) (string, bool) {
 func refusalStatus(reason string) int {
 	if reason == imagestore.ReasonUnsupported {
 		return http.StatusNotFound
+	}
+	if reason == imagestore.ReasonSharedRetention {
+		return http.StatusConflict
 	}
 	return http.StatusServiceUnavailable
 }
@@ -418,6 +501,10 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	if err := s.images.Delete(id); err != nil {
 		s.record("delete", id, "failed", err.Error())
 		if reason, named := namedRefusal(err); named {
+			if reason == imagestore.ReasonSharedRetention {
+				s.writeLocalizedError(w, r, refusalStatus(reason), "download.shared_images_manual_delete", reason, nil)
+				return
+			}
 			s.writeLocalizedError(w, r, refusalStatus(reason), "download.api_delete_refused_reason", reason, map[string]any{"reason": reason})
 			return
 		}
@@ -440,6 +527,10 @@ func (s *Server) handlePrune(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.record("prune", id, "failed", err.Error())
 		if reason, named := namedRefusal(err); named {
+			if reason == imagestore.ReasonSharedRetention {
+				s.writeLocalizedError(w, r, refusalStatus(reason), "download.shared_images_manual_delete", reason, nil)
+				return
+			}
 			s.writeLocalizedError(w, r, refusalStatus(reason), "download.api_prune_refused_reason", reason, map[string]any{"reason": reason})
 			return
 		}

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429cf6e1-60e6-4291-ada0-b98592faf403
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,14 +41,14 @@ BeforeAll {
 
     # What storeid_file_rewrite answers for one input line: the first rule whose
     # regex matches, with $1..$n replaced by the captures, or $null for ERR.
-    function Get-StoreIdFor {
+    function Get-StoreIDFor {
         param([Parameter(Mandatory)][string]$Line)
         foreach ($rule in @($script:rules -split "`n" | Where-Object { $_ })) {
-            $regex, $storeId = $rule -split "`t+", 2
+            $regex, $storeID = $rule -split "`t+", 2
             $match = [regex]::Match($Line, $regex)
             if (-not $match.Success) { continue }
-            for ($i = 1; $i -lt $match.Groups.Count; $i++) { $storeId = $storeId.Replace("`$$i", $match.Groups[$i].Value) }
-            return $storeId
+            for ($i = 1; $i -lt $match.Groups.Count; $i++) { $storeID = $storeID.Replace("`$$i", $match.Groups[$i].Value) }
+            return $storeID
         }
         return $null
     }
@@ -80,12 +80,12 @@ Describe 'squid files a gallery package request under the CDN object' {
 
 Describe 'the store ID rule maps a package URL to the CDN URL it redirects to' {
     It 'maps the line squid sends, with the request details after the URL' {
-        Get-StoreIdFor -Line "$($script:packageUrl) 192.168.7.181/- - GET myip=192.168.7.42 myport=3129" | Should -BeExactly $script:cdnUrl
+        Get-StoreIDFor -Line "$($script:packageUrl) 192.168.7.181/- - GET myip=192.168.7.42 myport=3129" | Should -BeExactly $script:cdnUrl
     }
 
     It 'maps a bare URL and keeps the request scheme' {
-        Get-StoreIdFor -Line $script:packageUrl | Should -BeExactly $script:cdnUrl
-        Get-StoreIdFor -Line ($script:packageUrl -replace '^https', 'http') | Should -BeExactly ($script:cdnUrl -replace '^https', 'http')
+        Get-StoreIDFor -Line $script:packageUrl | Should -BeExactly $script:cdnUrl
+        Get-StoreIDFor -Line ($script:packageUrl -replace '^https', 'http') | Should -BeExactly ($script:cdnUrl -replace '^https', 'http')
     }
 
     It 'leaves the <Name> unmapped' -TestCases @(
@@ -95,14 +95,14 @@ Describe 'the store ID rule maps a package URL to the CDN URL it redirects to' {
         @{ Name = 'CDN object itself'; Url = 'https://cdn.powershellgallery.com/packages/powershell-yaml.0.4.12.nupkg' }
     ) {
         param($Url)
-        Get-StoreIdFor -Line "$Url 192.168.7.181/- - GET myip=192.168.7.42 myport=3129" | Should -BeNullOrEmpty
+        Get-StoreIDFor -Line "$Url 192.168.7.181/- - GET myip=192.168.7.42 myport=3129" | Should -BeNullOrEmpty
     }
 
     It 'agrees with the ACL on which URLs reach the helper' {
         $acl = [regex]::Match($script:squidConf, '(?m)^acl yuruna_gallery_package url_regex -i (\S+)$').Groups[1].Value
         foreach ($url in @($script:packageUrl, 'https://www.powershellgallery.com/api/v2/', 'https://www.powershellgallery.com/api/v2/package/',
                 'https://cdn.powershellgallery.com/packages/powershell-yaml.0.4.12.nupkg')) {
-            ($url -match $acl) | Should -Be ($null -ne (Get-StoreIdFor -Line $url)) -Because $url
+            ($url -match $acl) | Should -Be ($null -ne (Get-StoreIDFor -Line $url)) -Because $url
         }
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42708dea-607b-47cf-bf37-876b347859d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@
     reference, not call Test-HostIOActionAvailable (its own lookup) and then look
     the host map up again. The behavioral tests pin the observable contract that
     must survive that optimization:
-      * a registered (HostType, Action) dispatches to its scriptblock, forwarding
+      * a registered (HostType, Action) dispatches to its script block, forwarding
         the arguments hashtable, and returns the block's value;
       * an unregistered Action on a known host throws, listing the available
         actions;
@@ -65,7 +65,7 @@ function Get-FunctionAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.FunctionDefinitionAst])]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$FunctionName)
-    $func = Get-YurunaTestFunctionAst -Path $Path -Name $FunctionName
+    $func = Get-YurunaTestFunctionAst -Path $Path -FunctionName $FunctionName
     if (-not $func) { throw "Function '$FunctionName' not found in $Path" }
     return $func
 }
@@ -167,7 +167,7 @@ Describe 'The UTM text provider never types a character twice' {
     }
 
     It 'types only the rest after VNC wrote part of the text' {
-        Mock Send-TextVNC -ModuleName Test.HostIO.Utm {
+        Mock Send-TextVnc -ModuleName Test.HostIO.Utm {
             Set-HostInputFault -Kind transient -Reason 'write-failed' -Transport 'VNC' -Delivered 3 -Total 6
             $false
         }
@@ -177,7 +177,7 @@ Describe 'The UTM text provider never types a character twice' {
 
     It 'erases the half line before retyping it whole through the shell escape' {
         # The escape wrapper is a command of its own; after half a line it would join that half.
-        Mock Send-TextVNC -ModuleName Test.HostIO.Utm {
+        Mock Send-TextVnc -ModuleName Test.HostIO.Utm {
             Set-HostInputFault -Kind transient -Reason 'write-failed' -Transport 'VNC' -Delivered 3 -Total 6
             $false
         }
@@ -186,7 +186,7 @@ Describe 'The UTM text provider never types a character twice' {
     }
 
     It 'types the whole text when VNC wrote nothing' {
-        Mock Send-TextVNC -ModuleName Test.HostIO.Utm {
+        Mock Send-TextVnc -ModuleName Test.HostIO.Utm {
             Set-HostInputFault -Kind deterministic -Reason 'unmappable-character' -Transport 'VNC' -Delivered 0 -Total 3
             $false
         }
@@ -195,7 +195,7 @@ Describe 'The UTM text provider never types a character twice' {
     }
 
     It 'types nothing more when VNC wrote every character before failing' {
-        Mock Send-TextVNC -ModuleName Test.HostIO.Utm {
+        Mock Send-TextVnc -ModuleName Test.HostIO.Utm {
             Set-HostInputFault -Kind transient -Reason 'write-failed' -Transport 'VNC' -Delivered 3 -Total 3
             $false
         }

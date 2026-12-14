@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4217dacd-dcfb-4c63-8400-bdab90352259
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -66,7 +66,7 @@ try {
     exit 1
 }
 Write-Verbose (Format-YurunaOperatorMessage -Key 'host.operator_2dfa662521f0753f' -Arguments @{ downloadDir = "$($image.DownloadDir)" })
-if (-not (Save-UbuntuExtensionImage -Image $image -Verbose:($VerbosePreference -ne 'SilentlyContinue'))) {
+if (-not (Save-UbuntuExtensionImage -Image $image -ServiceBootstrap -Verbose:($VerbosePreference -ne 'SilentlyContinue'))) {
     exit 1
 }
 

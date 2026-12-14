@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a18897-339a-0499-216e-65f73137ab64
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -205,7 +205,7 @@
     'aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce' = 'reap a self-announced extension (POST /announce) not refreshed within this window; 0 disables the announce route'
     'aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959' = 'rotate the dashboard lab connection token this often; 0 disables the Lab token tile and the POST /api/v1/lab-token exchange'
     'aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba' = 'squid access log to discover pool client IPs from'
-    'aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e' = 'the pool share''s hosts/ directory on this machine (e.g. /mnt/ypool-nas/hosts); serves archived cycle results at /archive/<hostId>/test-cycles/... and lets /go/cycle resolve them. Empty disables both -- the route is not registered at all'
+    'aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e' = 'the pool share''s hosts/ directory on this machine (e.g. /mnt/ypool-nas/hosts); serves archived cycle results at /archive/<hostId>/cycles/... and lets /go/cycle resolve them. Empty disables both -- the route is not registered at all'
     'aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e' = 'TLS certificate file (PEM); when both -tls-cert and -tls-key name readable files the listener is HTTPS, else plain HTTP'
     'aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018' = 'TLS private-key file (PEM); see -tls-cert'
     'aggregator.help_trailing_window_for_the_n_failures_in_m_minutes_incide_60aa9aa2' = 'trailing window for the N-failures-in-M-minutes incident rule'
@@ -341,7 +341,7 @@
     'aggregator.log_ingest_disabled_no_token_3a819fb4' = 'ingest disabled (no token)'
     'aggregator.log_ingest_enabled_bearer_89578b00' = 'ingest enabled (bearer)'
     'aggregator.log_internal_auth_key_read_from_value1_rebuild_this_proxy__c326800d' = @(
-        'internal auth key read from '
+        'internal authentication key read from '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -661,7 +661,7 @@
             'trust' = 'external'
         }
     )
-    'aggregator.log_tls_cert_tls_key_set_but_not_both_readable_non_empty_s_f5dfa9e3' = 'tls-cert/tls-key set but not both readable+non-empty; serving plain HTTP'
+    'aggregator.log_tls_cert_tls_key_set_but_not_both_readable_non_empty_s_f5dfa9e3' = 'tls-cert/tls-key set but not both readable+nonempty; serving plain HTTP'
     'aggregator.log_value1_build_value2_cf7663df' = @(
         @{
             'arg' = 'value1'

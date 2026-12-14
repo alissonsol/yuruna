@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e9ac75-3fda-482e-9c3e-944aff26fe2a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,22 +28,22 @@
     The reference host's service port: the host service of a pool host, or
     the Syzygy service of a Syzygy reference host. The per-host script's
     default applies when this is omitted.
-.PARAMETER InternalAuthKey
+.PARAMETER InternalAuthenticationKey
     Internal authentication key, used to fetch a missing vault credential from the
     reference host. The per-host script falls back to this host's own vault copy,
     then to a prompt. The convenient way to obtain the token on a new host is
     test/lab/Set-LabToken.ps1 with the dashboard's Lab token; this parameter takes
     the RAW key value, the host-to-host path for when the aggregator is not
     reachable.
-.PARAMETER PersistInternalAuthKey
-    Store -InternalAuthKey in THIS host's vault as the internal-auth-key (via the
+.PARAMETER SaveInternalAuthenticationKey
+    Store -InternalAuthenticationKey in THIS host's vault as the internal-auth-key (via the
     Set-InternalAuthKey provisioning) before syncing config, and bounce the host
     service so it takes effect immediately. This is the DEFAULT whenever
-    -InternalAuthKey is supplied and the host is joining the pool, so a joined host
+    -InternalAuthenticationKey is supplied and the host is joining the pool, so a joined host
     is reachable from the dashboard instead of accepting control only from
     loopback; the switch remains for explicitness.
-.PARAMETER NoPersistInternalAuthKey
-    Use -InternalAuthKey only for this run and do NOT store it. The host keeps
+.PARAMETER UseInternalAuthenticationKeyForThisRunOnly
+    Use -InternalAuthenticationKey only for this run and do NOT store it. The host keeps
     loopback-only control. For a host that should not be remotely drivable.
 .PARAMETER AllowStaleReference
     Copy from a reference host whose test.config.yml is behind THIS host's
@@ -61,7 +61,7 @@
 .PARAMETER NoPool
     Sync the reference config but do NOT join the pool (drops the pool +
     networkStorage nodes: no NAS mount, no replication, no pool registration).
-    Caching-proxy + repository settings still come across, so cache reuse is
+    Caching proxy + repository settings still come across, so cache reuse is
     unaffected. For disposable / self-verification hosts (e.g. example/nested.host).
 .PARAMETER AcceptMirrorKey
     Enroll a changed Git mirror signing key without asking. The sync prints
@@ -85,7 +85,7 @@
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
-    'PSAvoidUsingPlainTextForPassword', 'InternalAuthKey',
+    'PSAvoidUsingPlainTextForPassword', 'InternalAuthenticationKey',
     Justification = 'Forwarded as the plaintext vault stores it, to a per-host script that takes it the same way; only its HMAC proof crosses the wire.')]
 # See https://yuruna.link/42010605-0084
 [CmdletBinding(SupportsShouldProcess)]
@@ -99,9 +99,9 @@ param(
     # omitted and ITS default applies. Restating those defaults here would be a
     # second place for them to drift.
     [Parameter()][int]$ReferencePort,
-    [Parameter()][Alias('SharedToken')][string]$InternalAuthKey,
-    [Alias('PersistSharedToken')][switch]$PersistInternalAuthKey,
-    [Alias('NoPersistSharedToken')][switch]$NoPersistInternalAuthKey,
+    [Parameter()][string]$InternalAuthenticationKey,
+    [switch]$SaveInternalAuthenticationKey,
+    [switch]$UseInternalAuthenticationKeyForThisRunOnly,
     [switch]$NonInteractive,
     [switch]$SkipValidation,
     [switch]$NoPool,
@@ -142,15 +142,15 @@ if ($PSBoundParameters.ContainsKey('WhatIf'))  { $extra += '-WhatIf' }
 
 # --- REGION: Internal authentication key
 # See https://yuruna.link/42010605-0081
-$persistToken = -not $NoPersistInternalAuthKey -and -not $NoPool -and
-                ($PersistInternalAuthKey -or -not [string]::IsNullOrEmpty($InternalAuthKey))
+$persistToken = -not $UseInternalAuthenticationKeyForThisRunOnly -and -not $NoPool -and
+                ($SaveInternalAuthenticationKey -or -not [string]::IsNullOrEmpty($InternalAuthenticationKey))
 if ($persistToken) {
-    if ([string]::IsNullOrEmpty($InternalAuthKey)) {
-        throw "-PersistInternalAuthKey requires -InternalAuthKey (the internal authentication key to store in this host's vault)."
+    if ([string]::IsNullOrEmpty($InternalAuthenticationKey)) {
+        throw "-SaveInternalAuthenticationKey requires -InternalAuthenticationKey (the internal authentication key to store in this host's vault)."
     }
     Import-Module (Join-Path $PSScriptRoot '../extension/authentication/default.psm1') -Global -Force -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.ConfigServiceSync.psm1') -Global -Force -DisableNameChecking
-    $tokenArgs = @{ Token = $InternalAuthKey; BounceHostService = $true }
+    $tokenArgs = @{ Token = $InternalAuthenticationKey; BounceHostService = $true }
     if ($PSBoundParameters.ContainsKey('WhatIf')) { $tokenArgs['WhatIf'] = $PSBoundParameters['WhatIf'] }
     $provision = Set-InternalAuthKey @tokenArgs
     if (-not $WhatIfPreference -and -not $provision.ok) {
@@ -162,7 +162,7 @@ if ($persistToken) {
 $forwarded = @(ConvertTo-HostScriptArgument `
     -BoundParameters $PSBoundParameters `
     -RemainingArguments $RemainingArguments `
-    -Exclude 'PersistInternalAuthKey', 'NoPersistInternalAuthKey', 'RemainingArguments' `
+    -Exclude 'SaveInternalAuthenticationKey', 'UseInternalAuthenticationKeyForThisRunOnly', 'RemainingArguments' `
     -ExtraArgument $extra)
 
 Invoke-YurunaHostScript -ScriptName 'Sync-HostConfiguration.ps1' -ArgumentList $forwarded

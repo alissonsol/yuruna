@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4255e922-6e0f-46be-9842-6fd1970b1543
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -201,9 +201,9 @@ AfterAll {
         $pidFile = Join-Path $base 'rec/pwsh.pid'
         $standIn = 0
         if (-not (Test-Path -LiteralPath $pidFile) -or -not [int]::TryParse((Get-Content -LiteralPath $pidFile -Raw).Trim(), [ref]$standIn)) { continue }
-        $process = Get-Process -Id $standIn -ErrorAction SilentlyContinue
+        $process = Get-Process -ID $standIn -ErrorAction SilentlyContinue
         if ($process -and [string]$process.CommandLine -like "*$base*") {
-            try { Stop-Process -Id $standIn -Force -ErrorAction Stop } catch { $null = $_ }
+            try { Stop-Process -ID $standIn -Force -ErrorAction Stop } catch { $null = $_ }
         }
     }
 }
@@ -319,9 +319,9 @@ Describe 'the host controller shim' -Skip:$IsWindows {
             try {
                 Assert-Equal -Expected 30 -Actual $waits.Count 'thirty one-second polls, then the shim leaves it'
                 Assert-True (@($waits | Where-Object { $_ -ne '1' }).Count -eq 0) 'each poll is one second'
-                Assert-NotNull (Get-Process -Id $controller -ErrorAction SilentlyContinue) 'the shim never kills the controller'
+                Assert-NotNull (Get-Process -ID $controller -ErrorAction SilentlyContinue) 'the shim never kills the controller'
             } finally {
-                Stop-Process -Id $controller -Force -ErrorAction SilentlyContinue
+                Stop-Process -ID $controller -Force -ErrorAction SilentlyContinue
             }
         } else {
             Assert-True ($waits.Count -lt 30) 'a controller that ends is not waited for longer'
@@ -369,7 +369,7 @@ Describe 'the host controller shim' -Skip:$IsWindows {
 Describe 'the Windows host controller shim' {
     BeforeAll {
         $script:WindowsShim = Join-Path $script:RepoRoot 'test/lab/yuruna-host-controller-shim.ps1'
-        $script:Pwsh = (Get-Process -Id $PID).Path
+        $script:Pwsh = (Get-Process -ID $PID).Path
 
         function New-WindowsShimFixture {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -580,7 +580,7 @@ Invoke-Shim
         $run = Invoke-WindowsShim -Fixture $fixture
         Assert-Equal -Expected 0 -Actual $run.ExitCode $run.StdErr
         $controller = [int](Get-Content -LiteralPath (Join-Path $fixture.Rec 'controller.pid') -Raw).Trim()
-        Assert-True ($null -eq (Get-Process -Id $controller -ErrorAction SilentlyContinue)) 'the controller was ended'
+        Assert-True ($null -eq (Get-Process -ID $controller -ErrorAction SilentlyContinue)) 'the controller was ended'
         Assert-Match -Pattern 'stop: ending controller' -Actual (Get-WindowsShimLog -Fixture $fixture)
     }
 

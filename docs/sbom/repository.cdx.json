@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:5f4c1aac-887f-508b-b376-8d5c75e57bdb",
+  "serialNumber": "urn:uuid:9ff17112-1fc9-5af6-8868-2c1b1246b093",
   "version": 1,
   "metadata": {
     "component": {
@@ -11,14 +11,14 @@
       "properties": [
         {
           "name": "yuruna:source-inputs-sha256",
-          "value": "4d52ef881233982e5b6a8c034a9f1e9106b1bf5c0d4f7c73469510bd3e4d8dc2"
+          "value": "0672a268f80ca674004dec8d2972f675b5556e3b78c9a5ac588d4ef342cf680f"
         },
         {
           "name": "yuruna:inventory-kind",
           "value": "declared-source"
         }
       ],
-      "version": "2026.12.11"
+      "version": "2026.12.13"
     }
   },
   "components": [
@@ -375,7 +375,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 25, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 35, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 11, \"path\": \"test/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Declared dependency\", \"line\": 25, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 1, \"path\": \"test/extension/download-agent-service/server/go.sum\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 35, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.50.0",
@@ -784,7 +784,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/extension-sdk/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/caching-proxy-parser-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/caching-proxy-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/pool-aggregator-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/pool-control-service/server/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 29, \"path\": \"test/extension/stash-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\", \"Local replacement is not present at the declared repository path; deployment may stage it.\", \"Local replacement: ../extension-sdk (declared requirement yuruna.com/test/extension/extension-sdk@v0.0.0).\", \"Transitive Go module selection was not resolved.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/extension-sdk/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/caching-proxy-parser-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/caching-proxy-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/pool-aggregator-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/pool-control-service/server/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 12, \"path\": \"test/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 29, \"path\": \"test/extension/stash-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\", \"Local replacement is not present at the declared repository path; deployment may stage it.\", \"Local replacement: ../extension-sdk (declared requirement yuruna.com/test/extension/extension-sdk@v0.0.0).\", \"Transitive Go module selection was not resolved.\"], \"scope\": \"runtime\"}"
         }
       ],
       "purl": "pkg:golang/yuruna.com/test/extension/extension-sdk"
@@ -1132,6 +1132,7 @@
     {
       "ref": "component-d177cf988c867818ae63",
       "dependsOn": [
+        "component-17839e50745f4cc7970b",
         "component-7909813fb9c6b99a751b",
         "component-ce52eb7443151acaa723"
       ]

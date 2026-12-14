@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ea34d8-15ca-4975-b90d-c0c44c40017d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
 # the warm_resume event builder. The retry loop lives in Test.RunnerInnerLoop
 # and the re-invocation in Invoke-Sequence -StartStep.
 
-# The failure classes for which an in-place resume is sound: the taxonomy's
+# The failure classes for which an warm resume is sound: the taxonomy's
 # WarmResume attribute, where the reason for each one is recorded. A
 # hard/deterministic class (script_error, provisioning_failure,
 # pattern_matched_failure, ...) is never resumed.
@@ -43,7 +43,7 @@ function Get-WarmResumeUtcNow {
 function Get-WarmResumeEligibleClass {
     <#
     .SYNOPSIS
-        The transient failureClass allow-list eligible for an in-place warm resume.
+        The transient failureClass allowlist eligible for an in-place warm resume.
     .OUTPUTS
         [string[]] the eligible class tokens.
     #>
@@ -275,7 +275,7 @@ function New-WarmResumeEvent {
         Justification = 'Pure in-memory builder: returns a fresh event hashtable; changes no externally observable state.')]
     param(
         [Parameter(Mandatory)][string]$GuestKey,
-        [AllowNull()][string]$VmName,
+        [AllowNull()][string]$VMName,
         [Parameter(Mandatory)][string]$SequenceName,
         [int]$ResumeFromStep,
         [AllowNull()][string]$FailureClass,
@@ -304,7 +304,7 @@ function New-WarmResumeEvent {
     }
     if (-not [string]::IsNullOrWhiteSpace($FailureClass)) { $emit['failureClass'] = [string]$FailureClass }
     if (-not [string]::IsNullOrWhiteSpace($StepEffectSource)) { $emit['stepEffectSource'] = [string]$StepEffectSource }
-    if ($VmName)   { $emit['vmName']   = [string]$VmName }
+    if ($VMName)   { $emit['vmName']   = [string]$VMName }
     if ($HostType) { $emit['hostType'] = [string]$HostType }
     return $emit
 }
@@ -472,7 +472,7 @@ function Test-WarmResumeReplayIsSafe {
     return ((Get-WarmResumeReplayClass -StepAction $StepAction -ResumeFromStep $ResumeFromStep -StepReplayClass $StepReplayClass) -ceq 'observe')
 }
 
-function Get-WarmResumeBoundarySnapshotId {
+function Get-WarmResumeBoundarySnapshotID {
     <#
     .SYNOPSIS
         The snapshot id a restore-boundary step names, when that is a plain
@@ -513,7 +513,7 @@ function Get-WarmResumeBoundarySnapshotId {
         if ([string]::IsNullOrWhiteSpace($id) -or $id.Contains('${')) { return '' }
         return $id
     } catch {
-        Write-Verbose "Get-WarmResumeBoundarySnapshotId: could not read $Path ($($_.Exception.Message))."
+        Write-Verbose "Get-WarmResumeBoundarySnapshotID: could not read $Path ($($_.Exception.Message))."
         return ''
     }
 }
@@ -607,7 +607,7 @@ function New-WarmResumeDeclinedEvent {
         Justification = 'Pure in-memory builder: returns a fresh event hashtable; changes no externally observable state.')]
     param(
         [Parameter(Mandatory)][string]$GuestKey,
-        [AllowNull()][string]$VmName,
+        [AllowNull()][string]$VMName,
         [Parameter(Mandatory)][string]$SequenceName,
         [int]$ResumeFromStep,
         [AllowNull()][string]$FailureClass,
@@ -625,7 +625,7 @@ function New-WarmResumeDeclinedEvent {
     }
     if (-not [string]::IsNullOrWhiteSpace($ReplayClass)) { $emit['replayClass'] = [string]$ReplayClass }
     if (-not [string]::IsNullOrWhiteSpace($FailureClass)) { $emit['failureClass'] = [string]$FailureClass }
-    if ($VmName)   { $emit['vmName']   = [string]$VmName }
+    if ($VMName)   { $emit['vmName']   = [string]$VMName }
     if ($HostType) { $emit['hostType'] = [string]$HostType }
     return $emit
 }
@@ -721,10 +721,10 @@ function Resolve-WarmResumeReplayPlan {
     [string[]]$classes = @(Get-WarmResumeStepReplayClass -Path $sequencePath)
     $restoreMissing = $false
     if ($boundary -gt 0 -and (Get-Command Test-VMDiskSnapshot -ErrorAction SilentlyContinue)) {
-        $snapshotId = Get-WarmResumeBoundarySnapshotId -Path $sequencePath -BoundaryStep $boundary
-        if ($snapshotId) {
+        $snapshotID = Get-WarmResumeBoundarySnapshotID -Path $sequencePath -BoundaryStep $boundary
+        if ($snapshotID) {
             $present = $true
-            try { $present = [bool](Test-VMDiskSnapshot -VMName $VMName -Id $snapshotId) } catch { $present = $true }
+            try { $present = [bool](Test-VMDiskSnapshot -VMName $VMName -ID $snapshotID) } catch { $present = $true }
             if (-not $present) {
                 $boundary = 0
                 $rewound = $false
@@ -768,6 +768,6 @@ Export-ModuleMember -Function `
     Get-WarmResumeEligibleClass, Test-WarmResumeEligibleClass, Get-WarmResumeCheckpointFromRecord, `
     Read-WarmResumeCheckpoint, Get-WarmResumeDecision, New-WarmResumeEvent, New-WarmResumeDeclinedEvent, `
     Get-WarmResumeRewindStep, Get-WarmResumeStepAction, Get-WarmResumeStepReplayClass, `
-    Get-WarmResumeReplayClass, Get-WarmResumeActionReplayClass, Get-WarmResumeBoundarySnapshotId, `
+    Get-WarmResumeReplayClass, Get-WarmResumeActionReplayClass, Get-WarmResumeBoundarySnapshotID, `
     Test-WarmResumeReplayIsSafe, Get-WarmResumeFirstPageVerb, `
     Resolve-WarmResumeReplayPlan

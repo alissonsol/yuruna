@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42386fcb-9b22-4111-8798-b33f5405c9ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     A project reaches these files through Set-Workload, and the system
     diagnostic reads them after a failure: every *.stderr.log is printed, and
     the .rc beside it is looked up by name. The content is therefore a contract
-    with whoever reads the post-mortem: one section per tool call, a
+    with whoever reads the postmortem: one section per tool call, a
     "== <command> (exit=N) ==" header, then the call's output one line per
     object, and an .rc holding the last exit code with no line terminator.
 
@@ -107,7 +107,7 @@ BeforeAll {
             A plan for a stand-in tool: what each verb prints and exits with,
             and the list its calls are recorded in.
         .PARAMETER Step
-            Verb -> @{ Exit = <int>; Emit = <items>; Before = <scriptblock> }.
+            Verb -> @{ Exit = <int>; Emit = <items>; Before = <script block> }.
             An item is a string for a line on the output stream, or
             @{ Error = '<text>' } for a line on the error stream, or $null for a
             null object on the output stream. Before is optional and runs in
@@ -441,9 +441,9 @@ Describe 'the workload publisher keeps its tool logs byte for byte' {
                 upgrade = @{ Exit = 0; Emit = @('STATUS: deployed') }
             }
             Set-ToolStandIn -Name helm -Plan $plan
-            $errorId = ''
-            try { $null = Invoke-ChartFixture -Root $script:Root -Preference 'Stop' } catch { $errorId = [string]$_.FullyQualifiedErrorId }
-            Assert-Match 'AddContentCommand$' $errorId 'the deployment must be stopped by the append itself'
+            $errorID = ''
+            try { $null = Invoke-ChartFixture -Root $script:Root -Preference 'Stop' } catch { $errorID = [string]$_.FullyQualifiedErrorId }
+            Assert-Match 'AddContentCommand$' $errorID 'the deployment must be stopped by the append itself'
             Assert-StringEqual 'lint .' ($plan.Call -join '|') 'no later helm call may run once the append stopped the deployment'
             Assert-StringEqual $script:OriginalLocation (Get-Location).Path
         }

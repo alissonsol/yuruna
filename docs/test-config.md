@@ -1,6 +1,8 @@
 <a id="42b11c32-0001"></a>
 
-# test.config.yml -- runner configuration reference
+<a id="testconfigyml----runner-configuration-reference"></a>
+
+# Runner configuration
 
 The per-host runner reads `config/current/test.config.yml`. Run
 `pwsh test/Test-Config.ps1` to create a missing copy from
@@ -13,9 +15,9 @@ You can edit the file directly or through the status-page editor
 The template carries short comments on many settings. Reconciliation
 renders those comments into the current copy.
 
-Top-level sections: `configService`, `downloadAgentService`, `guestSequence`,
+Top-level sections: `configurationService`, `downloadAgentService`, `guestSequence`,
 `language`, `logLevel`, `networkStorage`, `notification`, `pool`, `repositories`,
-`hostService`, `syzygyService`, `testCycle`, `vmCommunication`, `vmImage`, `vmStart`. Most are
+`hostService`, `syzygyService`, `cycle`, `vmCommunication`, `vmImage`, `vmStart`. Most are
 self-describing; the ones carrying non-obvious behavior are documented below.
 
 One is easy to misread: `guestSequence` does not choose the cycle's guests. The
@@ -77,7 +79,7 @@ and handles the token's vault mapping automatically. Enter keeps the stored
 token or anonymous access; entering a token requests a rebuild so the VM uses
 it. Automation skips the prompt and can apply a prepopulated vault token with
 `-ForceRebuild`. See [Git mirror setup](caching.md#upgrade-and-enrollment).
-`repositories.ghToken` supplies separate direct and guest fallback credentials.
+`repositories.gitHubToken` supplies separate direct and guest fallback credentials.
 A failed signing-key vault read never mints a
 replacement key. Keep seed media private because it contains the worker's key.
 
@@ -90,7 +92,7 @@ the current schema. It preserves operator values, converts duration units, and
 recovers registered keys parked in the generated obsolete-key block when the
 replacement is blank. Validation still rejects retired keys that remain active.
 To convert a whole file explicitly -- key renames, the
-minutes/hours-to-seconds value conversions, and the `autoRemediation` nesting
+minutes/hours-to-seconds value conversions, and the `automaticRepair` nesting
 move -- run:
 
 ```
@@ -111,7 +113,7 @@ retired-key table is
 ## Template reconciliation
 
 `config/template/test.config.yml.template` defines the recognized settings.
-`Update-YurunaConfigDocument -Id test-config` applies registered naming
+`Update-YurunaConfigDocument -ID test-config` applies registered naming
 changes, fills in missing keys from the template, and keeps the values the
 operator set. The rendered file follows the template's key order and
 preserves the optional `secrets` node.
@@ -149,8 +151,8 @@ To inspect history and restore a named version:
 
 ```powershell
 Import-Module ./automation/Yuruna.Configuration.psm1
-Get-YurunaConfigHistory -Id test-config
-Restore-YurunaConfigDocument -Id test-config -Version '<version file name>' -Writer 'operator-restore'
+Get-YurunaConfigHistory -ID test-config
+Restore-YurunaConfigDocument -ID test-config -Version '<version file name>' -Writer 'operator-restore'
 ```
 
 A restore archives the file it replaces and reports the changes before
@@ -161,7 +163,7 @@ writing. A cycle that encounters a corrupt file stops for operator review.
 ### The file keeps the template's comments
 
 The reconciled file is rendered **from the template text**, not regenerated
-from a parsed object: a `ConvertFrom-Yaml`/`ConvertTo-Yaml` round-trip drops
+from a parsed object: a `ConvertFrom-Yaml`/`ConvertTo-Yaml` round trip drops
 every comment, so the operator's file would lose every per-knob explanation
 the template carries. The template is already both the schema and the
 canonical ordering, so it doubles as the rendering skeleton -- its comments,
@@ -176,7 +178,7 @@ entries under a `# --- REGION: Obsolete keys` block. The preceding file is also 
 # Not defined by test.config.yml.template, so the runner ignores them. Kept
 # here (commented) so no value is lost: move anything still needed into the
 # keys above, then delete these lines.
-#   configService.isEnabled: true
+#   configurationService.isEnabled: true
 ```
 
 A parked key is inert YAML. Registered retired names in this generated block
@@ -192,10 +194,12 @@ template -- not the previous file -- is the skeleton.
 
 <a id="42b11c32-0005"></a>
 
-## configService -- host mTLS credential service
+<a id="configservice----host-mtls-credential-service"></a>
 
-`configService.enabled` / `configService.port` (default `8443`) control the
-per-host **config service** -- the mTLS endpoint that serves NAS credentials to
+## configurationService — configuration service
+
+`configurationService.enabled` / `configurationService.port` (default `8443`) control the
+per-host **configuration service** -- the mTLS endpoint that serves NAS credentials to
 the VMs this host provisions so they don't have to ship in each seed. When
 enabled, `Start-CachingProxyServiceVM.ps1` ensures it (given a Config CA exists); VMs fetch
 over the `yuruna-config-fetch.sh` mTLS path and fall back to baked creds only
@@ -229,15 +233,16 @@ config editor can only offer a knob the file contains.
 
 <a id="42b11c32-0006"></a>
 
-## downloadAgentService — the pool-wide image downloader
+<a id="downloadagentservice--the-pool-wide-image-downloader"></a>
 
-The **download-agent service** VM (`yuruna-download-agent-service`) keeps guest
-images on the pool share fresh, so the lab pulls an image from its origin once
-instead of once per host. It needs the **pool** tier below configured -- that
-share is where the Download pool lives -- and it is brought up by
+## downloadAgentService — download agent
+
+The **download agent** VM (`yuruna-download-agent-service`) keeps guest
+media fresh on the [images tier](#42b11c32-0016) so hosts can reuse verified
+images. Its audit and service state stay on the pool tier. Start it using
 `install/setup.ps1` or `pwsh test/service/Start-DownloadAgentServiceVM.ps1`. Operator
 guide: [download-agent.md](download-agent.md); the service section of
-[pool-admin.md](pool-admin.md#download-agent-service).
+[pool-admin.md](pool-admin.md#4207d71a-0016).
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -250,7 +255,7 @@ guide: [download-agent.md](download-agent.md); the service section of
 The four tunables are read at **VM-create time** and baked onto the daemon's
 flag line in the guest seed, so changing one takes effect on the next
 stop->start of the agent VM, not on the next cycle. The same defaults are
-hardcoded in the daemon (`server/internal/config`), so a host with no
+hard-coded in the daemon (`server/internal/config`), so a host with no
 `downloadAgentService` block and a bare daemon behave identically.
 
 <a id="42b11c32-0007"></a>
@@ -258,7 +263,7 @@ hardcoded in the daemon (`server/internal/config`), so a host with no
 ## networkStorage -- optional NAS-backed durable tiers
 
 Hosts (like guests) are **reimageable at any time**, so local storage stays local,
-fast, and ephemeral; optional Network-Attached Storage shares are the durable tier.
+fast, and ephemeral; optional NAS shares are the durable tier.
 `networkStorage` carries the paths/credentials for two **independent** tiers: the
 **pool** (cycle-output archiving, keys `pool*`) and the **stash** (the stash
 service's own durable store, keys `stash*`). They use **separate NAS shares and
@@ -267,7 +272,7 @@ accounts** -- the stash does not reuse the pool's share or credential.
 **Populating the three `poolStorage*` paths is the opt-in.** A host that names a
 share, an account and a mount point has asked for its cycles to reach that share,
 so each finished cycle is copied to
-`<poolStorageLocalPath>/hosts/<hostId>/test-cycles/` over **SMB3** (uniform across
+`<poolStorageMountPoint>/hosts/<hostId>/cycles/` over **SMB3** (uniform across
 Windows/macOS/Linux). `moveLogsToPoolStorage` then selects the **mode**, never
 whether archiving happens:
 
@@ -277,13 +282,13 @@ whether archiving happens:
 | **move** | `true` | Copy, **verify**, and then **delete** the local folder, so the share holds the only copy. Runs synchronously at cycle end, because the cycle's verdict depends on it. |
 
 The Squid cache is **not** archived (rebuildable; left to Squid pools). The stash
-tier has no mode flag -- the stash daemon writes its files directly to its own share.
+tier has no mode flag -- the stash service writes its files directly to its own share.
 
 > **`pool.networkReplicate` is retired.** It is ignored wherever it still appears,
 > and `pwsh test/Test-Config.ps1` prints one advisory naming the replacement. A host
 > that had the three paths populated with `networkReplicate: false` -- the
 > pre-validation state this page used to recommend -- **starts archiving in copy mode
-> at upgrade**, and its next caching-proxy-service rebuild starts replicating the proxy's
+> at upgrade**, and its next cache VM rebuild starts replicating the proxy's
 > observability data too. Delete the key; add `moveLogsToPoolStorage: true` if you
 > want move semantics.
 
@@ -300,45 +305,45 @@ passwordless-sudo precondition, and operations/troubleshooting, see
 |---|---|---|
 | `moveLogsToPoolStorage` | bool | **Default `false`.** `true` => **move** mode: each finished cycle is copied to the share, verified (file count + total bytes), and only then deleted locally. The share becomes the only copy, so a broken or **full** share is a hard gate failure and stops cycles rather than merely warning. `false` => **copy** mode, the local folder is kept. Requires the three paths below; with any of them empty, archiving is off entirely and this key does nothing. |
 | `poolStorageNetworkPath` | string | The pool SMB share. Windows `\\server.local\work`; macOS/Linux `//server.local/work` (either form is accepted and normalized). |
-| `poolStorageNetworkUser` | string | The **single** SMB account used for **every** pool connection to the share -- host-side cycle replication (the host mounts) **and** the caching-proxy-service guest's service replication alike. **Also the vault key** its password is fetched under (see below). Scope it **storage-only** on the NAS (write access to `poolStorageNetworkPath` and nothing else). |
-| `poolStorageLocalPath` | string | The host's pool mount point. Windows `'y:'` (**must be quoted** -- see below) - macOS `~/Shares/ypool-nas` - Linux `/mnt/ypool-nas`. |
+| `poolStorageSmbAccount` | string | The **single** SMB account used for **every** pool connection to the share -- host-side cycle replication (the host mounts) **and** the cache VM's service replication alike. **Also the vault key** its password is fetched under (see below). Scope it **storage-only** on the NAS (write access to `poolStorageNetworkPath` and nothing else). |
+| `poolStorageMountPoint` | string | The host's pool mount point. Windows `'y:'` (**must be quoted** -- see below) - macOS `~/.yuruna/mounts/pool/ypool-nas` - Linux `/mnt/ypool-nas`. |
 
-Examples -- only `poolStorageLocalPath` and the `poolStorageNetworkPath` slash style differ per
+Examples -- only `poolStorageMountPoint` and the `poolStorageNetworkPath` slash style differ per
 platform (the `stash*` keys, documented below, follow the same per-platform rules):
 
 **Windows:**
 ```yaml
 networkStorage:
   poolStorageNetworkPath: \\server.local\work
-  poolStorageNetworkUser: yuruna-pool
-  poolStorageLocalPath: 'y:'
+  poolStorageSmbAccount: yuruna-pool
+  poolStorageMountPoint: 'y:'
 ```
 
 **macOS:**
 ```yaml
 networkStorage:
   poolStorageNetworkPath: //server.local/work
-  poolStorageNetworkUser: yuruna-pool
-  poolStorageLocalPath: ~/Shares/ypool-nas
+  poolStorageSmbAccount: yuruna-pool
+  poolStorageMountPoint: ~/.yuruna/mounts/pool/ypool-nas
 ```
 
 **Ubuntu (Linux):**
 ```yaml
 networkStorage:
   poolStorageNetworkPath: //server.local/work
-  poolStorageNetworkUser: yuruna-pool
-  poolStorageLocalPath: /mnt/ypool-nas
+  poolStorageSmbAccount: yuruna-pool
+  poolStorageMountPoint: /mnt/ypool-nas
 ```
 
-macOS expands a leading `~/` to `$HOME` -- keep the **slash** (`~/Shares/ypool-nas`, not
-`~Shares/ypool-nas`): only `~/...` is expanded, a tilde glued to the next character is left
+macOS expands a leading `~/` to `$HOME` -- keep the **slash** (`~/.yuruna/mounts/pool/ypool-nas`, not
+`~.yuruna/mounts/pool/ypool-nas`): only `~/...` is expanded, a tilde glued to the next character is left
 literal and the mount silently fails. The macOS/Linux mount point needs no quoting
 (no trailing colon). On **Ubuntu/Linux** the mount also requires
 **passwordless `sudo` for `mount`** (an `/etc/sudoers.d` drop-in) -- see
 [pool-storage.md](pool-storage.md).
 
-> **YAML quoting -- quote a Windows drive-letter `poolStorageLocalPath`/`stashStorageLocalPath`.**
-> Write `poolStorageLocalPath: 'y:'`, not `poolStorageLocalPath: y:`. Unquoted, YAML reads the
+> **YAML quoting -- quote a Windows drive-letter `poolStorageMountPoint`/`stashStorageMountPoint`.**
+> Write `poolStorageMountPoint: 'y:'`, not `poolStorageMountPoint: y:`. Unquoted, YAML reads the
 > trailing colon in `y:` as the start of a nested mapping and the **entire
 > `test.config.yml` fails to parse** (`While scanning a plain scalar value, found
 > invalid mapping`) -- so the runner can't read *any* config, not just
@@ -352,7 +357,7 @@ literal and the mount silently fails. The macOS/Linux mount point needs no quoti
 ### Stash storage (the stash service's own durable store)
 
 The **stash service** uses an **isolated** storage tier: its own NAS share, its
-own NAS account (the `stash*` keys), and **no replicate flag** -- the stash daemon
+own NAS account (the `stash*` keys), and **no replicate flag** -- the stash service
 writes files directly. All three `stash*` keys must be set for the stash store to
 be active; leave them empty to keep it off. The reader is
 `Get-YurunaStashStorageConfig` (the pool tier's reader is
@@ -361,19 +366,37 @@ be active; leave them empty to keep it off. The reader is
 | Key | Type | Meaning |
 |---|---|---|
 | `stashStorageNetworkPath` | string | The stash SMB share -- its **own** share, e.g. Windows `\\ystash-nas\work\yuruna.stash`; macOS/Linux `//ystash-nas/work/yuruna.stash` (either form is accepted and normalized). |
-| `stashStorageNetworkUser` | string | The stash's **own** SMB account (e.g. `yuruna-stash`), distinct from `poolStorageNetworkUser`. **Also the vault key** its password is fetched under (see below). Scope it **storage-only** on the NAS (write access to `stashStorageNetworkPath` and nothing else). |
-| `stashStorageLocalPath` | string | The host's stash mount point. Windows `'z:'` (**must be quoted** -- same drive-letter trap as the pool) - macOS `~/Shares/yuruna.stash` - Linux `/mnt/yuruna.stash`. |
+| `stashStorageSmbAccount` | string | The stash's **own** SMB account (e.g. `yuruna-stash`), distinct from `poolStorageSmbAccount`. **Also the vault key** its password is fetched under (see below). Scope it **storage-only** on the NAS (write access to `stashStorageNetworkPath` and nothing else). |
+| `stashStorageMountPoint` | string | The host's stash mount point. Windows `'z:'` (**must be quoted** -- same drive-letter trap as the pool) - macOS `~/.yuruna/mounts/stash/ystash-nas` - Linux example `/mnt/yuruna.stash`. |
+
+<a id="42b11c32-0016"></a>
+
+<a id="images-storage"></a>
+
+### Image storage
+
+Syzygy keeps these `networkStorage` settings on the host running the
+download agent VM. Workers receive only the lab's image storage mode.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `imagesStorageNetworkPath` | string | The images SMB share. A NAS path ends in `/<share>/yuruna.images`. |
+| `imagesStorageNetworkUser` | string | The SMB account for images. Syzygy verifies it before saving the binding. |
+| `imagesStorageLocalPath` | string | The Syzygy host's image storage binding. The agent VM mounts at `/mnt/yuruna-images`. |
+| `single-download-limit` | positive integer | The primary downloader's exclusive head start in seconds. The default is `10800` (3 hours). A change applies to the next attempt group. |
+
+The following pool and stash example omits the Syzygy-only images settings.
 
 Example (Windows; macOS/Linux follow the same slash/mount-point rules as the pool):
 
 ```yaml
 networkStorage:
   poolStorageNetworkPath: \\ypool-nas\work\yuruna.pool
-  poolStorageNetworkUser: yuruna-pool
-  poolStorageLocalPath: 'y:'
+  poolStorageSmbAccount: yuruna-pool
+  poolStorageMountPoint: 'y:'
   stashStorageNetworkPath: \\ystash-nas\work\yuruna.stash
-  stashStorageNetworkUser: yuruna-stash
-  stashStorageLocalPath: 'z:'
+  stashStorageSmbAccount: yuruna-stash
+  stashStorageMountPoint: 'z:'
 ```
 
 The passwords are **never** stored in `test.config.yml` -- they live in the vault.
@@ -384,8 +407,8 @@ The passwords are **never** stored in `test.config.yml` -- they live in the vaul
 
 Each SMB password must match the NAS exactly, so it is **never** auto-generated --
 you set it once, per host. Because the pool and stash use **separate
-accounts**, you set **two** passwords: one for `poolStorageNetworkUser` and one for
-`stashStorageNetworkUser`. The vault
+accounts**, you set **two** passwords: one for `poolStorageSmbAccount` and one for
+`stashStorageSmbAccount`. The vault
 (`vault/current/vault.yml`) is gitignored, plaintext, and
 persists across cycles.
 
@@ -397,17 +420,17 @@ and passwords are owned by that device.
 
 **Easiest (interactive):** run `pwsh test/Test-Config.ps1` from a terminal. When
 the pool account has no usable credential, the validator asks for the
-`poolStorageNetworkUser` password (typed twice, not echoed), maps the `vaultKey` in
+`poolStorageSmbAccount` password (typed twice, not echoed), maps the `vaultKey` in
 `users.yml`, stores the password, and re-checks -- so the run ends with the gate
-satisfied instead of a failure to act on later. Run non-interactively (the
+satisfied instead of a failure to act on later. Run noninteractively (the
 unattended runner, a redirected stdin), it never prompts and reports the
-failure. The `stashStorageNetworkUser` password is still set by hand, below.
+failure. The `stashStorageSmbAccount` password is still set by hand, below.
 
 **Recommended (fail-safe):** map a `vaultKey` so the harness never silently
 auto-generates a wrong password, then store the value. Do this for **both** users.
 
 1. In `config/current/users.yml`, add/edit each user with a
-   **non-empty** `vaultKey`:
+   **nonempty** `vaultKey`:
    ```yaml
    yuruna-pool:
      localOsUser: yuruna-pool
@@ -420,7 +443,7 @@ auto-generates a wrong password, then store the value. Do this for **both** user
      vaultKey:    "smb.yuruna-stash"
      localOsPasswordRef: ""
    ```
-   A non-empty `vaultKey` disables auto-generation: `Get-Password` returns the
+   A nonempty `vaultKey` disables auto-generation: `Get-Password` returns the
    stored value or fails loudly if it is missing (so a random password can never
    silently break the mount).
 2. Store each password under its vault key:
@@ -439,8 +462,8 @@ and that mount fails with bad credentials -- the recommended path above prevents
 that.
 
 Verify with `pwsh test/Test-Config.ps1`. Beyond checking that mapped vault
-entries exist, when the server is reachable it **actively mounts `poolStorageLocalPath`
-and creates the per-host folder `<poolStorageLocalPath>/hosts/<hostId>`** -- so a wrong password,
+entries exist, when the server is reachable it **actively mounts `poolStorageMountPoint`
+and creates the per-host folder `<poolStorageMountPoint>/hosts/<hostId>`** -- so a wrong password,
 a share-name typo, missing Linux passwordless sudo, or a read-only share surfaces
 as a gate failure (and, with `moveLogsToPoolStorage: true`, **stops the cycle from
 starting**) instead of replication silently never happening. See
@@ -478,7 +501,7 @@ and probes each from this host:
   cycling and recover.
 
 Several hosts each running their own stash service is normal and reports as
-several PASS lines. A host with no caching-proxy-service has no aggregator to
+several PASS lines. A host with no caching proxy has no aggregator to
 ask; the section says so and skips.
 
 <a id="42b11c32-000c"></a>
@@ -486,15 +509,15 @@ ask; the section says so and skips.
 ## pool -- optional multi-host pool configuration (default-off)
 
 Joins this host to a **pool**: it PULLs the slow-changing pool configuration (membership
-+ `configuredState`) from a LAN git repo on the caching-proxy-service each cycle, and the
-pool-aggregator service labels its telemetry by the pool it belongs to. **Default-off** --
++ `configuredState`) from a LAN git repo on the caching proxy each cycle, and the
+pool aggregator labels its telemetry by the pool it belongs to. **Default-off** --
 with `enabled: false` (or no `pool` block) the host behaves exactly as a single
-host. Creating pools + assigning test sequences (the operator guide): [pool-admin.md](pool-admin.md).
+host. Creating pools + assigning test sequences (the single-host operator guide): [pool-admin.md](pool-admin.md).
 
 | Key | Type | Meaning |
 |---|---|---|
 | `enabled` | bool | Master switch. **Default `false`.** `false` => no pull, no behavior change. |
-| `configurationGitUrl` | string | Read-only URL of the bare configuration repository on the proxy, e.g. `http://caching-proxy-service.local/pool-configuration.git`. Empty => off. |
+| `configurationRepositoryUrl` | string | Read-only URL of the pool configuration repository on the proxy, e.g. `http://caching-proxy-service.local/pool-configuration.git`. Empty => off. |
 | `localClonePath` | string | Where to keep the pulled clone. Empty => `<runtime>/pool-configuration` (default). |
 | `pullTimeoutSeconds` | int | Wall-clock cap on each bounded git fetch. Default `30`. |
 
@@ -510,57 +533,54 @@ the cycle.
 
 <a id="42b11c32-000d"></a>
 
-## testCycle.autoRemediation
+<a id="testcycleautoremediation"></a>
+
+## cycle.automaticRepair
 
 ```yaml
-testCycle:
-  autoRemediation:
+cycle:
+  automaticRepair:
     enabled: false
-    maxAttemptsPerCycle: 2
+    repairAttemptLimit: 2
 ```
 
-Default-off self-heal. With `enabled: true` the runner may repair a failed cycle on
-its own, through a short allow-list of bounded repairs recorded in a durable ledger
+Automatic repair is off by default. With `enabled: true` the runner may repair a failed cycle on
+its own, through a short allowlist of bounded repairs recorded in a durable ledger
 ([Recovery after a failed cycle](runner-outer-loop.md#recovery-after-a-failed-cycle)):
 it ends the outer failure pause early for a clearly-safe transient failure class
 (`wait_timeout`, `instrumentation_failure`, `network_timeout`, `ip_not_discovered`,
 `host_io_blocked`, `input_lost`, `guest_kernel_stalled`) instead of waiting up to the
 failure-pause cap for a human commit;
-it moves aside a stale git lock that makes the framework pull or the project clone
+it moves aside a stale git lock that makes the framework update or the project clone
 fail; and it retries a failed project clone with a health check.
 
-`maxAttemptsPerCycle` is the number of attempts per failure fingerprint and repair.
+`repairAttemptLimit` is the number of attempts per failure fingerprint and repair.
 The count is kept in `runtime/recovery.ledger.ndjson`, so a runner restart does not
 reset it; a passing cycle re-arms it, and so does the passage of 24 hours. A
-deterministic failure therefore still escalates to the normal wait-for-human pause
+deterministic failure therefore still escalates to the normal failure pause
 after that many attempts. With `enabled: false` nothing is written to the ledger and
 each cycle's result (`runtime/recovery.result.json`) records the repairs that would
-have applied. A pool may override the whole block through its `config.testCycle`.
+have applied. A pool may override the whole block through its `config.cycle`.
 
 <a id="42b11c32-0012"></a>
 
-## testCycle.autoRepairAfterStalls -- automatic host repair (default off)
+<a id="testcycleautorepairafterstalls----automatic-host-repair-default-off"></a>
+
+## cycle.automaticHostRepairStallThreshold -- automatic host repair (default off)
 
 ```yaml
-testCycle:
-  autoRepairAfterStalls: 0
+cycle:
+  automaticHostRepairStallThreshold: 0
 ```
 
 The number of completed cycles that must see the hypervisor stop answering
-before the resident runner repairs the host itself, instead of waiting for an
+before the outer runner repairs the host itself, instead of waiting for an
 operator to run `test/lab/Invoke-HostRepair.ps1`. `0` (the default) is off.
 The recommended opt-in is `2`; `1` is treated as `2`, because one timeout is not
 proof of a wedge. A value that is not a whole number of zero or more is read as
 `0`, with a warning after each completed cycle, and `Test-Config.ps1` warns too. A pool's
-`config.testCycle.autoRepairAfterStalls` wins over this file, including `0`,
+`config.cycle.automaticHostRepairStallThreshold` wins over this file, including `0`,
 which turns automatic repair off across the pool.
-
-Releases before 2026.11.23 named this key `testCycle.autoRefreshAfterStalls`. It
-is a registered retired key: template reconciliation moves a value kept under
-the old name to the new one and reports it as `previous -> new` before it
-writes the file. A pool override under the old name is not read; each runner
-warns, naming the old key, its value and the new key, until the pool
-repository renames it.
 
 **No platform acts on it yet.** Automatic repair runs only on a platform that has
 passed a native qualification run, and none has: macOS reports
@@ -574,7 +594,7 @@ is above `0`. Local repair with `Invoke-HostRepair.ps1` is unaffected.
 failed, but it ran -- and only evidence from the service-VM restore sweep at
 cycle start. The inner runner writes that evidence to
 `runtime/runner.repair-evidence.json`, stamped with the cycle generation the
-resident runner issued, and the resident runner consumes the file after every
+outer runner issued, and the outer runner consumes the file after every
 dispatch, so evidence from one cycle is never counted for another. A cycle
 counts toward the threshold when at least one service VM's state could not be
 read because the hypervisor control call timed out, and no service VM got an
@@ -659,15 +679,17 @@ advances one cycle at a time, and the failure pause between failed cycles is 60
 minutes, widening after repeated preamble stalls, so a wedged host can wait far
 longer than two cycle lengths.
 
-**Taking effect.** The resident runner holds this logic in memory, so a change to
+**Taking effect.** The outer runner holds this logic in memory, so a change to
 it applies after the runner restarts; the value itself is re-read every cycle.
 
 <a id="42b11c32-000e"></a>
 
-## testCycle.labHealth -- hold the cycle while a lab service is away
+<a id="testcyclelabhealth----hold-the-cycle-while-a-lab-service-is-away"></a>
+
+## cycle.labHealth -- hold the cycle while a lab service is away
 
 ```yaml
-testCycle:
+cycle:
   labHealth:
     enabled: true
     minIntervalSeconds: 30
@@ -707,9 +729,11 @@ its `status.json` fields:
 
 <a id="42b11c32-000f"></a>
 
-## vmStart.cachingProxyIp -- external cache source (probed first)
+<a id="vmstartcachingproxyip----external-cache-source-probed-first"></a>
 
-Names the external caching-proxy-service this host should route guest installs
+## vmStart.cachingProxyIPAddress -- external cache source (probed first)
+
+Names the external caching proxy this host should route guest installs
 through. At cycle start `Resolve-CachingProxyServiceEndpoint` (Test.CachingProxyService)
 probes this value **first**; it wins when its Squid HTTP port `:3128`
 answers. `$Env:YURUNA_CACHING_PROXY_SERVICE_IP` is the session-scope **fallback**,
@@ -717,7 +741,7 @@ probed only when this key is empty or its probe fails. The winner (from
 either source) is published into the env var for the rest of the cycle.
 When both sources fail their probes, the env var is cleared and local
 discovery runs -- a host with its own cache VM falls back to it; a host
-with none proceeds without a caching-proxy-service.
+with none proceeds without a caching proxy.
 
 Empty string means absent (fall through to the env var / local
 discovery). The status-page editor validates the value at save time:
@@ -729,7 +753,7 @@ story: [caching.md](caching.md#external-cache-override).
 
 ## vmStart.serviceHostNames -- names the service VMs answer to
 
-The stash, download-agent and caching-proxy daemons answer a request only when
+The stash, download agent and caching proxy daemons answer a request only when
 its `Host` header names them: by any address, by `localhost`, by the VM's own
 host name (`yuruna-stash-service`, `yuruna-download-agent-service`,
 `yuruna-caching-proxy-service`) or its first label, or by a name this host baked
@@ -742,13 +766,13 @@ forwards from port 80 (`/landing` and the git mirror's routes), which carry the
 caller's own `Host`.
 
 The baked names are this list plus the host names -- never the addresses -- in
-`vmStart.cachingProxyIp`, `repositories.mirror.url` and
-`pool.configurationGitUrl`, so a host that reaches its proxy by name keeps
+`vmStart.cachingProxyIPAddress`, `repositories.mirror.url` and
+`pool.configurationRepositoryUrl`, so a host that reaches its proxy by name keeps
 reaching it. Add here any other name a host or browser uses for one of these
 VMs: a DNS or `/etc/hosts` alias, or the name of a machine that forwards a port
 to one. An address needs no entry, and a blank entry is ignored. Every other
 entry must be a DNS name or an IP address; any other value (a space, a slash, a
-quote) refuses every stash, download-agent and caching-proxy build on this host
+quote) refuses every stash, download agent and caching proxy build on this host
 with `service-host-name-invalid: vmStart.serviceHostNames`. Each builder checks
 the list in its `-PlanOnly` build plan, so a rebuild stops before the service's
 start script removes the VM it would replace or withdraws that VM's
@@ -783,6 +807,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

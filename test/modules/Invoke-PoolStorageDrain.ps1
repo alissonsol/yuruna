@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42370011-0231-4e74-92a9-2c8cee1d8a15
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 # See https://yuruna.link/4213a0b3-0012
 
 [CmdletBinding()]
-param([string]$HostId = '')
+param([string]$HostID = '')
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 # The level the process that started this one resolved (YURUNA_LOG_LEVEL).
@@ -31,7 +31,7 @@ $here = Split-Path -Parent $PSCommandPath
 # --- REGION: Fresh-process module imports
 # Fresh-process imports: no -Force needed, so the global-module-eviction trap does
 # not apply here. The auth extension is loaded via Import-Extension so the
-# operator-configured active module is used (not a hardcoded default.psm1).
+# operator-configured active module is used (not a hard-coded default.psm1).
 foreach ($m in @('Test.PoolStorage.psm1', 'Test.StateFile.psm1', 'Test.Config.psm1', 'Test.YurunaDir.psm1', 'Test.HostIdentity.psm1', 'Test.Log.psm1', 'Test.Extension.psm1')) {
     $p = Join-Path $here $m
     if (Test-Path -LiteralPath $p) { Import-Module $p -Global -ErrorAction SilentlyContinue }
@@ -49,10 +49,10 @@ if ([string]::IsNullOrWhiteSpace($runtimeDir) -or [string]::IsNullOrWhiteSpace($
 }
 
 # --- REGION: Host identity
-if ([string]::IsNullOrWhiteSpace($HostId) -and (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue)) {
-    try { $HostId = [string](Get-YurunaHostId) } catch { $null = $_ }
+if ([string]::IsNullOrWhiteSpace($HostID) -and (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue)) {
+    try { $HostID = [string](Get-YurunaHostID) } catch { $null = $_ }
 }
-if ([string]::IsNullOrWhiteSpace($HostId)) { $HostId = 'unknown-host' }
+if ([string]::IsNullOrWhiteSpace($HostID)) { $HostID = 'unknown-host' }
 if (-not (Test-Path -LiteralPath $runtimeDir)) { New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null }
 
 # --- REGION: Run the worker
@@ -72,7 +72,7 @@ try {
         # mounts through its own checks, which report a failure in its ledger.
         $leased = $modeCfg -and (Enter-PoolStorageMount -Config $modeCfg -Holder 'drain' -RuntimeDir $runtimeDir -NoMount -Confirm:$false)
         try {
-            $summary = Invoke-PoolStorageDrain -HostId $HostId -LogDir $logDir -RuntimeDir $runtimeDir `
+            $summary = Invoke-PoolStorageDrain -HostID $HostID -LogDir $logDir -RuntimeDir $runtimeDir `
                 -MoveLogs:$moveLogs -SpaceCheck:$moveLogs -Confirm:$false
         } finally {
             if ($leased) { $null = Exit-PoolStorageMount -Config $modeCfg -Holder 'drain' -RuntimeDir $runtimeDir -Confirm:$false }

@@ -555,13 +555,13 @@ const DataptBRautomation = `{
     }
   ],
   "automation.operator_12ce8eb88f3b2110": [
-    "NOTA: esta máquina tem apenas a unidade do sistema (",
+    "A raiz de armazenamento sugerida para o laboratório fica na unidade do sistema (",
     {
       "arg": "systemDrive",
       "type": "detail",
       "trust": "external"
     },
-    "), assim que o laboratório"
+    "). Os arquivos do pool podem ocupar toda a unidade. Use um NAS se a capacidade da unidade do sistema for limitada."
   ],
   "automation.operator_13047337e502a109": [
     "Hora (local) : ",
@@ -1447,7 +1447,6 @@ const DataptBRautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_43fd2598d28c6a0d": "armazenamento vai sobre ele. Uma quota de grupo cresce sem limite (pruning aposentado",
   "automation.operator_44307ca3abfeb77b": "O contexto de origem não pode estar em branco",
   "automation.operator_44b14d5da1878689": [
     "Apenas ",
@@ -2564,7 +2563,6 @@ const DataptBRautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_7a6f4736fc5e969c": "Outra viagem.",
   "automation.operator_7a8a2cc13729acb4": [
     "Autenticação docker-generic: definir YURUNA_REGISTRY_USERNAME e YURUNA_REGISTRY_PASSWORD env vars para habilitar o login para '",
     {
@@ -3219,7 +3217,6 @@ const DataptBRautomation = `{
     },
     "."
   ],
-  "automation.operator_9f3473ece2877e46": "hosts é manual), e uma unidade de sistema completo derruba toda a máquina,",
   "automation.operator_a0085d33a3129918": [
     "CPU: estado máximo do processador fechado em ",
     {
@@ -4797,7 +4794,6 @@ const DataptBRautomation = `{
   "automation.operator_e22147108d6ae87f": "(nenhum VERSION_CODENAME encontrado: sondando índices de diretório, que uma cache pode responder sem atingir a origem)",
   "automation.operator_e288495c99f6fc3b": "Docker CLI presente, mas daemon inacessível.",
   "automation.operator_e2efc72fae64b6d2": "Culpa (top 20):",
-  "automation.operator_e3409ddcbcaf5655": "não apenas o laboratório. Definir storage.localRoot em um arquivo de resposta para colocá-lo",
   "automation.operator_e342099ae5f2fc9f": "NIC ligado: (o adaptador nomeado não está presente nesta máquina)",
   "automation.operator_e36c08286c075185": "Pilha de virtualização (UTM/QEMU/utmctl)",
   "automation.operator_e3804b3eb9e6aaab": [

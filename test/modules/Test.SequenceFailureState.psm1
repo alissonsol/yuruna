@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428d5583-549b-428b-9150-dfe8fe3266a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,18 +25,9 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Registry.psm1') -Global -Force
 Import-Module (Join-Path $PSScriptRoot 'Test.FailureTaxonomy.psm1') -DisableNameChecking
 
 # --- REGION: Slot declarations
-# Every slot the store holds, with its default and its lifetime: when the
-# engine puts it back to that default (Reset-SequenceFailureSlot).
-#   sequence  at the start of each top-level sequence
-#   step      at the start of each attempted step, nested ones included,
-#             and of each sequence
-#   wait      at the entry of each screen wait, and of each step and sequence
-#   gate      by the sequence-start pause gate, before it runs, since the
-#             gate itself records the hold the first step reads
-#   process   seeded once; its one writer overwrites it before each use
-# One table instead of a reset list per site: a slot added to a list and not
-# to its siblings outlived the step or wait it described and reached a later
-# failure record as that failure's cause.
+# Declare defaults and lifetimes together so a later failure cannot
+# inherit an earlier step's cause.
+# See https://yuruna.link/428e4df6-0007
 $script:SequenceFailureSlots = [ordered]@{}
 function Add-SequenceFailureSlot {
     # Private: declare one slot. A [string[]] default is copied on every
@@ -124,7 +115,7 @@ Add-SequenceFailureSlot -Name 'WaitForTextGuestBootStalled' -Lifetime wait -Defa
 # so absence of a probe is never reported as a measured idle guest.
 Add-SequenceFailureSlot -Name 'WaitForTextConsoleSecondOpinion' -Lifetime wait -Default $null
 # The host recording's livelock verdict at the failed wait (see
-# Get-YurunaVmLivelockVerdict), and whether it found every virtual
+# Get-YurunaVMLivelockVerdict), and whether it found every virtual
 # processor pinned in the hypervisor for the verdict's full window.
 # $null when no host recording exists: not measured, which is not the
 # same reading as measured and found running.
@@ -550,9 +541,9 @@ function Set-StepWebFailure {
     }
 
     $effect = if (-not $Dispatched) { 'none-proven' } elseif ($Acknowledged) { 'applied' } else { 'uncertain' }
-    $stepInvocationId = [string]$Context['StepInvocationId']
+    $stepInvocationID = [string]$Context['StepInvocationId']
     $State.StepWebFailure = [ordered]@{
-        stepInvocationId = $stepInvocationId
+        stepInvocationId = $stepInvocationID
         verb             = $verb
         kind             = $Kind
         failureClass     = [string]$script:WebFailureKind[$Kind]
@@ -566,7 +557,7 @@ function Set-StepWebFailure {
         waitedSeconds    = [int][Math]::Max(0, $WaitedSeconds)
     }
     if ($effect -eq 'none-proven') {
-        $State.StepEffect = [ordered]@{ effect = 'none-proven'; source = 'web-not-dispatched'; stepInvocationId = $stepInvocationId }
+        $State.StepEffect = [ordered]@{ effect = 'none-proven'; source = 'web-not-dispatched'; stepInvocationId = $stepInvocationID }
     }
 }
 
@@ -584,12 +575,12 @@ function Get-StepWebFailureClass {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][AllowNull()][AllowEmptyString()][string]$StepInvocationId,
+        [Parameter(Mandatory)][AllowNull()][AllowEmptyString()][string]$StepInvocationID,
         [System.Collections.IDictionary]$State = (Get-SequenceFailureState)
     )
-    if (-not $StepInvocationId) { return $null }
+    if (-not $StepInvocationID) { return $null }
     $account = $State.StepWebFailure
-    if ($account -isnot [System.Collections.IDictionary] -or [string]$account['stepInvocationId'] -cne $StepInvocationId) { return $null }
+    if ($account -isnot [System.Collections.IDictionary] -or [string]$account['stepInvocationId'] -cne $StepInvocationID) { return $null }
     $failureClass = [string]$account['failureClass']
     [string[]]$recoveries = switch ($failureClass) {
         'network_timeout'   { @('reconnect', 'retry_with_backoff') }
@@ -985,14 +976,14 @@ function New-SequenceFailureRecord {
     $severity     = if ($verbEntry) { [string]$verbEntry.Severity }     else { 'unknown' }
     # A thrown outer error is a distinct failure, even if a nested invocation
     # failed first. Only a normal failed wrapper may retain that leaf's join.
-    $originatingStepInvocationId = [string]$fail.LastFailedStepInvocationId
-    $originatingSequenceInvocationId = [string]$fail.LastFailedSequenceInvocationId
+    $originatingStepInvocationID = [string]$fail.LastFailedStepInvocationId
+    $originatingSequenceInvocationID = [string]$fail.LastFailedSequenceInvocationId
     $progressAdvisory = $fail.StepProgressAdvisory
     $consoleSecondOpinion = $fail.WaitForTextConsoleSecondOpinion
     # A handler that threw is a distinct failure in the same way a crash is.
     if ($Reason -eq 'step' -and -not $handlerError -and $fail.OriginatingStepInvocationId -and $fail.OriginatingSequenceInvocationId) {
-        $originatingStepInvocationId = [string]$fail.OriginatingStepInvocationId
-        $originatingSequenceInvocationId = [string]$fail.OriginatingSequenceInvocationId
+        $originatingStepInvocationID = [string]$fail.OriginatingStepInvocationId
+        $originatingSequenceInvocationID = [string]$fail.OriginatingSequenceInvocationId
     } elseif (($Reason -eq 'crash' -or $handlerError) -and $fail.OriginatingStepInvocationId -and
         $fail.OriginatingStepInvocationId -ne $fail.LastFailedStepInvocationId) {
         $progressAdvisory = $null
@@ -1040,8 +1031,8 @@ function New-SequenceFailureRecord {
     # reading is, so an exhausted retry keeps its leaf's account. Its class is
     # taken only for the step that gave the account, so a wrapper keeps its own.
     $webFailure = $null
-    if ($originatingStepInvocationId -and $fail.StepWebFailure -is [System.Collections.IDictionary] -and
-        [string]$fail.StepWebFailure['stepInvocationId'] -ceq $originatingStepInvocationId) {
+    if ($originatingStepInvocationID -and $fail.StepWebFailure -is [System.Collections.IDictionary] -and
+        [string]$fail.StepWebFailure['stepInvocationId'] -ceq $originatingStepInvocationID) {
         $webFailure = [ordered]@{}
         foreach ($field in 'verb', 'kind', 'effect', 'locator', 'candidates', 'matchCount',
                 'url', 'title', 'detail', 'waitedSeconds') {
@@ -1049,7 +1040,7 @@ function New-SequenceFailureRecord {
         }
     }
     $webFailureClass = Get-StepWebFailureClass -State $fail `
-        -StepInvocationId ([string]$fail.LastFailedStepInvocationId)
+        -StepInvocationID ([string]$fail.LastFailedStepInvocationId)
     $aptIndexMismatch = if ($fail.StepAptIndexMismatch -is [System.Collections.IDictionary]) { [ordered]@{
         kind               = [string]$fail.StepAptIndexMismatch.kind
         url                = [string]$fail.StepAptIndexMismatch.url
@@ -1067,7 +1058,7 @@ function New-SequenceFailureRecord {
     # after a retry forwards its failed attempt, that is the originating step,
     # and a reading left by any other step describes a different failure.
     $guestKernelFault = if ($fail.StepGuestKernelFault -is [System.Collections.IDictionary] -and
-        [string]$fail.StepGuestKernelFault['stepInvocationId'] -ceq $originatingStepInvocationId) { [ordered]@{
+        [string]$fail.StepGuestKernelFault['stepInvocationId'] -ceq $originatingStepInvocationID) { [ordered]@{
         serial   = $fail.StepGuestKernelFault['serial']
         recorder = $fail.StepGuestKernelFault['recorder']
     } } else { $null }
@@ -1075,7 +1066,7 @@ function New-SequenceFailureRecord {
     # The user name login(1) refused with keystrokes missing, kept only for the
     # step the reading names, as the kernel reading above is.
     $loginEcho = if ($fail.StepLoginEcho -is [System.Collections.IDictionary] -and
-        [string]$fail.StepLoginEcho['stepInvocationId'] -ceq $originatingStepInvocationId) { [ordered]@{
+        [string]$fail.StepLoginEcho['stepInvocationId'] -ceq $originatingStepInvocationID) { [ordered]@{
         expected              = [string]$fail.StepLoginEcho['expected']
         received              = [string]$fail.StepLoginEcho['received']
         source                = [string]$fail.StepLoginEcho['source']
@@ -1231,7 +1222,7 @@ function New-SequenceFailureRecord {
             # or its cache aged out, and the same lookup usually answers seconds
             # later. Retrying is what clears it, and the step never reached the guest
             # so replaying it puts nothing in doubt -- the same reasoning that keeps
-            # this class on the warm-resume allow-list and routes it to
+            # this class on the warm-resume allowlist and routes it to
             # retry_with_backoff in remediation.
             $failureClass = 'ip_not_discovered'
             [string[]]$suggested = @('retry_with_backoff')
@@ -1550,8 +1541,8 @@ function New-SequenceFailureRecord {
 
     $file.stepInvocationId = [string]$fail.LastFailedStepInvocationId
     $file.sequenceInvocationId = [string]$fail.LastFailedSequenceInvocationId
-    $file.originatingStepInvocationId = $originatingStepInvocationId
-    $file.originatingSequenceInvocationId = $originatingSequenceInvocationId
+    $file.originatingStepInvocationId = $originatingStepInvocationID
+    $file.originatingSequenceInvocationId = $originatingSequenceInvocationID
 
     # Send-CycleEventSafely binds -EventRecord as [hashtable]; build a plain
     # hashtable (same shape both reasons; crash adds crashError).
@@ -1560,8 +1551,8 @@ function New-SequenceFailureRecord {
         event                   = 'step_failure'
         stepInvocationId        = [string]$fail.LastFailedStepInvocationId
         sequenceInvocationId    = [string]$fail.LastFailedSequenceInvocationId
-        originatingStepInvocationId = $originatingStepInvocationId
-        originatingSequenceInvocationId = $originatingSequenceInvocationId
+        originatingStepInvocationId = $originatingStepInvocationID
+        originatingSequenceInvocationId = $originatingSequenceInvocationID
         reason                  = $Reason
         stepNumber              = $stepNumber
         totalSteps              = [int]$TotalSteps
@@ -1665,7 +1656,7 @@ function Get-StepHostAddressChange {
     $startUtc = $Fail.LastFailedStepStartedUtc -as [DateTime]
     if (-not $startUtc) {
         # The cycle-start stamp the log module keeps for the whole runner.
-        $cycleStart = Get-Variable -Name '__YurunaCycleStartUtc' -Scope Global -ValueOnly -ErrorAction SilentlyContinue
+        $cycleStart = Get-Variable -Name '__YurunaCycleStartTimeUtc' -Scope Global -ValueOnly -ErrorAction SilentlyContinue
         if ($cycleStart) {
             try {
                 $startUtc = [datetime]::Parse([string]$cycleStart, [Globalization.CultureInfo]::InvariantCulture).ToUniversalTime()

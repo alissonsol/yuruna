@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e7a1d5-3b90-4c68-8f24-05c6b93e1a7d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -233,7 +233,7 @@ Describe 'localized transcript notification and MCP boundaries' {
             $result.note | Should -BeExactly (Format-CatalogMessage -Key 'runner.mcp_refused' -Locale 'en-US')
             $result.stderr | Should -BeExactly "`u{5916}`u{90e8}"
         }
-        $body = Format-FailureMessage -HostType 'host.fixture' -Hostname 'vm.fixture' -GuestKey 'guest.fixture' -StepName 'step.fixture' -ErrorMessage "`u{5916}`u{90e8} <script>&" -CycleStartUtc '2026-09-18T00:00:00Z' -GitCommit 'abc123' -EventData @{ failureClass = 'future_code'; severity = 'hard'; external = "`u{5916}`u{90e8} <script>&" }
+        $body = Format-FailureMessage -HostType 'host.fixture' -Hostname 'vm.fixture' -GuestKey 'guest.fixture' -StepName 'step.fixture' -ErrorMessage "`u{5916}`u{90e8} <script>&" -CycleStartTimeUtc '2026-09-18T00:00:00Z' -GitCommit 'abc123' -EventData @{ failureClass = 'future_code'; severity = 'hard'; external = "`u{5916}`u{90e8} <script>&" }
         $body | Should -Match 'Yuruna Test Failure'
         $trailer = [regex]::Match($body, '(?s)--- yuruna-failure-json ---\s*(.*?)\s*--- end yuruna-failure-json ---')
         $trailer.Success | Should -BeTrue
@@ -247,7 +247,7 @@ Describe 'localized transcript notification and MCP boundaries' {
         $hostile = "`u{5916}`u{90e8} <script>alert(`"x`")</script> & caf`u{e9}"
         Mock -ModuleName 'default' -CommandName 'Get-YurunaConfigValue' -MockWith {
             [pscustomobject]@{ Value = 're_fixture' }
-        } -ParameterFilter { $Id -eq 'transports' -and $Key -eq 'transports.resend.apiKey' -and $ResolveSecret }
+        } -ParameterFilter { $ID -eq 'transports' -and $Key -eq 'transports.resend.apiKey' -and $ResolveSecret }
         Mock -ModuleName 'default' -CommandName Invoke-RestMethod -MockWith { $script:AcceptanceEmailBody = $Body }
         InModuleScope 'default' -Parameters @{ hostile = $hostile } {
             Send-EmailViaResend -ResendCfg @{ fromEmail = 'from@example.invalid' } -ToAddress 'to@example.invalid' -Subject 'fixture' -BodyText $hostile

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cccee0-5874-465b-83ed-85e8f9c9e9d3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -88,7 +88,7 @@ function Get-PoolAggregatorServiceManifest {
     'pool-control-service'), or '' when the pool knows none.
 
 .DESCRIPTION
-    A host that needs the stash or pool-control service usually does not run it:
+    A host that needs the stash or pool control service usually does not run it:
     the service lives on another host, often on another subnet, at an address
     DHCP is free to change. Nothing in this host's config knows where it is, and
     a hard-coded literal is only correct until the service moves -- which is how
@@ -100,7 +100,7 @@ function Get-PoolAggregatorServiceManifest {
     record back. The aggregator lives in the caching-proxy-service VM, so knowing the
     proxy address -- which every host needs anyway, to reach the cache at all --
     is enough to locate every other service the pool offers. A host with no
-    caching-proxy service gets '' and falls back to whatever its caller does without a
+    caching proxy gets '' and falls back to whatever its caller does without a
     pool, which is the honest answer: with no proxy there is no aggregator, and
     with no aggregator there is no pool to ask.
 
@@ -108,10 +108,10 @@ function Get-PoolAggregatorServiceManifest {
     callers compose: an http probe, an scp target, a guest env value.
 
     NOT authenticated, and the TLS leaf is not verified. The aggregator's cert is
-    minted by the caching-proxy service's own CA, which a harness host has no trust store
+    minted by the caching proxy's own CA, which a harness host has no trust store
     entry for; the payload is LAN service coordinates, not a secret. The address
     that comes back is a HINT -- every consumer proves it independently (the
-    stash pre-flight demands /healthz before publishing it), so a wrong answer
+    stash preflight demands /healthz before publishing it), so a wrong answer
     fails closed at the probe rather than being trusted on the aggregator's word.
 
 .PARAMETER Area
@@ -165,7 +165,7 @@ function Get-PoolExtensionHost {
 .SYNOPSIS
     The one request Get-PoolExtensionHost makes, against an explicit aggregator.
 .DESCRIPTION
-    Split out so address RESOLUTION (which needs a caching-proxy service, a config file,
+    Split out so address RESOLUTION (which needs a caching proxy, a config file,
     a whole host) stays separate from the LOOKUP (which needs only a URL). Every
     failure shape returns '' -- this sits in front of a cycle and must not throw
     into one.

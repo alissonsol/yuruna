@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42164e74-5d7b-4c0c-b125-3cd662a1a7ed
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@
     drop-in file (/etc/squid/conf.d/yuruna-migration.conf); squid.conf
     and yuruna.conf are never touched, every change is validated with
     `squid -k parse` before `squid -k reconfigure`, and a failed parse
-    restores the previous state. When the old cache has the ssl-bump CA
+    restores the previous state. When the old cache has the proxy CA
     pair, the peer link is TLS (:3130) so ssl-bumped https objects warm
     up too; otherwise the script falls back to a plain :3128 peer and
     says so.
@@ -189,10 +189,10 @@ function Clear-AskpassHelper {
     }
 }
 
-function Invoke-VmSsh {
+function Invoke-VMSsh {
 <#
 .SYNOPSIS
-    Runs one command on a VM over password SSH, bounded by a hard
+    Runs one command on a VM over SSH password authentication, bounded by a hard
     wall-clock cap (ssh's ConnectTimeout only bounds TCP setup; a
     half-dead session would otherwise hang the run). Mirrors the
     bounded Process.Start technique used by Test.Ssh's Invoke-GuestSsh.
@@ -207,7 +207,7 @@ function Invoke-VmSsh {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][hashtable]$Vm,
+        [Parameter(Mandatory)][hashtable]$VM,
         [Parameter(Mandatory)][string]$Command,
         [string]$StdinText,
         [int]$TimeoutSeconds = 90
@@ -221,8 +221,8 @@ function Invoke-VmSsh {
     $psi.UseShellExecute        = $false
     $psi.CreateNoWindow         = $true
     # SSH_ASKPASS_REQUIRE=force (OpenSSH 8.4+) makes ssh consult the
-    # helper even with a TTY attached; DISPLAY just has to be non-empty.
-    $psi.Environment['SSH_ASKPASS']         = [string]$Vm.Askpass
+    # helper even with a TTY attached; DISPLAY just has to be nonempty.
+    $psi.Environment['SSH_ASKPASS']         = [string]$VM.Askpass
     $psi.Environment['SSH_ASKPASS_REQUIRE'] = 'force'
     $psi.Environment['DISPLAY']             = 'yuruna:0'
     foreach ($sshArg in @(
@@ -236,7 +236,7 @@ function Invoke-VmSsh {
             '-o', 'ServerAliveInterval=15',
             '-o', 'ServerAliveCountMax=2',
             '-o', 'LogLevel=ERROR',
-            "$($Vm.User)@$($Vm.Address)",
+            "$($VM.User)@$($VM.Address)",
             $Command)) {
         $psi.ArgumentList.Add($sshArg)
     }
@@ -258,7 +258,7 @@ function Invoke-VmSsh {
     if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
         try { $proc.Kill($true) } catch { Write-Verbose "Process.Kill failed: $($_.Exception.Message)" }
         $proc.Dispose()
-        return @{ success = $false; exitCode = -1; output = "ssh timed out after ${TimeoutSeconds}s: $($Vm.User)@$($Vm.Address)" }
+        return @{ success = $false; exitCode = -1; output = "ssh timed out after ${TimeoutSeconds}s: $($VM.User)@$($VM.Address)" }
     }
     $outputText = $stdoutTask.Result + $stderrTask.Result
     $exit = [int]$proc.ExitCode
@@ -266,7 +266,7 @@ function Invoke-VmSsh {
     return @{ success = ($exit -eq 0); exitCode = $exit; output = $outputText.TrimEnd() }
 }
 
-function Invoke-VmRoot {
+function Invoke-VMRoot {
 <#
 .SYNOPSIS
     Runs one command as root on a VM, via NOPASSWD sudo when available
@@ -282,57 +282,57 @@ function Invoke-VmRoot {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][hashtable]$Vm,
+        [Parameter(Mandatory)][hashtable]$VM,
         [Parameter(Mandatory)][string]$Command,
         [int]$TimeoutSeconds = 90
     )
     if ($Command -match '["$\\`]') {
         throw "Internal error: root command may not contain double quotes, `$, backslash, or backtick: $Command"
     }
-    if ($Vm.SudoMode -eq 'nopasswd') {
-        return Invoke-VmSsh -Vm $Vm -Command ('sudo -n sh -c "' + $Command + '"') -TimeoutSeconds $TimeoutSeconds
+    if ($VM.SudoMode -eq 'nopasswd') {
+        return Invoke-VMSsh -VM $VM -Command ('sudo -n sh -c "' + $Command + '"') -TimeoutSeconds $TimeoutSeconds
     }
-    return Invoke-VmSsh -Vm $Vm -Command ("sudo -S -p '' sh -c " + '"' + $Command + '"') -StdinText ($Vm.Password + "`n") -TimeoutSeconds $TimeoutSeconds
+    return Invoke-VMSsh -VM $VM -Command ("sudo -S -p '' sh -c " + '"' + $Command + '"') -StdinText ($VM.Password + "`n") -TimeoutSeconds $TimeoutSeconds
 }
 
-function Connect-VmSession {
+function Connect-VMSession {
 <#
 .SYNOPSIS
     Proves SSH login and sudo on a VM before anything is changed, with
     retries for transient network faults and a fast, explicit failure
-    for a wrong password. Sets the VM's SudoMode for Invoke-VmRoot.
+    for a wrong password. Sets the VM's SudoMode for Invoke-VMRoot.
 #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][hashtable]$Vm)
+    param([Parameter(Mandatory)][hashtable]$VM)
 
     $attempts = 3
     for ($i = 1; $i -le $attempts; $i++) {
-        $probe = Invoke-VmSsh -Vm $Vm -Command 'echo yuruna-move-cache-ready' -TimeoutSeconds 45
+        $probe = Invoke-VMSsh -VM $VM -Command 'echo yuruna-move-cache-ready' -TimeoutSeconds 45
         if ($probe.success -and $probe.output -match 'yuruna-move-cache-ready') { break }
         if ($probe.output -match 'Permission denied') {
-            throw "$($Vm.Label): SSH authentication failed for $($Vm.User)@$($Vm.Address) -- wrong password, or password authentication is disabled on the VM. ssh said: $($probe.output)"
+            throw "$($VM.Label): SSH authentication failed for $($VM.User)@$($VM.Address) -- wrong password, or password authentication is disabled on the VM. ssh said: $($probe.output)"
         }
         if ($i -eq $attempts) {
-            throw "$($Vm.Label): cannot reach $($Vm.User)@$($Vm.Address) over SSH after $attempts attempts. Last error (ssh exit $($probe.exitCode)): $($probe.output)"
+            throw "$($VM.Label): cannot reach $($VM.User)@$($VM.Address) over SSH after $attempts attempts. Last error (ssh exit $($probe.exitCode)): $($probe.output)"
         }
-        Write-Note "$($Vm.Label): SSH attempt $i failed (ssh exit $($probe.exitCode): $($probe.output)); retrying..."
+        Write-Note "$($VM.Label): SSH attempt $i failed (ssh exit $($probe.exitCode): $($probe.output)); retrying..."
         Start-Sleep -Seconds 5
     }
 
-    $sudoProbe = Invoke-VmSsh -Vm $Vm -Command 'sudo -n true >/dev/null 2>&1 && echo sudo=nopasswd || echo sudo=needpass' -TimeoutSeconds 45
+    $sudoProbe = Invoke-VMSsh -VM $VM -Command 'sudo -n true >/dev/null 2>&1 && echo sudo=nopasswd || echo sudo=needpass' -TimeoutSeconds 45
     if ($sudoProbe.output -match 'sudo=nopasswd') {
-        $Vm.SudoMode = 'nopasswd'
+        $VM.SudoMode = 'nopasswd'
     } else {
-        $stdinProbe = Invoke-VmSsh -Vm $Vm -Command "sudo -S -p '' true >/dev/null 2>&1 && echo sudo=stdin || echo sudo=denied" -StdinText ($Vm.Password + "`n") -TimeoutSeconds 45
+        $stdinProbe = Invoke-VMSsh -VM $VM -Command "sudo -S -p '' true >/dev/null 2>&1 && echo sudo=stdin || echo sudo=denied" -StdinText ($VM.Password + "`n") -TimeoutSeconds 45
         if ($stdinProbe.output -notmatch 'sudo=stdin') {
-            throw "$($Vm.Label): user $($Vm.User) cannot sudo on $($Vm.Address) (tried NOPASSWD and password-on-stdin). Output: $($stdinProbe.output)"
+            throw "$($VM.Label): user $($VM.User) cannot sudo on $($VM.Address) (tried NOPASSWD and password-on-stdin). Output: $($stdinProbe.output)"
         }
-        $Vm.SudoMode = 'stdin'
+        $VM.SudoMode = 'stdin'
     }
-    Write-Ok "$($Vm.Label): SSH session established as $($Vm.User)@$($Vm.Address) (sudo: $($Vm.SudoMode))"
+    Write-Ok "$($VM.Label): SSH session established as $($VM.User)@$($VM.Address) (sudo: $($VM.SudoMode))"
 }
 
-function Get-VmSquidFact {
+function Get-VMSquidFact {
 <#
 .SYNOPSIS
     Collects the facts the phases branch on: conf.d present, ssl-bump
@@ -342,14 +342,14 @@ function Get-VmSquidFact {
 #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][hashtable]$Vm)
+    param([Parameter(Mandatory)][hashtable]$VM)
     $cmd = '[ -d /etc/squid/conf.d ] && echo confd=yes || echo confd=no; ' +
         '[ -f /etc/squid/ssl_cert/ca.pem ] && [ -f /etc/squid/ssl_cert/ca.key ] && echo tlscert=yes || echo tlscert=no; ' +
         'command -v squid >/dev/null 2>&1 && echo squidbin=yes || echo squidbin=no; ' +
         'systemctl is-active squid >/dev/null 2>&1 && echo squidactive=yes || echo squidactive=no'
-    $result = Invoke-VmRoot -Vm $Vm -Command $cmd -TimeoutSeconds 45
+    $result = Invoke-VMRoot -VM $VM -Command $cmd -TimeoutSeconds 45
     if (-not $result.success) {
-        throw "$($Vm.Label): squid fact probe failed: $($result.output)"
+        throw "$($VM.Label): squid fact probe failed: $($result.output)"
     }
     return @{
         ConfD       = ($result.output -match 'confd=yes')
@@ -370,11 +370,11 @@ function Get-MigrationDropIn {
 #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][hashtable]$Vm)
+    param([Parameter(Mandatory)][hashtable]$VM)
     $cmd = "if [ -f $script:DropInPath ]; then echo state=present; base64 -w0 $script:DropInPath; echo; else echo state=absent; fi"
-    $result = Invoke-VmRoot -Vm $Vm -Command $cmd -TimeoutSeconds 45
+    $result = Invoke-VMRoot -VM $VM -Command $cmd -TimeoutSeconds 45
     if (-not $result.success) {
-        throw "$($Vm.Label): reading $script:DropInPath failed: $($result.output)"
+        throw "$($VM.Label): reading $script:DropInPath failed: $($result.output)"
     }
     if ($result.output -match 'state=absent') { return $null }
     $b64 = $result.output -split "`r?`n" |
@@ -392,14 +392,14 @@ function Install-MigrationDropIn {
 #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][hashtable]$Vm,
+        [Parameter(Mandatory)][hashtable]$VM,
         [Parameter(Mandatory)][string]$Content
     )
     $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Content))
     $cmd = "printf '%s' '$b64' | base64 -d > $script:DropInPath && chmod 0644 $script:DropInPath"
-    $result = Invoke-VmRoot -Vm $Vm -Command $cmd -TimeoutSeconds 45
+    $result = Invoke-VMRoot -VM $VM -Command $cmd -TimeoutSeconds 45
     if (-not $result.success) {
-        throw "$($Vm.Label): writing $script:DropInPath failed: $($result.output)"
+        throw "$($VM.Label): writing $script:DropInPath failed: $($result.output)"
     }
 }
 
@@ -416,7 +416,7 @@ function Restore-MigrationDropIn {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][hashtable]$Vm,
+        [Parameter(Mandatory)][hashtable]$VM,
         # Deliberately untyped: a [string] constraint would coerce $null
         # (meaning "the file was absent -- remove it") into '' (meaning
         # "the file existed empty -- recreate it").
@@ -427,9 +427,9 @@ function Restore-MigrationDropIn {
     } else {
         $cmd = "printf '%s' '$PriorBase64' | base64 -d > $script:DropInPath && chmod 0644 $script:DropInPath"
     }
-    $result = Invoke-VmRoot -Vm $Vm -Command $cmd -TimeoutSeconds 45
+    $result = Invoke-VMRoot -VM $VM -Command $cmd -TimeoutSeconds 45
     if (-not $result.success) {
-        Write-Warning "$($Vm.Label): rollback of $script:DropInPath failed: $($result.output)"
+        Write-Warning "$($VM.Label): rollback of $script:DropInPath failed: $($result.output)"
     }
     return [bool]$result.success
 }
@@ -445,8 +445,8 @@ function Test-SquidConfig {
 #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][hashtable]$Vm)
-    return Invoke-VmRoot -Vm $Vm -Command 'squid -k parse' -TimeoutSeconds 60
+    param([Parameter(Mandatory)][hashtable]$VM)
+    return Invoke-VMRoot -VM $VM -Command 'squid -k parse' -TimeoutSeconds 60
 }
 
 function Invoke-SquidReconfigure {
@@ -455,10 +455,10 @@ function Invoke-SquidReconfigure {
     Applies the on-disk configuration to the running squid.
 #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][hashtable]$Vm)
-    $result = Invoke-VmRoot -Vm $Vm -Command 'squid -k reconfigure' -TimeoutSeconds 60
+    param([Parameter(Mandatory)][hashtable]$VM)
+    $result = Invoke-VMRoot -VM $VM -Command 'squid -k reconfigure' -TimeoutSeconds 60
     if (-not $result.success) {
-        throw "$($Vm.Label): squid -k reconfigure failed: $($result.output)"
+        throw "$($VM.Label): squid -k reconfigure failed: $($result.output)"
     }
 }
 
@@ -474,14 +474,14 @@ function Wait-RemotePortListening {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][hashtable]$Vm,
+        [Parameter(Mandatory)][hashtable]$VM,
         [Parameter(Mandatory)][int]$Port,
         [int]$Attempts = 10
     )
     $loop = (@(1..$Attempts) -join ' ')
     $cmd = "for i in $loop; do ss -ltn 'sport = :$Port' 2>/dev/null | grep -q $Port && break; sleep 1; done; " +
         "ss -ltn 'sport = :$Port' 2>/dev/null | grep -q $Port && echo port=up || echo port=down"
-    $result = Invoke-VmRoot -Vm $Vm -Command $cmd -TimeoutSeconds ($Attempts + 35)
+    $result = Invoke-VMRoot -VM $VM -Command $cmd -TimeoutSeconds ($Attempts + 35)
     return ($result.output -match 'port=up')
 }
 
@@ -504,7 +504,7 @@ function Confirm-MigrationParentRelay {
 #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][hashtable]$Vm,
+        [Parameter(Mandatory)][hashtable]$VM,
         [switch]$TlsMode,
         [int]$Attempts = 4
     )
@@ -524,7 +524,7 @@ function Confirm-MigrationParentRelay {
         }
         $code = ''
         for ($i = 1; $i -le $Attempts; $i++) {
-            $code = (Invoke-VmSsh -Vm $Vm -Command $cmd -TimeoutSeconds 60).output.Trim()
+            $code = (Invoke-VMSsh -VM $VM -Command $cmd -TimeoutSeconds 60).output.Trim()
             if ($code -match '^[23][0-9][0-9]$') { break }
             if ($i -lt $Attempts) { Start-Sleep -Seconds 3 }
         }
@@ -598,19 +598,19 @@ if (-not $OldPassword -or -not $NewPassword) {
 # wants an address, not a name). A resolution miss is survivable: the
 # stock yuruna squid ACL already admits RFC1918 sources, so the explicit
 # ACL is belt-and-suspenders and is skipped with a warning.
-$script:NewAclIp = $null
-$parsedIp = $null
-if ([System.Net.IPAddress]::TryParse($NewAddress, [ref]$parsedIp) -and $parsedIp.AddressFamily -eq 'InterNetwork') {
-    $script:NewAclIp = $NewAddress
+$script:NewAclIP = $null
+$parsedIP = $null
+if ([System.Net.IPAddress]::TryParse($NewAddress, [ref]$parsedIP) -and $parsedIP.AddressFamily -eq 'InterNetwork') {
+    $script:NewAclIP = $NewAddress
 } else {
     try {
-        $script:NewAclIp = ([System.Net.Dns]::GetHostAddresses($NewAddress) |
+        $script:NewAclIP = ([System.Net.Dns]::GetHostAddresses($NewAddress) |
             Where-Object { $_.AddressFamily -eq 'InterNetwork' } |
             Select-Object -First 1).IPAddressToString
     } catch {
         Write-Verbose "DNS lookup for $NewAddress failed: $($_.Exception.Message)"
     }
-    if (-not $script:NewAclIp) {
+    if (-not $script:NewAclIP) {
         Write-Warning "Could not resolve '$NewAddress' to an IPv4 address; the explicit child ACL on the old cache will be skipped (the stock RFC1918 allow still admits LAN clients)."
     }
 }
@@ -636,11 +636,11 @@ try {
         # --- REGION: -Start -- build the parent/child cache hierarchy
         Write-Output "== Move-CachingProxyService: START copy cycle ($OldAddress -> $NewAddress) =="
 
-        Connect-VmSession -Vm $new
-        Connect-VmSession -Vm $old
+        Connect-VMSession -VM $new
+        Connect-VMSession -VM $old
 
-        $newFact = Get-VmSquidFact -Vm $new
-        $oldFact = Get-VmSquidFact -Vm $old
+        $newFact = Get-VMSquidFact -VM $new
+        $oldFact = Get-VMSquidFact -VM $old
         foreach ($pair in @(@($old, $oldFact), @($new, $newFact))) {
             $vm = $pair[0]; $fact = $pair[1]
             if (-not $fact.SquidBin -or -not $fact.ConfD) {
@@ -654,7 +654,7 @@ try {
 
         # The child fetches from the parent directly, so the parent must be
         # reachable VM-to-VM -- host-side port forwards do not help here.
-        $reach = Invoke-VmSsh -Vm $new -Command "timeout 5 bash -c 'echo > /dev/tcp/$OldAddress/3128' 2>/dev/null && echo reach=yes || echo reach=no" -TimeoutSeconds 45
+        $reach = Invoke-VMSsh -VM $new -Command "timeout 5 bash -c 'echo > /dev/tcp/$OldAddress/3128' 2>/dev/null && echo reach=yes || echo reach=no" -TimeoutSeconds 45
         if ($reach.output -notmatch 'reach=yes') {
             throw ("new cache cannot reach ${OldAddress}:3128 directly. Both cache VMs must sit on routable addresses " +
                 '(bridged/LAN, e.g. the yuruna-external / Yuruna-External network); a cache behind host NAT (Hyper-V ' +
@@ -662,8 +662,8 @@ try {
         }
         Write-Ok "new cache reaches ${OldAddress}:3128"
 
-        $priorOld = Get-MigrationDropIn -Vm $old
-        $priorNew = Get-MigrationDropIn -Vm $new
+        $priorOld = Get-MigrationDropIn -VM $old
+        $priorNew = Get-MigrationDropIn -VM $new
         if ($null -ne $priorOld -or $null -ne $priorNew) {
             Write-Note 'a migration drop-in already exists (earlier -Start run?); it will be rewritten -- the operation is idempotent'
         }
@@ -673,12 +673,12 @@ try {
             # :3130 must be free before squid is asked to bind it; if some
             # other service owns the port, parse would pass but the bind
             # would fail quietly inside squid's reconfigure.
-            if (Wait-RemotePortListening -Vm $old -Port $script:TlsPeerPort -Attempts 1) {
+            if (Wait-RemotePortListening -VM $old -Port $script:TlsPeerPort -Attempts 1) {
                 throw "old cache: TCP :$script:TlsPeerPort is already in use by another service; free it or remove the conflict, then re-run."
             }
         }
         if (-not $tlsMode) {
-            Write-Warning 'old cache has no ssl-bump CA pair (/etc/squid/ssl_cert/ca.pem+key); peering falls back to plain :3128 -- only plain-HTTP objects warm from the old cache, ssl-bumped HTTPS objects re-fetch direct.'
+            Write-Warning 'old cache has no proxy CA pair (/etc/squid/ssl_cert/ca.pem+key); peering falls back to plain :3128 -- only plain-HTTP objects warm from the old cache, ssl-bumped HTTPS objects re-fetch direct.'
         }
 
         $deployedOld = $false
@@ -691,9 +691,9 @@ try {
                 '# from this cache before taking over. -End removes this file. Manual'
                 '# removal is also safe: delete it, then run: squid -k reconfigure'
             )
-            if ($script:NewAclIp) {
+            if ($script:NewAclIP) {
                 $oldBaseLines += @(
-                    "acl yuruna_migration_child src $script:NewAclIp"
+                    "acl yuruna_migration_child src $script:NewAclIP"
                     'http_access allow yuruna_migration_child'
                 )
             } else {
@@ -707,17 +707,17 @@ try {
                 "https_port $script:TlsPeerPort tls-cert=/etc/squid/ssl_cert/ca.pem tls-key=/etc/squid/ssl_cert/ca.key"
             )
             $oldLines = if ($tlsMode) { $oldBaseLines + $oldTlsLines } else { $oldBaseLines }
-            Install-MigrationDropIn -Vm $old -Content (($oldLines -join "`n") + "`n")
+            Install-MigrationDropIn -VM $old -Content (($oldLines -join "`n") + "`n")
             $deployedOld = $true
-            $oldParse = Test-SquidConfig -Vm $old
+            $oldParse = Test-SquidConfig -VM $old
             if (-not $oldParse.success) {
                 throw "old cache: squid -k parse rejected the migration drop-in; rolling back. Parse output: $($oldParse.output)"
             }
-            Invoke-SquidReconfigure -Vm $old
+            Invoke-SquidReconfigure -VM $old
             Write-Ok 'old cache: child allowed in'
 
             if ($tlsMode) {
-                if (Wait-RemotePortListening -Vm $old -Port $script:TlsPeerPort) {
+                if (Wait-RemotePortListening -VM $old -Port $script:TlsPeerPort) {
                     Write-Ok "old cache: TLS peer port :$script:TlsPeerPort is listening"
                 } else {
                     # Parse passed but the port never opened (e.g. a squid build
@@ -725,12 +725,12 @@ try {
                     # a plain :3128 parent still warms every plain-HTTP object.
                     Write-Warning "old cache: :$script:TlsPeerPort did not come up after reconfigure; falling back to plain :3128 peering (ssl-bumped HTTPS objects will re-fetch direct)."
                     $tlsMode = $false
-                    Install-MigrationDropIn -Vm $old -Content (($oldBaseLines -join "`n") + "`n")
-                    $oldParse = Test-SquidConfig -Vm $old
+                    Install-MigrationDropIn -VM $old -Content (($oldBaseLines -join "`n") + "`n")
+                    $oldParse = Test-SquidConfig -VM $old
                     if (-not $oldParse.success) {
                         throw "old cache: fallback drop-in failed squid -k parse: $($oldParse.output)"
                     }
-                    Invoke-SquidReconfigure -Vm $old
+                    Invoke-SquidReconfigure -VM $old
                 }
             }
 
@@ -765,31 +765,31 @@ try {
                 'prefer_direct off'
                 'nonhierarchical_direct off'
             )
-            Install-MigrationDropIn -Vm $new -Content (($newLines -join "`n") + "`n")
+            Install-MigrationDropIn -VM $new -Content (($newLines -join "`n") + "`n")
             $deployedNew = $true
-            $newParse = Test-SquidConfig -Vm $new
+            $newParse = Test-SquidConfig -VM $new
             if (-not $newParse.success) {
                 throw "new cache: squid -k parse rejected the migration drop-in; rolling back both VMs. Parse output: $($newParse.output)"
             }
-            Invoke-SquidReconfigure -Vm $new
+            Invoke-SquidReconfigure -VM $new
             Write-Ok "new cache: parent link configured ($(if ($tlsMode) { "tls :$script:TlsPeerPort" } else { 'plain :3128' }))"
 
             # Fail-closed before declaring the hierarchy live: a parent that
             # handshakes but cannot relay a miss would 503 every guest cache-miss.
             # A throw here lands in the rollback below, leaving both VMs as found.
-            Confirm-MigrationParentRelay -Vm $new -TlsMode:$tlsMode
+            Confirm-MigrationParentRelay -VM $new -TlsMode:$tlsMode
         } catch {
             # Leave both VMs exactly as found -- a half-built hierarchy is
             # worse than none. Rollback is best-effort; the original error
             # stays the one that surfaces.
             if ($deployedNew) {
-                if (Restore-MigrationDropIn -Vm $new -PriorBase64 $priorNew) {
-                    try { Invoke-SquidReconfigure -Vm $new } catch { Write-Warning "new cache: rollback reconfigure failed: $($_.Exception.Message)" }
+                if (Restore-MigrationDropIn -VM $new -PriorBase64 $priorNew) {
+                    try { Invoke-SquidReconfigure -VM $new } catch { Write-Warning "new cache: rollback reconfigure failed: $($_.Exception.Message)" }
                 }
             }
             if ($deployedOld) {
-                if (Restore-MigrationDropIn -Vm $old -PriorBase64 $priorOld) {
-                    try { Invoke-SquidReconfigure -Vm $old } catch { Write-Warning "old cache: rollback reconfigure failed: $($_.Exception.Message)" }
+                if (Restore-MigrationDropIn -VM $old -PriorBase64 $priorOld) {
+                    try { Invoke-SquidReconfigure -VM $old } catch { Write-Warning "old cache: rollback reconfigure failed: $($_.Exception.Message)" }
                 }
             }
             throw
@@ -798,8 +798,8 @@ try {
         # Confirm-MigrationParentRelay inside the try above already proved the
         # end-to-end miss-through-parent on both the plain and ssl-bump paths, and
         # a failure there is fatal; the probe below is informational and warn-only.
-        if ($script:NewAclIp) {
-            $logProbe = Invoke-VmRoot -Vm $old -Command "tail -n 400 /var/log/squid/access.log 2>/dev/null | awk -v ip='$script:NewAclIp' '`$3 == ip {n++} END {print n+0}'" -TimeoutSeconds 45
+        if ($script:NewAclIP) {
+            $logProbe = Invoke-VMRoot -VM $old -Command "tail -n 400 /var/log/squid/access.log 2>/dev/null | awk -v ip='$script:NewAclIP' '`$3 == ip {n++} END {print n+0}'" -TimeoutSeconds 45
             $hits = 0
             [void][int]::TryParse($logProbe.output.Trim(), [ref]$hits)
             if ($hits -gt 0) {
@@ -815,7 +815,7 @@ try {
             "   client -> new cache ($NewAddress) -> miss -> old cache ($OldAddress) -> hit or origin"
             ''
             'Next steps -- go to the CLIENTS and point them at the new cache VM:'
-            '  1. Machines using the yuruna harness: update vmStart.cachingProxyIp'
+            '  1. Machines using the yuruna harness: update vmStart.cachingProxyIPAddress'
             "     in config/current/test.config.yml (or the status page's Config menu) to"
             "     $NewAddress -- it is probed FIRST at cycle start, and while the"
             '     old cache is still up a stale value there keeps winning. Only'
@@ -826,7 +826,7 @@ try {
             "     files): repoint ${OldAddress}:3128 -> ${NewAddress}:3128 and"
             "     ${OldAddress}:3129 -> ${NewAddress}:3129."
             '  3. Validate from a client machine:'
-            "       pwsh test/Test-CachingProxyService.ps1 -CacheIp $NewAddress"
+            "       pwsh test/Test-CachingProxyService.ps1 -CacheIP $NewAddress"
             '  4. Watch the old cache drain (its hit rate decays over a few days):'
             "       ssh $OldUser@$OldAddress   then:   sudo tail -f /var/log/squid/access.log"
             '  5. When old-cache traffic is negligible, finish the migration:'
@@ -842,20 +842,20 @@ try {
 
         # New side first: once the child forgets the parent, the old cache
         # has no remaining consumer and deactivating it is safe.
-        Connect-VmSession -Vm $new
-        $priorNew = Get-MigrationDropIn -Vm $new
+        Connect-VMSession -VM $new
+        $priorNew = Get-MigrationDropIn -VM $new
         if ($null -ne $priorNew) {
-            Restore-MigrationDropIn -Vm $new -PriorBase64 $null | Out-Null
-            $newParse = Test-SquidConfig -Vm $new
+            Restore-MigrationDropIn -VM $new -PriorBase64 $null | Out-Null
+            $newParse = Test-SquidConfig -VM $new
             if (-not $newParse.success) {
                 # The parse failure cannot come from the file we just removed;
                 # put it back so the VM is exactly as found, and surface the
                 # independent config problem instead of reconfiguring into it.
-                Restore-MigrationDropIn -Vm $new -PriorBase64 $priorNew | Out-Null
+                Restore-MigrationDropIn -VM $new -PriorBase64 $priorNew | Out-Null
                 throw "new cache: squid -k parse fails even after removing the migration drop-in -- its config is broken independently of this migration. Fix that first. Parse output: $($newParse.output)"
             }
-            Invoke-SquidReconfigure -Vm $new
-            if (Wait-RemotePortListening -Vm $new -Port 3128) {
+            Invoke-SquidReconfigure -VM $new
+            if (Wait-RemotePortListening -VM $new -Port 3128) {
                 Write-Ok 'new cache: migration drop-in removed; squid reconfigured and serving :3128 standalone'
             } else {
                 Write-Warning 'new cache: :3128 not listening after reconfigure -- check sudo systemctl status squid on the new VM.'
@@ -863,7 +863,7 @@ try {
         } else {
             Write-Note 'new cache: no migration drop-in present (already detached)'
         }
-        $directProbe = Invoke-VmSsh -Vm $new -Command "curl -s -m 25 -o /dev/null -w '%{http_code}' -x http://127.0.0.1:3128 http://archive.ubuntu.com/ubuntu/dists/noble/Release" -TimeoutSeconds 60
+        $directProbe = Invoke-VMSsh -VM $new -Command "curl -s -m 25 -o /dev/null -w '%{http_code}' -x http://127.0.0.1:3128 http://archive.ubuntu.com/ubuntu/dists/noble/Release" -TimeoutSeconds 60
         $directCode = $directProbe.output.Trim()
         if ($directCode -match '^[23][0-9][0-9]$') {
             Write-Ok "new cache fetches direct: probe returned $directCode"
@@ -875,13 +875,13 @@ try {
         # already powered off -- that must not block detaching the new cache.
         $oldDeactivated = $false
         try {
-            Connect-VmSession -Vm $old
-            Restore-MigrationDropIn -Vm $old -PriorBase64 $null | Out-Null
-            $disable = Invoke-VmRoot -Vm $old -Command 'systemctl disable --now squid' -TimeoutSeconds 90
+            Connect-VMSession -VM $old
+            Restore-MigrationDropIn -VM $old -PriorBase64 $null | Out-Null
+            $disable = Invoke-VMRoot -VM $old -Command 'systemctl disable --now squid' -TimeoutSeconds 90
             if (-not $disable.success) {
                 throw "old cache: systemctl disable --now squid failed: $($disable.output)"
             }
-            $status = Invoke-VmRoot -Vm $old -Command 'systemctl is-active squid >/dev/null 2>&1 && echo squid=active || echo squid=stopped; systemctl is-enabled squid >/dev/null 2>&1 && echo squidboot=enabled || echo squidboot=disabled' -TimeoutSeconds 45
+            $status = Invoke-VMRoot -VM $old -Command 'systemctl is-active squid >/dev/null 2>&1 && echo squid=active || echo squid=stopped; systemctl is-enabled squid >/dev/null 2>&1 && echo squidboot=enabled || echo squidboot=disabled' -TimeoutSeconds 45
             if ($status.output -match 'squid=stopped' -and $status.output -match 'squidboot=disabled') {
                 Write-Ok 'old cache: squid stopped and disabled -- the VM is ready to power off'
                 $oldDeactivated = $true

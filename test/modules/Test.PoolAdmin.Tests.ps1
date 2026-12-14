@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a44cb3-b163-4c40-bb54-44dd8119924a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test pool admin pester
+.TAGS yuruna test pool administrator pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -128,14 +128,14 @@ Describe 'Read-YurunaPoolsDoc (default-empty)' {
             $yaml = ConvertTo-Yaml $doc
             [System.IO.File]::WriteAllText((Join-Path $d 'pools.yml'), $yaml, [System.Text.UTF8Encoding]::new($false))
             $back = Read-YurunaPoolsDoc -ConfigurationDir $d
-            Assert-Equal -Expected 'lab' -Actual (Get-YurunaPoolFromDoc -Doc $back -PoolId 'lab').poolId -Because 'lab present after round-trip'
+            Assert-Equal -Expected 'lab' -Actual (Get-YurunaPoolFromDoc -Doc $back -PoolID 'lab').poolId -Because 'lab present after round-trip'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
 Describe 'Get-YurunaPoolFromDoc (lookup by id)' {
-    It 'finds an existing pool' { Assert-Equal -Expected 'prod' -Actual (Get-YurunaPoolFromDoc -Doc $script:LookupDoc -PoolId 'prod').poolId -Because 'prod found' }
-    It 'returns null for a missing pool' { Assert-Null (Get-YurunaPoolFromDoc -Doc $script:LookupDoc -PoolId 'nope') 'missing -> null' }
+    It 'finds an existing pool' { Assert-Equal -Expected 'prod' -Actual (Get-YurunaPoolFromDoc -Doc $script:LookupDoc -PoolID 'prod').poolId -Because 'prod found' }
+    It 'returns null for a missing pool' { Assert-Null (Get-YurunaPoolFromDoc -Doc $script:LookupDoc -PoolID 'nope') 'missing -> null' }
 }
 
 Describe 'Resolve-YurunaPoolAdminTarget (defaults)' {
@@ -146,30 +146,30 @@ Describe 'Resolve-YurunaPoolAdminTarget (defaults)' {
     }
 }
 
-Describe 'ConvertTo-YurunaHostId (operator input normalization)' {
+Describe 'ConvertTo-YurunaHostID (operator input normalization)' {
     It 'passes a canonical hostId through unchanged' {
         Assert-Equal -Expected '42abcdef0123456789abcdef01234567' `
-            -Actual (ConvertTo-YurunaHostId -Value '42abcdef0123456789abcdef01234567') -Because 'canonical is a no-op'
+            -Actual (ConvertTo-YurunaHostID -Value '42abcdef0123456789abcdef01234567') -Because 'canonical is a no-op'
     }
     It 'accepts the dashboard Host ID column rendering (8-4-4-4-12)' {
         Assert-Equal -Expected '425bed3d40a041c2be882ac911279d50' `
-            -Actual (ConvertTo-YurunaHostId -Value '425bed3d-40a0-41c2-be88-2ac911279d50') -Because 'dashes stripped'
+            -Actual (ConvertTo-YurunaHostID -Value '425bed3d-40a0-41c2-be88-2ac911279d50') -Because 'dashes stripped'
     }
     It 'tolerates braces, surrounding whitespace, and uppercase hex' {
         Assert-Equal -Expected '42abcdef0123456789abcdef01234567' `
-            -Actual (ConvertTo-YurunaHostId -Value "  {42ABCDEF-0123-4567-89AB-CDEF01234567}`t") -Because 'copy-paste noise stripped, lowercased'
+            -Actual (ConvertTo-YurunaHostID -Value "  {42ABCDEF-0123-4567-89AB-CDEF01234567}`t") -Because 'copy-paste noise stripped, lowercased'
     }
     It 'rejects non-hostId input' {
         foreach ($bad in @('', '   ', $null, 'not-a-uuid', '43abcdef0123456789abcdef01234567',
                            '42abcdef0123456789abcdef0123456', '42abcdef0123456789abcdef012345678',
                            '42abcdefg123456789abcdef01234567')) {
-            Assert-Null (ConvertTo-YurunaHostId -Value $bad) "rejects [$bad]"
+            Assert-Null (ConvertTo-YurunaHostID -Value $bad) "rejects [$bad]"
         }
     }
     It 'does not accept dashes as free padding to the right length' {
         # Stripping happens before the length check, so a 32-char string that is only
         # 32 long BECAUSE of its dashes must still fail.
-        Assert-Null (ConvertTo-YurunaHostId -Value '42-abcdef0123456789abcdef0123456') 'short after stripping'
+        Assert-Null (ConvertTo-YurunaHostID -Value '42-abcdef0123456789abcdef0123456') 'short after stripping'
     }
 }
 
@@ -231,13 +231,13 @@ Describe 'New-Pool.ps1 creates the store it writes into' {
         # it at the test's own folder keeps the operator's runtime untouched.
         $script:NewPoolSavedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         function Invoke-NewPoolCli {
-            param([Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Store, [string]$PoolId = 'syzygy-a',
+            param([Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Store, [string]$PoolID = 'syzygy-a',
                 [string[]]$PoolOptions = @('-IfMissing'))
             $env:YURUNA_RUNTIME_DIR = Join-Path $Work 'runtime'
-            $output = & pwsh -NoProfile -NonInteractive -File (Join-Path $script:PoolScriptDir 'New-Pool.ps1') -PoolId $PoolId -ConfigurationGitUrl $Store -ConfigurationDir (Join-Path $Work 'clone') @PoolOptions 2>&1
+            $output = & pwsh -NoProfile -NonInteractive -File (Join-Path $script:PoolScriptDir 'New-Pool.ps1') -PoolID $PoolID -ConfigurationGitUrl $Store -ConfigurationDir (Join-Path $Work 'clone') @PoolOptions 2>&1
             return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ((@($output) | ForEach-Object { "$_" }) -join "`n") -replace "`e\[[0-9;]*m", '' }
         }
-        function Get-StorePoolId {
+        function Get-StorePoolID {
             param([Parameter(Mandatory)][string]$Store)
             $doc = ((& git -C $Store show 'main:pools.yml' 2>$null) -join "`n") | ConvertFrom-Yaml -Ordered
             return @(@($doc['pools']) | ForEach-Object { [string]$_['poolId'] })
@@ -258,7 +258,7 @@ Describe 'New-Pool.ps1 creates the store it writes into' {
             Assert-Equal -Expected 0 -Actual $run.Code -Because "New-Pool succeeds on a path with no store: $($run.Text)"
             Assert-True (Test-Path -LiteralPath (Join-Path $store 'refs')) 'the store was created at the given path'
             Assert-Equal -Expected 'pool-configuration.git' -Actual ((Get-ChildItem -LiteralPath $lab -Force).Name -join ',') -Because 'nothing else is written beside the store'
-            Assert-Equal -Expected 'syzygy-a' -Actual ((Get-StorePoolId -Store $store) -join ',') -Because 'the pool is in the new store'
+            Assert-Equal -Expected 'syzygy-a' -Actual ((Get-StorePoolID -Store $store) -join ',') -Because 'the pool is in the new store'
         } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'adds the pool to an existing store and keeps its history' {
@@ -267,11 +267,11 @@ Describe 'New-Pool.ps1 creates the store it writes into' {
             $store = Join-Path $work 'pool-configuration.git'
             $null = New-YurunaPoolConfigurationStore -Path $store -Confirm:$false
             $seeded = "$(& git -C $store rev-parse main 2>$null)"
-            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolId 'syzygy-b'
+            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolID 'syzygy-b'
             Assert-Equal -Expected 0 -Actual $run.Code -Because $run.Text
             $null = & git -C $store merge-base --is-ancestor $seeded main 2>$null
             Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Because 'the seeded commit is still in the history'
-            Assert-Equal -Expected 'syzygy-b' -Actual ((Get-StorePoolId -Store $store) -join ',') -Because 'the pool was added'
+            Assert-Equal -Expected 'syzygy-b' -Actual ((Get-StorePoolID -Store $store) -join ',') -Because 'the pool was added'
         } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'preserves omitted pool settings and reports each replaced value' {
@@ -280,22 +280,22 @@ Describe 'New-Pool.ps1 creates the store it writes into' {
         try {
             $env:YURUNA_LOG_LEVEL = 'Error'
             $store = Join-Path $work 'pool-configuration.git'
-            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolId lab -PoolOptions @('-DisplayName', 'Lab', '-ConfiguredState', 'paused')
+            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolID lab -PoolOptions @('-DisplayName', 'Lab', '-ConfiguredState', 'paused')
             Assert-Equal 0 $run.Code $run.Text
 
-            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolId lab -PoolOptions @('-DisplayName', 'Lab pool')
+            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolID lab -PoolOptions @('-DisplayName', 'Lab pool')
             Assert-Equal 0 $run.Code $run.Text
             $doc = ((& git -C $store show 'main:pools.yml') -join "`n") | ConvertFrom-Yaml -Ordered
-            $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolId lab
+            $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolID lab
             Assert-Equal 'paused' $pool['configuredState'] 'an omitted state keeps the operator''s stored value'
             Assert-Equal 'Lab pool' $pool['displayName'] 'the supplied display name replaces the stored value'
             Assert-Match 'pools\.lab\.displayName: Lab -> Lab pool' $run.Text 'the name change is reported even at Error log level'
             Assert-Match 'configuredState=paused' $run.Text 'the summary shows the stored state'
 
-            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolId lab -PoolOptions @('-ConfiguredState', 'drain')
+            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolID lab -PoolOptions @('-ConfiguredState', 'drain')
             Assert-Equal 0 $run.Code $run.Text
             $doc = ((& git -C $store show 'main:pools.yml') -join "`n") | ConvertFrom-Yaml -Ordered
-            $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolId lab
+            $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolID lab
             Assert-Equal 'drain' $pool['configuredState'] 'the supplied state replaces the stored value'
             Assert-Equal 'Lab pool' $pool['displayName'] 'an omitted name keeps the operator''s stored value'
             Assert-Match 'pools\.lab\.configuredState: paused -> drain' $run.Text 'the state change is reported even at Error log level'
@@ -400,8 +400,8 @@ Describe 'Pool-configuration stores that git treats as owned by another account'
             [IO.File]::WriteAllText((Join-Path $Clone $Name), $Text, [Text.UTF8Encoding]::new($false))
         }
         function Invoke-ForeignNewPool {
-            param([Parameter(Mandatory)]$Case, [string]$PoolId = 'syzygy-windows-159')
-            $output = & pwsh -NoProfile -NonInteractive -File (Join-Path $script:PoolScriptDir 'New-Pool.ps1') -PoolId $PoolId -IfMissing -ConfigurationGitUrl $Case.Store -ConfigurationDir $Case.Clone 2>&1
+            param([Parameter(Mandatory)]$Case, [string]$PoolID = 'syzygy-windows-159')
+            $output = & pwsh -NoProfile -NonInteractive -File (Join-Path $script:PoolScriptDir 'New-Pool.ps1') -PoolID $PoolID -IfMissing -ConfigurationGitUrl $Case.Store -ConfigurationDir $Case.Clone 2>&1
             return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ((@($output) | ForEach-Object { "$_" }) -join "`n") -replace "`e\[[0-9;]*m", '' }
         }
     }
@@ -617,7 +617,7 @@ Describe 'Pool-configuration stores that git treats as owned by another account'
         # settings show whether the store was completed or merely written into.
         $case = New-ForeignStoreCase
         $null = & git init --quiet --bare --initial-branch=main -- $case.Store 2>&1
-        $run = Invoke-ForeignNewPool -Case $case -PoolId 'syzygy-b'
+        $run = Invoke-ForeignNewPool -Case $case -PoolID 'syzygy-b'
         Assert-Equal 0 $run.Code "New-Pool succeeds: $($run.Text)"
         Confirm-StoreReady -Store $case.Store
     }

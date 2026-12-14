@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426c3a63-78b5-4843-bac8-e94da2bae44a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -70,7 +70,7 @@ BeforeAll {
     }
 }
 
-Describe 'A nested fetch-and-execute and the outer invocation whose payload started it' {
+Describe 'A nested fetch-and-execute and the outer invocation whose payload started it' -Tag 'Host:linux' {
     BeforeAll {
         $script:Values = @{}
         $script:Logs = @{}
@@ -256,7 +256,7 @@ echo "KILLED_PROFILE_AFTER_NEXT=$(state "$killed_profile")"
         $script:Values['LOG_FIRST_RECORDER'] | Should -Be $script:Values['CHILD_RECORDER']
         $script:Values['LOG_FIRST_PROFILE'] | Should -Be $script:Values['CHILD_PROFILE']
         $verdict = Get-GuestExecutionLogVerdict -ExecutionLog $script:Logs['PARENT'] -ScriptPath 'guest/parent.sh' `
-            -StepInvocationId 'nested-step' -SequenceInvocationId 'nested-step-sequence'
+            -StepInvocationID 'nested-step' -SequenceInvocationID 'nested-step-sequence'
         $verdict.state | Should -Be 'current' -Because $verdict.reasonCode
     }
 
@@ -270,7 +270,7 @@ echo "KILLED_PROFILE_AFTER_NEXT=$(state "$killed_profile")"
         $script:Values['NEXT_LOG_FIRST_RECORDER'] | Should -Be $script:Values['NEXT_RECORDER']
         $script:Values['NEXT_LOG_NAMES_ENDED_RUNS'] | Should -Be 'no' -Because 'paths of runs that have ended are not carried any further'
         $verdict = Get-GuestExecutionLogVerdict -ExecutionLog $script:Logs['NEXT'] -ScriptPath 'guest/next.sh' `
-            -StepInvocationId 'next-step' -SequenceInvocationId 'next-step-sequence'
+            -StepInvocationID 'next-step' -SequenceInvocationID 'next-step-sequence'
         $verdict.state | Should -Be 'current' -Because $verdict.reasonCode
     }
 
@@ -285,7 +285,7 @@ echo "KILLED_PROFILE_AFTER_NEXT=$(state "$killed_profile")"
     }
 }
 
-Describe 'Pruning the paths of a previous invocation by its owner' {
+Describe 'Pruning the paths of a previous invocation by its owner' -Tag 'Host:linux' {
     BeforeAll {
         if (-not $script:SkipReason) {
             $script:PruneFunctions = Get-YurunaTestShellFunction -Text $script:ScriptText -Name @('fae_process_start', 'fae_prune_prior_invocation')
@@ -382,7 +382,7 @@ echo "NAMED=$(wc -l < "$root/next.log")"
     }
 }
 
-Describe 'Stopping a recorder whose folder is gone' {
+Describe 'Stopping a recorder whose folder is gone' -Tag 'Host:linux' {
     It 'writes the stop file when the folder exists and says nothing when it does not' {
         if ($script:SkipReason) { Set-ItResult -Skipped -Because $script:SkipReason; return }
         $function = Get-YurunaTestShellFunction -Text $script:ScriptText -Name @('fae_stop_recorder')

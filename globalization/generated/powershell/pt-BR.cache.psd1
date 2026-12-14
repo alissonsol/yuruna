@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420f68d8-ea71-08df-b561-faa9991e14a6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,9 +21,9 @@
 @{
     'cache.assign_hosts_to_pools_and_pools_to_test_sequences' = 'Atribuir hosts a pools e pools para testar sequências'
     'cache.cache_size_kb' = 'tamanho da ''cache'' (KB)'
-    'cache.caching_proxy_service' = 'Serviço de ''proxy'' de cache'
+    'cache.caching_proxy_service' = 'Proxy de cache'
     'cache.caching_proxy_service_value1' = @(
-        'Serviço de ''proxy'' de cache - '
+        'Proxy de cache - '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -35,16 +35,18 @@
     'cache.canary_latency_s' = 'latência (s) do canário'
     'cache.community_zot_statistics' = 'Estatísticas comunitárias do Zot'
     'cache.dashboards_may_demand_a_compatible_browser' = 'Painel (pode exigir um navegador compatível)'
-    'cache.download_agent_control' = 'Transferir o controlo do agente'
-    'cache.download_agent_service' = 'Serviço para baixar agentes'
+    'cache.download_agent_control' = 'Controle do agente de download'
+    'cache.download_agent_service' = 'Agente de download'
     'cache.error' = 'erro'
     'cache.everything_this_lab_serves_and_whether_it_is_reachable_right_now' = 'Tudo o que este laboratório serve, e se é acessível neste momento.'
-    'cache.extension_hosts' = 'Máquinas de extensão'
+    'cache.extension_hosts' = 'Hospedeiros de extensão'
     'cache.file_descriptors' = 'descritores de arquivos'
     'cache.flip_a_switch_post_api_switches_offline_on_true_with_the_internal' = 'Flip a switch: POST /api/switches/offline {"on":true} com a chave de autenticação interna como portador.'
     'cache.hit_ratio_5min' = 'rácio de acertos (5min %)'
-    'cache.hosts_and_test_execution_progress' = 'Hosts e progresso na execução de testes'
-    'cache.landing_caching_proxy_service' = 'Serviço de cache-proxy'
+    'cache.hosts_and_test_execution_progress' = 'Hospedeiros e progresso na execução dos testes'
+    'cache.images_account' = 'Conta das imagens no NAS:'
+    'cache.images_parent_directory' = 'Diretório pai das imagens no NAS:'
+    'cache.landing_caching_proxy_service' = 'Proxy de cache'
     'cache.landing_unavailable' = @(
         @{
             'arg' = 'description'
@@ -72,7 +74,9 @@
     'cache.ok' = 'Está bem.'
     'cache.on' = 'ligado'
     'cache.pause_auto_refresh' = 'Pausar a atualização automática'
-    'cache.pool_control_service' = 'Serviço de controlo de grupos'
+    'cache.pool_account' = 'Conta do grupo no NAS:'
+    'cache.pool_control_service' = 'Serviço de controle do grupo'
+    'cache.pool_parent_directory' = 'Diretório pai do grupo no NAS:'
     'cache.prewarm_held' = 'pré-aquecimento'
     'cache.prewarm_last_run' = 'pré-aquecimento última execução'
     'cache.reachable' = 'acessível'
@@ -102,9 +106,13 @@
     'cache.repositories' = 'repositórios'
     'cache.requests' = 'pedidos'
     'cache.resume_auto_refresh' = 'Continuar a atualização automática'
+    'cache.stash_account' = 'Conta do stash no NAS:'
     'cache.stash_inspection_and_creating' = 'Inspeção e criação de stash'
-    'cache.stash_service' = 'Serviço Stash'
+    'cache.stash_parent_directory' = 'Diretório pai do stash no NAS:'
+    'cache.stash_service' = 'Serviço de stash'
     'cache.statistics_summary' = 'Resumo estatístico'
+    'cache.storage' = 'Armazenamento'
+    'cache.storage_unavailable' = 'Indisponível'
     'cache.switches' = 'Comutadores'
     'cache.upstream_fetch_refused' = 'Recolha a montante recusada'
     'cache.uptime_s' = 'tempo de trabalho (s)'
@@ -131,7 +139,7 @@
     )
     'cache.version' = 'versão'
     'cache.yes' = 'sim'
-    'cache.yuruna_caching_proxy_service' = 'Serviço Yuruna caching-proxy'
-    'cache.yuruna_hosts' = 'Servidores Yuruna'
+    'cache.yuruna_caching_proxy_service' = 'Painel do proxy de cache'
+    'cache.yuruna_hosts' = 'Painel de hospedeiros do Yuruna'
     'cache.zot_official_grafana_id_20501' = 'Zot (oficial, Grafana ID 20501)'
 }

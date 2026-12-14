@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4276ae79-65a6-4bc5-a01e-a181498da537
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
 # with this one rule, so an id inside a fenced example cannot count for one
 # tool and not for the other. -- Markdown.LocalAnchors.psm1
 
-function Get-LocalSbomAnchorId {
+function Get-LocalSbomAnchorID {
     <#
     .SYNOPSIS
         Read stable anchors from a nonlocalized document, excluding fenced examples.
@@ -52,4 +52,4 @@ function Get-LocalSbomAnchorId {
     return [string[]]$ids.ToArray()
 }
 
-Export-ModuleMember -Function Get-LocalSbomAnchorId
+Export-ModuleMember -Function Get-LocalSbomAnchorID

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42074735-e5df-4b56-b216-96e6299e53f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test pool admin gate retry pester
+.TAGS yuruna test pool administrator gate retry pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -287,7 +287,7 @@ Describe 'Open-YurunaPoolConfiguration refuses to reset --hard over unpushed loc
     }
 }
 
-Describe 'An existing configuration clone must match the requested configurationGitUrl' {
+Describe 'An existing configuration clone must match the requested configurationRepositoryUrl' {
     BeforeAll {
         $script:originRoot = New-YurunaTestTempDir -Prefix 'poolorigin'
         $script:originClone = Join-Path $script:originRoot 'clone'
@@ -322,8 +322,8 @@ Describe 'An existing configuration clone must match the requested configuration
         $shimmed = $false
         if (-not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) { function global:ConvertFrom-Yaml { }; $shimmed = $true }
         try {
-            $cfg = @{ pool = @{ enabled = $true; configurationGitUrl = 'https://example.test/org/configuration-two.git'; localClonePath = $script:originClone; pullTimeoutSeconds = 5 } }
-            $null = Sync-YurunaPoolConfiguration -Config $cfg -HostId '42none000000000000000000000000'
+            $cfg = @{ pool = @{ enabled = $true; configurationRepositoryUrl = 'https://example.test/org/configuration-two.git'; localClonePath = $script:originClone; pullTimeoutSeconds = 5 } }
+            $null = Sync-YurunaPoolConfiguration -Config $cfg -HostID '42none000000000000000000000000'
             Should -Invoke -ModuleName Test.PoolSync Invoke-PoolSyncGit -Scope It -Times 1 -Exactly -ParameterFilter { ($ArgumentList -contains 'set-url') -and ($ArgumentList -contains 'https://example.test/org/configuration-two.git') }
         } finally { if ($shimmed) { Remove-Item function:\ConvertFrom-Yaml -Force -ErrorAction SilentlyContinue } }
     }
@@ -355,7 +355,7 @@ Describe 'Open-YurunaPoolConfiguration keeps concurrent admin commands out of on
             $file = Join-Path $script:lockRoot ('child-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.ps1')
             $header = "param(`$Dir, `$Signal)`nImport-Module '$($script:lockSync)' -Force`nImport-Module '$($script:lockAdmin)' -Force`n"
             Set-Content -LiteralPath $file -Value ($header + $Body) -Encoding utf8NoBOM
-            $psi = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+            $psi = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
             foreach ($a in @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $file) + $ArgumentList) { $psi.ArgumentList.Add($a) }
             $psi.UseShellExecute = $false
             $psi.RedirectStandardOutput = $true

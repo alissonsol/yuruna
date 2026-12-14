@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42838215-f18d-437d-93b0-d343742cd5d5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -101,10 +101,10 @@ foreach ($line in (Get-Content $HostEnvFile -ErrorAction Stop)) {
     }
 }
 
-$hostIp   = $envMap['YURUNA_HOST_SERVICE_IP']
+$hostIP   = $envMap['YURUNA_HOST_SERVICE_IP']
 $hostPort = $envMap['YURUNA_HOST_SERVICE_PORT']
 
-if (-not $hostIp) {
+if (-not $hostIP) {
     Write-Result 'FAIL' (Format-YurunaOperatorMessage -Key 'automation.operator_3a9c0f6767b77dc5' -Arguments @{ hostEnvFile = "$HostEnvFile" })
     Show-Remediation
     exit 1
@@ -115,24 +115,24 @@ if (-not $hostPort) {
     exit 1
 }
 
-Write-Result 'INFO' (Format-YurunaOperatorMessage -Key 'automation.operator_3afa1715b4f04e1b' -Arguments @{ hostIp = "$hostIp"; hostPort = "$hostPort" })
+Write-Result 'INFO' (Format-YurunaOperatorMessage -Key 'automation.operator_3afa1715b4f04e1b' -Arguments @{ hostIp = "$hostIP"; hostPort = "$hostPort" })
 
 # --- REGION: 2. /etc/hosts maps yuruna-host to YURUNA_HOST_SERVICE_IP
 # Parse the mapped IP (first field of the "<ip> <name>..." line) and compare it
 # to host.env: a stale mapping resolves the name to the wrong host even though
 # IP-based URLs still work. Commented lines are skipped.
 $hostsFile = '/etc/hosts'
-$hostsNameMapsHostIp = $false
+$hostsNameMapsHostIP = $false
 if (Test-Path $hostsFile) {
     $hostsLine = @(Get-Content -LiteralPath $hostsFile -ErrorAction SilentlyContinue |
         Where-Object { $_ -notmatch '^\s*#' -and $_ -match '\byuruna-host\b' }) | Select-Object -First 1
     if ($hostsLine) {
-        $mappedIp = ($hostsLine.Trim() -split '\s+')[0]
-        if ($mappedIp -eq $hostIp) {
-            Write-Result 'OK' (Format-YurunaOperatorMessage -Key 'automation.operator_80503e4a3d349cc5' -Arguments @{ mappedIp = "$mappedIp" })
-            $hostsNameMapsHostIp = $true
+        $mappedIP = ($hostsLine.Trim() -split '\s+')[0]
+        if ($mappedIP -eq $hostIP) {
+            Write-Result 'OK' (Format-YurunaOperatorMessage -Key 'automation.operator_80503e4a3d349cc5' -Arguments @{ mappedIp = "$mappedIP" })
+            $hostsNameMapsHostIP = $true
         } else {
-            Write-Result 'WARN' (Format-YurunaOperatorMessage -Key 'automation.operator_545f599c8329b23f' -Arguments @{ mappedIp = "$mappedIp"; hostIp = "$hostIp" })
+            Write-Result 'WARN' (Format-YurunaOperatorMessage -Key 'automation.operator_545f599c8329b23f' -Arguments @{ mappedIp = "$mappedIP"; hostIp = "$hostIP" })
         }
     } else {
         Write-Result 'WARN' (Format-YurunaOperatorMessage -Key 'automation.operator_63e3af676d098fb9')
@@ -140,7 +140,7 @@ if (Test-Path $hostsFile) {
 }
 
 # --- REGION: 3. /livecheck probe
-$livecheckUrl = "http://${hostIp}:${hostPort}/livecheck"
+$livecheckUrl = "http://${hostIP}:${hostPort}/livecheck"
 Write-Result 'INFO' "Probing $livecheckUrl (timeout ${TimeoutSeconds}s) ..."
 
 $response = $null
@@ -179,7 +179,7 @@ if ($payload.service -ne 'yuruna-host-service') {
 # A broken /etc/hosts mapping surfaces here (the IP probe above bypasses name
 # resolution). Advisory: the IP path is authoritative, so a name-path problem
 # is a WARN, not a failure.
-if ($hostsNameMapsHostIp) {
+if ($hostsNameMapsHostIP) {
     $nameUrl = "http://yuruna-host:${hostPort}/livecheck"
     try {
         $nameResp = Invoke-WebRequest -Uri $nameUrl -TimeoutSec $TimeoutSeconds -UseBasicParsing -ErrorAction Stop

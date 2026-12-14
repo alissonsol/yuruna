@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42944d84-a340-428d-8b14-0273934cf4fc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Delete .utm bundles under ~/yuruna/guest.nosync that are no longer
+    Delete .utm bundles under ~/.yuruna/guest.nosync that are no longer
     registered in UTM.
 
 .DESCRIPTION
@@ -29,26 +29,19 @@
     empty answer there would classify every registered VM as orphaned.
 
 .PARAMETER Force
-    Skip the YES confirmation. Used by test/Remove-TestVMFiles.ps1.
+    Skip the cleanup confirmation. Used by test/Remove-TestVMFiles.ps1.
 
 .PARAMETER Quiet
-    Suppress the per-file cleanup log; warnings and errors still print.
+    Suppress cleanup progress messages. Warnings and errors still print.
 #>
 
 param(
     [switch]$Force,
-    # Suppress every Write-CleanupMessage so the automated cycle-start sweep
-    # (Remove-TestVMFiles.ps1 -Quiet) emits nothing from this script. Warnings
-    # and errors still print: they always mean something the operator needs.
-    # The routing contract is Set-VMCleanupQuiet in
-    # host/modules/Yuruna.VMCleanup.psm1.
     [switch]$Quiet
 )
 
-# Write-CleanupMessage + base-image discovery live in
-# host/modules/Yuruna.VMCleanup.psm1 so a future tweak to the routing
-# contract (or a new piece of cleanup state) lands in one place rather
-# than three.
+# --- REGION: Configure cleanup output
+# See https://yuruna.link/42f52e37-001c
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -164,7 +157,7 @@ if (-not $utmctlCommand) {
 $utmctlPath = [string]$utmctlCommand.Source
 
 # --- REGION: Scan for VM artifacts
-$scanPath = "$HOME/yuruna/guest.nosync"
+$scanPath = "$HOME/.yuruna/guest.nosync"
 if (-not (Test-Path $scanPath)) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_a2880f954215ada2' -Arguments @{ scanPath = "$scanPath" })
     exit 0
@@ -307,7 +300,7 @@ if ($protectedItems.Count -gt 0) {
     Write-CleanupMessage ""
 }
 
-# --- REGION: Delete orphaned VM artifacts
+# --- REGION: Report cleanup candidates
 if ($orphanedItems.Count -eq 0) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_b912b4ce68796c85')
     exit ([int]($errors -gt 0))
@@ -330,6 +323,7 @@ Write-CleanupMessage ""
 Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_3e2337ab67132732' -FormatValues (($totalSize / 1GB)) -FormatBindings @{ gB = '0:N2' })
 Write-CleanupMessage ""
 
+# --- REGION: Confirm cleanup
 if ($Force) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_7fe1c2acfba18375')
 } else {
@@ -339,6 +333,7 @@ if ($Force) {
     }
 }
 
+# --- REGION: Delete orphaned VM artifacts
 foreach ($item in $orphanedItems) {
     try {
         # Deregister from UTM first (by UUID if available, else by name).

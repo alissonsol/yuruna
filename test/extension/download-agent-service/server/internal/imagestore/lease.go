@@ -84,7 +84,7 @@ func (m *LeaseManager) identity() string {
 	if m.VMName != "" {
 		return m.VMName
 	}
-	// Two agents with neither a host id nor a VM name would otherwise both
+	// Two agents with neither a host ID nor a VM name would otherwise both
 	// answer "" and each read the other's lease as its own.
 	h, err := os.Hostname()
 	if err != nil || h == "" {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42306286-6637-4762-aa48-42757ab30e79
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,7 +63,7 @@ function Get-BoundComparisonCount {
 Describe 'Read-TestConfig cache is case-sensitive (Ordinal) and FIFO-bounded' {
     It 'keys the cache with an Ordinal comparer (case-distinct paths do not collide)' {
         # The default @{} literal is case-insensitive: 'x' and 'X' would collapse to one
-        # slot, which on a case-sensitive filesystem is two different files.
+        # slot, which on a case-sensitive file system is two different files.
         $count = & (Get-Module Test.Config) {
             Clear-TestConfigCache -Confirm:$false
             try {
@@ -116,32 +116,32 @@ Describe 'Read-TestConfig cache is case-sensitive (Ordinal) and FIFO-bounded' {
     }
 }
 
-# A half-saved edit made the resident runner read no configuration at all, so
+# A half-saved edit made the outer runner read no configuration at all, so
 # its decisions fell back to defaults -- automatic recovery off among them.
 Describe 'A reader that keeps the last configuration that parsed' {
     BeforeEach {
         & (Get-Module Test.Config) { Initialize-TestConfigCacheStore }
         $script:LastGoodPath = Join-Path $TestDrive ('cfg-' + [guid]::NewGuid().ToString('N') + '.yml')
-        Set-Content -LiteralPath $script:LastGoodPath -Value "testCycle:`n  autoRemediation:`n    enabled: true" -Encoding utf8
+        Set-Content -LiteralPath $script:LastGoodPath -Value "cycle:`n  automaticRepair:`n    enabled: true" -Encoding utf8
     }
     It 'returns the last good parse over a file that no longer parses, and warns once per broken content' {
         $good = Read-TestConfig -Path $script:LastGoodPath -NoCache -LastGoodOnError
-        Assert-True ([bool]$good.testCycle.autoRemediation.enabled) 'fixture sanity: the good file parses'
-        Set-Content -LiteralPath $script:LastGoodPath -Value "testCycle: [unclosed" -Encoding utf8
+        Assert-True ([bool]$good.cycle.automaticRepair.enabled) 'fixture sanity: the good file parses'
+        Set-Content -LiteralPath $script:LastGoodPath -Value "cycle: [unclosed" -Encoding utf8
         $warnings = @()
         $kept = Read-TestConfig -Path $script:LastGoodPath -NoCache -LastGoodOnError -WarningVariable +warnings -WarningAction SilentlyContinue
-        Assert-True ([bool]$kept.testCycle.autoRemediation.enabled) 'the decision keeps the last good value'
+        Assert-True ([bool]$kept.cycle.automaticRepair.enabled) 'the decision keeps the last good value'
         $again = Read-TestConfig -Path $script:LastGoodPath -NoCache -LastGoodOnError -WarningVariable +warnings -WarningAction SilentlyContinue
-        Assert-True ([bool]$again.testCycle.autoRemediation.enabled) 'and keeps it on the next read'
+        Assert-True ([bool]$again.cycle.automaticRepair.enabled) 'and keeps it on the next read'
         Assert-Equal -Expected 1 -Actual @($warnings).Count -Because 'one warning per broken content'
         Assert-True ($null -eq (Read-TestConfig -Path $script:LastGoodPath -NoCache)) 'a reader that did not ask still gets $null'
     }
     It 'keeps it over a root that is not a mapping, and gives $null with no good parse to fall back on' {
         $null = Read-TestConfig -Path $script:LastGoodPath -NoCache -LastGoodOnError
         Set-Content -LiteralPath $script:LastGoodPath -Value "- a list, not a mapping" -Encoding utf8
-        Assert-True ([bool](Read-TestConfig -Path $script:LastGoodPath -NoCache -LastGoodOnError -WarningAction SilentlyContinue).testCycle.autoRemediation.enabled) 'a list root keeps the last good parse'
+        Assert-True ([bool](Read-TestConfig -Path $script:LastGoodPath -NoCache -LastGoodOnError -WarningAction SilentlyContinue).cycle.automaticRepair.enabled) 'a list root keeps the last good parse'
         $fresh = Join-Path $TestDrive ('cfg-' + [guid]::NewGuid().ToString('N') + '.yml')
-        Set-Content -LiteralPath $fresh -Value "testCycle: [unclosed" -Encoding utf8
+        Set-Content -LiteralPath $fresh -Value "cycle: [unclosed" -Encoding utf8
         Assert-True ($null -eq (Read-TestConfig -Path $fresh -NoCache -LastGoodOnError -WarningAction SilentlyContinue)) 'nothing parsed before: $null'
     }
 }
@@ -154,15 +154,15 @@ Describe 'Current configuration reads ignore retired snapshot envelopes' {
         $script:SavedConfigEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH', 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_CONFIG_PATH = $null
         $script:DocumentRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        $script:CurrentPath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:DocumentRoot
-        $script:TemplatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:DocumentRoot -Template
+        $script:CurrentPath = Get-YurunaConfigPath -ID test-config -RepoRoot $script:DocumentRoot
+        $script:TemplatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $script:DocumentRoot -Template
         $env:YURUNA_RUNTIME_DIR = Join-Path $script:DocumentRoot 'test/status/runtime'
         $null = [IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
         $script:OldSnapshot = Join-Path $env:YURUNA_RUNTIME_DIR '.test.config.snapshot.remnant.json'
         $script:OldSnapshotText = @{
             sourcePath = $script:CurrentPath
             publisherPid = 1
-            config = @{ repositories = @{ projectUrl = 'file:///retired/project' }; testCycle = @{}; hostService = @{} }
+            config = @{ repositories = @{ projectUrl = 'file:///retired/project' }; cycle = @{}; hostService = @{} }
         } | ConvertTo-Json -Depth 5 -Compress
         [IO.File]::WriteAllText($script:OldSnapshot, $script:OldSnapshotText)
     }
@@ -189,7 +189,7 @@ Describe 'Current configuration reads ignore retired snapshot envelopes' {
     }
 
     It 'returns no current configuration when only a retired envelope exists' {
-        Get-YurunaConfigContent -Id test-config -RepoRoot $script:DocumentRoot | Should -BeNullOrEmpty
+        Get-YurunaConfigContent -ID test-config -RepoRoot $script:DocumentRoot | Should -BeNullOrEmpty
         [IO.File]::Exists($script:CurrentPath) | Should -BeFalse
         [IO.File]::ReadAllText($script:OldSnapshot) | Should -BeExactly $script:OldSnapshotText
     }
@@ -197,7 +197,7 @@ Describe 'Current configuration reads ignore retired snapshot envelopes' {
     It 'returns the template for an absent document when a retired envelope remains' {
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:TemplatePath))
         [IO.File]::WriteAllText($script:TemplatePath, 'repositories: { projectUrl: file:///template/project }')
-        $document = Get-YurunaConfigDocument -Id test-config -RepoRoot $script:DocumentRoot
+        $document = Get-YurunaConfigDocument -ID test-config -RepoRoot $script:DocumentRoot
         $document.Exists | Should -BeFalse
         $document.Revision | Should -BeExactly 'absent'
         $document.Content.repositories.projectUrl | Should -BeExactly 'file:///template/project'
@@ -258,7 +258,7 @@ Describe 'Test-Config reports secret states without credential values' {
         Import-Module (Join-Path $script:SecretCheckRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:SecretCheckRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
         $definition = Get-YurunaTestFunctionAst -Path (Join-Path $script:SecretCheckRoot 'test/Test-Config.ps1') `
-            -Name 'Get-ConfigSecretForValidation'
+            -FunctionName 'Get-ConfigSecretForValidation'
         . ([scriptblock]::Create($definition.Extent.Text))
 
         function Write-Warn {
@@ -273,7 +273,7 @@ Describe 'Test-Config reports secret states without credential values' {
         $TemplatePath = Join-Path $RepoRoot 'config/template/test.config.yml.template'
         try {
             $null = New-Item -ItemType Directory -Path (Split-Path -Parent $ConfigPath), (Split-Path -Parent $TemplatePath) -Force
-            [IO.File]::WriteAllText($TemplatePath, "repositories:`n  ghToken: ''`n")
+            [IO.File]::WriteAllText($TemplatePath, "repositories:`n  gitHubToken: ''`n")
             $stored = [guid]::NewGuid().ToString('N')
             $original = "repositories:`n  GH_TOKEN: $stored`n"
             [IO.File]::WriteAllText($ConfigPath, $original)
@@ -285,19 +285,19 @@ Describe 'Test-Config reports secret states without credential values' {
 
             $ast = Get-FileAst (Join-Path $script:SecretCheckRoot 'test/Test-Config.ps1')
             $steps = @($ast.EndBlock.Statements | Where-Object {
-                $_.Extent.Text -match 'Get-ConfigSecretForValidation -Id test-config|Update-YurunaConfigDocument -Id test-config'
+                $_.Extent.Text -match 'Get-ConfigSecretForValidation -ID test-config|Update-YurunaConfigDocument -ID test-config'
             })
             $steps.Count | Should -Be 2
             $reports = @( & ([scriptblock]::Create($steps.Extent.Text -join "`n")) 3>&1 )
             $script:SecretWarnings.Count | Should -Be 1
-            $script:SecretWarnings[0] | Should -BeLike '*repositories.ghToken*github-token*'
+            $script:SecretWarnings[0] | Should -BeLike '*repositories.gitHubToken*github-token*'
             ($script:SecretWarnings[0].Contains($stored)) | Should -BeFalse
             $reports.Count | Should -Be 1
-            $reports[0].Message | Should -BeLike '*repositories.GH_TOKEN: <set> -> repositories.ghToken: <set>*'
+            $reports[0].Message | Should -BeLike '*repositories.GH_TOKEN: <set> -> repositories.gitHubToken: <set>*'
             ($reports[0].Message.Contains($stored)) | Should -BeFalse
 
-            $saved = Get-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
-            ($saved.Content.repositories.ghToken -ceq $stored) | Should -BeTrue
+            $saved = Get-YurunaConfigDocument -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath
+            ($saved.Content.repositories.gitHubToken -ceq $stored) | Should -BeTrue
         } finally { Remove-YurunaTestTempDir $RepoRoot }
     }
 
@@ -322,7 +322,7 @@ Describe 'Test-Config reports secret states without credential values' {
             )) {
                 $script:SecretWarnings.Clear()
                 [IO.File]::WriteAllText($path, "transports:`n  resend:`n    apiKey: $($case.Stored)`n")
-                $secret = Get-ConfigSecretForValidation -Id transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path
+                $secret = Get-ConfigSecretForValidation -ID transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path
                 $secret.State | Should -BeExactly $case.State
                 Assert-Equal $case.Value $secret.Value
                 if ($case.WarningEntry) {
@@ -337,7 +337,7 @@ Describe 'Test-Config reports secret states without credential values' {
 
             [IO.File]::WriteAllText($vault, 'users: [re_corrupt-fixture')
             $script:SecretWarnings.Clear()
-            Get-ConfigSecretForValidation -Id transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path |
+            Get-ConfigSecretForValidation -ID transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path |
                 Should -BeNullOrEmpty
             $script:SecretWarnings.Count | Should -Be 1
             $script:SecretWarnings[0] | Should -BeLike '*transports.resend.apiKey*'
@@ -345,7 +345,7 @@ Describe 'Test-Config reports secret states without credential values' {
 
             $manifest = Join-Path $root 'config/current/authentication.config.yml'
             [IO.File]::WriteAllText($manifest, 'active: alternative')
-            { Get-YurunaConfigValue -Id transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path -ResolveSecret } |
+            { Get-YurunaConfigValue -ID transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path -ResolveSecret } |
                 Should -Throw '*config-secret-resolver-unavailable*'
         } finally { Remove-YurunaTestTempDir $root }
     }

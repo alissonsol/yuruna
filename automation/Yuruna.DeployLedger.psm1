@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42be787f-fe6c-471b-a4b6-e323d4d78dea
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    The deploy phase ledger: a retry of a deployment runs again only the phase
+    The deployment phase ledger: a retry of a deployment runs again only the phase
     that failed and the phases after it.
 .DESCRIPTION
     A project deploys with three separate processes -- Set-Resource,

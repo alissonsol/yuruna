@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428d0026-4579-4914-a98d-4a8df192c465
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ BeforeAll {
         [CmdletBinding()]
         [OutputType([string])]
         param([Parameter(Mandatory)][string]$Name)
-        $found = Get-YurunaTestFunctionAst -Ast $script:ServerAst -Name $Name
+        $found = Get-YurunaTestFunctionAst -Ast $script:ServerAst -FunctionName $Name
         if (-not $found) { return '' }
         return $found.Extent.Text
     }

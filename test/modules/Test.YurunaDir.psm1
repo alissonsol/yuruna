@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4201fdd8-53b7-4416-b2a6-1f61d3cff3af
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -100,10 +100,10 @@ Import-Module (Join-Path $PSScriptRoot 'Test.HostIdentitySeed.psm1') -DisableNam
 
 # A claim writes its id within milliseconds of creating host.uuid; one still
 # empty after this long was interrupted and is safe to clear.
-$script:HostIdEmptyRepairSeconds = 60
-$script:HostIdRepairing = $false
+$script:HostIDEmptyRepairSeconds = 60
+$script:HostIDRepairing = $false
 
-function Get-YurunaHostId {
+function Get-YurunaHostID {
     <#
     .SYNOPSIS
         Stable per-host identity (distinct from hostname; survives rename),
@@ -111,7 +111,7 @@ function Get-YurunaHostId {
         filtering in unified pool logs.
     .DESCRIPTION
         The multi-host pool harness joins cross-host telemetry on
-        (hostId, runId, cycleStartUtc); hostname can collide and rename, so a persisted
+        (hostId, runId, cycleStartTimeUtc); hostname can collide and rename, so a persisted
         UUID is the durable key. Shares the one host.uuid file -- same path, same
         42-prefixed format -- with Test.Perf's Get-PerfHostUuid; the file is the
         single source of truth, created once early in the single outer-runner
@@ -120,8 +120,8 @@ function Get-YurunaHostId {
         does not fork its pool history; set YURUNA_HOST_ID_SEED=random to re-key
         deliberately, and see Get-HostIdentitySeedUuid for which keys count.
         Process entry points cache the value on
-        $global:__YurunaHostId at script top (the same pattern as
-        $global:__YurunaRunId) so the NDJSON hot path reads a global, not the disk.
+        $global:__YurunaHostID at script top (the same pattern as
+        $global:__YurunaRunID) so the NDJSON hot path reads a global, not the disk.
     .OUTPUTS
         System.String -- the host UUID, or $null if the runtime dir is unwritable.
     #>
@@ -138,14 +138,14 @@ function Get-YurunaHostId {
         try {
             $existing = ([System.IO.File]::ReadAllText($uuidFile)).Trim()
             if ($existing) { return $existing }
-        } catch { Write-Verbose "Get-YurunaHostId: read failed, regenerating: $($_.Exception.Message)" }
+        } catch { Write-Verbose "Get-YurunaHostID: read failed, regenerating: $($_.Exception.Message)" }
     }
     # Derived from a stable hardware key when one can be read, so a machine that
     # lost this file comes back as the same host instead of forking its pool
     # history under a fresh identity. Random is the fallback, and the shape is
     # the same either way -- 42-prefixed (matches Get-PerfHostUuid): '42' + 30
     # hex = 32 chars.
-    $id = Resolve-SeededHostId
+    $id = Resolve-SeededHostID
     if (-not $id) { $id = '42' + ([Guid]::NewGuid().ToString('N')).Substring(2, 30) }
     # See https://yuruna.link/4213a0b3-0193
     $claim = $null
@@ -153,7 +153,7 @@ function Get-YurunaHostId {
         $claim = [System.IO.File]::Open($uuidFile, [System.IO.FileMode]::CreateNew,
             [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
     } catch {
-        Write-Verbose "Get-YurunaHostId: did not win the host.uuid claim: $($_.Exception.Message)"
+        Write-Verbose "Get-YurunaHostID: did not win the host.uuid claim: $($_.Exception.Message)"
     }
     if ($claim) {
         try {
@@ -162,7 +162,7 @@ function Get-YurunaHostId {
             $claim.Flush()
             return $id
         } catch {
-            Write-Verbose "Get-YurunaHostId: host.uuid could not be written: $($_.Exception.Message)"
+            Write-Verbose "Get-YurunaHostID: host.uuid could not be written: $($_.Exception.Message)"
             return $null
         } finally { $claim.Dispose() }
     }
@@ -173,7 +173,7 @@ function Get-YurunaHostId {
         try {
             $winner = ([System.IO.File]::ReadAllText($uuidFile)).Trim()
             if ($winner) { return $winner }
-        } catch { Write-Verbose "Get-YurunaHostId: winner re-read failed: $($_.Exception.Message)" }
+        } catch { Write-Verbose "Get-YurunaHostID: winner re-read failed: $($_.Exception.Message)" }
         Start-Sleep -Milliseconds 20
     }
     # An empty host.uuid that stayed empty long past any winner's flush is the
@@ -181,39 +181,39 @@ function Get-YurunaHostId {
     # identity to protect, so it is cleared and claimed once more (the seeded
     # derivation above brings the same machine back as the same host). The age
     # is read again just before the delete, so a fresh claim that appeared in
-    # between is never removed. A non-empty file is never overwritten: an
+    # between is never removed. A nonempty file is never overwritten: an
     # operator removes it to deliberately re-key.
-    if (-not $script:HostIdRepairing) {
+    if (-not $script:HostIDRepairing) {
         try {
             $info = [System.IO.FileInfo]::new($uuidFile)
             if ($info.Exists -and -not ([System.IO.File]::ReadAllText($uuidFile)).Trim() -and
-                $info.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddSeconds(-$script:HostIdEmptyRepairSeconds)) {
+                $info.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddSeconds(-$script:HostIDEmptyRepairSeconds)) {
                 $info.Refresh()
-                if ($info.Length -eq 0 -and $info.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddSeconds(-$script:HostIdEmptyRepairSeconds)) {
+                if ($info.Length -eq 0 -and $info.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddSeconds(-$script:HostIDEmptyRepairSeconds)) {
                     [System.IO.File]::Delete($uuidFile)
-                    Write-Verbose "Get-YurunaHostId: cleared an empty host.uuid left by an interrupted claim."
-                    $script:HostIdRepairing = $true
-                    try { return (Get-YurunaHostId -RuntimeDir $runtimeDir) } finally { $script:HostIdRepairing = $false }
+                    Write-Verbose "Get-YurunaHostID: cleared an empty host.uuid left by an interrupted claim."
+                    $script:HostIDRepairing = $true
+                    try { return (Get-YurunaHostID -RuntimeDir $runtimeDir) } finally { $script:HostIDRepairing = $false }
                 }
             }
-        } catch { Write-Verbose "Get-YurunaHostId: empty host.uuid repair failed: $($_.Exception.Message)" }
+        } catch { Write-Verbose "Get-YurunaHostID: empty host.uuid repair failed: $($_.Exception.Message)" }
     }
-    Write-Verbose "Get-YurunaHostId: host.uuid could not be persisted; returning null."
+    Write-Verbose "Get-YurunaHostID: host.uuid could not be persisted; returning null."
     return $null
 }
 
-function Format-YurunaHostId {
+function Format-YurunaHostID {
     <#
     .SYNOPSIS
-        The GUID-dashed spelling of a host id (8-4-4-4-12), for every surface
+        The GUID-dashed spelling of a host ID (8-4-4-4-12), for every surface
         that shows an operator a FULL one.
     .DESCRIPTION
-        Get-YurunaHostId mints and every store keys on the undashed 32-hex form,
+        Get-YurunaHostID mints and every store keys on the undashed 32-hex form,
         so this is a rendering and nothing that goes back to a store may be built
         from it. It exists because 32 undifferentiated hex characters are not
         checkable against another screen by eye, and a lab holds a dozen ids that
         share the '42' prefix -- the dashes are what let an operator confirm they
-        are looking at the same machine in two places. ConvertTo-YurunaHostId is
+        are looking at the same machine in two places. ConvertTo-YurunaHostID is
         the inverse and takes this spelling back to the key, which is why every
         pool-admin command accepts an id pasted off a panel.
 
@@ -225,10 +225,10 @@ function Format-YurunaHostId {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter()][AllowNull()][string]$HostId)
-    if ([string]::IsNullOrWhiteSpace($HostId)) { return [string]$HostId }
-    $h = $HostId.Trim()
-    if ($h -notmatch '^[0-9a-fA-F]{32}$') { return $HostId }
+    param([Parameter()][AllowNull()][string]$HostID)
+    if ([string]::IsNullOrWhiteSpace($HostID)) { return [string]$HostID }
+    $h = $HostID.Trim()
+    if ($h -notmatch '^[0-9a-fA-F]{32}$') { return $HostID }
     return ('{0}-{1}-{2}-{3}-{4}' -f $h.Substring(0, 8), $h.Substring(8, 4), $h.Substring(12, 4), $h.Substring(16, 4), $h.Substring(20, 12))
 }
 
@@ -287,15 +287,15 @@ function Stop-YurunaPidFileService {
         Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
         return
     }
-    $process = Get-Process -Id $servicePid -ErrorAction SilentlyContinue
+    $process = Get-Process -ID $servicePid -ErrorAction SilentlyContinue
     try {
         if (-not $process) { Write-Output "Process $servicePid is not running. Service was already stopped." }
         elseif (Test-PidFileIdentity -PidFile $PidFile -Process $process) {
-            Stop-Process -Id $servicePid -Force -ErrorAction Stop
+            Stop-Process -ID $servicePid -Force -ErrorAction Stop
             Write-Output "$ServiceName stopped (PID $servicePid)."
         } else { Write-Warning "PID $servicePid is not the recorded $ServiceName process. Removing the stale PID file without killing it." }
         Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
     } finally { if ($process) { $process.Dispose() } }
 }
 
-Export-ModuleMember -Function Stop-YurunaPidFileService, Initialize-YurunaLogDir, Initialize-YurunaRuntimeDir, Get-YurunaHostId, Format-YurunaHostId, Test-PidFileIdentity
+Export-ModuleMember -Function Stop-YurunaPidFileService, Initialize-YurunaLogDir, Initialize-YurunaRuntimeDir, Get-YurunaHostID, Format-YurunaHostID, Test-PidFileIdentity

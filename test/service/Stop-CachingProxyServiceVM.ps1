@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42008bcd-66da-4584-84a4-c4454a7f8958
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,14 +18,11 @@
 
 <#
 .SYNOPSIS
-    Inverse of Start-CachingProxyServiceVM.ps1 -- stops the yuruna-caching-proxy-service
-    VM and removes its disk/bundle + stashed password. Base image is
-    KEPT so the next start doesn't re-download ~600 MB. Safe to re-run.
-    Remove-PortMap -Owner caching-proxy-service tears down every host port
-    forward the cache holds (80, 3000, 3128, 3129, 9302, 8022, ...) -- no
-    port-list change is needed when a new forwarded port is added on the
-    Start side -- and leaves the forwards other services hold.
-
+    Stop the caching proxy VM and remove its private disk or bundle.
+.DESCRIPTION
+    Clears the persisted address and releases only this service's port forwards.
+    Keeps the saved password and the shared base image for the next start.
+    See https://yuruna.link/42e220c4-0008.
 .PARAMETER VMName
     Name of the cache VM. Default: yuruna-caching-proxy-service.
 #>
@@ -91,7 +88,6 @@ $serviceOpFinalState = 'unknown'
 try {
 
 # --- REGION: Preflight
-# Prime sudo once after the operation gate; teardown then runs unattended.
 # See https://yuruna.link/42e220c4-0008
 Write-Output ""
 Write-Output "== Step 0: plan -- tear down caching-proxy service '$VMName' =="
@@ -100,6 +96,8 @@ Write-Output "  2. wipe machine-wide host proxy config"
 Write-Output "  3. remove any host-side port forwarders"
 Write-Output "  4. destroy + undefine the cache VM (if registered)"
 Write-Output "  5. delete the per-VM disk directory (base image is kept)"
+
+# --- REGION: Prime sudo
 $stopProxyReason = if ($IsMacOS) {
     "clear the macOS system HTTP/HTTPS proxy (networksetup)"
 } else {
@@ -108,7 +106,7 @@ $stopProxyReason = if ($IsMacOS) {
 [void](Initialize-SudoCache -Reasons @($stopProxyReason))
 Write-Output "  Proceeding unattended (no further prompts)."
 
-# --- REGION: Clear an abandoned caching-proxy-service bring-up lock
+# --- REGION: Clear an abandoned caching proxy bring-up lock
 # See https://yuruna.link/42e5cdfd-004a
 $cpLockRuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $PSScriptRoot '../status/runtime' }
 if (Get-Command Clear-CachingProxyServiceLock -ErrorAction SilentlyContinue) {
@@ -143,20 +141,34 @@ try {
 # Preserve the persistent password while withdrawing the VM's address.
 # See https://yuruna.link/42e220c4-0008
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.CachingProxyService.psm1') -Global -Force -Verbose:$false
-[void](Save-CachingProxyServiceState -IpAddress '' -Confirm:$false)
+[void](Save-CachingProxyServiceState -IPAddress '' -Confirm:$false)
 
+# --- REGION: Release the host port forwards
+# See https://yuruna.link/42e220c4-0008
 if ($IsMacOS) {
-    # --- REGION: macOS -- tear down forwarders, then stop and delete the VM
-    # Repo root for importing Yuruna.Host.psm1 (squid forwarder helpers).
-    $RepoRoot    = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $imageHost = 'macos.utm'
+    $platform = 'macOS/UTM'
+    $registration = 'UTM'
+} elseif ($IsWindows) {
+    $imageHost = 'windows.hyper-v'
+    $platform = 'Windows/Hyper-V'
+    $registration = 'Hyper-V'
+} elseif ($IsLinux) {
+    $imageHost = 'ubuntu.kvm'
+    $platform = 'Linux/KVM/libvirt'
+    $registration = 'libvirt'
+} else {
+    Write-Error "Unsupported host. Stop-CachingProxyServiceVM.ps1 runs on macOS (UTM), Windows (Hyper-V), or Linux (KVM/libvirt)." -ErrorAction Continue
+    exit 1
+}
+Write-Output ""
+Write-Output "== Stop + delete '$VMName' ($platform) =="
 
-    Write-Output ""
-    Write-Output "== Stop + delete '$VMName' (macOS/UTM) =="
-
-    # See https://yuruna.link/42e220c4-0008
-    Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostContract.psm1') -Force
-    [void](Initialize-YurunaHost -RepoRoot $RepoRoot)
-    $stateDir = Join-Path $HOME "yuruna/image/caching-proxy-service"
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostContract.psm1') -Force
+[void](Initialize-YurunaHost -RepoRoot $RepoRoot)
+if ($IsMacOS) {
+    $stateDir = Join-Path $HOME ".yuruna/image/caching-proxy-service"
     $hasRootForwarder = $false
     $meIsRoot = $false
     try { $meIsRoot = ((& '/usr/bin/id' -u) -eq '0') } catch { Write-Verbose "id -u check failed, assuming non-root: $_" }
@@ -178,7 +190,7 @@ if ($IsMacOS) {
         if ($env:YURUNA_NONINTERACTIVE -eq '1') {
             & sudo -n -v 2>$null
             if ($LASTEXITCODE -ne 0) {
-                Write-Warning ("  Root-owned legacy forwarder detected and this run is non-interactive, so it cannot be stopped: " +
+                Write-Warning ("  Root-owned legacy forwarder detected and this run is noninteractive, so it cannot be stopped: " +
                                "sudo has no live authorization. Run 'sudo -v' and re-run, or stop it by hand. Continuing without it.")
             }
         } else {
@@ -190,102 +202,41 @@ if ($IsMacOS) {
         }
     }
     Write-Output "  Tearing down any legacy host-side forwarders..."
-    [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
-
-    # The host contract removes registration and private VM files; keep the base image.
-    # See https://yuruna.link/42e220c4-0004
-    if ((Get-VMState -VMName $VMName) -ne 'absent') {
-        Write-Output "  VM registered with UTM -- stopping and deleting..."
-        [void](Remove-VM -VMName $VMName -Confirm:$false)
-    } else {
-        Write-Output "  No VM registered with UTM."
-    }
-
-    # Shared across every extension service on this host, so deleting it makes
-    # the next stash / pool-control build re-download too.
-    Import-Module (Join-Path $RepoRoot 'host/modules/Yuruna.Image.psm1') -Force
-    Write-Output ""
-    Write-Output "Base image kept at: $((Get-UbuntuExtensionImageInfo -HostType 'macos.utm').BaseImageFile)"
-    Write-Output "  (delete manually if you want the next Start-CachingProxyServiceVM.ps1"
-    Write-Output "   to re-download a fresh cloud image)."
-} elseif ($IsWindows) {
-    # --- REGION: Windows -- tear down port maps, then stop and delete the VM
-    Write-Output ""
-    Write-Output "== Stop + delete '$VMName' (Windows/Hyper-V) =="
-
-    # Tear down any host-side port mappings a prior cycle exposed for this
-    # cache VM (Grafana on :3000 etc.). Done BEFORE deleting the VM so the
-    # state file on disk and the in-kernel portproxy + firewall rules are
-    # removed in sync -- otherwise a stale :3000 listener would outlive the
-    # VM and black-hole LAN traffic until the next Start-TestRunner cycle.
-    $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-    Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostContract.psm1') -Force
-    [void](Initialize-YurunaHost -RepoRoot $RepoRoot)
-    [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
-
-    # The host contract's Remove-VM owns the disk directory, an absent VM's
-    # leftover included, and deletes it only when no registered VM still uses
-    # a disk in it. A directory it keeps, or cannot delete, is a warning, so a
-    # caller under ErrorActionPreference Stop goes on. A VM that still does not
-    # read absent keeps its disks, and the final state check reports the stop
-    # as failed.
-    # See https://yuruna.link/42f52e37-0004
-    if ((Get-VMState -VMName $VMName) -ne 'absent') {
-        Write-Output "  VM found (state: $(Get-VMState -VMName $VMName)) -- stopping and removing..."
-        [void](Stop-VM -VMName $VMName -Force -Confirm:$false)
-    } else {
-        Write-Output "  No VM registered with Hyper-V."
-    }
-    [void](Remove-VM -VMName $VMName -Confirm:$false)
-
-    # Shared across every extension service on this host, so deleting it makes
-    # the next stash / pool-control build re-download too.
-    Import-Module (Join-Path $RepoRoot 'host/modules/Yuruna.Image.psm1') -Force
-    Write-Output ""
-    Write-Output "Base image kept at: $((Get-UbuntuExtensionImageInfo -HostType 'windows.hyper-v').BaseImageFile)"
-    Write-Output "  (delete manually if you want the next Start-CachingProxyServiceVM.ps1"
-    Write-Output "   to re-download a fresh cloud image)."
-} elseif ($IsLinux) {
-    # --- REGION: Linux -- tear down forwarders, then destroy and undefine the VM
-    Write-Output ""
-    Write-Output "== Stop + delete '$VMName' (Linux/KVM/libvirt) =="
-
-    $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-
-    # Tear down any pwsh-based host port forwarders Start-CachingProxyServiceVM.ps1
-    # set up on the NAT 'default' fallback. On a bridged 'yuruna-external'
-    # network Start-CachingProxyServiceVM didn't create any forwarders, so this is
-    # a no-op there. Done BEFORE deleting the VM so a stale forwarder
-    # can't outlive the VM and tunnel LAN traffic into a black hole.
-    Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostContract.psm1') -Force
-    [void](Initialize-YurunaHost -RepoRoot $RepoRoot)
-    [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
-
-    # The host contract removes registration and private VM files; keep the base image.
-    # See https://yuruna.link/42e220c4-0004
-    if ((Get-VMState -VMName $VMName) -ne 'absent') {
-        Write-Output "  VM registered with libvirt -- destroying and undefining..."
-        [void](Remove-VM -VMName $VMName -Confirm:$false)
-    } else {
-        Write-Output "  No VM registered with libvirt."
-    }
-
-    # Shared across every extension service on this host, so deleting it makes
-    # the next stash / pool-control build re-download too.
-    Import-Module (Join-Path $RepoRoot 'host/modules/Yuruna.Image.psm1') -Force
-    Write-Output ""
-    Write-Output "Base image kept at: $((Get-UbuntuExtensionImageInfo -HostType 'ubuntu.kvm').BaseImageFile)"
-    Write-Output "  (delete manually if you want the next Start-CachingProxyServiceVM.ps1"
-    Write-Output "   to re-download a fresh cloud image)."
-} else {
-    Write-Error "Unsupported host. Stop-CachingProxyServiceVM.ps1 runs on macOS (UTM), Windows (Hyper-V), or Linux (KVM/libvirt)." -ErrorAction Continue
-    exit 1
 }
+[void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
+
+# --- REGION: Stop the VM
+# UTM and KVM stop a registered VM inside Remove-VM.
+$state = Get-VMState -VMName $VMName
+if ($state -eq 'absent') {
+    Write-Output "  No VM registered with $registration."
+} elseif ($IsWindows) {
+    Write-Output "  VM found (state: $state) -- stopping and removing..."
+    [void](Stop-VM -VMName $VMName -Force -Confirm:$false)
+} elseif ($IsMacOS) {
+    Write-Output "  VM registered with UTM -- stopping and deleting..."
+} else {
+    Write-Output "  VM registered with libvirt -- destroying and undefining..."
+}
+
+# --- REGION: Remove the VM and its files
+# See https://yuruna.link/42e220c4-0008
+# Hyper-V also checks for a safe leftover disk directory after unregistration.
+if ($IsWindows -or $state -ne 'absent') {
+    [void](Remove-VM -VMName $VMName -Confirm:$false)
+}
+
+# --- REGION: Report the base image
+# All extension services on this host reuse the same image.
+Import-Module (Join-Path $RepoRoot 'host/modules/Yuruna.Image.psm1') -Force
+Write-Output ""
+Write-Output "Base image kept at: $((Get-UbuntuExtensionImageInfo -HostType $imageHost).BaseImageFile)"
+Write-Output "  (delete manually if you want the next Start-CachingProxyServiceVM.ps1"
+Write-Output "   to re-download a fresh cloud image)."
 
 # --- REGION: Verify the final VM state
 # Confirmed only by a final reading of absent: a removal that left the VM
-# registered is a failed stop, and the stop request still stands. Every branch
-# above loaded the host contract, so Get-VMState is in scope here.
+# registered is a failed stop, and the stop request still stands.
 $serviceOpFinalState = 'unknown'
 try { $serviceOpFinalState = [string](Get-VMState -VMName $VMName) } catch { Write-Verbose "final state of '$VMName': $($_.Exception.Message)" }
 Write-Output ""

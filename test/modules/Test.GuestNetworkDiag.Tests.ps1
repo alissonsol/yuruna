@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4204dc0d-3f1d-4015-b639-9480d7186c23
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -263,10 +263,10 @@ rm -rf "$root"
 
 Describe 'guest-network-lib: a release never acts on an interface it does not recognize' {
 
-    # network_diag uses a deny-list and network_release an allow-list, and the
+    # network_diag uses a denylist and network_release an allowlist, and the
     # asymmetry is the point: a diagnostic that meets an unknown interface should
     # name it, an actor that meets one must leave it alone. The names a CNI
-    # invents are open-ended, so a deny-list that misses one takes down a
+    # invents are open-ended, so a denylist that misses one takes down a
     # cluster's data plane while trying to return a DHCP lease.
     It 'skips CNI and virtual devices, and accepts physical NIC names' {
         $driver = @'
@@ -731,15 +731,7 @@ Describe 'fetch-and-execute: an address is held before a source is chosen' {
     # repo and one that then cannot serve it at all, and it may run on an
     # address that arrived seconds earlier.
     It 'gives the host livecheck probe more than one attempt, spaced apart' {
-        # Driven rather than read: what matters is how many times the probe
-        # actually asks and whether it waits between asks, and a wget stub
-        # counts both. A source match would pin one spelling of the retry and
-        # would pass just as happily on a loop that never loops.
-        #
-        # The spacing is half the point. A guest that has just been given an
-        # address is behind a bridge that has not learned it yet, and that
-        # clears in seconds -- so attempts stacked back to back all land
-        # inside the same dead moment and answer the same way.
+        # See https://yuruna.link/42e220c4-0014
         $driver = @'
 
 ip()    { echo "2: yurunatest0    inet 10.0.0.5/24 scope global yurunatest0"; }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42868239-781f-4ddc-aaee-46ec6e6ae1bc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@
     or real private root is touched.
 #>
 
-# The steps publish the host identity on $global:__YurunaHostId, the channel
+# The steps publish the host identity on $global:__YurunaHostID, the channel
 # the entry points use, so the suite reads it there and restores it.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
     Justification = 'The host identity channel under test is a global the steps set; the suite saves and restores it.')]
@@ -68,7 +68,7 @@ BeforeAll {
     }
     $script:BypassRootBefore = & $script:BypassRootListing
     $script:SavedEnvironment = Save-YurunaTestEnvironment -All
-    $script:SavedGlobal = Save-YurunaTestGlobal -Name @('__YurunaHostId')
+    $script:SavedGlobal = Save-YurunaTestGlobal -Name @('__YurunaHostID')
     $script:ScratchBase = New-YurunaTestTempDir -Prefix 'hu-step'
     $script:Spawned = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
     $script:StandInPidFiles = [System.Collections.Generic.List[string]]::new()
@@ -86,8 +86,8 @@ BeforeAll {
     $holder = @{}
     $script:GateHolder = $holder
     ${function:global:Get-YurunaRunnerGateState} = {
-        param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-        $null = $TokenId
+        param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+        $null = $TokenID
         $root = if ($PrivateRoot) { $PrivateRoot } else { $holder.Root }
         & $realReader -RuntimeDir $RuntimeDir -PrivateRoot $root
     }.GetNewClosure()
@@ -108,15 +108,15 @@ BeforeAll {
         $privateRoot = (Get-HostOperationPrivateRoot).Path
         $script:GateHolder.Root = $privateRoot
         $controllerRoot = Get-HostUpdateControllerRoot
-        $requestId = New-YurunaHostOperationRequestId
-        $admission = @{ RequestId = $requestId; Channel = 'local'; Scope = $Scope; Drain = 'after-cycle'; DrainSeconds = 7200; RuntimeDir = $runtime; HostType = $HostType; Confirm = $false }
+        $requestID = New-YurunaHostOperationRequestID
+        $admission = @{ RequestId = $requestID; Channel = 'local'; Scope = $Scope; Drain = 'after-cycle'; DrainSeconds = 7200; RuntimeDir = $runtime; HostType = $HostType; Confirm = $false }
         if ($ExpectCommit) { $admission.ExpectCommit = $ExpectCommit }
         $admitted = Request-HostUpdateAdmission @admission
         Assert-True ($admitted.Decision -eq 'queued') "fixture sanity: admission queues the update ($($admitted.Decision) $($admitted.Reason))"
-        $work = New-HostUpdatePrivateDirectory -Parent (New-HostUpdatePrivateDirectory -Parent $controllerRoot -Name 'work' -Confirm:$false) -Name $requestId -Confirm:$false
+        $work = New-HostUpdatePrivateDirectory -Parent (New-HostUpdatePrivateDirectory -Parent $controllerRoot -Name 'work' -Confirm:$false) -Name $requestID -Confirm:$false
         [pscustomobject]@{
             Home = $dir; Runtime = $runtime; Checkout = $Checkout; PrivateRoot = $privateRoot; ControllerRoot = $controllerRoot
-            RequestId = $requestId; Work = $work
+            RequestId = $requestID; Work = $work
         }
     }
 
@@ -127,7 +127,7 @@ BeforeAll {
         $lock = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
         try {
             $start = [long][DateTimeOffset]::new([System.Diagnostics.Process]::GetCurrentProcess().StartTime).ToUnixTimeMilliseconds()
-            $claim = Confirm-HostUpdateClaim -RequestId $Fixture.RequestId -LifetimeLock $lock -ControllerPid $PID -ControllerStartTimeUnixMs $start `
+            $claim = Confirm-HostUpdateClaim -RequestID $Fixture.RequestId -LifetimeLock $lock -ControllerPid $PID -ControllerStartTimeUnixMs $start `
                 -Snapshot '0123456789abcdef' -RepoRoot $Fixture.Checkout -Mode claim -Confirm:$false
             Assert-True $claim.Accepted "fixture sanity: the claim is accepted ($($claim.Reason))"
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
@@ -139,7 +139,13 @@ BeforeAll {
         $resultPath = Join-Path $Fixture.Work "$Step.$Attempt.result.json"
         $call = @{ Step = $Step; RequestId = $Fixture.RequestId; Attempt = $Attempt; ResultPath = $resultPath; RepoRoot = $Fixture.Checkout }
         if ($ControllerPid -gt 0) { $call.ControllerPid = $ControllerPid }
-        $returned = Invoke-HostUpdateStep @call
+        $returned = if ($Step -eq 'install') {
+            & (Get-Module Test.HostUpdateStep) {
+                param($InstallHome, $Parameters)
+                Set-Variable -Name HOME -Scope Local -Value $InstallHome -Force
+                Invoke-HostUpdateStep @Parameters
+            } $Fixture.Home $call
+        } else { Invoke-HostUpdateStep @call }
         $file = if (Test-Path -LiteralPath $resultPath) { Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json -AsHashtable } else { $null }
         [pscustomobject]@{ Returned = $returned; File = $file; Exit = (Get-HostUpdateStepExitCode -Result $returned) }
     }
@@ -199,7 +205,7 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: writes a pid record and its start sidecar in a scratch runtime.')]
         param([Parameter(Mandatory)][string]$Runtime, [Parameter(Mandatory)][string]$Stem, [Parameter(Mandatory)][System.Diagnostics.Process]$Process)
-        $start = (Get-Process -Id $Process.Id).StartTime.ToUniversalTime().ToString('o')
+        $start = (Get-Process -ID $Process.Id).StartTime.ToUniversalTime().ToString('o')
         [System.IO.File]::WriteAllText((Join-Path $Runtime "$Stem.start"), $start)
         [System.IO.File]::WriteAllText((Join-Path $Runtime "$Stem.pid"), "$($Process.Id)")
     }
@@ -336,7 +342,7 @@ exit 0
             foreach ($line in [System.IO.File]::ReadAllLines($file)) {
                 $value = 0
                 if ([int]::TryParse($line.Trim(), [ref]$value) -and $value -gt 0) {
-                    try { (Get-Process -Id $value -ErrorAction Stop).Kill($true) } catch { $null = $_ }
+                    try { (Get-Process -ID $value -ErrorAction Stop).Kill($true) } catch { $null = $_ }
                 }
             }
         }
@@ -414,7 +420,7 @@ Describe 'the prologue and the preflight' {
         $fixture = New-StepFixture
         & $Setup $fixture
         $before = Get-TreeListing -Path $fixture.Home
-        $rowBefore = (Get-HostUpdateRequest -RequestId $fixture.RequestId) | ConvertTo-Json -Depth 12
+        $rowBefore = (Get-HostUpdateRequest -RequestID $fixture.RequestId) | ConvertTo-Json -Depth 12
         $run = Invoke-TestStep -Fixture $fixture -Step preflight
         Assert-Equal -Expected 'failed' -Actual $run.File['outcome']
         Assert-Equal -Expected $Reason -Actual $run.File['reason']
@@ -427,7 +433,7 @@ Describe 'the prologue and the preflight' {
         $after = (Get-TreeListing -Path $fixture.Home).Split(';') | Where-Object { -not (& $isOwn $_) }
         $expected = $before.Split(';') | Where-Object { $_ -and -not (& $isOwn $_) }
         Assert-Equal -Expected ($expected -join ';') -Actual (@($after | Where-Object { $_ }) -join ';') 'nothing but the result file changed'
-        Assert-Equal -Expected $rowBefore -Actual ((Get-HostUpdateRequest -RequestId $fixture.RequestId) | ConvertTo-Json -Depth 12) 'the step never writes the journal'
+        Assert-Equal -Expected $rowBefore -Actual ((Get-HostUpdateRequest -RequestID $fixture.RequestId) | ConvertTo-Json -Depth 12) 'the step never writes the journal'
     }
 
     It 'passes on a host that can take the update, with a start expected' {
@@ -441,7 +447,7 @@ Describe 'the prologue and the preflight' {
         Assert-True ([bool]$run.File['detail']['startExpected']) 'an unclean last exit expects a start'
         Assert-Equal -Expected 1 -Actual $script:MockSeen.Count 'the elevation the resumed start needs is probed'
         Assert-Equal -Expected 0 -Actual $run.Exit
-        Assert-Equal -Expected '42c0ffee-0000-4000-8000-000000000001' -Actual $global:__YurunaHostId 'the host identity is published as the runner publishes it'
+        Assert-Equal -Expected '42c0ffee-0000-4000-8000-000000000001' -Actual $global:__YurunaHostID 'the host identity is published as the runner publishes it'
     }
 
     It 'refuses a full scope <Case>' -ForEach @(
@@ -557,7 +563,7 @@ Describe 'the prologue and the preflight' {
         else { Remove-Item -LiteralPath (Join-Path $fixture.Runtime 'host.uuid') }
         $resultPath = Join-Path $fixture.Work 'preflight.1.result.json'
         $child = Start-TestStepProcess -ScriptPath (Join-Path $script:RepoRoot 'test/lab/Invoke-HostUpdateStep.ps1') -HomePath $fixture.Home -RuntimeDir $runtime `
-            -ArgumentList @('-Step', 'preflight', '-RequestId', $fixture.RequestId, '-Attempt', '1', '-ResultPath', $resultPath, '-RepoRoot', $fixture.Checkout)
+            -ArgumentList @('-Step', 'preflight', '-RequestID', $fixture.RequestId, '-Attempt', '1', '-ResultPath', $resultPath, '-RepoRoot', $fixture.Checkout)
         Assert-Equal -Expected 1 -Actual $child.Exit -Because "stderr: $($child.StdErr)"
         $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json -AsHashtable
         Assert-Equal -Expected 'failed' -Actual $result['outcome']
@@ -572,7 +578,7 @@ Describe 'the prologue and the preflight' {
         $fixture = New-StepFixture
         $env:YURUNA_RUNTIME_DIR = $fixture.Runtime
         $outside = Join-Path $fixture.Home 'elsewhere.json'
-        $returned = Invoke-HostUpdateStep -Step preflight -RequestId $fixture.RequestId -Attempt 1 -ResultPath $outside -RepoRoot $fixture.Checkout 2>$null
+        $returned = Invoke-HostUpdateStep -Step preflight -RequestID $fixture.RequestId -Attempt 1 -ResultPath $outside -RepoRoot $fixture.Checkout 2>$null
         Assert-Null $returned
         Assert-False (Test-Path -LiteralPath $outside) 'no result is written where the controller does not read'
         Assert-Equal -Expected 1 -Actual (Get-HostUpdateStepExitCode -Result $returned)
@@ -625,7 +631,7 @@ Describe 'the runner stop' -Skip:$IsWindows {
                 (& $row 99 1 'pwsh worker')
             )
         }
-        $set = Get-YurunaRunnerExclusionSet -ProcessTable $table -RepoRoot $repo -RuntimeDir '/srv/runtime' -WorkerPid 99 -CurrentOwnerId '1000'
+        $set = Get-YurunaRunnerExclusionSet -ProcessTable $table -RepoRoot $repo -RuntimeDir '/srv/runtime' -WorkerPid 99 -CurrentOwnerID '1000'
         Assert-True (@($set.ExcludedPid) -contains 11) 'a step child is never signaled'
         Assert-True (@($set.ExcludedPid) -contains 12) 'the host command is never signaled'
         Assert-False (@($set.ExcludedPid) -contains 10) 'the runner stays a target'
@@ -667,7 +673,7 @@ Describe 'the source update' -Skip:$IsWindows {
         $step = Join-Path $fixture.ControllerRoot "versions/$($staged.Hash16)/test/lab/Invoke-HostUpdateStep.ps1"
         $resultPath = Join-Path $fixture.Work 'update_source.1.result.json'
         $child = Start-TestStepProcess -ScriptPath $step -HomePath $fixture.Home -RuntimeDir $fixture.Runtime `
-            -ArgumentList @('-Step', 'update_source', '-RequestId', $fixture.RequestId, '-Attempt', '1', '-ResultPath', $resultPath, '-RepoRoot', $repo.Checkout)
+            -ArgumentList @('-Step', 'update_source', '-RequestID', $fixture.RequestId, '-Attempt', '1', '-ResultPath', $resultPath, '-RepoRoot', $repo.Checkout)
         Assert-Equal -Expected 2 -Actual $child.Exit -Because "done with a remark; stderr: $($child.StdErr)"
         $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json -AsHashtable
         Assert-Equal -Expected 'done' -Actual $result['outcome']
@@ -748,7 +754,8 @@ Describe 'the listener start' {
         @{ Outcome = 'existing-unresponsive'; Expected = 'failed' }
     ) {
         $fixture = New-StepFixture
-        Set-TestLaunchRecord -Parameters @{ ConfigPath = '/srv/runner.config.yml' }
+        $configPath = Join-Path $fixture.Home 'runner.config.yml'
+        Set-TestLaunchRecord -Parameters @{ ConfigPath = $configPath }
         $script:MockSeen = @{ Outcome = $Outcome; Listener = @{} }
         Mock Get-YurunaConfigContent -ModuleName Test.HostUpdateStep { $script:MockSeen.ConfigPath = $PesterBoundParameters['Path']; @{ hostService = @{ enabled = $true; port = 8123 } } }
         Mock Start-HostOperationHostService -ModuleName Test.HostUpdateStep {
@@ -758,7 +765,7 @@ Describe 'the listener start' {
         $seen = $script:MockSeen.Listener
         $run = Invoke-TestStep -Fixture $fixture -Step start_listener
         Assert-Equal -Expected $Expected -Actual $run.File['outcome']
-        Assert-Equal -Expected '/srv/runner.config.yml' -Actual $script:MockSeen.ConfigPath 'the runner''s recorded configuration decides'
+        Assert-Equal -Expected $configPath -Actual $script:MockSeen.ConfigPath 'the runner''s recorded configuration decides'
         Assert-True ([bool]$seen['ReplaceWedged']) 'a host update replaces an owned, silent, wedged listener'
         Assert-Equal -Expected 8123 -Actual ([int]$seen['Port'])
         Assert-Equal -Expected $fixture.Runtime -Actual $seen['RuntimeDir']
@@ -778,17 +785,17 @@ Describe 'the install and enable phases on KVM' -Skip:(-not $IsLinux) {
         function Use-NativeStandIn {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: scoped mocks.')]
-            param([hashtable]$Exit = @{}, [hashtable]$StdOut = @{}, [string[]]$TimedOut = @(), [System.Collections.IDictionary]$Record, [string]$StateHome)
+            param([hashtable]$Exit = @{}, [hashtable]$StdOut = @{}, [string[]]$TimedOut = @(), [System.Collections.IDictionary]$Record, [string]$HomeDirectory)
             $script:MockSeen = @{
                 Calls = [System.Collections.Generic.List[string]]::new(); Timeouts = [System.Collections.Generic.List[object]]::new()
-                Exit = $Exit; StdOut = $StdOut; TimedOut = $TimedOut; Record = $Record; StateHome = $StateHome
+                Exit = $Exit; StdOut = $StdOut; TimedOut = $TimedOut; Record = $Record; HomeDirectory = $HomeDirectory
             }
             $body = {
                 $line = (@($PesterBoundParameters['FilePath']) + @($PesterBoundParameters['ArgumentList'])) -join ' '
                 $script:MockSeen.Calls.Add($line)
                 $script:MockSeen.Timeouts.Add($PesterBoundParameters['TimeoutSeconds'])
                 if ($script:MockSeen.Record -and $line -match '--unit=yuruna-host-update-install-\d+ ') {
-                    $dir = Join-Path $script:MockSeen.StateHome 'yuruna'
+                    $dir = Join-Path $script:MockSeen.HomeDirectory '.yuruna'
                     $null = New-Item -ItemType Directory -Path $dir -Force
                     [IO.File]::WriteAllText((Join-Path $dir 'install-result.json'), ($script:MockSeen.Record | ConvertTo-Json -Depth 4))
                 }
@@ -811,7 +818,6 @@ Describe 'the install and enable phases on KVM' -Skip:(-not $IsLinux) {
             $marker = if ($Unmarked) { '' } else { "YURUNA_UNATTENDED_PROTOCOL_VERSION=1`n" }
             [IO.File]::WriteAllText((Join-Path $fixture.Checkout 'install/ubuntu.kvm.sh'), "#!/bin/bash`n$marker")
             [IO.File]::WriteAllText((Join-Path $fixture.Checkout 'test/lab/Enable-TestAutomation.ps1'), 'exit 0')
-            $env:XDG_STATE_HOME = Join-Path $fixture.Home 'state'
             $fixture
         }
         function New-InstallRecord {
@@ -839,7 +845,7 @@ Describe 'the install and enable phases on KVM' -Skip:(-not $IsLinux) {
 
     It 'writes the rule after visudo, confirms it uncached, starts its timer, runs the installer in its unit and ends both' {
         $fixture = New-PrivilegedFixture
-        Use-NativeStandIn -StateHome $env:XDG_STATE_HOME -Record (New-InstallRecord -Fixture $fixture -Outcome 'succeeded-with-issues' -Issues @('Below the tested baseline') `
+        Use-NativeStandIn -HomeDirectory $fixture.Home -Record (New-InstallRecord -Fixture $fixture -Outcome 'succeeded-with-issues' -Issues @('Below the tested baseline') `
                 -PwshUpgrade ([ordered]@{ from = '7.7.0'; to = '7.7.1'; pending = $false }))
         $run = Invoke-TestStep -Fixture $fixture -Step install
         Assert-Equal -Expected 'done' -Actual $run.File['outcome']
@@ -888,7 +894,7 @@ Describe 'the install and enable phases on KVM' -Skip:(-not $IsLinux) {
     ) {
         $fixture = New-PrivilegedFixture
         $record = if ($Record -eq 'other-attempt') { New-InstallRecord -Fixture $fixture -Attempt 7 } else { New-InstallRecord -Fixture $fixture -Outcome 'failed' -Reason $Record }
-        Use-NativeStandIn -StateHome $env:XDG_STATE_HOME -Record $record
+        Use-NativeStandIn -HomeDirectory $fixture.Home -Record $record
         $run = Invoke-TestStep -Fixture $fixture -Step install
         Assert-Equal -Expected 'failed' -Actual $run.File['outcome']
         Assert-Equal -Expected $Reason -Actual $run.File['reason']
@@ -898,7 +904,7 @@ Describe 'the install and enable phases on KVM' -Skip:(-not $IsLinux) {
     It 'ends the units of earlier attempts before it starts another' {
         $fixture = New-PrivilegedFixture
         $listed = "yuruna-host-update-install-1.service loaded active running /bin/bash`nyuruna-host-update-install-2.service loaded failed failed /bin/bash`n"
-        Use-NativeStandIn -StateHome $env:XDG_STATE_HOME -Record (New-InstallRecord -Fixture $fixture -Attempt 3) -StdOut @{ 'sudo -n systemctl list-units *' = $listed }
+        Use-NativeStandIn -HomeDirectory $fixture.Home -Record (New-InstallRecord -Fixture $fixture -Attempt 3) -StdOut @{ 'sudo -n systemctl list-units *' = $listed }
         $run = Invoke-TestStep -Fixture $fixture -Step install -Attempt 3
         Assert-Equal -Expected 'done' -Actual $run.File['outcome']
         Assert-Equal -Expected 'sudo -n systemctl list-units --all --plain --no-legend --no-pager yuruna-host-update-install-*.service yuruna-host-update-enable-*.service' `
@@ -915,7 +921,7 @@ Describe 'the install and enable phases on KVM' -Skip:(-not $IsLinux) {
         @{ Left = 'yuruna-host-update-enable-4.service' }
     ) {
         $fixture = New-PrivilegedFixture
-        Use-NativeStandIn -StateHome $env:XDG_STATE_HOME -Record (New-InstallRecord -Fixture $fixture) -StdOut @{ 'sudo -n systemctl list-units *' = "$Left loaded active running /bin/bash`n" }
+        Use-NativeStandIn -HomeDirectory $fixture.Home -Record (New-InstallRecord -Fixture $fixture) -StdOut @{ 'sudo -n systemctl list-units *' = "$Left loaded active running /bin/bash`n" }
         $run = Invoke-TestStep -Fixture $fixture -Step install
         Assert-Equal -Expected 'done' -Actual $run.File['outcome']
         $calls = @($script:MockSeen.Calls)
@@ -1001,7 +1007,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: scoped mocks.')]
             param(
-                [hashtable]$Exit = @{}, [System.Collections.IDictionary]$Record, [string]$StateHome, [int]$WorkExit = 0, [switch]$WorkTimedOut,
+                [hashtable]$Exit = @{}, [System.Collections.IDictionary]$Record, [string]$HomeDirectory, [int]$WorkExit = 0, [switch]$WorkTimedOut,
                 [switch]$WorkNotStarted, [object[]]$Earlier = @(), [switch]$EarlierUnknown, [bool]$StopResult = $true,
                 [AllowNull()][object[]]$AfterRule, [switch]$AfterRuleUnknown, [object[]]$Late = @(), [switch]$LateUnknown, [bool]$LateStopResult = $true
             )
@@ -1011,7 +1017,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
             # the work (Late, the end-of-phase sweep).
             if (-not $PSBoundParameters.ContainsKey('AfterRule')) { $AfterRule = $Earlier }
             $script:MockSeen = @{
-                Calls = [System.Collections.Generic.List[string]]::new(); Exit = $Exit; Record = $Record; StateHome = $StateHome; Work = $null; RuleText = $null
+                Calls = [System.Collections.Generic.List[string]]::new(); Exit = $Exit; Record = $Record; HomeDirectory = $HomeDirectory; Work = $null; RuleText = $null
                 WorkExit = $WorkExit; WorkTimedOut = [bool]$WorkTimedOut; WorkNotStarted = [bool]$WorkNotStarted; Earlier = $Earlier
                 EarlierUnknown = [bool]$EarlierUnknown; StopResult = $StopResult; AfterRule = $AfterRule
                 AfterRuleUnknown = [bool]$AfterRuleUnknown; Late = $Late; LateUnknown = [bool]$LateUnknown; LateStopResult = $LateStopResult
@@ -1028,7 +1034,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
             Mock Invoke-HostUpdateNative -ModuleName Test.HostUpdateStep $native
             Mock Get-HostUpdateMacElevatedWork -ModuleName Test.HostUpdateStep {
                 $calls = @($script:MockSeen.Calls)
-                $script:MockSeen.Calls.Add("find-work $($PesterBoundParameters['RequestId'])")
+                $script:MockSeen.Calls.Add("find-work $($PesterBoundParameters['RequestID'])")
                 if ($calls -contains 'work') {
                     if ($script:MockSeen.LateUnknown) { return $null }
                     return , [object[]]$script:MockSeen.Late
@@ -1057,7 +1063,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
                 foreach ($key in $PesterBoundParameters.Keys) { $script:MockSeen.Work[$key] = $PesterBoundParameters[$key] }
                 $script:MockSeen.Calls.Add('work')
                 if ($script:MockSeen.Record) {
-                    $dir = Join-Path $script:MockSeen.StateHome 'yuruna'
+                    $dir = Join-Path $script:MockSeen.HomeDirectory '.yuruna'
                     $null = New-Item -ItemType Directory -Path $dir -Force
                     [IO.File]::WriteAllText((Join-Path $dir 'install-result.json'), ($script:MockSeen.Record | ConvertTo-Json -Depth 4))
                 }
@@ -1075,7 +1081,6 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
             if ($KvmOnly) { [IO.File]::WriteAllText((Join-Path $fixture.Checkout 'install/ubuntu.kvm.sh'), "#!/bin/bash`nYURUNA_UNATTENDED_PROTOCOL_VERSION=1`n") }
             else { [IO.File]::WriteAllText((Join-Path $fixture.Checkout 'install/macos.utm.sh'), "#!/bin/bash`n$marker") }
             [IO.File]::WriteAllText((Join-Path $fixture.Checkout 'test/lab/Enable-TestAutomation.ps1'), 'exit 0')
-            $env:XDG_STATE_HOME = Join-Path $fixture.Home 'state'
             $fixture
         }
         function New-MacInstallRecord {
@@ -1113,7 +1118,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
 
     It 'writes a rule that ends by its own date, confirms it uncached, runs the installer as a child and ends its leftovers before the rule goes' {
         $fixture = New-MacFixture
-        Use-MacStandIn -StateHome $env:XDG_STATE_HOME -Record (New-MacInstallRecord -Fixture $fixture)
+        Use-MacStandIn -HomeDirectory $fixture.Home -Record (New-MacInstallRecord -Fixture $fixture)
         $env:YURUNA_REPAIR = '1'
         $before = [DateTimeOffset]::UtcNow
         $run = Invoke-TestStep -Fixture $fixture -Step install
@@ -1173,7 +1178,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
         @{ Record = 'session_unusable'; Reason = 'installer_failed'; Action = 'read_remarks' }
     ) {
         $fixture = New-MacFixture
-        Use-MacStandIn -StateHome $env:XDG_STATE_HOME -Record (New-MacInstallRecord -Fixture $fixture -Outcome 'failed' -Reason $Record) -WorkExit 1
+        Use-MacStandIn -HomeDirectory $fixture.Home -Record (New-MacInstallRecord -Fixture $fixture -Outcome 'failed' -Reason $Record) -WorkExit 1
         $run = Invoke-TestStep -Fixture $fixture -Step install
         Assert-Equal -Expected 'failed' -Actual $run.File['outcome']
         Assert-Equal -Expected $Reason -Actual $run.File['reason']
@@ -1184,7 +1189,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
         $fixture = New-MacFixture
         $record = New-MacInstallRecord -Fixture $fixture -Outcome 'succeeded-with-issues' -Issues @('UTM 4.6 is older than the cask (4.7); upgrade it at the host') `
             -Remarks @('utm_upgrade_deferred', 'brew_update_failed', 'not_a_token', 'utm_upgrade_deferred') -PwshUpgrade ([ordered]@{ from = '7.7.0'; to = '7.7.1'; pending = $false })
-        Use-MacStandIn -StateHome $env:XDG_STATE_HOME -Record $record
+        Use-MacStandIn -HomeDirectory $fixture.Home -Record $record
         $run = Invoke-TestStep -Fixture $fixture -Step install
         Assert-Equal -Expected 'done' -Actual $run.File['outcome']
         Assert-Equal -Expected 'install_issues,utm_upgrade_deferred,brew_update_failed' -Actual (@($run.File['remarks']) -join ',')
@@ -1197,7 +1202,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
         $fixture = New-MacFixture
         $record = New-MacInstallRecord -Fixture $fixture
         $record.Remove('remarks')
-        Use-MacStandIn -StateHome $env:XDG_STATE_HOME -Record $record
+        Use-MacStandIn -HomeDirectory $fixture.Home -Record $record
         $run = Invoke-TestStep -Fixture $fixture -Step install
         Assert-Equal -Expected 'done' -Actual $run.File['outcome']
         Assert-Equal -Expected 0 -Actual @($run.File['remarks']).Count
@@ -1223,7 +1228,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
     It 'ends the work an earlier attempt left under the new rule, before it starts its own' {
         $fixture = New-MacFixture
         $left = @([pscustomobject]@{ ProcessId = 4242; StartTimeUnixMs = 1; Kind = 'install'; Root = $false }, [pscustomobject]@{ ProcessId = 4243; StartTimeUnixMs = 2; Kind = 'install'; Root = $true })
-        Use-MacStandIn -StateHome $env:XDG_STATE_HOME -Record (New-MacInstallRecord -Fixture $fixture -Attempt 2) -Earlier $left
+        Use-MacStandIn -HomeDirectory $fixture.Home -Record (New-MacInstallRecord -Fixture $fixture -Attempt 2) -Earlier $left
         $run = Invoke-TestStep -Fixture $fixture -Step install -Attempt 2
         Assert-Equal -Expected 'done' -Actual $run.File['outcome']
         Assert-Equal -Expected "find-work $($fixture.RequestId)" -Actual $script:MockSeen.Calls[0] 'the leftovers are read first'
@@ -1236,7 +1241,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
         $fixture = New-MacFixture
         $installer = [pscustomobject]@{ ProcessId = 4242; StartTimeUnixMs = 1; Kind = 'install'; Root = $false }
         $forked = [pscustomobject]@{ ProcessId = 4244; StartTimeUnixMs = 3; Kind = 'install'; Root = $true }
-        Use-MacStandIn -StateHome $env:XDG_STATE_HOME -Record (New-MacInstallRecord -Fixture $fixture -Attempt 2) -Earlier @($installer) -AfterRule @($installer, $forked)
+        Use-MacStandIn -HomeDirectory $fixture.Home -Record (New-MacInstallRecord -Fixture $fixture -Attempt 2) -Earlier @($installer) -AfterRule @($installer, $forked)
         $run = Invoke-TestStep -Fixture $fixture -Step install -Attempt 2
         Assert-Equal -Expected 'done' -Actual $run.File['outcome']
         $calls = @($script:MockSeen.Calls)
@@ -1296,7 +1301,7 @@ Describe 'the install and enable phases on macOS' -Skip:$IsWindows {
     ) {
         $fixture = New-MacFixture
         $late = @([pscustomobject]@{ ProcessId = 5000; StartTimeUnixMs = 7; Kind = 'install'; Root = $true }, [pscustomobject]@{ ProcessId = 5001; StartTimeUnixMs = 8; Kind = 'install'; Root = $false })
-        Use-MacStandIn -StateHome $env:XDG_STATE_HOME -Record (New-MacInstallRecord -Fixture $fixture) -Late $late -LateUnknown:$LateUnknown -LateStopResult $LateStopResult
+        Use-MacStandIn -HomeDirectory $fixture.Home -Record (New-MacInstallRecord -Fixture $fixture) -Late $late -LateUnknown:$LateUnknown -LateStopResult $LateStopResult
         $run = Invoke-TestStep -Fixture $fixture -Step install
         $calls = @($script:MockSeen.Calls)
         $work = Get-CallIndex 'work'
@@ -1358,7 +1363,7 @@ Describe 'the macOS work child' -Skip:$IsWindows {
             $native = { param($FilePath, $ArgumentList) $script:MockSeen.Native.Add((@($FilePath) + @($ArgumentList)) -join ' '); @{ ExitCode = 0; TimedOut = $false } }
             & (Get-Module Test.HostUpdateStep) {
                 param($Case, $TimeoutSeconds, $Native)
-                Invoke-HostUpdateStepChildWork -RequestId $Case.RequestId -FilePath '/bin/bash' -ArgumentList @($Case.Installer, '--unattended', '--request-id', $Case.RequestId, '--attempt', '1') `
+                Invoke-HostUpdateStepChildWork -RequestID $Case.RequestId -FilePath '/bin/bash' -ArgumentList @($Case.Installer, '--unattended', '--request-id', $Case.RequestId, '--attempt', '1') `
                     -Environment (Get-HostUpdateStepMacEnvironment -Environment @{ YURUNA_DIR = $Case.Dir; YURUNA_NONINTERACTIVE = '1' }) `
                     -RemoveEnvironmentVariable $script:HostUpdateStepMacRemoveName -WorkingDirectory $Case.Dir -LogPath $Case.Log -TimeoutSeconds $TimeoutSeconds -Native $Native
             } $Case $TimeoutSeconds $native
@@ -1370,8 +1375,8 @@ Describe 'the macOS work child' -Skip:$IsWindows {
             [int]([IO.File]::ReadAllText($file)).Trim()
         }
         function Test-PidGone {
-            param([Parameter(Mandatory)][int]$ProcessId)
-            try { $null = Get-Process -Id $ProcessId -ErrorAction Stop; return $false } catch { return $true }
+            param([Parameter(Mandatory)][int]$ProcessID)
+            try { $null = Get-Process -ID $ProcessID -ErrorAction Stop; return $false } catch { return $true }
         }
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedEnvironment -RemoveOthers }
@@ -1418,7 +1423,7 @@ exit 3
             Found    = $null; Stopped = $null; AliveAfterStop = $null
         }
         Mock Get-HostUpdateMacElevatedWork -ModuleName Test.HostUpdateStep {
-            $found = & $script:MockSeen.Real -RequestId $PesterBoundParameters['RequestId']
+            $found = & $script:MockSeen.Real -RequestID $PesterBoundParameters['RequestID']
             if ($null -eq $found) { return $null }
             $script:MockSeen.Found = @($found | Where-Object { $_.Kind -ceq 'install' })
             , [object[]]$script:MockSeen.Found
@@ -1428,7 +1433,7 @@ exit 3
             # Liveness is read as the stop reads it (pid and start time from
             # the table), so a child not yet reaped is not counted alive.
             $script:MockSeen.AliveAfterStop = @(foreach ($member in @($PesterBoundParameters['Work'] | Where-Object { $_ })) {
-                    $state = & (Get-Module Test.HostUpdate) { param($Member) Get-HostUpdateProcessLiveness -ProcessId $Member.ProcessId -StartTimeUnixMs $Member.StartTimeUnixMs } $member
+                    $state = & (Get-Module Test.HostUpdate) { param($Member) Get-HostUpdateProcessLiveness -ProcessID $Member.ProcessId -StartTimeUnixMs $Member.StartTimeUnixMs } $member
                     if ($state -ne 'dead') { "$($member.ProcessId)=$state" }
                 })
             $script:MockSeen.Stopped
@@ -1445,7 +1450,7 @@ exit 3
         Assert-Equal -Expected ((@("$($installer):install:False", "$($child):install:False") | Sort-Object) -join ',') -Actual ($named -join ',') 'the table names the installer by its arguments and its child as a descendant'
         Assert-True ([bool]$script:MockSeen.Stopped) 'the stop confirms every member gone'
         Assert-Equal -Expected 0 -Actual @($script:MockSeen.AliveAfterStop).Count "the stop itself ended the tree, before any fallback (left: $(@($script:MockSeen.AliveAfterStop) -join ','))"
-        Assert-True (Wait-TestCondition -TimeoutMilliseconds 10000 { Test-PidGone -ProcessId $child }) 'the installer''s own child is ended with it'
+        Assert-True (Wait-TestCondition -TimeoutMilliseconds 10000 { Test-PidGone -ProcessID $child }) 'the installer''s own child is ended with it'
         Assert-Equal -Expected 0 -Actual $script:MockSeen.Native.Count 'no member runs as root, so no sudo kill'
     }
 
@@ -1459,14 +1464,14 @@ exit 3
         $script:StandInPidFiles.Add((Join-Path $case.Dir 'child.pid'))
         Assert-True $r.TimedOut
         Assert-Equal -Expected 0 -Actual $script:MockSeen.Stops 'nothing is stopped from an unknown table'
-        Assert-True (Wait-TestCondition -TimeoutMilliseconds 10000 { Test-PidGone -ProcessId $child }) 'the child''s tree is ended all the same'
+        Assert-True (Wait-TestCondition -TimeoutMilliseconds 10000 { Test-PidGone -ProcessID $child }) 'the child''s tree is ended all the same'
     }
 
     It 'reports a program that could not start' {
         $case = New-ChildWorkCase -Body 'exit 0'
         $r = & (Get-Module Test.HostUpdateStep) {
             param($Case)
-            Invoke-HostUpdateStepChildWork -RequestId $Case.RequestId -FilePath '/bin/bash' -WorkingDirectory (Join-Path $Case.Dir 'no-such-folder') -LogPath $Case.Log -TimeoutSeconds 5
+            Invoke-HostUpdateStepChildWork -RequestID $Case.RequestId -FilePath '/bin/bash' -WorkingDirectory (Join-Path $Case.Dir 'no-such-folder') -LogPath $Case.Log -TimeoutSeconds 5
         } $case
         Assert-False $r.Started
         Assert-Null $r.ExitCode
@@ -1478,7 +1483,7 @@ exit 3
 # from an elevated shell (docs/test-harness.md), so a missing token fails here.
 Describe 'the install phase on Windows' -Skip:(-not $IsWindows) {
     BeforeAll {
-        # LOCALAPPDATA and ProgramData point into a scratch folder, so the
+        # HOME and ProgramData point into a scratch folder, so the
         # installer record and the copy the phase makes never reach the
         # host's own; the work is a stand-in that writes the record an
         # installer would, so no installer runs.
@@ -1487,39 +1492,40 @@ Describe 'the install phase on Windows' -Skip:(-not $IsWindows) {
                 Justification = 'Test fixture: creates a scratch checkout and redirects two folders of this process.')]
             param()
             $dir = Join-Path $script:ScratchBase ('w-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
-            $env:LOCALAPPDATA = Join-Path $dir 'local'
             $env:ProgramData = Join-Path $dir 'programdata'
+            $installHome = Join-Path $dir 'home'
             $checkout = Join-Path $dir 'checkout'
-            $null = New-Item -ItemType Directory -Path (Join-Path $checkout 'install'), $env:LOCALAPPDATA, $env:ProgramData -Force
+            $null = New-Item -ItemType Directory -Path (Join-Path $checkout 'install'), $installHome, $env:ProgramData -Force
             $installer = Join-Path $checkout 'install\windows.hyper-v.ps1'
             [IO.File]::WriteAllText($installer, "param()`r`n`$script:YurunaUnattendedProtocolVersion = 1`r`nexit 0`r`n")
-            $requestId = [Guid]::NewGuid().ToString()
+            $requestID = [Guid]::NewGuid().ToString()
             [pscustomobject]@{
-                Installer = $installer; RequestId = $requestId
+                Installer = $installer; RequestId = $requestID; Home = $installHome
                 Context   = @{
-                    Step = 'install'; RequestId = $requestId; Attempt = 1; RepoRoot = $checkout; RuntimeDir = (Join-Path $dir 'runtime'); WorkDirectory = $dir
+                    Step = 'install'; RequestId = $requestID; Attempt = 1; RepoRoot = $checkout; RuntimeDir = (Join-Path $dir 'runtime'); WorkDirectory = $dir
                     Deadline = New-YurunaDeadline -TotalMilliseconds 120000
                 }
             }
         }
         function Invoke-WindowsInstall {
             param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][System.Collections.IDictionary]$Record)
-            $script:MockSeen = @{ Record = $Record; Calls = [System.Collections.Generic.List[string]]::new() }
+            $script:MockSeen = @{ Record = $Record; Calls = [System.Collections.Generic.List[string]]::new(); HomeDirectory = $Fixture.Home }
             $native = {
                 param($FilePath, $ArgumentList, $TimeoutSeconds)
                 $null = $TimeoutSeconds
                 $script:MockSeen.Calls.Add((@($FilePath) + @($ArgumentList)) -join ' ')
-                $dir = Join-Path $env:LOCALAPPDATA 'yuruna'
+                $dir = Join-Path $script:MockSeen.HomeDirectory '.yuruna'
                 $null = New-Item -ItemType Directory -Path $dir -Force
                 [IO.File]::WriteAllText((Join-Path $dir 'install-result.json'), ($script:MockSeen.Record | ConvertTo-Json -Depth 4))
                 @{ ExitCode = 0; TimedOut = $false; StdOut = ''; StdErr = '' }
             }
             & (Get-Module Test.HostUpdateStep) {
-                param($Context, $Native)
-                $result = New-HostUpdateStepResult -Step install -RequestId $Context.RequestId -Attempt $Context.Attempt
+                param($Context, $Native, $InstallHome)
+                Set-Variable -Name HOME -Scope Local -Value $InstallHome -Force
+                $result = New-HostUpdateStepResult -Step install -RequestID $Context.RequestId -Attempt $Context.Attempt
                 Invoke-HostUpdateStepInstall -Context $Context -Result $result -Native $Native
                 $result
-            } $Fixture.Context $native
+            } $Fixture.Context $native $Fixture.Home
         }
         function New-WindowsInstallRecord {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -1551,7 +1557,7 @@ Describe 'the install phase on Windows' -Skip:(-not $IsWindows) {
         Assert-Equal -Expected 'S-1-5-32-544' -Actual (Get-Acl -LiteralPath $dir).GetOwner([Security.Principal.SecurityIdentifier]).Value 'Administrators own the folder, not the account that made it'
         Assert-False ([bool]([IO.DirectoryInfo]::new($dir).LinkTarget)) 'the folder is not a link'
         Assert-Equal -Expected 1 -Actual $script:MockSeen.Calls.Count
-        Assert-Match -Pattern ([regex]::Escape("-File $copy -Unattended -YurunaDir $($fixture.Context.RepoRoot) -RequestId $($fixture.RequestId) -Attempt 1")) -Actual $script:MockSeen.Calls[0]
+        Assert-Match -Pattern ([regex]::Escape("-File $copy -Unattended -YurunaDir $($fixture.Context.RepoRoot) -RequestID $($fixture.RequestId) -Attempt 1")) -Actual $script:MockSeen.Calls[0]
         Assert-Equal -Expected $Pending -Actual ([bool]$result['pwshUpgradePending'])
     }
 
@@ -1601,9 +1607,9 @@ Describe 'the runner start' -Skip:$IsWindows {
 
     It 'closes the gate again and revokes a stale handoff before starting' {
         $fixture = New-StepFixture
-        $closed = Set-YurunaRunnerGate -State closed -RequestId $fixture.RequestId -Attempt 1 -RuntimeDir $fixture.Runtime -ExpectedGeneration '' `
+        $closed = Set-YurunaRunnerGate -State closed -RequestID $fixture.RequestId -Attempt 1 -RuntimeDir $fixture.Runtime -ExpectedGeneration '' `
             -OwnerPid $PID -OwnerRole controller -PrivateRoot $fixture.PrivateRoot -Confirm:$false
-        $stale = New-YurunaRunnerHandoffToken -RequestId $fixture.RequestId -Attempt 1 -RuntimeDir $fixture.Runtime -Purpose new-outer -ExpiresInMilliseconds 120000 `
+        $stale = New-YurunaRunnerHandoffToken -RequestID $fixture.RequestId -Attempt 1 -RuntimeDir $fixture.Runtime -Purpose new-outer -ExpiresInMilliseconds 120000 `
             -ExpectedGeneration $closed.Generation -PrivateRoot $fixture.PrivateRoot -Confirm:$false
         Assert-True $stale.Issued "fixture sanity: a handoff an interrupted attempt left ($($stale.Reason))"
         # A resident that read the gate open just before it closed.
@@ -1620,7 +1626,7 @@ Describe 'the runner start' -Skip:$IsWindows {
         Assert-Equal -Expected $fixture.RequestId -Actual $seen.Gate.RequestId
         Assert-Equal -Expected 'controller' -Actual ([string]$seen.Gate.Owner['role'])
         Assert-Equal -Expected $seen.Gate.Generation -Actual $seen['ExpectedGateGeneration'] 'the generation is read at use'
-        Assert-False (Test-YurunaRunnerHandoffToken -TokenId $stale.TokenId -Role outer -RuntimeDir $fixture.Runtime -PrivateRoot $fixture.PrivateRoot).Valid 'the stale handoff is revoked'
+        Assert-False (Test-YurunaRunnerHandoffToken -TokenID $stale.TokenId -Role outer -RuntimeDir $fixture.Runtime -PrivateRoot $fixture.PrivateRoot).Valid 'the stale handoff is revoked'
         Assert-True (Test-ProcessGone -Process $resident) 'a live resident under the closed gate is stopped first'
         Assert-Equal -Expected $resident.Id -Actual ([int]$run.File['reclaimed']['outer']['pid'])
         Assert-Equal -Expected "runner-$($fixture.RequestId)-2" -Actual $seen['ConsoleSessionName'] 'the session carries the request and the attempt'
@@ -1678,8 +1684,8 @@ Describe 'the runner start' -Skip:$IsWindows {
         $fixture = New-StepFixture
         Enter-TestClaim -Fixture $fixture
         $inner = [ordered]@{ pid = 31337; startTimeUnixMs = [long]1700000000123 }
-        $null = Set-HostUpdatePhase -RequestId $fixture.RequestId -ControllerPid $PID -Phase stop_runner -State started -Confirm:$false
-        $write = Set-HostUpdatePhase -RequestId $fixture.RequestId -ControllerPid $PID -Phase stop_runner -State finished -Outcome done `
+        $null = Set-HostUpdatePhase -RequestID $fixture.RequestId -ControllerPid $PID -Phase stop_runner -State started -Confirm:$false
+        $write = Set-HostUpdatePhase -RequestID $fixture.RequestId -ControllerPid $PID -Phase stop_runner -State finished -Outcome done `
             -Reclaimed ([ordered]@{ outer = [ordered]@{ pid = 31336; startTimeUnixMs = [long]1700000000000 }; cycle = $null; inner = $inner }) -Confirm:$false
         Assert-True $write.Written "fixture sanity: phase 3 journaled its stop ($($write.Reason))"
         $seen = @{ Count = 0 }
@@ -1694,7 +1700,7 @@ Describe 'the runner start' -Skip:$IsWindows {
 
     It 'refuses gate_busy for a gate another request holds and starts nothing' {
         $fixture = New-StepFixture
-        $null = Set-YurunaRunnerGate -State closed -RequestId (New-YurunaHostOperationRequestId) -Attempt 1 -RuntimeDir $fixture.Runtime -ExpectedGeneration '' `
+        $null = Set-YurunaRunnerGate -State closed -RequestID (New-YurunaHostOperationRequestID) -Attempt 1 -RuntimeDir $fixture.Runtime -ExpectedGeneration '' `
             -OwnerPid $PID -PrivateRoot $fixture.PrivateRoot -Confirm:$false
         $seen = @{ Count = 0 }
         Set-TestResume -Seen $seen -Answer @{ Outcome = 'ready' }
@@ -1754,7 +1760,7 @@ Describe 'the console start' -Skip:$IsWindows {
         $environment = @{}
         foreach ($key in $record['environment'].Keys) { $environment[[string]$key] = [string]$record['environment'][$key] }
         $token = 'a' * 32
-        $arguments = @(New-YurunaRunnerResumeArgumentList -Record $record -TokenId $token)
+        $arguments = @(New-YurunaRunnerResumeArgumentList -Record $record -TokenID $token)
         $runner = Join-Path $repo 'test/Start-TestRunner.ps1'
         $result = Start-YurunaDetachedProcess -FilePath $runner -ArgumentList $arguments -WorkingDirectory ([string]$record['workingDirectory']) -Environment $environment `
             -StdOutPath '/dev/null' -StdErrPath (Join-Path $case.Private 'runner.err') -PrivateDirectory $case.Private -ConsoleSocketPath $case.Socket `
@@ -1892,13 +1898,13 @@ exit 1
             -RuntimeDir $runtime -RepoRoot $repo -WorkingDirectory $repo -ForwardEnvironment @{ YURUNA_RUNTIME_DIR = $runtime } -AllowedEnvironmentName @('YURUNA_RUNTIME_DIR') `
             -PrivateRoot $root -Confirm:$false
         Assert-True $written.Written "fixture sanity: launch record ($($written.Reason))"
-        $requestId = New-YurunaHostOperationRequestId
-        $closed = Set-YurunaRunnerGate -State closed -RequestId $requestId -Attempt 1 -RuntimeDir $runtime -ExpectedGeneration '' -OwnerPid $PID -OwnerRole controller -PrivateRoot $root -Confirm:$false
+        $requestID = New-YurunaHostOperationRequestID
+        $closed = Set-YurunaRunnerGate -State closed -RequestID $requestID -Attempt 1 -RuntimeDir $runtime -ExpectedGeneration '' -OwnerPid $PID -OwnerRole controller -PrivateRoot $root -Confirm:$false
         $socket = "/tmp/yhu-$([Guid]::NewGuid().ToString('N').Substring(0, 8)).sock"
         $log = Join-Path $work 'console.1.log'
-        $r = Invoke-YurunaRunnerHandoffResume -LaunchRecord (Read-YurunaRunnerLaunchRecord -RuntimeDir $runtime -PrivateRoot $root) -RequestId $requestId -Attempt 1 `
+        $r = Invoke-YurunaRunnerHandoffResume -LaunchRecord (Read-YurunaRunnerLaunchRecord -RuntimeDir $runtime -PrivateRoot $root) -RequestID $requestID -Attempt 1 `
             -RuntimeDir $runtime -RepoRoot $repo -ExpectedGateGeneration $closed.Generation -Reclaimed @{} -PrivateDirectory $work `
-            -Deadline (New-YurunaDeadline -TotalMilliseconds 90000) -PrivateRoot $root -ConsoleSocketPath $socket -ConsoleSessionName "runner-$requestId-1" -ConsoleLogPath $log -Confirm:$false
+            -Deadline (New-YurunaDeadline -TotalMilliseconds 90000) -PrivateRoot $root -ConsoleSocketPath $socket -ConsoleSessionName "runner-$requestID-1" -ConsoleLogPath $log -Confirm:$false
         Assert-Equal -Expected 'launch-failed' -Actual $r.Outcome -Because "a start that dies before acknowledging ends the wait at once ($($r.Reason))"
         Assert-Equal -Expected 'runner-exited' -Actual $r.Reason 'the pane pid is the process the wait watched'
         Assert-Equal -Expected 'tmux' -Actual $r.Console
@@ -1911,7 +1917,7 @@ exit 1
         Assert-Equal -Expected $repo -Actual $pane['cwd'] 'the recorded working directory'
         Assert-Equal -Expected 'new-session,pipe-pane,has-session,pipe-pane' -Actual (Get-StandInSubcommandList -Dir $tmux) 'the copy starts with the session and stops after the wait'
         $stop = (Get-StandInCall -Dir $tmux)[-1]
-        Assert-Equal -Expected "-S|$socket|pipe-pane|-t|=runner-$requestId-1" -Actual ($stop -join '|') 'pipe-pane without a command ends the copy'
+        Assert-Equal -Expected "-S|$socket|pipe-pane|-t|=runner-$requestID-1" -Actual ($stop -join '|') 'pipe-pane without a command ends the copy'
     }
 
     It 'leaves the launch byte-identical without console parameters' {

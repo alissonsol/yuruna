@@ -32,7 +32,7 @@ class ProvisioningTests(unittest.TestCase):
 
     def test_a_long_script_scans_in_linear_time(self):
         # Whether a file is a cloud-config is decided once per file. Testing the
-        # whole text on every logical line made the 5,600-line caching-proxy
+        # whole text on every logical line made the 5,600-line caching proxy
         # seed alone cost most of a half-minute pre-commit SBOM refresh.
         body = "".join("echo line %d\n" % number for number in range(30000))
         started = time.monotonic()

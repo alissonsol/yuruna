@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429609dc-4bd8-4362-b3b3-a6e4d5d706f6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -60,7 +60,7 @@ function New-UtmServiceBundleConfiguration {
     $bridge = Get-MacDefaultRouteInterface
     if (-not $bridge) { Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_15685f8ad1d8fea6'); $bridge = 'en0' }
     $mac = if ($MacAddress) { $MacAddress } else { Get-YurunaGuestMacAddress -VMName $VMName }
-    $display = Get-VncDisplayForVm -VMName $VMName
+    $display = Get-VncDisplayForVM -VMName $VMName
     $values = @{
         '__VM_NAME__' = $VMName; '__VM_UUID__' = [guid]::NewGuid().ToString().ToUpperInvariant()
         '__DISK_IDENTIFIER__' = [guid]::NewGuid().ToString().ToUpperInvariant(); '__DISK_IMAGE_NAME__' = 'disk.qcow2'

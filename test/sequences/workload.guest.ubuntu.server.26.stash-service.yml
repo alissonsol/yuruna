@@ -3,7 +3,7 @@
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 
-# Standalone SMOKE TEST of the stash daemon build + launch on a vanilla
+# Standalone SMOKE TEST of the stash service build + launch on a vanilla
 # Ubuntu guest (no NAS seed -> the daemon uses local-fallback storage).
 # It is NOT the production bring-up and is NOT listed in any test.runner.yml;
 # run it manually to verify the daemon compiles + starts.
@@ -14,8 +14,8 @@ sequenceRevision: 2
 description: "Ubuntu Server 26.04: log in as stash-admin and bring up the Yuruna stash service daemon."
 keystrokeMechanism: gui
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   ubuntu.server.26:
     - start.guest.ubuntu.server.26
 variables:
@@ -52,6 +52,6 @@ workload:
     waitPattern: "FETCHED AND EXECUTED:"
     timeoutSeconds: 1800
 
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: "clear; exit;"
     description: "Exit back to login"

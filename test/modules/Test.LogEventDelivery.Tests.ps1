@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4265798a-3d2b-45d8-a5ad-6776ff4a2ad9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -89,7 +89,7 @@ Describe 'Cycle event delivery ledger' {
         $failureState = Get-SequenceFailureState
         $previousVerdict = $failureState.WaitForTextGuestLivelock
         try {
-            $failureState.WaitForTextGuestLivelock = Get-YurunaVmLivelockVerdict -VMName fixture -Sample @($sample) -NowUtc $now
+            $failureState.WaitForTextGuestLivelock = Get-YurunaVMLivelockVerdict -VMName fixture -Sample @($sample) -NowUtc $now
             $record = New-SequenceFailureRecord -Reason step -VMName fixture -GuestKey guest.ubuntu.server.26 -HostType host.windows.hyper-v -SequencePath fixture.yml -LogDir $script:Dir
             Send-CycleEventSafely -EventRecord $record.Event
         } finally { $failureState.WaitForTextGuestLivelock = $previousVerdict }

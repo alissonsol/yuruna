@@ -195,7 +195,7 @@
       }
     },
     "pool.board_yuruna_pool_control": {
-      "message": "Board — Yuruna Pool Control",
+      "message": "Board — Yuruna pool control service",
       "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/board.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -492,7 +492,7 @@
       "lifecycle": "active"
     },
     "pool.diagnostic_configuration_configure": {
-      "message": "The guest bring-up creates a writable store on the pool NAS when one is absent; an empty value here means the NAS was not mounted at bring-up. Set POOL_CONTROL_CONFIGURATION_GIT_URL in /etc/yuruna/pool-control-service.env (re-read per request, no restart needed), or pool.configurationGitUrl in config/current/test.config.yml before rebuilding.",
+      "message": "The guest bring-up creates a writable store on the pool NAS when one is absent; an empty value here means the NAS was not mounted at bring-up. Set POOL_CONTROL_CONFIGURATION_GIT_URL in /etc/yuruna/pool-control-service.env (re-read per request, no restart needed), or pool.configurationRepositoryUrl in config/current/test.config.yml before rebuilding.",
       "description": "Operator-facing dependency diagnostic. Identifiers, commands and raw external details remain data.",
       "lifecycle": "active"
     },
@@ -805,7 +805,7 @@
       "lifecycle": "active"
     },
     "pool.diagnostics_yuruna_pool_control": {
-      "message": "Diagnostics — Yuruna Pool Control",
+      "message": "Diagnostics — Yuruna pool control service",
       "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/diagnostics.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -879,7 +879,7 @@
       }
     },
     "pool.enter_a_pool_id": {
-      "message": "Enter a pool id.",
+      "message": "Enter a pool ID.",
       "description": "Operator-facing browser message in test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -1065,7 +1065,7 @@
       "lifecycle": "active"
     },
     "pool.host_id_to_add_to_pool_value1": {
-      "message": "Host id to add to pool {value1}",
+      "message": "Host ID to add to pool {value1}",
       "description": "Operator-facing browser message in test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -1147,8 +1147,8 @@
       }
     },
     "pool.host_repair_host_id_invalid": {
-      "message": "hostId must be a 32-character hexadecimal host id.",
-      "description": "Reply of the pool-control per-host repair route POST /api/host/repair and its MCP tool pool_control_repair_host when hostId is not a host id; HTTP 400. Keep the field name hostId.",
+      "message": "hostId must be a 32-character hexadecimal host ID.",
+      "description": "Reply of the pool-control per-host repair route POST /api/host/repair and its MCP tool pool_control_repair_host when hostId is not a host ID; HTTP 400. Keep the field name hostId.",
       "lifecycle": "active"
     },
     "pool.host_repair_host_refused": {
@@ -1512,7 +1512,7 @@
       }
     },
     "pool.host_update_page_title": {
-      "message": "Update host — Yuruna Pool Control",
+      "message": "Update host — Yuruna pool control service",
       "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/hostupdate.html, pool-control's host update confirmation page; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -1802,7 +1802,7 @@
       }
     },
     "pool.hosts_yuruna_pool_control": {
-      "message": "Hosts — Yuruna Pool Control",
+      "message": "Hosts — Yuruna pool control service",
       "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/hosts.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -2188,7 +2188,7 @@
       "lifecycle": "active"
     },
     "pool.pool_id_66d3d3f3": {
-      "message": "Pool id",
+      "message": "Pool ID",
       "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/pools.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -2273,7 +2273,7 @@
       "lifecycle": "active"
     },
     "pool.pools_yuruna_pool_control": {
-      "message": "Pools — Yuruna Pool Control",
+      "message": "Pools — Yuruna pool control service",
       "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/pools.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -2459,7 +2459,7 @@
     },
     "pool.repositories_clear_label": {
       "message": "Clear the framework and project URLs of pool {pool}",
-      "description": "Accessible name of the button that clears the framework and project URLs in one row of the Pools table, set by test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. The pool id is placed as given and never parsed back. The name must contain the translated text of pool.repositories_clear, so a speech-input user can say the visible label (WCAG 2.5.3).",
+      "description": "Accessible name of the button that clears the framework and project URLs in one row of the Pools table, set by test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. The pool ID is placed as given and never parsed back. The name must contain the translated text of pool.repositories_clear, so a speech-input user can say the visible label (WCAG 2.5.3).",
       "lifecycle": "active",
       "placeholders": {
         "pool": {
@@ -2483,7 +2483,7 @@
     },
     "pool.repositories_framework_label": {
       "message": "Framework URL for pool {pool}",
-      "description": "Accessible name of the unlabeled framework repository URL box in one row of the Pools table, set by test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. The pool id is placed as given and never parsed back.",
+      "description": "Accessible name of the unlabeled framework repository URL box in one row of the Pools table, set by test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. The pool ID is placed as given and never parsed back.",
       "lifecycle": "active",
       "placeholders": {
         "pool": {
@@ -2495,7 +2495,7 @@
     },
     "pool.repositories_project_label": {
       "message": "Project URL for pool {pool}",
-      "description": "Accessible name of the unlabeled project repository URL box in one row of the Pools table, set by test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. The pool id is placed as given and never parsed back.",
+      "description": "Accessible name of the unlabeled project repository URL box in one row of the Pools table, set by test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. The pool ID is placed as given and never parsed back.",
       "lifecycle": "active",
       "placeholders": {
         "pool": {
@@ -2512,7 +2512,7 @@
     },
     "pool.repositories_save_label": {
       "message": "Save the framework and project URLs of pool {pool}",
-      "description": "Accessible name of the button that saves the framework and project URLs in one row of the Pools table, set by test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. The pool id is placed as given and never parsed back. The name must contain the translated text of pool.repositories_save, so a speech-input user can say the visible label (WCAG 2.5.3).",
+      "description": "Accessible name of the button that saves the framework and project URLs in one row of the Pools table, set by test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js. The pool ID is placed as given and never parsed back. The name must contain the translated text of pool.repositories_save, so a speech-input user can say the visible label (WCAG 2.5.3).",
       "lifecycle": "active",
       "placeholders": {
         "pool": {
@@ -2550,12 +2550,12 @@
     },
     "pool.runner": {
       "message": "Runner",
-      "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/hosts.html: header of the Hosts table column that shows the commit each host's resident runner loaded and when it started; preserve product names, protocol tokens and keyboard shortcuts.",
+      "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/hosts.html: header of the Hosts table column that shows the commit each host's outer runner loaded and when it started; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
     "pool.runner_cell": {
       "message": "{commit} since {startedAt}",
-      "description": "Operator-facing browser message in test/extension/pool-control-service/server/internal/httpsrv/web/assets/hosts.js: the Runner cell of a Hosts table row, the short commit the host's resident runner loaded and when it started. Values from services are untrusted display data; keep placeholders.",
+      "description": "Operator-facing browser message in test/extension/pool-control-service/server/internal/httpsrv/web/assets/hosts.js: the Runner cell of a Hosts table row, the short commit the host's outer runner loaded and when it started. Values from services are untrusted display data; keep placeholders.",
       "lifecycle": "active",
       "placeholders": {
         "commit": {
@@ -2572,7 +2572,7 @@
     },
     "pool.runner_unreported": {
       "message": "This host's runner has not reported its commit and start time. A runner started before that report existed reports them after its next restart.",
-      "description": "Operator-facing browser message in test/extension/pool-control-service/server/internal/httpsrv/web/assets/hosts.js: the title of a Runner cell that shows no commit because the host has not reported its resident runner.",
+      "description": "Operator-facing browser message in test/extension/pool-control-service/server/internal/httpsrv/web/assets/hosts.js: the title of a Runner cell that shows no commit because the host has not reported its outer runner.",
       "lifecycle": "active"
     },
     "pool.running": {
@@ -2731,7 +2731,7 @@
       }
     },
     "pool.scan_yuruna_pool_control": {
-      "message": "Scan — Yuruna Pool Control",
+      "message": "Scan — Yuruna pool control service",
       "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/scan.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -3172,7 +3172,7 @@
       "lifecycle": "tombstone"
     },
     "pool.yuruna_pool_control": {
-      "message": "Yuruna Pool Control",
+      "message": "Yuruna pool control service",
       "description": "Visible text in test/extension/pool-control-service/server/internal/httpsrv/web/board.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     }

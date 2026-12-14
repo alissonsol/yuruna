@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f463f6-e84a-4c17-b6df-5f7f46b59e05
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ BeforeAll {
 Describe 'Diagnostic completeness and ordering' {
     It 'bounds stalled address discovery before starting any evidence SSH command' {
         $providerPath=Join-Path $TestDrive 'EvidenceAddressFixture.psm1'
-        [IO.File]::WriteAllText($providerPath,"function Get-VMIp { Start-Sleep -Seconds 30; return '127.0.0.1' }; Export-ModuleMember -Function Get-VMIp")
+        [IO.File]::WriteAllText($providerPath,"function Get-VMIP { Start-Sleep -Seconds 30; return '127.0.0.1' }; Export-ModuleMember -Function Get-VMIP")
         Import-Module $providerPath -Global -Force
         Mock 'Test.Ssh\Get-ProvenGuestAddress' -ModuleName Test.Diagnostic { return '' }
         Mock Test-Path -ModuleName Test.Diagnostic -ParameterFilter { $LiteralPath -like '*yuruna_ed25519' } { return $true }
@@ -130,8 +130,8 @@ Describe 'Diagnostic completeness and ordering' {
         }
         $manifest=& $script:diagModule {
             param($OutputFolder)
-            Save-GuestDiagnosticCore -VMName test-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $OutputFolder -Id test `
-                -StepInvocationId step-1 -SequenceInvocationId sequence-1
+            Save-GuestDiagnosticCore -VMName test-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $OutputFolder -ID test `
+                -StepInvocationID step-1 -SequenceInvocationID sequence-1
         } $TestDrive
         ($script:observedOrder -join ',') | Should -Be 'host,guest-short,guest-full'
         $manifest.diagnosticOutcome | Should -Be 'timeout'
@@ -149,7 +149,7 @@ Describe 'Diagnostic completeness and ordering' {
             return @{success=$false;output="snapshotUtc=fixture`n/proc/stat partial`nTimed out after 3s";exitCode=-1}
         }
         $manifest=Save-GuestPerformanceSnapshot -VMName test-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive `
-            -TimeoutSeconds 3 -StepInvocationId step-2 -SequenceInvocationId sequence-2
+            -TimeoutSeconds 3 -StepInvocationID step-2 -SequenceInvocationID sequence-2
         $script:observedBudget | Should -Be 3
         $script:observedCommand | Should -Match 'E_SI=step-2 E_QI=sequence-2 bash'
         $script:observedCommand | Should -Not -Match 'pwsh'
@@ -281,11 +281,11 @@ function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds
             return @{success=($LASTEXITCODE -eq 0);exitCode=$LASTEXITCODE;output=($output -join "`n")}
         }
         try {
-            $r=Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationId current
+            $r=Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationID current
             $r.success | Should -BeTrue
             (Get-Item $r.outPath).Length | Should -BeLessThan 401000
             (Get-Content $r.outPath -Raw) | Should -Match '500000'
-            $stale=Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationId later
+            $stale=Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationID later
             $stale.success | Should -BeFalse
             $stale.outPath | Should -BeNullOrEmpty
         } finally { Remove-Item -LiteralPath $trace }
@@ -305,7 +305,7 @@ function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds
         $module=New-Module -ScriptBlock ([scriptblock]::Create(@'
 $script:calls=@()
 function Get-CycleGuestDataFolder { param($VMName) return 'fixture' }
-function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationId,$TimeoutSeconds,$Variables,$ScriptPath,$SequenceInvocationId) $script:calls+=@{id=$StepInvocationId;budget=$TimeoutSeconds;path=$ScriptPath;sequence=$SequenceInvocationId}; return @{success=$true} }
+function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationID,$TimeoutSeconds,$Variables,$ScriptPath,$SequenceInvocationID) $script:calls+=@{id=$StepInvocationID;budget=$TimeoutSeconds;path=$ScriptPath;sequence=$SequenceInvocationID}; return @{success=$true} }
 '@ + "`n"+(Get-ObservationFunction $script:handlerAst 'Save-FetchExecutionEvidence')))
         & $module {
             $context=@{StepInvocationId='current';SequenceInvocationId='current-sequence';FetchExecutionPath='guest/test.sh';VMName='vm';GuestKey='guest.ubuntu.server.26'}
@@ -340,7 +340,7 @@ function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$Ste
         $module=New-Module -ScriptBlock ([scriptblock]::Create(@'
 $script:events=@()
 function Get-CycleGuestDataFolder { param($VMName) $null=$VMName; return $script:folder }
-function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationId,$TimeoutSeconds,$Variables,$ScriptPath,$SequenceInvocationId) $null=$VMName,$GuestKey,$OutputFolder,$StepInvocationId,$TimeoutSeconds,$Variables,$ScriptPath,$SequenceInvocationId; return @{success=$true;diagnosticOutcome='complete';outPath=$script:capture} }
+function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationID,$TimeoutSeconds,$Variables,$ScriptPath,$SequenceInvocationID) $null=$VMName,$GuestKey,$OutputFolder,$StepInvocationID,$TimeoutSeconds,$Variables,$ScriptPath,$SequenceInvocationID; return @{success=$true;diagnosticOutcome='complete';outPath=$script:capture} }
 function Send-CycleEventSafely { param($EventRecord) $script:events+=,$EventRecord }
 '@ + "`n"+$markerFunctions+"`n"+(Get-ObservationFunction $script:handlerAst 'Save-FetchExecutionEvidence')))
         & $module {param($path,$folder) $script:capture=$path; $script:folder=$folder} $capture $TestDrive
@@ -550,7 +550,7 @@ fae_recorder_collect
         [IO.File]::WriteAllText($artifact,"recorderSchema=1`nstepInvocationId=failed-step`nheartbeatUtc=$([datetime]::UtcNow.AddMinutes(-2).ToString('o'))`nsampleIndex=3")
         $module=New-Module -ScriptBlock ([scriptblock]::Create(@'
 function Get-CycleGuestDataFolder { param($VMName) return $script:fixture }
-function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationId,$TimeoutSeconds) return @{success=$false;diagnosticOutcome='unavailable';reasonCode='profile-ssh-timeout';sshResponsive=$false;outPath=$null} }
+function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationID,$TimeoutSeconds) return @{success=$false;diagnosticOutcome='unavailable';reasonCode='profile-ssh-timeout';sshResponsive=$false;outPath=$null} }
 '@ + "`n"+(Get-ObservationFunction $script:handlerAst 'Save-FetchExecutionEvidence')))
         & $module {param($f) $script:fixture=$f} $fixture
         $context=@{Step=@{};StepInvocationId='failed-step';VMName='vm';GuestKey='guest.ubuntu.server.26';Vars=@{}}
@@ -570,7 +570,7 @@ function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$Ste
         )) {
             $script:profileFailureCase=$case
             Mock Invoke-GuestEvidenceSsh -ModuleName Test.Diagnostic { return @{success=$false;output=$script:profileFailureCase.Output;exitCode=$script:profileFailureCase.Exit} }
-            $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationId failed
+            $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationID failed
             $capture.reasonCode | Should -Be $case.Reason
             $capture.sshResponsive | Should -Be $case.Responsive
             $capture.diagnosticOutcome | Should -Be 'unavailable'
@@ -669,7 +669,7 @@ fae_recorder_loop "$BASHPID" '__FOLDER__' 1 1
         Mock Invoke-GuestEvidenceSsh -ModuleName Test.Diagnostic {
             return @{success=$true;exitCode=0;output="--- YURUNA EXECUTION LOG ---`ncommand timeout --signal=TERM 600 docker build`n--- YURUNA COMMAND PROFILE (last 400000 bytes) ---`n+ timeout 30 curl --connect-timeout 5"}
         }
-        $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationId timeout-argument
+        $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationID timeout-argument
         $capture.success | Should -BeTrue
         $capture.timedOut | Should -BeFalse
         $capture.reasonCode | Should -Be 'profile-complete'
@@ -749,7 +749,7 @@ Describe 'Execution profile and recorder transfer capacity' {
             }
             return @{success=$true;exitCode=0;outputTruncated=$false;output=$script:largeProfileOutput}
         }
-        $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationId large-recorder
+        $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationID large-recorder
         $capture.success | Should -BeTrue
         $capture.outputTruncated | Should -BeFalse
         (Get-Item $capture.outPath).Length | Should -BeGreaterThan 1500000
@@ -760,7 +760,7 @@ Describe 'Execution profile and recorder transfer capacity' {
         Mock Invoke-GuestEvidenceSsh -ModuleName Test.Diagnostic {
             return @{success=$false;exitCode=0;outputTruncated=$true;output="--- YURUNA EXECUTION LOG ---`n--- YURUNA COMMAND PROFILE (last 400000 bytes) ---`npartial"}
         }
-        $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationId truncated-recorder
+        $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationID truncated-recorder
         $capture.success | Should -BeFalse
         $capture.outputTruncated | Should -BeTrue
         $capture.diagnosticOutcome | Should -Be 'partial'
@@ -792,7 +792,7 @@ Describe 'Evidence credential and tail boundaries' {
             return @{success=($LASTEXITCODE -eq 0);exitCode=$LASTEXITCODE;output=($output -join "`n")}
         }
         try {
-            $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationId boundary
+            $capture=Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationID boundary
             $capture.success | Should -BeTrue
             $saved=Get-Content $capture.outPath -Raw
             $saved | Should -Not -Match 'known-private-suffix|xxxxxxxx'
@@ -1158,7 +1158,7 @@ sampleCompleteUtc=$Utc
         Move-Item -LiteralPath (Save-IoUpload 'upload.txt' $samples) -Destination (Join-Path $fixture 'execution.system.diagnostic.io-step.txt')
         $module = New-Module -ScriptBlock ([scriptblock]::Create(@'
 function Get-CycleGuestDataFolder { param($VMName) return $script:fixture }
-function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationId,$TimeoutSeconds) return @{success=$true;diagnosticOutcome='complete';reasonCode='complete';sshResponsive=$true;outPath=$null} }
+function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationID,$TimeoutSeconds) return @{success=$true;diagnosticOutcome='complete';reasonCode='complete';sshResponsive=$true;outPath=$null} }
 function Get-GuestRecorderIoAnalysis { param($Path) return & $script:diagnostic { param($p) Get-GuestRecorderIoAnalysis -Path $p } $Path }
 '@ + "`n" + (Get-ObservationFunction $script:handlerAst 'Save-FetchExecutionEvidence')))
         & $module { param($f, $d) $script:fixture = $f; $script:diagnostic = $d } $fixture $script:diagModule

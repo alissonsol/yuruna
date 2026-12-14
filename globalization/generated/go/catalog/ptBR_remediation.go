@@ -186,7 +186,7 @@ const DataptBRremediation = `{
   "remediation.operator_229beccf1c8615fb": "Registar os manipuladores de recuperação incorporados",
   "remediation.operator_25ef3aa3a8d0b7fb": "Endereçar essa falha subjacente",
   "remediation.operator_26c6f6da9a72b538": "Revisão last_failure.json + manifest.json + cycle.events.ndjson",
-  "remediation.operator_26e79b3ecf42c48e": "Disconnect-VNC para a VM afetada",
+  "remediation.operator_26e79b3ecf42c48e": "Disconnect-Vnc para a VM afetada",
   "remediation.operator_2ad54514c8ca7909": "Registro Test.Remediation",
   "remediation.operator_2aed02135c2ad75f": "Verifique a seção de NETWORK do diagnóstico convidado para origem parada ou lenta pacote-mirror",
   "remediation.operator_2b9a82d1d78b3138": [
@@ -618,7 +618,7 @@ const DataptBRremediation = `{
   ],
   "remediation.operator_d7f954ed2c939cf9": "Inspecione as árvores de trabalho do framework + projeto para divergências ou edições locais",
   "remediation.operator_d9a4a3e89d4a670b": "Se a reconexão falhar duas vezes, caia para operator_intervention_required",
-  "remediation.operator_daf1c9bf1f1bad50": "Excluir arquivos de ciclo antigo no compartilhamento sob hosts/<hostId>/test-cycles/ -- eles são pastas imutáveis, então remover as inteiras é seguro",
+  "remediation.operator_daf1c9bf1f1bad50": "Excluir arquivos de ciclo antigo no compartilhamento sob hosts/<hostId>/cycles/ -- eles são pastas imutáveis, então remover as inteiras é seguro",
   "remediation.operator_db0130b0bf3d4958": "Para trás, então re-execute o passo de falha (os scripts de instalação convidado são idempotent)",
   "remediation.operator_dcc4abf58182f0f3": [
     "Manipulador lançado: ",
@@ -690,7 +690,7 @@ const DataptBRremediation = `{
     ": o subsistema snapshot em si está quebrado. A recuperação automática não pode prosseguir sem uma restauração de trabalho primitiva."
   ],
   "remediation.operator_efc4491d25c27bc3": "Recusando-se a iniciar para que o ciclo não funcione sem os controles do painel de status / ponto de interrupção.\nResolver parando esse processo (pode pertencer a outro usuário), ou definir um\nhostService.port em config/current/test.config.yml e reexecução.",
-  "remediation.operator_f0a29d5f6e38b4ec": "Para executar sem ele, acerte um endereço com $env:YURUNA EXTENSION HOST <AREA>, ou set testCycle.labHealth. habilitado a false para parar de segurar para qualquer serviço",
+  "remediation.operator_f0a29d5f6e38b4ec": "Para executar sem ele, acerte um endereço com $env:YURUNA EXTENSION HOST <AREA>, ou set cycle.labHealth. habilitado a false para parar de segurar para qualquer serviço",
   "remediation.operator_f0fd4b357ed63f38": "Confirmar o ciclo anterior liberado CPU / memória da máquina (sem recursos de retenção de VM órfão)",
   "remediation.operator_f170c655d3aa9ec7": "Se a falha se repetir, capturar artefatos de tela+OCR sob a pasta de ciclo e pausar para inspeção",
   "remediation.operator_f279084b2eb96f2c": "Ou defina a URL de projeto do grupo como um repositório que todos os membros possam ler",

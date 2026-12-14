@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420cd1af-0555-401a-9098-1c8630bba45a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@
 
     The arming rule is the whole design. A service this host has NEVER reached
     must not hold: a fresh host would park on its first cycle forever, where the
-    caller's own pre-flight gives a fast and accurate "there is no stash here".
+    caller's own preflight gives a fast and accurate "there is no stash here".
     A service reached inside the window MUST hold, and that record is read
     across cycles -- a service stopped for a rebuild is already gone when the
     next cycle starts, so a cycle-scoped baseline would never see the transition
@@ -110,7 +110,7 @@ function New-LhConfig {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Pure in-memory builder: returns a fresh hashtable; changes no externally observable state.')]
     param([int]$MaxHold = 3, [int]$ArmHours = 24, [int]$MinInterval = 30, [bool]$Enabled = $true)
-    return @{ testCycle = @{ labHealth = @{
+    return @{ cycle = @{ labHealth = @{
         enabled = $Enabled; minIntervalSeconds = $MinInterval
         discoveryIntervalSeconds = 600; armWindowHours = $ArmHours
         maxHoldAttempts = $MaxHold; require = @()

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4206b90b-0499-4c5a-a0ea-3f4bfcca6942
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,16 +16,9 @@
 
 #requires -version 7
 
-# The web session of a guest: a headless browser the launcher
-# (automation/yuruna-web-browser.sh) starts in the guest, the SSH tunnel that
-# holds it and reaches its debugging port, and the table of live sessions, one
-# per VM. A session is data and .NET objects only: a script block or a class
-# instance belongs to the module instance that made it, and this module and
-# Test.Ssh.psm1 are imported again with -Force during a run. Both stores are
-# global for the same reason, so a re-import finds every session it left, and
-# no OnRemove handler closes anything. The same file holds the DevTools
-# protocol client the page verbs drive through the tunnel: the connection, the
-# page reader, the locator and the page operations.
+# Keep one live tunnel per VM across forced imports. Store only data
+# and .NET objects independent of the module instance.
+# See https://yuruna.link/4220a755-0061
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
     Justification = 'Cross-module-eviction-safe anchor; the only reliable way to keep live web sessions across -Force re-imports.')]
@@ -64,7 +57,7 @@ function Get-GuestWebBrowserCommand {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][ValidateSet('start', 'hold', 'stop')][string]$Verb,
-        [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9._-]{1,16}$')][string]$Id,
+        [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9._-]{1,16}$')][string]$ID,
         [ValidatePattern('^[1-9][0-9]{0,4},[1-9][0-9]{0,4}$')][string]$Window = '1280,800',
         [ValidateRange(1, 999)][int]$ReadySeconds = 30
     )
@@ -73,7 +66,7 @@ function Get-GuestWebBrowserCommand {
         $launcherPath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'automation' -AdditionalChildPath 'yuruna-web-browser.sh'
         $script:WebBrowserLauncherB64 = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($launcherPath))
     }
-    $text = "bash -c `"`$(printf '%s' '$($script:WebBrowserLauncherB64)' | base64 -d)`" yuruna-web-browser $Verb --id '$Id'"
+    $text = "bash -c `"`$(printf '%s' '$($script:WebBrowserLauncherB64)' | base64 -d)`" yuruna-web-browser $Verb --id '$ID'"
     if ($Verb -eq 'start') {
         $text += " --window '$Window' --ready-seconds $ReadySeconds"
     }
@@ -120,7 +113,7 @@ function Open-GuestWebSession {
         through the tunnel proves the endpoint. The whole open stays inside the
         lesser of StartupTimeoutSeconds and DeadlineUtc, except one bounded
         cleanup call when a browser may run with nothing holding it.
-    .PARAMETER OwnerId
+    .PARAMETER OwnerID
         The SequenceInvocationId of the step that opens the session; the
         sequence's end closes the sessions it owns.
     .PARAMETER Effect
@@ -135,7 +128,7 @@ function Open-GuestWebSession {
     param(
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$GuestKey,
-        [AllowEmptyString()][string]$OwnerId = '',
+        [AllowEmptyString()][string]$OwnerID = '',
         [ValidatePattern('^[1-9][0-9]{0,4},[1-9][0-9]{0,4}$')][string]$Window = '1280,800',
         [datetime]$DeadlineUtc,
         [ValidateRange(1, 600)][int]$StartupTimeoutSeconds = 60,
@@ -181,7 +174,7 @@ function Open-GuestWebSession {
     # The address wait of Invoke-GuestSsh runs before its timeout starts, so the
     # two together are kept inside the time allowed.
     $launch = Invoke-GuestSsh -VMName $VMName -GuestKey $GuestKey `
-        -Command (Get-GuestWebBrowserCommand -Verb start -Id $id -Window $Window -ReadySeconds $readyLimit) `
+        -Command (Get-GuestWebBrowserCommand -Verb start -ID $id -Window $Window -ReadySeconds $readyLimit) `
         -TimeoutSeconds ([int][Math]::Max(1, [Math]::Min($readyLimit + 15, $left))) `
         -AddressWaitSeconds ([int][Math]::Max(0, [Math]::Min(20, $left - $readyLimit - 15)))
     $exitCode = [int]$launch.exitCode
@@ -196,7 +189,7 @@ function Open-GuestWebSession {
     # Without a report a browser may be running with nothing holding it.
     $stopUnheld = {
         $stopped = Invoke-GuestSsh -VMName $VMName -GuestKey $GuestKey `
-            -Command (Get-GuestWebBrowserCommand -Verb stop -Id $id) -TimeoutSeconds 20 -AddressWaitSeconds 0
+            -Command (Get-GuestWebBrowserCommand -Verb stop -ID $id) -TimeoutSeconds 20 -AddressWaitSeconds 0
         Write-Verbose "Open-GuestWebSession: stop of browser $id in ${VMName}: exit $($stopped.exitCode) $($stopped.output)"
     }
     if ($exitCode -eq -2) {
@@ -220,7 +213,7 @@ function Open-GuestWebSession {
 
     $tunnelSeconds = [int][Math]::Max(1, [Math]::Min(600, (& $secondsLeft)))
     $tunnelResult = Start-GuestSshTunnel -VMName $VMName -GuestKey $GuestKey -RemotePort $port `
-        -RemoteCommand (Get-GuestWebBrowserCommand -Verb hold -Id $id) `
+        -RemoteCommand (Get-GuestWebBrowserCommand -Verb hold -ID $id) `
         -ReadyPattern '^YURUNA_WEB_BROWSER \{.*"event":"holding"' -ProbePath '/json/version' `
         -Deadline $openDeadline -StartupTimeoutSeconds $tunnelSeconds
     if (-not $tunnelResult.Ok) {
@@ -260,8 +253,8 @@ function Open-GuestWebSession {
         VMName        = $VMName
         GuestKey      = $GuestKey
         Generation    = $generation
-        OwnerId       = [string]$OwnerId
-        RunId         = [string]$global:__YurunaRunId
+        OwnerId       = [string]$OwnerID
+        RunId         = [string]$global:__YurunaRunID
         CycleIdentity = [string]$global:__YurunaCycleIdentity
         State         = 'open'
         OpenedUtc     = [datetime]::UtcNow
@@ -368,7 +361,7 @@ function Close-GuestWebSession {
     param(
         [string]$VMName = '',
         [int]$Generation,
-        [AllowEmptyString()][string]$OwnerId = '',
+        [AllowEmptyString()][string]$OwnerID = '',
         [switch]$All,
         [Parameter(Mandatory)][ValidatePattern('^[a-z][a-z0-9-]{1,40}$')][string]$Reason
     )
@@ -386,9 +379,9 @@ function Close-GuestWebSession {
                 }
             }
         }
-    } elseif ($OwnerId) {
+    } elseif ($OwnerID) {
         foreach ($key in $keys) {
-            if ([string]::Equals([string]$store[$key]['OwnerId'], $OwnerId, [StringComparison]::Ordinal)) { $selected.Add([string]$key) }
+            if ([string]::Equals([string]$store[$key]['OwnerId'], $OwnerID, [StringComparison]::Ordinal)) { $selected.Add([string]$key) }
         }
     }
     $closed = 0
@@ -833,8 +826,8 @@ function Update-WebCdpPageState {
     $params = if ($Message['params'] -is [System.Collections.IDictionary]) { $Message['params'] } else { @{} }
     $seq = [long]$Message['Seq']
     $onPage = [bool]$page.SessionId -and ([string]$Message['sessionId'] -ceq [string]$page.SessionId)
-    $frameId = if ($params.Contains('frameId')) { [string]$params['frameId'] } elseif ($params['frame'] -is [System.Collections.IDictionary]) { [string]$params['frame']['id'] } else { '' }
-    $onMain = $onPage -and [bool]$frameId -and ($frameId -ceq [string]$page.MainFrameId)
+    $frameID = if ($params.Contains('frameId')) { [string]$params['frameId'] } elseif ($params['frame'] -is [System.Collections.IDictionary]) { [string]$params['frame']['id'] } else { '' }
+    $onMain = $onPage -and [bool]$frameID -and ($frameID -ceq [string]$page.MainFrameId)
     $targetInfo = if ($params['targetInfo'] -is [System.Collections.IDictionary]) { $params['targetInfo'] } else { @{} }
     $touch = $false
     if ($method -ceq 'Page.frameStartedLoading') {
@@ -872,12 +865,12 @@ function Update-WebCdpPageState {
     } elseif ($method -ceq 'Target.targetCrashed') {
         if ([string]$params['targetId'] -ceq [string]$page.TargetId) { $page.Crashed = $true }
     } elseif ($method -ceq 'Target.targetDestroyed') {
-        $targetId = [string]$params['targetId']
-        if ($targetId -ceq [string]$page.TargetId) {
+        $targetID = [string]$params['targetId']
+        if ($targetID -ceq [string]$page.TargetId) {
             $page.Gone = 'target closed'
         } else {
             foreach ($popup in @($page.Popups)) {
-                if ([string]$popup.TargetId -ceq $targetId) { [void]$page.Popups.Remove($popup) }
+                if ([string]$popup.TargetId -ceq $targetID) { [void]$page.Popups.Remove($popup) }
             }
         }
     } elseif ($method -ceq 'Target.targetCreated') {
@@ -1011,7 +1004,7 @@ function Wait-WebCdpIdle {
 }
 
 # --- REGION: Commands
-function Add-WebCdpAbandonedId {
+function Add-WebCdpAbandonedID {
     <#
     .SYNOPSIS
         Remember a command id given up on, so its late reply is dropped.
@@ -1019,10 +1012,10 @@ function Add-WebCdpAbandonedId {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][hashtable]$Connection,
-        [Parameter(Mandatory)][int]$Id
+        [Parameter(Mandatory)][int]$ID
     )
     if ($Connection.Abandoned.Count -ge $script:WebLimit.MaxAbandonedIds) { $Connection.Abandoned.Clear() }
-    [void]$Connection.Abandoned.Add($Id)
+    [void]$Connection.Abandoned.Add($ID)
 }
 
 function Send-WebCdpCommand {
@@ -1038,14 +1031,14 @@ function Send-WebCdpCommand {
         [Parameter(Mandatory)][hashtable]$Connection,
         [Parameter(Mandatory)][string]$Method,
         [System.Collections.IDictionary]$Params,
-        [string]$SessionId
+        [string]$SessionID
     )
     if ($Connection.Closed) { throw (New-WebFailureException -Kind 'transport' -Detail 'connection closed') }
     $Connection.NextId++
     $id = [int]$Connection.NextId
     $message = [ordered]@{ id = $id; method = $Method }
     if ($null -ne $Params) { $message['params'] = $Params }
-    if ($SessionId) { $message['sessionId'] = $SessionId }
+    if ($SessionID) { $message['sessionId'] = $SessionID }
     Write-WebCdpTransport -Transport $Connection.Transport -Text (ConvertTo-Json -InputObject $message -Depth 16 -Compress) -TimeoutMs $script:WebLimit.SendLimitMs
     return $id
 }
@@ -1067,9 +1060,9 @@ function Wait-WebCdpReply {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][hashtable]$Connection,
-        [Parameter(Mandatory)][int]$Id,
+        [Parameter(Mandatory)][int]$ID,
         [Parameter(Mandatory)][string]$Method,
-        [string]$SessionId,
+        [string]$SessionID,
         [Parameter(Mandatory)][datetime]$DeadlineUtc,
         [int]$ReplyLimitMs = 10000,
         [switch]$AcceptBeforeUnload
@@ -1080,12 +1073,12 @@ function Wait-WebCdpReply {
     $endAt = if ($cutByDeadline) { $DeadlineUtc } else { $limitAt }
     $watchPage = $false
     $page = $Connection.Page
-    if ($page -and $SessionId) {
-        if ($SessionId -ceq [string]$page.SessionId) {
+    if ($page -and $SessionID) {
+        if ($SessionID -ceq [string]$page.SessionId) {
             $watchPage = $true
         } else {
             foreach ($child in @($page.Children.Values)) {
-                if ([string]$child.SessionId -ceq $SessionId) { $watchPage = $true }
+                if ([string]$child.SessionId -ceq $SessionID) { $watchPage = $true }
             }
         }
     }
@@ -1098,29 +1091,29 @@ function Wait-WebCdpReply {
                     Resolve-WebCdpDialog -Connection $Connection -Accept
                     continue
                 }
-                Add-WebCdpAbandonedId -Connection $Connection -Id $Id
+                Add-WebCdpAbandonedID -Connection $Connection -ID $ID
                 Resolve-WebCdpDialog -Connection $Connection
                 throw (New-WebFailureException -Kind 'unsupported' -Detail "dialog: $dialogType")
             }
             if ($page.Crashed -and $Method -cne 'Page.navigate') {
-                Add-WebCdpAbandonedId -Connection $Connection -Id $Id
+                Add-WebCdpAbandonedID -Connection $Connection -ID $ID
                 throw (New-WebFailureException -Kind 'page_lost' -Detail 'crashed')
             }
             if ($page.Gone) {
-                Add-WebCdpAbandonedId -Connection $Connection -Id $Id
+                Add-WebCdpAbandonedID -Connection $Connection -ID $ID
                 throw (New-WebFailureException -Kind 'page_lost' -Detail ([string]$page.Gone))
             }
         }
         $now = Get-WebCdpNow -Connection $Connection
         if ($now -ge $endAt) {
-            Add-WebCdpAbandonedId -Connection $Connection -Id $Id
+            Add-WebCdpAbandonedID -Connection $Connection -ID $ID
             throw (New-WebFailureException -Kind 'page_lost' -Detail "no reply to $Method" -Retryable -DeadlineCut:$cutByDeadline)
         }
         # [double] first, as in Wait-WebCdpIdle: never a 0 ms slice before the end.
         $sliceMs = [int][Math]::Ceiling([Math]::Min([double]$script:WebLimit.PumpSliceMs, ($endAt - $now).TotalMilliseconds))
         $reply = Read-WebCdpMessage -Connection $Connection -TimeoutMs $sliceMs
         if ($null -ne $reply) {
-            if ([int]$reply['id'] -eq $Id) { return $reply }
+            if ([int]$reply['id'] -eq $ID) { return $reply }
             Receive-WebCdpStrayReply -Connection $Connection -Reply $reply
         }
     }
@@ -1145,7 +1138,7 @@ function Resolve-WebCdpDialog {
         $deadline = (Get-WebCdpNow -Connection $Connection).AddMilliseconds($script:WebLimit.CleanupLimitMs)
         try {
             $null = Invoke-WebCdp -Connection $Connection -Method 'Page.handleJavaScriptDialog' -Params @{ accept = [bool]$Accept } `
-                -SessionId ([string]$page.SessionId) -DeadlineUtc $deadline -AllowError -32602, -32000
+                -SessionID ([string]$page.SessionId) -DeadlineUtc $deadline -AllowError -32602, -32000
         } catch {
             $failure = Get-WebFailureData -ErrorRecord $_
             if ($failure -and $failure.Kind -eq 'page_lost' -and $failure.Detail -ceq 'no reply to Page.handleJavaScriptDialog') {
@@ -1180,7 +1173,7 @@ function Invoke-WebCdp {
         [Parameter(Mandatory)][hashtable]$Connection,
         [Parameter(Mandatory)][string]$Method,
         [System.Collections.IDictionary]$Params,
-        [string]$SessionId,
+        [string]$SessionID,
         [Parameter(Mandatory)][datetime]$DeadlineUtc,
         [int]$ReplyLimitMs = 10000,
         [int[]]$AllowError = @(),
@@ -1188,9 +1181,9 @@ function Invoke-WebCdp {
     )
     $sendArguments = @{ Connection = $Connection; Method = $Method }
     if ($PSBoundParameters.ContainsKey('Params')) { $sendArguments['Params'] = $Params }
-    if ($SessionId) { $sendArguments['SessionId'] = $SessionId }
+    if ($SessionID) { $sendArguments['SessionId'] = $SessionID }
     $id = Send-WebCdpCommand @sendArguments
-    $reply = Wait-WebCdpReply -Connection $Connection -Id $id -Method $Method -SessionId $SessionId -DeadlineUtc $DeadlineUtc `
+    $reply = Wait-WebCdpReply -Connection $Connection -ID $id -Method $Method -SessionID $SessionID -DeadlineUtc $DeadlineUtc `
         -ReplyLimitMs $ReplyLimitMs -AcceptBeforeUnload:$AcceptBeforeUnload
     if ($reply.Contains('error')) {
         $errorPart = if ($reply['error'] -is [System.Collections.IDictionary]) { $reply['error'] } else { @{} }
@@ -1203,13 +1196,13 @@ function Invoke-WebCdp {
         }
         if ($code -eq -32001) {
             $page = $Connection.Page
-            if ($page -and $SessionId -and $SessionId -cne [string]$page.SessionId) {
+            if ($page -and $SessionID -and $SessionID -cne [string]$page.SessionId) {
                 foreach ($childFrame in @($page.Children.Keys)) {
-                    if ([string]$page.Children[$childFrame].SessionId -ceq $SessionId) { $page.Children.Remove($childFrame) }
+                    if ([string]$page.Children[$childFrame].SessionId -ceq $SessionID) { $page.Children.Remove($childFrame) }
                 }
                 throw (New-WebFailureException -Kind 'page_lost' -Detail "${Method}: $message" -Retryable)
             }
-            if ($page -and $SessionId) { $page.Gone = 'session closed' }
+            if ($page -and $SessionID) { $page.Gone = 'session closed' }
             throw (New-WebFailureException -Kind 'page_lost' -Detail "${Method}: $message")
         }
         if ($code -eq -32099) { throw (New-WebFailureException -Kind 'unsupported' -Detail "${Method}: $message") }
@@ -1402,16 +1395,16 @@ function Open-WebCdpPage {
     try {
         $attached = Invoke-WebCdp -Connection $Connection -Method 'Target.attachToTarget' `
             -Params ([ordered]@{ targetId = $Connection.Page.TargetId; flatten = $true }) -DeadlineUtc $DeadlineUtc
-        $sessionId = [string]$attached['sessionId']
-        $Connection.Page.SessionId = $sessionId
-        $null = Invoke-WebCdp -Connection $Connection -Method 'Page.enable' -SessionId $sessionId -DeadlineUtc $DeadlineUtc
-        $tree = Invoke-WebCdp -Connection $Connection -Method 'Page.getFrameTree' -SessionId $sessionId -DeadlineUtc $DeadlineUtc
+        $sessionID = [string]$attached['sessionId']
+        $Connection.Page.SessionId = $sessionID
+        $null = Invoke-WebCdp -Connection $Connection -Method 'Page.enable' -SessionID $sessionID -DeadlineUtc $DeadlineUtc
+        $tree = Invoke-WebCdp -Connection $Connection -Method 'Page.getFrameTree' -SessionID $sessionID -DeadlineUtc $DeadlineUtc
         $Connection.Page.MainFrameId = [string]$tree['frameTree']['frame']['id']
-        $null = Invoke-WebCdp -Connection $Connection -Method 'Target.setAutoAttach' -SessionId $sessionId -DeadlineUtc $DeadlineUtc `
+        $null = Invoke-WebCdp -Connection $Connection -Method 'Target.setAutoAttach' -SessionID $sessionID -DeadlineUtc $DeadlineUtc `
             -Params ([ordered]@{ autoAttach = $true; waitForDebuggerOnStart = $false; flatten = $true; filter = @(@{ type = 'iframe' }) })
-        $null = Invoke-WebCdp -Connection $Connection -Method 'Emulation.setFocusEmulationEnabled' -SessionId $sessionId -DeadlineUtc $DeadlineUtc `
+        $null = Invoke-WebCdp -Connection $Connection -Method 'Emulation.setFocusEmulationEnabled' -SessionID $sessionID -DeadlineUtc $DeadlineUtc `
             -Params @{ enabled = $true } -AllowError -32601
-        $null = Invoke-WebCdp -Connection $Connection -Method 'Emulation.setDeviceMetricsOverride' -SessionId $sessionId -DeadlineUtc $DeadlineUtc `
+        $null = Invoke-WebCdp -Connection $Connection -Method 'Emulation.setDeviceMetricsOverride' -SessionID $sessionID -DeadlineUtc $DeadlineUtc `
             -Params ([ordered]@{ width = $script:WebLimit.ViewportWidth; height = $script:WebLimit.ViewportHeight; deviceScaleFactor = 1; mobile = $false })
     } catch {
         Close-WebCdp -Connection $Connection
@@ -1436,12 +1429,12 @@ function Close-WebCdp {
             $targets = [System.Collections.Generic.List[string]]::new()
             foreach ($popup in @($page.Popups)) { $targets.Add([string]$popup.TargetId) }
             if (-not $page.Gone -and $page.TargetId) { $targets.Add([string]$page.TargetId) }
-            foreach ($targetId in $targets) {
+            foreach ($targetID in $targets) {
                 try {
-                    $null = Invoke-WebCdp -Connection $Connection -Method 'Target.closeTarget' -Params @{ targetId = $targetId } `
+                    $null = Invoke-WebCdp -Connection $Connection -Method 'Target.closeTarget' -Params @{ targetId = $targetID } `
                         -DeadlineUtc $deadline -AllowError -32602, -32000, -32001
                 } catch {
-                    Write-Verbose "Close-WebCdp: target $targetId did not close: $($_.Exception.Message)"
+                    Write-Verbose "Close-WebCdp: target $targetID did not close: $($_.Exception.Message)"
                 }
             }
         }
@@ -1474,7 +1467,7 @@ function ConvertTo-WebName {
     <#
     .SYNOPSIS
         A name or text as the locator compares it: Unicode form C, without
-        zero-width spaces and soft hyphens, white space runs as one space, trimmed.
+        zero-width spaces and soft hyphens, whitespace runs as one space, trimmed.
     .OUTPUTS
         System.String
     #>
@@ -1551,25 +1544,25 @@ function Read-WebFrameTree {
     param(
         [Parameter(Mandatory)][hashtable]$Connection,
         [Parameter(Mandatory)][hashtable]$State,
-        [Parameter(Mandatory)][string]$SessionId,
-        [AllowEmptyString()][string]$FrameId = '',
+        [Parameter(Mandatory)][string]$SessionID,
+        [AllowEmptyString()][string]$FrameID = '',
         [int]$Depth = 0,
         [AllowEmptyCollection()][object[]]$Owners = @(),
         [int]$FrameDepth = 0,
         [bool]$InTextControl = $false
     )
-    $axParams = if ($FrameId) { @{ frameId = $FrameId } } else { @{} }
-    $tree = Invoke-WebCdp -Connection $Connection -Method 'Accessibility.getFullAXTree' -Params $axParams -SessionId $SessionId `
+    $axParams = if ($FrameID) { @{ frameId = $FrameID } } else { @{} }
+    $tree = Invoke-WebCdp -Connection $Connection -Method 'Accessibility.getFullAXTree' -Params $axParams -SessionID $SessionID `
         -DeadlineUtc $State.DeadlineUtc -AllowError -32602, -32000
     if ($tree.Contains('ErrorCode')) {
         $State.Incomplete = $true
         return
     }
-    $byId = [hashtable]::new([StringComparer]::Ordinal)
+    $byID = [hashtable]::new([StringComparer]::Ordinal)
     $root = $null
     foreach ($node in @($tree['nodes'])) {
         if ($node -isnot [System.Collections.IDictionary]) { continue }
-        $byId[[string]$node['nodeId']] = $node
+        $byID[[string]$node['nodeId']] = $node
         if ($null -eq $root -and -not $node.Contains('parentId')) { $root = $node }
     }
     if ($null -eq $root) { return }
@@ -1586,9 +1579,9 @@ function Read-WebFrameTree {
         $role = if ($node['role'] -is [System.Collections.IDictionary]) { [string]$node['role']['value'] } else { '' }
         if ($role -ceq 'InlineTextBox') { continue }
         $childNodes = [System.Collections.Generic.List[object]]::new()
-        foreach ($childId in @($node['childIds'])) {
-            if ($null -eq $childId) { continue }
-            $childNode = $byId[[string]$childId]
+        foreach ($childID in @($node['childIds'])) {
+            if ($null -eq $childID) { continue }
+            $childNode = $byID[[string]$childID]
             if ($null -ne $childNode) { $childNodes.Add($childNode) }
         }
         if ([bool]$node['ignored']) {
@@ -1618,7 +1611,7 @@ function Read-WebFrameTree {
             Props         = $props
             Value         = $value
             InTextControl = [bool]$item.InText
-            Address       = @{ SessionId = $SessionId; BackendNodeId = $backend; Owners = [object[]]@($Owners) }
+            Address       = @{ SessionId = $SessionID; BackendNodeId = $backend; Owners = [object[]]@($Owners) }
         })
         if ($role -ceq 'StaticText') {
             if (-not $item.InText) { [void]$State.Text.Append($name) }
@@ -1636,22 +1629,22 @@ function Read-WebFrameTree {
         if ($role -ceq 'Iframe' -or $role -ceq 'IframePresentational') {
             if ($backend -gt 0) {
                 $described = Invoke-WebCdp -Connection $Connection -Method 'DOM.describeNode' -Params ([ordered]@{ backendNodeId = $backend; depth = 0 }) `
-                    -SessionId $SessionId -DeadlineUtc $State.DeadlineUtc -AllowError -32000
+                    -SessionID $SessionID -DeadlineUtc $State.DeadlineUtc -AllowError -32000
                 if ($described.Contains('ErrorCode')) {
                     $State.Incomplete = $true
                 } elseif ($FrameDepth -ge $script:WebLimit.MaxFrameDepth) {
                     $State.Incomplete = $true
                 } else {
-                    $childFrameId = if ($described['node'] -is [System.Collections.IDictionary]) { [string]$described['node']['frameId'] } else { '' }
+                    $childFrameID = if ($described['node'] -is [System.Collections.IDictionary]) { [string]$described['node']['frameId'] } else { '' }
                     $children = $Connection.Page.Children
-                    if (-not $childFrameId) {
+                    if (-not $childFrameID) {
                         $State.Incomplete = $true
-                    } elseif ($children.ContainsKey($childFrameId)) {
-                        $owner = @{ SessionId = $SessionId; BackendNodeId = $backend }
-                        Read-WebFrameTree -Connection $Connection -State $State -SessionId ([string]$children[$childFrameId].SessionId) -FrameId '' `
+                    } elseif ($children.ContainsKey($childFrameID)) {
+                        $owner = @{ SessionId = $SessionID; BackendNodeId = $backend }
+                        Read-WebFrameTree -Connection $Connection -State $State -SessionID ([string]$children[$childFrameID].SessionId) -FrameID '' `
                             -Depth ($item.Depth + 1) -Owners ([object[]](@($Owners) + , $owner)) -FrameDepth ($FrameDepth + 1) -InTextControl ([bool]$item.InText)
                     } else {
-                        Read-WebFrameTree -Connection $Connection -State $State -SessionId $SessionId -FrameId $childFrameId `
+                        Read-WebFrameTree -Connection $Connection -State $State -SessionID $SessionID -FrameID $childFrameID `
                             -Depth ($item.Depth + 1) -Owners $Owners -FrameDepth ($FrameDepth + 1) -InTextControl ([bool]$item.InText)
                     }
                 }
@@ -1691,7 +1684,7 @@ function Read-WebPageForest {
     foreach ($childFrame in @($page.Children.Keys)) {
         $child = $page.Children[$childFrame]
         if ($null -eq $child -or $child.AutoAttach) { continue }
-        $answer = Invoke-WebCdp -Connection $Connection -Method 'Target.setAutoAttach' -SessionId ([string]$child.SessionId) -DeadlineUtc $DeadlineUtc `
+        $answer = Invoke-WebCdp -Connection $Connection -Method 'Target.setAutoAttach' -SessionID ([string]$child.SessionId) -DeadlineUtc $DeadlineUtc `
             -Params ([ordered]@{ autoAttach = $true; waitForDebuggerOnStart = $false; flatten = $true; filter = @(@{ type = 'iframe' }) }) -AllowError -32001, -32601
         if ($answer.Contains('ErrorCode') -and [int]$answer.ErrorCode -eq -32001) {
             $page.Children.Remove($childFrame)
@@ -1706,7 +1699,7 @@ function Read-WebPageForest {
         Truncated  = $false
         DeadlineUtc = $DeadlineUtc
     }
-    Read-WebFrameTree -Connection $Connection -State $state -SessionId ([string]$page.SessionId)
+    Read-WebFrameTree -Connection $Connection -State $state -SessionID ([string]$page.SessionId)
     $title = ''
     foreach ($entry in $state.Entries) {
         if ($entry.Role -ceq 'RootWebArea') {
@@ -1898,7 +1891,7 @@ function Find-WebElement {
 function Test-WebPageText {
     <#
     .SYNOPSIS
-        Whether the page text holds a text, without regard to case and white space.
+        Whether the page text holds a text, without regard to case and whitespace.
     .OUTPUTS
         System.Boolean
     #>
@@ -1941,13 +1934,13 @@ function Get-WebBoxQuad {
     [OutputType([object[]])]
     param(
         [Parameter(Mandatory)][hashtable]$Connection,
-        [Parameter(Mandatory)][string]$SessionId,
-        [Parameter(Mandatory)][int]$BackendNodeId,
+        [Parameter(Mandatory)][string]$SessionID,
+        [Parameter(Mandatory)][int]$BackendNodeID,
         [Parameter(Mandatory)][datetime]$DeadlineUtc,
         [int[]]$AllowError = @()
     )
-    $answer = Invoke-WebCdp -Connection $Connection -Method 'DOM.getContentQuads' -Params @{ backendNodeId = $BackendNodeId } `
-        -SessionId $SessionId -DeadlineUtc $DeadlineUtc -AllowError $AllowError
+    $answer = Invoke-WebCdp -Connection $Connection -Method 'DOM.getContentQuads' -Params @{ backendNodeId = $BackendNodeID } `
+        -SessionID $SessionID -DeadlineUtc $DeadlineUtc -AllowError $AllowError
     if ($answer.Contains('ErrorCode')) { return $null }
     foreach ($quad in @($answer['quads'])) {
         if ($null -eq $quad) { continue }
@@ -1968,8 +1961,8 @@ function ConvertTo-WebAxEntry {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Node,
-        [Parameter(Mandatory)][string]$SessionId,
-        [Parameter(Mandatory)][int]$BackendNodeId
+        [Parameter(Mandatory)][string]$SessionID,
+        [Parameter(Mandatory)][int]$BackendNodeID
     )
     $name = if ($Node['name'] -is [System.Collections.IDictionary]) { [string]$Node['name']['value'] } else { '' }
     $props = @{}
@@ -1985,7 +1978,7 @@ function ConvertTo-WebAxEntry {
         Props         = $props
         Value         = if ($Node['value'] -is [System.Collections.IDictionary]) { $Node['value']['value'] } else { $null }
         InTextControl = $false
-        Address       = @{ SessionId = $SessionId; BackendNodeId = $BackendNodeId; Owners = [object[]]@() }
+        Address       = @{ SessionId = $SessionID; BackendNodeId = $BackendNodeID; Owners = [object[]]@() }
     }
 }
 
@@ -2004,25 +1997,25 @@ function Find-WebCssElement {
         [Parameter(Mandatory)][string]$Selector,
         [Parameter(Mandatory)][datetime]$DeadlineUtc
     )
-    $sessionId = [string]$Connection.Page.SessionId
+    $sessionID = [string]$Connection.Page.SessionId
     # Every call: a later DOM.getDocument makes earlier node ids stale.
-    $document = Invoke-WebCdp -Connection $Connection -Method 'DOM.getDocument' -Params @{ depth = 0 } -SessionId $sessionId -DeadlineUtc $DeadlineUtc
-    $rootId = [int]$document['root']['nodeId']
-    $selected = Invoke-WebCdp -Connection $Connection -Method 'DOM.querySelectorAll' -Params ([ordered]@{ nodeId = $rootId; selector = $Selector }) `
-        -SessionId $sessionId -DeadlineUtc $DeadlineUtc -AllowError -32000
+    $document = Invoke-WebCdp -Connection $Connection -Method 'DOM.getDocument' -Params @{ depth = 0 } -SessionID $sessionID -DeadlineUtc $DeadlineUtc
+    $rootID = [int]$document['root']['nodeId']
+    $selected = Invoke-WebCdp -Connection $Connection -Method 'DOM.querySelectorAll' -Params ([ordered]@{ nodeId = $rootID; selector = $Selector }) `
+        -SessionID $sessionID -DeadlineUtc $DeadlineUtc -AllowError -32000
     if ($selected.Contains('ErrorCode')) { throw (New-WebFailureException -Kind 'invalid_step' -Detail "css: $($selected.ErrorMessage)") }
     $found = [System.Collections.Generic.List[object]]::new()
     $examined = 0
-    foreach ($nodeId in @($selected['nodeIds'])) {
-        if ($null -eq $nodeId) { continue }
+    foreach ($nodeID in @($selected['nodeIds'])) {
+        if ($null -eq $nodeID) { continue }
         if ($examined -ge $script:WebLimit.MaxCssMatches) { break }
         $examined++
-        $described = Invoke-WebCdp -Connection $Connection -Method 'DOM.describeNode' -Params ([ordered]@{ nodeId = [int]$nodeId; depth = 0 }) `
-            -SessionId $sessionId -DeadlineUtc $DeadlineUtc -AllowError -32000
+        $described = Invoke-WebCdp -Connection $Connection -Method 'DOM.describeNode' -Params ([ordered]@{ nodeId = [int]$nodeID; depth = 0 }) `
+            -SessionID $sessionID -DeadlineUtc $DeadlineUtc -AllowError -32000
         if ($described.Contains('ErrorCode')) { continue }
         $backend = [int]$described['node']['backendNodeId']
         $partial = Invoke-WebCdp -Connection $Connection -Method 'Accessibility.getPartialAXTree' -Params ([ordered]@{ backendNodeId = $backend; fetchRelatives = $false }) `
-            -SessionId $sessionId -DeadlineUtc $DeadlineUtc -AllowError -32000
+            -SessionID $sessionID -DeadlineUtc $DeadlineUtc -AllowError -32000
         if ($partial.Contains('ErrorCode')) { continue }
         $axNode = @($partial['nodes'])[0]
         if ($axNode -isnot [System.Collections.IDictionary]) { continue }
@@ -2031,9 +2024,9 @@ function Find-WebCssElement {
             if ($reason -is [System.Collections.IDictionary] -and [string]$reason['name'] -cin @('notRendered', 'notVisible')) { $hidden = $true }
         }
         if ($hidden) { continue }
-        $quad = Get-WebBoxQuad -Connection $Connection -SessionId $sessionId -BackendNodeId $backend -DeadlineUtc $DeadlineUtc -AllowError -32000
+        $quad = Get-WebBoxQuad -Connection $Connection -SessionID $sessionID -BackendNodeID $backend -DeadlineUtc $DeadlineUtc -AllowError -32000
         if ($null -eq $quad) { continue }
-        $found.Add((ConvertTo-WebAxEntry -Node $axNode -SessionId $sessionId -BackendNodeId $backend))
+        $found.Add((ConvertTo-WebAxEntry -Node $axNode -SessionID $sessionID -BackendNodeID $backend))
     }
     return , $found.ToArray()
 }
@@ -2108,7 +2101,7 @@ function Get-WebPagePoint {
         [Parameter(Mandatory)][hashtable]$Address,
         [Parameter(Mandatory)][datetime]$DeadlineUtc
     )
-    $quad = Get-WebBoxQuad -Connection $Connection -SessionId ([string]$Address.SessionId) -BackendNodeId ([int]$Address.BackendNodeId) -DeadlineUtc $DeadlineUtc
+    $quad = Get-WebBoxQuad -Connection $Connection -SessionID ([string]$Address.SessionId) -BackendNodeID ([int]$Address.BackendNodeId) -DeadlineUtc $DeadlineUtc
     if ($null -eq $quad) { throw (New-WebFailureException -Kind 'not_actionable' -Detail 'no box' -Retryable) }
     $x = ([double]$quad[0] + [double]$quad[2] + [double]$quad[4] + [double]$quad[6]) / 4.0
     $y = ([double]$quad[1] + [double]$quad[3] + [double]$quad[5] + [double]$quad[7]) / 4.0
@@ -2116,7 +2109,7 @@ function Get-WebPagePoint {
     $origins = [object[]]::new($owners.Count)
     for ($i = $owners.Count - 1; $i -ge 0; $i--) {
         $box = Invoke-WebCdp -Connection $Connection -Method 'DOM.getBoxModel' -Params @{ backendNodeId = [int]$owners[$i].BackendNodeId } `
-            -SessionId ([string]$owners[$i].SessionId) -DeadlineUtc $DeadlineUtc
+            -SessionID ([string]$owners[$i].SessionId) -DeadlineUtc $DeadlineUtc
         $content = @($box['model']['content'])
         $origin = @{ X = [double]$content[0]; Y = [double]$content[1] }
         $origins[$i] = $origin
@@ -2138,12 +2131,12 @@ function Get-WebNodeLabel {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][hashtable]$Connection,
-        [Parameter(Mandatory)][string]$SessionId,
-        [Parameter(Mandatory)][int]$BackendNodeId,
+        [Parameter(Mandatory)][string]$SessionID,
+        [Parameter(Mandatory)][int]$BackendNodeID,
         [Parameter(Mandatory)][datetime]$DeadlineUtc
     )
-    $described = Invoke-WebCdp -Connection $Connection -Method 'DOM.describeNode' -Params ([ordered]@{ backendNodeId = $BackendNodeId; depth = 0 }) `
-        -SessionId $SessionId -DeadlineUtc $DeadlineUtc
+    $described = Invoke-WebCdp -Connection $Connection -Method 'DOM.describeNode' -Params ([ordered]@{ backendNodeId = $BackendNodeID; depth = 0 }) `
+        -SessionID $SessionID -DeadlineUtc $DeadlineUtc
     $node = $described['node']
     $label = [string]$node['nodeName']
     $attributes = @($node['attributes'])
@@ -2171,18 +2164,18 @@ function Test-WebNodeInSubtree {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][hashtable]$Connection,
-        [Parameter(Mandatory)][string]$SessionId,
-        [Parameter(Mandatory)][int]$BackendNodeId,
-        [Parameter(Mandatory)][int]$CandidateNodeId,
+        [Parameter(Mandatory)][string]$SessionID,
+        [Parameter(Mandatory)][int]$BackendNodeID,
+        [Parameter(Mandatory)][int]$CandidateNodeID,
         [Parameter(Mandatory)][datetime]$DeadlineUtc
     )
-    $described = Invoke-WebCdp -Connection $Connection -Method 'DOM.describeNode' -Params ([ordered]@{ backendNodeId = $BackendNodeId; depth = -1; pierce = $true }) `
-        -SessionId $SessionId -DeadlineUtc $DeadlineUtc
+    $described = Invoke-WebCdp -Connection $Connection -Method 'DOM.describeNode' -Params ([ordered]@{ backendNodeId = $BackendNodeID; depth = -1; pierce = $true }) `
+        -SessionID $SessionID -DeadlineUtc $DeadlineUtc
     $pending = [System.Collections.Generic.Stack[object]]::new()
     if ($described['node'] -is [System.Collections.IDictionary]) { $pending.Push($described['node']) }
     while ($pending.Count -gt 0) {
         $node = $pending.Pop()
-        if ($node.Contains('backendNodeId') -and [int]$node['backendNodeId'] -eq $CandidateNodeId) { return $true }
+        if ($node.Contains('backendNodeId') -and [int]$node['backendNodeId'] -eq $CandidateNodeID) { return $true }
         foreach ($member in 'children', 'shadowRoots', 'pseudoElements') {
             foreach ($inner in @($node[$member])) {
                 if ($inner -is [System.Collections.IDictionary]) { $pending.Push($inner) }
@@ -2215,7 +2208,7 @@ function Resolve-WebClickPoint {
     $targetSession = [string]$Address.SessionId
     $targetNode = [int]$Address.BackendNodeId
     $null = Invoke-WebCdp -Connection $Connection -Method 'DOM.scrollIntoViewIfNeeded' -Params @{ backendNodeId = $targetNode } `
-        -SessionId $targetSession -DeadlineUtc $DeadlineUtc
+        -SessionID $targetSession -DeadlineUtc $DeadlineUtc
     $first = Get-WebPagePoint -Connection $Connection -Address $Address -DeadlineUtc $DeadlineUtc
     Wait-WebCdpIdle -Connection $Connection -Milliseconds $script:WebLimit.StableGapMs
     $point = Get-WebPagePoint -Connection $Connection -Address $Address -DeadlineUtc $DeadlineUtc
@@ -2223,7 +2216,7 @@ function Resolve-WebClickPoint {
         throw (New-WebFailureException -Kind 'not_actionable' -Detail 'moving' -Retryable)
     }
     $pageSession = [string]$Connection.Page.SessionId
-    $metrics = Invoke-WebCdp -Connection $Connection -Method 'Page.getLayoutMetrics' -SessionId $pageSession -DeadlineUtc $DeadlineUtc
+    $metrics = Invoke-WebCdp -Connection $Connection -Method 'Page.getLayoutMetrics' -SessionID $pageSession -DeadlineUtc $DeadlineUtc
     $viewport = $metrics['cssLayoutViewport']
     if ($point.X -lt 0 -or $point.Y -lt 0 -or $point.X -ge [double]$viewport['clientWidth'] -or $point.Y -ge [double]$viewport['clientHeight']) {
         throw (New-WebFailureException -Kind 'not_actionable' -Detail 'outside viewport' -Retryable)
@@ -2238,7 +2231,7 @@ function Resolve-WebClickPoint {
             $offsetX += [double]$point.Origins[$i - 1].X
             $offsetY += [double]$point.Origins[$i - 1].Y
         }
-        $local = Invoke-WebCdp -Connection $Connection -Method 'Page.getLayoutMetrics' -SessionId $session -DeadlineUtc $DeadlineUtc
+        $local = Invoke-WebCdp -Connection $Connection -Method 'Page.getLayoutMetrics' -SessionID $session -DeadlineUtc $DeadlineUtc
         $layout = $local['cssLayoutViewport']
         $hitParams = [ordered]@{
             x                         = [int][Math]::Floor($point.X - $offsetX + [double]$layout['pageX'])
@@ -2246,16 +2239,16 @@ function Resolve-WebClickPoint {
             includeUserAgentShadowDOM = $false
             ignorePointerEventsNone   = $false
         }
-        $hit = Invoke-WebCdp -Connection $Connection -Method 'DOM.getNodeForLocation' -Params $hitParams -SessionId $session `
+        $hit = Invoke-WebCdp -Connection $Connection -Method 'DOM.getNodeForLocation' -Params $hitParams -SessionID $session `
             -DeadlineUtc $DeadlineUtc -AllowError -32000
         if ($hit.Contains('ErrorCode')) { throw (New-WebFailureException -Kind 'not_actionable' -Detail 'nothing at point' -Retryable) }
         $hitNode = [int]$hit['backendNodeId']
         $expected = if ($i -lt $count) { [int]$owners[$i].BackendNodeId } else { $targetNode }
         if ($hitNode -eq $expected) { continue }
         if ($i -eq $count) {
-            if (Test-WebNodeInSubtree -Connection $Connection -SessionId $session -BackendNodeId $targetNode -CandidateNodeId $hitNode -DeadlineUtc $DeadlineUtc) { continue }
+            if (Test-WebNodeInSubtree -Connection $Connection -SessionID $session -BackendNodeID $targetNode -CandidateNodeID $hitNode -DeadlineUtc $DeadlineUtc) { continue }
         }
-        $cover = Get-WebNodeLabel -Connection $Connection -SessionId $session -BackendNodeId $hitNode -DeadlineUtc $DeadlineUtc
+        $cover = Get-WebNodeLabel -Connection $Connection -SessionID $session -BackendNodeID $hitNode -DeadlineUtc $DeadlineUtc
         throw (New-WebFailureException -Kind 'not_actionable' -Detail "covered by $cover" -Retryable)
     }
     return @{ X = $point.X; Y = $point.Y }
@@ -2279,13 +2272,13 @@ function Send-WebMouseClick {
         [Parameter(Mandatory)][hashtable]$Effect,
         [Parameter(Mandatory)][datetime]$DeadlineUtc
     )
-    $sessionId = [string]$Connection.Page.SessionId
+    $sessionID = [string]$Connection.Page.SessionId
     $Effect.Dispatched = $true
-    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchMouseEvent' -SessionId $sessionId -DeadlineUtc $DeadlineUtc `
+    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchMouseEvent' -SessionID $sessionID -DeadlineUtc $DeadlineUtc `
         -Params ([ordered]@{ type = 'mouseMoved'; x = $X; y = $Y; button = 'none'; buttons = 0 })
-    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchMouseEvent' -SessionId $sessionId -DeadlineUtc $DeadlineUtc `
+    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchMouseEvent' -SessionID $sessionID -DeadlineUtc $DeadlineUtc `
         -Params ([ordered]@{ type = 'mousePressed'; x = $X; y = $Y; button = 'left'; buttons = 1; clickCount = 1 })
-    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchMouseEvent' -SessionId $sessionId -DeadlineUtc $DeadlineUtc `
+    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchMouseEvent' -SessionID $sessionID -DeadlineUtc $DeadlineUtc `
         -Params ([ordered]@{ type = 'mouseReleased'; x = $X; y = $Y; button = 'left'; buttons = 0; clickCount = 1 })
     $Effect.Acknowledged = $true
 }
@@ -2304,7 +2297,7 @@ function Send-WebKey {
     )
     $row = $script:WebKey[$Key]
     if ($null -eq $row) { throw (New-WebFailureException -Kind 'invalid_step' -Detail "key $Key") }
-    $sessionId = [string]$Connection.Page.SessionId
+    $sessionID = [string]$Connection.Page.SessionId
     # No nativeVirtualKeyCode: Chrome runs its own shortcuts on a key event that carries
     # one (F5 reloads the page), and a page step presses keys for the page only.
     $down = [ordered]@{ type = $row.Down; key = $row.Key; code = $row.Code; windowsVirtualKeyCode = $row.VirtualKey }
@@ -2314,8 +2307,8 @@ function Send-WebKey {
     }
     $up = [ordered]@{ type = 'keyUp'; key = $row.Key; code = $row.Code; windowsVirtualKeyCode = $row.VirtualKey }
     $Effect.Dispatched = $true
-    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchKeyEvent' -Params $down -SessionId $sessionId -DeadlineUtc $DeadlineUtc
-    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchKeyEvent' -Params $up -SessionId $sessionId -DeadlineUtc $DeadlineUtc
+    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchKeyEvent' -Params $down -SessionID $sessionID -DeadlineUtc $DeadlineUtc
+    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchKeyEvent' -Params $up -SessionID $sessionID -DeadlineUtc $DeadlineUtc
     $Effect.Acknowledged = $true
 }
 
@@ -2329,10 +2322,10 @@ function Send-WebSelectAll {
         [Parameter(Mandatory)][hashtable]$Connection,
         [Parameter(Mandatory)][datetime]$DeadlineUtc
     )
-    $sessionId = [string]$Connection.Page.SessionId
-    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchKeyEvent' -SessionId $sessionId -DeadlineUtc $DeadlineUtc `
+    $sessionID = [string]$Connection.Page.SessionId
+    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchKeyEvent' -SessionID $sessionID -DeadlineUtc $DeadlineUtc `
         -Params ([ordered]@{ type = 'rawKeyDown'; key = 'a'; code = 'KeyA'; windowsVirtualKeyCode = 65; modifiers = 2; commands = @('selectAll') })
-    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchKeyEvent' -SessionId $sessionId -DeadlineUtc $DeadlineUtc `
+    $null = Invoke-WebCdp -Connection $Connection -Method 'Input.dispatchKeyEvent' -SessionID $sessionID -DeadlineUtc $DeadlineUtc `
         -Params ([ordered]@{ type = 'keyUp'; key = 'a'; code = 'KeyA'; windowsVirtualKeyCode = 65; modifiers = 2 })
 }
 
@@ -2478,11 +2471,11 @@ function Read-WebNodeProperty {
     )
     $partial = Invoke-WebCdp -Connection $Connection -Method 'Accessibility.getPartialAXTree' `
         -Params ([ordered]@{ backendNodeId = [int]$Address.BackendNodeId; fetchRelatives = $false }) `
-        -SessionId ([string]$Address.SessionId) -DeadlineUtc $DeadlineUtc -AllowError -32000
+        -SessionID ([string]$Address.SessionId) -DeadlineUtc $DeadlineUtc -AllowError -32000
     if ($partial.Contains('ErrorCode')) { return $null }
     $node = @($partial['nodes'])[0]
     if ($node -isnot [System.Collections.IDictionary] -or [bool]$node['ignored']) { return $null }
-    $entry = ConvertTo-WebAxEntry -Node $node -SessionId ([string]$Address.SessionId) -BackendNodeId ([int]$Address.BackendNodeId)
+    $entry = ConvertTo-WebAxEntry -Node $node -SessionID ([string]$Address.SessionId) -BackendNodeID ([int]$Address.BackendNodeId)
     return @{ Props = $entry.Props; Value = $entry.Value }
 }
 
@@ -2527,7 +2520,7 @@ function Invoke-WebPageOpen {
     $Effect.Dispatched = $true
     $remainingMs = [int][Math]::Max(1, [Math]::Min([int]::MaxValue, ($DeadlineUtc - (Get-WebCdpNow -Connection $Connection)).TotalMilliseconds))
     try {
-        $navigation = Invoke-WebCdp -Connection $Connection -Method 'Page.navigate' -Params @{ url = $Url } -SessionId ([string]$page.SessionId) `
+        $navigation = Invoke-WebCdp -Connection $Connection -Method 'Page.navigate' -Params @{ url = $Url } -SessionID ([string]$page.SessionId) `
             -DeadlineUtc $DeadlineUtc -ReplyLimitMs $remainingMs -AcceptBeforeUnload -AllowError -32000
     } catch {
         $failure = Get-WebFailureData -ErrorRecord $_
@@ -2555,7 +2548,7 @@ function Invoke-WebPageClick {
     .SYNOPSIS
         Click the element a locator names once it is ready, then settle.
     .PARAMETER Checked
-        The state a check box should end in: an element already in that state is
+        The state a checkbox should end in: an element already in that state is
         left alone, and the state is read back after the click.
     .OUTPUTS
         System.Collections.Hashtable: Navigated, Url.
@@ -2648,13 +2641,13 @@ function Invoke-WebPageFill {
             throw (New-WebFailureException -Kind 'not_actionable' -Detail 'not editable' -Retryable)
         }
         $null = Invoke-WebCdp -Connection $Connection -Method 'DOM.scrollIntoViewIfNeeded' -Params @{ backendNodeId = [int]$address.BackendNodeId } `
-            -SessionId ([string]$address.SessionId) -DeadlineUtc $DeadlineUtc
-        $box = Get-WebBoxQuad -Connection $Connection -SessionId ([string]$address.SessionId) -BackendNodeId ([int]$address.BackendNodeId) -DeadlineUtc $DeadlineUtc
+            -SessionID ([string]$address.SessionId) -DeadlineUtc $DeadlineUtc
+        $box = Get-WebBoxQuad -Connection $Connection -SessionID ([string]$address.SessionId) -BackendNodeID ([int]$address.BackendNodeId) -DeadlineUtc $DeadlineUtc
         if ($null -eq $box) { throw (New-WebFailureException -Kind 'not_actionable' -Detail 'no box' -Retryable) }
         $mark = [long]$Connection.EventSeq
         $Effect.Dispatched = $true
         $focus = Invoke-WebCdp -Connection $Connection -Method 'DOM.focus' -Params @{ backendNodeId = [int]$address.BackendNodeId } `
-            -SessionId ([string]$address.SessionId) -DeadlineUtc $DeadlineUtc -AllowError -32000
+            -SessionID ([string]$address.SessionId) -DeadlineUtc $DeadlineUtc -AllowError -32000
         if ($focus.Contains('ErrorCode')) {
             $Effect.Dispatched = $false
             throw (New-WebFailureException -Kind 'not_actionable' -Detail 'not focusable' -Retryable)
@@ -2665,10 +2658,10 @@ function Invoke-WebPageFill {
     $markSeq = [long]$resolved.Ready.MarkSeq
     Send-WebSelectAll -Connection $Connection -DeadlineUtc $DeadlineUtc
     $null = Invoke-WebCdp -Connection $Connection -Method 'Input.insertText' -Params @{ text = $Text } `
-        -SessionId ([string]$Connection.Page.SessionId) -DeadlineUtc $DeadlineUtc
+        -SessionID ([string]$Connection.Page.SessionId) -DeadlineUtc $DeadlineUtc
     $Effect.Acknowledged = $true
     $described = Invoke-WebCdp -Connection $Connection -Method 'DOM.describeNode' -Params ([ordered]@{ backendNodeId = [int]$target.Address.BackendNodeId; depth = 0 }) `
-        -SessionId ([string]$target.Address.SessionId) -DeadlineUtc $DeadlineUtc -AllowError -32000
+        -SessionID ([string]$target.Address.SessionId) -DeadlineUtc $DeadlineUtc -AllowError -32000
     $isPassword = $false
     if (-not $described.Contains('ErrorCode') -and $described['node'] -is [System.Collections.IDictionary] -and [string]$described['node']['nodeName'] -ceq 'INPUT') {
         $attributes = @($described['node']['attributes'])
@@ -2713,14 +2706,14 @@ function Invoke-WebSelectFunction {
     [OutputType([System.Collections.IDictionary])]
     param(
         [Parameter(Mandatory)][hashtable]$Connection,
-        [Parameter(Mandatory)][string]$SessionId,
-        [Parameter(Mandatory)][string]$ObjectId,
+        [Parameter(Mandatory)][string]$SessionID,
+        [Parameter(Mandatory)][string]$ObjectID,
         [Parameter(Mandatory)][string]$Option,
         [Parameter(Mandatory)][datetime]$DeadlineUtc,
         [switch]$Apply
     )
-    $call = Invoke-WebCdp -Connection $Connection -Method 'Runtime.callFunctionOn' -SessionId $SessionId -DeadlineUtc $DeadlineUtc -Params ([ordered]@{
-        objectId            = $ObjectId
+    $call = Invoke-WebCdp -Connection $Connection -Method 'Runtime.callFunctionOn' -SessionID $SessionID -DeadlineUtc $DeadlineUtc -Params ([ordered]@{
+        objectId            = $ObjectID
         functionDeclaration = $script:WebSelectFunction
         arguments           = @(@{ value = $Option }, @{ value = [bool]$Apply })
         returnByValue       = $true
@@ -2759,14 +2752,14 @@ function Invoke-WebPageSelect {
         param($Found)
         $props = $Found.Target.Props
         $address = $Found.Target.Address
-        $sessionId = [string]$address.SessionId
+        $sessionID = [string]$address.SessionId
         if ($props['disabled'] -eq $true) { throw (New-WebFailureException -Kind 'not_actionable' -Detail 'disabled' -Retryable) }
-        $box = Get-WebBoxQuad -Connection $Connection -SessionId $sessionId -BackendNodeId ([int]$address.BackendNodeId) -DeadlineUtc $DeadlineUtc
+        $box = Get-WebBoxQuad -Connection $Connection -SessionID $sessionID -BackendNodeID ([int]$address.BackendNodeId) -DeadlineUtc $DeadlineUtc
         if ($null -eq $box) { throw (New-WebFailureException -Kind 'not_actionable' -Detail 'no box' -Retryable) }
         $handle = Invoke-WebCdp -Connection $Connection -Method 'DOM.resolveNode' -Params ([ordered]@{ backendNodeId = [int]$address.BackendNodeId; objectGroup = 'yuruna-web' }) `
-            -SessionId $sessionId -DeadlineUtc $DeadlineUtc
+            -SessionID $sessionID -DeadlineUtc $DeadlineUtc
         $mark = [long]$Connection.EventSeq
-        $call = @{ Connection = $Connection; SessionId = $sessionId; ObjectId = [string]$handle['object']['objectId']; Option = $Option; DeadlineUtc = $DeadlineUtc }
+        $call = @{ Connection = $Connection; SessionId = $sessionID; ObjectId = [string]$handle['object']['objectId']; Option = $Option; DeadlineUtc = $DeadlineUtc }
         try {
             # Check before selecting. A refused or already selected option is
             # answered without dispatching anything, so a check that the
@@ -2779,7 +2772,7 @@ function Invoke-WebPageSelect {
         } finally {
             try {
                 $null = Invoke-WebCdp -Connection $Connection -Method 'Runtime.releaseObjectGroup' -Params @{ objectGroup = 'yuruna-web' } `
-                    -SessionId $sessionId -DeadlineUtc $DeadlineUtc -AllowError -32000, -32001, -32601, -32602
+                    -SessionID $sessionID -DeadlineUtc $DeadlineUtc -AllowError -32000, -32001, -32601, -32602
             } catch {
                 Write-Verbose "Invoke-WebPageSelect: releasing the element handle failed: $($_.Exception.Message)"
             }

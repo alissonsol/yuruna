@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424533be-1c51-4584-9728-27ea5064d2b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@
         exit through a finally that records the result
         (Exit-YurunaServiceOperation) -- the refusal is the only exit
         outside it. Start scripts recheck the intent before building the VM.
-      * The caching-proxy stop confirms the stop only from a final state of
+      * The caching proxy stop confirms the stop only from a final state of
         absent read after the removal, and reports anything else as failed.
         On Windows it leaves the VM's disk directory to the host contract's
         Remove-VM, which it calls for an absent VM too, and never deletes a
@@ -49,7 +49,7 @@
         where a bare Write-Error is a terminating error that ends the script
         before its exit; the stops are run that way to prove the caller
         reads the refusal from the exit code and goes on.
-      * The caching-proxy start makes no bare utmctl call: status and start go
+      * The caching proxy start makes no bare utmctl call: status and start go
         through the macOS driver's bounded wrappers, or the shared bounded
         runner when the driver is not loaded.
       * The UTM stop-wait loops on a [DateTime]::UtcNow deadline with no
@@ -105,6 +105,11 @@ Describe 'caching proxy stop state across hosts' {
         Assert-Equal -Expected 1 -Actual $result.Returned -Because 'the real stop script must return to the fixture'
         Assert-Equal -Expected 1 -Actual $result.ClearCount -Because 'each host withdraws the persisted address exactly once'
         Assert-StringEqual -Expected '' -Actual $result.AddressAtRemoval -Because 'VM removal must not leave a reusable stale proxy address'
+        $expected = @('portmap:caching-proxy-service')
+        if ($Platform -eq 'Windows') { $expected += 'stop-vm:True' }
+        $expected += 'remove-vm:running'
+        Assert-StringEqual -Expected ($expected -join ',') -Actual (($result.Order | Where-Object { $_ -match '^(portmap|stop-vm|remove-vm):' }) -join ',') `
+            -Because 'each host releases the forwards once before stopping and removing the guest'
         Assert-StringEqual -Expected 'retained-password' -Actual $result.Password -Because 'stopping the VM must preserve the persistent credential'
         Assert-StringEqual -Expected 'enter,clear-lock' -Actual (($result.Order | Where-Object { $_ -in @('enter', 'clear-lock') }) -join ',') `
             -Because 'the stop intent and operation lock come before the first mutation'
@@ -145,9 +150,9 @@ Describe 'service VM lifecycle scripts record their intent around every mutation
         @{ Name = 'Stop-PoolControlServiceVM.ps1'; FirstMutation = @('Stop-Process', 'Remove-ExtensionServiceMarker') }
         @{ Name = 'Stop-DownloadAgentServiceVM.ps1'; FirstMutation = @('Remove-ExtensionServiceMarker') }
         @{ Name = 'Start-CachingProxyServiceVM.ps1'; FirstMutation = @('Enter-CachingProxyServiceLock') }
-        @{ Name = 'Start-StashServiceVM.ps1'; FirstMutation = @('Remove-YurunaServiceVmAdvertisement', 'Invoke-YurunaServiceVmBuild') }
-        @{ Name = 'Start-PoolControlServiceVM.ps1'; FirstMutation = @('Remove-YurunaServiceVmAdvertisement', 'Invoke-YurunaServiceVmBuild') }
-        @{ Name = 'Start-DownloadAgentServiceVM.ps1'; FirstMutation = @('Remove-YurunaServiceVmAdvertisement', 'Invoke-YurunaServiceVmBuild') }
+        @{ Name = 'Start-StashServiceVM.ps1'; FirstMutation = @('Remove-YurunaServiceVMAdvertisement', 'Invoke-YurunaServiceVMBuild') }
+        @{ Name = 'Start-PoolControlServiceVM.ps1'; FirstMutation = @('Remove-YurunaServiceVMAdvertisement', 'Invoke-YurunaServiceVMBuild') }
+        @{ Name = 'Start-DownloadAgentServiceVM.ps1'; FirstMutation = @('Remove-YurunaServiceVMAdvertisement', 'Invoke-YurunaServiceVMBuild') }
     ) {
         $target = Resolve-LifecycleScript $Name
         $ast = $target.Ast
@@ -208,7 +213,7 @@ Describe 'service VM lifecycle scripts record their intent around every mutation
                 }
                 if (-not $covered) { $leaked += $ex.Extent.StartLineNumber }
             }
-            Assert-NoFinding -Finding @($leaked | ForEach-Object { "$Name line $_" }) -Because 'an exit outside the finally would leave the operation lock held and the intent pending'
+            Assert-NoFinding -Findings @($leaked | ForEach-Object { "$Name line $_" }) -Because 'an exit outside the finally would leave the operation lock held and the intent pending'
             foreach ($g in $guards) {
                 $confirmed = @($g.Body.FindAll({ param($n)
                             $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$serviceOpResult' -and $n.Right.Extent.Text -eq "'confirmed'"
@@ -219,21 +224,21 @@ Describe 'service VM lifecycle scripts record their intent around every mutation
     }
 
     It '<Name> rechecks its intent before it builds the VM' -ForEach @(
-        @{ Name = 'Start-StashServiceVM.ps1'; Mutation = 'Invoke-YurunaServiceVmBuild' }, @{ Name = 'Start-PoolControlServiceVM.ps1'; Mutation = 'Invoke-YurunaServiceVmBuild' }
-        @{ Name = 'Start-DownloadAgentServiceVM.ps1'; Mutation = 'Invoke-YurunaServiceVmBuild' }, @{ Name = 'Start-CachingProxyServiceVM.ps1'; Mutation = 'Initialize-YurunaHost' }
+        @{ Name = 'Start-StashServiceVM.ps1'; Mutation = 'Invoke-YurunaServiceVMBuild' }, @{ Name = 'Start-PoolControlServiceVM.ps1'; Mutation = 'Invoke-YurunaServiceVMBuild' }
+        @{ Name = 'Start-DownloadAgentServiceVM.ps1'; Mutation = 'Invoke-YurunaServiceVMBuild' }, @{ Name = 'Start-CachingProxyServiceVM.ps1'; Mutation = 'Initialize-YurunaHost' }
     ) {
         $ast = (Resolve-LifecycleScript $Name).Ast
         $enter = @(Get-CommandCallAst -Ast $ast -Name 'Enter-YurunaServiceOperation')[0]
-        if ($Mutation -eq 'Invoke-YurunaServiceVmBuild') {
+        if ($Mutation -eq 'Invoke-YurunaServiceVMBuild') {
             # The shared builder invocation owns the recheck: it is handed the operation context and asks
             # whether the intent is still current before it launches the builder.
-            $build = @(Get-CommandCallAst -Ast $ast -Name 'Invoke-YurunaServiceVmBuild')[0]
+            $build = @(Get-CommandCallAst -Ast $ast -Name 'Invoke-YurunaServiceVMBuild')[0]
             Assert-True ($null -ne $build -and $build.Extent.Text -match '-OperationContext \$serviceOp') "$Name hands the shared builder its operation context"
             Assert-True ($enter.Extent.EndOffset -lt $build.Extent.StartOffset) 'the builder is invoked after the intent it checks'
             $vmModule = Get-ScriptAst (Join-Path (Split-Path -Parent $script:serviceDir) 'modules/Test.ServiceVm.psm1')
-            $builder = $vmModule.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-YurunaServiceVmBuild' }, $true)
+            $builder = $vmModule.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-YurunaServiceVMBuild' }, $true)
             $inner = @(Get-CommandCallAst -Ast $builder -Name 'Test-YurunaServiceOperationCurrent')
-            $launch = @(Get-CommandCallAst -Ast $builder -Name 'Invoke-YurunaServiceVmBuilderRun')
+            $launch = @(Get-CommandCallAst -Ast $builder -Name 'Invoke-YurunaServiceVMBuilderRun')
             Assert-True ($inner.Count -ge 1) "$Name's shared builder rechecks the intent generation"
             Assert-True ($launch.Count -ge 1 -and $inner[0].Extent.StartOffset -lt $launch[0].Extent.StartOffset) "$Name rechecks before the VM is built"
         } else {
@@ -339,7 +344,7 @@ BeforeAll {
 $here    = Split-Path -Parent $PSCommandPath
 $testDir = Split-Path -Parent $here   # .../test
 
-$script:removeVmFiles = Join-Path $testDir 'Remove-TestVMFiles.ps1'
+$script:removeVMFiles = Join-Path $testDir 'Remove-TestVMFiles.ps1'
 $script:winRtOcr      = Join-Path $testDir 'check/Test-WinRtOcr.ps1'
 $script:utmDriver     = Join-Path (Split-Path -Parent $testDir) 'host/macos.utm/modules/Yuruna.Host.psm1'
 $script:serviceDir    = Join-Path $testDir 'service'
@@ -377,19 +382,9 @@ function Get-NamedArgumentText {
     return $null
 }
 
-# Runs the real Stop-CachingProxyServiceVM.ps1 in a separate runspace with
-# every host effect stubbed, so its platform branches and preferences stay
-# isolated. RemovalSticks decides whether Get-VMState reads absent once
-# Remove-VM has run, and StateBefore what it reads until then; Refuse makes
-# the intent step refuse. DiskDirectory gives the VM a disk directory, which
-# the Remove-VM stand-in deletes, as the host contract does, once the VM reads
-# absent; DirectoryInUse has another registered VM use a disk in it, so the
-# stand-in keeps it with the contract's warning. The Order records each
-# Remove-VM call with the state it found, the stand-in's decision on the
-# directory, and any deletion the stop makes itself, which the Remove-Item
-# stand-in also refuses. CallerStops runs the script the way Start-Syzygy
-# does, from a session whose ErrorActionPreference is Stop, and records
-# whether the statement after the call ran.
+# --- REGION: Invoke-CachingProxyStopFixture
+# See https://yuruna.link/42e220c4-0014
+# Only the driver may remove the disk directory after verifying it is unused.
 function Invoke-CachingProxyStopFixture {
     param([string]$Platform, [bool]$RemovalSticks, [switch]$Refuse, [string]$VMName = '', [string]$StateBefore = 'running',
         [switch]$DiskDirectory, [switch]$DirectoryInUse, [switch]$CallerStops)
@@ -467,7 +462,8 @@ function Invoke-CachingProxyStopFixture {
         function Stop-VM {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Isolated host-operation stub has no external effects.')]
-            param()
+            param([switch]$Force)
+            $fixture.Order.Add("stop-vm:$($Force.IsPresent)")
             $true
         }
         # The host contract's Remove-VM, which owns the disk directory: it
@@ -506,8 +502,8 @@ function Invoke-CachingProxyStopFixture {
         }
         function Get-UbuntuExtensionImageInfo { @{ BaseImageFile = '/unused/base-image' } }
         function Save-CachingProxyServiceState {
-            param([string]$IpAddress)
-            $fixture.CacheState.ipAddress = $IpAddress
+            param([string]$IPAddress)
+            $fixture.CacheState.ipAddress = $IPAddress
             $fixture.ClearCount++
             $true
         }
@@ -561,13 +557,9 @@ function Invoke-CachingProxyStopFixture {
     }
 }
 
-# Runs the real Stop-PoolControlServiceVM.ps1 in a separate runspace with every
-# host effect stubbed. HostProcess decides what the marker's pid turns out to
-# be: a verified host-side daemon, a live process that cannot be verified as
-# one, a process that is gone, or no pid at all (a VM deployment). Refuse
-# makes the intent step refuse. CallerStops runs the entry script the way
-# Start-Syzygy's retire step does, from a session whose ErrorActionPreference
-# is Stop, and records whether the statement after the call ran.
+# --- REGION: Invoke-PoolControlStopFixture
+# See https://yuruna.link/42e220c4-0014
+# An unverified live process must keep its marker.
 function Invoke-PoolControlStopFixture {
     param([ValidateSet('verified', 'unverified', 'exited', 'none')][string]$HostProcess, [string]$VMName = 'fixture-vm', [switch]$Refuse,
         [switch]$CallerStops)
@@ -629,9 +621,9 @@ function Invoke-PoolControlStopFixture {
         function Get-Process {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
                 Justification = 'The isolated test must never open a real process handle.')]
-            param([int]$Id)
+            param([int]$ID)
             $process = [pscustomobject]@{
-                Id = $Id; SafeHandle = $null; HasExited = $false
+                Id = $ID; SafeHandle = $null; HasExited = $false
                 StartTime = [DateTimeOffset]::FromUnixTimeMilliseconds(1790000000000).LocalDateTime
             }
             Add-Member -InputObject $process -MemberType ScriptMethod -Name WaitForExit -Value { param($Milliseconds) $null = $Milliseconds; $true }
@@ -645,7 +637,7 @@ function Invoke-PoolControlStopFixture {
             $fixture.Order.Add('remove-marker')
             $true
         }
-        function Get-YurunaHostId { 'host' }
+        function Get-YurunaHostID { 'host' }
         function Write-HostRegistrationRecord { $false }
         function Remove-PortMap {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -928,7 +920,7 @@ Describe 'The UTM stop-wait is bounded by wall-clock' {
         # The sweep must not re-grow its own hypervisor branch: the stop-wait
         # guarantee above is only reached when removal goes through the
         # driver's Remove-VM.
-        $ast = Get-ScriptAst $script:removeVmFiles
+        $ast = Get-ScriptAst $script:removeVMFiles
         $commands = @($ast.FindAll({ param($n)
             $n -is [System.Management.Automation.Language.CommandAst] }, $true) |
             ForEach-Object { $_.GetCommandName() } | Where-Object { $_ })
@@ -994,7 +986,7 @@ foreach ($usageError in $usageErrors) { Write-Error "usage: $usageError" -ErrorA
             Sort-Object Name | ForEach-Object { @{ Name = $_.Name; Path = $_.FullName } }
     ) {
         $found = @(Get-UncontinuedWriteError -Ast (Get-ScriptAst $Path) | ForEach-Object { "line $($_.Extent.StartLineNumber): $(@($_.Extent.Text -split "`r?`n")[0])" })
-        Assert-NoFinding -Finding $found -Because "$Name has a Write-Error that lacks -ErrorAction Continue; under a caller's ErrorActionPreference Stop each one is a terminating error that ends the script there, before an exit can report the code"
+        Assert-NoFinding -Findings $found -Because "$Name has a Write-Error that lacks -ErrorAction Continue; under a caller's ErrorActionPreference Stop each one is a terminating error that ends the script there, before an exit can report the code"
     }
 }
 

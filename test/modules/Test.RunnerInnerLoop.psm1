@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42479415-ffbe-4fef-9daa-15edda547208
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,7 +76,7 @@ function Write-InnerLog {
         Add-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'outer.log') `
             -Value "$stamp [inner] $Message" -Encoding utf8 -ErrorAction Stop
     } catch {
-        Write-Verbose "outer.log write failed (non-fatal): $($_.Exception.Message)"
+        Write-Verbose "outer.log write failed (nonfatal): $($_.Exception.Message)"
     }
 }
 
@@ -85,7 +85,7 @@ function Write-InnerLog {
 function Convert-LocalRepoUrlToPath {
 <#
 .SYNOPSIS
-    Resolve a local repository URL to its filesystem path, accepting a
+    Resolve a local repository URL to its file system path, accepting a
     file:/// URL or a bare drive-letter path; returns $null for anything else.
 #>
     [CmdletBinding()]
@@ -133,7 +133,7 @@ function Write-UncommittedChangesWarning {
     }
 }
 
-# --- REGION: Helper: pre-step caching-proxy-service reachability check
+# --- REGION: Helper: pre-step caching proxy reachability check
 # See https://yuruna.link/4213a0b3-00e2
 $script:CachingProxyServiceLastReachable = $true
 <#
@@ -155,9 +155,9 @@ function Assert-CachingProxyServiceStillReachable {
 
     # 3s cap, not 1s: a remote/cross-host cache (UTM/macOS squid over bridged
     # networking) takes 600ms-1s+ to ACCEPT, so a 1s probe produced spurious
-    # per-step "Caching-proxy service LOST" warnings on a healthy remote proxy. The cap
+    # per-step "Caching proxy LOST" warnings on a healthy remote proxy. The cap
     # only matters when the port is slow/down; a fast cache returns on accept.
-    $result    = Test-TcpConnectOutcome -IpAddress $ip -Port $port -TimeoutMs 3000
+    $result    = Test-TcpConnectOutcome -IPAddress $ip -Port $port -TimeoutMs 3000
     $reachable = [bool]$result.Reachable
 
     if ($reachable) {
@@ -207,7 +207,7 @@ function Get-RunnerReloadableConfig {
         [Parameter(Mandatory)][AllowNull()]$Config,
         [Parameter(Mandatory)][int]$CycleDelaySecondsFallback
     )
-    $tc = if ($Config -is [System.Collections.IDictionary]) { $Config['testCycle'] } else { $null }
+    $tc = if ($Config -is [System.Collections.IDictionary]) { $Config['cycle'] } else { $null }
     $vs = if ($Config -is [System.Collections.IDictionary]) { $Config['vmStart'] }  else { $null }
     $vi = if ($Config -is [System.Collections.IDictionary]) { $Config['vmImage'] }  else { $null }
     $gq = if ($tc -is [System.Collections.IDictionary]) { $tc['guestQuarantine'] } else { $null }
@@ -216,7 +216,7 @@ function Get-RunnerReloadableConfig {
         StopOnFailure        = if ($tc -is [System.Collections.IDictionary] -and $tc.Contains('stopOnFailure')) { [bool]$tc['stopOnFailure'] } else { $false }
         VmStartTimeoutSeconds       = if ($vs -is [System.Collections.IDictionary] -and $vs['startTimeoutSeconds']) { [int]$vs['startTimeoutSeconds'] } else { 120 }
         VmBootDelaySeconds          = if ($vs -is [System.Collections.IDictionary] -and $vs['bootDelaySeconds'])    { [int]$vs['bootDelaySeconds'] }    else { 15 }
-        GetImageRefreshSeconds = if ($vi -is [System.Collections.IDictionary] -and $vi['refreshSeconds'])        { [int]$vi['refreshSeconds'] }        else { 86400 }
+        GetImageRefreshSeconds = if ($vi -is [System.Collections.IDictionary] -and $vi['refreshIntervalSeconds'])        { [int]$vi['refreshIntervalSeconds'] }        else { 86400 }
         CycleDelaySeconds           = if ($tc -is [System.Collections.IDictionary] -and $tc['cycleDelaySeconds'])   { [int]$tc['cycleDelaySeconds'] }   else { $CycleDelaySecondsFallback }
         # Guest quarantine / circuit breaker: default ON. A guest that fails N
         # times in a row with the SAME failureClass is skipped for up to
@@ -304,7 +304,7 @@ function Sync-RunnerCycleConfig {
         [Parameter(Mandatory)][string]$ConfigPath
     )
     try {
-        $parsed = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
+        $parsed = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -ThrowOnError
     } catch {
         if ($_.Exception.Data['YurunaConfigIssue'] -eq 'not-mapping') { return 'nondict' }
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_4bee92025802b50e' -Arguments @{ configPath = "$ConfigPath"; value = $_.Exception.GetType().Name })
@@ -433,13 +433,13 @@ function Publish-FailureGuestRetryMarker {
         never fail the capture it belongs to.
     #>
     [CmdletBinding()]
-    param([AllowNull()][string]$ExecutionLog, [string]$GuestFolder, [string]$VMName, [string]$GuestKey, [string]$StepInvocationId)
+    param([AllowNull()][string]$ExecutionLog, [string]$GuestFolder, [string]$VMName, [string]$GuestKey, [string]$StepInvocationID)
     try {
         if (-not (Get-Command Publish-GuestRetryMarker -ErrorAction SilentlyContinue)) { return }
         $record = Get-Content -LiteralPath (Join-Path $GuestFolder 'last_failure.json') -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
         $leafVerb = if ($record.innerActionVerb) { [string]$record.innerActionVerb } else { [string]$record.actionVerb }
         if ($leafVerb -cne 'fetchAndExecute') { return }
-        $null = Publish-GuestRetryMarker -Output $ExecutionLog -FromExecutionLog -GuestKey $GuestKey -VmName $VMName -StepInvocationId $StepInvocationId
+        $null = Publish-GuestRetryMarker -Output $ExecutionLog -FromExecutionLog -GuestKey $GuestKey -VMName $VMName -StepInvocationID $StepInvocationID
     } catch { Write-Verbose "guest retry records not published: $($_.Exception.Message)" }
 }
 
@@ -498,7 +498,7 @@ function Copy-FailureArtifactsToStatusLog {
     the per-guest cycle folder and link it from the cycle log and status doc.
 #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = '$global:__YurunaCycleFolder / $global:__YurunaLogFile / $global:__YurunaCycleStartUtc are the cross-module channels with Yuruna.Log for the per-cycle folder, transcript handle and evidence freshness boundary.')]
+        Justification = '$global:__YurunaCycleFolder / $global:__YurunaLogFile / $global:__YurunaCycleStartTimeUtc are the cross-module channels with Yuruna.Log for the per-cycle folder, transcript handle and evidence freshness boundary.')]
     param(
         [Parameter(Mandatory)][string]$VMName,
         # See https://yuruna.link/4213a0b3-00e4
@@ -531,7 +531,7 @@ function Copy-FailureArtifactsToStatusLog {
         # Keep its uploaded process/log snapshot before diagnostic waits, but
         # never carry a previous cycle or cold-boot attempt into this failure.
         try {
-            $installerSince = $global:__YurunaCycleStartUtc -as [datetime]
+            $installerSince = $global:__YurunaCycleStartTimeUtc -as [datetime]
             if ($installerSince -and $VMName -match '^[A-Za-z0-9][A-Za-z0-9_.-]*$') {
                 if (Get-Command Get-SequenceFailureState -ErrorAction SilentlyContinue) {
                     $failedStepStart = (Get-SequenceFailureState).LastFailedStepStartedUtc -as [datetime]
@@ -629,7 +629,7 @@ function Copy-FailureArtifactsToStatusLog {
             if (-not (Get-Command Save-GuestDiagnostic -ErrorAction SilentlyContinue)) {
                 Import-Module (Join-Path $ModulesDir 'Test.Diagnostic.psm1') -Force -Global
             }
-            $failureDiagnostic = Save-GuestDiagnostic -VMName $VMName -GuestKey $GuestKey -OutputFolder $destSeqDir -Id 'yuruna.failure' `
+            $failureDiagnostic = Save-GuestDiagnostic -VMName $VMName -GuestKey $GuestKey -OutputFolder $destSeqDir -ID 'yuruna.failure' `
                 -HostSnapshot $failureHostSnapshot @failureCaptureContext
         } catch {
             $failureDiagnostic = @{ diagnosticOutcome='unavailable'; reasonCode='capture-exception'; reason=$_.Exception.GetType().Name }
@@ -671,7 +671,7 @@ function Copy-FailureArtifactsToStatusLog {
                     Set-Content -LiteralPath $faeOut -Value $faeText -Encoding utf8NoBOM -NoNewline
                     Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_e8c42e2c1af2dc6b' -Arguments @{ cycleBase = "$cycleBase"; destSeqName = "$destSeqName" })
                     Publish-FailureGuestRetryMarker -ExecutionLog $faeText -GuestFolder $destSeqDir -VMName $VMName `
-                        -GuestKey $GuestKey -StepInvocationId $faeVerdict.stepInvocationId
+                        -GuestKey $GuestKey -StepInvocationID $faeVerdict.stepInvocationId
                 }
             } else {
                 $faeVerdict.reasonCode = if ($faeResult.success) { 'execution-log-absent' } else { 'execution-ssh-unavailable' }
@@ -849,14 +849,14 @@ function Copy-FailureArtifactsToStatusLog {
     }
 }
 
-function New-CycleVmNameMap {
+function New-CycleVMNameMap {
     <#
     .SYNOPSIS
         Map each guestSequence key to a stable VM name via Get-TestVMName.
     .DESCRIPTION
-        On a pool cycle the caller passes this host's id as -HostId so members
+        On a pool cycle the caller passes this host's id as -HostID so members
         sharing a store never collide; the single-host path passes '' for a
-        byte-identical name. No hardcoded per-guest lookup is needed.
+        byte-identical name. No hard-coded per-guest lookup is needed.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -865,11 +865,11 @@ function New-CycleVmNameMap {
     param(
         [AllowEmptyCollection()]$GuestList,
         [string]$Prefix,
-        [string]$HostId
+        [string]$HostID
     )
     $map = @{}
     foreach ($GuestKey in $GuestList) {
-        $map[$GuestKey] = Get-TestVMName -GuestKey $GuestKey -Prefix $Prefix -HostId $HostId
+        $map[$GuestKey] = Get-TestVMName -GuestKey $GuestKey -Prefix $Prefix -HostID $HostID
     }
     return $map
 }
@@ -913,10 +913,10 @@ function Update-CycleConfigFromTemplate {
     try {
         if (-not (Test-Path -LiteralPath $TemplatePath)) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bd2bb274eb562e76' -Arguments @{ templatePath = $TemplatePath })
-            $content = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
+            $content = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
             return [pscustomobject]@{ Content = $content; Removed = @(); Seeded = $false }
         }
-        return Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'template-overlay' -Confirm:$false
+        return Update-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'template-overlay' -Confirm:$false
     } catch {
         if ($_.Exception.Message -like 'config-corrupt:*') {
             Write-Warning $_.Exception.Message
@@ -1078,7 +1078,7 @@ function Write-CycleConfigLog {
     Write-Output "===== test.config.yml: $testConfigMTime"
     if (Test-Path $ConfigPath) {
         try {
-            $redacted = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
+            $redacted = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -ThrowOnError
             Hide-SecretsInConfig $redacted
             $redacted | ConvertTo-Yaml | Write-Output
         } catch {
@@ -1180,8 +1180,8 @@ function Get-RunnerHistoryLimit {
     [OutputType([int])]
     param($Config)
     $count = 0
-    if ($Config -is [System.Collections.IDictionary] -and $Config.testCycle -is [System.Collections.IDictionary]) {
-        $null = [int]::TryParse([string]$Config.testCycle.recentDisplayCount, [ref]$count)
+    if ($Config -is [System.Collections.IDictionary] -and $Config.cycle -is [System.Collections.IDictionary]) {
+        $null = [int]::TryParse([string]$Config.cycle.recentDisplayCount, [ref]$count)
     }
     if ($count -gt 0) { return $count }
     return 30
@@ -1344,7 +1344,7 @@ function Resolve-CycleVerdict {
     return $result
 }
 
-function Resolve-CycleVmNamingStrategy {
+function Resolve-CycleVMNamingStrategy {
     <#
     .SYNOPSIS
         Resolve the cycle's VM-name prefix, the disposable-VM sweep prefixes, and the
@@ -1372,12 +1372,12 @@ function Resolve-CycleVmNamingStrategy {
     param(
         [AllowNull()]$Config,
         [Parameter(Mandatory)][bool]$IsPoolCycle,
-        [AllowNull()][string]$HostId
+        [AllowNull()][string]$HostID
     )
     return @{
         Prefix        = if ($Config.vmStart.testVmNamePrefix) { [string]$Config.vmStart.testVmNamePrefix } else { "test-" }
-        SweepPrefixes = Resolve-CleanupVmNamePrefix -VmStart $Config.vmStart
-        PoolHostId    = if ($IsPoolCycle) { [string]$HostId } else { '' }
+        SweepPrefixes = Resolve-CleanupVMNamePrefix -VmStart $Config.vmStart
+        PoolHostId    = if ($IsPoolCycle) { [string]$HostID } else { '' }
     }
 }
 
@@ -1412,18 +1412,9 @@ function Invoke-CycleHostNetworkGate {
     $result = [pscustomobject]@{
         Ok = $true; Streak = 0; StateFile = ''; BannerFile = ''; RecordFile = ''; SweepOutput = $sweepOutput
     }
-    # Consecutive total-loss observations required before refusing. The inner runs
-    # one cycle per process, so the counter is file-backed alongside
-    # runner.gating.json; a process-local one would reset every cycle and never
-    # reach the threshold. Why a streak at all: a NIC renegotiating link 30-60s
-    # after the very reboot that started the runner is indistinguishable from a
-    # dead uplink at this instant, and darkening an unattended host over a
-    # transient costs physical console access to undo.
-    # runner.hostNetwork.json carries ONE thing: the consecutive TOTAL-LOSS streak
-    # that arms the refusal below. The degraded-host pair written further down
-    # (host-network.txt / host-network.json) describes a different condition -- a
-    # host that lost a bridge but still has a path -- and the two counts must never
-    # share a file, or a merely degraded host would walk itself toward a refusal.
+    # Persist total loss across cycle processes to tolerate link negotiation
+    # after reboot. A degraded host with a usable path must reset this streak.
+    # See https://yuruna.link/4213a0b3-001c
     $HostNetworkStateFile       = Join-Path $RuntimeDir "runner.hostNetwork.json"
     $hostNetwork                = Test-HostGuestNetworkHealth -HostType $HostType
     $hostNetworkStreak          = 0
@@ -1586,15 +1577,9 @@ function Invoke-CycleHostNetworkGate {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_371e8101f5a8b5d7')
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_622d686388181455')
             Write-Warning "========"
-            # Leave the host no dirtier than a normal cycle start: the sweep that
-            # removes VMs stranded by the previous cycle lives inside the cycle
-            # body, which this refusal skips. Not while a host operation holds the
-            # host: the sweep is a VM mutation the host operation has not released.
-            # Once per loss: no cycle runs between two refusals, so nothing new
-            # can be stranded, and the state file of the streak remembers the
-            # sweep. In a bounded process of its own: a hypervisor that stopped
-            # answering would otherwise hold the refusal until the preamble
-            # watchdog killed it.
+            # Refusal skips normal cleanup. Sweep once per loss, and only when
+            # the host operation permits VM changes.
+            # See https://yuruna.link/4213a0b3-001c
             if ($hostNetworkSweptUtc) {
                 Write-Verbose "The stranded-VM sweep already ran during this loss of the guest network ($hostNetworkSweptUtc)."
             } elseif (Test-YurunaRunnerSpawnAllowed -RuntimeDir $RuntimeDir) {
@@ -1628,7 +1613,7 @@ function Invoke-CycleHostNetworkGate {
     return $result
 }
 
-function Invoke-CycleServiceVmRestore {
+function Invoke-CycleServiceVMRestore {
     <#
     .SYNOPSIS
         The cycle-start service-VM restore: start the service VMs a reboot left
@@ -1644,7 +1629,7 @@ function Invoke-CycleServiceVmRestore {
         returned; empty when it threw) and EvidenceWritten.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'Reads the $global:__YurunaHostId identity channel the entry point sets.')]
+        Justification = 'Reads the $global:__YurunaHostID identity channel the entry point sets.')]
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -1657,7 +1642,7 @@ function Invoke-CycleServiceVmRestore {
     $serviceRestore = @()
     try {
         $serviceRestore = @(Restore-YurunaServiceVM -Confirm:$false)
-        Write-YurunaServiceVmRestoreReport -Result $serviceRestore
+        Write-YurunaServiceVMRestoreReport -Result $serviceRestore
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_96a9c1c4155d58e1' -Arguments @{ message = "$($_.Exception.Message)" })
     }
@@ -1675,7 +1660,7 @@ function Invoke-CycleServiceVmRestore {
             if (Get-Command Write-HostRepairAutoEvidence -ErrorAction SilentlyContinue) {
                 $null = Write-HostRepairAutoEvidence -RuntimeDir $RuntimeDir -Generation $env:YURUNA_CYCLE_GENERATION `
                     -Phase 'service-vm-restore' -ServiceRestoreResult $serviceRestore -HostType $HostType `
-                    -HostId ([string]$global:__YurunaHostId) -Confirm:$false
+                    -HostID ([string]$global:__YurunaHostID) -Confirm:$false
                 $result.EvidenceWritten = $true
             }
         } catch {
@@ -1754,7 +1739,7 @@ function Invoke-CycleCachingProxyGate {
         'caching-proxy-service' owner; the console lines are returned in order
         for the caller to print.
     .PARAMETER Config
-        The cycle's test.config.yml document (vmStart.cachingProxyIp).
+        The cycle's test.config.yml document (vmStart.cachingProxyIPAddress).
     .OUTPUTS
         [pscustomobject] CachingProxyUrl (the detected proxy URL, or empty) and
         Output (the console lines).
@@ -1766,18 +1751,18 @@ function Invoke-CycleCachingProxyGate {
         [Parameter(Mandatory)][string]$RuntimeDir
     )
     $output = [System.Collections.Generic.List[string]]::new()
-    $envCacheIp    = if ($env:YURUNA_CACHING_PROXY_SERVICE_IP) { $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() } else { '' }
-    $configCacheIp = ''
+    $envCacheIP    = if ($env:YURUNA_CACHING_PROXY_SERVICE_IP) { $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() } else { '' }
+    $configCacheIP = ''
     if ($Config -is [System.Collections.IDictionary] -and $Config.Contains('vmStart') -and
-        $Config.vmStart -is [System.Collections.IDictionary] -and $Config.vmStart.Contains('cachingProxyIp')) {
-        $configCacheIp = "$($Config.vmStart.cachingProxyIp)".Trim()
+        $Config.vmStart -is [System.Collections.IDictionary] -and $Config.vmStart.Contains('cachingProxyIPAddress')) {
+        $configCacheIP = "$($Config.vmStart.cachingProxyIPAddress)".Trim()
     }
-    if ($envCacheIp -or $configCacheIp) {
+    if ($envCacheIP -or $configCacheIP) {
         # Shared probe-and-clear (Test.CachingProxyService) so Debug-TestSequence applies
         # the identical acceptance policy, not a weaker Test-IpAddress-only
         # promotion. The resolver returns its console lines so it stays
         # side-effect-free apart from the env write below.
-        $endpoint = Resolve-CachingProxyServiceEndpoint -EnvIp $envCacheIp -ConfigIp $configCacheIp
+        $endpoint = Resolve-CachingProxyServiceEndpoint -EnvIP $envCacheIP -ConfigIP $configCacheIP
         foreach ($line in $endpoint.Lines) { $output.Add([string]$line) }
         # Publish the effective IP (or clear if no candidate had a reachable
         # :3128) so the rest of the cycle sees a coherent view via
@@ -1805,52 +1790,52 @@ function Invoke-CycleCachingProxyGate {
     try {
         # See https://yuruna.link/4213a0b3-0025
         if ($cachingProxyUrl) {
-            $vmIp = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
+            $vmIP = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
             $isExternal = [bool]$Env:YURUNA_CACHING_PROXY_SERVICE_IP
-            if ($isExternal -and $vmIp) {
+            if ($isExternal -and $vmIP) {
                 # See https://yuruna.link/4213a0b3-0026
-                $ownVerdict = Get-HostOwnIpVerdict -IpAddress $vmIp
+                $ownVerdict = Get-HostOwnIPVerdict -IPAddress $vmIP
                 if ($ownVerdict -ne 'nonlocal') {
-                    $output.Add((Format-YurunaOperatorMessage -Key 'runner.operator_76d8c741d7d223ad' -Arguments @{ vmIp = "$vmIp"; ownVerdict = "$ownVerdict" }))
+                    $output.Add((Format-YurunaOperatorMessage -Key 'runner.operator_76d8c741d7d223ad' -Arguments @{ vmIp = "$vmIP"; ownVerdict = "$ownVerdict" }))
                     $isExternal = $false
                 }
             }
             $mapOk  = $false
-            $bestIp = $null
+            $bestIP = $null
             if ($isExternal) {
                 [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
                 $mapOk  = $true
-                $bestIp = $vmIp
-            } elseif ($vmIp) {
+                $bestIP = $vmIP
+            } elseif ($vmIP) {
                 # On macOS the detection URL is the VZ gateway (192.168.64.1),
-                # not the cache VM's real IP. Get-CachingProxyServiceVmIp reads the
+                # not the cache VM's real IP. Get-CachingProxyServiceVMIP reads the
                 # yuruna-caching-proxy-service state file for the real IP so forwarders
                 # tunnel to squid rather than looping back. On Windows the URL
                 # already carries the cache VM IP.
-                $portMapIp = Get-CachingProxyServiceVmIp
-                if (-not $portMapIp) { $portMapIp = $vmIp }
+                $portMapIP = Get-CachingProxyServiceVMIP
+                if (-not $portMapIP) { $portMapIP = $vmIP }
 
-                $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork -VMName (Get-CachingProxyServiceVmName))
+                $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork -VMName (Get-CachingProxyServiceVMName))
                 if ($cacheOnExternalSwitch) {
                     [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
                     $mapOk  = $true
-                    $bestIp = $vmIp
-                } elseif (Test-HostOwnIpAddress -IpAddress $portMapIp) {
+                    $bestIP = $vmIP
+                } elseif (Test-HostOwnIPAddress -IPAddress $portMapIP) {
                     # The target resolved no further than one of this host's own
                     # addresses (no recorded cache-VM IP to tunnel to): a forwarder
                     # aimed there would loop each port back onto its own listener.
                     # Keep the port map that is currently serving traffic instead
                     # of replacing it with a loop.
                     $mapOk  = $true
-                    $bestIp = Get-BestHostIp
-                    if (-not $bestIp) { $bestIp = $vmIp }
+                    $bestIP = Get-BestHostIP
+                    if (-not $bestIP) { $bestIP = $vmIP }
                 } else {
                     $cacheHttpPort  = Get-CachingProxyServicePort -Scheme http
                     $cacheHttpsPort = Get-CachingProxyServicePort -Scheme https
                     # See https://yuruna.link/4213a0b3-0027
                     $exposedPorts = if ($IsMacOS) { @(80, 3000) } else { Get-CachingProxyServiceExposedPort -HttpPort $cacheHttpPort -HttpsPort $cacheHttpsPort }
                     $portMapArgs = @{
-                        VMIp      = $portMapIp
+                        VMIP      = $portMapIP
                         Port      = $exposedPorts
                         PortRemap = @{ 8022 = 22 }
                     }
@@ -1861,14 +1846,14 @@ function Invoke-CycleCachingProxyGate {
                     }
                     $mapResult = Add-PortMap -Owner 'caching-proxy-service' @portMapArgs -Confirm:$false
                     $mapOk     = [bool]$mapResult
-                    $bestIp    = Get-BestHostIp
-                    if (-not $bestIp) { $bestIp = $vmIp }  # no routable iface -- fall back
+                    $bestIP    = Get-BestHostIP
+                    if (-not $bestIP) { $bestIP = $vmIP }  # no routable iface -- fall back
                 }
             }
             if ($mapOk) {
-                $dashboardUrl   = "http://${bestIp}:3000/d/yuruna-squid/caching-proxy-service-yuruna?orgId=1&from=now-2h&to=now&timezone=browser&refresh=1m"
+                $dashboardUrl   = "http://${bestIP}:3000/d/yuruna-squid/caching-proxy-service-yuruna?orgId=1&from=now-2h&to=now&timezone=browser&refresh=1m"
                 $esc            = [char]27
-                $label          = if ($isExternal) { "detected (external: $vmIp)" } else { "detected" }
+                $label          = if ($isExternal) { "detected (external: $vmIP)" } else { "detected" }
                 $linkedDetected = "${esc}]8;;${dashboardUrl}${esc}\${label}${esc}]8;;${esc}\"
                 $output.Add((Format-YurunaOperatorMessage -Key 'runner.operator_39426f6aa7b04537' -Arguments @{ linkedDetected = "$linkedDetected" }))
             } else {
@@ -1882,9 +1867,9 @@ function Invoke-CycleCachingProxyGate {
             # names this host (or the ownership can't be positively ruled out),
             # removing the port map here strands guests on refused proxy ports
             # until a later cycle rebuilds it -- keep the forwarders instead.
-            $envProxyIp = [string]$Env:YURUNA_CACHING_PROXY_SERVICE_IP
-            if ($envProxyIp -and ((Get-HostOwnIpVerdict -IpAddress $envProxyIp) -ne 'nonlocal')) {
-                $output.Add((Format-YurunaOperatorMessage -Key 'runner.operator_32de3de6b68e1ac1' -Arguments @{ envCacheIp = "$envProxyIp" }))
+            $envProxyIP = [string]$Env:YURUNA_CACHING_PROXY_SERVICE_IP
+            if ($envProxyIP -and ((Get-HostOwnIPVerdict -IPAddress $envProxyIP) -ne 'nonlocal')) {
+                $output.Add((Format-YurunaOperatorMessage -Key 'runner.operator_32de3de6b68e1ac1' -Arguments @{ envCacheIp = "$envProxyIP" }))
             } else {
                 [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
             }
@@ -1994,7 +1979,7 @@ function Get-CycleAdmissionStoppedVM {
         $observed = [datetime]::MinValue
         $styles = [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal
         if (-not [datetime]::TryParse([string]$doc['observedUtc'], [Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$observed)) { return $byName }
-        $started = Get-YurunaProcessStartUtc -ProcessId $PID
+        $started = Get-YurunaProcessStartUtc -ProcessID $PID
         if ($null -eq $started -or $observed -lt $started) { return $byName }
         foreach ($reading in @($doc['stoppedVms'])) {
             if ($reading -is [System.Collections.IDictionary] -and [string]$reading['name']) { $byName[[string]$reading['name']] = $reading }
@@ -2308,7 +2293,7 @@ function Register-CycleGuestSshUserOverride {
     .SYNOPSIS
         Cascade each guest's planner-effective username into Test.Ssh's
         Get-GuestSshUser override registry so $vars-less SSH code paths target the
-        cascaded account instead of the hardcoded default.
+        cascaded account instead of the hard-coded default.
     .DESCRIPTION
         The planner threads `variables.username:` through New-VM (cloud-init) and
         Invoke-Sequence's $vars scope, but Get-GuestSshUser is the lookup point for
@@ -2424,14 +2409,14 @@ function Start-CycleLogFile {
         Justification = 'Delegates to Start-LogFile -- the same transcript-open the cycle body already performed; that callee owns its own confirmation surface.')]
     param(
         [Parameter(Mandatory)][string]$TestRoot,
-        [Parameter(Mandatory)][string]$CycleStartUtc,
+        [Parameter(Mandatory)][string]$CycleStartTimeUtc,
         [Parameter(Mandatory)][string]$Hostname,
         # The commits this cycle runs, framework entry first, passed through to
         # the cycle-opening event so the stream says which code produced it.
         [AllowNull()][AllowEmptyCollection()]$GitCommits
     )
     $CycleNumber = Get-CycleNumber
-    $LogFile = Start-LogFile -TestRoot $TestRoot -CycleStartUtc $CycleStartUtc -Hostname $Hostname -CycleNumber $CycleNumber -GitCommits $GitCommits
+    $LogFile = Start-LogFile -TestRoot $TestRoot -CycleStartTimeUtc $CycleStartTimeUtc -Hostname $Hostname -CycleNumber $CycleNumber -GitCommits $GitCommits
     Write-Information -MessageData (Format-YurunaOperatorMessage -Key 'runner.operator_e8572ec44a49561c' -Arguments @{ logFile = "$LogFile" }) -InformationAction Continue
     return @{
         CycleNumber = $CycleNumber
@@ -2527,7 +2512,7 @@ function Start-CycleHostDiagnostic {
         Justification = 'Delegates to Save-CycleHostDiagnostic / Start-PerfCycle -- the same soft-failing capture the cycle body already performed; those callees own their own confirmation surface.')]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter(Mandatory)][string]$CycleStartUtc,
+        [Parameter(Mandatory)][string]$CycleStartTimeUtc,
         [Parameter(Mandatory)][string]$HostType,
         [Parameter(Mandatory)][string]$Hostname,
         [AllowNull()][string]$GitCommit,
@@ -2543,7 +2528,7 @@ function Start-CycleHostDiagnostic {
     if (Get-Command -Name Start-PerfCycle -ErrorAction SilentlyContinue) {
         try {
             Start-PerfCycle `
-                -CycleStartUtc            $CycleStartUtc `
+                -CycleStartTimeUtc            $CycleStartTimeUtc `
                 -HostPlatform       $HostType `
                 -Hostname           $Hostname `
                 -HarnessCommit      $GitCommit `
@@ -2802,7 +2787,7 @@ function Resolve-HostNetworkFailureClass {
         A host whose bridge carries nothing makes each network-touching guest fail
         with its own local symptom -- network_timeout or provisioning_failure --
         and both of those sit in the transient fast-retry allow-lists shared by
-        warm resume and the outer loop's auto-remediation pause-skip. Filed as the
+        warm resume and the outer loop's automatic repair pause-skip. Filed as the
         symptom, the record therefore steers two independent retry mechanisms at a
         fault no guest can influence; filed against the host it routes to the
         operator instead. host_network_degraded is deliberately absent from both
@@ -2836,7 +2821,7 @@ function Write-CycleHostNetworkReclassification {
         The sequence engine classifies what the GUEST saw, so a fetch that never
         completed lands as network_timeout. Both consumers that decide whether to
         retry -- warm resume (Read-WarmResumeCheckpoint) and the outer loop's
-        auto-remediation pause-skip (Get-OuterLastFailureClass) -- read that same
+        automatic repair pause-skip (Get-OuterLastFailureClass) -- read that same
         file, so overriding the class anywhere else leaves them retrying against a
         bridge that cannot carry the retry either. Rewriting the record itself is
         what actually starves both.
@@ -3109,7 +3094,7 @@ function Write-CycleInfraFailure {
         if (Get-Command Set-LastFailureSummary -ErrorAction SilentlyContinue) {
             Set-LastFailureSummary -FailureClass $effectiveClass -Severity $Severity `
                 -SequenceName $Stage -GuestKey $GuestKey -StepName $Stage `
-                -ErrorMessage $ErrorMessage -VmName $VMName -ClassificationSource 'infra-stage' -Reason 'infra' -Confirm:$false
+                -ErrorMessage $ErrorMessage -VMName $VMName -ClassificationSource 'infra-stage' -Reason 'infra' -Confirm:$false
         }
     } catch { $null = $_ }
 }
@@ -3160,7 +3145,7 @@ function Invoke-RunnerBootstrapFailureGate {
             -GuestKey            '(bootstrap)' `
             -StepName            $Stage `
             -ErrorMessage        $ErrorMessage `
-            -CycleStartUtc             '(not yet assigned)' `
+            -CycleStartTimeUtc             '(not yet assigned)' `
             -GitCommit           $GitCommit `
             -DefaultFailureClass $FailureClass `
             -DefaultSeverity     'hard'
@@ -3504,7 +3489,7 @@ do {
         $OverallPassed = $false
         # The verdict's class: elevation_required for that condition, 'unknown'
         # for the rest. What matters for routing is that it is NOT one of the
-        # transient classes the outer's auto-remediation fast-retries -- this
+        # transient classes the outer's automatic repair fast-retries -- this
         # failure is unfixable without an operator at the console.
         Write-CycleInfraFailure -Stage 'HostCondition' -FailureClass $hostConditionVerdict.FailureClass -HostType $HostType `
             -Severity 'hard' -GuestKey '(host)' -ErrorMessage $hostCondErr
@@ -3665,7 +3650,7 @@ do {
             # project: a green cycle running something the pool did not assign
             # would misreport the pool's coverage. project_access_denied routes
             # to operator_intervention_required, so this does not consume
-            # auto-remediation attempts on a problem no retry can fix.
+            # automatic repair attempts on a problem no retry can fix.
             $accessMsg = (Format-YurunaOperatorMessage -Key 'runner.assigned_project_denied' -Arguments @{ project = $script:PoolAssignedProjectUrl; pool = $script:PoolAssignedBy.poolId; detail = $accessRecord.detail }).Replace("`n", [Environment]::NewLine)
             Write-Warning $accessMsg
             Write-CycleInfraFailure -Stage 'ProjectAccess' -FailureClass 'project_access_denied' -GuestKey '(bootstrap)' -ErrorMessage $accessMsg -HostType $HostType
@@ -3886,10 +3871,10 @@ do {
     # needs no relaunch.
     $null = Start-YurunaHostServiceIfEnabled -Config $Config -StartScript $startScript -NoHostService:$NoHostService
 
-    # The config service is intentionally NOT ensured here: it is a
+    # The configuration service is intentionally NOT ensured here: it is a
     # caching-proxy-service companion (owned by Start-CachingProxyServiceVM.ps1 on the caching-proxy-service
     # host), not a per-cycle runner concern. Coupling it to the test loop would
-    # start it on plain runner hosts that never host a caching-proxy service, and would not
+    # start it on plain runner hosts that never host a caching proxy, and would not
     # help a dedicated caching-proxy-service host that doesn't run the runner.
 
     # See https://yuruna.link/4213a0b3-00f5
@@ -3994,7 +3979,7 @@ do {
     Register-CycleGuestSshUserOverride -PlannerFatal $plannerFatal -CyclePlan $script:CyclePlan -GuestList $GuestList -ModulesDir $ModulesDir
 
     # --- REGION: Capability gate
-    # Print the matrix once per cycle (helps post-mortem readers in the
+    # Print the matrix once per cycle (helps postmortem readers in the
     # cycle log) and refuse the cycle when the plan references a host
     # I/O action no backend on this host has registered, or has a step
     # whose handler runs a host command this host does not have --
@@ -4021,14 +4006,14 @@ do {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_c28bab36fb0db566' -Arguments @{ join = "$($cap.unknownActions -join ', ')" })
         }
     }
-    $namingStrategy = Resolve-CycleVmNamingStrategy -Config $Config -IsPoolCycle $script:PoolCycle -HostId $global:__YurunaHostId
+    $namingStrategy = Resolve-CycleVMNamingStrategy -Config $Config -IsPoolCycle $script:PoolCycle -HostID $global:__YurunaHostID
     $Prefix                 = $namingStrategy.Prefix
     $_sweepPrefixes         = $namingStrategy.SweepPrefixes
-    $_poolHostId            = $namingStrategy.PoolHostId
+    $_poolHostID            = $namingStrategy.PoolHostId
 
     # Build VM name map via Get-TestVMName so any guestSequence key yields a
-    # stable VM name -- no hardcoded per-guest lookup needed.
-    $VMNames = New-CycleVmNameMap -GuestList $GuestList -Prefix $Prefix -HostId $_poolHostId
+    # stable VM name -- no hard-coded per-guest lookup needed.
+    $VMNames = New-CycleVMNameMap -GuestList $GuestList -Prefix $Prefix -HostID $_poolHostID
 
     # --- REGION: Derive step list from cycle plan and screenshot schedules
     $stepDerivation = Get-CycleStepNameList -GuestList $GuestList -CyclePlan $script:CyclePlan -ScreenshotsDir $ScreenshotsDir
@@ -4055,10 +4040,10 @@ do {
         -ProjectGitCommit $ProjectGitCommit -ProjectUrl $projLinkUrl `
         -FrameworkSelection $(if ($sourceHandoff) { $sourceHandoff.framework } else { $null }) -ProjectSelection $projectSourceSelection -RepoRoot $RepoRoot
     if ($isOrchestrationCycle) {
-        $CycleStartUtc = ''
+        $CycleStartTimeUtc = ''
         $LogFile = ''
     } else {
-        $CycleStartUtc = Initialize-StatusDocument `
+        $CycleStartTimeUtc = Initialize-StatusDocument `
             -StatusFilePath $StatusFile `
             -HostType       $HostType `
             -Hostname       (hostname) `
@@ -4074,13 +4059,13 @@ do {
 
         # --- REGION: Start log file (transcript captures all console output)
         # See https://yuruna.link/4213a0b3-00f9
-        $LogFile = (Start-CycleLogFile -TestRoot $TestRoot -CycleStartUtc $CycleStartUtc -Hostname (hostname) -GitCommits $GitCommitsList).LogFile
+        $LogFile = (Start-CycleLogFile -TestRoot $TestRoot -CycleStartTimeUtc $CycleStartTimeUtc -Hostname (hostname) -GitCommits $GitCommitsList).LogFile
 
         # --- REGION: Cycle-start host diagnostic + perf-log open
-        Start-CycleHostDiagnostic -RepoRoot $RepoRoot -CycleStartUtc $CycleStartUtc -HostType $HostType `
+        Start-CycleHostDiagnostic -RepoRoot $RepoRoot -CycleStartTimeUtc $CycleStartTimeUtc -HostType $HostType `
             -Hostname (hostname) -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit
 
-        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_8e1fecaef8f3a24e' -Arguments @{ cycleStartUtc = "$CycleStartUtc" })
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_8e1fecaef8f3a24e' -Arguments @{ cycleStartTimeUtc = "$CycleStartTimeUtc" })
         # Commit line mirrors the dashboard's "Commit" meta-card: framework
         # SHA first, then the project SHA when repositories.projectUrl is set,
         # comma-space delimited (matching renderCommitLinks() in
@@ -4093,7 +4078,7 @@ do {
 
     # --- REGION: Preflight guest-folder check
     # Every guestSequence key needs a host/<short-host>/<guest>/ folder on this
-    # host. No hardcoded allow-list -- this existence check IS the allow-list.
+    # host. No hard-coded allowlist -- this existence check IS the allowlist.
     # Missing folders fail the guest and skip it for the rest of the cycle;
     # stopOnFailure ends the cycle now.
     $FailedGuests = [System.Collections.Generic.HashSet[string]]::new()
@@ -4350,7 +4335,7 @@ do {
                 # per-guest quarantine streak for a fault that belongs to the host.
                 $qClass = Resolve-HostNetworkFailureClass -FailureClass $qClass -GuestKey $GuestKey
                 $qOut = Register-GuestQuarantineOutcome -RuntimeDir $env:YURUNA_RUNTIME_DIR -GuestKey $GuestKey -Outcome 'fail' `
-                    -FailureClass $qClass -VmName ([string]$VMNames[$GuestKey]) -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit `
+                    -FailureClass $qClass -VMName ([string]$VMNames[$GuestKey]) -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit `
                     -HostType $HostType -FailuresToQuarantine ([int]$cfg.GuestQuarantineFailures) -SkipCycles ([int]$cfg.GuestQuarantineSkipCycles)
                 if ($qOut.NewlyQuarantined) {
                     Set-GuestQuarantine -GuestKey $GuestKey -Quarantined $true -UntilCommit $GitCommit
@@ -4365,14 +4350,8 @@ do {
     }
 
     # --- REGION: Remediation decision
-    # Every failed cycle gets the dispatcher's decision while its transcript is
-    # still open: Stop-LogFile then archives last_remediation.json into this
-    # cycle's folder, and the remediation_recommended event lands in this
-    # cycle's stream for the pool. Made after the cycle closed, and only on a
-    # cycle that also alerted, it reached neither. The alert below stays gated
-    # on its latch and ships this same payload. An orchestration cycle seals its
-    # own transcript, so the orchestrator makes the same decision through
-    # -BeforeSeal before it does.
+    # Decide before the transcript closes, even when alerts are suppressed.
+    # Orchestration makes the same decision in -BeforeSeal.
     $cycleFailureEventData = $null
     if (-not $isOrchestrationCycle -and -not $OverallPassed -and $FailedGuest) {
         $cycleFailureEventData = Get-FailureEventData `
@@ -4381,7 +4360,7 @@ do {
             -GuestKey      $FailedGuest `
             -StepName      $FailedStep `
             -ErrorMessage  $FailureMessage `
-            -CycleStartUtc       $CycleStartUtc `
+            -CycleStartTimeUtc       $CycleStartTimeUtc `
             -GitCommit     $GitCommit `
             -ProjectCommit $ProjectGitCommit
         # See https://yuruna.link/4213a0b3-00fc
@@ -4414,7 +4393,7 @@ do {
                 -GuestKey      '(orchestration)' `
                 -StepName      $orchestrationName `
                 -ErrorMessage  "orchestration '$orchestrationName' reported one or more failures" `
-                -CycleStartUtc       $CycleStartUtc `
+                -CycleStartTimeUtc       $CycleStartTimeUtc `
                 -GitCommit     $GitCommit `
                 -ProjectCommit $ProjectGitCommit
             # See https://yuruna.link/4213a0b3-00fc
@@ -4509,7 +4488,7 @@ do {
                         -GuestKey      $FailedGuest `
                         -StepName      $FailedStep `
                         -ErrorMessage  $FailureMessage `
-                        -CycleStartUtc       $CycleStartUtc `
+                        -CycleStartTimeUtc       $CycleStartTimeUtc `
                         -GitCommit     $GitCommit `
                         -ProjectCommit $ProjectGitCommit
                     # See https://yuruna.link/4213a0b3-00fc
@@ -4519,7 +4498,7 @@ do {
                     }
                 }
                 # Payload was built and remediated on above; pass it
-                # pre-built so the helper ships the exact same hashtable
+                # prebuilt so the helper ships the exact same hashtable
                 # (no second Get-FailureEventData, no remediation reorder).
                 Send-CycleFailureNotification `
                     -HostType      $HostType `
@@ -4527,7 +4506,7 @@ do {
                     -GuestKey      $FailedGuest `
                     -StepName      $FailedStep `
                     -ErrorMessage  $FailureMessage `
-                    -CycleStartUtc       $CycleStartUtc `
+                    -CycleStartTimeUtc       $CycleStartTimeUtc `
                     -GitCommit     $GitCommit `
                     -EventData     $inCycleEventData
                 $AlertArmed           = $false
@@ -4560,7 +4539,7 @@ do {
         Write-Output "  $($_.Exception.Message)"
         Write-Output "========"
         if ($script:ActiveVMName -and $script:ActiveVMName -ne $script:DiagnosticPreservedVMName -and
-            -not (Get-DiagnosticVmPreservation)) {
+            -not (Get-DiagnosticVMPreservation)) {
             try {
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_ce85196d8015fec4' -Arguments @{ activeVMName = "$($script:ActiveVMName)" })
                 Remove-GuestVMQuietly -VMName $script:ActiveVMName -BestEffort
@@ -4615,7 +4594,7 @@ do {
     Write-Output "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
 
     if ($script:ActiveVMName -and $script:ActiveVMName -ne $script:DiagnosticPreservedVMName -and
-        -not (Get-DiagnosticVmPreservation)) {
+        -not (Get-DiagnosticVMPreservation)) {
         try {
             Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_afaf6ea527ec2849' -Arguments @{ activeVMName = "$($script:ActiveVMName)" })
             Remove-GuestVMQuietly -VMName $script:ActiveVMName -BestEffort
@@ -4661,7 +4640,7 @@ do {
         break
     }
 
-    if ($_sweepPrefixes -and -not $script:DiagnosticPreservedVMName -and -not (Get-DiagnosticVmPreservation)) {
+    if ($_sweepPrefixes -and -not $script:DiagnosticPreservedVMName -and -not (Get-DiagnosticVMPreservation)) {
         Write-InnerLog "[cycle $CycleCount] orphan VM teardown begin"
         $teardownStartedUtc = [DateTime]::UtcNow
         Remove-CycleTeardownOrphanVM -CycleCount $CycleCount -TestRoot $TestRoot -Prefix $_sweepPrefixes
@@ -4693,7 +4672,7 @@ do {
     }
 
     # See https://yuruna.link/4213a0b3-00ff
-    $delayId       = 2
+    $delayID       = 2
     $effectiveDelay = Get-InterCycleDelay -CycleDelaySeconds ([int]$CycleDelaySeconds) -RuntimeDir $env:YURUNA_RUNTIME_DIR
     if ([int]$CycleDelaySeconds -gt 0 -and $effectiveDelay -eq 0) {
         Write-InnerLog "[cycle $CycleCount] cycleDelaySeconds wait skipped: a one-shot run owns this runtime and no cycle follows"
@@ -4703,7 +4682,7 @@ do {
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_916d918c356e6338' -Arguments @{ cycleCount = "$CycleCount"; effectiveDelay = "$effectiveDelay" })
         $delayStartedUtc = [DateTime]::UtcNow
         $exitReason = Wait-WithProgress -Activity (Format-YurunaOperatorMessage -Key 'runner.operator_2b005d6a24fc7a36' -Arguments @{ cycleCount = "$CycleCount" }) `
-            -TotalSeconds $effectiveDelay -PollSeconds 1 -Id $delayId -Test {
+            -TotalSeconds $effectiveDelay -PollSeconds 1 -ID $delayID -Test {
                 Write-RunnerStepHeartbeat -Path $StepHeartbeatFile
                 if ($ShutdownState['Requested']) { return 'shutdown' }
                 # A cycle-pause armed during the wait does NOT cut the countdown
@@ -4747,7 +4726,7 @@ do {
     $State.FailedGuest          = $FailedGuest
     $State.FailedStep           = $FailedStep
     $State.FailureMessage       = $FailureMessage
-    $State.CycleStartUtc              = $CycleStartUtc
+    $State.CycleStartTimeUtc              = $CycleStartTimeUtc
     $State.LogFile              = $LogFile
     $State.GitCommit            = $GitCommit
     $State.ProjectGitCommit     = $ProjectGitCommit
@@ -4796,7 +4775,7 @@ function Complete-GuestStepFailure {
     }
     if ($StopOnFailure) {
         $script:DiagnosticPreservedVMName = $VMName
-        $null = Set-DiagnosticVmPreservation -VMName $VMName -GuestKey $GuestKey -StepName $StepName -Confirm:$false
+        $null = Set-DiagnosticVMPreservation -VMName $VMName -GuestKey $GuestKey -StepName $StepName -Confirm:$false
     }
     if ($FailureClass) {
         Write-CycleInfraFailure -Stage $StepName -FailureClass $FailureClass -GuestKey $GuestKey -VMName $VMName -ErrorMessage $ErrorMessage -HostType $HostType -HostMemory $HostMemory -HostStorage $HostStorage
@@ -4820,7 +4799,7 @@ function Complete-GuestStepFailure {
                 Set-LastFailureSummary -FailureClass ([string]$fe.failureClass) -Severity ([string]$fe.severity) `
                     -StepNumber ([int]($fe.stepNumber)) -SequenceName ([string]$fe.sequenceName) -ReproCommand $feRepro `
                     -RelPath $feRelPath `
-                    -GuestKey $GuestKey -StepName $StepName -ErrorMessage $ErrorMessage -VmName $VMName `
+                    -GuestKey $GuestKey -StepName $StepName -ErrorMessage $ErrorMessage -VMName $VMName `
                     -InnerFailureClass ([string]$fe.innerFailureClass) -ClassificationSource ([string]$fe.classificationSource) `
                     -Reason ([string]$fe.reason) -Confirm:$false
             } catch { $null = $_ }
@@ -4883,13 +4862,13 @@ function Invoke-GuestProvisionIteration {
         $ShutdownState
     )
     $IterState.Control = 'proceed'
-    $StopOnFailure = $cfg.StopOnFailure; $VmStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
+    $StopOnFailure = $cfg.StopOnFailure; $VMStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
     if ($ShutdownState['Requested']) {
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_731765af83006a6d')
         $IterState.OverallPassed = $false; $IterState.FailedStep = "shutdown"
         $IterState.Control = 'break'; return
     }
-    # Skip guests that already failed pre-flight or Get-Image
+    # Skip guests that already failed preflight or Get-Image
     # (stopOnFailure=false path).
     if ($FailedGuests.Contains($GuestKey)) {
         Write-Output ""
@@ -4969,7 +4948,7 @@ function Invoke-GuestProvisionIteration {
     Assert-CachingProxyServiceStillReachable -ProxyUrl $cachingProxyUrl -StepName "New-VM" -GuestKey $GuestKey
     Set-StepStatus -GuestKey $GuestKey -StepName "New-VM" -Status "running"
     # See https://yuruna.link/4213a0b3-0104
-    $newVmProxy = if ($cachingProxyUrl) { $cachingProxyUrl } else { "" }
+    $newVMProxy = if ($cachingProxyUrl) { $cachingProxyUrl } else { "" }
     # See https://yuruna.link/4213a0b3-0105
     $effectiveUser = ''
     $effectiveHost = ''
@@ -4999,32 +4978,32 @@ function Invoke-GuestProvisionIteration {
             $effectiveExposeVirt = [string]$mergedPlan.effectiveExposeVirtualizationExtensions
         }
     }
-    $newVmArgs = @{ GuestKey = $GuestKey; RepoRoot = $RepoRoot; VMName = $VMName; CachingProxyServiceUrl = $newVmProxy }
+    $newVMArgs = @{ GuestKey = $GuestKey; RepoRoot = $RepoRoot; VMName = $VMName; CachingProxyServiceUrl = $newVMProxy }
     if ($effectiveUser) {
         Write-Verbose "Cascaded username for $GuestKey -> $effectiveUser (overrides per-host New-VM.ps1 default)"
-        $newVmArgs.Username = $effectiveUser
+        $newVMArgs.Username = $effectiveUser
     }
     if ($effectiveHost) {
         Write-Verbose "Cascaded hostname for $GuestKey -> $effectiveHost (overrides the VM-name default)"
-        $newVmArgs.Hostname = $effectiveHost
+        $newVMArgs.Hostname = $effectiveHost
     }
     if ($effectiveMemory) {
         Write-Verbose "Cascaded memoryStartupBytes for $GuestKey -> $effectiveMemory (overrides per-host New-VM.ps1 default)"
-        $newVmArgs.MemoryStartupBytes = $effectiveMemory
+        $newVMArgs.MemoryStartupBytes = $effectiveMemory
     }
     if ($effectiveCores) {
         Write-Verbose "Cascaded cores for $GuestKey -> $effectiveCores (overrides per-host New-VM.ps1 default)"
-        $newVmArgs.Cores = $effectiveCores
+        $newVMArgs.Cores = $effectiveCores
     }
     if ($effectiveExposeVirt) {
         Write-Verbose "Cascaded exposeVirtualizationExtensions for $GuestKey -> $effectiveExposeVirt (overrides the per-host New-VM.ps1 default of not exposing them)"
-        $newVmArgs.ExposeVirtualizationExtensions = $effectiveExposeVirt
+        $newVMArgs.ExposeVirtualizationExtensions = $effectiveExposeVirt
     }
     # A guest built under this name has new SSH host keys; forget the pinned one.
-    if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $newVmArgs.VMName -Confirm:$false }
+    if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $newVMArgs.VMName -Confirm:$false }
     $r = New-VM @newVmArgs -Confirm:$false
     Sync-RunnerStepConfig -State $cfg -ConfigPath $ConfigPath
-    $StopOnFailure = $cfg.StopOnFailure; $VmStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
+    $StopOnFailure = $cfg.StopOnFailure; $VMStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
     if ($r.success) {
         Set-StepStatus -GuestKey $GuestKey -StepName "New-VM" -Status "pass"
         $prov = Get-GuestProvenance -GuestKey $GuestKey
@@ -5034,8 +5013,8 @@ function Invoke-GuestProvisionIteration {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_639093862d564ee8' -Arguments @{ guestKey = "$GuestKey"; errorMessage = "$($r.errorMessage)" })
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_229f581dd7c7aad2' -Arguments @{ dIR = "$env:YURUNA_LOG_DIR" })
         # A builder that refused an unverifiable input says so through its result.
-        $newVmClass = if ($r -is [System.Collections.IDictionary] -and $r['failureClass']) { [string]$r['failureClass'] } else { 'provisioning_failure' }
-        Complete-GuestStepFailure -IterState $IterState -GuestKey $GuestKey -VMName $VMName -StepName 'New-VM' -ErrorMessage $r.errorMessage -HostType $HostType -RepoRoot $RepoRoot -ModulesDir $ModulesDir -LogFile $LogFile -StopOnFailure:$StopOnFailure -FailureClass $newVmClass
+        $newVMClass = if ($r -is [System.Collections.IDictionary] -and $r['failureClass']) { [string]$r['failureClass'] } else { 'provisioning_failure' }
+        Complete-GuestStepFailure -IterState $IterState -GuestKey $GuestKey -VMName $VMName -StepName 'New-VM' -ErrorMessage $r.errorMessage -HostType $HostType -RepoRoot $RepoRoot -ModulesDir $ModulesDir -LogFile $LogFile -StopOnFailure:$StopOnFailure -FailureClass $newVMClass
         return
     }
 
@@ -5044,26 +5023,26 @@ function Invoke-GuestProvisionIteration {
     Set-StepStatus -GuestKey $GuestKey -StepName "Start-VM" -Status "running"
     $r = Start-VM -VMName $VMName -Confirm:$false
     Sync-RunnerStepConfig -State $cfg -ConfigPath $ConfigPath
-    $StopOnFailure = $cfg.StopOnFailure; $VmStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
+    $StopOnFailure = $cfg.StopOnFailure; $VMStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
     if ($r.success) {
         Set-StepStatus -GuestKey $GuestKey -StepName "Start-VM" -Status "pass"
         # See https://yuruna.link/4213a0b3-0106
         try { $null = Update-GuestNeighborCache -VMName $VMName } catch {
-            Write-Verbose "Update-GuestNeighborCache (pre-Wait-VMIp) threw: $($_.Exception.Message)"
+            Write-Verbose "Update-GuestNeighborCache (pre-Wait-VMIP) threw: $($_.Exception.Message)"
         }
         # The address only labels the operator line below; the guest is at
         # firmware or an installer prompt here, so one look is all that can
         # answer, and later output reports the address once the guest is up.
-        $guestIp = Wait-VMIp -VMName $VMName -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0
-        $ipSuffix = if ($guestIp) { " ==> IP: $guestIp" } else { " ==> IP: (pending)" }
+        $guestIP = Wait-VMIP -VMName $VMName -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0
+        $ipSuffix = if ($guestIP) { " ==> IP: $guestIP" } else { " ==> IP: (pending)" }
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_3c07e3c114f23fdf' -Arguments @{ guestKey = "$GuestKey"; ipSuffix = "$ipSuffix" })
     } else {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_edd7d5feb4d01b90' -Arguments @{ guestKey = "$GuestKey"; errorMessage = "$($r.errorMessage)" })
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_229f581dd7c7aad2' -Arguments @{ dIR = "$env:YURUNA_LOG_DIR" })
         # A driver that knows why the start failed (a hypervisor that stopped
         # answering) names the class through its result.
-        $startVmClass = if ($r -is [System.Collections.IDictionary] -and $r['failureClass']) { [string]$r['failureClass'] } else { 'provisioning_failure' }
-        Complete-GuestStepFailure -IterState $IterState -GuestKey $GuestKey -VMName $VMName -StepName 'Start-VM' -ErrorMessage $r.errorMessage -HostType $HostType -RepoRoot $RepoRoot -ModulesDir $ModulesDir -LogFile $LogFile -StopOnFailure:$StopOnFailure -FailureClass $startVmClass -HostMemory $r['hostMemory'] -HostStorage $r['hostStorage']
+        $startVMClass = if ($r -is [System.Collections.IDictionary] -and $r['failureClass']) { [string]$r['failureClass'] } else { 'provisioning_failure' }
+        Complete-GuestStepFailure -IterState $IterState -GuestKey $GuestKey -VMName $VMName -StepName 'Start-VM' -ErrorMessage $r.errorMessage -HostType $HostType -RepoRoot $RepoRoot -ModulesDir $ModulesDir -LogFile $LogFile -StopOnFailure:$StopOnFailure -FailureClass $startVMClass -HostMemory $r['hostMemory'] -HostStorage $r['hostStorage']
         return
     }
 
@@ -5092,7 +5071,7 @@ function Invoke-GuestProvisionIteration {
     }
     $r = Start-GuestOS -HostType $HostType -GuestKey $GuestKey -VMName $VMName -RepoRoot $RepoRoot -SequencesDir $SequencesDir -SequenceNames $startSeqs -EffectiveVariables $cascadeVarsMap
     Sync-RunnerStepConfig -State $cfg -ConfigPath $ConfigPath
-    $StopOnFailure = $cfg.StopOnFailure; $VmStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
+    $StopOnFailure = $cfg.StopOnFailure; $VMStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
     if ($r.skipped) {
         Set-StepStatus -GuestKey $GuestKey -StepName "Start-GuestOS" -Status "skipped" -Skipped $true
     } elseif ($r.success) {
@@ -5111,9 +5090,9 @@ function Invoke-GuestProvisionIteration {
     Set-StepStatus -GuestKey $GuestKey -StepName "New-VM.Resource" -Status "running"
     # No boot delay here: the start sequences have already driven this VM,
     # and every workload sequence opens with a step that waits for the guest.
-    $ok = Wait-VMRunning -VMName $VMName -TimeoutSeconds $VmStartTimeoutSeconds
+    $ok = Wait-VMRunning -VMName $VMName -TimeoutSeconds $VMStartTimeoutSeconds
     Sync-RunnerStepConfig -State $cfg -ConfigPath $ConfigPath
-    $StopOnFailure = $cfg.StopOnFailure; $VmStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
+    $StopOnFailure = $cfg.StopOnFailure; $VMStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
     if (-not $ok) {
         $err = "VM '$VMName' did not reach running state after start."
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_c72668179e602cdf' -Arguments @{ guestKey = "$GuestKey"; err = "$err" })
@@ -5131,7 +5110,7 @@ function Invoke-GuestProvisionIteration {
         $r = Invoke-ScreenshotTest -GuestKey $GuestKey `
             -VMName $VMName -ScreenshotsDir $ScreenshotsDir
         Sync-RunnerStepConfig -State $cfg -ConfigPath $ConfigPath
-        $StopOnFailure = $cfg.StopOnFailure; $VmStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
+        $StopOnFailure = $cfg.StopOnFailure; $VMStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
         if ($r.skipped) {
             Set-StepStatus -GuestKey $GuestKey -StepName "Screenshots" -Status "skipped" -Skipped $true
         } elseif ($r.success) {
@@ -5199,7 +5178,7 @@ function Invoke-GuestProvisionIteration {
                             Write-Warning ((Format-YurunaOperatorMessage -Key 'runner.warm_resume_declined_unverified' -Arguments @{ resumeSequence = "$($wrDec.ResumeSequence)"; resumeFromStep = "$($wrCp.ResumeFromStep)"; failureClass = "$($wrCp.FailureClass)"; reason = "$wrDeclineReason" }))
                         }
                         if ((Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) -and (Get-Command New-WarmResumeDeclinedEvent -ErrorAction SilentlyContinue)) {
-                            $wrDeclined = New-WarmResumeDeclinedEvent -GuestKey $GuestKey -VmName $VMName -SequenceName $wrDec.ResumeSequence `
+                            $wrDeclined = New-WarmResumeDeclinedEvent -GuestKey $GuestKey -VMName $VMName -SequenceName $wrDec.ResumeSequence `
                                 -ResumeFromStep ([int]$wrCp.ResumeFromStep) -FailureClass $wrCp.FailureClass -Reason $wrDeclineReason `
                                 -ReplayClass $wrReplayClass -HostType $HostType
                             Send-CycleEventSafely -EventRecord ([hashtable]$wrDeclined)
@@ -5213,7 +5192,7 @@ function Invoke-GuestProvisionIteration {
                             Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_a3db0af449df40be' -Arguments @{ wrAttempt = "$wrAttempt"; warmResumeMaxAttempts = "$($cfg.WarmResumeMaxAttempts)"; resumeSequence = "$($wrDec.ResumeSequence)"; failureClass = "$($wrCp.FailureClass)"; wrStep = "$wrStep"; vMName = "$VMName" })
                         }
                         if (Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) {
-                            $wrEv = New-WarmResumeEvent -GuestKey $GuestKey -VmName $VMName -SequenceName $wrDec.ResumeSequence `
+                            $wrEv = New-WarmResumeEvent -GuestKey $GuestKey -VMName $VMName -SequenceName $wrDec.ResumeSequence `
                                 -ResumeFromStep $wrStep -FailureClass $wrCp.FailureClass -Attempt $wrAttempt -HostType $HostType `
                                 -CheckpointStep ([int]$wrCp.ResumeFromStep) -StepEffectSource ([string]$wrPlan.StepEffectSource)
                             Send-CycleEventSafely -EventRecord ([hashtable]$wrEv)
@@ -5230,7 +5209,7 @@ function Invoke-GuestProvisionIteration {
             }
         }
         Sync-RunnerStepConfig -State $cfg -ConfigPath $ConfigPath
-        $StopOnFailure = $cfg.StopOnFailure; $VmStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
+        $StopOnFailure = $cfg.StopOnFailure; $VMStartTimeoutSeconds = $cfg.VmStartTimeoutSeconds
         if ($r.skipped) {
             Set-StepStatus -GuestKey $GuestKey -StepName "Start-GuestWorkload" -Status "skipped" -Skipped $true
         } elseif ($r.success) {
@@ -5252,7 +5231,7 @@ function Invoke-GuestProvisionIteration {
     # (Copy-FailureArtifactsToStatusLog copies it before we get here).
     # Lives inside the cycle folder; deletion here is success-cleanup
     # only -- a stuck cycle that never reaches this line leaves the
-    # buffer in place for post-mortem.
+    # buffer in place for postmortem.
     $screensDir = Get-CycleScreenDir -VMName $VMName -WhatIf:$false
     if (Test-Path $screensDir) {
         Remove-Item -Path $screensDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -5317,7 +5296,7 @@ function Get-YurunaHandoffInnerMode {
     .DESCRIPTION
         Preflight needs both YURUNA_HANDOFF_PREFLIGHT=1 and a token in
         YURUNA_HANDOFF_TOKEN; the token is validated for the inner
-        role (parent is the recorded cycle process). An invalid token is still
+        role (parent is the recorded cycle worker). An invalid token is still
         preflight -- the inner then acknowledges failure instead of running an
         ordinary cycle. Barrier needs YURUNA_HANDOFF_BARRIER (the request id).
     .PARAMETER RuntimeDir
@@ -5330,14 +5309,14 @@ function Get-YurunaHandoffInnerMode {
     [OutputType([pscustomobject])]
     param([string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR)
     $out = [ordered]@{ Mode = 'normal'; TokenId = $null; RequestId = $null; Purpose = $null; Token = $null }
-    $tokenId = [string]$env:YURUNA_HANDOFF_TOKEN
-    if ($env:YURUNA_HANDOFF_PREFLIGHT -eq '1' -and $tokenId) {
+    $tokenID = [string]$env:YURUNA_HANDOFF_TOKEN
+    if ($env:YURUNA_HANDOFF_PREFLIGHT -eq '1' -and $tokenID) {
         $out.Mode = 'preflight'
-        $out.TokenId = $tokenId
-        $token = if ($tokenId -notmatch '^[0-9a-f]{32}$') {
+        $out.TokenId = $tokenID
+        $token = if ($tokenID -notmatch '^[0-9a-f]{32}$') {
             [pscustomobject]@{ Valid = $false; Reason = 'token-mismatch'; RequestId = $null; Purpose = $null }
         } elseif (Get-Command Test-YurunaRunnerHandoffToken -ErrorAction SilentlyContinue) {
-            Test-YurunaRunnerHandoffToken -TokenId $tokenId -Role inner -RuntimeDir $RuntimeDir
+            Test-YurunaRunnerHandoffToken -TokenID $tokenID -Role inner -RuntimeDir $RuntimeDir
         } else {
             [pscustomobject]@{ Valid = $false; Reason = 'unreadable'; RequestId = $null; Purpose = $null }
         }
@@ -5474,7 +5453,7 @@ function Wait-YurunaHandoffRelease {
         new-outer chain polls the gate and refreshes the step heartbeat each
         tick, so the watchdog's preamble bound never mistakes the park for a
         stall; the token's expiry bounds the wait.
-    .PARAMETER TokenId
+    .PARAMETER TokenID
         The handoff token.
     .PARAMETER Purpose
         new-outer or resident-outer.
@@ -5492,7 +5471,7 @@ function Wait-YurunaHandoffRelease {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][AllowEmptyString()][string]$TokenId,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$TokenID,
         [AllowEmptyString()][string]$Purpose,
         [Parameter(Mandatory)][string]$StepHeartbeatFile,
         [Parameter(Mandatory)][hashtable]$ShutdownState,
@@ -5503,7 +5482,7 @@ function Wait-YurunaHandoffRelease {
     while ($true) {
         if ($ShutdownState['Requested']) { return [pscustomobject]@{ Outcome = 'shutdown' } }
         Write-RunnerStepHeartbeat -Path $StepHeartbeatFile
-        $gate = Get-YurunaRunnerGateState -RuntimeDir $RuntimeDir -TokenId $TokenId
+        $gate = Get-YurunaRunnerGateState -RuntimeDir $RuntimeDir -TokenID $TokenID
         if ($gate.State -eq 'open') { return [pscustomobject]@{ Outcome = 'released' } }
         if ($gate.State -ne 'handoff') { return [pscustomobject]@{ Outcome = 'revoked' } }
         if (-not $gate.PreflightAllowed) {
@@ -5539,7 +5518,7 @@ function Wait-YurunaHeldControlBarrier {
         Parsed test.config.yml for the lab-health gate.
     .PARAMETER HostType
         Host type for the lab-health gate's failure record.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host-operation request that restarted the chain.
     .PARAMETER PollDelay
         Poll delay in milliseconds for an attempt number; defaults to
@@ -5556,7 +5535,7 @@ function Wait-YurunaHeldControlBarrier {
         [Parameter(Mandatory)][hashtable]$ShutdownState,
         [AllowNull()]$Config,
         [string]$HostType = '',
-        [string]$RequestId = '',
+        [string]$RequestID = '',
         [scriptblock]$PollDelay = { param([int]$Attempt) Get-PollDelay -Attempt $Attempt }
     )
     $startedAt = [DateTime]::UtcNow
@@ -5584,7 +5563,7 @@ function Wait-YurunaHeldControlBarrier {
         }
         if (-not $held) {
             $held = $true
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.handoff_barrier_held' -Arguments @{ requestId = $RequestId; controls = ($controls -join ', ') }) -InformationAction Continue
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.handoff_barrier_held' -Arguments @{ requestId = $RequestID; controls = ($controls -join ', ') }) -InformationAction Continue
         }
         if ($pauses.Count -gt 0) {
             Start-Sleep -Milliseconds ([int](& $PollDelay $attempt))
@@ -5622,7 +5601,7 @@ function Test-YurunaRunnerCycleGate {
     .SYNOPSIS
         An inner cycle's gate site: $true when the cycle may proceed; when a
         host operation holds spawns, write runner.gate-held.json for the
-        cycle process, log, and return $false before any change.
+        cycle worker, log, and return $false before any change.
     .PARAMETER Site
         The site name (cycle-start, git-pull, cycle-start-sweep).
     .PARAMETER RuntimeDir
@@ -5644,9 +5623,9 @@ function Test-YurunaRunnerCycleGate {
     }
     if ($gate.SpawnAllowed) { return $true }
     $ownStart = $null
-    try { $ownStart = ([DateTimeOffset](Get-Process -Id $PID).StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() } catch { $ownStart = $null }
+    try { $ownStart = ([DateTimeOffset](Get-Process -ID $PID).StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() } catch { $ownStart = $null }
     $parentPid = $null
-    try { $parentPid = (Get-Process -Id $PID).Parent.Id } catch { $parentPid = $null }
+    try { $parentPid = (Get-Process -ID $PID).Parent.Id } catch { $parentPid = $null }
     $sidecar = [ordered]@{
         schemaVersion        = 1
         requestId            = $gate.RequestId
@@ -5678,4 +5657,4 @@ Export-ModuleMember -Function `
     Write-CycleInfraFailure, Save-CycleHostDiagnostic, Get-YurunaHandoffInnerMode, Invoke-YurunaHandoffPreflight, `
     Wait-YurunaHandoffRelease, Wait-YurunaHeldControlBarrier, Test-YurunaRunnerCycleGate, `
     Test-RunnerHypervisorControlGate, Invoke-RunnerTempHousekeeping, Invoke-CycleProjectRefresh, Test-CycleHostNetworkDegraded, `
-    Invoke-CycleHostNetworkGate, Invoke-CycleServiceVmRestore, Invoke-CycleExternalSwitchRepair, Invoke-CycleCachingProxyGate
+    Invoke-CycleHostNetworkGate, Invoke-CycleServiceVMRestore, Invoke-CycleExternalSwitchRepair, Invoke-CycleCachingProxyGate

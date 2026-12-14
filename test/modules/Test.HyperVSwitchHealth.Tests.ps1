@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4274f795-11a9-4183-b8be-e0da0ebdbc52
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,7 +77,7 @@ function Get-FunctionAst {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
         Justification = 'Name IS used -- inside the FindAll predicate scriptblock, which the analyzer does not follow.')]
     param([string]$Name)
-    return Get-YurunaTestFunctionAst -Ast $ast -Name $Name
+    return Get-YurunaTestFunctionAst -Ast $ast -FunctionName $Name
 }
 
 function Get-CallLine {
@@ -161,18 +161,18 @@ function Invoke-SwitchRepairable {
     } $SwitchName $Verdict
 }
 
-function Get-HostIpRecord {
+function Get-HostIPRecord {
     param([string]$Address, [string]$Alias, [int]$Index = 0)
     return [pscustomobject]@{ IPAddress = $Address; InterfaceAlias = $Alias; InterfaceIndex = $Index }
 }
 
 function Invoke-UplinkVerdict {
-    param([string]$SwitchName, $SwitchRecord, $AdapterRecord, $HostIpRecord)
+    param([string]$SwitchName, $SwitchRecord, $AdapterRecord, $HostIPRecord)
     $mod = Get-Module Yuruna.Host
     & $mod {
         param($n, $s, $a, $i)
-        Test-YurunaExternalSwitchUplink -SwitchName $n -SwitchRecord $s -AdapterRecord $a -HostIpRecord $i
-    } $SwitchName @($SwitchRecord) @($AdapterRecord) @($HostIpRecord)
+        Test-YurunaExternalSwitchUplink -SwitchName $n -SwitchRecord $s -AdapterRecord $a -HostIPRecord $i
+    } $SwitchName @($SwitchRecord) @($AdapterRecord) @($HostIPRecord)
 }
 
 function Invoke-OnSwitchSegment {
@@ -190,9 +190,9 @@ function Invoke-OnSwitchSegment {
 # acceptance rule through the module's own segment predicate, so the two can
 # be compared instead of asserted independently.
 function Test-WaitWouldAnswer {
-    param([string]$SwitchName, $SwitchRecord, $AdapterRecord, $HostIpRecord)
+    param([string]$SwitchName, $SwitchRecord, $AdapterRecord, $HostIPRecord)
     $usable = { param($Address) $Address -and ($Address -notmatch '^(127\.|169\.254\.)') }
-    foreach ($ip in @($HostIpRecord)) {
+    foreach ($ip in @($HostIPRecord)) {
         if (-not (& $usable $ip.IPAddress)) { continue }
         if ("$($ip.InterfaceAlias)" -eq "vEthernet ($SwitchName)") { return $true }
         $owner = @($AdapterRecord | Where-Object {
@@ -230,13 +230,13 @@ function Get-CapturedHostState {
         }
         Nic = (Get-AdapterRecord -Alias 'Ethernet' -Description 'Intel(R) Ethernet Controller I226-V' `
             -Status 'Up' -Mac 'A8-B8-E0-01-02-03' -Index 4)
-        Ip  = (Get-HostIpRecord -Address '192.168.7.69' -Alias 'Ethernet' -Index 4)
+        Ip  = (Get-HostIPRecord -Address '192.168.7.69' -Alias 'Ethernet' -Index 4)
     }
 }
 function Get-BareNicSet {
     return @{
         Nic = (Get-AdapterRecord -Alias 'Ethernet' -Description 'Intel(R) Ethernet Connection I219-LM' -Status 'Up' -Mac '00-11-22-33-44-55' -Index 12)
-        Ip  = (Get-HostIpRecord -Address '192.168.7.69' -Alias 'Ethernet' -Index 12)
+        Ip  = (Get-HostIPRecord -Address '192.168.7.69' -Alias 'Ethernet' -Index 12)
     }
 }
 
@@ -250,14 +250,14 @@ Describe 'hyper-v-uplink-classifier: verdict ladder' {
 
     It 'reports unknown when there is no switch record at all' {
         # An absent switch is the create path's business, not a fault.
-        Assert-StringEqual -Expected 'unknown' -Actual (Invoke-UplinkVerdict -SwitchName 'Yuruna-External' -SwitchRecord $null -AdapterRecord @() -HostIpRecord @())
+        Assert-StringEqual -Expected 'unknown' -Actual (Invoke-UplinkVerdict -SwitchName 'Yuruna-External' -SwitchRecord $null -AdapterRecord @() -HostIPRecord @())
     }
 
     It 'reports not-external when the name now belongs to an Internal switch' {
         $bare = Get-BareNicSet
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord -SwitchType 'Internal' -Uplink '') `
-            -AdapterRecord @($bare.Nic) -HostIpRecord @($bare.Ip)
+            -AdapterRecord @($bare.Nic) -HostIPRecord @($bare.Ip)
         Assert-StringEqual -Expected 'not-external' -Actual $verdict 'an Internal switch bearing the preferred name must not be handed out as a bridge'
     }
 
@@ -267,7 +267,7 @@ Describe 'hyper-v-uplink-classifier: verdict ladder' {
         $bare = Get-BareNicSet
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord -Uplink '') `
-            -AdapterRecord @($bare.Nic) -HostIpRecord @($bare.Ip)
+            -AdapterRecord @($bare.Nic) -HostIPRecord @($bare.Ip)
         Assert-StringEqual -Expected 'uplink-missing' -Actual $verdict 'a switch with no bound NIC cannot bridge anything'
     }
 
@@ -275,7 +275,7 @@ Describe 'hyper-v-uplink-classifier: verdict ladder' {
         $down = Get-AdapterRecord -Alias 'Ethernet' -Description 'Intel(R) Ethernet Connection I219-LM' -Status 'Disconnected' -Mac '00-11-22-33-44-55' -Index 12
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
-            -AdapterRecord @($down) -HostIpRecord @(Get-HostIpRecord -Address '192.168.7.69' -Alias 'Ethernet' -Index 12)
+            -AdapterRecord @($down) -HostIPRecord @(Get-HostIPRecord -Address '192.168.7.69' -Alias 'Ethernet' -Index 12)
         Assert-StringEqual -Expected 'uplink-down' -Actual $verdict 'Hyper-V cannot bridge a link that is down'
     }
 
@@ -286,7 +286,7 @@ Describe 'hyper-v-uplink-classifier: verdict ladder' {
         $bare = Get-BareNicSet
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord -AllowManagementOS $true) `
-            -AdapterRecord @($bare.Nic) -HostIpRecord @($bare.Ip)
+            -AdapterRecord @($bare.Nic) -HostIPRecord @($bare.Ip)
         Assert-StringEqual -Expected 'management-os-detached' -Actual $verdict 'AllowManagementOS true with no management vNIC is a bridge that lost its host leg'
     }
 
@@ -299,7 +299,7 @@ Describe 'hyper-v-uplink-classifier: verdict ladder' {
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @($bare.Nic, $vnic, $veth) `
-            -HostIpRecord @(Get-HostIpRecord -Address '169.254.11.22' -Alias 'vEthernet (Yuruna-External)' -Index 40)
+            -HostIPRecord @(Get-HostIPRecord -Address '169.254.11.22' -Alias 'vEthernet (Yuruna-External)' -Index 40)
         Assert-StringEqual -Expected 'management-os-unaddressed' -Actual $verdict 'an APIPA-only management vNIC means DHCP never answered on that segment'
     }
 
@@ -310,7 +310,7 @@ Describe 'hyper-v-uplink-classifier: verdict ladder' {
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @($bare.Nic, $vnic, $veth) `
-            -HostIpRecord @(Get-HostIpRecord -Address '192.168.7.69' -Alias 'vEthernet (Yuruna-External)' -Index 40)
+            -HostIPRecord @(Get-HostIPRecord -Address '192.168.7.69' -Alias 'vEthernet (Yuruna-External)' -Index 40)
         Assert-StringEqual -Expected 'healthy' -Actual $verdict
     }
 }
@@ -340,9 +340,9 @@ Describe 'hyper-v-uplink-classifier: management vNIC MAC is not unique' {
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @($bare.Nic, $vnic, $leftover, $live) `
-            -HostIpRecord @(
-                (Get-HostIpRecord -Address '169.254.98.144' -Alias 'vEthernet (External)' -Index 21),
-                (Get-HostIpRecord -Address '192.168.7.13'   -Alias 'vEthernet (Yuruna-External)' -Index 20))
+            -HostIPRecord @(
+                (Get-HostIPRecord -Address '169.254.98.144' -Alias 'vEthernet (External)' -Index 21),
+                (Get-HostIPRecord -Address '192.168.7.13'   -Alias 'vEthernet (Yuruna-External)' -Index 20))
         Assert-StringEqual -Expected 'healthy' -Actual $verdict 'a leftover adapter sharing the cloned MAC must not answer for the switch that is actually bridged'
     }
 
@@ -357,9 +357,9 @@ Describe 'hyper-v-uplink-classifier: management vNIC MAC is not unique' {
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @($bare.Nic, $vnic, $leftover, $live) `
-            -HostIpRecord @(
-                (Get-HostIpRecord -Address '192.168.7.13'  -Alias 'vEthernet (External)' -Index 21),
-                (Get-HostIpRecord -Address '169.254.11.22' -Alias 'vEthernet (Yuruna-External)' -Index 20))
+            -HostIPRecord @(
+                (Get-HostIPRecord -Address '192.168.7.13'  -Alias 'vEthernet (External)' -Index 21),
+                (Get-HostIPRecord -Address '169.254.11.22' -Alias 'vEthernet (Yuruna-External)' -Index 20))
         Assert-StringEqual -Expected 'management-os-unaddressed' -Actual $verdict 'an address on a leftover is not the switch own leg, so the fault must still be reported'
     }
 
@@ -373,9 +373,9 @@ Describe 'hyper-v-uplink-classifier: management vNIC MAC is not unique' {
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @($bare.Nic, $vnic, $leftover, $renamed) `
-            -HostIpRecord @(
-                (Get-HostIpRecord -Address '169.254.98.144' -Alias 'vEthernet (External)' -Index 21),
-                (Get-HostIpRecord -Address '192.168.7.13'   -Alias 'vEthernet (LAN-uplink)' -Index 20))
+            -HostIPRecord @(
+                (Get-HostIPRecord -Address '169.254.98.144' -Alias 'vEthernet (External)' -Index 21),
+                (Get-HostIPRecord -Address '192.168.7.13'   -Alias 'vEthernet (LAN-uplink)' -Index 20))
         Assert-StringEqual -Expected 'healthy' -Actual $verdict 'a renamed vNIC is still the switch own leg and its address counts'
     }
 
@@ -390,7 +390,7 @@ Describe 'hyper-v-uplink-classifier: management vNIC MAC is not unique' {
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @($bare.Nic, $vnic, $one, $two) `
-            -HostIpRecord @(Get-HostIpRecord -Address '169.254.98.144' -Alias 'vEthernet (External)' -Index 21)
+            -HostIPRecord @(Get-HostIPRecord -Address '169.254.98.144' -Alias 'vEthernet (External)' -Index 21)
         Assert-StringEqual -Expected 'unknown' -Actual $verdict 'an unresolvable mapping must fail open rather than guess an adapter'
     }
 
@@ -405,7 +405,7 @@ Describe 'hyper-v-uplink-classifier: management vNIC MAC is not unique' {
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @($shared, $vnic, $veth) `
-            -HostIpRecord @(Get-HostIpRecord -Address '192.168.7.69' -Alias 'Ethernet' -Index 12)
+            -HostIPRecord @(Get-HostIPRecord -Address '192.168.7.69' -Alias 'Ethernet' -Index 12)
         Assert-StringEqual -Expected 'management-os-unaddressed' -Actual $verdict 'an address on the bridged NIC is not the management vNIC own address'
     }
 }
@@ -445,7 +445,7 @@ Describe 'hyper-v-uplink-classifier: negative controls (a working bridge must ne
         $bare = Get-BareNicSet
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord -AllowManagementOS $false) `
-            -AdapterRecord @($bare.Nic) -HostIpRecord @($bare.Ip)
+            -AdapterRecord @($bare.Nic) -HostIPRecord @($bare.Ip)
         Assert-StringEqual -Expected 'healthy' -Actual $verdict 'no management vNIC is expected here, so its absence is not a fault'
     }
 
@@ -459,7 +459,7 @@ Describe 'hyper-v-uplink-classifier: negative controls (a working bridge must ne
             -Uplink 'Microsoft Network Adapter Multiplexor Driver' `
             -UplinkTeam @('Intel(R) Ethernet Connection I219-LM', 'Intel(R) I210 Gigabit Network Connection #2')
         $verdict = Invoke-UplinkVerdict -SwitchName 'LAN-Bridge' -SwitchRecord $team `
-            -AdapterRecord @($bare.Nic) -HostIpRecord @($bare.Ip)
+            -AdapterRecord @($bare.Nic) -HostIPRecord @($bare.Ip)
         Assert-StringEqual -Expected 'healthy' -Actual $verdict 'a match on any team member counts as bound'
     }
 
@@ -474,7 +474,7 @@ Describe 'hyper-v-uplink-classifier: negative controls (a working bridge must ne
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @($bare.Nic, $vnic, $renamed) `
-            -HostIpRecord @(Get-HostIpRecord -Address '192.168.7.69' -Alias 'LabMgmt' -Index 40)
+            -HostIPRecord @(Get-HostIPRecord -Address '192.168.7.69' -Alias 'LabMgmt' -Index 40)
         Assert-StringEqual -Expected 'healthy' -Actual $verdict 'an alias string must never be what decides a fleet-wide demotion'
     }
 
@@ -484,7 +484,7 @@ Describe 'hyper-v-uplink-classifier: negative controls (a working bridge must ne
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord (Get-SwitchRecord) `
             -AdapterRecord @(Get-AdapterRecord -Alias 'Wi-Fi' -Description 'Some Other Adapter' -Index 3) `
-            -HostIpRecord @(Get-HostIpRecord -Address '192.168.7.69' -Alias 'Wi-Fi' -Index 3)
+            -HostIPRecord @(Get-HostIPRecord -Address '192.168.7.69' -Alias 'Wi-Fi' -Index 3)
         Assert-StringEqual -Expected 'unknown' -Actual $verdict 'an unresolvable binding must not become a positive fault'
     }
 
@@ -493,7 +493,7 @@ Describe 'hyper-v-uplink-classifier: negative controls (a working bridge must ne
         # that supplies only a switch record can never reach live Get-NetAdapter
         # on a machine with no Hyper-V -- it answers 'unknown' instead.
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' -SwitchRecord (Get-SwitchRecord) `
-            -AdapterRecord @() -HostIpRecord @()
+            -AdapterRecord @() -HostIPRecord @()
         Assert-StringEqual -Expected 'unknown' -Actual $verdict 'a half-armed seam must fail open, not fall through to live cmdlets'
     }
 }
@@ -541,10 +541,10 @@ Describe 'hyper-v-uplink-classifier: vocabulary and cross-function agreement' {
                 Switch = (Get-SwitchRecord -AllowManagementOS $false); Adapter = @($bare.Nic); Ip = @($bare.Ip) }
             @{ Name = 'management vNIC addressed'
                 Switch = (Get-SwitchRecord); Adapter = @($bare.Nic, $vnic, $veth)
-                Ip = @(Get-HostIpRecord -Address '192.168.7.69' -Alias 'vEthernet (Yuruna-External)' -Index 40) }
+                Ip = @(Get-HostIPRecord -Address '192.168.7.69' -Alias 'vEthernet (Yuruna-External)' -Index 40) }
             @{ Name = 'management vNIC at APIPA'
                 Switch = (Get-SwitchRecord); Adapter = @($bare.Nic, $vnic, $veth)
-                Ip = @(Get-HostIpRecord -Address '169.254.11.22' -Alias 'vEthernet (Yuruna-External)' -Index 40) }
+                Ip = @(Get-HostIPRecord -Address '169.254.11.22' -Alias 'vEthernet (Yuruna-External)' -Index 40) }
             @{ Name = 'management vNIC gone, address back on the bare NIC'
                 Switch = (Get-SwitchRecord); Adapter = @($bare.Nic); Ip = @($bare.Ip) }
             @{ Name = 'bound NIC down'
@@ -553,9 +553,9 @@ Describe 'hyper-v-uplink-classifier: vocabulary and cross-function agreement' {
                 Ip = @() }
         )
         foreach ($case in $cases) {
-            $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' -SwitchRecord $case.Switch -AdapterRecord $case.Adapter -HostIpRecord $case.Ip
+            $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' -SwitchRecord $case.Switch -AdapterRecord $case.Adapter -HostIPRecord $case.Ip
             if ($verdict -ne 'healthy') { continue }
-            Assert-True (Test-WaitWouldAnswer -SwitchName 'Yuruna-External' -SwitchRecord $case.Switch -AdapterRecord $case.Adapter -HostIpRecord $case.Ip) `
+            Assert-True (Test-WaitWouldAnswer -SwitchName 'Yuruna-External' -SwitchRecord $case.Switch -AdapterRecord $case.Adapter -HostIPRecord $case.Ip) `
                 "'$($case.Name)' classifies healthy, but the host-IP wait would find no address on the switch's segment"
         }
     }
@@ -617,8 +617,8 @@ Describe 'hyper-v-uplink-classifier: the reuse branches consult it and can decli
 
 Describe 'hyper-v-uplink-classifier: cache-reachability discriminator' {
 
-    It 'Test-CacheVmOnYurunaExternalSwitch consults the uplink verdict' {
-        $fn = Get-FunctionAst -Name 'Test-CacheVmOnYurunaExternalSwitch'
+    It 'Test-CacheVMOnYurunaExternalSwitch consults the uplink verdict' {
+        $fn = Get-FunctionAst -Name 'Test-CacheVMOnYurunaExternalSwitch'
         Assert-True ($null -ne $fn) 'the discriminator must exist'
         Assert-True ((Get-CallLine -FunctionAst $fn -CommandName 'Test-YurunaExternalSwitchUplink').Count -ge 1) `
             'a cache attached to a switch whose bridge is dead holds no LAN address, so the fast path would delete the only remaining way to reach it'
@@ -629,13 +629,13 @@ Describe 'hyper-v-uplink-classifier: cache-reachability discriminator' {
         # The inverse is the destructive direction: Add-PortMap is
         # clear-all-first, so a false "not bridged" tears down every mapping
         # and republishes a NAT path that loses the real client IP.
-        $fn = Get-FunctionAst -Name 'Test-CacheVmOnYurunaExternalSwitch'
+        $fn = Get-FunctionAst -Name 'Test-CacheVMOnYurunaExternalSwitch'
         Assert-True ($fn.Extent.Text -match '\$script:UplinkVerdictOk') 'the usable pair (healthy + unknown) is what the fast path keys on'
     }
 
     It 'answers $false for a cache VM that does not exist' {
         $mod = Get-Module Yuruna.Host
-        $answer = & $mod { param($n) Test-CacheVmOnYurunaExternalSwitch -VMName $n } 'yuruna-absent-cache-vm-42646cc9'
+        $answer = & $mod { param($n) Test-CacheVMOnYurunaExternalSwitch -VMName $n } 'yuruna-absent-cache-vm-42646cc9'
         Assert-StringEqual -Expected $false -Actual $answer 'no VM means no bridged cache, on every platform'
     }
 }
@@ -677,7 +677,7 @@ Describe 'hyper-v-uplink-classifier: the state a real host presented' {
     It 'classifies the captured record as management-os-detached' {
         $captured = Get-CapturedHostState
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
-            -SwitchRecord $captured.Switch -AdapterRecord @($captured.Nic) -HostIpRecord @($captured.Ip)
+            -SwitchRecord $captured.Switch -AdapterRecord @($captured.Nic) -HostIPRecord @($captured.Ip)
         Assert-StringEqual -Expected 'management-os-detached' -Actual $verdict 'the captured record must classify as degraded, not healthy'
     }
 
@@ -688,9 +688,9 @@ Describe 'hyper-v-uplink-classifier: the state a real host presented' {
         # anything to report.
         $captured = Get-CapturedHostState
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
-            -SwitchRecord $captured.Switch -AdapterRecord @($captured.Nic) -HostIpRecord @($captured.Ip)
+            -SwitchRecord $captured.Switch -AdapterRecord @($captured.Nic) -HostIPRecord @($captured.Ip)
         foreach ($cheap in @('not-external', 'uplink-missing', 'uplink-down')) {
-            Assert-NotEqual -Expected $cheap -Actual $verdict "the captured record does not trip the $cheap rung"
+            Assert-NotEqual -ExcludedValue $cheap -Actual $verdict "the captured record does not trip the $cheap rung"
         }
     }
 
@@ -704,8 +704,8 @@ Describe 'hyper-v-uplink-classifier: the state a real host presented' {
         $verdict = Invoke-UplinkVerdict -SwitchName 'Yuruna-External' `
             -SwitchRecord $captured.Switch `
             -AdapterRecord @($captured.Nic, $apipa) `
-            -HostIpRecord @($captured.Ip, (Get-HostIpRecord -Address '169.254.11.22' -Alias 'vEthernet (Yuruna-External)' -Index 21))
-        Assert-NotEqual -Expected 'healthy' -Actual $verdict 'an unaddressed management vNIC is not a working bridge'
+            -HostIPRecord @($captured.Ip, (Get-HostIPRecord -Address '169.254.11.22' -Alias 'vEthernet (Yuruna-External)' -Index 21))
+        Assert-NotEqual -ExcludedValue 'healthy' -Actual $verdict 'an unaddressed management vNIC is not a working bridge'
     }
 
     It 'has a Default Switch to decline to' {
@@ -714,7 +714,7 @@ Describe 'hyper-v-uplink-classifier: the state a real host presented' {
         # resolves to nothing, so its own classification matters too.
         $captured = Get-CapturedHostState
         $verdict = Invoke-UplinkVerdict -SwitchName 'Default Switch' `
-            -SwitchRecord $captured.DefaultSwitch -AdapterRecord @($captured.Nic) -HostIpRecord @($captured.Ip)
+            -SwitchRecord $captured.DefaultSwitch -AdapterRecord @($captured.Nic) -HostIPRecord @($captured.Ip)
         Assert-StringEqual -Expected 'not-external' -Actual $verdict 'the Default Switch is Internal, so it is never an External candidate'
     }
 }

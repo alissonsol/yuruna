@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426838e1-71d2-46b1-bc18-fcfc5a3e6391
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,7 +98,7 @@ function Invoke-GateRun {
     $saved = Save-YurunaTestEnvironment -Name @($Environment.Keys)
     foreach ($key in $Environment.Keys) { [Environment]::SetEnvironmentVariable($key, $Environment[$key]) }
     try {
-        $text = & (Get-Process -Id $PID).Path -NoProfile -Command $command 2>&1 | Out-String
+        $text = & (Get-Process -ID $PID).Path -NoProfile -Command $command 2>&1 | Out-String
         $code = $LASTEXITCODE
     } finally {
         Restore-YurunaTestEnvironment -Saved $saved
@@ -215,7 +215,7 @@ Describe 'browsers measured side by side' {
                 "-Width 1280 -Phone '360x780' -Scheme light,dark -Browser chrome,firefox -BrowserThrottleLimit $Limit -Verbose; " + 'exit $LASTEXITCODE'
             $saved = Save-YurunaTestEnvironment -Name 'NO_COLOR'
             [Environment]::SetEnvironmentVariable('NO_COLOR', '1')
-            try { $text = & (Get-Process -Id $PID).Path -NoProfile -Command $command 2>&1 | Out-String; $code = $LASTEXITCODE }
+            try { $text = & (Get-Process -ID $PID).Path -NoProfile -Command $command 2>&1 | Out-String; $code = $LASTEXITCODE }
             finally { Restore-YurunaTestEnvironment -Saved $saved }
             $lines = @(($text -replace "`e\[[0-9;]*m", '') -split "`r?`n")
             return @{
@@ -305,7 +305,7 @@ Describe 'browser prerequisites' {
         # way the browser carries it.
         $holderScript = Join-Path $TestDrive 'profile-holder.ps1'
         [IO.File]::WriteAllText($holderScript, 'param([Parameter(ValueFromRemainingArguments)]$Rest) Start-Sleep -Seconds 120')
-        $shell = (Get-Process -Id $PID).Path
+        $shell = (Get-Process -ID $PID).Path
         $owned = Join-Path $TestDrive 'yuruna-a11y-0123456789ab'
         $holders = foreach ($directory in $owned, "$owned-neighbor") {
             Start-A11yBrowserProcess -FilePath $shell -ArgumentList (@('-NoProfile', '-NonInteractive', '-File', $holderScript) + (& $Arguments $directory))

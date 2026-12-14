@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bda300-8f98-7969-bc3d-200d08e0d119
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -205,7 +205,7 @@
     'aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce' = 'remove uma extensão anunciada automaticamente (POST /announce) que não foi atualizada durante este intervalo; 0 desativa a rota de anúncios'
     'aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959' = 'rotaciona o token de conexão de laboratório do painel de instrumentos com frequência; 0 desativa a telha do token do laboratório e a troca POST /api/v1/lab-token'
     'aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba' = 'log de acesso do Squid para descobrir os IPs dos clientes do grupo'
-    'aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e' = 'diretório hosts/ do compartilhamento do grupo nesta máquina (por exemplo, /mnt/ypool-nas/hosts); disponibiliza os resultados arquivados dos ciclos em /archive/<hostId>/test-cycles/... e permite que /go/cycle os encontre. Um valor vazio desativa ambas as funções; a rota nem chega a ser registrada'
+    'aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e' = 'diretório hosts/ do compartilhamento do grupo nesta máquina (por exemplo, /mnt/ypool-nas/hosts); disponibiliza os resultados arquivados dos ciclos em /archive/<hostId>/cycles/... e permite que /go/cycle os encontre. Um valor vazio desativa ambas as funções; a rota nem chega a ser registrada'
     'aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e' = 'Arquivo de certificado TLS (PEM); quando ambos -tls-cert e -tls-key nome legível arquivos o ouvinte é HTTPS, então HTTP simples'
     'aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018' = 'Arquivo de chave privada TLS (PEM); veja -tls-cert'
     'aggregator.help_trailing_window_for_the_n_failures_in_m_minutes_incide_60aa9aa2' = 'janela de seguimento para a regra de incidente N-falhas-em-M-minutos'

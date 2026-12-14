@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 426a6ad8-45b3-4008-972c-5b67700fa245
@@ -553,7 +553,7 @@ _yuruna_pwsh_attempt() {
     mv "$tmp" "$script" || { rm -f "$tmp"; return 1; }
     printf '%s\n' "$body" >"$script"
     # See https://yuruna.link/4220a755-0004
-    # Bound the inner pwsh process directly, inside sudo.
+    # Bound the inner runner process directly, inside sudo.
     local stall="${YURUNA_PWSH_STALL_TIMEOUT_SECONDS:-600}"
     {
         printf '\n===== %s sudo pwsh attempt =====\n' \
@@ -580,7 +580,7 @@ yuruna_host_env() {
 # Force one refresh after a failed fetch instead of retrying stale coordinates.
 yuruna_host_relocate() {
     [ -x /usr/local/lib/yuruna/yuruna-host-locate.sh ] || return 1
-    # --- REGION: https://yuruna.link/42e220c4-0005
+    # --- REGION: https://yuruna.link/42e220c4-000d
     /usr/local/lib/yuruna/yuruna-host-locate.sh >/dev/null || return 1
     yuruna_host_env
 }
@@ -763,8 +763,10 @@ yuruna_fetch_archive() {
 # --- REGION: yuruna_materialize_repositories
 yuruna_materialize_repositories() {
     local REAL_HOME="$1" REAL_USER="$2" FRAMEWORK_URL="$3" PROJECT_URL="$4"
+# --- REGION: Fetch the framework
 if [ ! -d "$REAL_HOME/yuruna" ]; then
   HOST_OK=false
+  # See https://yuruna.link/42e220c4-000d
   for host_attempt in 1 2; do
     if [ "$host_attempt" -eq 2 ]; then
       if ! yuruna_host_relocate; then
@@ -816,9 +818,10 @@ if [ ! -d "$REAL_HOME/yuruna" ]; then
   fi
 fi
 
+# --- REGION: Fetch the project
 if [ ! -d "$REAL_HOME/yuruna/project" ]; then
   PROJECT_HOST_OK=false
-  # --- REGION: https://yuruna.link/42e220c4-0005
+  # See https://yuruna.link/42e220c4-000d
   for project_attempt in 1 2; do
     if [ "$project_attempt" -eq 2 ]; then
       if ! yuruna_host_relocate; then

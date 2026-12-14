@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b0a145-9469-4519-979e-1183431dba3c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,13 +18,13 @@
 
 <#
 .SYNOPSIS
-    Get-HostFingerprintMacOS guards its numeric sysctl reads on exit code + non-empty
+    Get-HostFingerprintMacOS guards its numeric sysctl reads on exit code + nonempty
     output, so a failed or empty read leaves the field at its default (cpuCount 0,
     ramBytes 0) instead of silently casting '' to 0 into the host fingerprint, and
     records the degraded read with a verbose breadcrumb.
 .DESCRIPTION
     The gate is the pure Resolve-GuardedSysctlValue (lifted from the module AST and run
-    directly, since it needs no sysctl): a successful non-empty read returns the trimmed
+    directly, since it needs no sysctl): a successful nonempty read returns the trimmed
     value the caller casts (so the fingerprint is byte-identical on a working host), and
     a failed/empty read returns $null plus a verbose breadcrumb. AST guards assert the
     macOS fingerprint routes its reads through the guard and retains no bare
@@ -40,9 +40,9 @@ $modPath  = Join-Path $here 'Test.HostIdentity.psm1'
 # fixture reaches the assertions as $null -- and a -Not -Match against $null passes
 # vacuously, which is exactly the silent false-pass the AST guards exist to prevent.
 $errs = $null
-$hostIdAst = [System.Management.Automation.Language.Parser]::ParseFile($modPath, [ref]$null, [ref]$errs)
+$hostIDAst = [System.Management.Automation.Language.Parser]::ParseFile($modPath, [ref]$null, [ref]$errs)
 if ($errs) { throw "Parse errors in Test.HostIdentity.psm1: $($errs[0].Message)" }
-$fnDef = $hostIdAst.FindAll({ param($n)
+$fnDef = $hostIDAst.FindAll({ param($n)
     $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Resolve-GuardedSysctlValue'
 }, $true) | Select-Object -First 1
 if (-not $fnDef) { throw "Test.HaIdentityBootstrap.Tests.ps1: could not lift Resolve-GuardedSysctlValue from Test.HostIdentity.psm1 (renamed or removed?)." }
@@ -93,11 +93,11 @@ Describe 'Resolve-GuardedSysctlValue gates a sysctl read on exit code + non-empt
 
 Describe 'Get-HostFingerprintMacOS routes its sysctl reads through the guard' {
     It 'retains no bare [int]/[int64] sysctl cast' {
-        $hostIdAst.Extent.Text | Should -Not -Match '\[int(64)?\]\(& sysctl'
+        $hostIDAst.Extent.Text | Should -Not -Match '\[int(64)?\]\(& sysctl'
     }
     It 'reads all three corroborating fields through Get-SysctlValue' {
-        (Get-CommandCallCount -Ast $hostIdAst -Name 'Get-SysctlValue') | Should -BeGreaterOrEqual 3
-        $text = $hostIdAst.Extent.Text
+        (Get-CommandCallCount -Ast $hostIDAst -Name 'Get-SysctlValue') | Should -BeGreaterOrEqual 3
+        $text = $hostIDAst.Extent.Text
         foreach ($key in 'machdep.cpu.brand_string', 'hw.logicalcpu', 'hw.memsize') {
             $text | Should -Match ("Get-SysctlValue -Key '" + [regex]::Escape($key) + "'")
         }

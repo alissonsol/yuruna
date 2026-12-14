@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421e2d93-7e74-4a5d-90d5-4a730e5dc48f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Tool = Join-Path $script:RepoRoot 'tools/Test-Terminology.ps1'
 $script:TermsSchema = Join-Path $script:RepoRoot 'globalization/schema/terminology.schema.json'
-$script:PowerShell = (Get-Process -Id $PID).Path
+$script:PowerShell = (Get-Process -ID $PID).Path
 
 function New-TerminologyFixture {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',

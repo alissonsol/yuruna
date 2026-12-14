@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424bc4ee-97e2-4b3d-8eae-1a1eaa47317c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -97,25 +97,25 @@ function Write-ForeignLockFixture {
 
 Describe 'Get-CachingProxyServiceAdoptDecision (strict adopt)' {
     It 'adopts a running VM with a recorded IP and a fully-successful probe' {
-        $d = Get-CachingProxyServiceAdoptDecision -VmState 'running' -ProbeSuccess $true -Ip '192.168.7.50'
+        $d = Get-CachingProxyServiceAdoptDecision -VMState 'running' -ProbeSuccess $true -IP '192.168.7.50'
         Assert-True $d.Adoptable 'running + healthy + ip'
         Assert-Equal -Expected '192.168.7.50' -Actual $d.Ip
     }
     It 'refuses when the VM is not running' {
-        $d = Get-CachingProxyServiceAdoptDecision -VmState 'off' -ProbeSuccess $true -Ip '192.168.7.50'
+        $d = Get-CachingProxyServiceAdoptDecision -VMState 'off' -ProbeSuccess $true -IP '192.168.7.50'
         Assert-Equal -Expected $false -Actual $d.Adoptable
         Assert-True ($d.Reason -like 'vm-not-running*') 'reason names the state'
     }
     It 'refuses when the health probe did not fully succeed (half-wedged proxy rebuilds)' {
-        Assert-Equal -Expected $false -Actual (Get-CachingProxyServiceAdoptDecision -VmState 'running' -ProbeSuccess $false -Ip '192.168.7.50').Adoptable
+        Assert-Equal -Expected $false -Actual (Get-CachingProxyServiceAdoptDecision -VMState 'running' -ProbeSuccess $false -IP '192.168.7.50').Adoptable
     }
     It 'refuses when the driver resolves no live address, whatever the record holds' {
-        $d = Get-CachingProxyServiceAdoptDecision -VmState 'running' -ProbeSuccess $true -Ip '' -RecordedIp '192.168.7.50'
+        $d = Get-CachingProxyServiceAdoptDecision -VMState 'running' -ProbeSuccess $true -IP '' -RecordedIP '192.168.7.50'
         Assert-Equal -Expected $false -Actual $d.Adoptable
         Assert-Equal -Expected 'no-live-address' -Actual $d.Reason
     }
     It 'adopts at the live address and reports a recorded address that moved' {
-        $d = Get-CachingProxyServiceAdoptDecision -VmState 'running' -ProbeSuccess $true -Ip '192.168.7.61' -RecordedIp '192.168.7.50'
+        $d = Get-CachingProxyServiceAdoptDecision -VMState 'running' -ProbeSuccess $true -IP '192.168.7.61' -RecordedIP '192.168.7.50'
         Assert-True $d.Adoptable 'healthy at the live address'
         Assert-Equal -Expected '192.168.7.61' -Actual $d.Ip
         Assert-True $d.Moved 'the recorded address is stale'
@@ -127,25 +127,25 @@ Describe 'Test-CachingProxyServiceAdoptable probes the live address' {
     BeforeAll {
         $script:Probed = [Collections.Generic.List[string]]::new()
         function global:Get-VMState { param($VMName) $null = $VMName; 'running' }
-        function global:Get-VMIp { param($VMName) $null = $VMName; $script:LiveIp }
+        function global:Get-VMIP { param($VMName) $null = $VMName; $script:LiveIP }
         function global:Read-CachingProxyServiceState { @{ ipAddress = '192.168.7.50' } }
-        function global:Invoke-CachingProxyServiceProbe { param($CacheIp) $script:Probed.Add($CacheIp); @{ Success = ($CacheIp -eq '192.168.7.61') } }
+        function global:Invoke-CachingProxyServiceProbe { param($CacheIP) $script:Probed.Add($CacheIP); @{ Success = ($CacheIP -eq '192.168.7.61') } }
     }
     AfterAll {
-        foreach ($name in 'Get-VMState', 'Get-VMIp', 'Read-CachingProxyServiceState', 'Invoke-CachingProxyServiceProbe') {
+        foreach ($name in 'Get-VMState', 'Get-VMIP', 'Read-CachingProxyServiceState', 'Invoke-CachingProxyServiceProbe') {
             Remove-Item -LiteralPath "function:global:$name" -ErrorAction SilentlyContinue
         }
     }
     It 'never probes the recorded address when the live one differs' {
         $script:Probed.Clear()
-        $script:LiveIp = '192.168.7.61'
+        $script:LiveIP = '192.168.7.61'
         $d = Test-CachingProxyServiceAdoptable -VMName 'cache-fixture'
         Assert-True $d.Adoptable 'the proxy answers at its live address'
         Assert-Equal -Expected '192.168.7.61' -Actual ($script:Probed -join ',') -Because 'only the live address is probed'
     }
     It 'rebuilds when the driver has no address, even though a recorded one would answer' {
         $script:Probed.Clear()
-        $script:LiveIp = ''
+        $script:LiveIP = ''
         $d = Test-CachingProxyServiceAdoptable -VMName 'cache-fixture'
         Assert-Equal -Expected $false -Actual $d.Adoptable
         Assert-Equal -Expected 0 -Actual $script:Probed.Count -Because 'nothing at the recorded address is trusted'

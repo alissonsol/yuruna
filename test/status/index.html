@@ -62,7 +62,8 @@
        warning accent: the host keeps running and passing on a fallback path,
        so this reports a topology, it does not report a failure. */
     .host-network-notice { border-inline-start-color: var(--warn-fg); }
-    .runner-failure { border-inline-start-color: var(--fail-fg); overflow-wrap: break-word; }
+    #runner-attempts { overflow-wrap: break-word; }
+    .runner-failure { border-inline-start-color: var(--fail-fg); }
     .runner-failure.preflight-failed { border-inline-start-color: var(--warn-fg); }
     .runner-attempt-list { list-style: none; margin: 0; padding: 0; }
 
@@ -314,14 +315,14 @@
     <div class="section-title">
       <h2 id="runner-attempts-title" data-i18n="status.runner_attempts_title">Runner attempt failures</h2>
     </div>
-    <p data-i18n="status.runner_attempts_description">Failures from the latest 20 runner attempts remain here after recovery. Preflight failures occur before a new test cycle starts.</p>
+    <p data-i18n="status.runner_attempts_description">Failures from the latest 20 runner attempts remain here after recovery. Preflight failures occur before a new cycle starts.</p>
     <p id="runner-resident" hidden></p>
     <div id="runner-attempt-history" aria-live="polite"></div>
   </section>
 
   <div id="no-data" class="no-data">
     <h3 data-i18n="status.no_test_data_yet">No test data yet</h3>
-    <p data-i18n="status.run_command1_to_start_a_test_cycle" data-i18n-args="{&quot;command1&quot;: &quot;Start-TestRunner.ps1&quot;}">Run Start-TestRunner.ps1 to start a test cycle.</p>
+    <p data-i18n="status.run_command1_to_start_a_cycle" data-i18n-args="{&quot;command1&quot;: &quot;Start-TestRunner.ps1&quot;}">Run Start-TestRunner.ps1 to start a cycle.</p>
   </div>
 
 </main>

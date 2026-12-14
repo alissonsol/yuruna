@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421b40b9-fcaf-4a1a-bb31-9464b1ad442a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,7 +52,7 @@ function Initialize-YurunaEntryPoint {
     $repoRoot     = Split-Path -Parent $testRoot
     $sequencesDir = Join-Path $testRoot 'sequences'
     $statusDir    = Join-Path $testRoot 'status'
-    $ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot -Path $ConfigPath
+    $ConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot -Path $ConfigPath
     $env:YURUNA_ROOT = $repoRoot
     return [ordered]@{
         TestRoot     = $testRoot
@@ -180,7 +180,7 @@ function Initialize-YurunaEntryPointModuleSet {
             # the bootstrap set rather than reached transitively.
             'Test.ConfigPreflight.psm1',
             # Test.Config supplies the config readers plus
-            # Resolve-CleanupVmNamePrefix, which the cycle-start and teardown
+            # Resolve-CleanupVMNamePrefix, which the cycle-start and teardown
             # sweeps call to decide which VM names are disposable. The inner
             # loop resolves that set on every cycle, so the module has to be
             # in this set rather than reached transitively.
@@ -195,7 +195,7 @@ function Initialize-YurunaEntryPointModuleSet {
             # reachability probe). Leaf at load time; its functions resolve
             # git / sockets / env at call time.
             'Test.RunnerInnerLoop.psm1',
-            # Test.RunnerHeartbeat: the threadpool runner.heartbeat timer
+            # Test.RunnerHeartbeat: the thread pool runner.heartbeat timer
             # (compiled C# helper). Leaf; the [type] guard makes the per-cycle
             # -Force re-import a no-op.
             'Test.RunnerHeartbeat.psm1',
@@ -333,7 +333,7 @@ function Initialize-YurunaEntryPointModuleSet {
             'Test.HostContract.psm1'
         )
         PoolAdmin = @(
-            # The pool admin CLI (New-Pool / Add-HostToPool / ... / Test-PoolConfiguration):
+            # The pool administrator CLI (New-Pool / Add-HostToPool / ... / Test-PoolConfiguration):
             # Test.YurunaDir for the runtime dir (default clone path),
             # Test.ConfigValidator for Test-AgainstSchema (it pulls Test.Output +
             # Test.HostGit), and Test.PoolSync for Get-YurunaPoolConfig + the
@@ -387,7 +387,7 @@ function Wait-WithProgress {
     <#
     .SYNOPSIS
         Wait up to a deadline, drawing one updating Write-Progress bar
-        instead of per-tick scroll output. Optional check scriptblock
+        instead of per-tick scroll output. Optional check script block
         breaks the loop early on truthy return.
     .DESCRIPTION
         Replaces the "Start-Sleep + periodic Write-Output 'still waiting'"
@@ -410,11 +410,11 @@ function Wait-WithProgress {
     .PARAMETER PollSeconds
         Sleep between iterations + how often the bar updates. Default 1.
     .PARAMETER Test
-        Optional scriptblock evaluated at the TOP of each iteration;
+        Optional script block evaluated at the TOP of each iteration;
         return any truthy value to exit the wait early. Whatever it
         returns is what Wait-WithProgress returns to the caller.
-    .PARAMETER Id
-        Progress -Id (lets a caller own a dedicated row when nested
+    .PARAMETER ID
+        Progress -ID (lets a caller own a dedicated row when nested
         progress bars are in play). Default 0.
     .OUTPUTS
         The truthy value returned by $Test on early exit, or $null
@@ -429,7 +429,7 @@ function Wait-WithProgress {
         [Parameter(Mandatory)][int]$TotalSeconds,
         [int]$PollSeconds = 1,
         [scriptblock]$Test,
-        [int]$Id = 0
+        [int]$ID = 0
     )
     if ($TotalSeconds -le 0) { return $null }
     if ($PollSeconds  -le 0) { $PollSeconds = 1 }
@@ -447,7 +447,7 @@ function Wait-WithProgress {
             $remainingSeconds = [math]::Max(0, $TotalSeconds - $elapsedSeconds)
             $pct          = [math]::Min(100, [math]::Max(0, [int](($elapsedSeconds * 100) / $TotalSeconds)))
             try {
-                Write-Progress -Id $Id -Activity $Activity `
+                Write-Progress -ID $ID -Activity $Activity `
                     -Status (Format-YurunaOperatorMessage -Key 'runner.operator_c28443177bbd5207' -FormatValues ($remainingSeconds, $TotalSeconds) -FormatBindings @{ remainingSeconds = '0'; totalSeconds = '1' }) `
                     -PercentComplete $pct -SecondsRemaining $remainingSeconds
             } catch { $null = $_ }
@@ -455,7 +455,7 @@ function Wait-WithProgress {
             if ($sleepMs -gt 0) { Start-Sleep -Milliseconds $sleepMs }
         }
     } finally {
-        try { Write-Progress -Id $Id -Activity $Activity -Completed } catch { $null = $_ }
+        try { Write-Progress -ID $ID -Activity $Activity -Completed } catch { $null = $_ }
     }
     return $result
 }
@@ -520,7 +520,7 @@ function Assert-NoOtherRunner {
         The banner goes to the Information stream, so the success stream
         carries exactly one [bool] and `-not (Assert-NoOtherRunner ...)`
         means what it says; a banner on the success stream would turn the
-        result into a non-empty array that no caller could refuse on.
+        result into a nonempty array that no caller could refuse on.
     .OUTPUTS
         [bool] $true when the runtime dir is unowned or owned by us and no
         host operation holds the runner; $false otherwise (caller should exit).
@@ -625,9 +625,9 @@ function Register-EntryPointCancelHandler {
         the returned hashtable['Requested'] at safe points (end of
         step, finally block) and surrender voluntarily.
         Register-ObjectEvent is used (not a raw .NET delegate) because
-        the handler must run on the pipeline thread: a scriptblock
-        invoked as a delegate on a threadpool thread has no runspace to
-        run in. Non-interactive sessions (no Console attached)
+        the handler must run on the pipeline thread: a script block
+        invoked as a delegate on a thread pool thread has no runspace to
+        run in. Noninteractive sessions (no Console attached)
         catch the registration failure and return a state whose
         Requested flag never flips; the caller still gets a usable
         hashtable so its `if ($state['Requested'])` guard does not
@@ -657,7 +657,7 @@ function Register-EntryPointCancelHandler {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_0fac9c35eb687cbe' -Arguments @{ exitAfterLabel = "$($Event.MessageData['ExitAfterLabel'])" })
             }
     } catch {
-        Write-Verbose "Could not register CancelKeyPress handler (non-interactive session): $($_.Exception.Message)"
+        Write-Verbose "Could not register CancelKeyPress handler (noninteractive session): $($_.Exception.Message)"
     }
     return $state
 }
@@ -807,13 +807,13 @@ function Start-YurunaSyzygyService {
 function Resolve-ConfigServiceStart {
     <#
     .SYNOPSIS
-        Decide whether the config service (mTLS NAS-credential endpoint)
+        Decide whether the configuration service (mTLS NAS-credential endpoint)
         should run this host, and on which port, from test.config.yml's
-        configService node.
+        configurationService node.
     .DESCRIPTION
         Pure decision (no I/O), the twin of Resolve-HostServiceStart. The
         service defaults to ENABLED when the node/flag is absent so existing
-        configs (and any host that has not adopted the configService node) still
+        configs (and any host that has not adopted the configurationService node) still
         serve NAS credentials -- matching the in-code defaults in
         Start-ConfigService.ps1. Default port 8443.
     .OUTPUTS
@@ -822,7 +822,7 @@ function Resolve-ConfigServiceStart {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([AllowNull()]$Config)
-    $svc     = if ($Config -is [System.Collections.IDictionary]) { $Config['configService'] } else { $null }
+    $svc     = if ($Config -is [System.Collections.IDictionary]) { $Config['configurationService'] } else { $null }
     $enabled = $true
     if ($svc -is [System.Collections.IDictionary] -and $svc.Contains('enabled')) { $enabled = [bool]$svc['enabled'] }
     $port    = if ($svc -is [System.Collections.IDictionary] -and $svc['port']) { [int]$svc['port'] } else { 8443 }
@@ -832,7 +832,7 @@ function Resolve-ConfigServiceStart {
 function Start-YurunaConfigServiceIfEnabled {
     <#
     .SYNOPSIS
-        Ensure the config service is running when configService.enabled --
+        Ensure the configuration service is running when configurationService.enabled --
         the gate every entry point shares so the mTLS NAS-credential endpoint has
         the SAME runner-managed lifecycle as the host service.
     .DESCRIPTION

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fca7ca-dec4-468b-84b9-d01fef0491cc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -349,7 +349,7 @@ function Open-ContractPage {
 function Invoke-ContractEval {
     param([Parameter(Mandatory)][string]$Expression, [hashtable]$Connection = $script:Cdp)
     $answer = Invoke-WebCdp -Connection $Connection -Method 'Runtime.evaluate' -Params ([ordered]@{ expression = $Expression; returnByValue = $true }) `
-        -SessionId ([string]$Connection.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
+        -SessionID ([string]$Connection.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
     if ($answer['result'] -is [System.Collections.IDictionary]) { return $answer['result']['value'] }
     return $null
 }
@@ -454,7 +454,7 @@ Describe 'the browser under test' {
     It 'answers the accessibility tree without enabling the domain' {
         if (-not $script:Chrome) { Set-ItResult -Skipped -Because 'no Chrome or Chromium on this host to drive'; return }
         $null = Open-ContractPage -Path 'basic.html'
-        $tree = Invoke-WebCdp -Connection $script:Cdp -Method 'Accessibility.getFullAXTree' -Params @{} -SessionId ([string]$script:Cdp.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
+        $tree = Invoke-WebCdp -Connection $script:Cdp -Method 'Accessibility.getFullAXTree' -Params @{} -SessionID ([string]$script:Cdp.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
         $nodes = @($tree['nodes'])
         Assert-True ($nodes.Count -gt 10) "the tree has $($nodes.Count) nodes"
         $heading = @($nodes | Where-Object { Test-ContractAxNode -Node $_ -Role 'heading' -Label 'Sign in' })
@@ -467,7 +467,7 @@ Describe 'the browser under test' {
         $other = Invoke-WebCdp -Connection $script:Cdp -Method 'Target.createTarget' -Params @{ url = 'about:blank' } -DeadlineUtc (Get-ContractDeadline)
         try {
             $null = Invoke-WebCdp -Connection $script:Cdp -Method 'Target.activateTarget' -Params @{ targetId = [string]$other['targetId'] } -DeadlineUtc (Get-ContractDeadline)
-            $tree = Invoke-WebCdp -Connection $script:Cdp -Method 'Accessibility.getFullAXTree' -Params @{} -SessionId ([string]$script:Cdp.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
+            $tree = Invoke-WebCdp -Connection $script:Cdp -Method 'Accessibility.getFullAXTree' -Params @{} -SessionID ([string]$script:Cdp.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
             $button = @(@($tree['nodes']) | Where-Object { Test-ContractAxNode -Node $_ -Role 'button' -Label 'Sign in' })
             Assert-Equal 1 $button.Count 'a page behind another tab still answers its whole tree'
         } finally {
@@ -476,7 +476,7 @@ Describe 'the browser under test' {
         $null = Wait-ContractFrame -Search '?far'
         Assert-Equal 1 $script:Cdp.Page.Children.Count 'the cross-site frame is attached as a child session'
         $child = @($script:Cdp.Page.Children.Values)[0]
-        $inner = Invoke-WebCdp -Connection $script:Cdp -Method 'Accessibility.getFullAXTree' -Params @{} -SessionId ([string]$child.SessionId) -DeadlineUtc (Get-ContractDeadline)
+        $inner = Invoke-WebCdp -Connection $script:Cdp -Method 'Accessibility.getFullAXTree' -Params @{} -SessionID ([string]$child.SessionId) -DeadlineUtc (Get-ContractDeadline)
         $innerButton = @(@($inner['nodes']) | Where-Object { Test-ContractAxNode -Node $_ -Role 'button' -Label 'Inner action' })
         Assert-Equal 1 $innerButton.Count 'an off-screen cross-site frame answers its whole tree'
     }
@@ -1141,7 +1141,7 @@ Describe 'dialogs, windows and downloads' {
             $secondTarget = [string]$second.Page.TargetId
             $null = Open-ContractPage -Path 'dialog.html' -Connection $second
             $null = Invoke-WebCdp -Connection $second -Method 'Runtime.evaluate' -Params @{ expression = "setTimeout(function () { alert('x'); }, 0)" } `
-                -SessionId ([string]$second.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
+                -SessionID ([string]$second.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
             Start-Sleep -Milliseconds 300
             $watch = [System.Diagnostics.Stopwatch]::StartNew()
             Close-WebCdp -Connection $second
@@ -1159,7 +1159,7 @@ Describe 'cost' {
     It 'reads a page of 300 table rows and clicks one of its buttons' {
         if (-not $script:Chrome) { Set-ItResult -Skipped -Because 'no Chrome or Chromium on this host to drive'; return }
         $null = Open-ContractPage -Path 'table.html'
-        $tree = Invoke-WebCdp -Connection $script:Cdp -Method 'Accessibility.getFullAXTree' -Params @{} -SessionId ([string]$script:Cdp.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
+        $tree = Invoke-WebCdp -Connection $script:Cdp -Method 'Accessibility.getFullAXTree' -Params @{} -SessionID ([string]$script:Cdp.Page.SessionId) -DeadlineUtc (Get-ContractDeadline)
         $size = (ConvertTo-Json -InputObject $tree -Depth 32 -Compress).Length
         Assert-True ($size -gt 1000000) "the tree reply is $size characters; the case guards the large-reply path only above 1 MB"
         $null = Invoke-ContractClick -Locator ([ordered]@{ role = 'button'; name = 'Pick 250' })
@@ -1174,7 +1174,7 @@ Describe 'loss' {
         # Page.crash never answers: it is sent without waiting for a reply.
         InModuleScope Test.WebSession -Parameters @{ Connection = $script:Cdp } {
             param($Connection)
-            $null = Send-WebCdpCommand -Connection $Connection -Method 'Page.crash' -SessionId ([string]$Connection.Page.SessionId)
+            $null = Send-WebCdpCommand -Connection $Connection -Method 'Page.crash' -SessionID ([string]$Connection.Page.SessionId)
         }
         $failure = Get-ContractFailure { Invoke-WebPageExpect -Connection $script:Cdp -Text 'Sign in' -DeadlineUtc (Get-ContractDeadline) }
         Assert-StringEqual 'page_lost' ([string]$failure.Kind)

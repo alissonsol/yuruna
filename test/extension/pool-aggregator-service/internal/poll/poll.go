@@ -360,7 +360,7 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 		ip         string
 		st         *hostStatus
 		ring       RingRows            // completed cycles the framework canary ring counts, parsed from the same body
-		errMsg     string              // non-empty when the probe failed: the reason, keyed onto the unreachable host's LastError
+		errMsg     string              // nonempty when the probe failed: the reason, keyed onto the unreachable host's LastError
 		version    string              // framework VERSION ("" = not fetched this poll; caller keeps prior)
 		regOK      bool                // host.registration.json was fetched + parsed this poll
 		poolID     string              // poolId from the registration record ("" = unpooled/not-yet-derived)
@@ -570,8 +570,8 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 			}
 			refreshed[hid] = true
 			cycleStatus := r.st.CycleStatus()
-			if cycleStatus.CycleStartUtc != "" {
-				key := poolstate.CycleKey(hid, cycleStatus.CycleStartUtc)
+			if cycleStatus.CycleStartTimeUTC != "" {
+				key := poolstate.CycleKey(hid, cycleStatus.CycleStartTimeUTC)
 				if prev, known, changed := view.ObserveCycle(key, cycleStatus.OverallStatus, now); changed {
 					// Capture only immutable values while state is locked. A slow
 					// log store must not hold up pool status, metrics or announces.
@@ -615,9 +615,9 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 			view.ReapAnnounces(now, s.announceTtl)
 		}
 		for hid, hv := range view.Hosts {
-			if hv.Reachable && hv.Status != nil && hv.Status.CycleStartUtc != "" && hv.Status.CycleFolderUrl != "" {
+			if hv.Reachable && hv.Status != nil && hv.Status.CycleStartTimeUTC != "" && hv.Status.CycleFolderUrl != "" {
 				// Capture the pool label here under the lock; TailEvents runs unlocked.
-				targets = append(targets, evTarget{hid, hv.BaseURL, hv.Status.CycleStartUtc, hv.Status.CycleFolderUrl, s.PoolFor(view, hid)})
+				targets = append(targets, evTarget{hid, hv.BaseURL, hv.Status.CycleStartTimeUTC, hv.Status.CycleFolderUrl, s.PoolFor(view, hid)})
 			}
 		}
 		// Incident correlation: prune fail windows and open/resolve per-host
@@ -798,7 +798,7 @@ func ReadSyzygyHostEnv(path string) (addr SyzygyAddress, configured bool, err er
 
 // syzygyIdentityProblem reports why id is not the Syzygy host.env expects,
 // or "" when it is: the Syzygy service, a well-formed hostId, and the
-// builder's host id when host.env names one.
+// builder's host ID when host.env names one.
 func syzygyIdentityProblem(id hostpoll.SyzygyIdentity, expectedHostID string) string {
 	switch {
 	case id.Service != hostpoll.SyzygyServiceName:
@@ -813,7 +813,7 @@ func syzygyIdentityProblem(id hostpoll.SyzygyIdentity, expectedHostID string) st
 
 // ReadSyzygy reads the Syzygy service named by the host.env at path: its
 // identity from /syzygy.json, accepted only from the Syzygy service and, when
-// host.env names the builder's host id, only from that machine; then its
+// host.env names the builder's host ID, only from that machine; then its
 // registration, parsed exactly as a host's.
 //
 // A Syzygy is not a pool host, so nothing else tracks it when DHCP moves it.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c30a62-cbee-46de-84c0-e6f2b967b3ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,8 +22,8 @@
     management daemon that runs beside squid.
 
 .DESCRIPTION
-    The caching-proxy VM was the one Yuruna service outside this interface --
-    a hardcoded roster row, no manifest, no beacon, nothing the pool could
+    The cache VM was the one Yuruna service outside this interface --
+    a hard-coded roster row, no manifest, no beacon, nothing the pool could
     ask about. This area gives it the shape its three siblings have, without
     moving anything that serves traffic: squid, zot, Grafana, Prometheus,
     Loki and the exporters stay exactly where they are, on the ports they
@@ -34,12 +34,12 @@
     switches (offline mode, no-upstream) that were previously flipped by
     hand over SSH. That daemon is deliberately separable from squid's host:
     it reads squid through the manager API and the share, so it can run
-    either on the proxy VM (local mode, the default) or on another machine
+    either on the cache VM (local mode, the default) or on another machine
     that can reach those (remote mode, which ships dormant).
 
     Nothing here runs during a cycle. Like the parser area next door, this
     module is the host-side description of a service that lives in the VM,
-    plus the pre-flight a caller uses before trusting an address.
+    plus the preflight a caller uses before trusting an address.
 #>
 
 <#
@@ -50,7 +50,7 @@
     Self-describing hook for the VM templating step and for an operator
     confirming the source tree before a cycle. Pure data -- no I/O.
 
-    SourceFiles is the list the caching-proxy VM's cloud-init fetches, and
+    SourceFiles is the list the cache VM's cloud-init fetches, and
     Test.ExtensionService.Tests.ps1 holds the seed's fetch loop to it: a file
     added here and not there is never fetched, and the daemon silently never
     installs.
@@ -113,7 +113,7 @@ function Get-CachingProxyServiceInfo {
 
 <#
 .SYNOPSIS
-    Reachability probe for the caching-proxy management daemon:
+    Reachability probe for the caching proxy management daemon:
     GET http://<address>/healthz.
 .DESCRIPTION
     The daemon answering is what makes the management plane usable; squid on

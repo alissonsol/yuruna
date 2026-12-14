@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f363d0-c7d5-4dcc-941a-c4422523b7e4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -96,16 +96,16 @@ $Body
         # It block. Same call the shipped New-* pure builders make.
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Creates a self-contained temp fixture removed by the same test; no caller-visible state.')]
-        param([string]$StatusIp = '10.99.99.99', [string]$HostId = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', [string]$CacheIp = '10.99.99.1')
+        param([string]$StatusIP = '10.99.99.99', [string]$HostID = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', [string]$CacheIP = '10.99.99.1')
         $dir = New-YurunaTestTempDir -Prefix 'yhl'
         @(
-            "YURUNA_HOST_SERVICE_IP=$StatusIp"
+            "YURUNA_HOST_SERVICE_IP=$StatusIP"
             'YURUNA_HOST_SERVICE_PORT=8080'
-            "YURUNA_HOST_ID=$HostId"
-            "YURUNA_CACHING_PROXY_SERVICE_IP=$CacheIp"
+            "YURUNA_HOST_ID=$HostID"
+            "YURUNA_CACHING_PROXY_SERVICE_IP=$CacheIP"
         ) | Set-Content -LiteralPath (Join-Path $dir 'host.env')
-        "127.0.0.1`tlocalhost`n$StatusIp`tyuruna-host" | Set-Content -LiteralPath (Join-Path $dir 'hosts')
-        "no_proxy = $StatusIp" | Set-Content -LiteralPath (Join-Path $dir 'wgetrc')
+        "127.0.0.1`tlocalhost`n$StatusIP`tyuruna-host" | Set-Content -LiteralPath (Join-Path $dir 'hosts')
+        "no_proxy = $StatusIP" | Set-Content -LiteralPath (Join-Path $dir 'wgetrc')
         return $dir
     }
 }
@@ -383,7 +383,7 @@ Describe 'host beacon directory lookup (Resolve-HostAddressBeaconDirectory)' {
     }
 
     It 'adopts the first aggregator that answers when started without one, and keeps it' {
-        # The regression: a beacon spawned while the proxy VM was still being
+        # The regression: a beacon spawned while the cache VM was still being
         # built started with no directory and never announced the host.
         Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl { 'https://10.1.2.3:9400' }
         Resolve-HostAddressBeaconDirectory -Pinned '' | Should -Be '10.1.2.3'
@@ -465,15 +465,8 @@ Describe 'coordinate names are one contract across seeds and both resolvers' {
     }
 
     It 'never sends a guest to the proof-minting /go/host route' {
-        # /go/host mints a short-lived control proof into its redirect. A guest
-        # holding one is the capability the host service's control-route
-        # authentication exists to deny, so the resolvers must use the
-        # read-only routes and only those.
-        # Both resolvers DISCUSS /go/host in their documentation -- explaining
-        # why they must not use it is exactly the knowledge worth keeping -- so
-        # the assertion has to see code, not prose. The PowerShell peer is
-        # tokenized (its docs are block comments a line filter cannot strip);
-        # the shell library has only line comments.
+        # Guest resolvers may use only read-only routes.
+        # See https://yuruna.link/42e220c4-0014
         $psTokens = $null
         $null = [System.Management.Automation.Language.Parser]::ParseFile(
             (Resolve-Path $script:LocatePs).Path, [ref]$psTokens, [ref]$null)
@@ -491,17 +484,17 @@ Describe 'coordinate names are one contract across seeds and both resolvers' {
     }
 }
 
-Describe 'a guest accepts only its own host (guest-channel key)' -Skip:($IsWindows -or -not (Get-Command openssl -ErrorAction SilentlyContinue)) {
+Describe 'a guest accepts only its own host (guest-channel key)' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not (Get-Command openssl -ErrorAction SilentlyContinue)) {
     # A directory answer, or a stale seeded address now held by someone else,
     # must not re-home a guest onto another responder. A guest seeded with its
     # host's guest-channel key accepts a host service only when it answers a
-    # fresh nonce with the key's HMAC, bound to the host id.
+    # fresh nonce with the key's HMAC, bound to the host ID.
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
         Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
         $script:GuestKey = 'a1' * 32
         $script:OtherKey = 'b2' * 32
-        $script:ChannelHostId = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        $script:ChannelHostID = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
         # A host service emulated in the shell: it answers the nonce in the URL
         # with an HMAC under SERVER_KEY for SERVER_HOST_ID, or with no proof.
         $script:ServerStub = @'
@@ -518,13 +511,13 @@ __yhl_http_get() {
 }
 '@
         function Invoke-ChannelProbe {
-            param([string]$ServerKey, [string]$ServerHostId, [string]$Mode = 'proof', [switch]$NoGuestKey)
-            $fx = New-LocateFixture -HostId $script:ChannelHostId
+            param([string]$ServerKey, [string]$ServerHostID, [string]$Mode = 'proof', [switch]$NoGuestKey)
+            $fx = New-LocateFixture -HostID $script:ChannelHostID
             if (-not $NoGuestKey) { Set-Content -LiteralPath (Join-Path $fx 'guest-channel.key') -Value $script:GuestKey }
             try {
                 $body = @(
                     $script:ServerStub,
-                    "export SERVER_KEY='$ServerKey' SERVER_HOST_ID='$ServerHostId' SERVER_MODE='$Mode'",
+                    "export SERVER_KEY='$ServerKey' SERVER_HOST_ID='$ServerHostID' SERVER_MODE='$Mode'",
                     '. "$YURUNA_HOST_ENV_FILE" 2>/dev/null || true',
                     '__yhl_livecheck "http://10.99.99.99:8080"; echo "rc=$?"'
                 ) -join "`n"
@@ -534,17 +527,17 @@ __yhl_http_get() {
     }
 
     It 'accepts the host that proves the key for this guest''s host id' {
-        Invoke-ChannelProbe -ServerKey $script:GuestKey -ServerHostId $script:ChannelHostId | Should -Match 'rc=0'
+        Invoke-ChannelProbe -ServerKey $script:GuestKey -ServerHostId $script:ChannelHostID | Should -Match 'rc=0'
     }
 
     It 'refuses a responder that does not hold the key' {
-        $out = Invoke-ChannelProbe -ServerKey $script:OtherKey -ServerHostId $script:ChannelHostId
+        $out = Invoke-ChannelProbe -ServerKey $script:OtherKey -ServerHostId $script:ChannelHostID
         $out | Should -Match 'rc=1'
         $out | Should -Match 'did not prove this host''s guest-channel key'
     }
 
     It 'refuses a host service that answers without a proof' {
-        $out = Invoke-ChannelProbe -ServerKey $script:GuestKey -ServerHostId $script:ChannelHostId -Mode noproof
+        $out = Invoke-ChannelProbe -ServerKey $script:GuestKey -ServerHostId $script:ChannelHostID -Mode noproof
         $out | Should -Match 'rc=1'
         $out | Should -Match 'answered without proving'
     }
@@ -561,13 +554,13 @@ __yhl_http_get() {
 
     It 'computes the same proof on the host, in the shell resolver and in the Windows resolver' {
         $nonce = '0123456789abcdef0123456789abcdef'
-        $hostProof = Get-YurunaGuestChannelProof -Key $script:GuestKey -HostId $script:ChannelHostId -Nonce $nonce
+        $hostProof = Get-YurunaGuestChannelProof -Key $script:GuestKey -HostID $script:ChannelHostID -Nonce $nonce
         $hostProof | Should -Match '^[0-9a-f]{64}$'
-        $shellProof = (Invoke-LocateShell -Fixture ([IO.Path]::GetTempPath()) -Body "__yhl_channel_proof '$($script:GuestKey)' '$($script:ChannelHostId)' '$nonce'").Trim()
+        $shellProof = (Invoke-LocateShell -Fixture ([IO.Path]::GetTempPath()) -Body "__yhl_channel_proof '$($script:GuestKey)' '$($script:ChannelHostID)' '$nonce'").Trim()
         $shellProof | Should -BeExactly $hostProof
         . $script:LocatePs
-        Get-YhlChannelProof -Key $script:GuestKey -HostId $script:ChannelHostId -Nonce $nonce | Should -BeExactly $hostProof
-        Get-YurunaGuestChannelProof -Key $script:GuestKey -HostId $script:ChannelHostId -Nonce $nonce -Scope 'archive-digest' | Should -Not -Be $hostProof
+        Get-YhlChannelProof -Key $script:GuestKey -HostID $script:ChannelHostID -Nonce $nonce | Should -BeExactly $hostProof
+        Get-YurunaGuestChannelProof -Key $script:GuestKey -HostID $script:ChannelHostID -Nonce $nonce -Scope 'archive-digest' | Should -Not -Be $hostProof
     }
 
     It 'has the Windows resolver accept only the proving host' {
@@ -575,18 +568,18 @@ __yhl_http_get() {
         $keyFile = Join-Path $TestDrive 'guest-channel.key'
         Set-Content -LiteralPath $keyFile -Value $script:GuestKey
         foreach ($case in @(
-                @{ Key = $script:GuestKey; HostId = $script:ChannelHostId; Expect = $true }
-                @{ Key = $script:OtherKey; HostId = $script:ChannelHostId; Expect = $false }
+                @{ Key = $script:GuestKey; HostId = $script:ChannelHostID; Expect = $true }
+                @{ Key = $script:OtherKey; HostId = $script:ChannelHostID; Expect = $false }
                 @{ Key = $script:GuestKey; HostId = '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'; Expect = $false })) {
             $script:Server = $case
             function Get-YhlHttpString {
                 param([string]$Uri, [int]$TimeoutSec)
                 [void]$TimeoutSec
                 $nonce = ($Uri -split 'nonce=')[1]
-                $proof = Get-YurunaGuestChannelProof -Key $script:Server.Key -HostId $script:Server.HostId -Nonce $nonce
+                $proof = Get-YurunaGuestChannelProof -Key $script:Server.Key -HostID $script:Server.HostId -Nonce $nonce
                 return (@{ ok = $true; hostId = $script:Server.HostId; proof = $proof } | ConvertTo-Json -Compress)
             }
-            Test-YhlLivecheck -BaseUrl 'http://10.99.99.99:8080' -KeyPath $keyFile -HostId $script:ChannelHostId | Should -Be $case.Expect
+            Test-YhlLivecheck -BaseUrl 'http://10.99.99.99:8080' -KeyPath $keyFile -HostID $script:ChannelHostID | Should -Be $case.Expect
         }
     }
 
@@ -625,8 +618,8 @@ Describe 'the host side of the guest channel' {
         $route = $runtime.Substring($runtime.IndexOf('# --- REGION: /livecheck'))
         $route = $route.Substring(0, $route.IndexOf('# --- REGION: /ca.crt'))
         $route | Should -Match ([regex]::Escape("`$nonce = [string]`$req.QueryString['nonce']"))
-        $route | Should -Match ([regex]::Escape("`$livecheck.proof = Get-YurunaGuestChannelProof -Key `$channelKey -HostId `$livecheckHostId -Nonce `$nonce"))
-        $route | Should -Match ([regex]::Escape("`$livecheckHostId = Get-ArchiveHostId"))
+        $route | Should -Match ([regex]::Escape("`$livecheck.proof = Get-YurunaGuestChannelProof -Key `$channelKey -HostID `$livecheckHostID -Nonce `$nonce"))
+        $route | Should -Match ([regex]::Escape("`$livecheckHostID = Get-ArchiveHostID"))
     }
 
     It 'seeds the key into every guest that runs the resolver' {

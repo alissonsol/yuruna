@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424e571a-0f6b-4eef-b112-0794f8d85952
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@ $script:Reg = New-YurunaRegistry -Name 'ScreenshotProvider' -AnchorVar 'YurunaSc
 function Register-ScreenshotProvider {
     <#
     .SYNOPSIS
-        Register a screenshot capturer scriptblock for $HostType.
+        Register a screenshot capturer script block for $HostType.
     .DESCRIPTION
         Stores the Capturer in the cross-module-eviction-safe global
         registry so Invoke-ScreenshotProvider can dispatch by HostType

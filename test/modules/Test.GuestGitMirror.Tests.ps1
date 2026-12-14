@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cfce16-0bb7-4e30-aec8-058268db517a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -245,8 +245,10 @@ Describe 'Guest framework Git materialization' -Skip:(-not $script:CanRunGuestGi
         $output | Should -Not -Match 'http://mirror.invalid/git/| clone |legacy.invalid'
     }
     foreach ($mode in 'unavailable', 'wrong-head', 'malformed', 'missing-python') {
-        It "fails a pinned invocation after $mode without cloning a moving branch" -ForEach @(@{ Mode = $mode }) `
-            -Skip:($IsWindows -and $mode -in @('unavailable', 'wrong-head')) {
+        $needsPosix = $mode -in @('unavailable', 'wrong-head')
+        $hostTag = if ($needsPosix) { 'Host:linux,macos' } else { 'Host:linux,macos,windows' }
+        It "fails a pinned invocation after $mode without cloning a moving branch" -Tag $hostTag `
+            -ForEach @(@{ Mode = $mode }) -Skip:($IsWindows -and $needsPosix) {
             $output = Invoke-GuestGitFixture $Mode
             $output | Should -Match 'RESULT_RC=1'
             $output | Should -Not -Match '(?m)^VERSION=| clone |legacy.invalid'

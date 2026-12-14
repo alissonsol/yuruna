@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bd906d-30b3-44f2-9020-fea9dbf0805f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,9 +77,9 @@ if (-not (Get-Command -Name 'Get-MacUtmctlBundlePath' -CommandType Function -Err
 Remove-Variable -Name 'macSessionCommand' -ErrorAction SilentlyContinue
 . (Join-Path $PSScriptRoot 'Yuruna.Host.UtmHelpers.ps1')
 
-# --- REGION: Caching-proxy service IP discovery
-# --- REGION: Resolve-CacheHostIp
-function Resolve-CacheHostIp {
+# --- REGION: Caching proxy IP discovery
+# --- REGION: Resolve-CacheHostIP
+function Resolve-CacheHostIP {
     <#
     .SYNOPSIS
         Returns a reachable caching-proxy-service IP, or $null when unavailable.
@@ -96,17 +96,17 @@ function Resolve-CacheHostIp {
     param()
     $httpPort = Get-CachingProxyServicePort -Scheme http
     if ($Env:YURUNA_CACHING_PROXY_SERVICE_IP) {
-        $externIp = $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
-        if ((Test-IpAddress $externIp) -and (Test-CachingProxyServicePort -IpAddress $externIp -Port $httpPort -TimeoutMs 500)) {
-            return $externIp
+        $externIP = $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
+        if ((Test-IPAddress $externIP) -and (Test-CachingProxyServicePort -IPAddress $externIP -Port $httpPort -TimeoutMs 500)) {
+            return $externIP
         }
         return $null
     }
     $ip = (Read-CachingProxyServiceState).ipAddress
-    if ($ip -and (Test-IpAddress $ip) -and (Test-CachingProxyServicePort -IpAddress $ip -Port $httpPort -TimeoutMs 500)) {
+    if ($ip -and (Test-IPAddress $ip) -and (Test-CachingProxyServicePort -IPAddress $ip -Port $httpPort -TimeoutMs 500)) {
         return $ip
     }
-    if (Test-CachingProxyServicePort -IpAddress '127.0.0.1' -Port $httpPort -TimeoutMs 500) {
+    if (Test-CachingProxyServicePort -IPAddress '127.0.0.1' -Port $httpPort -TimeoutMs 500) {
         return '127.0.0.1'
     }
     return $null
@@ -127,7 +127,7 @@ function Save-CachedHttpUri {
         [Parameter(Mandatory)][string]$Uri,
         [Parameter(Mandatory)][string]$OutFile
     )
-    Yuruna.HostDownload\Save-CachedHttpUri -Uri $Uri -OutFile $OutFile -ResolveCacheHostIp { Resolve-CacheHostIp }
+    Yuruna.HostDownload\Save-CachedHttpUri -Uri $Uri -OutFile $OutFile -ResolveCacheHostIP { Resolve-CacheHostIP }
 }
 
 . (Join-Path $PSScriptRoot 'Yuruna.Host.LifecycleHelpers.ps1')
@@ -146,7 +146,7 @@ function New-VM {
         Create a guest VM by running the per-guest New-VM.ps1 script.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
-        Justification = 'ShouldProcess is delegated to Invoke-PerGuestNewVm, which declares SupportsShouldProcess and calls it; -WhatIf/-Confirm propagate via the splatted PSBoundParameters.')]
+        Justification = 'ShouldProcess is delegated to Invoke-PerGuestNewVM, which declares SupportsShouldProcess and calls it; -WhatIf/-Confirm propagate via the splatted PSBoundParameters.')]
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
     param(
@@ -165,7 +165,7 @@ function New-VM {
     )
     # Preserve bound overrides and -WhatIf/-Confirm in the shared runner.
     # See https://yuruna.link/42ec97cd-0017
-    Invoke-PerGuestNewVm -HostSubdir 'host/macos.utm' @PSBoundParameters
+    Invoke-PerGuestNewVM -HostSubdir 'host/macos.utm' @PSBoundParameters
 }
 
 # --- REGION: Start-VM
@@ -323,7 +323,7 @@ function Rename-VM {
     # and the renamed VM can be given that port at its next start.
     [void](Stop-VMSerialCapture -VMName $VMName)
 
-    $guestDir  = "$HOME/yuruna/guest.nosync"
+    $guestDir  = "$HOME/.yuruna/guest.nosync"
     $srcBundle = Join-Path $guestDir "$VMName.utm"
     $dstBundle = Join-Path $guestDir "$NewName.utm"
     $srcConfig = Join-Path $srcBundle 'config.plist'
@@ -352,14 +352,14 @@ function Rename-VM {
     }
 
     # See https://yuruna.link/42e5cdfd-0007
-    $inventory = Get-UtmRunningVmInventory
+    $inventory = Get-UtmRunningVMInventory
     if (-not $inventory.Listed) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.rename_vm_inventory_unavailable' -Arguments @{ reason = "$($inventory.Reason)"; vmName = "$VMName" })
         return $false
     }
-    $serviceVmName = @(Get-YurunaServiceVmName)
-    $serviceVmToResume = @($inventory.Name | Where-Object {
-        $serviceVmName -contains $_ -or (Test-YurunaSyzygyServiceVmName -VMName $_)
+    $serviceVMName = @(Get-YurunaServiceVMName)
+    $serviceVMToResume = @($inventory.Name | Where-Object {
+        $serviceVMName -contains $_ -or (Test-YurunaSyzygyServiceVMName -VMName $_)
     })
 
     # Quit UTM so cfprefsd flushes the Registry to disk before our edits;
@@ -432,7 +432,7 @@ function Rename-VM {
 
         # See https://yuruna.link/42e5cdfd-0007
         $wantDisplay = Find-FreeVncDisplay `
-            -Preferred (Get-VncDisplayForVm -VMName $NewName) `
+            -Preferred (Get-VncDisplayForVM -VMName $NewName) `
             -ExcludeDisplays (Get-ClaimedVncDisplay -ExcludeVMName $NewName)
         if ($wantDisplay -lt 0) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_844a212ddde38874' -Arguments @{ newName = "$NewName"; newName2 = "$(Get-VncDisplayFromBundle -VMName $NewName)" })
@@ -451,12 +451,12 @@ function Rename-VM {
         $relaunch = Start-UtmApplication -LaunchWaitSeconds $script:UtmRenameLaunchWaitSeconds -FlushPreferenceCache:$flushOnRelaunch -Confirm:$false
         if ($relaunch.Started) {
             # See https://yuruna.link/42e5cdfd-0007
-            $resumeFailed = @(Resume-YurunaServiceVM -VMName $serviceVmToResume -Confirm:$false)
+            $resumeFailed = @(Resume-YurunaServiceVM -VMName $serviceVMToResume -Confirm:$false)
             if ($renamed -and $resumeFailed.Count -gt 0) {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_84987470d9b561d8' -Arguments @{ newName = "$NewName"; count = "$($resumeFailed.Count)"; join = "$($resumeFailed -join ', ')"; join2 = "$(($resumeFailed | ForEach-Object { "utmctl start '$_'" }) -join '; ')" })
             }
-        } elseif ($serviceVmToResume.Count -gt 0) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.rename_vm_relaunch_unconfirmed' -Arguments @{ outcome = "$($relaunch.Outcome)"; names = "$($serviceVmToResume -join ', ')"; commands = "$(($serviceVmToResume | ForEach-Object { "utmctl start '$_'" }) -join '; ')" })
+        } elseif ($serviceVMToResume.Count -gt 0) {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.rename_vm_relaunch_unconfirmed' -Arguments @{ outcome = "$($relaunch.Outcome)"; names = "$($serviceVMToResume -join ', ')"; commands = "$(($serviceVMToResume | ForEach-Object { "utmctl start '$_'" }) -join '; ')" })
         }
     }
 
@@ -750,53 +750,54 @@ function Get-VMName {
 function Save-VMDiskSnapshot {
     <# .SYNOPSIS
         Save a snapshot on every disk of the stopped UTM bundle as the
-        persisted VM named $Id, through the shared transactional save
+        persisted VM named $ID, through the shared transactional save
         (Invoke-YurunaDiskSnapshotSave).
     .DESCRIPTION
         UTM owns its QEMU process and does not expose a stable QMP/CLI
         snapshot verb, so this contract drops to qemu-img with the VM
-        offline. The .utm bundle lives at $HOME/yuruna/guest.nosync/<vm>.utm
+        offline. The .utm bundle lives at $HOME/.yuruna/guest.nosync/<vm>.utm
         and disks are *.qcow2 under <bundle>/Data/. For multi-disk VMs the
         same Id is written into every qcow2 -- Restore-VMDiskSnapshot
         reverts the same set as a group so the disks stay coherent.
 
-        Before the snapshot, Rename-VM renames the VM to $Id by on-disk
+        Before the snapshot, Rename-VM renames the VM to $ID by on-disk
         surgery (bundle dir + config.plist + UTM Registry) so the snapshot
         survives the next cycle's Remove-TestVMFiles sweep. A failed rename
         or snapshot is rolled back by the shared save
         (Invoke-YurunaDiskSnapshotSave), which renames the VMs back.
     .PARAMETER VMName
         The bundle name.
-    .PARAMETER Id
+    .PARAMETER ID
         Snapshot identifier.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
-    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_dd94ac62ae57701c' -Arguments @{ id = "$Id" }))) { return $false }
-    return [bool](Invoke-YurunaDiskSnapshotSave -VMName $VMName -Id $Id -Confirm:$false -Primitive @{
+    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_dd94ac62ae57701c' -Arguments @{ id = "$ID" }))) { return $false }
+    return [bool](Invoke-YurunaDiskSnapshotSave -VMName $VMName -ID $ID -Confirm:$false -Primitive @{
         State         = { param($Name) Get-VMState -VMName $Name }
-        SnapshotState = { param($Name, $SnapshotId) Get-VMDiskSnapshotState -VMName $Name -Id $SnapshotId }
+        SnapshotState = { param($Name, $SnapshotID) Get-VMDiskSnapshotState -VMName $Name -ID $SnapshotID }
         Stop          = { param($Name) Stop-UtmVMForSnapshot -VMName $Name }
         Rename        = { param($Name, $NewName) Rename-VM -VMName $Name -NewName $NewName -Confirm:$false }
         Remove        = { param($Name) Remove-VM -VMName $Name -Confirm:$false }
-        Snapshot      = { param($Name, $SnapshotId) New-UtmDiskSnapshot -VMName $Name -Id $SnapshotId }
+        Snapshot      = { param($Name, $SnapshotID) New-UtmDiskSnapshot -VMName $Name -ID $SnapshotID }
     })
 }
 
-<#
-.SYNOPSIS
-    Stop a UTM VM for a snapshot and wait until its QEMU helper has released
-    the disks.
-.DESCRIPTION
-    A snapshot created while the QEMU helper still holds the qcow2 open races
-    its in-memory metadata: qemu-img -c either fails to lock ("Failed to lock
-    byte 100") or captures an inconsistent disk.
-#>
+# --- REGION: Stop-UtmVMForSnapshot
 function Stop-UtmVMForSnapshot {
+    <#
+    .SYNOPSIS
+        Stop a UTM VM for a snapshot and wait until its QEMU helper has released
+        the disks.
+    .DESCRIPTION
+        A snapshot created while the QEMU helper still holds the qcow2 open races
+        its in-memory metadata: qemu-img -c either fails to lock ("Failed to lock
+        byte 100") or captures an inconsistent disk.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -822,7 +823,7 @@ function Stop-UtmVMForSnapshot {
 
 <#
 .SYNOPSIS
-    Create snapshot $Id on every disk of the stopped bundle $VMName, replacing
+    Create snapshot $ID on every disk of the stopped bundle $VMName, replacing
     one of the same name.
 #>
 function New-UtmDiskSnapshot {
@@ -832,13 +833,13 @@ function New-UtmDiskSnapshot {
         Justification = 'Called only by Save-VMDiskSnapshot, which owns the confirmation.')]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
     $bundleDisk = Get-UtmBundleDisk -VMName $VMName
     if (-not $bundleDisk.Ready) { return $false }
     foreach ($disk in @($bundleDisk.Disk)) {
-        $null = Invoke-UtmHostTool -Tool 'qemu-img' -ArgumentList @('snapshot', '-d', $Id, $disk.FullName) -TimeoutSeconds 60
-        $snapshotResult = Invoke-UtmHostTool -Tool 'qemu-img' -ArgumentList @('snapshot', '-c', $Id, $disk.FullName) -TimeoutSeconds 60
+        $null = Invoke-UtmHostTool -Tool 'qemu-img' -ArgumentList @('snapshot', '-d', $ID, $disk.FullName) -TimeoutSeconds 60
+        $snapshotResult = Invoke-UtmHostTool -Tool 'qemu-img' -ArgumentList @('snapshot', '-c', $ID, $disk.FullName) -TimeoutSeconds 60
         if (-not (Test-BoundedNativeResultComplete -Result $snapshotResult) -or $snapshotResult.ExitCode -ne 0) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_4e18f285f91cd947' -Arguments @{ name = "$($disk.Name)"; lASTEXITCODE = "$($snapshotResult.ExitCode)" })
             return $false
@@ -851,11 +852,11 @@ function New-UtmDiskSnapshot {
 function Restore-VMDiskSnapshot {
     <#
     .SYNOPSIS
-        Restore every *.qcow2 disk under the UTM VM bundle to snapshot $Id.
+        Restore every *.qcow2 disk under the UTM VM bundle to snapshot $ID.
     .DESCRIPTION
         Verifies the snapshot exists on every disk first so a typo'd Id
         does not bounce a healthy guest, stops the VM if it is running,
-        then applies `qemu-img snapshot -a $Id` per disk. Multi-disk VMs
+        then applies `qemu-img snapshot -a $ID` per disk. Multi-disk VMs
         must have the snapshot on all disks to stay coherent.
     .OUTPUTS
         [bool] $true on success; $false on any precondition or apply failure.
@@ -864,9 +865,9 @@ function Restore-VMDiskSnapshot {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
-    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_122c73a3a2052796' -Arguments @{ id = "$Id" }))) { return $false }
+    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_122c73a3a2052796' -Arguments @{ id = "$ID" }))) { return $false }
     $bundleDisk = Get-UtmBundleDisk -VMName $VMName
     $utmBundle = $bundleDisk.Bundle; $dataDir = $bundleDisk.DataDir; $disks = @($bundleDisk.Disk)
     if (-not $bundleDisk.Ready) {
@@ -874,7 +875,7 @@ function Restore-VMDiskSnapshot {
         Write-Warning (Format-YurunaOperatorMessage -Key $key -Arguments @{ dataDir = "$dataDir" })
         return $false
     }
-    if ((Get-VMDiskSnapshotState -VMName $VMName -Id $Id) -ne 'present') { return $false }
+    if ((Get-VMDiskSnapshotState -VMName $VMName -ID $ID) -ne 'present') { return $false }
     if ((Get-VMState -VMName $VMName) -eq 'running') {
         if (-not (Stop-VM -VMName $VMName)) {
             [void](Stop-VMForce -VMName $VMName)
@@ -893,7 +894,7 @@ function Restore-VMDiskSnapshot {
         Remove-Item -LiteralPath $vmstatePath -Force -ErrorAction SilentlyContinue
     }
     foreach ($disk in $disks) {
-        $snapshotResult = Invoke-UtmHostTool -Tool 'qemu-img' -ArgumentList @('snapshot', '-a', $Id, $disk.FullName) -TimeoutSeconds 60
+        $snapshotResult = Invoke-UtmHostTool -Tool 'qemu-img' -ArgumentList @('snapshot', '-a', $ID, $disk.FullName) -TimeoutSeconds 60
         if (-not (Test-BoundedNativeResultComplete -Result $snapshotResult) -or $snapshotResult.ExitCode -ne 0) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_3566f32ac9581467' -Arguments @{ name = "$($disk.Name)"; lASTEXITCODE = "$($snapshotResult.ExitCode)" })
             return $false
@@ -906,7 +907,7 @@ function Restore-VMDiskSnapshot {
 function Get-VMDiskSnapshotState {
     <#
     .SYNOPSIS
-        Whether snapshot $Id exists on $VMName: 'present', 'absent', or
+        Whether snapshot $ID exists on $VMName: 'present', 'absent', or
         'unknown' when the hypervisor could not answer.
     .DESCRIPTION
         A probe that cannot answer is not an absence: read as one, it rebuilds a
@@ -918,7 +919,7 @@ function Get-VMDiskSnapshotState {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
     $bundleDisk = Get-UtmBundleDisk -VMName $VMName
     if (-not $bundleDisk.Ready) {
@@ -928,7 +929,7 @@ function Get-VMDiskSnapshotState {
         return 'unknown'
     }
     foreach ($disk in @($bundleDisk.Disk)) {
-        $diskState = Get-UtmDiskSnapshotState -Disk $disk.FullName -Id $Id
+        $diskState = Get-UtmDiskSnapshotState -Disk $disk.FullName -ID $ID
         if ($diskState -ne 'present') { return $diskState }
     }
     return 'present'
@@ -938,7 +939,7 @@ function Get-VMDiskSnapshotState {
 function Test-VMDiskSnapshot {
     <#
     .SYNOPSIS
-        Returns $true when snapshot $Id is present on every qcow2 disk of
+        Returns $true when snapshot $ID is present on every qcow2 disk of
         the UTM bundle for $VMName, $false when the bundle or any disk lacks
         it, and throws when qemu-img could not answer. Used by
         Debug-TestSequence's requiresSnapshot warm-path probe before deciding
@@ -948,12 +949,12 @@ function Test-VMDiskSnapshot {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
-    $state = Get-VMDiskSnapshotState -VMName $VMName -Id $Id
+    $state = Get-VMDiskSnapshotState -VMName $VMName -ID $ID
     # A probe that could not answer throws, so a caller's indeterminate branch
     # runs instead of reading the blip as a missing snapshot.
-    if ($state -eq 'unknown') { throw (Format-YurunaOperatorMessage -Key 'host.snapshot_state_unknown' -Arguments @{ id = "$Id"; vMName = "$VMName" }) }
+    if ($state -eq 'unknown') { throw (Format-YurunaOperatorMessage -Key 'host.snapshot_state_unknown' -Arguments @{ id = "$ID"; vMName = "$VMName" }) }
     return ($state -eq 'present')
 }
 
@@ -967,7 +968,7 @@ function Get-UtmBundleDisk {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([string]$VMName)
-    $bundle = "$HOME/yuruna/guest.nosync/$VMName.utm"
+    $bundle = "$HOME/.yuruna/guest.nosync/$VMName.utm"
     $data = Join-Path $bundle 'Data'
     $disks = @(Get-ChildItem -LiteralPath $data -Filter '*.qcow2' -File -ErrorAction SilentlyContinue)
     $reason = if (-not (Test-Path -LiteralPath $data)) { 'missing-directory' } elseif ($disks.Count -eq 0) { 'missing-disk' } elseif (-not (Get-Command qemu-img -ErrorAction SilentlyContinue)) { 'missing-tool' } else { '' }
@@ -980,27 +981,27 @@ function Test-UtmDiskHasSnapshot {
         Verifies snapshot metadata with a bounded, complete qemu-img read.
     .PARAMETER Disk
         The qcow2 disk path.
-    .PARAMETER Id
+    .PARAMETER ID
         The exact snapshot identifier.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$Disk, [string]$Id)
-    return ((Get-UtmDiskSnapshotState -Disk $Disk -Id $Id) -eq 'present')
+    param([string]$Disk, [string]$ID)
+    return ((Get-UtmDiskSnapshotState -Disk $Disk -ID $ID) -eq 'present')
 }
 
 function Get-UtmDiskSnapshotState {
     <#
     .SYNOPSIS
-        Whether one qcow2 disk carries snapshot $Id: 'present', 'absent', or
+        Whether one qcow2 disk carries snapshot $ID: 'present', 'absent', or
         'unknown' when the bounded qemu-img read did not complete.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([string]$Disk, [string]$Id)
+    param([string]$Disk, [string]$ID)
     $probe = Invoke-UtmHostTool -Tool 'qemu-img' -ArgumentList @('snapshot', '-l', '-U', $Disk) -TimeoutSeconds 10
     if (-not (Test-BoundedNativeResultComplete -Result $probe) -or $probe.ExitCode -ne 0) { return 'unknown' }
-    if ([regex]::IsMatch($probe.StdOut, '(?m)^\s*\d+\s+' + [regex]::Escape($Id) + '\s')) { return 'present' }
+    if ([regex]::IsMatch($probe.StdOut, '(?m)^\s*\d+\s+' + [regex]::Escape($ID) + '\s')) { return 'present' }
     return 'absent'
 }
 
@@ -1065,16 +1066,16 @@ function Get-ImagePath {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$GuestKey)
-    # Per-guest paths under $HOME/yuruna/image/ -- not a single-dir pattern;
+    # Per-guest paths under $HOME/.yuruna/image/ -- not a single-dir pattern;
     # subdir names are part of the legacy convention (amazon.linux.2023,
     # ubuntu.env, windows.env). Keep the explicit table so a typo or new
     # guest fails loud instead of silently composing the wrong path.
     $paths = @{
-        'guest.amazon.linux.2023'    = "$HOME/yuruna/image/amazon.linux.2023/host.macos.utm.guest.amazon.linux.2023.qcow2"
-        'guest.ubuntu.server.24'   = "$HOME/yuruna/image/ubuntu.env/host.macos.utm.guest.ubuntu.server.24.iso"
-        'guest.macos.26' = "$HOME/yuruna/image/macos.env/host.macos.utm.guest.macos.26.ipsw"
-        'guest.ubuntu.server.26'   = "$HOME/yuruna/image/ubuntu.env/host.macos.utm.guest.ubuntu.server.26.iso"
-        'guest.windows.11'      = "$HOME/yuruna/image/windows.env/host.macos.utm.guest.windows.11.iso"
+        'guest.amazon.linux.2023'    = "$HOME/.yuruna/image/amazon.linux.2023/host.macos.utm.guest.amazon.linux.2023.qcow2"
+        'guest.ubuntu.server.24'   = "$HOME/.yuruna/image/ubuntu.env/host.macos.utm.guest.ubuntu.server.24.iso"
+        'guest.macos.26' = "$HOME/.yuruna/image/macos.env/host.macos.utm.guest.macos.26.ipsw"
+        'guest.ubuntu.server.26'   = "$HOME/.yuruna/image/ubuntu.env/host.macos.utm.guest.ubuntu.server.26.iso"
+        'guest.windows.11'      = "$HOME/.yuruna/image/windows.env/host.macos.utm.guest.windows.11.iso"
     }
     return $paths[$GuestKey]
 }
@@ -1114,7 +1115,7 @@ function Send-Text {
         return [bool]$r.success
     }
     # GUI: Test.SequenceEngine.psm1 has the cross-platform dispatcher and the
-    # macOS-specific Send-TextVNC / Send-TextUTM helpers. We import it on
+    # macOS-specific Send-TextVnc / Send-TextUTM helpers. We import it on
     # demand here (it ships in test/modules/ and the runner already loads
     # it for sequence execution).
     $sequenceEngine = Join-Path $script:TestModulesDir 'Test.SequenceEngine.psm1'
@@ -1231,12 +1232,12 @@ function Get-VMConsoleHandle {
     the process name instead would be ambiguous the moment two VMs run at
     once -- the normal case for a cycle that keeps the service VMs up.
 #>
-function Get-UtmVMProcessId {
+function Get-UtmVMProcessID {
     [CmdletBinding()]
     [OutputType([int])]
     param([Parameter(Mandatory)][string]$VMName)
     if (-not (Get-Command lsof -ErrorAction SilentlyContinue)) { return 0 }
-    $port = Get-VncPortForVm -VMName $VMName
+    $port = Get-VncPortForVM -VMName $VMName
     if ($port -le 0) { return 0 }
     $listenerPid = & lsof -nP "-iTCP:$port" -sTCP:LISTEN -t 2>$null
     foreach ($line in @($listenerPid)) {
@@ -1246,39 +1247,20 @@ function Get-UtmVMProcessId {
     return 0
 }
 
-<#
-.SYNOPSIS
-    Say whether a console that never changed was the guest's doing or the
-    capture path's.
-.DESCRIPTION
-    A wait that exhausts its console-reconnect repairs ends on one
-    ambiguous fact: every captured frame was byte-identical. That has two
-    causes with opposite owners -- a guest that stopped drawing, and a
-    capture path that lost the live feed while the guest kept drawing.
-
-    Here the two are separated by reading the emulator rather than the
-    screen. Get-VncScreenshot dials QEMU's own VNC server on a fresh
-    connection and asks for a non-incremental full-frame update, so it
-    holds nothing that could go stale; Get-UtmScreenshot's screencapture
-    fallback, which serves whatever the UTM window last painted, can. A
-    pair of direct VNC reads that differ therefore means the guest is
-    drawing and the wait's frames came from that fallback.
-
-    A matching pair leaves the guest side, and the emulator's CPU time
-    then says which kind: a halted guest consumes almost nothing, while
-    one wedged mid-boot keeps burning cores against a screen that never
-    advances. Those need opposite responses -- restart the VM versus
-    capture the guest's state before anything clears it -- so they are
-    reported as separate verdicts instead of one 'static'.
-
-    A blinking cursor makes an idle console differ frame to frame, so a
-    matching pair is reported as what was observed, never as proof the
-    guest is dead.
-.OUTPUTS
-    [pscustomobject] Verdict 'guest-static' | 'guest-wedged' | 'guest-live'
-    | 'unavailable', Detail.
-#>
+# --- REGION: Get-VMConsoleSecondOpinion
 function Get-VMConsoleSecondOpinion {
+    <#
+    .SYNOPSIS
+        Check for guest display changes independently of the console window.
+    .DESCRIPTION
+        Compare two fresh QEMU VNC frames. When the frames match, emulator
+        CPU time distinguishes a busy guest from an idle one.
+    .OUTPUTS
+        [pscustomobject] Verdict 'guest-static' | 'guest-wedged' | 'guest-live'
+        | 'unavailable', Detail.
+    .LINK
+        https://yuruna.link/42820e91-0006
+    #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -1309,8 +1291,8 @@ function Get-VMConsoleSecondOpinion {
             return [pscustomobject]$observation
         }
 
-        $qemuPid = Get-UtmVMProcessId -VMName $VMName
-        $port    = Get-VncPortForVm -VMName $VMName
+        $qemuPid = Get-UtmVMProcessID -VMName $VMName
+        $port    = Get-VncPortForVM -VMName $VMName
         if ($qemuPid -gt 0) { $observation.QemuPid = $qemuPid }
         if ($port -gt 0) { $observation.VncPort = $port }
         $readFrame = {
@@ -1327,7 +1309,7 @@ function Get-VMConsoleSecondOpinion {
         }
         $readCpu = {
             if ($qemuPid -le 0) { return $null }
-            $proc = Get-Process -Id $qemuPid -ErrorAction SilentlyContinue
+            $proc = Get-Process -ID $qemuPid -ErrorAction SilentlyContinue
             if (-not $proc) { return $null }
             return [double]$proc.CPU
         }
@@ -1384,11 +1366,11 @@ function Get-VMConsoleSecondOpinion {
 }
 
 # --- REGION: Discovery
-# --- REGION: Wait-VMIp
-function Wait-VMIp {
+# --- REGION: Wait-VMIP
+function Wait-VMIP {
     <#
     .SYNOPSIS
-        Poll Get-VMIp until an IPv4 address is discovered or timeout expires.
+        Poll Get-VMIP until an IPv4 address is discovered or timeout expires.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -1401,12 +1383,12 @@ function Wait-VMIp {
         [int]$StableForSeconds = 8
     )
     # Get-Command runs in THIS driver's scope, so the shared poller resolves
-    # our Get-VMIp; a bare name would resolve in the shared module's scope.
-    Invoke-WaitVmIp @PSBoundParameters -ResolveVmIp (Get-Command Get-VMIp)
+    # our Get-VMIP; a bare name would resolve in the shared module's scope.
+    Invoke-WaitVMIP @PSBoundParameters -ResolveVMIP (Get-Command Get-VMIP)
 }
 
-# --- REGION: Get-VMIp
-function Get-VMIp {
+# --- REGION: Get-VMIP
+function Get-VMIP {
     <#
     .SYNOPSIS
         Return the guest's host-side IPv4, or null if not yet discoverable.
@@ -1445,16 +1427,16 @@ function Get-VMIp {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$VMName)
-    $ip = Get-UtmAgentReportedIp -VMName $VMName
+    $ip = Get-UtmAgentReportedIP -VMName $VMName
     if ($ip) { return $ip }
     # Read the bundle once and hand it to both rungs that need it: each
     # would otherwise shell out to plutil for the same file.
     $bundleNetwork = Get-UtmBundleNetwork -VMName $VMName
-    $ip = Get-UtmSharedLeaseIp -VMName $VMName -BundleNetwork $bundleNetwork
+    $ip = Get-UtmSharedLeaseIP -VMName $VMName -BundleNetwork $bundleNetwork
     if ($ip) { return $ip }
-    $ip = Get-UtmBridgedGuestIp -VMName $VMName -BundleNetwork $bundleNetwork
+    $ip = Get-UtmBridgedGuestIP -VMName $VMName -BundleNetwork $bundleNetwork
     if ($ip) { return $ip }
-    Write-Verbose "Get-VMIp: all three rungs declined for '$VMName' (guest agent, shared-NAT lease file, bundle MAC in ARP); each said why above."
+    Write-Verbose "Get-VMIP: all three rungs declined for '$VMName' (guest agent, shared-NAT lease file, bundle MAC in ARP); each said why above."
     return $null
 }
 
@@ -1466,21 +1448,21 @@ function Get-VMIp {
     this is not bound; supplying it keeps the parsing testable with no VM.
 .PARAMETER SubnetPrefix
     If supplied, select only an IPv4 address on the requested LAN /24.
-.PARAMETER HostIp
+.PARAMETER HostIP
     The host's own IPv4, excluded when selecting a LAN address.
 .PARAMETER TimeoutSeconds
     Upper bound for the guest agent probe.
 .PARAMETER Deadline
     Shared deadline to cap the probe during service startup.
 #>
-function Get-UtmAgentReportedIp {
+function Get-UtmAgentReportedIP {
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$VMName,
         [AllowEmptyCollection()][string[]]$UtmctlLine,
         [string]$SubnetPrefix,
-        [string]$HostIp,
+        [string]$HostIP,
         [ValidateRange(1, 600)][int]$TimeoutSeconds = 20,
         $Deadline
     )
@@ -1488,7 +1470,7 @@ function Get-UtmAgentReportedIp {
     if (-not $PSBoundParameters.ContainsKey('UtmctlLine')) {
         $resolver = Resolve-UtmctlExecutable
         if ($resolver.Source -eq 'missing') {
-            Write-Verbose "Get-VMIp rung 'guest agent' declined for '$VMName': utmctl is neither on PATH nor in the UTM bundle."
+            Write-Verbose "Get-VMIP rung 'guest agent' declined for '$VMName': utmctl is neither on PATH nor in the UTM bundle."
             return $null
         }
         try {
@@ -1496,18 +1478,18 @@ function Get-UtmAgentReportedIp {
                 -TimeoutSeconds $TimeoutSeconds -Deadline $Deadline -Quiet:([bool]$SubnetPrefix)
             $output = @(Get-BoundedNativeOutputLine -Result $probe -IncludeError)
             if ($probe.TimedOut) {
-                Write-Verbose "Get-VMIp rung 'guest agent' declined for '$VMName': utmctl ip-address did not answer within its time limit."
+                Write-Verbose "Get-VMIP rung 'guest agent' declined for '$VMName': utmctl ip-address did not answer within its time limit."
                 return $null
             }
             # utmctl exits 0 even when the guest has no agent to ask, writing
             # its complaint to stderr, so the exit code cannot be the test for
             # "an address came back" -- only the parse below can be.
             if ($probe.ExitCode -ne 0) {
-                Write-Verbose "Get-VMIp rung 'guest agent' declined for '$VMName': utmctl ip-address exited $($probe.ExitCode)."
+                Write-Verbose "Get-VMIP rung 'guest agent' declined for '$VMName': utmctl ip-address exited $($probe.ExitCode)."
                 return $null
             }
         } catch {
-            Write-Verbose "Get-VMIp rung 'guest agent' declined for '$VMName': utmctl ip-address failed: $($_.Exception.Message)"
+            Write-Verbose "Get-VMIP rung 'guest agent' declined for '$VMName': utmctl ip-address failed: $($_.Exception.Message)"
             return $null
         }
     }
@@ -1518,12 +1500,12 @@ function Get-UtmAgentReportedIp {
     # address still get one. If only v6 is present, take it.
     $ipPick = ($output -split "`r?`n") |
         ForEach-Object { $_.Trim() } |
-        Where-Object { Test-IpAddress $_ } |
+        Where-Object { Test-IPAddress $_ } |
         Where-Object { $_ -notmatch '^(127\.|169\.254\.)' -and $_ -inotmatch '^(::1$|fe80:)' } |
-        Where-Object { -not $SubnetPrefix -or ((Test-Ipv4Address $_) -and $_ -ne $HostIp -and $_.StartsWith($SubnetPrefix, [StringComparison]::Ordinal)) } |
+        Where-Object { -not $SubnetPrefix -or ((Test-Ipv4Address $_) -and $_ -ne $HostIP -and $_.StartsWith($SubnetPrefix, [StringComparison]::Ordinal)) } |
         Select-Object -First 1
     if ($ipPick) { return [string]$ipPick }
-    Write-Verbose "Get-VMIp rung 'guest agent' declined for '$VMName': utmctl reported no usable address."
+    Write-Verbose "Get-VMIP rung 'guest agent' declined for '$VMName': utmctl reported no usable address."
     return $null
 }
 
@@ -1538,7 +1520,7 @@ function Get-UtmAgentReportedIp {
     blocks filed under the VM name by predecessors and hands back a dead
     address, often on a subnet the host no longer serves, which costs a full
     SSH connect-timeout budget per attempt. Both keys are tried, pinned
-    hostname first, and Select-DhcpLeaseIpAddress discards any candidate that
+    hostname first, and Select-DhcpLeaseIPAddress discards any candidate that
     is not on a live host-interface subnet.
 
     A guest whose bundle says Bridged is skipped outright. This file belongs
@@ -1550,17 +1532,17 @@ function Get-UtmAgentReportedIp {
     LAN address behind a dead 192.168.64.x for the rest of the run.
 .PARAMETER BundleNetwork
     The bundle's network descriptor (Get-UtmBundleNetwork). Read here when
-    not supplied; Get-VMIp supplies it so one plist read serves the chain.
+    not supplied; Get-VMIP supplies it so one plist read serves the chain.
 .PARAMETER LeaseText
     Pre-captured lease-file text. The live file is read when this is not
     bound; supplying it keeps the selection testable with no guests running.
 .PARAMETER OnLinkVerdict
-    Forwarded to Select-DhcpLeaseIpAddress, which judges each candidate
+    Forwarded to Select-DhcpLeaseIPAddress, which judges each candidate
     against the host's live interface subnets by default. Supplying a
     verdict fixes that judgment, so a lease fixture reads the same on a
     host that serves the vmnet subnet and on one that does not.
 #>
-function Get-UtmSharedLeaseIp {
+function Get-UtmSharedLeaseIP {
     [CmdletBinding()]
     [OutputType([string])]
     param(
@@ -1571,20 +1553,20 @@ function Get-UtmSharedLeaseIp {
     )
     if (-not $PSBoundParameters.ContainsKey('BundleNetwork')) { $BundleNetwork = Get-UtmBundleNetwork -VMName $VMName }
     if ($BundleNetwork -and $BundleNetwork.Mode -eq 'Bridged') {
-        Write-Verbose "Get-VMIp rung 'shared-NAT lease file' declined for '$VMName': the bundle is Bridged, so its lease comes from the LAN router and any block under this name belongs to a predecessor."
+        Write-Verbose "Get-VMIP rung 'shared-NAT lease file' declined for '$VMName': the bundle is Bridged, so its lease comes from the LAN router and any block under this name belongs to a predecessor."
         return $null
     }
     $content = $LeaseText
     if (-not $PSBoundParameters.ContainsKey('LeaseText')) {
         $leaseFile = '/var/db/dhcpd_leases'
         if (-not (Test-Path $leaseFile)) {
-            Write-Verbose "Get-VMIp rung 'shared-NAT lease file' declined for '$VMName': $leaseFile does not exist (no guest has ever taken a shared-NAT lease on this host)."
+            Write-Verbose "Get-VMIP rung 'shared-NAT lease file' declined for '$VMName': $leaseFile does not exist (no guest has ever taken a shared-NAT lease on this host)."
             return $null
         }
         try {
             $content = Get-Content $leaseFile -Raw -ErrorAction Stop
         } catch {
-            Write-Verbose "Get-VMIp rung 'shared-NAT lease file' declined for '$VMName': could not read $leaseFile`: $($_.Exception.Message)"
+            Write-Verbose "Get-VMIP rung 'shared-NAT lease file' declined for '$VMName': could not read $leaseFile`: $($_.Exception.Message)"
             return $null
         }
     }
@@ -1593,9 +1575,9 @@ function Get-UtmSharedLeaseIp {
     if ($pinnedHostname -ne $VMName) { $leaseNames += $VMName }
     $selectArgs = @{ LeaseText = $content; Name = $leaseNames }
     if ($PSBoundParameters.ContainsKey('OnLinkVerdict')) { $selectArgs['OnLinkVerdict'] = $OnLinkVerdict }
-    $bestIp = Select-DhcpLeaseIpAddress @selectArgs
-    if ($bestIp) { return [string]$bestIp }
-    Write-Verbose "Get-VMIp rung 'shared-NAT lease file' declined for '$VMName': no on-link lease filed under $($leaseNames -join ' or ')."
+    $bestIP = Select-DhcpLeaseIPAddress @selectArgs
+    if ($bestIP) { return [string]$bestIP }
+    Write-Verbose "Get-VMIP rung 'shared-NAT lease file' declined for '$VMName': no on-link lease filed under $($leaseNames -join ' or ')."
     return $null
 }
 
@@ -1616,8 +1598,8 @@ function Get-UtmSharedLeaseIp {
     traffic with the host is already in the table. Only when the table has
     nothing does the ICMP sweep run -- a full /24 at 32-way parallelism is
     SECONDS (measured at ~8 s on a 253-address subnet), which is why it is
-    one attempt with no retry loop: Get-VMIp is called per cycle by the
-    runner and inside Wait-VMIp's poll loop, and a rung that blocked for
+    one attempt with no retry loop: Get-VMIP is called per cycle by the
+    runner and inside Wait-VMIP's poll loop, and a rung that blocked for
     minutes there would be worse than the discovery hole it closes. The
     poll loop is the retry.
 
@@ -1642,13 +1624,13 @@ function Get-UtmSharedLeaseIp {
     passes -- an unreadable mode is not evidence the guest is on NAT.
 .PARAMETER BundleNetwork
     The bundle's network descriptor (Get-UtmBundleNetwork). Read here when
-    not supplied; Get-VMIp supplies it so one plist read serves the chain.
+    not supplied; Get-VMIP supplies it so one plist read serves the chain.
 .PARAMETER SubnetPrefix
     The dot-terminated /24 to match and, if needed, sweep. Derived from the
     host's own default-route interface when not supplied -- a bridged guest
     is on the host's LAN by construction, so that is where it must be
     looked for, on whatever subnet this host happens to sit on.
-.PARAMETER HostIp
+.PARAMETER HostIP
     The host's address on that subnet, skipped by the sweep. Derived
     alongside -SubnetPrefix when not supplied.
 .PARAMETER ArpLine
@@ -1662,53 +1644,53 @@ function Get-UtmSharedLeaseIp {
 $script:UtmBridgedSweepCooldownSeconds = 60
 $script:UtmBridgedSweepMiss = @{}
 
-function Get-UtmBridgedGuestIp {
+function Get-UtmBridgedGuestIP {
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$VMName,
         [psobject]$BundleNetwork,
         [string]$SubnetPrefix,
-        [string]$HostIp,
+        [string]$HostIP,
         [AllowEmptyCollection()][string[]]$ArpLine
     )
     if (-not $PSBoundParameters.ContainsKey('BundleNetwork')) { $BundleNetwork = Get-UtmBundleNetwork -VMName $VMName }
     if (-not $BundleNetwork) {
-        Write-Verbose "Get-VMIp rung 'bundle MAC in ARP' declined for '$VMName': no readable .utm bundle on this host, so there is no MAC to match."
+        Write-Verbose "Get-VMIP rung 'bundle MAC in ARP' declined for '$VMName': no readable .utm bundle on this host, so there is no MAC to match."
         return $null
     }
     if ($BundleNetwork.Mode -eq 'Shared') {
-        Write-Verbose "Get-VMIp rung 'bundle MAC in ARP' declined for '$VMName': the bundle is on Shared NAT, which the lease file answers for; this rung looks on the host's LAN."
+        Write-Verbose "Get-VMIP rung 'bundle MAC in ARP' declined for '$VMName': the bundle is on Shared NAT, which the lease file answers for; this rung looks on the host's LAN."
         return $null
     }
     $macNeedle = ConvertTo-ArpMacNeedle -MacAddress $BundleNetwork.MacAddress
     if (-not $macNeedle) {
-        Write-Verbose "Get-VMIp rung 'bundle MAC in ARP' declined for '$VMName': the bundle carries no usable MacAddress."
+        Write-Verbose "Get-VMIP rung 'bundle MAC in ARP' declined for '$VMName': the bundle carries no usable MacAddress."
         return $null
     }
-    if (-not ($PSBoundParameters.ContainsKey('SubnetPrefix') -and $PSBoundParameters.ContainsKey('HostIp'))) {
+    if (-not ($PSBoundParameters.ContainsKey('SubnetPrefix') -and $PSBoundParameters.ContainsKey('HostIP'))) {
         # One default-route read answers both. Get-HostLanPrefix is
-        # Get-BestHostIp plus a regex, so resolving them independently spawns
-        # `route` and `ipconfig` twice per call on a path Wait-VMIp polls --
+        # Get-BestHostIP plus a regex, so resolving them independently spawns
+        # `route` and `ipconfig` twice per call on a path Wait-VMIP polls --
         # and lets the prefix and the host address come from different uplinks
         # when the default route changes between the two reads.
-        $lanIp = Get-BestHostIp
-        if (-not $PSBoundParameters.ContainsKey('HostIp'))       { $HostIp = $lanIp }
-        if (-not $PSBoundParameters.ContainsKey('SubnetPrefix')) { $SubnetPrefix = Get-HostLanPrefix -HostIp $lanIp }
+        $lanIP = Get-BestHostIP
+        if (-not $PSBoundParameters.ContainsKey('HostIP'))       { $HostIP = $lanIP }
+        if (-not $PSBoundParameters.ContainsKey('SubnetPrefix')) { $SubnetPrefix = Get-HostLanPrefix -HostIP $lanIP }
     }
     if (-not $SubnetPrefix) {
-        Write-Verbose "Get-VMIp rung 'bundle MAC in ARP' declined for '$VMName': this host has no default-route IPv4, so there is no LAN to look on."
+        Write-Verbose "Get-VMIP rung 'bundle MAC in ARP' declined for '$VMName': this host has no default-route IPv4, so there is no LAN to look on."
         return $null
     }
     if (-not $PSBoundParameters.ContainsKey('ArpLine')) {
         $ArpLine = @(Get-BoundedNativeOutputLine -Result (Invoke-UtmHostTool -Tool 'arp' -ArgumentList @('-an') -TimeoutSeconds 5))
     }
-    $ip = Select-ArpIpByMac -ArpLine $ArpLine -MacNeedle $macNeedle -SubnetPrefix $SubnetPrefix
+    $ip = Select-ArpIPByMac -ArpLine $ArpLine -MacNeedle $macNeedle -SubnetPrefix $SubnetPrefix
     if ($ip) {
         # A hit retires any memo: whatever kept the guest off the LAN is over,
         # and the next call must be free to escalate again the moment it is not.
         $script:UtmBridgedSweepMiss.Remove($VMName)
-        Write-Verbose "Get-VMIp rung 'bundle MAC in ARP' resolved '$VMName' to $ip from the host's existing ARP table."
+        Write-Verbose "Get-VMIP rung 'bundle MAC in ARP' resolved '$VMName' to $ip from the host's existing ARP table."
         return [string]$ip
     }
 
@@ -1717,23 +1699,23 @@ function Get-UtmBridgedGuestIp {
     # seconds -- so the cheapest thing that can rule the sweep out runs first.
     $lastMiss = $script:UtmBridgedSweepMiss[$VMName]
     if ($lastMiss -and ((Get-Date) - $lastMiss).TotalSeconds -lt $script:UtmBridgedSweepCooldownSeconds) {
-        Write-Verbose "Get-VMIp rung 'bundle MAC in ARP' declined for '$VMName': a sweep of ${SubnetPrefix}0/24 found nothing $([int]((Get-Date) - $lastMiss).TotalSeconds)s ago and the host's ARP table still has no entry, so another one now would cost seconds to learn the same thing."
+        Write-Verbose "Get-VMIP rung 'bundle MAC in ARP' declined for '$VMName': a sweep of ${SubnetPrefix}0/24 found nothing $([int]((Get-Date) - $lastMiss).TotalSeconds)s ago and the host's ARP table still has no entry, so another one now would cost seconds to learn the same thing."
         return $null
     }
     $state = Get-VMState -VMName $VMName
     if ($state -ne 'running') {
-        Write-Verbose "Get-VMIp rung 'bundle MAC in ARP' declined for '$VMName': the VM is '$state', not running -- a guest that is not up answers no ICMP, so there is nothing for a sweep to find."
+        Write-Verbose "Get-VMIP rung 'bundle MAC in ARP' declined for '$VMName': the VM is '$state', not running -- a guest that is not up answers no ICMP, so there is nothing for a sweep to find."
         return $null
     }
 
-    Write-Verbose "Get-VMIp rung 'bundle MAC in ARP': MAC $($BundleNetwork.MacAddress) is not in the host's ARP table yet; sweeping ${SubnetPrefix}0/24 ONCE to populate it (seconds)."
-    $swept = Resolve-UtmGuestIpByMac -PlistPath $BundleNetwork.PlistPath -SubnetPrefix $SubnetPrefix -HostIp $HostIp -MaxAttempt 1
+    Write-Verbose "Get-VMIP rung 'bundle MAC in ARP': MAC $($BundleNetwork.MacAddress) is not in the host's ARP table yet; sweeping ${SubnetPrefix}0/24 ONCE to populate it (seconds)."
+    $swept = Resolve-UtmGuestIPByMac -PlistPath $BundleNetwork.PlistPath -SubnetPrefix $SubnetPrefix -HostIP $HostIP -MaxAttempt 1
     if ($swept) {
         $script:UtmBridgedSweepMiss.Remove($VMName)
         return [string]$swept
     }
     $script:UtmBridgedSweepMiss[$VMName] = Get-Date
-    Write-Verbose "Get-VMIp rung 'bundle MAC in ARP' declined for '$VMName': the sweep of ${SubnetPrefix}0/24 matched no entry carrying MAC $($BundleNetwork.MacAddress). The guest is running but not on this LAN yet; the next $($script:UtmBridgedSweepCooldownSeconds)s of calls read the ARP table without re-sweeping."
+    Write-Verbose "Get-VMIP rung 'bundle MAC in ARP' declined for '$VMName': the sweep of ${SubnetPrefix}0/24 matched no entry carrying MAC $($BundleNetwork.MacAddress). The guest is running but not on this LAN yet; the next $($script:UtmBridgedSweepCooldownSeconds)s of calls read the ARP table without re-sweeping."
     return $null
 }
 
@@ -1771,7 +1753,7 @@ function Update-GuestNeighborCache {
         Refresh the host neighbor cache so a passive MAC lookup can succeed.
     .DESCRIPTION
         Contract verb, and deliberately a no-op here. This driver's bridged rung
-        already escalates to its own ICMP sweep from inside Get-VMIp, where the
+        already escalates to its own ICMP sweep from inside Get-VMIP, where the
         cooldown memo and the running-state check bound it. Sweeping again from
         outside would duplicate that work while bypassing both guards, so the
         honest implementation is to decline and say why.
@@ -1786,7 +1768,7 @@ function Update-GuestNeighborCache {
     )
     $null = $CooldownSeconds
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_80e0ecef6307a2d3'))) { return $false }
-    Write-Verbose "Update-GuestNeighborCache on host.macos.utm: no external sweep -- Get-VMIp's bridged rung runs its own bounded, memoized sweep for '$VMName'."
+    Write-Verbose "Update-GuestNeighborCache on host.macos.utm: no external sweep -- Get-VMIP's bridged rung runs its own bounded, memoized sweep for '$VMName'."
     return $false
 }
 
@@ -1833,7 +1815,7 @@ function ConvertTo-ArpMacNeedle {
 .PARAMETER ArpLine
     Lines as `arp -an` prints them.
 #>
-function Select-ArpIpByMac {
+function Select-ArpIPByMac {
     [CmdletBinding()]
     [OutputType([string])]
     param(
@@ -1949,9 +1931,9 @@ function Get-UtmHostSubnetEvidence {
         $subnet = [object[]]@($parsed | Where-Object { $_ })
     }
     $verdict = if ($reason -eq 'captured') {
-        { param([string]$IpAddress) Get-Ipv4OnLinkVerdict -IpAddress $IpAddress -Subnet $subnet }.GetNewClosure()
+        { param([string]$IPAddress) Get-Ipv4OnLinkVerdict -IPAddress $IPAddress -Subnet $subnet }.GetNewClosure()
     } else {
-        { param([string]$IpAddress) $null = $IpAddress; 'unknown' }
+        { param([string]$IPAddress) $null = $IPAddress; 'unknown' }
     }
     return [pscustomobject]@{ Captured = ($reason -eq 'captured'); Subnet = [object[]]$subnet; OnLinkVerdict = $verdict; Reason = $reason }
 }
@@ -1990,7 +1972,7 @@ function Get-UtmSharedLeaseText {
     [pscustomobject] Address ($null unless exactly one), Reason ('matched' |
     'no-match' | 'ambiguous').
 #>
-function Select-ArpIpByMacOnLink {
+function Select-ArpIPByMacOnLink {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -2040,7 +2022,7 @@ function Select-ArpIpByMacOnLink {
 .PARAMETER LeaseText
     The shared-NAT lease file text; without it no lease candidate is formed.
 .PARAMETER OnLinkVerdict
-    Scriptblock judging an IPv4 'onlink' | 'offlink' | 'unknown'.
+    Script block judging an IPv4 'onlink' | 'offlink' | 'unknown'.
 .PARAMETER Deadline
     Optional shared deadline (New-YurunaDeadline).
 .OUTPUTS
@@ -2082,9 +2064,9 @@ function Resolve-UtmGuestAddressPassive {
     $mac = ConvertTo-UtmCanonicalMac -MacAddress ([string]$BundleNetwork.MacAddress)
     if (-not $mac) { return (& $emit $null 'none' $false 'no-mac') }
     $facts.Mac = $mac
-    $verdict = if ($OnLinkVerdict) { $OnLinkVerdict } else { { param([string]$IpAddress) $null = $IpAddress; 'unknown' } }
+    $verdict = if ($OnLinkVerdict) { $OnLinkVerdict } else { { param([string]$IPAddress) $null = $IPAddress; 'unknown' } }
     if ($PSBoundParameters.ContainsKey('LeaseText') -and $LeaseText -and $facts.Mode -ne 'Bridged') {
-        $facts.Lease = Get-UtmSharedLeaseIp -VMName $VMName -BundleNetwork $BundleNetwork -LeaseText $LeaseText -OnLinkVerdict $verdict
+        $facts.Lease = Get-UtmSharedLeaseIP -VMName $VMName -BundleNetwork $BundleNetwork -LeaseText $LeaseText -OnLinkVerdict $verdict
     }
     $map = $null
     if ($ArpUnavailable) { $map = $null }
@@ -2098,7 +2080,7 @@ function Resolve-UtmGuestAddressPassive {
         if ($facts.Lease) { return (& $emit $null 'lease-candidate' $false 'lease-uncorroborated') }
         return (& $emit $null 'none' $false 'arp-unavailable')
     }
-    $selected = Select-ArpIpByMacOnLink -ArpMap $map -MacAddress $mac -OnLinkVerdict $verdict
+    $selected = Select-ArpIPByMacOnLink -ArpMap $map -MacAddress $mac -OnLinkVerdict $verdict
     if ($selected.Address) {
         $source = if ($facts.Lease -and $facts.Lease -eq $selected.Address) { 'lease-corroborated' } else { 'arp-mac' }
         return (& $emit $selected.Address $source $true 'resolved')
@@ -2273,7 +2255,7 @@ function Get-VMPassiveAddress {
     The /24 to sweep, e.g. '192.168.64.' (Shared-NAT) or the host's LAN
     prefix (bridged). Octets 2..254 are pinged.
 
-.PARAMETER HostIp
+.PARAMETER HostIP
     Address to skip in the sweep (the host's own IP on that subnet).
 
 .PARAMETER ProbePort
@@ -2288,7 +2270,7 @@ function Get-VMPassiveAddress {
     Expected DHCP hostname for a Shared-NAT guest. Enables a fallback to
     the host lease file when -ProbePort is positive.
 
-.PARAMETER GuestAgentVmName
+.PARAMETER GuestAgentVMName
     The UTM VM to query for a LAN IPv4 before matching ARP by MAC.
 
 .PARAMETER MaxAttempt
@@ -2302,20 +2284,20 @@ function Get-VMPassiveAddress {
 .OUTPUTS
     [string] the guest IPv4, or $null if no ready address was found.
 #>
-function Resolve-UtmGuestIpByMac {
+function Resolve-UtmGuestIPByMac {
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$PlistPath,
         [Parameter(Mandatory)][string]$SubnetPrefix,
-        [string]$HostIp,
+        [string]$HostIP,
         [int]$ProbePort = 0,
         [int]$TimeoutMinutes = 15,
         [int]$PollSeconds = 5,
         [int]$MaxAttempt = 0,
         [ref]$ProbeEvidence,
         [string]$SharedNatLeaseName,
-        [string]$GuestAgentVmName
+        [string]$GuestAgentVMName
     )
     if ($ProbeEvidence) { $ProbeEvidence.Value = $null }
     if (-not (Test-Path -LiteralPath $PlistPath)) {
@@ -2334,11 +2316,11 @@ function Resolve-UtmGuestIpByMac {
         return $null
     }
     $macNeedle = ConvertTo-ArpMacNeedle -MacAddress $ourMac
-    Write-Verbose "Resolve-UtmGuestIpByMac: matching MAC $ourMacRaw (needle '$macNeedle') on ${SubnetPrefix}0/24."
+    Write-Verbose "Resolve-UtmGuestIPByMac: matching MAC $ourMacRaw (needle '$macNeedle') on ${SubnetPrefix}0/24."
 
     $macMatch = @{ MacNeedle = $macNeedle; SubnetPrefix = $SubnetPrefix }
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
-    $agentDeadline = if ($GuestAgentVmName) {
+    $agentDeadline = if ($GuestAgentVMName) {
         New-YurunaDeadline -TotalMilliseconds ([Math]::Max(0L, [long]$TimeoutMinutes * 60000L))
     }
     $found = $null
@@ -2349,17 +2331,17 @@ function Resolve-UtmGuestIpByMac {
     do {
         $attempt++
         $source = 'guest-agent'
-        $candidateIp = if ($GuestAgentVmName) {
+        $candidateIP = if ($GuestAgentVMName) {
             # A Wi-Fi bridge may map the guest to the host's MAC on the LAN.
-            Get-UtmAgentReportedIp -VMName $GuestAgentVmName -SubnetPrefix $SubnetPrefix -HostIp $HostIp `
+            Get-UtmAgentReportedIP -VMName $GuestAgentVMName -SubnetPrefix $SubnetPrefix -HostIP $HostIP `
                 -TimeoutSeconds 5 -Deadline $agentDeadline
         }
-        if (-not $candidateIp) {
+        if (-not $candidateIP) {
             $arp = Get-UtmArpTable
             $source = 'arp'
-            $candidateIp = Select-ArpIpByMac -ArpLine @($arp.Line) @macMatch
+            $candidateIP = Select-ArpIPByMac -ArpLine @($arp.Line) @macMatch
         }
-        if (-not $candidateIp -and $SharedNatLeaseName -and $ProbePort -gt 0) {
+        if (-not $candidateIP -and $SharedNatLeaseName -and $ProbePort -gt 0) {
             # macOS can expose the DHCP lease file while arp returns an empty
             # table to PowerShell. Require the live Ethernet lease, and let
             # a conflicting neighbor entry rule out the address.
@@ -2367,42 +2349,42 @@ function Resolve-UtmGuestIpByMac {
             if ($lease.Captured) {
                 $verdict = {
                     param($ip)
-                    if ($ip.StartsWith($SubnetPrefix, [StringComparison]::Ordinal) -and $ip -ne $HostIp) { 'onlink' } else { 'offlink' }
+                    if ($ip.StartsWith($SubnetPrefix, [StringComparison]::Ordinal) -and $ip -ne $HostIP) { 'onlink' } else { 'offlink' }
                 }.GetNewClosure()
-                $leaseIp = Select-DhcpLeaseIpAddress -LeaseText $lease.Text -Name $SharedNatLeaseName `
+                $leaseIP = Select-DhcpLeaseIPAddress -LeaseText $lease.Text -Name $SharedNatLeaseName `
                     -CurrentEthernetMac $ourMac -OnLinkVerdict $verdict
-                if ($leaseIp) {
+                if ($leaseIP) {
                     $neighbors = ConvertFrom-UtmArpLine -Line $arp.Line
-                    $neighborMac = $neighbors.Map[$leaseIp]
-                    if ($leaseIp -notin $neighbors.Conflict -and
+                    $neighborMac = $neighbors.Map[$leaseIP]
+                    if ($leaseIP -notin $neighbors.Conflict -and
                         (-not $neighborMac -or $neighborMac -eq $ourMac)) {
-                        $candidateIp = $leaseIp
+                        $candidateIP = $leaseIP
                         $source = 'dhcp-lease'
                     }
                 }
             }
         }
-        if (-not $candidateIp) {
+        if (-not $candidateIP) {
             # Populate the ARP cache with short probes to the local subnet.
             2..254 |
-                Where-Object { "$SubnetPrefix$_" -ne $HostIp } |
+                Where-Object { "$SubnetPrefix$_" -ne $HostIP } |
                 ForEach-Object -Parallel {
                     $c = "$using:SubnetPrefix$_"
                     try { & /sbin/ping -c 1 -W 200 -t 1 $c *>$null } catch { $null = $_ }
                 } -ThrottleLimit 32 | Out-Null
             $arp = Get-UtmArpTable
-            $candidateIp = Select-ArpIpByMac -ArpLine @($arp.Line) @macMatch
-            if (-not $candidateIp) { Write-Verbose "Resolve-UtmGuestIpByMac: ARP read '$($arp.Reason)' ($(@($arp.Line).Count) rows), without a matching MAC." }
+            $candidateIP = Select-ArpIPByMac -ArpLine @($arp.Line) @macMatch
+            if (-not $candidateIP) { Write-Verbose "Resolve-UtmGuestIPByMac: ARP read '$($arp.Reason)' ($(@($arp.Line).Count) rows), without a matching MAC." }
         }
-        if ($candidateIp) {
-            if ($ProbePort -le 0) { $found = $candidateIp; break }
-            $tcpOutcome = Test-TcpConnectOutcome -IpAddress $candidateIp -Port $ProbePort -TimeoutMs 500
-            if ($ProbeEvidence) { $ProbeEvidence.Value = @{ Address = $candidateIp; Source = $source; TcpOutcome = $tcpOutcome } }
-            if ($tcpOutcome.Reachable) { $found = $candidateIp; break }
-            Write-Verbose (Get-TcpOutcomeExplanation -Outcome $tcpOutcome -Endpoint "${candidateIp}:${ProbePort}")
+        if ($candidateIP) {
+            if ($ProbePort -le 0) { $found = $candidateIP; break }
+            $tcpOutcome = Test-TcpConnectOutcome -IPAddress $candidateIP -Port $ProbePort -TimeoutMs 500
+            if ($ProbeEvidence) { $ProbeEvidence.Value = @{ Address = $candidateIP; Source = $source; TcpOutcome = $tcpOutcome } }
+            if ($tcpOutcome.Reachable) { $found = $candidateIP; break }
+            Write-Verbose (Get-TcpOutcomeExplanation -Outcome $tcpOutcome -Endpoint "${candidateIP}:${ProbePort}")
         }
         if ($MaxAttempt -gt 0 -and $attempt -ge $MaxAttempt) {
-            Write-Verbose "Resolve-UtmGuestIpByMac: no match after $attempt attempt(s); the caller asked for at most $MaxAttempt."
+            Write-Verbose "Resolve-UtmGuestIPByMac: no match after $attempt attempt(s); the caller asked for at most $MaxAttempt."
             break
         }
         # Sleep only when another round will follow, so a run that is out of
@@ -2492,7 +2474,7 @@ function Test-CacheVMOnExternalNetwork {
     [CmdletBinding()]
     [OutputType([bool])]
     param([string]$VMName)
-    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVMName }
     # See https://yuruna.link/42e220c4-0004
     $network = Get-UtmBundleNetwork -VMName $VMName
     return [bool]($network -and $network.Readable -and $network.Mode -eq 'Bridged')
@@ -2515,19 +2497,19 @@ function Add-PortMap {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$VMIp,
+        [Parameter(Mandatory)][string]$VMIP,
         [Parameter(Mandatory)][ValidatePattern('^[a-z][a-z0-9-]{0,62}$')][string]$Owner,
         [int[]]$Port = @(3000),
         [hashtable]$PortRemap = @{},
         [int[]]$ProxyProtocolPort = @()
     )
-    if (-not $PSCmdlet.ShouldProcess($VMIp, (Format-YurunaOperatorMessage -Key 'host.operator_0c74b58906c540e7' -Arguments @{ join = "$($Port -join ',')" }))) { return $false }
-    if (-not (Test-Ipv4Address $VMIp)) {
+    if (-not $PSCmdlet.ShouldProcess($VMIP, (Format-YurunaOperatorMessage -Key 'host.operator_0c74b58906c540e7' -Arguments @{ join = "$($Port -join ',')" }))) { return $false }
+    if (-not (Test-Ipv4Address $VMIP)) {
         # macOS Add-PortMap drives the host-side pwsh forwarders that bind
-        # IPv4 sockets to the cache VM. v6 inputs (which Test-IpAddress
+        # IPv4 sockets to the cache VM. v6 inputs (which Test-IPAddress
         # accepts as operator-facing values elsewhere) are rejected here
         # because the forwarder mechanism currently targets v4.
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_88bea28586a2663a' -Arguments @{ vMIp = "$VMIp" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_88bea28586a2663a' -Arguments @{ vMIp = "$VMIP" })
         return $false
     }
     $proxyProtoSet = @{}
@@ -2560,12 +2542,12 @@ function Add-PortMap {
     foreach ($m in $mappings) {
         $useProxy = $proxyProtoSet.ContainsKey([int]$m.HostPort)
         $proxyTag = if ($useProxy) { ' [PROXY v1]' } else { '' }
-        if (-not $PSCmdlet.ShouldProcess("0.0.0.0:$($m.HostPort) -> ${VMIp}:$($m.VMPort)${proxyTag}", (Format-YurunaOperatorMessage -Key 'host.operator_832575bbe1b2f32f'))) { continue }
+        if (-not $PSCmdlet.ShouldProcess("0.0.0.0:$($m.HostPort) -> ${VMIP}:$($m.VMPort)${proxyTag}", (Format-YurunaOperatorMessage -Key 'host.operator_832575bbe1b2f32f'))) { continue }
         $attempted++
         $started = if ($useProxy) {
-            Start-CachingProxyServiceForwarder -CacheIp $VMIp -Port $m.HostPort -VMPort $m.VMPort -PrependProxyV1
+            Start-CachingProxyServiceForwarder -CacheIP $VMIP -Port $m.HostPort -VMPort $m.VMPort -PrependProxyV1
         } else {
-            Start-CachingProxyServiceForwarder -CacheIp $VMIp -Port $m.HostPort -VMPort $m.VMPort
+            Start-CachingProxyServiceForwarder -CacheIP $VMIP -Port $m.HostPort -VMPort $m.VMPort
         }
         if ($started) { $launched += $m.HostPort } else { $failed += $m.HostPort }
     }
@@ -2580,7 +2562,7 @@ function Add-PortMap {
     $live = @($mappings | Where-Object { $launched -contains $_.HostPort } | ForEach-Object {
             [pscustomobject]@{ HostPort = $_.HostPort; VMPort = $_.VMPort; ProxyProtocol = $proxyProtoSet.ContainsKey([int]$_.HostPort) }
         })
-    $null = Set-YurunaPortMapOwner -Path $statePath -Owner $Owner -VMIp $VMIp -Mapping @($kept + $live) -Confirm:$false
+    $null = Set-YurunaPortMapOwner -Path $statePath -Owner $Owner -VMIP $VMIP -Mapping @($kept + $live) -Confirm:$false
     # Report success only when EVERY attempted forwarder launched. A partial launch reported as
     # success hides a missing forwarder (e.g. :3128 / :3129 / SSH) so downstream guest fetches
     # silently bypass or fail against the cache with no recovery triggered.
@@ -2616,13 +2598,13 @@ function Get-UtmPortMapPort {
     [CmdletBinding()]
     [OutputType([int[]])]
     param()
-    $stateDir = Join-Path $HOME 'yuruna/image/caching-proxy-service'
+    $stateDir = Join-Path $HOME '.yuruna/image/caching-proxy-service'
     return [int[]]@(Get-ChildItem -LiteralPath $stateDir -Filter 'forwarder.*.pid' -File -ErrorAction SilentlyContinue |
         ForEach-Object { if ($_.BaseName -match '^forwarder\.(\d+)$') { [int]$Matches[1] } })
 }
 
-# --- REGION: Get-BestHostIp
-function Get-BestHostIp {
+# --- REGION: Get-BestHostIP
+function Get-BestHostIP {
     <#
     .SYNOPSIS
         Return the host's best LAN-routable IPv4 for browser-facing URLs.
@@ -2649,11 +2631,10 @@ function Get-BestHostIp {
 .DESCRIPTION
     A UTM bundle created under sudo is root-owned, and UTM.app runs as the
     operator -- it cannot open, start, or later delete such a bundle. The
-    parents matter as much as the bundle: removing a directory needs write
-    permission on the directory ABOVE it, and ~/yuruna/guest.nosync is shared by
-    every macOS builder, so one root-run build blocks every later rebuild.
-    Restoring the whole tree is therefore the fix; restoring the bundle alone
-    repairs this run and breaks the next.
+    parent directories also need operator ownership for later rebuilds.
+    Restore ownership recursively within the generated image, bundle, and
+    status trees. Restore the shared ~/.yuruna directory itself without
+    changing ownership of private state beside those trees.
 
     This is a GUARD, not a license to run these scripts under sudo: root has no
     Aqua session, so `open`, `utmctl` and the osascript dialog watchdog fail
@@ -2682,11 +2663,13 @@ function Restore-SudoUserOwnership {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_82599fffc9de7081' -Arguments @{ hOME = "$HOME"; sudoUserHome = "$sudoUserHome"; sudoUser = "$sudoUser" })
     }
 
+    $stateRoot = Join-Path $HOME '.yuruna'
     $restored = $false
     foreach ($p in $Path) {
         if (-not $p -or -not (Test-Path -LiteralPath $p)) { continue }
         if (-not $PSCmdlet.ShouldProcess($p, (Format-YurunaOperatorMessage -Key 'host.operator_06c9287f29190c68' -Arguments @{ sudoUser = "$sudoUser" }))) { continue }
-        & /usr/sbin/chown -R "$sudoUser" $p 2>$null
+        $ownershipFlag = if ($p -eq $stateRoot) { '-h' } else { '-R' }
+        & /usr/sbin/chown $ownershipFlag "$sudoUser" $p 2>$null
         if ($LASTEXITCODE -eq 0) { $restored = $true }
         else { Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_372aa49990c2bacc' -Arguments @{ p = "$p"; sudoUser = "$sudoUser" }) }
     }
@@ -2721,8 +2704,8 @@ function Resolve-UtmNetworkMode {
     return 'Bridged'
 }
 
-# --- REGION: Get-GuestReachableHostIp
-function Get-GuestReachableHostIp {
+# --- REGION: Get-GuestReachableHostIP
+function Get-GuestReachableHostIP {
     <#
     .SYNOPSIS
         Returns the host IP a UTM guest reaches the host at, for the network mode
@@ -2760,10 +2743,10 @@ function Get-GuestReachableHostIp {
     )
     # macOS has no Default Switch / External vSwitch concepts; SwitchName
     # is accepted for cross-host parity and the mode decides the answer.
-    if ($SwitchName) { Write-Debug "Get-GuestReachableHostIp on host.macos.utm: -SwitchName '$SwitchName' ignored; the network mode selects the address." }
+    if ($SwitchName) { Write-Debug "Get-GuestReachableHostIP on host.macos.utm: -SwitchName '$SwitchName' ignored; the network mode selects the address." }
     if ($NetworkMode -eq 'Bridged') {
-        $lanIp = Get-BestHostIp
-        if ($lanIp) { return $lanIp }
+        $lanIP = Get-BestHostIP
+        if ($lanIP) { return $lanIP }
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_133c681126464a2b')
         return $null
     }
@@ -2788,8 +2771,8 @@ function Get-HostLanPrefix {
         half the address space. Acceptable trade-off given the alternative is
         parsing the netmask from `ifconfig` output for what is, in practice, a
         /24 99% of the time.
-    .PARAMETER HostIp
-        The host address to take the prefix from. Resolved with Get-BestHostIp
+    .PARAMETER HostIP
+        The host address to take the prefix from. Resolved with Get-BestHostIP
         when not supplied; a caller that already has it passes it so the
         default-route lookup (two process spawns) is not repeated.
     .OUTPUTS
@@ -2797,14 +2780,14 @@ function Get-HostLanPrefix {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowEmptyString()][AllowNull()][string]$HostIp)
-    if (-not $PSBoundParameters.ContainsKey('HostIp')) { $HostIp = Get-BestHostIp }
-    if (-not $HostIp) { return $null }
-    if ($HostIp -notmatch '^(\d+\.\d+\.\d+)\.(\d+)$') { return $null }
+    param([AllowEmptyString()][AllowNull()][string]$HostIP)
+    if (-not $PSBoundParameters.ContainsKey('HostIP')) { $HostIP = Get-BestHostIP }
+    if (-not $HostIP) { return $null }
+    if ($HostIP -notmatch '^(\d+\.\d+\.\d+)\.(\d+)$') { return $null }
     return ($matches[1] + '.')
 }
 
-# --- REGION: Caching-proxy service
+# --- REGION: Caching proxy
 # --- REGION: Test-CachingProxyServiceAvailable
 function Test-CachingProxyServiceAvailable {
     <#
@@ -2840,8 +2823,8 @@ function Test-CachingProxyServiceAvailable {
     Invoke-CachingProxyServiceAvailableProbe -VerifyHint 'nc -G 2 -z {0} {1}' -Quiet:$Quiet
 }
 
-# --- REGION: Get-CachingProxyServiceVmIp
-function Get-CachingProxyServiceVmIp {
+# --- REGION: Get-CachingProxyServiceVMIP
+function Get-CachingProxyServiceVMIP {
     <#
     .SYNOPSIS
         Return the cache VM's recorded IPv4, or $null when none is valid.
@@ -2997,21 +2980,21 @@ Export-ModuleMember -Function Write-UtmBundleConfiguration, New-UtmServiceBundle
     Test-VMConsoleOpen, Restart-VMConsole, `
     Get-Image, Get-ImagePath, `
     Send-Text, Send-Key, Send-Click, Get-VMScreenshot, Get-VMConsoleHandle, Get-VMConsoleSecondOpinion, `
-    Wait-VMIp, Get-VMIp, Get-VMMac, Update-GuestNeighborCache, Resolve-UtmGuestIpByMac, `
+    Wait-VMIP, Get-VMIP, Get-VMMac, Update-GuestNeighborCache, Resolve-UtmGuestIPByMac, `
     Get-ExternalNetwork, New-ExternalNetwork, Test-CacheVMOnExternalNetwork, `
-    Add-PortMap, Remove-PortMap, Get-BestHostIp, Get-GuestReachableHostIp, `
-    Test-CachingProxyServiceAvailable, Get-CachingProxyServiceVmIp, Get-HostLanPrefix, Test-MacUplinkNotBridgeable, Resolve-UtmNetworkMode, `
+    Add-PortMap, Remove-PortMap, Get-BestHostIP, Get-GuestReachableHostIP, `
+    Test-CachingProxyServiceAvailable, Get-CachingProxyServiceVMIP, Get-HostLanPrefix, Test-MacUplinkNotBridgeable, Resolve-UtmNetworkMode, `
     Set-HostProxy, Clear-HostProxy, Remove-HostProxy, Get-HostProxyBackupPath, Assert-Virtualization, `
     Test-VirtualizationResponsive, Start-VirtualizationServiceIfStopped, `
     `
     Remove-UtmBundleWithRetry, Invoke-EntitledSwift, `
     Start-CachingProxyServiceForwarder, Stop-CachingProxyServiceForwarder, Get-CachingProxyServiceForwarder, Stop-AllCachingProxyServiceForwarder, `
-    Test-DownloadAlreadyCurrent, Test-CachingProxyServicePort, Resolve-CacheHostIp, `
+    Test-DownloadAlreadyCurrent, Test-CachingProxyServicePort, Resolve-CacheHostIP, `
     Save-CachedHttpUri, `
     Stop-UtmDialogWatchdog, Start-UtmDialogWatchdog, `
     Confirm-UtmVMCreated, Remove-UtmTestVM, Test-UtmVMRegistered, Get-UtmVMRegistrationState, Remove-UtmVMRegistration, Start-UtmVM, Stop-UtmVM, Confirm-UtmVMStarted, Wait-UtmVMPoweredOff, Restart-UtmConsole, `
-    Get-RunningVmName, Test-UtmctlResponsive, Invoke-UtmctlProbe, Assert-NoConcurrentUtmVm, Resume-YurunaServiceVM, `
-    Resolve-UtmctlExecutable, Invoke-UtmctlLifecycle, Get-VMStateRecord, Get-UtmRunningVmInventory, `
+    Get-RunningVMName, Test-UtmctlResponsive, Invoke-UtmctlProbe, Assert-NoConcurrentUtmVM, Resume-YurunaServiceVM, `
+    Resolve-UtmctlExecutable, Invoke-UtmctlLifecycle, Get-VMStateRecord, Get-UtmRunningVMInventory, `
     Get-UtmApplicationState, Get-UtmControlPrerequisite, Stop-UtmApplication, Start-UtmApplication, Restart-UtmApplication, Save-UtmControlSnapshot, `
     Get-UtmBundleNetwork, Get-UtmArpTable, Get-UtmHostSubnetEvidence, Get-UtmSharedLeaseText, Resolve-UtmGuestAddressPassive, `
     Get-VMPassiveAddressContext, Get-VMPassiveAddress, Get-PortMapTarget, `
@@ -3019,7 +3002,7 @@ Export-ModuleMember -Function Write-UtmBundleConfiguration, New-UtmServiceBundle
     Invoke-MacElevationIfNeeded, Invoke-MacNetworksetup, `
     Set-MacHostProxy, Restore-MacHostProxy, Disable-MacHostProxy, Remove-MacHostProxy, `
     Get-UtmNetworkModeFromBundle, Restore-SudoUserOwnership, `
-    Get-VncDisplayForVm, Get-VncPortForVm, Get-VncDisplayFromBundle, Set-VncDisplayInBundle, Test-VncPortFree, Find-FreeVncDisplay, Get-ClaimedVncDisplay, Get-VncScreenshot, Get-UtmScreenshot, Get-UtmWindowScreenshot, Get-UtmVMProcessId, `
+    Get-VncDisplayForVM, Get-VncPortForVM, Get-VncDisplayFromBundle, Set-VncDisplayInBundle, Test-VncPortFree, Find-FreeVncDisplay, Get-ClaimedVncDisplay, Get-VncScreenshot, Get-UtmScreenshot, Get-UtmWindowScreenshot, Get-UtmVMProcessID, `
     Get-UtmConsolePortForDisplay, Get-UtmConsolePortFromBundle, Start-VMSerialCapture, Stop-VMSerialCapture, Save-VMSerialCapture, `
     Set-GuestMacInBundle
 
@@ -3033,10 +3016,10 @@ $null = Assert-YurunaHostContractCoverage -HostType 'macos.utm' `
     'Test-VMConsoleOpen','Restart-VMConsole',
     'Get-Image','Get-ImagePath',
     'Send-Text','Send-Key','Send-Click','Get-VMScreenshot','Get-VMConsoleHandle',
-    'Wait-VMIp','Get-VMIp','Get-VMMac','Update-GuestNeighborCache',
+    'Wait-VMIP','Get-VMIP','Get-VMMac','Update-GuestNeighborCache',
     'Get-ExternalNetwork','New-ExternalNetwork','Test-CacheVMOnExternalNetwork',
-    'Add-PortMap','Remove-PortMap','Get-BestHostIp','Get-GuestReachableHostIp',
-    'Test-CachingProxyServiceAvailable','Get-CachingProxyServiceVmIp',
+    'Add-PortMap','Remove-PortMap','Get-BestHostIP','Get-GuestReachableHostIP',
+    'Test-CachingProxyServiceAvailable','Get-CachingProxyServiceVMIP',
     'Set-HostProxy','Clear-HostProxy','Remove-HostProxy','Get-HostProxyBackupPath','Assert-Virtualization',
     'Test-VirtualizationResponsive','Start-VirtualizationServiceIfStopped'
 )
@@ -3046,6 +3029,6 @@ $null = Assert-YurunaHostContractCoverage -HostType 'macos.utm' `
 $__yurunaCacheDownloadCmd = Get-Command -Name Save-CachedHttpUri -ErrorAction SilentlyContinue
 if (-not $__yurunaCacheDownloadCmd) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_9cd70c93af7ab7e6')
-} elseif ($__yurunaCacheDownloadCmd.Parameters.ContainsKey('ResolveCacheHostIp')) {
+} elseif ($__yurunaCacheDownloadCmd.Parameters.ContainsKey('ResolveCacheHostIP')) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1f268a9fcff06a4e')
 }

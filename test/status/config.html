@@ -75,13 +75,17 @@
 
     .tree-node { margin: .15rem 0; }
     .tree-row {
-      display: flex; align-items: center;
+      display: flex; align-items: center; flex-wrap: wrap;
       padding: .15rem .25rem;
     }
-    .tree-row > * + * { margin-inline-start: .5rem; }
+    .tree-row > * + * { margin-inline-start: .5rem; max-width: calc(100% - .5rem); }
     .tree-row:hover { background: var(--bg-hover); }
+    .tree-toggle, .tree-input, .ydd, .ydd-item, .tree-bool-switch {
+      min-height: var(--touch-min); min-width: var(--touch-min);
+    }
     .tree-toggle {
-      width: 1rem; flex-shrink: 0; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; cursor: pointer;
       color: var(--fg-muted);
       -webkit-user-select: none;
          -moz-user-select: none;
@@ -92,7 +96,7 @@
     .tree-toggle.leaf { cursor: default; visibility: hidden; }
     .tree-key {
       color: var(--info-fg); flex-shrink: 0;
-      min-width: 9rem;
+      min-width: 9rem; word-break: break-word;
     }
     .tree-key.array-index { color: var(--fg-muted); }
     .tree-key.array-index.narrow { min-width: 2.5rem; }
@@ -130,7 +134,7 @@
     }
 
     .tree-input {
-      flex: 1; min-width: 0;
+      flex: 1 1 8rem;
       font-family: inherit; font-size: .8125rem;
       padding: .2rem .4rem;
       border: 1px solid var(--border-input); border-radius: .25rem;
@@ -220,7 +224,7 @@
     .ydd {
       position: relative;
       display: inline-flex; align-items: center;
-      flex: 0 0 auto;
+      flex: 0 0 auto; width: 12rem;
       font-family: var(--font-mono);
       font-size: .8125rem;
       padding: .2rem 1.5rem .2rem .4rem;
@@ -233,7 +237,7 @@
               user-select: none;
     }
     .ydd:focus { outline: 2px solid var(--info-strong); outline-offset: -1px; border-color: transparent; }
-    .ydd-current { white-space: nowrap; }
+    .ydd-current { word-break: break-word; }
     .ydd-current.ydd-stale { color: var(--fg-faint); font-style: italic; }
     .ydd-arrow {
       position: absolute; right: .4rem; top: 50%;
@@ -249,12 +253,13 @@
       box-shadow: 0 4px 8px rgba(0,0,0,.08);
       margin-top: .15rem;
       max-height: 14rem; overflow-y: auto;
-      min-width: 100%;
+      min-width: 100%; max-width: 100%;
     }
     .ydd-menu[hidden] { display: none; }
     .ydd-item {
+      display: flex; align-items: center;
       padding: .2rem .6rem;
-      cursor: pointer; white-space: nowrap;
+      cursor: pointer; word-break: break-word;
     }
     .ydd-item.is-active, .ydd-item:hover {
       background: var(--info-bg); color: var(--info-fg);
@@ -270,18 +275,21 @@
     }
     .tree-bool > * + * { margin-inline-start: .5rem; }
     .tree-bool-switch {
-      position: relative; display: inline-block;
-      width: 2.4rem; height: 1.2rem;
+      position: relative; display: inline-block; cursor: pointer;
     }
     .tree-bool-switch input {
-      opacity: 0; width: 0; height: 0;
+      position: absolute; left: 0; top: 0; opacity: 0;
+      width: 100%; height: 100%; cursor: pointer;
     }
+    /* Keep the track and knob centered inside the larger checkbox. */
     .tree-bool-track {
-      position: absolute; cursor: pointer;
-      top: 0; right: 0; bottom: 0; left: 0;
+      position: absolute; pointer-events: none;
+      top: 50%; left: 50%; width: 2.4rem; height: 1.2rem;
+      margin-top: -.6rem; margin-left: -1.2rem;
       background: var(--border-input); border-radius: 1.2rem;
       transition: background .15s;
     }
+    .tree-bool-switch input:focus + .tree-bool-track { outline: 2px solid var(--info-strong); }
     .tree-bool-track::before {
       content: ''; position: absolute;
       width: .9rem; height: .9rem; left: .15rem; bottom: .15rem;
@@ -304,40 +312,15 @@
     .tree-bool-label.false { color: var(--fail-fg); }
 
     .tree-null  { color: var(--fg-faint); font-style: italic; }
-    .tree-note  { color: var(--fg-muted); font-size: .75rem; line-height: 1.4; margin: .2rem 0 .4rem; max-width: 62ch; }
+    .tree-note  { color: var(--fg-muted); font-size: .75rem; line-height: 1.4; margin: .2rem 0 .4rem; max-width: 62ch; overflow-wrap: break-word; }
     .tree-empty { color: var(--fg-faint); font-style: italic; font-size: .75rem; }
 
     @media (max-width: 600px) {
-      /* iOS Safari zooms the viewport whenever a focused text control computes
-         under 16px, and it does not zoom back out. At .8125rem (13px) every tap
-         on a field -- the entire config editing surface -- shifts the page. The
-         desktop density above is kept; only the phone breakpoint pays the 16px.
-         Widening the tap target on the custom select and its menu rows for the
-         same reason: at ~26px they are well under the 44px touch minimum. */
+      /* iOS Safari zooms the viewport on focus below 16px. */
       .tree-input { font-size: 16px; }
-      .ydd, .ydd-item { min-height: var(--touch-min); }
-      /* The switch label is the only target for a boolean value and draws
-         2.4rem x 1.2rem (~38x19 px), far under the same touch minimum. Give the
-         label the full touch height and hold the track at its drawn size,
-         centered inside it, so the hit area grows without the control changing
-         shape or the knob's offsets moving. */
-      .tree-bool-switch { height: var(--touch-min); }
-      .tree-bool-track  { top: 50%; bottom: auto; height: 1.2rem; margin-top: -.6rem; }
-    }
-
-    /* A touch pointer can coexist with a mouse on a wide viewport. */
-    @media (any-pointer: coarse) {
-      .tree-toggle, .tree-input, .ydd, .ydd-item, .tree-bool-switch {
-        min-height: 44px; min-width: 44px;
-      }
-      .tree-toggle { display: inline-flex; align-items: center; justify-content: center; }
-      .ydd-item { display: flex; align-items: center; }
-      .tree-bool-switch { height: 44px; }
-      .tree-bool-track {
-        top: 50%; right: auto; bottom: auto; left: 50%;
-        width: 2.4rem; height: 1.2rem;
-        margin-top: -.6rem; margin-left: -1.2rem;
-      }
+      .tree-toggle.leaf { display: none; }
+      .tree-key { min-width: 0; }
+      .tree-children { margin-inline-start: .375rem; padding-inline-start: .375rem; }
     }
   </style>
 </head>
@@ -373,7 +356,7 @@
   <label for="config-document-picker" data-i18n="status.config_document_picker">Configuration document</label>
   <select class="tree-input" id="config-document-picker" aria-describedby="config-document-note" disabled></select>
   <p id="config-document-note" role="status" hidden></p>
-  <p id="config-pool-overlays" data-i18n="status.config_pool_overlays_hidden" hidden>Pool overrides for testCycle settings are not shown.</p>
+  <p id="config-pool-overlays" data-i18n="status.config_pool_overlays_hidden" hidden>Pool overrides for cycle settings are not shown.</p>
 </div>
 
 <main id="config-body" aria-busy="true">

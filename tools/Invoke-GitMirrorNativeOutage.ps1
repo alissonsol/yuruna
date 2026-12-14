@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422479fd-5b54-4d62-b01f-3b7e571dd9dc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Measure the real outer runner recovering from six minutes without GitHub.
@@ -153,7 +154,7 @@ try {
     $ready = $relay.StandardOutput.ReadLineAsync()
     if (-not $ready.Wait(10000) -or -not $ready.Result) { throw 'The controlled Git origin did not become ready.' }
     $endpoint = $ready.Result | ConvertFrom-Json -AsHashtable
-    $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+    $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
     foreach ($argument in @('-NoProfile', '-NonInteractive', '-File', (Join-Path $target 'test/Start-TestRunner.ps1'),
             '-ConfigPath', [IO.Path]::GetFullPath($ConfigPath), '-NoHostService', '-NoGitPull', '-logLevel', 'Verbose', '-Verbose')) { $start.ArgumentList.Add($argument) }
     $start.WorkingDirectory = $target

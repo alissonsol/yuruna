@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429793e2-063a-4471-aed6-44421c62b4e4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@ function New-VncFixture {
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$VMName, [int]$Display)
-    $bundle = Join-Path $VncTestHome "yuruna/guest.nosync/$VMName.utm"
+    $bundle = Join-Path $VncTestHome ".yuruna/guest.nosync/$VMName.utm"
     New-Item -ItemType Directory -Force -Path $bundle | Out-Null
     $plist = Join-Path $bundle 'config.plist'
     @"
@@ -85,7 +85,7 @@ function New-VncFixture {
 
 }
 
-Describe 'VNC display allocation (host.macos.utm)' {
+Describe 'VNC display allocation (host.macos.utm)' -Tag 'Host:macos' {
 
     It 'reads the display the bundle actually carries, not the name hash' {
         if (-not $VncIsMac) { Set-ItResult -Skipped -Because 'requires macOS PlistBuddy'; return }
@@ -97,8 +97,8 @@ Describe 'VNC display allocation (host.macos.utm)' {
             $null = New-VncFixture -VMName 'fixture-vm' -Display 47
             Set-Variable -Name HOME -Value $VncTestHome -Scope Global -Force
             Assert-StringEqual 47 (Get-VncDisplayFromBundle -VMName 'fixture-vm') -Because 'reads the recorded display'
-            Assert-StringEqual 5947 (Get-VncPortForVm -VMName 'fixture-vm') -Because 'port comes from the bundle'
-            $hashPort = 5900 + (Get-VncDisplayForVm -VMName 'fixture-vm')
+            Assert-StringEqual 5947 (Get-VncPortForVM -VMName 'fixture-vm') -Because 'port comes from the bundle'
+            $hashPort = 5900 + (Get-VncDisplayForVM -VMName 'fixture-vm')
             Assert-True ($hashPort -ne 5947) 'the fixture pins a display the hash would not choose, so this proves the source'
         } finally { Set-Variable -Name HOME -Value $prev -Scope Global -Force }
     }
@@ -110,7 +110,7 @@ Describe 'VNC display allocation (host.macos.utm)' {
             Set-Variable -Name HOME -Value $VncTestHome -Scope Global -Force
             Assert-StringEqual (-1) (Get-VncDisplayFromBundle -VMName 'no-such-vm-here')
             # The port helper still answers, from the hash.
-            Assert-True ((Get-VncPortForVm -VMName 'no-such-vm-here') -ge 5910) 'falls back to the name-derived port'
+            Assert-True ((Get-VncPortForVM -VMName 'no-such-vm-here') -ge 5910) 'falls back to the name-derived port'
         } finally { Set-Variable -Name HOME -Value $prev -Scope Global -Force }
     }
 
@@ -312,8 +312,8 @@ Describe 'A failed VM start is never reported as success' {
         $next = $text.IndexOf('Register-SequenceAction -Name', $i + 1)
         if ($next -lt 0) { $next = $text.Length }
         $body = $text.Substring($i, $next - $i)
-        Assert-True ($body -match 'Restore-SequenceSnapshot -c \$c -snapId \$snapId') 'the action delegates to the shared restore operation'
-        $body = (Get-YurunaTestFunctionAst -Path (Join-Path $VncRepoRoot 'test/modules/Test.SequenceHandler.psm1') -Name 'Restore-SequenceSnapshot').Extent.Text
+        Assert-True ($body -cmatch 'Restore-SequenceSnapshot -c \$c -snapID \$snapID') 'the action delegates to the shared restore operation'
+        $body = (Get-YurunaTestFunctionAst -Path (Join-Path $VncRepoRoot 'test/modules/Test.SequenceHandler.psm1') -FunctionName 'Restore-SequenceSnapshot').Extent.Text
         Assert-True ($body -notmatch '\$startRes -is \[hashtable\] -and') 'the short-circuiting shape guard is gone'
         Assert-True ($body -match 'Select-Object -Last 1') 'the status record is extracted from the return'
         Assert-True (((Get-CatalogSourceMessage -Source $body) -join "`n") -match 'no status record') 'a missing record fails the step'

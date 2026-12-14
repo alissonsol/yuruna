@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f816f3-f8fb-4c0a-84b9-8070c8990937
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pins the rule that a cycle is scored a pass only from an outcome record the
-    cycle process left behind and that names the cycle's own generation.
+    cycle worker left behind and that names the cycle's own generation.
 .DESCRIPTION
     The cycle runs in a child process and reports through runner.cycle.outcome.json.
     Reading a missing file as a clean completion, or accepting a clean exit code
@@ -266,29 +266,29 @@ Describe 'Publish-CycleOutcomeRecord' {
 
     # The resident never syncs the pool, so a pool's switch for automatic
     # recovery reached it only through this record.
-    It 'carries the pool''s testCycle override to the resident''s repair decisions' {
-        $pool = @{ autoRemediation = @{ enabled = $true; maxAttemptsPerCycle = 3 }; stepTimeoutSeconds = 900 }
-        $null = Publish-CycleOutcomeRecord -Result ([pscustomobject]@{ Outcome = 'completed'; ExitCode = 1; PoolTestCycle = $pool }) -OutcomeFile $script:File -CycleGeneration $script:Generation
+    It 'carries the pool''s cycle override to the resident''s repair decisions' {
+        $pool = @{ automaticRepair = @{ enabled = $true; repairAttemptLimit = 3 }; stepTimeoutSeconds = 900 }
+        $null = Publish-CycleOutcomeRecord -Result ([pscustomobject]@{ Outcome = 'completed'; ExitCode = 1; PoolCycleSettings = $pool }) -OutcomeFile $script:File -CycleGeneration $script:Generation
         $r = Read-CycleOutcomeRecord -Path $script:File -ExpectedGeneration $script:Generation
         $r.Valid | Should -BeTrue
-        $r.PoolTestCycle['autoRemediation'] | Should -BeOfType [System.Collections.IDictionary]
-        $policy = InModuleScope Test.RunnerOuterLoop -Parameters @{ Snapshot = $r.PoolTestCycle } {
+        $r.PoolCycleSettings['automaticRepair'] | Should -BeOfType [System.Collections.IDictionary]
+        $policy = InModuleScope Test.RunnerOuterLoop -Parameters @{ Snapshot = $r.PoolCycleSettings } {
             param($Snapshot)
-            Get-OuterAutoRemediation -ConfigPath (Join-Path ([IO.Path]::GetTempPath()) 'no-such-config.yml') -PoolTestCycleOverride (Get-OuterPoolPolicySnapshot -State @{ PoolTestCycleOverride = $Snapshot })
+            Get-OuterAutoRemediation -ConfigPath (Join-Path ([IO.Path]::GetTempPath()) 'no-such-config.yml') -PoolCycleOverride (Get-OuterPoolPolicySnapshot -State @{ PoolCycleOverride = $Snapshot })
         }
         $policy.Enabled | Should -BeTrue -Because 'the pool turned recovery on, over the local default'
         $policy.MaxAttempts | Should -Be 3
     }
     It 'never lets the pool override decide whether the record is valid' {
-        Set-Content -LiteralPath $script:File -Value ('{"outcome":"completed","exitCode":0,"cycleGeneration":"' + $script:Generation + '","poolTestCycle":"not a map"}')
+        Set-Content -LiteralPath $script:File -Value ('{"outcome":"completed","exitCode":0,"cycleGeneration":"' + $script:Generation + '","poolCycleSettings":"not a map"}')
         $r = Read-CycleOutcomeRecord -Path $script:File -ExpectedGeneration $script:Generation
         $r.Valid | Should -BeTrue
-        $r.PoolTestCycle | Should -BeNullOrEmpty
+        $r.PoolCycleSettings | Should -BeNullOrEmpty
     }
     It 'decides repairs at every resident site with the recorded pool override' {
         # The early end of the pause, the recovery probe and the repairs before it.
         $text = Get-Content -Raw -LiteralPath (Join-Path $here 'Test.RunnerOuterLoop.psm1')
-        ([regex]::Matches($text, [regex]::Escape('Get-OuterAutoRemediation -ConfigPath $State.ConfigPath -PoolTestCycleOverride (Get-OuterPoolPolicySnapshot -State $State)'))).Count | Should -Be 3
+        ([regex]::Matches($text, [regex]::Escape('Get-OuterAutoRemediation -ConfigPath $State.ConfigPath -PoolCycleOverride (Get-OuterPoolPolicySnapshot -State $State)'))).Count | Should -Be 3
         ([regex]::Matches($text, 'Get-OuterAutoRemediation -ConfigPath \$State\.ConfigPath\s*$', 'Multiline')).Count | Should -Be 0
     }
     It 'records the cycle''s own verdict and returns its exit code unchanged' -TestCases @(
@@ -335,7 +335,7 @@ Describe 'Publish-CycleOutcomeRecord' {
         $exit | Should -Be (Get-UnrecordedOutcomeExitCode) -Because 'a write that reported success but left nothing is not a record'
     }
     It 'is the path the cycle process takes, and no clean default survives in it' {
-        $cycleScript = Join-Path $here 'Invoke-TestCycleRunner.ps1'
+        $cycleScript = Join-Path $here 'Invoke-CycleWorker.ps1'
         $text = Get-Content -LiteralPath $cycleScript -Raw
         $text | Should -Match 'Publish-CycleOutcomeRecord'
         $text | Should -Not -Match "else \{ 'completed' \}" -Because 'a missing result must not default to a completed cycle'

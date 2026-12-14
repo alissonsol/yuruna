@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422f924b-9a3d-47b0-80bd-5a0eadb72ff7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,17 +49,17 @@ BeforeAll {
     $script:TestGate = @{ State = 'open'; RequestId = $null; Generation = '' }
     $gate = $script:TestGate
     ${function:global:Get-YurunaRunnerGateState} = {
-        param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-        $null = $RuntimeDir, $TokenId, $PrivateRoot
+        param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+        $null = $RuntimeDir, $TokenID, $PrivateRoot
         [pscustomobject]@{ State = $gate.State; RequestId = $gate.RequestId; Generation = $gate.Generation; Reason = 'test' }
     }.GetNewClosure()
 
     function Set-TestGate {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: changes what the stubbed gate reader answers.')]
-        param([string]$State = 'open', [string]$RequestId)
+        param([string]$State = 'open', [string]$RequestID)
         $script:TestGate.State = $State
-        $script:TestGate.RequestId = if ($RequestId) { $RequestId } else { $null }
+        $script:TestGate.RequestId = if ($RequestID) { $RequestID } else { $null }
     }
 
     function New-JournalHome {
@@ -76,9 +76,9 @@ BeforeAll {
     }
 
     function Add-TestUpdate {
-        param([Parameter(Mandatory)]$Fixture, [string]$RequestId, [string]$Channel = 'listener', [string]$Drain = 'after-cycle',
+        param([Parameter(Mandatory)]$Fixture, [string]$RequestID, [string]$Channel = 'listener', [string]$Drain = 'after-cycle',
             [int]$DrainSeconds = 7200, [string]$ExpectCommit, [scriptblock]$UtcNow, [string]$Scope = 'restart')
-        $id = if ($RequestId) { $RequestId } else { New-YurunaHostOperationRequestId }
+        $id = if ($RequestID) { $RequestID } else { New-YurunaHostOperationRequestID }
         $arguments = @{ RequestId = $id; Channel = $Channel; Scope = $Scope; Drain = $Drain; DrainSeconds = $DrainSeconds; RuntimeDir = $Fixture.Runtime; HostType = 'host.ubuntu.kvm'; Confirm = $false }
         if ($ExpectCommit) { $arguments.ExpectCommit = $ExpectCommit }
         if ($UtcNow) { $arguments.UtcNow = $UtcNow }
@@ -86,8 +86,8 @@ BeforeAll {
     }
 
     function Add-TestRepair {
-        param([Parameter(Mandatory)]$Fixture, [string]$RequestId, [scriptblock]$UtcNow)
-        $id = if ($RequestId) { $RequestId } else { New-YurunaHostOperationRequestId }
+        param([Parameter(Mandatory)]$Fixture, [string]$RequestID, [scriptblock]$UtcNow)
+        $id = if ($RequestID) { $RequestID } else { New-YurunaHostOperationRequestID }
         $arguments = @{ RequestId = $id; Channel = 'listener'; Tier = 'restart'; RuntimeDir = $Fixture.Runtime; HostType = 'host.ubuntu.kvm'; Confirm = $false }
         if ($UtcNow) { $arguments.UtcNow = $UtcNow }
         Request-HostRepairAdmission @arguments
@@ -99,16 +99,16 @@ BeforeAll {
     }
 
     function Get-OwnStart {
-        param([int]$ProcessId = $PID)
-        & (Get-Module Test.HostOperationJournal) { param($p) Get-HostOperationProcessStartTime -ProcessId $p } $ProcessId
+        param([int]$ProcessID = $PID)
+        & (Get-Module Test.HostOperationJournal) { param($p) Get-HostOperationProcessStartTime -ProcessID $p } $ProcessID
     }
 
     function Confirm-TestClaim {
-        param([Parameter(Mandatory)][string]$RequestId, [int]$ControllerPid = $PID, [long]$StartTimeUnixMs = -1, [string]$Mode = 'claim')
-        $start = if ($StartTimeUnixMs -ge 0) { $StartTimeUnixMs } else { Get-OwnStart -ProcessId $ControllerPid }
+        param([Parameter(Mandatory)][string]$RequestID, [int]$ControllerPid = $PID, [long]$StartTimeUnixMs = -1, [string]$Mode = 'claim')
+        $start = if ($StartTimeUnixMs -ge 0) { $StartTimeUnixMs } else { Get-OwnStart -ProcessID $ControllerPid }
         $lock = Enter-TestLifetimeLock
         try {
-            Confirm-HostUpdateClaim -RequestId $RequestId -LifetimeLock $lock -ControllerPid $ControllerPid -ControllerStartTimeUnixMs $start `
+            Confirm-HostUpdateClaim -RequestID $RequestID -LifetimeLock $lock -ControllerPid $ControllerPid -ControllerStartTimeUnixMs $start `
                 -Snapshot $script:Snapshot -RepoRoot $script:RepoRoot -Mode $Mode -Confirm:$false
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
     }
@@ -119,15 +119,15 @@ BeforeAll {
     }
 
     function Get-TestRow {
-        param([Parameter(Mandatory)][string]$RequestId)
+        param([Parameter(Mandatory)][string]$RequestID)
         $journal = Get-TestJournal
         if (-not $journal) { return $null }
-        @($journal.requests | Where-Object { $_['requestId'] -ceq $RequestId })[0]
+        @($journal.requests | Where-Object { $_['requestId'] -ceq $RequestID })[0]
     }
 
     function Get-TestTombstone {
-        param([Parameter(Mandatory)][string]$RequestId)
-        @((Get-TestJournal).tombstones | Where-Object { $_['requestId'] -ceq $RequestId })[0]
+        param([Parameter(Mandatory)][string]$RequestID)
+        @((Get-TestJournal).tombstones | Where-Object { $_['requestId'] -ceq $RequestID })[0]
     }
 
     function ConvertTo-TestJson {
@@ -157,12 +157,12 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: injects a repair row beside a host update, which admission would refuse.')]
         param([Parameter(Mandatory)]$Fixture, [string]$State = 'queued')
-        $id = New-YurunaHostOperationRequestId
+        $id = New-YurunaHostOperationRequestID
         $row = & (Get-Module Test.HostOperationJournal) {
-            param($RequestId, $Runtime, $State)
+            param($RequestID, $Runtime, $State)
             $clock = Get-HostOperationClockValue
             $policy = Get-HostRepairPolicyRecord -Policy @{ tier = 'restart' } -Channel 'listener'
-            New-HostRepairRequestRecord -RequestId $RequestId -Channel 'listener' -RuntimeDir $Runtime -HostType 'host.ubuntu.kvm' -Policy $policy -State $State -Clock $clock
+            New-HostRepairRequestRecord -RequestID $RequestID -Channel 'listener' -RuntimeDir $Runtime -HostType 'host.ubuntu.kvm' -Policy $policy -State $State -Clock $clock
         } $id $Fixture.Runtime $State
         Edit-TestJournal -Edit { param($p) $p['requests'] = [object[]](@($p['requests']) + $row) }.GetNewClosure()
         $id
@@ -241,15 +241,15 @@ Describe 'the controller lock and its private directory' {
 Describe 'host-update admission' {
     It 'writes a queued host-update row with the closed request block and a host-update policy hash' {
         $fixture = New-JournalHome
-        $id = New-YurunaHostOperationRequestId
-        $admission = Add-TestUpdate -Fixture $fixture -RequestId $id -DrainSeconds 600 -ExpectCommit 'abc1234'
+        $id = New-YurunaHostOperationRequestID
+        $admission = Add-TestUpdate -Fixture $fixture -RequestID $id -DrainSeconds 600 -ExpectCommit 'abc1234'
         Assert-Equal 'queued' $admission.Decision
         Assert-Equal 'queued' $admission.State
         Assert-Equal $id $admission.RequestId
         $read = Read-HostOperationJournal
         Assert-Equal 'ok' $read.Status 'the schema stays 2'
         Assert-Null $read.Journal.owner 'admission registers no owner; the claim does'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'host-update' $row['kind']
         Assert-Equal 'listener' $row['channel']
         Assert-Equal 'queued' $row['state']
@@ -278,43 +278,43 @@ Describe 'host-update admission' {
         @{ Channel = 'local'; Expected = 'queued' }
     ) {
         $fixture = New-JournalHome
-        $id = New-YurunaHostOperationRequestId
-        $admission = Add-TestUpdate -Fixture $fixture -RequestId $id -Channel $Channel -Drain now
+        $id = New-YurunaHostOperationRequestID
+        $admission = Add-TestUpdate -Fixture $fixture -RequestID $id -Channel $Channel -Drain now
         Assert-Equal $Expected $admission.Decision
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         if ($Expected -eq 'queued') { Assert-Equal 'now' $row['update']['request']['drain'] }
         else { Assert-Null $row 'a refused policy writes no row' }
     }
 
     It 'answers an existing id as already-active, completed or policy-mismatch, across kinds' {
         $fixture = New-JournalHome
-        $repairId = New-YurunaHostOperationRequestId
-        Assert-Equal 'spawn' (Add-TestRepair -Fixture $fixture -RequestId $repairId).Decision
-        $null = Stop-HostRepairQueuedRequest -RequestId $repairId -Reason operator-canceled -Confirm:$false
-        Assert-Equal 'policy-mismatch' (Add-TestUpdate -Fixture $fixture -RequestId $repairId).Decision 'a repair row under that id is another request'
-        $id = New-YurunaHostOperationRequestId
-        Assert-Equal 'queued' (Add-TestUpdate -Fixture $fixture -RequestId $id).Decision
-        $replay = Add-TestUpdate -Fixture $fixture -RequestId $id
+        $repairID = New-YurunaHostOperationRequestID
+        Assert-Equal 'spawn' (Add-TestRepair -Fixture $fixture -RequestID $repairID).Decision
+        $null = Stop-HostRepairQueuedRequest -RequestID $repairID -Reason operator-canceled -Confirm:$false
+        Assert-Equal 'policy-mismatch' (Add-TestUpdate -Fixture $fixture -RequestID $repairID).Decision 'a repair row under that id is another request'
+        $id = New-YurunaHostOperationRequestID
+        Assert-Equal 'queued' (Add-TestUpdate -Fixture $fixture -RequestID $id).Decision
+        $replay = Add-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal 'already-active' $replay.Decision
         Assert-Equal 'queued' $replay.State
-        Assert-Equal 'policy-mismatch' (Add-TestUpdate -Fixture $fixture -RequestId $id -DrainSeconds 900).Decision
-        Assert-Equal 'policy-mismatch' (Add-TestUpdate -Fixture $fixture -RequestId $id -Channel local).Decision
-        Assert-Equal 'policy-mismatch' (Add-TestRepair -Fixture $fixture -RequestId $id).Decision 'the repair never replays a host update'
-        Assert-Null (Get-TestRow -RequestId $id)['launch'] 'the repair wrote no launch onto the host update'
-        $claim = Confirm-TestClaim -RequestId $id
+        Assert-Equal 'policy-mismatch' (Add-TestUpdate -Fixture $fixture -RequestID $id -DrainSeconds 900).Decision
+        Assert-Equal 'policy-mismatch' (Add-TestUpdate -Fixture $fixture -RequestID $id -Channel local).Decision
+        Assert-Equal 'policy-mismatch' (Add-TestRepair -Fixture $fixture -RequestID $id).Decision 'the repair never replays a host update'
+        Assert-Null (Get-TestRow -RequestID $id)['launch'] 'the repair wrote no launch onto the host update'
+        $claim = Confirm-TestClaim -RequestID $id
         Assert-True $claim.Accepted $claim.Reason
-        Assert-Equal 'already-active' (Add-TestUpdate -Fixture $fixture -RequestId $id).Decision
-        Assert-True (Complete-HostUpdate -RequestId $id -ControllerPid $PID -Verdict updated_not_started -OperatorAction start_runner -Confirm:$false).Written
-        $done = Add-TestUpdate -Fixture $fixture -RequestId $id
+        Assert-Equal 'already-active' (Add-TestUpdate -Fixture $fixture -RequestID $id).Decision
+        Assert-True (Complete-HostUpdate -RequestID $id -ControllerPid $PID -Verdict updated_not_started -OperatorAction start_runner -Confirm:$false).Written
+        $done = Add-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal 'completed' $done.Decision
         Assert-Equal 'updated_not_started' $done.Verdict
         Assert-Equal 'completed' $done.State
         Edit-TestJournal -Edit { param($p) $p['requests'] = [object[]]@($p['requests'] | Where-Object { $_['requestId'] -cne $id }) }.GetNewClosure()
-        $fromTombstone = Add-TestUpdate -Fixture $fixture -RequestId $id
+        $fromTombstone = Add-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal 'completed' $fromTombstone.Decision 'the tombstone answers once the row is trimmed'
         Assert-Equal 'updated_not_started' $fromTombstone.Verdict
-        Assert-Equal 'policy-mismatch' (Add-TestUpdate -Fixture $fixture -RequestId $id -DrainSeconds 900).Decision
-        Assert-Equal 'policy-mismatch' (Add-TestRepair -Fixture $fixture -RequestId $id).Decision 'the tombstone keeps its kind'
+        Assert-Equal 'policy-mismatch' (Add-TestUpdate -Fixture $fixture -RequestID $id -DrainSeconds 900).Decision
+        Assert-Equal 'policy-mismatch' (Add-TestRepair -Fixture $fixture -RequestID $id).Decision 'the tombstone keeps its kind'
     }
 
     It 'answers busy with the kind of the blocking row: <Case>' -ForEach @(
@@ -331,20 +331,20 @@ Describe 'host-update admission' {
                 Assert-Equal 'busy' $repair.Decision
                 Assert-Equal 'host-update' $repair.ActiveKind
                 Assert-Equal $id $repair.ActiveRequestId
-                $reservation = Request-StartCycleReservation -OperationId (New-YurunaHostOperationRequestId) -RuntimeDir $fixture.Runtime -Confirm:$false
+                $reservation = Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime -Confirm:$false
                 Assert-Equal 'busy' $reservation.Decision
                 Assert-Equal 'host-update' $reservation.ActiveKind
             }
             'a recovering repair blocks a host update' {
-                $repairId = Add-TestRepairRow -Fixture $fixture -State 'recovery-pending'
+                $repairID = Add-TestRepairRow -Fixture $fixture -State 'recovery-pending'
                 $update = Add-TestUpdate -Fixture $fixture
                 Assert-Equal 'busy' $update.Decision
                 Assert-Equal 'host-repair' $update.ActiveKind
-                Assert-Equal $repairId $update.ActiveRequestId
+                Assert-Equal $repairID $update.ActiveRequestId
                 Assert-Equal 'recovery-pending' $update.State
             }
             'a start-cycle blocks both' {
-                $reserved = Request-StartCycleReservation -OperationId (New-YurunaHostOperationRequestId) -RuntimeDir $fixture.Runtime -Confirm:$false
+                $reserved = Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime -Confirm:$false
                 Assert-Equal 'reserved' $reserved.Decision
                 $update = Add-TestUpdate -Fixture $fixture
                 Assert-Equal 'busy' $update.Decision
@@ -353,20 +353,20 @@ Describe 'host-update admission' {
             }
             'a closed gate names its row' {
                 $id = (Add-TestUpdate -Fixture $fixture).RequestId
-                $null = Confirm-TestClaim -RequestId $id
-                $null = Complete-HostUpdate -RequestId $id -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false
-                Set-TestGate -State closed -RequestId $id
+                $null = Confirm-TestClaim -RequestID $id
+                $null = Complete-HostUpdate -RequestID $id -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false
+                Set-TestGate -State closed -RequestID $id
                 $repair = Add-TestRepair -Fixture $fixture
                 Assert-Equal 'busy' $repair.Decision
                 Assert-Equal 'host-update' $repair.ActiveKind
                 Assert-Equal $id $repair.ActiveRequestId
-                Assert-Equal 'host-update' (Request-StartCycleReservation -OperationId (New-YurunaHostOperationRequestId) -RuntimeDir $fixture.Runtime -Confirm:$false).ActiveKind
+                Assert-Equal 'host-update' (Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime -Confirm:$false).ActiveKind
                 $update = Add-TestUpdate -Fixture $fixture
                 Assert-Equal 'busy' $update.Decision
                 Assert-Equal 'host-update' $update.ActiveKind
                 Edit-TestJournal -Edit { param($p) $p['requests'] = [object[]]@($p['requests'] | Where-Object { $_['requestId'] -cne $id }) }.GetNewClosure()
                 Assert-Equal 'host-update' (Add-TestRepair -Fixture $fixture).ActiveKind 'the tombstone still names the kind'
-                Set-TestGate -State closed -RequestId (New-YurunaHostOperationRequestId)
+                Set-TestGate -State closed -RequestID (New-YurunaHostOperationRequestID)
                 Assert-Equal 'host-repair' (Add-TestUpdate -Fixture $fixture).ActiveKind 'a gate naming no known row is a repair''s'
             }
         }
@@ -379,7 +379,7 @@ Describe 'host-update admission' {
         Assert-Equal 'busy' $now.Decision
         Assert-Equal 'host-update' $now.ActiveKind
         Assert-Equal 'queued' $now.State
-        $null = Confirm-TestClaim -RequestId $id
+        $null = Confirm-TestClaim -RequestID $id
         $running = Add-TestUpdate -Fixture $fixture -Channel local -Drain now
         Assert-Equal 'busy' $running.Decision
         Assert-Equal 'running' $running.State
@@ -389,20 +389,20 @@ Describe 'host-update admission' {
     It 'takes over a recovering host update in one transaction and marks it superseded' {
         $fixture = New-JournalHome
         $old = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $old
-        foreach ($obligation in @('gate', 'runner')) { Assert-True (Set-HostUpdateObligation -RequestId $old -ControllerPid $PID -ObligationId $obligation -State armed -Confirm:$false).Written }
-        $null = Set-HostUpdatePhase -RequestId $old -ControllerPid $PID -Phase stop_runner -State started -Plan @{ start = $true; basis = 'resident-alive' } `
+        $null = Confirm-TestClaim -RequestID $old
+        foreach ($obligation in @('gate', 'runner')) { Assert-True (Set-HostUpdateObligation -RequestID $old -ControllerPid $PID -ObligationID $obligation -State armed -Confirm:$false).Written }
+        $null = Set-HostUpdatePhase -RequestID $old -ControllerPid $PID -Phase stop_runner -State started -Plan @{ start = $true; basis = 'resident-alive' } `
             -Reclaimed @{ outer = @{ pid = 4242; startTimeUnixMs = 1000 }; inner = @{ pid = 4343; startTimeUnixMs = 2000 } } -Confirm:$false
-        Assert-True (Set-HostUpdateRecovering -RequestId $old -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed -NextUnixMs 1 -Confirm:$false).Written
-        Set-TestGate -State recovery-pending -RequestId $old
+        Assert-True (Set-HostUpdateRecovering -RequestID $old -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed -NextUnixMs 1 -Confirm:$false).Written
+        Set-TestGate -State recovery-pending -RequestID $old
         $before = (Read-HostOperationJournal).Generation
-        $new = New-YurunaHostOperationRequestId
-        $admission = Add-TestUpdate -Fixture $fixture -RequestId $new
+        $new = New-YurunaHostOperationRequestID
+        $admission = Add-TestUpdate -Fixture $fixture -RequestID $new
         Assert-Equal 'taken-over' $admission.Decision
         Assert-Equal $old $admission.SupersededId
         Assert-Equal 'queued' $admission.State
         Assert-Equal ($before + 1) (Read-HostOperationJournal).Generation 'one transaction'
-        $oldRow = Get-TestRow -RequestId $old
+        $oldRow = Get-TestRow -RequestID $old
         Assert-Equal 'completed' $oldRow['state']
         Assert-Equal 'superseded' $oldRow['verdict']
         Assert-Equal 'superseded' $oldRow['update']['verdict']
@@ -411,10 +411,10 @@ Describe 'host-update admission' {
             Assert-Equal 'disposed' $row['status']
             Assert-Equal 'superseded' $row['disposedBy']
         }
-        $tombstone = Get-TestTombstone -RequestId $old
+        $tombstone = Get-TestTombstone -RequestID $old
         Assert-Equal 'host-update' $tombstone['kind']
         Assert-Equal 'superseded' $tombstone['verdict']
-        $newRow = Get-TestRow -RequestId $new
+        $newRow = Get-TestRow -RequestID $new
         Assert-Equal 'queued' $newRow['state']
         Assert-Equal 'gate,runner' ((@($newRow['obligations'] | Where-Object { $_['status'] -eq 'armed' } | ForEach-Object { $_['id'] }) | Sort-Object) -join ',')
         Assert-Equal 'resident-alive' $newRow['update']['runnerPlan']['basis']
@@ -431,18 +431,18 @@ Describe 'host-update admission' {
         $at = { $t0 }.GetNewClosure()
         $later = { $t0.AddMinutes(31) }.GetNewClosure()
         $old = (Add-TestUpdate -Fixture $fixture -UtcNow $at).RequestId
-        $null = Confirm-TestClaim -RequestId $old
-        foreach ($obligation in @('gate', 'runner')) { $null = Set-HostUpdateObligation -RequestId $old -ControllerPid $PID -ObligationId $obligation -State armed -Confirm:$false }
-        $null = Set-HostUpdateRecovering -RequestId $old -ControllerPid $PID -OperatorAction repair_checkout -Reason protocol_mismatch -NextUnixMs 1 -UtcNow $at -Confirm:$false
-        Set-TestGate -State recovery-pending -RequestId $old
-        $new = New-YurunaHostOperationRequestId
-        Assert-Equal 'taken-over' (Add-TestUpdate -Fixture $fixture -RequestId $new -UtcNow $at).Decision
+        $null = Confirm-TestClaim -RequestID $old
+        foreach ($obligation in @('gate', 'runner')) { $null = Set-HostUpdateObligation -RequestID $old -ControllerPid $PID -ObligationID $obligation -State armed -Confirm:$false }
+        $null = Set-HostUpdateRecovering -RequestID $old -ControllerPid $PID -OperatorAction repair_checkout -Reason protocol_mismatch -NextUnixMs 1 -UtcNow $at -Confirm:$false
+        Set-TestGate -State recovery-pending -RequestID $old
+        $new = New-YurunaHostOperationRequestID
+        Assert-Equal 'taken-over' (Add-TestUpdate -Fixture $fixture -RequestID $new -UtcNow $at).Decision
         # Housekeeping runs in every transaction: an admission 31 minutes on
         # would expire an ordinary queued row.
         $third = Add-TestUpdate -Fixture $fixture -UtcNow $later
         Assert-Equal 'busy' $third.Decision 'the takeover row still blocks'
         Assert-Equal $new $third.ActiveRequestId
-        $row = Get-TestRow -RequestId $new
+        $row = Get-TestRow -RequestID $new
         Assert-Equal 'queued' $row['state'] 'a row that owns the closed gate never expires'
         Assert-Equal 0 @($row['reasonCodes']).Count
         $blocking = & (Get-Module Test.HostOperationJournal) { param($r, $ms) Test-HostOperationRequestBlocking -Request $r -NowUnixMs $ms } $row ($t0.AddMinutes(31).ToUnixTimeMilliseconds())
@@ -453,14 +453,14 @@ Describe 'host-update admission' {
     It 'leaves a recovering host update alone while the gate is closed under another request' {
         $fixture = New-JournalHome
         $old = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $old
-        $null = Set-HostUpdateRecovering -RequestId $old -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed -NextUnixMs 1 -Confirm:$false
-        Set-TestGate -State closed -RequestId (New-YurunaHostOperationRequestId)
+        $null = Confirm-TestClaim -RequestID $old
+        $null = Set-HostUpdateRecovering -RequestID $old -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed -NextUnixMs 1 -Confirm:$false
+        Set-TestGate -State closed -RequestID (New-YurunaHostOperationRequestID)
         $admission = Add-TestUpdate -Fixture $fixture
         Assert-Equal 'busy' $admission.Decision
         Assert-Equal 'host-update' $admission.ActiveKind
         Assert-Equal $old $admission.ActiveRequestId
-        Assert-Equal 'recovery-pending' (Get-TestRow -RequestId $old)['state']
+        Assert-Equal 'recovery-pending' (Get-TestRow -RequestID $old)['state']
     }
 
     It 'maps every verdict to its terminal state and keeps the verdict in the tombstone: <Verdict>' -ForEach @(
@@ -476,35 +476,35 @@ Describe 'host-update admission' {
     ) {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $done = Complete-HostUpdate -RequestId $id -ControllerPid $PID -Verdict $Verdict -OperatorAction none -Remarks @('no_git_pull') -Debt @('listener') -Confirm:$false
+        $null = Confirm-TestClaim -RequestID $id
+        $done = Complete-HostUpdate -RequestID $id -ControllerPid $PID -Verdict $Verdict -OperatorAction none -Remarks @('no_git_pull') -Debt @('listener') -Confirm:$false
         Assert-True $done.Written $done.Reason
         Assert-Equal $State $done.State
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal $State $row['state']
         Assert-Equal $Verdict $row['verdict']
         Assert-Equal $Verdict $row['update']['verdict']
         Assert-Equal 'none' $row['update']['operatorAction']
         Assert-Equal 'no_git_pull' (@($row['update']['remarks']) -join ',')
         Assert-Equal 'start_listener' @($row['update']['debt'])[0]['action']
-        $tombstone = Get-TestTombstone -RequestId $id
+        $tombstone = Get-TestTombstone -RequestID $id
         Assert-Equal 'host-update' $tombstone['kind']
         Assert-Equal $State $tombstone['state']
         Assert-Equal $Verdict $tombstone['verdict']
-        Assert-Equal 'completed' (Add-TestUpdate -Fixture $fixture -RequestId $id).Decision
+        Assert-Equal 'completed' (Add-TestUpdate -Fixture $fixture -RequestID $id).Decision
     }
 
     It 'writes no verdict while the gate obligation is armed' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId gate -State armed -Confirm:$false
-        $refused = Complete-HostUpdate -RequestId $id -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false
+        $null = Confirm-TestClaim -RequestID $id
+        $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID gate -State armed -Confirm:$false
+        $refused = Complete-HostUpdate -RequestID $id -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false
         Assert-False $refused.Written
         Assert-Equal 'gate-armed' $refused.Reason
-        Assert-Equal 'running' (Get-TestRow -RequestId $id)['state']
-        $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId gate -State discharged -Evidence gate_open -Confirm:$false
-        Assert-True (Complete-HostUpdate -RequestId $id -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false).Written
+        Assert-Equal 'running' (Get-TestRow -RequestID $id)['state']
+        $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID gate -State discharged -Evidence gate_open -Confirm:$false
+        Assert-True (Complete-HostUpdate -RequestID $id -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false).Written
     }
 
     It 'expires an unclaimed host update by housekeeping, keeps its kind in the tombstone and replays it as completed' {
@@ -515,16 +515,16 @@ Describe 'host-update admission' {
         $id = (Add-TestUpdate -Fixture $fixture -UtcNow $at).RequestId
         $other = Add-TestUpdate -Fixture $fixture -UtcNow $later
         Assert-Equal 'queued' $other.Decision 'the expired row no longer blocks'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'refused' $row['state']
         Assert-Equal 'request-expired' (@($row['reasonCodes']) -join ',')
-        $tombstone = Get-TestTombstone -RequestId $id
+        $tombstone = Get-TestTombstone -RequestID $id
         Assert-Equal 'host-update' $tombstone['kind'] 'the expiry path writes the kind too'
-        $replay = Add-TestUpdate -Fixture $fixture -RequestId $id -UtcNow $later
+        $replay = Add-TestUpdate -Fixture $fixture -RequestID $id -UtcNow $later
         Assert-Equal 'completed' $replay.Decision 'the same request under the same id is answered from its outcome'
         Assert-Equal 'refused' $replay.State
         Edit-TestJournal -Edit { param($p) $p['requests'] = [object[]]@($p['requests'] | Where-Object { $_['requestId'] -cne $id }) }.GetNewClosure()
-        $fromTombstone = Add-TestUpdate -Fixture $fixture -RequestId $id -UtcNow $later
+        $fromTombstone = Add-TestUpdate -Fixture $fixture -RequestID $id -UtcNow $later
         Assert-Equal 'completed' $fromTombstone.Decision
         Assert-Equal 'refused' $fromTombstone.State
     }
@@ -534,27 +534,27 @@ Describe 'host-update admission' {
         $t0 = [DateTimeOffset]::UtcNow
         $at = { $t0 }.GetNewClosure()
         $id = (Add-TestUpdate -Fixture $fixture -UtcNow $at).RequestId
-        $blocked = Set-HostUpdateClaimBlocked -RequestId $id -Reason protocol_mismatch -UtcNow $at -Confirm:$false
+        $blocked = Set-HostUpdateClaimBlocked -RequestID $id -Reason protocol_mismatch -UtcNow $at -Confirm:$false
         Assert-True $blocked.Written
         Assert-Equal 'written' $blocked.Reason
-        Assert-Equal 'unchanged' (Set-HostUpdateClaimBlocked -RequestId $id -Reason protocol_mismatch -UtcNow $at -Confirm:$false).Reason
-        Assert-Equal 'queued' (Get-TestRow -RequestId $id)['state'] 'a blocked row stays queued'
+        Assert-Equal 'unchanged' (Set-HostUpdateClaimBlocked -RequestID $id -Reason protocol_mismatch -UtcNow $at -Confirm:$false).Reason
+        Assert-Equal 'queued' (Get-TestRow -RequestID $id)['state'] 'a blocked row stays queued'
         # The repair's own transaction, as a process with an older module
         # would run it, expires the row with the same rule.
         $repair = Add-TestRepair -Fixture $fixture -UtcNow { $t0.AddMinutes(31) }.GetNewClosure()
         Assert-Equal 'spawn' $repair.Decision
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'refused' $row['state']
         Assert-Equal 'request-expired' (@($row['reasonCodes']) -join ',')
         Assert-Equal 'protocol_mismatch' $row['update']['claimBlocked'] 'the mark survives the expiry, so the public state names the cause'
-        Assert-Equal 'host-update' (Get-TestTombstone -RequestId $id)['kind']
+        Assert-Equal 'host-update' (Get-TestTombstone -RequestID $id)['kind']
         $fixture2 = New-JournalHome
         $plain = (Add-TestUpdate -Fixture $fixture2 -UtcNow $at).RequestId
         $null = Add-TestUpdate -Fixture $fixture2 -UtcNow { $t0.AddMinutes(31) }.GetNewClosure()
-        Assert-Null (Get-TestRow -RequestId $plain)['update']['claimBlocked'] 'an unblocked row expires without the mark'
+        Assert-Null (Get-TestRow -RequestID $plain)['update']['claimBlocked'] 'an unblocked row expires without the mark'
         $claimed = (Add-TestUpdate -Fixture (New-JournalHome)).RequestId
-        $null = Confirm-TestClaim -RequestId $claimed
-        Assert-Equal 'state-mismatch' (Set-HostUpdateClaimBlocked -RequestId $claimed -Reason protocol_mismatch -Confirm:$false).Reason
+        $null = Confirm-TestClaim -RequestID $claimed
+        Assert-Equal 'state-mismatch' (Set-HostUpdateClaimBlocked -RequestID $claimed -Reason protocol_mismatch -Confirm:$false).Reason
     }
 }
 
@@ -562,42 +562,42 @@ Describe 'the controller''s claim' {
     It 'continues a claim only when the recorded controller is dead or this process' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $noLock = Confirm-HostUpdateClaim -RequestId $id -LifetimeLock $null -ControllerPid $PID -ControllerStartTimeUnixMs (Get-OwnStart) `
+        $noLock = Confirm-HostUpdateClaim -RequestID $id -LifetimeLock $null -ControllerPid $PID -ControllerStartTimeUnixMs (Get-OwnStart) `
             -Snapshot $script:Snapshot -RepoRoot $script:RepoRoot -Mode claim -Confirm:$false
         Assert-False $noLock.Accepted
         Assert-Equal 'lifetime-lock-not-held' $noLock.Reason
-        Assert-Equal 'not-claimed' (Confirm-TestClaim -RequestId $id -Mode continue).Reason 'a queued row is claimed, not continued'
+        Assert-Equal 'not-claimed' (Confirm-TestClaim -RequestID $id -Mode continue).Reason 'a queued row is claimed, not continued'
         $sleeper = Start-TestSleeper
-        $sleeperStart = Get-OwnStart -ProcessId $sleeper.Id
-        $claim = Confirm-TestClaim -RequestId $id -ControllerPid $sleeper.Id -StartTimeUnixMs $sleeperStart
+        $sleeperStart = Get-OwnStart -ProcessID $sleeper.Id
+        $claim = Confirm-TestClaim -RequestID $id -ControllerPid $sleeper.Id -StartTimeUnixMs $sleeperStart
         Assert-True $claim.Accepted $claim.Reason
         Assert-Equal 'accepted-claim' $claim.Reason
         $journal = Get-TestJournal
         Assert-Equal 'host-controller' $journal.owner['ownerId']
         Assert-Equal $fixture.Runtime $journal.owner['runtimeDir']
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'running' $row['state']
         Assert-Equal $sleeper.Id $row['update']['controller']['pid']
         Assert-Equal $script:Snapshot $row['update']['controller']['snapshot']
         Assert-NotNull $row['update']['claimedUtc']
         Assert-True ([long]$row['update']['bootEpochMs'] -gt 0)
-        Assert-Equal 'not-queued' (Confirm-TestClaim -RequestId $id).Reason
-        Assert-Equal 'controller-alive' (Confirm-TestClaim -RequestId $id -Mode continue).Reason 'a live controller keeps its claim'
+        Assert-Equal 'not-queued' (Confirm-TestClaim -RequestID $id).Reason
+        Assert-Equal 'controller-alive' (Confirm-TestClaim -RequestID $id -Mode continue).Reason 'a live controller keeps its claim'
         Edit-TestJournal -Edit { param($p) foreach ($r in @($p['requests'])) { if ($r['requestId'] -ceq $id) { $r['update']['controller']['startTimeUnixMs'] = $null } } }.GetNewClosure()
-        Assert-Equal 'controller-alive' (Confirm-TestClaim -RequestId $id -Mode continue).Reason 'an unknown identity counts as alive'
+        Assert-Equal 'controller-alive' (Confirm-TestClaim -RequestID $id -Mode continue).Reason 'an unknown identity counts as alive'
         $sleeper.Kill()
         $sleeper.WaitForExit()
-        $continue = Confirm-TestClaim -RequestId $id -Mode continue
+        $continue = Confirm-TestClaim -RequestID $id -Mode continue
         Assert-True $continue.Accepted $continue.Reason
         Assert-Equal 'accepted-continue' $continue.Reason
-        $again = Confirm-TestClaim -RequestId $id -Mode continue
+        $again = Confirm-TestClaim -RequestID $id -Mode continue
         Assert-True $again.Accepted 'the recorded controller is this process'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal $PID $row['update']['controller']['pid']
         Assert-Equal 0 $row['attempt'] 'a continuation is not an attempt'
         Assert-Equal 0 @($row['attempts']).Count
-        $repairId = Add-TestRepairRow -Fixture $fixture
-        Assert-Equal 'refused-other-kind' (Confirm-TestClaim -RequestId $repairId).Reason
+        $repairID = Add-TestRepairRow -Fixture $fixture
+        Assert-Equal 'refused-other-kind' (Confirm-TestClaim -RequestID $repairID).Reason
     }
 
     It 'reads the claimed and the next queued host update without a lock' {
@@ -612,13 +612,13 @@ Describe 'the controller''s claim' {
         Assert-Equal $first $queue.Queued['requestId']
         Assert-Null $queue.Claimed
         Assert-Null (Get-HostUpdateQueue -UtcNow { $t0.AddMinutes(31) }.GetNewClosure()).Queued 'an expired row is never offered'
-        $null = Confirm-TestClaim -RequestId $first
+        $null = Confirm-TestClaim -RequestID $first
         $queue = Get-HostUpdateQueue
         Assert-Equal $first $queue.Claimed['requestId']
         Assert-Null $queue.Queued
-        Assert-Equal $first (Get-HostUpdateRequest -RequestId $first)['requestId']
-        $repairId = Add-TestRepairRow -Fixture $fixture
-        Assert-Null (Get-HostUpdateRequest -RequestId $repairId) 'a repair is never read as a host update'
+        Assert-Equal $first (Get-HostUpdateRequest -RequestID $first)['requestId']
+        $repairID = Add-TestRepairRow -Fixture $fixture
+        Assert-Null (Get-HostUpdateRequest -RequestID $repairID) 'a repair is never read as a host update'
     }
 }
 
@@ -626,16 +626,16 @@ Describe 'phases, obligations and ownership' {
     It 'records each phase start as an attempt, the runner plan once and stopped identities without clearing them' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $first = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -Child @{ pid = 77; startTimeUnixMs = 5; expiryTick = 9; bootEpochMs = 3; extra = 'x' } -Confirm:$false
+        $null = Confirm-TestClaim -RequestID $id
+        $first = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -Child @{ pid = 77; startTimeUnixMs = 5; expiryTick = 9; bootEpochMs = 3; extra = 'x' } -Confirm:$false
         Assert-True $first.Written $first.Reason
         Assert-Equal 1 $first.Attempts
-        Assert-Equal 2 (Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -Confirm:$false).Attempts
-        Assert-Equal 'outcome-missing' (Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State finished -Confirm:$false).Reason
-        $finished = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State finished -Outcome done -Remarks @('ring_held') `
+        Assert-Equal 2 (Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -Confirm:$false).Attempts
+        Assert-Equal 'outcome-missing' (Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State finished -Confirm:$false).Reason
+        $finished = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State finished -Outcome done -Remarks @('ring_held') `
             -Result @{ outcome = 'done'; reason = $null; protocol = 1; detail = @{ path = '/secret' }; stdout = 'text' } -Confirm:$false
         Assert-True $finished.Written
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         $entry = $row['update']['phases']['preflight']
         Assert-Equal 2 $entry['attempts']
         Assert-Equal 'finished' $entry['state']
@@ -643,13 +643,13 @@ Describe 'phases, obligations and ownership' {
         Assert-Equal 'outcome,protocol' ((@($entry['result'].Keys) | Sort-Object) -join ',') 'only allow-listed scalar result fields reach the journal'
         Assert-Equal 'ring_held' (@($row['update']['remarks']) -join ',')
         Assert-Equal 'preflight' $row['update']['phase']
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase drain -State started -Drain @{ startedUnixMs = 1000 } -Confirm:$false
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase drain -State finished -Outcome done -Drain @{ startedUnixMs = 2000 } -Confirm:$false
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase stop_runner -State started -Plan @{ start = $false; basis = 'clean-exit' } `
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase drain -State started -Drain @{ startedUnixMs = 1000 } -Confirm:$false
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase drain -State finished -Outcome done -Drain @{ startedUnixMs = 2000 } -Confirm:$false
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase stop_runner -State started -Plan @{ start = $false; basis = 'clean-exit' } `
             -Reclaimed @{ outer = @{ pid = 10; startTimeUnixMs = 1 }; cycle = $null; inner = @{ pid = 12; startTimeUnixMs = 3 } } -Confirm:$false
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase stop_runner -State finished -Outcome done -Plan @{ start = $true; basis = 'resident-alive' } `
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase stop_runner -State finished -Outcome done -Plan @{ start = $true; basis = 'resident-alive' } `
             -Reclaimed @{ outer = $null; cycle = @{ pid = 11; startTimeUnixMs = 2 } } -Commit @{ before = 'abc1234'; after = 'not a sha' } -RunnerConsole none -Mutated -Confirm:$false
-        $update = (Get-TestRow -RequestId $id)['update']
+        $update = (Get-TestRow -RequestID $id)['update']
         Assert-Equal 1000 $update['drain']['startedUnixMs'] 'the drain start is journaled once'
         Assert-False ([bool]$update['runnerPlan']['start']) 'the first plan is kept'
         Assert-Equal 'clean-exit' $update['runnerPlan']['basis']
@@ -668,48 +668,48 @@ Describe 'phases, obligations and ownership' {
     ) {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase start_runner -State started -Confirm:$false
-        $write = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase start_runner -State finished -Outcome done -RunnerConsole $Console -Confirm:$false
+        $null = Confirm-TestClaim -RequestID $id
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase start_runner -State started -Confirm:$false
+        $write = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase start_runner -State finished -Outcome done -RunnerConsole $Console -Confirm:$false
         Assert-True $write.Written $write.Reason
-        Assert-Equal $Console (Get-TestRow -RequestId $id)['update']['runnerConsole']
+        Assert-Equal $Console (Get-TestRow -RequestID $id)['update']['runnerConsole']
     }
 
-    It 'journals the full scope phases and keeps the install result fields the controller reads' {
+    It 'journals the full scope phases and keeps the installation result fields the controller reads' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture -Scope full).RequestId
-        $null = Confirm-TestClaim -RequestId $id
+        $null = Confirm-TestClaim -RequestID $id
         foreach ($phase in @('install', 'upgrade_pwsh', 'enable')) {
-            Assert-True (Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase $phase -State started -Confirm:$false).Written $phase
+            Assert-True (Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase $phase -State started -Confirm:$false).Written $phase
         }
         $result = [ordered]@{ step = 'install'; attempt = 1; outcome = 'done'; restartRequired = $true; pwshChanged = $false; pwshUpgradePending = $true; detail = @{ log = '/x' } }
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase install -State finished -Outcome done -Remarks @('install_issues') -Result $result -Confirm:$false
-        $kept = (Get-TestRow -RequestId $id)['update']['phases']['install']['result']
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase install -State finished -Outcome done -Remarks @('install_issues') -Result $result -Confirm:$false
+        $kept = (Get-TestRow -RequestID $id)['update']['phases']['install']['result']
         Assert-True ([bool]$kept['restartRequired']) 'restartRequired reaches the journal'
         Assert-True ([bool]$kept['pwshUpgradePending']) 'pwshUpgradePending reaches the journal'
         Assert-False ($kept.Contains('detail')) 'the detail stays in the private work folder'
-        Assert-Equal 'install_issues' (@((Get-TestRow -RequestId $id)['update']['remarks']) -join ',')
+        Assert-Equal 'install_issues' (@((Get-TestRow -RequestID $id)['update']['remarks']) -join ',')
     }
 
     It 'accepts the macOS reasons and remarks and refuses a token outside the lists' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture -Scope full).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -Confirm:$false
-        $refused = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State finished -Outcome failed -Reason session_unusable -Confirm:$false
+        $null = Confirm-TestClaim -RequestID $id
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -Confirm:$false
+        $refused = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State finished -Outcome failed -Reason session_unusable -Confirm:$false
         Assert-True $refused.Written $refused.Reason
-        Assert-Equal 'session_unusable' (Get-TestRow -RequestId $id)['update']['phases']['preflight']['reason']
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase install -State started -Confirm:$false
-        $failed = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase install -State finished -Outcome failed -Reason clt_missing -Confirm:$false
+        Assert-Equal 'session_unusable' (Get-TestRow -RequestID $id)['update']['phases']['preflight']['reason']
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase install -State started -Confirm:$false
+        $failed = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase install -State finished -Outcome failed -Reason clt_missing -Confirm:$false
         Assert-True $failed.Written $failed.Reason
-        $remarked = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase install -State finished -Outcome done -Remarks @('utm_upgrade_deferred', 'brew_update_failed') -Confirm:$false
+        $remarked = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase install -State finished -Outcome done -Remarks @('utm_upgrade_deferred', 'brew_update_failed') -Confirm:$false
         Assert-True $remarked.Written $remarked.Reason
-        Assert-Equal 'utm_upgrade_deferred,brew_update_failed' (@((Get-TestRow -RequestId $id)['update']['remarks']) -join ',')
+        Assert-Equal 'utm_upgrade_deferred,brew_update_failed' (@((Get-TestRow -RequestID $id)['update']['remarks']) -join ',')
         $threw = $false
-        try { $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase install -State finished -Outcome done -Remarks @('utm_quit') -Confirm:$false } catch { $threw = $true }
+        try { $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase install -State finished -Outcome done -Remarks @('utm_quit') -Confirm:$false } catch { $threw = $true }
         Assert-True $threw 'a remark outside the list is refused'
         $threw = $false
-        try { $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase install -State finished -Outcome failed -Reason xcode_missing -Confirm:$false } catch { $threw = $true }
+        try { $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase install -State finished -Outcome failed -Reason xcode_missing -Confirm:$false } catch { $threw = $true }
         Assert-True $threw 'a reason outside the list is refused'
     }
 
@@ -718,14 +718,14 @@ Describe 'phases, obligations and ownership' {
         @{ Result = 'started'; Arguments = @{ multiplexer = 'tmux'; attach = 'tmux -L yuruna-controller attach -t yuruna-controller' } }
     ) {
         $null = New-JournalHome
-        $requestId = '4242aaaa-0000-4000-8000-000000000001'
+        $requestID = '4242aaaa-0000-4000-8000-000000000001'
         $render = { param($Key, $Values) & (Get-Module Test.HostOperationJournal) { param($k, $a) Format-YurunaOperatorMessage -Key $k -Arguments $a } $Key $Values }
         $line = & $render "runner.host_controller_start_$Result" $Arguments
         $start = [pscustomobject]@{ Result = $Result; Line = $line; LockState = 'held'; Multiplexer = $Arguments['multiplexer'] }
-        $release = "pwsh test/lab/Invoke-HostUpdate.ps1 -Release $requestId"
-        $expected = & $render 'runner.host_update_gate_controller_restarting_macos' @{ requestId = $requestId; release = $release }
+        $release = "pwsh test/lab/Invoke-HostUpdate.ps1 -Release $requestID"
+        $expected = & $render 'runner.host_update_gate_controller_restarting_macos' @{ requestId = $requestID; release = $release }
         foreach ($lockState in @('free', 'absent')) {
-            $text = Format-HostUpdateGateRefusal -RequestId $requestId -LockState $lockState -ControllerStart $start
+            $text = Format-HostUpdateGateRefusal -RequestID $requestID -LockState $lockState -ControllerStart $start
             Assert-Equal -Expected $expected -Actual $text -Because "lock $lockState"
             Assert-False ($text.Contains($line)) 'the step line that saw a controller is not repeated after a line saying none runs'
         }
@@ -733,25 +733,25 @@ Describe 'phases, obligations and ownership' {
         Assert-False ($expected -match 'system service') 'macOS has no service that starts a controller'
         # A lock that cannot be read shows neither a restart nor a missing
         # controller, so the line claims neither.
-        $unknown = Format-HostUpdateGateRefusal -RequestId $requestId -LockState unknown -ControllerStart $start
-        Assert-Equal -Expected (& $render 'runner.host_update_gate_controller_unknown_macos' @{ requestId = $requestId; release = $release }) -Actual $unknown 'an unreadable lock says the state is not known'
+        $unknown = Format-HostUpdateGateRefusal -RequestID $requestID -LockState unknown -ControllerStart $start
+        Assert-Equal -Expected (& $render 'runner.host_update_gate_controller_unknown_macos' @{ requestId = $requestID; release = $release }) -Actual $unknown 'an unreadable lock says the state is not known'
         Assert-True ($unknown.Contains($release)) 'the release command is named when the lock cannot be read'
         Assert-False ($unknown.Contains($line)) 'the step line that saw a controller is not repeated'
-        $absent = Format-HostUpdateGateRefusal -RequestId $requestId -LockState free -ControllerStart ([pscustomobject]@{ Result = 'not_held'; Line = 'x'; LockState = 'free'; Multiplexer = 'tmux' })
-        Assert-Equal -Expected (& $render 'runner.host_update_gate_controller_absent_macos' @{ requestId = $requestId; result = 'x'; release = $release }) -Actual $absent 'a step that saw no controller is repeated as before'
+        $absent = Format-HostUpdateGateRefusal -RequestID $requestID -LockState free -ControllerStart ([pscustomobject]@{ Result = 'not_held'; Line = 'x'; LockState = 'free'; Multiplexer = 'tmux' })
+        Assert-Equal -Expected (& $render 'runner.host_update_gate_controller_absent_macos' @{ requestId = $requestID; result = 'x'; release = $release }) -Actual $absent 'a step that saw no controller is repeated as before'
     }
 
     It 'keeps when the listener is expected back with the armed listener, also when it was armed before' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture -Scope full).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $first = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State armed -ListenerExpectedBackUtc '2026-11-22T10:00:00.000Z' -Confirm:$false
+        $null = Confirm-TestClaim -RequestID $id
+        $first = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State armed -ListenerExpectedBackUtc '2026-11-22T10:00:00.000Z' -Confirm:$false
         Assert-Equal 'written' $first.Reason
-        Assert-Equal '2026-11-22T10:00:00.000Z' ([string](Get-TestRow -RequestId $id)['update']['listenerExpectedBackUtc'])
-        $again = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State armed -ListenerExpectedBackUtc '2026-11-22T10:20:00.000Z' -Confirm:$false
+        Assert-Equal '2026-11-22T10:00:00.000Z' ([string](Get-TestRow -RequestID $id)['update']['listenerExpectedBackUtc'])
+        $again = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State armed -ListenerExpectedBackUtc '2026-11-22T10:20:00.000Z' -Confirm:$false
         Assert-Equal 'written' $again.Reason 'a later stop moves the time though the obligation was armed'
-        Assert-Equal '2026-11-22T10:20:00.000Z' ([string](Get-TestRow -RequestId $id)['update']['listenerExpectedBackUtc'])
-        Assert-Equal 'unchanged' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State armed -Confirm:$false).Reason
+        Assert-Equal '2026-11-22T10:20:00.000Z' ([string](Get-TestRow -RequestID $id)['update']['listenerExpectedBackUtc'])
+        Assert-Equal 'unchanged' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State armed -Confirm:$false).Reason
     }
 
     # The page shows the stored time while the listener is armed, so a time
@@ -760,15 +760,15 @@ Describe 'phases, obligations and ownership' {
     It 'drops when the listener is expected back once the listener is discharged, and a re-arm with no time keeps none' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture -Scope full).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State armed -ListenerExpectedBackUtc '2026-11-22T10:00:00.000Z' -Confirm:$false
-        $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId runner -State armed -Confirm:$false
-        Assert-Equal 'written' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId runner -State discharged -Confirm:$false).Reason
-        Assert-Equal '2026-11-22T10:00:00.000Z' ([string](Get-TestRow -RequestId $id)['update']['listenerExpectedBackUtc']) 'another obligation leaves the listener time alone'
-        Assert-Equal 'written' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State discharged -Evidence listener-ready -Confirm:$false).Reason
-        Assert-Null (Get-TestRow -RequestId $id)['update']['listenerExpectedBackUtc'] 'a discharged listener owes no time'
-        Assert-Equal 'written' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State armed -Confirm:$false).Reason
-        $row = Get-TestRow -RequestId $id
+        $null = Confirm-TestClaim -RequestID $id
+        $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State armed -ListenerExpectedBackUtc '2026-11-22T10:00:00.000Z' -Confirm:$false
+        $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID runner -State armed -Confirm:$false
+        Assert-Equal 'written' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID runner -State discharged -Confirm:$false).Reason
+        Assert-Equal '2026-11-22T10:00:00.000Z' ([string](Get-TestRow -RequestID $id)['update']['listenerExpectedBackUtc']) 'another obligation leaves the listener time alone'
+        Assert-Equal 'written' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State discharged -Evidence listener-ready -Confirm:$false).Reason
+        Assert-Null (Get-TestRow -RequestID $id)['update']['listenerExpectedBackUtc'] 'a discharged listener owes no time'
+        Assert-Equal 'written' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State armed -Confirm:$false).Reason
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'armed' @($row['obligations'] | Where-Object { $_['id'] -eq 'listener' })[0]['status']
         Assert-Null $row['update']['listenerExpectedBackUtc'] 'a re-arm with no time does not bring the earlier one back'
     }
@@ -776,45 +776,45 @@ Describe 'phases, obligations and ownership' {
     It 'drops when the listener is expected back once the listener is disposed' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture -Scope full).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State armed -ListenerExpectedBackUtc '2026-11-22T10:00:00.000Z' -Confirm:$false
-        Assert-Equal 'written' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State disposed -Actor 'operator' -Evidence stop_failed -Confirm:$false).Reason
-        Assert-Null (Get-TestRow -RequestId $id)['update']['listenerExpectedBackUtc'] 'a disposed listener owes no time'
+        $null = Confirm-TestClaim -RequestID $id
+        $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State armed -ListenerExpectedBackUtc '2026-11-22T10:00:00.000Z' -Confirm:$false
+        Assert-Equal 'written' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State disposed -Actor 'operator' -Evidence stop_failed -Confirm:$false).Reason
+        Assert-Null (Get-TestRow -RequestID $id)['update']['listenerExpectedBackUtc'] 'a disposed listener owes no time'
     }
 
     It 'discharges the elevation of a release whose command removed the rule, so it is no debt' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture -Scope full).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        foreach ($obligation in @('gate', 'runner', 'elevation')) { $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId $obligation -State armed -Confirm:$false }
+        $null = Confirm-TestClaim -RequestID $id
+        foreach ($obligation in @('gate', 'runner', 'elevation')) { $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID $obligation -State armed -Confirm:$false }
         $lock = Enter-TestLifetimeLock
-        try { $released = Complete-HostUpdateRelease -RequestId $id -Actor 'operator' -LifetimeLock $lock -ElevationCleared -Confirm:$false }
+        try { $released = Complete-HostUpdateRelease -RequestID $id -Actor 'operator' -LifetimeLock $lock -ElevationCleared -Confirm:$false }
         finally { Exit-YurunaSingleFlightLock -Lock $lock }
         Assert-True $released.Released $released.Reason
         Assert-Equal '' ($released.Debt -join ',')
-        $elevation = @((Get-TestRow -RequestId $id)['obligations'] | Where-Object { $_['id'] -eq 'elevation' })[0]
+        $elevation = @((Get-TestRow -RequestID $id)['obligations'] | Where-Object { $_['id'] -eq 'elevation' })[0]
         Assert-Equal 'discharged' $elevation['status']
     }
 
     It 'leaves the elevation of a release as debt when the rule was not removed' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture -Scope full).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        foreach ($obligation in @('gate', 'runner', 'elevation')) { $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId $obligation -State armed -Confirm:$false }
+        $null = Confirm-TestClaim -RequestID $id
+        foreach ($obligation in @('gate', 'runner', 'elevation')) { $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID $obligation -State armed -Confirm:$false }
         $lock = Enter-TestLifetimeLock
-        try { $released = Complete-HostUpdateRelease -RequestId $id -Actor 'operator' -LifetimeLock $lock -Confirm:$false }
+        try { $released = Complete-HostUpdateRelease -RequestID $id -Actor 'operator' -LifetimeLock $lock -Confirm:$false }
         finally { Exit-YurunaSingleFlightLock -Lock $lock }
         Assert-Equal 'elevation' ($released.Debt -join ',')
-        Assert-Equal 'remove_sudo_rule' @((Get-TestRow -RequestId $id)['update']['debt'])[0]['action']
+        Assert-Equal 'remove_sudo_rule' @((Get-TestRow -RequestID $id)['update']['debt'])[0]['action']
     }
 
     It 'keeps the first journaled commit before a later source update attempt' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase update_source -State finished -Outcome done -Commit @{ before = 'aaaaaaa'; after = 'bbbbbbb' } -Confirm:$false
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase update_source -State finished -Outcome done -Commit @{ before = 'bbbbbbb'; after = 'ccccccc' } -Confirm:$false
-        $commit = (Get-TestRow -RequestId $id)['update']['commit']
+        $null = Confirm-TestClaim -RequestID $id
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase update_source -State finished -Outcome done -Commit @{ before = 'aaaaaaa'; after = 'bbbbbbb' } -Confirm:$false
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase update_source -State finished -Outcome done -Commit @{ before = 'bbbbbbb'; after = 'ccccccc' } -Confirm:$false
+        $commit = (Get-TestRow -RequestID $id)['update']['commit']
         Assert-Equal 'aaaaaaa' $commit['before'] 'the commit the host had before the update is kept'
         Assert-Equal 'ccccccc' $commit['after'] 'after follows the newest attempt'
     }
@@ -822,58 +822,58 @@ Describe 'phases, obligations and ownership' {
     It 'records the child of a started phase without counting another attempt' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
+        $null = Confirm-TestClaim -RequestID $id
         $child = @{ pid = 77; startTimeUnixMs = 5; expiryTick = 9; bootEpochMs = 3 }
-        Assert-Equal 'phase-not-started' (Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -ChildOnly -Child $child -Confirm:$false).Reason
-        Assert-Null (Get-TestRow -RequestId $id)['update']['phases']['preflight'] 'a refused child write adds no phase'
-        Assert-Equal 'child-missing' (Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -ChildOnly -Confirm:$false).Reason
-        Assert-Equal 1 (Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -Confirm:$false).Attempts
-        $write = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -ChildOnly -Child $child -Confirm:$false
+        Assert-Equal 'phase-not-started' (Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -ChildOnly -Child $child -Confirm:$false).Reason
+        Assert-Null (Get-TestRow -RequestID $id)['update']['phases']['preflight'] 'a refused child write adds no phase'
+        Assert-Equal 'child-missing' (Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -ChildOnly -Confirm:$false).Reason
+        Assert-Equal 1 (Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -Confirm:$false).Attempts
+        $write = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -ChildOnly -Child $child -Confirm:$false
         Assert-True $write.Written $write.Reason
         Assert-Equal 1 $write.Attempts
-        $entry = (Get-TestRow -RequestId $id)['update']['phases']['preflight']
+        $entry = (Get-TestRow -RequestID $id)['update']['phases']['preflight']
         Assert-Equal 1 $entry['attempts']
         Assert-Equal 'started' $entry['state']
         Assert-Equal 77 $entry['child']['pid']
         Assert-Equal 9 $entry['child']['expiryTick']
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State finished -Outcome done -Confirm:$false
-        Assert-Equal 'phase-not-started' (Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -ChildOnly -Child $child -Confirm:$false).Reason 'a finished phase takes no child'
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State finished -Outcome done -Confirm:$false
+        Assert-Equal 'phase-not-started' (Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -ChildOnly -Child $child -Confirm:$false).Reason 'a finished phase takes no child'
     }
 
     It 'refuses phase and obligation writes from a controller that does not own the row' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        Assert-Equal 'state-mismatch' (Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase preflight -State started -Confirm:$false).Reason 'an unclaimed row takes no phase'
-        $null = Confirm-TestClaim -RequestId $id
-        $before = ConvertTo-TestJson (Get-TestRow -RequestId $id)
+        Assert-Equal 'state-mismatch' (Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase preflight -State started -Confirm:$false).Reason 'an unclaimed row takes no phase'
+        $null = Confirm-TestClaim -RequestID $id
+        $before = ConvertTo-TestJson (Get-TestRow -RequestID $id)
         $stranger = $PID + 1
-        Assert-Equal 'not-owner' (Set-HostUpdatePhase -RequestId $id -ControllerPid $stranger -Phase preflight -State started -Confirm:$false).Reason
-        Assert-Equal 'not-owner' (Set-HostUpdateObligation -RequestId $id -ControllerPid $stranger -ObligationId gate -State armed -Confirm:$false).Reason
-        Assert-Equal 'not-owner' (Set-HostUpdateRecovering -RequestId $id -ControllerPid $stranger -OperatorAction release -Reason runner_exited -NextUnixMs 1 -Confirm:$false).Reason
-        Assert-Equal 'not-owner' (Complete-HostUpdate -RequestId $id -ControllerPid $stranger -Verdict updated -OperatorAction none -Confirm:$false).Reason
-        Assert-Equal $before (ConvertTo-TestJson (Get-TestRow -RequestId $id)) 'nothing changed'
-        $repairId = Add-TestRepairRow -Fixture $fixture -State 'running'
-        Assert-Equal 'refused-other-kind' (Set-HostUpdatePhase -RequestId $repairId -ControllerPid $PID -Phase preflight -State started -Confirm:$false).Reason
-        Assert-Equal 'refused-other-kind' (Set-HostUpdateObligation -RequestId $repairId -ControllerPid $PID -ObligationId gate -State armed -Confirm:$false).Reason
+        Assert-Equal 'not-owner' (Set-HostUpdatePhase -RequestID $id -ControllerPid $stranger -Phase preflight -State started -Confirm:$false).Reason
+        Assert-Equal 'not-owner' (Set-HostUpdateObligation -RequestID $id -ControllerPid $stranger -ObligationID gate -State armed -Confirm:$false).Reason
+        Assert-Equal 'not-owner' (Set-HostUpdateRecovering -RequestID $id -ControllerPid $stranger -OperatorAction release -Reason runner_exited -NextUnixMs 1 -Confirm:$false).Reason
+        Assert-Equal 'not-owner' (Complete-HostUpdate -RequestID $id -ControllerPid $stranger -Verdict updated -OperatorAction none -Confirm:$false).Reason
+        Assert-Equal $before (ConvertTo-TestJson (Get-TestRow -RequestID $id)) 'nothing changed'
+        $repairID = Add-TestRepairRow -Fixture $fixture -State 'running'
+        Assert-Equal 'refused-other-kind' (Set-HostUpdatePhase -RequestID $repairID -ControllerPid $PID -Phase preflight -State started -Confirm:$false).Reason
+        Assert-Equal 'refused-other-kind' (Set-HostUpdateObligation -RequestID $repairID -ControllerPid $PID -ObligationID gate -State armed -Confirm:$false).Reason
     }
 
     It 'arms, discharges and disposes an obligation, adding it when first armed and never changing a disposed one' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        Assert-Equal 'absent' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId listener -State discharged -Confirm:$false).Reason
-        Assert-Equal 0 @((Get-TestRow -RequestId $id)['obligations']).Count
-        Assert-Equal 'written' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId runner -State armed -Confirm:$false).Reason
-        Assert-Equal 'unchanged' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId runner -State armed -Confirm:$false).Reason
-        $row = @((Get-TestRow -RequestId $id)['obligations'])[0]
+        $null = Confirm-TestClaim -RequestID $id
+        Assert-Equal 'absent' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID listener -State discharged -Confirm:$false).Reason
+        Assert-Equal 0 @((Get-TestRow -RequestID $id)['obligations']).Count
+        Assert-Equal 'written' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID runner -State armed -Confirm:$false).Reason
+        Assert-Equal 'unchanged' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID runner -State armed -Confirm:$false).Reason
+        $row = @((Get-TestRow -RequestID $id)['obligations'])[0]
         Assert-Equal 'runner' $row['id']
         Assert-Equal 'host-update' $row['kind']
         Assert-Equal 'armed' $row['status']
-        Assert-Equal 'written' (Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId runner -State disposed -Actor 'operator' -Evidence stop_failed -Confirm:$false).Reason
-        $disposed = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId runner -State armed -Confirm:$false
+        Assert-Equal 'written' (Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID runner -State disposed -Actor 'operator' -Evidence stop_failed -Confirm:$false).Reason
+        $disposed = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID runner -State armed -Confirm:$false
         Assert-False $disposed.Written
         Assert-Equal 'disposed' $disposed.Reason
-        $row = @((Get-TestRow -RequestId $id)['obligations'])[0]
+        $row = @((Get-TestRow -RequestID $id)['obligations'])[0]
         Assert-Equal 'disposed' $row['status']
         Assert-Equal 'operator' $row['disposedBy']
         Assert-Equal 'stop_failed' $row['evidence']
@@ -882,12 +882,12 @@ Describe 'phases, obligations and ownership' {
     It 'marks a recovering update and keeps when it started recovering' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        Assert-True (Set-HostUpdateRecovering -RequestId $id -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed -NextUnixMs 100 -Confirm:$false).Written
-        $first = (Get-TestRow -RequestId $id)['update']['recovering']
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase recover -State started -Confirm:$false
-        Assert-True (Set-HostUpdateRecovering -RequestId $id -ControllerPid $PID -OperatorAction act_at_host -Reason config_gate_failed -NextUnixMs 200 -Confirm:$false).Written
-        $row = Get-TestRow -RequestId $id
+        $null = Confirm-TestClaim -RequestID $id
+        Assert-True (Set-HostUpdateRecovering -RequestID $id -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed -NextUnixMs 100 -Confirm:$false).Written
+        $first = (Get-TestRow -RequestID $id)['update']['recovering']
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase recover -State started -Confirm:$false
+        Assert-True (Set-HostUpdateRecovering -RequestID $id -ControllerPid $PID -OperatorAction act_at_host -Reason config_gate_failed -NextUnixMs 200 -Confirm:$false).Written
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'recovery-pending' $row['state']
         Assert-Equal 'recovering' $row['update']['verdict']
         Assert-Null $row['verdict'] 'recovering is not terminal'
@@ -899,7 +899,7 @@ Describe 'phases, obligations and ownership' {
 
     It 'accepts gate and elevation obligation ids in both copies of the pattern' {
         $patterns = foreach ($command in @('Set-HostRepairObligationState', 'Set-HostRepairObligationDisposition')) {
-            @((Get-Command $command).Parameters['ObligationId'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] })[0].RegexPattern
+            @((Get-Command $command).Parameters['ObligationID'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] })[0].RegexPattern
         }
         Assert-StringEqual $patterns[0] $patterns[1] 'the two copies stay identical'
         foreach ($id in @('gate', 'elevation', 'runner', 'listener', 'controls', 'service:mirror', 'endpoint:web')) {
@@ -913,23 +913,23 @@ Describe 'the release' {
     It 'marks a release once for a running controller and releases without one, listing what is still armed as debt' {
         $fixture = New-JournalHome
         $queued = (Add-TestUpdate -Fixture $fixture).RequestId
-        Assert-Equal 'not-releasable' (Request-HostUpdateRelease -RequestId $queued -Actor 'operator' -Confirm:$false).Decision
-        Assert-Equal 'not-found' (Request-HostUpdateRelease -RequestId (New-YurunaHostOperationRequestId) -Actor 'operator' -Confirm:$false).Decision
-        $null = Confirm-TestClaim -RequestId $queued
-        $mark = Request-HostUpdateRelease -RequestId $queued -Actor 'operator' -Confirm:$false
+        Assert-Equal 'not-releasable' (Request-HostUpdateRelease -RequestID $queued -Actor 'operator' -Confirm:$false).Decision
+        Assert-Equal 'not-found' (Request-HostUpdateRelease -RequestID (New-YurunaHostOperationRequestID) -Actor 'operator' -Confirm:$false).Decision
+        $null = Confirm-TestClaim -RequestID $queued
+        $mark = Request-HostUpdateRelease -RequestID $queued -Actor 'operator' -Confirm:$false
         Assert-Equal 'marked' $mark.Decision
-        $requested = (Get-TestRow -RequestId $queued)['update']['release']
+        $requested = (Get-TestRow -RequestID $queued)['update']['release']
         Assert-Equal 'operator' $requested['by']
-        Assert-Equal 'marked' (Request-HostUpdateRelease -RequestId $queued -Actor 'someone' -Confirm:$false).Decision
-        Assert-Equal 'operator' (Get-TestRow -RequestId $queued)['update']['release']['by'] 'the first mark is kept'
-        foreach ($obligation in @('gate', 'runner', 'listener')) { $null = Set-HostUpdateObligation -RequestId $queued -ControllerPid $PID -ObligationId $obligation -State armed -Confirm:$false }
-        Assert-Equal 'lifetime-lock-not-held' (Complete-HostUpdateRelease -RequestId $queued -Actor 'operator' -LifetimeLock $null -Confirm:$false).Reason
+        Assert-Equal 'marked' (Request-HostUpdateRelease -RequestID $queued -Actor 'someone' -Confirm:$false).Decision
+        Assert-Equal 'operator' (Get-TestRow -RequestID $queued)['update']['release']['by'] 'the first mark is kept'
+        foreach ($obligation in @('gate', 'runner', 'listener')) { $null = Set-HostUpdateObligation -RequestID $queued -ControllerPid $PID -ObligationID $obligation -State armed -Confirm:$false }
+        Assert-Equal 'lifetime-lock-not-held' (Complete-HostUpdateRelease -RequestID $queued -Actor 'operator' -LifetimeLock $null -Confirm:$false).Reason
         $lock = Enter-TestLifetimeLock
-        try { $released = Complete-HostUpdateRelease -RequestId $queued -Actor 'operator' -LifetimeLock $lock -Confirm:$false }
+        try { $released = Complete-HostUpdateRelease -RequestID $queued -Actor 'operator' -LifetimeLock $lock -Confirm:$false }
         finally { Exit-YurunaSingleFlightLock -Lock $lock }
         Assert-True $released.Released $released.Reason
         Assert-Equal 'listener' ($released.Debt -join ',')
-        $row = Get-TestRow -RequestId $queued
+        $row = Get-TestRow -RequestID $queued
         Assert-Equal 'completed' $row['state']
         Assert-Equal 'released' $row['verdict']
         Assert-Equal 'start_listener' @($row['update']['debt'])[0]['action']
@@ -937,7 +937,7 @@ Describe 'the release' {
             Assert-Equal 'disposed' $obligation['status']
             Assert-Equal 'operator' $obligation['disposedBy']
         }
-        Assert-Equal 'terminal' (Request-HostUpdateRelease -RequestId $queued -Actor 'operator' -Confirm:$false).Decision
+        Assert-Equal 'terminal' (Request-HostUpdateRelease -RequestID $queued -Actor 'operator' -Confirm:$false).Decision
     }
 }
 
@@ -963,23 +963,23 @@ Describe 'the kind filter' {
     ) {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId runner -State armed -Confirm:$false
-        $repairId = Add-TestRepairRow -Fixture $fixture -State 'completed'
-        $before = ConvertTo-TestJson (Get-TestRow -RequestId $id)
+        $null = Confirm-TestClaim -RequestID $id
+        $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID runner -State armed -Confirm:$false
+        $repairID = Add-TestRepairRow -Fixture $fixture -State 'completed'
+        $before = ConvertTo-TestJson (Get-TestRow -RequestID $id)
         switch ($Reader) {
-            'repair admission under a host-update id' { Assert-Equal 'policy-mismatch' (Add-TestRepair -Fixture $fixture -RequestId $id).Decision }
+            'repair admission under a host-update id' { Assert-Equal 'policy-mismatch' (Add-TestRepair -Fixture $fixture -RequestID $id).Decision }
             'repair admission busy answer' {
                 $busy = Add-TestRepair -Fixture $fixture
                 Assert-Equal 'busy' $busy.Decision
                 Assert-Equal 'host-update' $busy.ActiveKind
             }
-            'start-cycle reservation' { Assert-Equal 'host-update' (Request-StartCycleReservation -OperationId (New-YurunaHostOperationRequestId) -RuntimeDir $fixture.Runtime -Confirm:$false).ActiveKind }
+            'start-cycle reservation' { Assert-Equal 'host-update' (Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime -Confirm:$false).ActiveKind }
             'repair claim' {
                 $lock = Enter-TestLifetimeLock
                 try {
                     $generationBefore = (Read-HostOperationJournal).Generation
-                    $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $id -Worker @{ pid = $PID; startTimeUnixMs = (Get-OwnStart); ownerId = '1'; parent = $null } `
+                    $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $id -Worker @{ pid = $PID; startTimeUnixMs = (Get-OwnStart); ownerId = '1'; parent = $null } `
                         -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
                     Assert-Equal 'refused-other-kind' $claim.Reason
                     Assert-Equal $generationBefore (Read-HostOperationJournal).Generation 'nothing written'
@@ -991,7 +991,7 @@ Describe 'the kind filter' {
                     $worker = @{ pid = $PID; startTimeUnixMs = (Get-OwnStart); ownerId = '1'; parent = $null }
                     $resume = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Resume -Worker $worker -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
                     Assert-Equal 'refused-no-request' $resume.Reason 'a resume finds no repair to adopt'
-                    $named = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Resume -RequestId $id -Worker $worker -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
+                    $named = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Resume -RequestID $id -Worker $worker -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
                     Assert-Equal 'refused-other-kind' $named.Reason
                 } finally { Exit-YurunaSingleFlightLock -Lock $lock }
             }
@@ -1008,32 +1008,32 @@ Describe 'the kind filter' {
                 Assert-Equal $id $found['requestId'] 'admission and New see a host update block'
             }
             'repair result' {
-                Assert-False (Get-HostRepairResult -RequestId $id).Found
-                Assert-True (Get-HostRepairResult -RequestId $repairId).Found
-                $null = Complete-HostUpdate -RequestId $id -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false
+                Assert-False (Get-HostRepairResult -RequestID $id).Found
+                Assert-True (Get-HostRepairResult -RequestID $repairID).Found
+                $null = Complete-HostUpdate -RequestID $id -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false
                 Edit-TestJournal -Edit { param($p) $p['requests'] = [object[]]@($p['requests'] | Where-Object { $_['requestId'] -cne $id }) }.GetNewClosure()
-                Assert-False (Get-HostRepairResult -RequestId $id).Found 'nor from its tombstone'
+                Assert-False (Get-HostRepairResult -RequestID $id).Found 'nor from its tombstone'
                 $before = $null
             }
-            'launch outcome' { Assert-Equal 'refused-other-kind' (Set-HostRepairLaunchOutcome -RequestId $id -Outcome started -LauncherPid $PID -LauncherStartTimeUnixMs 1 -Confirm:$false).Reason }
+            'launch outcome' { Assert-Equal 'refused-other-kind' (Set-HostRepairLaunchOutcome -RequestID $id -Outcome started -LauncherPid $PID -LauncherStartTimeUnixMs 1 -Confirm:$false).Reason }
             'queued-request stop' {
-                $queuedId = (Add-TestUpdate -Fixture (New-JournalHome)).RequestId
-                $stop = Stop-HostRepairQueuedRequest -RequestId $queuedId -Reason worker-refused -Detail 'identity-unknown' -Confirm:$false
+                $queuedID = (Add-TestUpdate -Fixture (New-JournalHome)).RequestId
+                $stop = Stop-HostRepairQueuedRequest -RequestID $queuedID -Reason worker-refused -Detail 'identity-unknown' -Confirm:$false
                 Assert-False $stop.Stopped
-                Assert-Equal 'queued' (Get-TestRow -RequestId $queuedId)['state']
+                Assert-Equal 'queued' (Get-TestRow -RequestID $queuedID)['state']
                 $before = $null
             }
-            'recovery record' { Assert-Equal 'refused-other-kind' (Save-HostRepairRecoveryRecord -RequestId $id -Generation ('0' * 32) -Recovery @{} -Obligation @() -Confirm:$false).Reason }
-            'obligation state' { Assert-Equal 'refused-other-kind' (Set-HostRepairObligationState -RequestId $id -Generation ('0' * 32) -ObligationId @('runner') -State discharged -Confirm:$false).Reason }
+            'recovery record' { Assert-Equal 'refused-other-kind' (Save-HostRepairRecoveryRecord -RequestID $id -Generation ('0' * 32) -Recovery @{} -Obligation @() -Confirm:$false).Reason }
+            'obligation state' { Assert-Equal 'refused-other-kind' (Set-HostRepairObligationState -RequestID $id -Generation ('0' * 32) -ObligationID @('runner') -State discharged -Confirm:$false).Reason }
             'attempt completion' {
-                Assert-Equal 'refused-other-kind' (Complete-HostRepairAttempt -RequestId $id -Generation ('0' * 32) -Verdict repaired -Mutated $false -ReasonCode @() -RungResult @() -Confirm:$false).Reason
+                Assert-Equal 'refused-other-kind' (Complete-HostRepairAttempt -RequestID $id -Generation ('0' * 32) -Verdict repaired -Mutated $false -ReasonCode @() -RungResult @() -Confirm:$false).Reason
             }
-            'caller acknowledgment' { Assert-False (Set-HostRepairCallerAck -RequestId $id -Readiness ready -CallerPid $PID -CallerStartTimeUnixMs 1 -Confirm:$false).Saved }
+            'caller acknowledgment' { Assert-False (Set-HostRepairCallerAck -RequestID $id -Readiness ready -CallerPid $PID -CallerStartTimeUnixMs 1 -Confirm:$false).Saved }
             'dispose default selection' {
-                $default = Set-HostRepairObligationDisposition -ObligationId @('runner') -Actor 'operator' -Confirm:$false
+                $default = Set-HostRepairObligationDisposition -ObligationID @('runner') -Actor 'operator' -Confirm:$false
                 Assert-False $default.Saved
                 Assert-Equal 0 @($default.Disposed).Count
-                $named = Set-HostRepairObligationDisposition -ObligationId @('runner') -Actor 'operator' -RequestId $id -Confirm:$false
+                $named = Set-HostRepairObligationDisposition -ObligationID @('runner') -Actor 'operator' -RequestID $id -Confirm:$false
                 Assert-False $named.Saved 'an explicit host-update id is refused'
             }
             'repair capability' {
@@ -1044,27 +1044,27 @@ Describe 'the kind filter' {
             }
             'queued-state projection' {
                 $queuedHome = New-JournalHome
-                $queuedId = (Add-TestUpdate -Fixture $queuedHome).RequestId
-                Assert-False (Publish-HostRepairQueuedState -RuntimeDir $queuedHome.Runtime -RequestId $queuedId -Channel listener -Confirm:$false)
+                $queuedID = (Add-TestUpdate -Fixture $queuedHome).RequestId
+                Assert-False (Publish-HostRepairQueuedState -RuntimeDir $queuedHome.Runtime -RequestID $queuedID -Channel listener -Confirm:$false)
                 Assert-False (Test-Path -LiteralPath (Join-Path $queuedHome.Runtime 'host-repair.state.json')) 'no repair projection for a host update'
                 $before = $null
             }
         }
-        if ($null -ne $before) { Assert-Equal $before (ConvertTo-TestJson (Get-TestRow -RequestId $id)) 'the host-update row is untouched' }
+        if ($null -ne $before) { Assert-Equal $before (ConvertTo-TestJson (Get-TestRow -RequestID $id)) 'the host-update row is untouched' }
     }
 
     It 'keeps a host-update row intact through ConvertTo-HostOperationJournal and a rewrite' {
         $fixture = New-JournalHome
         $id = (Add-TestUpdate -Fixture $fixture).RequestId
-        $null = Confirm-TestClaim -RequestId $id
-        $null = Set-HostUpdateObligation -RequestId $id -ControllerPid $PID -ObligationId gate -State armed -Confirm:$false
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase stop_runner -State finished -Outcome done -Remarks @('ring_held', 'no_git_pull') `
+        $null = Confirm-TestClaim -RequestID $id
+        $null = Set-HostUpdateObligation -RequestID $id -ControllerPid $PID -ObligationID gate -State armed -Confirm:$false
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase stop_runner -State finished -Outcome done -Remarks @('ring_held', 'no_git_pull') `
             -Plan @{ start = $true; basis = 'resident-alive' } -Reclaimed @{ outer = @{ pid = 10; startTimeUnixMs = 1 } } -Confirm:$false
         $raw = { (Read-YurunaCriticalRecord -Path (Get-YurunaHostRepairRequestPath) -Kind $script:JournalKind -MaxBytes 4194304).Payload }
         $original = @((& $raw)['requests'] | Where-Object { $_['requestId'] -ceq $id })[0]
         # A rewrite by repair code that knows nothing of host updates.
-        $repairId = Add-TestRepairRow -Fixture $fixture -State 'queued'
-        Assert-True (Set-HostRepairLaunchOutcome -RequestId $repairId -Outcome launch-failed -Confirm:$false).Saved 'a repair write rewrites the whole journal'
+        $repairID = Add-TestRepairRow -Fixture $fixture -State 'queued'
+        Assert-True (Set-HostRepairLaunchOutcome -RequestID $repairID -Outcome launch-failed -Confirm:$false).Saved 'a repair write rewrites the whole journal'
         $rewritten = @((& $raw)['requests'] | Where-Object { $_['requestId'] -ceq $id })[0]
         foreach ($key in @($original.Keys)) {
             if ($key -eq 'policy') { continue }

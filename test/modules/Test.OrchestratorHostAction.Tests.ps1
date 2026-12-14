@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c7e1a9-5b3d-4f0e-9a6c-2d8f1b7e4a53
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -14,6 +14,7 @@
 .PRIVATEDATA
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     A host action that exits non-zero names its cause in the failure reason:
@@ -184,7 +185,7 @@ Describe 'Orchestration cycle repository provenance' {
                 $capture = @{ reset = 0; status = @(); log = @(); perf = $null; nested = @(); completed = 0 }
                 $runtimeDir = Join-Path $Root 'runtime'
                 $nestedContext = if ($IsNested) {
-                    @{ statusPath = (Join-Path $runtimeDir 'owner.json'); parentId = 'parent'; rootCycleFolder = $Root; cycleStartUtc = '2026-01-01T00:00:00Z'; cycleNumber = 1 }
+                    @{ statusPath = (Join-Path $runtimeDir 'owner.json'); parentId = 'parent'; rootCycleFolder = $Root; cycleStartTimeUtc = '2026-01-01T00:00:00Z'; cycleNumber = 1 }
                 } else { $null }
                 function Get-CycleContext { return $nestedContext }
                 function Resolve-SequencePath { return (Join-Path $Root 'host-action.yml') }
@@ -221,8 +222,8 @@ Describe 'Orchestration cycle repository provenance' {
                 function Stop-LogFile { if ($null -ne $CallOrder) { $CallOrder.Add('stop') } }
                 function Start-NestedLogFile { return @{ LogRel = 'nested.log'; LogFile = (Join-Path $Root 'nested.log') } }
                 function Register-NestedRunNode {
-                    param($StatusPath, $NodeId)
-                    $capture.nested = @($StatusPath, $NodeId)
+                    param($StatusPath, $NodeID)
+                    $capture.nested = @($StatusPath, $NodeID)
                 }
                 function Set-NestedRunStatus { }
                 function Stop-NestedLogFile { }
@@ -401,7 +402,7 @@ Describe 'Orchestration guest VM sizing' {
                 }
                 return @{ success = $false; errorMessage = 'fixture stops after New-VM' }
             }
-            $run = Invoke-OrchestratorGuestRun -Sequence @{ baseline = @{ 'ubuntu.server.24' = @{} } } -SequencePath 'inner.yml' -Name 'inner' `
+            $run = Invoke-OrchestratorGuestRun -Sequence @{ guestPrerequisites = @{ 'ubuntu.server.24' = @{} } } -SequencePath 'inner.yml' -Name 'inner' `
                 -RepoRoot $TestDrive -SequencesDir $TestDrive -HostType 'host.ubuntu.kvm' -Config @{ vmStart = @{} } -InformationAction SilentlyContinue
             $capture.ok = $run.ok
             return $capture
@@ -466,7 +467,7 @@ Describe 'Orchestration cycle-start host diagnostic' {
                     $capture = @{ Perf = $null; Completed = 0 }
                     $cycleFolder = Join-Path $Root '000001.fixture-cycle'
                     $nestedContext = if ($IsNested) {
-                        @{ statusPath = (Join-Path $Root 'owner.json'); parentId = 'parent'; rootCycleFolder = $cycleFolder; cycleStartUtc = '2026-01-01T00:00:00Z'; cycleNumber = 1 }
+                        @{ statusPath = (Join-Path $Root 'owner.json'); parentId = 'parent'; rootCycleFolder = $cycleFolder; cycleStartTimeUtc = '2026-01-01T00:00:00Z'; cycleNumber = 1 }
                     } else { $null }
                     function Get-CycleContext { return $nestedContext }
                     function Resolve-SequencePath { return (Join-Path $Root 'host-action.yml') }
@@ -477,7 +478,7 @@ Describe 'Orchestration cycle-start host diagnostic' {
                     function Register-StandaloneCycle {
                         $null = New-Item -ItemType Directory -Force -Path $cycleFolder
                         Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycleFolder }
-                        return @{ CycleStartUtc = '2026-01-01T00:00:00Z'; CycleNumber = 1; LogFile = (Join-Path $cycleFolder 'cycle.html')
+                        return @{ CycleStartTimeUtc = '2026-01-01T00:00:00Z'; CycleNumber = 1; LogFile = (Join-Path $cycleFolder 'cycle.html')
                             FrameworkCommit = 'framework-sha'; ProjectCommit = $null; GitCommits = @() }
                     }
                     function Start-NestedLogFile {
@@ -571,7 +572,7 @@ Describe 'Orchestration cycle-start host diagnostic' {
         # capture (Save-ChainFailureArtifact), and an owner takes the cycle-start
         # one only when its caller passes the switch, so both exemptions the help
         # states are about the cycle-start capture alone.
-        $help = (Get-YurunaTestFunctionAst -Path $script:Orchestrator.Path -Name 'Invoke-OrchestrationSequence').GetHelpContent().Parameters['CAPTUREHOSTDIAGNOSTIC']
+        $help = (Get-YurunaTestFunctionAst -Path $script:Orchestrator.Path -FunctionName 'Invoke-OrchestrationSequence').GetHelpContent().Parameters['CAPTUREHOSTDIAGNOSTIC']
         Assert-NotNull $help 'fixture sanity: the switch has parameter help'
         $sentences = @(($help -replace '\s+', ' ').Trim() -split '(?<=\.)\s+')
         $standalone = @($sentences | Where-Object { $_ -match 'standalone' })

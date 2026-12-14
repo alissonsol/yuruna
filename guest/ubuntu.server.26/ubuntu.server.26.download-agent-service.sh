@@ -1,9 +1,9 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42ef384e-ac45-406f-811f-b88d5290b043
-# See https://yuruna.link/42e220c4-0005
+# See https://yuruna.link/42e220c4-000f
 # See https://yuruna.link/4268e4cb
 # --- REGION: Initialize environment
 set -euo pipefail
@@ -44,6 +44,7 @@ else
   SERVICE_USER="${SERVICE_USER:-$(id -un)}"
 fi
 echo "Service user: $SERVICE_USER"
+
 # --- REGION: Load service helpers
 # Load from the framework checkout even when this entry script was fetched to /tmp.
 SERVICE_LIB=''
@@ -70,13 +71,17 @@ HTTP_ADDR="${DOWNLOAD_AGENT_HTTP_ADDR:-0.0.0.0:80}"
 PRESENCE_INTERVAL="${DOWNLOAD_AGENT_PRESENCE_INTERVAL:-2m}"
 AUTH_TOKEN_FILE="${DOWNLOAD_AGENT_AUTH_TOKEN_FILE:-/etc/yuruna/internal-auth.key}"
 
-# Aggregator URL + host id from the shared env files (same as pool-control).
+# --- REGION: Service coordinates
+# Aggregator URL and host ID come from the seeded environment files.
 AGGREGATOR_URL="$(sed -n 's/^YURUNA_AGGREGATOR_URL=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
 HOST_ID="$(sed -n 's/^YURUNA_HOST_ID=//p' /etc/yuruna/host.env 2>/dev/null | head -1 || true)"
-# Names the UI and API answer to besides the VM's addresses, its host name and
-# localhost; a request naming any other host is refused.
+
+# --- REGION: Service host names
+# See https://yuruna.link/42b11c32-0015
+# Read the configured aliases with sed. Never source this file.
 ALLOWED_HOST_NAMES="$(sed -nE "s/^YURUNA_SERVICE_HOST_NAMES='(.*)'\$/\1/p" /etc/yuruna/service-host-names.env 2>/dev/null | head -1 || true)"
 
+# --- REGION: read_agent_env
 # See https://yuruna.link/4268e4cb-0005
 # Read the root-only agent tunables through sudo for interactive admin launches.
 read_agent_env() {
@@ -96,28 +101,30 @@ AUTO_SEED="${AUTO_SEED:-true}"
 
 # --- REGION: Storage paths
 # See https://yuruna.link/42e220c4-000f
-# Read pool NAS coordinates from pool.env, matching the host storage contract.
+# The pool share holds lab state. All image data goes through its own mount.
 POOL_NAS_UNC="$(sed -n 's/^YURUNA_POOL_NETWORK_PATH=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
 POOL_NAS_IP="$(sed -n 's/^YURUNA_POOL_NETWORK_IP=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
 POOL_NAS_USER="$(sed -n 's/^YURUNA_POOL_NETWORK_USER=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
-MOUNT=/mnt/yuruna-pool
-POOL_DIR="$MOUNT"
-STATE_DIR="$MOUNT/download-agent-service"
+POOL_DIR=/mnt/yuruna-pool
+STATE_DIR="$POOL_DIR/download-agent-service"
+IMAGES_DIR=/mnt/yuruna-images
+IMAGES_NAS_UNC="$(sed -n 's/^YURUNA_IMAGES_NETWORK_PATH=//p' /etc/yuruna/images.env 2>/dev/null | head -1 || true)"
+IMAGES_NAS_IP="$(sed -n 's/^YURUNA_IMAGES_NETWORK_IP=//p' /etc/yuruna/images.env 2>/dev/null | head -1 || true)"
+IMAGES_MODE="$(sed -n 's/^YURUNA_IMAGES_STORAGE_MODE=//p' /etc/yuruna/images.env 2>/dev/null | head -1 || true)"
+SINGLE_DOWNLOAD_LIMIT="$(sed -n 's/^YURUNA_IMAGES_SINGLE_DOWNLOAD_LIMIT=//p' /etc/yuruna/images.env 2>/dev/null | head -1 || true)"
+IMAGES_MODE="${IMAGES_MODE:-local}"
+SINGLE_DOWNLOAD_LIMIT="${SINGLE_DOWNLOAD_LIMIT:-10800}"
 echo "Pool NAS user: ${POOL_NAS_USER:-(none configured)}"
 
 # --- REGION: Package dependencies
 echo ""
 echo -e "\e[1;36m==== Package dependencies ====\e[0m"
-# libcap2-bin supplies setcap for the DIRECT (non-systemd) launch path; under
-# systemd the load-bearing grant is AmbientCapabilities (see the unit below).
+# Direct launches use setcap from libcap2-bin. The unit grants AmbientCapabilities.
 yuruna_service_packages golang-go git cifs-utils wget curl ca-certificates libcap2-bin
 go version
 
 # --- REGION: Locate the daemon source
-locate_repo_dir() {
-  yuruna_service_find_repo test/extension/download-agent-service/server
-}
-REPO_DIR="$(locate_repo_dir)" || {
+REPO_DIR="$(yuruna_service_find_repo test/extension/download-agent-service/server)" || {
   echo "download-agent-service: could not locate test/extension/download-agent-service/server/go.mod under any /home/*/yuruna." >&2
   echo "Ensure the yuruna framework is cloned on this VM before running this script." >&2
   exit 1
@@ -139,36 +146,57 @@ echo ""
 echo -e "\e[1;36m==== /usr/local/bin/download-agent-service ====\e[0m"
 yuruna_service_install "$BUILD/server/download-agent-service" /usr/local/bin/download-agent-service
 
+# --- REGION: configure_storage_mount
+configure_storage_mount() {
+  local tier="$1" path="$2" network_path="$3" network_ip="$4"
+  local options source fstype
+  source="$(findmnt --nocanonicalize --mountpoint "$path" --noheadings --nofsroot --output SOURCE 2>/dev/null || true)"
+  if [[ -z "$source" ]]; then
+    # The daemon cannot write into the underlying directory if SMB disconnects.
+    if [[ -L "$path" ]] || ! sudo install -d -o root -g root -m 0755 "$path"; then
+      echo "download-agent-service: could not secure the bare $tier mountpoint $path." >&2
+      return 1
+    fi
+  fi
+  if [[ -z "$network_path" ]]; then
+    echo "download-agent-service: no $tier share configured for $path." >&2
+    return 1
+  fi
+  # See https://yuruna.link/428405a0-000b
+  options="credentials=/etc/yuruna/$tier-nas.cifs.cred,vers=3.0,uid=$(id -u "$SERVICE_USER"),gid=$(id -g "$SERVICE_USER"),file_mode=0666,dir_mode=0777,noperm,nofail,_netdev"
+  if [[ -n "$network_ip" ]]; then options+=",ip=$network_ip"; fi
+  if [[ "$tier" = images && "$IMAGES_MODE" = nas ]]; then
+    # Revalidate reservation metadata against SMB, with server-side locking.
+    options+=',cache=none,actimeo=0'
+  fi
+  if ! grep -q " $path cifs " /etc/fstab 2>/dev/null; then
+    printf '%s %s cifs %s 0 0\n' "${network_path// /\\040}" "$path" "$options" |
+      sudo tee -a /etc/fstab >/dev/null || return 1
+    sudo systemctl daemon-reload || return 1
+  fi
+  if [[ -z "$source" ]]; then
+    sudo timeout 60 mount "$path" || return 1
+    source="$(findmnt --nocanonicalize --mountpoint "$path" --noheadings --nofsroot --output SOURCE 2>/dev/null || true)"
+  fi
+  fstype="$(findmnt --nocanonicalize --mountpoint "$path" --noheadings --output FSTYPE 2>/dev/null || true)"
+  if [[ ( "$fstype" != cifs && "$fstype" != smb3 ) || "${source,,}" != "${network_path,,}" ]]; then
+    echo "download-agent-service: $path is not mounted from the configured $tier share $network_path." >&2
+    return 1
+  fi
+  timeout 15 stat -f "$path" >/dev/null
+}
+
 # --- REGION: Storage directories
-# Mount the pool NAS best-effort; the daemon reports an absent pool via /healthz.
-if [[ -n "$POOL_NAS_UNC" ]]; then
-  sudo mkdir -p "$MOUNT"
-  # --- REGION: https://yuruna.link/428405a0-000b
-  MOUNT_OPTS="credentials=/etc/yuruna/pool-nas.cifs.cred,vers=3.0,uid=$(id -u "$SERVICE_USER"),gid=$(id -g "$SERVICE_USER"),file_mode=0666,dir_mode=0777,noperm,nofail,_netdev"
-  # ip= carries the mount past a server name the guest has no way to resolve.
-  [ -n "$POOL_NAS_IP" ] && MOUNT_OPTS="$MOUNT_OPTS,ip=$POOL_NAS_IP"
-  # Persist via fstab so the pool survives a VM reboot and systemd exposes a
-  # .mount unit the daemon can order After=.
-  if ! grep -q " $MOUNT cifs " /etc/fstab 2>/dev/null; then
-    printf '%s %s cifs %s 0 0\n' "$POOL_NAS_UNC" "$MOUNT" "$MOUNT_OPTS" | sudo tee -a /etc/fstab >/dev/null
-  fi
-  sudo systemctl daemon-reload
-  if ! mountpoint -q "$MOUNT"; then
-    sudo timeout 60 mount "$MOUNT" || echo "download-agent-service: NAS mount failed; the pool is unavailable and every ensure answers 503" >&2
-  fi
-fi
-# Do not create state below an unmounted NAS path; a later mount would shadow it.
-# An empty path disables persistence without recreating the local directory.
-if mountpoint -q "$MOUNT" 2>/dev/null; then
-  # No chown on the mounted share: the uid/gid mount options have already placed
-  # ownership and a chown can lock the hosts out.
-  sudo mkdir -p "$STATE_DIR" 2>/dev/null || true
+if configure_storage_mount pool "$POOL_DIR" "$POOL_NAS_UNC" "$POOL_NAS_IP"; then
+  sudo -u "$SERVICE_USER" mkdir -p "$STATE_DIR" || STATE_DIR=''
 else
-  echo "download-agent-service: $MOUNT is not mounted; state persistence is off (a state dir created here would be shadowed by a later mount)." >&2
+  echo "download-agent-service: pool mount $POOL_DIR unavailable; audit state persistence is off." >&2
   STATE_DIR=''
 fi
+configure_storage_mount images "$IMAGES_DIR" "$IMAGES_NAS_UNC" "$IMAGES_NAS_IP" ||
+  echo "download-agent-service: images mount $IMAGES_DIR unavailable; image requests cannot be served." >&2
 
-# --- REGION: Caching-proxy routing for byte downloads
+# --- REGION: Caching proxy routing for byte downloads
 # See https://yuruna.link/4268e4cb-0005
 PROXY_HTTP=''
 PROXY_HTTPS=''
@@ -201,6 +229,10 @@ DOWNLOAD_AGENT_AUTH_TOKEN_FILE=$AUTH_TOKEN_FILE
 DOWNLOAD_AGENT_POOL_DIR=$POOL_DIR
 DOWNLOAD_AGENT_POOL_NETWORK_PATH=$POOL_NAS_UNC
 DOWNLOAD_AGENT_STATE_DIR=$STATE_DIR
+DOWNLOAD_AGENT_IMAGES_DIR=$IMAGES_DIR
+DOWNLOAD_AGENT_IMAGES_NETWORK_PATH=$IMAGES_NAS_UNC
+DOWNLOAD_AGENT_IMAGES_MODE=$IMAGES_MODE
+DOWNLOAD_AGENT_SINGLE_DOWNLOAD_LIMIT=$SINGLE_DOWNLOAD_LIMIT
 DOWNLOAD_AGENT_SCAN_INTERVAL=$SCAN_INTERVAL
 DOWNLOAD_AGENT_FRESHNESS=$FRESHNESS
 DOWNLOAD_AGENT_PREFETCH_LEAD=$PREFETCH_LEAD
@@ -220,23 +252,25 @@ echo -e "\e[1;36m==== /etc/systemd/system/download-agent-service.service ====\e[
 sudo tee /etc/systemd/system/download-agent-service.service >/dev/null <<EOF
 # --- REGION: [Unit]
 [Unit]
-Description=Yuruna download-agent service
+Description=Yuruna download agent
 Documentation=https://yuruna.link/4268e4cb
 # See https://yuruna.link/42e220c4-000f
-# Order after the NAS mount without requiring it; offline service startup is supported.
-After=network-online.target mnt-yuruna\x2dpool.mount
+# Order startup after network mounts without requiring them for offline operation.
+After=network-online.target mnt-yuruna\x2dpool.mount mnt-yuruna\x2dimages.mount
 Wants=network-online.target
+
 # --- REGION: [Service]
 [Service]
 Type=simple
 User=$SERVICE_USER
 EnvironmentFile=/etc/yuruna/download-agent-service.env
-ExecStart=/usr/local/bin/download-agent-service --http-addr=\${DOWNLOAD_AGENT_HTTP_ADDR} --aggregator-url=\${DOWNLOAD_AGENT_AGGREGATOR_URL} --host-id=\${DOWNLOAD_AGENT_HOST_ID} --presence-interval=\${DOWNLOAD_AGENT_PRESENCE_INTERVAL} --auth-token-file=\${DOWNLOAD_AGENT_AUTH_TOKEN_FILE} --pool-dir=\${DOWNLOAD_AGENT_POOL_DIR} --pool-network-path=\${DOWNLOAD_AGENT_POOL_NETWORK_PATH} --state-dir=\${DOWNLOAD_AGENT_STATE_DIR} --scan-interval=\${DOWNLOAD_AGENT_SCAN_INTERVAL} --freshness=\${DOWNLOAD_AGENT_FRESHNESS} --prefetch-lead=\${DOWNLOAD_AGENT_PREFETCH_LEAD} --auto-seed=\${DOWNLOAD_AGENT_AUTO_SEED} --proxy-http=\${DOWNLOAD_AGENT_PROXY_HTTP} --proxy-https=\${DOWNLOAD_AGENT_PROXY_HTTPS} --proxy-ca=\${DOWNLOAD_AGENT_PROXY_CA} --allowed-host-names=\${DOWNLOAD_AGENT_ALLOWED_HOST_NAMES} --language=\${YURUNA_LANGUAGE} --allow-pseudo-locale=\${YURUNA_ALLOW_PSEUDO_LOCALE}
+ExecStart=/usr/local/bin/download-agent-service --http-addr=\${DOWNLOAD_AGENT_HTTP_ADDR} --aggregator-url=\${DOWNLOAD_AGENT_AGGREGATOR_URL} --host-id=\${DOWNLOAD_AGENT_HOST_ID} --presence-interval=\${DOWNLOAD_AGENT_PRESENCE_INTERVAL} --auth-token-file=\${DOWNLOAD_AGENT_AUTH_TOKEN_FILE} --pool-dir=\${DOWNLOAD_AGENT_POOL_DIR} --pool-network-path=\${DOWNLOAD_AGENT_POOL_NETWORK_PATH} --state-dir=\${DOWNLOAD_AGENT_STATE_DIR} --images-dir=\${DOWNLOAD_AGENT_IMAGES_DIR} --images-network-path=\${DOWNLOAD_AGENT_IMAGES_NETWORK_PATH} --images-mode=\${DOWNLOAD_AGENT_IMAGES_MODE} --single-download-limit=\${DOWNLOAD_AGENT_SINGLE_DOWNLOAD_LIMIT} --scan-interval=\${DOWNLOAD_AGENT_SCAN_INTERVAL} --freshness=\${DOWNLOAD_AGENT_FRESHNESS} --prefetch-lead=\${DOWNLOAD_AGENT_PREFETCH_LEAD} --auto-seed=\${DOWNLOAD_AGENT_AUTO_SEED} --proxy-http=\${DOWNLOAD_AGENT_PROXY_HTTP} --proxy-https=\${DOWNLOAD_AGENT_PROXY_HTTPS} --proxy-ca=\${DOWNLOAD_AGENT_PROXY_CA} --allowed-host-names=\${DOWNLOAD_AGENT_ALLOWED_HOST_NAMES} --language=\${YURUNA_LANGUAGE} --allow-pseudo-locale=\${YURUNA_ALLOW_PSEUDO_LOCALE}
 Restart=on-failure
 RestartSec=5
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=true
+
 # --- REGION: [Install]
 [Install]
 WantedBy=multi-user.target
@@ -246,8 +280,7 @@ EOF
 echo ""
 echo -e "\e[1;36m==== download-agent-service.service start and enable ====\e[0m"
 sudo systemctl daemon-reload
-# A restart rather than enable --now: when this script runs again, after the
-# pool share mounts late, the running daemon takes the storage paths written above.
+# Restart to pick up new storage paths after a late share mount.
 sudo systemctl enable download-agent-service.service
 sudo systemctl restart download-agent-service.service
 
@@ -259,4 +292,4 @@ fi
 ss -ltnp '( sport = :80 )' 2>/dev/null | sed -n '1,4p' || true
 
 # --- REGION: Installation summary
-echo "download-agent-service.service ready on $HTTP_ADDR (pool=$POOL_DIR state=${STATE_DIR:-off})"
+echo "download-agent-service.service ready on $HTTP_ADDR (images=$IMAGES_DIR state=${STATE_DIR:-off})"

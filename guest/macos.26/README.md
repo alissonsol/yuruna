@@ -2,7 +2,7 @@
 
 See [Guests -- ...](../README.md) for the guest workload pattern.
 
-Create the guest VM first:
+Create the guest first:
 [macOS UTM](../../host/macos.utm/guest.macos.26/README.md).
 
 Generic, host-agnostic scripts for a macOS 26 guest. Only
@@ -37,7 +37,7 @@ The supported workflow is:
    latest macOS 26 IPSW once).
 2. `pwsh host/macos.utm/guest.macos.26/New-VM.ps1` (creates a UTM
    bundle and restores the IPSW into it -- ~15-25 min).
-3. Open `~/yuruna/guest.nosync/<VMName>.utm` in UTM, walk through
+3. Open `~/.yuruna/guest.nosync/<VMName>.utm` in UTM, walk through
    Setup Assistant manually.
 
 `macos.26.update.sh` runs `softwareupdate -i -a`, for the eventual
@@ -60,6 +60,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

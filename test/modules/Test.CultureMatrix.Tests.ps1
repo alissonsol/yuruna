@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f3b7c1-6e04-4a95-b1d8-27a5c9603ef4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,7 +74,7 @@ $script:Manifest = @{
 function Invoke-UnderCulture {
     <#
     .SYNOPSIS
-        Run a scriptblock with the thread set to one culture, and put it back.
+        Run a script block with the thread set to one culture, and put it back.
     .DESCRIPTION
         Both CurrentCulture and CurrentUICulture: the first decides how numbers
         and dates are read and written, the second decides which resources are

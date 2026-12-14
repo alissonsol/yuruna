@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4221843a-c40e-4a85-9988-8cf2fe9942f1
@@ -295,7 +295,7 @@ yuruna_host_locate() {
     fi
 
     # See https://yuruna.link/4220a755-0033
-    # A directory lookup needs both host identity and caching-proxy coordinates.
+    # A directory lookup needs both host identity and caching proxy coordinates.
     if [ -z "${YURUNA_HOST_ID:-}" ] || [ -z "${YURUNA_CACHING_PROXY_SERVICE_IP:-}" ]; then
         return 1
     fi

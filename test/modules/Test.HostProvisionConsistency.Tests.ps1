@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427dc7e5-42e7-4d34-bef6-83be459c7402
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -60,14 +60,14 @@ BeforeAll {
     function Invoke-UtmCacheFixture {
         param([string]$State, [string]$Probe = 'unreachable', [string]$Binding = 'unbound')
         $source = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'host/macos.utm/modules/New-UbuntuServerVM.ps1') -Raw
-        $start = $source.IndexOf('# --- REGION: Detect the caching-proxy service', [StringComparison]::Ordinal)
+        $start = $source.IndexOf('# --- REGION: Detect the caching proxy', [StringComparison]::Ordinal)
         $end = $source.IndexOf('# --- REGION: Build the autoinstall apt block', $start, [StringComparison]::Ordinal)
         if ($start -lt 0 -or $end -le $start) { throw 'Missing cache selection region' }
         $calls = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString() + '.calls')
         $body = @'
 param([string]$State, [string]$Probe, [string]$Calls, [string]$CachingProxyServiceUrl)
 $ErrorActionPreference = 'Stop'
-function Get-CachingProxyServiceVmName { return 'yuruna-caching-proxy-42' }
+function Get-CachingProxyServiceVMName { return 'yuruna-caching-proxy-42' }
 function Get-VMStateRecord {
     param([string]$VMName)
     if ($VMName -cne 'yuruna-caching-proxy-42') { throw 'Wrong cache VM' }
@@ -105,7 +105,7 @@ function Test-CachingProxyServiceAvailable {
 param([string]$FixtureHome, [string]$Stop, [string]$PowerOff, [string]$Registration, [switch]$Preview)
 $ErrorActionPreference = 'Stop'
 Set-Variable -Name HOME -Value $FixtureHome -Force
-$bundle = "$HOME/yuruna/guest.nosync/test-replacement.utm"
+$bundle = "$HOME/.yuruna/guest.nosync/test-replacement.utm"
 $disk = Join-Path $bundle 'Data/disk.qcow2'
 $null = New-Item -ItemType Directory -Path (Split-Path $disk -Parent) -Force
 [IO.File]::WriteAllText($disk, 'retained guest bytes')
@@ -225,7 +225,7 @@ Set-Content -LiteralPath (Join-Path $vmDir 'disk.qcow2') -Value 'retained guest 
 & $module {
     param($Mode, $ScratchRoot)
     $script:FixtureMode = $Mode
-    $script:VmRootDir = $ScratchRoot
+    $script:VMRootDir = $ScratchRoot
     # Every virsh call the driver makes goes through Invoke-Virsh, so the
     # stand-in replaces it and no call reaches the host's libvirt.
     # Inventory also checks command availability before invoking that helper.
@@ -322,9 +322,7 @@ Describe 'Per-guest builder name validation' {
         # A fresh process has none of the framework's modules loaded, so a
         # message formatted before its module is imported fails as an unknown
         # command instead of reaching the operator.
-        # The macOS guest's builder refuses any other host before it reads its
-        # parameters.
-        $builders = @($script:GuestBuilders | Where-Object { $IsMacOS -or $_.FullName -notmatch 'guest\.macos\.26' })
+        $builders = $script:GuestBuilders
         $pwsh = $script:Pwsh
         $results = @($builders | ForEach-Object -ThrottleLimit 8 -Parallel {
             $output = @(& $using:pwsh -NoLogo -NoProfile -NonInteractive -File $_.FullName -VMName 'bad name' 2>&1)
@@ -498,7 +496,7 @@ Describe 'Amazon Linux origin-listing boundary' {
 Describe 'Download-agent artifact pattern' {
     BeforeAll {
         # One record per -ExpectedFilenamePattern argument that a Get-Image script
-        # hands a download-agent call: the argument's AST and, when that is a
+        # hands a download agent call: the argument's AST and, when that is a
         # variable, the assignment that precedes the call in the script ($null
         # when there is none). An unassigned variable binds as an empty pattern,
         # which the agent reads as "no expectation" and accepts any artifact.
@@ -605,7 +603,7 @@ Describe 'Service VM disk-capacity boundary' {
         Assert-True ($script:ServiceBuilders.Count -eq 12) 'all four service families on all three hosts must be covered'
         foreach ($builder in $script:ServiceBuilders) {
             $ast = Get-ProvisionAst $builder.FullName
-            $call = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Expand-ExtensionVmDisk' }, $true)
+            $call = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Expand-ExtensionVMDisk' }, $true)
             Assert-NotNull $call "missing disk-capacity gate: $($builder.FullName)"
             $gate = $call
             while ($gate -and $gate -isnot [System.Management.Automation.Language.IfStatementAst]) { $gate = $gate.Parent }
@@ -613,7 +611,7 @@ Describe 'Service VM disk-capacity boundary' {
             $body = @'
 $ErrorActionPreference = 'Continue'
 $diskImg = $DiskImage = $vhdxFile = 'fixture-disk'
-function Expand-ExtensionVmDisk { param($Path, $SizeBytes, $Format) return $false }
+function Expand-ExtensionVMDisk { param($Path, $SizeBytes, $Format) return $false }
 '@ + "`n" + $gate.Extent.Text + "`nWrite-Output 'AFTER_DISK_RESIZE'`nexit 0"
             $result = Invoke-ProvisionFixture $body
             Assert-True ($result.ExitCode -ne 0) "$($builder.FullName) must report a failed child build"
@@ -625,13 +623,13 @@ function Expand-ExtensionVmDisk { param($Path, $SizeBytes, $Format) return $fals
     It 'continues after successful expansion on every host' {
         foreach ($builder in $script:ServiceBuilders) {
             $ast = Get-ProvisionAst $builder.FullName
-            $gate = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Expand-ExtensionVmDisk' }, $true)
+            $gate = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Expand-ExtensionVMDisk' }, $true)
             while ($gate -and $gate -isnot [System.Management.Automation.Language.IfStatementAst]) { $gate = $gate.Parent }
             Assert-NotNull $gate "disk resize is not guarded by an if: $($builder.FullName)"
             $body = @'
 $ErrorActionPreference = 'Stop'
 $diskImg = $DiskImage = $vhdxFile = 'fixture-disk'
-function Expand-ExtensionVmDisk { param($Path, $SizeBytes, $Format) return $true }
+function Expand-ExtensionVMDisk { param($Path, $SizeBytes, $Format) return $true }
 '@ + "`n" + $gate.Extent.Text + "`nWrite-Output 'AFTER_DISK_RESIZE'`nexit 0"
             $result = Invoke-ProvisionFixture $body
             Assert-True ($result.ExitCode -eq 0) "$($builder.FullName): $($result.Output)"
@@ -686,6 +684,8 @@ Describe 'KVM Windows 11 manual-download banner' {
         $script:Win11BannerBlock = @($topIfs | Where-Object { $_.Extent.Text.Contains("'host.operator_9a9f6a0905ffda91'") })[0].Extent.Text
         $script:Win11AgentBlock | Should -Not -BeNullOrEmpty
         $script:Win11BannerBlock | Should -Not -BeNullOrEmpty
+        $imageModule = Get-ProvisionAst (Join-Path $script:RepoRoot 'host/modules/Yuruna.Image.psm1')
+        $script:AgentRequestFunction = (Get-YurunaTestFunctionAst -Ast $imageModule -FunctionName 'Invoke-DownloadAgentFirst').Extent.Text
 
         function Invoke-Win11BannerFixture {
             param([string]$ResultFields)
@@ -702,7 +702,7 @@ function Request-DownloadAgentImage { @{ outcome = 'unavailable'; error = 'the a
 `$agentUnavailableReason = ''
 `$agentManualFolder = ''
 "@
-            return (Invoke-ProvisionFixture -Body ($prelude + "`n" + $script:Win11AgentBlock + "`n" + $script:Win11BannerBlock))
+            return (Invoke-ProvisionFixture -Body ($prelude + "`n" + $script:AgentRequestFunction + "`n" + $script:Win11AgentBlock + "`n" + $script:Win11BannerBlock))
         }
     }
 
@@ -951,7 +951,7 @@ function Remove-UtmTestVM {
     }
 }
 
-Describe 'KVM Amazon Linux overlay backing' -Skip:($IsWindows -or -not (Get-Command qemu-img -ErrorAction SilentlyContinue)) {
+Describe 'KVM Amazon Linux overlay backing' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not (Get-Command qemu-img -ErrorAction SilentlyContinue)) {
     # Get-Image publishes a new base image by renaming it over the shared path.
     # An overlay backed by that path would then read another image's blocks, so
     # each guest backs onto its own name for the base image it was built from.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4274cfbc-3e20-4a5b-846e-afc72bc0f9b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,10 +78,10 @@ BeforeAll {
     $script:HostPrefix = '192.168.7'
 }
 
-Describe 'Select-VirshDomifaddrIp' {
+Describe 'Select-VirshDomifaddrIP' {
 
     It 'prefers this host subnet over a CNI address on the same interface' {
-        $ip = & $script:Driver { Select-VirshDomifaddrIp -Line $args[0] -HostPrefix $args[1] } $script:K8sRows $script:HostPrefix
+        $ip = & $script:Driver { Select-VirshDomifaddrIP -Line $args[0] -HostPrefix $args[1] } $script:K8sRows $script:HostPrefix
         $ip | Should -Be '192.168.7.70'
     }
 
@@ -89,7 +89,7 @@ Describe 'Select-VirshDomifaddrIp' {
         # The MAC column repeats only on an interface's first row. Without the
         # carry-forward the LAN address would be attributed to no MAC at all and
         # the affinity pass would discard the very row it should prefer.
-        $ip = & $script:Driver { Select-VirshDomifaddrIp -Line $args[0] -Mac $args[1] -HostPrefix $args[2] } `
+        $ip = & $script:Driver { Select-VirshDomifaddrIP -Line $args[0] -Mac $args[1] -HostPrefix $args[2] } `
             $script:K8sRows $script:DomainMac $script:HostPrefix
         $ip | Should -Be '192.168.7.70'
     }
@@ -106,7 +106,7 @@ Describe 'Select-VirshDomifaddrIp' {
             ' 2026-08-23 06:49:42   42:38:f4:32:9f:22   ipv4       192.168.122.120/24   -          ff:56:50:4e',
             ' 2026-08-23 07:14:01   42:38:f4:32:9f:22   ipv4       192.168.122.118/24   ch01host1  01:42:38:f4'
         )
-        $ip = & $script:Driver { Select-VirshNetLeaseIp -Line $args[0] -Mac $args[1] } $rows '42:38:f4:32:9f:22'
+        $ip = & $script:Driver { Select-VirshNetLeaseIP -Line $args[0] -Mac $args[1] } $rows '42:38:f4:32:9f:22'
         $ip | Should -Be '192.168.122.118'
     }
 
@@ -118,7 +118,7 @@ Describe 'Select-VirshDomifaddrIp' {
         $rows = @(
             ' 2026-08-23 07:23:48   42:38:f4:a8:89:50   ipv4       192.168.122.112/24   yuhost24   01:42:38:f4'
         )
-        $ip = & $script:Driver { Select-VirshNetLeaseIp -Line $args[0] -Mac $args[1] } $rows 'aa:bb:cc:dd:ee:ff'
+        $ip = & $script:Driver { Select-VirshNetLeaseIP -Line $args[0] -Mac $args[1] } $rows 'aa:bb:cc:dd:ee:ff'
         $ip | Should -BeNullOrEmpty
     }
 
@@ -127,19 +127,19 @@ Describe 'Select-VirshDomifaddrIp' {
             ' Expiry Time           MAC address         Protocol   IP address           Hostname   Client ID or DUID',
             '-------------------------------------------------------------------------------------------------'
         )
-        $ip = & $script:Driver { Select-VirshNetLeaseIp -Line $args[0] -Mac $args[1] } $rows '42:38:f4:32:9f:22'
+        $ip = & $script:Driver { Select-VirshNetLeaseIP -Line $args[0] -Mac $args[1] } $rows '42:38:f4:32:9f:22'
         $ip | Should -BeNullOrEmpty
     }
 
     It 'never returns the docker bridge when the domain MAC is known' {
-        $ip = & $script:Driver { Select-VirshDomifaddrIp -Line $args[0] -Mac $args[1] -HostPrefix $args[2] } `
+        $ip = & $script:Driver { Select-VirshDomifaddrIP -Line $args[0] -Mac $args[1] -HostPrefix $args[2] } `
             $script:K8sRows $script:DomainMac $script:HostPrefix
         $ip | Should -Not -Be '172.17.0.1'
     }
 
     It 'falls back to a routable address when none is on the host subnet' {
         $rows = @('vnet0      52:54:00:11:22:33    ipv4         10.10.0.5/24')
-        $ip = & $script:Driver { Select-VirshDomifaddrIp -Line $args[0] -HostPrefix $args[1] } $rows $script:HostPrefix
+        $ip = & $script:Driver { Select-VirshDomifaddrIP -Line $args[0] -HostPrefix $args[1] } $rows $script:HostPrefix
         $ip | Should -Be '10.10.0.5'
     }
 
@@ -148,10 +148,10 @@ Describe 'Select-VirshDomifaddrIp' {
             'vnet0      52:54:00:11:22:33    ipv6         2001:db8::1234/64',
             'vnet0      52:54:00:11:22:33    ipv4         192.168.7.90/24'
         )
-        (& $script:Driver { Select-VirshDomifaddrIp -Line $args[0] } $both) | Should -Be '192.168.7.90'
+        (& $script:Driver { Select-VirshDomifaddrIP -Line $args[0] } $both) | Should -Be '192.168.7.90'
 
         $v6only = @('vnet0      52:54:00:11:22:33    ipv6         2001:db8::1234/64')
-        (& $script:Driver { Select-VirshDomifaddrIp -Line $args[0] } $v6only) | Should -Be '2001:db8::1234'
+        (& $script:Driver { Select-VirshDomifaddrIP -Line $args[0] } $v6only) | Should -Be '2001:db8::1234'
     }
 
     It 'rejects loopback and link-local' {
@@ -160,16 +160,16 @@ Describe 'Select-VirshDomifaddrIp' {
             'vnet0      52:54:00:11:22:33    ipv4         169.254.3.4/16',
             'vnet0      52:54:00:11:22:33    ipv6         fe80::1/64'
         )
-        (& $script:Driver { Select-VirshDomifaddrIp -Line $args[0] } $junk) | Should -BeNullOrEmpty
+        (& $script:Driver { Select-VirshDomifaddrIP -Line $args[0] } $junk) | Should -BeNullOrEmpty
     }
 
     It 'returns nothing for empty output rather than inventing a row' {
-        (& $script:Driver { Select-VirshDomifaddrIp -Line @() } ) | Should -BeNullOrEmpty
-        (& $script:Driver { Select-VirshDomifaddrIp -Line @(' Name  MAC  Protocol  Address', '-----') }) | Should -BeNullOrEmpty
+        (& $script:Driver { Select-VirshDomifaddrIP -Line @() } ) | Should -BeNullOrEmpty
+        (& $script:Driver { Select-VirshDomifaddrIP -Line @(' Name  MAC  Protocol  Address', '-----') }) | Should -BeNullOrEmpty
     }
 }
 
-Describe 'Get-KvmNeighborIp' {
+Describe 'Get-KvmNeighborIP' {
 
     BeforeAll {
         $script:Neigh = @(
@@ -181,34 +181,34 @@ Describe 'Get-KvmNeighborIp' {
     }
 
     It 'accepts STALE, which still carries a link-layer address' {
-        $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } '52:54:00:1A:B2:C3' $script:Neigh
+        $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } '52:54:00:1A:B2:C3' $script:Neigh
         $ip | Should -Be '192.168.7.70'
     }
 
     It 'accepts REACHABLE' {
-        $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } '52:54:00:DD:EE:FF' $script:Neigh
+        $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } '52:54:00:DD:EE:FF' $script:Neigh
         $ip | Should -Be '192.168.7.72'
     }
 
     It 'rejects FAILED, because that entry has no usable address behind it' {
-        $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } '52:54:00:AA:BB:CC' $script:Neigh
+        $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } '52:54:00:AA:BB:CC' $script:Neigh
         $ip | Should -BeNullOrEmpty
     }
 
     It 'matches case-insensitively, since the kernel prints lowercase and the driver stores canonical' {
-        $upper = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } '52:54:00:1A:B2:C3' $script:Neigh
-        $lower = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } '52:54:00:1a:b2:c3' $script:Neigh
+        $upper = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } '52:54:00:1A:B2:C3' $script:Neigh
+        $lower = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } '52:54:00:1a:b2:c3' $script:Neigh
         $upper | Should -Be $lower
         $upper | Should -Be '192.168.7.70'
     }
 
     It 'returns nothing when the MAC is unknown or absent' {
-        (& $script:Driver { Get-KvmNeighborIp -Mac '52:54:00:99:99:99' -NeighborLine $args[0] } $script:Neigh) | Should -BeNullOrEmpty
-        (& $script:Driver { Get-KvmNeighborIp -Mac '' -NeighborLine $args[0] } $script:Neigh) | Should -BeNullOrEmpty
+        (& $script:Driver { Get-KvmNeighborIP -Mac '52:54:00:99:99:99' -NeighborLine $args[0] } $script:Neigh) | Should -BeNullOrEmpty
+        (& $script:Driver { Get-KvmNeighborIP -Mac '' -NeighborLine $args[0] } $script:Neigh) | Should -BeNullOrEmpty
     }
 }
 
-Describe 'Get-KvmNeighborIp ranks the entries a renumbered guest leaves behind' {
+Describe 'Get-KvmNeighborIP ranks the entries a renumbered guest leaves behind' {
 
     # A guest that moves does not take its old neighbor entry with it: the
     # kernel ages that row to STALE under the SAME MAC and keeps it. So the
@@ -225,13 +225,13 @@ Describe 'Get-KvmNeighborIp ranks the entries a renumbered guest leaves behind' 
     }
 
     It 'prefers the REACHABLE row over the STALE one the guest left behind' {
-        $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } $script:Mac $script:Moved
+        $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } $script:Mac $script:Moved
         $ip | Should -Be '192.168.7.240'
     }
 
     It 'prefers it regardless of the order the kernel happens to list them in' {
         $reversed = @($script:Moved[1], $script:Moved[0])
-        $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } $script:Mac $reversed
+        $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } $script:Mac $reversed
         $ip | Should -Be '192.168.7.240'
     }
 
@@ -239,7 +239,7 @@ Describe 'Get-KvmNeighborIp ranks the entries a renumbered guest leaves behind' 
         foreach ($state in 'DELAY', 'PROBE') {
             $lines = @("192.168.7.8 dev yuruna-br0 lladdr $script:Mac STALE",
                        "192.168.7.9 dev yuruna-br0 lladdr $script:Mac $state")
-            $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } $script:Mac $lines
+            $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } $script:Mac $lines
             $ip | Should -Be '192.168.7.9' -Because "$state outranks STALE"
         }
     }
@@ -247,13 +247,13 @@ Describe 'Get-KvmNeighborIp ranks the entries a renumbered guest leaves behind' 
     It 'prefers a statically configured entry over a stale probed one' {
         $lines = @("192.168.7.6 dev yuruna-br0 lladdr $script:Mac STALE",
                    "192.168.7.7 dev yuruna-br0 lladdr $script:Mac PERMANENT")
-        $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } $script:Mac $lines
+        $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } $script:Mac $lines
         $ip | Should -Be '192.168.7.7'
     }
 
     It 'still answers when STALE is all there is, which is the common case' {
         $lines = @("192.168.7.3 dev yuruna-br0 lladdr $script:Mac STALE")
-        $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } $script:Mac $lines
+        $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } $script:Mac $lines
         $ip | Should -Be '192.168.7.3'
     }
 
@@ -261,7 +261,7 @@ Describe 'Get-KvmNeighborIp ranks the entries a renumbered guest leaves behind' 
         $lines = @("192.168.7.10 dev yuruna-br0 lladdr $script:Mac STALE",
                    "192.168.7.20 dev yuruna-br0 lladdr $script:Mac STALE",
                    "192.168.7.50 dev yuruna-br0 lladdr $script:Mac REACHABLE")
-        $ip = & $script:Driver { Get-KvmNeighborIp -Mac $args[0] -NeighborLine $args[1] } $script:Mac $lines
+        $ip = & $script:Driver { Get-KvmNeighborIP -Mac $args[0] -NeighborLine $args[1] } $script:Mac $lines
         $ip | Should -Be '192.168.7.50'
     }
 }
@@ -271,7 +271,7 @@ Describe 'Get-HostIpv4Prefix' {
     It 'reads the prefix length rather than assuming /24' {
         # The sweep is only defensible on a /24; a driver that assumed one would
         # scan 65k addresses of the operator's LAN from a /16 host.
-        Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIp -MockWith { '10.0.0.5' }
+        Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIP -MockWith { '10.0.0.5' }
         $addr = @('2: eth0    inet 10.0.0.5/16 brd 10.0.255.255 scope global eth0')
         $got = & $script:Driver { Get-HostIpv4Prefix -AddrLine $args[0] } $addr
         $got.Length  | Should -Be 16
@@ -280,14 +280,14 @@ Describe 'Get-HostIpv4Prefix' {
     }
 
     It 'returns nothing when no address line matches this host' {
-        Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIp -MockWith { '10.0.0.5' }
+        Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIP -MockWith { '10.0.0.5' }
         $addr = @('2: eth0    inet 172.31.0.9/20 brd 172.31.15.255 scope global eth0')
         (& $script:Driver { Get-HostIpv4Prefix -AddrLine $args[0] } $addr) | Should -BeNullOrEmpty
     }
 
     It 'refuses to sweep a prefix wider than /24' {
         # The guard that turns a lookup back into a lookup instead of a scan.
-        Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIp -MockWith { '10.0.0.5' }
+        Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIP -MockWith { '10.0.0.5' }
         Mock -ModuleName Yuruna.Host -CommandName Get-VMState -MockWith { 'running' }
         Mock -ModuleName Yuruna.Host -CommandName Get-HostIpv4Prefix -MockWith {
             @{ Address = '10.0.0.5'; Length = 16; Prefix = '10.0.0' }
@@ -336,10 +336,10 @@ Describe 'Invoke-GuestSsh honors the unresolved-address sentinel' {
 
     It 're-resolves once when the first lookup returns the bare VM name' {
         Mock -ModuleName Test.Ssh -CommandName Get-GuestAddress -MockWith { 'yuruna-unresolvable-test-host' }
-        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIp     -MockWith { $null }
+        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIP     -MockWith { $null }
         $r = Invoke-GuestSsh -VMName 'yuruna-unresolvable-test-host' -GuestKey 'guest.ubuntu.server.24' `
                 -Command 'true' -TimeoutSeconds 20 -AddressWaitSeconds 5 -WarningAction SilentlyContinue
-        Should -Invoke -ModuleName Test.Ssh -CommandName Wait-GuestIp -Times 1 -Exactly
+        Should -Invoke -ModuleName Test.Ssh -CommandName Wait-GuestIP -Times 1 -Exactly
         $r.addressResolved | Should -BeFalse
     }
 
@@ -347,7 +347,7 @@ Describe 'Invoke-GuestSsh honors the unresolved-address sentinel' {
         # 255 is what ssh returns for auth and host-key faults too, so the code
         # alone sends a reader to the guest for a fault that is on the host.
         Mock -ModuleName Test.Ssh -CommandName Get-GuestAddress -MockWith { 'yuruna-unresolvable-test-host' }
-        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIp     -MockWith { $null }
+        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIP     -MockWith { $null }
         $r = Invoke-GuestSsh -VMName 'yuruna-unresolvable-test-host' -GuestKey 'guest.ubuntu.server.24' `
                 -Command 'true' -TimeoutSeconds 20 -AddressWaitSeconds 0 -WarningAction SilentlyContinue
         $r.success  | Should -BeFalse
@@ -360,7 +360,7 @@ Describe 'Invoke-GuestSsh honors the unresolved-address sentinel' {
         # A broadcast responder can answer the bare name, and then the command
         # ran: only ssh's own 255 says the guest was never reached.
         Mock -ModuleName Test.Ssh -CommandName Get-GuestAddress -MockWith { 'yuruna-unresolvable-test-host' }
-        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIp     -MockWith { $null }
+        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIP     -MockWith { $null }
         Mock -ModuleName Test.Ssh -CommandName Get-ProvenGuestAddress -MockWith { $null }
         Mock -ModuleName Test.Ssh -CommandName Invoke-BoundedNativeCommand -MockWith { @{ ExitCode = 3; StdOut = 'STASH UNREACHABLE'; StdErr = ''; Started = $true } }
         Mock -ModuleName Test.Ssh -CommandName Test-BoundedNativeResultComplete -MockWith { $true }
@@ -373,19 +373,19 @@ Describe 'Invoke-GuestSsh honors the unresolved-address sentinel' {
     It 'does not enter the wait when the caller passed an address as the VM name' {
         # -VMName is documented as accepting an address. For such a caller the
         # sentinel comparison is true on a perfectly good address, so the
-        # Test-IpAddress half of the predicate is what keeps it out of the wait.
+        # Test-IPAddress half of the predicate is what keeps it out of the wait.
         Mock -ModuleName Test.Ssh -CommandName Get-GuestAddress -MockWith { '127.0.0.1' }
-        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIp     -MockWith { $null }
+        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIP     -MockWith { $null }
         $r = Invoke-GuestSsh -VMName '127.0.0.1' -GuestKey 'guest.ubuntu.server.24' `
                 -Command 'true' -TimeoutSeconds 20 -AddressWaitSeconds 5 -WarningAction SilentlyContinue
-        Should -Invoke -ModuleName Test.Ssh -CommandName Wait-GuestIp -Times 0 -Exactly
+        Should -Invoke -ModuleName Test.Ssh -CommandName Wait-GuestIP -Times 0 -Exactly
         $r.addressResolved | Should -BeTrue
         $r.exitCode        | Should -Not -Be -2
     }
 
     It 'adopts an address the re-resolve discovers and stops reporting a discovery fault' {
         Mock -ModuleName Test.Ssh -CommandName Get-GuestAddress -MockWith { 'yuruna-unresolvable-test-host' }
-        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIp     -MockWith { '127.0.0.1' }
+        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIP     -MockWith { '127.0.0.1' }
         $r = Invoke-GuestSsh -VMName 'yuruna-unresolvable-test-host' -GuestKey 'guest.ubuntu.server.24' `
                 -Command 'true' -TimeoutSeconds 20 -AddressWaitSeconds 5 -WarningAction SilentlyContinue
         $r.addressResolved | Should -BeTrue
@@ -394,9 +394,9 @@ Describe 'Invoke-GuestSsh honors the unresolved-address sentinel' {
 
     It 'skips the wait entirely when the caller is already polling' {
         Mock -ModuleName Test.Ssh -CommandName Get-GuestAddress -MockWith { 'yuruna-unresolvable-test-host' }
-        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIp     -MockWith { $null }
+        Mock -ModuleName Test.Ssh -CommandName Wait-GuestIP     -MockWith { $null }
         $null = Invoke-GuestSsh -VMName 'yuruna-unresolvable-test-host' -GuestKey 'guest.ubuntu.server.24' `
                 -Command 'true' -TimeoutSeconds 20 -AddressWaitSeconds 0 -WarningAction SilentlyContinue
-        Should -Invoke -ModuleName Test.Ssh -CommandName Wait-GuestIp -Times 0 -Exactly
+        Should -Invoke -ModuleName Test.Ssh -CommandName Wait-GuestIP -Times 0 -Exactly
     }
 }

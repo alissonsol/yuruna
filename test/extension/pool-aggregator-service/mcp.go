@@ -109,7 +109,7 @@ func (s *poolState) mcpRegistry() *mcp.Registry {
 			`"required":["hostId"],"additionalProperties":false}`),
 		OutputSchema: json.RawMessage(`{"type":"object","properties":{` +
 			`"hostId":{"type":"string"},` +
-			`"cycleStartUtc":{"type":"string","description":"RFC 3339 UTC start of the resolved cycle; absent when a past cycle was resolved from its folder alone"},` +
+			`"cycleStartTimeUtc":{"type":"string","description":"RFC 3339 UTC start of the resolved cycle; absent when a past cycle was resolved from its folder alone"},` +
 			`"resultsUrl":{"type":"string","description":"the cycle results, from the durable archive when one is committed and from the host otherwise"},` +
 			`"hostStatusUrl":{"type":"string","description":"the host's status page root; carries NO control proof, unlike the dashboard link"},` +
 			`"shareUrl":{"type":"string","description":"the host's share page for this cycle; absent when the folder cannot name one"}}}`),

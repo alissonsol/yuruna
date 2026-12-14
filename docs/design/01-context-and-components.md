@@ -1,13 +1,14 @@
 # Context and components
 
-This view maps the current implementation to seven responsibility boundaries expanded in the component breakdown.
+Trace who selects a workload, who runs it, and which parts of Yuruna it can use.
 
-The [canonical architecture](../architecture.md) defines the capabilities and
-deployment model. The seven boundaries group related code across directories
-and processes.
+The [architecture](../architecture.md) defines the system model. Here each
+subgraph stands for one responsibility. Follow a solid arrow for a named
+input or dependency and a dashed arrow for a path that depends on setup
+or the selected workload.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph install["Provisioning"]
     end
     subgraph automation["Deploy engine"]
@@ -22,131 +23,57 @@ flowchart LR
     end
     subgraph global-resources["External services"]
     end
-    install -->|prepares| test
-    install -->|configures| host
-    install -->|checks requirements| automation
-    test -->|drives| host
-    host -->|imports harness modules| test
-    yuruna-project -->|configuration and sources| automation
-    yuruna-project -->|guest scripts invoke| automation
-    yuruna-project -->|test definitions| test
-    install -->|imports| yuruna-common-psm1
-    automation -->|imports| yuruna-common-psm1
-    test -->|imports| yuruna-common-psm1
-    host -->|imports| yuruna-common-psm1
-    install -->|downloads tools| global-resources
-    automation -->|deploys and publishes| global-resources
-    test -->|fetches and notifies| global-resources
-    host -->|downloads images| global-resources
+    install -->|configures host| host
+    %% optional: setup can present the runner command
+    install -.->|runner handoff| test
+    yuruna-project -->|sequence list| test
+    yuruna-project -->|phase files| automation
+    test -->|VM operations| host
+    %% optional: a project script in the guest calls the deploy engine
+    test -.->|guest deployment| automation
+    test -->|settings and messages| yuruna-common-psm1
+    automation -->|results and retries| yuruna-common-psm1
+    %% optional: local media and existing resources can avoid upstream calls
+    host -.->|image downloads| global-resources
+    automation -.->|registry and cluster| global-resources
 ```
 
-Each empty subgraph is a placeholder expanded by the identically titled section
-in [Component breakdown](02-component-breakdown.md). The seven boxes cover these
-current sources:
+## Follow the website example
 
-| Boundary | Source and scope |
+1. The project's [runner file](https://github.com/alissonsol/yuruna-project/blob/main/test/test.runner.yml)
+   selects the [Ubuntu 26 website sequence](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/workload.guest.ubuntu.server.26.k8s.website.yml).
+   The [planner](../../test/modules/Test.SequencePlanner.psm1) resolves the
+   sequence and its prerequisites. The [inner runner](../../test/modules/Test.RunnerInnerLoop.psm1)
+   issues VM operations through the selected host driver.
+2. Inside the guest, the [website script](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/ubuntu.server.26/ubuntu.server.26.workload.k8s.website.sh)
+   prepares a registry and calls three PowerShell commands in order. Each
+   command reads the [localhost configuration](https://github.com/alissonsol/yuruna-project/tree/main/example/website/config/localhost).
+   An operator can also run the commands directly from a project.
+3. To locate a failure, check which handoff succeeded. A guest that never
+   reaches the script leaves [runner evidence](04-lifecycle-state.md).
+   Once a phase runs, its [deployment phase ledger](../../automation/Yuruna.DeployLedger.psm1)
+   records the outcome under the project. See [runtime exchanges](03-data-flows.md).
+
+## Where the responsibilities live
+
+The [component breakdown](02-component-breakdown.md) expands these seven
+groups. A directory can contribute to more than one group.
+
+| Group | Entry point and boundary |
 | --- | --- |
-| Provisioning | OS bootstrappers in [install/](../../install/), [setup.ps1](../../install/setup.ps1), [Yuruna.HostSetup](../../automation/Yuruna.HostSetup.psm1), host commands in [test/lab/](../../test/lab/), pool administration in [test/pool/](../../test/pool/), and service VM launchers in [test/service/](../../test/service/). |
-| Deploy engine | [Set-Resource](../../automation/Set-Resource.ps1), [Set-Component](../../automation/Set-Component.ps1), [Set-Workload](../../automation/Set-Workload.ps1), their phase modules, validators, and [Invoke-Clear](../../automation/Invoke-Clear.ps1). |
-| Test harness | [Start-Runner](../../test/Start-Runner.ps1), [Start-TestRunner](../../test/Start-TestRunner.ps1), supervision and sequence modules in [test/modules/](../../test/modules/), [diagnostic preservation](../../test/modules/Test.DiagnosticPreservation.psm1), [test/sequences/](../../test/sequences/), the [workload MCP server](../../test/service/Start-WorkloadMcpServer.ps1), [host and lab services](../../test/service/), [test/status/](../../test/status/), pool runtime modules, and [test/extension/](../../test/extension/). |
-| Providers | The shared [host contract](../../host/Yuruna.Host.Contract.psm1), platform drivers in [host/](../../host/), shared [host/modules/](../../host/modules/), cloud-init seeds in [host/vmconfig/](../../host/vmconfig/), and OS scripts in [guest/](../../guest/). |
-| Project data | The companion repository's [layout](https://github.com/alissonsol/yuruna-project/blob/main/README.md), [template](https://github.com/alissonsol/yuruna-project/blob/main/template/README.md), [examples](https://github.com/alissonsol/yuruna-project/blob/main/example/README.md), and [test/test.runner.yml](https://github.com/alissonsol/yuruna-project/blob/main/test/test.runner.yml). |
-| Shared modules | Cross-cutting [automation/](../../automation/) libraries, [managed settings and vault access](../../automation/Yuruna.Configuration.psm1), guest shell helpers, reusable [global/](../../global/) assets, [globalization/](../../globalization/), and [tools/](../../tools/). |
-| External services | Implemented integration points in [global/resources/](../../global/resources/), [Yuruna.CredentialProvider](../../automation/Yuruna.CredentialProvider.psm1), [Yuruna.GitHubSource](../../automation/Yuruna.GitHubSource.psm1), [Yuruna.HostDownload](../../host/modules/Yuruna.HostDownload.psm1), and [notification/](../../test/extension/notification/). |
+| [Provisioning](02-component-breakdown.md#provisioning) | [OS installers](../../install/) prepare the machine. [Setup](../../install/setup.ps1) configures a standalone host, lab, or worker. |
+| [Deploy engine](02-component-breakdown.md#deploy-engine) | [`automation/yuruna.ps1`](../../automation/yuruna.ps1) dispatches a single requested operation to its publisher. |
+| [Test harness](02-component-breakdown.md#test-harness) | [`Start-TestRunner.ps1`](../../test/Start-TestRunner.ps1) supervises cycles. [Service launchers](../../test/service/) also run independently of a cycle. |
+| [Providers](02-component-breakdown.md#providers) | The [driver contract](../../host/Yuruna.Host.Contract.psm1) defines host operations. [Guest scripts](../../guest/) run inside the machines they create. |
+| [Project data](02-component-breakdown.md#project-data) | The [companion repository](https://github.com/alissonsol/yuruna-project) supplies the plan and deployment inputs. [Project refresh](../../test/modules/Test.RunnerInnerLoop.psm1) places the selected source in `project/` for a cycle. |
+| [Shared modules](02-component-breakdown.md#shared-modules) | [Managed settings](../../automation/Yuruna.Configuration.psm1), [results](../../automation/Yuruna.Result.psm1) and [retries](../../automation/Yuruna.Retry.psm1) live alongside the deploy commands. |
+| [External services](02-component-breakdown.md#external-services) | [Resource templates](../../global/resources/), [registry login](../../automation/Yuruna.Component.Registry.psm1) and [image acquisition](../../host/modules/Yuruna.Image.psm1) identify the external dependencies. |
 
-The deploy engine and shared modules occupy the same automation directory.
-Standalone and lab setup launch local service VMs. A worker joins an existing
-lab and uses its services. When attended setup enables host automation and finishes without failures or
-unmet conditions, it offers `Start-Runner.ps1`, which runs `Start-TestRunner.ps1`
-in a child process. [Setup](../../install/setup.ps1),
-[runner launcher](../../test/Start-Runner.ps1).
-
-The runner's host service serves status and guest files. A lab's Syzygy service
-serves discovery and service VM bootstrap files, and its configuration service
-delivers NAS credentials. [Host service](../../test/service/Start-HostService.ps1),
-[Syzygy service](../../test/service/Start-SyzygyService.ps1),
-[configuration service](../../test/service/Start-ConfigService.ps1).
-The host implementations are [Windows Hyper-V](../../host/windows.hyper-v/),
-[Ubuntu KVM](../../host/ubuntu.kvm/), and [macOS UTM](../../host/macos.utm/).
-They select scripts for [Amazon Linux 2023](../../guest/amazon.linux.2023/),
-[Ubuntu Server 24](../../guest/ubuntu.server.24/),
-[Ubuntu Server 26](../../guest/ubuntu.server.26/),
-[Windows 11](../../guest/windows.11/), and [macOS 26](../../guest/macos.26/).
-The macOS 26 [UTM builder](../../host/macos.utm/guest.macos.26/New-VM.ps1)
-restores an IPSW and leaves startup and Setup Assistant to the operator; no
-automated setup sequence is shipped. Its
-[update script](../../guest/macos.26/macos.26.update.sh) applies to a guest
-the operator has already configured.
-Host drivers execute on the hypervisor host and import harness modules for
-configuration, logging, SSH, and sequences; guest scripts execute in the VM,
-source the automation shell helpers, and install their tools from distribution
-archives and vendor sources, fetching PowerShell, OpenTofu, and mkcert from
-GitHub releases. GUI fetch execution crosses that boundary:
-the harness [prepares and types the command](../../test/modules/Test.SequenceHandler.psm1),
-while the guest [validates the envelope](../../automation/yuruna-fetch-context.sh)
-before invoking the downloaded script. Project guest scripts, rather than
-framework guest scripts, invoke the deploy engine inside a test guest. The
-bootstrappers check tool version floors through
-[Test-Requirement](../../automation/Test-Requirement.ps1) and download the tools
-from their sources: the Ubuntu archive, Microsoft's package repository, and
-GitHub releases in [ubuntu.kvm.sh](../../install/ubuntu.kvm.sh), Homebrew in
-[macos.utm.sh](../../install/macos.utm.sh), winget in
-[windows.hyper-v.ps1](../../install/windows.hyper-v.ps1), and pinned PowerShell
-Gallery modules in all three; each run ends by reporting the newer versions
-those sources still offer.
-Page steps also cross the host and guest boundary: the harness's
-[web session](../../test/modules/Test.WebSession.psm1) sends the
-[browser launcher](../../automation/yuruna-web-browser.sh) inside its SSH
-command and drives the page through an SSH tunnel to the browser's DevTools
-port, after [ubuntu.browser.sh](../../guest/shared/ubuntu.browser.sh) has
-installed that browser in the guest.
-Setup, the runner, and the status editor use the same managed document registry
-for host configuration. The registry resolves current files, templates,
-revision-checked writes, and vault references. The deploy phases read the
-companion project's `config/<cloud>/` files through their own phase modules.
-[Managed configuration](../../automation/Yuruna.Configuration.psm1),
-[status editor routes](../../test/service/Invoke-HostServiceRuntime.ps1),
-[project configuration](05-data-model.md).
-
-The runner obtains project data from `repositories.projectUrl`, including
-pool repository assignments, through
-[Test.RunnerInnerLoop](../../test/modules/Test.RunnerInnerLoop.psm1); its runtime
-project checkout is input to the harness and deploy engine.
-[Test.SourceSelection](../../test/modules/Test.SourceSelection.psm1) resolves the
-framework and project revisions once per cycle gate. Under `repositories.mirror`
-it tries an enrolled Git mirror on the caching proxy before GitHub (`prefer`),
-after GitHub (`fallback`), or not at all (`off`); a signed stale answer within
-`mirrorOnlyMaxAgeSeconds` can select its retained pin without a GitHub check, and
-a host with no verification keys uses no mirror. The mirror runs inside the
-[caching-proxy extension](../../test/extension/caching-proxy-service/), so it
-adds no boundary and no external edge.
-
-Related module and extension families remain named aggregates to keep this view
-at seven boxes. Host repair is implemented by
-[Invoke-HostRepair](../../test/lab/Invoke-HostRepair.ps1) and
-[Test.HostRepair](../../test/modules/Test.HostRepair.psm1) within the provisioning
-and harness boundaries. Its admission and recovery behavior is shown in
-[Lifecycle](04-lifecycle-state.md). Service placement and network connections are
-shown in [Deployment](06-deployment.md).
-Host update is implemented by
-[Invoke-HostUpdate](../../test/lab/Invoke-HostUpdate.ps1), the host controller
-[Invoke-HostUpdateController](../../test/lab/Invoke-HostUpdateController.ps1), and
-[Test.HostUpdate](../../test/modules/Test.HostUpdate.psm1) within the same two
-boundaries. The controller outlives the runner it stops and starts, and starts
-the host service again when it is down or wedged: on Ubuntu KVM the
-provider's Enable-TestAutomation registers it as a
-[system unit](../../host/ubuntu.kvm/host-controller/yuruna-host-controller.service),
-on Windows as a
-[scheduled task](../../host/windows.hyper-v/host-controller/yuruna-host-controller.task.xml),
-and on macOS an ordinary runner start from the desktop session starts it in a
-session of its own.
-
-The resource directories implement localhost, AWS, and Azure. The
-credential-provider module supports Google Artifact Registry authentication.
-The tracked [Google access-key template](../../vault/template/gcp-access-key.json.template)
-shows the JSON shape for the local credential at
-`vault/current/gcp-access-key.json`. The diagram shows infrastructure
-deployment paths.
+These groups describe ownership. For example, the harness includes the
+[host service](../../test/service/Start-HostService.ps1) and the
+[caching proxy launcher](../../test/service/Start-CachingProxyServiceVM.ps1).
+The [deployment views](06-deployment.md) show which processes share a machine
+and which calls cross the network.
 
 ---
 
@@ -154,6 +81,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 [Architecture](../architecture.md) | [Design overview](README.md)

@@ -7,7 +7,7 @@ with the [Yuruna License](LICENSE.md).
 
 ## Supported versions
 
-Yuruna uses [Calendar Versioning](https://calver.org/) (`YYYY.MM.DD`,
+Yuruna uses [CalVer](https://calver.org/) (`YYYY.MM.DD`,
 see [Changelog](CHANGELOG.md)). Security fixes land on `main` and
 are picked up by the next tagged release; older tags are not
 patched. Run the latest release before reporting.
@@ -93,6 +93,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](README.md)

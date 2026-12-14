@@ -1,11 +1,13 @@
 <a id="42ad660e-0001"></a>
 
-# Guia do operador Yuruna
+<a id="guia-do-operador-yuruna"></a>
 
-Runbook de inicialização de uma única máquina de teste Yuruna: da linha
-de base do sistema operacional até um ciclo de teste aprovado, mais as
+# Guia do operador de um único hospedeiro
+
+Runbook de inicialização de um único hospedeiro de teste do Yuruna: da linha
+de base do sistema operacional até um ciclo aprovado, mais as
 duas VMs de serviço que beneficiam uma máquina standalone
-(caching-proxy, stash).
+(proxy de cache, stash).
 
 [Seção A: Início rápido](#seção-a-início-rápido) é a sequência completa
 de comandos -- execute-a de cima a baixo, ou deixe que
@@ -13,8 +15,8 @@ de comandos -- execute-a de cima a baixo, ou deixe que
 (A.3-A.7). [Seção B: Aprofundamento](#seção-b-aprofundamento) explica
 cada etapa; leia-a quando uma etapa exigir julgamento ou falhar.
 Para um laboratório -- várias máquinas compartilhando um
-caching-proxy-service, armazenamento apoiado em NAS e o serviço
-pool-control -- conclua A.1-A.2 em cada máquina e continue com o
+proxy de cache, armazenamento apoiado em NAS e o serviço
+de controle do grupo -- conclua A.1-A.2 em cada máquina e continue com o
 [Guia do operador de laboratório](../lab-operator.md).
 
 ---
@@ -28,7 +30,7 @@ Pro/Enterprise/Education (ou Windows Server), macOS 26+ ou Ubuntu 26+:
 32 GB de RAM, 512 GB de disco livre, 16+ núcleos físicos, virtualização
 habilitada no firmware, sistema operacional ativado e atualizado,
 acesso de rede a github.com
-([B.1](#b1-linha-de-base-do-sistema-operacional-pressuposta)-[B.2](#b2-dependências-de-preflight)).
+([B.1](#b1-linha-de-base-do-sistema-operacional-pressuposta)-[B.2](#42ad660e-0014)).
 "Elevado" significa um PowerShell de Administrador no Windows, `sudo`
 no macOS / Ubuntu. Siga as instruções de cada etapa para sua plataforma:
 no macOS e no Ubuntu, execute `install/setup.ps1` sem `sudo`; ele pede
@@ -50,13 +52,13 @@ pwsh install/setup.ps1
 
 Ele pergunta o que não consegue inferir (standalone ou laboratório,
 configurações do hospedeiro, onde fica o armazenamento) e então executa
-[A.3](#a3-habilitar-a-automação-de-testes)-[A.7](#a7-iniciar-o-serviço-stash)
+[A.3](#a3-habilitar-a-automação-de-testes)-[A.7](#42ad660e-000a)
 em ordem, terminando com a validação do `Test-Config`. No Windows, ele é
 executado novamente uma vez com privilégios elevados. Não executa nenhum ciclo --
-[A.8](#a8-executar-um-ciclo-de-teste)-[A.9](#a9-executar-ciclos-contínuos)
+[A.8](#42ad660e-000b)-[A.9](#a9-executar-ciclos-contínuos)
 continuam sendo sua tarefa. Reexecutar é seguro e adota VMs de serviço
 saudáveis; `-Rebuild` força a substituição delas (~15 minutos para o
-caching-proxy). Parâmetros, `-WhatIf`, execuções não assistidas,
+proxy de cache). Parâmetros, `-WhatIf`, execuções não assistidas,
 cobertura e comportamento em caso de falha:
 [B.0](#b0-o-script-de-configuração-guiada).
 
@@ -176,18 +178,18 @@ configuração
 pwsh test/lab/New-LocalLabStorage.ps1
 ```
 
-Ele pergunta apenas onde o armazenamento deve ficar (sugerindo um
-padrão por sistema operacional), grava `networkStorage.*` e as duas
-entradas do cofre, e chama o `New-Lab` para você. Adicione
-`-EnableReplication` para arquivar os ciclos concluídos no
+O script pergunta onde criar os compartilhamentos e sugere
+`host-data/lab-storage` no checkout. Ele chama `New-Lab` e grava as
+configurações e as entradas do cofre para o grupo, o stash e as imagens.
+Adicione `-MoveLogs` para arquivar os ciclos concluídos no
 compartilhamento do grupo. Um laboratório posterior na mesma máquina
 precisa apenas de `pwsh test/lab/New-Lab.ps1 -Name <lab-name>` -- ele
 reaproveita as pastas e contas que já estão aqui.
 
 *O [A.0](#a0-atalho-o-script-de-configuração-standalone) executa isto
-quando você responde `local`. `nas` apenas monta o que
-`networkStorage.*` já nomeia; `none` pula o armazenamento compartilhado
-e, com ele, o serviço stash.*
+quando você responde `local`. `nas` configura e monta os compartilhamentos
+do grupo e do stash que já existem. `none` pula o armazenamento compartilhado
+e, com ele, o serviço de stash.*
 
 **Armazenamento em um NAS ou em um servidor de arquivos separado** --
 esta máquina não pode criar contas lá. Crie as pastas e o cofre do
@@ -219,16 +221,18 @@ duas senhas de compartilhamento no cofre do hospedeiro
 
 <a id="42ad660e-0009"></a>
 
-### A.6 Iniciar o serviço caching-proxy
+<a id="a6-iniciar-o-serviço-caching-proxy"></a>
+
+### A.6 Iniciar o proxy de cache
 
 Elevado no Windows, não elevado no macOS
-([B.8](#b8-iniciar-o-serviço-caching-proxy--painéis)):
+([B.8](#42ad660e-001d)):
 
 ```
 pwsh test/service/Start-CachingProxyServiceVM.ps1
 ```
 
-Defina `vmStart.cachingProxyIp` no `test.config.yml` com o IP da VM do
+Defina `vmStart.cachingProxyIPAddress` no `test.config.yml` com o IP da VM do
 proxy e então execute novamente `pwsh test/Test-Config.ps1`.
 
 *O [A.0](#a0-atalho-o-script-de-configuração-standalone) faz tudo isso,
@@ -236,9 +240,11 @@ incluindo gravar o IP.*
 
 <a id="42ad660e-000a"></a>
 
-### A.7 Iniciar o serviço stash
+<a id="a7-iniciar-o-serviço-stash"></a>
 
-Elevado no Windows ([B.9](#b9-iniciar-o-serviço-stash)):
+### A.7 Iniciar o serviço de stash
+
+Elevado no Windows ([B.9](#42ad660e-001e)):
 
 ```
 pwsh test/service/Start-StashServiceVM.ps1
@@ -250,9 +256,11 @@ armazenamento tenha sido pulado.*
 
 <a id="42ad660e-000b"></a>
 
-### A.8 Executar um ciclo de teste
+<a id="a8-executar-um-ciclo-de-teste"></a>
 
-Depure aqui até ficar verde ([B.10](#b10-executar-um-ciclo-de-teste)):
+### A.8 Executar um ciclo
+
+Depure aqui até ficar verde ([B.10](#42ad660e-001f)):
 
 ```
 pwsh test/Invoke-TestProject.ps1
@@ -268,7 +276,7 @@ pwsh test/Invoke-TestProject.ps1
 pwsh test/Start-TestRunner.ps1
 ```
 
-Acompanhe o progresso no painel de status que ele inicia em
+Acompanhe o progresso na página de status que ele abre em
 `http://<host>:8080/`.
 
 ---
@@ -279,7 +287,7 @@ Acompanhe o progresso no painel de status que ele inicia em
 
 A ordem do início rápido é deliberada: cada etapa valida a anterior, e
 verificações baratas rodam antes das caras (validação da configuração
-antes da criação da VM do caching-proxy-service). Cada etapa abaixo
+antes da criação da VM de cache). Cada etapa abaixo
 nomeia seu script e aponta para o documento de referência que detém os
 detalhes.
 
@@ -303,19 +311,20 @@ Ele precisa do pwsh 7; seu preflight falha a execução se o
 | [A.2](#a2-criar-o-usuário-de-teste) criar o usuário de teste | Não -- `New-LocalTestUser.ps1`, à mão, primeiro |
 | [A.3](#a3-habilitar-a-automação-de-testes) habilitar a automação de testes | Sim -- executa `Enable-TestAutomation -SkipPoolStorage`, a menos que `runTests: false` |
 | [A.4](#a4-configurar-e-validar) configurar e validar | Em parte. Cria ou atualiza o `config/current/test.config.yml` a partir do template e termina com a validação do `Test-Config`. Faça as edições intermediárias manualmente. |
-| [A.5](#a5-criar-o-armazenamento-do-pool-e-do-stash) armazenamento do grupo e do stash | Sim para `kind: local` -- executa o `New-LocalLabStorage`. Para `kind: nas` ele apenas **monta** o que `networkStorage.*` já nomeia |
-| [A.6](#a6-iniciar-o-serviço-caching-proxy) caching-proxy-service | Sim -- adota uma VM saudável; caso contrário a substitui, espera até 15 minutos pelo serviço agregador de grupo e então grava `vmStart.cachingProxyIp`. `-Rebuild` força a substituição |
-| [A.7](#a7-iniciar-o-serviço-stash) serviço stash | Sim -- adota uma VM saudável ou substitui uma não saudável, a menos que o armazenamento tenha sido pulado. `-Rebuild` força a substituição |
-| [A.8](#a8-executar-um-ciclo-de-teste) um ciclo de teste | Não |
+| [A.5](#a5-criar-o-armazenamento-do-pool-e-do-stash) armazenamento do grupo e do stash | Sim para `kind: local` -- executa o `New-LocalLabStorage`. Para `kind: nas` ele configura e monta os compartilhamentos do grupo e do stash que já existem |
+| [A.6](#42ad660e-0009) proxy de cache | Sim -- adota uma VM saudável; caso contrário a substitui, espera até 15 minutos pelo agregador do grupo e então preenche `vmStart.cachingProxyIPAddress` se estiver em branco. `-Rebuild` força a substituição |
+| [A.7](#42ad660e-000a) serviço de stash | Sim -- adota uma VM saudável ou substitui uma não saudável, a menos que o armazenamento tenha sido pulado. `-Rebuild` força a substituição |
+| [A.8](#42ad660e-000b) um ciclo | Não |
 | [A.9](#a9-executar-ciclos-contínuos) ciclos contínuos | Não -- a mensagem final aponta você para `pwsh test/Start-TestRunner.ps1` |
 
-Ele também cria as pastas de imagem, VM, log e runtime. O `setup.ps1`
-*em si* edita exatamente duas chaves no `test.config.yml`, por
-substituição de linha que preserva comentários: `projectUrl` (quando
-você fornece um) e `vmStart.cachingProxyIp`. Os scripts que ele executa
-gravam mais coisas -- responder `local` executa o
-`New-LocalLabStorage.ps1`, que grava as seis chaves `networkStorage.*`
-e as duas entradas do cofre
+Ele também cria as pastas de imagem, VM, log e runtime. No `test.config.yml`,
+o `setup.ps1` grava `projectUrl` quando você o informa. Ele preenche
+`vmStart.cachingProxyIPAddress` se estiver em branco e preserva um IP diferente
+se houver um configurado. Pode ainda cadastrar a chave usada para verificar
+o espelho Git local. Para NAS, salva os dados dos compartilhamentos
+selecionados para o grupo e o stash. Responder `local` executa o
+`New-LocalLabStorage.ps1`, que grava nove campos de `networkStorage.*`
+e 3 entradas no cofre
 ([A.5](#a5-criar-o-armazenamento-do-pool-e-do-stash)). Nada toca em
 `guestSequence` nem em `GH_TOKEN`.
 
@@ -325,16 +334,16 @@ e as duas entradas do cofre
 
 Cada etapa roda em um `pwsh` filho, e uma etapa que consegue perceber
 que já foi feita -- arquivo de configuração presente, armazenamento de
-grupo montado, `cachingProxyIp` correspondente -- é pulada, portanto
+grupo montado, `cachingProxyIPAddress` correspondente -- é pulada, portanto
 reexecutar é seguro.
 
 **As VMs de serviço são a exceção:** seus scripts de inicialização
 tomam a decisão de reaproveitamento. Uma VM saudável é adotada em
 segundos; uma VM não saudável, meio removida ou ausente é substituída.
 Use `-Rebuild` para forçar a substituição que aplica a configuração de
-seed alterada. Reserve cerca de 15 minutos para recriar a VM do proxy. Uma
+seed alterada. Reserve cerca de 15 minutos para recriar a VM de cache. Uma
 execução só remove um serviço que ela vai recriar, então uma
-reexecução standalone deixa em funcionamento o serviço pool-control de
+reexecução standalone deixa em funcionamento o serviço de controle do grupo de
 um laboratório anterior.
 
 <a id="42ad660e-0010"></a>
@@ -343,12 +352,12 @@ um laboratório anterior.
 
 Estas falhas encerram a execução: o preflight, o arquivo de
 configuração, o armazenamento (sempre que `storage.kind` for `local` ou
-`nas`), o serviço caching-proxy, a espera pelo agregador e um NAS que
+`nas`), o proxy de cache, a espera pelo agregador e um NAS que
 não monta quando `storage.onFailure` é `stop`.
 
 O armazenamento encerra a execução porque tudo o que vem depois ou
 precisa dos compartilhamentos ou grava estado do hospedeiro que os pressupõe
--- os aliases do arquivo hosts, os serviços stash e download-agent, o
+-- os aliases do arquivo hosts, os serviços stash e agente de download, o
 grupo de um laboratório.
 
 `storage.onFailure` decide o que significa um NAS que não monta, com ou
@@ -412,11 +421,9 @@ Uma execução não assistida com `storage.kind: local` precisa incluir
 stdin fechado, então uma pergunta que ele faça não chega a ninguém -- a
 execução para no primeiro segundo e nomeia a chave, em vez de adivinhar
 um caminho e criar ali contas do sistema operacional e
-compartilhamentos. Uma execução interativa também não pergunta: ela
-adota a convenção da plataforma (`/srv/yuruna` no Ubuntu,
-`/Users/Shared/yuruna` no macOS, `<data drive>\Shares\yuruna` no
-Windows) e registra no log da execução que fez isso. Defina a chave
-para colocar o armazenamento em qualquer outro lugar.
+compartilhamentos. Uma execução interativa usa
+`host-data/lab-storage` dentro do checkout e registra esse
+caminho no log. Defina a chave para escolher outro local de armazenamento.
 
 O conjunto inteiro de respostas é verificado antes de qualquer coisa
 mudar na máquina: um arquivo inutilizável é recusado no primeiro
@@ -434,14 +441,19 @@ setup:
                          # omit the key for the script's built-in default
 storage:
   kind: local            # local | nas | none ('none' is standalone-only)
-  localRoot: '/srv/yuruna'   # kind: local -- required unattended (see above)
+  localRoot: '/home/operator/git/yuruna/host-data/lab-storage' # required when unattended
   networkPath: '//ypool-nas/work/yuruna.pool'   # kind: nas only; required
   networkUser: 'yuruna-pool'                    # kind: nas only
   onFailure: stop        # stop | local -- if a NAS mount fails
 ```
 
-`storage.localRoot` é onde os compartilhamentos locais são criados (as
-convenções por sistema operacional acima). É também o que o
+Para `nas`, o grupo precisa de um caminho de compartilhamento e de uma
+conta. Para o stash, use `storage.stashStorageNetworkPath` e
+`storage.stashStorageSmbAccount`. Se omitir caminhos ou contas, o script
+pode usar os valores existentes. Para usar o NAS sem prompts, guarde
+antes a senha de cada conta no cofre do hospedeiro.
+
+`storage.localRoot` é onde os compartilhamentos locais são criados. É também o que o
 `storage.onFailure: local` precisa: um NAS que monta nunca usa a chave,
 então um arquivo sem ela é aceito, e a execução avisa que o fallback
 que ela declara não pode de fato rodar.
@@ -461,11 +473,13 @@ Um hospedeiro recém-instalado com Windows 11 Pro/Enterprise/Education (ou
 Windows Server), macOS 26+ ou Ubuntu 26+. Linha de base testada: 32 GB
 de RAM, 512 GB de disco livre, 16+ núcleos físicos. A pilha de
 ferramentas que o framework espera está listada em
-[B.2](#b2-dependências-de-preflight).
+[B.2](#42ad660e-0014).
 
 <a id="42ad660e-0014"></a>
 
-### B.2 Dependências de preflight
+<a id="b2-dependências-de-preflight"></a>
+
+### B.2 Pré-requisitos do hospedeiro
 
 Antes de executar o instalador, confirme:
 
@@ -494,7 +508,7 @@ instalação parcial. Execute o
 versões usadas nos testes
 ([`automation/Yuruna.Requirement.yml`](../../automation/Yuruna.Requirement.yml)).
 
-- Instale o [PowerShell Core](https://github.com/powershell/powershell) 7.7.0+ -- o piso definido em [`Yuruna.Requirement.yml`](../../automation/Yuruna.Requirement.yml); qualquer versão anterior falha no `Test-Requirement.ps1`.
+- Instale o [PowerShell Core](https://github.com/powershell/powershell) 7.7.1+ -- o piso definido em [`Yuruna.Requirement.yml`](../../automation/Yuruna.Requirement.yml); qualquer versão anterior falha no `Test-Requirement.ps1`.
   No Windows, a partir de um PowerShell de Administrador:
   - Instale-o para todos os usuários: `winget install --id Microsoft.PowerShell --scope machine`. Uma cópia por usuário fica sob `%LOCALAPPDATA%`, onde nenhuma outra conta pode executá-la, então o usuário de teste de [B.4](#b4-criar-o-usuário-de-teste-do-yuruna) não consegue rodar o `pwsh` de jeito nenhum.
   - `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned` (veja [políticas de execução](https://go.microsoft.com/fwlink/?LinkID=135170))
@@ -593,7 +607,7 @@ antecipadamente, então uma execução não assistida recria a conta em uma
 remove com `-Force -WhatIf`, e note que ele se recusa a excluir a conta
 com que você está executando, uma conta do sistema ou uma conta com
 sessão de login aberta. A senha é pedida interativamente (duas vezes) e
-fica imediatamente utilizável, a menos que o cofre de autenticação já
+fica imediatamente utilizável, a menos que o cofre do hospedeiro já
 tenha uma para a conta: essa é reutilizada, de modo que uma conta
 recriada continua correspondendo à credencial que o Yuruna distribui
 (`-PromptForPassword` recusa esse comportamento). Adicione
@@ -658,19 +672,18 @@ minutos.
 
 ### B.7 Compartilhamentos locais para o armazenamento do grupo e do stash
 
-O armazenamento durável ([pool-storage.md](../pool-storage.md),
-[stash-guide.md](../stash-guide.md)) é apoiado por dois compartilhamentos
-SMB3. Em uma única máquina os dois ficam aqui, e
-**`test/lab/New-LocalLabStorage.ps1` prepara a camada inteira em um
-único comando idempotente e compatível com `-WhatIf`**; comandos:
-[A.5](#a5-criar-o-armazenamento-do-pool-e-do-stash). Ele sugere uma
-raiz de armazenamento em `/srv/yuruna` (Ubuntu), `/Users/Shared/yuruna`
-(macOS) ou `<drive>\Shares\yuruna` (Windows, primeiro disco não do
-sistema). Ele chama o `New-Lab` para as pastas, o cofre do laboratório
+A preparação do armazenamento local cria três compartilhamentos SMB3
+para o grupo, o stash e as imagens ([pool-storage.md](../pool-storage.md),
+[stash-guide.md](../stash-guide.md)).
+**`test/lab/New-LocalLabStorage.ps1` configura os três em um único comando
+idempotente com suporte a `-WhatIf`.** Consulte
+[A.5](#a5-criar-o-armazenamento-do-pool-e-do-stash). O comando sugere
+`host-data/lab-storage` dentro do checkout em cada hospedeiro. Ele chama o
+`New-Lab` para as pastas, o cofre do laboratório
 e o repositório de configuração, e então faz o que o `New-Lab`
 deliberadamente deixa de lado:
 
-- **Uma conta local por camada** -- `yuruna-pool` e `yuruna-stash`,
+- **Uma conta local por camada** -- `yuruna-pool`, `yuruna-stash` e `yuruna-images`,
   cada uma restrita ao seu próprio compartilhamento e a mais nada: não
   é administradora, sem shell interativo, oculta na janela de login do
   macOS e, no Ubuntu, sem nenhuma senha do sistema operacional (a
@@ -683,20 +696,20 @@ deliberadamente deixa de lado:
 - **O cofre** -- cada senha armazenada sob uma `vaultKey` não vazia, o
   que mantém o `Get-Password` fora do caminho de autogeração (uma senha
   aleatória que o compartilhamento nunca teve).
-- **A montagem e a configuração** -- os dois compartilhamentos
-  montados, as seis chaves `networkStorage.*` gravadas;
-  `-EnableReplication` também define
+- **A montagem e a configuração.** O script monta os três compartilhamentos
+  e grava o caminho de rede, a conta e o caminho local de cada camada em
+  `networkStorage`. `-MoveLogs` também define
   `networkStorage.moveLogsToPoolStorage`.
 
-Os compartilhamentos são locais, mas consumidos **como se fossem
-remotos**: cada camada ganha um alias no arquivo hosts (`ypool-nas`,
-`ystash-nas`) que resolve para o loopback, e a montagem roda sobre SMB
-por esse nome via o mesmo `Connect-YurunaPoolStorage` que o ciclo não
-assistido usa. Um laboratório de máquina única portanto exercita o
-mesmo código de replicação, gating e montagem que um apoiado em NAS;
-migrar depois para hardware real só muda para onde o alias resolve. No
-Windows os dois nomes também são registrados como isenções de loopback
-NTLM (`BackConnectionHostNames`) e `EnableLinkedConnections` é definido
+Os compartilhamentos locais são acessados **como compartilhamentos
+remotos**. Cada camada recebe um alias no arquivo hosts (`ypool-nas`,
+`ystash-nas` ou `yimages-nas`) que aponta para o loopback. A montagem por SMB
+usa esse nome com o mesmo `Connect-YurunaPoolStorage` usado no ciclo não
+assistido. Um laboratório em uma única máquina usa o mesmo código de
+replicação, validação e montagem que um laboratório com NAS. A mudança
+para um NAS exige atualizar a configuração de armazenamento. No Windows,
+os três nomes também são registrados como exceções de loopback NTLM
+(`BackConnectionHostNames`) e `EnableLinkedConnections` é definido
 -- sem eles a máquina recusa sua própria conexão SMB ou mostra as
 unidades mapeadas apenas para processos elevados; ambos passam a valer
 na próxima reinicialização ou no próximo login.
@@ -740,7 +753,9 @@ verificada).
 
 <a id="42ad660e-001d"></a>
 
-### B.8 Iniciar o serviço caching-proxy + painéis
+<a id="b8-iniciar-o-serviço-caching-proxy--painéis"></a>
+
+### B.8 Iniciar o proxy de cache + painéis
 
 ```
 pwsh test/service/Start-CachingProxyServiceVM.ps1
@@ -749,13 +764,15 @@ pwsh test/service/Start-CachingProxyServiceVM.ps1
 Cria a VM `yuruna-caching-proxy-service` e expõe as portas 80
 (certificado CA), 3128/3129 (Squid), 3000 (Grafana), 9302 (acompanhamento ao vivo do parser).
 Elevado no Windows; não elevado no macOS. Defina
-`vmStart.cachingProxyIp` no `test.config.yml` com o IP do proxy para
+`vmStart.cachingProxyIPAddress` no `test.config.yml` com o IP do proxy para
 que os ciclos o encontrem. A VM de cache sobrevive a reinstalações do
-framework. Detalhes: [caching.md](../caching.md#caching-proxy-service--test-harness-operator-reference).
+framework. Detalhes: [caching.md](../caching.md#42f6b05f-003c).
 
 <a id="42ad660e-001e"></a>
 
-### B.9 Iniciar o serviço stash
+<a id="b9-iniciar-o-serviço-stash"></a>
+
+### B.9 Iniciar o serviço de stash
 
 ```
 pwsh test/service/Start-StashServiceVM.ps1
@@ -768,8 +785,8 @@ compartilhamento `yuruna.stash` de
 então prepare isso primeiro. Sem login; apenas redes confiáveis. Guia
 do usuário: [stash-guide.md](../stash-guide.md).
 
-Ao executar esse script novamente ou executar os scripts de pool-control e
-download-agent, uma VM da versão atual é preservada, inclusive durante seu
+Ao executar esse script novamente ou executar os scripts do serviço de controle do grupo e
+do agente de download, uma VM da versão atual é preservada, inclusive durante seu
 provisionamento. A verificação usa o endereço que o driver do hospedeiro
 resolve naquele momento. `-ForceRebuild` força a recriação, e uma VM em
 serviço provisionada com outro snapshot do framework também é recriada.
@@ -782,7 +799,9 @@ gravar um valor de seed vazio, o script relata uma inicialização degradada.
 
 <a id="42ad660e-001f"></a>
 
-### B.10 Executar um ciclo de teste
+<a id="b10-executar-um-ciclo-de-teste"></a>
+
+### B.10 Executar um ciclo
 
 ```
 pwsh test/Invoke-TestProject.ps1
@@ -808,7 +827,7 @@ O laço externo resiliente: puxa o framework, executa um ciclo em um
 processo interno novo, repete; em caso de falha, pausa até que novos
 commits cheguem ou um tempo limite passe
 ([runner-outer-loop.md](../runner-outer-loop.md)). Ele inicia
-automaticamente o painel de status em `http://<host>:8080/` -- sem
+automaticamente a página de status em `http://<host>:8080/` -- sem
 etapa separada de `Start-HostService.ps1`.
 
 ---
@@ -823,9 +842,9 @@ Reiniciar o hospedeiro não danifica nada: deixa toda VM de serviço registrada
 no hipervisor e desligada. Nada então as liga de volta, e as duas
 consequências não são iguais --
 
-- o **caching-proxy-service** apenas se degrada: os convidados baixam
+- o **proxy de cache** apenas se degrada: os convidados baixam
   direto, devagar;
-- o **serviço stash** é fatal para um ciclo: o aquecimento o resolve,
+- o **serviço de stash** é fatal para um ciclo: o aquecimento o resolve,
   não encontra nada, e todo estágio de carga de trabalho é pulado.
 
 Então um hospedeiro reiniciado pode continuar queimando ciclos que nunca
@@ -839,7 +858,7 @@ hospedeiro saudável -- uma consulta de estado por serviço -- e é por isso que
 ela roda a cada ciclo em vez de apenas no boot: ela também pega um
 serviço que morreu ou foi parado no meio da sessão. Um serviço
 *ausente* não é uma falha e nunca dispara nada. Um hospedeiro standalone
-legitimamente não roda nenhum serviço stash, então ausente significa
+legitimamente não roda nenhum serviço de stash, então ausente significa
 "não é tarefa deste hospedeiro"; só uma VM registrada mas parada é algo que
 este hospedeiro detém e não conseguiu iniciar. A espera de saúde da varredura
 é deliberadamente não autoritativa -- um convidado recém-retomado pode
@@ -853,8 +872,8 @@ preserva o cache. Recrie a VM quando ela não conseguir iniciar.
 Em um hospedeiro sem nenhum ciclo em execução para fazer isso por você -- uma
 estação de trabalho usada interativamente, ou uma máquina recém
 reiniciada antes de uma execução manual -- levante-as com os scripts
-comuns de [A.6](#a6-iniciar-o-serviço-caching-proxy) e
-[A.7](#a7-iniciar-o-serviço-stash), que reaproveitam uma VM saudável.
+comuns de [A.6](#42ad660e-0009) e
+[A.7](#42ad660e-000a), que reaproveitam uma VM saudável.
 
 ---
 
@@ -891,15 +910,15 @@ O relatório final dele distingue três coisas:
   nome, a regra de firewall da porta de status e a regra
   `Yuruna: Allow ICMPv4 Echo Request`; no Ubuntu, as regras allow do
   `ufw` que ele adicionou para a porta de status e para a porta do
-  serviço de configuração (`configService.port`, 8443 por padrão), que
+  serviço de configuração (`configurationService.port`, 8443 por padrão), que
   levam o comentário `Yuruna test automation` -- uma regra com esse
   comentário é removida qualquer que seja a porta, e uma regra para
   qualquer uma dessas portas sem ele permanece, inclusive uma que uma
   versão anterior adicionou antes de o framework passar a marcar suas
   regras; uma regra allow simples entre elas também é listada com o
   comando que a remove -- mais a
-  participação nos grupos `libvirt` / `kvm` / `systemd-journal` e a ACL de
-  `libvirt-qemu` em `$HOME`, esses dois últimos apenas quando a captura
+  participação nos grupos `libvirt` / `kvm` / `systemd-journal` e as ACLs
+  de travessia de `libvirt-qemu` nos diretórios do armazenamento, quando a captura
   prova que o `Enable-TestAutomation` os adicionou. O macOS não remove nada. No
   Windows, a regra do serviço de configuração não está nesta lista:
   `test/service/Start-ConfigService.ps1` abre a porta ao iniciar, então
@@ -909,8 +928,8 @@ O relatório final dele distingue três coisas:
 - **Apenas reportado.** A lista final `NOT reversed (deliberately)`
   nomeia o que ele não vai tocar, a maior parte com o comando para você
   mesmo executar: pacotes e módulos do PSGallery, o cofre de
-  credenciais (nunca removido automaticamente), tudo que está sob
-  `~/yuruna`, e a configuração `networkStorage.*` com sua credencial e
+  credenciais (nunca removido automaticamente), o checkout, `~/.yuruna`
+  e a configuração `networkStorage.*` com sua credencial e
   suas montagens. O Windows acrescenta Hyper-V, `vmms` e W32Time (o
   bootstrapper habilitou esses); o macOS, as concessões TCC e a
   atribuição do UTM ao Dock; o Ubuntu, a rede padrão do libvirt, os
@@ -921,6 +940,12 @@ As VMs de serviço permanecem no ar a menos que você passe
 `-StopServices` -- restaurar as configurações do hospedeiro e derrubar
 serviços são intenções diferentes. `-WhatIf` não restaura nada e ainda
 imprime as duas listas.
+
+Para uma reinstalação limpa, remova as VMs do Yuruna e os compartilhamentos
+SMB locais com os comandos de encerramento antes de excluir o checkout e
+`~/.yuruna`. Os hipervisores e servidores SMB guardam os registros fora desses
+diretórios. Um registro antigo ainda pode reservar um nome de VM ou de
+compartilhamento.
 
 Ele se recusa a rodar enquanto um executor de testes detém o diretório
 de runtime deste hospedeiro, nomeando o PID vivo -- restaurar o bloqueio de
@@ -953,7 +978,7 @@ qualquer VM sobrescreveria a senha com que as outras foram
 provisionadas, e os logins de console delas parariam de funcionar
 silenciosamente.
 
-O painel do serviço download-agent protege as ações que alteram estado com o
+O painel do agente de download protege as ações que alteram estado com o
 **Lab token** rotativo de 6 caracteres do painel de hospedeiros do Yuruna --
 verificado pelo agregador de grupo e mantido fora do cofre. A criação e
 a rotação do token são automáticas
@@ -982,6 +1007,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.11
+Última revisão: 2026.12.13
 
 Voltar para [Yuruna](../../README.md)

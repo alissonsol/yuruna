@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fba86f-4ea4-4dbf-82c2-0ea57b04218c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Pester coverage for Test.RunnerHeartbeat.psm1 (the threadpool runner.heartbeat
+    Pester coverage for Test.RunnerHeartbeat.psm1 (the thread pool runner.heartbeat
     timer). Verifies the file is seeded and advanced while running, that Stop
     halts it, and that the error counter starts clean.
 .DESCRIPTION

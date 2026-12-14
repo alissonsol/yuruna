@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42117e6a-8e6c-4f6c-9d1a-2b8f9a0c7d3e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -71,7 +71,7 @@ BeforeAll {
         if ($script:Fake.StartSets) { $script:Fake.State[$VMName] = $script:Fake.StartSets }
         return @{ success = $true; errorMessage = $null }
     }
-    function global:Get-VMIp {
+    function global:Get-VMIP {
         param([string]$VMName)
         $script:Fake.IpCalls.Add($VMName)
         if ($script:Fake.Ip.ContainsKey($VMName)) { return $script:Fake.Ip[$VMName] }
@@ -117,7 +117,7 @@ BeforeAll {
         [pscustomobject]@{ StateRoot = $root; RuntimeDir = $runtime }
     }
 
-    function New-ServiceVmEndpointFixture {
+    function New-ServiceVMEndpointFixture {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Starts isolated loopback listeners that the caller stops.')]
         [CmdletBinding()]
@@ -139,7 +139,7 @@ BeforeAll {
 }
 
 AfterAll {
-    foreach ($name in @('Get-VMState', 'Start-VM', 'Get-VMIp', 'Test-VirtualizationResponsive', 'Get-VMStateRecord',
+    foreach ($name in @('Get-VMState', 'Start-VM', 'Get-VMIP', 'Test-VirtualizationResponsive', 'Get-VMStateRecord',
             'Get-HostType', 'Get-VMPassiveAddressContext', 'Get-VMPassiveAddress')) {
         Remove-Item -Path "Function:\$name" -Force -ErrorAction SilentlyContinue
     }
@@ -160,7 +160,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'reports state-unknown, and never calls Start-VM, for a service whose probe could not be confirmed' {
-        $svc = @(Get-YurunaServiceVmRoster)[0]
+        $svc = @(Get-YurunaServiceVMRoster)[0]
         $script:Fake.State[$svc.VMName] = 'unknown'
 
         $r = @(Restore-YurunaServiceVM -Key $svc.Key -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)
@@ -172,7 +172,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'still starts a genuinely stopped VM normally' {
-        $svc = @(Get-YurunaServiceVmRoster)[0]
+        $svc = @(Get-YurunaServiceVMRoster)[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
 
         $r = @(Restore-YurunaServiceVM -Key $svc.Key -HealthTimeoutSeconds 0 -StateRoot $script:Env.StateRoot `
@@ -184,7 +184,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'leaves a running service alone' {
-        $svc = @(Get-YurunaServiceVmRoster)[0]
+        $svc = @(Get-YurunaServiceVMRoster)[0]
         $script:Fake.State[$svc.VMName] = 'running'
 
         $r = @(Restore-YurunaServiceVM -Key $svc.Key -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)
@@ -201,10 +201,10 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     ) {
         param($State, $Reason)
         $script:Fake.Probe = [pscustomobject]@{ state = $State; reason = $Reason; elapsedMs = 20000 }
-        foreach ($svc in @(Get-YurunaServiceVmRoster)) { $script:Fake.State[$svc.VMName] = 'stopped' }
+        foreach ($svc in @(Get-YurunaServiceVMRoster)) { $script:Fake.State[$svc.VMName] = 'stopped' }
 
         $r = @(Restore-YurunaServiceVM -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)
-        $r.Count | Should -Be @(Get-YurunaServiceVmRoster).Count
+        $r.Count | Should -Be @(Get-YurunaServiceVMRoster).Count
         foreach ($row in $r) {
             $row.Outcome | Should -Be 'state-unknown'
             $row.ProbeReason | Should -Be $Reason
@@ -215,7 +215,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'honors a denial on the per-VM record even after a green hypervisor probe' {
-        $svc = @(Get-YurunaServiceVmRoster)[0]
+        $svc = @(Get-YurunaServiceVMRoster)[0]
         function global:Get-VMStateRecord {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                 Justification = 'Fake record signature matches the driver; the bound values are not needed to answer.')]
@@ -234,7 +234,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'does not start a service whose newest intent is an explicit stop' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $op = Enter-YurunaServiceOperation -Key 'stash' -VMName $svc.VMName -Operation Stop -Script 'fixture' -StateRoot $script:Env.StateRoot -Confirm:$false
         $op.Proceed | Should -BeTrue
         $null = Exit-YurunaServiceOperation -Context $op -Result failed -FinalState 'stopped' -Confirm:$false
@@ -248,7 +248,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'reports operation-busy, and starts nothing, while the service lock is held' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
         $held = Enter-YurunaServiceOperationLockSet -Key @('stash') -StateRoot $script:Env.StateRoot -Confirm:$false
         $held.Held | Should -BeTrue
@@ -262,7 +262,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'reports lock-unavailable, not operation-busy, and starts nothing, when the lock file cannot be opened' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
         # A directory where the lock file belongs cannot be opened as one:
         # no other operation holds anything.
@@ -273,8 +273,8 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
         $script:Fake.StartCalls.Count | Should -Be 0
     }
 
-    It 'proceeds unserialized only when no private root exists, never from one it cannot trust' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+    It 'proceeds unserialized only when no private root exists, never from one it cannot trust' -Tag 'Host:linux,macos' {
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
         $missing = Join-Path $TestDrive ('no-root-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
         $r = @(Restore-YurunaServiceVM -Key 'stash' -HealthTimeoutSeconds 0 -StateRoot $missing -RuntimeDir $script:Env.RuntimeDir `
@@ -293,7 +293,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'starts nothing when the census cannot be read under the lock' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $record = Join-Path $script:Env.StateRoot 'service-census.record'
         foreach ($damage in @('file', 'directory')) {
             $script:Fake.State[$svc.VMName] = 'stopped'
@@ -309,7 +309,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
 
     It 'names the stop, not the pending start, when a pending start leaves a stop in force' {
         Mock -ModuleName Test.ServiceVm Format-YurunaOperatorMessage { "$Key|$(if ($Arguments) { $Arguments['operation'] })" }
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $stop = Enter-YurunaServiceOperation -Key 'stash' -VMName $svc.VMName -Operation Stop -Script 'fixture' -StateRoot $script:Env.StateRoot -Confirm:$false
         $null = Exit-YurunaServiceOperation -Context $stop -Result confirmed -FinalState 'absent' -Confirm:$false
         # A start that has not finished: its intent stays pending, and the
@@ -327,7 +327,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'starts under a caller''s lock set that covers the key, and refuses one that does not' {
-        $stash = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $stash = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$stash.VMName] = 'stopped'
         $covering = Enter-YurunaServiceOperationLockSet -Key @('stash') -StateRoot $script:Env.StateRoot -Confirm:$false
         try {
@@ -398,7 +398,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
         $identity = @([pscustomobject]@{ Key = 'stash'; VMName = 'custom-stash-9'; DisplayName = 'Stash service'; HealthPort = 80; HostingMode = 'vm'
                 Advertised = [pscustomobject]@{ Address = '10.0.0.9'; Port = 80; Url = ''; Origin = 'marker' } })
         $script:Fake.State['custom-stash-9'] = 'running'
-        $verdict = Test-YurunaServiceVmRunning -Identity $identity -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Env.StateRoot -NoServiceProbe
+        $verdict = Test-YurunaServiceVMRunning -Identity $identity -UnknownMeans Repair -HostType 'host.ubuntu.kvm' -StateRoot $script:Env.StateRoot -NoServiceProbe
         @($verdict.RecoverySet).Count | Should -Be 1
         $json = ConvertTo-Json -InputObject @($verdict.RecoverySet) -Depth 10
         $roundTrip = @(ConvertFrom-Json -InputObject $json -AsHashtable)
@@ -414,7 +414,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
 
     It 'reports a host-process deployment as not-a-guest without asking the hypervisor about it' {
         $identity = @([pscustomobject]@{
-                Key = 'pool-control'; VMName = 'yuruna-pool-control-service'; DisplayName = 'Pool-control service'; HealthPort = 80
+                Key = 'pool-control'; VMName = 'yuruna-pool-control-service'; DisplayName = 'Pool control service'; HealthPort = 80
                 HostingMode = 'host-process'; HostProcess = [pscustomobject]@{ Pid = 4242; Port = 8090; Verified = $true }
             })
         $r = @(Restore-YurunaServiceVM -Identity $identity -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)
@@ -427,7 +427,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     It 'reports deadline-exhausted, calling no driver verb at all, when the deadline is already spent' {
         $expired = New-YurunaDeadline -TotalMilliseconds 0
         $r = @(Restore-YurunaServiceVM -Deadline $expired -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)
-        $r.Count | Should -Be @(Get-YurunaServiceVmRoster).Count
+        $r.Count | Should -Be @(Get-YurunaServiceVMRoster).Count
         foreach ($row in $r) { $row.Outcome | Should -Be 'deadline-exhausted' }
         $script:Fake.ProbeCalls | Should -Be 0
         $script:Fake.StateCalls.Count | Should -Be 0
@@ -435,7 +435,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'ends the start poll at the deadline under the injected clock' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
         $script:Fake.StartSets = $null
         $r = @(Restore-YurunaServiceVM -Key 'stash' -StartTimeoutSeconds 30 -HealthTimeoutSeconds 0 -StateRoot $script:Env.StateRoot `
@@ -446,7 +446,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'ends the health wait at the shared deadline, which caps the per-call window' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
         $deadline = New-YurunaDeadline -TotalMilliseconds 40000 -ClockTicks $script:Time.Clock
         $r = @(Restore-YurunaServiceVM -Key 'stash' -StartTimeoutSeconds 10 -HealthTimeoutSeconds 90 -Deadline $deadline `
@@ -458,7 +458,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
     }
 
     It 'previews without taking a lock or starting anything' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
         $before = @(Get-ChildItem -LiteralPath $script:Env.StateRoot -Force | ForEach-Object Name)
         $r = @(Restore-YurunaServiceVM -Key 'stash' -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -WhatIf)
@@ -475,7 +475,7 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
         $one.Count | Should -Be 1
         $one[0] | Should -BeOfType [pscustomobject]
         $many = @(Restore-YurunaServiceVM -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)
-        $many.Count | Should -Be @(Get-YurunaServiceVmRoster).Count
+        $many.Count | Should -Be @(Get-YurunaServiceVMRoster).Count
         foreach ($row in $many) {
             $row | Should -BeOfType [pscustomobject]
             foreach ($field in @('Key', 'VMName', 'DisplayName', 'StateBefore', 'Outcome', 'Healthy', 'Message', 'ProbeReason', 'HypervisorState',
@@ -501,7 +501,7 @@ Describe 'Restore-YurunaServiceVM -ObserveOnly -- never starts anything' {
     }
 
     It 'reports the confirmed stopped state without starting it' {
-        $svc = @(Get-YurunaServiceVmRoster)[0]
+        $svc = @(Get-YurunaServiceVMRoster)[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
 
         $r = @(Restore-YurunaServiceVM -Key $svc.Key -ObserveOnly -HealthTimeoutSeconds 9 -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir `
@@ -514,7 +514,7 @@ Describe 'Restore-YurunaServiceVM -ObserveOnly -- never starts anything' {
     }
 
     It 'still reports absent and state-unknown as themselves, not as stopped' {
-        $svcs = @(Get-YurunaServiceVmRoster)
+        $svcs = @(Get-YurunaServiceVMRoster)
         $script:Fake.State[$svcs[0].VMName] = 'absent'
         $script:Fake.State[$svcs[1].VMName] = 'unknown'
 
@@ -526,7 +526,7 @@ Describe 'Restore-YurunaServiceVM -ObserveOnly -- never starts anything' {
     }
 
     It 'never calls Start-VM across the whole roster, whatever state each service is in' {
-        $svcs = @(Get-YurunaServiceVmRoster)
+        $svcs = @(Get-YurunaServiceVMRoster)
         $states = @('absent', 'unknown', 'stopped', 'running')
         for ($i = 0; $i -lt $svcs.Count; $i++) { $script:Fake.State[$svcs[$i].VMName] = $states[$i % $states.Count] }
 
@@ -580,7 +580,7 @@ Describe 'Restore-YurunaServiceVM -ObserveOnly -- never starts anything' {
     }
 
     It 'flags a stale advertisement even while the old forwarder still accepts connections' {
-        $endpoint = New-ServiceVmEndpointFixture
+        $endpoint = New-ServiceVMEndpointFixture
         $port = $endpoint.Forwarder.LocalEndpoint.Port
         try {
             # The guest has a new address. The advertised forwarder still
@@ -603,7 +603,7 @@ Describe 'Restore-YurunaServiceVM -ObserveOnly -- never starts anything' {
     }
 
     It 'leaves a forwarder it cannot tie to an owner unchecked, never stale' {
-        $endpoint = New-ServiceVmEndpointFixture
+        $endpoint = New-ServiceVMEndpointFixture
         $port = $endpoint.Forwarder.LocalEndpoint.Port
         try {
             # The advertised endpoint is this host's own, the forwarder table
@@ -718,7 +718,7 @@ Describe 'Restore-YurunaServiceVM -- a stopped hypervisor app is no evidence of 
     }
 
     It 'reports a guest this host never built as absent, reading each guest once and starting nothing' {
-        $roster = @(Get-YurunaServiceVmRoster)
+        $roster = @(Get-YurunaServiceVMRoster)
         $r = @(Restore-YurunaServiceVM -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir `
                 -ClockTicks $script:Time.Clock -SleepMilliseconds $script:Time.Sleep -Confirm:$false)
         $r.Count | Should -Be $roster.Count
@@ -733,7 +733,7 @@ Describe 'Restore-YurunaServiceVM -- a stopped hypervisor app is no evidence of 
     }
 
     It 'starts a guest whose own reading shows it registered and stopped' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$svc.VMName] = 'stopped'
         $r = @(Restore-YurunaServiceVM -Key 'stash' -HealthTimeoutSeconds 0 -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir `
                 -ClockTicks $script:Time.Clock -SleepMilliseconds $script:Time.Sleep -Confirm:$false)
@@ -742,7 +742,7 @@ Describe 'Restore-YurunaServiceVM -- a stopped hypervisor app is no evidence of 
     }
 
     It 'reports state-unknown, and starts nothing, when the guest''s own reading cannot be classified' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $script:Fake.State[$svc.VMName] = 'unknown'
         $r = @(Restore-YurunaServiceVM -Key 'stash' -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)
         $r[0].Outcome | Should -Be 'state-unknown'
@@ -769,7 +769,7 @@ Describe 'Restore-YurunaServiceVM -- a stopped hypervisor app is no evidence of 
     }
 
     It 'reads nothing for a guest stopped on purpose' {
-        $svc = @(Get-YurunaServiceVmRoster -Key 'stash')[0]
+        $svc = @(Get-YurunaServiceVMRoster -Key 'stash')[0]
         $op = Enter-YurunaServiceOperation -Key 'stash' -VMName $svc.VMName -Operation Stop -Script 'fixture' -StateRoot $script:Env.StateRoot -Confirm:$false
         $null = Exit-YurunaServiceOperation -Context $op -Result confirmed -FinalState 'absent' -Confirm:$false
         $r = @(Restore-YurunaServiceVM -Key 'stash' -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)

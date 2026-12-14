@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d5eca1-96fc-489c-8979-a63cfc5af2f5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.InnerSpawn.psm1') -DisableNameCheck
 $script:WorkloadEnginePaths = $null
 
 $script:WorkloadGuestKeyPattern = '^guest\.[a-z0-9]+(?:[.-][a-z0-9]+)*$'
-$script:WorkloadVmNamePattern = '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'
+$script:WorkloadVMNamePattern = '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'
 $script:WorkloadSequencePattern = '^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$'
 $script:WorkloadVariableKeyPattern = '^[A-Za-z_][A-Za-z0-9_]{0,63}$'
 
@@ -85,7 +85,7 @@ function Import-WorkloadEngineModule {
     $env:YURUNA_CHILD_TRANSCRIPT_DIR = $null
     Import-Module (Join-Path $PSScriptRoot 'Test.Prelude.psm1') -Global
     $paths = Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfolder -ConfigPath $ConfigPath
-    $env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot -OverrideOnly
+    $env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -ID test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot -OverrideOnly
     $savedVerbose = $global:VerbosePreference
     try {
         $global:VerbosePreference = 'SilentlyContinue'
@@ -145,7 +145,7 @@ function Test-WorkloadSessionArgument {
         return (New-WorkloadRefusal -Code 'workload_argument_invalid' -Key 'runner.workload_argument_invalid' -Arguments @{
                 tool = $Tool; name = 'guestKey'; pattern = '^guest\.[a-z0-9]+(?:[.-][a-z0-9]+)*$, at most 64 characters' })
     }
-    if ($PSBoundParameters.ContainsKey('VMName') -and -not (Test-WorkloadPatternValue -Value $VMName -Pattern $script:WorkloadVmNamePattern)) {
+    if ($PSBoundParameters.ContainsKey('VMName') -and -not (Test-WorkloadPatternValue -Value $VMName -Pattern $script:WorkloadVMNamePattern)) {
         return (New-WorkloadRefusal -Code 'workload_argument_invalid' -Key 'runner.workload_argument_invalid' -Arguments @{
                 tool = $Tool; name = 'vmName'; pattern = '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' })
     }
@@ -203,7 +203,7 @@ function Start-WorkloadSessionRuntime {
         Justification = 'Reads the cycle-folder handle Start-LogFile sets for the owner cycle this session registers.')]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Paths,
-        [Parameter(Mandatory)][string]$SessionId,
+        [Parameter(Mandatory)][string]$SessionID,
         [Parameter(Mandatory)][string]$Folder,
         [Parameter(Mandatory)][AllowEmptyString()][string]$GuestKey,
         [Parameter(Mandatory)][AllowEmptyString()][string]$VMName,
@@ -232,7 +232,7 @@ function Start-WorkloadSessionRuntime {
     if ((Test-LibvirtGroupReExecNeeded -HostType $hostType).Needed) {
         return (New-WorkloadRefusal -Code 'workload_libvirt_group_missing' -Key 'runner.workload_libvirt_group_missing' -Arguments @{ tool = $tool })
     }
-    $config = Get-YurunaConfigContent -Id test-config -Path $Paths.ConfigPath
+    $config = Get-YurunaConfigContent -ID test-config -Path $Paths.ConfigPath
     if ($null -eq $config) {
         return (New-WorkloadRefusal -Code 'workload_config_unreadable' -Key 'runner.workload_config_unreadable' -Arguments @{ tool = $tool; configPath = [string]$Paths.ConfigPath })
     }
@@ -312,8 +312,8 @@ function Start-WorkloadSessionRuntime {
                 Exit-WorkloadSessionLease
                 return (New-WorkloadRefusal -Code 'workload_plan_invalid' -Key 'runner.workload_plan_invalid' -Arguments @{ tool = $tool; sequence = $Sequence; message = $_.Exception.Message })
             }
-            if (-not ($doc -is [System.Collections.IDictionary] -and $doc.Contains('baseline') -and $doc.Contains('steps') -and
-                    $doc['baseline'] -is [System.Collections.IDictionary] -and $doc['baseline'].Contains($osKey))) {
+            if (-not ($doc -is [System.Collections.IDictionary] -and $doc.Contains('guestPrerequisites') -and $doc.Contains('steps') -and
+                    $doc['guestPrerequisites'] -is [System.Collections.IDictionary] -and $doc['guestPrerequisites'].Contains($osKey))) {
                 Exit-WorkloadSessionLease
                 return (New-WorkloadRefusal -Code 'workload_sequence_not_guest' -Key 'runner.workload_sequence_not_guest' -Arguments @{ tool = $tool; sequence = $Sequence; osKey = $osKey })
             }
@@ -325,7 +325,7 @@ function Start-WorkloadSessionRuntime {
         }
         $runtimeDir = $env:YURUNA_RUNTIME_DIR
         $session = @{
-            SessionId          = $SessionId
+            SessionId          = $SessionID
             Folder             = $Folder
             HostType           = $hostType
             GuestKey           = $GuestKey
@@ -338,7 +338,7 @@ function Start-WorkloadSessionRuntime {
             Config             = $config
             RuntimeDir         = $runtimeDir
             StatusPath         = (Join-Path $runtimeDir 'status.json')
-            CycleStartUtc      = $null
+            CycleStartTimeUtc      = $null
             CycleNumber        = $null
             CycleFolder        = $null
             SourceSequence     = $Sequence
@@ -371,7 +371,7 @@ function Start-WorkloadSessionRuntime {
         $env:YURUNA_CYCLE_GENERATION = New-CycleGeneration
         $registration = Register-StandaloneCycle -StatusFilePath $session.StatusPath -HostType $hostType -Config $config `
             -RepoRoot $Paths.RepoRoot -TestRoot $Paths.TestRoot -GuestList @($GuestKey) -StepNames @('Session')
-        $session.CycleStartUtc = $registration.CycleStartUtc
+        $session.CycleStartTimeUtc = $registration.CycleStartTimeUtc
         $session.CycleNumber = $registration.CycleNumber
         $session.CycleFolder = [string]$global:__YurunaCycleFolder
         Set-GuestVMName -GuestKey $GuestKey -VMName $VMName -Confirm:$false
@@ -381,7 +381,7 @@ function Start-WorkloadSessionRuntime {
 
         # The sweep stays in the replay child, which runs admission with the
         # attached VM as the exception; session start only reports.
-        $admission = Get-VmAdmission -ExceptVmName $VMName -MaxProbes 1 -ProbeDelaySeconds 0
+        $admission = Get-VMAdmission -ExceptVMName $VMName -MaxProbes 1 -ProbeDelaySeconds 0
         $others = [string[]]@($admission.Occupants | Where-Object { $_ } | ForEach-Object { [string]$_ })
         return [ordered]@{ ok = $true; Session = $session; OtherRunningVms = $others }
     } catch {
@@ -435,10 +435,10 @@ function Get-WorkloadSessionRefusal {
     param(
         [Parameter(Mandatory)][hashtable]$Session,
         [Parameter(Mandatory)][string]$Tool,
-        [switch]$NeedsVm,
+        [switch]$NeedsVM,
         [switch]$NeedsOwnership
     )
-    if ($NeedsVm -and [string]$Session.State -ne 'attached') {
+    if ($NeedsVM -and [string]$Session.State -ne 'attached') {
         return (New-WorkloadRefusal -Code 'workload_session_detached' -Key 'runner.workload_session_detached' -Arguments @{ tool = $Tool; reason = [string]$Session.DetachReason })
     }
     if ($NeedsOwnership) {
@@ -456,14 +456,14 @@ function Set-WorkloadReplayNodeStatus {
         Justification = 'Writes the status of one nested node of the owner cycle.')]
     param(
         [Parameter(Mandatory)][hashtable]$Session,
-        [Parameter(Mandatory)][string]$NodeId,
+        [Parameter(Mandatory)][string]$NodeID,
         [Parameter(Mandatory)][string]$Status,
         [string]$ErrorMessage = ''
     )
     try {
-        Set-NestedRunStatus -StatusPath $Session.StatusPath -NodeId $NodeId -Status $Status -ErrorMessage $ErrorMessage -Confirm:$false
+        Set-NestedRunStatus -StatusPath $Session.StatusPath -NodeID $NodeID -Status $Status -ErrorMessage $ErrorMessage -Confirm:$false
     } catch {
-        Write-Verbose "The nested node '$NodeId' was not set to '$Status': $($_.Exception.Message)"
+        Write-Verbose "The nested node '$NodeID' was not set to '$Status': $($_.Exception.Message)"
     }
 }
 
@@ -487,13 +487,13 @@ function Start-WorkloadReplay {
     param(
         [Parameter(Mandatory)][hashtable]$Session,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Sequence,
-        [Parameter(Mandatory)][string]$OperationId,
+        [Parameter(Mandatory)][string]$OperationID,
         [ValidateRange(60, 43200)][int]$TimeoutSeconds = 7200,
         [string]$ScriptPath = ''
     )
     $tool = 'workload_run_sequence'
     if (-not $ScriptPath) { $ScriptPath = Join-Path ([string]$Session.TestRoot) 'Debug-TestSequence.ps1' }
-    $refusal = Get-WorkloadSessionRefusal -Session $Session -Tool $tool -NeedsVm -NeedsOwnership
+    $refusal = Get-WorkloadSessionRefusal -Session $Session -Tool $tool -NeedsVM -NeedsOwnership
     if ($null -ne $refusal) { return $refusal }
 
     $argumentRefusal = Test-WorkloadSessionArgument -Tool $tool -Sequence $Sequence
@@ -517,8 +517,8 @@ function Start-WorkloadReplay {
     }
     # An orchestration sequence would reach an admission sweep with no exception.
     if ((Test-IsOrchestrationSequence -Sequence $doc) -or
-        -not ($doc -is [System.Collections.IDictionary] -and $doc.Contains('baseline') -and $doc.Contains('steps') -and
-            $doc['baseline'] -is [System.Collections.IDictionary] -and $doc['baseline'].Contains([string]$Session.OsKey))) {
+        -not ($doc -is [System.Collections.IDictionary] -and $doc.Contains('guestPrerequisites') -and $doc.Contains('steps') -and
+            $doc['guestPrerequisites'] -is [System.Collections.IDictionary] -and $doc['guestPrerequisites'].Contains([string]$Session.OsKey))) {
         return (New-WorkloadRefusal -Code 'workload_sequence_not_guest' -Key 'runner.workload_sequence_not_guest' -Arguments @{ tool = $tool; sequence = $Sequence; osKey = [string]$Session.OsKey })
     }
 
@@ -526,7 +526,7 @@ function Start-WorkloadReplay {
     if ($vmState -ne 'running') {
         $Session.State = 'detached'
         $Session.DetachReason = "vm-$vmState"
-        return (Get-WorkloadSessionRefusal -Session $Session -Tool $tool -NeedsVm)
+        return (Get-WorkloadSessionRefusal -Session $Session -Tool $tool -NeedsVM)
     }
 
     # The last check before the child starts: planning can remove a stale
@@ -559,25 +559,25 @@ function Start-WorkloadReplay {
     $null = Reset-WorkloadSurface -Session $Session -Reason 'replay-start'
 
     $Session.ReplayCounter++
-    $replayId = 'r{0:D4}' -f $Session.ReplayCounter
-    $invocationId = [guid]::NewGuid().ToString('N')
-    $parentNode = "$($Session.GuestKey)/$replayId"
+    $replayID = 'r{0:D4}' -f $Session.ReplayCounter
+    $invocationID = [guid]::NewGuid().ToString('N')
+    $parentNode = "$($Session.GuestKey)/$replayID"
     $childNode = "$parentNode/$Sequence"
     $nestedFolder = Join-Path (Join-Path ([string]$Session.CycleFolder) 'nested') ($childNode -replace '[^A-Za-z0-9._-]', '_')
     $replayFolder = Join-Path ([string]$Session.CycleFolder) 'workload-replay'
     if (-not (Test-Path -LiteralPath $replayFolder -PathType Container)) { $null = New-Item -ItemType Directory -Path $replayFolder -Force }
-    $sidecarPath = Join-Path $replayFolder "$replayId.completion.json"
+    $sidecarPath = Join-Path $replayFolder "$replayID.completion.json"
     if (Test-Path -LiteralPath $sidecarPath) { Remove-Item -LiteralPath $sidecarPath -Force }
-    $outputLogPath = Join-Path $replayFolder "$replayId.out.log"
-    $errorLogPath = Join-Path $replayFolder "$replayId.err.log"
+    $outputLogPath = Join-Path $replayFolder "$replayID.out.log"
+    $errorLogPath = Join-Path $replayFolder "$replayID.err.log"
 
-    Register-NestedRunNode -StatusPath $Session.StatusPath -NodeId $parentNode -ParentId $Session.GuestKey -Name "$replayId $Sequence" `
-        -Kind 'sequence' -CycleStartUtc ([string]$Session.CycleStartUtc) -Confirm:$false
+    Register-NestedRunNode -StatusPath $Session.StatusPath -NodeID $parentNode -ParentID $Session.GuestKey -Name "$replayID $Sequence" `
+        -Kind 'sequence' -CycleStartTimeUtc ([string]$Session.CycleStartTimeUtc) -Confirm:$false
 
     # ProcessStartInfo.Environment copies the environment when it is first
     # read, so the context is published before the start information exists.
-    Publish-CycleContext -CycleStartUtc ([string]$Session.CycleStartUtc) -StatusPath $Session.StatusPath -RootCycleFolder ([string]$Session.CycleFolder) `
-        -CycleNumber ([int]$Session.CycleNumber) -ParentId $parentNode -Confirm:$false
+    Publish-CycleContext -CycleStartTimeUtc ([string]$Session.CycleStartTimeUtc) -StatusPath $Session.StatusPath -RootCycleFolder ([string]$Session.CycleFolder) `
+        -CycleNumber ([int]$Session.CycleNumber) -ParentID $parentNode -Confirm:$false
     try {
         $outStream = [IO.FileStream]::new($outputLogPath, [IO.FileMode]::Create, [IO.FileAccess]::Write, [IO.FileShare]::Read)
         $errStream = [IO.FileStream]::new($errorLogPath, [IO.FileMode]::Create, [IO.FileAccess]::Write, [IO.FileShare]::Read)
@@ -593,7 +593,7 @@ function Start-WorkloadReplay {
             '-ConfigPath', $Session.ConfigPath, '-NoProjectClone')
         foreach ($a in $argv) { $psi.ArgumentList.Add($a) }
         $psi.Environment['YURUNA_SEQUENCE_COMPLETION_SIDECAR'] = $sidecarPath
-        $psi.Environment['YURUNA_SEQUENCE_INVOCATION_ID'] = $invocationId
+        $psi.Environment['YURUNA_SEQUENCE_INVOCATION_ID'] = $invocationID
         $process = $null
         try {
             $process = [Diagnostics.Process]::Start($psi)
@@ -601,7 +601,7 @@ function Start-WorkloadReplay {
             $spawnError = $_.Exception.Message
             $outStream.Dispose()
             $errStream.Dispose()
-            Set-WorkloadReplayNodeStatus -Session $Session -NodeId $parentNode -Status 'fail'
+            Set-WorkloadReplayNodeStatus -Session $Session -NodeID $parentNode -Status 'fail'
             return (New-WorkloadRefusal -Code 'workload_replay_spawn_failed' -Key 'runner.workload_replay_spawn_failed' -Arguments @{ tool = $tool; message = $spawnError })
         }
         $startedUtc = [DateTime]::UtcNow
@@ -609,12 +609,12 @@ function Start-WorkloadReplay {
             $process.StandardInput.Close()
             $outTask = $process.StandardOutput.BaseStream.CopyToAsync($outStream)
             $errTask = $process.StandardError.BaseStream.CopyToAsync($errStream)
-            Register-WorkloadOwnedProcess -SessionDir $Session.Folder -ProcessId $process.Id `
+            Register-WorkloadOwnedProcess -SessionDir $Session.Folder -ProcessID $process.Id `
                 -StartTicks $process.StartTime.ToUniversalTime().Ticks -Role 'replay'
             $replay = @{
-                ReplayId      = $replayId
-                InvocationId  = $invocationId
-                OperationId   = $OperationId
+                ReplayId      = $replayID
+                InvocationId  = $invocationID
+                OperationId   = $OperationID
                 Sequence      = $Sequence
                 SequencePath  = [string]$sequencePath
                 StartStep     = $startStep
@@ -639,7 +639,7 @@ function Start-WorkloadReplay {
         } catch {
             $_.Exception.Data['WorkloadReplayChildStarted'] = $true
             try {
-                Stop-YurunaProcessTree -ProcessId $process.Id -GraceMilliseconds 5000 -Confirm:$false
+                Stop-YurunaProcessTree -ProcessID $process.Id -GraceMilliseconds 5000 -Confirm:$false
             } catch {
                 Write-Verbose "The replay child $($process.Id) was not stopped: $($_.Exception.Message)"
             }
@@ -647,7 +647,7 @@ function Start-WorkloadReplay {
             $outStream.Dispose()
             $errStream.Dispose()
             $Session.ActiveReplay = $null
-            Set-WorkloadReplayNodeStatus -Session $Session -NodeId $parentNode -Status 'fail'
+            Set-WorkloadReplayNodeStatus -Session $Session -NodeID $parentNode -Status 'fail'
             throw
         }
     } finally {
@@ -724,7 +724,7 @@ function Complete-WorkloadReplay {
     $replay.ErrStream.Dispose()
     if ($exited) {
         try {
-            Unregister-WorkloadOwnedProcess -SessionDir $Session.Folder -ProcessId $replay.ChildPid
+            Unregister-WorkloadOwnedProcess -SessionDir $Session.Folder -ProcessID $replay.ChildPid
         } catch {
             Write-Verbose "The replay child $($replay.ChildPid) stays listed: $($_.Exception.Message)"
         }
@@ -743,9 +743,9 @@ function Complete-WorkloadReplay {
         }
     }
 
-    Set-WorkloadReplayNodeStatus -Session $Session -NodeId $replay.ParentNodeId -Status $(if ($verdict.Verdict -eq 'passed') { 'pass' } else { 'fail' })
+    Set-WorkloadReplayNodeStatus -Session $Session -NodeID $replay.ParentNodeId -Status $(if ($verdict.Verdict -eq 'passed') { 'pass' } else { 'fail' })
     if ($verdict.Verdict -in @('timed-out', 'canceled')) {
-        Set-WorkloadReplayNodeStatus -Session $Session -NodeId $replay.ChildNodeId -Status 'fail' -ErrorMessage $verdict.Verdict
+        Set-WorkloadReplayNodeStatus -Session $Session -NodeID $replay.ChildNodeId -Status 'fail' -ErrorMessage $verdict.Verdict
     }
 
     $oldName = [string]$Session.VMName
@@ -758,7 +758,7 @@ function Complete-WorkloadReplay {
         $candidates = [Collections.Generic.List[string]]::new()
         if ($recordRead.State -eq 'matched') {
             $finished = [string]$recordRead.Record['finishedVmName']
-            if ($finished -and $finished -ne $oldName -and (Test-WorkloadPatternValue -Value $finished -Pattern $script:WorkloadVmNamePattern)) {
+            if ($finished -and $finished -ne $oldName -and (Test-WorkloadPatternValue -Value $finished -Pattern $script:WorkloadVMNamePattern)) {
                 $candidates.Add($finished)
             }
         }
@@ -866,7 +866,7 @@ function Stop-WorkloadReplay {
     if ($null -eq $replay) { return $null }
     $replay.StopReason = $Reason
     try {
-        Stop-YurunaProcessTree -ProcessId $replay.ChildPid -GraceMilliseconds 5000 -Confirm:$false
+        Stop-YurunaProcessTree -ProcessID $replay.ChildPid -GraceMilliseconds 5000 -Confirm:$false
     } catch {
         Write-Verbose "The replay child $($replay.ChildPid) was not signaled: $($_.Exception.Message)"
     }
@@ -931,9 +931,9 @@ function Stop-WorkloadSessionRuntime {
                 Set-GuestStatus -GuestKey $Session.GuestKey -Status $status -Confirm:$false
                 $maxHistory = 30
                 $config = $Session.Config
-                if ($config -is [System.Collections.IDictionary] -and $config.testCycle -is [System.Collections.IDictionary] -and
-                    $config.testCycle.recentDisplayCount) {
-                    $maxHistory = [int]$config.testCycle.recentDisplayCount
+                if ($config -is [System.Collections.IDictionary] -and $config.cycle -is [System.Collections.IDictionary] -and
+                    $config.cycle.recentDisplayCount) {
+                    $maxHistory = [int]$config.cycle.recentDisplayCount
                 }
                 Complete-Run -OverallStatus $status -MaxHistoryRuns $maxHistory
             } catch {

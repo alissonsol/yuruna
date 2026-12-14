@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4296f1a1-76e4-44f9-8c28-9bc89641228f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -136,7 +136,7 @@ Import-Module '$($mod -replace "'", "''")' -DisableNameChecking
 } | ConvertTo-Json -Compress
 "@
         $stderrPath = Join-Path $TestDrive 'whatif-probe.err'
-        $out = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -Command $probe 2> $stderrPath
+        $out = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -Command $probe 2> $stderrPath
         $stderr = [IO.File]::ReadAllText($stderrPath)
         $stderr | Should -BeNullOrEmpty -Because 'importing and registering under -WhatIf raises no error'
         $result = (@($out) | Where-Object { "$_".StartsWith('{') } | Select-Object -Last 1) | ConvertFrom-Json

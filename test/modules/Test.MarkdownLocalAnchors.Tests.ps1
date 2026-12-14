@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426b49a6-dfe5-4532-ab37-a68c35084d07
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -161,7 +161,7 @@ Describe 'the local-anchor parser reads one fence grammar' {
     It '<Name> (<Ending> line endings)' -ForEach $script:GrammarCase {
         $text = ($Line -join $Separator) + $Separator
         $path = Write-AnchorDocument -Directory $TestDrive -Text $text
-        $actual = @(Get-LocalSbomAnchorId -LiteralPath $path)
+        $actual = @(Get-LocalSbomAnchorID -LiteralPath $path)
         Assert-Equal -Expected $Expected.Count -Actual $actual.Count `
             -Because "returned [$($actual -join ', ')]"
         Assert-StringEqual -Expected ($Expected -join ', ') -Actual ($actual -join ', ') `
@@ -171,32 +171,32 @@ Describe 'the local-anchor parser reads one fence grammar' {
     It 'returns nothing for an empty file' {
         $path = Write-AnchorDocument -Directory $TestDrive -Text ''
         Assert-Equal -Expected 0 -Actual ([IO.FileInfo]::new($path)).Length -Because 'the fixture is not empty'
-        Assert-Equal -Expected 0 -Actual @(Get-LocalSbomAnchorId -LiteralPath $path).Count
+        Assert-Equal -Expected 0 -Actual @(Get-LocalSbomAnchorID -LiteralPath $path).Count
     }
 
     It 'reads an anchor on a last line that has no line ending' {
         $path = Write-AnchorDocument -Directory $TestDrive -Text ("# Inventory`n`n" + $script:First)
-        Assert-StringEqual -Expected '42abcdef-0001' -Actual (@(Get-LocalSbomAnchorId -LiteralPath $path) -join ', ')
+        Assert-StringEqual -Expected '42abcdef-0001' -Actual (@(Get-LocalSbomAnchorID -LiteralPath $path) -join ', ')
     }
 
     It 'reads an anchor on the first line behind a UTF-8 byte-order mark' {
         $path = Write-AnchorDocument -Directory $TestDrive -Text ($script:First + "`n# Inventory`n") -ByteOrderMark
         $bytes = [IO.File]::ReadAllBytes($path)
         Assert-Equal -Expected 0xEF -Actual $bytes[0] -Because 'the fixture carries no byte-order mark'
-        Assert-StringEqual -Expected '42abcdef-0001' -Actual (@(Get-LocalSbomAnchorId -LiteralPath $path) -join ', ')
+        Assert-StringEqual -Expected '42abcdef-0001' -Actual (@(Get-LocalSbomAnchorID -LiteralPath $path) -join ', ')
     }
 
     It 'treats a lone carriage return as a line ending' {
         $path = Write-AnchorDocument -Directory $TestDrive -Text (@($script:First, '```', $script:Second, '```', $script:Third) -join "`r")
         Assert-StringEqual -Expected '42abcdef-0001, 42abcdef-0003' `
-            -Actual (@(Get-LocalSbomAnchorId -LiteralPath $path) -join ', ')
+            -Actual (@(Get-LocalSbomAnchorID -LiteralPath $path) -join ', ')
     }
 
     It 'reads a document that mixes line endings' {
         $text = $script:First + "`r`n" + '~~~' + "`n" + $script:Second + "`r`n" + '~~~' + "`n" + $script:Third + "`r`n"
         $path = Write-AnchorDocument -Directory $TestDrive -Text $text
         Assert-StringEqual -Expected '42abcdef-0001, 42abcdef-0003' `
-            -Actual (@(Get-LocalSbomAnchorId -LiteralPath $path) -join ', ')
+            -Actual (@(Get-LocalSbomAnchorID -LiteralPath $path) -join ', ')
     }
 }
 
@@ -206,22 +206,22 @@ Describe 'the parser emits its ids one by one' {
 
     It 'emits no object for a document without ids' {
         $path = Write-AnchorDocument -Directory $TestDrive -Text "# Inventory`n"
-        $direct = Get-LocalSbomAnchorId -LiteralPath $path
+        $direct = Get-LocalSbomAnchorID -LiteralPath $path
         Assert-Null $direct 'an empty result arrived as an object'
-        Assert-Equal -Expected 0 -Actual @(Get-LocalSbomAnchorId -LiteralPath $path).Count
+        Assert-Equal -Expected 0 -Actual @(Get-LocalSbomAnchorID -LiteralPath $path).Count
     }
 
     It 'emits one string for one id' {
         $path = Write-AnchorDocument -Directory $TestDrive -Text ($script:First + "`n")
-        $direct = Get-LocalSbomAnchorId -LiteralPath $path
+        $direct = Get-LocalSbomAnchorID -LiteralPath $path
         Assert-True ($direct -is [string]) "a single id arrived as $(Get-TypeLabel $direct)"
         Assert-StringEqual -Expected '42abcdef-0001' -Actual $direct
-        Assert-Equal -Expected 1 -Actual @(Get-LocalSbomAnchorId -LiteralPath $path).Count
+        Assert-Equal -Expected 1 -Actual @(Get-LocalSbomAnchorID -LiteralPath $path).Count
     }
 
     It 'emits every id as its own string for several ids' {
         $path = Write-AnchorDocument -Directory $TestDrive -Text (@($script:First, $script:Second, $script:Third, '') -join "`n")
-        $direct = Get-LocalSbomAnchorId -LiteralPath $path
+        $direct = Get-LocalSbomAnchorID -LiteralPath $path
         Assert-True ($direct -is [array]) 'several ids did not arrive as a collection'
         Assert-Equal -Expected 3 -Actual $direct.Count
         foreach ($id in $direct) {
@@ -237,7 +237,7 @@ Describe 'a document that cannot be read is an error, not a document without anc
     It 'raises the read failure for a path with no file' {
         $missing = Join-Path $TestDrive 'absent.md'
         $caught = $null
-        try { $null = Get-LocalSbomAnchorId -LiteralPath $missing } catch { $caught = $_ }
+        try { $null = Get-LocalSbomAnchorID -LiteralPath $missing } catch { $caught = $_ }
         Assert-NotNull $caught 'a missing document read as a document without anchors'
         Assert-True ($caught.Exception -is [System.Management.Automation.MethodInvocationException]) `
             "raised $(Get-TypeLabel $caught.Exception)"
@@ -249,7 +249,7 @@ Describe 'a document that cannot be read is an error, not a document without anc
         $directory = Join-Path $TestDrive 'folder.md'
         $null = New-Item -ItemType Directory -Path $directory -Force
         $caught = $null
-        try { $null = Get-LocalSbomAnchorId -LiteralPath $directory } catch { $caught = $_ }
+        try { $null = Get-LocalSbomAnchorID -LiteralPath $directory } catch { $caught = $_ }
         Assert-NotNull $caught 'a directory read as a document without anchors'
         Assert-True ($caught.Exception -is [System.Management.Automation.MethodInvocationException]) `
             "raised $(Get-TypeLabel $caught.Exception)"
@@ -261,7 +261,7 @@ Describe 'a document that cannot be read is an error, not a document without anc
     }
 
     It 'refuses an empty path when the parameter binds' {
-        Assert-Throw { Get-LocalSbomAnchorId -LiteralPath '' } -Match 'LiteralPath'
+        Assert-Throw { Get-LocalSbomAnchorID -LiteralPath '' } -Match 'LiteralPath'
     }
 }
 
@@ -270,8 +270,8 @@ Describe 'one parser serves both documentation tools' {
     It 'exports the parser and nothing else' {
         $module = Get-Module -Name 'Markdown.LocalAnchors'
         Assert-NotNull $module 'the parser module is not loaded'
-        Assert-StringEqual -Expected 'Get-LocalSbomAnchorId' -Actual (@($module.ExportedCommands.Keys) -join ', ')
-        Assert-StringEqual -Expected 'Markdown.LocalAnchors' -Actual (Get-Command -Name 'Get-LocalSbomAnchorId').ModuleName
+        Assert-StringEqual -Expected 'Get-LocalSbomAnchorID' -Actual (@($module.ExportedCommands.Keys) -join ', ')
+        Assert-StringEqual -Expected 'Markdown.LocalAnchors' -Actual (Get-Command -Name 'Get-LocalSbomAnchorID').ModuleName
     }
 
     It 'imports without a warning, so no caller has to silence name checks' {
@@ -282,7 +282,7 @@ Describe 'one parser serves both documentation tools' {
 
     It '<Tool> imports the parser before using it and defines no copy of its own' -ForEach $script:ToolCase {
         $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot $Tool)
-        $own = Get-YurunaTestFunctionAst -Ast $ast -Name 'Get-LocalSbomAnchorId'
+        $own = Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Get-LocalSbomAnchorID'
         Assert-True ($null -eq $own) "$Tool defines the parser itself, so the two tools can drift apart again"
 
         $import = @($ast.FindAll({
@@ -296,7 +296,7 @@ Describe 'one parser serves both documentation tools' {
         $use = @($ast.FindAll({
                     param($node)
                     $node -is [System.Management.Automation.Language.CommandAst] -and
-                    $node.GetCommandName() -eq 'Get-LocalSbomAnchorId'
+                    $node.GetCommandName() -eq 'Get-LocalSbomAnchorID'
                 }, $true))
         Assert-True ($use.Count -ge 1) "$Tool no longer reads local anchors through the parser"
         foreach ($call in $use) {

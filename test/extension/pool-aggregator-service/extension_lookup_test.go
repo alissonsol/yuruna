@@ -14,7 +14,7 @@ import (
 
 // /api/v1/extension-hosts is the coordinate lookup a host uses to find a service
 // it does not run itself. Knowing the caching-proxy-service address -- which every host
-// already needs -- must be enough to find the stash service and pool-control service,
+// already needs -- must be enough to find the stash service and pool control service,
 // wherever in the pool (or on whichever subnet) they currently live. These cover
 // the resolution precedence, the freshness filter, and the two answer shapes.
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c186c8-2569-4926-a391-ec512ef52ef8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,7 +67,7 @@ function Publish-SeedMediaImage {
     param([Parameter(Mandatory)][hashtable]$Workspace, [Parameter(Mandatory)][string]$Path)
     $destination = [IO.Path]::GetFullPath($Path)
     if ((Split-Path -Parent $destination) -ne [IO.Path]::GetFullPath($Workspace.Parent)) {
-        throw 'Seed media publication must remain on its staging filesystem.'
+        throw 'Seed media publication must remain on its staging file system.'
     }
     foreach ($item in @($Workspace.Root, $Workspace.Source, $Workspace.Image)) {
         $entry = Get-Item -LiteralPath $item -Force -ErrorAction Stop
@@ -87,16 +87,16 @@ function Publish-SeedMediaImage {
     [IO.File]::Move($Workspace.Image, $destination, $true)
 }
 
-function Grant-SeedMediaVmRead {
+function Grant-SeedMediaVMRead {
     <#
     .SYNOPSIS
         Grant only the newly created Hyper-V VM access to its protected ISO.
     #>
     [CmdletBinding(SupportsShouldProcess)]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][guid]$VMId)
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][guid]$VMID)
     if (-not $IsWindows) { throw 'Hyper-V seed ACLs require Windows.' }
-    if (-not $PSCmdlet.ShouldProcess($Path, "Grant seed read access to VM $VMId")) { return }
-    $account = [Security.Principal.NTAccount]::new("NT VIRTUAL MACHINE\$VMId")
+    if (-not $PSCmdlet.ShouldProcess($Path, "Grant seed read access to VM $VMID")) { return }
+    $account = [Security.Principal.NTAccount]::new("NT VIRTUAL MACHINE\$VMID")
     $sid = $account.Translate([Security.Principal.SecurityIdentifier])
     $acl = [IO.FileSystemAclExtensions]::GetAccessControl([IO.FileInfo]::new($Path))
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
@@ -133,8 +133,8 @@ function Write-SeedDegradation {
         Some values are baked empty instead of refusing the build, because the
         guest still serves without them. A build that then reported plain
         success would hide a guest that never reaches the host's host
-        service or never joins the pool dashboard, so each one is reported.
-        The line is a protocol token for Invoke-YurunaServiceVmBuild, which
+        service or never joins the Yuruna hosts dashboard, so each one is reported.
+        The line is a protocol token for Invoke-YurunaServiceVMBuild, which
         collects the names into the Start's outcome; it is not prose.
     .PARAMETER Name
         hostAddress: no host address the guest can reach was resolved.
@@ -151,4 +151,4 @@ function Write-SeedDegradation {
     Write-Output "YURUNA_SEED_DEGRADED=$Name"
 }
 
-Export-ModuleMember -Function New-SeedMediaWorkspace, Publish-SeedMediaImage, Grant-SeedMediaVmRead, Remove-SeedMediaWorkspace, Write-SeedDegradation
+Export-ModuleMember -Function New-SeedMediaWorkspace, Publish-SeedMediaImage, Grant-SeedMediaVMRead, Remove-SeedMediaWorkspace, Write-SeedDegradation

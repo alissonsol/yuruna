@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420bd99b-9a43-48a6-9d05-9d19abdacd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,7 +64,7 @@ Describe 'host-service shared-state writes are atomic and collision-free' {
         }
         $atomic = [regex]::Matches($script:txt, '\[(?:System\.)?IO\.File\]::Move\(').Count
         Assert-True ($atomic -ge 2) "expected >= 2 atomic [IO.File]::Move publishes (perf-ckpt, diagnostics); found $atomic"
-        Assert-True ($script:txt -match 'Set-YurunaConfigDocument -Id test-config') 'the configuration provider keeps its own atomic file publish'
+        Assert-True ($script:txt -match 'Set-YurunaConfigDocument -ID test-config') 'the configuration provider keeps its own atomic file publish'
         # The pause routes stamp status.json through the locked field update,
         # whose writer is the same per-writer temp plus [IO.File]::Move replace.
         Assert-True ($script:txt -match 'Update-StatusDocumentField -StatusPath \$statusJsonFile') 'the pause routes must stamp status.json through Update-StatusDocumentField'

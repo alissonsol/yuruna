@@ -10,13 +10,13 @@ var Catalogs = map[string]map[string]string{
   "stash.all_hosts": "All hosts",
   "stash.all_types": "All types",
   "stash.api_could_not_parse_form": "could not parse form",
-  "stash.api_create_failed": "the stash could not be stored; the service log has the cause",
-  "stash.api_delete_failed": "the stash could not be deleted; the service log has the cause",
+  "stash.api_create_failed": "the stash entry could not be stored; the service log has the cause",
+  "stash.api_delete_failed": "the stash entry could not be deleted; the service log has the cause",
   "stash.api_invalid_host": "invalid host",
   "stash.api_invalid_json_body": "invalid JSON body",
   "stash.api_invalid_stash_path": "invalid stash path",
   "stash.api_large_text_busy": "another large text is being stored; try again shortly",
-  "stash.api_no_stashes_given": "no stashes given",
+  "stash.api_no_stashes_given": "no stash entries given",
   "stash.api_not_an_archive": "not an archive",
   "stash.api_not_found": "not found",
   "stash.api_nothing_to_store_provide_text_or_files": "nothing to store: provide text or files",
@@ -24,12 +24,12 @@ var Catalogs = map[string]map[string]string{
   "stash.api_open_artifact": "open artifact",
   "stash.api_open_upload": "open upload",
   "stash.api_open_uploads": "open uploads",
-  "stash.api_resolve_failed": "the stash could not be looked up; the service log has the cause",
+  "stash.api_resolve_failed": "the stash entry could not be looked up; the service log has the cause",
   "stash.api_search_failed": "the stash index could not be searched; the service log has the cause",
-  "stash.api_stash_not_found": "stash not found",
+  "stash.api_stash_not_found": "stash entry not found",
   "stash.api_stat_artifact": "stat artifact",
   "stash.api_too_many_files_in_one_upload": "too many files in one upload",
-  "stash.api_too_many_stashes_in_one_request": "too many stashes in one request",
+  "stash.api_too_many_stashes_in_one_request": "too many stash entries in one request",
   "stash.api_uploads_busy": "too many uploads are being received at once; try again shortly",
   "stash.archive": "Archive",
   "stash.archive_contents": "Archive contents",
@@ -79,7 +79,7 @@ var Catalogs = map[string]map[string]string{
       "trust": "external"
     }
   ],
-  "stash.create_stash": "Create stash",
+  "stash.create_stash": "Create stash entry",
   "stash.created": "Created",
   "stash.delete": "Delete",
   "stash.delete_failed_for_value1_value2": [
@@ -109,7 +109,7 @@ var Catalogs = map[string]map[string]string{
   "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": " Delete is unavailable: this service has no pool aggregator configured, so no Lab token can be checked.",
   "stash.delete_selected": "Delete selected",
   "stash.delete_stash_value1": [
-    "Delete stash ",
+    "Delete stash entry ",
     {
       "arg": "value1",
       "type": "detail",
@@ -117,7 +117,7 @@ var Catalogs = map[string]map[string]string{
     }
   ],
   "stash.delete_stash_value1_this_cannot_be_undone": [
-    "Delete stash ",
+    "Delete stash entry ",
     {
       "arg": "value1",
       "type": "detail",
@@ -126,7 +126,7 @@ var Catalogs = map[string]map[string]string{
     "? This cannot be undone."
   ],
   "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": [
-    "Delete stash ",
+    "Delete stash entry ",
     {
       "arg": "value1",
       "type": "detail",
@@ -185,7 +185,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stash (showing ",
+        " stash entry (showing ",
         {
           "arg": "shown",
           "type": "integer",
@@ -199,7 +199,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stashes (showing ",
+        " stash entries (showing ",
         {
           "arg": "shown",
           "type": "integer",
@@ -223,8 +223,8 @@ var Catalogs = map[string]map[string]string{
   "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": " Locked -- unlock actions with the Lab token above, or open this page from the Yuruna hosts dashboard.",
   "stash.menu": "Menu",
   "stash.name": "Name",
-  "stash.new_stash": "New stash",
-  "stash.new_stash_yuruna_stash": "New stash — Yuruna Stash",
+  "stash.new_stash": "New stash entry",
+  "stash.new_stash_yuruna_stash": "New stash entry — Yuruna stash",
   "stash.no_inline_preview_for_this_type_download_to_view": "No inline preview for this type (download to view).",
   "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": [
     "No pool aggregator is configured, so no Lab token can be checked and nothing here can be deleted. Set ",
@@ -259,11 +259,11 @@ var Catalogs = map[string]map[string]string{
     }
   ],
   "stash.refresh": "Refresh",
-  "stash.rescan_the_stash_share_for_other_hosts_stashes": "Rescan the stash share for other hosts' stashes",
+  "stash.rescan_the_stash_share_for_other_hosts_stashes": "Rescan stash storage for other hosts’ stash entries",
   "stash.scp_path": "SCP path",
-  "stash.search_id_filename_user_path": "Search id, filename, user, path...",
+  "stash.search_id_filename_user_path": "Search ID, filename, user, path...",
   "stash.select_stash_value1": [
-    "Select stash ",
+    "Select stash entry ",
     {
       "arg": "value1",
       "type": "detail",
@@ -280,7 +280,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stash"
+        " stash entry"
       ],
       "other": [
         {
@@ -288,7 +288,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stashes"
+        " stash entries"
       ]
     }
   },
@@ -296,12 +296,12 @@ var Catalogs = map[string]map[string]string{
   "stash.six_character_lab_token_from_the_dashboard": "Six-character lab token from the dashboard",
   "stash.size": "Size",
   "stash.source": "Source",
-  "stash.stash": "Stash",
-  "stash.stash_not_found": "Stash not found.",
-  "stash.stash_text_preview": "Stash text preview",
-  "stash.stash_yuruna_stash": "Stash — Yuruna Stash",
-  "stash.stashes": "Stashes",
-  "stash.stashes_yuruna_stash": "Stashes — Yuruna Stash",
+  "stash.stash": "Stash entry",
+  "stash.stash_not_found": "Stash entry not found.",
+  "stash.stash_text_preview": "Stash entry text preview",
+  "stash.stash_yuruna_stash": "Stash entry — Yuruna stash",
+  "stash.stashes": "Stash entries",
+  "stash.stashes_yuruna_stash": "Stash entries — Yuruna stash",
   "stash.state_archive": "archive",
   "stash.state_audio": "audio",
   "stash.state_complete": "complete",
@@ -325,7 +325,7 @@ var Catalogs = map[string]map[string]string{
   "stash.unlock_actions_to_delete": "Unlock actions to delete",
   "stash.unnamed": "(unnamed)",
   "stash.upload_file_s": "Upload file(s)",
-  "stash.upload_stash": "Upload stash",
+  "stash.upload_stash": "Upload stash entry",
   "stash.user": "User",
   "stash.value1_malformed_permalink": [
     {
@@ -368,16 +368,16 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    " -- Yuruna Stash"
+    " -- Yuruna stash"
   ],
   "stash.video": "Video",
   "stash.web": "web",
-  "stash.yuruna_stash": "Yuruna Stash",
+  "stash.yuruna_stash": "Yuruna stash",
   "stash.yuruna_stash_service": "Yuruna stash service"
 }
 `,
 		"status": `{
-  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "A cycle is currently running. Save the config, abort the running cycle, and start a new one? In-progress VMs are removed first -- this is not instant: each running VM is given up to ~30 seconds to shut down (macOS/UTM is the slowest), so with several VMs up the new cycle can take a minute or two to begin.",
+  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "Save the configuration, abort the current cycle and start a new one? First, each VM has about 30 seconds to shut down before removal. With several VMs this may take a minute or two, especially on macOS/UTM.",
   "status.add_item": "+ add item",
   "status.add_item_all_guests_added": "+ add item (all guests added)",
   "status.aggregate_summary": {
@@ -483,7 +483,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5": "folder segment contains traversal or backslash",
   "status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1": "follow guidance at https://yuruna.link/42185271-0007",
   "status.api_forbidden_78342a09": "Forbidden",
-  "status.api_forbidden_deny_list_1c7d1cfa": "Forbidden (deny-list)",
+  "status.api_forbidden_deny_list_1c7d1cfa": "Forbidden (denylist)",
   "status.api_forbidden_directory_listing_disabled_5d107f5b": "Forbidden (directory listing disabled)",
   "status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5": "forbidden: missing X-Yuruna request header (cross-site request guard)",
   "status.api_forbidden_not_served": "Forbidden (not a served file)",
@@ -556,7 +556,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": "method not allowed; POST the checkpoint body",
   "status.api_method_not_allowed_post_the_dump_body_fa73866b": "method not allowed; POST the dump body",
   "status.api_no_break_active_bc29bdab": "no break active",
-  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "no caching-proxy-service CA resolvable",
+  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "no caching proxy CA resolvable",
   "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": [
     "No cycle ",
     {
@@ -688,9 +688,9 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.banner_stopped": "Test runner stopped",
   "status.banner_unguarded": "Test in progress without the step watchdog; the runner bounds this cycle instead",
-  "status.cache_caching_proxy_service_306beb37": "Caching-proxy service:",
+  "status.cache_caching_proxy_service_306beb37": "Caching proxy:",
   "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": [
-    "Caching-proxy service: configured at ",
+    "Caching proxy: configured at ",
     {
       "arg": "address",
       "type": "detail",
@@ -698,20 +698,20 @@ var Catalogs = map[string]map[string]string{
     },
     ", not answering"
   ],
-  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "Caching-proxy service: detected (port map failed)",
-  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "Caching-proxy service: detected (port map owned by a bring-up)",
-  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "Caching-proxy service: not detected",
+  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "Caching proxy: detected (port map failed)",
+  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "Caching proxy: detected (port map owned by a bring-up)",
+  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "Caching proxy: not detected",
   "status.cache_detected_b96da48a": "detected",
   "status.caching_proxy_test_endpoint_unavailable_value1": [
-    "Caching-proxy test endpoint unavailable: ",
+    "Caching proxy test endpoint unavailable: ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     }
   ],
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "Caching-proxy test timed out (15 s) - not reachable from this host?",
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "Caching-proxy test timed out (15 s) — not reachable from this host?",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "Caching proxy test timed out (15 s) - not reachable from this host?",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "Caching proxy test timed out (15 s) — not reachable from this host?",
   "status.commit": "Commit",
   "status.config": "Config",
   "status.config_add_user": "Add user",
@@ -732,18 +732,21 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_alwaysredownload": "alwaysRedownload",
   "status.config_field_apikey": "API key",
   "status.config_field_armwindowhours": "armWindowHours",
-  "status.config_field_autoremediation": "autoRemediation",
-  "status.config_field_autorepairafterstalls": "autoRepairAfterStalls",
+  "status.config_field_automaticrepair_enabled": "enable automatic cycle repair",
+  "status.config_field_autoremediation": "automatic repair",
+  "status.config_field_autorepairafterstalls": "stall threshold for automatic host repair",
   "status.config_field_autoseed": "autoSeed",
   "status.config_field_bootdelayseconds": "bootDelaySeconds",
-  "status.config_field_cachingproxyip": "cachingProxyIp",
-  "status.config_field_chardelayms": "charDelayMs",
+  "status.config_field_cachingproxyip": "caching proxy IP address",
+  "status.config_field_chardelayms": "delay between characters",
   "status.config_field_cleanupvmnameprefixes": "cleanupVmNamePrefixes",
-  "status.config_field_configservice": "configService",
-  "status.config_field_configurationgitpath": "Configuration Git repository path",
-  "status.config_field_configurationgiturl": "configurationGitUrl",
+  "status.config_field_configservice": "configuration service",
+  "status.config_field_configurationgitpath": "Pool configuration repository path",
+  "status.config_field_configurationgiturl": "pool configuration repository URL",
+  "status.config_field_configurationservice_enabled": "enable the configuration service",
   "status.config_field_corporate": "Corporate identity",
   "status.config_field_createdutc": "Created at (UTC)",
+  "status.config_field_cycle": "cycle",
   "status.config_field_cycledelayseconds": "cycleDelaySeconds",
   "status.config_field_discoveryintervalseconds": "discoveryIntervalSeconds",
   "status.config_field_domain": "Domain",
@@ -754,10 +757,12 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_frameworkurl": "frameworkUrl",
   "status.config_field_freshnessseconds": "freshnessSeconds",
   "status.config_field_fromemail": "Sender email",
-  "status.config_field_ghtoken": "ghToken",
+  "status.config_field_ghtoken": "GitHub token",
   "status.config_field_guestquarantine": "guestQuarantine",
   "status.config_field_guestsequence": "guestSequence",
-  "status.config_field_hostservice": "hostService",
+  "status.config_field_hostservice": "host service",
+  "status.config_field_hostservice_enabled": "enable the host service",
+  "status.config_field_hostservice_port": "host service port",
   "status.config_field_lab": "Lab",
   "status.config_field_labhealth": "labHealth",
   "status.config_field_language": "language",
@@ -766,7 +771,7 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_localosuser": "Local OS user",
   "status.config_field_loglevel": "logLevel",
   "status.config_field_maxattempts": "maxAttempts",
-  "status.config_field_maxattemptspercycle": "maxAttemptsPerCycle",
+  "status.config_field_maxattemptspercycle": "repair attempt limit",
   "status.config_field_maxholdattempts": "maxHoldAttempts",
   "status.config_field_minintervalseconds": "minIntervalSeconds",
   "status.config_field_movelogstopoolstorage": "moveLogsToPoolStorage",
@@ -777,16 +782,16 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_pollseconds": "pollSeconds",
   "status.config_field_pool": "pool",
   "status.config_field_poolpath": "Pool path",
-  "status.config_field_poolstoragelocalpath": "poolStorageLocalPath",
-  "status.config_field_poolstoragenetworkpath": "poolStorageNetworkPath",
-  "status.config_field_poolstoragenetworkuser": "poolStorageNetworkUser",
+  "status.config_field_poolstoragelocalpath": "pool storage mount point",
+  "status.config_field_poolstoragenetworkpath": "pool storage network path",
+  "status.config_field_poolstoragenetworkuser": "pool storage SMB account",
   "status.config_field_port": "port",
   "status.config_field_preambletimeoutseconds": "preambleTimeoutSeconds",
   "status.config_field_prefetchleadseconds": "prefetchLeadSeconds",
   "status.config_field_projecturl": "projectUrl",
   "status.config_field_pulltimeoutseconds": "pullTimeoutSeconds",
   "status.config_field_recentdisplaycount": "recentDisplayCount",
-  "status.config_field_refreshseconds": "refreshSeconds",
+  "status.config_field_refreshseconds": "VM image refresh interval",
   "status.config_field_repositories": "repositories",
   "status.config_field_require": "require",
   "status.config_field_resend": "Resend",
@@ -799,15 +804,14 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_skipcycles": "skipCycles",
   "status.config_field_starttimeoutseconds": "startTimeoutSeconds",
   "status.config_field_stashpath": "Stash path",
-  "status.config_field_stashstoragelocalpath": "stashStorageLocalPath",
-  "status.config_field_stashstoragenetworkpath": "stashStorageNetworkPath",
-  "status.config_field_stashstoragenetworkuser": "stashStorageNetworkUser",
-  "status.config_field_steptimeoutseconds": "stepTimeoutSeconds",
-  "status.config_field_stoponfailure": "stopOnFailure",
+  "status.config_field_stashstoragelocalpath": "stash storage mount point",
+  "status.config_field_stashstoragenetworkpath": "stash storage network path",
+  "status.config_field_stashstoragenetworkuser": "stash storage SMB account",
+  "status.config_field_steptimeoutseconds": "step timeout",
+  "status.config_field_stoponfailure": "stop the cycle on failure",
   "status.config_field_strict": "Require declared users",
   "status.config_field_subscribers": "Subscribers",
   "status.config_field_successesbeforerearm": "successesBeforeRearm",
-  "status.config_field_testcycle": "testCycle",
   "status.config_field_testvmnameprefix": "testVmNamePrefix",
   "status.config_field_timeoutseconds": "timeoutSeconds",
   "status.config_field_transport": "Transport",
@@ -841,7 +845,7 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.config_override_launch_record": "The runner launch record",
   "status.config_override_pool_manifest": "The pool manifest",
-  "status.config_pool_overlays_hidden": "Pool overrides for testCycle settings are not shown.",
+  "status.config_pool_overlays_hidden": "Pool overrides for cycle settings are not shown.",
   "status.config_read_only": "Read-only",
   "status.config_reload_edits": "1 Reload and lose my edits",
   "status.config_reload_required": "Reload this document before saving again.",
@@ -984,13 +988,13 @@ var Catalogs = map[string]map[string]string{
   "status.control_verifier_unavailable": "This host’s host service could not load its token verifier (check test/status/runtime/server.err on the host).",
   "status.could_not_check_the_cycle_folder_first": "Could not check the cycle folder first. ",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
-    "Could not determine runner status (",
+    "Runner status unknown (",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "). Save and start cycle anyway? In-progress VMs (if any) are removed first -- up to ~30 seconds per running VM (macOS/UTM is the slowest), so the new cycle may take a minute or two to begin."
+    "). Save and start a cycle anyway? First, each VM has about 30 seconds to shut down before removal. With several VMs this may take a minute or two, especially on macOS/UTM."
   ],
   "status.could_not_load_aggregates_value1": [
     "Could not load aggregates: ",
@@ -1130,7 +1134,7 @@ var Catalogs = map[string]map[string]string{
   "status.empty_array": "(empty array)",
   "status.empty_object": "(empty object)",
   "status.empty_value": "(empty)",
-  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "Enter a valid IP address to test caching-proxy-service connectivity from host.",
+  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "Enter a valid IP address to test caching proxy connectivity from host.",
   "status.enum_invalid": [
     {
       "arg": "value",
@@ -2197,7 +2201,7 @@ var Catalogs = map[string]map[string]string{
       ]
     }
   },
-  "status.leave_the_field_to_test_caching_proxy_service_from_host": "Leave the field to test caching-proxy service from host.",
+  "status.leave_the_field_to_test_caching_proxy_service_from_host": "Leave the field to test caching proxy from host.",
   "status.loaded": "Loaded:",
   "status.loading": "Loading…",
   "status.loading_47d2a515": "Loading...",
@@ -2271,7 +2275,7 @@ var Catalogs = map[string]map[string]string{
   "status.no_data": "(no data)",
   "status.no_ip_set_nothing_to_test": "No IP set — nothing to test.",
   "status.no_output": "(no output)",
-  "status.no_perf_data_yet_run_at_least_one_test_cycle": "No perf data yet — run at least one test cycle.",
+  "status.no_perf_data_yet_run_at_least_one_cycle": "No perf data yet — run at least one cycle.",
   "status.no_test_data_yet": "No test data yet",
   "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": "Not a valid IPv4 or IPv6 address. Save will be rejected.",
   "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": "Not a valid IPv4 or IPv6 address — test skipped.",
@@ -2336,7 +2340,7 @@ var Catalogs = map[string]map[string]string{
   "status.pill_start_guestos": "Start OS",
   "status.pill_start_guestworkload": "Workload",
   "status.preflight_failed": "Preflight failed",
-  "status.process_environment_value_the_host_service_inherited_at_startup": "Process-environment value the host service inherited at startup. Read-only here; fallback source only: at cycle start the vmStart.cachingProxyIp field above is probed first and wins when its :3128 answers. Export this in the shell that launches Start-TestRunner.ps1 for hosts whose config field is empty.",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "Read-only fallback from the host service environment. At cycle start, vmStart.cachingProxyIPAddress takes priority if port 3128 responds. Export the fallback in the shell that starts Start-TestRunner.ps1.",
   "status.quarantine_pinned": [
     "Quarantined after repeated same-class failures (skipped until a new commit; pinned at ",
     {
@@ -2364,16 +2368,16 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.resume": "Resume",
   "status.resume_in_place": "Resume the sequence in place (no snapshot restore)",
-  "status.run_command1_to_start_a_test_cycle": [
+  "status.run_command1_to_start_a_cycle": [
     "Run ",
     {
       "arg": "command1",
       "type": "token",
       "trust": "internal"
     },
-    " to start a test cycle."
+    " to start a cycle."
   ],
-  "status.run_start_testrunner_ps1_to_start_a_test_cycle": "Run Start-TestRunner.ps1 to start a test cycle.",
+  "status.run_start_testrunner_ps1_to_start_a_cycle": "Run Start-TestRunner.ps1 to start a cycle.",
   "status.runner_attempt_failed": [
     "Runner attempt failed: ",
     {
@@ -2390,7 +2394,7 @@ var Catalogs = map[string]map[string]string{
       "trust": "external"
     }
   ],
-  "status.runner_attempts_description": "Failures from the latest 20 runner attempts remain here after recovery, and so do up to 30 older failures that a later attempt passed after. Preflight failures occur before a new test cycle starts.",
+  "status.runner_attempts_description": "Shows failures from the last 20 runner attempts and up to 30 older failures followed by a pass. Preflight failures occur before a cycle starts.",
   "status.runner_attempts_empty": "No retained runner attempt failures.",
   "status.runner_attempts_title": "Runner attempt failures",
   "status.runner_attempts_unavailable": "Runner attempt history is unavailable.",
@@ -2405,7 +2409,7 @@ var Catalogs = map[string]map[string]string{
     }
   ],
   "status.runner_resident": [
-    "Resident runner: commit ",
+    "Outer runner: commit ",
     {
       "arg": "commit",
       "type": "detail",
@@ -2419,7 +2423,7 @@ var Catalogs = map[string]map[string]string{
     },
     "."
   ],
-  "status.runner_resident_unreported": "The resident runner has not reported its commit and start time. A runner started before that report existed reports them after its next restart.",
+  "status.runner_resident_unreported": "The outer runner has yet to report its commit and start time. Older runners report both on restart.",
   "status.save": "Save",
   "status.save_and_start_cycle": "Save and start cycle",
   "status.save_and_start_cycle_failed_value1": [
@@ -2543,13 +2547,13 @@ var Catalogs = map[string]map[string]string{
     " seconds; check the host."
   ],
   "status.start_cycle_not_spawned": [
-    "The cycle restart was requested, but the runner's state could not be confirmed, so no second runner was started (",
+    "Runner status unknown (",
     {
       "arg": "reason",
       "type": "identifier",
       "trust": "external"
     },
-    "). A running runner restarts its cycle; if none is running, start it on the host."
+    "). To avoid starting a second runner, only a cycle restart was requested. If no runner is active, start it on the host."
   ],
   "status.start_cycle_queued": "Start-cycle accepted; stopping in-progress VMs and starting the runner...",
   "status.start_cycle_runner_started": "Runner started",
@@ -2559,7 +2563,7 @@ var Catalogs = map[string]map[string]string{
   "status.status_unavailable": "Status unavailable",
   "status.step_timing_unavailable": "No per-step timing was recorded for this cycle.",
   "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": [
-    "Test caching-proxy service from host failed (",
+    "Test caching proxy from host failed (",
     {
       "arg": "value1",
       "type": "detail",
@@ -2579,7 +2583,7 @@ var Catalogs = map[string]map[string]string{
     ")."
   ],
   "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": [
-    "Test caching-proxy service from host succeeded (",
+    "Test caching proxy from host succeeded (",
     {
       "arg": "value1",
       "type": "detail",
@@ -2596,7 +2600,7 @@ var Catalogs = map[string]map[string]string{
   "status.test_config_yml": "test.config.yml",
   "status.test_config_yml_yuruna": "test.config.yml — Yuruna",
   "status.test_sequences": "Test sequences",
-  "status.testing_caching_proxy_service_from_host": "Testing caching-proxy service from host…",
+  "status.testing_caching_proxy_service_from_host": "Testing caching proxy from host…",
   "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": "The archive is built from server logs only and downloaded to this machine. No data from this browsing session is included.",
   "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": "The control proof expired. Re-open this host from the dashboard link to get a fresh one.",
   "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": "The control proof was rejected. It may have been minted with a different internal authentication key than this host holds; re-enrolling with test/lab/Set-LabToken.ps1 realigns them.",
@@ -2797,7 +2801,7 @@ var Catalogs = map[string]map[string]string{
   "stash.api_invalid_json_body": "גוף JSON לא תקין",
   "stash.api_invalid_stash_path": "נתיב מאגר אחסון לא תקין",
   "stash.api_large_text_busy": "טקסט גדול אחר נשמר כעת; נסו שוב בעוד רגע",
-  "stash.api_no_stashes_given": "לא סופקו מאגרי אחסון",
+  "stash.api_no_stashes_given": "לא סופקו פריטים במאגר האחסון",
   "stash.api_not_an_archive": "אינו ארכיון",
   "stash.api_not_found": "לא נמצא",
   "stash.api_nothing_to_store_provide_text_or_files": "אין מה לאחסן: ספקו טקסט או קבצים",
@@ -2807,10 +2811,10 @@ var Catalogs = map[string]map[string]string{
   "stash.api_open_uploads": "פתיחת העלאות",
   "stash.api_resolve_failed": "לא ניתן היה לאתר את ה-stash; יומן השירות מכיל את הסיבה",
   "stash.api_search_failed": "לא ניתן היה לחפש באינדקס ה-stash; יומן השירות מכיל את הסיבה",
-  "stash.api_stash_not_found": "מאגר האחסון לא נמצא",
+  "stash.api_stash_not_found": "פריט במאגר האחסון לא נמצא",
   "stash.api_stat_artifact": "קבלת מאפייני תוצר",
   "stash.api_too_many_files_in_one_upload": "יותר מדי קבצים בהעלאה אחת",
-  "stash.api_too_many_stashes_in_one_request": "יותר מדי מאגרי אחסון בבקשה אחת",
+  "stash.api_too_many_stashes_in_one_request": "יותר מדי פריטים במאגר האחסון בבקשה אחת",
   "stash.api_uploads_busy": "יותר מדי העלאות מתקבלות בו-זמנית; נסו שוב בעוד רגע",
   "stash.archive": "ארכיון",
   "stash.archive_contents": "תוכן הארכיון",
@@ -2860,7 +2864,7 @@ var Catalogs = map[string]map[string]string{
       "trust": "external"
     }
   ],
-  "stash.create_stash": "צרו מאגר אחסון",
+  "stash.create_stash": "יצירת פריט במאגר האחסון",
   "stash.created": "נוצר",
   "stash.delete": "מחקו",
   "stash.delete_failed_for_value1_value2": [
@@ -2890,7 +2894,7 @@ var Catalogs = map[string]map[string]string{
   "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": " המחיקה אינה זמינה: לא הוגדר לשירות זה רכיב צבירה של מאגר, ולכן לא ניתן לבדוק אסימון מעבדה.",
   "stash.delete_selected": "מחקו את הפריטים שנבחרו",
   "stash.delete_stash_value1": [
-    "מחקו את מאגר האחסון ",
+    "מחיקת פריט במאגר האחסון ",
     {
       "arg": "value1",
       "type": "detail",
@@ -2898,16 +2902,16 @@ var Catalogs = map[string]map[string]string{
     }
   ],
   "stash.delete_stash_value1_this_cannot_be_undone": [
-    "מחיקת מאגר האחסון ",
+    "מחיקת פריט במאגר האחסון ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    " אינה ניתנת לביטול. למחוק?"
+    "? לא ניתן לבטל פעולה זו."
   ],
   "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": [
-    "מחיקת מאגר האחסון ",
+    "מחיקת פריט במאגר האחסון ",
     {
       "arg": "value1",
       "type": "detail",
@@ -2925,7 +2929,7 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    ") אינה ניתנת לביטול. למחוק?"
+    ")? לא ניתן לבטל פעולה זו."
   ],
   "stash.delete_value1_this_cannot_be_undone": [
     "מחיקת ",
@@ -2961,13 +2965,12 @@ var Catalogs = map[string]map[string]string{
     "selector": "count",
     "variants": {
       "one": [
-        "מאגר אחסון ",
         {
           "arg": "count",
           "type": "integer",
           "trust": "internal"
         },
-        " (מוצגים ",
+        " פריט במאגר האחסון (מוצגים ",
         {
           "arg": "shown",
           "type": "integer",
@@ -2981,7 +2984,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " מאגרי אחסון (מוצגים ",
+        " פריטים במאגר האחסון (מוצגים ",
         {
           "arg": "shown",
           "type": "integer",
@@ -2995,7 +2998,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " מאגרי אחסון (מוצגים ",
+        " פריטים במאגר האחסון (מוצגים ",
         {
           "arg": "shown",
           "type": "integer",
@@ -3019,8 +3022,8 @@ var Catalogs = map[string]map[string]string{
   "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": " נעול -- בטלו את נעילת הפעולות באמצעות אסימון המעבדה שלמעלה, או פתחו דף זה מלוח הבקרה של מארחי Yuruna.",
   "stash.menu": "תפריט",
   "stash.name": "שם",
-  "stash.new_stash": "מאגר אחסון חדש",
-  "stash.new_stash_yuruna_stash": "מאגר אחסון חדש — Yuruna Stash",
+  "stash.new_stash": "פריט חדש במאגר האחסון",
+  "stash.new_stash_yuruna_stash": "פריט חדש במאגר האחסון — מאגר אחסון של Yuruna",
   "stash.no_inline_preview_for_this_type_download_to_view": "אין תצוגה מקדימה בתוך הדף לסוג זה (הורידו כדי לצפות).",
   "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": [
     "לא הוגדר רכיב צבירה של מאגר, ולכן לא ניתן לבדוק אסימון מעבדה או למחוק דבר כאן. הגדירו ",
@@ -3055,11 +3058,11 @@ var Catalogs = map[string]map[string]string{
     }
   ],
   "stash.refresh": "רעננו",
-  "stash.rescan_the_stash_share_for_other_hosts_stashes": "סרקו מחדש את השיתוף של מאגר האחסון לאיתור מאגרי אחסון של מארחים אחרים",
+  "stash.rescan_the_stash_share_for_other_hosts_stashes": "סריקה חוזרת של מאגר האחסון לאיתור פריטים של מארחים אחרים",
   "stash.scp_path": "נתיב SCP",
   "stash.search_id_filename_user_path": "חפשו מזהה, שם קובץ, משתמש, נתיב...",
   "stash.select_stash_value1": [
-    "בחרו את מאגר האחסון ",
+    "בחירת פריט במאגר האחסון ",
     {
       "arg": "value1",
       "type": "detail",
@@ -3071,12 +3074,12 @@ var Catalogs = map[string]map[string]string{
     "selector": "count",
     "variants": {
       "one": [
-        "מאגר אחסון ",
         {
           "arg": "count",
           "type": "integer",
           "trust": "internal"
-        }
+        },
+        " פריט במאגר האחסון"
       ],
       "other": [
         {
@@ -3084,7 +3087,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " מאגרי אחסון"
+        " פריטים במאגר האחסון"
       ],
       "two": [
         {
@@ -3092,7 +3095,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " מאגרי אחסון"
+        " פריטים במאגר האחסון"
       ]
     }
   },
@@ -3100,12 +3103,12 @@ var Catalogs = map[string]map[string]string{
   "stash.six_character_lab_token_from_the_dashboard": "אסימון מעבדה בן שישה תווים מלוח הבקרה",
   "stash.size": "גודל",
   "stash.source": "מקור",
-  "stash.stash": "מאגר אחסון",
-  "stash.stash_not_found": "מאגר האחסון לא נמצא.",
-  "stash.stash_text_preview": "תצוגה מקדימה של הטקסט במאגר האחסון",
-  "stash.stash_yuruna_stash": "מאגר אחסון — Yuruna Stash",
-  "stash.stashes": "מאגרי אחסון",
-  "stash.stashes_yuruna_stash": "מאגרי אחסון — Yuruna Stash",
+  "stash.stash": "פריט במאגר האחסון",
+  "stash.stash_not_found": "הפריט לא נמצא במאגר האחסון.",
+  "stash.stash_text_preview": "תצוגה מקדימה של טקסט הפריט במאגר האחסון",
+  "stash.stash_yuruna_stash": "פריט במאגר האחסון — מאגר אחסון של Yuruna",
+  "stash.stashes": "פריטים במאגר האחסון",
+  "stash.stashes_yuruna_stash": "פריטים במאגר האחסון — מאגר אחסון של Yuruna",
   "stash.state_archive": "ארכיון",
   "stash.state_audio": "שמע",
   "stash.state_complete": "הושלם",
@@ -3129,7 +3132,7 @@ var Catalogs = map[string]map[string]string{
   "stash.unlock_actions_to_delete": "בטלו את נעילת הפעולות כדי למחוק",
   "stash.unnamed": "(ללא שם)",
   "stash.upload_file_s": "העלו קבצים",
-  "stash.upload_stash": "העלו מאגר אחסון",
+  "stash.upload_stash": "העלאת פריט למאגר האחסון",
   "stash.user": "משתמש",
   "stash.value1_malformed_permalink": [
     {
@@ -3177,12 +3180,12 @@ var Catalogs = map[string]map[string]string{
   ],
   "stash.video": "וידאו",
   "stash.web": "אינטרנט",
-  "stash.yuruna_stash": "מאגר אחסון Yuruna Stash",
-  "stash.yuruna_stash_service": "שירות Yuruna stash service"
+  "stash.yuruna_stash": "מאגר אחסון של Yuruna",
+  "stash.yuruna_stash_service": "שירות מאגר אחסון של Yuruna"
 }
 `,
 		"status": `{
-  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "מחזור פועל כעת. המכונות הווירטואליות שבפעולה יוסרו תחילה. התהליך אינו מיידי: לכל מכונה פועלת ניתנות עד ~30 שניות לכיבוי (macOS⁦/UTM⁩ הוא האיטי ביותר), ולכן כשכמה מכונות פועלות, המחזור החדש עשוי להתחיל רק כעבור דקה או שתיים. לשמור את התצורה, לבטל את המחזור הפועל ולהתחיל מחזור חדש?",
+  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "לשמור את התצורה, לבטל את המחזור הנוכחי ולהתחיל מחזור חדש? לכל מכונה וירטואלית יינתנו כ־30 שניות לכיבוי לפני ההסרה. אם יש כמה מכונות, התהליך עשוי להימשך דקה או שתיים, במיוחד ב־macOS/UTM.",
   "status.add_item": "+ הוספת פריט",
   "status.add_item_all_guests_added": "+ הוספת פריט (כל האורחים נוספו)",
   "status.aggregate_summary": {
@@ -3381,7 +3384,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": "שיטת הבקשה אינה מותרת; שלחו את גוף נקודת הביקורת באמצעות POST",
   "status.api_method_not_allowed_post_the_dump_body_fa73866b": "שיטת הבקשה אינה מותרת; שלחו את גוף ההיטל באמצעות POST",
   "status.api_no_break_active_bc29bdab": "אין הפסקה פעילה",
-  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "לא ניתן לאתר רשות אישורים עבור caching-proxy-service",
+  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "לא ניתן לאתר רשות אישורים עבור שרת מתווך עם מטמון",
   "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": [
     "מחזור ",
     {
@@ -3513,9 +3516,9 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.banner_stopped": "מריץ הבדיקות נעצר",
   "status.banner_unguarded": "בדיקה מתבצעת ללא ה-watchdog של השלבים; רכיב ההרצה מגביל את המחזור הזה במקומו",
-  "status.cache_caching_proxy_service_306beb37": "שירות מתווך עם מטמון:",
+  "status.cache_caching_proxy_service_306beb37": "שרת מתווך עם מטמון:",
   "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": [
-    "שירות מתווך עם מטמון: מוגדר בכתובת ",
+    "שרת מתווך עם מטמון: מוגדר בכתובת ",
     {
       "arg": "address",
       "type": "detail",
@@ -3523,9 +3526,9 @@ var Catalogs = map[string]map[string]string{
     },
     ", אינו מגיב"
   ],
-  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "שירות מתווך עם מטמון: זוהה (מיפוי היציאות נכשל)",
-  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "שירות מתווך עם מטמון: זוהה (מיפוי היציאות בבעלות תהליך הקמה)",
-  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "שירות מתווך עם מטמון: לא זוהה",
+  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "שרת מתווך עם מטמון: זוהה (מיפוי היציאות נכשל)",
+  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "שרת מתווך עם מטמון: זוהה (מיפוי היציאות בבעלות תהליך הקמה)",
+  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "שרת מתווך עם מטמון: לא זוהה",
   "status.cache_detected_b96da48a": "זוהה",
   "status.caching_proxy_test_endpoint_unavailable_value1": [
     "נקודת הקצה לבדיקת המתווך עם המטמון אינה זמינה: ",
@@ -3557,18 +3560,21 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_alwaysredownload": "הורדה מחדש תמיד (alwaysRedownload)",
   "status.config_field_apikey": "מפתח API",
   "status.config_field_armwindowhours": "חלון דריכה בשעות",
-  "status.config_field_autoremediation": "תיקון אוטומטי (autoRemediation)",
-  "status.config_field_autorepairafterstalls": "תיקון אוטומטי לאחר תקיעות (autoRepairAfterStalls)",
+  "status.config_field_automaticrepair_enabled": "הפעלת תיקון אוטומטי של המחזור",
+  "status.config_field_autoremediation": "תיקון אוטומטי",
+  "status.config_field_autorepairafterstalls": "סף תקיעות לתיקון אוטומטי של המארח",
   "status.config_field_autoseed": "הזנה ראשונית אוטומטית",
   "status.config_field_bootdelayseconds": "השהיית אתחול בשניות (bootDelaySeconds)",
-  "status.config_field_cachingproxyip": "כתובת IP של שרת מתווך עם מטמון (cachingProxyIp)",
-  "status.config_field_chardelayms": "השהיה בין תווים באלפיות שנייה (charDelayMs)",
+  "status.config_field_cachingproxyip": "כתובת IP של שרת מתווך עם מטמון",
+  "status.config_field_chardelayms": "השהיה בין תווים",
   "status.config_field_cleanupvmnameprefixes": "קידומות שמות של מכונות וירטואליות לניקוי (cleanupVmNamePrefixes)",
-  "status.config_field_configservice": "שירות תצורה (configService)",
-  "status.config_field_configurationgitpath": "נתיב מאגר Git של התצורה",
-  "status.config_field_configurationgiturl": "כתובת URL של Git עבור הכוונה",
+  "status.config_field_configservice": "שירות התצורה",
+  "status.config_field_configurationgitpath": "נתיב מאגר התצורה של המאגר",
+  "status.config_field_configurationgiturl": "כתובת מאגר התצורה של המאגר",
+  "status.config_field_configurationservice_enabled": "הפעלת שירות התצורה",
   "status.config_field_corporate": "זהות ארגונית",
   "status.config_field_createdutc": "מועד יצירה (UTC)",
+  "status.config_field_cycle": "מחזור",
   "status.config_field_cycledelayseconds": "השהיה בין מחזורים בשניות (cycleDelaySeconds)",
   "status.config_field_discoveryintervalseconds": "מרווח גילוי בשניות (discoveryIntervalSeconds)",
   "status.config_field_domain": "תחום",
@@ -3579,10 +3585,12 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_frameworkurl": "כתובת URL של המסגרת (frameworkUrl)",
   "status.config_field_freshnessseconds": "משך עדכניות בשניות (freshnessSeconds)",
   "status.config_field_fromemail": "כתובת הדוא״ל של השולח",
-  "status.config_field_ghtoken": "אסימון GitHub (ghToken)",
+  "status.config_field_ghtoken": "אסימון GitHub",
   "status.config_field_guestquarantine": "בידוד אורח (guestQuarantine)",
   "status.config_field_guestsequence": "רצף אורחים (guestSequence)",
-  "status.config_field_hostservice": "שירות מארח (hostService)",
+  "status.config_field_hostservice": "שירות המארח",
+  "status.config_field_hostservice_enabled": "הפעלת שירות המארח",
+  "status.config_field_hostservice_port": "יציאת שירות המארח",
   "status.config_field_lab": "מעבדה",
   "status.config_field_labhealth": "תקינות המעבדה (labHealth)",
   "status.config_field_language": "שפה (language)",
@@ -3591,7 +3599,7 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_localosuser": "משתמש מערכת ההפעלה המקומית",
   "status.config_field_loglevel": "רמת רישום (logLevel)",
   "status.config_field_maxattempts": "מספר ניסיונות מרבי (maxAttempts)",
-  "status.config_field_maxattemptspercycle": "מספר ניסיונות מרבי למחזור (maxAttemptsPerCycle)",
+  "status.config_field_maxattemptspercycle": "מספר מרבי של ניסיונות תיקון",
   "status.config_field_maxholdattempts": "מספר מרבי של ניסיונות החזקה",
   "status.config_field_minintervalseconds": "מרווח מזערי בשניות (minIntervalSeconds)",
   "status.config_field_movelogstopoolstorage": "העברת יומנים לאחסון המאגר (moveLogsToPoolStorage)",
@@ -3600,18 +3608,18 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_notification": "הודעה (notification)",
   "status.config_field_perflog": "יומן ביצועים (perfLog)",
   "status.config_field_pollseconds": "מרווח תשאול בשניות (pollSeconds)",
-  "status.config_field_pool": "מאגר (pool)",
+  "status.config_field_pool": "מאגר",
   "status.config_field_poolpath": "נתיב המאגר",
-  "status.config_field_poolstoragelocalpath": "נתיב מקומי לאחסון המאגר (poolStorageLocalPath)",
-  "status.config_field_poolstoragenetworkpath": "נתיב רשת לאחסון המאגר (poolStorageNetworkPath)",
-  "status.config_field_poolstoragenetworkuser": "משתמש רשת לאחסון המאגר (poolStorageNetworkUser)",
+  "status.config_field_poolstoragelocalpath": "נקודת עיגון לאחסון המאגר",
+  "status.config_field_poolstoragenetworkpath": "נתיב רשת לאחסון המאגר",
+  "status.config_field_poolstoragenetworkuser": "חשבון SMB לאחסון המאגר",
   "status.config_field_port": "יציאה (port)",
   "status.config_field_preambletimeoutseconds": "זמן קצוב למבוא בשניות",
   "status.config_field_prefetchleadseconds": "זמן הקדמה לשליפה מראש בשניות (prefetchLeadSeconds)",
   "status.config_field_projecturl": "כתובת URL של הפרויקט (projectUrl)",
   "status.config_field_pulltimeoutseconds": "זמן קצוב למשיכה בשניות (pullTimeoutSeconds)",
   "status.config_field_recentdisplaycount": "מספר פריטים אחרונים להצגה (recentDisplayCount)",
-  "status.config_field_refreshseconds": "מרווח רענון בשניות (refreshSeconds)",
+  "status.config_field_refreshseconds": "מרווח רענון של תמונת המכונה הווירטואלית",
   "status.config_field_repositories": "מאגרי קוד (repositories)",
   "status.config_field_require": "דרישה",
   "status.config_field_resend": "Resend",
@@ -3624,15 +3632,14 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_skipcycles": "דילוג על מחזורים (skipCycles)",
   "status.config_field_starttimeoutseconds": "זמן קצוב להתחלה בשניות (startTimeoutSeconds)",
   "status.config_field_stashpath": "נתיב האחסון",
-  "status.config_field_stashstoragelocalpath": "נתיב מקומי למאגר אחסון (stashStorageLocalPath)",
-  "status.config_field_stashstoragenetworkpath": "נתיב רשת למאגר אחסון (stashStorageNetworkPath)",
-  "status.config_field_stashstoragenetworkuser": "משתמש רשת למאגר אחסון (stashStorageNetworkUser)",
-  "status.config_field_steptimeoutseconds": "זמן קצוב לשלב בשניות (stepTimeoutSeconds)",
-  "status.config_field_stoponfailure": "עצירה בעת כשל (stopOnFailure)",
+  "status.config_field_stashstoragelocalpath": "נקודת עיגון למאגר האחסון",
+  "status.config_field_stashstoragenetworkpath": "נתיב רשת למאגר האחסון",
+  "status.config_field_stashstoragenetworkuser": "חשבון SMB למאגר האחסון",
+  "status.config_field_steptimeoutseconds": "זמן קצוב לשלב",
+  "status.config_field_stoponfailure": "עצירת המחזור במקרה של כשל",
   "status.config_field_strict": "דרישת משתמשים מוצהרים",
   "status.config_field_subscribers": "מנויים",
   "status.config_field_successesbeforerearm": "הצלחות לפני דריכה מחדש",
-  "status.config_field_testcycle": "מחזור בדיקה (testCycle)",
   "status.config_field_testvmnameprefix": "קידומת לשם מכונה וירטואלית לבדיקה (testVmNamePrefix)",
   "status.config_field_timeoutseconds": "זמן קצוב בשניות (timeoutSeconds)",
   "status.config_field_transport": "תעבורה",
@@ -3667,7 +3674,7 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.config_override_launch_record": "רשומת ההפעלה של המריץ",
   "status.config_override_pool_manifest": "מניפסט המאגר",
-  "status.config_pool_overlays_hidden": "שינויי ההגדרות של המאגר עבור testCycle אינם מוצגים כאן.",
+  "status.config_pool_overlays_hidden": "שינויי ההגדרות של המאגר עבור cycle אינם מוצגים כאן.",
   "status.config_read_only": "לקריאה בלבד",
   "status.config_reload_edits": "1 טעינה מחדש ומחיקת העריכות שלי",
   "status.config_reload_required": "טענו מסמך זה מחדש לפני שמירה נוספת.",
@@ -3810,13 +3817,13 @@ var Catalogs = map[string]map[string]string{
   "status.control_verifier_unavailable": "ה־host service של מארח זה לא הצליח לטעון את מאמת האסימונים שלו (בדקו את test⁦/status/runtime/server.err⁩ במארח).",
   "status.could_not_check_the_cycle_folder_first": "לא ניתן היה לבדוק תחילה את תיקיית המחזור. ",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
-    "לא ניתן היה לקבוע את מצב רכיב ההרצה (",
+    "מצב המריץ אינו ידוע (",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "). מכונות וירטואליות שפועלות כעת (אם ישנן) יוסרו תחילה -- עד כ־30 שניות לכל מכונה פועלת (macOS⁦/UTM⁩ הוא האיטי ביותר), ולכן תחילת המחזור החדש עשויה להתעכב בדקה או שתיים. לשמור ולהתחיל מחזור בכל זאת?"
+    "). לשמור ולהתחיל מחזור בכל זאת? לכל מכונה וירטואלית יינתנו כ־30 שניות לכיבוי לפני ההסרה. אם יש כמה מכונות, התהליך עשוי להימשך דקה או שתיים, במיוחד ב־macOS/UTM."
   ],
   "status.could_not_load_aggregates_value1": [
     "לא ניתן היה לטעון נתונים מצטברים: ",
@@ -3956,7 +3963,7 @@ var Catalogs = map[string]map[string]string{
   "status.empty_array": "(מערך ריק)",
   "status.empty_object": "(אובייקט ריק)",
   "status.empty_value": "(ריק)",
-  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "הזינו כתובת IP תקינה כדי לבדוק קישוריות מהמארח אל caching-proxy-service.",
+  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "הזינו כתובת IP תקינה כדי לבדוק קישוריות מהמארח אל שרת מתווך עם מטמון.",
   "status.enum_invalid": [
     {
       "arg": "value",
@@ -5065,7 +5072,7 @@ var Catalogs = map[string]map[string]string{
       ]
     }
   },
-  "status.leave_the_field_to_test_caching_proxy_service_from_host": "צאו מהשדה כדי לבדוק את שירות caching-proxy מהמארח.",
+  "status.leave_the_field_to_test_caching_proxy_service_from_host": "צאו מהשדה כדי לבדוק את שרת מתווך עם מטמון מהמארח.",
   "status.loaded": "נטען:",
   "status.loading": "בטעינה…",
   "status.loading_47d2a515": "בטעינה...",
@@ -5162,7 +5169,7 @@ var Catalogs = map[string]map[string]string{
   "status.no_data": "(אין נתונים)",
   "status.no_ip_set_nothing_to_test": "לא הוגדרה כתובת IP — אין מה לבדוק.",
   "status.no_output": "(אין פלט)",
-  "status.no_perf_data_yet_run_at_least_one_test_cycle": "אין עדיין נתוני ביצועים — הריצו לפחות מחזור בדיקה אחד.",
+  "status.no_perf_data_yet_run_at_least_one_cycle": "אין עדיין נתוני ביצועים — הריצו לפחות מחזור אחד.",
   "status.no_test_data_yet": "אין עדיין נתוני בדיקה",
   "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": "כתובת IPv4 או IPv6 לא תקינה. השמירה תידחה.",
   "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": "כתובת IPv4 או IPv6 לא תקינה — הבדיקה דולגה.",
@@ -5227,7 +5234,7 @@ var Catalogs = map[string]map[string]string{
   "status.pill_start_guestos": "הפעלת מערכת ההפעלה",
   "status.pill_start_guestworkload": "עומס עבודה",
   "status.preflight_failed": "בדיקה מקדימה נכשלה",
-  "status.process_environment_value_the_host_service_inherited_at_startup": "ערך מסביבת התהליך שירש host service בעת ההפעלה. לקריאה בלבד כאן; משמש רק כמקור חלופי: בתחילת המחזור נבדק תחילה השדה ⁦vmStart.cachingProxyIp⁩ שלעיל, והוא מקבל עדיפות כשמתקבלת תשובה דרך :3128 שלו. ייצאו ערך זה במעטפת שמפעילה את ⁦Start-TestRunner.ps1⁩ עבור מארחים ששדה התצורה שלהם ריק.",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "ערך חלופי לקריאה בלבד מסביבת שירות המארח. בתחילת המחזור יש עדיפות ל־vmStart.cachingProxyIPAddress אם יציאה 3128 מגיבה. יש לייצא את הערך במעטפת שמפעילה את Start-TestRunner.ps1.",
   "status.quarantine_pinned": [
     "הועבר לבידוד לאחר כשלים חוזרים מאותו סוג (יידלג עד לשינוי חדש במאגר; מקובע בגרסה ",
     {
@@ -5255,16 +5262,16 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.resume": "המשיכו",
   "status.resume_in_place": "המשיכו את הרצף ממצבו הנוכחי (ללא שחזור תמונת מצב)",
-  "status.run_command1_to_start_a_test_cycle": [
+  "status.run_command1_to_start_a_cycle": [
     "הריצו את ",
     {
       "arg": "command1",
       "type": "token",
       "trust": "internal"
     },
-    " כדי להתחיל מחזור בדיקה."
+    " כדי להתחיל מחזור."
   ],
-  "status.run_start_testrunner_ps1_to_start_a_test_cycle": "הריצו את ⁦Start-TestRunner.ps1⁩ כדי להתחיל מחזור בדיקה.",
+  "status.run_start_testrunner_ps1_to_start_a_cycle": "הריצו את ⁦Start-TestRunner.ps1⁩ כדי להתחיל מחזור.",
   "status.runner_attempt_failed": [
     "ניסיון ההרצה נכשל: ",
     {
@@ -5281,7 +5288,7 @@ var Catalogs = map[string]map[string]string{
       "trust": "external"
     }
   ],
-  "status.runner_attempts_description": "כישלונות מתוך 20 ניסיונות ההרצה האחרונים נשמרים כאן לאחר ההתאוששות, וכך גם עד 30 כישלונות ישנים יותר שלאחריהם ניסיון מאוחר יותר עבר בהצלחה. כישלונות בבדיקה המקדימה מתרחשים לפני תחילת מחזור בדיקות חדש.",
+  "status.runner_attempts_description": "מוצגים כשלים מ־20 ניסיונות ההרצה האחרונים ועד 30 כשלים ישנים יותר שאחריהם הייתה הצלחה. בדיקות מקדימות מתבצעות לפני תחילת המחזור.",
   "status.runner_attempts_empty": "אין כישלונות שמורים של ניסיונות הרצה.",
   "status.runner_attempts_title": "כישלונות בניסיונות הרצה",
   "status.runner_attempts_unavailable": "היסטוריית ניסיונות ההרצה אינה זמינה.",
@@ -5310,7 +5317,7 @@ var Catalogs = map[string]map[string]string{
     },
     "."
   ],
-  "status.runner_resident_unreported": "המריץ הקבוע לא דיווח על הקומיט ועל שעת ההפעלה שלו. מריץ שהופעל לפני שדיווח זה היה קיים ידווח עליהם לאחר ההפעלה מחדש הבאה שלו.",
+  "status.runner_resident_unreported": "המריץ החיצוני טרם דיווח על מזהה הגרסה ושעת ההתחלה. מריצים ישנים מדווחים על שניהם בהפעלה מחדש.",
   "status.save": "שמרו",
   "status.save_and_start_cycle": "שמרו והתחילו מחזור",
   "status.save_and_start_cycle_failed_value1": [
@@ -5434,13 +5441,13 @@ var Catalogs = map[string]map[string]string{
     " שניות; בדקו את המארח."
   ],
   "status.start_cycle_not_spawned": [
-    "התבקשה התחלה מחדש של המחזור, אך לא ניתן היה לאמת את מצב תהליך ההרצה, ולכן לא הופעל תהליך הרצה נוסף (",
+    "מצב המריץ אינו ידוע (",
     {
       "arg": "reason",
       "type": "identifier",
       "trust": "external"
     },
-    "). תהליך הרצה פעיל מתחיל מחדש את המחזור שלו; אם אין תהליך פעיל, הפעילו אותו במארח."
+    "). כדי למנוע הפעלת מריץ נוסף התבקשה רק הפעלה מחדש של המחזור. אם אין מריץ פעיל, הפעילו אותו במארח."
   ],
   "status.start_cycle_queued": "הבקשה להתחלת מחזור התקבלה; מתבצעת עצירה של מכונות וירטואליות פעילות והפעלת תהליך ההרצה...",
   "status.start_cycle_runner_started": "תהליך ההרצה הופעל",
@@ -5709,7 +5716,7 @@ var Catalogs = map[string]map[string]string{
   "stash.api_stash_not_found": "stash não encontrado",
   "stash.api_stat_artifact": "stat artefact",
   "stash.api_too_many_files_in_one_upload": "demasiados arquivos num só envio",
-  "stash.api_too_many_stashes_in_one_request": "muitos stashes em um pedido",
+  "stash.api_too_many_stashes_in_one_request": "muitos itens do item do stash em um pedido",
   "stash.api_uploads_busy": "há envios demais sendo recebidos ao mesmo tempo; tente de novo em instantes",
   "stash.archive": "Arquivo",
   "stash.archive_contents": "Conteúdo do arquivo",
@@ -5759,7 +5766,7 @@ var Catalogs = map[string]map[string]string{
       "trust": "external"
     }
   ],
-  "stash.create_stash": "Criar stash",
+  "stash.create_stash": "Criar item do stash",
   "stash.created": "Criado",
   "stash.delete": "Apagar",
   "stash.delete_failed_for_value1_value2": [
@@ -5789,7 +5796,7 @@ var Catalogs = map[string]map[string]string{
   "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": "Excluir não está disponível: este serviço não tem nenhum agregador de pool configurado, então nenhum token do Lab pode ser selecionado.",
   "stash.delete_selected": "Apagar seleccionado",
   "stash.delete_stash_value1": [
-    "Excluir stash ",
+    "Excluir item do stash ",
     {
       "arg": "value1",
       "type": "detail",
@@ -5797,16 +5804,16 @@ var Catalogs = map[string]map[string]string{
     }
   ],
   "stash.delete_stash_value1_this_cannot_be_undone": [
-    "Excluir stash ",
+    "Excluir item do stash ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "? Isto não pode ser desfeito."
+    "? Esta ação não pode ser desfeita."
   ],
   "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": [
-    "Excluir stash ",
+    "Excluir item do stash ",
     {
       "arg": "value1",
       "type": "detail",
@@ -5824,7 +5831,7 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    ")? Isto não pode ser desfeito."
+    ")? Esta ação não pode ser desfeita."
   ],
   "stash.delete_value1_this_cannot_be_undone": [
     "Apagar o ",
@@ -5849,7 +5856,7 @@ var Catalogs = map[string]map[string]string{
   "stash.filter_by_content_type": "Filtrar por tipo de conteúdo",
   "stash.filter_by_host": "Filtro por máquina",
   "stash.guide": "Guia",
-  "stash.host": "Máquina",
+  "stash.host": "Hospedeiro",
   "stash.if_unlocking_answers_that_the_code_could_not_be_checked_the_code_": "Se desbloquear respostas que o código não pôde ser verificado, o código não é o problema -- o agregador de pool que verifica se ele é inacessível, e você não pode desbloquear até que ele esteja de volta.",
   "stash.image": "Imagem",
   "stash.incomplete_upload_partial_bytes_available_via_download": "Envio incompleto -- bytes parciais disponíveis via Download.",
@@ -5865,7 +5872,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stashes (mostrando ",
+        " itens do stash (mostrando ",
         {
           "arg": "shown",
           "type": "integer",
@@ -5879,7 +5886,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stash (mostrando ",
+        " item do stash (mostrando ",
         {
           "arg": "shown",
           "type": "integer",
@@ -5893,7 +5900,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stashes (mostrando ",
+        " itens do stash (mostrando ",
         {
           "arg": "shown",
           "type": "integer",
@@ -5917,8 +5924,8 @@ var Catalogs = map[string]map[string]string{
   "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": "Bloqueado -- desbloqueie ações com o token do Lab acima, ou abra esta página do painel de máquinas Yuruna.",
   "stash.menu": "Menu",
   "stash.name": "Nome",
-  "stash.new_stash": "Novo stash",
-  "stash.new_stash_yuruna_stash": "Novo stash — Yuruna Stash",
+  "stash.new_stash": "Novo item do stash",
+  "stash.new_stash_yuruna_stash": "Novo item do stash — Stash do Yuruna",
   "stash.no_inline_preview_for_this_type_download_to_view": "Nenhuma antevisão em linha para este tipo (download to view).",
   "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": [
     "Nenhum agregador de pool está configurado, então nenhum token do Lab pode ser selecionado e nada aqui pode ser excluído. Defina ",
@@ -5953,11 +5960,11 @@ var Catalogs = map[string]map[string]string{
     }
   ],
   "stash.refresh": "Actualizar",
-  "stash.rescan_the_stash_share_for_other_hosts_stashes": "Verifica novamente o stash share para os stashs de outras máquinas",
+  "stash.rescan_the_stash_share_for_other_hosts_stashes": "Verificar de novo o armazenamento do stash em busca de itens de outros hospedeiros",
   "stash.scp_path": "Caminho SCP",
   "stash.search_id_filename_user_path": "Procurar o ID, nome do arquivo, usuário, localização...",
   "stash.select_stash_value1": [
-    "Selecione stash ",
+    "Selecionar item do stash ",
     {
       "arg": "value1",
       "type": "detail",
@@ -5974,7 +5981,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stashes"
+        " itens do stash"
       ],
       "one": [
         {
@@ -5982,7 +5989,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stash"
+        " item do stash"
       ],
       "other": [
         {
@@ -5990,7 +5997,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " stashes"
+        " itens do stash"
       ]
     }
   },
@@ -5998,12 +6005,12 @@ var Catalogs = map[string]map[string]string{
   "stash.six_character_lab_token_from_the_dashboard": "Token do laboratório de seis caracteres do painel",
   "stash.size": "Tamanho",
   "stash.source": "Origem",
-  "stash.stash": "Stash",
-  "stash.stash_not_found": "Stash não encontrado.",
-  "stash.stash_text_preview": "Visualização de texto stash",
-  "stash.stash_yuruna_stash": "Stash — Yuruna Stash",
-  "stash.stashes": "Tachas",
-  "stash.stashes_yuruna_stash": "Stashes — Yuruna Stash",
+  "stash.stash": "Item do stash",
+  "stash.stash_not_found": "Item do stash não encontrado.",
+  "stash.stash_text_preview": "Prévia do texto do item do stash",
+  "stash.stash_yuruna_stash": "Item do stash — Stash do Yuruna",
+  "stash.stashes": "Itens do stash",
+  "stash.stashes_yuruna_stash": "Itens do stash — Stash do Yuruna",
   "stash.state_archive": "arquivo",
   "stash.state_audio": "áudio",
   "stash.state_complete": "completo",
@@ -6027,7 +6034,7 @@ var Catalogs = map[string]map[string]string{
   "stash.unlock_actions_to_delete": "Desbloquear ações para excluir",
   "stash.unnamed": "(sem nome)",
   "stash.upload_file_s": "Enviar os arquivos",
-  "stash.upload_stash": "Enviar stash",
+  "stash.upload_stash": "Enviar item do stash",
   "stash.user": "Usuário",
   "stash.value1_malformed_permalink": [
     {
@@ -6074,12 +6081,12 @@ var Catalogs = map[string]map[string]string{
   ],
   "stash.video": "Vídeo",
   "stash.web": "Web",
-  "stash.yuruna_stash": "Yuruna Stash",
-  "stash.yuruna_stash_service": "Serviço de stash Yuruna"
+  "stash.yuruna_stash": "Stash do Yuruna",
+  "stash.yuruna_stash_service": "Serviço de stash do Yuruna"
 }
 `,
 		"status": `{
-  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "Um ciclo está em execução atualmente. Salve a configuração, aborte o ciclo em execução e inicie um novo? As VMs em andamento são removidas primeiro -- isto não é instantâneo: cada VM em execução é dada até ~ 30 segundos para desligar (macOS/UTM é o mais lento), assim com várias VMs acima do novo ciclo pode levar um minuto ou dois para começar.",
+  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "Salvar a configuração, cancelar o ciclo atual e iniciar outro? Cada VM terá cerca de 30 segundos para desligar antes da remoção. Com várias VMs, isso pode levar um ou dois minutos, especialmente no macOS/UTM.",
   "status.add_item": "+ adicionar item",
   "status.add_item_all_guests_added": "+ adicionar item (todos os convidados adicionados)",
   "status.aggregate_summary": {
@@ -6279,7 +6286,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": "método não permitido; POST o órgão de controle",
   "status.api_method_not_allowed_post_the_dump_body_fa73866b": "método não permitido; POST o corpo de despejo",
   "status.api_no_break_active_bc29bdab": "sem quebra ativa",
-  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "não é possível resolver caching-proxy-service CA",
+  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "não é possível resolver proxy de cache CA",
   "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": [
     "Nenhum ciclo ",
     {
@@ -6411,9 +6418,9 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.banner_stopped": "O corredor de teste parou",
   "status.banner_unguarded": "Teste em andamento sem o watchdog de etapas; o executor limita este ciclo em seu lugar",
-  "status.cache_caching_proxy_service_306beb37": "Serviço de cache-proxy:",
+  "status.cache_caching_proxy_service_306beb37": "Proxy de cache:",
   "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": [
-    "Serviço de cache-proxy: configurado no ",
+    "Proxy de cache: configurado no ",
     {
       "arg": "address",
       "type": "detail",
@@ -6421,20 +6428,20 @@ var Catalogs = map[string]map[string]string{
     },
     ", não respondendo"
   ],
-  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "Serviço de cache-proxy: detectado (mapa do porto falhou)",
-  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "Serviço de cache-proxy: detectado (mapa de porta de propriedade de uma apresentação)",
-  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "Serviço de cache-proxy: não detectado",
+  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "Proxy de cache: detectado (mapa do porto falhou)",
+  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "Proxy de cache: detectado (mapa de porta de propriedade de uma apresentação)",
+  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "Proxy de cache: não detectado",
   "status.cache_detected_b96da48a": "detectado",
   "status.caching_proxy_test_endpoint_unavailable_value1": [
-    "Endpoint do teste de cache-proxy não disponível: ",
+    "Endpoint do teste de proxy de cache não disponível: ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     }
   ],
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "O teste de cache-proxy cronometrado (15 s) - não é acessível a partir desta máquina?",
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "O teste de cache-proxy cronometrado (15 s) — não é acessível a partir desta máquina?",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "O teste de proxy de cache cronometrado (15 s) - não é acessível a partir desta máquina?",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "O teste de proxy de cache cronometrado (15 s) — não é acessível a partir desta máquina?",
   "status.commit": "Enviar",
   "status.config": "Configuração",
   "status.config_add_user": "Adicionar usuário",
@@ -6455,18 +6462,21 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_alwaysredownload": "sempreRedownload",
   "status.config_field_apikey": "Chave de API",
   "status.config_field_armwindowhours": "BraçoWindowHours",
-  "status.config_field_autoremediation": "AutoRemediação",
-  "status.config_field_autorepairafterstalls": "AutoRepairAfterStalls",
+  "status.config_field_automaticrepair_enabled": "ativar o reparo automático do ciclo",
+  "status.config_field_autoremediation": "reparo automático",
+  "status.config_field_autorepairafterstalls": "limite de travamentos para reparo automático do hospedeiro",
   "status.config_field_autoseed": "AutoSeed",
   "status.config_field_bootdelayseconds": "bootDelaySeconds",
-  "status.config_field_cachingproxyip": "cachingProxyIp",
-  "status.config_field_chardelayms": "CharDelayMs",
+  "status.config_field_cachingproxyip": "endereço IP do proxy de cache",
+  "status.config_field_chardelayms": "intervalo entre caracteres",
   "status.config_field_cleanupvmnameprefixes": "limpezaVmNamePrefixes",
-  "status.config_field_configservice": "configService",
-  "status.config_field_configurationgitpath": "Caminho do repositório Git de configuração",
-  "status.config_field_configurationgiturl": "intençãoGitUrl",
+  "status.config_field_configservice": "serviço de configuração",
+  "status.config_field_configurationgitpath": "Caminho do repositório de configuração do grupo",
+  "status.config_field_configurationgiturl": "URL do repositório de configuração do grupo",
+  "status.config_field_configurationservice_enabled": "ativar o serviço de configuração",
   "status.config_field_corporate": "Identidade corporativa",
   "status.config_field_createdutc": "Criado em (UTC)",
+  "status.config_field_cycle": "ciclo",
   "status.config_field_cycledelayseconds": "cicloAtrasoSegundos",
   "status.config_field_discoveryintervalseconds": "descobertaIntervalSegundos",
   "status.config_field_domain": "Domínio",
@@ -6477,10 +6487,12 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_frameworkurl": "frameworkUrl",
   "status.config_field_freshnessseconds": "frescuraSegundos",
   "status.config_field_fromemail": "E-mail do remetente",
-  "status.config_field_ghtoken": "ghToken",
+  "status.config_field_ghtoken": "token do GitHub",
   "status.config_field_guestquarantine": "convidadoQuarantina",
   "status.config_field_guestsequence": "convidadoSequência",
-  "status.config_field_hostservice": "hostService",
+  "status.config_field_hostservice": "serviço do hospedeiro",
+  "status.config_field_hostservice_enabled": "ativar o serviço do hospedeiro",
+  "status.config_field_hostservice_port": "porta do serviço do hospedeiro",
   "status.config_field_lab": "Laboratório",
   "status.config_field_labhealth": "labHealth",
   "status.config_field_language": "idioma",
@@ -6489,7 +6501,7 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_localosuser": "Usuário do sistema operacional local",
   "status.config_field_loglevel": "Nível de log",
   "status.config_field_maxattempts": "maxAttentações",
-  "status.config_field_maxattemptspercycle": "maxAttemptsPerCycle",
+  "status.config_field_maxattemptspercycle": "limite de tentativas de reparo",
   "status.config_field_maxholdattempts": "maxHoldAttentações",
   "status.config_field_minintervalseconds": "minIntervalSegundos",
   "status.config_field_movelogstopoolstorage": "moveLogsToPoolStorage",
@@ -6500,16 +6512,16 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_pollseconds": "pollSeconds",
   "status.config_field_pool": "grupo",
   "status.config_field_poolpath": "Caminho do pool",
-  "status.config_field_poolstoragelocalpath": "poolStorageLocalPath",
-  "status.config_field_poolstoragenetworkpath": "poolStorageNetworkPath",
-  "status.config_field_poolstoragenetworkuser": "poolStorageNetworkUser",
+  "status.config_field_poolstoragelocalpath": "ponto de montagem do armazenamento do grupo",
+  "status.config_field_poolstoragenetworkpath": "caminho de rede do armazenamento do grupo",
+  "status.config_field_poolstoragenetworkuser": "conta SMB do armazenamento do grupo",
   "status.config_field_port": "porto",
   "status.config_field_preambletimeoutseconds": "preâmbuloTimeoutSeconds",
   "status.config_field_prefetchleadseconds": "prefetchLeadSeconds",
   "status.config_field_projecturl": "projetoUrl",
   "status.config_field_pulltimeoutseconds": "puxTimeoutSeconds",
   "status.config_field_recentdisplaycount": "RecentDisplayCount",
-  "status.config_field_refreshseconds": "atualizarSegundos",
+  "status.config_field_refreshseconds": "intervalo de atualização da imagem da VM",
   "status.config_field_repositories": "repositórios",
   "status.config_field_require": "exigir",
   "status.config_field_resend": "Resend",
@@ -6522,15 +6534,14 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_skipcycles": "skipCycles",
   "status.config_field_starttimeoutseconds": "startTimeoutSeconds",
   "status.config_field_stashpath": "Caminho do stash",
-  "status.config_field_stashstoragelocalpath": "stashStorageLocalPath",
-  "status.config_field_stashstoragenetworkpath": "stashStorageNetworkPath",
-  "status.config_field_stashstoragenetworkuser": "stashStorageNetworkUser",
-  "status.config_field_steptimeoutseconds": "stepTimeoutSeconds",
-  "status.config_field_stoponfailure": "stopOnFailure",
+  "status.config_field_stashstoragelocalpath": "ponto de montagem do armazenamento do stash",
+  "status.config_field_stashstoragenetworkpath": "caminho de rede do armazenamento do stash",
+  "status.config_field_stashstoragenetworkuser": "conta SMB do armazenamento do stash",
+  "status.config_field_steptimeoutseconds": "tempo limite da etapa",
+  "status.config_field_stoponfailure": "interromper o ciclo em caso de falha",
   "status.config_field_strict": "Exigir usuários declarados",
   "status.config_field_subscribers": "Assinantes",
   "status.config_field_successesbeforerearm": "sucessosAntes deRearmar",
-  "status.config_field_testcycle": "testCycle",
   "status.config_field_testvmnameprefix": "testVmNamePrefix",
   "status.config_field_timeoutseconds": "timeoutSeconds",
   "status.config_field_transport": "Transporte",
@@ -6564,7 +6575,7 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.config_override_launch_record": "O registro de inicialização do runner",
   "status.config_override_pool_manifest": "O manifesto do pool",
-  "status.config_pool_overlays_hidden": "As substituições do pool para testCycle não aparecem aqui.",
+  "status.config_pool_overlays_hidden": "As substituições do pool para cycle não aparecem aqui.",
   "status.config_read_only": "Somente leitura",
   "status.config_reload_edits": "1 Recarregar e perder minhas alterações",
   "status.config_reload_required": "Recarregue este documento antes de salvar novamente.",
@@ -6707,13 +6718,13 @@ var Catalogs = map[string]map[string]string{
   "status.control_verifier_unavailable": "O serviço do hospedeiro desta máquina não pôde carregar seu verificador de token (verifique test/status/runtime/server.err na máquina).",
   "status.could_not_check_the_cycle_folder_first": "Não foi possível verificar a pasta do ciclo primeiro.",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
-    "Não foi possível determinar o estado de execução (",
+    "Estado do executor desconhecido (",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "). Gravar e iniciar o ciclo de qualquer forma? As VMs em andamento (se existirem) são removidas primeiro -- até ~ 30 segundos por VM em execução (macOS/UTM é a mais lenta), por isso o novo ciclo pode demorar um minutos ou dois para começar."
+    "). Salvar e iniciar um ciclo mesmo assim? Cada VM terá cerca de 30 segundos para desligar antes da remoção. Com várias VMs, isso pode levar um ou dois minutos, especialmente no macOS/UTM."
   ],
   "status.could_not_load_aggregates_value1": [
     "Não foi possível carregar agregados: ",
@@ -6853,7 +6864,7 @@ var Catalogs = map[string]map[string]string{
   "status.empty_array": "(array vazio)",
   "status.empty_object": "(objeto vazio)",
   "status.empty_value": "(vazio)",
-  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "Digite um endereço IP válido para testar a conectividade caching-proxy-service da máquina.",
+  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "Digite um endereço IP válido para testar a conectividade proxy de cache do hospedeiro.",
   "status.enum_invalid": [
     {
       "arg": "value",
@@ -6979,7 +6990,7 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.guest_sequence_no_plan": "Nenhum plano resolvido é gravado para o último ciclo.",
   "status.guide": "Guia",
-  "status.host": "Máquina",
+  "status.host": "Hospedeiro",
   "status.host_diagnostic_pending": "Coletando diagnósticos do hospedeiro; isso pode levar um minuto...",
   "status.host_diagnostic_timeout": [
     "Os diagnósticos do hospedeiro não terminaram em ",
@@ -7960,7 +7971,7 @@ var Catalogs = map[string]map[string]string{
       ]
     }
   },
-  "status.leave_the_field_to_test_caching_proxy_service_from_host": "Deixe o campo para testar o serviço de cache-proxy do host.",
+  "status.leave_the_field_to_test_caching_proxy_service_from_host": "Deixe o campo para testar o proxy de cache do host.",
   "status.loaded": "Carregado:",
   "status.loading": "Carregando...",
   "status.loading_47d2a515": "Carregando...",
@@ -8057,7 +8068,7 @@ var Catalogs = map[string]map[string]string{
   "status.no_data": "(sem dados)",
   "status.no_ip_set_nothing_to_test": "Nenhum conjunto IP — nada a testar.",
   "status.no_output": "(sem saída)",
-  "status.no_perf_data_yet_run_at_least_one_test_cycle": "Ainda não existem dados perf — execute pelo menos um ciclo de ensaio.",
+  "status.no_perf_data_yet_run_at_least_one_cycle": "Ainda não existem dados perf — execute pelo menos um ciclo de ensaio.",
   "status.no_test_data_yet": "Nenhum dado de teste ainda",
   "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": "Não é um endereço IPv4 ou IPv6. O salvamento será rejeitado.",
   "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": "Não é um endereço IPv4 ou IPv6 válido — o teste foi ignorado.",
@@ -8122,7 +8133,7 @@ var Catalogs = map[string]map[string]string{
   "status.pill_start_guestos": "Iniciar o SO",
   "status.pill_start_guestworkload": "Carga de trabalho",
   "status.preflight_failed": "Falha na verificação prévia",
-  "status.process_environment_value_the_host_service_inherited_at_startup": "O valor do ambiente do processo do serviço do hospedeiro herdado na inicialização. Somente para leitura aqui; fonte de retorno somente: no início do ciclo o campo vmStart.cachingProxyIp acima é pesquisado primeiro e ganha quando suas respostas de 3128. Exportar isso no shell que lança o Start-TestRunner.ps1 para hosts cujo campo de configuração está vazio.",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "Valor alternativo somente leitura do ambiente do serviço do hospedeiro. No início do ciclo, vmStart.cachingProxyIPAddress tem prioridade se a porta 3128 responder. Exporte o valor no shell que inicia Start-TestRunner.ps1.",
   "status.quarantine_pinned": [
     "Quarentenado após falhas repetidas da mesma classe (esqueceu até um novo commit; fixado em ",
     {
@@ -8150,16 +8161,16 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.resume": "Continuar",
   "status.resume_in_place": "Retomar a sequência no lugar (sem restauração de instantâneo)",
-  "status.run_command1_to_start_a_test_cycle": [
+  "status.run_command1_to_start_a_cycle": [
     "Execute ",
     {
       "arg": "command1",
       "type": "token",
       "trust": "internal"
     },
-    " para iniciar um ciclo de teste."
+    " para iniciar um ciclo."
   ],
-  "status.run_start_testrunner_ps1_to_start_a_test_cycle": "Executar Start-TestRunner.ps1 para iniciar um ciclo de teste.",
+  "status.run_start_testrunner_ps1_to_start_a_cycle": "Executar Start-TestRunner.ps1 para iniciar um ciclo.",
   "status.runner_attempt_failed": [
     "A tentativa do executor falhou: ",
     {
@@ -8176,7 +8187,7 @@ var Catalogs = map[string]map[string]string{
       "trust": "external"
     }
   ],
-  "status.runner_attempts_description": "As falhas das últimas 20 tentativas do executor permanecem aqui após a recuperação, assim como até 30 falhas mais antigas seguidas por uma tentativa posterior que passou. As falhas na verificação prévia ocorrem antes do início de um novo ciclo de testes.",
+  "status.runner_attempts_description": "Exibe as falhas das últimas 20 tentativas do executor e até 30 falhas anteriores seguidas de sucesso. As verificações preliminares ocorrem antes do ciclo.",
   "status.runner_attempts_empty": "Nenhuma falha de tentativa do executor retida.",
   "status.runner_attempts_title": "Falhas nas tentativas do executor",
   "status.runner_attempts_unavailable": "O histórico de tentativas do executor está indisponível.",
@@ -8205,7 +8216,7 @@ var Catalogs = map[string]map[string]string{
     },
     "."
   ],
-  "status.runner_resident_unreported": "O executor residente não informou seu commit e seu horário de início. Um executor iniciado antes de esse relatório existir passa a informá-los após o próximo reinício.",
+  "status.runner_resident_unreported": "O executor externo ainda não informou o commit nem a hora de início. Versões anteriores informam ambos ao reiniciar.",
   "status.save": "Gravar",
   "status.save_and_start_cycle": "Salvar e iniciar o ciclo",
   "status.save_and_start_cycle_failed_value1": [
@@ -8328,13 +8339,13 @@ var Catalogs = map[string]map[string]string{
     " segundos; verifique o hospedeiro."
   ],
   "status.start_cycle_not_spawned": [
-    "A reinicialização do ciclo foi solicitada, mas não foi possível confirmar o estado do runner, então nenhum segundo runner foi iniciado (",
+    "Estado do executor desconhecido (",
     {
       "arg": "reason",
       "type": "identifier",
       "trust": "external"
     },
-    "). Um runner em execução reinicia seu ciclo; se nenhum estiver em execução, inicie-o no hospedeiro."
+    "). Para evitar um segundo executor, foi solicitado apenas o reinício do ciclo. Se não houver um executor ativo, inicie-o no hospedeiro."
   ],
   "status.start_cycle_queued": "start-cycle aceito; parando as VMs em andamento e iniciando o runner...",
   "status.start_cycle_runner_started": "Runner iniciado",
@@ -8344,7 +8355,7 @@ var Catalogs = map[string]map[string]string{
   "status.status_unavailable": "Estado indisponível",
   "status.step_timing_unavailable": "Não foi registrado nenhum momento por etapa para este ciclo.",
   "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": [
-    "O serviço de cache-proxy de teste da máquina falhou (",
+    "O proxy de cache de teste do hospedeiro falhou (",
     {
       "arg": "value1",
       "type": "detail",
@@ -8364,7 +8375,7 @@ var Catalogs = map[string]map[string]string{
     ")."
   ],
   "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": [
-    "Teste o serviço de cache-proxy da máquina com sucesso (",
+    "Teste o proxy de cache do hospedeiro com sucesso (",
     {
       "arg": "value1",
       "type": "detail",
@@ -8381,7 +8392,7 @@ var Catalogs = map[string]map[string]string{
   "status.test_config_yml": "test.config.yml",
   "status.test_config_yml_yuruna": "test.config.yml — Yuruna",
   "status.test_sequences": "Sequências de ensaio",
-  "status.testing_caching_proxy_service_from_host": "Testando o serviço de cache-proxy da máquina...",
+  "status.testing_caching_proxy_service_from_host": "Testando o proxy de cache do hospedeiro...",
   "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": "O arquivo é construído apenas a partir de registros do servidor e baixado para esta máquina. Nenhum dado desta sessão de navegação está incluído.",
   "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": "A prova de controlo expirou.",
   "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": "A prova de controle foi rejeitada. Ela pode ter sido cunhada com uma chave de autenticação interna diferente da que este hospedeiro mantém; a nova inscrição com test/lab/Set-LabToken.ps1 as realinha.",
@@ -8584,13 +8595,13 @@ var Catalogs = map[string]map[string]string{
   "stash.all_hosts": "[Áļļ ħóšţš ~~~~]",
   "stash.all_types": "[Áļļ ţýƥéš ~~~~]",
   "stash.api_could_not_parse_form": "[çóúļď ñóţ ƥářšé ƒóřɱ ~~~~~~~~]",
-  "stash.api_create_failed": "[ţħé šţášħ çóúļď ñóţ ƀé šţóřéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé ~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_delete_failed": "[ţħé šţášħ çóúļď ñóţ ƀé ďéļéţéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé ~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_create_failed": "[ţħé šţášħ éñţřý çóúļď ñóţ ƀé šţóřéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_delete_failed": "[ţħé šţášħ éñţřý çóúļď ñóţ ƀé ďéļéţéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.api_invalid_host": "[íñṽáļíď ħóšţ ~~~~~]",
   "stash.api_invalid_json_body": "[íñṽáļíď ĴŠÓÑ ƀóďý ~~~~~~~]",
   "stash.api_invalid_stash_path": "[íñṽáļíď šţášħ ƥáţħ ~~~~~~~~]",
   "stash.api_large_text_busy": "[áñóţħéř ļářğé ţéẋţ íš ƀéíñğ šţóřéď; ţřý áğáíñ šħóřţļý ~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_no_stashes_given": "[ñó šţášħéš ğíṽéñ ~~~~~~~]",
+  "stash.api_no_stashes_given": "[ñó šţášħ éñţříéš ğíṽéñ ~~~~~~~~~]",
   "stash.api_not_an_archive": "[ñóţ áñ ářçħíṽé ~~~~~~]",
   "stash.api_not_found": "[ñóţ ƒóúñď ~~~~]",
   "stash.api_nothing_to_store_provide_text_or_files": "[ñóţħíñğ ţó šţóřé: ƥřóṽíďé ţéẋţ óř ƒíļéš ~~~~~~~~~~~~~~~~]",
@@ -8598,12 +8609,12 @@ var Catalogs = map[string]map[string]string{
   "stash.api_open_artifact": "[óƥéñ ářţíƒáçţ ~~~~~~]",
   "stash.api_open_upload": "[óƥéñ úƥļóáď ~~~~~]",
   "stash.api_open_uploads": "[óƥéñ úƥļóáďš ~~~~~]",
-  "stash.api_resolve_failed": "[ţħé šţášħ çóúļď ñóţ ƀé ļóóķéď úƥ; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé ~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_resolve_failed": "[ţħé šţášħ éñţřý çóúļď ñóţ ƀé ļóóķéď úƥ; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.api_search_failed": "[ţħé šţášħ íñďéẋ çóúļď ñóţ ƀé šéářçħéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_stash_not_found": "[šţášħ ñóţ ƒóúñď ~~~~~~]",
+  "stash.api_stash_not_found": "[šţášħ éñţřý ñóţ ƒóúñď ~~~~~~~~~]",
   "stash.api_stat_artifact": "[šţáţ ářţíƒáçţ ~~~~~~]",
   "stash.api_too_many_files_in_one_upload": "[ţóó ɱáñý ƒíļéš íñ óñé úƥļóáď ~~~~~~~~~~~~]",
-  "stash.api_too_many_stashes_in_one_request": "[ţóó ɱáñý šţášħéš íñ óñé řéʠúéšţ ~~~~~~~~~~~~~]",
+  "stash.api_too_many_stashes_in_one_request": "[ţóó ɱáñý šţášħ éñţříéš íñ óñé řéʠúéšţ ~~~~~~~~~~~~~~~]",
   "stash.api_uploads_busy": "[ţóó ɱáñý úƥļóáďš ářé ƀéíñğ řéçéíṽéď áţ óñçé; ţřý áğáíñ šħóřţļý ~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.archive": "[Ářçħíṽé ~~~]",
   "stash.archive_contents": "[Ářçħíṽé çóñţéñţš ~~~~~~~]",
@@ -8657,7 +8668,7 @@ var Catalogs = map[string]map[string]string{
     },
     " ~~~~~~~~~~]"
   ],
-  "stash.create_stash": "[Çřéáţé šţášħ ~~~~~]",
+  "stash.create_stash": "[Çřéáţé šţášħ éñţřý ~~~~~~~~]",
   "stash.created": "[Çřéáţéď ~~~]",
   "stash.delete": "[Ďéļéţé ~~~]",
   "stash.delete_failed_for_value1_value2": [
@@ -8689,25 +8700,25 @@ var Catalogs = map[string]map[string]string{
   "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": "[ Ďéļéţé íš úñáṽáíļáƀļé: ţħíš šéřṽíçé ħáš ñó ƥóóļ áğğřéğáţóř çóñƒíğúřéď, šó ñó Ļáƀ ţóķéñ çáñ ƀé çħéçķéď. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.delete_selected": "[Ďéļéţé šéļéçţéď ~~~~~~]",
   "stash.delete_stash_value1": [
-    "[Ďéļéţé šţášħ ",
+    "[Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    " ~~~~~~~~~]"
+    " ~~~~~~~~~~~]"
   ],
   "stash.delete_stash_value1_this_cannot_be_undone": [
-    "[Ďéļéţé šţášħ ",
+    "[Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "? Ţħíš çáññóţ ƀé úñďóñé. ~~~~~~~~~~~~~~~~~~]"
+    "? Ţħíš çáññóţ ƀé úñďóñé. ~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": [
-    "[Ďéļéţé šţášħ ",
+    "[Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
@@ -8725,7 +8736,7 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    ")? Ţħíš çáññóţ ƀé úñďóñé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    ")? Ţħíš çáññóţ ƀé úñďóñé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "stash.delete_value1_this_cannot_be_undone": [
     "[Ďéļéţé ",
@@ -8768,13 +8779,13 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħ (šħóŵíñğ ",
+        " šţášħ éñţřý (šħóŵíñğ ",
         {
           "arg": "shown",
           "type": "integer",
           "trust": "internal"
         },
-        ") ~~~~~~~~~~~~~]"
+        ") ~~~~~~~~~~~~~~~]"
       ],
       "other": [
         "[",
@@ -8783,13 +8794,13 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħéš (šħóŵíñğ ",
+        " šţášħ éñţříéš (šħóŵíñğ ",
         {
           "arg": "shown",
           "type": "integer",
           "trust": "internal"
         },
-        ") ~~~~~~~~~~~~~~]"
+        ") ~~~~~~~~~~~~~~~~]"
       ]
     }
   },
@@ -8808,8 +8819,8 @@ var Catalogs = map[string]map[string]string{
   "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": "[ Ļóçķéď -- úñļóçķ áçţíóñš ŵíţħ ţħé Ļáƀ ţóķéñ áƀóṽé, óř óƥéñ ţħíš ƥáğé ƒřóɱ ţħé Ýúřúñá ħóšţš ďášħƀóářď. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.menu": "[Ɱéñú ~~]",
   "stash.name": "[Ñáɱé ~~]",
-  "stash.new_stash": "[Ñéŵ šţášħ ~~~~]",
-  "stash.new_stash_yuruna_stash": "[Ñéŵ šţášħ — Ýúřúñá Šţášħ ~~~~~~~~~~]",
+  "stash.new_stash": "[Ñéŵ šţášħ éñţřý ~~~~~~]",
+  "stash.new_stash_yuruna_stash": "[Ñéŵ šţášħ éñţřý — Ýúřúñá šţášħ ~~~~~~~~~~~~]",
   "stash.no_inline_preview_for_this_type_download_to_view": "[Ñó íñļíñé ƥřéṽíéŵ ƒóř ţħíš ţýƥé (ďóŵñļóáď ţó ṽíéŵ). ~~~~~~~~~~~~~~~~~~~~~]",
   "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": [
     "[Ñó ƥóóļ áğğřéğáţóř íš çóñƒíğúřéď, šó ñó Ļáƀ ţóķéñ çáñ ƀé çħéçķéď áñď ñóţħíñğ ħéřé çáñ ƀé ďéļéţéď. Šéţ ",
@@ -8845,17 +8856,17 @@ var Catalogs = map[string]map[string]string{
     " ~~~~~~~~~~]"
   ],
   "stash.refresh": "[Řéƒřéšħ ~~~]",
-  "stash.rescan_the_stash_share_for_other_hosts_stashes": "[Řéšçáñ ţħé šţášħ šħářé ƒóř óţħéř ħóšţš' šţášħéš ~~~~~~~~~~~~~~~~~~~]",
+  "stash.rescan_the_stash_share_for_other_hosts_stashes": "[Řéšçáñ šţášħ šţóřáğé ƒóř óţħéř ħóšţš’ šţášħ éñţříéš ~~~~~~~~~~~~~~~~~~~~~]",
   "stash.scp_path": "[ŠÇƤ ƥáţħ ~~~~]",
-  "stash.search_id_filename_user_path": "[Šéářçħ íď, ƒíļéñáɱé, úšéř, ƥáţħ... ~~~~~~~~~~~~~~]",
+  "stash.search_id_filename_user_path": "[Šéářçħ ÍĎ, ƒíļéñáɱé, úšéř, ƥáţħ... ~~~~~~~~~~~~~~]",
   "stash.select_stash_value1": [
-    "[Šéļéçţ šţášħ ",
+    "[Šéļéçţ šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    " ~~~~~~~~~]"
+    " ~~~~~~~~~~~]"
   ],
   "stash.selection_count": {
     "kind": "plural",
@@ -8868,7 +8879,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħ ~~~~~~]"
+        " šţášħ éñţřý ~~~~~~~~]"
       ],
       "other": [
         "[",
@@ -8877,7 +8888,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħéš ~~~~~~]"
+        " šţášħ éñţříéš ~~~~~~~~~]"
       ]
     }
   },
@@ -8885,12 +8896,12 @@ var Catalogs = map[string]map[string]string{
   "stash.six_character_lab_token_from_the_dashboard": "[Šíẋ-çħářáçţéř ļáƀ ţóķéñ ƒřóɱ ţħé ďášħƀóářď ~~~~~~~~~~~~~~~~~]",
   "stash.size": "[Šížé ~~]",
   "stash.source": "[Šóúřçé ~~~]",
-  "stash.stash": "[Šţášħ ~~]",
-  "stash.stash_not_found": "[Šţášħ ñóţ ƒóúñď. ~~~~~~~]",
-  "stash.stash_text_preview": "[Šţášħ ţéẋţ ƥřéṽíéŵ ~~~~~~~~]",
-  "stash.stash_yuruna_stash": "[Šţášħ — Ýúřúñá Šţášħ ~~~~~~~~]",
-  "stash.stashes": "[Šţášħéš ~~~]",
-  "stash.stashes_yuruna_stash": "[Šţášħéš — Ýúřúñá Šţášħ ~~~~~~~~~]",
+  "stash.stash": "[Šţášħ éñţřý ~~~~~]",
+  "stash.stash_not_found": "[Šţášħ éñţřý ñóţ ƒóúñď. ~~~~~~~~~]",
+  "stash.stash_text_preview": "[Šţášħ éñţřý ţéẋţ ƥřéṽíéŵ ~~~~~~~~~~]",
+  "stash.stash_yuruna_stash": "[Šţášħ éñţřý — Ýúřúñá šţášħ ~~~~~~~~~~~]",
+  "stash.stashes": "[Šţášħ éñţříéš ~~~~~~]",
+  "stash.stashes_yuruna_stash": "[Šţášħ éñţříéš — Ýúřúñá šţášħ ~~~~~~~~~~~~]",
   "stash.state_archive": "[ářçħíṽé ~~~]",
   "stash.state_audio": "[áúďíó ~~]",
   "stash.state_complete": "[çóɱƥļéţé ~~~~]",
@@ -8914,7 +8925,7 @@ var Catalogs = map[string]map[string]string{
   "stash.unlock_actions_to_delete": "[Úñļóçķ áçţíóñš ţó ďéļéţé ~~~~~~~~~~]",
   "stash.unnamed": "[(úññáɱéď) ~~~~]",
   "stash.upload_file_s": "[Úƥļóáď ƒíļé(š) ~~~~~~]",
-  "stash.upload_stash": "[Úƥļóáď šţášħ ~~~~~]",
+  "stash.upload_stash": "[Úƥļóáď šţášħ éñţřý ~~~~~~~~]",
   "stash.user": "[Úšéř ~~]",
   "stash.value1_malformed_permalink": [
     "[",
@@ -8962,16 +8973,16 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    " -- Ýúřúñá Šţášħ ~~~~~~~~~~]"
+    " -- Ýúřúñá šţášħ ~~~~~~~~~~]"
   ],
   "stash.video": "[Ṽíďéó ~~]",
   "stash.web": "[ŵéƀ ~~]",
-  "stash.yuruna_stash": "[Ýúřúñá Šţášħ ~~~~~]",
+  "stash.yuruna_stash": "[Ýúřúñá šţášħ ~~~~~]",
   "stash.yuruna_stash_service": "[Ýúřúñá šţášħ šéřṽíçé ~~~~~~~~]"
 }
 `,
 		"status": `{
-  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "[Á çýçļé íš çúřřéñţļý řúññíñğ. Šáṽé ţħé çóñƒíğ, áƀóřţ ţħé řúññíñğ çýçļé, áñď šţářţ á ñéŵ óñé? Íñ-ƥřóğřéšš ṼⱮš ářé řéɱóṽéď ƒířšţ -- ţħíš íš ñóţ íñšţáñţ: éáçħ řúññíñğ ṼⱮ íš ğíṽéñ úƥ ţó ~30 šéçóñďš ţó šħúţ ďóŵñ (ɱáçÓŠ/UTM íš ţħé šļóŵéšţ), šó ŵíţħ šéṽéřáļ ṼⱮš úƥ ţħé ñéŵ çýçļé çáñ ţáķé á ɱíñúţé óř ţŵó ţó ƀéğíñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "[Šáṽé ţħé çóñƒíğúřáţíóñ, áƀóřţ ţħé çúřřéñţ çýçļé áñď šţářţ á ñéŵ óñé? Ƒířšţ, éáçħ ṼⱮ ħáš áƀóúţ 30 šéçóñďš ţó šħúţ ďóŵñ ƀéƒóřé řéɱóṽáļ. Ŵíţħ šéṽéřáļ ṼⱮš ţħíš ɱáý ţáķé á ɱíñúţé óř ţŵó, éšƥéçíáļļý óñ ɱáçÓŠ/UTM. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.add_item": "[+ áďď íţéɱ ~~~~]",
   "status.add_item_all_guests_added": "[+ áďď íţéɱ (áļļ ğúéšţš áďďéď) ~~~~~~~~~~~~]",
   "status.aggregate_summary": {
@@ -9086,7 +9097,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5": "[ƒóļďéř šéğɱéñţ çóñţáíñš ţřáṽéřšáļ óř ƀáçķšļášħ ~~~~~~~~~~~~~~~~~~~]",
   "status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1": "[ƒóļļóŵ ğúíďáñçé áţ https://yuruna.link/42185271-0007 ~~~~~~~~~~~~~~~~~~~~~]",
   "status.api_forbidden_78342a09": "[Ƒóřƀíďďéñ ~~~~]",
-  "status.api_forbidden_deny_list_1c7d1cfa": "[Ƒóřƀíďďéñ (ďéñý-ļíšţ) ~~~~~~~~~]",
+  "status.api_forbidden_deny_list_1c7d1cfa": "[Ƒóřƀíďďéñ (ďéñýļíšţ) ~~~~~~~~]",
   "status.api_forbidden_directory_listing_disabled_5d107f5b": "[Ƒóřƀíďďéñ (ďířéçţóřý ļíšţíñğ ďíšáƀļéď) ~~~~~~~~~~~~~~~~]",
   "status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5": "[ƒóřƀíďďéñ: ɱíššíñğ Ẋ-Ýúřúñá řéʠúéšţ ħéáďéř (çřóšš-šíţé řéʠúéšţ ğúářď) ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.api_forbidden_not_served": "[Ƒóřƀíďďéñ (ñóţ á šéřṽéď ƒíļé) ~~~~~~~~~~~~]",
@@ -9160,7 +9171,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": "[ɱéţħóď ñóţ áļļóŵéď; ƤÓŠŢ ţħé çħéçķƥóíñţ ƀóďý ~~~~~~~~~~~~~~~~~~]",
   "status.api_method_not_allowed_post_the_dump_body_fa73866b": "[ɱéţħóď ñóţ áļļóŵéď; ƤÓŠŢ ţħé ďúɱƥ ƀóďý ~~~~~~~~~~~~~~~~]",
   "status.api_no_break_active_bc29bdab": "[ñó ƀřéáķ áçţíṽé ~~~~~~]",
-  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "[ñó çáçħíñğ-ƥřóẋý-šéřṽíçé ÇÁ řéšóļṽáƀļé ~~~~~~~~~~~~~~~~]",
+  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "[ñó çáçħíñğ ƥřóẋý ÇÁ řéšóļṽáƀļé ~~~~~~~~~~~~]",
   "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": [
     "[Ñó çýçļé ",
     {
@@ -9296,22 +9307,22 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.banner_stopped": "[Ţéšţ řúññéř šţóƥƥéď ~~~~~~~~]",
   "status.banner_unguarded": "[Ţéšţ íñ ƥřóğřéšš ŵíţħóúţ ţħé šţéƥ ŵáţçħďóğ; ţħé řúññéř ƀóúñďš ţħíš çýçļé íñšţéáď ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "status.cache_caching_proxy_service_306beb37": "[Çáçħíñğ-ƥřóẋý šéřṽíçé: ~~~~~~~~~]",
+  "status.cache_caching_proxy_service_306beb37": "[Çáçħíñğ ƥřóẋý: ~~~~~~]",
   "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": [
-    "[Çáçħíñğ-ƥřóẋý šéřṽíçé: çóñƒíğúřéď áţ ",
+    "[Çáçħíñğ ƥřóẋý: çóñƒíğúřéď áţ ",
     {
       "arg": "address",
       "type": "detail",
       "trust": "external"
     },
-    ", ñóţ áñšŵéříñğ ~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    ", ñóţ áñšŵéříñğ ~~~~~~~~~~~~~~~~~~~~~~]"
   ],
-  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "[Çáçħíñğ-ƥřóẋý šéřṽíçé: ďéţéçţéď (ƥóřţ ɱáƥ ƒáíļéď) ~~~~~~~~~~~~~~~~~~~~]",
-  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "[Çáçħíñğ-ƥřóẋý šéřṽíçé: ďéţéçţéď (ƥóřţ ɱáƥ óŵñéď ƀý á ƀříñğ-úƥ) ~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "[Çáçħíñğ-ƥřóẋý šéřṽíçé: ñóţ ďéţéçţéď ~~~~~~~~~~~~~~]",
+  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "[Çáçħíñğ ƥřóẋý: ďéţéçţéď (ƥóřţ ɱáƥ ƒáíļéď) ~~~~~~~~~~~~~~~~~]",
+  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "[Çáçħíñğ ƥřóẋý: ďéţéçţéď (ƥóřţ ɱáƥ óŵñéď ƀý á ƀříñğ-úƥ) ~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "[Çáçħíñğ ƥřóẋý: ñóţ ďéţéçţéď ~~~~~~~~~~~]",
   "status.cache_detected_b96da48a": "[ďéţéçţéď ~~~~]",
   "status.caching_proxy_test_endpoint_unavailable_value1": [
-    "[Çáçħíñğ-ƥřóẋý ţéšţ éñďƥóíñţ úñáṽáíļáƀļé: ",
+    "[Çáçħíñğ ƥřóẋý ţéšţ éñďƥóíñţ úñáṽáíļáƀļé: ",
     {
       "arg": "value1",
       "type": "detail",
@@ -9319,8 +9330,8 @@ var Catalogs = map[string]map[string]string{
     },
     " ~~~~~~~~~~~~~~~~~~~~]"
   ],
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "[Çáçħíñğ-ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) - ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ? ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "[Çáçħíñğ-ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) — ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ? ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "[Çáçħíñğ ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) - ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ? ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "[Çáçħíñğ ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) — ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ? ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.commit": "[Çóɱɱíţ ~~~]",
   "status.config": "[Çóñƒíğ ~~~]",
   "status.config_add_user": "[Áďď úšéř ~~~~]",
@@ -9341,18 +9352,21 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_alwaysredownload": "[áļŵáýšŘéďóŵñļóáď ~~~~~~~]",
   "status.config_field_apikey": "[ÁƤÍ ķéý ~~~]",
   "status.config_field_armwindowhours": "[ářɱŴíñďóŵĦóúřš ~~~~~~]",
-  "status.config_field_autoremediation": "[áúţóŘéɱéďíáţíóñ ~~~~~~]",
-  "status.config_field_autorepairafterstalls": "[áúţóŘéƥáířÁƒţéřŠţáļļš ~~~~~~~~~]",
+  "status.config_field_automaticrepair_enabled": "[éñáƀļé áúţóɱáţíç çýçļé řéƥáíř ~~~~~~~~~~~~]",
+  "status.config_field_autoremediation": "[áúţóɱáţíç řéƥáíř ~~~~~~~]",
+  "status.config_field_autorepairafterstalls": "[šţáļļ ţħřéšħóļď ƒóř áúţóɱáţíç ħóšţ řéƥáíř ~~~~~~~~~~~~~~~~~]",
   "status.config_field_autoseed": "[áúţóŠééď ~~~~]",
   "status.config_field_bootdelayseconds": "[ƀóóţĎéļáýŠéçóñďš ~~~~~~~]",
-  "status.config_field_cachingproxyip": "[çáçħíñğƤřóẋýÍƥ ~~~~~~]",
-  "status.config_field_chardelayms": "[çħářĎéļáýⱮš ~~~~~]",
+  "status.config_field_cachingproxyip": "[çáçħíñğ ƥřóẋý ÍƤ áďďřéšš ~~~~~~~~~~]",
+  "status.config_field_chardelayms": "[ďéļáý ƀéţŵééñ çħářáçţéřš ~~~~~~~~~~]",
   "status.config_field_cleanupvmnameprefixes": "[çļéáñúƥṼɱÑáɱéƤřéƒíẋéš ~~~~~~~~~]",
-  "status.config_field_configservice": "[çóñƒíğŠéřṽíçé ~~~~~~]",
-  "status.config_field_configurationgitpath": "[Çóñƒíğúřáţíóñ Ğíţ řéƥóšíţóřý ƥáţħ ~~~~~~~~~~~~~~]",
-  "status.config_field_configurationgiturl": "[çóñƒíğúřáţíóñĞíţÚřļ ~~~~~~~~]",
+  "status.config_field_configservice": "[çóñƒíğúřáţíóñ šéřṽíçé ~~~~~~~~~]",
+  "status.config_field_configurationgitpath": "[Ƥóóļ çóñƒíğúřáţíóñ řéƥóšíţóřý ƥáţħ ~~~~~~~~~~~~~~]",
+  "status.config_field_configurationgiturl": "[ƥóóļ çóñƒíğúřáţíóñ řéƥóšíţóřý ÚŘĻ ~~~~~~~~~~~~~~]",
+  "status.config_field_configurationservice_enabled": "[éñáƀļé ţħé çóñƒíğúřáţíóñ šéřṽíçé ~~~~~~~~~~~~~]",
   "status.config_field_corporate": "[Çóřƥóřáţé íďéñţíţý ~~~~~~~~]",
   "status.config_field_createdutc": "[Çřéáţéď áţ (ÚŢÇ) ~~~~~~~]",
+  "status.config_field_cycle": "[çýçļé ~~]",
   "status.config_field_cycledelayseconds": "[çýçļéĎéļáýŠéçóñďš ~~~~~~~]",
   "status.config_field_discoveryintervalseconds": "[ďíšçóṽéřýÍñţéřṽáļŠéçóñďš ~~~~~~~~~~]",
   "status.config_field_domain": "[Ďóɱáíñ ~~~]",
@@ -9363,10 +9377,12 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_frameworkurl": "[ƒřáɱéŵóřķÚřļ ~~~~~]",
   "status.config_field_freshnessseconds": "[ƒřéšħñéššŠéçóñďš ~~~~~~~]",
   "status.config_field_fromemail": "[Šéñďéř éɱáíļ ~~~~~]",
-  "status.config_field_ghtoken": "[ğħŢóķéñ ~~~]",
+  "status.config_field_ghtoken": "[ĞíţĦúƀ ţóķéñ ~~~~~]",
   "status.config_field_guestquarantine": "[ğúéšţʠúářáñţíñé ~~~~~~]",
   "status.config_field_guestsequence": "[ğúéšţŠéʠúéñçé ~~~~~~]",
-  "status.config_field_hostservice": "[ħóšţŠéřṽíçé ~~~~~]",
+  "status.config_field_hostservice": "[ħóšţ šéřṽíçé ~~~~~]",
+  "status.config_field_hostservice_enabled": "[éñáƀļé ţħé ħóšţ šéřṽíçé ~~~~~~~~~~]",
+  "status.config_field_hostservice_port": "[ħóšţ šéřṽíçé ƥóřţ ~~~~~~~]",
   "status.config_field_lab": "[Ļáƀ ~~]",
   "status.config_field_labhealth": "[ļáƀĦéáļţħ ~~~~]",
   "status.config_field_language": "[ļáñğúáğé ~~~~]",
@@ -9375,7 +9391,7 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_localosuser": "[Ļóçáļ ÓŠ úšéř ~~~~~~]",
   "status.config_field_loglevel": "[ļóğĻéṽéļ ~~~~]",
   "status.config_field_maxattempts": "[ɱáẋÁţţéɱƥţš ~~~~~]",
-  "status.config_field_maxattemptspercycle": "[ɱáẋÁţţéɱƥţšƤéřÇýçļé ~~~~~~~~]",
+  "status.config_field_maxattemptspercycle": "[řéƥáíř áţţéɱƥţ ļíɱíţ ~~~~~~~~]",
   "status.config_field_maxholdattempts": "[ɱáẋĦóļďÁţţéɱƥţš ~~~~~~]",
   "status.config_field_minintervalseconds": "[ɱíñÍñţéřṽáļŠéçóñďš ~~~~~~~~]",
   "status.config_field_movelogstopoolstorage": "[ɱóṽéĻóğšŢóƤóóļŠţóřáğé ~~~~~~~~~]",
@@ -9386,16 +9402,16 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_pollseconds": "[ƥóļļŠéçóñďš ~~~~~]",
   "status.config_field_pool": "[ƥóóļ ~~]",
   "status.config_field_poolpath": "[Ƥóóļ ƥáţħ ~~~~]",
-  "status.config_field_poolstoragelocalpath": "[ƥóóļŠţóřáğéĻóçáļƤáţħ ~~~~~~~~]",
-  "status.config_field_poolstoragenetworkpath": "[ƥóóļŠţóřáğéÑéţŵóřķƤáţħ ~~~~~~~~~]",
-  "status.config_field_poolstoragenetworkuser": "[ƥóóļŠţóřáğéÑéţŵóřķÚšéř ~~~~~~~~~]",
+  "status.config_field_poolstoragelocalpath": "[ƥóóļ šţóřáğé ɱóúñţ ƥóíñţ ~~~~~~~~~~]",
+  "status.config_field_poolstoragenetworkpath": "[ƥóóļ šţóřáğé ñéţŵóřķ ƥáţħ ~~~~~~~~~~]",
+  "status.config_field_poolstoragenetworkuser": "[ƥóóļ šţóřáğé ŠⱮɃ áççóúñţ ~~~~~~~~~~]",
   "status.config_field_port": "[ƥóřţ ~~]",
   "status.config_field_preambletimeoutseconds": "[ƥřéáɱƀļéŢíɱéóúţŠéçóñďš ~~~~~~~~~]",
   "status.config_field_prefetchleadseconds": "[ƥřéƒéţçħĻéáďŠéçóñďš ~~~~~~~~]",
   "status.config_field_projecturl": "[ƥřóĵéçţÚřļ ~~~~]",
   "status.config_field_pulltimeoutseconds": "[ƥúļļŢíɱéóúţŠéçóñďš ~~~~~~~~]",
   "status.config_field_recentdisplaycount": "[řéçéñţĎíšƥļáýÇóúñţ ~~~~~~~~]",
-  "status.config_field_refreshseconds": "[řéƒřéšħŠéçóñďš ~~~~~~]",
+  "status.config_field_refreshseconds": "[ṼⱮ íɱáğé řéƒřéšħ íñţéřṽáļ ~~~~~~~~~~]",
   "status.config_field_repositories": "[řéƥóšíţóříéš ~~~~~]",
   "status.config_field_require": "[řéʠúířé ~~~]",
   "status.config_field_resend": "[Řéšéñď ~~~]",
@@ -9408,15 +9424,14 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_skipcycles": "[šķíƥÇýçļéš ~~~~]",
   "status.config_field_starttimeoutseconds": "[šţářţŢíɱéóúţŠéçóñďš ~~~~~~~~]",
   "status.config_field_stashpath": "[Šţášħ ƥáţħ ~~~~]",
-  "status.config_field_stashstoragelocalpath": "[šţášħŠţóřáğéĻóçáļƤáţħ ~~~~~~~~~]",
-  "status.config_field_stashstoragenetworkpath": "[šţášħŠţóřáğéÑéţŵóřķƤáţħ ~~~~~~~~~~]",
-  "status.config_field_stashstoragenetworkuser": "[šţášħŠţóřáğéÑéţŵóřķÚšéř ~~~~~~~~~~]",
-  "status.config_field_steptimeoutseconds": "[šţéƥŢíɱéóúţŠéçóñďš ~~~~~~~~]",
-  "status.config_field_stoponfailure": "[šţóƥÓñƑáíļúřé ~~~~~~]",
+  "status.config_field_stashstoragelocalpath": "[šţášħ šţóřáğé ɱóúñţ ƥóíñţ ~~~~~~~~~~]",
+  "status.config_field_stashstoragenetworkpath": "[šţášħ šţóřáğé ñéţŵóřķ ƥáţħ ~~~~~~~~~~~]",
+  "status.config_field_stashstoragenetworkuser": "[šţášħ šţóřáğé ŠⱮɃ áççóúñţ ~~~~~~~~~~]",
+  "status.config_field_steptimeoutseconds": "[šţéƥ ţíɱéóúţ ~~~~~]",
+  "status.config_field_stoponfailure": "[šţóƥ ţħé çýçļé óñ ƒáíļúřé ~~~~~~~~~~]",
   "status.config_field_strict": "[Řéʠúířé ďéçļářéď úšéřš ~~~~~~~~~]",
   "status.config_field_subscribers": "[Šúƀšçříƀéřš ~~~~~]",
   "status.config_field_successesbeforerearm": "[šúççéššéšɃéƒóřéŘéářɱ ~~~~~~~~]",
-  "status.config_field_testcycle": "[ţéšţÇýçļé ~~~~]",
   "status.config_field_testvmnameprefix": "[ţéšţṼɱÑáɱéƤřéƒíẋ ~~~~~~~]",
   "status.config_field_timeoutseconds": "[ţíɱéóúţŠéçóñďš ~~~~~~]",
   "status.config_field_transport": "[Ţřáñšƥóřţ ~~~~]",
@@ -9451,7 +9466,7 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.config_override_launch_record": "[Ţħé řúññéř ļáúñçħ řéçóřď ~~~~~~~~~~]",
   "status.config_override_pool_manifest": "[Ţħé ƥóóļ ɱáñíƒéšţ ~~~~~~~]",
-  "status.config_pool_overlays_hidden": "[Ƥóóļ óṽéřříďéš ƒóř ţéšţÇýçļé šéţţíñğš ářé ñóţ šħóŵñ. ~~~~~~~~~~~~~~~~~~~~~]",
+  "status.config_pool_overlays_hidden": "[Ƥóóļ óṽéřříďéš ƒóř çýçļé šéţţíñğš ářé ñóţ šħóŵñ. ~~~~~~~~~~~~~~~~~~~~]",
   "status.config_read_only": "[Řéáď-óñļý ~~~~]",
   "status.config_reload_edits": "[1 Řéļóáď áñď ļóšé ɱý éďíţš ~~~~~~~~~~~]",
   "status.config_reload_required": "[Řéļóáď ţħíš ďóçúɱéñţ ƀéƒóřé šáṽíñğ áğáíñ. ~~~~~~~~~~~~~~~~~]",
@@ -9596,13 +9611,13 @@ var Catalogs = map[string]map[string]string{
   "status.control_verifier_unavailable": "[Ţħíš ħóšţ’š ħóšţ šéřṽíçé çóúļď ñóţ ļóáď íţš ţóķéñ ṽéříƒíéř (çħéçķ ţéšţ/status/runtime/server.err óñ ţħé ħóšţ). ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.could_not_check_the_cycle_folder_first": "[Çóúļď ñóţ çħéçķ ţħé çýçļé ƒóļďéř ƒířšţ.  ~~~~~~~~~~~~~~~~]",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
-    "[Çóúļď ñóţ ďéţéřɱíñé řúññéř šţáţúš (",
+    "[Řúññéř šţáţúš úñķñóŵñ (",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "). Šáṽé áñď šţářţ çýçļé áñýŵáý? Íñ-ƥřóğřéšš ṼⱮš (íƒ áñý) ářé řéɱóṽéď ƒířšţ -- úƥ ţó ~30 šéçóñďš ƥéř řúññíñğ ṼⱮ (ɱáçÓŠ/UTM íš ţħé šļóŵéšţ), šó ţħé ñéŵ çýçļé ɱáý ţáķé á ɱíñúţé óř ţŵó ţó ƀéğíñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    "). Šáṽé áñď šţářţ á çýçļé áñýŵáý? Ƒířšţ, éáçħ ṼⱮ ħáš áƀóúţ 30 šéçóñďš ţó šħúţ ďóŵñ ƀéƒóřé řéɱóṽáļ. Ŵíţħ šéṽéřáļ ṼⱮš ţħíš ɱáý ţáķé á ɱíñúţé óř ţŵó, éšƥéçíáļļý óñ ɱáçÓŠ/UTM. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.could_not_load_aggregates_value1": [
     "[Çóúļď ñóţ ļóáď áğğřéğáţéš: ",
@@ -9754,7 +9769,7 @@ var Catalogs = map[string]map[string]string{
   "status.empty_array": "[(éɱƥţý ářřáý) ~~~~~~]",
   "status.empty_object": "[(éɱƥţý óƀĵéçţ) ~~~~~~]",
   "status.empty_value": "[(éɱƥţý) ~~~]",
-  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "[Éñţéř á ṽáļíď ÍƤ áďďřéšš ţó ţéšţ çáçħíñğ-ƥřóẋý-šéřṽíçé çóññéçţíṽíţý ƒřóɱ ħóšţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "[Éñţéř á ṽáļíď ÍƤ áďďřéšš ţó ţéšţ çáçħíñğ ƥřóẋý çóññéçţíṽíţý ƒřóɱ ħóšţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.enum_invalid": [
     "[",
     {
@@ -10845,7 +10860,7 @@ var Catalogs = map[string]map[string]string{
       ]
     }
   },
-  "status.leave_the_field_to_test_caching_proxy_service_from_host": "[Ļéáṽé ţħé ƒíéļď ţó ţéšţ çáçħíñğ-ƥřóẋý šéřṽíçé ƒřóɱ ħóšţ. ~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.leave_the_field_to_test_caching_proxy_service_from_host": "[Ļéáṽé ţħé ƒíéļď ţó ţéšţ çáçħíñğ ƥřóẋý ƒřóɱ ħóšţ. ~~~~~~~~~~~~~~~~~~~~]",
   "status.loaded": "[Ļóáďéď: ~~~]",
   "status.loading": "[Ļóáďíñğ… ~~~~]",
   "status.loading_47d2a515": "[Ļóáďíñğ... ~~~~]",
@@ -10921,7 +10936,7 @@ var Catalogs = map[string]map[string]string{
   "status.no_data": "[(ñó ďáţá) ~~~~]",
   "status.no_ip_set_nothing_to_test": "[Ñó ÍƤ šéţ — ñóţħíñğ ţó ţéšţ. ~~~~~~~~~~~~]",
   "status.no_output": "[(ñó óúţƥúţ) ~~~~~]",
-  "status.no_perf_data_yet_run_at_least_one_test_cycle": "[Ñó ƥéřƒ ďáţá ýéţ — řúñ áţ ļéášţ óñé ţéšţ çýçļé. ~~~~~~~~~~~~~~~~~~~]",
+  "status.no_perf_data_yet_run_at_least_one_cycle": "[Ñó ƥéřƒ ďáţá ýéţ — řúñ áţ ļéášţ óñé çýçļé. ~~~~~~~~~~~~~~~~~]",
   "status.no_test_data_yet": "[Ñó ţéšţ ďáţá ýéţ ~~~~~~~]",
   "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": "[Ñóţ á ṽáļíď ÍƤṽ4 óř ÍƤṽ6 áďďřéšš. Šáṽé ŵíļļ ƀé řéĵéçţéď. ~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": "[Ñóţ á ṽáļíď ÍƤṽ4 óř ÍƤṽ6 áďďřéšš — ţéšţ šķíƥƥéď. ~~~~~~~~~~~~~~~~~~~~]",
@@ -10987,7 +11002,7 @@ var Catalogs = map[string]map[string]string{
   "status.pill_start_guestos": "[Šţářţ ÓŠ ~~~~]",
   "status.pill_start_guestworkload": "[Ŵóřķļóáď ~~~~]",
   "status.preflight_failed": "[Ƥřéƒļíğħţ ƒáíļéď ~~~~~~~]",
-  "status.process_environment_value_the_host_service_inherited_at_startup": "[Ƥřóçéšš-éñṽířóñɱéñţ ṽáļúé ţħé ħóšţ šéřṽíçé íñħéříţéď áţ šţářţúƥ. Řéáď-óñļý ħéřé; ƒáļļƀáçķ šóúřçé óñļý: áţ çýçļé šţářţ ţħé vmStart.cachingProxyIp ƒíéļď áƀóṽé íš ƥřóƀéď ƒířšţ áñď ŵíñš ŵħéñ íţš :3128 áñšŵéřš. Éẋƥóřţ ţħíš íñ ţħé šħéļļ ţħáţ ļáúñçħéš Start-TestRunner.ps1 ƒóř ħóšţš ŵħóšé çóñƒíğ ƒíéļď íš éɱƥţý. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "[Řéáď-óñļý ƒáļļƀáçķ ƒřóɱ ţħé ħóšţ šéřṽíçé éñṽířóñɱéñţ. Áţ çýçļé šţářţ, vmStart.cachingProxyIPAddress ţáķéš ƥříóříţý íƒ ƥóřţ 3128 řéšƥóñďš. Éẋƥóřţ ţħé ƒáļļƀáçķ íñ ţħé šħéļļ ţħáţ šţářţš Start-TestRunner.ps1. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.quarantine_pinned": [
     "[ʠúářáñţíñéď áƒţéř řéƥéáţéď šáɱé-çļášš ƒáíļúřéš (šķíƥƥéď úñţíļ á ñéŵ çóɱɱíţ; ƥíññéď áţ ",
     {
@@ -11016,16 +11031,16 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.resume": "[Řéšúɱé ~~~]",
   "status.resume_in_place": "[Řéšúɱé ţħé šéʠúéñçé íñ ƥļáçé (ñó šñáƥšħóţ řéšţóřé) ~~~~~~~~~~~~~~~~~~~~]",
-  "status.run_command1_to_start_a_test_cycle": [
+  "status.run_command1_to_start_a_cycle": [
     "[Řúñ ",
     {
       "arg": "command1",
       "type": "token",
       "trust": "internal"
     },
-    " ţó šţářţ á ţéšţ çýçļé. ~~~~~~~~~~~~~~~]"
+    " ţó šţářţ á çýçļé. ~~~~~~~~~~~~~]"
   ],
-  "status.run_start_testrunner_ps1_to_start_a_test_cycle": "[Řúñ Start-TestRunner.ps1 ţó šţářţ á ţéšţ çýçļé. ~~~~~~~~~~~~~~~~~~~]",
+  "status.run_start_testrunner_ps1_to_start_a_cycle": "[Řúñ Start-TestRunner.ps1 ţó šţářţ á çýçļé. ~~~~~~~~~~~~~~~~~]",
   "status.runner_attempt_failed": [
     "[Řúññéř áţţéɱƥţ ƒáíļéď: ",
     {
@@ -11044,7 +11059,7 @@ var Catalogs = map[string]map[string]string{
     },
     " ~~~~~~~~~~~~]"
   ],
-  "status.runner_attempts_description": "[Ƒáíļúřéš ƒřóɱ ţħé ļáţéšţ 20 řúññéř áţţéɱƥţš řéɱáíñ ħéřé áƒţéř řéçóṽéřý, áñď šó ďó úƥ ţó 30 óļďéř ƒáíļúřéš ţħáţ á ļáţéř áţţéɱƥţ ƥáššéď áƒţéř. Ƥřéƒļíğħţ ƒáíļúřéš óççúř ƀéƒóřé á ñéŵ ţéšţ çýçļé šţářţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.runner_attempts_description": "[Šħóŵš ƒáíļúřéš ƒřóɱ ţħé ļášţ 20 řúññéř áţţéɱƥţš áñď úƥ ţó 30 óļďéř ƒáíļúřéš ƒóļļóŵéď ƀý á ƥášš. Ƥřéƒļíğħţ ƒáíļúřéš óççúř ƀéƒóřé á çýçļé šţářţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.runner_attempts_empty": "[Ñó řéţáíñéď řúññéř áţţéɱƥţ ƒáíļúřéš. ~~~~~~~~~~~~~~~]",
   "status.runner_attempts_title": "[Řúññéř áţţéɱƥţ ƒáíļúřéš ~~~~~~~~~~]",
   "status.runner_attempts_unavailable": "[Řúññéř áţţéɱƥţ ħíšţóřý íš úñáṽáíļáƀļé. ~~~~~~~~~~~~~~~~]",
@@ -11060,7 +11075,7 @@ var Catalogs = map[string]map[string]string{
     " ~~~~~~~~~~~]"
   ],
   "status.runner_resident": [
-    "[Řéšíďéñţ řúññéř: çóɱɱíţ ",
+    "[Óúţéř řúññéř: çóɱɱíţ ",
     {
       "arg": "commit",
       "type": "detail",
@@ -11072,9 +11087,9 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    ". ~~~~~~~~~~~~~~~~~~~~~~]"
+    ". ~~~~~~~~~~~~~~~~~~~~~]"
   ],
-  "status.runner_resident_unreported": "[Ţħé řéšíďéñţ řúññéř ħáš ñóţ řéƥóřţéď íţš çóɱɱíţ áñď šţářţ ţíɱé. Á řúññéř šţářţéď ƀéƒóřé ţħáţ řéƥóřţ éẋíšţéď řéƥóřţš ţħéɱ áƒţéř íţš ñéẋţ řéšţářţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.runner_resident_unreported": "[Ţħé óúţéř řúññéř ħáš ýéţ ţó řéƥóřţ íţš çóɱɱíţ áñď šţářţ ţíɱé. Óļďéř řúññéřš řéƥóřţ ƀóţħ óñ řéšţářţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.save": "[Šáṽé ~~]",
   "status.save_and_start_cycle": "[Šáṽé áñď šţářţ çýçļé ~~~~~~~~]",
   "status.save_and_start_cycle_failed_value1": [
@@ -11201,13 +11216,13 @@ var Catalogs = map[string]map[string]string{
     " šéçóñďš; çħéçķ ţħé ħóšţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.start_cycle_not_spawned": [
-    "[Ţħé çýçļé řéšţářţ ŵáš řéʠúéšţéď, ƀúţ ţħé řúññéř'š šţáţé çóúļď ñóţ ƀé çóñƒířɱéď, šó ñó šéçóñď řúññéř ŵáš šţářţéď (",
+    "[Řúññéř šţáţúš úñķñóŵñ (",
     {
       "arg": "reason",
       "type": "identifier",
       "trust": "external"
     },
-    "). Á řúññíñğ řúññéř řéšţářţš íţš çýçļé; íƒ ñóñé íš řúññíñğ, šţářţ íţ óñ ţħé ħóšţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    "). Ţó áṽóíď šţářţíñğ á šéçóñď řúññéř, óñļý á çýçļé řéšţářţ ŵáš řéʠúéšţéď. Íƒ ñó řúññéř íš áçţíṽé, šţářţ íţ óñ ţħé ħóšţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.start_cycle_queued": "[Šţářţ-çýçļé áççéƥţéď; šţóƥƥíñğ íñ-ƥřóğřéšš ṼⱮš áñď šţářţíñğ ţħé řúññéř... ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.start_cycle_runner_started": "[Řúññéř šţářţéď ~~~~~~]",
@@ -11217,7 +11232,7 @@ var Catalogs = map[string]map[string]string{
   "status.status_unavailable": "[Šţáţúš úñáṽáíļáƀļé ~~~~~~~~]",
   "status.step_timing_unavailable": "[Ñó ƥéř-šţéƥ ţíɱíñğ ŵáš řéçóřďéď ƒóř ţħíš çýçļé. ~~~~~~~~~~~~~~~~~~~]",
   "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": [
-    "[Ţéšţ çáçħíñğ-ƥřóẋý šéřṽíçé ƒřóɱ ħóšţ ƒáíļéď (",
+    "[Ţéšţ çáçħíñğ ƥřóẋý ƒřóɱ ħóšţ ƒáíļéď (",
     {
       "arg": "value1",
       "type": "detail",
@@ -11234,10 +11249,10 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    "). ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    "). ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": [
-    "[Ţéšţ çáçħíñğ-ƥřóẋý šéřṽíçé ƒřóɱ ħóšţ šúççééďéď (",
+    "[Ţéšţ çáçħíñğ ƥřóẋý ƒřóɱ ħóšţ šúççééďéď (",
     {
       "arg": "value1",
       "type": "detail",
@@ -11249,12 +11264,12 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    "). ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    "). ~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.test_config_yml": "[test.config.yml ~~~~~~]",
   "status.test_config_yml_yuruna": "[test.config.yml — Ýúřúñá ~~~~~~~~~~]",
   "status.test_sequences": "[Ţéšţ šéʠúéñçéš ~~~~~~]",
-  "status.testing_caching_proxy_service_from_host": "[Ţéšţíñğ çáçħíñğ-ƥřóẋý šéřṽíçé ƒřóɱ ħóšţ… ~~~~~~~~~~~~~~~~]",
+  "status.testing_caching_proxy_service_from_host": "[Ţéšţíñğ çáçħíñğ ƥřóẋý ƒřóɱ ħóšţ… ~~~~~~~~~~~~~]",
   "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": "[Ţħé ářçħíṽé íš ƀúíļţ ƒřóɱ šéřṽéř ļóğš óñļý áñď ďóŵñļóáďéď ţó ţħíš ɱáçħíñé. Ñó ďáţá ƒřóɱ ţħíš ƀřóŵšíñğ šéššíóñ íš íñçļúďéď. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": "[Ţħé çóñţřóļ ƥřóóƒ éẋƥířéď. Řé-óƥéñ ţħíš ħóšţ ƒřóɱ ţħé ďášħƀóářď ļíñķ ţó ğéţ á ƒřéšħ óñé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": "[Ţħé çóñţřóļ ƥřóóƒ ŵáš řéĵéçţéď. Íţ ɱáý ħáṽé ƀééñ ɱíñţéď ŵíţħ á ďíƒƒéřéñţ íñţéřñáļ áúţħéñţíçáţíóñ ķéý ţħáñ ţħíš ħóšţ ħóļďš; řé-éñřóļļíñğ ŵíţħ ţéšţ/lab/Set-LabToken.ps1 řéáļíğñš ţħéɱ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
@@ -11467,13 +11482,13 @@ var Catalogs = map[string]map[string]string{
   "stash.all_hosts": "[!‮Áļļ ħóšţš‬ ~~~~]",
   "stash.all_types": "[!‮Áļļ ţýƥéš‬ ~~~~]",
   "stash.api_could_not_parse_form": "[!‮çóúļď ñóţ ƥářšé ƒóřɱ‬ ~~~~~~~~]",
-  "stash.api_create_failed": "[!‮ţħé šţášħ çóúļď ñóţ ƀé šţóřéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_delete_failed": "[!‮ţħé šţášħ çóúļď ñóţ ƀé ďéļéţéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_create_failed": "[!‮ţħé šţášħ éñţřý çóúļď ñóţ ƀé šţóřéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_delete_failed": "[!‮ţħé šţášħ éñţřý çóúļď ñóţ ƀé ďéļéţéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.api_invalid_host": "[!‮íñṽáļíď ħóšţ‬ ~~~~~]",
   "stash.api_invalid_json_body": "[!‮íñṽáļíď ĴŠÓÑ ƀóďý‬ ~~~~~~~]",
   "stash.api_invalid_stash_path": "[!‮íñṽáļíď šţášħ ƥáţħ‬ ~~~~~~~~]",
   "stash.api_large_text_busy": "[!‮áñóţħéř ļářğé ţéẋţ íš ƀéíñğ šţóřéď; ţřý áğáíñ šħóřţļý‬ ~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_no_stashes_given": "[!‮ñó šţášħéš ğíṽéñ‬ ~~~~~~~]",
+  "stash.api_no_stashes_given": "[!‮ñó šţášħ éñţříéš ğíṽéñ‬ ~~~~~~~~~]",
   "stash.api_not_an_archive": "[!‮ñóţ áñ ářçħíṽé‬ ~~~~~~]",
   "stash.api_not_found": "[!‮ñóţ ƒóúñď‬ ~~~~]",
   "stash.api_nothing_to_store_provide_text_or_files": "[!‮ñóţħíñğ ţó šţóřé: ƥřóṽíďé ţéẋţ óř ƒíļéš‬ ~~~~~~~~~~~~~~~~]",
@@ -11481,12 +11496,12 @@ var Catalogs = map[string]map[string]string{
   "stash.api_open_artifact": "[!‮óƥéñ ářţíƒáçţ‬ ~~~~~~]",
   "stash.api_open_upload": "[!‮óƥéñ úƥļóáď‬ ~~~~~]",
   "stash.api_open_uploads": "[!‮óƥéñ úƥļóáďš‬ ~~~~~]",
-  "stash.api_resolve_failed": "[!‮ţħé šţášħ çóúļď ñóţ ƀé ļóóķéď úƥ; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_resolve_failed": "[!‮ţħé šţášħ éñţřý çóúļď ñóţ ƀé ļóóķéď úƥ; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.api_search_failed": "[!‮ţħé šţášħ íñďéẋ çóúļď ñóţ ƀé šéářçħéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_stash_not_found": "[!‮šţášħ ñóţ ƒóúñď‬ ~~~~~~]",
+  "stash.api_stash_not_found": "[!‮šţášħ éñţřý ñóţ ƒóúñď‬ ~~~~~~~~~]",
   "stash.api_stat_artifact": "[!‮šţáţ ářţíƒáçţ‬ ~~~~~~]",
   "stash.api_too_many_files_in_one_upload": "[!‮ţóó ɱáñý ƒíļéš íñ óñé úƥļóáď‬ ~~~~~~~~~~~~]",
-  "stash.api_too_many_stashes_in_one_request": "[!‮ţóó ɱáñý šţášħéš íñ óñé řéʠúéšţ‬ ~~~~~~~~~~~~~]",
+  "stash.api_too_many_stashes_in_one_request": "[!‮ţóó ɱáñý šţášħ éñţříéš íñ óñé řéʠúéšţ‬ ~~~~~~~~~~~~~~~]",
   "stash.api_uploads_busy": "[!‮ţóó ɱáñý úƥļóáďš ářé ƀéíñğ řéçéíṽéď áţ óñçé; ţřý áğáíñ šħóřţļý‬ ~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.archive": "[!‮Ářçħíṽé‬ ~~~]",
   "stash.archive_contents": "[!‮Ářçħíṽé çóñţéñţš‬ ~~~~~~~]",
@@ -11540,7 +11555,7 @@ var Catalogs = map[string]map[string]string{
     },
     "‬ ~~~~~~~~~~]"
   ],
-  "stash.create_stash": "[!‮Çřéáţé šţášħ‬ ~~~~~]",
+  "stash.create_stash": "[!‮Çřéáţé šţášħ éñţřý‬ ~~~~~~~~]",
   "stash.created": "[!‮Çřéáţéď‬ ~~~]",
   "stash.delete": "[!‮Ďéļéţé‬ ~~~]",
   "stash.delete_failed_for_value1_value2": [
@@ -11572,25 +11587,25 @@ var Catalogs = map[string]map[string]string{
   "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": "[!‮ Ďéļéţé íš úñáṽáíļáƀļé: ţħíš šéřṽíçé ħáš ñó ƥóóļ áğğřéğáţóř çóñƒíğúřéď, šó ñó Ļáƀ ţóķéñ çáñ ƀé çħéçķéď.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.delete_selected": "[!‮Ďéļéţé šéļéçţéď‬ ~~~~~~]",
   "stash.delete_stash_value1": [
-    "[!‮Ďéļéţé šţášħ ",
+    "[!‮Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "‬ ~~~~~~~~~]"
+    "‬ ~~~~~~~~~~~]"
   ],
   "stash.delete_stash_value1_this_cannot_be_undone": [
-    "[!‮Ďéļéţé šţášħ ",
+    "[!‮Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "? Ţħíš çáññóţ ƀé úñďóñé.‬ ~~~~~~~~~~~~~~~~~~]"
+    "? Ţħíš çáññóţ ƀé úñďóñé.‬ ~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": [
-    "[!‮Ďéļéţé šţášħ ",
+    "[!‮Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
@@ -11608,7 +11623,7 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    ")? Ţħíš çáññóţ ƀé úñďóñé.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    ")? Ţħíš çáññóţ ƀé úñďóñé.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "stash.delete_value1_this_cannot_be_undone": [
     "[!‮Ďéļéţé ",
@@ -11651,13 +11666,13 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħ (šħóŵíñğ ",
+        " šţášħ éñţřý (šħóŵíñğ ",
         {
           "arg": "shown",
           "type": "integer",
           "trust": "internal"
         },
-        ")‬ ~~~~~~~~~~~~~]"
+        ")‬ ~~~~~~~~~~~~~~~]"
       ],
       "other": [
         "[!‮",
@@ -11666,13 +11681,13 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħéš (šħóŵíñğ ",
+        " šţášħ éñţříéš (šħóŵíñğ ",
         {
           "arg": "shown",
           "type": "integer",
           "trust": "internal"
         },
-        ")‬ ~~~~~~~~~~~~~~]"
+        ")‬ ~~~~~~~~~~~~~~~~]"
       ]
     }
   },
@@ -11691,8 +11706,8 @@ var Catalogs = map[string]map[string]string{
   "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": "[!‮ Ļóçķéď -- úñļóçķ áçţíóñš ŵíţħ ţħé Ļáƀ ţóķéñ áƀóṽé, óř óƥéñ ţħíš ƥáğé ƒřóɱ ţħé Ýúřúñá ħóšţš ďášħƀóářď.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.menu": "[!‮Ɱéñú‬ ~~]",
   "stash.name": "[!‮Ñáɱé‬ ~~]",
-  "stash.new_stash": "[!‮Ñéŵ šţášħ‬ ~~~~]",
-  "stash.new_stash_yuruna_stash": "[!‮Ñéŵ šţášħ — Ýúřúñá Šţášħ‬ ~~~~~~~~~~]",
+  "stash.new_stash": "[!‮Ñéŵ šţášħ éñţřý‬ ~~~~~~]",
+  "stash.new_stash_yuruna_stash": "[!‮Ñéŵ šţášħ éñţřý — Ýúřúñá šţášħ‬ ~~~~~~~~~~~~]",
   "stash.no_inline_preview_for_this_type_download_to_view": "[!‮Ñó íñļíñé ƥřéṽíéŵ ƒóř ţħíš ţýƥé (ďóŵñļóáď ţó ṽíéŵ).‬ ~~~~~~~~~~~~~~~~~~~~~]",
   "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": [
     "[!‮Ñó ƥóóļ áğğřéğáţóř íš çóñƒíğúřéď, šó ñó Ļáƀ ţóķéñ çáñ ƀé çħéçķéď áñď ñóţħíñğ ħéřé çáñ ƀé ďéļéţéď. Šéţ ",
@@ -11728,17 +11743,17 @@ var Catalogs = map[string]map[string]string{
     "‬ ~~~~~~~~~~]"
   ],
   "stash.refresh": "[!‮Řéƒřéšħ‬ ~~~]",
-  "stash.rescan_the_stash_share_for_other_hosts_stashes": "[!‮Řéšçáñ ţħé šţášħ šħářé ƒóř óţħéř ħóšţš' šţášħéš‬ ~~~~~~~~~~~~~~~~~~~]",
+  "stash.rescan_the_stash_share_for_other_hosts_stashes": "[!‮Řéšçáñ šţášħ šţóřáğé ƒóř óţħéř ħóšţš’ šţášħ éñţříéš‬ ~~~~~~~~~~~~~~~~~~~~~]",
   "stash.scp_path": "[!‮ŠÇƤ ƥáţħ‬ ~~~~]",
-  "stash.search_id_filename_user_path": "[!‮Šéářçħ íď, ƒíļéñáɱé, úšéř, ƥáţħ...‬ ~~~~~~~~~~~~~~]",
+  "stash.search_id_filename_user_path": "[!‮Šéářçħ ÍĎ, ƒíļéñáɱé, úšéř, ƥáţħ...‬ ~~~~~~~~~~~~~~]",
   "stash.select_stash_value1": [
-    "[!‮Šéļéçţ šţášħ ",
+    "[!‮Šéļéçţ šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "‬ ~~~~~~~~~]"
+    "‬ ~~~~~~~~~~~]"
   ],
   "stash.selection_count": {
     "kind": "plural",
@@ -11751,7 +11766,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħ‬ ~~~~~~]"
+        " šţášħ éñţřý‬ ~~~~~~~~]"
       ],
       "other": [
         "[!‮",
@@ -11760,7 +11775,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħéš‬ ~~~~~~]"
+        " šţášħ éñţříéš‬ ~~~~~~~~~]"
       ]
     }
   },
@@ -11768,12 +11783,12 @@ var Catalogs = map[string]map[string]string{
   "stash.six_character_lab_token_from_the_dashboard": "[!‮Šíẋ-çħářáçţéř ļáƀ ţóķéñ ƒřóɱ ţħé ďášħƀóářď‬ ~~~~~~~~~~~~~~~~~]",
   "stash.size": "[!‮Šížé‬ ~~]",
   "stash.source": "[!‮Šóúřçé‬ ~~~]",
-  "stash.stash": "[!‮Šţášħ‬ ~~]",
-  "stash.stash_not_found": "[!‮Šţášħ ñóţ ƒóúñď.‬ ~~~~~~~]",
-  "stash.stash_text_preview": "[!‮Šţášħ ţéẋţ ƥřéṽíéŵ‬ ~~~~~~~~]",
-  "stash.stash_yuruna_stash": "[!‮Šţášħ — Ýúřúñá Šţášħ‬ ~~~~~~~~]",
-  "stash.stashes": "[!‮Šţášħéš‬ ~~~]",
-  "stash.stashes_yuruna_stash": "[!‮Šţášħéš — Ýúřúñá Šţášħ‬ ~~~~~~~~~]",
+  "stash.stash": "[!‮Šţášħ éñţřý‬ ~~~~~]",
+  "stash.stash_not_found": "[!‮Šţášħ éñţřý ñóţ ƒóúñď.‬ ~~~~~~~~~]",
+  "stash.stash_text_preview": "[!‮Šţášħ éñţřý ţéẋţ ƥřéṽíéŵ‬ ~~~~~~~~~~]",
+  "stash.stash_yuruna_stash": "[!‮Šţášħ éñţřý — Ýúřúñá šţášħ‬ ~~~~~~~~~~~]",
+  "stash.stashes": "[!‮Šţášħ éñţříéš‬ ~~~~~~]",
+  "stash.stashes_yuruna_stash": "[!‮Šţášħ éñţříéš — Ýúřúñá šţášħ‬ ~~~~~~~~~~~~]",
   "stash.state_archive": "[!‮ářçħíṽé‬ ~~~]",
   "stash.state_audio": "[!‮áúďíó‬ ~~]",
   "stash.state_complete": "[!‮çóɱƥļéţé‬ ~~~~]",
@@ -11797,7 +11812,7 @@ var Catalogs = map[string]map[string]string{
   "stash.unlock_actions_to_delete": "[!‮Úñļóçķ áçţíóñš ţó ďéļéţé‬ ~~~~~~~~~~]",
   "stash.unnamed": "[!‮(úññáɱéď)‬ ~~~~]",
   "stash.upload_file_s": "[!‮Úƥļóáď ƒíļé(š)‬ ~~~~~~]",
-  "stash.upload_stash": "[!‮Úƥļóáď šţášħ‬ ~~~~~]",
+  "stash.upload_stash": "[!‮Úƥļóáď šţášħ éñţřý‬ ~~~~~~~~]",
   "stash.user": "[!‮Úšéř‬ ~~]",
   "stash.value1_malformed_permalink": [
     "[!‮",
@@ -11845,16 +11860,16 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    " -- Ýúřúñá Šţášħ‬ ~~~~~~~~~~]"
+    " -- Ýúřúñá šţášħ‬ ~~~~~~~~~~]"
   ],
   "stash.video": "[!‮Ṽíďéó‬ ~~]",
   "stash.web": "[!‮ŵéƀ‬ ~~]",
-  "stash.yuruna_stash": "[!‮Ýúřúñá Šţášħ‬ ~~~~~]",
+  "stash.yuruna_stash": "[!‮Ýúřúñá šţášħ‬ ~~~~~]",
   "stash.yuruna_stash_service": "[!‮Ýúřúñá šţášħ šéřṽíçé‬ ~~~~~~~~]"
 }
 `,
 		"status": `{
-  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "[!‮Á çýçļé íš çúřřéñţļý řúññíñğ. Šáṽé ţħé çóñƒíğ, áƀóřţ ţħé řúññíñğ çýçļé, áñď šţářţ á ñéŵ óñé? Íñ-ƥřóğřéšš ṼⱮš ářé řéɱóṽéď ƒířšţ -- ţħíš íš ñóţ íñšţáñţ: éáçħ řúññíñğ ṼⱮ íš ğíṽéñ úƥ ţó ~30 šéçóñďš ţó šħúţ ďóŵñ (ɱáçÓŠ/UTM íš ţħé šļóŵéšţ), šó ŵíţħ šéṽéřáļ ṼⱮš úƥ ţħé ñéŵ çýçļé çáñ ţáķé á ɱíñúţé óř ţŵó ţó ƀéğíñ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "[!‮Šáṽé ţħé çóñƒíğúřáţíóñ, áƀóřţ ţħé çúřřéñţ çýçļé áñď šţářţ á ñéŵ óñé? Ƒířšţ, éáçħ ṼⱮ ħáš áƀóúţ 30 šéçóñďš ţó šħúţ ďóŵñ ƀéƒóřé řéɱóṽáļ. Ŵíţħ šéṽéřáļ ṼⱮš ţħíš ɱáý ţáķé á ɱíñúţé óř ţŵó, éšƥéçíáļļý óñ ɱáçÓŠ/UTM.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.add_item": "[!‮+ áďď íţéɱ‬ ~~~~]",
   "status.add_item_all_guests_added": "[!‮+ áďď íţéɱ (áļļ ğúéšţš áďďéď)‬ ~~~~~~~~~~~~]",
   "status.aggregate_summary": {
@@ -11969,7 +11984,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5": "[!‮ƒóļďéř šéğɱéñţ çóñţáíñš ţřáṽéřšáļ óř ƀáçķšļášħ‬ ~~~~~~~~~~~~~~~~~~~]",
   "status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1": "[!‮ƒóļļóŵ ğúíďáñçé áţ https://yuruna.link/42185271-0007‬ ~~~~~~~~~~~~~~~~~~~~~]",
   "status.api_forbidden_78342a09": "[!‮Ƒóřƀíďďéñ‬ ~~~~]",
-  "status.api_forbidden_deny_list_1c7d1cfa": "[!‮Ƒóřƀíďďéñ (ďéñý-ļíšţ)‬ ~~~~~~~~~]",
+  "status.api_forbidden_deny_list_1c7d1cfa": "[!‮Ƒóřƀíďďéñ (ďéñýļíšţ)‬ ~~~~~~~~]",
   "status.api_forbidden_directory_listing_disabled_5d107f5b": "[!‮Ƒóřƀíďďéñ (ďířéçţóřý ļíšţíñğ ďíšáƀļéď)‬ ~~~~~~~~~~~~~~~~]",
   "status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5": "[!‮ƒóřƀíďďéñ: ɱíššíñğ Ẋ-Ýúřúñá řéʠúéšţ ħéáďéř (çřóšš-šíţé řéʠúéšţ ğúářď)‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.api_forbidden_not_served": "[!‮Ƒóřƀíďďéñ (ñóţ á šéřṽéď ƒíļé)‬ ~~~~~~~~~~~~]",
@@ -12043,7 +12058,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": "[!‮ɱéţħóď ñóţ áļļóŵéď; ƤÓŠŢ ţħé çħéçķƥóíñţ ƀóďý‬ ~~~~~~~~~~~~~~~~~~]",
   "status.api_method_not_allowed_post_the_dump_body_fa73866b": "[!‮ɱéţħóď ñóţ áļļóŵéď; ƤÓŠŢ ţħé ďúɱƥ ƀóďý‬ ~~~~~~~~~~~~~~~~]",
   "status.api_no_break_active_bc29bdab": "[!‮ñó ƀřéáķ áçţíṽé‬ ~~~~~~]",
-  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "[!‮ñó çáçħíñğ-ƥřóẋý-šéřṽíçé ÇÁ řéšóļṽáƀļé‬ ~~~~~~~~~~~~~~~~]",
+  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "[!‮ñó çáçħíñğ ƥřóẋý ÇÁ řéšóļṽáƀļé‬ ~~~~~~~~~~~~]",
   "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": [
     "[!‮Ñó çýçļé ",
     {
@@ -12179,22 +12194,22 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.banner_stopped": "[!‮Ţéšţ řúññéř šţóƥƥéď‬ ~~~~~~~~]",
   "status.banner_unguarded": "[!‮Ţéšţ íñ ƥřóğřéšš ŵíţħóúţ ţħé šţéƥ ŵáţçħďóğ; ţħé řúññéř ƀóúñďš ţħíš çýçļé íñšţéáď‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "status.cache_caching_proxy_service_306beb37": "[!‮Çáçħíñğ-ƥřóẋý šéřṽíçé:‬ ~~~~~~~~~]",
+  "status.cache_caching_proxy_service_306beb37": "[!‮Çáçħíñğ ƥřóẋý:‬ ~~~~~~]",
   "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": [
-    "[!‮Çáçħíñğ-ƥřóẋý šéřṽíçé: çóñƒíğúřéď áţ ",
+    "[!‮Çáçħíñğ ƥřóẋý: çóñƒíğúřéď áţ ",
     {
       "arg": "address",
       "type": "detail",
       "trust": "external"
     },
-    ", ñóţ áñšŵéříñğ‬ ~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    ", ñóţ áñšŵéříñğ‬ ~~~~~~~~~~~~~~~~~~~~~~]"
   ],
-  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "[!‮Çáçħíñğ-ƥřóẋý šéřṽíçé: ďéţéçţéď (ƥóřţ ɱáƥ ƒáíļéď)‬ ~~~~~~~~~~~~~~~~~~~~]",
-  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "[!‮Çáçħíñğ-ƥřóẋý šéřṽíçé: ďéţéçţéď (ƥóřţ ɱáƥ óŵñéď ƀý á ƀříñğ-úƥ)‬ ~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "[!‮Çáçħíñğ-ƥřóẋý šéřṽíçé: ñóţ ďéţéçţéď‬ ~~~~~~~~~~~~~~]",
+  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "[!‮Çáçħíñğ ƥřóẋý: ďéţéçţéď (ƥóřţ ɱáƥ ƒáíļéď)‬ ~~~~~~~~~~~~~~~~~]",
+  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "[!‮Çáçħíñğ ƥřóẋý: ďéţéçţéď (ƥóřţ ɱáƥ óŵñéď ƀý á ƀříñğ-úƥ)‬ ~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "[!‮Çáçħíñğ ƥřóẋý: ñóţ ďéţéçţéď‬ ~~~~~~~~~~~]",
   "status.cache_detected_b96da48a": "[!‮ďéţéçţéď‬ ~~~~]",
   "status.caching_proxy_test_endpoint_unavailable_value1": [
-    "[!‮Çáçħíñğ-ƥřóẋý ţéšţ éñďƥóíñţ úñáṽáíļáƀļé: ",
+    "[!‮Çáçħíñğ ƥřóẋý ţéšţ éñďƥóíñţ úñáṽáíļáƀļé: ",
     {
       "arg": "value1",
       "type": "detail",
@@ -12202,8 +12217,8 @@ var Catalogs = map[string]map[string]string{
     },
     "‬ ~~~~~~~~~~~~~~~~~~~~]"
   ],
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "[!‮Çáçħíñğ-ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) - ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ?‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "[!‮Çáçħíñğ-ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) — ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ?‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "[!‮Çáçħíñğ ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) - ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ?‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "[!‮Çáçħíñğ ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) — ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ?‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.commit": "[!‮Çóɱɱíţ‬ ~~~]",
   "status.config": "[!‮Çóñƒíğ‬ ~~~]",
   "status.config_add_user": "[!‮Áďď úšéř‬ ~~~~]",
@@ -12224,18 +12239,21 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_alwaysredownload": "[!‮áļŵáýšŘéďóŵñļóáď‬ ~~~~~~~]",
   "status.config_field_apikey": "[!‮ÁƤÍ ķéý‬ ~~~]",
   "status.config_field_armwindowhours": "[!‮ářɱŴíñďóŵĦóúřš‬ ~~~~~~]",
-  "status.config_field_autoremediation": "[!‮áúţóŘéɱéďíáţíóñ‬ ~~~~~~]",
-  "status.config_field_autorepairafterstalls": "[!‮áúţóŘéƥáířÁƒţéřŠţáļļš‬ ~~~~~~~~~]",
+  "status.config_field_automaticrepair_enabled": "[!‮éñáƀļé áúţóɱáţíç çýçļé řéƥáíř‬ ~~~~~~~~~~~~]",
+  "status.config_field_autoremediation": "[!‮áúţóɱáţíç řéƥáíř‬ ~~~~~~~]",
+  "status.config_field_autorepairafterstalls": "[!‮šţáļļ ţħřéšħóļď ƒóř áúţóɱáţíç ħóšţ řéƥáíř‬ ~~~~~~~~~~~~~~~~~]",
   "status.config_field_autoseed": "[!‮áúţóŠééď‬ ~~~~]",
   "status.config_field_bootdelayseconds": "[!‮ƀóóţĎéļáýŠéçóñďš‬ ~~~~~~~]",
-  "status.config_field_cachingproxyip": "[!‮çáçħíñğƤřóẋýÍƥ‬ ~~~~~~]",
-  "status.config_field_chardelayms": "[!‮çħářĎéļáýⱮš‬ ~~~~~]",
+  "status.config_field_cachingproxyip": "[!‮çáçħíñğ ƥřóẋý ÍƤ áďďřéšš‬ ~~~~~~~~~~]",
+  "status.config_field_chardelayms": "[!‮ďéļáý ƀéţŵééñ çħářáçţéřš‬ ~~~~~~~~~~]",
   "status.config_field_cleanupvmnameprefixes": "[!‮çļéáñúƥṼɱÑáɱéƤřéƒíẋéš‬ ~~~~~~~~~]",
-  "status.config_field_configservice": "[!‮çóñƒíğŠéřṽíçé‬ ~~~~~~]",
-  "status.config_field_configurationgitpath": "[!‮Çóñƒíğúřáţíóñ Ğíţ řéƥóšíţóřý ƥáţħ‬ ~~~~~~~~~~~~~~]",
-  "status.config_field_configurationgiturl": "[!‮çóñƒíğúřáţíóñĞíţÚřļ‬ ~~~~~~~~]",
+  "status.config_field_configservice": "[!‮çóñƒíğúřáţíóñ šéřṽíçé‬ ~~~~~~~~~]",
+  "status.config_field_configurationgitpath": "[!‮Ƥóóļ çóñƒíğúřáţíóñ řéƥóšíţóřý ƥáţħ‬ ~~~~~~~~~~~~~~]",
+  "status.config_field_configurationgiturl": "[!‮ƥóóļ çóñƒíğúřáţíóñ řéƥóšíţóřý ÚŘĻ‬ ~~~~~~~~~~~~~~]",
+  "status.config_field_configurationservice_enabled": "[!‮éñáƀļé ţħé çóñƒíğúřáţíóñ šéřṽíçé‬ ~~~~~~~~~~~~~]",
   "status.config_field_corporate": "[!‮Çóřƥóřáţé íďéñţíţý‬ ~~~~~~~~]",
   "status.config_field_createdutc": "[!‮Çřéáţéď áţ (ÚŢÇ)‬ ~~~~~~~]",
+  "status.config_field_cycle": "[!‮çýçļé‬ ~~]",
   "status.config_field_cycledelayseconds": "[!‮çýçļéĎéļáýŠéçóñďš‬ ~~~~~~~]",
   "status.config_field_discoveryintervalseconds": "[!‮ďíšçóṽéřýÍñţéřṽáļŠéçóñďš‬ ~~~~~~~~~~]",
   "status.config_field_domain": "[!‮Ďóɱáíñ‬ ~~~]",
@@ -12246,10 +12264,12 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_frameworkurl": "[!‮ƒřáɱéŵóřķÚřļ‬ ~~~~~]",
   "status.config_field_freshnessseconds": "[!‮ƒřéšħñéššŠéçóñďš‬ ~~~~~~~]",
   "status.config_field_fromemail": "[!‮Šéñďéř éɱáíļ‬ ~~~~~]",
-  "status.config_field_ghtoken": "[!‮ğħŢóķéñ‬ ~~~]",
+  "status.config_field_ghtoken": "[!‮ĞíţĦúƀ ţóķéñ‬ ~~~~~]",
   "status.config_field_guestquarantine": "[!‮ğúéšţʠúářáñţíñé‬ ~~~~~~]",
   "status.config_field_guestsequence": "[!‮ğúéšţŠéʠúéñçé‬ ~~~~~~]",
-  "status.config_field_hostservice": "[!‮ħóšţŠéřṽíçé‬ ~~~~~]",
+  "status.config_field_hostservice": "[!‮ħóšţ šéřṽíçé‬ ~~~~~]",
+  "status.config_field_hostservice_enabled": "[!‮éñáƀļé ţħé ħóšţ šéřṽíçé‬ ~~~~~~~~~~]",
+  "status.config_field_hostservice_port": "[!‮ħóšţ šéřṽíçé ƥóřţ‬ ~~~~~~~]",
   "status.config_field_lab": "[!‮Ļáƀ‬ ~~]",
   "status.config_field_labhealth": "[!‮ļáƀĦéáļţħ‬ ~~~~]",
   "status.config_field_language": "[!‮ļáñğúáğé‬ ~~~~]",
@@ -12258,7 +12278,7 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_localosuser": "[!‮Ļóçáļ ÓŠ úšéř‬ ~~~~~~]",
   "status.config_field_loglevel": "[!‮ļóğĻéṽéļ‬ ~~~~]",
   "status.config_field_maxattempts": "[!‮ɱáẋÁţţéɱƥţš‬ ~~~~~]",
-  "status.config_field_maxattemptspercycle": "[!‮ɱáẋÁţţéɱƥţšƤéřÇýçļé‬ ~~~~~~~~]",
+  "status.config_field_maxattemptspercycle": "[!‮řéƥáíř áţţéɱƥţ ļíɱíţ‬ ~~~~~~~~]",
   "status.config_field_maxholdattempts": "[!‮ɱáẋĦóļďÁţţéɱƥţš‬ ~~~~~~]",
   "status.config_field_minintervalseconds": "[!‮ɱíñÍñţéřṽáļŠéçóñďš‬ ~~~~~~~~]",
   "status.config_field_movelogstopoolstorage": "[!‮ɱóṽéĻóğšŢóƤóóļŠţóřáğé‬ ~~~~~~~~~]",
@@ -12269,16 +12289,16 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_pollseconds": "[!‮ƥóļļŠéçóñďš‬ ~~~~~]",
   "status.config_field_pool": "[!‮ƥóóļ‬ ~~]",
   "status.config_field_poolpath": "[!‮Ƥóóļ ƥáţħ‬ ~~~~]",
-  "status.config_field_poolstoragelocalpath": "[!‮ƥóóļŠţóřáğéĻóçáļƤáţħ‬ ~~~~~~~~]",
-  "status.config_field_poolstoragenetworkpath": "[!‮ƥóóļŠţóřáğéÑéţŵóřķƤáţħ‬ ~~~~~~~~~]",
-  "status.config_field_poolstoragenetworkuser": "[!‮ƥóóļŠţóřáğéÑéţŵóřķÚšéř‬ ~~~~~~~~~]",
+  "status.config_field_poolstoragelocalpath": "[!‮ƥóóļ šţóřáğé ɱóúñţ ƥóíñţ‬ ~~~~~~~~~~]",
+  "status.config_field_poolstoragenetworkpath": "[!‮ƥóóļ šţóřáğé ñéţŵóřķ ƥáţħ‬ ~~~~~~~~~~]",
+  "status.config_field_poolstoragenetworkuser": "[!‮ƥóóļ šţóřáğé ŠⱮɃ áççóúñţ‬ ~~~~~~~~~~]",
   "status.config_field_port": "[!‮ƥóřţ‬ ~~]",
   "status.config_field_preambletimeoutseconds": "[!‮ƥřéáɱƀļéŢíɱéóúţŠéçóñďš‬ ~~~~~~~~~]",
   "status.config_field_prefetchleadseconds": "[!‮ƥřéƒéţçħĻéáďŠéçóñďš‬ ~~~~~~~~]",
   "status.config_field_projecturl": "[!‮ƥřóĵéçţÚřļ‬ ~~~~]",
   "status.config_field_pulltimeoutseconds": "[!‮ƥúļļŢíɱéóúţŠéçóñďš‬ ~~~~~~~~]",
   "status.config_field_recentdisplaycount": "[!‮řéçéñţĎíšƥļáýÇóúñţ‬ ~~~~~~~~]",
-  "status.config_field_refreshseconds": "[!‮řéƒřéšħŠéçóñďš‬ ~~~~~~]",
+  "status.config_field_refreshseconds": "[!‮ṼⱮ íɱáğé řéƒřéšħ íñţéřṽáļ‬ ~~~~~~~~~~]",
   "status.config_field_repositories": "[!‮řéƥóšíţóříéš‬ ~~~~~]",
   "status.config_field_require": "[!‮řéʠúířé‬ ~~~]",
   "status.config_field_resend": "[!‮Řéšéñď‬ ~~~]",
@@ -12291,15 +12311,14 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_skipcycles": "[!‮šķíƥÇýçļéš‬ ~~~~]",
   "status.config_field_starttimeoutseconds": "[!‮šţářţŢíɱéóúţŠéçóñďš‬ ~~~~~~~~]",
   "status.config_field_stashpath": "[!‮Šţášħ ƥáţħ‬ ~~~~]",
-  "status.config_field_stashstoragelocalpath": "[!‮šţášħŠţóřáğéĻóçáļƤáţħ‬ ~~~~~~~~~]",
-  "status.config_field_stashstoragenetworkpath": "[!‮šţášħŠţóřáğéÑéţŵóřķƤáţħ‬ ~~~~~~~~~~]",
-  "status.config_field_stashstoragenetworkuser": "[!‮šţášħŠţóřáğéÑéţŵóřķÚšéř‬ ~~~~~~~~~~]",
-  "status.config_field_steptimeoutseconds": "[!‮šţéƥŢíɱéóúţŠéçóñďš‬ ~~~~~~~~]",
-  "status.config_field_stoponfailure": "[!‮šţóƥÓñƑáíļúřé‬ ~~~~~~]",
+  "status.config_field_stashstoragelocalpath": "[!‮šţášħ šţóřáğé ɱóúñţ ƥóíñţ‬ ~~~~~~~~~~]",
+  "status.config_field_stashstoragenetworkpath": "[!‮šţášħ šţóřáğé ñéţŵóřķ ƥáţħ‬ ~~~~~~~~~~~]",
+  "status.config_field_stashstoragenetworkuser": "[!‮šţášħ šţóřáğé ŠⱮɃ áççóúñţ‬ ~~~~~~~~~~]",
+  "status.config_field_steptimeoutseconds": "[!‮šţéƥ ţíɱéóúţ‬ ~~~~~]",
+  "status.config_field_stoponfailure": "[!‮šţóƥ ţħé çýçļé óñ ƒáíļúřé‬ ~~~~~~~~~~]",
   "status.config_field_strict": "[!‮Řéʠúířé ďéçļářéď úšéřš‬ ~~~~~~~~~]",
   "status.config_field_subscribers": "[!‮Šúƀšçříƀéřš‬ ~~~~~]",
   "status.config_field_successesbeforerearm": "[!‮šúççéššéšɃéƒóřéŘéářɱ‬ ~~~~~~~~]",
-  "status.config_field_testcycle": "[!‮ţéšţÇýçļé‬ ~~~~]",
   "status.config_field_testvmnameprefix": "[!‮ţéšţṼɱÑáɱéƤřéƒíẋ‬ ~~~~~~~]",
   "status.config_field_timeoutseconds": "[!‮ţíɱéóúţŠéçóñďš‬ ~~~~~~]",
   "status.config_field_transport": "[!‮Ţřáñšƥóřţ‬ ~~~~]",
@@ -12334,7 +12353,7 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.config_override_launch_record": "[!‮Ţħé řúññéř ļáúñçħ řéçóřď‬ ~~~~~~~~~~]",
   "status.config_override_pool_manifest": "[!‮Ţħé ƥóóļ ɱáñíƒéšţ‬ ~~~~~~~]",
-  "status.config_pool_overlays_hidden": "[!‮Ƥóóļ óṽéřříďéš ƒóř ţéšţÇýçļé šéţţíñğš ářé ñóţ šħóŵñ.‬ ~~~~~~~~~~~~~~~~~~~~~]",
+  "status.config_pool_overlays_hidden": "[!‮Ƥóóļ óṽéřříďéš ƒóř çýçļé šéţţíñğš ářé ñóţ šħóŵñ.‬ ~~~~~~~~~~~~~~~~~~~~]",
   "status.config_read_only": "[!‮Řéáď-óñļý‬ ~~~~]",
   "status.config_reload_edits": "[!‮1 Řéļóáď áñď ļóšé ɱý éďíţš‬ ~~~~~~~~~~~]",
   "status.config_reload_required": "[!‮Řéļóáď ţħíš ďóçúɱéñţ ƀéƒóřé šáṽíñğ áğáíñ.‬ ~~~~~~~~~~~~~~~~~]",
@@ -12479,13 +12498,13 @@ var Catalogs = map[string]map[string]string{
   "status.control_verifier_unavailable": "[!‮Ţħíš ħóšţ’š ħóšţ šéřṽíçé çóúļď ñóţ ļóáď íţš ţóķéñ ṽéříƒíéř (çħéçķ ţéšţ/status/runtime/server.err óñ ţħé ħóšţ).‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.could_not_check_the_cycle_folder_first": "[!‮Çóúļď ñóţ çħéçķ ţħé çýçļé ƒóļďéř ƒířšţ. ‬ ~~~~~~~~~~~~~~~~]",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
-    "[!‮Çóúļď ñóţ ďéţéřɱíñé řúññéř šţáţúš (",
+    "[!‮Řúññéř šţáţúš úñķñóŵñ (",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "). Šáṽé áñď šţářţ çýçļé áñýŵáý? Íñ-ƥřóğřéšš ṼⱮš (íƒ áñý) ářé řéɱóṽéď ƒířšţ -- úƥ ţó ~30 šéçóñďš ƥéř řúññíñğ ṼⱮ (ɱáçÓŠ/UTM íš ţħé šļóŵéšţ), šó ţħé ñéŵ çýçļé ɱáý ţáķé á ɱíñúţé óř ţŵó ţó ƀéğíñ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    "). Šáṽé áñď šţářţ á çýçļé áñýŵáý? Ƒířšţ, éáçħ ṼⱮ ħáš áƀóúţ 30 šéçóñďš ţó šħúţ ďóŵñ ƀéƒóřé řéɱóṽáļ. Ŵíţħ šéṽéřáļ ṼⱮš ţħíš ɱáý ţáķé á ɱíñúţé óř ţŵó, éšƥéçíáļļý óñ ɱáçÓŠ/UTM.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.could_not_load_aggregates_value1": [
     "[!‮Çóúļď ñóţ ļóáď áğğřéğáţéš: ",
@@ -12637,7 +12656,7 @@ var Catalogs = map[string]map[string]string{
   "status.empty_array": "[!‮(éɱƥţý ářřáý)‬ ~~~~~~]",
   "status.empty_object": "[!‮(éɱƥţý óƀĵéçţ)‬ ~~~~~~]",
   "status.empty_value": "[!‮(éɱƥţý)‬ ~~~]",
-  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "[!‮Éñţéř á ṽáļíď ÍƤ áďďřéšš ţó ţéšţ çáçħíñğ-ƥřóẋý-šéřṽíçé çóññéçţíṽíţý ƒřóɱ ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "[!‮Éñţéř á ṽáļíď ÍƤ áďďřéšš ţó ţéšţ çáçħíñğ ƥřóẋý çóññéçţíṽíţý ƒřóɱ ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.enum_invalid": [
     "[!‮",
     {
@@ -13728,7 +13747,7 @@ var Catalogs = map[string]map[string]string{
       ]
     }
   },
-  "status.leave_the_field_to_test_caching_proxy_service_from_host": "[!‮Ļéáṽé ţħé ƒíéļď ţó ţéšţ çáçħíñğ-ƥřóẋý šéřṽíçé ƒřóɱ ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.leave_the_field_to_test_caching_proxy_service_from_host": "[!‮Ļéáṽé ţħé ƒíéļď ţó ţéšţ çáçħíñğ ƥřóẋý ƒřóɱ ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~]",
   "status.loaded": "[!‮Ļóáďéď:‬ ~~~]",
   "status.loading": "[!‮Ļóáďíñğ…‬ ~~~~]",
   "status.loading_47d2a515": "[!‮Ļóáďíñğ...‬ ~~~~]",
@@ -13804,7 +13823,7 @@ var Catalogs = map[string]map[string]string{
   "status.no_data": "[!‮(ñó ďáţá)‬ ~~~~]",
   "status.no_ip_set_nothing_to_test": "[!‮Ñó ÍƤ šéţ — ñóţħíñğ ţó ţéšţ.‬ ~~~~~~~~~~~~]",
   "status.no_output": "[!‮(ñó óúţƥúţ)‬ ~~~~~]",
-  "status.no_perf_data_yet_run_at_least_one_test_cycle": "[!‮Ñó ƥéřƒ ďáţá ýéţ — řúñ áţ ļéášţ óñé ţéšţ çýçļé.‬ ~~~~~~~~~~~~~~~~~~~]",
+  "status.no_perf_data_yet_run_at_least_one_cycle": "[!‮Ñó ƥéřƒ ďáţá ýéţ — řúñ áţ ļéášţ óñé çýçļé.‬ ~~~~~~~~~~~~~~~~~]",
   "status.no_test_data_yet": "[!‮Ñó ţéšţ ďáţá ýéţ‬ ~~~~~~~]",
   "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": "[!‮Ñóţ á ṽáļíď ÍƤṽ4 óř ÍƤṽ6 áďďřéšš. Šáṽé ŵíļļ ƀé řéĵéçţéď.‬ ~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": "[!‮Ñóţ á ṽáļíď ÍƤṽ4 óř ÍƤṽ6 áďďřéšš — ţéšţ šķíƥƥéď.‬ ~~~~~~~~~~~~~~~~~~~~]",
@@ -13870,7 +13889,7 @@ var Catalogs = map[string]map[string]string{
   "status.pill_start_guestos": "[!‮Šţářţ ÓŠ‬ ~~~~]",
   "status.pill_start_guestworkload": "[!‮Ŵóřķļóáď‬ ~~~~]",
   "status.preflight_failed": "[!‮Ƥřéƒļíğħţ ƒáíļéď‬ ~~~~~~~]",
-  "status.process_environment_value_the_host_service_inherited_at_startup": "[!‮Ƥřóçéšš-éñṽířóñɱéñţ ṽáļúé ţħé ħóšţ šéřṽíçé íñħéříţéď áţ šţářţúƥ. Řéáď-óñļý ħéřé; ƒáļļƀáçķ šóúřçé óñļý: áţ çýçļé šţářţ ţħé vmStart.cachingProxyIp ƒíéļď áƀóṽé íš ƥřóƀéď ƒířšţ áñď ŵíñš ŵħéñ íţš :3128 áñšŵéřš. Éẋƥóřţ ţħíš íñ ţħé šħéļļ ţħáţ ļáúñçħéš Start-TestRunner.ps1 ƒóř ħóšţš ŵħóšé çóñƒíğ ƒíéļď íš éɱƥţý.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "[!‮Řéáď-óñļý ƒáļļƀáçķ ƒřóɱ ţħé ħóšţ šéřṽíçé éñṽířóñɱéñţ. Áţ çýçļé šţářţ, vmStart.cachingProxyIPAddress ţáķéš ƥříóříţý íƒ ƥóřţ 3128 řéšƥóñďš. Éẋƥóřţ ţħé ƒáļļƀáçķ íñ ţħé šħéļļ ţħáţ šţářţš Start-TestRunner.ps1.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.quarantine_pinned": [
     "[!‮ʠúářáñţíñéď áƒţéř řéƥéáţéď šáɱé-çļášš ƒáíļúřéš (šķíƥƥéď úñţíļ á ñéŵ çóɱɱíţ; ƥíññéď áţ ",
     {
@@ -13899,16 +13918,16 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.resume": "[!‮Řéšúɱé‬ ~~~]",
   "status.resume_in_place": "[!‮Řéšúɱé ţħé šéʠúéñçé íñ ƥļáçé (ñó šñáƥšħóţ řéšţóřé)‬ ~~~~~~~~~~~~~~~~~~~~]",
-  "status.run_command1_to_start_a_test_cycle": [
+  "status.run_command1_to_start_a_cycle": [
     "[!‮Řúñ ",
     {
       "arg": "command1",
       "type": "token",
       "trust": "internal"
     },
-    " ţó šţářţ á ţéšţ çýçļé.‬ ~~~~~~~~~~~~~~~]"
+    " ţó šţářţ á çýçļé.‬ ~~~~~~~~~~~~~]"
   ],
-  "status.run_start_testrunner_ps1_to_start_a_test_cycle": "[!‮Řúñ Start-TestRunner.ps1 ţó šţářţ á ţéšţ çýçļé.‬ ~~~~~~~~~~~~~~~~~~~]",
+  "status.run_start_testrunner_ps1_to_start_a_cycle": "[!‮Řúñ Start-TestRunner.ps1 ţó šţářţ á çýçļé.‬ ~~~~~~~~~~~~~~~~~]",
   "status.runner_attempt_failed": [
     "[!‮Řúññéř áţţéɱƥţ ƒáíļéď: ",
     {
@@ -13927,7 +13946,7 @@ var Catalogs = map[string]map[string]string{
     },
     "‬ ~~~~~~~~~~~~]"
   ],
-  "status.runner_attempts_description": "[!‮Ƒáíļúřéš ƒřóɱ ţħé ļáţéšţ 20 řúññéř áţţéɱƥţš řéɱáíñ ħéřé áƒţéř řéçóṽéřý, áñď šó ďó úƥ ţó 30 óļďéř ƒáíļúřéš ţħáţ á ļáţéř áţţéɱƥţ ƥáššéď áƒţéř. Ƥřéƒļíğħţ ƒáíļúřéš óççúř ƀéƒóřé á ñéŵ ţéšţ çýçļé šţářţš.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.runner_attempts_description": "[!‮Šħóŵš ƒáíļúřéš ƒřóɱ ţħé ļášţ 20 řúññéř áţţéɱƥţš áñď úƥ ţó 30 óļďéř ƒáíļúřéš ƒóļļóŵéď ƀý á ƥášš. Ƥřéƒļíğħţ ƒáíļúřéš óççúř ƀéƒóřé á çýçļé šţářţš.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.runner_attempts_empty": "[!‮Ñó řéţáíñéď řúññéř áţţéɱƥţ ƒáíļúřéš.‬ ~~~~~~~~~~~~~~~]",
   "status.runner_attempts_title": "[!‮Řúññéř áţţéɱƥţ ƒáíļúřéš‬ ~~~~~~~~~~]",
   "status.runner_attempts_unavailable": "[!‮Řúññéř áţţéɱƥţ ħíšţóřý íš úñáṽáíļáƀļé.‬ ~~~~~~~~~~~~~~~~]",
@@ -13943,7 +13962,7 @@ var Catalogs = map[string]map[string]string{
     "‬ ~~~~~~~~~~~]"
   ],
   "status.runner_resident": [
-    "[!‮Řéšíďéñţ řúññéř: çóɱɱíţ ",
+    "[!‮Óúţéř řúññéř: çóɱɱíţ ",
     {
       "arg": "commit",
       "type": "detail",
@@ -13955,9 +13974,9 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    ".‬ ~~~~~~~~~~~~~~~~~~~~~~]"
+    ".‬ ~~~~~~~~~~~~~~~~~~~~~]"
   ],
-  "status.runner_resident_unreported": "[!‮Ţħé řéšíďéñţ řúññéř ħáš ñóţ řéƥóřţéď íţš çóɱɱíţ áñď šţářţ ţíɱé. Á řúññéř šţářţéď ƀéƒóřé ţħáţ řéƥóřţ éẋíšţéď řéƥóřţš ţħéɱ áƒţéř íţš ñéẋţ řéšţářţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "status.runner_resident_unreported": "[!‮Ţħé óúţéř řúññéř ħáš ýéţ ţó řéƥóřţ íţš çóɱɱíţ áñď šţářţ ţíɱé. Óļďéř řúññéřš řéƥóřţ ƀóţħ óñ řéšţářţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.save": "[!‮Šáṽé‬ ~~]",
   "status.save_and_start_cycle": "[!‮Šáṽé áñď šţářţ çýçļé‬ ~~~~~~~~]",
   "status.save_and_start_cycle_failed_value1": [
@@ -14084,13 +14103,13 @@ var Catalogs = map[string]map[string]string{
     " šéçóñďš; çħéçķ ţħé ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.start_cycle_not_spawned": [
-    "[!‮Ţħé çýçļé řéšţářţ ŵáš řéʠúéšţéď, ƀúţ ţħé řúññéř'š šţáţé çóúļď ñóţ ƀé çóñƒířɱéď, šó ñó šéçóñď řúññéř ŵáš šţářţéď (",
+    "[!‮Řúññéř šţáţúš úñķñóŵñ (",
     {
       "arg": "reason",
       "type": "identifier",
       "trust": "external"
     },
-    "). Á řúññíñğ řúññéř řéšţářţš íţš çýçļé; íƒ ñóñé íš řúññíñğ, šţářţ íţ óñ ţħé ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    "). Ţó áṽóíď šţářţíñğ á šéçóñď řúññéř, óñļý á çýçļé řéšţářţ ŵáš řéʠúéšţéď. Íƒ ñó řúññéř íš áçţíṽé, šţářţ íţ óñ ţħé ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.start_cycle_queued": "[!‮Šţářţ-çýçļé áççéƥţéď; šţóƥƥíñğ íñ-ƥřóğřéšš ṼⱮš áñď šţářţíñğ ţħé řúññéř...‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.start_cycle_runner_started": "[!‮Řúññéř šţářţéď‬ ~~~~~~]",
@@ -14100,7 +14119,7 @@ var Catalogs = map[string]map[string]string{
   "status.status_unavailable": "[!‮Šţáţúš úñáṽáíļáƀļé‬ ~~~~~~~~]",
   "status.step_timing_unavailable": "[!‮Ñó ƥéř-šţéƥ ţíɱíñğ ŵáš řéçóřďéď ƒóř ţħíš çýçļé.‬ ~~~~~~~~~~~~~~~~~~~]",
   "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": [
-    "[!‮Ţéšţ çáçħíñğ-ƥřóẋý šéřṽíçé ƒřóɱ ħóšţ ƒáíļéď (",
+    "[!‮Ţéšţ çáçħíñğ ƥřóẋý ƒřóɱ ħóšţ ƒáíļéď (",
     {
       "arg": "value1",
       "type": "detail",
@@ -14117,10 +14136,10 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    ").‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    ").‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": [
-    "[!‮Ţéšţ çáçħíñğ-ƥřóẋý šéřṽíçé ƒřóɱ ħóšţ šúççééďéď (",
+    "[!‮Ţéšţ çáçħíñğ ƥřóẋý ƒřóɱ ħóšţ šúççééďéď (",
     {
       "arg": "value1",
       "type": "detail",
@@ -14132,12 +14151,12 @@ var Catalogs = map[string]map[string]string{
       "type": "detail",
       "trust": "external"
     },
-    ").‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    ").‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "status.test_config_yml": "[!‮test.config.yml‬ ~~~~~~]",
   "status.test_config_yml_yuruna": "[!‮test.config.yml — Ýúřúñá‬ ~~~~~~~~~~]",
   "status.test_sequences": "[!‮Ţéšţ šéʠúéñçéš‬ ~~~~~~]",
-  "status.testing_caching_proxy_service_from_host": "[!‮Ţéšţíñğ çáçħíñğ-ƥřóẋý šéřṽíçé ƒřóɱ ħóšţ…‬ ~~~~~~~~~~~~~~~~]",
+  "status.testing_caching_proxy_service_from_host": "[!‮Ţéšţíñğ çáçħíñğ ƥřóẋý ƒřóɱ ħóšţ…‬ ~~~~~~~~~~~~~]",
   "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": "[!‮Ţħé ářçħíṽé íš ƀúíļţ ƒřóɱ šéřṽéř ļóğš óñļý áñď ďóŵñļóáďéď ţó ţħíš ɱáçħíñé. Ñó ďáţá ƒřóɱ ţħíš ƀřóŵšíñğ šéššíóñ íš íñçļúďéď.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": "[!‮Ţħé çóñţřóļ ƥřóóƒ éẋƥířéď. Řé-óƥéñ ţħíš ħóšţ ƒřóɱ ţħé ďášħƀóářď ļíñķ ţó ğéţ á ƒřéšħ óñé.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": "[!‮Ţħé çóñţřóļ ƥřóóƒ ŵáš řéĵéçţéď. Íţ ɱáý ħáṽé ƀééñ ɱíñţéď ŵíţħ á ďíƒƒéřéñţ íñţéřñáļ áúţħéñţíçáţíóñ ķéý ţħáñ ţħíš ħóšţ ħóļďš; řé-éñřóļļíñğ ŵíţħ ţéšţ/lab/Set-LabToken.ps1 řéáļíğñš ţħéɱ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
@@ -14356,7 +14375,7 @@ var Catalogs = map[string]map[string]string{
   "stash.api_invalid_json_body": "JSON正文无效",
   "stash.api_invalid_stash_path": "存储服务路径无效",
   "stash.api_large_text_busy": "另一段大文本正在存储，请稍后重试",
-  "stash.api_no_stashes_given": "未提供存储服务",
+  "stash.api_no_stashes_given": "未提供暂存条目",
   "stash.api_not_an_archive": "不是归档文件",
   "stash.api_not_found": "未找到",
   "stash.api_nothing_to_store_provide_text_or_files": "没有可存储的内容：请提供文本或文件",
@@ -14366,10 +14385,10 @@ var Catalogs = map[string]map[string]string{
   "stash.api_open_uploads": "打开上传文件",
   "stash.api_resolve_failed": "无法查找该 stash；原因请查看服务日志",
   "stash.api_search_failed": "无法搜索 stash 索引；原因请查看服务日志",
-  "stash.api_stash_not_found": "未找到存储服务",
+  "stash.api_stash_not_found": "未找到暂存条目",
   "stash.api_stat_artifact": "获取制品状态",
   "stash.api_too_many_files_in_one_upload": "单次上传的文件过多",
-  "stash.api_too_many_stashes_in_one_request": "单次请求的存储服务过多",
+  "stash.api_too_many_stashes_in_one_request": "单次请求的暂存条目过多",
   "stash.api_uploads_busy": "同时接收的上传过多，请稍后重试",
   "stash.archive": "压缩包",
   "stash.archive_contents": "归档内容",
@@ -14419,7 +14438,7 @@ var Catalogs = map[string]map[string]string{
       "trust": "external"
     }
   ],
-  "stash.create_stash": "创建存储服务",
+  "stash.create_stash": "创建暂存条目",
   "stash.created": "创建时间",
   "stash.delete": "删除",
   "stash.delete_failed_for_value1_value2": [
@@ -14449,7 +14468,7 @@ var Catalogs = map[string]map[string]string{
   "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": " 删除功能不可用：此服务未配置池聚合器，因此无法验证实验室令牌。",
   "stash.delete_selected": "删除所选项",
   "stash.delete_stash_value1": [
-    "删除存储服务",
+    "删除暂存条目 ",
     {
       "arg": "value1",
       "type": "detail",
@@ -14457,34 +14476,34 @@ var Catalogs = map[string]map[string]string{
     }
   ],
   "stash.delete_stash_value1_this_cannot_be_undone": [
-    "将删除存储服务",
+    "删除暂存条目 ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "，此操作无法撤销。是否继续？"
+    "？此操作无法撤销。"
   ],
   "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": [
-    "将删除存储服务",
+    "删除暂存条目 ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "（",
+    " (",
     {
       "arg": "value2",
       "type": "detail",
       "trust": "external"
     },
-    "，",
+    ", ",
     {
       "arg": "value3",
       "type": "detail",
       "trust": "external"
     },
-    "），此操作无法撤销。是否继续？"
+    ")？此操作无法撤销。"
   ],
   "stash.delete_value1_this_cannot_be_undone": [
     "将删除",
@@ -14520,19 +14539,18 @@ var Catalogs = map[string]map[string]string{
     "selector": "count",
     "variants": {
       "other": [
-        "共",
         {
           "arg": "count",
           "type": "integer",
           "trust": "internal"
         },
-        "个存储服务（显示",
+        " 个暂存条目（显示 ",
         {
           "arg": "shown",
           "type": "integer",
           "trust": "internal"
         },
-        "个）"
+        " 个）"
       ]
     }
   },
@@ -14550,8 +14568,8 @@ var Catalogs = map[string]map[string]string{
   "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": " 已锁定——请使用上方的实验室令牌解锁操作，或从Yuruna宿主机仪表板打开此页面。",
   "stash.menu": "菜单",
   "stash.name": "名称",
-  "stash.new_stash": "新建存储服务",
-  "stash.new_stash_yuruna_stash": "新建存储服务——Yuruna Stash",
+  "stash.new_stash": "新建暂存条目",
+  "stash.new_stash_yuruna_stash": "新建暂存条目 — Yuruna 暂存区",
   "stash.no_inline_preview_for_this_type_download_to_view": "此类型不支持内嵌预览（请下载后查看）。",
   "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": [
     "未配置池聚合器，因此无法验证实验室令牌，也无法删除此处的任何内容。请在守护进程中设置",
@@ -14587,11 +14605,11 @@ var Catalogs = map[string]map[string]string{
     "接收"
   ],
   "stash.refresh": "刷新",
-  "stash.rescan_the_stash_share_for_other_hosts_stashes": "重新扫描存储服务共享目录，查找其他宿主机的存储服务",
+  "stash.rescan_the_stash_share_for_other_hosts_stashes": "重新扫描暂存区以查找其他宿主机的暂存条目",
   "stash.scp_path": "SCP路径",
   "stash.search_id_filename_user_path": "搜索标识符、文件名、用户、路径……",
   "stash.select_stash_value1": [
-    "选择存储服务",
+    "选择暂存条目 ",
     {
       "arg": "value1",
       "type": "detail",
@@ -14608,7 +14626,7 @@ var Catalogs = map[string]map[string]string{
           "type": "integer",
           "trust": "internal"
         },
-        "个存储服务"
+        " 个暂存条目"
       ]
     }
   },
@@ -14616,12 +14634,12 @@ var Catalogs = map[string]map[string]string{
   "stash.six_character_lab_token_from_the_dashboard": "仪表板上的六字符实验室令牌",
   "stash.size": "大小",
   "stash.source": "来源",
-  "stash.stash": "存储服务",
-  "stash.stash_not_found": "未找到存储服务。",
-  "stash.stash_text_preview": "存储服务文本预览",
-  "stash.stash_yuruna_stash": "存储服务——Yuruna Stash",
-  "stash.stashes": "存储服务",
-  "stash.stashes_yuruna_stash": "存储服务——Yuruna Stash",
+  "stash.stash": "暂存条目",
+  "stash.stash_not_found": "未找到暂存条目。",
+  "stash.stash_text_preview": "暂存条目文本预览",
+  "stash.stash_yuruna_stash": "暂存条目 — Yuruna 暂存区",
+  "stash.stashes": "暂存条目",
+  "stash.stashes_yuruna_stash": "暂存条目 — Yuruna 暂存区",
   "stash.state_archive": "归档",
   "stash.state_audio": "音频",
   "stash.state_complete": "已完成",
@@ -14645,7 +14663,7 @@ var Catalogs = map[string]map[string]string{
   "stash.unlock_actions_to_delete": "解锁操作以删除",
   "stash.unnamed": "（未命名）",
   "stash.upload_file_s": "上传文件",
-  "stash.upload_stash": "上传存储服务",
+  "stash.upload_stash": "上传暂存条目",
   "stash.user": "用户",
   "stash.value1_malformed_permalink": [
     {
@@ -14693,12 +14711,12 @@ var Catalogs = map[string]map[string]string{
   ],
   "stash.video": "视频",
   "stash.web": "网页",
-  "stash.yuruna_stash": "Yuruna Stash（存储服务）",
-  "stash.yuruna_stash_service": "Yuruna stash service（存储服务）"
+  "stash.yuruna_stash": "Yuruna 暂存区",
+  "stash.yuruna_stash_service": "Yuruna 存储服务"
 }
 `,
 		"status": `{
-  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "当前有一个周期正在运行。保存配置、中止当前周期并启动新周期会先移除正在运行的虚拟机。此过程不会立即完成：每台运行中的虚拟机最多有约30秒的关机时间（macOS/UTM最慢），因此有多台虚拟机运行时，新周期可能需要一两分钟才能开始。是否继续？",
+  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "保存配置、中止当前周期并启动新周期？每台虚拟机在移除前有约 30 秒的关机时间。多台虚拟机可能需要一两分钟，尤其是在 macOS/UTM 上。",
   "status.add_item": "+ 添加项",
   "status.add_item_all_guests_added": "+ 添加项（已添加所有客户机）",
   "status.aggregate_summary": {
@@ -14859,7 +14877,7 @@ var Catalogs = map[string]map[string]string{
   "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": "不允许使用此方法；请使用POST提交检查点正文",
   "status.api_method_not_allowed_post_the_dump_body_fa73866b": "不允许使用此方法；请使用POST提交转储正文",
   "status.api_no_break_active_bc29bdab": "当前未处于暂停状态",
-  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "无法解析缓存代理服务的证书颁发机构（CA）",
+  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "无法解析缓存代理的证书颁发机构（CA）",
   "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": [
     "保留的日志历史记录中没有周期",
     {
@@ -14992,9 +15010,9 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.banner_stopped": "测试运行程序已停止",
   "status.banner_unguarded": "测试正在进行，但没有步骤看门狗；由运行器代为约束本周期",
-  "status.cache_caching_proxy_service_306beb37": "缓存代理服务：",
+  "status.cache_caching_proxy_service_306beb37": "缓存代理：",
   "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": [
-    "缓存代理服务：已配置为",
+    "缓存代理：已配置为",
     {
       "arg": "address",
       "type": "detail",
@@ -15002,9 +15020,9 @@ var Catalogs = map[string]map[string]string{
     },
     "，无响应"
   ],
-  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "缓存代理服务：已检测到（端口映射失败）",
-  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "缓存代理服务：已检测到（端口映射归启动过程所有）",
-  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "缓存代理服务：未检测到",
+  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "缓存代理：已检测到（端口映射失败）",
+  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "缓存代理：已检测到（端口映射归启动过程所有）",
+  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "缓存代理：未检测到",
   "status.cache_detected_b96da48a": "已检测到",
   "status.caching_proxy_test_endpoint_unavailable_value1": [
     "缓存代理测试端点不可用：",
@@ -15036,18 +15054,21 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_alwaysredownload": "始终重新下载（alwaysRedownload）",
   "status.config_field_apikey": "API 密钥",
   "status.config_field_armwindowhours": "配置项armWindowHours",
-  "status.config_field_autoremediation": "自动修复（autoRemediation）",
-  "status.config_field_autorepairafterstalls": "停滞后自动修复（autoRepairAfterStalls）",
+  "status.config_field_automaticrepair_enabled": "启用周期自动修复",
+  "status.config_field_autoremediation": "自动修复",
+  "status.config_field_autorepairafterstalls": "触发宿主机自动修复的停滞次数",
   "status.config_field_autoseed": "配置项autoSeed",
   "status.config_field_bootdelayseconds": "启动延迟秒数（bootDelaySeconds）",
-  "status.config_field_cachingproxyip": "缓存代理IP（cachingProxyIp）",
-  "status.config_field_chardelayms": "字符延迟毫秒数（charDelayMs）",
+  "status.config_field_cachingproxyip": "缓存代理 IP 地址",
+  "status.config_field_chardelayms": "字符间延迟",
   "status.config_field_cleanupvmnameprefixes": "清理虚拟机名称前缀（cleanupVmNamePrefixes）",
-  "status.config_field_configservice": "配置服务（configService）",
-  "status.config_field_configurationgitpath": "配置 Git 仓库路径",
-  "status.config_field_configurationgiturl": "配置项configurationGitUrl",
+  "status.config_field_configservice": "配置服务",
+  "status.config_field_configurationgitpath": "池配置仓库路径",
+  "status.config_field_configurationgiturl": "池配置仓库 URL",
+  "status.config_field_configurationservice_enabled": "启用配置服务",
   "status.config_field_corporate": "企业标识",
   "status.config_field_createdutc": "创建时间（UTC）",
+  "status.config_field_cycle": "周期",
   "status.config_field_cycledelayseconds": "周期延迟秒数（cycleDelaySeconds）",
   "status.config_field_discoveryintervalseconds": "发现间隔秒数（discoveryIntervalSeconds）",
   "status.config_field_domain": "域",
@@ -15058,10 +15079,12 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_frameworkurl": "框架网址（frameworkUrl）",
   "status.config_field_freshnessseconds": "新鲜度秒数（freshnessSeconds）",
   "status.config_field_fromemail": "发件人电子邮件",
-  "status.config_field_ghtoken": "GitHub令牌（ghToken）",
+  "status.config_field_ghtoken": "GitHub 令牌",
   "status.config_field_guestquarantine": "客户机隔离（guestQuarantine）",
   "status.config_field_guestsequence": "客户机序列（guestSequence）",
-  "status.config_field_hostservice": "宿主机服务（hostService）",
+  "status.config_field_hostservice": "宿主机服务",
+  "status.config_field_hostservice_enabled": "启用宿主机服务",
+  "status.config_field_hostservice_port": "宿主机服务端口",
   "status.config_field_lab": "实验室",
   "status.config_field_labhealth": "实验室健康状况（labHealth）",
   "status.config_field_language": "语言（language）",
@@ -15070,7 +15093,7 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_localosuser": "本地操作系统用户",
   "status.config_field_loglevel": "日志级别（logLevel）",
   "status.config_field_maxattempts": "最大尝试次数（maxAttempts）",
-  "status.config_field_maxattemptspercycle": "每周期最大尝试次数（maxAttemptsPerCycle）",
+  "status.config_field_maxattemptspercycle": "修复尝试次数上限",
   "status.config_field_maxholdattempts": "配置项maxHoldAttempts",
   "status.config_field_minintervalseconds": "最小间隔秒数（minIntervalSeconds）",
   "status.config_field_movelogstopoolstorage": "将日志移至池存储（moveLogsToPoolStorage）",
@@ -15079,18 +15102,18 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_notification": "通知（notification）",
   "status.config_field_perflog": "性能日志（perfLog）",
   "status.config_field_pollseconds": "轮询秒数（pollSeconds）",
-  "status.config_field_pool": "池（pool）",
+  "status.config_field_pool": "池",
   "status.config_field_poolpath": "池路径",
-  "status.config_field_poolstoragelocalpath": "池存储本地路径（poolStorageLocalPath）",
-  "status.config_field_poolstoragenetworkpath": "池存储网络路径（poolStorageNetworkPath）",
-  "status.config_field_poolstoragenetworkuser": "池存储网络用户（poolStorageNetworkUser）",
+  "status.config_field_poolstoragelocalpath": "池存储挂载点",
+  "status.config_field_poolstoragenetworkpath": "池存储网络路径",
+  "status.config_field_poolstoragenetworkuser": "池存储 SMB 帐户",
   "status.config_field_port": "端口（port）",
   "status.config_field_preambletimeoutseconds": "前导阶段超时时间（秒）",
   "status.config_field_prefetchleadseconds": "预取提前秒数（prefetchLeadSeconds）",
   "status.config_field_projecturl": "项目网址（projectUrl）",
   "status.config_field_pulltimeoutseconds": "拉取超时秒数（pullTimeoutSeconds）",
   "status.config_field_recentdisplaycount": "最近条目显示数量（recentDisplayCount）",
-  "status.config_field_refreshseconds": "刷新间隔秒数（refreshSeconds）",
+  "status.config_field_refreshseconds": "虚拟机映像刷新间隔",
   "status.config_field_repositories": "仓库（repositories）",
   "status.config_field_require": "要求（require）",
   "status.config_field_resend": "Resend",
@@ -15103,15 +15126,14 @@ var Catalogs = map[string]map[string]string{
   "status.config_field_skipcycles": "跳过周期（skipCycles）",
   "status.config_field_starttimeoutseconds": "启动超时秒数（startTimeoutSeconds）",
   "status.config_field_stashpath": "暂存路径",
-  "status.config_field_stashstoragelocalpath": "存储服务的本地存储路径（stashStorageLocalPath）",
-  "status.config_field_stashstoragenetworkpath": "存储服务的网络存储路径（stashStorageNetworkPath）",
-  "status.config_field_stashstoragenetworkuser": "存储服务的网络存储用户（stashStorageNetworkUser）",
-  "status.config_field_steptimeoutseconds": "步骤超时秒数（stepTimeoutSeconds）",
-  "status.config_field_stoponfailure": "失败时停止（stopOnFailure）",
+  "status.config_field_stashstoragelocalpath": "暂存区挂载点",
+  "status.config_field_stashstoragenetworkpath": "暂存区网络路径",
+  "status.config_field_stashstoragenetworkuser": "暂存区 SMB 帐户",
+  "status.config_field_steptimeoutseconds": "步骤超时",
+  "status.config_field_stoponfailure": "失败时停止周期",
   "status.config_field_strict": "要求已声明的用户",
   "status.config_field_subscribers": "订阅者",
   "status.config_field_successesbeforerearm": "重新启用前的成功次数",
-  "status.config_field_testcycle": "测试周期（testCycle）",
   "status.config_field_testvmnameprefix": "测试虚拟机名称前缀（testVmNamePrefix）",
   "status.config_field_timeoutseconds": "超时秒数（timeoutSeconds）",
   "status.config_field_transport": "传输方式",
@@ -15145,7 +15167,7 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.config_override_launch_record": "运行器启动记录",
   "status.config_override_pool_manifest": "池清单",
-  "status.config_pool_overlays_hidden": "此处不显示 testCycle 的池覆盖值。",
+  "status.config_pool_overlays_hidden": "此处不显示 cycle 的池覆盖值。",
   "status.config_read_only": "只读",
   "status.config_reload_edits": "1 重新加载并丢弃我的编辑",
   "status.config_reload_required": "再次保存前请重新加载此文档。",
@@ -15288,13 +15310,13 @@ var Catalogs = map[string]map[string]string{
   "status.control_verifier_unavailable": "此宿主机的host service无法加载其令牌验证器（请检查宿主机上的test/status/runtime/server.err）。",
   "status.could_not_check_the_cycle_folder_first": "无法先检查周期文件夹。 ",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
-    "无法确定运行器状态（",
+    "运行器状态未知（",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "）。正在运行的虚拟机（如有）将先被移除，每台运行中的虚拟机最多耗时约30秒（macOS/UTM最慢），因此新周期可能需要一两分钟才能开始。仍要保存并启动周期吗？"
+    "）。仍要保存并启动周期？每台虚拟机在移除前有约 30 秒的关机时间。多台虚拟机可能需要一两分钟，尤其是在 macOS/UTM 上。"
   ],
   "status.could_not_load_aggregates_value1": [
     "无法加载汇总数据：",
@@ -16461,7 +16483,7 @@ var Catalogs = map[string]map[string]string{
       ]
     }
   },
-  "status.leave_the_field_to_test_caching_proxy_service_from_host": "将焦点移出此字段，以从宿主机测试缓存代理服务。",
+  "status.leave_the_field_to_test_caching_proxy_service_from_host": "将焦点移出此字段，以从宿主机测试缓存代理。",
   "status.loaded": "已加载：",
   "status.loading": "正在加载……",
   "status.loading_47d2a515": "正在加载……",
@@ -16515,7 +16537,7 @@ var Catalogs = map[string]map[string]string{
   "status.no_data": "（无数据）",
   "status.no_ip_set_nothing_to_test": "未设置IP地址，无法测试。",
   "status.no_output": "（无输出）",
-  "status.no_perf_data_yet_run_at_least_one_test_cycle": "暂无性能数据，请至少运行一个测试周期。",
+  "status.no_perf_data_yet_run_at_least_one_cycle": "暂无性能数据，请至少运行一个周期。",
   "status.no_test_data_yet": "暂无测试数据",
   "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": "IPv4或IPv6地址无效。保存将被拒绝。",
   "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": "IPv4或IPv6地址无效，已跳过测试。",
@@ -16580,7 +16602,7 @@ var Catalogs = map[string]map[string]string{
   "status.pill_start_guestos": "启动操作系统",
   "status.pill_start_guestworkload": "工作负载",
   "status.preflight_failed": "预检失败",
-  "status.process_environment_value_the_host_service_inherited_at_startup": "host service在启动时继承的进程环境变量值。此处为只读，仅用作备用来源：周期开始时会先探测上方的vmStart.cachingProxyIp字段，若其:3128响应，则优先使用该字段。对于配置字段为空的宿主机，请在启动Start-TestRunner.ps1的shell中导出此变量。",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "来自宿主机服务环境的只读备用值。周期开始时，如果端口 3128 有响应，则优先使用 vmStart.cachingProxyIPAddress。请在启动 Start-TestRunner.ps1 的 shell 中导出备用值。",
   "status.quarantine_pinned": [
     "因同类故障反复发生而被隔离（在有新提交前跳过；固定在",
     {
@@ -16609,16 +16631,16 @@ var Catalogs = map[string]map[string]string{
   ],
   "status.resume": "继续",
   "status.resume_in_place": "从当前位置继续执行序列（不还原快照）",
-  "status.run_command1_to_start_a_test_cycle": [
+  "status.run_command1_to_start_a_cycle": [
     "运行",
     {
       "arg": "command1",
       "type": "token",
       "trust": "internal"
     },
-    "以启动测试周期。"
+    "以启动周期。"
   ],
-  "status.run_start_testrunner_ps1_to_start_a_test_cycle": "运行Start-TestRunner.ps1以启动测试周期。",
+  "status.run_start_testrunner_ps1_to_start_a_cycle": "运行Start-TestRunner.ps1以启动周期。",
   "status.runner_attempt_failed": [
     "运行器尝试失败：",
     {
@@ -16635,7 +16657,7 @@ var Catalogs = map[string]map[string]string{
       "trust": "external"
     }
   ],
-  "status.runner_attempts_description": "最近 20 次运行器尝试中的失败记录会在恢复后保留在此处，此外还会保留最多 30 条较早的失败记录（其后已有尝试通过）。预检失败发生在新测试周期开始之前。",
+  "status.runner_attempts_description": "显示最近 20 次运行尝试中的失败记录，以及后续已通过的最多 30 条更早的失败记录。预检失败发生在周期开始前。",
   "status.runner_attempts_empty": "没有保留的运行器尝试失败记录。",
   "status.runner_attempts_title": "运行器尝试失败记录",
   "status.runner_attempts_unavailable": "运行器尝试历史记录不可用。",
@@ -16664,7 +16686,7 @@ var Catalogs = map[string]map[string]string{
     },
     "。"
   ],
-  "status.runner_resident_unreported": "常驻运行器尚未报告其提交和启动时间。在该报告功能出现之前启动的运行器，会在下次重启后报告这些信息。",
+  "status.runner_resident_unreported": "外层运行器尚未报告提交和启动时间。旧版运行器会在重启时报告这两项。",
   "status.save": "保存",
   "status.save_and_start_cycle": "保存并启动周期",
   "status.save_and_start_cycle_failed_value1": [
@@ -16788,13 +16810,13 @@ var Catalogs = map[string]map[string]string{
     "秒后仍未报告结果；请检查宿主机。"
   ],
   "status.start_cycle_not_spawned": [
-    "已请求重新启动周期，但无法确认运行器状态，因此未启动第二个运行器（",
+    "运行器状态未知（",
     {
       "arg": "reason",
       "type": "identifier",
       "trust": "external"
     },
-    "）。正在运行的运行器会重新启动其周期；如果没有运行器正在运行，请在宿主机上启动。"
+    "）。为避免启动第二个运行器，仅请求重启周期。如果没有活动的运行器，请在宿主机上启动它。"
   ],
   "status.start_cycle_queued": "已接受启动周期请求；正在停止运行中的虚拟机并启动运行器……",
   "status.start_cycle_runner_started": "运行器已启动",
@@ -16804,7 +16826,7 @@ var Catalogs = map[string]map[string]string{
   "status.status_unavailable": "状态不可用",
   "status.step_timing_unavailable": "此周期未记录各步骤的耗时。",
   "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": [
-    "从宿主机测试缓存代理服务失败（",
+    "从宿主机测试缓存代理失败（",
     {
       "arg": "value1",
       "type": "detail",
@@ -16824,7 +16846,7 @@ var Catalogs = map[string]map[string]string{
     "）。"
   ],
   "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": [
-    "从宿主机测试缓存代理服务成功（",
+    "从宿主机测试缓存代理成功（",
     {
       "arg": "value1",
       "type": "detail",
@@ -16841,7 +16863,7 @@ var Catalogs = map[string]map[string]string{
   "status.test_config_yml": "test.config.yml",
   "status.test_config_yml_yuruna": "test.config.yml 配置 — Yuruna",
   "status.test_sequences": "测试序列",
-  "status.testing_caching_proxy_service_from_host": "正在从宿主机测试缓存代理服务……",
+  "status.testing_caching_proxy_service_from_host": "正在从宿主机测试缓存代理……",
   "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": "归档文件仅由服务器日志生成，并下载到本机。不包含本次浏览会话的任何数据。",
   "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": "控制凭证已过期。请通过仪表板链接重新打开此宿主机，以获取新凭证。",
   "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": "控制证明被拒绝。生成证明时使用的内部身份验证密钥可能与此宿主机持有的不同；使用test/lab/Set-LabToken.ps1重新注册可使两者一致。",
@@ -17026,4 +17048,4 @@ var Catalogs = map[string]map[string]string{
 	},
 }
 
-const BrowserKernel = "// >>> yuruna-i18n embedded block -- generated by tools/Invoke-CatalogEmbed.ps1\n// Edit globalization/kernel/yuruna.i18n.js or the catalog sources, then re-run\n// that tool. An edit made here is overwritten and the drift gate fails first.\n(function (root) {\n  'use strict';\n  root.YurunaLocaleData = {\"en-US\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"one-if-1\",\"direction\":\"ltr\"},\"he-IL\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"he-cardinal-cldr46\",\"direction\":\"rtl\"},\"pt-BR\":{\"group\":\".\",\"decimal\":\",\",\"groupSize\":3,\"plural\":\"pt-cardinal-cldr46\",\"direction\":\"ltr\"},\"qps-Ploc\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"one-if-1\",\"direction\":\"ltr\"},\"qps-Plocm\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"one-if-1\",\"direction\":\"rtl\"},\"zh-CN\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"zh-cardinal-cldr46\",\"direction\":\"ltr\"}};\n  root.YurunaEnabledLocales = {\"en-us\":\"en-US\",\"he-il\":\"he-IL\",\"pt-br\":\"pt-BR\",\"qps-ploc\":\"qps-Ploc\",\"qps-plocm\":\"qps-Plocm\",\"zh-cn\":\"zh-CN\"};\n  root.YurunaLocaleAliases = {\"en\":\"en-US\",\"he\":\"he-IL\",\"iw\":\"he-IL\",\"iw-il\":\"he-IL\",\"pt\":\"pt-BR\",\"pt-pt\":\"pt-BR\",\"zh\":\"zh-CN\",\"zh-hans\":\"zh-CN\",\"zh-hans-cn\":\"zh-CN\",\"zh-sg\":\"zh-CN\"};\n  root.YurunaCatalogProvenance = {\"version\":\"2026.12.11\",\"hash\":\"086d4e75880893a1362ac4d9685a5ca120b2f1de9f266138b540dc2e0d3decf0\"};\n}(typeof window !== 'undefined' ? window : this));\n// Generated by tools/Invoke-CatalogCompile.ps1 from globalization/catalogs.\n// Edit the source catalog and regenerate; changes made here are overwritten.\n// LICENSEURI https://yuruna.link/license\n// Copyright (c) 2019-2026 by Alisson Sol et al.\n// locale: en-US  domain: stash\n(function (root) {\n  'use strict';\n  var registry = root.YurunaCatalog = root.YurunaCatalog || {};\n  var byLocale = registry['en-US'] = registry['en-US'] || {};\n  byLocale['stash'] = {'stash.all':'All','stash.all_hosts':'All hosts','stash.all_types':'All types','stash.api_could_not_parse_form':'could not parse form','stash.api_create_failed':'the stash could not be stored; the service log has the cause','stash.api_delete_failed':'the stash could not be deleted; the service log has the cause','stash.api_invalid_host':'invalid host','stash.api_invalid_json_body':'invalid JSON body','stash.api_invalid_stash_path':'invalid stash path','stash.api_large_text_busy':'another large text is being stored; try again shortly','stash.api_no_stashes_given':'no stashes given','stash.api_not_an_archive':'not an archive','stash.api_not_found':'not found','stash.api_nothing_to_store_provide_text_or_files':'nothing to store: provide text or files','stash.api_open_archive_failed':'the archive could not be opened; the service log has the cause','stash.api_open_artifact':'open artifact','stash.api_open_upload':'open upload','stash.api_open_uploads':'open uploads','stash.api_resolve_failed':'the stash could not be looked up; the service log has the cause','stash.api_search_failed':'the stash index could not be searched; the service log has the cause','stash.api_stash_not_found':'stash not found','stash.api_stat_artifact':'stat artifact','stash.api_too_many_files_in_one_upload':'too many files in one upload','stash.api_too_many_stashes_in_one_request':'too many stashes in one request','stash.api_uploads_busy':'too many uploads are being received at once; try again shortly','stash.archive':'Archive','stash.archive_contents':'Archive contents','stash.archive_value1_contents':['Archive (',{'arg':'value1','type':'detail','trust':'external'},') -- contents:'],'stash.audio':'Audio','stash.author_optional':'Author (optional)','stash.choose_at_least_one_file':'Choose at least one file.','stash.content':'Content','stash.could_not_be_checked':'could not be checked','stash.could_not_list_archive_value1':['Could not list archive: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.could_not_load_text_http_value1':['Could not load text: HTTP ',{'arg':'value1','type':'detail','trust':'external'}],'stash.could_not_load_text_value1':['Could not load text: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.create_failed_value1':['Create failed: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.create_stash':'Create stash','stash.created':'Created','stash.delete':'Delete','stash.delete_failed_for_value1_value2':['Delete failed for ',{'arg':'value1','type':'detail','trust':'external'},': ',{'arg':'value2','type':'detail','trust':'external'}],'stash.delete_failed_value1':['Delete failed: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.delete_is_locked_unlock_actions_with_the_lab_token_above_or_open_':'Delete is locked. Unlock actions with the Lab token above, or open this page from the Yuruna hosts dashboard, which unlocks it for you.','stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu':'Delete is unavailable: this service has no pool aggregator configured, so no Lab token or dashboard link can be checked.','stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432':' Delete is unavailable: this service has no pool aggregator configured, so no Lab token can be checked.','stash.delete_selected':'Delete selected','stash.delete_stash_value1':['Delete stash ',{'arg':'value1','type':'detail','trust':'external'}],'stash.delete_stash_value1_this_cannot_be_undone':['Delete stash ',{'arg':'value1','type':'detail','trust':'external'},'? This cannot be undone.'],'stash.delete_stash_value1_value2_value3_this_cannot_be_undone':['Delete stash ',{'arg':'value1','type':'detail','trust':'external'},' (',{'arg':'value2','type':'detail','trust':'external'},', ',{'arg':'value3','type':'detail','trust':'external'},')? This cannot be undone.'],'stash.delete_value1_this_cannot_be_undone':['Delete ',{'arg':'value1','type':'detail','trust':'external'},'? This cannot be undone.'],'stash.deleting':'Deleting...','stash.download':'Download','stash.error_value1':['Error: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.file_s_multiple_files_are_grouped_into_one_zip':'File(s) -- multiple files are grouped into one ZIP','stash.filter_by_content_type':'Filter by content type','stash.filter_by_host':'Filter by host','stash.guide':'Guide','stash.host':'Host','stash.if_unlocking_answers_that_the_code_could_not_be_checked_the_code_':'If unlocking answers that the code could not be checked, the code is not the problem -- the pool aggregator that checks it is unreachable, and you cannot unlock until it is back.','stash.image':'Image','stash.incomplete_upload_partial_bytes_available_via_download':'Incomplete upload -- partial bytes available via Download.','stash.ips':'IPs:','stash.lab_token':'Lab token','stash.listed_count':{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' stash (showing ',{'arg':'shown','type':'integer','trust':'internal'},')'],'other':[{'arg':'count','type':'integer','trust':'internal'},' stashes (showing ',{'arg':'shown','type':'integer','trust':'internal'},')']}},'stash.load_more':'Load more','stash.loaded':'Loaded:','stash.loading':'Loading...','stash.local_host_name':[{'arg':'host','type':'detail','trust':'external'},'  (this host)'],'stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_':' Locked -- unlock actions with the Lab token above, or open this page from the Yuruna hosts dashboard.','stash.menu':'Menu','stash.name':'Name','stash.new_stash':'New stash','stash.new_stash_yuruna_stash':'New stash \\u2014 Yuruna Stash','stash.no_inline_preview_for_this_type_download_to_view':'No inline preview for this type (download to view).','stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a':['No pool aggregator is configured, so no Lab token can be checked and nothing here can be deleted. Set ',{'arg':'command1','type':'token','trust':'internal'},' on the daemon to enable it.'],'stash.notes_txt':'notes.txt','stash.nothing_to_store_paste_some_content_first':'Nothing to store -- paste some content first.','stash.open_on_that_host':'open on that host','stash.open_pdf':'Open PDF','stash.other':'Other','stash.pages':'Pages','stash.paste_content_here':'Paste content here...','stash.paste_text':'Paste text','stash.pause':'Pause','stash.pdf':'PDF','stash.permalink':'Permalink','stash.preview_truncated_download_for_the_full_content':'Preview truncated -- Download for the full content.','stash.preview_unavailable_use_download_to_open_the_file':'Preview unavailable. Use Download to open the file.','stash.received':'Received','stash.received_by_host':' Received by host ','stash.received_host':['Received by host ',{'arg':'host','type':'detail','trust':'external'}],'stash.refresh':'Refresh','stash.rescan_the_stash_share_for_other_hosts_stashes':'Rescan the stash share for other hosts\\' stashes','stash.scp_path':'SCP path','stash.search_id_filename_user_path':'Search id, filename, user, path...','stash.select_stash_value1':['Select stash ',{'arg':'value1','type':'detail','trust':'external'}],'stash.selection_count':{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' stash'],'other':[{'arg':'count','type':'integer','trust':'internal'},' stashes']}},'stash.short_link':'Short link','stash.six_character_lab_token_from_the_dashboard':'Six-character lab token from the dashboard','stash.size':'Size','stash.source':'Source','stash.stash':'Stash','stash.stash_not_found':'Stash not found.','stash.stash_text_preview':'Stash text preview','stash.stash_yuruna_stash':'Stash \\u2014 Yuruna Stash','stash.stashes':'Stashes','stash.stashes_yuruna_stash':'Stashes \\u2014 Yuruna Stash','stash.state_archive':'archive','stash.state_audio':'audio','stash.state_complete':'complete','stash.state_image':'image','stash.state_other':'other','stash.state_partial':'partial','stash.state_pdf':'pdf','stash.state_pending':'pending','stash.state_text':'text','stash.state_truncated':'truncated','stash.state_video':'video','stash.status':'Status','stash.still_receiving_no_preview_yet':'Still receiving -- no preview yet.','stash.text':'Text','stash.the_6_character_code_on_the_yuruna_hosts_dashboard_s_lab_token_ti':'The 6-character code on the Yuruna hosts dashboard\\'s Lab token tile; upper or lower case both work. Opening this page from that dashboard unlocks it without the code. Needed only to delete.','stash.this_host':'this host','stash.title_filename_optional':'Title / filename (optional)','stash.truncated_at_the_100_mb_cap_download_serves_the_capped_artifact':'Truncated at the 100 MB cap -- Download serves the capped artifact.','stash.type':'Type','stash.unlock_actions':'Unlock actions','stash.unlock_actions_to_delete':'Unlock actions to delete','stash.unnamed':'(unnamed)','stash.upload_file_s':'Upload file(s)','stash.upload_stash':'Upload stash','stash.user':'User','stash.value1_malformed_permalink':[{'arg':'value1','type':'detail','trust':'external'},' (malformed permalink)'],'stash.value1_of_value2_could_not_be_deleted_value3':[{'arg':'value1','type':'detail','trust':'external'},' of ',{'arg':'value2','type':'detail','trust':'external'},' could not be deleted -- ',{'arg':'value3','type':'detail','trust':'external'}],'stash.value1_pdf_preview':[{'arg':'value1','type':'detail','trust':'external'},' (PDF preview)'],'stash.value1_yuruna_stash':[{'arg':'value1','type':'detail','trust':'external'},' -- Yuruna Stash'],'stash.video':'Video','stash.web':'web','stash.yuruna_stash':'Yuruna Stash','stash.yuruna_stash_service':'Yuruna stash service'};\n}(this));\n// Generated by tools/Invoke-CatalogCompile.ps1 from globalization/catalogs.\n// Edit the source catalog and regenerate; changes made here are overwritten.\n// LICENSEURI https://yuruna.link/license\n// Copyright (c) 2019-2026 by Alisson Sol et al.\n// locale: en-US  domain: status\n(function (root) {\n  'use strict';\n  var registry = root.YurunaCatalog = root.YurunaCatalog || {};\n  var byLocale = registry['en-US'] = registry['en-US'] || {};\n  var keys = ['a_cycle_is_currently_running_save_the_config_abort_the_running_cy','add_item','add_item_all_guests_added','api_another_start_cycle_request_is_in_progress_3f51d139','api_authentication_extension_unavailable_2ece9896','api_body_must_be_a_json_object_831ab327','api_config_leaf_readonly','api_config_revision_conflict','api_config_revision_required','api_could_not_read_body_aa31dc00','api_expected_diagnostics_folder_filename_5f581c78','api_failure_folder_not_found_runner_must_have_created_it_f_2d632e5e','api_filename_must_match_system_diagnostic_id_txt_ec048334','api_folder_segment_contains_traversal_or_backslash_0ada7fa5','api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1','api_forbidden_78342a09','api_forbidden_deny_list_1c7d1cfa','api_forbidden_directory_listing_disabled_5d107f5b','api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5','api_forbidden_not_served','api_forbidden_probe_target_must_be_a_private_loopback_rfc1_2c763dac','api_guest_channel_key_absent','api_host_repair_busy','api_host_repair_request_conflict','api_host_update_busy','api_host_update_controller_absent','api_host_update_proof_missing','api_internal_authentication_key_not_configured_on_this_hos_db3031f0','api_internal_error','api_invalid_upload_path_must_end_in_log_txt_json_err_crash_7020967c','api_listener_busy','api_listener_dependency_missing','api_method_not_allowed_be4fb6a2','api_method_not_allowed_post_the_checkpoint_body_85c8aecf','api_method_not_allowed_post_the_dump_body_fa73866b','api_no_break_active_bc29bdab','api_no_caching_proxy_service_ca_resolvable_f924b0aa','api_no_lab_hold_is_active_49dd8185','api_no_stored_credential_for_that_user_on_this_host_3f8ab13b','api_not_a_cycle_results_archive_name_395b9777','api_path_escapes_log_dir_355b2034','api_path_escapes_log_root_13754cf8','api_payload_too_large_1_mb_350b49df','api_payload_too_large_256_kb_ad49d5cd','api_payload_too_large_4_kb','api_payload_too_large_4_mb_3455f869','api_payload_too_large_5_mb_ab90ca52','api_post_required_663cc07c','api_project_repo_not_present_on_host_885e6338','api_proof_mismatch_wrong_or_stale_internal_authentication__9dcc8f9b','api_put_or_post_required_1f919659','api_request_body_timeout','api_sidecar_write_failed_0ce361a9','api_test_config_yml_not_found_3b38d785','api_test_configservicesync_test_config_could_not_be_loaded_084ff97c','api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c','api_unsupported_media_type','api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9','api_user_not_referenced_by_this_host_s_networkstorage_conf_08561dd3','archive','attach_downloaded_file','auto_refresh_paused','banner_fail','banner_idle','banner_incident_details','banner_pass','banner_recovery_disabled','banner_running','banner_stopped','banner_unguarded','cache_caching_proxy_service_306beb37','cache_caching_proxy_service_detected_port_map_failed_28a5d3cf','cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937','cache_caching_proxy_service_not_detected_eeb2edfb','cache_detected_b96da48a','caching_proxy_test_timed_out_15_s_not_reachable_from_this_host','caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65','commit','config','config_add_user','config_conflict_title','config_document_picker','config_documents_title','config_field_active','config_field_address','config_field_alwaysredownload','config_field_apikey','config_field_armwindowhours','config_field_autoremediation','config_field_autorepairafterstalls','config_field_autoseed','config_field_bootdelayseconds','config_field_cachingproxyip','config_field_chardelayms','config_field_cleanupvmnameprefixes','config_field_configservice','config_field_configurationgitpath','config_field_configurationgiturl','config_field_corporate','config_field_createdutc','config_field_cycledelayseconds','config_field_discoveryintervalseconds','config_field_domain','config_field_downloadagentservice','config_field_enabled','config_field_failuresbeforealert','config_field_failurestoquarantine','config_field_frameworkurl','config_field_freshnessseconds','config_field_fromemail','config_field_ghtoken','config_field_guestquarantine','config_field_guestsequence','config_field_hostservice','config_field_lab','config_field_labhealth','config_field_language','config_field_localclonepath','config_field_localospasswordref','config_field_localosuser','config_field_loglevel','config_field_maxattempts','config_field_maxattemptspercycle','config_field_maxholdattempts','config_field_minintervalseconds','config_field_movelogstopoolstorage','config_field_name','config_field_networkstorage','config_field_notification','config_field_perflog','config_field_pollseconds','config_field_pool','config_field_poolpath','config_field_poolstoragelocalpath','config_field_poolstoragenetworkpath','config_field_poolstoragenetworkuser','config_field_port','config_field_preambletimeoutseconds','config_field_prefetchleadseconds','config_field_projecturl','config_field_pulltimeoutseconds','config_field_recentdisplaycount','config_field_refreshseconds','config_field_repositories','config_field_require','config_field_resend','config_field_sam','config_field_scanintervalseconds','config_field_schemaversion','config_field_screenhistorysize','config_field_secrets','config_field_service','config_field_skipcycles','config_field_starttimeoutseconds','config_field_stashpath','config_field_stashstoragelocalpath','config_field_stashstoragenetworkpath','config_field_stashstoragenetworkuser','config_field_steptimeoutseconds','config_field_stoponfailure','config_field_strict','config_field_subscribers','config_field_successesbeforerearm','config_field_testcycle','config_field_testvmnameprefix','config_field_timeoutseconds','config_field_transport','config_field_transports','config_field_upn','config_field_users','config_field_vaultkey','config_field_vmcommunication','config_field_vmimage','config_field_vmstart','config_field_vncport','config_field_warmresume','config_host_only','config_invalid_response','config_keep_edits','config_loading','config_not_created','config_override_launch_record','config_override_pool_manifest','config_pool_overlays_hidden','config_read_only','config_reload_edits','config_reload_required','config_revision_missing','config_secret_dangling','config_secret_on_host','config_secret_reference_invalid','config_secret_set','config_secret_unset','config_switch_edits','config_switch_title','config_user_name','config_user_name_in_use','config_user_name_invalid','control_host_token_missing','control_proof_expired','control_proof_expired_re_open_this_host_from_the_dashboard_link_b','control_proof_invalid','control_proof_missing','control_refused','control_routes','control_verifier_unavailable','could_not_check_the_cycle_folder_first','could_not_load_test_status_refresh_to_retry','cycle','cycle_paused','cycle_performance','cycle_resume_action','cycle_resuming','cycle_start_utc','dashboards','diagnostics','diagnostics_yuruna','directory_column_modified_utc','directory_column_name','directory_column_size','directory_parent','discard','discard_unsaved_config_changes_and_return_to_status','download_the_archive','draft_emails_cannot_automatically_include_attachments_so_please_m','duration','e_g_192_168_1_42_probed_first_empty_env_var_fallback_else_local_d','each_row_is_one_sequence_invocation_bars_show_elapsed_time_hover_','empty_array','empty_object','empty_value','enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi','error_file_too_large','error_not_found','every_guest_folder_under_this_host_is_already_in_the_list','explain_details','false','git_source_mirror_confirmed','git_source_mirror_fresh','git_source_mirror_stale','git_source_not_applicable','git_source_origin_direct','guest_sequence_no_plan','guide','host','host_diagnostic_pending','host_diagnostics','host_ip_addresses','host_repair_action_dispose_obligations','host_repair_action_elevate','host_repair_action_grant_automation','host_repair_action_gui_session','host_repair_action_install_client','host_repair_action_resume_request','host_repair_action_start_runner','host_repair_check_host','host_repair_launcher_failed','host_repair_note','host_repair_recovery_pending','host_repair_remote_viewer','host_repair_retry','host_repair_start','host_repair_start_cycle_busy','host_repair_title','host_request_submitting','host_update_start','host_update_title','images_refresh','invocation_inferred_from_legacy_step_order_concurrent_or_incomple','ips','lab_hold_unspecified','latest_cycle','leave_the_field_to_test_caching_proxy_service_from_host','loaded','loading','loading_47d2a515','loading_perf_aggregates','log_level_debug','log_level_error','log_level_information','log_level_verbose','log_level_warning','menu','never','no_aggregates_available','no_cycle_folder_recorded_for_this_cycle','no_cycle_to_share_open_this_page_from_the_cycle_timeline_on_the_y','no_dashboard_server','no_data','no_ip_set_nothing_to_test','no_output','no_perf_data_yet_run_at_least_one_test_cycle','no_test_data_yet','not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected','not_a_valid_ipv4_or_ipv6_address_test_skipped','null','open_cycle_data_folder','open_the_email_draft','pack_and_download_the_cycle_results','pages','pause','pause_after_cycle','pause_after_step','paused','pausing_after_cycle','pausing_after_step','perf_yuruna','performance','performance_fit','performance_select_bar','performance_zoom','pill_new_vm_resource','pill_start_guestos','pill_start_guestworkload','preflight_failed','process_environment_value_the_host_service_inherited_at_startup','quarantine_reason','quarantined','re_scan_test_status_perf_cycles_jsonl_and_refresh_every_chart','recalculate','recalculating','recalculating_perf_aggregates','recent_cycles','refresh','resume','resume_in_place','run_start_testrunner_ps1_to_start_a_test_cycle','runner_attempts_description','runner_attempts_empty','runner_attempts_title','runner_attempts_unavailable','runner_failure_record','runner_failure_transcript','runner_resident_unreported','save','save_and_start_cycle','saved_returning_to_status','saved_stopping_in_progress_vms_up_to_30s_each_and_starting_a_new_','saving','saving_config','sequences','server_reports_ip_not_valid_test_skipped','setup','share_body','share_cycle_results','share_cycle_yuruna','sharing_canceled','show_only_the_first_8_characters','show_the_full_id','skip_suffix','start_cycle_cycle_restarted','start_cycle_queued','start_cycle_runner_started','started','started_utc','status','status_unavailable','step_timing_unavailable','test_config_yml','test_config_yml_yuruna','test_sequences','testing_caching_proxy_service_from_host','the_archive_is_built_from_server_logs_only_and_downloaded_to_this','the_control_proof_expired_re_open_this_host_from_the_dashboard_li','the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif','the_host_could_not_load_its_control_proof_verifier_check_the_stat','the_share_sheet_expired_while_the_host_packed_the_folder','this_browser_could_not_attach_the_file_to_a_message_itself','this_cycle_is_still_running_the_archive_will_hold_what_has_been_w','timing_incomplete_record','timing_unavailable_value','true','unavailable','unknown','unnamed','user_account','working','yuruna_host_status','yuruna_status','api_admission_unavailable','api_could_not_pack_folder_detail_268ee848','api_detail_caf3c2c2','api_diagnostic_failed','api_diagnostic_script_missing','api_host_repair_authorization_refused','api_host_repair_request_closed','api_host_repair_unavailable','api_host_update_authorization_refused','api_host_update_scope_unavailable','api_invalid_json_detail_c907dfc3','api_no_cycle_cycle_in_the_retained_log_history_99ad14e2','api_no_cycle_results_folder_folder_on_this_host_51798923','api_private_state_unavailable','api_query_invalid','api_request_body_invalid','api_runner_script_missing','api_worker_launcher_failed','api_write_failed_detail_c07681e1','api_yaml_parse_failed_detail_363d5cf4','banner_stalled','cache_caching_proxy_service_configured_at_address_not_answer_df71d10d','caching_proxy_test_endpoint_unavailable_value1','config_edits_at_risk','config_override','config_secret_host_steps','config_secret_reference','config_type_array','config_type_boolean','config_type_number','config_type_object','config_type_string','control_instructions','control_proof_expires_in_value1_s_save_soon_or_re_open_this_host_','control_this_host_has_no_lab_auth_token_so_remote_control_is_l_f0440f80','could_not_determine_runner_status_value1_save_and_start_cycle_any','could_not_load_aggregates_value1','could_not_load_config_value1','could_not_load_value1','could_not_serialize_value1','cycle_duration','cycle_running','delete_item_value1','directory_contents_caption','directory_index_title','download_value1','elapsed_duration','elapsed_interval_value1_summed_top_level_work_value2_top_level_st','enum_invalid','external_detail','failure_sequence','failure_sequence_step','failure_severity','file_size_bytes','file_size_gigabytes','file_size_kilobytes','file_size_megabytes','guest_name_suffix_value1','guest_not_found','guest_sequence_fallback_note','guest_sequence_last_plan','host_diagnostic_timeout','host_repair_authorization_refused','host_repair_busy','host_repair_closed','host_repair_confirm','host_repair_lost','host_repair_progress','host_repair_stale','host_repair_unavailable','host_repair_verdict_abandoned','host_repair_verdict_already_healthy','host_repair_verdict_failed','host_repair_verdict_partial','host_repair_verdict_refused','host_repair_verdict_repaired','host_repair_verdict_still_unresponsive','host_repair_verdict_unknown','host_repair_waiting','host_repair_waiting_long','host_request_conflict','host_request_rejected','host_update_blocks','host_update_confirm','host_update_countdown','host_update_cycle_time','host_update_debt','host_update_lost','host_update_note','host_update_progress','host_update_queued','host_update_remarks','host_update_remote_hint','host_update_stale','host_value1','http_value1','lab_hold','no_control_proof_was_presented_reach_this_page_through_the_dashbo','packing_value1','paused_age','paused_age_guest','paused_guest','quarantine_pinned','results_folder','run_command1_to_start_a_test_cycle','runner_attempt_failed','runner_attempt_started','runner_framework_commit','runner_resident','save_and_start_cycle_failed_value1','save_failed_value1','share_download_manual','share_download_started','share_subject','shared_value1_value2','snapshot_restore','start_cycle_blocked_by_repair','start_cycle_failed','start_cycle_no_report','start_cycle_not_spawned','test_caching_proxy_service_from_host_failed_value1_fail_value2_va','test_caching_proxy_service_from_host_succeeded_value1_pass_value2','this_host_will_not_pack_value1_http_value2_the_cycle_may_have_rot','timing_cycle_started','timing_diagnostic','timing_duration','timing_evidence','timing_kind','timing_outcome','timing_reused','timing_summed_work','timing_within','timing_within_attempt','transcript_for','value1_returning_to_status_in_6_seconds','value1_work_value2','value1_yuruna_status','vm_name','aggregate_summary','host_online_count','host_update_action','host_update_busy','host_update_console','host_update_first_cycle','host_update_scope','host_update_unavailable','host_update_verdict','latest_runs','latest_runs_failures','missing_step_timing','timing_incomplete_capture'];\n  var values = ['A cycle is currently running. Save the config, abort the running cycle, and start a new one? In-progress VMs are removed first -- this is not instant: each running VM is given up to ~30 seconds to shut down (macOS/UTM is the slowest), so with several VMs up the new cycle can take a minute or two to begin.','+ add item','+ add item (all guests added)','another start-cycle request is in progress','authentication extension unavailable','body must be a JSON object','Change this configuration setting on the host.','This configuration changed after it was read. Reload the document.','A configuration revision is required. Reload the document before saving.','could not read body','expected /diagnostics/\\x3cfolder\\x3e.../\\x3cfilename\\x3e','failure folder not found; runner must have created it first','filename must match *.system.diagnostic.\\x3cid\\x3e.txt','folder segment contains traversal or backslash','follow guidance at https://yuruna.link/42185271-0007','Forbidden','Forbidden (deny-list)','Forbidden (directory listing disabled)','forbidden: missing X-Yuruna request header (cross-site request guard)','Forbidden (not a served file)','forbidden: probe target must be a private (loopback/RFC1918/link-local) address or the configured cache IP','this host holds no guest-channel key yet; it is created when the host first renders a guest seed','another host operation is in progress','this request id was already used with different settings','a host update is in progress on this host','no host controller is running on this host; nothing was queued','a host update from another machine needs an update proof from pool-control; nothing was queued','internal authentication key not configured on this host','the request failed on the host; see server.err','invalid upload path (must end in .log/.txt/.json/.err/.crash/.tar, no traversal)','too many request bodies are being read; retry shortly','a module this route needs could not be loaded; see server.err','method not allowed','method not allowed; POST the checkpoint body','method not allowed; POST the dump body','no break active','no caching-proxy-service CA resolvable','no lab hold is active','no stored credential for that user on this host','Not a cycle results archive name.','path escapes log dir','path escapes log root','payload too large (\\x3e1 MB)','payload too large (\\x3e256 KB)','payload too large (4 KB max)','payload too large (\\x3e4 MB)','payload too large (\\x3e5 MB)','POST required','project repo not present on host','proof mismatch (wrong or stale internal authentication key)','PUT or POST required','the request body did not arrive within 2 seconds','sidecar write failed','test.config.yml not found','Test.ConfigServiceSync / Test.Config could not be loaded in the server runspace (see runtime/server.err)','Test.PoolStorage / Test.Config could not be loaded in the server runspace (see runtime/server.err)','Content-Type must be application/json','user, nonce and proof query parameters are required','user not referenced by this host\\'s networkStorage config','Archive','Draft emails cannot automatically include attachments, so please manually attach the downloaded file before you send it.','Auto-refresh paused','Incident detected — see status','No test data available','Incident detected — see details below','All guests operational','Automatic recovery is off: the recovery ledger cannot be read or written.','Test in progress','Test runner stopped','Test in progress without the step watchdog; the runner bounds this cycle instead','Caching-proxy service:','Caching-proxy service: detected (port map failed)','Caching-proxy service: detected (port map owned by a bring-up)','Caching-proxy service: not detected','detected','Caching-proxy test timed out (15 s) - not reachable from this host?','Caching-proxy test timed out (15 s) — not reachable from this host?','Commit','Config','Add user','This document changed on the host','Configuration document','Configuration — Yuruna','Active extension','Subscriber address','alwaysRedownload','API key','armWindowHours','autoRemediation','autoRepairAfterStalls','autoSeed','bootDelaySeconds','cachingProxyIp','charDelayMs','cleanupVmNamePrefixes','configService','Configuration Git repository path','configurationGitUrl','Corporate identity','Created at (UTC)','cycleDelaySeconds','discoveryIntervalSeconds','Domain','downloadAgentService','enabled','failuresBeforeAlert','failuresToQuarantine','frameworkUrl','freshnessSeconds','Sender email','ghToken','guestQuarantine','guestSequence','hostService','Lab','labHealth','language','localClonePath','Local OS password reference','Local OS user','logLevel','maxAttempts','maxAttemptsPerCycle','maxHoldAttempts','minIntervalSeconds','moveLogsToPoolStorage','Name','networkStorage','notification','perfLog','pollSeconds','pool','Pool path','poolStorageLocalPath','poolStorageNetworkPath','poolStorageNetworkUser','port','preambleTimeoutSeconds','prefetchLeadSeconds','projectUrl','pullTimeoutSeconds','recentDisplayCount','refreshSeconds','repositories','require','Resend','SAM account name','scanIntervalSeconds','Schema version','screenHistorySize','Secrets','Service','skipCycles','startTimeoutSeconds','Stash path','stashStorageLocalPath','stashStorageNetworkPath','stashStorageNetworkUser','stepTimeoutSeconds','stopOnFailure','Require declared users','Subscribers','successesBeforeRearm','testCycle','testVmNamePrefix','timeoutSeconds','Transport','Transports','User principal name','Users','Vault key','vmCommunication','vmImage','vmStart','vncPort','warmResume','Edit on the host','The host returned an invalid configuration response.','2 Keep my edits','Loading…','This document has not been created yet.','The runner launch record','The pool manifest','Pool overrides for testCycle settings are not shown.','Read-only','1 Reload and lose my edits','Reload this document before saving again.','The host did not provide a revision. Reload before saving.','Vault entry is missing','Edit this secret on the host.','Enter a vault: reference using letters, digits, dots, underscores, or hyphens.','Set','Not set','1 Switch and lose my edits','Switch configuration documents','Logical user name','This user name is already in use.','Use letters, digits, dots, underscores, or hyphens.','This host holds no internal authentication key yet.','This page’s control proof has expired (proofs last 15 minutes).','Control proof expired -- re-open this host from the dashboard link before saving. Your edits are kept until you do.','This page’s control proof does not verify here — this host’s internal authentication key likely differs from the lab’s current one, so re-enroll with a Lab token.','This page was opened without a control proof, so none was sent.','Control refused.','control-route setup','This host’s host service could not load its token verifier (check test/status/runtime/server.err on the host).','Could not check the cycle folder first. ','Could not load test status. Refresh to retry.','Cycle','Paused, waiting for resume.','Cycle performance','Continue','Continuing...','Cycle start (UTC)','Dashboards','Diagnostics','Diagnostics — Yuruna','Modified (UTC)','Name','Size','Parent directory','Discard','Discard unsaved config changes and return to status?','Download the archive','Draft emails cannot automatically include attachments, so please\\n      manually attach the downloaded file before you send it.','Duration','e.g. 192.168.1.42 (probed first; empty = env-var fallback, else local discovery)','Each row is one sequence invocation. Bars show elapsed time; hover for work and retry details.','(empty array)','(empty object)','(empty)','Enter a valid IP address to test caching-proxy-service connectivity from host.','File too large','Not found','Every guest folder under this host is already in the list','Details','False','mirror','mirror fresh','mirror stale','not applicable','remote','No resolved plan is recorded for the last cycle.','Guide','Host','Collecting host diagnostics; this can take a minute...','Host diagnostics','Host IP addresses','Next step: review the outstanding recovery items on the host and dispose of them with pwsh test/lab/Invoke-HostRepair.ps1 -DisposeObligation.','Next step: the repair needs administrator rights; run it on the host from an elevated session.','Next step: allow this host\\'s automation access to UTM, then repair again.','Next step: sign in to a desktop session on the host, then repair again.','Next step: install the hypervisor\\'s command-line client on the host, then repair again.','Next step: resume this request on the host with pwsh test/lab/Invoke-HostRepair.ps1 -Resume.','Next step: start the runner on the host; no recorded launch could be reused to restart it.','On the host, run pwsh test/lab/Invoke-HostRepair.ps1 -WhatIf to see the current state.','The host could not start the repair worker. The request is kept; select Retry to start it again.','Repairs a stalled runner or hypervisor on this host. Guest VMs on this host can be suspended or restarted while the hypervisor recovers.','Services or the runner still need restoring. Retry resumes the same request.','This page is open from another machine, so it can watch a host repair but not start one. Start it on the host: its own dashboard, or pwsh test/lab/Invoke-HostRepair.ps1.','Retry','Repair host','A start-cycle request is in progress; try again when it finishes.','Host repair','Sending the request...','Update host','Host update','Images refresh','Invocation inferred from legacy step order; concurrent or incomplete runs may remain combined.','IPs:','Lab hold -- waiting for a lab service','Latest cycle','Leave the field to test caching-proxy service from host.','Loaded:','Loading…','Loading...','Loading perf aggregates…','Debug','Error','Information','Verbose','Warning','Menu','never','No aggregates available.','No cycle folder recorded for this cycle','No cycle to share. Open this page from the cycle timeline on the Yuruna hosts dashboard.','No dashboard server','(no data)','No IP set — nothing to test.','(no output)','No perf data yet — run at least one test cycle.','No test data yet','Not a valid IPv4 or IPv6 address. Save will be rejected.','Not a valid IPv4 or IPv6 address — test skipped.','null','Open cycle data folder','Open the email draft','Pack and download the cycle results','Pages','Pause','Pause after cycle','Pause after step','Test paused','Test pausing (after cycle)','Test pausing (after step)','Perf — Yuruna','Performance','Fit all','Select a duration or a bar to read its details here.','Time zoom','New VM','Start OS','Workload','Preflight failed','Process-environment value the host service inherited at startup. Read-only here; fallback source only: at cycle start the vmStart.cachingProxyIp field above is probed first and wins when its :3128 answers. Export this in the shell that launches Start-TestRunner.ps1 for hosts whose config field is empty.','Quarantined after repeated same-class failures','quarantined','Re-scan test/status/perf/cycles/*.jsonl and refresh every chart.','Recalculate','Recalculating…','Recalculating perf aggregates…','Recent cycles','Refresh','Resume','Resume the sequence in place (no snapshot restore)','Run Start-TestRunner.ps1 to start a test cycle.','Failures from the latest 20 runner attempts remain here after recovery, and so do up to 30 older failures that a later attempt passed after. Preflight failures occur before a new test cycle starts.','No retained runner attempt failures.','Runner attempt failures','Runner attempt history is unavailable.','Failure record','Configuration gate transcript','The resident runner has not reported its commit and start time. A runner started before that report existed reports them after its next restart.','Save','Save and start cycle','Saved. Returning to status…','Saved. Stopping in-progress VMs (up to ~30s each) and starting a new cycle -- this can take a minute or two…','Saving…','Saving config…','Sequences','Server reports IP not valid — test skipped.','(setup)','Yuruna cycle results are attached','Share cycle results','Share cycle — Yuruna','Sharing canceled.','Show only the first 8 characters','Show the full id',' (skip)','Cycle restarted','Start-cycle accepted; stopping in-progress VMs and starting the runner...','Runner started','Started','Started (UTC)','Status','Status unavailable','No per-step timing was recorded for this cycle.','test.config.yml','test.config.yml — Yuruna','Test sequences','Testing caching-proxy service from host…','The archive is built from server logs only and downloaded to this machine. No data from this browsing session is included.','The control proof expired. Re-open this host from the dashboard link to get a fresh one.','The control proof was rejected. It may have been minted with a different internal authentication key than this host holds; re-enrolling with test/lab/Set-LabToken.ps1 realigns them.','The host could not load its control-proof verifier; check the host service log.','The share sheet expired while the host packed the folder. ','This browser could not attach the file to a message itself. ','This cycle is still running. The archive will hold what has been written so far.','incomplete record','unavailable','True','(unavailable)','(unknown)','(unnamed)','User account:','Working...','Yuruna host status','Yuruna status',['the host could not record the request (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['Could not pack ',{'arg':'folder','type':'detail','trust':'external'},': ',{'arg':'detail','type':'detail','trust':'external'}],[{'arg':'detail','type':'detail','trust':'external'}],['Error running Get-SystemDiagnostic.ps1: ',{'arg':'detail','type':'detail','trust':'external'}],['Get-SystemDiagnostic.ps1 not found at ',{'arg':'path','type':'identifier','trust':'external'}],['repair authorization refused (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['this request id is already closed (',{'arg':'state','type':'identifier','trust':'internal'},')'],['host repair is not available on this host (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['host update authorization refused (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['the host controller does not run the ',{'arg':'scope','type':'identifier','trust':'internal'},' scope; nothing was queued'],['invalid JSON: ',{'arg':'detail','type':'detail','trust':'external'}],['No cycle ',{'arg':'cycle','type':'detail','trust':'external'},' in the retained log history.'],['No cycle results folder ',{'arg':'folder','type':'detail','trust':'external'},' on this host.'],['the host\\'s private state directory is unavailable (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['invalid query: ',{'arg':'field','type':'identifier','trust':'internal'},' ',{'arg':'reason','type':'detail','trust':'internal'}],['invalid request body: ',{'arg':'reason','type':'identifier','trust':'internal'},' (',{'arg':'field','type':'identifier','trust':'external'},')'],['Start-TestRunner.ps1 not found at ',{'arg':'path','type':'identifier','trust':'external'}],['the worker could not be started (',{'arg':'reason','type':'identifier','trust':'internal'},'); the request can be retried'],['write failed: ',{'arg':'detail','type':'detail','trust':'external'}],['YAML parse failed: ',{'arg':'detail','type':'detail','trust':'external'}],['Test in progress, but no step has advanced within its ',{'arg':'boundSeconds','type':'integer','trust':'internal'},' s bound'],['Caching-proxy service: configured at ',{'arg':'address','type':'detail','trust':'external'},', not answering'],['Caching-proxy test endpoint unavailable: ',{'arg':'value1','type':'detail','trust':'external'}],['Continuing would discard ',{'arg':'count','type':'integer','trust':'internal'},' edited values.'],[{'arg':'source','type':'detail','trust':'internal'},' overrides this value with ',{'arg':'value','type':'detail','trust':'external'},'.'],['1. On the host, run ',{'arg':'command','type':'detail','trust':'external'},' and enter the secret. 2. Set ',{'arg':'key','type':'detail','trust':'external'},' to ',{'arg':'reference','type':'detail','trust':'external'},'.'],['Vault reference for ',{'arg':'key','type':'detail','trust':'external'}],['array (',{'arg':'count','type':'integer','trust':'internal'},')'],['boolean (',{'arg':'count','type':'integer','trust':'internal'},')'],['number (',{'arg':'count','type':'integer','trust':'internal'},')'],['object (',{'arg':'count','type':'integer','trust':'internal'},')'],['string (',{'arg':'count','type':'integer','trust':'internal'},')'],['This host accepts control only from a browser on the host itself (',{'arg':'address','type':'detail','trust':'external'},'), or one opened through the Yuruna hosts dashboard link (which grants a short-lived control proof). To drive it from another machine, open it via the dashboard; if this host was never enrolled, run ',{'arg':'command','type':'detail','trust':'external'},' with the code from the dashboard’s Lab token tile.'],['Control proof expires in ',{'arg':'value1','type':'detail','trust':'external'},'s -- save soon, or re-open this host from the dashboard link for a fresh one.'],['This host has no internal authentication key, so remote control is loopback-only. Open this page as ',{'arg':'address','type':'token','trust':'internal'},' on the host, or enroll it: ',{'arg':'command','type':'token','trust':'internal'},' \\x3ccode from the dashboard’s Lab token tile\\x3e. See ',{'arg':'documentation','type':'token','trust':'internal'}],['Could not determine runner status (',{'arg':'value1','type':'detail','trust':'external'},'). Save and start cycle anyway? In-progress VMs (if any) are removed first -- up to ~30 seconds per running VM (macOS/UTM is the slowest), so the new cycle may take a minute or two to begin.'],['Could not load aggregates: ',{'arg':'value1','type':'detail','trust':'external'}],['Could not load config: ',{'arg':'value1','type':'detail','trust':'external'}],['Could not load: ',{'arg':'value1','type':'detail','trust':'external'}],['Could not serialize: ',{'arg':'value1','type':'detail','trust':'external'}],['Duration: ',{'arg':'elapsed','type':'duration','trust':'internal'}],[{'arg':'cycle','type':'detail','trust':'external'},' (still running)'],['Delete item ',{'arg':'value1','type':'detail','trust':'external'}],['Contents of ',{'arg':'path','type':'detail','trust':'external'}],['Index of ',{'arg':'path','type':'detail','trust':'external'}],['Download ',{'arg':'value1','type':'detail','trust':'external'}],['Duration: ',{'arg':'duration','type':'detail','trust':'external'}],['Elapsed interval: ',{'arg':'value1','type':'detail','trust':'external'},'\\nSummed top-level work: ',{'arg':'value2','type':'detail','trust':'external'},'\\nTop-level steps: ',{'arg':'value3','type':'detail','trust':'external'},'\\nFailed retry children: ',{'arg':'value4','type':'detail','trust':'external'}],[{'arg':'value','type':'detail','trust':'external'},' (invalid — pick one)'],['The tool reported: ',{'arg':'detail','type':'detail','trust':'external'}],['sequence: ',{'arg':'sequence','type':'detail','trust':'external'}],['sequence: ',{'arg':'sequence','type':'detail','trust':'external'},' (step ',{'arg':'step','type':'detail','trust':'external'},')'],['severity: ',{'arg':'severity','type':'detail','trust':'external'}],[{'arg':'size','type':'text','trust':'internal'},' B'],[{'arg':'size','type':'text','trust':'internal'},' GB'],[{'arg':'size','type':'text','trust':'internal'},' KB'],[{'arg':'size','type':'text','trust':'internal'},' MB'],[': ',{'arg':'value1','type':'detail','trust':'external'}],[{'arg':'guest','type':'detail','trust':'external'},' (not under host folder)'],['Fallback only. The guest set comes from ',{'arg':'file','type':'token','trust':'internal'},' in the project repository; this list is read only when that file resolves no plan.'],['Last cycle ran: ',{'arg':'plan','type':'detail','trust':'external'},'.'],['Host diagnostics did not finish within ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds. Reload the page to try again.'],['This repair needs a repair proof that this page does not have (',{'arg':'reason','type':'identifier','trust':'external'},'). Use the status page on the host itself, or the pool-control repair action.'],['Another host repair (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; showing its progress.'],['Request ',{'arg':'requestId','type':'identifier','trust':'external'},' is already closed (',{'arg':'state','type':'identifier','trust':'external'},'); start a new repair.'],['Repair this host, up to the ',{'arg':'ceiling','type':'identifier','trust':'external'},' step? Guest VMs on this host can be suspended or restarted while the hypervisor recovers, and the runner is restarted. This can take up to ',{'arg':'minutes','type':'integer','trust':'internal'},' minutes.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},': no outcome after ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds, or a later request has replaced its report. Select Retry to ask the host how it ended, or Repair host to start a new one.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},': step ',{'arg':'step','type':'integer','trust':'external'},' of ',{'arg':'count','type':'integer','trust':'external'},' (',{'arg':'stepName','type':'identifier','trust':'external'},'), up to ',{'arg':'remainingSeconds','type':'integer','trust':'external'},' seconds left.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},': no progress report for ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds. The worker may have stopped; check the host before starting another repair.'],['Host repair is not available on this host (',{'arg':'reason','type':'identifier','trust':'external'},').'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' was abandoned after repeated attempts; its recovery record is kept on the host.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' finished: the host was already healthy, so nothing was changed.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' failed (',{'arg':'reason','type':'identifier','trust':'external'},').'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' ended incomplete (',{'arg':'reason','type':'identifier','trust':'external'},'); some services or the runner still need attention.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' was refused before any change (',{'arg':'reason','type':'identifier','trust':'external'},').'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' finished: the host was repaired and the runner is ready.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' ended: the hypervisor still does not respond.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' ended with an outcome this page does not recognize (',{'arg':'verdict','type':'identifier','trust':'external'},').'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' was accepted; waiting for the worker\\'s first report.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},': no report after ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds. The worker may have failed to start; check the host.'],['Request ',{'arg':'requestId','type':'identifier','trust':'external'},' was already sent with different settings; start a new request.'],['The host rejected the request: ',{'arg':'detail','type':'detail','trust':'external'}],['A host update (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; try again when it finishes.'],['Update host (',{'arg':'scope','type':'text','trust':'internal'},')? The runner stops when the running cycle ends and restarts on current code; the update gives up after ',{'arg':'minutes','type':'integer','trust':'internal'},' minutes. To end the cycle now instead, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],['The host service is restarting; expected back in ',{'arg':'seconds','type':'integer','trust':'external'},' seconds.'],['The running cycle has run ',{'arg':'elapsed','type':'duration','trust':'internal'},'; recent cycles took about ',{'arg':'median','type':'duration','trust':'internal'},'.'],['Still owed on the host: ',{'arg':'actions','type':'token','trust':'external'},'.'],['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': the host no longer reports it, so its outcome is unknown here; check the host.'],['Updates this host\\'s code and restarts the runner when the running cycle ends, giving up after ',{'arg':'minutes','type':'integer','trust':'internal'},' minutes. To end the cycle now, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': phase ',{'arg':'index','type':'integer','trust':'external'},' of ',{'arg':'count','type':'integer','trust':'external'},' (',{'arg':'phase','type':'token','trust':'external'},'), bounded at ',{'arg':'bound','type':'duration','trust':'external'},'.'],['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' is queued; it starts when the running cycle ends.'],['Remarks: ',{'arg':'remarks','type':'token','trust':'external'},'.'],['Update host opens pool-control at ',{'arg':'url','type':'token','trust':'external'},', which signs the request and brings you back here.'],['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': no report for ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds; check the host.'],['Host: ',{'arg':'value1','type':'detail','trust':'external'}],['HTTP ',{'arg':'value1','type':'detail','trust':'external'}],['Lab hold -- waiting for ',{'arg':'areas','type':'detail','trust':'external'}],['No control proof was presented. Reach this page through the dashboard link, or use http://localhost:',{'arg':'value1','type':'detail','trust':'external'},'/ on the host itself.'],['Packing ',{'arg':'value1','type':'detail','trust':'external'},'…'],['Test paused -- ',{'arg':'age','type':'text','trust':'internal'}],['Test paused -- ',{'arg':'age','type':'text','trust':'internal'},', guest ',{'arg':'guest','type':'detail','trust':'external'},' running'],['Test paused -- guest ',{'arg':'guest','type':'detail','trust':'external'},' running'],['Quarantined after repeated same-class failures (skipped until a new commit; pinned at ',{'arg':'commit','type':'detail','trust':'external'},')'],['Open results folder for ',{'arg':'name','type':'detail','trust':'external'}],['Run ',{'arg':'command1','type':'token','trust':'internal'},' to start a test cycle.'],['Runner attempt failed: ',{'arg':'failureClass','type':'detail','trust':'external'}],['Attempt started: ',{'arg':'startedAt','type':'detail','trust':'external'}],['Framework commit: ',{'arg':'commit','type':'detail','trust':'external'}],['Resident runner: commit ',{'arg':'commit','type':'detail','trust':'external'},', started ',{'arg':'startedAt','type':'detail','trust':'external'},'.'],['Save and start cycle failed: ',{'arg':'value1','type':'detail','trust':'external'}],['Save failed: ',{'arg':'value1','type':'detail','trust':'external'}],['Download ',{'arg':'file','type':'detail','trust':'external'},' with the first link. Then open the draft and attach the file before sending.'],['Downloading ',{'arg':'file','type':'detail','trust':'external'},'. The host packs the whole folder before the first byte arrives, so give it a moment. Then open the draft and attach the file before sending.'],['Yuruna Host ',{'arg':'host','type':'detail','trust':'external'},' at ',{'arg':'time','type':'detail','trust':'external'}],['Shared ',{'arg':'value1','type':'detail','trust':'external'},' (',{'arg':'value2','type':'detail','trust':'external'},').'],['Restore snapshot id ',{'arg':'snapshot','type':'detail','trust':'external'},', restart the VM, then resume the sequence'],['A host repair (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; the cycle cannot start until it finishes.'],['Start-cycle failed (',{'arg':'reason','type':'identifier','trust':'external'},').'],['Start-cycle ',{'arg':'operationId','type':'identifier','trust':'external'},' has not reported after ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds; check the host.'],['The cycle restart was requested, but the runner\\'s state could not be confirmed, so no second runner was started (',{'arg':'reason','type':'identifier','trust':'external'},'). A running runner restarts its cycle; if none is running, start it on the host.'],['Test caching-proxy service from host failed (',{'arg':'value1','type':'detail','trust':'external'},' fail',{'arg':'value2','type':'detail','trust':'external'},{'arg':'value3','type':'detail','trust':'external'},').'],['Test caching-proxy service from host succeeded (',{'arg':'value1','type':'detail','trust':'external'},' pass',{'arg':'value2','type':'detail','trust':'external'},').'],['This host will not pack ',{'arg':'value1','type':'detail','trust':'external'},' (HTTP ',{'arg':'value2','type':'detail','trust':'external'},'). The cycle may have rotated out of the retained log history.'],['Cycle: ',{'arg':'value','type':'detail','trust':'external'}],['Diagnostic: ',{'arg':'value','type':'detail','trust':'external'}],['Duration: ',{'arg':'value','type':'detail','trust':'external'}],['Evidence capture within step: ',{'arg':'value','type':'detail','trust':'external'}],['Kind: ',{'arg':'value','type':'detail','trust':'external'}],['Outcome: ',{'arg':'value','type':'detail','trust':'external'}],['Reused execution: ',{'arg':'value','type':'detail','trust':'external'}],['work ',{'arg':'duration','type':'text','trust':'internal'}],['Within: ',{'arg':'value','type':'detail','trust':'external'}],['Within: ',{'arg':'value','type':'detail','trust':'external'},' attempt ',{'arg':'attempt','type':'integer','trust':'internal'}],['Open transcript for ',{'arg':'name','type':'detail','trust':'external'}],[{'arg':'value1','type':'detail','trust':'external'},'. Returning to status in 6 seconds…'],[{'arg':'value1','type':'detail','trust':'external'},'\\nWork · ',{'arg':'value2','type':'detail','trust':'external'}],[{'arg':'value1','type':'detail','trust':'external'},' — Yuruna status'],['VM: ',{'arg':'name','type':'detail','trust':'external'}],{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' sequence · latest ',{'arg':'cycles','type':'integer','trust':'internal'},' cycles each · generated ',{'arg':'generated','type':'detail','trust':'external'}],'other':[{'arg':'count','type':'integer','trust':'internal'},' sequences · latest ',{'arg':'cycles','type':'integer','trust':'internal'},' cycles each · generated ',{'arg':'generated','type':'detail','trust':'external'}]}},{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' host online.'],'other':[{'arg':'count','type':'integer','trust':'internal'},' hosts online.']}},{'kind':'select','selector':'action','variants':{'act_at_host':'Next step: check the host and act there.','end_one_shot':'Next step: end the one-shot session on the host, then press again.','other':['Next step: ',{'arg':'action','type':'token','trust':'external'},'.'],'provision_elevation':'Next step: give the runner its sudo rule on the host, then press again.','provision_elevation_macos':['Next step: on the host, run ',{'arg':'command','type':'token','trust':'internal'},' from a terminal of the desktop session and answer its prompts; it installs the sudoers entry host updates use. Then press again.'],'read_remarks':'Next step: read the remarks.','reboot_host':'Next step: restart Windows on the host, then start the runner.','release':['Next step: to end it, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],'release_diagnostic_hold':'Next step: release the VM kept for diagnosis, then press again.','repair_checkout':'Next step: repair the checkout on the host; the host keeps trying.','retry_or_drain_now':['Next step: press again, or end the cycle now on the host: ',{'arg':'command','type':'token','trust':'internal'}],'start_runner':'Next step: start the runner on the host.','stop_runner_by_hand':'Next step: stop the runner on the host by hand.'}},{'kind':'select','selector':'kind','variants':{'host_repair':['A host repair (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; try again when it finishes.'],'host_update':['Another host update (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; showing its progress.'],'other':'A start-cycle request is in progress; try again when it finishes.'}},{'kind':'select','selector':'console','variants':{'none':'The runner started without a console.','other':['The runner\\'s console: ',{'arg':'console','type':'token','trust':'external'},'.'],'tmux':['To open the runner\\'s console, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],'window':'The runner\\'s console is a window of its own on the desktop of the test account: open it at the machine, or over a remote desktop connection to that session.'}},{'kind':'select','selector':'result','variants':{'fail':'The first cycle after the update failed.','other':'Waiting for the first cycle after the update.','pass':'The first cycle after the update passed.'}},{'kind':'select','selector':'scope','variants':{'full':'Reinstall dependencies and settings, then restart','other':[{'arg':'scope','type':'token','trust':'external'}],'restart':'Restart the runner on current code'}},{'kind':'select','selector':'reason','variants':{'controller_absent':['No host controller runs on this host. To set one up, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],'controller_absent_gate':['A host update holds this host\\'s runner and no host controller is running. Run ',{'arg':'runner','type':'token','trust':'internal'},' once more from a terminal of the desktop session and leave a runner that is running alone: that start stops at the runner gate and starts the controller, which continues the update.'],'controller_absent_macos':['No host controller runs on this host. On macOS the runner\\'s start starts it: run ',{'arg':'runner','type':'token','trust':'internal'},' from a terminal of the desktop session, or stop a running runner after its cycle and start it again that way. On a host never set up for host updates, run ',{'arg':'command','type':'token','trust':'internal'},' first.'],'host_type':'Host updates are not yet available on this host type.','journal_unreadable':'The host cannot read its operation journal; check the host.','listener_dependency_missing':'The host service could not load what host updates need; restart it on the host.','other':['Host updates are not available on this host (',{'arg':'reason','type':'token','trust':'external'},').'],'remote':['From another machine this page can only watch a host update; until ',{'arg':'file','type':'token','trust':'internal'},' is installed on the host, press Update host there.'],'scope_unavailable':'This host cannot run the chosen scope now.','session_unusable':['The host controller\\'s session cannot start a working runner: it is not the desktop session, or a privacy grant is missing there. On the host, end the session yuruna-controller with ',{'arg':'tmux','type':'token','trust':'internal'},' (under screen, quit the yuruna-controller session that ',{'arg':'screen','type':'token','trust':'internal'},' lists), stop a running runner after its cycle, and start the runner again from a terminal of the desktop session that holds the grants.']}},{'kind':'select','selector':'verdict','variants':{'drain_timeout':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' gave up: the running cycle outlasted the wait. Nothing changed.'],'failed_restored':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' did not complete (',{'arg':'reason','type':'token','trust':'external'},'); the host was restored.'],'other':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' ended with an outcome this page does not recognize (',{'arg':'verdict','type':'token','trust':'external'},').'],'reboot_required':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' finished, but Windows must restart before the hypervisor can run, so the runner was not started.'],'recovering':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': the runner is not running yet; the host keeps trying (',{'arg':'reason','type':'token','trust':'external'},').'],'recovering_without_controller':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': the runner is not running yet (',{'arg':'reason','type':'token','trust':'external'},'), and no host controller is running to try again.'],'refused':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' was refused; nothing changed (',{'arg':'reason','type':'token','trust':'external'},').'],'released':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' was released on the host.'],'stop_failed':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': the runner could not be stopped, so nothing was started.'],'superseded':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' was taken over by ',{'arg':'supersededBy','type':'identifier','trust':'external'},'.'],'updated':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' finished; the runner runs current code.'],'updated_not_started':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' finished; the runner was stopped before it, so it was not started.'],'updated_with_remarks':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' finished with remarks; the runner runs current code.']}},{'kind':'plural','selector':'count','variants':{'one':['latest ',{'arg':'shown','type':'integer','trust':'internal'},' of ',{'arg':'count','type':'integer','trust':'internal'},' run'],'other':['latest ',{'arg':'shown','type':'integer','trust':'internal'},' of ',{'arg':'count','type':'integer','trust':'internal'},' runs']}},{'kind':'plural','selector':'count','variants':{'one':['latest ',{'arg':'shown','type':'integer','trust':'internal'},' of ',{'arg':'count','type':'integer','trust':'internal'},' run · ',{'arg':'failed','type':'integer','trust':'internal'},' with failures'],'other':['latest ',{'arg':'shown','type':'integer','trust':'internal'},' of ',{'arg':'count','type':'integer','trust':'internal'},' runs · ',{'arg':'failed','type':'integer','trust':'internal'},' with failures']}},{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' cycle lacks per-step timing — drawn as a single gray bar. This usually means the detached host-service process predates the per-step timing in ',{'arg':'endpoint','type':'detail','trust':'external'},'. Restart it with: ',{'arg':'command','type':'detail','trust':'external'},', then reload this page.'],'other':[{'arg':'count','type':'integer','trust':'internal'},' cycles lack per-step timing — drawn as a single gray bar. This usually means the detached host-service process predates the per-step timing in ',{'arg':'endpoint','type':'detail','trust':'external'},'. Restart it with: ',{'arg':'command','type':'detail','trust':'external'},', then reload this page.']}},{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' incomplete capture(s)'],'other':[{'arg':'count','type':'integer','trust':'internal'},' incomplete capture(s)']}}];\n  var domain = byLocale['status'] = {};\n  for (var i = 0; i < keys.length; i++) { domain['status.' + keys[i]] = values[i]; }\n}(this));\n// LICENSEURI https://yuruna.link/license\n// Copyright (c) 2019-2026 by Alisson Sol et al.\n// GUID: 42b43dbb-8cdd-4455-9a28-0d90f88e6180\n//\n// The catalog kernel: resolve a locale, look a message up, format its\n// arguments. This file is the single source. tools/Invoke-CatalogEmbed.ps1\n// copies it, byte for byte, into every browser runtime that needs it, so a\n// page never spends a request on it and the two runtimes cannot drift apart.\n// Edit here and re-run that tool; an edit made in a copy is overwritten and\n// the drift gate fails first.\n//\n// Nothing here parses a message. The compiler already broke every message into\n// the pieces this walks, which is what lets a label be rendered per row without\n// the cost showing up on the page. Nothing here reads Intl either: the ICU data\n// behind a runtime differs by engine and shifts between releases, so separators\n// and plural rules come from the compiled locale data and are the same\n// everywhere.\n(function (root) {\n  'use strict';\n\n  var Y = root.YurunaI18n = root.YurunaI18n || {};\n  // The compiled tables register themselves here as they load, keyed by tag\n  // and then by domain. The default locale is compiled into the runtime, so\n  // this is never empty and a release fallback is always resident.\n  var catalogs = root.YurunaCatalog = root.YurunaCatalog || {};\n  var localeData = root.YurunaLocaleData = root.YurunaLocaleData || {};\n  // Generated separately from localeData. Planned locales have formatting\n  // data while translators work, but are not selectable. Pseudo locales are\n  // enabled here because the server independently gates whether a page may\n  // declare/load one for an explicit test run.\n  var enabledLocales = root.YurunaEnabledLocales || {};\n\n  var DEFAULT_TAG = 'en-US';\n  var current = DEFAULT_TAG;\n  var initialized = false;\n  var pageContext = null;\n  var reported = {};\n\n  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }\n\n  function freezeContext(value) {\n    // The guard is for deliberately capability-stripped test hosts: the\n    // context is still private there and callers receive no setter for its\n    // fields.\n    if (Object.freeze) { return Object.freeze(value); }\n    return value;\n  }\n\n  function validSource(value) {\n    return value === 'config' || value === 'user' || value === 'http' ||\n           value === 'process' || value === 'default';\n  }\n\n  function newPageContext(requested, resolved, source) {\n    var provenance = root.YurunaCatalogProvenance || {};\n    return freezeContext({\n      requestedTag: requested || resolved,\n      resolvedTag: resolved,\n      direction: dataFor(resolved).direction || 'ltr',\n      source: validSource(source) ? source : 'default',\n      // Browser wall clocks deliberately use the reader's local zone. That\n      // policy is explicit here rather than hidden inside Date getters.\n      timeZone: 'local',\n      catalogVersion: String(provenance.version || ''),\n      catalogHash: String(provenance.hash || '')\n    });\n  }\n\n  // One diagnostic per key per locale per page. A missing key inside a table\n  // render would otherwise log once per row, which buries the first report in\n  // its own repetitions.\n  function reportOnce(what) {\n    if (has(reported, what)) { return; }\n    reported[what] = true;\n    if (root.console && root.console.warn) { root.console.warn('Yuruna i18n: ' + what); }\n  }\n\n  function dataFor(tag) {\n    if (has(localeData, tag)) { return localeData[tag]; }\n    return localeData[DEFAULT_TAG] || { group: ',', decimal: '.', groupSize: 3, plural: 'one-if-1', direction: 'ltr' };\n  }\n\n  // The count's category, by the rule the manifest pinned for this locale.\n  // A locale whose rule is not pinned falls back to the default's rather than\n  // throwing: this runs inside a render, and a page that throws mid-render\n  // leaves a half-built DOM the reader cannot act on. The compiler is what\n  // keeps an unpinned locale from ever being marked supported.\n  function pluralCategory(tag, count) {\n    var rule = dataFor(tag).plural;\n    if (!rule) {\n      reportOnce('no pinned plural rule for ' + tag);\n      rule = dataFor(DEFAULT_TAG).plural;\n    }\n    switch (rule) {\n      case 'one-if-1': return count === 1 ? 'one' : 'other';\n      case 'pt-cardinal-cldr46':\n        count = Math.abs(count);\n        if (Math.floor(count) <= 1) { return 'one'; }\n        if (count > 0 && count % 1000000 === 0) { return 'many'; }\n        return 'other';\n      case 'zh-cardinal-cldr46': return 'other';\n      case 'he-cardinal-cldr46':\n        count = Math.abs(count);\n        var integer = Math.floor(count);\n        var hasFraction = count !== integer;\n        if ((integer === 1 && !hasFraction) || (integer === 0 && hasFraction)) { return 'one'; }\n        if (integer === 2 && !hasFraction) { return 'two'; }\n        return 'other';\n      default:\n        reportOnce('unknown plural rule ' + rule);\n        return 'other';\n    }\n  }\n\n  // Group a digit string from the right. toLocaleString is not usable here:\n  // its separators come from the engine's own ICU data, which differs between\n  // browsers and between releases, so the same number would be written one way\n  // on the page and another by the PowerShell and Go sides that have to agree\n  // with it byte for byte.\n  function groupDigits(digits, sep, size) {\n    if (!sep || size <= 0 || digits.length <= size) { return digits; }\n    var out = '';\n    var count = 0;\n    for (var i = digits.length - 1; i >= 0; i--) {\n      out = digits.charAt(i) + out;\n      count++;\n      if (count % size === 0 && i > 0) { out = sep + out; }\n    }\n    return out;\n  }\n\n  function formatNumber(value, tag, decimals) {\n    var d = dataFor(tag);\n    var n = Number(value);\n    if (!isFinite(n)) { return ''; }\n    var negative = n < 0;\n    var magnitude = Math.abs(n);\n    var text = magnitude.toFixed(decimals);\n    // An exactly representable decimal tie has an odd numerator when scaled\n    // by 2^(decimals+1). Checking the binary scale avoids treating a rounded\n    // decimal product (such as 2.675*100) as an exact tie.\n    var binary = magnitude * Math.pow(2, decimals + 1);\n    if (binary % 2 === 1) {\n      var last = Number(text.charAt(text.length - 1));\n      if (last % 2 === 1) { text = text.slice(0, -1) + String(last - 1); }\n    }\n    var parts = text.split('.');\n    var whole = groupDigits(parts[0], d.group, d.groupSize || 3);\n    var out = parts.length > 1 ? whole + d.decimal + parts[1] : whole;\n    return negative ? '-' + out : out;\n  }\n\n  function pad2(n) { return n < 10 ? '0' + n : '' + n; }\n\n  function formatArgument(value, type, tag) {\n    var t = formatText(value, type, tag);\n    if (dataFor(tag).direction !== 'rtl' || !t || /^[\\u2066-\\u2068][^]*\\u2069$/.test(t)) { return t; }\n    return (/^(integer|decimal|duration|datetime)$/.test(type) ? '\\u2066' : '\\u2068') + t + '\\u2069';\n  }\n\n  function formatText(value, type, tag) {\n    if (value === null || value === undefined) { return ''; }\n    switch (type) {\n      case 'integer': return formatNumber(value, tag, 0);\n      case 'decimal': return formatNumber(value, tag, 2);\n      case 'duration':\n        // Floor, never round. 5400 seconds is an hour and a half, and a rule\n        // that rounded would report it as \"2h 30m\" -- longer than the time\n        // that actually passed, in the part of the string a reader is least\n        // likely to question.\n        var total = Math.floor(Number(value));\n        if (!isFinite(total) || total < 0) { return ''; }\n        var h = Math.floor(total / 3600);\n        var m = Math.floor((total % 3600) / 60);\n        var s = total % 60;\n        if (h >= 1) { return h + 'h ' + m + 'm'; }\n        if (m >= 1) { return m + 'm ' + s + 's'; }\n        return s + 's';\n      case 'datetime':\n        var when = (value instanceof Date) ? value : new Date(value);\n        if (isNaN(when.getTime())) { return ''; }\n        return when.getUTCFullYear() + '-' + pad2(when.getUTCMonth() + 1) + '-' + pad2(when.getUTCDate()) +\n               ' ' + pad2(when.getUTCHours()) + ':' + pad2(when.getUTCMinutes()) + ':' + pad2(when.getUTCSeconds()) + ' UTC';\n      default:\n        // An external value is placed as given and never parsed back into\n        // state. Escaping belongs to the caller, which knows whether it is\n        // writing textContent or an attribute; this returns a string.\n        return String(value);\n    }\n  }\n\n  function renderSegments(segments, args, tag) {\n    if (typeof segments === 'string') { return segments; }\n    if (!segments || typeof segments.length !== 'number') { return ''; }\n    var out = '';\n    for (var i = 0; i < segments.length; i++) {\n      var piece = segments[i];\n      if (typeof piece === 'string') { out += piece; continue; }\n      if (piece && has(piece, 'arg')) {\n        var value = (args && has(args, piece.arg)) ? args[piece.arg] : null;\n        out += formatArgument(value, piece.type, tag);\n        continue;\n      }\n      out += String(piece);\n    }\n    return out;\n  }\n\n  function lookup(tag, key) {\n    var domain = key.split('.')[0];\n    var byLocale = catalogs[tag];\n    if (byLocale && byLocale[domain] && has(byLocale[domain], key)) { return byLocale[domain][key]; }\n    return null;\n  }\n\n  // The rendered message, or -- when nothing has this key -- the key itself.\n  // A supported catalog is complete by definition and the compiler fails on a\n  // gap, so reaching the fallback means a page asked for something no catalog\n  // declares. Showing the key keeps the surface readable and puts the mistake\n  // where someone will see it; blank text would not.\n  function translate(key, args, tag) {\n    var use = tag || current;\n    var entry = lookup(use, key);\n    if (entry === null && use !== DEFAULT_TAG) {\n      reportOnce('key ' + key + ' missing for ' + use);\n      entry = lookup(DEFAULT_TAG, key);\n      use = DEFAULT_TAG;\n    }\n    if (entry === null) {\n      reportOnce('key ' + key + ' is in no catalog');\n      return key;\n    }\n    if (typeof entry === 'string') { return entry; }\n\n    if (entry && has(entry, 'kind')) {\n      var selector = entry.selector;\n      var chosen = null;\n      if (entry.kind === 'plural') {\n        var count = (args && has(args, selector)) ? Number(args[selector]) : 0;\n        chosen = entry.variants[pluralCategory(use, count)];\n      } else {\n        var value = (args && has(args, selector)) ? String(args[selector]) : '';\n        chosen = has(entry.variants, value) ? entry.variants[value] : null;\n      }\n      if (chosen === null || chosen === undefined) { chosen = entry.variants.other; }\n      if (chosen === null || chosen === undefined) { return key; }\n      return renderSegments(chosen, args, use);\n    }\n\n    return renderSegments(entry, args, use);\n  }\n\n  // Which of the locales this page carries answers for a tag. Only an exact\n  // match or a declared alias counts: a page that answered pt-AO with pt-BR\n  // would be serving a dialect nobody reviewed, and the reader has no way to\n  // tell the difference until the wording is wrong.\n  function resolve(tag) {\n    if (!tag) { return DEFAULT_TAG; }\n    var canonical = String(tag).replace(/_/g, '-').replace(/^\\s+|\\s+$/g, '');\n    if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(canonical)) { return DEFAULT_TAG; }\n    var parts = canonical.split('-');\n    var normal = parts[0].toLowerCase();\n    for (var i = 1; i < parts.length; i++) {\n      var p = parts[i];\n      if (p.length === 4) { normal += '-' + p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); }\n      else if (p.length === 2) { normal += '-' + p.toUpperCase(); }\n      else { normal += '-' + p.toLowerCase(); }\n    }\n    // A non-default catalog may load immediately after the shared runtime.\n    // Selection therefore follows generated locale authority, not the timing\n    // of script registration; t() can use the table as soon as it arrives.\n    var enabled = enabledLocales[normal.toLowerCase()];\n    if (enabled) { return enabled === true ? normal : enabled; }\n    var aliases = root.YurunaLocaleAliases || {};\n    var aliased = aliases[normal.toLowerCase()];\n    enabled = aliased ? enabledLocales[String(aliased).toLowerCase()] : '';\n    if (enabled) { return enabled === true ? aliased : enabled; }\n    return DEFAULT_TAG;\n  }\n\n  // The page's language is decided by the server and written into <html lang>,\n  // so it is already correct at first paint and nothing here can produce a\n  // flash of the wrong language.\n  function init(doc, decision) {\n    if (initialized) { return pageContext.resolvedTag; }\n    var el = doc && doc.documentElement;\n    var declared = el ? (el.getAttribute('lang') || '') : '';\n    current = resolve(declared);\n    var requested = decision && decision.requestedTag;\n    var source = decision && decision.source;\n    if (!requested && el) { requested = el.getAttribute('data-yuruna-requested-language') || declared; }\n    if (!source && el) { source = el.getAttribute('data-yuruna-locale-source') || 'default'; }\n    pageContext = newPageContext(requested, current, source);\n    initialized = true;\n    if (el && !el.getAttribute('dir')) { el.setAttribute('dir', pageContext.direction); }\n    return current;\n  }\n\n  // A wall-clock stamp in the reader's own zone, in a shape that does not\n  // change with the reader's device.\n  //\n  // toLocaleString would be the obvious call and is the wrong one: the shape it\n  // produces comes from the engine's ICU data, so the same instant is written\n  // one way on one browser and another way on the next, and neither matches\n  // what the PowerShell and Go sides emit for it. The shape here is fixed for\n  // everyone; only the zone is local, which is what makes a \"last seen\"\n  // readable.\n  function formatLocal(value) {\n    var when = (value instanceof Date) ? value : new Date(value);\n    if (isNaN(when.getTime())) { return ''; }\n    return when.getFullYear() + '-' + pad2(when.getMonth() + 1) + '-' + pad2(when.getDate()) +\n           ' ' + pad2(when.getHours()) + ':' + pad2(when.getMinutes());\n  }\n\n  // The time alone, for a ticker that says when the page last refreshed. The\n  // date would be noise there and the same reasoning applies to the shape.\n  function formatLocalTime(value) {\n    var when = (value instanceof Date) ? value : new Date(value);\n    if (isNaN(when.getTime())) { return ''; }\n    return pad2(when.getHours()) + ':' + pad2(when.getMinutes()) + ':' + pad2(when.getSeconds());\n  }\n\n  Y.fmtLocal = formatLocal;\n  Y.fmtLocalTime = formatLocalTime;\n  Y.t = translate;\n  Y.init = init;\n  Y.resolve = resolve;\n  Y.formatArgument = formatArgument;\n  Y.formatNumber = formatNumber;\n  Y.pluralCategory = pluralCategory;\n  Y.locale = function () { return current; };\n  // Kept for the older fixture harness. Once init has sealed the page's\n  // server-owned decision, a local caller cannot switch half the page into a\n  // different language.\n  Y.setLocale = function (tag) {\n    if (initialized) { return current; }\n    current = resolve(tag);\n    pageContext = newPageContext(tag, current, 'user');\n    return current;\n  };\n  Y.context = function () {\n    if (!pageContext) { pageContext = newPageContext(DEFAULT_TAG, DEFAULT_TAG, 'default'); }\n    return pageContext;\n  };\n  Y.direction = function () { return Y.context().direction; };\n}(typeof window !== 'undefined' ? window : this));\n// Explicit application readiness, from globalization/kernel/yuruna.first-usable.js.\n(function (window) {\n  'use strict';\n  if (window.YurunaFirstUsable) { return; }\n  var waiting = {};\n  var pending = null;\n  var finished = false;\n  var marker = window.YurunaFirstUsable = {\n    schema: 'yuruna.first-usable/v1',\n    contract: 'locale, direction, above-fold text/controls, and primary data or accessible state are ready',\n    ready: false, page: '', state: 'pending', locale: '', language: '', dir: '',\n    milliseconds: null, clock: 'unavailable'\n  };\n  function publish() {\n    if (finished || !pending) { return; }\n    for (var name in waiting) {\n      if (Object.prototype.hasOwnProperty.call(waiting, name)) { return; }\n    }\n    var element = window.document && window.document.documentElement;\n    var language = element && element.getAttribute('lang');\n    var direction = element && element.getAttribute('dir');\n    if (!language || (direction !== 'ltr' && direction !== 'rtl')) { return; }\n    var performance = window.performance;\n    var milliseconds = null;\n    var clock = 'unavailable';\n    try {\n      if (performance && typeof performance.now === 'function') {\n        milliseconds = performance.now();\n        if (typeof milliseconds === 'number' && isFinite(milliseconds) && milliseconds >= 0) { clock = 'performance.now'; }\n        else { milliseconds = null; }\n      }\n    } catch (ignore) { milliseconds = null; }\n    if (milliseconds === null && performance && performance.timing && performance.timing.navigationStart > 0) {\n      var elapsed = new Date().getTime() - performance.timing.navigationStart;\n      if (isFinite(elapsed) && elapsed >= 0) { milliseconds = elapsed; clock = 'navigationStart'; }\n    }\n    marker.page = pending.page;\n    marker.state = pending.state;\n    marker.language = language;\n    marker.locale = window.YurunaI18n ? window.YurunaI18n.locale() : language;\n    marker.dir = direction;\n    marker.milliseconds = milliseconds;\n    marker.clock = clock;\n    finished = true;\n    marker.ready = true;\n  }\n  // Opt-in collection times application rendering only; callbacks keep their\n  // return values and exceptions when measurement is disabled or unavailable.\n  marker.measure = function (page, state, callback) {\n    var clock = window.performance;\n    if (window.YurunaMeasureRenders !== true || !clock || typeof clock.now !== 'function') {\n      return callback();\n    }\n    var start;\n    try { start = clock.now(); } catch (unavailable) { return callback(); }\n    if (typeof start !== 'number' || !isFinite(start) || start < 0) { return callback(); }\n    var result = callback();\n    var elapsed;\n    try { elapsed = clock.now() - start; } catch (unavailableEnd) { return result; }\n    if (typeof elapsed === 'number' && isFinite(elapsed) && elapsed >= 0) {\n      var queue = window.YurunaRenderMeasurements;\n      if (!queue || queue.schema !== 'yuruna.render-measurements/v1' || !Array.isArray(queue.samples)) {\n        queue = window.YurunaRenderMeasurements = { schema: 'yuruna.render-measurements/v1', samples: [] };\n      }\n      queue.render = function () { return marker.measure(page, state, callback); };\n      var element = window.document && window.document.documentElement;\n      var locale = window.YurunaI18n ? window.YurunaI18n.locale() : element && element.getAttribute('lang');\n      queue.samples.push({ milliseconds: elapsed, locale: locale || marker.locale, page: page, state: state });\n      if (queue.samples.length > 1000) { queue.samples.shift(); }\n    }\n    return result;\n  };\n  marker.hold = function (name) { if (!finished) { waiting[name] = true; } };\n  marker.release = function (name) { delete waiting[name]; publish(); };\n  marker.mark = function (page, state) {\n    if (finished || pending || typeof page !== 'string' || !page ||\n        !/^(data|empty|error|static)$/.test(state)) { return; }\n    pending = { page: page, state: state };\n    publish();\n  };\n}(window));\n// <<< yuruna-i18n embedded block"
+const BrowserKernel = "// >>> yuruna-i18n embedded block -- generated by tools/Invoke-CatalogEmbed.ps1\n// Edit globalization/kernel/yuruna.i18n.js or the catalog sources, then re-run\n// that tool. An edit made here is overwritten and the drift gate fails first.\n(function (root) {\n  'use strict';\n  root.YurunaLocaleData = {\"en-US\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"one-if-1\",\"direction\":\"ltr\"},\"he-IL\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"he-cardinal-cldr46\",\"direction\":\"rtl\"},\"pt-BR\":{\"group\":\".\",\"decimal\":\",\",\"groupSize\":3,\"plural\":\"pt-cardinal-cldr46\",\"direction\":\"ltr\"},\"qps-Ploc\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"one-if-1\",\"direction\":\"ltr\"},\"qps-Plocm\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"one-if-1\",\"direction\":\"rtl\"},\"zh-CN\":{\"group\":\",\",\"decimal\":\".\",\"groupSize\":3,\"plural\":\"zh-cardinal-cldr46\",\"direction\":\"ltr\"}};\n  root.YurunaEnabledLocales = {\"en-us\":\"en-US\",\"he-il\":\"he-IL\",\"pt-br\":\"pt-BR\",\"qps-ploc\":\"qps-Ploc\",\"qps-plocm\":\"qps-Plocm\",\"zh-cn\":\"zh-CN\"};\n  root.YurunaLocaleAliases = {\"en\":\"en-US\",\"he\":\"he-IL\",\"iw\":\"he-IL\",\"iw-il\":\"he-IL\",\"pt\":\"pt-BR\",\"pt-pt\":\"pt-BR\",\"zh\":\"zh-CN\",\"zh-hans\":\"zh-CN\",\"zh-hans-cn\":\"zh-CN\",\"zh-sg\":\"zh-CN\"};\n  root.YurunaCatalogProvenance = {\"version\":\"2026.12.13\",\"hash\":\"7f6bb60e6462d6248889e5a3d145ab577c89b184a28b6c9344a8ae462e47e977\"};\n}(typeof window !== 'undefined' ? window : this));\n// Generated by tools/Invoke-CatalogCompile.ps1 from globalization/catalogs.\n// Edit the source catalog and regenerate; changes made here are overwritten.\n// LICENSEURI https://yuruna.link/license\n// Copyright (c) 2019-2026 by Alisson Sol et al.\n// locale: en-US  domain: stash\n(function (root) {\n  'use strict';\n  var registry = root.YurunaCatalog = root.YurunaCatalog || {};\n  var byLocale = registry['en-US'] = registry['en-US'] || {};\n  byLocale['stash'] = {'stash.all':'All','stash.all_hosts':'All hosts','stash.all_types':'All types','stash.api_could_not_parse_form':'could not parse form','stash.api_create_failed':'the stash entry could not be stored; the service log has the cause','stash.api_delete_failed':'the stash entry could not be deleted; the service log has the cause','stash.api_invalid_host':'invalid host','stash.api_invalid_json_body':'invalid JSON body','stash.api_invalid_stash_path':'invalid stash path','stash.api_large_text_busy':'another large text is being stored; try again shortly','stash.api_no_stashes_given':'no stash entries given','stash.api_not_an_archive':'not an archive','stash.api_not_found':'not found','stash.api_nothing_to_store_provide_text_or_files':'nothing to store: provide text or files','stash.api_open_archive_failed':'the archive could not be opened; the service log has the cause','stash.api_open_artifact':'open artifact','stash.api_open_upload':'open upload','stash.api_open_uploads':'open uploads','stash.api_resolve_failed':'the stash entry could not be looked up; the service log has the cause','stash.api_search_failed':'the stash index could not be searched; the service log has the cause','stash.api_stash_not_found':'stash entry not found','stash.api_stat_artifact':'stat artifact','stash.api_too_many_files_in_one_upload':'too many files in one upload','stash.api_too_many_stashes_in_one_request':'too many stash entries in one request','stash.api_uploads_busy':'too many uploads are being received at once; try again shortly','stash.archive':'Archive','stash.archive_contents':'Archive contents','stash.archive_value1_contents':['Archive (',{'arg':'value1','type':'detail','trust':'external'},') -- contents:'],'stash.audio':'Audio','stash.author_optional':'Author (optional)','stash.choose_at_least_one_file':'Choose at least one file.','stash.content':'Content','stash.could_not_be_checked':'could not be checked','stash.could_not_list_archive_value1':['Could not list archive: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.could_not_load_text_http_value1':['Could not load text: HTTP ',{'arg':'value1','type':'detail','trust':'external'}],'stash.could_not_load_text_value1':['Could not load text: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.create_failed_value1':['Create failed: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.create_stash':'Create stash entry','stash.created':'Created','stash.delete':'Delete','stash.delete_failed_for_value1_value2':['Delete failed for ',{'arg':'value1','type':'detail','trust':'external'},': ',{'arg':'value2','type':'detail','trust':'external'}],'stash.delete_failed_value1':['Delete failed: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.delete_is_locked_unlock_actions_with_the_lab_token_above_or_open_':'Delete is locked. Unlock actions with the Lab token above, or open this page from the Yuruna hosts dashboard, which unlocks it for you.','stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu':'Delete is unavailable: this service has no pool aggregator configured, so no Lab token or dashboard link can be checked.','stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432':' Delete is unavailable: this service has no pool aggregator configured, so no Lab token can be checked.','stash.delete_selected':'Delete selected','stash.delete_stash_value1':['Delete stash entry ',{'arg':'value1','type':'detail','trust':'external'}],'stash.delete_stash_value1_this_cannot_be_undone':['Delete stash entry ',{'arg':'value1','type':'detail','trust':'external'},'? This cannot be undone.'],'stash.delete_stash_value1_value2_value3_this_cannot_be_undone':['Delete stash entry ',{'arg':'value1','type':'detail','trust':'external'},' (',{'arg':'value2','type':'detail','trust':'external'},', ',{'arg':'value3','type':'detail','trust':'external'},')? This cannot be undone.'],'stash.delete_value1_this_cannot_be_undone':['Delete ',{'arg':'value1','type':'detail','trust':'external'},'? This cannot be undone.'],'stash.deleting':'Deleting...','stash.download':'Download','stash.error_value1':['Error: ',{'arg':'value1','type':'detail','trust':'external'}],'stash.file_s_multiple_files_are_grouped_into_one_zip':'File(s) -- multiple files are grouped into one ZIP','stash.filter_by_content_type':'Filter by content type','stash.filter_by_host':'Filter by host','stash.guide':'Guide','stash.host':'Host','stash.if_unlocking_answers_that_the_code_could_not_be_checked_the_code_':'If unlocking answers that the code could not be checked, the code is not the problem -- the pool aggregator that checks it is unreachable, and you cannot unlock until it is back.','stash.image':'Image','stash.incomplete_upload_partial_bytes_available_via_download':'Incomplete upload -- partial bytes available via Download.','stash.ips':'IPs:','stash.lab_token':'Lab token','stash.listed_count':{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' stash entry (showing ',{'arg':'shown','type':'integer','trust':'internal'},')'],'other':[{'arg':'count','type':'integer','trust':'internal'},' stash entries (showing ',{'arg':'shown','type':'integer','trust':'internal'},')']}},'stash.load_more':'Load more','stash.loaded':'Loaded:','stash.loading':'Loading...','stash.local_host_name':[{'arg':'host','type':'detail','trust':'external'},'  (this host)'],'stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_':' Locked -- unlock actions with the Lab token above, or open this page from the Yuruna hosts dashboard.','stash.menu':'Menu','stash.name':'Name','stash.new_stash':'New stash entry','stash.new_stash_yuruna_stash':'New stash entry \\u2014 Yuruna stash','stash.no_inline_preview_for_this_type_download_to_view':'No inline preview for this type (download to view).','stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a':['No pool aggregator is configured, so no Lab token can be checked and nothing here can be deleted. Set ',{'arg':'command1','type':'token','trust':'internal'},' on the daemon to enable it.'],'stash.notes_txt':'notes.txt','stash.nothing_to_store_paste_some_content_first':'Nothing to store -- paste some content first.','stash.open_on_that_host':'open on that host','stash.open_pdf':'Open PDF','stash.other':'Other','stash.pages':'Pages','stash.paste_content_here':'Paste content here...','stash.paste_text':'Paste text','stash.pause':'Pause','stash.pdf':'PDF','stash.permalink':'Permalink','stash.preview_truncated_download_for_the_full_content':'Preview truncated -- Download for the full content.','stash.preview_unavailable_use_download_to_open_the_file':'Preview unavailable. Use Download to open the file.','stash.received':'Received','stash.received_by_host':' Received by host ','stash.received_host':['Received by host ',{'arg':'host','type':'detail','trust':'external'}],'stash.refresh':'Refresh','stash.rescan_the_stash_share_for_other_hosts_stashes':'Rescan stash storage for other hosts\\u2019 stash entries','stash.scp_path':'SCP path','stash.search_id_filename_user_path':'Search ID, filename, user, path...','stash.select_stash_value1':['Select stash entry ',{'arg':'value1','type':'detail','trust':'external'}],'stash.selection_count':{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' stash entry'],'other':[{'arg':'count','type':'integer','trust':'internal'},' stash entries']}},'stash.short_link':'Short link','stash.six_character_lab_token_from_the_dashboard':'Six-character lab token from the dashboard','stash.size':'Size','stash.source':'Source','stash.stash':'Stash entry','stash.stash_not_found':'Stash entry not found.','stash.stash_text_preview':'Stash entry text preview','stash.stash_yuruna_stash':'Stash entry \\u2014 Yuruna stash','stash.stashes':'Stash entries','stash.stashes_yuruna_stash':'Stash entries \\u2014 Yuruna stash','stash.state_archive':'archive','stash.state_audio':'audio','stash.state_complete':'complete','stash.state_image':'image','stash.state_other':'other','stash.state_partial':'partial','stash.state_pdf':'pdf','stash.state_pending':'pending','stash.state_text':'text','stash.state_truncated':'truncated','stash.state_video':'video','stash.status':'Status','stash.still_receiving_no_preview_yet':'Still receiving -- no preview yet.','stash.text':'Text','stash.the_6_character_code_on_the_yuruna_hosts_dashboard_s_lab_token_ti':'The 6-character code on the Yuruna hosts dashboard\\'s Lab token tile; upper or lower case both work. Opening this page from that dashboard unlocks it without the code. Needed only to delete.','stash.this_host':'this host','stash.title_filename_optional':'Title / filename (optional)','stash.truncated_at_the_100_mb_cap_download_serves_the_capped_artifact':'Truncated at the 100 MB cap -- Download serves the capped artifact.','stash.type':'Type','stash.unlock_actions':'Unlock actions','stash.unlock_actions_to_delete':'Unlock actions to delete','stash.unnamed':'(unnamed)','stash.upload_file_s':'Upload file(s)','stash.upload_stash':'Upload stash entry','stash.user':'User','stash.value1_malformed_permalink':[{'arg':'value1','type':'detail','trust':'external'},' (malformed permalink)'],'stash.value1_of_value2_could_not_be_deleted_value3':[{'arg':'value1','type':'detail','trust':'external'},' of ',{'arg':'value2','type':'detail','trust':'external'},' could not be deleted -- ',{'arg':'value3','type':'detail','trust':'external'}],'stash.value1_pdf_preview':[{'arg':'value1','type':'detail','trust':'external'},' (PDF preview)'],'stash.value1_yuruna_stash':[{'arg':'value1','type':'detail','trust':'external'},' -- Yuruna stash'],'stash.video':'Video','stash.web':'web','stash.yuruna_stash':'Yuruna stash','stash.yuruna_stash_service':'Yuruna stash service'};\n}(this));\n// Generated by tools/Invoke-CatalogCompile.ps1 from globalization/catalogs.\n// Edit the source catalog and regenerate; changes made here are overwritten.\n// LICENSEURI https://yuruna.link/license\n// Copyright (c) 2019-2026 by Alisson Sol et al.\n// locale: en-US  domain: status\n(function (root) {\n  'use strict';\n  var registry = root.YurunaCatalog = root.YurunaCatalog || {};\n  var byLocale = registry['en-US'] = registry['en-US'] || {};\n  var keys = ['a_cycle_is_currently_running_save_the_config_abort_the_running_cy','add_item','add_item_all_guests_added','api_another_start_cycle_request_is_in_progress_3f51d139','api_authentication_extension_unavailable_2ece9896','api_body_must_be_a_json_object_831ab327','api_config_leaf_readonly','api_config_revision_conflict','api_config_revision_required','api_could_not_read_body_aa31dc00','api_expected_diagnostics_folder_filename_5f581c78','api_failure_folder_not_found_runner_must_have_created_it_f_2d632e5e','api_filename_must_match_system_diagnostic_id_txt_ec048334','api_folder_segment_contains_traversal_or_backslash_0ada7fa5','api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1','api_forbidden_78342a09','api_forbidden_deny_list_1c7d1cfa','api_forbidden_directory_listing_disabled_5d107f5b','api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5','api_forbidden_not_served','api_forbidden_probe_target_must_be_a_private_loopback_rfc1_2c763dac','api_guest_channel_key_absent','api_host_repair_busy','api_host_repair_request_conflict','api_host_update_busy','api_host_update_controller_absent','api_host_update_proof_missing','api_internal_authentication_key_not_configured_on_this_hos_db3031f0','api_internal_error','api_invalid_upload_path_must_end_in_log_txt_json_err_crash_7020967c','api_listener_busy','api_listener_dependency_missing','api_method_not_allowed_be4fb6a2','api_method_not_allowed_post_the_checkpoint_body_85c8aecf','api_method_not_allowed_post_the_dump_body_fa73866b','api_no_break_active_bc29bdab','api_no_caching_proxy_service_ca_resolvable_f924b0aa','api_no_lab_hold_is_active_49dd8185','api_no_stored_credential_for_that_user_on_this_host_3f8ab13b','api_not_a_cycle_results_archive_name_395b9777','api_path_escapes_log_dir_355b2034','api_path_escapes_log_root_13754cf8','api_payload_too_large_1_mb_350b49df','api_payload_too_large_256_kb_ad49d5cd','api_payload_too_large_4_kb','api_payload_too_large_4_mb_3455f869','api_payload_too_large_5_mb_ab90ca52','api_post_required_663cc07c','api_project_repo_not_present_on_host_885e6338','api_proof_mismatch_wrong_or_stale_internal_authentication__9dcc8f9b','api_put_or_post_required_1f919659','api_request_body_timeout','api_sidecar_write_failed_0ce361a9','api_test_config_yml_not_found_3b38d785','api_test_configservicesync_test_config_could_not_be_loaded_084ff97c','api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c','api_unsupported_media_type','api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9','api_user_not_referenced_by_this_host_s_networkstorage_conf_08561dd3','archive','attach_downloaded_file','auto_refresh_paused','banner_fail','banner_idle','banner_incident_details','banner_pass','banner_recovery_disabled','banner_running','banner_stopped','banner_unguarded','cache_caching_proxy_service_306beb37','cache_caching_proxy_service_detected_port_map_failed_28a5d3cf','cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937','cache_caching_proxy_service_not_detected_eeb2edfb','cache_detected_b96da48a','caching_proxy_test_timed_out_15_s_not_reachable_from_this_host','caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65','commit','config','config_add_user','config_conflict_title','config_document_picker','config_documents_title','config_field_active','config_field_address','config_field_alwaysredownload','config_field_apikey','config_field_armwindowhours','config_field_automaticrepair_enabled','config_field_autoremediation','config_field_autorepairafterstalls','config_field_autoseed','config_field_bootdelayseconds','config_field_cachingproxyip','config_field_chardelayms','config_field_cleanupvmnameprefixes','config_field_configservice','config_field_configurationgitpath','config_field_configurationgiturl','config_field_configurationservice_enabled','config_field_corporate','config_field_createdutc','config_field_cycle','config_field_cycledelayseconds','config_field_discoveryintervalseconds','config_field_domain','config_field_downloadagentservice','config_field_enabled','config_field_failuresbeforealert','config_field_failurestoquarantine','config_field_frameworkurl','config_field_freshnessseconds','config_field_fromemail','config_field_ghtoken','config_field_guestquarantine','config_field_guestsequence','config_field_hostservice','config_field_hostservice_enabled','config_field_hostservice_port','config_field_lab','config_field_labhealth','config_field_language','config_field_localclonepath','config_field_localospasswordref','config_field_localosuser','config_field_loglevel','config_field_maxattempts','config_field_maxattemptspercycle','config_field_maxholdattempts','config_field_minintervalseconds','config_field_movelogstopoolstorage','config_field_name','config_field_networkstorage','config_field_notification','config_field_perflog','config_field_pollseconds','config_field_pool','config_field_poolpath','config_field_poolstoragelocalpath','config_field_poolstoragenetworkpath','config_field_poolstoragenetworkuser','config_field_port','config_field_preambletimeoutseconds','config_field_prefetchleadseconds','config_field_projecturl','config_field_pulltimeoutseconds','config_field_recentdisplaycount','config_field_refreshseconds','config_field_repositories','config_field_require','config_field_resend','config_field_sam','config_field_scanintervalseconds','config_field_schemaversion','config_field_screenhistorysize','config_field_secrets','config_field_service','config_field_skipcycles','config_field_starttimeoutseconds','config_field_stashpath','config_field_stashstoragelocalpath','config_field_stashstoragenetworkpath','config_field_stashstoragenetworkuser','config_field_steptimeoutseconds','config_field_stoponfailure','config_field_strict','config_field_subscribers','config_field_successesbeforerearm','config_field_testvmnameprefix','config_field_timeoutseconds','config_field_transport','config_field_transports','config_field_upn','config_field_users','config_field_vaultkey','config_field_vmcommunication','config_field_vmimage','config_field_vmstart','config_field_vncport','config_field_warmresume','config_host_only','config_invalid_response','config_keep_edits','config_loading','config_not_created','config_override_launch_record','config_override_pool_manifest','config_pool_overlays_hidden','config_read_only','config_reload_edits','config_reload_required','config_revision_missing','config_secret_dangling','config_secret_on_host','config_secret_reference_invalid','config_secret_set','config_secret_unset','config_switch_edits','config_switch_title','config_user_name','config_user_name_in_use','config_user_name_invalid','control_host_token_missing','control_proof_expired','control_proof_expired_re_open_this_host_from_the_dashboard_link_b','control_proof_invalid','control_proof_missing','control_refused','control_routes','control_verifier_unavailable','could_not_check_the_cycle_folder_first','could_not_load_test_status_refresh_to_retry','cycle','cycle_paused','cycle_performance','cycle_resume_action','cycle_resuming','cycle_start_utc','dashboards','diagnostics','diagnostics_yuruna','directory_column_modified_utc','directory_column_name','directory_column_size','directory_parent','discard','discard_unsaved_config_changes_and_return_to_status','download_the_archive','draft_emails_cannot_automatically_include_attachments_so_please_m','duration','e_g_192_168_1_42_probed_first_empty_env_var_fallback_else_local_d','each_row_is_one_sequence_invocation_bars_show_elapsed_time_hover_','empty_array','empty_object','empty_value','enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi','error_file_too_large','error_not_found','every_guest_folder_under_this_host_is_already_in_the_list','explain_details','false','git_source_mirror_confirmed','git_source_mirror_fresh','git_source_mirror_stale','git_source_not_applicable','git_source_origin_direct','guest_sequence_no_plan','guide','host','host_diagnostic_pending','host_diagnostics','host_ip_addresses','host_repair_action_dispose_obligations','host_repair_action_elevate','host_repair_action_grant_automation','host_repair_action_gui_session','host_repair_action_install_client','host_repair_action_resume_request','host_repair_action_start_runner','host_repair_check_host','host_repair_launcher_failed','host_repair_note','host_repair_recovery_pending','host_repair_remote_viewer','host_repair_retry','host_repair_start','host_repair_start_cycle_busy','host_repair_title','host_request_submitting','host_update_start','host_update_title','images_refresh','invocation_inferred_from_legacy_step_order_concurrent_or_incomple','ips','lab_hold_unspecified','latest_cycle','leave_the_field_to_test_caching_proxy_service_from_host','loaded','loading','loading_47d2a515','loading_perf_aggregates','log_level_debug','log_level_error','log_level_information','log_level_verbose','log_level_warning','menu','never','no_aggregates_available','no_cycle_folder_recorded_for_this_cycle','no_cycle_to_share_open_this_page_from_the_cycle_timeline_on_the_y','no_dashboard_server','no_data','no_ip_set_nothing_to_test','no_output','no_perf_data_yet_run_at_least_one_cycle','no_test_data_yet','not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected','not_a_valid_ipv4_or_ipv6_address_test_skipped','null','open_cycle_data_folder','open_the_email_draft','pack_and_download_the_cycle_results','pages','pause','pause_after_cycle','pause_after_step','paused','pausing_after_cycle','pausing_after_step','perf_yuruna','performance','performance_fit','performance_select_bar','performance_zoom','pill_new_vm_resource','pill_start_guestos','pill_start_guestworkload','preflight_failed','process_environment_value_the_host_service_inherited_at_startup','quarantine_reason','quarantined','re_scan_test_status_perf_cycles_jsonl_and_refresh_every_chart','recalculate','recalculating','recalculating_perf_aggregates','recent_cycles','refresh','resume','resume_in_place','run_start_testrunner_ps1_to_start_a_cycle','runner_attempts_description','runner_attempts_empty','runner_attempts_title','runner_attempts_unavailable','runner_failure_record','runner_failure_transcript','runner_resident_unreported','save','save_and_start_cycle','saved_returning_to_status','saved_stopping_in_progress_vms_up_to_30s_each_and_starting_a_new_','saving','saving_config','sequences','server_reports_ip_not_valid_test_skipped','setup','share_body','share_cycle_results','share_cycle_yuruna','sharing_canceled','show_only_the_first_8_characters','show_the_full_id','skip_suffix','start_cycle_cycle_restarted','start_cycle_queued','start_cycle_runner_started','started','started_utc','status','status_unavailable','step_timing_unavailable','test_config_yml','test_config_yml_yuruna','test_sequences','testing_caching_proxy_service_from_host','the_archive_is_built_from_server_logs_only_and_downloaded_to_this','the_control_proof_expired_re_open_this_host_from_the_dashboard_li','the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif','the_host_could_not_load_its_control_proof_verifier_check_the_stat','the_share_sheet_expired_while_the_host_packed_the_folder','this_browser_could_not_attach_the_file_to_a_message_itself','this_cycle_is_still_running_the_archive_will_hold_what_has_been_w','timing_incomplete_record','timing_unavailable_value','true','unavailable','unknown','unnamed','user_account','working','yuruna_host_status','yuruna_status','api_admission_unavailable','api_could_not_pack_folder_detail_268ee848','api_detail_caf3c2c2','api_diagnostic_failed','api_diagnostic_script_missing','api_host_repair_authorization_refused','api_host_repair_request_closed','api_host_repair_unavailable','api_host_update_authorization_refused','api_host_update_scope_unavailable','api_invalid_json_detail_c907dfc3','api_no_cycle_cycle_in_the_retained_log_history_99ad14e2','api_no_cycle_results_folder_folder_on_this_host_51798923','api_private_state_unavailable','api_query_invalid','api_request_body_invalid','api_runner_script_missing','api_worker_launcher_failed','api_write_failed_detail_c07681e1','api_yaml_parse_failed_detail_363d5cf4','banner_stalled','cache_caching_proxy_service_configured_at_address_not_answer_df71d10d','caching_proxy_test_endpoint_unavailable_value1','config_edits_at_risk','config_override','config_secret_host_steps','config_secret_reference','config_type_array','config_type_boolean','config_type_number','config_type_object','config_type_string','control_instructions','control_proof_expires_in_value1_s_save_soon_or_re_open_this_host_','control_this_host_has_no_lab_auth_token_so_remote_control_is_l_f0440f80','could_not_determine_runner_status_value1_save_and_start_cycle_any','could_not_load_aggregates_value1','could_not_load_config_value1','could_not_load_value1','could_not_serialize_value1','cycle_duration','cycle_running','delete_item_value1','directory_contents_caption','directory_index_title','download_value1','elapsed_duration','elapsed_interval_value1_summed_top_level_work_value2_top_level_st','enum_invalid','external_detail','failure_sequence','failure_sequence_step','failure_severity','file_size_bytes','file_size_gigabytes','file_size_kilobytes','file_size_megabytes','guest_name_suffix_value1','guest_not_found','guest_sequence_fallback_note','guest_sequence_last_plan','host_diagnostic_timeout','host_repair_authorization_refused','host_repair_busy','host_repair_closed','host_repair_confirm','host_repair_lost','host_repair_progress','host_repair_stale','host_repair_unavailable','host_repair_verdict_abandoned','host_repair_verdict_already_healthy','host_repair_verdict_failed','host_repair_verdict_partial','host_repair_verdict_refused','host_repair_verdict_repaired','host_repair_verdict_still_unresponsive','host_repair_verdict_unknown','host_repair_waiting','host_repair_waiting_long','host_request_conflict','host_request_rejected','host_update_blocks','host_update_confirm','host_update_countdown','host_update_cycle_time','host_update_debt','host_update_lost','host_update_note','host_update_progress','host_update_queued','host_update_remarks','host_update_remote_hint','host_update_stale','host_value1','http_value1','lab_hold','no_control_proof_was_presented_reach_this_page_through_the_dashbo','packing_value1','paused_age','paused_age_guest','paused_guest','quarantine_pinned','results_folder','run_command1_to_start_a_cycle','runner_attempt_failed','runner_attempt_started','runner_framework_commit','runner_resident','save_and_start_cycle_failed_value1','save_failed_value1','share_download_manual','share_download_started','share_subject','shared_value1_value2','snapshot_restore','start_cycle_blocked_by_repair','start_cycle_failed','start_cycle_no_report','start_cycle_not_spawned','test_caching_proxy_service_from_host_failed_value1_fail_value2_va','test_caching_proxy_service_from_host_succeeded_value1_pass_value2','this_host_will_not_pack_value1_http_value2_the_cycle_may_have_rot','timing_cycle_started','timing_diagnostic','timing_duration','timing_evidence','timing_kind','timing_outcome','timing_reused','timing_summed_work','timing_within','timing_within_attempt','transcript_for','value1_returning_to_status_in_6_seconds','value1_work_value2','value1_yuruna_status','vm_name','aggregate_summary','host_online_count','host_update_action','host_update_busy','host_update_console','host_update_first_cycle','host_update_scope','host_update_unavailable','host_update_verdict','latest_runs','latest_runs_failures','missing_step_timing','timing_incomplete_capture'];\n  var values = ['Save the configuration, abort the current cycle and start a new one? First, each VM has about 30 seconds to shut down before removal. With several VMs this may take a minute or two, especially on macOS/UTM.','+ add item','+ add item (all guests added)','another start-cycle request is in progress','authentication extension unavailable','body must be a JSON object','Change this configuration setting on the host.','This configuration changed after it was read. Reload the document.','A configuration revision is required. Reload the document before saving.','could not read body','expected /diagnostics/\\x3cfolder\\x3e.../\\x3cfilename\\x3e','failure folder not found; runner must have created it first','filename must match *.system.diagnostic.\\x3cid\\x3e.txt','folder segment contains traversal or backslash','follow guidance at https://yuruna.link/42185271-0007','Forbidden','Forbidden (denylist)','Forbidden (directory listing disabled)','forbidden: missing X-Yuruna request header (cross-site request guard)','Forbidden (not a served file)','forbidden: probe target must be a private (loopback/RFC1918/link-local) address or the configured cache IP','this host holds no guest-channel key yet; it is created when the host first renders a guest seed','another host operation is in progress','this request id was already used with different settings','a host update is in progress on this host','no host controller is running on this host; nothing was queued','a host update from another machine needs an update proof from pool-control; nothing was queued','internal authentication key not configured on this host','the request failed on the host; see server.err','invalid upload path (must end in .log/.txt/.json/.err/.crash/.tar, no traversal)','too many request bodies are being read; retry shortly','a module this route needs could not be loaded; see server.err','method not allowed','method not allowed; POST the checkpoint body','method not allowed; POST the dump body','no break active','no caching proxy CA resolvable','no lab hold is active','no stored credential for that user on this host','Not a cycle results archive name.','path escapes log dir','path escapes log root','payload too large (\\x3e1 MB)','payload too large (\\x3e256 KB)','payload too large (4 KB max)','payload too large (\\x3e4 MB)','payload too large (\\x3e5 MB)','POST required','project repo not present on host','proof mismatch (wrong or stale internal authentication key)','PUT or POST required','the request body did not arrive within 2 seconds','sidecar write failed','test.config.yml not found','Test.ConfigServiceSync / Test.Config could not be loaded in the server runspace (see runtime/server.err)','Test.PoolStorage / Test.Config could not be loaded in the server runspace (see runtime/server.err)','Content-Type must be application/json','user, nonce and proof query parameters are required','user not referenced by this host\\'s networkStorage config','Archive','Draft emails cannot automatically include attachments, so please manually attach the downloaded file before you send it.','Auto-refresh paused','Incident detected — see status','No test data available','Incident detected — see details below','All guests operational','Automatic recovery is off: the recovery ledger cannot be read or written.','Test in progress','Test runner stopped','Test in progress without the step watchdog; the runner bounds this cycle instead','Caching proxy:','Caching proxy: detected (port map failed)','Caching proxy: detected (port map owned by a bring-up)','Caching proxy: not detected','detected','Caching proxy test timed out (15 s) - not reachable from this host?','Caching proxy test timed out (15 s) — not reachable from this host?','Commit','Config','Add user','This document changed on the host','Configuration document','Configuration — Yuruna','Active extension','Subscriber address','alwaysRedownload','API key','armWindowHours','enable automatic cycle repair','automatic repair','stall threshold for automatic host repair','autoSeed','bootDelaySeconds','caching proxy IP address','delay between characters','cleanupVmNamePrefixes','configuration service','Pool configuration repository path','pool configuration repository URL','enable the configuration service','Corporate identity','Created at (UTC)','cycle','cycleDelaySeconds','discoveryIntervalSeconds','Domain','downloadAgentService','enabled','failuresBeforeAlert','failuresToQuarantine','frameworkUrl','freshnessSeconds','Sender email','GitHub token','guestQuarantine','guestSequence','host service','enable the host service','host service port','Lab','labHealth','language','localClonePath','Local OS password reference','Local OS user','logLevel','maxAttempts','repair attempt limit','maxHoldAttempts','minIntervalSeconds','moveLogsToPoolStorage','Name','networkStorage','notification','perfLog','pollSeconds','pool','Pool path','pool storage mount point','pool storage network path','pool storage SMB account','port','preambleTimeoutSeconds','prefetchLeadSeconds','projectUrl','pullTimeoutSeconds','recentDisplayCount','VM image refresh interval','repositories','require','Resend','SAM account name','scanIntervalSeconds','Schema version','screenHistorySize','Secrets','Service','skipCycles','startTimeoutSeconds','Stash path','stash storage mount point','stash storage network path','stash storage SMB account','step timeout','stop the cycle on failure','Require declared users','Subscribers','successesBeforeRearm','testVmNamePrefix','timeoutSeconds','Transport','Transports','User principal name','Users','Vault key','vmCommunication','vmImage','vmStart','vncPort','warmResume','Edit on the host','The host returned an invalid configuration response.','2 Keep my edits','Loading…','This document has not been created yet.','The runner launch record','The pool manifest','Pool overrides for cycle settings are not shown.','Read-only','1 Reload and lose my edits','Reload this document before saving again.','The host did not provide a revision. Reload before saving.','Vault entry is missing','Edit this secret on the host.','Enter a vault: reference using letters, digits, dots, underscores, or hyphens.','Set','Not set','1 Switch and lose my edits','Switch configuration documents','Logical user name','This user name is already in use.','Use letters, digits, dots, underscores, or hyphens.','This host holds no internal authentication key yet.','This page’s control proof has expired (proofs last 15 minutes).','Control proof expired -- re-open this host from the dashboard link before saving. Your edits are kept until you do.','This page’s control proof does not verify here — this host’s internal authentication key likely differs from the lab’s current one, so re-enroll with a Lab token.','This page was opened without a control proof, so none was sent.','Control refused.','control-route setup','This host’s host service could not load its token verifier (check test/status/runtime/server.err on the host).','Could not check the cycle folder first. ','Could not load test status. Refresh to retry.','Cycle','Paused, waiting for resume.','Cycle performance','Continue','Continuing...','Cycle start (UTC)','Dashboards','Diagnostics','Diagnostics — Yuruna','Modified (UTC)','Name','Size','Parent directory','Discard','Discard unsaved config changes and return to status?','Download the archive','Draft emails cannot automatically include attachments, so please\\n      manually attach the downloaded file before you send it.','Duration','e.g. 192.168.1.42 (probed first; empty = env-var fallback, else local discovery)','Each row is one sequence invocation. Bars show elapsed time; hover for work and retry details.','(empty array)','(empty object)','(empty)','Enter a valid IP address to test caching proxy connectivity from host.','File too large','Not found','Every guest folder under this host is already in the list','Details','False','mirror','mirror fresh','mirror stale','not applicable','remote','No resolved plan is recorded for the last cycle.','Guide','Host','Collecting host diagnostics; this can take a minute...','Host diagnostics','Host IP addresses','Next step: review the outstanding recovery items on the host and dispose of them with pwsh test/lab/Invoke-HostRepair.ps1 -DisposeObligation.','Next step: the repair needs administrator rights; run it on the host from an elevated session.','Next step: allow this host\\'s automation access to UTM, then repair again.','Next step: sign in to a desktop session on the host, then repair again.','Next step: install the hypervisor\\'s command-line client on the host, then repair again.','Next step: resume this request on the host with pwsh test/lab/Invoke-HostRepair.ps1 -Resume.','Next step: start the runner on the host; no recorded launch could be reused to restart it.','On the host, run pwsh test/lab/Invoke-HostRepair.ps1 -WhatIf to see the current state.','The host could not start the repair worker. The request is kept; select Retry to start it again.','Repairs a stalled runner or hypervisor on this host. Guest VMs on this host can be suspended or restarted while the hypervisor recovers.','Services or the runner still need restoring. Retry resumes the same request.','This page is open from another machine, so it can watch a host repair but not start one. Start it on the host: its own dashboard, or pwsh test/lab/Invoke-HostRepair.ps1.','Retry','Repair host','A start-cycle request is in progress; try again when it finishes.','Host repair','Sending the request...','Update host','Host update','Images refresh','Invocation inferred from legacy step order; concurrent or incomplete runs may remain combined.','IPs:','Lab hold -- waiting for a lab service','Latest cycle','Leave the field to test caching proxy from host.','Loaded:','Loading…','Loading...','Loading perf aggregates…','Debug','Error','Information','Verbose','Warning','Menu','never','No aggregates available.','No cycle folder recorded for this cycle','No cycle to share. Open this page from the cycle timeline on the Yuruna hosts dashboard.','No dashboard server','(no data)','No IP set — nothing to test.','(no output)','No perf data yet — run at least one cycle.','No test data yet','Not a valid IPv4 or IPv6 address. Save will be rejected.','Not a valid IPv4 or IPv6 address — test skipped.','null','Open cycle data folder','Open the email draft','Pack and download the cycle results','Pages','Pause','Pause after cycle','Pause after step','Test paused','Test pausing (after cycle)','Test pausing (after step)','Perf — Yuruna','Performance','Fit all','Select a duration or a bar to read its details here.','Time zoom','New VM','Start OS','Workload','Preflight failed','Read-only fallback from the host service environment. At cycle start, vmStart.cachingProxyIPAddress takes priority if port 3128 responds. Export the fallback in the shell that starts Start-TestRunner.ps1.','Quarantined after repeated same-class failures','quarantined','Re-scan test/status/perf/cycles/*.jsonl and refresh every chart.','Recalculate','Recalculating…','Recalculating perf aggregates…','Recent cycles','Refresh','Resume','Resume the sequence in place (no snapshot restore)','Run Start-TestRunner.ps1 to start a cycle.','Shows failures from the last 20 runner attempts and up to 30 older failures followed by a pass. Preflight failures occur before a cycle starts.','No retained runner attempt failures.','Runner attempt failures','Runner attempt history is unavailable.','Failure record','Configuration gate transcript','The outer runner has yet to report its commit and start time. Older runners report both on restart.','Save','Save and start cycle','Saved. Returning to status…','Saved. Stopping in-progress VMs (up to ~30s each) and starting a new cycle -- this can take a minute or two…','Saving…','Saving config…','Sequences','Server reports IP not valid — test skipped.','(setup)','Yuruna cycle results are attached','Share cycle results','Share cycle — Yuruna','Sharing canceled.','Show only the first 8 characters','Show the full id',' (skip)','Cycle restarted','Start-cycle accepted; stopping in-progress VMs and starting the runner...','Runner started','Started','Started (UTC)','Status','Status unavailable','No per-step timing was recorded for this cycle.','test.config.yml','test.config.yml — Yuruna','Test sequences','Testing caching proxy from host…','The archive is built from server logs only and downloaded to this machine. No data from this browsing session is included.','The control proof expired. Re-open this host from the dashboard link to get a fresh one.','The control proof was rejected. It may have been minted with a different internal authentication key than this host holds; re-enrolling with test/lab/Set-LabToken.ps1 realigns them.','The host could not load its control-proof verifier; check the host service log.','The share sheet expired while the host packed the folder. ','This browser could not attach the file to a message itself. ','This cycle is still running. The archive will hold what has been written so far.','incomplete record','unavailable','True','(unavailable)','(unknown)','(unnamed)','User account:','Working...','Yuruna host status','Yuruna status',['the host could not record the request (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['Could not pack ',{'arg':'folder','type':'detail','trust':'external'},': ',{'arg':'detail','type':'detail','trust':'external'}],[{'arg':'detail','type':'detail','trust':'external'}],['Error running Get-SystemDiagnostic.ps1: ',{'arg':'detail','type':'detail','trust':'external'}],['Get-SystemDiagnostic.ps1 not found at ',{'arg':'path','type':'identifier','trust':'external'}],['repair authorization refused (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['this request id is already closed (',{'arg':'state','type':'identifier','trust':'internal'},')'],['host repair is not available on this host (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['host update authorization refused (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['the host controller does not run the ',{'arg':'scope','type':'identifier','trust':'internal'},' scope; nothing was queued'],['invalid JSON: ',{'arg':'detail','type':'detail','trust':'external'}],['No cycle ',{'arg':'cycle','type':'detail','trust':'external'},' in the retained log history.'],['No cycle results folder ',{'arg':'folder','type':'detail','trust':'external'},' on this host.'],['the host\\'s private state directory is unavailable (',{'arg':'reason','type':'identifier','trust':'internal'},')'],['invalid query: ',{'arg':'field','type':'identifier','trust':'internal'},' ',{'arg':'reason','type':'detail','trust':'internal'}],['invalid request body: ',{'arg':'reason','type':'identifier','trust':'internal'},' (',{'arg':'field','type':'identifier','trust':'external'},')'],['Start-TestRunner.ps1 not found at ',{'arg':'path','type':'identifier','trust':'external'}],['the worker could not be started (',{'arg':'reason','type':'identifier','trust':'internal'},'); the request can be retried'],['write failed: ',{'arg':'detail','type':'detail','trust':'external'}],['YAML parse failed: ',{'arg':'detail','type':'detail','trust':'external'}],['Test in progress, but no step has advanced within its ',{'arg':'boundSeconds','type':'integer','trust':'internal'},' s bound'],['Caching proxy: configured at ',{'arg':'address','type':'detail','trust':'external'},', not answering'],['Caching proxy test endpoint unavailable: ',{'arg':'value1','type':'detail','trust':'external'}],['Continuing would discard ',{'arg':'count','type':'integer','trust':'internal'},' edited values.'],[{'arg':'source','type':'detail','trust':'internal'},' overrides this value with ',{'arg':'value','type':'detail','trust':'external'},'.'],['1. On the host, run ',{'arg':'command','type':'detail','trust':'external'},' and enter the secret. 2. Set ',{'arg':'key','type':'detail','trust':'external'},' to ',{'arg':'reference','type':'detail','trust':'external'},'.'],['Vault reference for ',{'arg':'key','type':'detail','trust':'external'}],['array (',{'arg':'count','type':'integer','trust':'internal'},')'],['boolean (',{'arg':'count','type':'integer','trust':'internal'},')'],['number (',{'arg':'count','type':'integer','trust':'internal'},')'],['object (',{'arg':'count','type':'integer','trust':'internal'},')'],['string (',{'arg':'count','type':'integer','trust':'internal'},')'],['This host accepts control only from a browser on the host itself (',{'arg':'address','type':'detail','trust':'external'},'), or one opened through the Yuruna hosts dashboard link (which grants a short-lived control proof). To drive it from another machine, open it via the dashboard; if this host was never enrolled, run ',{'arg':'command','type':'detail','trust':'external'},' with the code from the dashboard’s Lab token tile.'],['Control proof expires in ',{'arg':'value1','type':'detail','trust':'external'},'s -- save soon, or re-open this host from the dashboard link for a fresh one.'],['This host has no internal authentication key, so remote control is loopback-only. Open this page as ',{'arg':'address','type':'token','trust':'internal'},' on the host, or enroll it: ',{'arg':'command','type':'token','trust':'internal'},' \\x3ccode from the dashboard’s Lab token tile\\x3e. See ',{'arg':'documentation','type':'token','trust':'internal'}],['Runner status unknown (',{'arg':'value1','type':'detail','trust':'external'},'). Save and start a cycle anyway? First, each VM has about 30 seconds to shut down before removal. With several VMs this may take a minute or two, especially on macOS/UTM.'],['Could not load aggregates: ',{'arg':'value1','type':'detail','trust':'external'}],['Could not load config: ',{'arg':'value1','type':'detail','trust':'external'}],['Could not load: ',{'arg':'value1','type':'detail','trust':'external'}],['Could not serialize: ',{'arg':'value1','type':'detail','trust':'external'}],['Duration: ',{'arg':'elapsed','type':'duration','trust':'internal'}],[{'arg':'cycle','type':'detail','trust':'external'},' (still running)'],['Delete item ',{'arg':'value1','type':'detail','trust':'external'}],['Contents of ',{'arg':'path','type':'detail','trust':'external'}],['Index of ',{'arg':'path','type':'detail','trust':'external'}],['Download ',{'arg':'value1','type':'detail','trust':'external'}],['Duration: ',{'arg':'duration','type':'detail','trust':'external'}],['Elapsed interval: ',{'arg':'value1','type':'detail','trust':'external'},'\\nSummed top-level work: ',{'arg':'value2','type':'detail','trust':'external'},'\\nTop-level steps: ',{'arg':'value3','type':'detail','trust':'external'},'\\nFailed retry children: ',{'arg':'value4','type':'detail','trust':'external'}],[{'arg':'value','type':'detail','trust':'external'},' (invalid — pick one)'],['The tool reported: ',{'arg':'detail','type':'detail','trust':'external'}],['sequence: ',{'arg':'sequence','type':'detail','trust':'external'}],['sequence: ',{'arg':'sequence','type':'detail','trust':'external'},' (step ',{'arg':'step','type':'detail','trust':'external'},')'],['severity: ',{'arg':'severity','type':'detail','trust':'external'}],[{'arg':'size','type':'text','trust':'internal'},' B'],[{'arg':'size','type':'text','trust':'internal'},' GB'],[{'arg':'size','type':'text','trust':'internal'},' KB'],[{'arg':'size','type':'text','trust':'internal'},' MB'],[': ',{'arg':'value1','type':'detail','trust':'external'}],[{'arg':'guest','type':'detail','trust':'external'},' (not under host folder)'],['Fallback only. The guest set comes from ',{'arg':'file','type':'token','trust':'internal'},' in the project repository; this list is read only when that file resolves no plan.'],['Last cycle ran: ',{'arg':'plan','type':'detail','trust':'external'},'.'],['Host diagnostics did not finish within ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds. Reload the page to try again.'],['This repair needs a repair proof that this page does not have (',{'arg':'reason','type':'identifier','trust':'external'},'). Use the status page on the host itself, or the pool-control repair action.'],['Another host repair (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; showing its progress.'],['Request ',{'arg':'requestId','type':'identifier','trust':'external'},' is already closed (',{'arg':'state','type':'identifier','trust':'external'},'); start a new repair.'],['Repair this host, up to the ',{'arg':'ceiling','type':'identifier','trust':'external'},' step? Guest VMs on this host can be suspended or restarted while the hypervisor recovers, and the runner is restarted. This can take up to ',{'arg':'minutes','type':'integer','trust':'internal'},' minutes.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},': no outcome after ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds, or a later request has replaced its report. Select Retry to ask the host how it ended, or Repair host to start a new one.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},': step ',{'arg':'step','type':'integer','trust':'external'},' of ',{'arg':'count','type':'integer','trust':'external'},' (',{'arg':'stepName','type':'identifier','trust':'external'},'), up to ',{'arg':'remainingSeconds','type':'integer','trust':'external'},' seconds left.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},': no progress report for ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds. The worker may have stopped; check the host before starting another repair.'],['Host repair is not available on this host (',{'arg':'reason','type':'identifier','trust':'external'},').'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' was abandoned after repeated attempts; its recovery record is kept on the host.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' finished: the host was already healthy, so nothing was changed.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' failed (',{'arg':'reason','type':'identifier','trust':'external'},').'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' ended incomplete (',{'arg':'reason','type':'identifier','trust':'external'},'); some services or the runner still need attention.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' was refused before any change (',{'arg':'reason','type':'identifier','trust':'external'},').'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' finished: the host was repaired and the runner is ready.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' ended: the hypervisor still does not respond.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' ended with an outcome this page does not recognize (',{'arg':'verdict','type':'identifier','trust':'external'},').'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},' was accepted; waiting for the worker\\'s first report.'],['Repair ',{'arg':'requestId','type':'identifier','trust':'external'},': no report after ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds. The worker may have failed to start; check the host.'],['Request ',{'arg':'requestId','type':'identifier','trust':'external'},' was already sent with different settings; start a new request.'],['The host rejected the request: ',{'arg':'detail','type':'detail','trust':'external'}],['A host update (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; try again when it finishes.'],['Update host (',{'arg':'scope','type':'text','trust':'internal'},')? The runner stops when the running cycle ends and restarts on current code; the update gives up after ',{'arg':'minutes','type':'integer','trust':'internal'},' minutes. To end the cycle now instead, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],['The host service is restarting; expected back in ',{'arg':'seconds','type':'integer','trust':'external'},' seconds.'],['The running cycle has run ',{'arg':'elapsed','type':'duration','trust':'internal'},'; recent cycles took about ',{'arg':'median','type':'duration','trust':'internal'},'.'],['Still owed on the host: ',{'arg':'actions','type':'token','trust':'external'},'.'],['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': the host no longer reports it, so its outcome is unknown here; check the host.'],['Updates this host\\'s code and restarts the runner when the running cycle ends, giving up after ',{'arg':'minutes','type':'integer','trust':'internal'},' minutes. To end the cycle now, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': phase ',{'arg':'index','type':'integer','trust':'external'},' of ',{'arg':'count','type':'integer','trust':'external'},' (',{'arg':'phase','type':'token','trust':'external'},'), bounded at ',{'arg':'bound','type':'duration','trust':'external'},'.'],['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' is queued; it starts when the running cycle ends.'],['Remarks: ',{'arg':'remarks','type':'token','trust':'external'},'.'],['Update host opens pool-control at ',{'arg':'url','type':'token','trust':'external'},', which signs the request and brings you back here.'],['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': no report for ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds; check the host.'],['Host: ',{'arg':'value1','type':'detail','trust':'external'}],['HTTP ',{'arg':'value1','type':'detail','trust':'external'}],['Lab hold -- waiting for ',{'arg':'areas','type':'detail','trust':'external'}],['No control proof was presented. Reach this page through the dashboard link, or use http://localhost:',{'arg':'value1','type':'detail','trust':'external'},'/ on the host itself.'],['Packing ',{'arg':'value1','type':'detail','trust':'external'},'…'],['Test paused -- ',{'arg':'age','type':'text','trust':'internal'}],['Test paused -- ',{'arg':'age','type':'text','trust':'internal'},', guest ',{'arg':'guest','type':'detail','trust':'external'},' running'],['Test paused -- guest ',{'arg':'guest','type':'detail','trust':'external'},' running'],['Quarantined after repeated same-class failures (skipped until a new commit; pinned at ',{'arg':'commit','type':'detail','trust':'external'},')'],['Open results folder for ',{'arg':'name','type':'detail','trust':'external'}],['Run ',{'arg':'command1','type':'token','trust':'internal'},' to start a cycle.'],['Runner attempt failed: ',{'arg':'failureClass','type':'detail','trust':'external'}],['Attempt started: ',{'arg':'startedAt','type':'detail','trust':'external'}],['Framework commit: ',{'arg':'commit','type':'detail','trust':'external'}],['Outer runner: commit ',{'arg':'commit','type':'detail','trust':'external'},', started ',{'arg':'startedAt','type':'detail','trust':'external'},'.'],['Save and start cycle failed: ',{'arg':'value1','type':'detail','trust':'external'}],['Save failed: ',{'arg':'value1','type':'detail','trust':'external'}],['Download ',{'arg':'file','type':'detail','trust':'external'},' with the first link. Then open the draft and attach the file before sending.'],['Downloading ',{'arg':'file','type':'detail','trust':'external'},'. The host packs the whole folder before the first byte arrives, so give it a moment. Then open the draft and attach the file before sending.'],['Yuruna Host ',{'arg':'host','type':'detail','trust':'external'},' at ',{'arg':'time','type':'detail','trust':'external'}],['Shared ',{'arg':'value1','type':'detail','trust':'external'},' (',{'arg':'value2','type':'detail','trust':'external'},').'],['Restore snapshot id ',{'arg':'snapshot','type':'detail','trust':'external'},', restart the VM, then resume the sequence'],['A host repair (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; the cycle cannot start until it finishes.'],['Start-cycle failed (',{'arg':'reason','type':'identifier','trust':'external'},').'],['Start-cycle ',{'arg':'operationId','type':'identifier','trust':'external'},' has not reported after ',{'arg':'seconds','type':'integer','trust':'internal'},' seconds; check the host.'],['Runner status unknown (',{'arg':'reason','type':'identifier','trust':'external'},'). To avoid starting a second runner, only a cycle restart was requested. If no runner is active, start it on the host.'],['Test caching proxy from host failed (',{'arg':'value1','type':'detail','trust':'external'},' fail',{'arg':'value2','type':'detail','trust':'external'},{'arg':'value3','type':'detail','trust':'external'},').'],['Test caching proxy from host succeeded (',{'arg':'value1','type':'detail','trust':'external'},' pass',{'arg':'value2','type':'detail','trust':'external'},').'],['This host will not pack ',{'arg':'value1','type':'detail','trust':'external'},' (HTTP ',{'arg':'value2','type':'detail','trust':'external'},'). The cycle may have rotated out of the retained log history.'],['Cycle: ',{'arg':'value','type':'detail','trust':'external'}],['Diagnostic: ',{'arg':'value','type':'detail','trust':'external'}],['Duration: ',{'arg':'value','type':'detail','trust':'external'}],['Evidence capture within step: ',{'arg':'value','type':'detail','trust':'external'}],['Kind: ',{'arg':'value','type':'detail','trust':'external'}],['Outcome: ',{'arg':'value','type':'detail','trust':'external'}],['Reused execution: ',{'arg':'value','type':'detail','trust':'external'}],['work ',{'arg':'duration','type':'text','trust':'internal'}],['Within: ',{'arg':'value','type':'detail','trust':'external'}],['Within: ',{'arg':'value','type':'detail','trust':'external'},' attempt ',{'arg':'attempt','type':'integer','trust':'internal'}],['Open transcript for ',{'arg':'name','type':'detail','trust':'external'}],[{'arg':'value1','type':'detail','trust':'external'},'. Returning to status in 6 seconds…'],[{'arg':'value1','type':'detail','trust':'external'},'\\nWork · ',{'arg':'value2','type':'detail','trust':'external'}],[{'arg':'value1','type':'detail','trust':'external'},' — Yuruna status'],['VM: ',{'arg':'name','type':'detail','trust':'external'}],{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' sequence · latest ',{'arg':'cycles','type':'integer','trust':'internal'},' cycles each · generated ',{'arg':'generated','type':'detail','trust':'external'}],'other':[{'arg':'count','type':'integer','trust':'internal'},' sequences · latest ',{'arg':'cycles','type':'integer','trust':'internal'},' cycles each · generated ',{'arg':'generated','type':'detail','trust':'external'}]}},{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' host online.'],'other':[{'arg':'count','type':'integer','trust':'internal'},' hosts online.']}},{'kind':'select','selector':'action','variants':{'act_at_host':'Next step: check the host and act there.','end_one_shot':'Next step: end the one-shot session on the host, then press again.','other':['Next step: ',{'arg':'action','type':'token','trust':'external'},'.'],'provision_elevation':'Next step: give the runner its sudo rule on the host, then press again.','provision_elevation_macos':['Next step: on the host, run ',{'arg':'command','type':'token','trust':'internal'},' from a terminal of the desktop session and answer its prompts; it installs the sudoers entry host updates use. Then press again.'],'read_remarks':'Next step: read the remarks.','reboot_host':'Next step: restart Windows on the host, then start the runner.','release':['Next step: to end it, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],'release_diagnostic_hold':'Next step: release the VM kept for diagnosis, then press again.','repair_checkout':'Next step: repair the checkout on the host; the host keeps trying.','retry_or_drain_now':['Next step: press again, or end the cycle now on the host: ',{'arg':'command','type':'token','trust':'internal'}],'start_runner':'Next step: start the runner on the host.','stop_runner_by_hand':'Next step: stop the runner on the host by hand.'}},{'kind':'select','selector':'kind','variants':{'host_repair':['A host repair (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; try again when it finishes.'],'host_update':['Another host update (',{'arg':'requestId','type':'identifier','trust':'external'},') is in progress; showing its progress.'],'other':'A start-cycle request is in progress; try again when it finishes.'}},{'kind':'select','selector':'console','variants':{'none':'The runner started without a console.','other':['The runner\\'s console: ',{'arg':'console','type':'token','trust':'external'},'.'],'tmux':['To open the runner\\'s console, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],'window':'The runner\\'s console is a window of its own on the desktop of the test account: open it at the machine, or over a remote desktop connection to that session.'}},{'kind':'select','selector':'result','variants':{'fail':'The first cycle after the update failed.','other':'Waiting for the first cycle after the update.','pass':'The first cycle after the update passed.'}},{'kind':'select','selector':'scope','variants':{'full':'Reinstall dependencies and settings, then restart','other':[{'arg':'scope','type':'token','trust':'external'}],'restart':'Restart the runner on current code'}},{'kind':'select','selector':'reason','variants':{'controller_absent':['No host controller runs on this host. To set one up, run on the host: ',{'arg':'command','type':'token','trust':'internal'}],'controller_absent_gate':['A host update holds this host\\'s runner and no host controller is running. Run ',{'arg':'runner','type':'token','trust':'internal'},' once more from a terminal of the desktop session and leave a runner that is running alone: that start stops at the runner gate and starts the controller, which continues the update.'],'controller_absent_macos':['No host controller runs on this host. On macOS the runner\\'s start starts it: run ',{'arg':'runner','type':'token','trust':'internal'},' from a terminal of the desktop session, or stop a running runner after its cycle and start it again that way. On a host never set up for host updates, run ',{'arg':'command','type':'token','trust':'internal'},' first.'],'host_type':'Host updates are not yet available on this host type.','journal_unreadable':'The host cannot read its operation journal; check the host.','listener_dependency_missing':'The host service could not load what host updates need; restart it on the host.','other':['Host updates are not available on this host (',{'arg':'reason','type':'token','trust':'external'},').'],'remote':['From another machine this page can only watch a host update; until ',{'arg':'file','type':'token','trust':'internal'},' is installed on the host, press Update host there.'],'scope_unavailable':'This host cannot run the chosen scope now.','session_unusable':['The host controller\\'s session cannot start a working runner: it is not the desktop session, or a privacy grant is missing there. On the host, end the session yuruna-controller with ',{'arg':'tmux','type':'token','trust':'internal'},' (under screen, quit the yuruna-controller session that ',{'arg':'screen','type':'token','trust':'internal'},' lists), stop a running runner after its cycle, and start the runner again from a terminal of the desktop session that holds the grants.']}},{'kind':'select','selector':'verdict','variants':{'drain_timeout':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' gave up: the running cycle outlasted the wait. Nothing changed.'],'failed_restored':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' did not complete (',{'arg':'reason','type':'token','trust':'external'},'); the host was restored.'],'other':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' ended with an outcome this page does not recognize (',{'arg':'verdict','type':'token','trust':'external'},').'],'reboot_required':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' finished, but Windows must restart before the hypervisor can run, so the runner was not started.'],'recovering':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': the runner is not running yet; the host keeps trying (',{'arg':'reason','type':'token','trust':'external'},').'],'recovering_without_controller':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': the runner is not running yet (',{'arg':'reason','type':'token','trust':'external'},'), and no host controller is running to try again.'],'refused':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' was refused; nothing changed (',{'arg':'reason','type':'token','trust':'external'},').'],'released':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' was released on the host.'],'stop_failed':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},': the runner could not be stopped, so nothing was started.'],'superseded':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' was taken over by ',{'arg':'supersededBy','type':'identifier','trust':'external'},'.'],'updated':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' finished; the runner runs current code.'],'updated_not_started':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' finished; the runner was stopped before it, so it was not started.'],'updated_with_remarks':['Host update ',{'arg':'requestId','type':'identifier','trust':'external'},' finished with remarks; the runner runs current code.']}},{'kind':'plural','selector':'count','variants':{'one':['latest ',{'arg':'shown','type':'integer','trust':'internal'},' of ',{'arg':'count','type':'integer','trust':'internal'},' run'],'other':['latest ',{'arg':'shown','type':'integer','trust':'internal'},' of ',{'arg':'count','type':'integer','trust':'internal'},' runs']}},{'kind':'plural','selector':'count','variants':{'one':['latest ',{'arg':'shown','type':'integer','trust':'internal'},' of ',{'arg':'count','type':'integer','trust':'internal'},' run · ',{'arg':'failed','type':'integer','trust':'internal'},' with failures'],'other':['latest ',{'arg':'shown','type':'integer','trust':'internal'},' of ',{'arg':'count','type':'integer','trust':'internal'},' runs · ',{'arg':'failed','type':'integer','trust':'internal'},' with failures']}},{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' cycle lacks per-step timing — drawn as a single gray bar. This usually means the detached host-service process predates the per-step timing in ',{'arg':'endpoint','type':'detail','trust':'external'},'. Restart it with: ',{'arg':'command','type':'detail','trust':'external'},', then reload this page.'],'other':[{'arg':'count','type':'integer','trust':'internal'},' cycles lack per-step timing — drawn as a single gray bar. This usually means the detached host-service process predates the per-step timing in ',{'arg':'endpoint','type':'detail','trust':'external'},'. Restart it with: ',{'arg':'command','type':'detail','trust':'external'},', then reload this page.']}},{'kind':'plural','selector':'count','variants':{'one':[{'arg':'count','type':'integer','trust':'internal'},' incomplete capture(s)'],'other':[{'arg':'count','type':'integer','trust':'internal'},' incomplete capture(s)']}}];\n  var domain = byLocale['status'] = {};\n  for (var i = 0; i < keys.length; i++) { domain['status.' + keys[i]] = values[i]; }\n}(this));\n// LICENSEURI https://yuruna.link/license\n// Copyright (c) 2019-2026 by Alisson Sol et al.\n// GUID: 42b43dbb-8cdd-4455-9a28-0d90f88e6180\n//\n// The catalog kernel: resolve a locale, look a message up, format its\n// arguments. This file is the single source. tools/Invoke-CatalogEmbed.ps1\n// copies it, byte for byte, into every browser runtime that needs it, so a\n// page never spends a request on it and the two runtimes cannot drift apart.\n// Edit here and re-run that tool; an edit made in a copy is overwritten and\n// the drift gate fails first.\n//\n// Nothing here parses a message. The compiler already broke every message into\n// the pieces this walks, which is what lets a label be rendered per row without\n// the cost showing up on the page. Nothing here reads Intl either: the ICU data\n// behind a runtime differs by engine and shifts between releases, so separators\n// and plural rules come from the compiled locale data and are the same\n// everywhere.\n(function (root) {\n  'use strict';\n\n  var Y = root.YurunaI18n = root.YurunaI18n || {};\n  // The compiled tables register themselves here as they load, keyed by tag\n  // and then by domain. The default locale is compiled into the runtime, so\n  // this is never empty and a release fallback is always resident.\n  var catalogs = root.YurunaCatalog = root.YurunaCatalog || {};\n  var localeData = root.YurunaLocaleData = root.YurunaLocaleData || {};\n  // Generated separately from localeData. Planned locales have formatting\n  // data while translators work, but are not selectable. Pseudo locales are\n  // enabled here because the server independently gates whether a page may\n  // declare/load one for an explicit test run.\n  var enabledLocales = root.YurunaEnabledLocales || {};\n\n  var DEFAULT_TAG = 'en-US';\n  var current = DEFAULT_TAG;\n  var initialized = false;\n  var pageContext = null;\n  var reported = {};\n\n  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }\n\n  function freezeContext(value) {\n    // The guard is for deliberately capability-stripped test hosts: the\n    // context is still private there and callers receive no setter for its\n    // fields.\n    if (Object.freeze) { return Object.freeze(value); }\n    return value;\n  }\n\n  function validSource(value) {\n    return value === 'config' || value === 'user' || value === 'http' ||\n           value === 'process' || value === 'default';\n  }\n\n  function newPageContext(requested, resolved, source) {\n    var provenance = root.YurunaCatalogProvenance || {};\n    return freezeContext({\n      requestedTag: requested || resolved,\n      resolvedTag: resolved,\n      direction: dataFor(resolved).direction || 'ltr',\n      source: validSource(source) ? source : 'default',\n      // Browser wall clocks deliberately use the reader's local zone. That\n      // policy is explicit here rather than hidden inside Date getters.\n      timeZone: 'local',\n      catalogVersion: String(provenance.version || ''),\n      catalogHash: String(provenance.hash || '')\n    });\n  }\n\n  // One diagnostic per key per locale per page. A missing key inside a table\n  // render would otherwise log once per row, which buries the first report in\n  // its own repetitions.\n  function reportOnce(what) {\n    if (has(reported, what)) { return; }\n    reported[what] = true;\n    if (root.console && root.console.warn) { root.console.warn('Yuruna i18n: ' + what); }\n  }\n\n  function dataFor(tag) {\n    if (has(localeData, tag)) { return localeData[tag]; }\n    return localeData[DEFAULT_TAG] || { group: ',', decimal: '.', groupSize: 3, plural: 'one-if-1', direction: 'ltr' };\n  }\n\n  // The count's category, by the rule the manifest pinned for this locale.\n  // A locale whose rule is not pinned falls back to the default's rather than\n  // throwing: this runs inside a render, and a page that throws mid-render\n  // leaves a half-built DOM the reader cannot act on. The compiler is what\n  // keeps an unpinned locale from ever being marked supported.\n  function pluralCategory(tag, count) {\n    var rule = dataFor(tag).plural;\n    if (!rule) {\n      reportOnce('no pinned plural rule for ' + tag);\n      rule = dataFor(DEFAULT_TAG).plural;\n    }\n    switch (rule) {\n      case 'one-if-1': return count === 1 ? 'one' : 'other';\n      case 'pt-cardinal-cldr46':\n        count = Math.abs(count);\n        if (Math.floor(count) <= 1) { return 'one'; }\n        if (count > 0 && count % 1000000 === 0) { return 'many'; }\n        return 'other';\n      case 'zh-cardinal-cldr46': return 'other';\n      case 'he-cardinal-cldr46':\n        count = Math.abs(count);\n        var integer = Math.floor(count);\n        var hasFraction = count !== integer;\n        if ((integer === 1 && !hasFraction) || (integer === 0 && hasFraction)) { return 'one'; }\n        if (integer === 2 && !hasFraction) { return 'two'; }\n        return 'other';\n      default:\n        reportOnce('unknown plural rule ' + rule);\n        return 'other';\n    }\n  }\n\n  // Group a digit string from the right. toLocaleString is not usable here:\n  // its separators come from the engine's own ICU data, which differs between\n  // browsers and between releases, so the same number would be written one way\n  // on the page and another by the PowerShell and Go sides that have to agree\n  // with it byte for byte.\n  function groupDigits(digits, sep, size) {\n    if (!sep || size <= 0 || digits.length <= size) { return digits; }\n    var out = '';\n    var count = 0;\n    for (var i = digits.length - 1; i >= 0; i--) {\n      out = digits.charAt(i) + out;\n      count++;\n      if (count % size === 0 && i > 0) { out = sep + out; }\n    }\n    return out;\n  }\n\n  function formatNumber(value, tag, decimals) {\n    var d = dataFor(tag);\n    var n = Number(value);\n    if (!isFinite(n)) { return ''; }\n    var negative = n < 0;\n    var magnitude = Math.abs(n);\n    var text = magnitude.toFixed(decimals);\n    // An exactly representable decimal tie has an odd numerator when scaled\n    // by 2^(decimals+1). Checking the binary scale avoids treating a rounded\n    // decimal product (such as 2.675*100) as an exact tie.\n    var binary = magnitude * Math.pow(2, decimals + 1);\n    if (binary % 2 === 1) {\n      var last = Number(text.charAt(text.length - 1));\n      if (last % 2 === 1) { text = text.slice(0, -1) + String(last - 1); }\n    }\n    var parts = text.split('.');\n    var whole = groupDigits(parts[0], d.group, d.groupSize || 3);\n    var out = parts.length > 1 ? whole + d.decimal + parts[1] : whole;\n    return negative ? '-' + out : out;\n  }\n\n  function pad2(n) { return n < 10 ? '0' + n : '' + n; }\n\n  function formatArgument(value, type, tag) {\n    var t = formatText(value, type, tag);\n    if (dataFor(tag).direction !== 'rtl' || !t || /^[\\u2066-\\u2068][^]*\\u2069$/.test(t)) { return t; }\n    return (/^(integer|decimal|duration|datetime)$/.test(type) ? '\\u2066' : '\\u2068') + t + '\\u2069';\n  }\n\n  function formatText(value, type, tag) {\n    if (value === null || value === undefined) { return ''; }\n    switch (type) {\n      case 'integer': return formatNumber(value, tag, 0);\n      case 'decimal': return formatNumber(value, tag, 2);\n      case 'duration':\n        // Floor, never round. 5400 seconds is an hour and a half, and a rule\n        // that rounded would report it as \"2h 30m\" -- longer than the time\n        // that actually passed, in the part of the string a reader is least\n        // likely to question.\n        var total = Math.floor(Number(value));\n        if (!isFinite(total) || total < 0) { return ''; }\n        var h = Math.floor(total / 3600);\n        var m = Math.floor((total % 3600) / 60);\n        var s = total % 60;\n        if (h >= 1) { return h + 'h ' + m + 'm'; }\n        if (m >= 1) { return m + 'm ' + s + 's'; }\n        return s + 's';\n      case 'datetime':\n        var when = (value instanceof Date) ? value : new Date(value);\n        if (isNaN(when.getTime())) { return ''; }\n        return when.getUTCFullYear() + '-' + pad2(when.getUTCMonth() + 1) + '-' + pad2(when.getUTCDate()) +\n               ' ' + pad2(when.getUTCHours()) + ':' + pad2(when.getUTCMinutes()) + ':' + pad2(when.getUTCSeconds()) + ' UTC';\n      default:\n        // An external value is placed as given and never parsed back into\n        // state. Escaping belongs to the caller, which knows whether it is\n        // writing textContent or an attribute; this returns a string.\n        return String(value);\n    }\n  }\n\n  function renderSegments(segments, args, tag) {\n    if (typeof segments === 'string') { return segments; }\n    if (!segments || typeof segments.length !== 'number') { return ''; }\n    var out = '';\n    for (var i = 0; i < segments.length; i++) {\n      var piece = segments[i];\n      if (typeof piece === 'string') { out += piece; continue; }\n      if (piece && has(piece, 'arg')) {\n        var value = (args && has(args, piece.arg)) ? args[piece.arg] : null;\n        out += formatArgument(value, piece.type, tag);\n        continue;\n      }\n      out += String(piece);\n    }\n    return out;\n  }\n\n  function lookup(tag, key) {\n    var domain = key.split('.')[0];\n    var byLocale = catalogs[tag];\n    if (byLocale && byLocale[domain] && has(byLocale[domain], key)) { return byLocale[domain][key]; }\n    return null;\n  }\n\n  // The rendered message, or -- when nothing has this key -- the key itself.\n  // A supported catalog is complete by definition and the compiler fails on a\n  // gap, so reaching the fallback means a page asked for something no catalog\n  // declares. Showing the key keeps the surface readable and puts the mistake\n  // where someone will see it; blank text would not.\n  function translate(key, args, tag) {\n    var use = tag || current;\n    var entry = lookup(use, key);\n    if (entry === null && use !== DEFAULT_TAG) {\n      reportOnce('key ' + key + ' missing for ' + use);\n      entry = lookup(DEFAULT_TAG, key);\n      use = DEFAULT_TAG;\n    }\n    if (entry === null) {\n      reportOnce('key ' + key + ' is in no catalog');\n      return key;\n    }\n    if (typeof entry === 'string') { return entry; }\n\n    if (entry && has(entry, 'kind')) {\n      var selector = entry.selector;\n      var chosen = null;\n      if (entry.kind === 'plural') {\n        var count = (args && has(args, selector)) ? Number(args[selector]) : 0;\n        chosen = entry.variants[pluralCategory(use, count)];\n      } else {\n        var value = (args && has(args, selector)) ? String(args[selector]) : '';\n        chosen = has(entry.variants, value) ? entry.variants[value] : null;\n      }\n      if (chosen === null || chosen === undefined) { chosen = entry.variants.other; }\n      if (chosen === null || chosen === undefined) { return key; }\n      return renderSegments(chosen, args, use);\n    }\n\n    return renderSegments(entry, args, use);\n  }\n\n  // Which of the locales this page carries answers for a tag. Only an exact\n  // match or a declared alias counts: a page that answered pt-AO with pt-BR\n  // would be serving a dialect nobody reviewed, and the reader has no way to\n  // tell the difference until the wording is wrong.\n  function resolve(tag) {\n    if (!tag) { return DEFAULT_TAG; }\n    var canonical = String(tag).replace(/_/g, '-').replace(/^\\s+|\\s+$/g, '');\n    if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(canonical)) { return DEFAULT_TAG; }\n    var parts = canonical.split('-');\n    var normal = parts[0].toLowerCase();\n    for (var i = 1; i < parts.length; i++) {\n      var p = parts[i];\n      if (p.length === 4) { normal += '-' + p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); }\n      else if (p.length === 2) { normal += '-' + p.toUpperCase(); }\n      else { normal += '-' + p.toLowerCase(); }\n    }\n    // A non-default catalog may load immediately after the shared runtime.\n    // Selection therefore follows generated locale authority, not the timing\n    // of script registration; t() can use the table as soon as it arrives.\n    var enabled = enabledLocales[normal.toLowerCase()];\n    if (enabled) { return enabled === true ? normal : enabled; }\n    var aliases = root.YurunaLocaleAliases || {};\n    var aliased = aliases[normal.toLowerCase()];\n    enabled = aliased ? enabledLocales[String(aliased).toLowerCase()] : '';\n    if (enabled) { return enabled === true ? aliased : enabled; }\n    return DEFAULT_TAG;\n  }\n\n  // The page's language is decided by the server and written into <html lang>,\n  // so it is already correct at first paint and nothing here can produce a\n  // flash of the wrong language.\n  function init(doc, decision) {\n    if (initialized) { return pageContext.resolvedTag; }\n    var el = doc && doc.documentElement;\n    var declared = el ? (el.getAttribute('lang') || '') : '';\n    current = resolve(declared);\n    var requested = decision && decision.requestedTag;\n    var source = decision && decision.source;\n    if (!requested && el) { requested = el.getAttribute('data-yuruna-requested-language') || declared; }\n    if (!source && el) { source = el.getAttribute('data-yuruna-locale-source') || 'default'; }\n    pageContext = newPageContext(requested, current, source);\n    initialized = true;\n    if (el && !el.getAttribute('dir')) { el.setAttribute('dir', pageContext.direction); }\n    return current;\n  }\n\n  // A wall-clock stamp in the reader's own zone, in a shape that does not\n  // change with the reader's device.\n  //\n  // toLocaleString would be the obvious call and is the wrong one: the shape it\n  // produces comes from the engine's ICU data, so the same instant is written\n  // one way on one browser and another way on the next, and neither matches\n  // what the PowerShell and Go sides emit for it. The shape here is fixed for\n  // everyone; only the zone is local, which is what makes a \"last seen\"\n  // readable.\n  function formatLocal(value) {\n    var when = (value instanceof Date) ? value : new Date(value);\n    if (isNaN(when.getTime())) { return ''; }\n    return when.getFullYear() + '-' + pad2(when.getMonth() + 1) + '-' + pad2(when.getDate()) +\n           ' ' + pad2(when.getHours()) + ':' + pad2(when.getMinutes());\n  }\n\n  // The time alone, for a ticker that says when the page last refreshed. The\n  // date would be noise there and the same reasoning applies to the shape.\n  function formatLocalTime(value) {\n    var when = (value instanceof Date) ? value : new Date(value);\n    if (isNaN(when.getTime())) { return ''; }\n    return pad2(when.getHours()) + ':' + pad2(when.getMinutes()) + ':' + pad2(when.getSeconds());\n  }\n\n  Y.fmtLocal = formatLocal;\n  Y.fmtLocalTime = formatLocalTime;\n  Y.t = translate;\n  Y.init = init;\n  Y.resolve = resolve;\n  Y.formatArgument = formatArgument;\n  Y.formatNumber = formatNumber;\n  Y.pluralCategory = pluralCategory;\n  Y.locale = function () { return current; };\n  // Kept for the older fixture harness. Once init has sealed the page's\n  // server-owned decision, a local caller cannot switch half the page into a\n  // different language.\n  Y.setLocale = function (tag) {\n    if (initialized) { return current; }\n    current = resolve(tag);\n    pageContext = newPageContext(tag, current, 'user');\n    return current;\n  };\n  Y.context = function () {\n    if (!pageContext) { pageContext = newPageContext(DEFAULT_TAG, DEFAULT_TAG, 'default'); }\n    return pageContext;\n  };\n  Y.direction = function () { return Y.context().direction; };\n}(typeof window !== 'undefined' ? window : this));\n// Explicit application readiness, from globalization/kernel/yuruna.first-usable.js.\n(function (window) {\n  'use strict';\n  if (window.YurunaFirstUsable) { return; }\n  var waiting = {};\n  var pending = null;\n  var finished = false;\n  var marker = window.YurunaFirstUsable = {\n    schema: 'yuruna.first-usable/v1',\n    contract: 'locale, direction, above-fold text/controls, and primary data or accessible state are ready',\n    ready: false, page: '', state: 'pending', locale: '', language: '', dir: '',\n    milliseconds: null, clock: 'unavailable'\n  };\n  function publish() {\n    if (finished || !pending) { return; }\n    for (var name in waiting) {\n      if (Object.prototype.hasOwnProperty.call(waiting, name)) { return; }\n    }\n    var element = window.document && window.document.documentElement;\n    var language = element && element.getAttribute('lang');\n    var direction = element && element.getAttribute('dir');\n    if (!language || (direction !== 'ltr' && direction !== 'rtl')) { return; }\n    var performance = window.performance;\n    var milliseconds = null;\n    var clock = 'unavailable';\n    try {\n      if (performance && typeof performance.now === 'function') {\n        milliseconds = performance.now();\n        if (typeof milliseconds === 'number' && isFinite(milliseconds) && milliseconds >= 0) { clock = 'performance.now'; }\n        else { milliseconds = null; }\n      }\n    } catch (ignore) { milliseconds = null; }\n    if (milliseconds === null && performance && performance.timing && performance.timing.navigationStart > 0) {\n      var elapsed = new Date().getTime() - performance.timing.navigationStart;\n      if (isFinite(elapsed) && elapsed >= 0) { milliseconds = elapsed; clock = 'navigationStart'; }\n    }\n    marker.page = pending.page;\n    marker.state = pending.state;\n    marker.language = language;\n    marker.locale = window.YurunaI18n ? window.YurunaI18n.locale() : language;\n    marker.dir = direction;\n    marker.milliseconds = milliseconds;\n    marker.clock = clock;\n    finished = true;\n    marker.ready = true;\n  }\n  // Opt-in collection times application rendering only; callbacks keep their\n  // return values and exceptions when measurement is disabled or unavailable.\n  marker.measure = function (page, state, callback) {\n    var clock = window.performance;\n    if (window.YurunaMeasureRenders !== true || !clock || typeof clock.now !== 'function') {\n      return callback();\n    }\n    var start;\n    try { start = clock.now(); } catch (unavailable) { return callback(); }\n    if (typeof start !== 'number' || !isFinite(start) || start < 0) { return callback(); }\n    var result = callback();\n    var elapsed;\n    try { elapsed = clock.now() - start; } catch (unavailableEnd) { return result; }\n    if (typeof elapsed === 'number' && isFinite(elapsed) && elapsed >= 0) {\n      var queue = window.YurunaRenderMeasurements;\n      if (!queue || queue.schema !== 'yuruna.render-measurements/v1' || !Array.isArray(queue.samples)) {\n        queue = window.YurunaRenderMeasurements = { schema: 'yuruna.render-measurements/v1', samples: [] };\n      }\n      queue.render = function () { return marker.measure(page, state, callback); };\n      var element = window.document && window.document.documentElement;\n      var locale = window.YurunaI18n ? window.YurunaI18n.locale() : element && element.getAttribute('lang');\n      queue.samples.push({ milliseconds: elapsed, locale: locale || marker.locale, page: page, state: state });\n      if (queue.samples.length > 1000) { queue.samples.shift(); }\n    }\n    return result;\n  };\n  marker.hold = function (name) { if (!finished) { waiting[name] = true; } };\n  marker.release = function (name) { delete waiting[name]; publish(); };\n  marker.mark = function (page, state) {\n    if (finished || pending || typeof page !== 'string' || !page ||\n        !/^(data|empty|error|static)$/.test(state)) { return; }\n    pending = { page: page, state: state };\n    publish();\n  };\n}(window));\n// <<< yuruna-i18n embedded block"

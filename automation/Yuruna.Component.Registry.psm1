@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428308ce-5f89-47bf-9321-39f004dc556d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,7 +41,7 @@ $script:CredentialProviderModulePath = Join-Path `
 if (Test-Path -LiteralPath $script:CredentialProviderModulePath) {
     # -Global so the registered providers stay reachable from the
     # caller's session (Publish-ComponentList runs in a nested
-    # scriptblock; without -Global a non-Global re-import wouldn't
+    # script block; without -Global a non-Global re-import wouldn't
     # expose Get-CredentialProvider to the outer scope).
     Import-Module -Name $script:CredentialProviderModulePath -Global -Force
 } else {

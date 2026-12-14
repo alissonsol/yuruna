@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e44773-6606-4bbd-98b8-3b7ebd390f80
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -8,6 +8,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Verify live-monitor transaction rollback and preview without contacting a host.
@@ -24,7 +25,7 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.HostSampling.psm1') -Force
 }
 Describe 'existing monitor update boundaries' {
-    It 'validates atomic replacement, idempotence, and rollback against temporary configurations' {
+    It 'validates atomic replacement, idempotence, and rollback against temporary configurations' -Tag 'Host:linux,macos' {
         if ($IsWindows) { Set-ItResult -Skipped -Because 'the sync script imports fcntl, which Python on Windows does not provide.'; return }
         if (-not $script:Python) { Set-ItResult -Skipped -Because 'Python 3 is unavailable on this developer host.'; return }
         $result=Invoke-YurunaHostBoundedCommand -FilePath $script:Python.Source -ArgumentList @((Join-Path $PSScriptRoot '../pool/test_sync_host_metrics.py'),'-v') -TimeoutSeconds 20
@@ -33,7 +34,7 @@ Describe 'existing monitor update boundaries' {
         $result.Output | Should -Match 'Ran 9 tests'
     }
     It 'previews an explicit proxy without SSH or remote changes' {
-        $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot '../pool/Sync-PoolHostMetricsOnProxy.ps1'),'-ProxyAddress','192.0.2.1','-WhatIf') -TimeoutSeconds 20
+        $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot '../pool/Sync-PoolHostMetricsOnProxy.ps1'),'-ProxyAddress','192.0.2.1','-WhatIf') -TimeoutSeconds 20
         $result.ExitCode | Should -Be 0 -Because $result.Output
         $result.Output | Should -Match 'What if:.*pool-host Prometheus metric filter'
     }
@@ -47,7 +48,7 @@ Describe 'existing monitor update boundaries' {
         $config = Join-Path $TestDrive 'config/current/test.config.yml'
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $probe))
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
-        [IO.File]::WriteAllText($config, "vmStart:`n  cachingProxyIp: 192.0.2.7`n")
+        [IO.File]::WriteAllText($config, "vmStart:`n  cachingProxyIPAddress: 192.0.2.7`n")
         # Plain-text rendering keeps escape sequences out of the probe's errors;
         # a failure message that carries one cannot be written to the NUnit report.
         $prelude = @'
@@ -56,14 +57,14 @@ $PSStyle.OutputRendering = 'PlainText'
 $ErrorActionPreference = 'Stop'
 Import-Module powershell-yaml -ErrorAction Stop
 Import-Module $ConfigurationModule -DisableNameChecking
-function Resolve-CachingProxyServiceEndpoint { param($ConfigIp, $EnvIp) @{ EffectiveIp = $ConfigIp } }
+function Resolve-CachingProxyServiceEndpoint { param($ConfigIP, $EnvIP) @{ EffectiveIp = $ConfigIP } }
 function Read-CachingProxyServiceState { @{ ipAddress = '' } }
 $ProxyAddress = ''
 $paths = @{ ConfigPath = $ConfigPath }
 
 '@
         [IO.File]::WriteAllText($probe, $prelude + $source.Substring($start, $end - $start) + "Write-Output `"resolved=`$ProxyAddress`"`n")
-        $result = Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoLogo', '-NoProfile', '-File', $probe, '-ConfigPath', $config, '-ConfigurationModule', (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1')) -TimeoutSeconds 20
+        $result = Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoLogo', '-NoProfile', '-File', $probe, '-ConfigPath', $config, '-ConfigurationModule', (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1')) -TimeoutSeconds 20
         $result.ExitCode | Should -Be 0 -Because $result.Output
         $result.Output | Should -Match 'resolved=192\.0\.2\.7'
     }

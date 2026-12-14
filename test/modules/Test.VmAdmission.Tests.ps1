@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421ee60b-7cf9-4ac6-8c6b-77960d28d454
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,8 +24,8 @@
 .DESCRIPTION
     Treating a missing driver or a failed inventory as "nothing is running", or
     discarding the check's result at the entry point, lets two cycles enter with an
-    unknown VM state. These cases drive Get-VmAdmission and
-    Invoke-HostVmAdmission against stand-in host-contract commands (which the
+    unknown VM state. These cases drive Get-VMAdmission and
+    Invoke-HostVMAdmission against stand-in host-contract commands (which the
     facade resolves from the global command table at call time, the same way it
     finds a real driver) and check the outer runner's reading of the record the
     refusal leaves behind.
@@ -78,45 +78,45 @@ function Remove-HostStub {
 }
 }
 
-Describe 'Get-VmAdmission' {
+Describe 'Get-VMAdmission' {
     BeforeEach { Install-HostStub }
     AfterEach { Remove-HostStub }
 
     It 'is clear when every VM is stopped or absent' {
         $global:__vmHost.Names = @('test-guest-a', 'test-guest-b')
         $global:__vmHost.States = @{ 'test-guest-a' = 'stopped'; 'test-guest-b' = 'absent' }
-        $a = Get-VmAdmission -ProbeDelaySeconds 0
+        $a = Get-VMAdmission -ProbeDelaySeconds 0
         $a.State | Should -Be 'clear'
         $a.Reason | Should -Be 'ok'
         $a.Probes | Should -Be 1
         @($a.Occupants).Count | Should -Be 0
     }
     It 'is clear on a host with no VMs at all' {
-        (Get-VmAdmission -ProbeDelaySeconds 0).State | Should -Be 'clear'
+        (Get-VMAdmission -ProbeDelaySeconds 0).State | Should -Be 'clear'
     }
     It 'names the VMs that are running' {
         $global:__vmHost.Names = @('test-guest-a', 'test-guest-b')
         $global:__vmHost.States = @{ 'test-guest-a' = 'running'; 'test-guest-b' = 'stopped' }
-        $a = Get-VmAdmission -ProbeDelaySeconds 0
+        $a = Get-VMAdmission -ProbeDelaySeconds 0
         $a.State | Should -Be 'occupied'
         $a.Reason | Should -Be 'running-vm'
         @($a.Occupants) | Should -Be @('test-guest-a')
     }
     It 'lets a running service VM keep running' {
-        $service = @(Get-YurunaServiceVmName)[0]
+        $service = @(Get-YurunaServiceVMName)[0]
         $global:__vmHost.Names = @($service)
         $global:__vmHost.States = @{ $service = 'running' }
-        (Get-VmAdmission -ProbeDelaySeconds 0).State | Should -Be 'clear'
+        (Get-VMAdmission -ProbeDelaySeconds 0).State | Should -Be 'clear'
     }
     It 'leaves the named dev-loop VM out of the question' {
         $global:__vmHost.Names = @('target-vm')
         $global:__vmHost.States = @{ 'target-vm' = 'running' }
-        (Get-VmAdmission -ExceptVmName 'target-vm' -ProbeDelaySeconds 0).State | Should -Be 'clear'
-        (Get-VmAdmission -ProbeDelaySeconds 0).State | Should -Be 'occupied'
+        (Get-VMAdmission -ExceptVMName 'target-vm' -ProbeDelaySeconds 0).State | Should -Be 'clear'
+        (Get-VMAdmission -ProbeDelaySeconds 0).State | Should -Be 'occupied'
     }
     It 'is unknown, not clear, when the inventory fails on every read' {
         $global:__vmHost.ListFailures = 99
-        $a = Get-VmAdmission -MaxProbes 3 -ProbeDelaySeconds 0
+        $a = Get-VMAdmission -MaxProbes 3 -ProbeDelaySeconds 0
         $a.State | Should -Be 'unknown'
         $a.Reason | Should -Be 'inventory-failed'
         $a.Probes | Should -Be 3 -Because 'the re-reads are bounded'
@@ -125,14 +125,14 @@ Describe 'Get-VmAdmission' {
     }
     It 'recovers when a later read succeeds' {
         $global:__vmHost.ListFailures = 1
-        $a = Get-VmAdmission -MaxProbes 3 -ProbeDelaySeconds 0
+        $a = Get-VMAdmission -MaxProbes 3 -ProbeDelaySeconds 0
         $a.State | Should -Be 'clear'
         $a.Probes | Should -Be 2
     }
     It 'is unknown when a VM''s state cannot be determined' {
         $global:__vmHost.Names = @('test-guest-a')
         $global:__vmHost.States = @{ 'test-guest-a' = 'unknown' }
-        $a = Get-VmAdmission -MaxProbes 2 -ProbeDelaySeconds 0
+        $a = Get-VMAdmission -MaxProbes 2 -ProbeDelaySeconds 0
         $a.State | Should -Be 'unknown'
         $a.Reason | Should -Be 'state-unverified'
         $a.Detail | Should -Match 'test-guest-a'
@@ -140,14 +140,14 @@ Describe 'Get-VmAdmission' {
     It 'treats a VM seen running as decisive, whatever else could not be read' {
         $global:__vmHost.Names = @('test-guest-a', 'test-guest-b')
         $global:__vmHost.States = @{ 'test-guest-a' = 'unknown'; 'test-guest-b' = 'running' }
-        $a = Get-VmAdmission -ProbeDelaySeconds 0
+        $a = Get-VMAdmission -ProbeDelaySeconds 0
         $a.State | Should -Be 'occupied'
         @($a.Occupants) | Should -Be @('test-guest-b')
         $a.Probes | Should -Be 1
     }
     It 'is unknown, not clear, when no host driver is loaded' {
         Remove-HostStub
-        $a = Get-VmAdmission -ProbeDelaySeconds 0
+        $a = Get-VMAdmission -ProbeDelaySeconds 0
         $a.State | Should -Be 'unknown'
         $a.Reason | Should -Be 'no-host-driver'
         $a.Probes | Should -Be 0
@@ -175,14 +175,14 @@ Describe 'Stop-ConcurrentVM does not claim a clean host it never saw' {
     It 'respects an explicit allowlist for both admission and the stop sweep' {
         $global:__vmHost.Names = @('yuruna-stash-42', 'operator-vm')
         $global:__vmHost.States = @{ 'yuruna-stash-42' = 'running'; 'operator-vm' = 'running' }
-        $admission = Get-VmAdmission -AlwaysAllow 'operator-vm' -ProbeDelaySeconds 0
+        $admission = Get-VMAdmission -AlwaysAllow 'operator-vm' -ProbeDelaySeconds 0
         @($admission.Occupants) | Should -Be @('yuruna-stash-42')
         Stop-ConcurrentVM -AlwaysAllow 'operator-vm' -Confirm:$false 6>$null | Should -BeTrue
         @($global:__vmHost.Stopped) | Should -Be @('yuruna-stash-42')
     }
 }
 
-Describe 'Invoke-HostVmAdmission' {
+Describe 'Invoke-HostVMAdmission' {
     BeforeEach {
         Install-HostStub
         $script:Runtime = New-YurunaTestTempDir -Prefix 'vmadm'
@@ -195,14 +195,14 @@ Describe 'Invoke-HostVmAdmission' {
     }
 
     It 'lets a clean host through and records that it did' {
-        $a = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $a = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $a.State | Should -Be 'clear'
         (Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json).state | Should -Be 'clear'
     }
     It 'stops a leftover guest and then lets the host through' {
         $global:__vmHost.Names = @('test-guest-a')
         $global:__vmHost.States = @{ 'test-guest-a' = 'running' }
-        $a = Invoke-HostVmAdmission -HostType 'host.windows.hyper-v' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $a = Invoke-HostVMAdmission -HostType 'host.windows.hyper-v' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $a.State | Should -Be 'clear' -Because 'the common case is a guest a dead cycle left behind'
         @($global:__vmHost.Stopped) | Should -Be @('test-guest-a')
     }
@@ -210,7 +210,7 @@ Describe 'Invoke-HostVmAdmission' {
         $global:__vmHost.Names = @('yuruna-caching-proxy-42', 'yuruna-stash-42', 'yuruna-pool-control-abcd',
             'yuruna-download-agent-abcd', 'yuruna-stash-test')
         foreach ($name in $global:__vmHost.Names) { $global:__vmHost.States[$name] = 'running' }
-        $admission = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $admission = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $admission.State | Should -Be 'clear'
         @($global:__vmHost.Stopped) | Should -Be @('yuruna-stash-test')
     }
@@ -218,7 +218,7 @@ Describe 'Invoke-HostVmAdmission' {
         $global:__vmHost.Names = @('stubborn')
         $global:__vmHost.States = @{ 'stubborn' = 'running' }
         $global:__vmHost.StopWorks = $false
-        $a = Invoke-HostVmAdmission -HostType 'host.windows.hyper-v' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $a = Invoke-HostVMAdmission -HostType 'host.windows.hyper-v' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $a.State | Should -Be 'occupied'
         @($a.Occupants) | Should -Be @('stubborn')
         $doc = Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json
@@ -233,7 +233,7 @@ Describe 'Invoke-HostVmAdmission' {
     It 'records each guest it stops as its hypervisor reported it just before the stop' {
         $global:__vmHost.Names = @('test-guest-a', 'test-guest-b')
         $global:__vmHost.States = @{ 'test-guest-a' = 'running'; 'test-guest-b' = 'stopped' }
-        $a = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $a = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $a.State | Should -Be 'clear'
         $doc = Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json
         @($doc.stoppedVms).Count | Should -Be 1 -Because 'only the guest it stopped is read'
@@ -243,7 +243,7 @@ Describe 'Invoke-HostVmAdmission' {
     It 'records no stopped guest on a host it found clear' {
         $global:__vmHost.Names = @('test-guest-b')
         $global:__vmHost.States = @{ 'test-guest-b' = 'stopped' }
-        $null = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $null = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $doc = Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json
         $doc.PSObject.Properties.Name | Should -Contain 'stoppedVms'
         @($doc.stoppedVms).Count | Should -Be 0
@@ -253,7 +253,7 @@ Describe 'Invoke-HostVmAdmission' {
         $global:__vmHost.States = @{ 'test-guest-a' = 'running' }
         function global:Get-KvmDomainState { param([string]$VMName) $null = $VMName; throw 'virsh domstate refused' }
         try {
-            $a = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+            $a = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         } finally {
             Remove-Item -Path Function:\Get-KvmDomainState -ErrorAction SilentlyContinue
         }
@@ -265,7 +265,7 @@ Describe 'Invoke-HostVmAdmission' {
     }
     It 'refuses a host that cannot say what is running, instead of proceeding' {
         $global:__vmHost.ListFailures = 99
-        $a = Invoke-HostVmAdmission -HostType 'host.macos.utm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $a = Invoke-HostVMAdmission -HostType 'host.macos.utm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $a.State | Should -Be 'unknown'
         @($global:__vmHost.Stopped).Count | Should -Be 0 -Because 'nothing is stopped on a guess'
         $doc = Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json
@@ -275,13 +275,13 @@ Describe 'Invoke-HostVmAdmission' {
     }
     It 'replaces an earlier refusal when the host is clear again' {
         $global:__vmHost.ListFailures = 99
-        $null = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $null = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $global:__vmHost.ListFailures = 0
-        $null = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $null = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         (Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json).state | Should -Be 'clear'
     }
     It 'still returns a verdict when there is nowhere to record it' {
-        $a = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir (Join-Path $script:Runtime 'missing') 6>$null
+        $a = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir (Join-Path $script:Runtime 'missing') 6>$null
         $a.State | Should -Be 'clear'
     }
 
@@ -305,7 +305,7 @@ Describe 'Invoke-HostVmAdmission' {
         # Finishing the rename here, while no guest runs, is what keeps the cycle's
         # sweep and builds from meeting the promoted VM's disks under the old name.
         It 'is finished through the driver on a clear host' {
-            $a = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+            $a = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
             $a.State | Should -Be 'clear'
             $global:__vmHost.Repairs | Should -Be 1
         }
@@ -313,13 +313,13 @@ Describe 'Invoke-HostVmAdmission' {
             $global:__vmHost.Names = @('stubborn')
             $global:__vmHost.States = @{ 'stubborn' = 'running' }
             $global:__vmHost.StopWorks = $false
-            $a = Invoke-HostVmAdmission -HostType 'host.windows.hyper-v' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+            $a = Invoke-HostVMAdmission -HostType 'host.windows.hyper-v' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
             $a.State | Should -Be 'occupied'
             $global:__vmHost.Repairs | Should -Be 0 -Because 'a storage move under a running guest is not this check''s to make'
         }
         It 'does not change the verdict when the repair fails' {
             $global:__vmHost.RepairThrows = $true
-            $a = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+            $a = Invoke-HostVMAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
             $a.State | Should -Be 'clear'
             (Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json).state | Should -Be 'clear'
             Should -Invoke -CommandName Write-Warning -ModuleName Test.HostContract -Scope It -ParameterFilter { $Message -match 'virsh list timed out' }
@@ -327,7 +327,7 @@ Describe 'Invoke-HostVmAdmission' {
     }
 }
 
-Describe 'Read-VmAdmissionRecord' {
+Describe 'Read-VMAdmissionRecord' {
     BeforeEach {
         $script:Dir = New-YurunaTestTempDir -Prefix 'vmrec'
         $script:File = Join-Path $script:Dir 'vm-admission.json'
@@ -338,23 +338,23 @@ Describe 'Read-VmAdmissionRecord' {
     It 'reports a refusal recorded after the cycle was spawned' {
         $stamp = [datetime]::UtcNow.ToString('o', [Globalization.CultureInfo]::InvariantCulture)
         Set-Content -LiteralPath $script:File -Value (@{ state = 'unknown'; reason = 'inventory-failed'; detail = 'utmctl did not answer'; occupants = @(); observedUtc = $stamp } | ConvertTo-Json) -Encoding utf8
-        $r = Read-VmAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned
+        $r = Read-VMAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned
         $r.State | Should -Be 'unknown'
         $r.Reason | Should -Be 'inventory-failed'
     }
     It 'ignores a refusal from an earlier cycle' {
         $stamp = [datetime]::UtcNow.AddHours(-3).ToString('o', [Globalization.CultureInfo]::InvariantCulture)
         Set-Content -LiteralPath $script:File -Value (@{ state = 'occupied'; reason = 'running-vm'; occupants = @('x'); observedUtc = $stamp } | ConvertTo-Json) -Encoding utf8
-        Read-VmAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
+        Read-VMAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
     }
     It 'ignores a clear verdict, a missing file, unreadable text and a missing directory' {
         $stamp = [datetime]::UtcNow.ToString('o', [Globalization.CultureInfo]::InvariantCulture)
         Set-Content -LiteralPath $script:File -Value (@{ state = 'clear'; reason = 'ok'; observedUtc = $stamp } | ConvertTo-Json) -Encoding utf8
-        Read-VmAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
+        Read-VMAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
         Remove-Item -LiteralPath $script:File -Force
-        Read-VmAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
+        Read-VMAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
         Set-Content -LiteralPath $script:File -Value '{not json' -Encoding utf8
-        Read-VmAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
-        Read-VmAdmissionRecord -RuntimeDir '' -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
+        Read-VMAdmissionRecord -RuntimeDir $script:Dir -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
+        Read-VMAdmissionRecord -RuntimeDir '' -NotBeforeUtc $script:Spawned | Should -BeNullOrEmpty
     }
 }

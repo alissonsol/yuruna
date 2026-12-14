@@ -112,7 +112,7 @@ func TestTheServiceAnswersToItsOwnNames(t *testing.T) {
 	}
 }
 
-// The proxy VM's Apache forwards the client's Host and appends it to
+// The cache VM's Apache forwards the client's Host and appends it to
 // X-Forwarded-Host, so the daemon behind it is asked about every name the
 // browser used. A client reaching the daemon directly is judged by its own
 // Host alone: its X-Forwarded-Host is a header it wrote itself.

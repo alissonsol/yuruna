@@ -1,6 +1,6 @@
 # macOS 26 guest on macOS UTM host
 
-> Common setup pattern: see [Guest Image Setup](../../../docs/guest-image-setup.md).
+> Common setup pattern: see [Guest image setup](../../../docs/guest-image-setup.md).
 > This file documents only what's HOST/GUEST-specific.
 
 Boots a macOS **26** guest via the Apple Virtualization framework. The
@@ -13,7 +13,7 @@ lands at Setup Assistant.
 * macOS **15** Sequoia or later (host).
 * Apple Silicon **M4** or later. M1/M2/M3 are explicitly rejected.
 * UTM **v4.6** or later (Apple backend, `ConfigurationVersion 4`).
-* Xcode command line tools -- `swift` is on PATH; the embedded VZ
+* Command Line Tools for Xcode -- `swift` is on PATH; the embedded VZ
   helpers in `Get-Image.ps1` / `New-VM.ps1` need it.
 
 Cross-host concepts: [Hosts -- ...](../../README.md).
@@ -27,10 +27,10 @@ pwsh ./Get-Image.ps1
 ```
 
 Apple does not publish a stable IPSW URL, so the script asks
-`VZMacOSRestoreImage.fetchLatestSupported` (Virtualization framework)
+`VZMacOSRestoreImage.fetchLatestSupported` (Apple Virtualization framework)
 for the latest macOS 26 build for this host's hardware bucket and
-downloads it (~15-20 GB) into `~/yuruna/image/macos.env/`. The
-skip-if-same-source guard avoids re-downloading the same build.
+downloads it (~15-20 GB) into `~/.yuruna/image/macos.env/`. The
+image reuse check avoids re-downloading the same build.
 
 ## For each VM
 
@@ -70,6 +70,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

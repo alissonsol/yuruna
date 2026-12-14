@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420d0ea8-9177-435e-9354-be537258454f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,14 +27,14 @@ function Test-YurunaStartupLockAccess {
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$RootPath)
     try {
-        $owner = Get-YurunaCurrentOwnerId
+        $owner = Get-YurunaCurrentOwnerID
         if (-not $owner.Resolved) { return $false }
         $required = [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite
         $locks = @(Get-ChildItem -LiteralPath $RootPath -Filter 'host-service.*.start.lock' -Force -ErrorAction Stop) +
             @(Get-ChildItem -LiteralPath $RootPath -Filter 'syzygy-service.*.start.lock' -Force -ErrorAction Stop)
         foreach ($lock in $locks) {
             if ($lock.PSIsContainer -or $lock.LinkTarget) { return $false }
-            $identity = Get-YurunaPathOwnerId -Path $lock.FullName
+            $identity = Get-YurunaPathOwnerID -Path $lock.FullName
             if (-not $identity.Resolved -or $identity.OwnerId -ne $owner.OwnerId) { return $false }
             if (([IO.File]::GetUnixFileMode($lock.FullName) -band $required) -ne $required) { return $false }
         }
@@ -113,7 +113,7 @@ function Repair-YurunaStartupPrivateState {
     if ($root.HomeVerified -ne 'verified') {
         $result.Reason = 'home-unverified'; return [pscustomobject]$result
     }
-    $owner = Get-YurunaCurrentOwnerId
+    $owner = Get-YurunaCurrentOwnerID
     if (-not $owner.Resolved -or $owner.OwnerId -notmatch '^\d+$' -or $owner.PrimaryGroupId -notmatch '^\d+$') {
         $result.Reason = 'owner-unverified'; return [pscustomobject]$result
     }

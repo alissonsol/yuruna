@@ -37,7 +37,7 @@ const testHostID = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" // 32 hex, hostId-shaped
 // testVersion stands in for the framework version the guest build stamps in
 // through -ldflags. A daemon that loses that wiring reports the zero value and
 // the UI footer shows nothing, which no other assertion here would notice.
-const testVersion = "2026.12.11"
+const testVersion = "2026.12.13"
 
 func newTestUI(t *testing.T) (*httptest.Server, *Server, string) {
 	return newTestUIHost(t, testHostID)
@@ -94,7 +94,7 @@ func newTestUIOptions(t *testing.T, hostID string, opts Options) (*httptest.Serv
 
 // fakeAggregator stands in for the pool aggregator's lab-token exchange,
 // answering 200 (valid) to any code the gate forwards. It is the credential
-// authority, not the gate: what these tests exercise is what the stash daemon
+// authority, not the gate: what these tests exercise is what the stash service
 // does with a verdict, not how the aggregator reaches one.
 func fakeAggregator(t *testing.T) string {
 	t.Helper()
@@ -235,7 +235,7 @@ func TestCreateListGetRawDeleteText(t *testing.T) {
 	}
 }
 
-// The dev/local-fallback host id ("share-local") is not hostId-shaped; the
+// The dev/local-fallback host ID ("share-local") is not hostId-shaped; the
 // detail/raw/delete routes must still resolve it (regression guard for the
 // over-strict hostId shape check).
 func TestLocalNonHexHostIDResolves(t *testing.T) {

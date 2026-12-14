@@ -9,11 +9,10 @@ sequenceRevision: 1
 description: "Windows 11: New-VM starts the installer; autounattend.xml drives the installation."
 keystrokeMechanism: gui
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   windows.11: []
 
+# See https://yuruna.link/428e4df6-0048
 # --- REGION: component
-# New-VM already accepted the DVD prompt. Late Enter presses can reach
-# Setup controls instead of the initial boot loader.
 component: []

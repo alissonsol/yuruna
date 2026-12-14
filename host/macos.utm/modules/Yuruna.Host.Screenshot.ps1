@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420b2519-f223-4eaf-b727-e70a356793f1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
 # derived deterministically from the VM name so producer (config.plist
 # template) and consumers (capture, keystrokes) agree without a sidecar.
 
-function Get-VncDisplayForVm {
+function Get-VncDisplayForVM {
     <#
     .SYNOPSIS
         Return a deterministic VNC display number (10..89) from the VM name.
@@ -45,7 +45,7 @@ function Get-VncDisplayForVm {
     call; Readable is $false when the read did not complete or did not parse.
 .DESCRIPTION
     plutil talks to nothing but the file, yet it is still a process that can
-    stall on a wedged filesystem, and every caller of this sits on a path
+    stall on a wedged file system, and every caller of this sits on a path
     that must answer in seconds.
 #>
 function Read-UtmBundleConfig {
@@ -79,7 +79,7 @@ function Get-VncDisplayFromBundle {
     [CmdletBinding()]
     [OutputType([int])]
     param([Parameter(Mandatory)][string]$VMName)
-    $configPath = "$HOME/yuruna/guest.nosync/$VMName.utm/config.plist"
+    $configPath = "$HOME/.yuruna/guest.nosync/$VMName.utm/config.plist"
     if (-not (Test-Path -LiteralPath $configPath)) { return -1 }
     try {
         $config = Read-UtmBundleConfig -ConfigPath $configPath
@@ -124,7 +124,7 @@ function Get-UtmBundleNetwork {
         [ValidateRange(1, 60)][int]$TimeoutSeconds = 10,
         $Deadline
     )
-    $configPath = "$HOME/yuruna/guest.nosync/$VMName.utm/config.plist"
+    $configPath = "$HOME/.yuruna/guest.nosync/$VMName.utm/config.plist"
     if (-not (Test-Path -LiteralPath $configPath)) { return $null }
     $mode = ''
     $mac  = ''
@@ -189,7 +189,7 @@ function Get-UtmConsolePortForDisplay {
     Return the serial console and QEMU monitor ports a VM bundle's TCP serial
     devices listen on, -1 for a device the bundle does not carry.
 .DESCRIPTION
-    The bundle is the authority for the reason Get-VncPortForVm gives: the
+    The bundle is the authority for the reason Get-VncPortForVM gives: the
     display, and the console ports with it, can move at start. A VM built
     without the devices has no console to read, so nothing falls back to a
     port derived from the name.
@@ -201,7 +201,7 @@ function Get-UtmConsolePortFromBundle {
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][string]$VMName, $Deadline)
     $ports = [ordered]@{ Serial = -1; Monitor = -1 }
-    $configPath = "$HOME/yuruna/guest.nosync/$VMName.utm/config.plist"
+    $configPath = "$HOME/.yuruna/guest.nosync/$VMName.utm/config.plist"
     if (Test-Path -LiteralPath $configPath) {
         try {
             $config = Read-UtmBundleConfig -ConfigPath $configPath -Deadline $Deadline
@@ -259,7 +259,7 @@ function Set-VncDisplayInBundle {
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][int]$Display
     )
-    $configPath = "$HOME/yuruna/guest.nosync/$VMName.utm/config.plist"
+    $configPath = "$HOME/.yuruna/guest.nosync/$VMName.utm/config.plist"
     if (-not (Test-Path -LiteralPath $configPath)) { return $false }
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_54d6a4d70cca189d' -Arguments @{ display = "$Display" }))) { return $false }
     try {
@@ -326,7 +326,7 @@ function Set-GuestMacInBundle {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$VMName, [string]$MacAddress = '')
-    $configPath = "$HOME/yuruna/guest.nosync/$VMName.utm/config.plist"
+    $configPath = "$HOME/.yuruna/guest.nosync/$VMName.utm/config.plist"
     if (-not (Test-Path -LiteralPath $configPath)) { return $false }
     $mac = if ($MacAddress) { $MacAddress.ToUpperInvariant() } else { Get-YurunaGuestMacAddress -VMName $VMName }
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_05af7f58bfd72dce' -Arguments @{ mac = "$mac" }))) { return $false }
@@ -415,7 +415,7 @@ function Get-ClaimedVncDisplay {
     [CmdletBinding()]
     [OutputType([int[]])]
     param([string]$ExcludeVMName)
-    $guestDir = "$HOME/yuruna/guest.nosync"
+    $guestDir = "$HOME/.yuruna/guest.nosync"
     if (-not (Test-Path -LiteralPath $guestDir)) { return [int[]]@() }
     $displays = @()
     foreach ($bundle in (Get-ChildItem -LiteralPath $guestDir -Filter '*.utm' -Directory -ErrorAction SilentlyContinue)) {
@@ -436,13 +436,13 @@ function Get-ClaimedVncDisplay {
     answer. Falling back to the hash keeps callers working for a VM that
     has no bundle on this host (or none yet).
 #>
-function Get-VncPortForVm {
+function Get-VncPortForVM {
     [CmdletBinding()]
     [OutputType([int])]
     param([Parameter(Mandatory)][string]$VMName)
     $fromBundle = Get-VncDisplayFromBundle -VMName $VMName
     if ($fromBundle -ge 0) { return 5900 + $fromBundle }
-    return 5900 + (Get-VncDisplayForVm -VMName $VMName)
+    return 5900 + (Get-VncDisplayForVM -VMName $VMName)
 }
 
 # C# helper for a hot byte-swap loop (BGRX framebuffer -> P6 PPM).
@@ -629,7 +629,7 @@ result;
     $probe = if ($AccessibilityOnly) { $null } else { Invoke-UtmHostTool -Tool 'osascript' -ArgumentList @('-l', 'JavaScript', '-e', $windowScript) -TimeoutSeconds 10 }
     $windowResult = if ($probe) { $probe.StdOut.Trim() } else { '' }
     Write-Debug "      CG window query (window+bounds): $windowResult"
-    $windowId = 0
+    $windowID = 0
     $originX  = 0.0
     $originY  = 0.0
     $pointW   = 0.0
@@ -637,7 +637,7 @@ result;
     $cgOk     = $false
     if ($probe -and (Test-BoundedNativeResultComplete -Result $probe) -and $probe.ExitCode -eq 0 -and "$windowResult" -match '^\d+,-?\d+(\.\d+)?,-?\d+(\.\d+)?,\d+(\.\d+)?,\d+(\.\d+)?$') {
         $parts    = "$windowResult".Split(',')
-        $windowId = [int]$parts[0]
+        $windowID = [int]$parts[0]
         $originX  = [double]::Parse($parts[1], [Globalization.CultureInfo]::InvariantCulture)
         $originY  = [double]::Parse($parts[2], [Globalization.CultureInfo]::InvariantCulture)
         $pointW   = [double]::Parse($parts[3], [Globalization.CultureInfo]::InvariantCulture)
@@ -680,7 +680,7 @@ end tell
             return $null
         }
     }
-    return @{ WindowId = $windowId; OriginX = $originX; OriginY = $originY; PointWidth = $pointW; PointHeight = $pointH; CG = $cgOk }
+    return @{ WindowId = $windowID; OriginX = $originX; OriginY = $originY; PointWidth = $pointW; PointHeight = $pointH; CG = $cgOk }
 }
 
 function Get-UtmScreenshot {
@@ -692,7 +692,7 @@ function Get-UtmScreenshot {
         Destination PNG path.
     #>
     param([string]$VMName, [string]$OutputPath)
-    $vncPort = Get-VncPortForVm -VMName $VMName
+    $vncPort = Get-VncPortForVM -VMName $VMName
     if (Get-VncScreenshot -OutputPath $OutputPath -Port $vncPort) {
         Write-Debug "      Captured via VNC (port $vncPort, VM $VMName)"
         Write-Debug "Screenshot saved: $OutputPath"
@@ -720,10 +720,10 @@ function Get-UtmScreenshot {
     }
     if ($script:ScreencaptureWorks -eq $false) { return $null }
     $geometry = Get-UtmWindowGeometry -VMName $VMName
-    $windowIdResult = if ($geometry) { [string]$geometry.WindowId } else { '' }
+    $windowIDResult = if ($geometry) { [string]$geometry.WindowId } else { '' }
     $captured = $false
-    if ($geometry.CG -and "$windowIdResult" -match '^\d+$') {
-        $captureErr = & screencapture -x -o -l "$windowIdResult" "$OutputPath" 2>&1
+    if ($geometry.CG -and "$windowIDResult" -match '^\d+$') {
+        $captureErr = & screencapture -x -o -l "$windowIDResult" "$OutputPath" 2>&1
         if (Test-Path $OutputPath) {
             $fileSize = (Get-Item $OutputPath).Length
             if ($fileSize -gt 100) {
@@ -749,7 +749,7 @@ function Get-UtmScreenshot {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_52bc6c4a54214905' -Arguments @{ boundsResult = "$boundsResult"; captureErr = "$captureErr" })
             }
         } else {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_663cbbf805c2b958' -Arguments @{ vMName = "$VMName"; windowIdResult = "$windowIdResult"; boundsResult = "$boundsResult" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_663cbbf805c2b958' -Arguments @{ vMName = "$VMName"; windowIdResult = "$windowIDResult"; boundsResult = "$boundsResult" })
         }
     }
     if ($captured) {
@@ -769,10 +769,10 @@ function Get-UtmWindowScreenshot {
     if ($script:ScreencaptureWorks -eq $false) { return $null }
     $geometry = Get-UtmWindowGeometry -VMName $VMName
     if (-not $geometry) { return $null }
-    $windowId = $geometry.WindowId; $originX = $geometry.OriginX; $originY = $geometry.OriginY
+    $windowID = $geometry.WindowId; $originX = $geometry.OriginX; $originY = $geometry.OriginY
     $pointW = $geometry.PointWidth; $pointH = $geometry.PointHeight; $cgOk = $geometry.CG
     if ($cgOk) {
-        $captureErr = & screencapture -x -o -l "$windowId" "$OutputPath" 2>&1
+        $captureErr = & screencapture -x -o -l "$windowID" "$OutputPath" 2>&1
     } else {
         $region = "{0},{1},{2},{3}" -f $originX, $originY, $pointW, $pointH
         $captureErr = & screencapture -x -R "$region" "$OutputPath" 2>&1
@@ -800,10 +800,10 @@ function Get-UtmWindowScreenshot {
         return $null
     }
     $scale = if ($pointW -gt 0) { $pixelW / $pointW } else { 1.0 }
-    Write-Debug "      UTM window: id=$windowId origin=($originX,$originY) point=${pointW}x${pointH} pixel=${pixelW}x${pixelH} scale=$scale"
+    Write-Debug "      UTM window: id=$windowID origin=($originX,$originY) point=${pointW}x${pointH} pixel=${pixelW}x${pixelH} scale=$scale"
     return @{
         ImagePath   = $OutputPath
-        WindowId    = $windowId
+        WindowId    = $windowID
         OriginX     = $originX
         OriginY     = $originY
         Width       = $pixelW

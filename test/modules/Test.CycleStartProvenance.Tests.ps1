@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422b8d9d-ee36-4c20-b920-5d584af0ebff
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,7 +53,7 @@ function New-CycleStartFixture {
         Justification = 'Test fixture: temp dir + saves globals; no production state.')]
     [OutputType([hashtable])]
     param()
-    $saved = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartUtc'
+    $saved = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartTimeUtc'
     $root = New-YurunaTestTempDir -Prefix 'yrn-cyclestart'
     return @{ Root = $root; Saved = $saved }
 }
@@ -131,7 +131,7 @@ Describe 'cycle_start commit provenance' {
                 [ordered]@{ sha = 'aa11bb2'; repoUrl = 'https://example.invalid/framework' }
                 [ordered]@{ sha = 'cc33dd4'; repoUrl = 'https://example.invalid/project' }
             )
-            $null = Start-LogFile -TestRoot $fx.Root -CycleStartUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -GitCommits $commits -Confirm:$false
+            $null = Start-LogFile -TestRoot $fx.Root -CycleStartTimeUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -GitCommits $commits -Confirm:$false
             $rec = Get-EmittedCycleStart -Root $fx.Root
             Assert-Equal -Expected 'cycle_start' -Actual $rec.event -Because 'event name'
             Assert-Equal -Expected 2 -Actual @($rec.gitCommits).Count -Because 'framework + project entries'
@@ -146,7 +146,7 @@ Describe 'cycle_start commit provenance' {
     It 'omits gitCommits when the driver has no commit context' {
         $fx = New-CycleStartFixture
         try {
-            $null = Start-LogFile -TestRoot $fx.Root -CycleStartUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -Confirm:$false
+            $null = Start-LogFile -TestRoot $fx.Root -CycleStartTimeUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -Confirm:$false
             $rec = Get-EmittedCycleStart -Root $fx.Root
             # Absent, not a one-element array holding $null: "no commits were
             # recorded" and "a commit whose sha could not be read" must not
@@ -159,7 +159,7 @@ Describe 'cycle_start commit provenance' {
         $fx = New-CycleStartFixture
         try {
             $commits = @([ordered]@{ sha = 'aa11bb2'; repoUrl = 'https://example.invalid/framework' })
-            $null = Start-LogFile -TestRoot $fx.Root -CycleStartUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -GitCommits $commits -Confirm:$false
+            $null = Start-LogFile -TestRoot $fx.Root -CycleStartTimeUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -GitCommits $commits -Confirm:$false
             $rec = ConvertTo-EventHashtable -Record (Get-EmittedCycleStart -Root $fx.Root)
             $violations = @(Test-CycleEventSchema -Record $rec)
             Assert-Equal -Expected 0 -Actual $violations.Count -Because "schema violations: $($violations -join '; ')"
@@ -266,7 +266,7 @@ Describe 'cycle_start PowerShell provenance' {
     It 'carries the runner''s PowerShell version as $PSVersionTable prints it' {
         $fx = New-CycleStartFixture
         try {
-            $null = Start-LogFile -TestRoot $fx.Root -CycleStartUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -Confirm:$false
+            $null = Start-LogFile -TestRoot $fx.Root -CycleStartTimeUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -Confirm:$false
             $rec = Get-EmittedCycleStart -Root $fx.Root
             Assert-StringEqual -Expected ([string]$PSVersionTable.PSVersion) -Actual ([string]$rec.runnerPowerShellVersion) 'the release that ran the cycle'
             Assert-True ($rec.runnerPowerShellVersion -is [string]) 'the version is text, as a reader compares it'

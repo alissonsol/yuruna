@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421a5b0c-c7c1-4612-9a9e-d61b0c836775
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin validation ci-gate
+.TAGS yuruna pool administrator validation ci-gate
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Validate every file in the pool configuration store against its schema. Read-only.
+    Validate every file in the pool configuration repository against its schema. Read-only.
 .DESCRIPTION
     See https://yuruna.link/42010605-0099.
 .EXAMPLE
@@ -113,18 +113,18 @@ if (Test-Path -LiteralPath $poolsPath) {
         else { $failures += $dupes }
 
         # See https://yuruna.link/42010605-0098
-        $targetPoolId = if ($poolsDoc['autoEnrollment']) { [string]$poolsDoc['autoEnrollment']['targetPoolId'] } else { '' }
-        if ($schemaCurrent -and $targetPoolId) {
+        $targetPoolID = if ($poolsDoc['autoEnrollment']) { [string]$poolsDoc['autoEnrollment']['targetPoolId'] } else { '' }
+        if ($schemaCurrent -and $targetPoolID) {
             $violations = 0
             foreach ($p in @($poolsDoc['pools'])) {
                 if ($p -isnot [System.Collections.IDictionary]) { continue }
-                if ([string]$p['poolId'] -ne $targetPoolId) { continue }
+                if ([string]$p['poolId'] -ne $targetPoolID) { continue }
                 if ($p.Contains('repositories')) {
-                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_331c67920b1a4f01' -Arguments @{ targetPoolId = "$targetPoolId" })
+                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_331c67920b1a4f01' -Arguments @{ targetPoolId = "$targetPoolID" })
                     $violations++
                 }
             }
-            if ($violations -eq 0) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f4ce3623f58ca8ac' -Arguments @{ targetPoolId = "$targetPoolId" }) -InformationAction Continue }
+            if ($violations -eq 0) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f4ce3623f58ca8ac' -Arguments @{ targetPoolId = "$targetPoolID" }) -InformationAction Continue }
             else { $failures += $violations }
         }
         # A canary that is not a member never runs the pool's cycles, so its

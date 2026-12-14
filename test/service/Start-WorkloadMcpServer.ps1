@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4268b6f2-a206-40de-9e3a-3d9e2964a4d6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,23 +20,11 @@
 .SYNOPSIS
     Serve the workload authoring tools over MCP on stdio.
 .DESCRIPTION
-    Two processes serve one client. This front end reads the client's lines,
-    answers every call within the response budget, keeps the operations by
-    their operationId and never loads the sequence engine. A worker process
-    (Invoke-WorkloadSession.ps1) holds the session, loads the engine and runs
-    the steps; the two talk over a pair of anonymous pipes, one JSON frame per
-    line.
-
-    The loop never blocks on one source: client lines, worker frames, the
-    worker's stdout and stderr, its exit and the deadlines are all waited on
-    together, so a ping or a poll is answered while a step runs. A step that
-    outlives the budget is answered workload_still_waiting and keeps running;
-    a poll with the same operationId returns its result later, and the same id
-    with the same input never runs twice.
-
-    Like the core server, this one has no network endpoint and takes no secret
-    of its own: the process that reads the operator's stdin was started by
-    that operator.
+    Serve one client over stdio without a network listener or a separate
+    credential. A worker runs the sequence engine while the server answers
+    requests. A call that exceeds its response budget keeps running. Poll with
+    the same operationId to retrieve the result without repeating the action.
+    See https://yuruna.link/42fffc2c-001f
 .PARAMETER RepoRoot
     Repository root. Defaults to the enlistment this script lives in.
 .PARAMETER MaxCallSeconds
@@ -64,6 +52,7 @@ param(
     [Parameter(DontShow)][string]$WorkerScript
 )
 
+# --- REGION: Initialize service runtime
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking 3>$null 4>$null 5>$null 6>$null
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.YurunaDir.psm1') -DisableNameChecking 3>$null 4>$null 5>$null 6>$null
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.LocalizationExchange.psm1') -DisableNameChecking 3>$null 4>$null 5>$null 6>$null
@@ -93,11 +82,14 @@ $script:KillConfirmSeconds = 5
 $script:DrainSeconds = 2
 $script:SupportedProtocolVersion = @('2025-06-18')
 
-# --- REGION: https://yuruna.link/42fffc2c-001f
+# --- REGION: Get-WorkloadMcpServerVersion
+# See https://yuruna.link/42fffc2c-001f
 function Get-WorkloadMcpServerVersion {
     <#
     .SYNOPSIS
         The version this server reports, read from the enlistment's VERSION file.
+    .OUTPUTS
+        [string]
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -126,6 +118,7 @@ function ConvertTo-WorkloadMcpSchemaText {
     return '{"type":"object","properties":{' + $properties + '},"required":[' + $names + '],"additionalProperties":false}'
 }
 
+# --- REGION: Get-WorkloadMcpToolTable
 function Get-WorkloadMcpToolTable {
     <#
     .SYNOPSIS
@@ -144,7 +137,7 @@ function Get-WorkloadMcpToolTable {
     $guest = '{"type":"string","maxLength":64,"pattern":"^guest\\.[a-z0-9]+(?:[.-][a-z0-9]+)*$"}'
     $vm = '{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"}'
     $sequence = '{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}(?:\\.ya?ml)?$"}'
-    $operationId = '{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}'
+    $operationID = '{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}'
     $surface = '{"type":"string","enum":["screen","page"]}'
     $intent = '{"type":"string","minLength":1,"maxLength":200}'
     $cancel = '{"type":"boolean"}'
@@ -153,7 +146,7 @@ function Get-WorkloadMcpToolTable {
     return @(
         @{ Name = 'workload_action'; ReadOnly = $false; Destructive = $true; Idempotent = $true; Route = 'operation'; Method = 'action.run'
             Schema = (ConvertTo-WorkloadMcpSchemaText -Required @('operationId') -Property ([ordered]@{
-                        operationId = $operationId; action = '{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9]{0,63}$"}'
+                        operationId = $operationID; action = '{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9]{0,63}$"}'
                         fields = '{"type":"object","maxProperties":64}'; intent = $intent; cancel = $cancel }))
             Description = (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_action') }
         @{ Name = 'workload_failure'; ReadOnly = $true; Destructive = $false; Idempotent = $false; Route = 'file'; Method = $null
@@ -165,7 +158,7 @@ function Get-WorkloadMcpToolTable {
             Description = (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_phrases') }
         @{ Name = 'workload_run_sequence'; ReadOnly = $false; Destructive = $true; Idempotent = $true; Route = 'operation'; Method = 'sequence.run'
             Schema = (ConvertTo-WorkloadMcpSchemaText -Required @('operationId') -Property ([ordered]@{
-                        operationId = $operationId; sequence = $sequence
+                        operationId = $operationID; sequence = $sequence
                         timeoutSeconds = '{"type":"integer","minimum":60,"maximum":43200}'; cancel = $cancel }))
             Description = (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_run_sequence') }
         @{ Name = 'workload_save_sequence'; ReadOnly = $false; Destructive = $false; Idempotent = $false; Route = 'session'; Method = 'sequence.save'
@@ -187,7 +180,7 @@ function Get-WorkloadMcpToolTable {
             Description = (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_snapshot') }
         @{ Name = 'workload_step'; ReadOnly = $false; Destructive = $true; Idempotent = $true; Route = 'operation'; Method = 'step.run'
             Schema = (ConvertTo-WorkloadMcpSchemaText -Required @('operationId') -Property ([ordered]@{
-                        operationId = $operationId; step = '{"type":"string","minLength":1,"maxLength":2000}'; on = $surface
+                        operationId = $operationID; step = '{"type":"string","minLength":1,"maxLength":2000}'; on = $surface
                         intent = $intent; timeoutSeconds = '{"type":"integer","minimum":1,"maximum":7200}'; cancel = $cancel }))
             Description = (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_step') }
         @{ Name = 'workload_suggest_step'; ReadOnly = $true; Destructive = $false; Idempotent = $false; Route = 'session'; Method = 'suggest'
@@ -353,7 +346,7 @@ function Clear-WorkloadMcpListItem {
     return $true
 }
 
-function Test-WorkloadMcpSameId {
+function Test-WorkloadMcpSameID {
     <#
     .SYNOPSIS
         Whether two JSON-RPC ids are equal in type and value.
@@ -361,22 +354,22 @@ function Test-WorkloadMcpSameId {
     [CmdletBinding()]
     [OutputType([bool])]
     param([AllowNull()]$Left, [AllowNull()]$Right)
-    if (-not (Test-WorkloadMcpIdType -Id $Left) -or -not (Test-WorkloadMcpIdType -Id $Right)) { return $false }
+    if (-not (Test-WorkloadMcpIDType -ID $Left) -or -not (Test-WorkloadMcpIDType -ID $Right)) { return $false }
     if ($Left -is [string] -or $Right -is [string]) {
         return ($Left -is [string] -and $Right -is [string] -and $Left -ceq $Right)
     }
     return ([System.Numerics.BigInteger]$Left -eq [System.Numerics.BigInteger]$Right)
 }
 
-function Test-WorkloadMcpIdType {
+function Test-WorkloadMcpIDType {
     <#
     .SYNOPSIS
         Whether a JSON-RPC id is a string or an integer.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([AllowNull()]$Id)
-    return ($Id -is [string] -or $Id -is [int] -or $Id -is [long] -or $Id -is [System.Numerics.BigInteger])
+    param([AllowNull()]$ID)
+    return ($ID -is [string] -or $ID -is [int] -or $ID -is [long] -or $ID -is [System.Numerics.BigInteger])
 }
 
 function Write-WorkloadMcpMessage {
@@ -430,23 +423,23 @@ function Write-WorkloadMcpServerLog {
 function Write-WorkloadMcpResponse {
     <#
     .SYNOPSIS
-        Writes a JSON-RPC result or error; an error without -HasId carries no id.
+        Writes a JSON-RPC result or error; an error without -HasID carries no id.
     #>
     [CmdletBinding()]
     [OutputType([void])]
     param(
         [Parameter(Mandatory)][hashtable]$State,
-        [AllowNull()]$Id,
-        [switch]$HasId,
+        [AllowNull()]$ID,
+        [switch]$HasID,
         [AllowNull()]$Result,
         [int]$ErrorCode,
         [string]$ErrorMessage
     )
     $message = [ordered]@{ jsonrpc = '2.0' }
-    if ($HasId) { $message['id'] = $Id }
+    if ($HasID) { $message['id'] = $ID }
     if ($ErrorCode -ne 0) {
         $message['error'] = [ordered]@{ code = $ErrorCode; message = $ErrorMessage }
-        Write-WorkloadMcpServerLog -State $State -EventName 'answer' -Data ([ordered]@{ id = $(if ($HasId) { $Id } else { $null }); rpcError = $ErrorCode })
+        Write-WorkloadMcpServerLog -State $State -EventName 'answer' -Data ([ordered]@{ id = $(if ($HasID) { $ID } else { $null }); rpcError = $ErrorCode })
     } else {
         $message['result'] = $Result
     }
@@ -474,6 +467,7 @@ function Get-WorkloadMcpErrorResult {
     }
 }
 
+# --- REGION: ConvertTo-WorkloadMcpToolContent
 function ConvertTo-WorkloadMcpToolContent {
     <#
     .SYNOPSIS
@@ -549,7 +543,7 @@ function Send-WorkloadMcpToolResult {
     if ($Result['error'] -is [System.Collections.IDictionary]) { $code = $Result['error']['code'] }
     elseif ($Result.Contains('noteCode')) { $code = $Result['noteCode'] }
     Write-WorkloadMcpServerLog -State $State -EventName 'answer' -Data ([ordered]@{ id = $Call.RpcId; tool = $Call.Tool; code = $code })
-    Write-WorkloadMcpResponse -State $State -Id $Call.RpcId -HasId -Result ([ordered]@{ content = $content; isError = ($Result['ok'] -eq $false) })
+    Write-WorkloadMcpResponse -State $State -ID $Call.RpcId -HasID -Result ([ordered]@{ content = $content; isError = ($Result['ok'] -eq $false) })
     return $true
 }
 
@@ -862,7 +856,7 @@ function Invoke-WorkloadMcpSessionPrune {
         if ($document -is [System.Collections.IDictionary] -and [string]$document['state'] -cne 'ended' -and
             $document['frontEnd'] -is [System.Collections.IDictionary]) {
             $frontEnd = $document['frontEnd']
-            if (Test-WorkloadProcessIdentity -ProcessId ([int]$frontEnd['pid']) -StartTicks ([long]$frontEnd['startTicks'])) { continue }
+            if (Test-WorkloadProcessIdentity -ProcessID ([int]$frontEnd['pid']) -StartTicks ([long]$frontEnd['startTicks'])) { continue }
         }
         try {
             Remove-Item -LiteralPath $folder.FullName -Recurse -Force
@@ -901,7 +895,7 @@ function Open-WorkloadMcpWorkerProcess {
         $requestPipe.Dispose()
         throw
     }
-    $pwsh = (Get-Process -Id $PID).Path
+    $pwsh = (Get-Process -ID $PID).Path
     if (-not $pwsh) { $pwsh = 'pwsh' }
     $utf8 = [Text.UTF8Encoding]::new($false)
     $psi = [Diagnostics.ProcessStartInfo]::new($pwsh)
@@ -914,7 +908,7 @@ function Open-WorkloadMcpWorkerProcess {
     $psi.StandardErrorEncoding = $utf8
     $argv = @('-NoProfile', '-NonInteractive', '-File', $State.WorkerScript,
         '-RequestPipeHandle', $requestPipe.GetClientHandleAsString(), '-ReplyPipeHandle', $replyPipe.GetClientHandleAsString(),
-        '-SessionId', $opening.SessionId, '-SessionDir', $opening.Folder, '-RefBase', [string]$opening.RefBase)
+        '-SessionID', $opening.SessionId, '-SessionDir', $opening.Folder, '-RefBase', [string]$opening.RefBase)
     if ($State.ConfigPath) { $argv += @('-ConfigPath', $State.ConfigPath) }
     foreach ($argument in $argv) { $psi.ArgumentList.Add([string]$argument) }
     $process = $null
@@ -1032,7 +1026,7 @@ function Open-WorkloadMcpWorker {
     $channel.ExitSeen = $null
     $channel.Closing = $false
     $State.Worker = $channel
-    $self = Get-Process -Id $PID
+    $self = Get-Process -ID $PID
     $workerIdentity = $null
     if ($null -ne $channel.Process) { $workerIdentity = [ordered]@{ pid = $channel.Process.Id; startTicks = [long]$channel.StartTicks } }
     $channel.SessionDocument = [ordered]@{
@@ -1222,31 +1216,31 @@ function Invoke-WorkloadMcpOperationRoute {
         [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.IDictionary]$Arguments,
         [Parameter(Mandatory)][hashtable]$Added
     )
-    $operationId = [string]$Arguments['operationId']
+    $operationID = [string]$Arguments['operationId']
     $fields = Get-WorkloadMcpRunField -Name $Tool.Name
     $runForm = @($fields.Run | Where-Object { $Arguments.Contains($_) }).Count -gt 0
-    $record = $State.Operations[$operationId]
+    $record = $State.Operations[$operationID]
     if (-not $runForm) {
         if ($null -eq $record) {
-            $null = Send-WorkloadMcpToolResult -State $State -Call $Call -Result (Get-WorkloadMcpErrorResult -Code 'workload_operation_unknown' -Key 'runner.workload_operation_unknown' -Arguments @{ operationId = $operationId })
+            $null = Send-WorkloadMcpToolResult -State $State -Call $Call -Result (Get-WorkloadMcpErrorResult -Code 'workload_operation_unknown' -Key 'runner.workload_operation_unknown' -Arguments @{ operationId = $operationID })
             return
         }
         if ($record.Tool -cne $Tool.Name) {
-            $null = Send-WorkloadMcpToolResult -State $State -Call $Call -Result (Get-WorkloadMcpErrorResult -Code 'workload_operation_conflict' -Key 'runner.workload_operation_conflict' -Arguments @{ operationId = $operationId })
+            $null = Send-WorkloadMcpToolResult -State $State -Call $Call -Result (Get-WorkloadMcpErrorResult -Code 'workload_operation_conflict' -Key 'runner.workload_operation_conflict' -Arguments @{ operationId = $operationID })
             return
         }
-        $Call.OperationId = $operationId
+        $Call.OperationId = $operationID
         if ($Arguments['cancel'] -eq $true -and $record.State -ceq 'running') {
             if (-not $record.Dispatched) {
                 foreach ($entry in @($State.Queue.ToArray())) {
-                    if ($entry.Route -ceq 'operation' -and $entry.OperationId -ceq $operationId) { $null = Clear-WorkloadMcpListItem -List $State.Queue -Item $entry }
+                    if ($entry.Route -ceq 'operation' -and $entry.OperationId -ceq $operationID) { $null = Clear-WorkloadMcpListItem -List $State.Queue -Item $entry }
                 }
                 Complete-WorkloadMcpUndispatched -State $State -Record $record
                 return
             }
             Send-WorkloadMcpFrame -State $State -Frame ([ordered]@{ type = 'cancel'; id = $record.RequestId })
             $record.State = 'canceling'
-            Write-WorkloadMcpServerLog -State $State -EventName 'operation' -Data ([ordered]@{ operationId = $operationId; state = 'canceling' })
+            Write-WorkloadMcpServerLog -State $State -EventName 'operation' -Data ([ordered]@{ operationId = $operationID; state = 'canceling' })
         }
         if ($record.State -cin @('succeeded', 'failed', 'canceled', 'uncertain')) {
             $null = Send-WorkloadMcpToolResult -State $State -Call $Call -Result $record.Result
@@ -1256,10 +1250,10 @@ function Invoke-WorkloadMcpOperationRoute {
     $hash = Get-WorkloadInputHash -Tool $Tool.Name -Arguments $Arguments
     if ($null -ne $record) {
         if ($record.Tool -cne $Tool.Name -or $record.InputHash -cne $hash) {
-            $null = Send-WorkloadMcpToolResult -State $State -Call $Call -Result (Get-WorkloadMcpErrorResult -Code 'workload_operation_conflict' -Key 'runner.workload_operation_conflict' -Arguments @{ operationId = $operationId })
+            $null = Send-WorkloadMcpToolResult -State $State -Call $Call -Result (Get-WorkloadMcpErrorResult -Code 'workload_operation_conflict' -Key 'runner.workload_operation_conflict' -Arguments @{ operationId = $operationID })
             return
         }
-        $Call.OperationId = $operationId
+        $Call.OperationId = $operationID
         if ($record.State -cin @('succeeded', 'failed', 'canceled', 'uncertain')) {
             $null = Send-WorkloadMcpToolResult -State $State -Call $Call -Result $record.Result
         }
@@ -1286,14 +1280,14 @@ function Invoke-WorkloadMcpOperationRoute {
     }
     $params = [ordered]@{}
     foreach ($key in $Arguments.Keys) { if ($key -cne 'cancel') { $params[$key] = $Arguments[$key] } }
-    $params['operationId'] = $operationId
-    $record = @{ Id = $operationId; Tool = $Tool.Name; InputHash = $hash; State = 'running'; Result = $null; Progress = $null
+    $params['operationId'] = $operationID
+    $record = @{ Id = $operationID; Tool = $Tool.Name; InputHash = $hash; State = 'running'; Result = $null; Progress = $null
         RequestId = $null; Dispatched = $false; CreatedTicks = (Get-WorkloadMcpNow -State $State) }
-    $State.Operations[$operationId] = $record
-    $Added.OperationId = $operationId
-    $Call.OperationId = $operationId
-    Write-WorkloadMcpServerLog -State $State -EventName 'operation' -Data ([ordered]@{ operationId = $operationId; tool = $Tool.Name; state = 'running' })
-    $entry = @{ Route = 'operation'; Method = $Tool.Method; Params = $params; Call = $null; OperationId = $operationId; Surface = $surface }
+    $State.Operations[$operationID] = $record
+    $Added.OperationId = $operationID
+    $Call.OperationId = $operationID
+    Write-WorkloadMcpServerLog -State $State -EventName 'operation' -Data ([ordered]@{ operationId = $operationID; tool = $Tool.Name; state = 'running' })
+    $entry = @{ Route = 'operation'; Method = $Tool.Method; Params = $params; Call = $null; OperationId = $operationID; Surface = $surface }
     $Added.Entry = $entry
     $State.Queue.Add($entry)
     Send-WorkloadMcpNextCall -State $State
@@ -1318,7 +1312,7 @@ function Invoke-WorkloadMcpToolCall {
     $tool = $null
     if ($name -is [string]) { $tool = @(Get-WorkloadMcpToolTable | Where-Object { $_.Name -ceq $name }) | Select-Object -First 1 }
     if ($null -eq $tool) {
-        Write-WorkloadMcpResponse -State $State -Id $id -HasId -ErrorCode -32602 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_unknown_tool' -Arguments @{ name = [string]$name })
+        Write-WorkloadMcpResponse -State $State -ID $id -HasID -ErrorCode -32602 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_unknown_tool' -Arguments @{ name = [string]$name })
         return
     }
     $arguments = $(if ($params.Contains('arguments')) { $params['arguments'] } else { [ordered]@{} })
@@ -1329,12 +1323,12 @@ function Invoke-WorkloadMcpToolCall {
         $problem = Test-WorkloadMcpArgument -Tool $tool -Arguments $arguments
     }
     if ($null -ne $problem) {
-        Write-WorkloadMcpResponse -State $State -Id $id -HasId -ErrorCode -32602 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_invalid_arguments' -Arguments @{ name = $tool.Name; detail = $problem })
+        Write-WorkloadMcpResponse -State $State -ID $id -HasID -ErrorCode -32602 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_invalid_arguments' -Arguments @{ name = $tool.Name; detail = $problem })
         return
     }
     $limit = [int](Get-WorkloadProtocolLimit).MaxFrameChars - 1024
     if ((ConvertTo-Json -InputObject $arguments -Compress -Depth 32).Length -gt $limit) {
-        Write-WorkloadMcpResponse -State $State -Id $id -HasId -ErrorCode -32600 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_request_too_large' -Arguments @{ limit = $limit })
+        Write-WorkloadMcpResponse -State $State -ID $id -HasID -ErrorCode -32600 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_request_too_large' -Arguments @{ limit = $limit })
         return
     }
     $progressToken = $null
@@ -1372,10 +1366,10 @@ function Invoke-WorkloadMcpCancelNotification {
     [OutputType([void])]
     param(
         [Parameter(Mandatory)][hashtable]$State,
-        [AllowNull()]$RequestId
+        [AllowNull()]$RequestID
     )
     foreach ($call in @($State.Calls.ToArray())) {
-        if (-not (Test-WorkloadMcpSameId -Left $call.RpcId -Right $RequestId)) { continue }
+        if (-not (Test-WorkloadMcpSameID -Left $call.RpcId -Right $RequestID)) { continue }
         $null = Clear-WorkloadMcpListItem -List $State.Calls -Item $call
         if ($call.Route -cin @('worker', 'session')) {
             foreach ($entry in @($State.Queue.ToArray())) {
@@ -1387,6 +1381,7 @@ function Invoke-WorkloadMcpCancelNotification {
     }
 }
 
+# --- REGION: Invoke-WorkloadMcpClientLine
 function Invoke-WorkloadMcpClientLine {
     <#
     .SYNOPSIS
@@ -1421,22 +1416,22 @@ function Invoke-WorkloadMcpClientLine {
         Write-WorkloadMcpResponse -State $State -ErrorCode -32600 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_invalid_request')
         return
     }
-    $hasId = $request.Contains('id') -and $null -ne $request['id']
+    $hasID = $request.Contains('id') -and $null -ne $request['id']
     $id = $request['id']
     $method = $request['method']
     if ($method -isnot [string]) {
         if ($request.Contains('result') -or $request.Contains('error')) { return }
-        $validId = $hasId -and (Test-WorkloadMcpIdType -Id $id)
-        Write-WorkloadMcpResponse -State $State -Id $id -HasId:$validId -ErrorCode -32600 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_invalid_request')
+        $validID = $hasID -and (Test-WorkloadMcpIDType -ID $id)
+        Write-WorkloadMcpResponse -State $State -ID $id -HasID:$validID -ErrorCode -32600 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_invalid_request')
         return
     }
-    if (-not $hasId) {
+    if (-not $hasID) {
         if ($method -ceq 'notifications/cancelled' -and $request['params'] -is [System.Collections.IDictionary]) {
-            Invoke-WorkloadMcpCancelNotification -State $State -RequestId $request['params']['requestId']
+            Invoke-WorkloadMcpCancelNotification -State $State -RequestID $request['params']['requestId']
         }
         return
     }
-    if (-not (Test-WorkloadMcpIdType -Id $id)) {
+    if (-not (Test-WorkloadMcpIDType -ID $id)) {
         Write-WorkloadMcpResponse -State $State -ErrorCode -32600 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_invalid_request')
         return
     }
@@ -1451,14 +1446,14 @@ function Invoke-WorkloadMcpClientLine {
                 $requested = $null
                 if ($params -is [System.Collections.IDictionary]) { $requested = $params['protocolVersion'] }
                 $version = $(if ($requested -is [string] -and $script:SupportedProtocolVersion -ccontains $requested) { $requested } else { '2025-06-18' })
-                Write-WorkloadMcpResponse -State $State -Id $id -HasId -Result ([ordered]@{
+                Write-WorkloadMcpResponse -State $State -ID $id -HasID -Result ([ordered]@{
                         protocolVersion = $version
                         capabilities    = [ordered]@{ tools = [ordered]@{ listChanged = $false } }
                         serverInfo      = [ordered]@{ name = 'yuruna-workload'; version = (Get-WorkloadMcpServerVersion) }
                         instructions    = (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_instructions' -Arguments @{ reference = '${ext:authentication.GetPassword(${username})}' })
                     })
             }
-            'ping' { Write-WorkloadMcpResponse -State $State -Id $id -HasId -Result ([ordered]@{}) }
+            'ping' { Write-WorkloadMcpResponse -State $State -ID $id -HasID -Result ([ordered]@{}) }
             'tools/list' {
                 $table = @(Get-WorkloadMcpToolTable)
                 $names = [string[]]@($table | ForEach-Object { $_.Name })
@@ -1473,11 +1468,11 @@ function Invoke-WorkloadMcpClientLine {
                             annotations = [ordered]@{ readOnlyHint = [bool]$tool.ReadOnly; destructiveHint = [bool]$tool.Destructive; idempotentHint = [bool]$tool.Idempotent }
                         })
                 }
-                Write-WorkloadMcpResponse -State $State -Id $id -HasId -Result ([ordered]@{ tools = $tools.ToArray() })
+                Write-WorkloadMcpResponse -State $State -ID $id -HasID -Result ([ordered]@{ tools = $tools.ToArray() })
             }
             'tools/call' { Invoke-WorkloadMcpToolCall -State $State -Request $request -Added $added }
             default {
-                Write-WorkloadMcpResponse -State $State -Id $id -HasId -ErrorCode -32601 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_unknown_method' -Arguments @{ method = $method })
+                Write-WorkloadMcpResponse -State $State -ID $id -HasID -ErrorCode -32601 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_unknown_method' -Arguments @{ method = $method })
             }
         }
     } catch {
@@ -1488,7 +1483,7 @@ function Invoke-WorkloadMcpClientLine {
             if ($null -ne $added.Entry) { $null = Clear-WorkloadMcpListItem -List $State.Queue -Item $added.Entry }
             if ($null -ne $added.OperationId) { $State.Operations.Remove($added.OperationId) }
         }
-        Write-WorkloadMcpResponse -State $State -Id $id -HasId -ErrorCode -32603 -ErrorMessage $message
+        Write-WorkloadMcpResponse -State $State -ID $id -HasID -ErrorCode -32603 -ErrorMessage $message
     }
 }
 
@@ -1642,14 +1637,14 @@ function Invoke-WorkloadMcpWorkerFrame {
                 Invoke-WorkloadMcpWorkerLost -State $State -Detail 'reply-shape'
                 return
             }
-            $replyId = $frame['id']
+            $replyID = $frame['id']
             $session = $State.Session
-            if ($null -ne $session.EndRequestId -and $replyId -is [string] -and $replyId -ceq $session.EndRequestId) {
+            if ($null -ne $session.EndRequestId -and $replyID -is [string] -and $replyID -ceq $session.EndRequestId) {
                 $session.EndReply = $result
                 return
             }
             $inFlight = $State.InFlight
-            if ($null -eq $inFlight -or $replyId -isnot [string] -or $replyId -cne $inFlight.Id) {
+            if ($null -eq $inFlight -or $replyID -isnot [string] -or $replyID -cne $inFlight.Id) {
                 Write-WorkloadMcpServerLog -State $State -EventName 'reply-dropped' -Data ([ordered]@{ reason = 'no-request' })
                 return
             }
@@ -2009,6 +2004,7 @@ function Get-WorkloadMcpWaitInterval {
     return [int][Math]::Max([long]0, $wait)
 }
 
+# --- REGION: Invoke-WorkloadMcpLoop
 function Invoke-WorkloadMcpLoop {
     <#
     .SYNOPSIS
@@ -2122,7 +2118,8 @@ function Invoke-WorkloadMcpLoop {
     }
 }
 
-# Dot-sourced by the suites to reach the functions above without serving.
+# --- REGION: Serve MCP over stdio
+# Dot-sourcing lets the suites exercise the loop without starting a server.
 if ($env:YURUNA_WORKLOAD_MCP_SERVER_NO_RUN -eq '1') { return }
 
 $reader = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false))

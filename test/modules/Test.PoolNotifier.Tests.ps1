@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4295c2e6-31ed-4bb7-902e-162727b73349
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Pester coverage for the pure + filesystem parts of Test.PoolNotifier.psm1: the
+    Pester coverage for the pure + file system parts of Test.PoolNotifier.psm1: the
     Prometheus gauge parser and its data source read (with the request mocked), the
     spool message builder, the rising-edge detector + cooldown, and the
     transport-readiness gate. The live Send-Notification delivery is
@@ -43,7 +43,7 @@ function New-TempDir {
 # Pure value fixtures belong at file scope, above the first Describe: a Describe body is
 # evaluated during the discovery pass and everything it declares is torn down before the
 # first It runs, so a gauge parsed inside one reaches the assertion as $null. Fixtures
-# that touch the filesystem instead go in BeforeAll/AfterAll (see below) -- those run in
+# that touch the file system instead go in BeforeAll/AfterAll (see below) -- those run in
 # the run phase, so their setup is still standing when the It executes.
 $GaugeText = @'
 # HELP yuruna_pool_alert_active ...
@@ -373,7 +373,7 @@ Describe 'Invoke-PoolNotifierCycle keeps draining on an unreadable transport but
         @{ Address = '192.0.2.9'; GaugeAvailable = $false }
     ) {
         $savedRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
-        $savedIp = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
+        $savedIP = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
         try {
             $env:YURUNA_RUNTIME_DIR = $TestDrive
             $env:YURUNA_CACHING_PROXY_SERVICE_IP = $Address
@@ -390,7 +390,7 @@ Describe 'Invoke-PoolNotifierCycle keeps draining on an unreadable transport but
             Should -Invoke -ModuleName Test.PoolNotifier Invoke-PoolNotifierDelivery -Times 1 -Exactly
         } finally {
             Restore-YurunaTestEnvironment -Saved $savedRuntime
-            Restore-YurunaTestEnvironment -Saved $savedIp
+            Restore-YurunaTestEnvironment -Saved $savedIP
         }
     }
 
@@ -442,7 +442,7 @@ Describe 'Invoke-PoolNotifierCycle runs once at a time on a host' {
         try {
             $env:YURUNA_RUNTIME_DIR = $TestDrive
             $lock = Join-Path $TestDrive 'pool.notifier.lock'
-            $start = Get-YurunaProcessStartUtc -ProcessId $PID
+            $start = Get-YurunaProcessStartUtc -ProcessID $PID
             [IO.File]::WriteAllText($lock, (ConvertTo-Json -Compress -InputObject ([ordered]@{ pid = $PID; startTicks = $start.Ticks })))
             $held = Invoke-PoolNotifierCycle
             $held.ran | Should -BeFalse

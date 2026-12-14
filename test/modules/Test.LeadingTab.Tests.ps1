@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42efc002-974e-471c-8e46-0a144dd8c8fd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ BeforeAll {
     Push-Location $script:RepoRoot
     try {
         $script:Sources = @(git ls-files --cached --others --exclude-standard |
-                Where-Object { $_ -match '\.ps(m?)1$' } | Sort-Object -Unique)
+                Where-Object { $_ -match '\.ps(m?)1$' -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Sort-Object -Unique)
     } finally { Pop-Location }
 
     # Lines any here-string covers, so string content is never judged as code.

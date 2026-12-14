@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4258c050-6380-4115-a3fa-d4c318889f35
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,13 +36,13 @@ function Format-YurunaOperatorMessage { param($Key, $Arguments) $Key }
 function Read-ExtensionServiceMarker { return @{ Pid=42 } }
 function Remove-ExtensionServiceMarker { [CmdletBinding(SupportsShouldProcess)] param($Area,$RuntimeDir) if ($PSCmdlet.ShouldProcess('fixture', 'remove marker')) { $script:removed++; return $script:mode -ne 'marker-denied' } }
 function Get-ExtensionServiceHostProcessState {
-    param($ProcessId,$ProcessStartUnixMs,$ExpectedName)
+    param($ProcessID,$ProcessStartUnixMs,$ExpectedName)
     if ($script:mode -eq 'already-exited') { return @{IdentityVerified=$false;Alive=$false;Reason='not-running'} }
     if ($script:mode -eq 'lookup-denied') { return @{IdentityVerified=$false;Alive=$false;Reason='access-denied'} }
     return @{IdentityVerified=$true;Alive=$true;Reason='verified'}
 }
 function Get-Process {
-    [CmdletBinding()] param($Id)
+    [CmdletBinding()] param($ID)
     $start = [DateTimeOffset]::FromUnixTimeMilliseconds($script:startMs).LocalDateTime
     if ($script:mode -eq 'pid-reused') { $start = $start.AddMinutes(1) }
     $p = [pscustomobject]@{SafeHandle=1;StartTime=$start;HasExited=($script:mode -eq 'exit-race')}

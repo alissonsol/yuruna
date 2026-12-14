@@ -43,7 +43,7 @@ type SquidSummary struct {
 
 // squidClient reads squid's manager pages. The address it talks to is the
 // whole of what "local mode" and "remote mode" differ by for reads: on the box
-// it is 127.0.0.1:3128, off the box it is the proxy VM's address, and the
+// it is 127.0.0.1:3128, off the box it is the cache VM's address, and the
 // manager ACL plus cachemgr_passwd on that VM is what decides whether the
 // second one is allowed to answer at all.
 type squidClient struct {
@@ -57,7 +57,7 @@ func newSquidClient(addr, password string, timeout time.Duration) *squidClient {
 		addr:     addr,
 		password: password,
 		// No proxy from the environment: this daemon frequently runs INSIDE the
-		// proxy VM, where inheriting http_proxy would send a request for squid's
+		// cache VM, where inheriting http_proxy would send a request for squid's
 		// own manager page back through squid.
 		httpClient: &http.Client{Timeout: timeout, Transport: &http.Transport{Proxy: nil}},
 	}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42a0d078-1f5b-4b77-a34e-8bddc226f8d7
@@ -42,10 +42,8 @@ dnf_retry sudo dnf -y install git
 # --- REGION: Install Node.js
 echo ""
 echo -e "\e[1;36m==== Node.js ====\e[0m"
-# Install the manifest-pinned Node.js major (YURUNA_NODE_MAJOR); OpenClaw needs a current LTS.
-# Write NodeSource's repository for that major the way its setup script writes it,
-# with the signing key checked against its pinned fingerprint instead of piping that
-# unverified script to a root shell. dnf then verifies every package against the key.
+# See https://yuruna.link/4220a755-0008
+# Verify the NodeSource key before trusting packages for the pinned Node.js major.
 command -v gpg >/dev/null 2>&1 || dnf_retry sudo dnf install -y gnupg2
 _ns_key="$(mktemp)"
 trap 'rm -f -- "${_ns_key:-}"' EXIT
@@ -58,6 +56,7 @@ rm -f -- "$_ns_key"
 sudo rpm --import /etc/pki/rpm-gpg/nodesource.asc
 sudo rm -f /etc/yum.repos.d/nodesource*.repo
 sudo tee /etc/yum.repos.d/nodesource-nodejs.repo > /dev/null <<EOF
+# --- REGION: [nodesource-nodejs]
 [nodesource-nodejs]
 name=Node.js Packages for Linux RPM based distros - ${ARCH}
 baseurl=https://rpm.nodesource.com/pub_${YURUNA_NODE_MAJOR}.x/nodistro/nodejs/${ARCH}
@@ -78,8 +77,7 @@ sudo npm install -g openclaw@latest
 openclaw onboard --install-daemon --non-interactive --accept-risk --workspace ~/openclaw
 
 openclaw doctor --non-interactive
-# The NodeSource RPM puts node and npm under /usr, so the global openclaw link
-# already sits on the default PATH and no command-exposure step follows.
+# The NodeSource RPM puts global npm commands on the default PATH.
 # See https://yuruna.link/4213a0b3-0194
 
 # --- REGION: Installation summary

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f19503-4d18-8300-0c4e-b20b03572b60
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -918,7 +918,7 @@
         ')'
     )
     'exceptions.runner_1365372513779503' = @(
-        'Get-YurunaConfigCaDir: não é possível resolver o diretório de tempo de execução (configurar $env:'
+        'Get-YurunaConfigCADir: não é possível resolver o diretório de tempo de execução (configurar $env:'
         @{
             'arg' = 'setting'
             'type' = 'identifier'
@@ -1126,7 +1126,15 @@
             'trust' = 'internal'
         }
     )
-    'exceptions.runner_40552def8b1fec50' = 'Legacy ''baseline:'' não é mais suportado -- renomeie-o para ''resource:''. Veja docs/test-sequences.md (resource/component/workload).'
+    'exceptions.runner_40552def8b1fec50' = @(
+        'Legacy '''
+        @{
+            'arg' = 'field'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+        ':'' não é mais suportado -- renomeie-o para ''guestPrerequisites:''. Veja docs/test-sequences.md (guestPrerequisites/component/workload).'
+    )
     'exceptions.runner_44419ed3590574a4' = @(
         'Sequência ação '''
         @{

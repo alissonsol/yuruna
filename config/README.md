@@ -36,15 +36,14 @@ the current user holds full control.
 
 Each write takes the document's lock. A write that changes or removes an
 existing file keeps the exact prior bytes under
-`config/previous/<file name>/` or `vault/previous/<file name>/`. A write that
-keeps the same bytes creates no version. Each document keeps up to 20
+`config/previous/<file name>/` or `vault/previous/<file name>/`. Unchanged writes create no version. Each document keeps up to 20
 versions. Before replacing a populated setting, the writer reports its
 previous and new values and masks any secrets.
 
 ```powershell
 Import-Module ./automation/Yuruna.Configuration.psm1
-Get-YurunaConfigHistory -Id test-config
-Restore-YurunaConfigDocument -Id test-config -Version '<version file name>' -Writer 'operator-restore'
+Get-YurunaConfigHistory -ID test-config
+Restore-YurunaConfigDocument -ID test-config -Version '<version file name>' -Writer 'operator-restore'
 ```
 
 An explicitly selected test configuration outside the checkout keeps its
@@ -52,3 +51,13 @@ history in a sibling directory named `<path>.previous`.
 
 See [test configuration](../docs/test-config.md) for the host settings and
 [authentication](../docs/authentication.md) for vault entries and user mappings.
+
+---
+
+LICENSEURI https://yuruna.link/license
+
+Copyright (c) 2019-2026 by Alisson Sol et al.
+
+Last review: 2026.12.13
+
+Back to [Yuruna](../README.md)

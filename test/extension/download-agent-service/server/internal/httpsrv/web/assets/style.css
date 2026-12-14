@@ -28,7 +28,7 @@
         --chrome-bg:#111827; --chrome-fg:#f9fafb; --chrome-muted:#9ca3af; --chrome-line:#374151;
         --chrome-raised:#1f2937; --chrome-hover:#374151; --chrome-input-bg:#0b1220;
         --chrome-control-edge:#8b93a1;
-        --touch-min: 2.75rem;
+        --touch-min: 44px;
         --mono: ui-monospace, Menlo, Consolas, monospace; }
 
 @media (prefers-color-scheme: dark) {
@@ -111,9 +111,12 @@ header.app .btn:not(.primary):hover { background: var(--chrome-raised); }
    next. The links are static markup, not built in JS, so they survive a script
    failure; common.js only wires open/close. */
 .menu { position: relative; flex-shrink: 0; }
+.menu-button, .menu-panel a, textarea#footer-ip-list, #footer-bar .linkish {
+  min-height: var(--touch-min); min-width: var(--touch-min);
+}
 .menu-button {
   display: inline-flex; align-items: center; justify-content: center;
-  min-height: 2rem; padding: .3rem .6rem;
+  padding: .3rem .6rem;
   font: inherit; font-size: .85rem; line-height: 1;
   color: var(--chrome-fg); background: transparent;
   border: 1px solid var(--chrome-line); border-radius: 6px; cursor: pointer;
@@ -124,6 +127,8 @@ header.app .btn:not(.primary):hover { background: var(--chrome-raised); }
 .menu-panel {
   position: absolute; top: calc(100% + .45rem); right: 0;
   min-width: 12rem; padding: .3rem;
+  max-width: calc(100vw - 2rem); overflow-y: auto;
+  max-height: calc(100vh - 5rem); max-height: calc(100dvh - 5rem);
   background: var(--chrome-raised); color: var(--chrome-fg);
   border: 1px solid var(--chrome-line); border-radius: 8px;
   box-shadow: 0 10px 28px rgba(0,0,0,.45);
@@ -133,8 +138,8 @@ header.app .btn:not(.primary):hover { background: var(--chrome-raised); }
   z-index: 15;
 }
 .menu-panel a {
-  display: block; padding: .5rem .6rem; border-radius: 6px;
-  color: var(--chrome-fg); font-size: .9rem; text-decoration: none; white-space: nowrap;
+  display: block; padding: .5rem .6rem; border-radius: 6px; line-height: 1.7;
+  color: var(--chrome-fg); font-size: .9rem; text-decoration: none; word-break: break-word;
 }
 .menu-panel a:hover, .menu-panel a:focus { background: var(--chrome-hover); text-decoration: none; }
 .menu-panel a[aria-current="page"] { font-weight: 600; }
@@ -160,7 +165,7 @@ header.app .btn:not(.primary):hover { background: var(--chrome-raised); }
      IP control and the bar that holds one line of text are the same height --
      content-derived heights would otherwise differ by a few px per platform,
      from the textarea's own font metrics. */
-  min-height: 2.25rem;
+  min-height: 3.5rem;
   display: flex; justify-content: space-between; align-items: center;
   z-index: 3;
 }
@@ -170,7 +175,7 @@ header.app .btn:not(.primary):hover { background: var(--chrome-raised); }
 #footer-ips > * + * { margin-left: .5rem; }
 #footer-ips .label { flex-shrink: 0; }
 textarea#footer-ip-list {
-  flex: 1 1 auto; min-width: 0;
+  flex: 1 1 auto;
   font-family: var(--mono); font-size: .6875rem;
   color: var(--chrome-muted); background: var(--chrome-input-bg); border: 1px solid var(--chrome-control-edge);
   border-radius: 3px; padding: .15rem .35rem;
@@ -183,7 +188,7 @@ textarea#footer-ip-list::-webkit-scrollbar { display: none; }
 /* --footer-h is the bar's measured height, set by the page script: the bar
    wraps to more rows than any fixed padding predicts, and then covers the last
    control. The constant below it stays the fallback without the script. */
-body.has-footer-bar main { padding-bottom: 3rem; padding-bottom: calc(3rem + env(safe-area-inset-bottom)); padding-bottom: calc(var(--footer-h, calc(2.25rem + env(safe-area-inset-bottom))) + .75rem); }
+body.has-footer-bar main { padding-bottom: 4.25rem; padding-bottom: calc(4.25rem + env(safe-area-inset-bottom)); padding-bottom: calc(var(--footer-h, calc(3.5rem + env(safe-area-inset-bottom))) + .75rem); }
 
 /* The in-flow footer of a page with no data feed of its own (create, detail).
    Same surface, same padding and same type scale as the fixed bar above, so a
@@ -199,17 +204,16 @@ footer.app {
   padding: .6rem max(1rem, env(safe-area-inset-right)) max(.6rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   margin-top: 2rem; font-size: .6875rem; text-align: center;
   /* Same floor as the fixed bar above -- these are one bar in two placements. */
-  min-height: 2.25rem;
+  min-height: 3.5rem;
 }
 footer.app a { color: var(--chrome-muted); }
 
 /* Phone: the menu is how you leave a page, so it keeps a full touch target
    while its label drops -- the glyph alone survives a 320px viewport. */
 @media (max-width: 600px) {
-  .menu-button { min-height: var(--touch-min); min-width: var(--touch-min); font-size: 16px; }
+  .menu-button { font-size: 16px; }
   .menu-button .menu-label { display: none; }
-  .menu-panel a { min-height: var(--touch-min); padding: .65rem .6rem; line-height: 1.7; }
-  #footer-bar .linkish { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-min); min-width: var(--touch-min); }
+  .menu-panel a { padding: .65rem .6rem; }
   header.app .btn { padding: .4rem .6rem; font-size: .85rem; }
   #footer-bar {
     padding-left: .5rem; padding-left: max(.5rem, env(safe-area-inset-left));
@@ -219,15 +223,7 @@ footer.app a { color: var(--chrome-muted); }
   /* The IP field claims its own row. Reserve space for the touch-height
      controls below it so a fixed footer cannot cover the last table row. */
   #footer-ips { flex-basis: 100%; max-width: 100%; }
-  body.has-footer-bar main { padding-bottom: 6.5rem; padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); padding-bottom: calc(var(--footer-h, calc(5.75rem + env(safe-area-inset-bottom))) + .75rem); }
-}
-/* any-pointer, not pointer: a touch screen beside a mouse or touchpad
-   reports a fine primary pointer, so a (pointer: coarse) rule misses it at
-   desktop width, where the phone block above does not apply either. */
-@media (any-pointer: coarse) {
-  .menu-button { min-height: var(--touch-min); min-width: var(--touch-min); }
-  .menu-panel a { min-height: var(--touch-min); line-height: 1.7; }
-  textarea#footer-ip-list { min-height: var(--touch-min); }
+  body.has-footer-bar main { padding-bottom: 7rem; padding-bottom: calc(7rem + env(safe-area-inset-bottom)); padding-bottom: calc(var(--footer-h, calc(6.25rem + env(safe-area-inset-bottom))) + .75rem); }
 }
 @media (pointer: coarse) {
   /* iOS zooms into a text control under 16px when it takes focus. That is a
@@ -240,6 +236,7 @@ footer.app a { color: var(--chrome-muted); }
    button, and silent to Space -- and the pause needs a pressed state, which
    only a button has. */
 #footer-bar .linkish {
+  display: inline-flex; align-items: center; justify-content: center;
   appearance: none; -webkit-appearance: none;
   background: none; border: 0; padding: 0; margin: 0;
   font: inherit; color: var(--chrome-muted);
@@ -317,6 +314,7 @@ tbody tr:nth-child(even) { background: var(--band-even); }
 th button.th-sort { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; cursor: pointer; text-align: start; }
 th button.th-sort:hover { color: var(--fg); background: none; }
 .sort-arrow { margin-inline-start: .25rem; }
+button, input, select, textarea { min-height: var(--touch-min); min-width: var(--touch-min); }
 button { font: inherit; padding: .35rem .7rem; border: 1px solid var(--line); background: var(--btn-bg); color: var(--fg); border-radius: 5px; cursor: pointer; }
 button:hover { background: var(--btn-hover); }
 button.primary { background: var(--accent-fill); color: var(--accent-fill-fg); border-color: var(--accent-fill); }
@@ -374,13 +372,8 @@ code { font-family: var(--mono); font-size: .85rem; word-break: break-all; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 @media (max-width: 700px) {
-  /* iOS Safari zooms the viewport when a focused text control computes under
-     16px and never zooms back out; keep desktop density, pay 16px on phones.
-     min-height widens the tap targets toward the 44px touch minimum. */
-  input, button { font-size: 16px; min-height: var(--touch-min); min-width: var(--touch-min); }
-  .row > input { min-width: 0; }
-  /* Keep the header font compact while giving each sort control a full tap target. */
-  th button.th-sort { font-size: inherit; min-height: var(--touch-min); min-width: var(--touch-min); }
+  /* iOS Safari zooms the viewport when a focused text control computes under 16px. */
+  input, button { font-size: 16px; }
 }
 
 /* Diagnostics: captured child-process output (argv, stdout, stderr). Wraps
@@ -403,21 +396,3 @@ pre.console {
 .row-feedback { margin-top: .25rem; font-size: .8rem; }
 .row-feedback.ok { color: var(--ok); }
 .row-feedback.error { color: var(--err); }
-
-/* A touch pointer can coexist with a mouse on a wide viewport. */
-@media (any-pointer: coarse) {
-  button, input, .row > input, th button.th-sort, #footer-bar .linkish {
-    min-height: 44px; min-width: 44px;
-  }
-  #footer-bar .linkish {
-    display: inline-flex; align-items: center; justify-content: center;
-  }
-}
-
-/* A taller fixed footer must not cover the last content row. */
-@media (any-pointer: coarse) and (min-width: 601px) {
-  body.has-footer-bar main {
-    padding-bottom: calc(44px + .7rem);
-    padding-bottom: calc(44px + .7rem + env(safe-area-inset-bottom));
-  }
-}

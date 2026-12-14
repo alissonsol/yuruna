@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4235cf39-20c0-270a-724d-9125095a5d8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -574,7 +574,7 @@
         }
     )
     'host.enable_automation_no_prompt_confirm_conflict' = 'Enable-TestAutomation: -NoOperatorPrompt cannot be combined with -Confirm, which asks before every change; nothing was captured or changed.'
-    'host.enable_automation_no_prompt_mode' = 'Enable-TestAutomation: running with -NoOperatorPrompt -- no consent dialogs, no Dock or screen saver restart, no module installs, no sudo prompt and no networkStorage questionnaire. Settings that need an operator are reported as still unmet.'
+    'host.enable_automation_no_prompt_mode' = 'Enable-TestAutomation: running with -NoOperatorPrompt -- no consent dialogs, no Dock or screensaver restart, no module installs, no sudo prompt and no networkStorage questionnaire. Settings that need an operator are reported as still unmet.'
     'host.enable_automation_no_prompt_mode_host' = 'Enable-TestAutomation: running with -NoOperatorPrompt -- no package offer, no module installs, no sudo prompt, no networkStorage questionnaire and no change to the host controller''s registration. Settings that need an operator are reported as still unmet.'
     'host.enable_automation_no_prompt_unsupported' = 'Enable-TestAutomation: -NoOperatorPrompt needs Set-MacHostConditionSet -NoGuiDisruption, which this checkout does not provide; nothing was captured or changed. Run it without -NoOperatorPrompt from an attended session instead.'
     'host.forwarder_identity_unverified' = @(
@@ -1125,7 +1125,7 @@
         ' seconds; will retry Stop-VM.'
     )
     'host.kvm_config_port_firewall' = @(
-        '  config service firewall: '
+        '  configuration service firewall: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -1225,7 +1225,7 @@
         }
         '; libvirt renames only a domain positively reported as stopped.'
     )
-    'host.kvm_running_cache_unreachable' = 'The caching-proxy-service VM is running but its proxy is unreachable. Run test/service/Start-CachingProxyServiceVM.ps1 to restore it, or pass -CachingProxyServiceUrl "" to fetch directly.'
+    'host.kvm_running_cache_unreachable' = 'The cache VM is running but its proxy is unreachable. Run test/service/Start-CachingProxyServiceVM.ps1 to restore it, or pass -CachingProxyServiceUrl "" to fetch directly.'
     'host.kvm_start_network_action' = 'Start the inactive libvirt network'
     'host.kvm_start_unit_action' = 'Start the stopped libvirt unit'
     'host.media_digest_mismatch' = @(
@@ -1282,7 +1282,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (download-agent-service VM will request DHCP on this LAN)'
+        ' (download agent VM will request DHCP on this LAN)'
     )
     'host.operator_016292885d6c36cc' = @(
         'Could not resize '''
@@ -1425,7 +1425,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_05f01e441da81178' = 'YURUNA_VIRTUAL_DISPLAY is enabled -- each test cycle will attach a virtual display, so screen-capture/OCR survives running without a connected monitor. To turn it off: [Environment]::SetEnvironmentVariable(''YURUNA_VIRTUAL_DISPLAY'', $null, ''Machine''); $env:YURUNA_VIRTUAL_DISPLAY = $null'
+    'host.operator_05f01e441da81178' = 'YURUNA_VIRTUAL_DISPLAY is enabled -- each cycle will attach a virtual display, so screen-capture/OCR survives running without a connected monitor. To turn it off: [Environment]::SetEnvironmentVariable(''YURUNA_VIRTUAL_DISPLAY'', $null, ''Machine''); $env:YURUNA_VIRTUAL_DISPLAY = $null'
     'host.operator_0618b9b886f5f3d1' = @(
         '  1. A Finder window has opened with '''
         @{
@@ -1436,7 +1436,7 @@
         '.utm'' selected.'
     )
     'host.operator_06397ff6173863e8' = '  Host proxy: Windows WinINet (ProxyEnable/Server/Override) and HTTP_PROXY/HTTPS_PROXY/NO_PROXY env vars wiped'
-    'host.operator_0650f798a0996483' = '    password: (in authentication vault under ''download-agent-service-admin'')'
+    'host.operator_0650f798a0996483' = '    password: (in host vault under ''download-agent-service-admin'')'
     'host.operator_06786a3211f6200f' = 'Save-VMDiskSnapshot: qemu-img not on PATH (brew install qemu).'
     'host.operator_06870ad7a1059861' = @(
         'Remove-Item '''
@@ -1453,7 +1453,7 @@
         }
     )
     'host.operator_06933c41d231b3ad' = 'libvirtd could not be enabled; check ''systemctl status libvirtd''.'
-    'host.operator_0693526b7c911445' = '== stash-service VM bundle created =='
+    'host.operator_0693526b7c911445' = '== Stash VM bundle created =='
     'host.operator_06c9287f29190c68' = @(
         'Restore ownership to '''
         @{
@@ -1897,7 +1897,7 @@
         }
         ''''
     )
-    'host.operator_123fb1ab620bc2d4' = 'Using libvirt NAT ''default'' network (192.168.122/24). The pool-control-service VM is reachable from this host only and the NAS likely isn''t routable; define a bridged ''yuruna-external'' libvirt network for LAN + NAS access.'
+    'host.operator_123fb1ab620bc2d4' = 'Using libvirt NAT ''default'' network (192.168.122/24). The pool control VM is reachable from this host only and the NAS likely isn''t routable; define a bridged ''yuruna-external'' libvirt network for LAN + NAS access.'
     'host.operator_126a49ca0c55779b' = @(
         'Resume-YurunaServiceVM: '''
         @{
@@ -1956,7 +1956,7 @@
         ''' recovers it).'
     )
     'host.operator_13283fba83b986c8' = '  To enable caching, run: test/service/Start-CachingProxyServiceVM.ps1'
-    'host.operator_133c681126464a2b' = 'Get-GuestReachableHostIp: -NetworkMode Bridged but this host has no default-route IPv4; a bridged guest has no address to reach it at.'
+    'host.operator_133c681126464a2b' = 'Get-GuestReachableHostIP: -NetworkMode Bridged but this host has no default-route IPv4; a bridged guest has no address to reach it at.'
     'host.operator_135befd0132343f2' = @(
         'Checksum file not published at '
         @{
@@ -2085,7 +2085,7 @@
         '''.'
     )
     'host.operator_15c7a852ad128a63' = 'qemu-img failed. Install QEMU tools with: brew install qemu'
-    'host.operator_15cdc9f7300def05' = '== pool-control-service VM bundle created =='
+    'host.operator_15cdc9f7300def05' = '== Pool control VM bundle created =='
     'host.operator_16535972b42d607b' = 'host/macos.utm/guest.download-agent-service/Get-Image.ps1 only runs on macOS UTM.'
     'host.operator_16656037757bbcc2' = @(
         'Stopped libvirt network '''
@@ -2302,7 +2302,7 @@
         }
     )
     'host.operator_1db4026c87e87900' = @(
-        'Resolve-UtmGuestIpByMac: bundle plist not found at '
+        'Resolve-UtmGuestIPByMac: bundle plist not found at '
         @{
             'arg' = 'plistPath'
             'type' = 'detail'
@@ -2432,7 +2432,7 @@
     )
     'host.operator_1fd3d6987faac1a7' = 'host/ubuntu.kvm/guest.pool-control-service/Get-Image.ps1 only runs on Ubuntu KVM.'
     'host.operator_2098089a9d722ad9' = @(
-        'internal authentication key: this host''s vault held none, so a NEW lab-wide key was minted and stored (vaultKey '''
+        'internal authentication key: this host''s vault held none, so a NEW internal authentication key was minted and stored (vaultKey '''
         @{
             'arg' = 'vaultKey'
             'type' = 'detail'
@@ -2548,7 +2548,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "' has NO`nphysical LAN uplink (only guest tap ports are attached). A guest on it can never`nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.`n`nHeal the bridge, then re-run this script:`n    test/service/Start-CachingProxyServiceVM.ps1`n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the`nuplink NIC). Nothing was created; the stash-service VM was not started."
+        "' has NO`nphysical LAN uplink (only guest tap ports are attached). A guest on it can never`nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.`n`nHeal the bridge, then re-run this script:`n    test/service/Start-CachingProxyServiceVM.ps1`n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the`nuplink NIC). Nothing was created; the stash VM was not started."
     )
     'host.operator_2335b1b944e3bce8' = 'Verifying SHA-256 against publisher checksum...'
     'host.operator_235282ccbea4652f' = @(
@@ -2568,7 +2568,7 @@
     )
     'host.operator_2362a852e62ea069' = 'Converting qcow2 to VHDX...'
     'host.operator_2387f9a3bd0995a8' = @(
-        "`ndownload-agent-service VM '"
+        "`nDownload agent VM '"
         @{
             'arg' = 'vMName'
             'type' = 'detail'
@@ -2586,7 +2586,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n              user: download-agent-service-admin  (password in authentication vault)"
+        "`n              user: download-agent-service-admin  (password in host vault)"
     )
     'host.operator_239ba3e5aec356be' = @(
         'No free VNC display in 10..89 for '''
@@ -2643,7 +2643,7 @@
         '/config.plist'
     )
     'host.operator_24e40b06bcf4c618' = 'Get-YurunaSshPublicKey returned empty.'
-    'host.operator_250f3d63ba951317' = '== download-agent-service VM booted (network up; daemon still building in-guest) =='
+    'host.operator_250f3d63ba951317' = '== Download agent VM booted (network up; daemon still building in-guest) =='
     'host.operator_2542864c23790bce' = 'host/windows.hyper-v/guest.ubuntu.server.24/Get-Image.ps1 only runs on Windows Hyper-V.'
     'host.operator_263f53927c61a241' = @(
         @{
@@ -2687,7 +2687,7 @@
         }
     )
     'host.operator_279f98db3ee9e89d' = @(
-        "`nstash-service VM '"
+        "`nStash VM '"
         @{
             'arg' = 'vMName'
             'type' = 'detail'
@@ -2699,7 +2699,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n              user: stash-admin  (password in authentication vault)"
+        "`n              user: stash-admin  (password in host vault)"
     )
     'host.operator_27a71e3ba4d8a962' = @(
         'Stable build unavailable; falling back to daily build at '
@@ -2751,7 +2751,7 @@
     )
     'host.operator_29aa1547e4e4c25c' = 'Install them now with apt-get?'
     'host.operator_29c6b97f1b20760c' = 'proxy). Confirm completion with ''squidclient mgr:storedir'''
-    'host.operator_29fdf0ffc1344091' = "YURUNA_VIRTUAL_DISPLAY is not enabled. Leave it off if this host always has a`nconnected monitor while tests run. If it will operate WITHOUT a connected`ndisplay (headless box, closed laptop lid, or a KVM switch that can drop the`nmonitor mid-run), enable it so each test cycle attaches a virtual display and`nscreen-capture/OCR doesn't go all-black:`n`n  # persist across sessions (this script runs elevated). The runner reads this`n  # scope directly, so it takes effect on the next cycle even when launched from`n  # this shell -- though 'dir env:' won't show it until you open a new terminal:`n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n  # or just this shell, for a one-off run (not persisted):`n  `$env:YURUNA_VIRTUAL_DISPLAY = 'true'`n`nSee docs/host-hyperv.md for what it attaches (checksum-pinned usbmmidd_v2) and the manual fallbacks."
+    'host.operator_29fdf0ffc1344091' = "YURUNA_VIRTUAL_DISPLAY is not enabled. Leave it off if this host always has a`nconnected monitor while tests run. If it will operate WITHOUT a connected`ndisplay (headless box, closed laptop lid, or a KVM switch that can drop the`nmonitor mid-run), enable it so each cycle attaches a virtual display and`nscreen-capture/OCR doesn't go all-black:`n`n  # persist across sessions (this script runs elevated). The runner reads this`n  # scope directly, so it takes effect on the next cycle even when launched from`n  # this shell -- though 'dir env:' won't show it until you open a new terminal:`n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n  # or just this shell, for a one-off run (not persisted):`n  `$env:YURUNA_VIRTUAL_DISPLAY = 'true'`n`nSee docs/host-hyperv.md for what it attaches (checksum-pinned usbmmidd_v2) and the manual fallbacks."
     'host.operator_2a896884b1a21323' = @(
         'UTM registered VMs: '
         @{
@@ -2804,7 +2804,7 @@
     )
     'host.operator_2c39a46858dd9e79' = 'their real client IP in squid''s log -- discovers none, and the'
     'host.operator_2c8ff2df499f232c' = 'Waiting for VM to obtain an IP address...'
-    'host.operator_2c990e0b39de5483' = '  This script deletes UTM VM bundles (.utm) from ~/yuruna/guest.nosync'
+    'host.operator_2c990e0b39de5483' = '  This script deletes UTM VM bundles (.utm) from ~/.yuruna/guest.nosync'
     'host.operator_2d1ab313f776a956' = 'the mount.cifs helper the optional networkStorage pool share needs'
     'host.operator_2d2328e8a847d429' = @(
         '  Forwarder listening: 0.0.0.0:'
@@ -2921,7 +2921,7 @@
         }
         ''' ready.'
     )
-    'host.operator_2fcefbb032f41229' = '== download-agent-service console/SSH login (available NOW) =='
+    'host.operator_2fcefbb032f41229' = '== Download agent VM console/SSH login (available NOW) =='
     'host.operator_304b5f00f0993a84' = ' On some macOS versions vmnet-shared puts each new vmnet session on'
     'host.operator_309174d61e003200' = 'Currently registered VMs and their on-disk artifacts:'
     'host.operator_30a13394d0b4c5ed' = @(
@@ -2949,7 +2949,7 @@
     )
     'host.operator_30f614d6e42fae94' = 'Install with: xcode-select --install'
     'host.operator_3116a0bcc76026cb' = @(
-        '  Caching-proxy service '''
+        '  Caching proxy '''
         @{
             'arg' = 'cachingProxyServiceUrl'
             'type' = 'detail'
@@ -3000,9 +3000,9 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (pool-control-service VM will request DHCP on this LAN)'
+        ' (pool control VM will request DHCP on this LAN)'
     )
-    'host.operator_32648bd2ca442e7e' = '  password: (in authentication vault under ''download-agent-service-admin'')'
+    'host.operator_32648bd2ca442e7e' = '  password: (in host vault under ''download-agent-service-admin'')'
     'host.operator_32870f9d0f1c87c4' = @(
         'Default route is Wi-Fi ('
         @{
@@ -3010,7 +3010,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ') -- bridged can''t get a LAN lease over Wi-Fi; building the pool-control-service VM on UTM Shared NAT. Start-PoolControlServiceVM.ps1 will forward a host port to it for LAN access.'
+        ') -- bridged can''t get a LAN lease over Wi-Fi; building the pool control VM on UTM Shared NAT. Start-PoolControlServiceVM.ps1 will forward a host port to it for LAN access.'
     )
     'host.operator_32c598c080522dc9' = 'Hyper-V Virtual Machine Management service (vmms) not found. Hyper-V likely needs a reboot after enabling.'
     'host.operator_3344aaf03bd51440' = @(
@@ -3080,7 +3080,7 @@
     'host.operator_352ce8880d1aa08c' = 'Cloud-init mounts the stash share, fetches the framework, and runs the'
     'host.operator_3536af02f16ccf66' = 'host/macos.utm/guest.ubuntu.server.26/Get-Image.ps1 only runs on macOS UTM.'
     'host.operator_355f6d92ffafef75' = @(
-        'Resolve-UtmGuestIpByMac: MacAddress '''
+        'Resolve-UtmGuestIPByMac: MacAddress '''
         @{
             'arg' = 'ourMacRaw'
             'type' = 'detail'
@@ -3111,7 +3111,7 @@
         ').'
     )
     'host.operator_357cbe83efce827f' = 'Downloading Windows 11 ARM64 ISO'
-    'host.operator_35b3305bf5c00a8a' = '    password: (in authentication vault under ''pool-control-service-admin'')'
+    'host.operator_35b3305bf5c00a8a' = '    password: (in host vault under ''pool-control-service-admin'')'
     'host.operator_364385267309aa5b' = 'Remove-OrphanedVMFiles.ps1 requires elevation (Run as Administrator); nothing was scanned or deleted.'
     'host.operator_368bbdea275958b3' = @(
         'Failed to spawn forwarder: '
@@ -3121,7 +3121,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_36b65584ef16b478' = '    password: (in authentication vault under ''stash-admin'')'
+    'host.operator_36b65584ef16b478' = '    password: (in host vault under ''stash-admin'')'
     'host.operator_36b84d687b0706c6' = 'Stop squid forwarder'
     'host.operator_36df4ca1dba64b69' = @(
         '  ['
@@ -3610,7 +3610,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_4535de8a13b4592f' = '== caching-proxy-service is READY =='
+    'host.operator_4535de8a13b4592f' = '== Caching proxy is READY =='
     'host.operator_4551eef5e24cf289' = @(
         '  guest network            : '
         @{
@@ -3738,7 +3738,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' is not available after importing Yuruna.Common / Test.CachingProxyService -- the caching-proxy-service probe will fail. Verify those modules loaded correctly.'
+        ''' is not available after importing Yuruna.Common / Test.CachingProxyService -- the caching proxy probe will fail. Verify those modules loaded correctly.'
     )
     'host.operator_4841cd30859f57a0' = @(
         'networkStorage pool mount point already exists: '
@@ -3875,7 +3875,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_4b8f66555bd13ab8' = '== pool-control-service VM booted (network up; daemon still building in-guest) =='
+    'host.operator_4b8f66555bd13ab8' = '== Pool control VM booted (network up; daemon still building in-guest) =='
     'host.operator_4b9f3935d5cddbc4' = @(
         'Save-VMDiskSnapshot: removing prior checkpoint '''
         @{
@@ -3987,8 +3987,8 @@
         }
         ''' currently holds.'
     )
-    'host.operator_4f80523f8f0b08bf' = 'bring-up script. Once it finishes, the stash daemon owns :22 (the OS'
-    'host.operator_4f836dfb9d84f4e5' = 'networkStorage pool: networkPath/networkUser contains a single quote; skipping caching-proxy service replication.'
+    'host.operator_4f80523f8f0b08bf' = 'bring-up script. Once it finishes, the stash service owns :22 (the OS'
+    'host.operator_4f836dfb9d84f4e5' = 'networkStorage pool: networkPath/networkUser contains a single quote; skipping caching proxy replication.'
     'host.operator_4fcc5a4693566633' = '  To stop this recurring: re-run with YURUNA_EXTERNAL_BRIDGE_SKIP=1,'
     'host.operator_4ffbf7056dde8493' = 'Send-Key -Mechanism ssh: not meaningful for SSH (use Send-Text with the typed command).'
     'host.operator_500559b43c00e9b5' = ' One or more UTM VMs are currently running:'
@@ -4039,7 +4039,7 @@
     )
     'host.operator_5115fc3aa0fb34ef' = 'Start VM'
     'host.operator_516e847dc1888e9f' = 'No orphaned files found. Nothing to clean up.'
-    'host.operator_51ad715d8bf6eabf' = 'Cloned repos, VM images and run history under ~/yuruna'
+    'host.operator_51ad715d8bf6eabf' = 'Repository checkouts, their runtime files, and files under ~/.yuruna'
     'host.operator_51cfbd5426e42f8d' = '  No forwarder pidfile -- nothing to stop.'
     'host.operator_51d154571ef1e845' = @(
         'Residue sweep skipped: '''
@@ -4207,7 +4207,7 @@
     'host.operator_57389bd87d496290' = 'Cloud-init fetches the framework and runs the bring-up script, which builds'
     'host.operator_5745d88e0f9ad1e5' = 'Download / refresh base image'
     'host.operator_5761fd52ff4ccf77' = @(
-        "`npool-control-service VM '"
+        "`nPool control VM '"
         @{
             'arg' = 'vMName'
             'type' = 'detail'
@@ -4219,7 +4219,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n              user: pool-control-service-admin  (password in authentication vault)"
+        "`n              user: pool-control-service-admin  (password in host vault)"
     )
     'host.operator_57638d83b230f03e' = @(
         'Could not write PID file '''
@@ -4329,7 +4329,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (stash-service VM will get a LAN-routable IP)'
+        ' (stash VM will get a LAN-routable IP)'
     )
     'host.operator_5a62ca9dd9977b94' = @(
         '  Start-VM '
@@ -4596,7 +4596,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ') -- bridged can''t get a LAN lease over Wi-Fi; building the stash-service VM on UTM Shared NAT. Start-StashServiceVM.ps1 will forward a host port to it for LAN access.'
+        ') -- bridged can''t get a LAN lease over Wi-Fi; building the stash VM on UTM Shared NAT. Start-StashServiceVM.ps1 will forward a host port to it for LAN access.'
     )
     'host.operator_6288433a06ff55be' = 'Copying cloud image into bundle as disk.qcow2 (APFS clone)...'
     'host.operator_62a464c885f1b62c' = 'dockerhub-token: the stored account name or secret contains a control character, quote, or backslash, which the guest''s JSON credential file cannot carry unchanged; building with NO Docker Hub credential. Store a clean value, then rebuild.'
@@ -4813,7 +4813,7 @@
         '; falling back to qemu-img resize.'
     )
     'host.operator_66c7eec66542e844' = '  BITS unavailable or failed. Downloading with Invoke-WebRequest...'
-    'host.operator_67084b575b89cc58' = '== stash-service VM is READY =='
+    'host.operator_67084b575b89cc58' = '== Stash VM is READY =='
     'host.operator_67195d8019562611' = 'Launch detached host-side TCP forwarder'
     'host.operator_674e2bcb8e1b2df3' = @(
         '  File     : '
@@ -5005,7 +5005,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ') -- bridged can''t get a LAN lease over Wi-Fi; building the download-agent-service VM on UTM Shared NAT. Start-DownloadAgentServiceVM.ps1 will forward a host port to it for LAN access.'
+        ') -- bridged can''t get a LAN lease over Wi-Fi; building the download agent VM on UTM Shared NAT. Start-DownloadAgentServiceVM.ps1 will forward a host port to it for LAN access.'
     )
     'host.operator_6a2d68f7c8f9b5ed' = '   squid binds :3128 before pre-warm starts, so port response'
     'host.operator_6a80b3350f680db8' = '/bin/cp -c (APFS clone) failed; falling back to Copy-Item.'
@@ -5321,7 +5321,7 @@
         }
         ''' after retries. Aborting.'
     )
-    'host.operator_75cf4528e83fec3c' = '== stash-service console/SSH login (available NOW) =='
+    'host.operator_75cf4528e83fec3c' = '== Stash VM console/SSH login (available NOW) =='
     'host.operator_76032954131178ae' = @(
         'PrintWindow screenshot failed: '
         @{
@@ -5554,7 +5554,7 @@
         ').'
     )
     'host.operator_7e2712db7de40785' = @(
-        "`ndownload-agent-service VM '"
+        "`nDownload agent VM '"
         @{
             'arg' = 'vMName'
             'type' = 'detail'
@@ -5566,7 +5566,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n              user: download-agent-service-admin  (password in authentication vault)"
+        "`n              user: download-agent-service-admin  (password in host vault)"
     )
     'host.operator_7e2bf182cc305e95' = 'host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1 only runs on Linux.'
     'host.operator_7e71105ad8861eb3' = 'The bound NIC is not Up. Check the cable, the switch port and the adapter driver -- Hyper-V cannot bridge a link that is down.'
@@ -5788,7 +5788,7 @@
     'host.operator_852eb7f6f45f8c86' = '  To enable caching: test/service/Start-CachingProxyServiceVM.ps1'
     'host.operator_8531557fc4c0c787' = 'Copying base image to per-VM disk (sparse copy)...'
     'host.operator_85ac66690dafb784' = '  and any other files left behind by removed VMs.'
-    'host.operator_867ce32ee6d72c7e' = 'Using libvirt NAT ''default'' network (192.168.122/24). The stash-service VM is reachable from this host only and the NAS likely isn''t routable; define a bridged ''yuruna-external'' libvirt network for LAN + NAS access.'
+    'host.operator_867ce32ee6d72c7e' = 'Using libvirt NAT ''default'' network (192.168.122/24). The stash VM is reachable from this host only and the NAS likely isn''t routable; define a bridged ''yuruna-external'' libvirt network for LAN + NAS access.'
     'host.operator_8681ed98b32ff086' = 'Stop forwarder process'
     'host.operator_868207db699b0be7' = @(
         'release the rail address '
@@ -6167,7 +6167,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (stash-service VM will request DHCP on this LAN)'
+        ' (stash VM will request DHCP on this LAN)'
     )
     'host.operator_92e4fcc8d0e15f7c' = 'virt-install, used to build guests'
     'host.operator_9326163f5beaeed4' = @(
@@ -6252,7 +6252,7 @@
     )
     'host.operator_957da187da3adef7' = '  Then re-run this script.'
     'host.operator_95e05e441841ef8e' = @(
-        "`npool-control-service VM '"
+        "`nPool control VM '"
         @{
             'arg' = 'vMName'
             'type' = 'detail'
@@ -6270,7 +6270,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n              user: pool-control-service-admin  (password in authentication vault)"
+        "`n              user: pool-control-service-admin  (password in host vault)"
     )
     'host.operator_96658c0e8ad547f3' = @(
         'VM '''
@@ -6306,7 +6306,7 @@
         }
         '. The address is left as it is.'
     )
-    'host.operator_988e727e609d9616' = '== caching-proxy-service console/SSH login (available NOW) =='
+    'host.operator_988e727e609d9616' = '== Cache VM console/SSH login (available NOW) =='
     'host.operator_98c81fc58f9efc47' = @(
         '  Previous image preserved as: '
         @{
@@ -6400,7 +6400,7 @@
         ' did not answer within 3s.'
     )
     'host.operator_9b91b0e58e31c650' = 'host/ubuntu.kvm/guest.windows.11/New-VM.ps1 only runs on Linux.'
-    'host.operator_9bb7f114ca4530e9' = '  The download-agent-service VM won''t be reachable from LAN by its own IP, and the NAS may be unreachable.'
+    'host.operator_9bb7f114ca4530e9' = '  The download agent VM won''t be reachable from LAN by its own IP, and the NAS may be unreachable.'
     'host.operator_9c763f8a46614503' = @(
         'Removed Hyper-V VM: '
         @{
@@ -6412,7 +6412,7 @@
     'host.operator_9c80476fdd14c462' = 'Update with: brew upgrade --cask utm'
     'host.operator_9c87c921239516dc' = '  (no platform-specific system-proxy probe on this OS)'
     'host.operator_9cc7515199a7b5a2' = @(
-        "`nstash-service VM '"
+        "`nStash VM '"
         @{
             'arg' = 'vMName'
             'type' = 'detail'
@@ -6436,7 +6436,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n              user: stash-admin  (password in authentication vault)`n              then: cloud-init status --long; ip -4 addr"
+        "`n              user: stash-admin  (password in host vault)`n              then: cloud-init status --long; ip -4 addr"
     )
     'host.operator_9cceb6fb2d6d1d12' = @(
         'Residue sweep skipped: bridge '''
@@ -6592,7 +6592,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_a2099ea8e59df16f' = '    (no bundle found in ~/yuruna/guest.nosync)'
+    'host.operator_a2099ea8e59df16f' = '    (no bundle found in ~/.yuruna/guest.nosync)'
     'host.operator_a22129b198b9c117' = @(
         'Password hashing failed: '
         @{
@@ -6636,7 +6636,7 @@
         }
     )
     'host.operator_a2880f954215ada2' = @(
-        'No yuruna/guest.nosync folder found at '''
+        'No VM bundle directory found at '''
         @{
             'arg' = 'scanPath'
             'type' = 'detail'
@@ -6892,7 +6892,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (download-agent-service VM will get a LAN-routable IP)'
+        ' (download agent VM will get a LAN-routable IP)'
     )
     'host.operator_a99dc6eac87b11d7' = '  evidence that the publisher ships no checksum for it.'
     'host.operator_a9b466db2e20d135' = @(
@@ -7019,7 +7019,7 @@
     )
     'host.operator_ac9a237901fc8f7d' = "Guest VMs will auto-detect squid at port 3128 when their`nNew-VM.ps1 runs. Keep the VM running across cycles."
     'host.operator_acad3d911acdf65d' = @(
-        'Resolve-UtmGuestIpByMac: no MacAddress in '
+        'Resolve-UtmGuestIPByMac: no MacAddress in '
         @{
             'arg' = 'plistPath'
             'type' = 'detail'
@@ -7039,7 +7039,7 @@
     'host.operator_ad80cba5df7759b7' = '  (cloud-init brings up networking, then installs packages -- on a'
     'host.operator_ada79849fa8dc53a' = 'Password came from environment variable: YURUNA_GUEST_PASSWORD'
     'host.operator_ae926188af9d3ca0' = '  (install/ubuntu.kvm.sh installs these plus the rest of the host toolchain.)'
-    'host.operator_aeb932dd3434973c' = '  The stash-service VM won''t be reachable from LAN by its own IP, and the NAS may be unreachable.'
+    'host.operator_aeb932dd3434973c' = '  The stash VM won''t be reachable from LAN by its own IP, and the NAS may be unreachable.'
     'host.operator_aee40e2e224cb007' = @(
         ' (Also excluding the cycle''s target VM '''
         @{
@@ -7631,7 +7631,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (pool-control-service VM will get a LAN-routable IP)'
+        ' (pool control VM will get a LAN-routable IP)'
     )
     'host.operator_c0d4de13cd8a131d' = @(
         'Recorded source filename, URL, and byte count to: '
@@ -7650,7 +7650,7 @@
         }
         ''' button'
     )
-    'host.operator_c2034aca8b66df6c' = 'Assert-NoConcurrentUtmVm: utmctl is not responding (UTM.app likely unresponsive under host memory pressure); cannot verify no other VM is running -- proceeding WITHOUT the single-VM guarantee for this cycle.'
+    'host.operator_c2034aca8b66df6c' = 'Assert-NoConcurrentUtmVM: utmctl is not responding (UTM.app likely unresponsive under host memory pressure); cannot verify no other VM is running -- proceeding WITHOUT the single-VM guarantee for this cycle.'
     'host.operator_c209cdb5554afd71' = @(
         '  File     : '
         @{
@@ -7728,7 +7728,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_c3465a5d4374dceb' = 'Using libvirt NAT ''default'' network (192.168.122/24). The download-agent-service VM is reachable from this host only and the NAS likely isn''t routable; define a bridged ''yuruna-external'' libvirt network for LAN + NAS access.'
+    'host.operator_c3465a5d4374dceb' = 'Using libvirt NAT ''default'' network (192.168.122/24). The download agent VM is reachable from this host only and the NAS likely isn''t routable; define a bridged ''yuruna-external'' libvirt network for LAN + NAS access.'
     'host.operator_c3812246baa50ef9' = @(
         'Could not resize '''
         @{
@@ -7839,7 +7839,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "' has NO`nphysical LAN uplink (only guest tap ports are attached). A guest on it can never`nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.`n`nHeal the bridge, then re-run this script:`n    test/service/Start-CachingProxyServiceVM.ps1`n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the`nuplink NIC). Nothing was created; the pool-control-service VM was not started."
+        "' has NO`nphysical LAN uplink (only guest tap ports are attached). A guest on it can never`nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.`n`nHeal the bridge, then re-run this script:`n    test/service/Start-CachingProxyServiceVM.ps1`n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the`nuplink NIC). Nothing was created; the pool control VM was not started."
     )
     'host.operator_c748b36dc0a02031' = 'Could not detect Apple Silicon chip. This script requires Apple Silicon.'
     'host.operator_c75b8ce6370d1e89' = 'ICMP sweep to populate the neighbor cache'
@@ -7938,8 +7938,8 @@
     'host.operator_ca5c5716704ce8c4' = 'Disable proxy / restore backup'
     'host.operator_ca6b567d25ee4169' = 'System-level proxy configuration:'
     'host.operator_cb83aca140e41904' = '  is what raised the Ubuntu ''system problem detected'' dialog.'
-    'host.operator_cba19cd860e44a28' = '(192.168.122.1), so the pool-aggregator-service -- which discovers hosts by'
-    'host.operator_cc667d1ef7c4306b' = '  This script deletes VM directories under ~/yuruna/vms/'
+    'host.operator_cba19cd860e44a28' = '(192.168.122.1), so the pool aggregator -- which discovers hosts by'
+    'host.operator_cc667d1ef7c4306b' = '  This script deletes VM directories under host-data/vms/ in this checkout'
     'host.operator_cca9aacb594e0955' = @(
         '  Source   : '
         @{
@@ -8099,7 +8099,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_d16883e5df36f6c1' = '  password: (in authentication vault under ''stash-admin'')'
+    'host.operator_d16883e5df36f6c1' = '  password: (in host vault under ''stash-admin'')'
     'host.operator_d190e255da2d0044' = 'Yuruna.Host (windows.hyper-v): Save-CachedHttpUri is not on the command table after load; image downloads cannot route through the squid cache.'
     'host.operator_d2824e1687d3fb3f' = @(
         'QEMU did not survive for '''
@@ -8140,7 +8140,7 @@
         }
         ' =='
     )
-    'host.operator_d32b2d3c28f9479a' = 'For LAN exposure AND a working pool dashboard (cache VM gets a real'
+    'host.operator_d32b2d3c28f9479a' = 'For LAN exposure AND a working Yuruna hosts dashboard (cache VM gets a real'
     'host.operator_d36c28967dd8572f' = '  that are NOT registered in UTM.'
     'host.operator_d389bec5f4a68d26' = @(
         'UTM lists '''
@@ -8198,13 +8198,13 @@
     )
     'host.operator_d3fee16fb660d006' = '     Double-click it to import the VM into UTM.'
     'host.operator_d4180c81874e5196' = @(
-        'Host Config CA: could not mint a client cert ('
+        'The host CA could not issue a client certificate ('
         @{
             'arg' = 'message'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '); the cache VM falls back to its baked NAS credential (dynamic rotation disabled for this VM).'
+        '). This VM cannot retrieve NAS credentials from the configuration service without it.'
     )
     'host.operator_d44e12c7bd610d38' = @(
         '  Re-activating '''
@@ -8276,7 +8276,7 @@
         }
         ''' returned 0 but VM still registered.'
     )
-    'host.operator_d6fe825a381b5c81' = '  The pool-control-service VM won''t be reachable from LAN by its own IP, and the NAS may be unreachable.'
+    'host.operator_d6fe825a381b5c81' = '  The pool control VM won''t be reachable from LAN by its own IP, and the NAS may be unreachable.'
     'host.operator_d74692e9db12304f' = @(
         'virt-install failed (exit '
         @{
@@ -8324,7 +8324,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_d8dbc60970be040a' = '  password: (in authentication vault under ''pool-control-service-admin'')'
+    'host.operator_d8dbc60970be040a' = '  password: (in host vault under ''pool-control-service-admin'')'
     'host.operator_d8f19d509742ffe8' = @(
         '  Host proxy: existing backup at '
         @{
@@ -8418,7 +8418,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "' has NO`nphysical LAN uplink (only guest tap ports are attached). A guest on it can never`nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.`n`nHeal the bridge, then re-run this script:`n    test/service/Start-CachingProxyServiceVM.ps1`n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the`nuplink NIC). Nothing was created; the download-agent-service VM was not started."
+        "' has NO`nphysical LAN uplink (only guest tap ports are attached). A guest on it can never`nobtain a DHCP lease -- this is the silent 20-minute 'no IP' wait, not a slow boot.`n`nHeal the bridge, then re-run this script:`n    test/service/Start-CachingProxyServiceVM.ps1`n(it owns the 'yuruna-external' bridge lifecycle and self-heals or rebuilds the`nuplink NIC). Nothing was created; the download agent VM was not started."
     )
     'host.operator_db76a809c970c1de' = @(
         'Downloading '
@@ -8695,7 +8695,7 @@
         }
         ' MB'
     )
-    'host.operator_e12d6ba22d26fe5a' = '== download-agent-service VM bundle created =='
+    'host.operator_e12d6ba22d26fe5a' = '== Download agent VM bundle created =='
     'host.operator_e147c2f7708fdd27' = @(
         'Invalid VMName '''
         @{
@@ -8786,19 +8786,13 @@
     )
     'host.operator_e6346c74a10ae90e' = '   this can take 5-15 minutes on a slow connection -- be patient)'
     'host.operator_e66e5fac2f0dcb7f' = @(
-        'setfacl failed on '
+        'Could not grant libvirt-qemu search access on '
         @{
             'arg' = 'hOME'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' -- libvirt-qemu may not be able to reach VM disks. Try ''chmod o+x '
-        @{
-            'arg' = 'hOME'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' as a fallback.'
+        '. Check that the current user owns the directory and that setfacl can update its ACL.'
     )
     'host.operator_e69fb2b8940dab5a' = @(
         'Rename-VM: registry renamed to '''
@@ -9389,7 +9383,7 @@
     )
     'host.operator_f95b24ace7630162' = 'Windows HKCU WinINet + HKCU\Environment'
     'host.operator_fa07a6efcd13635f' = '  If the wait below stalls or fails, open'
-    'host.operator_fa53e475b2cdd39b' = '== pool-control-service console/SSH login (available NOW) =='
+    'host.operator_fa53e475b2cdd39b' = '== Pool control VM console/SSH login (available NOW) =='
     'host.operator_fa7ca00859916941' = 'Could not determine UTM version. Ensure UTM v4.0.0 or later is installed.'
     'host.operator_fac07fa116ddd338' = 'Remove-HostProxy: could not auto-detect active network service; nothing to wipe.'
     'host.operator_fac89af7ceb85a93' = @(
@@ -9486,7 +9480,7 @@
         '): the guest side is static too, so the capture pipeline is not the fault'
     )
     'host.operator_fc3a019bfe08955e' = 'Guest address discovery on this host:'
-    'host.operator_fc6e553877a41837' = 'swift not found on PATH. Install Xcode command line tools: xcode-select --install'
+    'host.operator_fc6e553877a41837' = 'swift not found on PATH. Install Command Line Tools for Xcode: xcode-select --install'
     'host.operator_fc7e4d718a95d1a2' = @(
         'Rename-VM: could not move the '''
         @{
@@ -9766,7 +9760,7 @@
         ' does not support read-only password validation. The build plan cannot call its mutating getter.'
     )
     'host.service_build_plan_cache_state_invalid' = @(
-        'Cannot validate caching-proxy state at '
+        'Cannot validate caching proxy state at '
         @{
             'arg' = 'path'
             'type' = 'detail'
@@ -9788,6 +9782,20 @@
             'trust' = 'internal'
         }
         ' is baked empty. The guest starts without it, and its Start reports the bring-up as degraded.'
+    )
+    'host.shared_images_retry' = @(
+        'The shared image '
+        @{
+            'arg' = 'imageKey'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' is unavailable. Retry through the download agent. '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'host.signature_could_not_be_checked' = '  SHA256SUMS GPG SIGNATURE COULD NOT BE CHECKED'
     'host.signature_could_not_be_checked_detail' = '  gpg and the pinned Ubuntu signing keys are present, but the signature could not be fetched or verified; the checksum is refused as unauthenticated.'
@@ -10091,7 +10099,7 @@
     'host.utm_app_restart_action' = 'Quit and relaunch UTM'
     'host.utm_app_signal_action' = 'Send TERM, then KILL if it remains, after revalidating the process identity'
     'host.utm_cache_state_unconfirmed' = @(
-        'The caching-proxy-service VM state could not be confirmed ('
+        'The cache VM state could not be confirmed ('
         @{
             'arg' = 'state'
             'type' = 'token'

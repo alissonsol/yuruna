@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4264ed3d-6368-8876-a160-49b6eee20de7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -127,7 +127,7 @@
         }
         '). ~~~~~~~~~~~~~~~]'
     )
-    'pool.board_yuruna_pool_control' = '[Ƀóářď — Ýúřúñá Ƥóóļ Çóñţřóļ ~~~~~~~~~~~]'
+    'pool.board_yuruna_pool_control' = '[Ƀóářď — Ýúřúñá ƥóóļ çóñţřóļ šéřṽíçé ~~~~~~~~~~~~~~]'
     'pool.cancel' = '[Çáñçéļ ~~~]'
     'pool.check' = '[Çħéçķ ~~]'
     'pool.command1_scans_command2_through_command3_a_smaller_prefix_number_' = @(
@@ -285,7 +285,7 @@
     'pool.detail' = '[Ďéţáíļ ~~~]'
     'pool.diagnostic_auto_enrollment_assignment' = '[Ħóšţš ļáñď ħéřé áúţóɱáţíçáļļý áñď ķééƥ řúññíñğ ţħéíř óŵñ ƥřóĵéçţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'pool.diagnostic_configuration_absent' = '[ñó çóñƒíğúřáţíóñ ÚŘĻ ţó çħéçķ ~~~~~~~~~~~~]'
-    'pool.diagnostic_configuration_configure' = '[Ţħé ğúéšţ ƀříñğ-úƥ çřéáţéš á ŵříţáƀļé šţóřé óñ ţħé ƥóóļ ÑÁŠ ŵħéñ óñé íš áƀšéñţ; áñ éɱƥţý ṽáļúé ħéřé ɱéáñš ţħé ÑÁŠ ŵáš ñóţ ɱóúñţéď áţ ƀříñğ-úƥ. Šéţ ƤÓÓĻ_ÇÓÑŢŘÓĻ_ÇÓÑƑÍĞÚŘÁŢÍÓÑ_ĞÍŢ_ÚŘĻ íñ /etc/yuruna/pool-control-service.env (řé-řéáď ƥéř řéʠúéšţ, ñó řéšţářţ ñééďéď), óř pool.configurationGitUrl íñ çóñƒíğ/current/test.config.yml ƀéƒóřé řéƀúíļďíñğ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    'pool.diagnostic_configuration_configure' = '[Ţħé ğúéšţ ƀříñğ-úƥ çřéáţéš á ŵříţáƀļé šţóřé óñ ţħé ƥóóļ ÑÁŠ ŵħéñ óñé íš áƀšéñţ; áñ éɱƥţý ṽáļúé ħéřé ɱéáñš ţħé ÑÁŠ ŵáš ñóţ ɱóúñţéď áţ ƀříñğ-úƥ. Šéţ ƤÓÓĻ_ÇÓÑŢŘÓĻ_ÇÓÑƑÍĞÚŘÁŢÍÓÑ_ĞÍŢ_ÚŘĻ íñ /etc/yuruna/pool-control-service.env (řé-řéáď ƥéř řéʠúéšţ, ñó řéšţářţ ñééďéď), óř pool.configurationRepositoryUrl íñ çóñƒíğ/current/test.config.yml ƀéƒóřé řéƀúíļďíñğ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'pool.diagnostic_configuration_empty' = '[éɱƥţý: ñó çóñƒíğúřáţíóñ šţóřé řéšóļṽéď ƒřóɱ ţħé ļáúñçħ ƒļáğ óř ţħé çóñƒíğ ƒíļé ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'pool.diagnostic_configuration_initialize' = '[Ţħé ƥóóļ ÑÁŠ šţóřé íš çřéáţéď ƀý ţħé ğúéšţ ƀříñğ-úƥ; íƒ ţħé ÑÁŠ ɱóúñţéď ļáţé, řé-řúñ ţħé ƀříñğ-úƥ šçříƥţ óř ğíţ íñíţ --ƀářé íţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'pool.diagnostic_configuration_not_bare' = @(
@@ -492,7 +492,7 @@
         ': ŵříţáƀļé ~~~~~~~]'
     )
     'pool.diagnostics' = '[Ďíáğñóšţíçš ~~~~~]'
-    'pool.diagnostics_yuruna_pool_control' = '[Ďíáğñóšţíçš — Ýúřúñá Ƥóóļ Çóñţřóļ ~~~~~~~~~~~~~~]'
+    'pool.diagnostics_yuruna_pool_control' = '[Ďíáğñóšţíçš — Ýúřúñá ƥóóļ çóñţřóļ šéřṽíçé ~~~~~~~~~~~~~~~~~]'
     'pool.discovered' = '[ďíšçóṽéřéď ~~~~]'
     'pool.discovered_hosts_are_not_being_saved_value1' = @(
         '[Ďíšçóṽéřéď ħóšţš ářé ñóţ ƀéíñğ šáṽéď: '
@@ -525,7 +525,7 @@
         }
         '. ~~~~~~~~~~~~~~~~]'
     )
-    'pool.enter_a_pool_id' = '[Éñţéř á ƥóóļ íď. ~~~~~~~]'
+    'pool.enter_a_pool_id' = '[Éñţéř á ƥóóļ ÍĎ. ~~~~~~~]'
     'pool.enter_the_lab_token' = '[Éñţéř ţħé Ļáƀ ţóķéñ ~~~~~~~~]'
     'pool.every_dependency_a_ui_request_touches_probed_in_the_order_a_reque' = '[Éṽéřý ďéƥéñďéñçý á ÚÍ řéʠúéšţ ţóúçħéš, ƥřóƀéď íñ ţħé óřďéř á řéʠúéšţ ţóúçħéš íţ. Á ƒáíļíñğ çħéçķ ñáɱéš ŵħáţ ţó ƒíẋ íñ ţħé ğúéšţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'pool.every_host_the_aggregator_knows_control_command1_this_lab_s_token' = @(
@@ -603,7 +603,7 @@
     'pool.host_id' = '[Ħóšţ ÍĎ ~~~]'
     'pool.host_id_7b624c8f' = '[Ħóšţ ÍĎ ~~~]'
     'pool.host_id_to_add_to_pool_value1' = @(
-        '[Ħóšţ íď ţó áďď ţó ƥóóļ '
+        '[Ħóšţ ÍĎ ţó áďď ţó ƥóóļ '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -668,7 +668,7 @@
         }
         ' ƀúţ ħáš ñó áďďřéšš ƒóř íţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     )
-    'pool.host_repair_host_id_invalid' = '[ħóšţÍď ɱúšţ ƀé á 32-çħářáçţéř ħéẋáďéçíɱáļ ħóšţ íď. ~~~~~~~~~~~~~~~~~~~~]'
+    'pool.host_repair_host_id_invalid' = '[ħóšţÍď ɱúšţ ƀé á 32-çħářáçţéř ħéẋáďéçíɱáļ ħóšţ ÍĎ. ~~~~~~~~~~~~~~~~~~~~]'
     'pool.host_repair_host_refused' = @(
         '[Ħóšţ '
         @{
@@ -990,7 +990,7 @@
         '). ~~~~~~~~~~~~~~~~~~~~~~~~~]'
     )
     'pool.host_update_open_diagnostics' = '[Óƥéñ ţħé ħóšţ''š Ďíáğñóšţíçš ƥáğé ~~~~~~~~~~~~~]'
-    'pool.host_update_page_title' = '[Úƥďáţé ħóšţ — Ýúřúñá Ƥóóļ Çóñţřóļ ~~~~~~~~~~~~~~]'
+    'pool.host_update_page_title' = '[Úƥďáţé ħóšţ — Ýúřúñá ƥóóļ çóñţřóļ šéřṽíçé ~~~~~~~~~~~~~~~~~]'
     'pool.host_update_request_conflict' = @(
         '[Řéʠúéšţ '
         @{
@@ -1205,7 +1205,7 @@
             )
         }
     }
-    'pool.hosts_yuruna_pool_control' = '[Ħóšţš — Ýúřúñá Ƥóóļ Çóñţřóļ ~~~~~~~~~~~]'
+    'pool.hosts_yuruna_pool_control' = '[Ħóšţš — Ýúřúñá ƥóóļ çóñţřóļ šéřṽíçé ~~~~~~~~~~~~~~]'
     'pool.ips' = '[ÍƤš: ~~]'
     'pool.it_will_also_be_excluded_from_auto_enrollment_so_the_sweep_will_n' = "[`n`nÍţ ŵíļļ áļšó ƀé éẋçļúďéď ƒřóɱ áúţó-éñřóļļɱéñţ, šó ţħé šŵééƥ ŵíļļ ñóţ áďď íţ ƀáçķ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
     'pool.lab_token' = '[Ļáƀ ţóķéñ ~~~~]'
@@ -1335,7 +1335,7 @@
         ' ~~~~~~~~~]'
     )
     'pool.pool_id' = '[Ƥóóļ ÍĎ ~~~]'
-    'pool.pool_id_66d3d3f3' = '[Ƥóóļ íď ~~~]'
+    'pool.pool_id_66d3d3f3' = '[Ƥóóļ ÍĎ ~~~]'
     'pool.pool_membership_moved_to_value1' = @(
         '[Ƥóóļ ɱéɱƀéřšħíƥ ɱóṽéď ţó '
         @{
@@ -1385,7 +1385,7 @@
         ''' ħáš ñó ɱéɱƀéřš; ñóţħíñğ ţó ďříṽé. ~~~~~~~~~~~~~~~~~~~~]'
     )
     'pool.pools' = '[Ƥóóļš ~~]'
-    'pool.pools_yuruna_pool_control' = '[Ƥóóļš — Ýúřúñá Ƥóóļ Çóñţřóļ ~~~~~~~~~~~]'
+    'pool.pools_yuruna_pool_control' = '[Ƥóóļš — Ýúřúñá ƥóóļ çóñţřóļ šéřṽíçé ~~~~~~~~~~~~~~]'
     'pool.process' = '[Ƥřóçéšš ~~~]'
     'pool.process_environment' = '[Ƥřóçéšš éñṽířóñɱéñţ ~~~~~~~~]'
     'pool.progress' = '[Ƥřóğřéšš ~~~~]'
@@ -1725,7 +1725,7 @@
         }
         ' ~~~~~~~~~]'
     )
-    'pool.scan_yuruna_pool_control' = '[Šçáñ — Ýúřúñá Ƥóóļ Çóñţřóļ ~~~~~~~~~~~]'
+    'pool.scan_yuruna_pool_control' = '[Šçáñ — Ýúřúñá ƥóóļ çóñţřóļ šéřṽíçé ~~~~~~~~~~~~~~]'
     'pool.service_diagnostics' = '[Šéřṽíçé ďíáğñóšţíçš ~~~~~~~~]'
     'pool.service_user' = '[Šéřṽíçé úšéř ~~~~~]'
     'pool.show_hostnames' = '[Šħóŵ ħóšţñáɱéš ~~~~~~]'
@@ -1992,5 +1992,5 @@
     'pool.what_to_do' = '[Ŵħáţ ţó ďó ~~~~]'
     'pool.which_build_is_actually_running_and_for_how_long_establishes_whet' = '[Ŵħíçħ ƀúíļď íš áçţúáļļý řúññíñğ, áñď ƒóř ħóŵ ļóñğ — éšţáƀļíšħéš ŵħéţħéř á ƒíẋ ŵáš ďéƥļóýéď áţ áļļ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'pool.which_network_cidr_notation' = '[Ŵħíçħ ñéţŵóřķ? (ÇÍĎŘ ñóţáţíóñ) ~~~~~~~~~~~~]'
-    'pool.yuruna_pool_control' = '[Ýúřúñá Ƥóóļ Çóñţřóļ ~~~~~~~~]'
+    'pool.yuruna_pool_control' = '[Ýúřúñá ƥóóļ çóñţřóļ šéřṽíçé ~~~~~~~~~~~]'
 }

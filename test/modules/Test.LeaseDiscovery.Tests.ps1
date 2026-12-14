@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d44e40-22d7-4ce0-9ba2-dca8905a4b80
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -105,30 +105,30 @@ Describe 'Get-HostIpv4Subnet' {
 Describe 'Get-Ipv4OnLinkVerdict' {
     It 'accepts an address on a live subnet and rejects one that is not' {
         $subnets = Get-HostIpv4Subnet -IfconfigText $script:IfconfigFixture
-        Assert-Equal 'onlink'  (Get-Ipv4OnLinkVerdict -IpAddress '192.168.64.2'  -Subnet $subnets)
-        Assert-Equal 'offlink' (Get-Ipv4OnLinkVerdict -IpAddress '192.168.65.42' -Subnet $subnets)
+        Assert-Equal 'onlink'  (Get-Ipv4OnLinkVerdict -IPAddress '192.168.64.2'  -Subnet $subnets)
+        Assert-Equal 'offlink' (Get-Ipv4OnLinkVerdict -IPAddress '192.168.65.42' -Subnet $subnets)
     }
 
     It 'answers unknown when no interface could be enumerated' {
         # Degrading to 'unknown' rather than 'offlink' is what keeps a host
         # whose interfaces cannot be listed from rejecting every candidate.
-        Assert-Equal 'unknown' (Get-Ipv4OnLinkVerdict -IpAddress '192.168.64.2' -Subnet @())
+        Assert-Equal 'unknown' (Get-Ipv4OnLinkVerdict -IPAddress '192.168.64.2' -Subnet @())
     }
 
     It 'answers unknown for an unparseable address' {
         $subnets = Get-HostIpv4Subnet -IfconfigText $script:IfconfigFixture
-        Assert-Equal 'unknown' (Get-Ipv4OnLinkVerdict -IpAddress 'not-an-ip' -Subnet $subnets)
+        Assert-Equal 'unknown' (Get-Ipv4OnLinkVerdict -IPAddress 'not-an-ip' -Subnet $subnets)
     }
 
     It 'applies the real mask on a non-/24 interface' {
-        # A /20 spans 10.8.0.0 - 10.8.15.255. A hardcoded /24 or a
+        # A /20 spans 10.8.0.0 - 10.8.15.255. A hard-coded /24 or a
         # leading-three-octet string compare would reject 10.8.9.5, which is
         # genuinely reachable, and would accept nothing outside 10.8.4.x.
         $wide = Get-HostIpv4Subnet -IfconfigText "en9: flags=8863<UP> mtu 1500`n`tinet 10.8.4.1 netmask 0xfffff000 broadcast 10.8.15.255`n"
         Assert-Equal 20 $wide[0].PrefixLength
-        Assert-Equal 'onlink'  (Get-Ipv4OnLinkVerdict -IpAddress '10.8.9.5'   -Subnet $wide)
-        Assert-Equal 'onlink'  (Get-Ipv4OnLinkVerdict -IpAddress '10.8.15.254' -Subnet $wide)
-        Assert-Equal 'offlink' (Get-Ipv4OnLinkVerdict -IpAddress '10.8.16.1'  -Subnet $wide)
+        Assert-Equal 'onlink'  (Get-Ipv4OnLinkVerdict -IPAddress '10.8.9.5'   -Subnet $wide)
+        Assert-Equal 'onlink'  (Get-Ipv4OnLinkVerdict -IPAddress '10.8.15.254' -Subnet $wide)
+        Assert-Equal 'offlink' (Get-Ipv4OnLinkVerdict -IPAddress '10.8.16.1'  -Subnet $wide)
     }
 
     It 'tells a pool-facing address from a host-private one' {
@@ -158,11 +158,11 @@ Describe 'Get-Ipv4OnLinkVerdict' {
     }
 }
 
-Describe 'Select-DhcpLeaseIpAddress' {
+Describe 'Select-DhcpLeaseIPAddress' {
     It 'prefers the pinned hostname over stale VM-name blocks' {
         $subnets = Get-HostIpv4Subnet -IfconfigText $script:IfconfigFixture
-        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IpAddress $ip -Subnet $subnets }.GetNewClosure()
-        $picked = Select-DhcpLeaseIpAddress -LeaseText $script:LeaseFixture `
+        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IPAddress $ip -Subnet $subnets }.GetNewClosure()
+        $picked = Select-DhcpLeaseIPAddress -LeaseText $script:LeaseFixture `
             -Name @('ch01host1', 'test-amazon-linux-2023-01') -OnLinkVerdict $verdict
         Assert-Equal -Expected '192.168.64.2' -Actual $picked -Because 'The most recently renewed on-link block under the pinned hostname must win.'
     }
@@ -190,11 +190,11 @@ Describe 'Select-DhcpLeaseIpAddress' {
 }
 '@
         $subnets = Get-HostIpv4Subnet -IfconfigText $script:IfconfigFixture
-        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IpAddress $ip -Subnet $subnets }.GetNewClosure()
-        Assert-Equal -Expected '192.168.64.2' -Actual (Select-DhcpLeaseIpAddress -LeaseText $bothOnLink `
+        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IPAddress $ip -Subnet $subnets }.GetNewClosure()
+        Assert-Equal -Expected '192.168.64.2' -Actual (Select-DhcpLeaseIPAddress -LeaseText $bothOnLink `
             -Name @('ch01host1', 'test-amazon-linux-2023-01') -OnLinkVerdict $verdict) `
             -Because 'The pinned hostname is tried first, so its block wins even though the VM-name block is on-link and renewed later.'
-        Assert-Equal -Expected '192.168.64.99' -Actual (Select-DhcpLeaseIpAddress -LeaseText $bothOnLink `
+        Assert-Equal -Expected '192.168.64.99' -Actual (Select-DhcpLeaseIPAddress -LeaseText $bothOnLink `
             -Name @('test-amazon-linux-2023-01', 'ch01host1') -OnLinkVerdict $verdict) `
             -Because 'Reversing the name order returns the stale VM-name block, proving order is the load-bearing discriminator this guards.'
     }
@@ -205,8 +205,8 @@ Describe 'Select-DhcpLeaseIpAddress' {
         # Returning $null lets the caller keep polling instead of burning an
         # SSH connect-timeout budget per attempt against a dead address.
         $subnets = Get-HostIpv4Subnet -IfconfigText $script:IfconfigFixture
-        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IpAddress $ip -Subnet $subnets }.GetNewClosure()
-        $picked = Select-DhcpLeaseIpAddress -LeaseText $script:LeaseFixture `
+        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IPAddress $ip -Subnet $subnets }.GetNewClosure()
+        $picked = Select-DhcpLeaseIPAddress -LeaseText $script:LeaseFixture `
             -Name @('test-amazon-linux-2023-01') -OnLinkVerdict $verdict
         Assert-Equal $null $picked
     }
@@ -215,8 +215,8 @@ Describe 'Select-DhcpLeaseIpAddress' {
         # Empty enumeration must not reject everything: a wrong rejection turns
         # a working discovery into a hard failure, so the pre-guard behavior
         # (highest lease= under the matched name) has to survive intact.
-        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IpAddress $ip -Subnet @() }.GetNewClosure()
-        $picked = Select-DhcpLeaseIpAddress -LeaseText $script:LeaseFixture `
+        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IPAddress $ip -Subnet @() }.GetNewClosure()
+        $picked = Select-DhcpLeaseIPAddress -LeaseText $script:LeaseFixture `
             -Name @('test-amazon-linux-2023-01') -OnLinkVerdict $verdict
         Assert-Equal '192.168.65.42' $picked
     }
@@ -235,17 +235,17 @@ Describe 'Select-DhcpLeaseIpAddress' {
 '@
         # An empty subnet table is the real "could not enumerate" path, so
         # this exercises the production verdict rather than a stub of it.
-        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IpAddress $ip -Subnet @() }
-        $picked = Select-DhcpLeaseIpAddress -LeaseText $noExpiry -Name @('vm-a') -OnLinkVerdict $verdict
+        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IPAddress $ip -Subnet @() }
+        $picked = Select-DhcpLeaseIPAddress -LeaseText $noExpiry -Name @('vm-a') -OnLinkVerdict $verdict
         Assert-Equal -Expected '192.168.64.31' -Actual $picked -Because 'A block that cannot prove it is renewing must not displace one that can.'
     }
 
     It 'returns null for an unmatched name and for empty text' {
         # An empty subnet table is the real "could not enumerate" path, so
         # this exercises the production verdict rather than a stub of it.
-        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IpAddress $ip -Subnet @() }
-        Assert-Equal $null (Select-DhcpLeaseIpAddress -LeaseText $script:LeaseFixture -Name @('absent-vm') -OnLinkVerdict $verdict)
-        Assert-Equal $null (Select-DhcpLeaseIpAddress -LeaseText '' -Name @('ch01host1') -OnLinkVerdict $verdict)
+        $verdict = { param($ip) Get-Ipv4OnLinkVerdict -IPAddress $ip -Subnet @() }
+        Assert-Equal $null (Select-DhcpLeaseIPAddress -LeaseText $script:LeaseFixture -Name @('absent-vm') -OnLinkVerdict $verdict)
+        Assert-Equal $null (Select-DhcpLeaseIPAddress -LeaseText '' -Name @('ch01host1') -OnLinkVerdict $verdict)
     }
 }
 

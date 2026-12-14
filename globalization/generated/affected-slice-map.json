@@ -7402,8 +7402,8 @@
     {
       "wireCode": "host_repair.active",
       "path": "test/status/yuruna.common.js",
-      "matchCount": 2,
-      "reason": "Host update capability state and extension configuration field name read by the status page."
+      "matchCount": 1,
+      "reason": "Host update capability state read by the status page. The editor uses a document-qualified configuration path."
     },
     {
       "wireCode": "host_repair.active",
@@ -7701,6 +7701,12 @@
     },
     {
       "wireCode": "host_repair.failed",
+      "path": "test/extension/download-agent-service/server/internal/imagestore/shared_refresh.go",
+      "matchCount": 3,
+      "reason": "Audit outcomes for shared image verification and reservation cleanup."
+    },
+    {
+      "wireCode": "host_repair.failed",
       "path": "test/extension/pool-aggregator-service/internal/routes/stats.go",
       "matchCount": 1,
       "reason": "JSON counter field name; not a host-repair verdict."
@@ -7878,6 +7884,12 @@
       "path": "test/service/Start-CachingProxyServiceVM.ps1",
       "matchCount": 1,
       "reason": "Service operation result and final state recorded by the service start or stop script, and virtual machine state in operator text; not a host-repair value."
+    },
+    {
+      "wireCode": "host_repair.failed",
+      "path": "test/service/Start-ExtensionService.download-agent.ps1",
+      "matchCount": 1,
+      "reason": "Download-agent VM startup outcome when the images share remains unmounted."
     },
     {
       "wireCode": "host_repair.failed",
@@ -8328,6 +8340,12 @@
       "path": "globalization/kernel/yuruna.first-usable.js",
       "matchCount": 1,
       "reason": "First-usable measurement state before a page is ready; not the host-diagnostic reply action."
+    },
+    {
+      "wireCode": "host_repair.pending",
+      "path": "host/modules/Yuruna.DownloadAgent.psm1",
+      "matchCount": 1,
+      "reason": "Image acquisition outcome when the host's polling deadline expires during a shared download."
     },
     {
       "wireCode": "host_repair.pending",
@@ -9255,6 +9273,12 @@
     },
     {
       "wireCode": "host_repair.unknown",
+      "path": "host/modules/Yuruna.Image.psm1",
+      "matchCount": 3,
+      "reason": "Internal image storage mode when the host has yet to learn its lab's storage policy."
+    },
+    {
+      "wireCode": "host_repair.unknown",
       "path": "host/ubuntu.kvm/modules/Yuruna.Host.psm1",
       "matchCount": 15,
       "reason": "libvirt domain, process and unit states that could not be read; not the host-repair state."
@@ -9993,6 +10017,6 @@
     "displayOnlyCount": 10,
     "catalogBoundaryCount": 14,
     "consumerCount": 654,
-    "literalExclusionCount": 452
+    "literalExclusionCount": 456
   }
 }

@@ -219,7 +219,7 @@ const DatazhCNconfigsync = `{
     "上先运行“pwsh tools/Update-TestConfigNaming.ps1”，再运行“pwsh test/Test-Config.ps1”，然后重新运行此次同步。"
   ],
   "configsync.operator_21a32e8df2354bc6": [
-    "已输入实验室令牌，但此宿主机指定的缓存代理服务均未在:9400上响应，因此无法在此兑换令牌。请单独注册后重新运行此次同步：pwsh test/lab/Set-LabToken.ps1 -LabToken ",
+    "已输入实验室令牌，但此宿主机指定的缓存代理均未在:9400上响应，因此无法在此兑换令牌。请单独注册后重新运行此次同步：pwsh test/lab/Set-LabToken.ps1 -LabToken ",
     {
       "arg": "code",
       "type": "detail",

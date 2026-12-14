@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b8c3e5-1f7a-4d96-a2c8-6e0b9d4f1a37
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -14,6 +14,7 @@
 .PRIVATEDATA
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     What the hosts leave in their temp folders, and what removes it: the .NET
@@ -85,15 +86,15 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: writes into a private fake procfs.')]
         [CmdletBinding()]
-        param([string]$ProcRoot, [int]$ProcessId, [string]$StartTime, [string]$Command = 'pwsh', [int]$ThreadGroupId)
-        $dir = Join-Path $ProcRoot "$ProcessId"
+        param([string]$ProcRoot, [int]$ProcessID, [string]$StartTime, [string]$Command = 'pwsh', [int]$ThreadGroupID)
+        $dir = Join-Path $ProcRoot "$ProcessID"
         $null = New-Item -ItemType Directory -Force -Path $dir
         # Field 3 is the state, fields 4..21 are filler, field 22 is the start time.
         $filler = (4..21 | ForEach-Object { '0' }) -join ' '
-        [IO.File]::WriteAllText((Join-Path $dir 'stat'), "$ProcessId ($Command) S $filler $StartTime 0 0`n")
+        [IO.File]::WriteAllText((Join-Path $dir 'stat'), "$ProcessID ($Command) S $filler $StartTime 0 0`n")
         # A thread of another process answers under its own id with that process's Tgid.
-        $tgid = if ($ThreadGroupId) { $ThreadGroupId } else { $ProcessId }
-        [IO.File]::WriteAllText((Join-Path $dir 'status'), "Name:`t$Command`nState:`tS (sleeping)`nTgid:`t$tgid`nPid:`t$ProcessId`n")
+        $tgid = if ($ThreadGroupID) { $ThreadGroupID } else { $ProcessID }
+        [IO.File]::WriteAllText((Join-Path $dir 'status'), "Name:`t$Command`nState:`tS (sleeping)`nTgid:`t$tgid`nPid:`t$ProcessID`n")
     }
 }
 
@@ -106,10 +107,10 @@ Describe 'Get-YurunaRuntimeIpcEntry' {
         @{ Name = 'dotnet-diagnostic-2480717-47474996-socket'; Kind = 'dotnet-diagnostic'; ProcessId = 2480717; Key = '47474996' }
         @{ Name = 'CoreFxPipe_PSHost.DD5CA48B.2480717.None.pwsh'; Kind = 'pshost-pipe'; ProcessId = 2480717; Key = $null }
     ) {
-        param($Name, $Kind, $ProcessId, $Key)
+        param($Name, $Kind, $ProcessID, $Key)
         $entry = Get-YurunaRuntimeIpcEntry -Name $Name
         Assert-StringEqual $Kind $entry.Kind
-        Assert-Equal $ProcessId $entry.ProcessId
+        Assert-Equal $ProcessID $entry.ProcessId
         if ($Key) { Assert-StringEqual $Key $entry.Key } else { Assert-Null $entry.Key }
         if ($Kind -eq 'pshost-pipe') { Assert-StringEqual 'pwsh' $entry.ProcessName } else { Assert-Null $entry.ProcessName }
     }
@@ -129,59 +130,59 @@ Describe 'Get-YurunaRuntimeIpcEntry' {
 Describe 'Get-YurunaRuntimeIpcOwnerState' {
     BeforeAll { if ($script:Posix) { $script:Proc = Join-Path $TestDrive 'proc'; $null = New-Item -ItemType Directory -Force -Path $script:Proc } }
 
-    It 'reads a pid with no /proc entry as dead' {
+    It 'reads a pid with no /proc entry as dead' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
-        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900001 -Key '5' -ProcRoot $script:Proc -Platform linux)
+        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900001 -Key '5' -ProcRoot $script:Proc -Platform linux)
     }
 
-    It 'reads a live pid with the same start time as alive, and a different one as a recycled pid' {
+    It 'reads a live pid with the same start time as alive, and a different one as a recycled pid' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
-        Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900002 -StartTime '47474996'
-        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900002 -Key '47474996' -ProcRoot $script:Proc -Platform linux)
-        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900002 -Key '12345' -ProcRoot $script:Proc -Platform linux)
+        Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900002 -StartTime '47474996'
+        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900002 -Key '47474996' -ProcRoot $script:Proc -Platform linux)
+        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900002 -Key '12345' -ProcRoot $script:Proc -Platform linux)
     }
 
-    It 'finds the start time after a command name that holds spaces and parentheses' {
+    It 'finds the start time after a command name that holds spaces and parentheses' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
-        Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900003 -StartTime '777' -Command 'odd (name) x'
-        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900003 -Key '777' -ProcRoot $script:Proc -Platform linux)
+        Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900003 -StartTime '777' -Command 'odd (name) x'
+        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900003 -Key '777' -ProcRoot $script:Proc -Platform linux)
     }
 
-    It 'never guesses: an unkeyed live pid and an unreadable /proc both count as alive' {
+    It 'never guesses: an unkeyed live pid and an unreadable /proc both count as alive' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
-        Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900004 -StartTime '1'
-        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900004 -Key $null -ProcRoot $script:Proc -Platform linux)
-        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900005 -Key '1' -ProcRoot (Join-Path $TestDrive 'no-proc') -Platform linux)
+        Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900004 -StartTime '1'
+        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900004 -Key $null -ProcRoot $script:Proc -Platform linux)
+        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900005 -Key '1' -ProcRoot (Join-Path $TestDrive 'no-proc') -Platform linux)
     }
 
-    It 'reads a pid that now names a thread of another process as dead' {
+    It 'reads a pid that now names a thread of another process as dead' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
         # /proc/<tid>/stat exists for every thread, so the stat file alone
         # would keep a dead owner's entries forever.
-        Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900006 -StartTime '5' -Command 'ThreadPoolForeg' -ThreadGroupId 900000
-        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900006 -Key '5' -ProcRoot $script:Proc -Platform linux)
-        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900006 -ProcessName 'pwsh' -ProcRoot $script:Proc -Platform linux)
+        Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900006 -StartTime '5' -Command 'ThreadPoolForeg' -ThreadGroupId 900000
+        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900006 -Key '5' -ProcRoot $script:Proc -Platform linux)
+        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900006 -ProcessName 'pwsh' -ProcRoot $script:Proc -Platform linux)
     }
 
-    It 'reads a host pipe owner by its program: the same program is alive, another one on the pid is dead' {
+    It 'reads a host pipe owner by its program: the same program is alive, another one on the pid is dead' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
-        Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900007 -StartTime '7' -Command 'pwsh'
-        Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900008 -StartTime '8' -Command 'code'
-        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900007 -ProcessName 'pwsh' -ProcRoot $script:Proc -Platform linux)
-        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessId 900008 -ProcessName 'pwsh' -ProcRoot $script:Proc -Platform linux)
+        Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900007 -StartTime '7' -Command 'pwsh'
+        Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900008 -StartTime '8' -Command 'code'
+        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900007 -ProcessName 'pwsh' -ProcRoot $script:Proc -Platform linux)
+        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessID 900008 -ProcessName 'pwsh' -ProcRoot $script:Proc -Platform linux)
     }
 
     It 'asks the process table elsewhere: this process is alive, an exited one is dead' {
         $child = Start-Process -FilePath ([Environment]::ProcessPath) -ArgumentList @('-NoProfile', '-Command', 'exit 0') -PassThru
         $child.WaitForExit()
-        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessId $PID -Platform macos)
-        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessId $child.Id -Platform macos)
+        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessID $PID -Platform macos)
+        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessID $child.Id -Platform macos)
     }
 
     It 'asks the process table elsewhere for the program name too' {
-        $name = (Get-Process -Id $PID).ProcessName
-        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessId $PID -ProcessName $name -Platform macos)
-        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessId $PID -ProcessName 'another-program' -Platform macos)
+        $name = (Get-Process -ID $PID).ProcessName
+        Assert-StringEqual 'alive' (Get-YurunaRuntimeIpcOwnerState -ProcessID $PID -ProcessName $name -Platform macos)
+        Assert-StringEqual 'dead' (Get-YurunaRuntimeIpcOwnerState -ProcessID $PID -ProcessName 'another-program' -Platform macos)
     }
 }
 
@@ -212,18 +213,18 @@ Describe 'Remove-YurunaOrphanedRuntimeIpc' {
             New-UnixSocketFile (Join-Path $script:Root 'dotnet-diagnostic-900101-11-socket')
             New-UnixSocketFile (Join-Path $script:Root 'CoreFxPipe_PSHost.DD5CA48B.900101.None.pwsh')
             # Alive, same start time.
-            Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900102 -StartTime '22'
+            Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900102 -StartTime '22'
             New-Fifo (Join-Path $script:Root 'clr-debug-pipe-900102-22-in')
             New-UnixSocketFile (Join-Path $script:Root 'dotnet-diagnostic-900102-22-socket')
             New-UnixSocketFile (Join-Path $script:Root 'CoreFxPipe_PSHost.DD5CA48B.900102.None.pwsh')
             # A recycled pid: alive, but started at another time.
-            Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900103 -StartTime '99'
+            Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900103 -StartTime '99'
             New-UnixSocketFile (Join-Path $script:Root 'dotnet-diagnostic-900103-33-socket')
             # Host pipes of recycled pids: one is now a thread of another
             # process, the other runs another program.
-            Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900105 -StartTime '5' -Command 'DelayedTaskSche' -ThreadGroupId 900100
+            Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900105 -StartTime '5' -Command 'DelayedTaskSche' -ThreadGroupId 900100
             New-UnixSocketFile (Join-Path $script:Root 'CoreFxPipe_PSHost.DD5CA48B.900105.None.pwsh')
-            Set-FakeProcess -ProcRoot $script:Proc -ProcessId 900106 -StartTime '6' -Command 'code'
+            Set-FakeProcess -ProcRoot $script:Proc -ProcessID 900106 -StartTime '6' -Command 'code'
             New-UnixSocketFile (Join-Path $script:Root 'CoreFxPipe_PSHost.DD5CA48B.900106.None.pwsh')
             # Not the runtime's, whatever the name says, and unrelated names.
             [IO.File]::WriteAllText((Join-Path $script:Root 'clr-debug-pipe-900101-11-in.txt'), 'x')
@@ -238,7 +239,7 @@ Describe 'Remove-YurunaOrphanedRuntimeIpc' {
         }
     }
 
-    It 'removes the entries of dead and recycled owners and keeps the rest' {
+    It 'removes the entries of dead and recycled owners and keeps the rest' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
         $r = Remove-YurunaOrphanedRuntimeIpc -TempRoot @($script:Root) -ProcRoot $script:Proc -Platform linux -Confirm:$false
         Assert-True $r.Applicable
@@ -255,7 +256,7 @@ Describe 'Remove-YurunaOrphanedRuntimeIpc' {
         Assert-StringEqual ($expected -join '|') ($left -join '|')
     }
 
-    It 'removes nothing under -WhatIf' {
+    It 'removes nothing under -WhatIf' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
         $before = @(Get-ChildItem -LiteralPath $script:Root -Force -File).Count
         $r = Remove-YurunaOrphanedRuntimeIpc -TempRoot @($script:Root) -ProcRoot $script:Proc -Platform linux -WhatIf
@@ -263,7 +264,7 @@ Describe 'Remove-YurunaOrphanedRuntimeIpc' {
         Assert-Equal $before @(Get-ChildItem -LiteralPath $script:Root -Force -File).Count
     }
 
-    It 'stops at its cap and leaves the rest for the next call' {
+    It 'stops at its cap and leaves the rest for the next call' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because $script:PosixSkip; return }
         $first = Remove-YurunaOrphanedRuntimeIpc -TempRoot @($script:Root) -ProcRoot $script:Proc -Platform linux -MaxEntries 2 -Confirm:$false
         Assert-Equal 2 $first.Examined
@@ -338,7 +339,7 @@ Describe 'Remove-YurunaStaleTempEntry' {
         Assert-Equal ($script:Harness.Count + $script:Kept.Count + 1) @(Get-ChildItem -LiteralPath $script:Stale -Force).Count
     }
 
-    It 'removes a link by its name and never reaches into its target' {
+    It 'removes a link by its name and never reaches into its target' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because 'a symbolic link needs privilege on Windows'; return }
         $target = Join-Path $TestDrive ('link-target-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
         $null = New-Item -ItemType Directory -Force -Path $target
@@ -438,7 +439,7 @@ Describe 'The shell installers register every temp path for their exit trap' {
         Assert-StringEqual $script:RegistryText['install/ubuntu.kvm.sh'] $script:RegistryText['install/macos.utm.sh']
     }
 
-    It 'removes what the run and a failing subshell registered, under set -u with nothing registered too' {
+    It 'removes what the run and a failing subshell registered, under set -u with nothing registered too' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because 'the installers run under bash'; return }
         $body = @"
 set -euo pipefail
@@ -478,7 +479,7 @@ exit 5
         }
     }
 
-    It 'cleans incomplete installer captures and retains completed recovery capsules outside temp' {
+    It 'cleans incomplete installer captures and retains completed recovery capsules outside temp' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because 'the installers run under bash'; return }
         foreach ($installer in $script:Installers) {
             foreach ($failCapture in @(0, 1)) {
@@ -522,7 +523,7 @@ Describe 'A guest step removes the recorder folder and profile of the step befor
         $script:PruneFunction = Get-YurunaTestShellFunction -Text $text -Name @('fae_prune_prior_invocation')
     }
 
-    It 'removes the paths the previous log names, and only paths of that exact shape' {
+    It 'removes the paths the previous log names, and only paths of that exact shape' -Tag 'Host:linux,macos' {
         if (-not $script:Posix) { Set-ItResult -Skipped -Because 'the guest script runs under bash'; return }
         $suffix = [guid]::NewGuid().ToString('N').Substring(0, 10)
         $recorder = "/tmp/yuruna-fae-recorder.T$suffix"
@@ -630,7 +631,7 @@ Describe 'Temp files with secrets or large captures are removed on every path' {
         Assert-NotNull $try.Finally "$Script has a finally for it"
         Assert-Match '\$seedWorkspace\s*=\s*New-SeedMediaWorkspace' $try.Body.Extent.Text "$Script creates its protected workspace inside the try"
         Assert-Match 'Remove-SeedMediaWorkspace -Workspace \$seedWorkspace' $try.Finally.Extent.Text "$Script disposes that same protected workspace in finally"
-        $cleanup = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'host/modules/Yuruna.SeedMedia.psm1') -Name 'Remove-SeedMediaWorkspace'
+        $cleanup = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'host/modules/Yuruna.SeedMedia.psm1') -FunctionName 'Remove-SeedMediaWorkspace'
         Assert-Match 'Remove-Item -LiteralPath \$Workspace\.Root -Recurse -Force' $cleanup.Extent.Text 'the helper removes the containing source and image staging tree'
     }
 
@@ -640,7 +641,7 @@ Describe 'Temp files with secrets or large captures are removed on every path' {
         @{ Driver = 'host/ubuntu.kvm/modules/Yuruna.Host.psm1'; Function = 'Save-VMDhcpCapture'; Removes = 'claimed.PcapPath' }
     ) {
         param($Driver, $Function, $Removes)
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot $Driver) -Name $Function
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot $Driver) -FunctionName $Function
         Assert-NotNull $fn "$Driver defines $Function"
         $try = $fn.Body.Find({ param($n) $n -is [System.Management.Automation.Language.TryStatementAst] -and $null -ne $n.Finally }, $false)
         Assert-NotNull $try "$Function has a try with a finally"
@@ -654,7 +655,7 @@ Describe 'Temp files with secrets or large captures are removed on every path' {
         [IO.File]::WriteAllText($ca, 'cert')
         Mock -ModuleName Yuruna.HostDownload Get-CacheProxyForHostDownload { @{ Proxy = 'http://127.0.0.1:1'; CaPemPath = $ca } }.GetNewClosure()
         Mock -ModuleName Yuruna.HostDownload Invoke-HttpsViaSquidBump { throw 'the download failed' }
-        Assert-Throw { Save-CachedHttpUri -Uri 'https://example.invalid/x' -OutFile (Join-Path $TestDrive 'x') -ResolveCacheHostIp { '127.0.0.1' } -InformationAction SilentlyContinue }
+        Assert-Throw { Save-CachedHttpUri -Uri 'https://example.invalid/x' -OutFile (Join-Path $TestDrive 'x') -ResolveCacheHostIP { '127.0.0.1' } -InformationAction SilentlyContinue }
         Assert-False (Test-Path -LiteralPath $ca) 'the CA file does not outlive the failed download'
         $source = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'host/modules/Yuruna.HostDownload.psm1'))
         Assert-True ($source -notmatch "'yuruna-squid-ca\.pem'") 'no shared fixed name another download could delete underneath'

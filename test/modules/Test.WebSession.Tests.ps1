@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c5129b-d650-4268-a832-4e07ddc36a65
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -165,7 +165,7 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Builds an in-memory accessibility node.')]
         param(
-            [Parameter(Mandatory)][string]$Id,
+            [Parameter(Mandatory)][string]$ID,
             [Parameter(Mandatory)][string]$Role,
             [AllowNull()][AllowEmptyString()][string]$Name,
             [AllowEmptyCollection()][string[]]$Children = @(),
@@ -174,7 +174,7 @@ BeforeAll {
             [AllowNull()]$Value,
             [switch]$Ignored
         )
-        $node = [ordered]@{ nodeId = $Id; ignored = [bool]$Ignored; role = [ordered]@{ type = 'role'; value = $Role } }
+        $node = [ordered]@{ nodeId = $ID; ignored = [bool]$Ignored; role = [ordered]@{ type = 'role'; value = $Role } }
         if ($PSBoundParameters.ContainsKey('Name')) { $node['name'] = [ordered]@{ type = 'computedString'; value = [string]$Name } }
         if ($null -ne $Value) { $node['value'] = [ordered]@{ type = 'string'; value = $Value } }
         if ($Props) {
@@ -185,20 +185,9 @@ BeforeAll {
         return $node
     }
 
-    # A responder that answers from tables. Ax maps '<session>' or
-    # '<session>|<frameId>' to an array of nodes (or a scriptblock
-    # param($Message, $State, $Read) that returns one, $Read counting the reads
-    # of that key from 1); a missing frame answers -32602. Quads and Box map a
-    # backend node id to a content quad (or a list of quads) and to a content
-    # box; Hit maps a session to the backend id its hit test answers (default:
-    # the node of the last geometry read on that session); Describe maps a
-    # backend id, or 'node:<nodeId>', to the node describeNode returns; Partial
-    # maps a backend id to the node getPartialAXTree returns (default: the
-    # node of the Ax tables with that backend id); Metrics maps a session to its
-    # cssLayoutViewport. Override maps a method to a scriptblock
-    # param($Message, $State) that returns the messages to queue (nothing
-    # withholds the reply). The seven setup commands of the owned page answer
-    # target T1, session S1 and main frame T1.
+    # --- REGION: New-WebTestPage
+    # See https://yuruna.link/42e220c4-0014
+    # Override callbacks can withhold a reply to model an unresponsive page.
     function New-WebTestPage {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
             Justification = 'The closure of the responder uses the tables.')]
@@ -228,7 +217,7 @@ BeforeAll {
             }
             $nodes = @($value | Where-Object { $null -ne $_ })
             $parents = @{}
-            foreach ($node in $nodes) { foreach ($childId in @($node['childIds'])) { $parents[[string]$childId] = [string]$node['nodeId'] } }
+            foreach ($node in $nodes) { foreach ($childID in @($node['childIds'])) { $parents[[string]$childID] = [string]$node['nodeId'] } }
             foreach ($node in $nodes) {
                 if (-not $node.Contains('parentId') -and $parents.ContainsKey([string]$node['nodeId'])) { $node['parentId'] = $parents[[string]$node['nodeId']] }
             }
@@ -369,16 +358,16 @@ BeforeAll {
             [string]$VMName = 'fixture-vm',
             [scriptblock]$ExpandVariable = { param($Value) $Value }
         )
-        $stepId = [guid]::NewGuid().ToString('N')
+        $stepID = [guid]::NewGuid().ToString('N')
         Reset-SequenceFailureSlot -Lifetime step
-        (Get-SequenceFailureState).LastFailedStepInvocationId = $stepId
+        (Get-SequenceFailureState).LastFailedStepInvocationId = $stepID
         return @{
             Step                  = $Step
             Vars                  = @{}
             VMName                = $VMName
             GuestKey              = 'guest.ubuntu.server.26'
             SequenceInvocationId  = 'seq'
-            StepInvocationId      = $stepId
+            StepInvocationId      = $stepID
             DefaultTimeoutSeconds = 5
             ShowSensitive         = $false
             ExpandVariable        = $ExpandVariable
@@ -498,18 +487,18 @@ exit 3
             return [int](Get-Content -LiteralPath (Join-Path $script:StandIn "pid.$Run") -Raw).Trim()
         }
         function Test-StandInRunning {
-            param([int]$Id)
-            $stat = (& /bin/ps -o stat= -p $Id 2>$null | Out-String).Trim()
+            param([int]$ID)
+            $stat = (& /bin/ps -o stat= -p $ID 2>$null | Out-String).Trim()
             return ([bool]$stat -and -not $stat.StartsWith('Z'))
         }
         function Wait-StandInGone {
-            param([int]$Id, [int]$Seconds = 20)
+            param([int]$ID, [int]$Seconds = 20)
             $watch = [System.Diagnostics.Stopwatch]::StartNew()
             while ($watch.Elapsed.TotalSeconds -lt $Seconds) {
-                if (-not (Test-StandInRunning -Id $Id)) { return $true }
+                if (-not (Test-StandInRunning -ID $ID)) { return $true }
                 Start-Sleep -Milliseconds 100
             }
-            return (-not (Test-StandInRunning -Id $Id))
+            return (-not (Test-StandInRunning -ID $ID))
         }
         function Get-ForwardLine {
             param([string[]]$Lines)
@@ -533,8 +522,8 @@ exit 3
     AfterEach {
         foreach ($tunnel in $script:Tunnels) { $null = Stop-GuestSshTunnel -Tunnel $tunnel -GraceMilliseconds 500 }
         foreach ($file in @(Get-ChildItem -LiteralPath $script:StandIn -Filter 'pid.*' -ErrorAction SilentlyContinue)) {
-            $leftId = [int](Get-Content -LiteralPath $file.FullName -Raw).Trim()
-            if (Test-StandInRunning -Id $leftId) { & /bin/kill -9 $leftId 2>$null }
+            $leftID = [int](Get-Content -LiteralPath $file.FullName -Raw).Trim()
+            if (Test-StandInRunning -ID $leftID) { & /bin/kill -9 $leftID 2>$null }
         }
     }
 
@@ -572,7 +561,7 @@ exit 3
         Assert-StringEqual -Expected '{"Browser":"Fake/1.0"}' -Actual $started.Tunnel.ProbeBody
         Should -Invoke Invoke-GuestSshTunnelProbe -ModuleName Test.Ssh -Times 1 -Exactly -ParameterFilter { $Path -eq '/json/version' }
         $standInPid = Get-StandInPid
-        Assert-True (Test-StandInRunning -Id $standInPid) 'the ssh process holds the tunnel'
+        Assert-True (Test-StandInRunning -ID $standInPid) 'the ssh process holds the tunnel'
         Assert-Equal -Expected $standInPid -Actual ([int]$started.Tunnel.ProcessId)
         $forward = Get-ForwardLine -Lines (Get-StandInLine -Name 'args.1')
         Assert-StringEqual -Expected "127.0.0.1:$($started.Tunnel.LocalPort):127.0.0.1:39001" -Actual $forward
@@ -587,7 +576,7 @@ exit 3
         Assert-Equal -Expected 0 -Actual $stop.ExitCode
         Assert-False $stop.Forced 'closing the input is the orderly end'
         Assert-Match 'released' $stop.StdOut
-        Assert-True (Wait-StandInGone -Id $standInPid) 'the ssh process is gone'
+        Assert-True (Wait-StandInGone -ID $standInPid) 'the ssh process is gone'
         $again = Stop-GuestSshTunnel -Tunnel $started.Tunnel
         Assert-True ([object]::ReferenceEquals($stop, $again)) 'a second stop returns the first result'
         Assert-StringEqual -Expected '1' -Actual ((Get-StandInLine -Name 'count') -join '') -Because 'a second stop starts nothing'
@@ -603,7 +592,7 @@ exit 3
         Assert-Equal -Expected 2 -Actual $started.Attempts
         $firstForward = Get-ForwardLine -Lines (Get-StandInLine -Name 'args.1')
         $secondForward = Get-ForwardLine -Lines (Get-StandInLine -Name 'args.2')
-        Assert-NotEqual -NotExpected $firstForward -Actual $secondForward
+        Assert-NotEqual -ExcludedValue $firstForward -Actual $secondForward
         Assert-StringEqual -Expected "127.0.0.1:$($started.Tunnel.LocalPort):127.0.0.1:39001" -Actual $secondForward
     }
 
@@ -646,7 +635,7 @@ exit 3
         Assert-False $started.Attached
         Assert-True $started.Detail.StartsWith('no ready line:') $started.Detail
         Assert-Match 'no route to host' $started.Detail
-        Assert-True (Wait-StandInGone -Id (Get-StandInPid)) 'the ssh process is gone'
+        Assert-True (Wait-StandInGone -ID (Get-StandInPid)) 'the ssh process is gone'
     }
 
     It 'reports an endpoint that never answers and ends the tunnel' {
@@ -663,7 +652,7 @@ exit 3
         Assert-True $started.Attached 'the ready line arrived before the endpoint was asked'
         Should -Invoke Invoke-GuestSshTunnelProbe -ModuleName Test.Ssh -Times 2 -Exactly
         Assert-Match 'Connection reset by peer' $started.Detail
-        Assert-True (Wait-StandInGone -Id (Get-StandInPid)) 'the ssh process is gone'
+        Assert-True (Wait-StandInGone -ID (Get-StandInPid)) 'the ssh process is gone'
     }
 
     It 'forces a tunnel whose far side ignores the end of its input' {
@@ -674,7 +663,7 @@ exit 3
         $stop = Stop-GuestSshTunnel -Tunnel $started.Tunnel -GraceMilliseconds 500
         Assert-True $stop.Forced
         Assert-True $stop.Exited
-        Assert-True (Wait-StandInGone -Id $standInPid) 'the ssh process is gone'
+        Assert-True (Wait-StandInGone -ID $standInPid) 'the ssh process is gone'
     }
 
     It 'starts nothing when no address is known' {
@@ -695,7 +684,7 @@ Import-Module '$($sshModule.Replace("'", "''"))' -DisableNameChecking
 [Console]::Out.Flush()
 Start-Sleep -Seconds 300
 "@
-        $startInfo = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+        $startInfo = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
         foreach ($argument in @('-NoProfile', '-NonInteractive', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($childScript)))) {
             $startInfo.ArgumentList.Add($argument)
         }
@@ -719,7 +708,7 @@ Start-Sleep -Seconds 300
             Assert-StringEqual -Expected 'OPEN True' -Actual $openLine -Because "child error output: $(if ($errTask.Wait(1000)) { $errTask.Result })"
             $standInPid = Get-StandInPid
             $child.Kill()
-            Assert-True (Wait-StandInGone -Id $standInPid -Seconds 20) 'the tunnel ends with the process that owns it'
+            Assert-True (Wait-StandInGone -ID $standInPid -Seconds 20) 'the tunnel ends with the process that owns it'
         } finally {
             if (-not $child.HasExited) { $child.Kill($true) }
             [void]$child.WaitForExit(10000)
@@ -803,7 +792,7 @@ Import-Module '$($sshModule.Replace("'", "''"))' -DisableNameChecking
 `$probe = & (Get-Module Test.Ssh) { Invoke-GuestSshTunnelProbe -LocalPort $($responder.Port) -Path /json/version -TimeoutMilliseconds 5000 }
 [Console]::Out.WriteLine("STATUS `$(`$probe.StatusCode)")
 "@
-            $startInfo = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+            $startInfo = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
             foreach ($argument in @('-NoProfile', '-NonInteractive', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($childScript)))) {
                 $startInfo.ArgumentList.Add($argument)
             }
@@ -847,8 +836,8 @@ Describe 'the web session table' {
             }
         }
         function Open-FixtureSession {
-            param([string]$VMName = 'vm-a', [string]$OwnerId = 'o1', [hashtable]$Effect)
-            $arguments = @{ VMName = $VMName; GuestKey = 'guest.ubuntu.server.26'; OwnerId = $OwnerId }
+            param([string]$VMName = 'vm-a', [string]$OwnerID = 'o1', [hashtable]$Effect)
+            $arguments = @{ VMName = $VMName; GuestKey = 'guest.ubuntu.server.26'; OwnerId = $OwnerID }
             if ($Effect) { $arguments['Effect'] = $Effect }
             return (Open-GuestWebSession @arguments 6>$null)
         }
@@ -883,7 +872,7 @@ Describe 'the web session table' {
 
     It 'opens one session per VM and numbers it' {
         $before = [int](InModuleScope Test.WebSession { & $script:WebSessionCounter.Get 'Generation' })
-        $opened = Open-FixtureSession -VMName 'vm-a' -OwnerId 'o1'
+        $opened = Open-FixtureSession -VMName 'vm-a' -OwnerID 'o1'
         Assert-True $opened.Ok "the open failed: $($opened.Code) $($opened.Detail)"
         $session = $opened.Session
         Assert-Equal -Expected ($before + 1) -Actual $session.Generation
@@ -904,7 +893,7 @@ Describe 'the web session table' {
     }
 
     It 'names both ports as the digits ssh and the launcher use' {
-        $lines = @(Open-GuestWebSession -VMName 'vm-a' -GuestKey 'guest.ubuntu.server.26' -OwnerId 'o1' 6>&1 |
+        $lines = @(Open-GuestWebSession -VMName 'vm-a' -GuestKey 'guest.ubuntu.server.26' -OwnerID 'o1' 6>&1 |
                 Where-Object { $_ -is [System.Management.Automation.InformationRecord] } |
                 ForEach-Object { [string]$_.MessageData })
         $opened = @($lines | Where-Object { $_ -like '*vm-a*Fake/1.0*' })
@@ -944,12 +933,12 @@ Describe 'the web session table' {
     }
 
     It 'closes only the sessions of the owner that ends' {
-        $null = Open-FixtureSession -VMName 'vm-a' -OwnerId 'o1'
-        $null = Open-FixtureSession -VMName 'vm-b' -OwnerId 'o2'
-        Assert-Equal -Expected 1 -Actual (Close-GuestWebSession -OwnerId 'o1' -Reason 'sequence-end')
+        $null = Open-FixtureSession -VMName 'vm-a' -OwnerID 'o1'
+        $null = Open-FixtureSession -VMName 'vm-b' -OwnerID 'o2'
+        Assert-Equal -Expected 1 -Actual (Close-GuestWebSession -OwnerID 'o1' -Reason 'sequence-end')
         Assert-Null (Get-GuestWebSession -VMName 'vm-a')
         Assert-NotNull (Get-GuestWebSession -VMName 'vm-b')
-        Assert-Equal -Expected 0 -Actual (Close-GuestWebSession -OwnerId '' -Reason 'sequence-end')
+        Assert-Equal -Expected 0 -Actual (Close-GuestWebSession -OwnerID '' -Reason 'sequence-end')
         Assert-NotNull (Get-GuestWebSession -VMName 'vm-b')
     }
 
@@ -1023,7 +1012,7 @@ Describe 'the web session table' {
             }
         }
         $warnings = $null
-        $opened = Open-GuestWebSession -VMName 'vm-a' -GuestKey 'guest.ubuntu.server.26' -OwnerId 'o1' -WarningVariable warnings -WarningAction SilentlyContinue 6>$null
+        $opened = Open-GuestWebSession -VMName 'vm-a' -GuestKey 'guest.ubuntu.server.26' -OwnerID 'o1' -WarningVariable warnings -WarningAction SilentlyContinue 6>$null
         Assert-False $opened.Ok
         Assert-StringEqual -Expected $Kind -Actual $opened.Kind
         Assert-StringEqual -Expected $Code -Actual $opened.Code
@@ -1052,12 +1041,12 @@ Describe 'the web session table' {
     }
 
     It 'builds a command that leaves the session''s input to the launcher' {
-        $holdText = InModuleScope Test.WebSession { Get-GuestWebBrowserCommand -Verb hold -Id 'w1' }
+        $holdText = InModuleScope Test.WebSession { Get-GuestWebBrowserCommand -Verb hold -ID 'w1' }
         Assert-Match '^bash -c "\$\(printf ''%s'' ''[A-Za-z0-9+/=]+'' \| base64 -d\)" yuruna-web-browser hold --id ''w1''$' $holdText
         $encoded = [regex]::Match($holdText, "printf '%s' '([A-Za-z0-9+/=]+)'").Groups[1].Value
         $launcher = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'automation' -AdditionalChildPath 'yuruna-web-browser.sh'
         Assert-StringEqual -Expected ([Convert]::ToBase64String([IO.File]::ReadAllBytes($launcher))) -Actual ([Convert]::ToBase64String([Convert]::FromBase64String($encoded)))
-        Assert-Throw { InModuleScope Test.WebSession { Get-GuestWebBrowserCommand -Verb hold -Id 'a b' } }
+        Assert-Throw { InModuleScope Test.WebSession { Get-GuestWebBrowserCommand -Verb hold -ID 'a b' } }
     }
 }
 
@@ -1068,7 +1057,7 @@ Describe 'a web session ends with its sequence' {
         $script:LifetimeStartedLine = 'YURUNA_WEB_BROWSER {"ok":true,"event":"started","id":"w0","port":39001,"wsPath":"/devtools/browser/x","pid":4242,"startTicks":1,"bootId":"deadbeef","dir":"/tmp/yuruna-web-1000/w0.deadbeef","profile":"/tmp/yuruna-web-1000/w0.deadbeef/profile","browser":"/usr/bin/google-chrome-stable","window":"1280,800"}'
         Register-SequenceAction -Name webFixture -ReplaySafety observe -CapturesOwnFailureScreenshot $true -Handler {
             param($c)
-            $null = Open-GuestWebSession -VMName $c.VMName -GuestKey $c.GuestKey -OwnerId $c.SequenceInvocationId 6>$null
+            $null = Open-GuestWebSession -VMName $c.VMName -GuestKey $c.GuestKey -OwnerID $c.SequenceInvocationId 6>$null
             if ($c.Step.restart) {
                 $restart = [System.Management.Automation.RuntimeException]::new('YurunaCycleRestart: fixture restart')
                 $restart.Data['YurunaCycleRestart'] = $true
@@ -1136,7 +1125,7 @@ Describe 'a web session ends with its sequence' {
     }
 
     It 'leaves another owner''s session alone' {
-        $other = Open-GuestWebSession -VMName other-vm -GuestKey guest.ubuntu.server.26 -OwnerId other 6>$null
+        $other = Open-GuestWebSession -VMName other-vm -GuestKey guest.ubuntu.server.26 -OwnerID other 6>$null
         Assert-True $other.Ok
         $script:FixtureSequence = @{ steps = @(@{ action = 'webFixture' }) }
         $null = Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile
@@ -1154,8 +1143,8 @@ Describe 'a web session ends before its guest does' {
         # the host contract and the session close for this module only.
         . (Get-Module Test.SequenceHandler) {
             function Close-GuestWebSession {
-                param([string]$VMName = '', [int]$Generation, [string]$OwnerId = '', [switch]$All, [string]$Reason)
-                $null = $Generation, $OwnerId, $All
+                param([string]$VMName = '', [int]$Generation, [string]$OwnerID = '', [switch]$All, [string]$Reason)
+                $null = $Generation, $OwnerID, $All
                 $script:GuestStub.Words.Add("web:${VMName}:$Reason")
                 return 1
             }
@@ -1203,37 +1192,37 @@ Describe 'a web session ends before its guest does' {
             function Save-VMDiskSnapshot {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([bool])]
-                param([string]$VMName, [string]$Id)
-                if (-not $PSCmdlet.ShouldProcess("$VMName/$Id", 'stub snapshot save')) { return $false }
+                param([string]$VMName, [string]$ID)
+                if (-not $PSCmdlet.ShouldProcess("$VMName/$ID", 'stub snapshot save')) { return $false }
                 $script:GuestStub.Words.Add('save')
                 return $true
             }
             function Restore-VMDiskSnapshot {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([bool])]
-                param([string]$VMName, [string]$Id)
-                if (-not $PSCmdlet.ShouldProcess("$VMName/$Id", 'stub snapshot restore')) { return $false }
+                param([string]$VMName, [string]$ID)
+                if (-not $PSCmdlet.ShouldProcess("$VMName/$ID", 'stub snapshot restore')) { return $false }
                 $script:GuestStub.Words.Add('restore')
                 return $true
             }
             function Test-VMDiskSnapshot {
-                param([string]$VMName, [string]$Id)
-                $null = $VMName, $Id
+                param([string]$VMName, [string]$ID)
+                $null = $VMName, $ID
                 $script:GuestStub.Words.Add('snapshot-check')
                 return $true
             }
             function Test-SnapshotManifestMatch {
-                param([string]$VMName, [string]$SnapshotId, [string]$HostType)
-                $null = $VMName, $SnapshotId, $HostType
+                param([string]$VMName, [string]$SnapshotID, [string]$HostType)
+                $null = $VMName, $SnapshotID, $HostType
                 $script:GuestStub.Words.Add('manifest-check')
                 return @{ Status = 'match' }
             }
             function Write-SnapshotManifest {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([string])]
-                param([string]$VMName, [string]$SnapshotId, [string]$HostType, [hashtable]$Extra)
+                param([string]$VMName, [string]$SnapshotID, [string]$HostType, [hashtable]$Extra)
                 $null = $HostType, $Extra
-                if (-not $PSCmdlet.ShouldProcess("$VMName/$SnapshotId", 'stub manifest write')) { return '' }
+                if (-not $PSCmdlet.ShouldProcess("$VMName/$SnapshotID", 'stub manifest write')) { return '' }
                 $script:GuestStub.Words.Add('manifest')
                 return 'manifest.json'
             }
@@ -1257,7 +1246,7 @@ Describe 'a web session ends before its guest does' {
         @{ Place = 'a cold power cycle'; Verb = ''; State = 'running'; StepId = ''; Word = 'web:test-vm:vm-power-cycle'; Before = 'force'; First = $false }
     ) {
         $script:GuestStub.State = $State
-        $step = if ($StepId) { @{ id = $StepId } } else { @{ timeoutSeconds = 1; frameIntervalSeconds = 0 } }
+        $step = if ($StepID) { @{ id = $StepID } } else { @{ timeoutSeconds = 1; frameIntervalSeconds = 0 } }
         $context = @{
             Step = $step; StepNum = 3; StepCount = 9; Description = 'web session close fixture'
             VMName = 'test-vm'; HostType = 'host.ubuntu.kvm'; GuestKey = 'guest.ubuntu.server.26'
@@ -1592,7 +1581,7 @@ Describe 'commands and replies' {
     It 'sends sessionId and params only when given' {
         $t = New-WebTestConnection -Responder (New-WebTestPage)
         $null = Invoke-WebCdp -Connection $t.Connection -Method 'Test.bare' -DeadlineUtc (Get-WebTestDeadline $t.Clock)
-        $null = Invoke-WebCdp -Connection $t.Connection -Method 'Test.full' -Params @{ x = 1 } -SessionId 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock)
+        $null = Invoke-WebCdp -Connection $t.Connection -Method 'Test.full' -Params @{ x = 1 } -SessionID 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock)
         $sent = $t.Transport.State.Sent
         Assert-Equal -Expected 2 -Actual $sent.Count
         Assert-False $sent[0].Contains('params') 'a command without parameters sends none'
@@ -1731,7 +1720,7 @@ Describe 'commands and replies' {
         $page = $t.Connection.Page
         if ($Arrange) { & $Arrange $page }
         $message = [ordered]@{ method = $Event; params = $Params }
-        if ($SessionId) { $message['sessionId'] = $SessionId }
+        if ($SessionID) { $message['sessionId'] = $SessionID }
         Add-WebTestEvent -Transport $t.Transport -Event $message
         Invoke-WebTestPrivate -Name 'Sync-WebCdpEvent' -Arguments @{ Connection = $t.Connection }
         Assert-Equal -Expected 1 -Actual $t.Connection.EventSeq -Because 'the event was read'
@@ -1743,13 +1732,13 @@ Describe 'commands and replies' {
                 'Test.cmd' = { param($Message) $null = $Message; [ordered]@{ method = 'Page.javascriptDialogOpening'; params = @{ type = 'alert'; message = 'hi' }; sessionId = 'S1' } }
                 'Test.next' = { param($Message) New-WebTestReply -Message $Message -Result @{ value = 'next' } }
             })
-        $failure = Get-WebTestFailure { Invoke-WebCdp -Connection $t.Connection -Method 'Test.cmd' -SessionId 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock) }
+        $failure = Get-WebTestFailure { Invoke-WebCdp -Connection $t.Connection -Method 'Test.cmd' -SessionID 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock) }
         Assert-StringEqual -Expected 'unsupported' -Actual $failure.Kind
         Assert-StringEqual -Expected 'dialog: alert' -Actual $failure.Detail
         $handled = @($t.Transport.State.Sent | Where-Object { $_['method'] -ceq 'Page.handleJavaScriptDialog' })
         Assert-Equal -Expected 1 -Actual $handled.Count
         Assert-Equal -Expected $false -Actual $handled[0]['params']['accept']
-        $next = Invoke-WebCdp -Connection $t.Connection -Method 'Test.next' -SessionId 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock)
+        $next = Invoke-WebCdp -Connection $t.Connection -Method 'Test.next' -SessionID 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock)
         Assert-StringEqual -Expected 'next' -Actual $next['value']
     }
 
@@ -1761,7 +1750,7 @@ Describe 'commands and replies' {
                     New-WebTestReply -Message $Message -Result @{ value = 'left' } -AfterMs 100
                 }
             })
-        $result = Invoke-WebCdp -Connection $t.Connection -Method 'Test.leave' -SessionId 'S1' -AcceptBeforeUnload -DeadlineUtc (Get-WebTestDeadline $t.Clock)
+        $result = Invoke-WebCdp -Connection $t.Connection -Method 'Test.leave' -SessionID 'S1' -AcceptBeforeUnload -DeadlineUtc (Get-WebTestDeadline $t.Clock)
         Assert-StringEqual -Expected 'left' -Actual $result['value']
         $handled = @($t.Transport.State.Sent | Where-Object { $_['method'] -ceq 'Page.handleJavaScriptDialog' })
         Assert-Equal -Expected 1 -Actual $handled.Count
@@ -1774,11 +1763,11 @@ Describe 'commands and replies' {
                 'Page.handleJavaScriptDialog' = { param($Message) New-WebTestError -Message $Message -Code -32602 -Text 'No dialog is showing' }
                 'Test.next' = { param($Message) New-WebTestReply -Message $Message -Result @{ value = 'next' } }
             })
-        $failure = Get-WebTestFailure { Invoke-WebCdp -Connection $t.Connection -Method 'Test.cmd' -SessionId 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock) }
+        $failure = Get-WebTestFailure { Invoke-WebCdp -Connection $t.Connection -Method 'Test.cmd' -SessionID 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock) }
         Assert-StringEqual -Expected 'unsupported' -Actual $failure.Kind
         Assert-StringEqual -Expected 'dialog: alert' -Actual $failure.Detail
         Assert-StringEqual -Expected '' -Actual $t.Connection.Page.Gone
-        $next = Invoke-WebCdp -Connection $t.Connection -Method 'Test.next' -SessionId 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock)
+        $next = Invoke-WebCdp -Connection $t.Connection -Method 'Test.next' -SessionID 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock)
         Assert-StringEqual -Expected 'next' -Actual $next['value']
     }
 
@@ -1786,7 +1775,7 @@ Describe 'commands and replies' {
         $t = New-WebTestConnection -Responder (New-WebTestPage -Override @{
                 'Test.cmd' = { param($Message) $null = $Message; [ordered]@{ method = 'Page.javascriptDialogOpening'; params = @{ type = 'beforeunload'; message = '' }; sessionId = 'S1' } }
             })
-        $failure = Get-WebTestFailure { Invoke-WebCdp -Connection $t.Connection -Method 'Test.cmd' -SessionId 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock) }
+        $failure = Get-WebTestFailure { Invoke-WebCdp -Connection $t.Connection -Method 'Test.cmd' -SessionID 'S1' -DeadlineUtc (Get-WebTestDeadline $t.Clock) }
         Assert-StringEqual -Expected 'unsupported' -Actual $failure.Kind
         Assert-StringEqual -Expected 'dialog: beforeunload' -Actual $failure.Detail
         $handled = @($t.Transport.State.Sent | Where-Object { $_['method'] -ceq 'Page.handleJavaScriptDialog' })
@@ -1854,8 +1843,8 @@ Describe 'the owned page' {
     }
 
     It 'attaches to no target it did not create' {
-        $root = New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Page' -Children '2' -Backend 1
-        $button = New-WebTestAxNode -Id '2' -Role 'button' -Name 'Go' -Backend 5
+        $root = New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Page' -Children '2' -Backend 1
+        $button = New-WebTestAxNode -ID '2' -Role 'button' -Name 'Go' -Backend 5
         $t = New-WebTestBareConnection -Responder (New-WebTestPage -Ax @{ 'S1' = @($root, $button) } -Quads @{ 5 = @(10, 10, 30, 10, 30, 30, 10, 30) })
         Add-WebTestEvent -Transport $t.Transport -Event ([ordered]@{ method = 'Target.targetCreated'; params = @{ targetInfo = @{ targetId = 'OLD'; type = 'page'; url = 'about:blank' } } })
         Open-WebCdpPage -Connection $t.Connection -DeadlineUtc ([datetime]$t.Clock.Now).AddSeconds(30)
@@ -1901,11 +1890,11 @@ Describe 'the page forest' {
 
     It 'walks child ids in document order, not array order' {
         $nodes = @(
-            (New-WebTestAxNode -Id '4' -Role 'link' -Name 'Third' -Backend 14)
-            (New-WebTestAxNode -Id '5' -Role 'StaticText' -Name 'inner' -Backend 15)
-            (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Order' -Children '2', '3', '4' -Backend 11)
-            (New-WebTestAxNode -Id '3' -Role 'button' -Name 'Second' -Children '5' -Backend 13)
-            (New-WebTestAxNode -Id '2' -Role 'heading' -Name 'First' -Backend 12)
+            (New-WebTestAxNode -ID '4' -Role 'link' -Name 'Third' -Backend 14)
+            (New-WebTestAxNode -ID '5' -Role 'StaticText' -Name 'inner' -Backend 15)
+            (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Order' -Children '2', '3', '4' -Backend 11)
+            (New-WebTestAxNode -ID '3' -Role 'button' -Name 'Second' -Children '5' -Backend 13)
+            (New-WebTestAxNode -ID '2' -Role 'heading' -Name 'First' -Backend 12)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = $nodes })
         $forest = Read-WebTestForest $t
@@ -1917,12 +1906,12 @@ Describe 'the page forest' {
 
     It 'passes over ignored nodes and inline text boxes and keeps what is below an ignored node' {
         $nodes = @(
-            (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Page' -Children '2', '4', '6' -Backend 1)
-            (New-WebTestAxNode -Id '2' -Role 'generic' -Children '3' -Backend 2 -Ignored)
-            (New-WebTestAxNode -Id '3' -Role 'button' -Name 'Kept' -Backend 3)
-            (New-WebTestAxNode -Id '4' -Role 'StaticText' -Name 'Words' -Children '5' -Backend 4)
-            (New-WebTestAxNode -Id '5' -Role 'InlineTextBox' -Name 'Words')
-            (New-WebTestAxNode -Id '6' -Role 'InlineTextBox' -Name 'Loose')
+            (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Page' -Children '2', '4', '6' -Backend 1)
+            (New-WebTestAxNode -ID '2' -Role 'generic' -Children '3' -Backend 2 -Ignored)
+            (New-WebTestAxNode -ID '3' -Role 'button' -Name 'Kept' -Backend 3)
+            (New-WebTestAxNode -ID '4' -Role 'StaticText' -Name 'Words' -Children '5' -Backend 4)
+            (New-WebTestAxNode -ID '5' -Role 'InlineTextBox' -Name 'Words')
+            (New-WebTestAxNode -ID '6' -Role 'InlineTextBox' -Name 'Loose')
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = $nodes })
         $forest = Read-WebTestForest $t
@@ -1933,17 +1922,17 @@ Describe 'the page forest' {
 
     It 'reads a same-process frame by frame id and an attached frame on its own session' {
         $page = @(
-            (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Outer' -Children '2', '3' -Backend 1)
-            (New-WebTestAxNode -Id '2' -Role 'Iframe' -Backend 10)
-            (New-WebTestAxNode -Id '3' -Role 'Iframe' -Backend 20)
+            (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Outer' -Children '2', '3' -Backend 1)
+            (New-WebTestAxNode -ID '2' -Role 'Iframe' -Backend 10)
+            (New-WebTestAxNode -ID '3' -Role 'Iframe' -Backend 20)
         )
         $sameProcess = @(
-            (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Same' -Children '2' -Backend 101)
-            (New-WebTestAxNode -Id '2' -Role 'button' -Name 'Near' -Backend 102)
+            (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Same' -Children '2' -Backend 101)
+            (New-WebTestAxNode -ID '2' -Role 'button' -Name 'Near' -Backend 102)
         )
         $child = @(
-            (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Far' -Children '2' -Backend 201)
-            (New-WebTestAxNode -Id '2' -Role 'button' -Name 'Away' -Backend 202)
+            (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Far' -Children '2' -Backend 201)
+            (New-WebTestAxNode -ID '2' -Role 'button' -Name 'Away' -Backend 202)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = $page; 'S1|F1' = $sameProcess; 'C2' = $child } -Describe @{
                 10 = @{ backendNodeId = 10; nodeName = 'IFRAME'; frameId = 'F1' }
@@ -1972,7 +1961,7 @@ Describe 'the page forest' {
     }
 
     It 'turns on auto-attach once for a new child session' {
-        $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = @(New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Page' -Backend 1) })
+        $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = @(New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Page' -Backend 1) })
         $t.Connection.Page.Children['F2'] = @{ SessionId = 'C2'; ParentSessionId = 'S1'; AutoAttach = $false }
         $null = Read-WebTestForest $t
         $null = Read-WebTestForest $t
@@ -1984,23 +1973,23 @@ Describe 'the page forest' {
 
     It 'marks the forest incomplete when a frame cannot be read or is nested too deep' {
         $page = @(
-            (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Outer' -Children '2' -Backend 1)
-            (New-WebTestAxNode -Id '2' -Role 'Iframe' -Backend 10)
+            (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Outer' -Children '2' -Backend 1)
+            (New-WebTestAxNode -ID '2' -Role 'Iframe' -Backend 10)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = $page } -Describe @{ 10 = @{ backendNodeId = 10; nodeName = 'IFRAME'; frameId = 'FX' } })
         $forest = Read-WebTestForest $t
         Assert-True $forest.Incomplete 'a frame that answers -32602 leaves the forest incomplete'
 
         $ax = @{ 'S1' = @(
-                (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Level 0' -Children '2' -Backend 1)
-                (New-WebTestAxNode -Id '2' -Role 'Iframe' -Backend 101)
+                (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Level 0' -Children '2' -Backend 1)
+                (New-WebTestAxNode -ID '2' -Role 'Iframe' -Backend 101)
             )
         }
         $describe = @{ 101 = @{ backendNodeId = 101; nodeName = 'IFRAME'; frameId = 'L1' } }
         foreach ($level in 1..9) {
             $ax["S1|L$level"] = @(
-                (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name "Level $level" -Children '2' -Backend (1000 + $level))
-                (New-WebTestAxNode -Id '2' -Role 'Iframe' -Backend (101 + $level))
+                (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name "Level $level" -Children '2' -Backend (1000 + $level))
+                (New-WebTestAxNode -ID '2' -Role 'Iframe' -Backend (101 + $level))
             )
             $describe[101 + $level] = @{ backendNodeId = 101 + $level; nodeName = 'IFRAME'; frameId = "L$($level + 1)" }
         }
@@ -2013,8 +2002,8 @@ Describe 'the page forest' {
 
     It 'stops at the entry limit and says so' {
         $nodes = [System.Collections.Generic.List[object]]::new()
-        $nodes.Add((New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Long' -Children ([string[]](2..9)) -Backend 1))
-        foreach ($n in 2..9) { $nodes.Add((New-WebTestAxNode -Id "$n" -Role 'button' -Name "B$n" -Backend $n)) }
+        $nodes.Add((New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Long' -Children ([string[]](2..9)) -Backend 1))
+        foreach ($n in 2..9) { $nodes.Add((New-WebTestAxNode -ID "$n" -Role 'button' -Name "B$n" -Backend $n)) }
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = $nodes.ToArray() })
         # The real limit is 20,000 entries; a page that large would make this
         # case slow, so the limit is lowered for the read and restored.
@@ -2032,24 +2021,24 @@ Describe 'the page forest' {
 
     It 'joins the text of one line and separates blocks' {
         $nodes = @(
-            (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Text' -Children '2', '7', '11', '13', '15' -Backend 1)
-            (New-WebTestAxNode -Id '2' -Role 'paragraph' -Children '3', '4', '6' -Backend 2)
-            (New-WebTestAxNode -Id '3' -Role 'StaticText' -Name 'Wel' -Backend 3)
-            (New-WebTestAxNode -Id '4' -Role 'mark' -Children '5' -Backend 4)
-            (New-WebTestAxNode -Id '5' -Role 'StaticText' -Name 'come' -Backend 5)
-            (New-WebTestAxNode -Id '6' -Role 'StaticText' -Name ' aboard' -Backend 6)
-            (New-WebTestAxNode -Id '7' -Role 'paragraph' -Children '8', '10' -Backend 7)
-            (New-WebTestAxNode -Id '8' -Role 'strong' -Children '9' -Backend 8)
-            (New-WebTestAxNode -Id '9' -Role 'StaticText' -Name 'Error' -Backend 9)
-            (New-WebTestAxNode -Id '10' -Role 'StaticText' -Name ': failed' -Backend 10)
-            (New-WebTestAxNode -Id '11' -Role 'paragraph' -Children '12' -Backend 11)
-            (New-WebTestAxNode -Id '12' -Role 'StaticText' -Name 'Block A' -Backend 12)
-            (New-WebTestAxNode -Id '13' -Role 'paragraph' -Children '14' -Backend 13)
-            (New-WebTestAxNode -Id '14' -Role 'StaticText' -Name 'Block B' -Backend 14)
-            (New-WebTestAxNode -Id '15' -Role 'paragraph' -Children '16', '17', '18' -Backend 15)
-            (New-WebTestAxNode -Id '16' -Role 'StaticText' -Name 'Line one' -Backend 16)
-            (New-WebTestAxNode -Id '17' -Role 'LineBreak' -Name "`n" -Backend 17)
-            (New-WebTestAxNode -Id '18' -Role 'StaticText' -Name 'Line two' -Backend 18)
+            (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Text' -Children '2', '7', '11', '13', '15' -Backend 1)
+            (New-WebTestAxNode -ID '2' -Role 'paragraph' -Children '3', '4', '6' -Backend 2)
+            (New-WebTestAxNode -ID '3' -Role 'StaticText' -Name 'Wel' -Backend 3)
+            (New-WebTestAxNode -ID '4' -Role 'mark' -Children '5' -Backend 4)
+            (New-WebTestAxNode -ID '5' -Role 'StaticText' -Name 'come' -Backend 5)
+            (New-WebTestAxNode -ID '6' -Role 'StaticText' -Name ' aboard' -Backend 6)
+            (New-WebTestAxNode -ID '7' -Role 'paragraph' -Children '8', '10' -Backend 7)
+            (New-WebTestAxNode -ID '8' -Role 'strong' -Children '9' -Backend 8)
+            (New-WebTestAxNode -ID '9' -Role 'StaticText' -Name 'Error' -Backend 9)
+            (New-WebTestAxNode -ID '10' -Role 'StaticText' -Name ': failed' -Backend 10)
+            (New-WebTestAxNode -ID '11' -Role 'paragraph' -Children '12' -Backend 11)
+            (New-WebTestAxNode -ID '12' -Role 'StaticText' -Name 'Block A' -Backend 12)
+            (New-WebTestAxNode -ID '13' -Role 'paragraph' -Children '14' -Backend 13)
+            (New-WebTestAxNode -ID '14' -Role 'StaticText' -Name 'Block B' -Backend 14)
+            (New-WebTestAxNode -ID '15' -Role 'paragraph' -Children '16', '17', '18' -Backend 15)
+            (New-WebTestAxNode -ID '16' -Role 'StaticText' -Name 'Line one' -Backend 16)
+            (New-WebTestAxNode -ID '17' -Role 'LineBreak' -Name "`n" -Backend 17)
+            (New-WebTestAxNode -ID '18' -Role 'StaticText' -Name 'Line two' -Backend 18)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = $nodes })
         $forest = Read-WebTestForest $t
@@ -2058,10 +2047,10 @@ Describe 'the page forest' {
 
     It 'leaves field values out of the page text' {
         $nodes = @(
-            (New-WebTestAxNode -Id '1' -Role 'RootWebArea' -Name 'Form' -Children '2', '3' -Backend 1)
-            (New-WebTestAxNode -Id '2' -Role 'StaticText' -Name 'Your name' -Backend 2)
-            (New-WebTestAxNode -Id '3' -Role 'textbox' -Name 'Your name' -Value 'typed-value' -Children '4' -Backend 3 -Props @{ editable = 'plaintext' })
-            (New-WebTestAxNode -Id '4' -Role 'StaticText' -Name 'typed-value' -Backend 4)
+            (New-WebTestAxNode -ID '1' -Role 'RootWebArea' -Name 'Form' -Children '2', '3' -Backend 1)
+            (New-WebTestAxNode -ID '2' -Role 'StaticText' -Name 'Your name' -Backend 2)
+            (New-WebTestAxNode -ID '3' -Role 'textbox' -Name 'Your name' -Value 'typed-value' -Children '4' -Backend 3 -Props @{ editable = 'plaintext' })
+            (New-WebTestAxNode -ID '4' -Role 'StaticText' -Name 'typed-value' -Backend 4)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ 'S1' = $nodes })
         $forest = Read-WebTestForest $t
@@ -2138,7 +2127,7 @@ Describe 'the locator' {
             param([object[]]$Nodes = @(), [string[]]$Top)
             $Nodes = @($Nodes | Where-Object { $null -ne $_ })
             if ($null -eq $Top) { $Top = @($Nodes | ForEach-Object { [string]$_['nodeId'] }) }
-            $root = New-WebTestAxNode -Id 'root' -Role 'RootWebArea' -Name 'Fixture' -Children $Top
+            $root = New-WebTestAxNode -ID 'root' -Role 'RootWebArea' -Name 'Fixture' -Children $Top
             return , (@($root) + @($Nodes))
         }
         function Get-FbQuad {
@@ -2170,9 +2159,9 @@ Describe 'the locator' {
         @{ Want = "Re$([char]0x0301)sume$([char]0x0301)"; Expected = "R$([char]0x00E9)sum$([char]0x00E9)" }
     ) {
         $nodes = @(
-            (New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Sign in' -Backend 10)
-            (New-WebTestAxNode -Id 'b2' -Role 'button' -Name "R$([char]0x00E9)sum$([char]0x00E9)" -Backend 11)
-            (New-WebTestAxNode -Id 'b3' -Role 'button' -Name 'Sign in later' -Backend 12)
+            (New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Sign in' -Backend 10)
+            (New-WebTestAxNode -ID 'b2' -Role 'button' -Name "R$([char]0x00E9)sum$([char]0x00E9)" -Backend 11)
+            (New-WebTestAxNode -ID 'b3' -Role 'button' -Name 'Sign in later' -Backend 12)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = (New-FbTree -Nodes $nodes) })
         $forest = Read-WebPageForest -Connection $t.Connection -DeadlineUtc $t.Clock.Now.AddSeconds(5)
@@ -2183,9 +2172,9 @@ Describe 'the locator' {
 
     It 'matches part of a name only with match contains' {
         $nodes = @(
-            (New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Save' -Backend 10)
-            (New-WebTestAxNode -Id 'b2' -Role 'button' -Name 'Save draft' -Backend 11)
-            (New-WebTestAxNode -Id 'b3' -Role 'button' -Name '  SAVE   As Copy ' -Backend 12)
+            (New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Save' -Backend 10)
+            (New-WebTestAxNode -ID 'b2' -Role 'button' -Name 'Save draft' -Backend 11)
+            (New-WebTestAxNode -ID 'b3' -Role 'button' -Name '  SAVE   As Copy ' -Backend 12)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = (New-FbTree -Nodes $nodes) })
         $forest = Read-WebPageForest -Connection $t.Connection -DeadlineUtc $t.Clock.Now.AddSeconds(5)
@@ -2195,8 +2184,8 @@ Describe 'the locator' {
 
     It 'reads role img as image and compares other roles exactly' {
         $nodes = @(
-            (New-WebTestAxNode -Id 'i1' -Role 'image' -Name 'Logo' -Backend 10)
-            (New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Go' -Backend 11)
+            (New-WebTestAxNode -ID 'i1' -Role 'image' -Name 'Logo' -Backend 10)
+            (New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Go' -Backend 11)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = (New-FbTree -Nodes $nodes) })
         $forest = Read-WebPageForest -Connection $t.Connection -DeadlineUtc $t.Clock.Now.AddSeconds(5)
@@ -2206,12 +2195,12 @@ Describe 'the locator' {
 
     It 'orders matches by document position across frames and picks nth' {
         $main = New-FbTree -Nodes @(
-            (New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Go' -Backend 10)
-            (New-WebTestAxNode -Id 'f1' -Role 'Iframe' -Backend 20)
-            (New-WebTestAxNode -Id 'f2' -Role 'Iframe' -Backend 40)
+            (New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Go' -Backend 10)
+            (New-WebTestAxNode -ID 'f1' -Role 'Iframe' -Backend 20)
+            (New-WebTestAxNode -ID 'f2' -Role 'Iframe' -Backend 40)
         )
-        $sameProcess = New-FbTree -Nodes @((New-WebTestAxNode -Id 'b2' -Role 'button' -Name 'Go' -Backend 30))
-        $attached = New-FbTree -Nodes @((New-WebTestAxNode -Id 'b3' -Role 'button' -Name 'Go' -Backend 50))
+        $sameProcess = New-FbTree -Nodes @((New-WebTestAxNode -ID 'b2' -Role 'button' -Name 'Go' -Backend 30))
+        $attached = New-FbTree -Nodes @((New-WebTestAxNode -ID 'b3' -Role 'button' -Name 'Go' -Backend 50))
         $page = New-WebTestPage -Ax @{ 'S1' = $main; 'S1|F1' = $sameProcess; 'S2' = $attached } -Describe @{
             20 = @{ backendNodeId = 20; nodeName = 'IFRAME'; frameId = 'F1' }
             40 = @{ backendNodeId = 40; nodeName = 'IFRAME'; frameId = 'F2' }
@@ -2235,8 +2224,8 @@ Describe 'the locator' {
 
     It 'fails at once on two matches without nth and lists both' {
         $nodes = @(
-            (New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Delete' -Backend 10)
-            (New-WebTestAxNode -Id 'b2' -Role 'button' -Name 'Delete' -Backend 11)
+            (New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Delete' -Backend 10)
+            (New-WebTestAxNode -ID 'b2' -Role 'button' -Name 'Delete' -Backend 11)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = (New-FbTree -Nodes $nodes) } -Quads @{ 10 = (Get-FbQuad 100 100); 11 = (Get-FbQuad 100 200) })
         $start = $t.Clock.Now
@@ -2251,7 +2240,7 @@ Describe 'the locator' {
     }
 
     It 'keeps polling while nothing matches and fails as not_found at the deadline' {
-        $nodes = @((New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Go' -Backend 10))
+        $nodes = @((New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Go' -Backend 10))
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = (New-FbTree -Nodes $nodes) })
         $start = $t.Clock.Now
         $effect = @{ Dispatched = $false; Acknowledged = $false }
@@ -2267,8 +2256,8 @@ Describe 'the locator' {
 
     It 'names elements with the same name and another role when nothing matches' {
         $nodes = @(
-            (New-WebTestAxNode -Id 's1' -Role 'spinbutton' -Name 'Quantity' -Backend 10)
-            (New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Order' -Backend 11)
+            (New-WebTestAxNode -ID 's1' -Role 'spinbutton' -Name 'Quantity' -Backend 10)
+            (New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Order' -Backend 11)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = (New-FbTree -Nodes $nodes) })
         $effect = @{ Dispatched = $false; Acknowledged = $false }
@@ -2283,7 +2272,7 @@ Describe 'the locator' {
         $later = {
             param($Message, $State, $Read)
             $null = $Message, $State
-            $nodes = if ($Read -ge 4) { @((New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Go' -Backend 10)) } else { @() }
+            $nodes = if ($Read -ge 4) { @((New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Go' -Backend 10)) } else { @() }
             New-FbTree -Nodes $nodes
         }
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $later } -Quads @{ 10 = (Get-FbQuad 100 100) })
@@ -2294,12 +2283,12 @@ Describe 'the locator' {
     }
 
     It 'resolves css in the top document, keeps visible matches and refuses a bad selector' {
-        $hidden = New-WebTestAxNode -Id 'h' -Role 'button' -Name 'Hidden' -Backend 60 -Ignored
+        $hidden = New-WebTestAxNode -ID 'h' -Role 'button' -Name 'Hidden' -Backend 60 -Ignored
         $hidden['ignoredReasons'] = @(@{ name = 'notRendered' })
         $page = New-WebTestPage -Quads @{ 50 = (Get-FbQuad 100 100); 60 = (Get-FbQuad 100 200) } -Describe @{
             'node:5' = @{ nodeId = 5; backendNodeId = 50; nodeName = 'BUTTON' }
             'node:6' = @{ nodeId = 6; backendNodeId = 60; nodeName = 'BUTTON' }
-        } -Partial @{ 50 = (New-WebTestAxNode -Id 'v' -Role 'button' -Name 'Visible' -Backend 50); 60 = $hidden } -Override @{
+        } -Partial @{ 50 = (New-WebTestAxNode -ID 'v' -Role 'button' -Name 'Visible' -Backend 50); 60 = $hidden } -Override @{
             'DOM.querySelectorAll' = {
                 param($Message, $State)
                 $null = $State
@@ -2338,7 +2327,7 @@ Describe 'the click point' {
             param([object[]]$Nodes = @(), [string[]]$Top)
             $Nodes = @($Nodes | Where-Object { $null -ne $_ })
             if ($null -eq $Top) { $Top = @($Nodes | ForEach-Object { [string]$_['nodeId'] }) }
-            $root = New-WebTestAxNode -Id 'root' -Role 'RootWebArea' -Name 'Fixture' -Children $Top
+            $root = New-WebTestAxNode -ID 'root' -Role 'RootWebArea' -Name 'Fixture' -Children $Top
             return , (@($root) + @($Nodes))
         }
         function Get-FbQuad {
@@ -2432,7 +2421,7 @@ Describe 'the click point' {
     }
 
     It 'resolves again after a detached node and sends no input in between' {
-        $nodes = @((New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Go' -Backend 10))
+        $nodes = @((New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Go' -Backend 10))
         $scrolls = @{ Count = 0 }
         $page = New-WebTestPage -Ax @{ S1 = (New-FbTree -Nodes $nodes) } -Quads @{ 10 = (Get-FbQuad 100 100) } -Override @{
             'DOM.scrollIntoViewIfNeeded' = {
@@ -2468,7 +2457,7 @@ Describe 'page operations' {
             param([object[]]$Nodes = @(), [string[]]$Top)
             $Nodes = @($Nodes | Where-Object { $null -ne $_ })
             if ($null -eq $Top) { $Top = @($Nodes | ForEach-Object { [string]$_['nodeId'] }) }
-            $root = New-WebTestAxNode -Id 'root' -Role 'RootWebArea' -Name 'Fixture' -Children $Top
+            $root = New-WebTestAxNode -ID 'root' -Role 'RootWebArea' -Name 'Fixture' -Children $Top
             return , (@($root) + @($Nodes))
         }
         function Get-FbQuad {
@@ -2533,7 +2522,7 @@ Describe 'page operations' {
                 }.GetNewClosure()
             }
         }
-        $script:FbGo = New-FbTree -Nodes @((New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Go' -Backend 10))
+        $script:FbGo = New-FbTree -Nodes @((New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Go' -Backend 10))
         $script:FbGoQuads = @{ 10 = (Get-FbQuad 100 100) }
         $script:FbSelectFunction = InModuleScope Test.WebSession { $script:WebSelectFunction }
     }
@@ -2563,7 +2552,7 @@ Describe 'page operations' {
             param($Message, $State, $Read)
             $null = $Message, $State
             $props = if ($Read -le 3) { @{ disabled = $true } } else { @{ disabled = $false } }
-            New-FbTree -Nodes @((New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Go' -Backend 10 -Props $props))
+            New-FbTree -Nodes @((New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Go' -Backend 10 -Props $props))
         }
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $later } -Quads $script:FbGoQuads)
         $effect = New-FbEffect
@@ -2573,7 +2562,7 @@ Describe 'page operations' {
     }
 
     It 'sends no input to a button that stays disabled' {
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Go' -Backend 10 -Props @{ disabled = $true }))
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Go' -Backend 10 -Props @{ disabled = $true }))
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads)
         $start = $t.Clock.Now
         $effect = New-FbEffect
@@ -2600,7 +2589,7 @@ Describe 'page operations' {
 
     It 'clicks the one match of a css locator' {
         $page = New-WebTestPage -Quads @{ 10 = (Get-FbQuad 120 140) } -Describe @{ 'node:5' = @{ nodeId = 5; backendNodeId = 10; nodeName = 'BUTTON' } } `
-            -Partial @{ 10 = (New-WebTestAxNode -Id 'g' -Role 'button' -Name 'Go' -Backend 10) } -Override @{
+            -Partial @{ 10 = (New-WebTestAxNode -ID 'g' -Role 'button' -Name 'Go' -Backend 10) } -Override @{
             'DOM.querySelectorAll' = { param($Message, $State) $null = $State; New-WebTestReply -Message $Message -Result @{ nodeIds = @(5) } }
         }
         $t = New-WebTestConnection -Responder $page
@@ -2616,7 +2605,7 @@ Describe 'page operations' {
     }
 
     It 'leaves a check box that already has the state asked for' {
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 'c1' -Role 'checkbox' -Name 'Remember me' -Backend 10 -Props @{ checked = 'true' }))
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 'c1' -Role 'checkbox' -Name 'Remember me' -Backend 10 -Props @{ checked = 'true' }))
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads)
         $effect = New-FbEffect
         $result = Invoke-WebPageClick -Connection $t.Connection -Locator @{ role = 'checkbox'; name = 'Remember me' } -Checked $true -DeadlineUtc $t.Clock.Now.AddSeconds(5) -Effect $effect
@@ -2628,8 +2617,8 @@ Describe 'page operations' {
     It 'clicks a check box and reads its state back; fails as expectation when it did not change' {
         foreach ($flips in $true, $false) {
             $box = @{ Checked = 'false'; Flips = $flips }
-            $tree = { param($Message, $State, $Read) $null = $Message, $State, $Read; New-FbTree -Nodes @((New-WebTestAxNode -Id 'c1' -Role 'checkbox' -Name 'Remember me' -Backend 10 -Props @{ checked = $box.Checked })) }
-            $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -Id 'c1' -Role 'checkbox' -Name 'Remember me' -Backend 10 -Props @{ checked = $box.Checked } }
+            $tree = { param($Message, $State, $Read) $null = $Message, $State, $Read; New-FbTree -Nodes @((New-WebTestAxNode -ID 'c1' -Role 'checkbox' -Name 'Remember me' -Backend 10 -Props @{ checked = $box.Checked })) }
+            $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -ID 'c1' -Role 'checkbox' -Name 'Remember me' -Backend 10 -Props @{ checked = $box.Checked } }
             $override = New-FbMouseOverride -OnRelease { param($Message) if ($box.Flips) { $box.Checked = 'true' }; New-WebTestReply -Message $Message }
             $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads -Partial @{ 10 = $partial } -Override $override)
             $effect = New-FbEffect
@@ -2648,9 +2637,9 @@ Describe 'page operations' {
 
     It 'fills by focus, select-all and insertText and reads the value back' {
         $field = @{ Value = '' }
-        $main = New-FbTree -Nodes @((New-WebTestAxNode -Id 'f2' -Role 'Iframe' -Backend 40))
-        $inner = { param($Message, $State, $Read) $null = $Message, $State, $Read; New-FbTree -Nodes @((New-WebTestAxNode -Id 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props @{ editable = 'plaintext' })) }
-        $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -Id 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props @{ editable = 'plaintext' } -Value $field.Value }
+        $main = New-FbTree -Nodes @((New-WebTestAxNode -ID 'f2' -Role 'Iframe' -Backend 40))
+        $inner = { param($Message, $State, $Read) $null = $Message, $State, $Read; New-FbTree -Nodes @((New-WebTestAxNode -ID 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props @{ editable = 'plaintext' })) }
+        $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -ID 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props @{ editable = 'plaintext' } -Value $field.Value }
         $page = New-WebTestPage -Ax @{ S1 = $main; S2 = $inner } -Quads @{ 10 = (Get-FbQuad 50 50) } -Partial @{ 10 = $partial } `
             -Describe @{ 40 = @{ backendNodeId = 40; nodeName = 'IFRAME'; frameId = 'F2' }; 10 = @{ backendNodeId = 10; nodeName = 'INPUT'; attributes = @('type', 'text') } } -Override @{
             'Input.insertText' = { param($Message, $State) $null = $State; $field.Value = [string]$Message['params']['text']; New-WebTestReply -Message $Message }
@@ -2676,8 +2665,8 @@ Describe 'page operations' {
 
     It 'fails a fill whose value reads back changed, naming lengths only' {
         $field = @{ Value = '' }
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props @{ editable = 'plaintext' }))
-        $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -Id 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props @{ editable = 'plaintext' } -Value $field.Value }
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props @{ editable = 'plaintext' }))
+        $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -ID 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props @{ editable = 'plaintext' } -Value $field.Value }
         $page = New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads -Partial @{ 10 = $partial } -Override @{
             'Input.insertText' = { param($Message, $State) $null = $State; $field.Value = ([string]$Message['params']['text']).Substring(0, 5); New-WebTestReply -Message $Message }
         }
@@ -2699,8 +2688,8 @@ Describe 'page operations' {
 
     It 'compares only the length for a password field' {
         $field = @{ Value = '' }
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 't1' -Role 'textbox' -Name 'Password' -Backend 10 -Props @{ editable = 'plaintext' }))
-        $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -Id 't1' -Role 'textbox' -Name 'Password' -Backend 10 -Props @{ editable = 'plaintext' } -Value $field.Value }
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 't1' -Role 'textbox' -Name 'Password' -Backend 10 -Props @{ editable = 'plaintext' }))
+        $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -ID 't1' -Role 'textbox' -Name 'Password' -Backend 10 -Props @{ editable = 'plaintext' } -Value $field.Value }
         $page = New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads -Partial @{ 10 = $partial } -Describe @{ 10 = @{ backendNodeId = 10; nodeName = 'INPUT'; attributes = @('type', 'PASSWORD') } } -Override @{
             'Input.insertText' = { param($Message, $State) $null = $State; $field.Value = [string]::new([char]0x2022, ([string]$Message['params']['text']).Length); New-WebTestReply -Message $Message }
         }
@@ -2713,7 +2702,7 @@ Describe 'page operations' {
 
     It 'sends no input to a read-only or disabled field' {
         foreach ($props in @(@{ editable = 'plaintext'; readonly = $true }, @{ editable = 'plaintext'; disabled = $true })) {
-            $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props $props))
+            $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 't1' -Role 'textbox' -Name 'Name' -Backend 10 -Props $props))
             $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads)
             $effect = New-FbEffect
             $failure = Get-FbFailure { Invoke-WebPageFill -Connection $t.Connection -Locator @{ role = 'textbox'; name = 'Name' } -Text 'x' -DeadlineUtc $t.Clock.Now.AddSeconds(1) -Effect $effect }
@@ -2734,8 +2723,8 @@ Describe 'page operations' {
         @{ Reason = 'ambiguous-option'; Ok = $false; Changed = $false; Why = 'ambiguous-option'; Kind = 'ambiguous'; Detail = 'option'; Dispatched = $false; Acknowledged = $false }
     ) {
         $control = @{ Value = 'Red' }
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value 'Red'))
-        $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -Id 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value $control.Value }
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value 'Red'))
+        $partial = { param($Message, $State) $null = $Message, $State; New-WebTestAxNode -ID 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value $control.Value }
         $outcome = if ($Ok) { @{ ok = $true; changed = $Changed; index = 1 } } else { @{ ok = $false; reason = $Why; options = @('Red', 'Blue', 'Blue'); count = 2 } }
         $page = New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads -Partial @{ 10 = $partial } -Override @{
             'DOM.resolveNode' = { param($Message, $State) $null = $State; New-WebTestReply -Message $Message -Result @{ object = @{ type = 'object'; objectId = 'obj-1' } } }
@@ -2784,7 +2773,7 @@ Describe 'page operations' {
         # A refusal is retried until the deadline, so the last check can start
         # with too little time left for its reply. Unanswered, it must not make
         # the step look as if it may have changed the page.
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value 'Red'))
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value 'Red'))
         $answered = @{ Count = 0 }
         # A closure does not see the functions of this scope: carry the reply in.
         $reply = ${function:New-WebTestReply}
@@ -2808,7 +2797,7 @@ Describe 'page operations' {
     }
 
     It 'passes an option that looks like script only as the bound argument' {
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value 'Red'))
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value 'Red'))
         $page = New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads -Override @{
             'DOM.resolveNode' = { param($Message, $State) $null = $State; New-WebTestReply -Message $Message -Result @{ object = @{ objectId = 'obj-1' } } }
             'Runtime.callFunctionOn' = { param($Message, $State) $null = $State; New-WebTestReply -Message $Message -Result @{ result = @{ value = @{ ok = $true; changed = $false; index = 0 } } } }
@@ -3064,8 +3053,8 @@ Describe 'page operations' {
 
     It 'passes an expectation on any of several matches' {
         $tree = New-FbTree -Nodes @(
-            (New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Delete' -Backend 10)
-            (New-WebTestAxNode -Id 'b2' -Role 'button' -Name 'Delete' -Backend 11)
+            (New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Delete' -Backend 10)
+            (New-WebTestAxNode -ID 'b2' -Role 'button' -Name 'Delete' -Backend 11)
         )
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $tree })
         $failure = Get-FbFailure { Invoke-WebPageExpect -Connection $t.Connection -Locator @{ role = 'button'; name = 'Delete' } -DeadlineUtc $t.Clock.Now.AddSeconds(5) }
@@ -3078,7 +3067,7 @@ Describe 'page operations' {
             param($Message, $State, $Read)
             $null = $Message, $State
             $count = [Math]::Max(0, 3 - $Read)
-            New-FbTree -Nodes @(for ($i = 1; $i -le $count; $i++) { New-WebTestAxNode -Id "b$i" -Role 'button' -Name 'Delete' -Backend (10 + $i) })
+            New-FbTree -Nodes @(for ($i = 1; $i -le $count; $i++) { New-WebTestAxNode -ID "b$i" -Role 'button' -Name 'Delete' -Backend (10 + $i) })
         }
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $shrinking })
         $failure = Get-FbFailure { Invoke-WebPageExpect -Connection $t.Connection -Locator @{ role = 'button'; name = 'Delete' } -Gone -DeadlineUtc $t.Clock.Now.AddSeconds(5) }
@@ -3087,7 +3076,7 @@ Describe 'page operations' {
     }
 
     It 'fails an expectation with the count it saw' {
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 'b1' -Role 'button' -Name 'Delete' -Backend 10))
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 'b1' -Role 'button' -Name 'Delete' -Backend 10))
         $t = New-WebTestConnection -Responder (New-WebTestPage -Ax @{ S1 = $tree })
         $failure = Get-FbFailure { Invoke-WebPageExpect -Connection $t.Connection -Locator @{ role = 'button'; name = 'Delete'; nth = 2 } -DeadlineUtc $t.Clock.Now.AddSeconds(1) }
         Assert-StringEqual -Expected 'expectation' -Actual $failure.Kind
@@ -3104,7 +3093,7 @@ Describe 'page operations' {
     }
 
     It 'does not take an incomplete forest as proof that something is gone' {
-        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 'f1' -Role 'Iframe' -Backend 40))
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -ID 'f1' -Role 'Iframe' -Backend 40))
         $page = New-WebTestPage -Ax @{ S1 = $tree } -Describe @{ 40 = @{ backendNodeId = 40; nodeName = 'IFRAME'; frameId = 'F9' } }
         $t = New-WebTestConnection -Responder $page
         $start = $t.Clock.Now
@@ -3263,7 +3252,7 @@ Describe 'page verbs' {
         $step = @{ action = 'webOpen'; url = 'http://localhost:8080/' }
         $script:VerbEntry = $null
         Assert-True (& $handler (New-WebTestContext -Step $step)) 'the first open passes'
-        Should -Invoke Open-GuestWebSession -ModuleName Test.WebHandler -Times 1 -Exactly -ParameterFilter { $OwnerId -ceq 'seq' -and $VMName -ceq 'fixture-vm' }
+        Should -Invoke Open-GuestWebSession -ModuleName Test.WebHandler -Times 1 -Exactly -ParameterFilter { $OwnerID -ceq 'seq' -and $VMName -ceq 'fixture-vm' }
         Should -Invoke Connect-WebCdp -ModuleName Test.WebHandler -Times 1 -Exactly
         Assert-True ([object]::ReferenceEquals($script:VerbOpened.Cdp, $script:VerbFresh)) 'the new session keeps its connection'
 
@@ -3426,7 +3415,7 @@ Describe 'the sequence schema types the page verbs' {
             param([System.Collections.IDictionary]$PageStep)
             return ([ordered]@{
                     description = 'schema probe'; keystrokeMechanism = 'ssh'
-                    resource    = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
+                    guestPrerequisites    = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
                     component   = @($PageStep)
                 } | ConvertTo-Json -Depth 32)
         }
@@ -3469,8 +3458,8 @@ Describe 'the page snapshot entries' {
                 [hashtable]$Children = @{}
             )
             $t = New-WebTestConnection -Responder (New-WebTestPage -Ax $Ax -Describe $Describe)
-            foreach ($frameId in @($Children.Keys)) {
-                $t.Connection.Page.Children[$frameId] = @{ SessionId = $Children[$frameId]; ParentSessionId = 'S1'; AutoAttach = $true }
+            foreach ($frameID in @($Children.Keys)) {
+                $t.Connection.Page.Children[$frameID] = @{ SessionId = $Children[$frameID]; ParentSessionId = 'S1'; AutoAttach = $true }
             }
             return (Read-WebPageForest -Connection $t.Connection -DeadlineUtc ([datetime]$t.Clock.Now).AddSeconds(30))
         }
@@ -3478,19 +3467,19 @@ Describe 'the page snapshot entries' {
 
     It 'shows roles, names, tags and nesting and hides unnamed wrappers' {
         $nodes = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'Sign in' -Children 2 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role main -Name '' -Children 3, 4 -Backend 2),
-            (New-WebTestAxNode -Id 3 -Role heading -Name 'Sign in' -Children 31 -Backend 3 -Props @{ level = 1 }),
-            (New-WebTestAxNode -Id 31 -Role StaticText -Name 'Sign in' -Backend 31),
-            (New-WebTestAxNode -Id 4 -Role form -Name '' -Children 5, 10 -Backend 4),
-            (New-WebTestAxNode -Id 5 -Role generic -Name '' -Children 6, 7, 8, 9 -Backend 5),
-            (New-WebTestAxNode -Id 6 -Role textbox -Name 'User name' -Children 61 -Backend 6 -Value 'maria' -Props @{ editable = 'plaintext' }),
-            (New-WebTestAxNode -Id 61 -Role StaticText -Name 'maria' -Backend 61),
-            (New-WebTestAxNode -Id 7 -Role textbox -Name 'Password' -Backend 7 -Props @{ editable = 'plaintext' }),
-            (New-WebTestAxNode -Id 8 -Role checkbox -Name 'Remember me' -Backend 8 -Props @{ checked = 'false' }),
-            (New-WebTestAxNode -Id 9 -Role button -Name 'Sign in' -Children 91 -Backend 9 -Props @{ disabled = $true }),
-            (New-WebTestAxNode -Id 91 -Role StaticText -Name 'Sign in' -Backend 91),
-            (New-WebTestAxNode -Id 10 -Role generic -Name 'hidden note' -Backend 10 -Ignored)
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'Sign in' -Children 2 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role main -Name '' -Children 3, 4 -Backend 2),
+            (New-WebTestAxNode -ID 3 -Role heading -Name 'Sign in' -Children 31 -Backend 3 -Props @{ level = 1 }),
+            (New-WebTestAxNode -ID 31 -Role StaticText -Name 'Sign in' -Backend 31),
+            (New-WebTestAxNode -ID 4 -Role form -Name '' -Children 5, 10 -Backend 4),
+            (New-WebTestAxNode -ID 5 -Role generic -Name '' -Children 6, 7, 8, 9 -Backend 5),
+            (New-WebTestAxNode -ID 6 -Role textbox -Name 'User name' -Children 61 -Backend 6 -Value 'maria' -Props @{ editable = 'plaintext' }),
+            (New-WebTestAxNode -ID 61 -Role StaticText -Name 'maria' -Backend 61),
+            (New-WebTestAxNode -ID 7 -Role textbox -Name 'Password' -Backend 7 -Props @{ editable = 'plaintext' }),
+            (New-WebTestAxNode -ID 8 -Role checkbox -Name 'Remember me' -Backend 8 -Props @{ checked = 'false' }),
+            (New-WebTestAxNode -ID 9 -Role button -Name 'Sign in' -Children 91 -Backend 9 -Props @{ disabled = $true }),
+            (New-WebTestAxNode -ID 91 -Role StaticText -Name 'Sign in' -Backend 91),
+            (New-WebTestAxNode -ID 10 -Role generic -Name 'hidden note' -Backend 10 -Ignored)
         )
         $expected = @'
 - main [ref=p1]
@@ -3516,13 +3505,13 @@ Describe 'the page snapshot entries' {
 
     It 'merges text runs and leaves out text its parent already names' {
         $inline = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'T' -Children 2 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role main -Name '' -Children 3 -Backend 2),
-            (New-WebTestAxNode -Id 3 -Role paragraph -Name '' -Children 4, 5, 7 -Backend 3),
-            (New-WebTestAxNode -Id 4 -Role StaticText -Name 'Wel' -Backend 4),
-            (New-WebTestAxNode -Id 5 -Role mark -Name '' -Children 6 -Backend 5),
-            (New-WebTestAxNode -Id 6 -Role StaticText -Name 'come' -Backend 6),
-            (New-WebTestAxNode -Id 7 -Role StaticText -Name ' aboard' -Backend 7)
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'T' -Children 2 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role main -Name '' -Children 3 -Backend 2),
+            (New-WebTestAxNode -ID 3 -Role paragraph -Name '' -Children 4, 5, 7 -Backend 3),
+            (New-WebTestAxNode -ID 4 -Role StaticText -Name 'Wel' -Backend 4),
+            (New-WebTestAxNode -ID 5 -Role mark -Name '' -Children 6 -Backend 5),
+            (New-WebTestAxNode -ID 6 -Role StaticText -Name 'come' -Backend 6),
+            (New-WebTestAxNode -ID 7 -Role StaticText -Name ' aboard' -Backend 7)
         )
         # The function returns its entries as one array: assign it, then filter.
         $entries = Get-WebPageSnapshotEntry -Forest (Get-SnapshotTestForest -Ax @{ S1 = $inline })
@@ -3531,12 +3520,12 @@ Describe 'the page snapshot entries' {
         Assert-StringEqual -Expected 'Welcome aboard' -Actual ([string]$texts[0].Name)
 
         $blocks = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'T' -Children 2 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role main -Name '' -Children 3, 5 -Backend 2),
-            (New-WebTestAxNode -Id 3 -Role paragraph -Name '' -Children 4 -Backend 3),
-            (New-WebTestAxNode -Id 4 -Role StaticText -Name 'Block A' -Backend 4),
-            (New-WebTestAxNode -Id 5 -Role paragraph -Name '' -Children 6 -Backend 5),
-            (New-WebTestAxNode -Id 6 -Role StaticText -Name 'Block B' -Backend 6)
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'T' -Children 2 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role main -Name '' -Children 3, 5 -Backend 2),
+            (New-WebTestAxNode -ID 3 -Role paragraph -Name '' -Children 4 -Backend 3),
+            (New-WebTestAxNode -ID 4 -Role StaticText -Name 'Block A' -Backend 4),
+            (New-WebTestAxNode -ID 5 -Role paragraph -Name '' -Children 6 -Backend 5),
+            (New-WebTestAxNode -ID 6 -Role StaticText -Name 'Block B' -Backend 6)
         )
         $entries = Get-WebPageSnapshotEntry -Forest (Get-SnapshotTestForest -Ax @{ S1 = $blocks })
         $main = @($entries | Where-Object { $_.Role -ceq 'main' })[0]
@@ -3546,9 +3535,9 @@ Describe 'the page snapshot entries' {
         Assert-Equal -Expected ([int]$main.Indent + 1) -Actual ([int]$texts[0].Indent)
 
         $named = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'T' -Children 2 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role heading -Name 'Sign in' -Children 3 -Backend 2 -Props @{ level = 2 }),
-            (New-WebTestAxNode -Id 3 -Role StaticText -Name 'Sign in' -Backend 3)
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'T' -Children 2 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role heading -Name 'Sign in' -Children 3 -Backend 2 -Props @{ level = 2 }),
+            (New-WebTestAxNode -ID 3 -Role StaticText -Name 'Sign in' -Backend 3)
         )
         $entries = Get-WebPageSnapshotEntry -Forest (Get-SnapshotTestForest -Ax @{ S1 = $named })
         Assert-Equal -Expected 0 -Actual @($entries | Where-Object { $_.Kind -ceq 'text' }).Count -Because 'the heading already names its text'
@@ -3557,11 +3546,11 @@ Describe 'the page snapshot entries' {
 
     It 'gives an address only to entries with a DOM node' {
         $nodes = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'T' -Children 2, 3, 4 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role button -Name 'With node' -Backend 5),
-            (New-WebTestAxNode -Id 3 -Role button -Name 'Without node'),
-            (New-WebTestAxNode -Id 4 -Role paragraph -Name '' -Children 5 -Backend 7),
-            (New-WebTestAxNode -Id 5 -Role StaticText -Name 'Some text' -Backend 8)
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'T' -Children 2, 3, 4 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role button -Name 'With node' -Backend 5),
+            (New-WebTestAxNode -ID 3 -Role button -Name 'Without node'),
+            (New-WebTestAxNode -ID 4 -Role paragraph -Name '' -Children 5 -Backend 7),
+            (New-WebTestAxNode -ID 5 -Role StaticText -Name 'Some text' -Backend 8)
         )
         $entries = Get-WebPageSnapshotEntry -Forest (Get-SnapshotTestForest -Ax @{ S1 = $nodes })
         $with = @($entries | Where-Object { $_.Name -ceq 'With node' })[0]
@@ -3576,11 +3565,11 @@ Describe 'the page snapshot entries' {
     It 'shows a field value as a tag and nothing from inside a text control' {
         $long = 'y' * 100
         $nodes = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'T' -Children 2, 4, 5 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role textbox -Name 'Name' -Children 3 -Backend 2 -Value 'Ann "A" \ x' -Props @{ editable = 'plaintext' }),
-            (New-WebTestAxNode -Id 3 -Role StaticText -Name 'Ann "A" \ x' -Backend 3),
-            (New-WebTestAxNode -Id 4 -Role combobox -Name 'Color' -Backend 4 -Value 'Red'),
-            (New-WebTestAxNode -Id 5 -Role textbox -Name 'Long' -Backend 5 -Value $long -Props @{ editable = 'plaintext' })
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'T' -Children 2, 4, 5 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role textbox -Name 'Name' -Children 3 -Backend 2 -Value 'Ann "A" \ x' -Props @{ editable = 'plaintext' }),
+            (New-WebTestAxNode -ID 3 -Role StaticText -Name 'Ann "A" \ x' -Backend 3),
+            (New-WebTestAxNode -ID 4 -Role combobox -Name 'Color' -Backend 4 -Value 'Red'),
+            (New-WebTestAxNode -ID 5 -Role textbox -Name 'Long' -Backend 5 -Value $long -Props @{ editable = 'plaintext' })
         )
         $entries = Get-WebPageSnapshotEntry -Forest (Get-SnapshotTestForest -Ax @{ S1 = $nodes })
         Assert-Equal -Expected 0 -Actual @($entries | Where-Object { $_.Kind -ceq 'text' }).Count -Because 'text inside a field is its value, not page text'
@@ -3593,13 +3582,13 @@ Describe 'the page snapshot entries' {
 
     It 'shows the content of a frame under its frame entry' {
         $page = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'Outer' -Children 2, 3 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role button -Name 'Outer action' -Backend 2),
-            (New-WebTestAxNode -Id 3 -Role Iframe -Name '' -Backend 3)
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'Outer' -Children 2, 3 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role button -Name 'Outer action' -Backend 2),
+            (New-WebTestAxNode -ID 3 -Role Iframe -Name '' -Backend 3)
         )
         $frame = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'Inner' -Children 2 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role button -Name 'Inner action' -Backend 7)
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'Inner' -Children 2 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role button -Name 'Inner action' -Backend 7)
         )
         $forest = Get-SnapshotTestForest -Ax @{ S1 = $page; S2 = $frame } `
             -Describe @{ 3 = @{ backendNodeId = 3; nodeName = 'IFRAME'; frameId = 'F2'; attributes = @() } } -Children @{ F2 = 'S2' }
@@ -3619,8 +3608,8 @@ Describe 'a page step files how it ended' {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot 'Test.WarmResume.psm1') -Force -Global -DisableNameChecking
         $script:GoPage = @(
-            (New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'Page' -Children 2 -Backend 1),
-            (New-WebTestAxNode -Id 2 -Role button -Name 'Go' -Backend 10)
+            (New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'Page' -Children 2 -Backend 1),
+            (New-WebTestAxNode -ID 2 -Role button -Name 'Go' -Backend 10)
         )
         $script:GoQuads = @{ 10 = @(100, 100, 140, 100, 140, 120, 100, 120) }
 
@@ -3628,7 +3617,7 @@ Describe 'a page step files how it ended' {
         # over it (or none) and the handler run once with a real-clock deadline.
         function Invoke-PageFailureRow {
             param([Parameter(Mandatory)][string]$Situation)
-            $root = New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'Page' -Children 2 -Backend 1
+            $root = New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'Page' -Children 2 -Backend 1
             $page = @{ Ax = @{ S1 = $script:GoPage }; Quads = $script:GoQuads; Partial = @{}; Override = @{} }
             $click = [ordered]@{ action = 'webClick'; role = 'button'; name = 'Go' }
             $expectDone = [ordered]@{ action = 'webExpect'; text = 'Done' }
@@ -3644,11 +3633,11 @@ Describe 'a page step files how it ended' {
             $preEvent = $null
             switch ($Situation) {
                 'nothing matches' {
-                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -Id 2 -Role button -Name 'Stop' -Backend 11)) }
+                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -ID 2 -Role button -Name 'Stop' -Backend 11)) }
                     $step = $click; $step.timeoutSeconds = 1
                 }
                 'no option has the label' {
-                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -Id 2 -Role combobox -Name 'Color' -Backend 20)) }
+                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -ID 2 -Role combobox -Name 'Color' -Backend 20)) }
                     $page.Quads = @{ 20 = @(10, 10, 90, 10, 90, 30, 10, 30) }
                     $page.Override['DOM.resolveNode'] = { param($Message) New-WebTestReply -Message $Message -Result @{ object = @{ objectId = 'obj-1' } } }
                     $page.Override['Runtime.callFunctionOn'] = {
@@ -3658,22 +3647,22 @@ Describe 'a page step files how it ended' {
                     $step = [ordered]@{ action = 'webSelect'; role = 'combobox'; name = 'Color'; option = 'Blue'; timeoutSeconds = 1 }
                 }
                 'two elements match' {
-                    $page.Ax = @{ S1 = @((New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'Page' -Children 2, 3 -Backend 1),
-                            (New-WebTestAxNode -Id 2 -Role button -Name 'Go' -Backend 10), (New-WebTestAxNode -Id 3 -Role button -Name 'Go' -Backend 11)) }
+                    $page.Ax = @{ S1 = @((New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'Page' -Children 2, 3 -Backend 1),
+                            (New-WebTestAxNode -ID 2 -Role button -Name 'Go' -Backend 10), (New-WebTestAxNode -ID 3 -Role button -Name 'Go' -Backend 11)) }
                     $step = $click
                 }
                 'the element stays disabled' {
-                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -Id 2 -Role button -Name 'Go' -Backend 10 -Props @{ disabled = $true })) }
+                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -ID 2 -Role button -Name 'Go' -Backend 10 -Props @{ disabled = $true })) }
                     $step = $click; $step.timeoutSeconds = 1
                 }
                 'a text never shows' {
-                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -Id 2 -Role StaticText -Name 'Waiting' -Backend 2)) }
+                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -ID 2 -Role StaticText -Name 'Waiting' -Backend 2)) }
                     $step = $expectDone; $step.timeoutSeconds = 1
                 }
                 'a filled value reads back changed' {
-                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -Id 2 -Role textbox -Name 'Name' -Backend 30 -Props @{ editable = 'plaintext' })) }
+                    $page.Ax = @{ S1 = @($root, (New-WebTestAxNode -ID 2 -Role textbox -Name 'Name' -Backend 30 -Props @{ editable = 'plaintext' })) }
                     $page.Quads = @{ 30 = @(10, 10, 90, 10, 90, 30, 10, 30) }
-                    $page.Partial = @{ 30 = (New-WebTestAxNode -Id 2 -Role textbox -Name 'Name' -Backend 30 -Value 'abcde' -Props @{ editable = 'plaintext' }) }
+                    $page.Partial = @{ 30 = (New-WebTestAxNode -ID 2 -Role textbox -Name 'Name' -Backend 30 -Value 'abcde' -Props @{ editable = 'plaintext' }) }
                     $step = [ordered]@{ action = 'webFill'; role = 'textbox'; name = 'Name'; text = 'abcdefghi' }
                 }
                 'a navigation fails' {
@@ -3770,7 +3759,7 @@ Describe 'a page step files how it ended' {
 
         function Invoke-WebTestChild {
             param([Parameter(Mandatory)][string]$Command)
-            $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+            $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
             foreach ($argument in '-NoProfile', '-NonInteractive', '-Command', $Command) { $info.ArgumentList.Add($argument) }
             $info.Environment['NO_COLOR'] = '1'
             $info.RedirectStandardOutput = $true
@@ -3795,7 +3784,7 @@ Describe 'a page step files how it ended' {
         Set-Content -LiteralPath $script:FillSequencePath -Encoding utf8 -Value @'
 description: "Page fill fixture."
 keystrokeMechanism: ssh
-resource:
+guestPrerequisites:
   ubuntu.server.26: []
 workload:
   - action: webFill
@@ -3926,10 +3915,10 @@ Import-Module '$module' -Force -Global -DisableNameChecking
     It 'leaves no typed value in the record of a sensitive fill' {
         $value = 'fixture-value-9'
         $t = New-WebTestConnection -Clock (New-WebTestClock -Now ([DateTime]::UtcNow)) -Responder (New-WebTestPage `
-                -Ax @{ S1 = @((New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'Page' -Children 2 -Backend 1),
-                    (New-WebTestAxNode -Id 2 -Role textbox -Name 'Secret' -Backend 30 -Props @{ editable = 'plaintext' })) } `
+                -Ax @{ S1 = @((New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'Page' -Children 2 -Backend 1),
+                    (New-WebTestAxNode -ID 2 -Role textbox -Name 'Secret' -Backend 30 -Props @{ editable = 'plaintext' })) } `
                 -Quads @{ 30 = @(10, 10, 90, 10, 90, 30, 10, 30) } `
-                -Partial @{ 30 = (New-WebTestAxNode -Id 2 -Role textbox -Name 'Secret' -Backend 30 -Value 'fixture' -Props @{ editable = 'plaintext' }) })
+                -Partial @{ 30 = (New-WebTestAxNode -ID 2 -Role textbox -Name 'Secret' -Backend 30 -Value 'fixture' -Props @{ editable = 'plaintext' }) })
         $script:CaseEntry = New-WebTestSession -Connection $t.Connection
         $step = [ordered]@{ action = 'webFill'; role = 'textbox'; name = 'Secret'; text = $value; sensitive = $true; timeoutSeconds = 30 }
         $context = New-WebTestContext -Step $step
@@ -3948,10 +3937,10 @@ Import-Module '$module' -Force -Global -DisableNameChecking
     It 'leaves no typed value in the record of a fill that is not sensitive' {
         $value = 'plain-value-42'
         $t = New-WebTestConnection -Clock (New-WebTestClock -Now ([DateTime]::UtcNow)) -Responder (New-WebTestPage `
-                -Ax @{ S1 = @((New-WebTestAxNode -Id 1 -Role RootWebArea -Name 'Page' -Children 2 -Backend 1),
-                    (New-WebTestAxNode -Id 2 -Role textbox -Name 'Name' -Backend 30 -Props @{ editable = 'plaintext' })) } `
+                -Ax @{ S1 = @((New-WebTestAxNode -ID 1 -Role RootWebArea -Name 'Page' -Children 2 -Backend 1),
+                    (New-WebTestAxNode -ID 2 -Role textbox -Name 'Name' -Backend 30 -Props @{ editable = 'plaintext' })) } `
                 -Quads @{ 30 = @(10, 10, 90, 10, 90, 30, 10, 30) } `
-                -Partial @{ 30 = (New-WebTestAxNode -Id 2 -Role textbox -Name 'Name' -Backend 30 -Value 'plain' -Props @{ editable = 'plaintext' }) })
+                -Partial @{ 30 = (New-WebTestAxNode -ID 2 -Role textbox -Name 'Name' -Backend 30 -Value 'plain' -Props @{ editable = 'plaintext' }) })
         $script:CaseEntry = New-WebTestSession -Connection $t.Connection
         $step = [ordered]@{ action = 'webFill'; role = 'textbox'; name = 'Name'; text = $value; timeoutSeconds = 30 }
         Assert-False (& (Get-SequenceAction -Name 'webFill').Handler (New-WebTestContext -Step $step)) 'the fill whose value reads back changed fails'

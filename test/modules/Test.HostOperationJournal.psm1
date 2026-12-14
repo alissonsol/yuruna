@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d4e5f6-7a8b-49c0-8d1e-2f3a4b5c6d7e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ $script:HostOperationObservationCap       = 16
 # Private copy of the request-id shape Test.HostRepairAuth exports: the spawn
 # and admission paths must not depend on the authorization module, and a
 # parity test pins the two patterns equal.
-$script:HostOperationRequestIdPattern = '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z'
+$script:HostOperationRequestIDPattern = '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z'
 $script:HostOperationGenerationPattern = '\A[0-9a-f]{32}\z'
 # Rung names and orders, and the ceiling of each tier. Test.HostRepair owns
 # the ladder declaration; this copy only normalizes a policy's ceiling name,
@@ -166,15 +166,15 @@ function ConvertTo-HostOperationStringArray {
     return , [string[]]$items.ToArray()
 }
 
-function Test-HostOperationRequestIdShape {
+function Test-HostOperationRequestIDShape {
     <#
     .SYNOPSIS
         True for a canonical lowercase 8-4-4-4-12 request id.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([AllowEmptyString()][AllowNull()][string]$RequestId)
-    return ([string]$RequestId) -cmatch $script:HostOperationRequestIdPattern
+    param([AllowEmptyString()][AllowNull()][string]$RequestID)
+    return ([string]$RequestID) -cmatch $script:HostOperationRequestIDPattern
 }
 
 function Get-HostOperationProcessStartTime {
@@ -184,8 +184,8 @@ function Get-HostOperationProcessStartTime {
     #>
     [CmdletBinding()]
     [OutputType([long])]
-    param([Parameter(Mandatory)][int]$ProcessId)
-    $start = Get-YurunaProcessStartUtc -ProcessId $ProcessId
+    param([Parameter(Mandatory)][int]$ProcessID)
+    $start = Get-YurunaProcessStartUtc -ProcessID $ProcessID
     if ($null -eq $start) { return $null }
     return [long][DateTimeOffset]::new($start).ToUnixTimeMilliseconds()
 }
@@ -205,10 +205,10 @@ function Get-HostOperationProcessLiveness {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [AllowNull()]$ProcessId,
+        [AllowNull()]$ProcessID,
         [AllowNull()]$StartTimeUnixMs
     )
-    return Get-YurunaProcessIdentityLiveness -ProcessId $ProcessId -StartTimeUnixMs $StartTimeUnixMs
+    return Get-YurunaProcessIdentityLiveness -ProcessID $ProcessID -StartTimeUnixMs $StartTimeUnixMs
 }
 
 function Get-HostOperationPrivateFile {
@@ -440,9 +440,9 @@ function Find-HostOperationRequest {
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.IDictionary])]
-    param([Parameter(Mandatory)][hashtable]$Journal, [Parameter(Mandatory)][string]$RequestId)
+    param([Parameter(Mandatory)][hashtable]$Journal, [Parameter(Mandatory)][string]$RequestID)
     foreach ($request in $Journal.requests) {
-        if ([string]::Equals([string]$request['requestId'], $RequestId, [StringComparison]::Ordinal)) { return $request }
+        if ([string]::Equals([string]$request['requestId'], $RequestID, [StringComparison]::Ordinal)) { return $request }
     }
     return $null
 }
@@ -454,9 +454,9 @@ function Find-HostOperationTombstone {
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.IDictionary])]
-    param([Parameter(Mandatory)][hashtable]$Journal, [Parameter(Mandatory)][string]$RequestId)
+    param([Parameter(Mandatory)][hashtable]$Journal, [Parameter(Mandatory)][string]$RequestID)
     foreach ($tombstone in $Journal.tombstones) {
-        if ([string]::Equals([string]$tombstone['requestId'], $RequestId, [StringComparison]::Ordinal)) { return $tombstone }
+        if ([string]::Equals([string]$tombstone['requestId'], $RequestID, [StringComparison]::Ordinal)) { return $tombstone }
     }
     return $null
 }
@@ -482,11 +482,11 @@ function Get-HostOperationGateHolderKind {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][hashtable]$Journal, [AllowNull()][AllowEmptyString()][string]$RequestId)
-    if ($RequestId) {
-        $row = Find-HostOperationRequest -Journal $Journal -RequestId $RequestId
+    param([Parameter(Mandatory)][hashtable]$Journal, [AllowNull()][AllowEmptyString()][string]$RequestID)
+    if ($RequestID) {
+        $row = Find-HostOperationRequest -Journal $Journal -RequestID $RequestID
         if ($row) { return (Get-HostOperationRequestKind -Record $row) }
-        $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestId $RequestId
+        $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestID $RequestID
         if ($tombstone) { return (Get-HostOperationRequestKind -Record $tombstone) }
     }
     return $script:HostRepairKind
@@ -600,10 +600,10 @@ function Get-HostOperationQueuedLaunchLiveness {
         'launch-failed' { return 'dead' }
         'started' {
             $states = @(
-                (Get-HostOperationProcessLiveness -ProcessId $launch['launcherPid'] -StartTimeUnixMs $launch['launcherStartTimeUnixMs'])
+                (Get-HostOperationProcessLiveness -ProcessID $launch['launcherPid'] -StartTimeUnixMs $launch['launcherStartTimeUnixMs'])
             )
             if ($launch['workerPid']) {
-                $states += (Get-HostOperationProcessLiveness -ProcessId $launch['workerPid'] -StartTimeUnixMs $launch['workerStartTimeUnixMs'])
+                $states += (Get-HostOperationProcessLiveness -ProcessID $launch['workerPid'] -StartTimeUnixMs $launch['workerStartTimeUnixMs'])
             }
             if ($states -contains 'alive') { return 'alive' }
             if ($states -contains 'unknown') { return 'unknown' }
@@ -617,7 +617,7 @@ function Get-HostOperationQueuedLaunchLiveness {
         }
         default {
             if (-not $launch['requesterPid']) { return 'unknown' }
-            return (Get-HostOperationProcessLiveness -ProcessId $launch['requesterPid'] -StartTimeUnixMs $launch['requesterStartTimeUnixMs'])
+            return (Get-HostOperationProcessLiveness -ProcessID $launch['requesterPid'] -StartTimeUnixMs $launch['requesterStartTimeUnixMs'])
         }
     }
 }
@@ -633,7 +633,7 @@ function Get-HostOperationReservationLiveness {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Reservation)
     $worker = $Reservation['worker']
     if ([string]$Reservation['state'] -eq 'running' -and $worker -is [System.Collections.IDictionary]) {
-        return (Get-HostOperationProcessLiveness -ProcessId $worker['pid'] -StartTimeUnixMs $worker['startTimeUnixMs'])
+        return (Get-HostOperationProcessLiveness -ProcessID $worker['pid'] -StartTimeUnixMs $worker['startTimeUnixMs'])
     }
     return (Get-HostOperationQueuedLaunchLiveness -Request $Reservation)
 }
@@ -761,7 +761,7 @@ function Invoke-HostOperationJournalTransaction {
         [Parameter(Mandatory)][scriptblock]$Body,
         [hashtable]$Arguments = @{},
         [AllowNull()]$AdmissionLock,
-        [ValidateRange(0, 600000)][int]$AdmissionWaitMilliseconds = 5000,
+        [ValidateRange(0, 600000)][int]$AdmissionLockTimeoutMs = 5000,
         [scriptblock]$UtcNow
     )
     $txEnvelope = [ordered]@{ Ran = $false; Reason = $null; ReadStatus = $null; Committed = $false; Durable = $false; Result = $null }
@@ -775,7 +775,7 @@ function Invoke-HostOperationJournalTransaction {
             return [pscustomobject]$txEnvelope
         }
     } else {
-        $txOwnLock = Enter-YurunaSingleFlightLock -Path $txLockPath -WaitMilliseconds $AdmissionWaitMilliseconds `
+        $txOwnLock = Enter-YurunaSingleFlightLock -Path $txLockPath -WaitMilliseconds $AdmissionLockTimeoutMs `
             -Rank (Get-YurunaLockRank -Name Admission) -Metadata @{ purpose = 'host-operation-admission' }
         if (-not $txOwnLock.Held) {
             $txEnvelope.Reason = if ($txOwnLock.Reason -eq 'held-elsewhere') { 'admission-busy' } else { "admission-lock-$($txOwnLock.Reason)" }
@@ -870,7 +870,7 @@ function New-HostRepairRequestRecord {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Channel,
         [Parameter(Mandatory)][string]$RuntimeDir,
         [Parameter(Mandatory)][string]$HostType,
@@ -887,7 +887,7 @@ function New-HostRepairRequestRecord {
         }
     }
     return [ordered]@{
-        requestId     = $RequestId
+        requestId     = $RequestID
         channel       = $Channel
         runtimeDir    = $RuntimeDir
         hostType      = $HostType
@@ -920,7 +920,7 @@ function Get-HostOperationOwnProcess {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param()
-    return [ordered]@{ pid = $PID; startTimeUnixMs = (Get-HostOperationProcessStartTime -ProcessId $PID) }
+    return [ordered]@{ pid = $PID; startTimeUnixMs = (Get-HostOperationProcessStartTime -ProcessID $PID) }
 }
 
 function Test-HostOperationSameRuntime {
@@ -979,7 +979,7 @@ function Resolve-HostRepairAdmissionDecision {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][hashtable]$Journal,
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Channel,
         [AllowNull()][System.Collections.IDictionary]$Policy,
         [Parameter(Mandatory)][string]$RuntimeDir,
@@ -987,7 +987,7 @@ function Resolve-HostRepairAdmissionDecision {
         [Parameter(Mandatory)]$Clock
     )
     $decision = [ordered]@{
-        Decision = 'unavailable'; RequestId = $RequestId; ActiveRequestId = $null; ActiveKind = ''
+        Decision = 'unavailable'; RequestId = $RequestID; ActiveRequestId = $null; ActiveKind = ''
         State = $null; Verdict = $null; Attempt = 0; Ceiling = $null; Reason = $null; Action = 'none'
     }
     if ($null -eq $Policy) { $decision.Reason = 'policy-invalid'; return [pscustomobject]$decision }
@@ -998,7 +998,7 @@ function Resolve-HostRepairAdmissionDecision {
         $decision.Reason = 'runtime-owner-mismatch'
         return [pscustomobject]$decision
     }
-    $existing = Find-HostOperationRequest -Journal $Journal -RequestId $RequestId
+    $existing = Find-HostOperationRequest -Journal $Journal -RequestID $RequestID
     if ($existing) {
         $decision.State = [string]$existing['state']
         $decision.Verdict = $existing['verdict']
@@ -1024,7 +1024,7 @@ function Resolve-HostRepairAdmissionDecision {
             'running' {
                 $last = Get-HostRepairLastAttempt -Request $existing
                 $worker = if ($last) { $last['worker'] } else { $null }
-                $liveness = if ($worker -is [System.Collections.IDictionary]) { Get-HostOperationProcessLiveness -ProcessId $worker['pid'] -StartTimeUnixMs $worker['startTimeUnixMs'] } else { 'unknown' }
+                $liveness = if ($worker -is [System.Collections.IDictionary]) { Get-HostOperationProcessLiveness -ProcessID $worker['pid'] -StartTimeUnixMs $worker['startTimeUnixMs'] } else { 'unknown' }
                 if ($liveness -eq 'dead') { $decision.Decision = 'spawn'; $decision.Reason = 'worker-dead'; $decision.Action = 'relaunch' }
                 else { $decision.Decision = 'already-claimed'; $decision.Reason = "worker-$liveness" }
             }
@@ -1032,7 +1032,7 @@ function Resolve-HostRepairAdmissionDecision {
         }
         return [pscustomobject]$decision
     }
-    $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestId $RequestId
+    $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestID $RequestID
     if ($tombstone) {
         $decision.State = [string]$tombstone['state']
         $decision.Verdict = $tombstone['verdict']
@@ -1058,7 +1058,7 @@ function Resolve-HostRepairAdmissionDecision {
     $gate = Get-HostOperationGateView -RuntimeDir $RuntimeDir
     if (-not $gate.Known) { $decision.Reason = $gate.Reason; if (-not $decision.Reason) { $decision.Reason = 'gate-unknown' }; return [pscustomobject]$decision }
     if (-not $gate.Open) {
-        $decision.Decision = 'busy'; $decision.ActiveKind = Get-HostOperationGateHolderKind -Journal $Journal -RequestId $gate.RequestId
+        $decision.Decision = 'busy'; $decision.ActiveKind = Get-HostOperationGateHolderKind -Journal $Journal -RequestID $gate.RequestId
         $decision.ActiveRequestId = $gate.RequestId; $decision.Reason = "gate-$($gate.State)"
         return [pscustomobject]$decision
     }
@@ -1124,7 +1124,7 @@ function New-HostUpdateRequestRecord {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Channel,
         [Parameter(Mandatory)][string]$RuntimeDir,
         [Parameter(Mandatory)][string]$HostType,
@@ -1136,7 +1136,7 @@ function New-HostUpdateRequestRecord {
     )
     $expect = if ($ExpectCommit) { $ExpectCommit } else { $null }
     return [ordered]@{
-        requestId      = $RequestId
+        requestId      = $RequestID
         kind           = $script:HostUpdateKind
         channel        = $Channel
         runtimeDir     = $RuntimeDir
@@ -1218,7 +1218,7 @@ function Resolve-HostUpdateAdmissionDecision {
         $decision.Reason = 'runtime-owner-mismatch'
         return [pscustomobject]$decision
     }
-    $existing = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+    $existing = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
     if ($existing) {
         $decision.State = [string]$existing['state']
         $decision.Verdict = $existing['verdict']
@@ -1234,7 +1234,7 @@ function Resolve-HostUpdateAdmissionDecision {
         }
         return [pscustomobject]$decision
     }
-    $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestId $A.RequestId
+    $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestID $A.RequestId
     if ($tombstone) {
         $decision.State = [string]$tombstone['state']
         $decision.Verdict = $tombstone['verdict']
@@ -1276,7 +1276,7 @@ function Resolve-HostUpdateAdmissionDecision {
     $gate = Get-HostOperationGateView -RuntimeDir $A.RuntimeDir
     if (-not $gate.Known) { $decision.Reason = if ($gate.Reason) { $gate.Reason } else { 'gate-unknown' }; return [pscustomobject]$decision }
     if (-not $gate.Open) {
-        $decision.Decision = 'busy'; $decision.ActiveKind = Get-HostOperationGateHolderKind -Journal $Journal -RequestId $gate.RequestId
+        $decision.Decision = 'busy'; $decision.ActiveKind = Get-HostOperationGateHolderKind -Journal $Journal -RequestID $gate.RequestId
         $decision.ActiveRequestId = $gate.RequestId; $decision.Reason = "gate-$($gate.State)"
         return [pscustomobject]$decision
     }
@@ -1318,7 +1318,7 @@ function Add-HostUpdateDebt {
     #>
     [CmdletBinding()]
     [OutputType([object[]])]
-    param([AllowNull()]$Existing, [AllowNull()][string[]]$ObligationId)
+    param([AllowNull()]$Existing, [AllowNull()][string[]]$ObligationID)
     $rows = [System.Collections.Generic.List[object]]::new()
     $seen = [System.Collections.Generic.List[string]]::new()
     foreach ($row in (ConvertTo-HostOperationList -Value $Existing)) {
@@ -1326,7 +1326,7 @@ function Add-HostUpdateDebt {
             $seen.Add([string]$row['obligation']); $rows.Add($row)
         }
     }
-    foreach ($id in @($ObligationId)) {
+    foreach ($id in @($ObligationID)) {
         if (-not $id -or $seen.Contains($id) -or -not $script:HostUpdateDebtAction.ContainsKey($id)) { continue }
         $seen.Add($id)
         $rows.Add([ordered]@{ obligation = $id; action = $script:HostUpdateDebtAction[$id] })
@@ -1343,10 +1343,10 @@ function ConvertTo-HostUpdateIdentity {
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param([AllowNull()]$Identity)
     if ($null -eq $Identity) { return $null }
-    $processId = if ($Identity -is [System.Collections.IDictionary]) { $Identity['pid'] } else { $Identity.pid }
+    $processID = if ($Identity -is [System.Collections.IDictionary]) { $Identity['pid'] } else { $Identity.pid }
     $start = if ($Identity -is [System.Collections.IDictionary]) { $Identity['startTimeUnixMs'] } else { $Identity.startTimeUnixMs }
     $parsedPid = 0; $parsedStart = [long]0
-    if (-not [int]::TryParse("$processId", [ref]$parsedPid) -or $parsedPid -le 0) { return $null }
+    if (-not [int]::TryParse("$processID", [ref]$parsedPid) -or $parsedPid -le 0) { return $null }
     $startValue = if ([long]::TryParse("$start", [ref]$parsedStart)) { $parsedStart } else { $null }
     return [ordered]@{ pid = $parsedPid; startTimeUnixMs = $startValue }
 }
@@ -1375,7 +1375,7 @@ function Complete-HostUpdateRow {
     $update['operatorAction'] = $OperatorAction
     $update['reason'] = if ($Reason) { $Reason } else { $null }
     if (@($Remarks | Where-Object { $_ }).Count -gt 0) { $update['remarks'] = Add-HostUpdateToken -Existing $update['remarks'] -Token $Remarks }
-    if (@($Debt | Where-Object { $_ }).Count -gt 0) { $update['debt'] = Add-HostUpdateDebt -Existing $update['debt'] -ObligationId $Debt }
+    if (@($Debt | Where-Object { $_ }).Count -gt 0) { $update['debt'] = Add-HostUpdateDebt -Existing $update['debt'] -ObligationID $Debt }
     $Request['operatorAction'] = $OperatorAction
     if ($Reason) { $Request['reasonCodes'] = [string[]]@($Reason) }
     $state = if ($Verdict -ceq 'refused') { 'refused' } else { 'completed' }
@@ -1398,18 +1398,18 @@ function Invoke-HostUpdateRowChange {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][int]$ControllerPid,
         [Parameter(Mandatory)][scriptblock]$Change,
         [hashtable]$Arguments = @{},
         [string[]]$AllowedState = @('running', 'recovery-pending'),
         [scriptblock]$UtcNow
     )
-    $bodyArguments = @{ RequestId = $RequestId; ControllerPid = $ControllerPid; Change = $Change; Inner = $Arguments; AllowedState = $AllowedState }
+    $bodyArguments = @{ RequestId = $RequestID; ControllerPid = $ControllerPid; Change = $Change; Inner = $Arguments; AllowedState = $AllowedState }
     $body = {
         param($Journal, $Clock, $A)
         $refusal = { param([string]$Why, $Row) @{ Changed = $false; Result = [pscustomobject]@{ Written = $false; Reason = $Why; Value = $null; Row = $Row } } }
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if (-not $request) { return (& $refusal 'no-request' $null) }
         if ((Get-HostOperationRequestKind -Record $request) -cne $script:HostUpdateKind) { return (& $refusal 'refused-other-kind' $null) }
         if ([string]$request['state'] -notin $A.AllowedState) { return (& $refusal 'state-mismatch' $request) }
@@ -1523,7 +1523,7 @@ function Get-HostRepairPrivateWorkDir {
     return [System.IO.Path]::GetDirectoryName($leaf)
 }
 
-function New-YurunaHostOperationRequestId {
+function New-YurunaHostOperationRequestID {
     <#
     .SYNOPSIS
         A fresh canonical request identity.
@@ -1572,7 +1572,7 @@ function Read-YurunaHostRepairRequest {
     <#
     .SYNOPSIS
         One request's full record, lock-free, or $null.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request id.
     .PARAMETER Path
         The journal path; defaults to the private journal.
@@ -1582,12 +1582,12 @@ function Read-YurunaHostRepairRequest {
     [CmdletBinding()]
     [OutputType([System.Collections.IDictionary])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [string]$Path
     )
     $read = if ($Path) { Read-HostOperationJournal -JournalPath $Path } else { Read-HostOperationJournal }
     if ($read.Status -notin @('ok', 'recovered-previous')) { return $null }
-    return (Find-HostOperationRequest -Journal $read.Journal -RequestId $RequestId)
+    return (Find-HostOperationRequest -Journal $read.Journal -RequestID $RequestID)
 }
 
 function Get-HostOperationActiveRequest {
@@ -1622,7 +1622,7 @@ function Get-HostRepairResult {
     .DESCRIPTION
         A caller that launched a worker reads its verdict here, keyed by
         request id and generation, rather than trusting an exit code.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request id.
     .PARAMETER Generation
         An attempt generation; the newest attempt when omitted.
@@ -1634,18 +1634,18 @@ function Get-HostRepairResult {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [string]$Generation
     )
     $result = [ordered]@{
-        Found = $false; RequestId = $RequestId; Channel = $null; Generation = $null; Attempt = 0; State = $null
+        Found = $false; RequestId = $RequestID; Channel = $null; Generation = $null; Attempt = 0; State = $null
         Verdict = $null; ExitCode = $null; Mutated = $false; FinalProbeState = $null; RunnerReadiness = 'unknown'
         Handoff = $null; CompletedUtc = $null; LastAttemptEndedUtc = $null; OutstandingObligation = [string[]]@(); OperatorAction = $null
     }
     $read = Read-HostOperationJournal
     if ($read.Status -notin @('ok', 'recovered-previous')) { return [pscustomobject]$result }
     # A host update has its own result, read from its own row.
-    $request = Find-HostOperationRequest -Journal $read.Journal -RequestId $RequestId
+    $request = Find-HostOperationRequest -Journal $read.Journal -RequestID $RequestID
     if ($request -and (Get-HostOperationRequestKind -Record $request) -cne $script:HostRepairKind) { return [pscustomobject]$result }
     if ($request) {
         $attempt = $null
@@ -1678,7 +1678,7 @@ function Get-HostRepairResult {
         return [pscustomobject]$result
     }
     if ($Generation) { return [pscustomobject]$result }
-    $tombstone = Find-HostOperationTombstone -Journal $read.Journal -RequestId $RequestId
+    $tombstone = Find-HostOperationTombstone -Journal $read.Journal -RequestID $RequestID
     if ($tombstone -and (Get-HostOperationRequestKind -Record $tombstone) -ceq $script:HostRepairKind) {
         $result.Found = $true
         $result.State = [string]$tombstone['state']
@@ -1700,7 +1700,7 @@ function Get-HostRepairAdmissionDecision {
     .DESCRIPTION
         For a caller that must order other durable work (the automatic
         trigger's daily reservation) between the decision and the request.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         Canonical lowercase request id.
     .PARAMETER Channel
         listener, remote or automatic.
@@ -1725,7 +1725,7 @@ function Get-HostRepairAdmissionDecision {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$RequestId,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('listener', 'remote', 'automatic')][string]$Channel,
         [Parameter(Mandatory)][ValidateSet('restart')][string]$Tier,
         [ValidateSet('probe', 'reclaim', 'start-if-stopped', 'restart-if-hung', 'restart-broker', 'reapply-settings', 'reinstall', 'reboot')][string]$MaxRung,
@@ -1735,16 +1735,16 @@ function Get-HostRepairAdmissionDecision {
         [scriptblock]$UtcNow
     )
     $policy = Get-HostRepairPolicyRecord -Policy @{ tier = $Tier; maxRung = $MaxRung } -Channel $Channel
-    $bodyArguments = @{ RequestId = $RequestId; Channel = $Channel; Policy = $policy; RuntimeDir = $RuntimeDir; HostType = $HostType }
+    $bodyArguments = @{ RequestId = $RequestID; Channel = $Channel; Policy = $policy; RuntimeDir = $RuntimeDir; HostType = $HostType }
     $body = {
         param($Journal, $Clock, $A)
-        $decision = Resolve-HostRepairAdmissionDecision -Journal $Journal -RequestId $A.RequestId -Channel $A.Channel -Policy $A.Policy -RuntimeDir $A.RuntimeDir -HostType $A.HostType -Clock $Clock
+        $decision = Resolve-HostRepairAdmissionDecision -Journal $Journal -RequestID $A.RequestId -Channel $A.Channel -Policy $A.Policy -RuntimeDir $A.RuntimeDir -HostType $A.HostType -Clock $Clock
         @{ Changed = $false; Result = $decision }
     }
     $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionLock $AdmissionLock -UtcNow $UtcNow
     if (-not $run.Ran) {
         return (ConvertTo-HostRepairAdmissionRecord -Decision ([pscustomobject]@{
-                    Decision = 'unavailable'; RequestId = $RequestId; ActiveRequestId = $null; ActiveKind = ''; State = $null
+                    Decision = 'unavailable'; RequestId = $RequestID; ActiveRequestId = $null; ActiveKind = ''; State = $null
                     Verdict = $null; Attempt = 0; Ceiling = [string]$policy['maxRung']; Reason = $run.Reason
                 }))
     }
@@ -1766,7 +1766,7 @@ function Request-HostRepairAdmission {
         a start-cycle holds a reservation, or the runner gate is not open.
         The automatic channel's policy is fixed: restart tier, no force, no
         hard stop, no service selections.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         Canonical lowercase request id.
     .PARAMETER Channel
         listener, remote or automatic.
@@ -1783,7 +1783,7 @@ function Request-HostRepairAdmission {
         trigger record, stored with the request.
     .PARAMETER AdmissionLock
         An admission lock the caller already holds.
-    .PARAMETER AdmissionWaitMilliseconds
+    .PARAMETER AdmissionLockTimeoutMs
         Wait for the admission lock when none is passed.
     .PARAMETER UtcNow
         Injected clock.
@@ -1794,7 +1794,7 @@ function Request-HostRepairAdmission {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$RequestId,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('listener', 'remote', 'automatic')][string]$Channel,
         [Parameter(Mandatory)][ValidateSet('restart')][string]$Tier,
         [ValidateSet('probe', 'reclaim', 'start-if-stopped', 'restart-if-hung', 'restart-broker', 'reapply-settings', 'reinstall', 'reboot')][string]$MaxRung,
@@ -1802,25 +1802,25 @@ function Request-HostRepairAdmission {
         [Parameter(Mandatory)][string]$HostType,
         [System.Collections.IDictionary]$Context,
         [AllowNull()]$AdmissionLock,
-        [Alias('AdmissionTimeoutMilliseconds')][ValidateRange(0, 600000)][int]$AdmissionWaitMilliseconds = 1000,
+        [ValidateRange(0, 600000)][int]$AdmissionLockTimeoutMs = 1000,
         [scriptblock]$UtcNow
     )
     $policy = Get-HostRepairPolicyRecord -Policy @{ tier = $Tier; maxRung = $MaxRung } -Channel $Channel
     $unavailable = {
         param([string]$Reason)
         ConvertTo-HostRepairAdmissionRecord -Decision ([pscustomobject]@{
-                Decision = 'unavailable'; RequestId = $RequestId; ActiveRequestId = $null; ActiveKind = ''; State = $null
+                Decision = 'unavailable'; RequestId = $RequestID; ActiveRequestId = $null; ActiveKind = ''; State = $null
                 Verdict = $null; Attempt = 0; Ceiling = [string]$policy['maxRung']; Reason = $Reason
             })
     }
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return (& $unavailable 'preview')
     }
     $requester = Get-HostOperationOwnProcess
-    $bodyArguments = @{ RequestId = $RequestId; Channel = $Channel; Policy = $policy; RuntimeDir = $RuntimeDir; HostType = $HostType; Context = $Context; Requester = $requester }
+    $bodyArguments = @{ RequestId = $RequestID; Channel = $Channel; Policy = $policy; RuntimeDir = $RuntimeDir; HostType = $HostType; Context = $Context; Requester = $requester }
     $body = {
         param($Journal, $Clock, $A)
-        $decision = Resolve-HostRepairAdmissionDecision -Journal $Journal -RequestId $A.RequestId -Channel $A.Channel -Policy $A.Policy -RuntimeDir $A.RuntimeDir -HostType $A.HostType -Clock $Clock
+        $decision = Resolve-HostRepairAdmissionDecision -Journal $Journal -RequestID $A.RequestId -Channel $A.Channel -Policy $A.Policy -RuntimeDir $A.RuntimeDir -HostType $A.HostType -Clock $Clock
         $changed = $false
         if ($decision.Decision -eq 'spawn') {
             $launch = [ordered]@{
@@ -1828,21 +1828,21 @@ function Request-HostRepairAdmission {
                 hopAckPath = $null; requesterPid = $A.Requester.pid; requesterStartTimeUnixMs = $A.Requester.startTimeUnixMs; updatedUtc = $Clock.Utc
             }
             if ($decision.Action -eq 'create') {
-                $request = New-HostRepairRequestRecord -RequestId $A.RequestId -Channel $A.Channel -RuntimeDir $A.RuntimeDir -HostType $A.HostType `
+                $request = New-HostRepairRequestRecord -RequestID $A.RequestId -Channel $A.Channel -RuntimeDir $A.RuntimeDir -HostType $A.HostType `
                     -Policy $A.Policy -Context $A.Context -State 'queued' -Clock $Clock
                 $request['launch'] = $launch
                 $Journal.requests.Add($request)
                 $decision.State = 'queued'
                 $changed = $true
             } elseif ($decision.Action -eq 'relaunch') {
-                $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+                $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
                 $request['launch'] = $launch
                 $changed = $true
             }
         }
         @{ Changed = $changed; Result = $decision }
     }
-    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionLock $AdmissionLock -AdmissionWaitMilliseconds $AdmissionWaitMilliseconds -UtcNow $UtcNow
+    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionLock $AdmissionLock -AdmissionLockTimeoutMs $AdmissionLockTimeoutMs -UtcNow $UtcNow
     if (-not $run.Ran) { return (& $unavailable $run.Reason) }
     if (-not $run.Committed) { return (& $unavailable 'journal-unwritable') }
     return (ConvertTo-HostRepairAdmissionRecord -Decision $run.Result)
@@ -1856,7 +1856,7 @@ function Set-HostRepairLaunchOutcome {
         A launch failure leaves the request queued and retryable with the same
         id; the identities of a started launch are what later decide whether
         its worker is still alive.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The admitted request.
     .PARAMETER Outcome
         started or launch-failed.
@@ -1875,20 +1875,20 @@ function Set-HostRepairLaunchOutcome {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('started', 'launch-failed')][string]$Outcome,
         $Launch,
         [int]$LauncherPid,
         [long]$LauncherStartTimeUnixMs,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Saved = $false; Reason = 'preview' }
     }
-    $bodyArguments = @{ RequestId = $RequestId; Outcome = $Outcome; Launch = $Launch; LauncherPid = $LauncherPid; LauncherStartTimeUnixMs = $LauncherStartTimeUnixMs }
+    $bodyArguments = @{ RequestId = $RequestID; Outcome = $Outcome; Launch = $Launch; LauncherPid = $LauncherPid; LauncherStartTimeUnixMs = $LauncherStartTimeUnixMs }
     $body = {
         param($Journal, $Clock, $A)
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if (-not $request) { return @{ Changed = $false; Result = 'no-request' } }
         if ((Get-HostOperationRequestKind -Record $request) -cne $script:HostRepairKind) { return @{ Changed = $false; Result = 'refused-other-kind' } }
         if ([string]$request['state'] -ne 'queued') { return @{ Changed = $false; Result = 'not-queued' } }
@@ -1917,7 +1917,7 @@ function Stop-HostRepairQueuedRequest {
     .DESCRIPTION
         Acts only on a queued request: a claimed one keeps its obligations
         and can only be resumed or disposed. The closed id keeps a tombstone.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The queued request.
     .PARAMETER Reason
         request-expired, pool-drain, operator-canceled, or worker-refused when
@@ -1932,20 +1932,20 @@ function Stop-HostRepairQueuedRequest {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('request-expired', 'pool-drain', 'operator-canceled', 'worker-refused')][string]$Reason,
         [ValidatePattern('^[a-z0-9][a-z0-9.-]{0,63}$')][string]$Detail,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Stopped = $false; State = $null }
     }
-    $bodyArguments = @{ RequestId = $RequestId; Reason = $Reason; Detail = $Detail }
+    $bodyArguments = @{ RequestId = $RequestID; Reason = $Reason; Detail = $Detail }
     $body = {
         param($Journal, $Clock, $A)
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if (-not $request) {
-            $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestId $A.RequestId
+            $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestID $A.RequestId
             return @{ Changed = $false; Result = [pscustomobject]@{ Stopped = $false; State = if ($tombstone) { [string]$tombstone['state'] } else { $null } } }
         }
         if ((Get-HostOperationRequestKind -Record $request) -cne $script:HostRepairKind -or [string]$request['state'] -ne 'queued') {
@@ -1991,7 +1991,7 @@ function Confirm-HostRepairIntent {
         Get-YurunaHostOperationLockPath).
     .PARAMETER Mode
         New, Claim or Resume.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request id (New: the new id; Claim: the admitted id; Resume:
         optional, must match the unresolved request).
     .PARAMETER Policy
@@ -2007,7 +2007,7 @@ function Confirm-HostRepairIntent {
         Long host type.
     .PARAMETER Context
         New only: configPath and caller context stored with the request.
-    .PARAMETER AdmissionWaitMilliseconds
+    .PARAMETER AdmissionLockTimeoutMs
         Wait for the admission lock.
     .PARAMETER UtcNow
         Injected clock.
@@ -2020,35 +2020,35 @@ function Confirm-HostRepairIntent {
     param(
         [Parameter(Mandatory)][AllowNull()]$LifetimeLock,
         [Parameter(Mandatory)][ValidateSet('New', 'Claim', 'Resume')][string]$Mode,
-        [string]$RequestId,
+        [string]$RequestID,
         [System.Collections.IDictionary]$Policy,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Worker,
         [Parameter(Mandatory)][string]$RuntimeDir,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$HostType,
         [System.Collections.IDictionary]$Context,
-        [ValidateRange(0, 600000)][int]$AdmissionWaitMilliseconds = 5000,
+        [ValidateRange(0, 600000)][int]$AdmissionLockTimeoutMs = 5000,
         [scriptblock]$UtcNow
     )
     $refuse = {
         param([string]$Reason, $Request, $StoredVerdict)
         [pscustomobject]@{ Accepted = $false; Reason = $Reason; Request = $Request; Attempt = 0; Generation = $null; RestorationOnly = $false; StoredVerdict = $StoredVerdict }
     }
-    if (-not $PSCmdlet.ShouldProcess("$RequestId", (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestId" }))) {
+    if (-not $PSCmdlet.ShouldProcess("$RequestID", (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestID" }))) {
         return (& $refuse 'preview' $null $null)
     }
     $lockPath = Get-HostOperationPrivateFile -Name $script:HostOperationLockName
     if (-not $lockPath -or -not (Test-YurunaSingleFlightLockOwned -Lock $LifetimeLock -Path $lockPath)) {
         return (& $refuse 'refused-lifetime-lock-not-held' $null $null)
     }
-    if ($RequestId -and -not (Test-HostOperationRequestIdShape -RequestId $RequestId)) { return (& $refuse 'refused-invalid-request-id' $null $null) }
-    if ($Mode -ne 'Resume' -and -not $RequestId) { return (& $refuse 'refused-invalid-request-id' $null $null) }
+    if ($RequestID -and -not (Test-HostOperationRequestIDShape -RequestID $RequestID)) { return (& $refuse 'refused-invalid-request-id' $null $null) }
+    if ($Mode -ne 'Resume' -and -not $RequestID) { return (& $refuse 'refused-invalid-request-id' $null $null) }
     $newPolicy = $null
     if ($Mode -eq 'New') {
         $newPolicy = Get-HostRepairPolicyRecord -Policy $Policy -Channel 'local'
         if ($null -eq $newPolicy) { return (& $refuse 'refused-policy-invalid' $null $null) }
     }
-    $bodyArguments = @{ Mode = $Mode; RequestId = $RequestId; NewPolicy = $newPolicy; Worker = $Worker; RuntimeDir = $RuntimeDir; RepoRoot = $RepoRoot; HostType = $HostType; Context = $Context }
+    $bodyArguments = @{ Mode = $Mode; RequestId = $RequestID; NewPolicy = $newPolicy; Worker = $Worker; RuntimeDir = $RuntimeDir; RepoRoot = $RepoRoot; HostType = $HostType; Context = $Context }
     $body = {
         param($Journal, $Clock, $A)
         $result = [ordered]@{ Accepted = $false; Reason = $null; Request = $null; Attempt = 0; Generation = $null; RestorationOnly = $false; StoredVerdict = $null }
@@ -2057,8 +2057,8 @@ function Confirm-HostRepairIntent {
         # anything is written: the host update is continued by its controller
         # and ended by its own release command.
         if ($A.Mode -ne 'New' -and $A.RequestId) {
-            $named = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
-            if (-not $named) { $named = Find-HostOperationTombstone -Journal $Journal -RequestId $A.RequestId }
+            $named = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
+            if (-not $named) { $named = Find-HostOperationTombstone -Journal $Journal -RequestID $A.RequestId }
             if ($named -and (Get-HostOperationRequestKind -Record $named) -cne $script:HostRepairKind) {
                 $result.Reason = 'refused-other-kind'
                 return @{ Changed = $false; Result = [pscustomobject]$result }
@@ -2085,10 +2085,10 @@ function Confirm-HostRepairIntent {
                 return @{ Changed = $changed; Result = [pscustomobject]$result }
             }
         } else {
-            $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+            $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         }
         if ($A.Mode -eq 'New') {
-            if ($request -or (Find-HostOperationTombstone -Journal $Journal -RequestId $A.RequestId)) {
+            if ($request -or (Find-HostOperationTombstone -Journal $Journal -RequestID $A.RequestId)) {
                 $result.Reason = 'refused-request-exists'; $result.Request = $request
                 return @{ Changed = $changed; Result = [pscustomobject]$result }
             }
@@ -2105,7 +2105,7 @@ function Confirm-HostRepairIntent {
                 $result.Reason = 'refused-journal-full'
                 return @{ Changed = $changed; Result = [pscustomobject]$result }
             }
-            $request = New-HostRepairRequestRecord -RequestId $A.RequestId -Channel 'local' -RuntimeDir $A.RuntimeDir -HostType $A.HostType `
+            $request = New-HostRepairRequestRecord -RequestID $A.RequestId -Channel 'local' -RuntimeDir $A.RuntimeDir -HostType $A.HostType `
                 -Policy $A.NewPolicy -Context $A.Context -State 'running' -Clock $Clock
             $attempt = New-HostRepairAttemptRecord -Attempt 1 -Mode 'new' -Worker $A.Worker -Clock $Clock
             $request['attempt'] = 1
@@ -2116,7 +2116,7 @@ function Confirm-HostRepairIntent {
             return @{ Changed = $true; Result = [pscustomobject]$result }
         }
         if (-not $request) {
-            $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestId $A.RequestId
+            $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestID $A.RequestId
             if ($tombstone) {
                 $result.Reason = 'refused-terminal'; $result.StoredVerdict = $tombstone['verdict']
             } else {
@@ -2168,7 +2168,7 @@ function Confirm-HostRepairIntent {
         $result.Reason = if ($state -eq 'queued') { 'accepted-claim' } elseif ($armed.Count -gt 0) { 'accepted-restoration-retry' } else { 'accepted-retry' }
         @{ Changed = $true; Result = [pscustomobject]$result }
     }
-    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionWaitMilliseconds $AdmissionWaitMilliseconds -UtcNow $UtcNow
+    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionLockTimeoutMs $AdmissionLockTimeoutMs -UtcNow $UtcNow
     if (-not $run.Ran) {
         $reason = switch -Wildcard ($run.Reason) {
             'admission-busy' { 'refused-admission-timeout' }
@@ -2193,7 +2193,7 @@ function Save-HostRepairRecoveryRecord {
         are never replaced, so an already-stopped guest is never recaptured
         as originally stopped. A write that does not commit refuses the
         mutation it was meant to cover.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The running request.
     .PARAMETER Generation
         The current attempt's generation.
@@ -2209,19 +2209,19 @@ function Save-HostRepairRecoveryRecord {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Generation,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Recovery,
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Obligation,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestId" }))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestID" }))) {
         return [pscustomobject]@{ Saved = $false; Durable = $false; Reason = 'preview'; FirstCapture = $false }
     }
-    $bodyArguments = @{ RequestId = $RequestId; Generation = $Generation; Recovery = $Recovery; Obligation = $Obligation }
+    $bodyArguments = @{ RequestId = $RequestID; Generation = $Generation; Recovery = $Recovery; Obligation = $Obligation }
     $body = {
         param($Journal, $Clock, $A)
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if (-not $request) { return @{ Changed = $false; Result = 'no-request' } }
         if ((Get-HostOperationRequestKind -Record $request) -cne $script:HostRepairKind) { return @{ Changed = $false; Result = 'refused-other-kind' } }
         $last = Get-HostRepairLastAttempt -Request $request
@@ -2273,11 +2273,11 @@ function Set-HostRepairObligationState {
         would have disrupted the obligation must not run. An obligation not
         in the captured list is added when armed. Disposed obligations are
         never changed here.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The running request.
     .PARAMETER Generation
         The current attempt's generation.
-    .PARAMETER ObligationId
+    .PARAMETER ObligationID
         service:<key>, endpoint:<key>, runner, listener, controls, gate or
         elevation.
     .PARAMETER State
@@ -2292,20 +2292,20 @@ function Set-HostRepairObligationState {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Generation,
-        [Parameter(Mandatory)][ValidatePattern('^(service:[a-z0-9][a-z0-9-]{0,62}|endpoint:[a-z0-9][a-z0-9-]{0,62}|runner|listener|controls|gate|elevation)$')][string[]]$ObligationId,
+        [Parameter(Mandatory)][ValidatePattern('^(service:[a-z0-9][a-z0-9-]{0,62}|endpoint:[a-z0-9][a-z0-9-]{0,62}|runner|listener|controls|gate|elevation)$')][string[]]$ObligationID,
         [Parameter(Mandatory)][ValidateSet('armed', 'discharged')][string]$State,
         [string]$Evidence,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestId" }))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestID" }))) {
         return [pscustomobject]@{ Saved = $false; Durable = $false; Reason = 'preview' }
     }
-    $bodyArguments = @{ RequestId = $RequestId; Generation = $Generation; ObligationId = $ObligationId; State = $State; Evidence = $Evidence }
+    $bodyArguments = @{ RequestId = $RequestID; Generation = $Generation; ObligationId = $ObligationID; State = $State; Evidence = $Evidence }
     $body = {
         param($Journal, $Clock, $A)
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if (-not $request) { return @{ Changed = $false; Result = 'no-request' } }
         if ((Get-HostOperationRequestKind -Record $request) -cne $script:HostRepairKind) { return @{ Changed = $false; Result = 'refused-other-kind' } }
         $last = Get-HostRepairLastAttempt -Request $request
@@ -2349,12 +2349,12 @@ function Set-HostRepairObligationDisposition {
         unknown liveness stays running: that worker is mid-attempt, still
         writes under its generation, and derives the final state itself when
         it completes the attempt.
-    .PARAMETER ObligationId
+    .PARAMETER ObligationID
         The ids to dispose.
     .PARAMETER Actor
         Who disposed them (an account name, or an automatic cause such as
         superseded-by-operator-intent).
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request; defaults to the one unresolved request.
     .PARAMETER UtcNow
         Injected clock.
@@ -2365,18 +2365,18 @@ function Set-HostRepairObligationDisposition {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][ValidatePattern('^(service:[a-z0-9][a-z0-9-]{0,62}|endpoint:[a-z0-9][a-z0-9-]{0,62}|runner|listener|controls|gate|elevation)$')][string[]]$ObligationId,
+        [Parameter(Mandatory)][ValidatePattern('^(service:[a-z0-9][a-z0-9-]{0,62}|endpoint:[a-z0-9][a-z0-9-]{0,62}|runner|listener|controls|gate|elevation)$')][string[]]$ObligationID,
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Actor,
-        [string]$RequestId,
+        [string]$RequestID,
         [scriptblock]$UtcNow
     )
-    $empty = [pscustomobject]@{ Saved = $false; Disposed = [string[]]@(); Unknown = [string[]]$ObligationId; RemainingOutstanding = 0; State = $null; RequestId = $RequestId }
-    if (-not $PSCmdlet.ShouldProcess("$RequestId", (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return $empty }
-    $bodyArguments = @{ RequestId = $RequestId; ObligationId = $ObligationId; Actor = $Actor; Empty = $empty; Caller = (Get-HostOperationOwnProcess) }
+    $empty = [pscustomobject]@{ Saved = $false; Disposed = [string[]]@(); Unknown = [string[]]$ObligationID; RemainingOutstanding = 0; State = $null; RequestId = $RequestID }
+    if (-not $PSCmdlet.ShouldProcess("$RequestID", (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return $empty }
+    $bodyArguments = @{ RequestId = $RequestID; ObligationId = $ObligationID; Actor = $Actor; Empty = $empty; Caller = (Get-HostOperationOwnProcess) }
     $body = {
         param($Journal, $Clock, $A)
         $request = $null
-        if ($A.RequestId) { $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId }
+        if ($A.RequestId) { $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId }
         else {
             foreach ($candidate in $Journal.requests) {
                 if ((Get-HostOperationRequestKind -Record $candidate) -cne $script:HostRepairKind) { continue }
@@ -2406,7 +2406,7 @@ function Set-HostRepairObligationDisposition {
             $worker = if ($last -and $last['worker'] -is [System.Collections.IDictionary]) { $last['worker'] } else { $null }
             $isCaller = [bool]$worker -and "$($worker['pid'])" -eq "$($A.Caller.pid)"
             $closable = [bool]$worker -and -not $isCaller -and
-                (Get-HostOperationProcessLiveness -ProcessId $worker['pid'] -StartTimeUnixMs $worker['startTimeUnixMs']) -eq 'dead'
+                (Get-HostOperationProcessLiveness -ProcessID $worker['pid'] -StartTimeUnixMs $worker['startTimeUnixMs']) -eq 'dead'
         }
         if ($disposed.Count -gt 0 -and $remaining -eq 0 -and $closable) {
             $verdict = if ($request['verdict']) { [string]$request['verdict'] } else { 'partial' }
@@ -2436,7 +2436,7 @@ function Complete-HostRepairAttempt {
         abandoned for an abandoned verdict, recovery-pending while any
         obligation is still armed, and completed otherwise. A terminal
         request keeps a tombstone.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request.
     .PARAMETER Generation
         The attempt generation.
@@ -2466,7 +2466,7 @@ function Complete-HostRepairAttempt {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][string]$Generation,
         [Parameter(Mandatory)][ValidateSet('repaired', 'already-healthy', 'refused', 'failed', 'partial', 'still-unresponsive', 'abandoned')][string]$Verdict,
         [Parameter(Mandatory)][bool]$Mutated,
@@ -2479,13 +2479,13 @@ function Complete-HostRepairAttempt {
         [string]$GateGeneration,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestId" }))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestID" }))) {
         return [pscustomobject]@{ Saved = $false; Durable = $false; State = $null; Reason = 'preview' }
     }
-    $bodyArguments = @{ RequestId = $RequestId; Generation = $Generation; Verdict = $Verdict; Mutated = $Mutated; ReasonCode = $ReasonCode; RungResult = $RungResult; OperatorAction = $OperatorAction; FinalProbe = $FinalProbe; RunnerReadiness = $RunnerReadiness; Handoff = $Handoff; GateGeneration = $GateGeneration }
+    $bodyArguments = @{ RequestId = $RequestID; Generation = $Generation; Verdict = $Verdict; Mutated = $Mutated; ReasonCode = $ReasonCode; RungResult = $RungResult; OperatorAction = $OperatorAction; FinalProbe = $FinalProbe; RunnerReadiness = $RunnerReadiness; Handoff = $Handoff; GateGeneration = $GateGeneration }
     $body = {
         param($Journal, $Clock, $A)
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if (-not $request) { return @{ Changed = $false; Result = 'no-request' } }
         if ((Get-HostOperationRequestKind -Record $request) -cne $script:HostRepairKind) { return @{ Changed = $false; Result = 'refused-other-kind' } }
         $attempt = $null
@@ -2528,9 +2528,9 @@ function Complete-HostRepairAttempt {
 function Set-HostRepairCallerAck {
     <#
     .SYNOPSIS
-        Record the resident outer runner's own readiness after it verified an
+        Record the outer runner's own readiness after it verified an
         automatic repair's handoff.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request.
     .PARAMETER Readiness
         ready or failed.
@@ -2548,18 +2548,18 @@ function Set-HostRepairCallerAck {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('ready', 'failed')][string]$Readiness,
         [Parameter(Mandatory)][int]$CallerPid,
         [Parameter(Mandatory)][long]$CallerStartTimeUnixMs,
         [string]$Reason,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return [pscustomobject]@{ Saved = $false } }
-    $bodyArguments = @{ RequestId = $RequestId; Readiness = $Readiness; CallerPid = $CallerPid; CallerStartTimeUnixMs = $CallerStartTimeUnixMs; Reason = $Reason }
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return [pscustomobject]@{ Saved = $false } }
+    $bodyArguments = @{ RequestId = $RequestID; Readiness = $Readiness; CallerPid = $CallerPid; CallerStartTimeUnixMs = $CallerStartTimeUnixMs; Reason = $Reason }
     $body = {
         param($Journal, $Clock, $A)
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if (-not $request -or (Get-HostOperationRequestKind -Record $request) -cne $script:HostRepairKind) { return @{ Changed = $false; Result = $false } }
         $request['callerAck'] = [ordered]@{
             readiness = $A.Readiness; callerPid = $A.CallerPid; callerStartTimeUnixMs = $A.CallerStartTimeUnixMs
@@ -2582,11 +2582,11 @@ function Request-StartCycleReservation {
         gate is not open, so a start-cycle never wakes a runner a repair is
         holding. The reservation carries the requesting process's identity,
         so a crash before launch is cleared by identity, never by age.
-    .PARAMETER OperationId
+    .PARAMETER OperationID
         Canonical lowercase operation id.
     .PARAMETER RuntimeDir
         The runtime directory.
-    .PARAMETER AdmissionWaitMilliseconds
+    .PARAMETER AdmissionLockTimeoutMs
         Wait for the admission lock.
     .PARAMETER UtcNow
         Injected clock.
@@ -2597,15 +2597,15 @@ function Request-StartCycleReservation {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$OperationId,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$OperationID,
         [Parameter(Mandatory)][string]$RuntimeDir,
-        [Alias('AdmissionTimeoutMilliseconds')][ValidateRange(0, 600000)][int]$AdmissionWaitMilliseconds = 1000,
+        [ValidateRange(0, 600000)][int]$AdmissionLockTimeoutMs = 1000,
         [scriptblock]$UtcNow
     )
     $unavailable = { param([string]$Reason) [pscustomobject]@{ Decision = 'unavailable'; Generation = $null; ActiveKind = ''; ActiveRequestId = $null; Reason = $Reason } }
-    if (-not $PSCmdlet.ShouldProcess($OperationId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return (& $unavailable 'preview') }
+    if (-not $PSCmdlet.ShouldProcess($OperationID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return (& $unavailable 'preview') }
     $requester = Get-HostOperationOwnProcess
-    $bodyArguments = @{ OperationId = $OperationId; RuntimeDir = $RuntimeDir; Requester = $requester; Unavailable = $unavailable }
+    $bodyArguments = @{ OperationId = $OperationID; RuntimeDir = $RuntimeDir; Requester = $requester; Unavailable = $unavailable }
     $body = {
         param($Journal, $Clock, $A)
         $busy = { param([string]$Kind, $Active, [string]$Why) [pscustomobject]@{ Decision = 'busy'; Generation = $null; ActiveKind = $Kind; ActiveRequestId = $Active; Reason = $Why } }
@@ -2616,7 +2616,7 @@ function Request-StartCycleReservation {
         if ($blocking) { return @{ Changed = $false; Result = (& $busy (Get-HostOperationRequestKind -Record $blocking) ([string]$blocking['requestId']) 'host-operation-active') } }
         $gate = Get-HostOperationGateView -RuntimeDir $A.RuntimeDir
         if (-not $gate.Known) { return @{ Changed = $false; Result = (& $A.Unavailable $gate.Reason) } }
-        if (-not $gate.Open) { return @{ Changed = $false; Result = (& $busy (Get-HostOperationGateHolderKind -Journal $Journal -RequestId $gate.RequestId) $gate.RequestId "gate-$($gate.State)") } }
+        if (-not $gate.Open) { return @{ Changed = $false; Result = (& $busy (Get-HostOperationGateHolderKind -Journal $Journal -RequestID $gate.RequestId) $gate.RequestId "gate-$($gate.State)") } }
         $generation = [Guid]::NewGuid().ToString('N')
         $Journal.reservations.Add([ordered]@{
                 kind = 'start-cycle'; operationId = $A.OperationId; generation = $generation; state = 'queued'
@@ -2626,7 +2626,7 @@ function Request-StartCycleReservation {
             })
         @{ Changed = $true; Result = [pscustomobject]@{ Decision = 'reserved'; Generation = $generation; ActiveKind = ''; ActiveRequestId = $null; Reason = 'reserved' } }
     }
-    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionWaitMilliseconds $AdmissionWaitMilliseconds -UtcNow $UtcNow
+    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionLockTimeoutMs $AdmissionLockTimeoutMs -UtcNow $UtcNow
     if (-not $run.Ran) { return (& $unavailable $run.Reason) }
     if (-not $run.Committed) { return (& $unavailable 'journal-unwritable') }
     return $run.Result
@@ -2638,7 +2638,7 @@ function Set-StartCycleLaunch {
         Record a start-cycle worker's launch; a failed launch removes the
         reservation, since nothing was mutated and a leftover reservation
         would block every repair.
-    .PARAMETER OperationId
+    .PARAMETER OperationID
         The reserved operation.
     .PARAMETER Generation
         The reservation generation.
@@ -2658,7 +2658,7 @@ function Set-StartCycleLaunch {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$OperationId,
+        [Parameter(Mandatory)][string]$OperationID,
         [Parameter(Mandatory)][string]$Generation,
         [Parameter(Mandatory)][ValidateSet('started', 'launch-failed')][string]$Outcome,
         $Launch,
@@ -2666,8 +2666,8 @@ function Set-StartCycleLaunch {
         [long]$LauncherStartTimeUnixMs,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($OperationId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return [pscustomobject]@{ Saved = $false } }
-    $bodyArguments = @{ OperationId = $OperationId; Generation = $Generation; Outcome = $Outcome; Launch = $Launch; LauncherPid = $LauncherPid; LauncherStartTimeUnixMs = $LauncherStartTimeUnixMs }
+    if (-not $PSCmdlet.ShouldProcess($OperationID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return [pscustomobject]@{ Saved = $false } }
+    $bodyArguments = @{ OperationId = $OperationID; Generation = $Generation; Outcome = $Outcome; Launch = $Launch; LauncherPid = $LauncherPid; LauncherStartTimeUnixMs = $LauncherStartTimeUnixMs }
     $body = {
         param($Journal, $Clock, $A)
         for ($i = 0; $i -lt $Journal.reservations.Count; $i++) {
@@ -2704,7 +2704,7 @@ function Confirm-StartCycleReservation {
         Records the worker's identity on the reservation and marks it
         running, so the reservation is cleared by that identity, never by
         age. A preview claims nothing and returns Reason preview.
-    .PARAMETER OperationId
+    .PARAMETER OperationID
         The reserved operation.
     .PARAMETER Generation
         The reservation generation.
@@ -2720,20 +2720,20 @@ function Confirm-StartCycleReservation {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$OperationId,
+        [Parameter(Mandatory)][string]$OperationID,
         [Parameter(Mandatory)][string]$Generation,
         [Parameter(Mandatory)][AllowNull()]$LifetimeLock,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Worker,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($OperationId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($OperationID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Valid = $false; Reason = 'preview' }
     }
     $lockPath = Get-HostOperationPrivateFile -Name $script:HostOperationLockName
     if (-not $lockPath -or -not (Test-YurunaSingleFlightLockOwned -Lock $LifetimeLock -Path $lockPath)) {
         return [pscustomobject]@{ Valid = $false; Reason = 'lifetime-lock-not-held' }
     }
-    $bodyArguments = @{ OperationId = $OperationId; Generation = $Generation; Worker = $Worker }
+    $bodyArguments = @{ OperationId = $OperationID; Generation = $Generation; Worker = $Worker }
     $body = {
         param($Journal, $Clock, $A)
         foreach ($reservation in $Journal.reservations) {
@@ -2755,7 +2755,7 @@ function Complete-StartCycleReservation {
     <#
     .SYNOPSIS
         Clear a start-cycle reservation of the matching generation only.
-    .PARAMETER OperationId
+    .PARAMETER OperationID
         The reserved operation.
     .PARAMETER Generation
         The reservation generation.
@@ -2767,12 +2767,12 @@ function Complete-StartCycleReservation {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$OperationId,
+        [Parameter(Mandatory)][string]$OperationID,
         [Parameter(Mandatory)][string]$Generation,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($OperationId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return [pscustomobject]@{ Cleared = $false } }
-    $bodyArguments = @{ OperationId = $OperationId; Generation = $Generation }
+    if (-not $PSCmdlet.ShouldProcess($OperationID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) { return [pscustomobject]@{ Cleared = $false } }
+    $bodyArguments = @{ OperationId = $OperationID; Generation = $Generation }
     $body = {
         param($Journal, $Clock, $A)
         $null = $Clock
@@ -2868,7 +2868,7 @@ function Get-HostUpdateInstallerCopyDirectory {
         Where the install phase of a host update on Windows copies the
         installer for one attempt: a folder under %ProgramData%\yuruna, the
         only place the shim accepts an installer for the PowerShell upgrade.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER Attempt
         The install phase's attempt.
@@ -2878,11 +2878,11 @@ function Get-HostUpdateInstallerCopyDirectory {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z', Options = 'None')][string]$RequestId,
+        [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z', Options = 'None')][string]$RequestID,
         [Parameter(Mandatory)][ValidateRange(1, 1000)][int]$Attempt
     )
     if (-not $IsWindows -or -not $env:ProgramData) { return $null }
-    return [System.IO.Path]::Combine($env:ProgramData, 'yuruna', "host-update-$RequestId-$Attempt")
+    return [System.IO.Path]::Combine($env:ProgramData, 'yuruna', "host-update-$RequestID-$Attempt")
 }
 
 # The SIDs the Windows controller root may grant: Administrators and SYSTEM
@@ -3072,7 +3072,7 @@ function Format-HostUpdateGateRefusal {
         line is not repeated after one saying no controller runs. When the
         lock cannot be read after such a step, nothing shows whether a
         controller still runs, so the line says that and names both ways on.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request id the gate names.
     .PARAMETER LockState
         The controller lock's state; read when not given.
@@ -3085,23 +3085,23 @@ function Format-HostUpdateGateRefusal {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [AllowEmptyString()][string]$RequestId,
+        [AllowEmptyString()][string]$RequestID,
         [AllowEmptyString()][string]$LockState = (Get-HostUpdateControllerLockState),
         [AllowNull()][object]$ControllerStart
     )
     if ($LockState -ceq 'held') {
-        return (Format-YurunaOperatorMessage -Key 'runner.host_update_gate_controller_running' -Arguments @{ requestId = $RequestId; attach = (Get-HostUpdateConsoleHint -NoCreate) })
+        return (Format-YurunaOperatorMessage -Key 'runner.host_update_gate_controller_running' -Arguments @{ requestId = $RequestID; attach = (Get-HostUpdateConsoleHint -NoCreate) })
     }
-    $release = "pwsh test/lab/Invoke-HostUpdate.ps1 -Release $RequestId"
+    $release = "pwsh test/lab/Invoke-HostUpdate.ps1 -Release $RequestID"
     if ($null -ne $ControllerStart -and [string]$ControllerStart.Result -cin @('running', 'started')) {
         $key = if ($LockState -cin @('free', 'absent')) { 'runner.host_update_gate_controller_restarting_macos' } else { 'runner.host_update_gate_controller_unknown_macos' }
-        return (Format-YurunaOperatorMessage -Key $key -Arguments @{ requestId = $RequestId; release = $release })
+        return (Format-YurunaOperatorMessage -Key $key -Arguments @{ requestId = $RequestID; release = $release })
     }
     if ($null -ne $ControllerStart) {
         return (Format-YurunaOperatorMessage -Key 'runner.host_update_gate_controller_absent_macos' -Arguments @{
-            requestId = $RequestId; result = [string]$ControllerStart.Line; release = $release })
+            requestId = $RequestID; result = [string]$ControllerStart.Line; release = $release })
     }
-    return (Format-YurunaOperatorMessage -Key 'runner.host_update_gate_controller_absent' -Arguments @{ requestId = $RequestId; release = $release })
+    return (Format-YurunaOperatorMessage -Key 'runner.host_update_gate_controller_absent' -Arguments @{ requestId = $RequestID; release = $release })
 }
 
 function Request-HostUpdateAdmission {
@@ -3119,7 +3119,7 @@ function Request-HostUpdateAdmission {
         with nothing else holding the host, takes over its obligations and
         runner plan, and the earlier one ends as superseded in the same
         transaction. Only the local channel may end a running cycle.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         Canonical lowercase request id.
     .PARAMETER Channel
         listener (from this host's loopback), remote (with a verified update
@@ -3136,7 +3136,7 @@ function Request-HostUpdateAdmission {
         The runtime directory the request is for.
     .PARAMETER HostType
         Long host type.
-    .PARAMETER AdmissionWaitMilliseconds
+    .PARAMETER AdmissionLockTimeoutMs
         Wait for the admission lock.
     .PARAMETER UtcNow
         Injected clock.
@@ -3148,7 +3148,7 @@ function Request-HostUpdateAdmission {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$RequestId,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('listener', 'remote', 'local')][string]$Channel,
         [ValidateSet('restart', 'full')][string]$Scope = 'restart',
         [ValidateSet('after-cycle', 'now')][string]$Drain = 'after-cycle',
@@ -3156,7 +3156,7 @@ function Request-HostUpdateAdmission {
         [ValidatePattern('^[0-9a-f]{7,40}$', Options = 'None')][string]$ExpectCommit,
         [Parameter(Mandatory)][string]$RuntimeDir,
         [Parameter(Mandatory)][string]$HostType,
-        [ValidateRange(0, 600000)][int]$AdmissionWaitMilliseconds = 1000,
+        [ValidateRange(0, 600000)][int]$AdmissionLockTimeoutMs = 1000,
         [scriptblock]$UtcNow
     )
     $record = {
@@ -3166,12 +3166,12 @@ function Request-HostUpdateAdmission {
             ActiveKind = [string]$Source.ActiveKind; ActiveRequestId = $Source.ActiveRequestId; SupersededId = $Source.SupersededId; Reason = [string]$Source.Reason
         }
     }
-    $unavailable = { param([string]$Reason) & $record ([pscustomobject]@{ Decision = 'unavailable'; RequestId = $RequestId; Reason = $Reason }) }
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    $unavailable = { param([string]$Reason) & $record ([pscustomobject]@{ Decision = 'unavailable'; RequestId = $RequestID; Reason = $Reason }) }
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return (& $unavailable 'preview')
     }
     $bodyArguments = @{
-        RequestId = $RequestId; Channel = $Channel; Scope = $Scope; Drain = $Drain; DrainSeconds = $DrainSeconds; ExpectCommit = $ExpectCommit
+        RequestId = $RequestID; Channel = $Channel; Scope = $Scope; Drain = $Drain; DrainSeconds = $DrainSeconds; ExpectCommit = $ExpectCommit
         RuntimeDir = $RuntimeDir; HostType = $HostType
         PolicyHash = (Get-HostUpdatePolicyHash -Scope $Scope -Drain $Drain -DrainSeconds $DrainSeconds -ExpectCommit $ExpectCommit)
     }
@@ -3179,7 +3179,7 @@ function Request-HostUpdateAdmission {
         param($Journal, $Clock, $A)
         $decision = Resolve-HostUpdateAdmissionDecision -Journal $Journal -Arguments $A -Clock $Clock
         if ($decision.Decision -notin @('queued', 'taken-over')) { return @{ Changed = $false; Result = $decision } }
-        $request = New-HostUpdateRequestRecord -RequestId $A.RequestId -Channel $A.Channel -RuntimeDir $A.RuntimeDir -HostType $A.HostType `
+        $request = New-HostUpdateRequestRecord -RequestID $A.RequestId -Channel $A.Channel -RuntimeDir $A.RuntimeDir -HostType $A.HostType `
             -Scope $A.Scope -Drain $A.Drain -DrainSeconds $A.DrainSeconds -ExpectCommit $A.ExpectCommit -Clock $Clock
         if ($decision.Decision -eq 'taken-over') {
             # The earlier update's obligations and runner plan move to this
@@ -3210,7 +3210,7 @@ function Request-HostUpdateAdmission {
         $Journal.requests.Add($request)
         @{ Changed = $true; Result = $decision }
     }
-    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionWaitMilliseconds $AdmissionWaitMilliseconds -UtcNow $UtcNow
+    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments $bodyArguments -AdmissionLockTimeoutMs $AdmissionLockTimeoutMs -UtcNow $UtcNow
     if (-not $run.Ran) { return (& $unavailable $run.Reason) }
     if (-not $run.Committed) { return (& $unavailable 'journal-unwritable') }
     return (& $record $run.Result)
@@ -3220,7 +3220,7 @@ function Get-HostUpdateRequest {
     <#
     .SYNOPSIS
         One host-update row, lock-free, or $null (also for a repair's id).
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request id.
     .PARAMETER JournalPath
         Defaults to the private journal path.
@@ -3229,10 +3229,10 @@ function Get-HostUpdateRequest {
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.IDictionary])]
-    param([Parameter(Mandatory)][string]$RequestId, [string]$JournalPath)
+    param([Parameter(Mandatory)][string]$RequestID, [string]$JournalPath)
     $read = if ($JournalPath) { Read-HostOperationJournal -JournalPath $JournalPath } else { Read-HostOperationJournal }
     if ($read.Status -notin @('ok', 'recovered-previous')) { return $null }
-    $request = Find-HostOperationRequest -Journal $read.Journal -RequestId $RequestId
+    $request = Find-HostOperationRequest -Journal $read.Journal -RequestID $RequestID
     if ($request -and (Get-HostOperationRequestKind -Record $request) -ceq $script:HostUpdateKind) { return $request }
     return $null
 }
@@ -3341,7 +3341,7 @@ function Confirm-HostUpdateClaim {
         the recorded controller is this process or positively dead; a live
         or unknown one keeps it. Neither counts as an attempt: attempts are
         counted per phase inside the row.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER LifetimeLock
         The held lifetime lock (host-operation.lock).
@@ -3363,7 +3363,7 @@ function Confirm-HostUpdateClaim {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][AllowNull()]$LifetimeLock,
         [Parameter(Mandatory)][int]$ControllerPid,
         [Parameter(Mandatory)][long]$ControllerStartTimeUnixMs,
@@ -3372,7 +3372,7 @@ function Confirm-HostUpdateClaim {
         [Parameter(Mandatory)][ValidateSet('claim', 'continue')][string]$Mode,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Accepted = $false; Reason = 'preview'; Row = $null }
     }
     $lockPath = Get-HostOperationPrivateFile -Name $script:HostOperationLockName
@@ -3383,13 +3383,13 @@ function Confirm-HostUpdateClaim {
     # module does not import.
     $bootEpochMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - [Environment]::TickCount64
     $bodyArguments = @{
-        RequestId = $RequestId; Mode = $Mode; RepoRoot = $RepoRoot; BootEpochMs = $bootEpochMs
+        RequestId = $RequestID; Mode = $Mode; RepoRoot = $RepoRoot; BootEpochMs = $bootEpochMs
         Controller = [ordered]@{ pid = $ControllerPid; startTimeUnixMs = $ControllerStartTimeUnixMs; snapshot = $Snapshot }
     }
     $body = {
         param($Journal, $Clock, $A)
         $answer = { param([string]$Why, $Row, [bool]$Accepted = $false) [pscustomobject]@{ Accepted = $Accepted; Reason = $Why; Row = $Row } }
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if (-not $request) { return @{ Changed = $false; Result = (& $answer 'no-request' $null) } }
         if ((Get-HostOperationRequestKind -Record $request) -cne $script:HostUpdateKind) { return @{ Changed = $false; Result = (& $answer 'refused-other-kind' $null) } }
         $update = Get-HostUpdateBlock -Request $request
@@ -3415,7 +3415,7 @@ function Confirm-HostUpdateClaim {
         if ($state -notin @('running', 'recovery-pending')) { return @{ Changed = $false; Result = (& $answer 'not-claimed' $request) } }
         $recorded = $update['controller']
         if ($recorded -is [System.Collections.IDictionary] -and "$($recorded['pid'])" -cne "$($A.Controller.pid)") {
-            $liveness = Get-HostOperationProcessLiveness -ProcessId $recorded['pid'] -StartTimeUnixMs $recorded['startTimeUnixMs']
+            $liveness = Get-HostOperationProcessLiveness -ProcessID $recorded['pid'] -StartTimeUnixMs $recorded['startTimeUnixMs']
             if ($liveness -ne 'dead') { return @{ Changed = $false; Result = (& $answer 'controller-alive' $request) } }
         }
         $update['controller'] = $A.Controller
@@ -3438,7 +3438,7 @@ function Set-HostUpdatePhase {
         a later plan is ignored. Stopped identities merge: an entry is only
         ever replaced by a newer identity, never cleared. Only the
         controller the row names may write.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER ControllerPid
         The writing controller's pid.
@@ -3483,7 +3483,7 @@ function Set-HostUpdatePhase {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateRange(1, [int]::MaxValue)][int]$ControllerPid,
         [Parameter(Mandatory)][ValidateScript({ $_ -cin $script:HostUpdatePhaseName })][string]$Phase,
         [Parameter(Mandatory)][ValidateSet('started', 'finished')][string]$State,
@@ -3501,7 +3501,7 @@ function Set-HostUpdatePhase {
         [switch]$Mutated,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Written = $false; Reason = 'preview'; Attempts = 0 }
     }
     if ($State -eq 'finished' -and -not $Outcome) { return [pscustomobject]@{ Written = $false; Reason = 'outcome-missing'; Attempts = 0 } }
@@ -3587,7 +3587,7 @@ function Set-HostUpdatePhase {
         if ($A.Mutated) { $update['mutated'] = $true }
         @{ Changed = $true; Reason = 'written'; Value = [int]$entry['attempts'] }
     }
-    $write = Invoke-HostUpdateRowChange -RequestId $RequestId -ControllerPid $ControllerPid -Change $change -Arguments $arguments -UtcNow $UtcNow
+    $write = Invoke-HostUpdateRowChange -RequestID $RequestID -ControllerPid $ControllerPid -Change $change -Arguments $arguments -UtcNow $UtcNow
     return [pscustomobject]@{ Written = [bool]$write.Written; Reason = [string]$write.Reason; Attempts = if ($write.Written) { [int]$write.Value } else { 0 } }
 }
 
@@ -3600,11 +3600,11 @@ function Set-HostUpdateObligation {
         An obligation is added when first armed; a disposed one never
         changes again. Discharging or disposing one that was never armed
         changes nothing and reads as absent.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER ControllerPid
         The writing controller's pid.
-    .PARAMETER ObligationId
+    .PARAMETER ObligationID
         gate, runner, listener or elevation.
     .PARAMETER State
         armed, discharged or disposed.
@@ -3623,21 +3623,21 @@ function Set-HostUpdateObligation {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateRange(1, [int]::MaxValue)][int]$ControllerPid,
-        [Parameter(Mandatory)][ValidateSet('gate', 'runner', 'listener', 'elevation')][string]$ObligationId,
+        [Parameter(Mandatory)][ValidateSet('gate', 'runner', 'listener', 'elevation')][string]$ObligationID,
         [Parameter(Mandatory)][ValidateSet('armed', 'discharged', 'disposed')][string]$State,
         [ValidatePattern('^[a-z0-9][a-z0-9_.-]{0,63}$')][string]$Evidence,
         [string]$Actor,
         [ValidatePattern('\A\d{4}-\d{2}-\d{2}T[0-9:.]+Z\z')][string]$ListenerExpectedBackUtc,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Written = $false; Reason = 'preview' }
     }
     $arguments = @{
-        ObligationId = $ObligationId; State = $State; Evidence = $Evidence; Actor = if ($Actor) { $Actor } else { [Environment]::UserName }
-        ListenerExpectedBackUtc = if ($ObligationId -eq 'listener' -and $State -eq 'armed') { $ListenerExpectedBackUtc } else { $null }
+        ObligationId = $ObligationID; State = $State; Evidence = $Evidence; Actor = if ($Actor) { $Actor } else { [Environment]::UserName }
+        ListenerExpectedBackUtc = if ($ObligationID -eq 'listener' -and $State -eq 'armed') { $ListenerExpectedBackUtc } else { $null }
     }
     $change = {
         param($Journal, $Clock, $A, $Request)
@@ -3676,7 +3676,7 @@ function Set-HostUpdateObligation {
         }
         @{ Changed = $true; Reason = 'written' }
     }
-    $write = Invoke-HostUpdateRowChange -RequestId $RequestId -ControllerPid $ControllerPid -Change $change -Arguments $arguments -UtcNow $UtcNow
+    $write = Invoke-HostUpdateRowChange -RequestID $RequestID -ControllerPid $ControllerPid -Change $change -Arguments $arguments -UtcNow $UtcNow
     if ($write.Written -and $write.Reason -eq 'disposed') { return [pscustomobject]@{ Written = $false; Reason = 'disposed' } }
     return [pscustomobject]@{ Written = [bool]$write.Written; Reason = [string]$write.Reason }
 }
@@ -3686,7 +3686,7 @@ function Set-HostUpdateRecovering {
     .SYNOPSIS
         Mark a host update recovering: its runner is to be started and is
         not running, and the controller keeps trying.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER ControllerPid
         The writing controller's pid.
@@ -3704,14 +3704,14 @@ function Set-HostUpdateRecovering {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateRange(1, [int]::MaxValue)][int]$ControllerPid,
         [Parameter(Mandatory)][ValidateSet('repair_checkout', 'act_at_host', 'release')][string]$OperatorAction,
         [Parameter(Mandatory)][ValidateScript({ $_ -cin $script:HostUpdateReason })][string]$Reason,
         [Parameter(Mandatory)][long]$NextUnixMs,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Written = $false; Reason = 'preview' }
     }
     $arguments = @{ OperatorAction = $OperatorAction; Reason = $Reason; NextUnixMs = $NextUnixMs }
@@ -3729,7 +3729,7 @@ function Set-HostUpdateRecovering {
         $update['recovering'] = [ordered]@{ sinceUtc = $since; attempts = $attempts; nextUnixMs = $A.NextUnixMs; operatorAction = $A.OperatorAction }
         @{ Changed = $true; Reason = 'written' }
     }
-    $write = Invoke-HostUpdateRowChange -RequestId $RequestId -ControllerPid $ControllerPid -Change $change -Arguments $arguments -UtcNow $UtcNow
+    $write = Invoke-HostUpdateRowChange -RequestID $RequestID -ControllerPid $ControllerPid -Change $change -Arguments $arguments -UtcNow $UtcNow
     return [pscustomobject]@{ Written = [bool]$write.Written; Reason = [string]$write.Reason }
 }
 
@@ -3742,7 +3742,7 @@ function Complete-HostUpdate {
         completed; the tombstone keeps the kind and the verdict. No verdict
         is written while the gate obligation is armed: the runner's
         acknowledgment, or the controller itself, opens the gate first.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER ControllerPid
         The writing controller's pid.
@@ -3764,7 +3764,7 @@ function Complete-HostUpdate {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateRange(1, [int]::MaxValue)][int]$ControllerPid,
         [Parameter(Mandatory)][ValidateScript({ $_ -cin $script:HostUpdateVerdict })][string]$Verdict,
         [Parameter(Mandatory)][ValidateScript({ $_ -cin $script:HostUpdateOperatorAction })][string]$OperatorAction,
@@ -3773,7 +3773,7 @@ function Complete-HostUpdate {
         [ValidateSet('listener', 'elevation')][string[]]$Debt,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Written = $false; Reason = 'preview'; State = $null }
     }
     $arguments = @{ Verdict = $Verdict; OperatorAction = $OperatorAction; Reason = $Reason; Remarks = [string[]]@($Remarks | Where-Object { $_ }); Debt = [string[]]@($Debt | Where-Object { $_ }) }
@@ -3783,7 +3783,7 @@ function Complete-HostUpdate {
         Complete-HostUpdateRow -Journal $Journal -Request $Request -Verdict $A.Verdict -OperatorAction $A.OperatorAction -Reason $A.Reason -Remarks $A.Remarks -Debt $A.Debt -Clock $Clock
         @{ Changed = $true; Reason = 'written'; Value = [string]$Request['state'] }
     }
-    $write = Invoke-HostUpdateRowChange -RequestId $RequestId -ControllerPid $ControllerPid -Change $change -Arguments $arguments -UtcNow $UtcNow
+    $write = Invoke-HostUpdateRowChange -RequestID $RequestID -ControllerPid $ControllerPid -Change $change -Arguments $arguments -UtcNow $UtcNow
     return [pscustomobject]@{ Written = [bool]$write.Written; Reason = [string]$write.Reason; State = if ($write.Written) { [string]$write.Value } else { $null } }
 }
 
@@ -3794,7 +3794,7 @@ function Set-HostUpdateClaimBlocked {
     .DESCRIPTION
         The row stays queued and housekeeping expires it as it expires every
         unclaimed request; the mark lets the public state name the cause.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The queued host update.
     .PARAMETER Reason
         protocol_mismatch.
@@ -3806,11 +3806,11 @@ function Set-HostUpdateClaimBlocked {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateSet('protocol_mismatch')][string]$Reason,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Written = $false; Reason = 'preview' }
     }
     $change = {
@@ -3821,7 +3821,7 @@ function Set-HostUpdateClaimBlocked {
         $update['claimBlocked'] = $A.Reason
         @{ Changed = $true; Reason = 'written' }
     }
-    $write = Invoke-HostUpdateRowChange -RequestId $RequestId -ControllerPid 0 -Change $change -Arguments @{ Reason = $Reason } -AllowedState @('queued') -UtcNow $UtcNow
+    $write = Invoke-HostUpdateRowChange -RequestID $RequestID -ControllerPid 0 -Change $change -Arguments @{ Reason = $Reason } -AllowedState @('queued') -UtcNow $UtcNow
     return [pscustomobject]@{ Written = [bool]$write.Written; Reason = [string]$write.Reason }
 }
 
@@ -3833,7 +3833,7 @@ function Request-HostUpdateRelease {
         Sets a release mark on a running or recovery-pending row in one
         transaction; the controller honors it at its next check. A mark
         already set is kept.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER Actor
         Who asked.
@@ -3846,20 +3846,20 @@ function Request-HostUpdateRelease {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Actor,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Decision = 'unavailable'; Row = $null; Reason = 'preview' }
     }
     $body = {
         param($Journal, $Clock, $A)
         $answer = { param([string]$Decision, $Row) [pscustomobject]@{ Decision = $Decision; Row = $Row; Reason = $Decision } }
-        $request = Find-HostOperationRequest -Journal $Journal -RequestId $A.RequestId
+        $request = Find-HostOperationRequest -Journal $Journal -RequestID $A.RequestId
         if ($request -and (Get-HostOperationRequestKind -Record $request) -cne $script:HostUpdateKind) { $request = $null }
         if (-not $request) {
-            $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestId $A.RequestId
+            $tombstone = Find-HostOperationTombstone -Journal $Journal -RequestID $A.RequestId
             $decision = if ($tombstone -and (Get-HostOperationRequestKind -Record $tombstone) -ceq $script:HostUpdateKind) { 'terminal' } else { 'not-found' }
             return @{ Changed = $false; Result = (& $answer $decision $null) }
         }
@@ -3871,7 +3871,7 @@ function Request-HostUpdateRelease {
         $update['release'] = [ordered]@{ requestedUtc = $Clock.Utc; by = $A.Actor }
         @{ Changed = $true; Result = (& $answer 'marked' $request) }
     }
-    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments @{ RequestId = $RequestId; Actor = $Actor } -UtcNow $UtcNow
+    $run = Invoke-HostOperationJournalTransaction -Body $body -Arguments @{ RequestId = $RequestID; Actor = $Actor } -UtcNow $UtcNow
     if (-not $run.Ran) { return [pscustomobject]@{ Decision = 'unavailable'; Row = $null; Reason = $run.Reason } }
     if (-not $run.Committed) { return [pscustomobject]@{ Decision = 'unavailable'; Row = $null; Reason = 'journal-unwritable' } }
     return $run.Result
@@ -3886,7 +3886,7 @@ function Complete-HostUpdateRelease {
         lifetime lock and has already opened the gate: the gate and runner
         obligations are disposed by the actor, and the row ends as released
         with every obligation still armed listed as debt.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The host update.
     .PARAMETER Actor
         Who released it.
@@ -3903,13 +3903,13 @@ function Complete-HostUpdateRelease {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$RequestId,
+        [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Actor,
         [Parameter(Mandatory)][AllowNull()]$LifetimeLock,
         [switch]$ElevationCleared,
         [scriptblock]$UtcNow
     )
-    if (-not $PSCmdlet.ShouldProcess($RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
+    if (-not $PSCmdlet.ShouldProcess($RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_operation_should_process_admission'))) {
         return [pscustomobject]@{ Released = $false; Reason = 'preview'; Debt = [string[]]@() }
     }
     $lockPath = Get-HostOperationPrivateFile -Name $script:HostOperationLockName
@@ -3932,7 +3932,7 @@ function Complete-HostUpdateRelease {
         Complete-HostUpdateRow -Journal $Journal -Request $Request -Verdict 'released' -OperatorAction 'none' -Debt $debt -Clock $Clock
         @{ Changed = $true; Reason = 'released'; Value = $debt }
     }
-    $write = Invoke-HostUpdateRowChange -RequestId $RequestId -ControllerPid 0 -Change $change -Arguments @{ Actor = $Actor; ElevationCleared = [bool]$ElevationCleared } -UtcNow $UtcNow
+    $write = Invoke-HostUpdateRowChange -RequestID $RequestID -ControllerPid 0 -Change $change -Arguments @{ Actor = $Actor; ElevationCleared = [bool]$ElevationCleared } -UtcNow $UtcNow
     return [pscustomobject]@{
         Released = [bool]$write.Written; Reason = [string]$write.Reason
         Debt = if ($write.Written) { [string[]]@($write.Value) } else { [string[]]@() }
@@ -4014,7 +4014,7 @@ function Add-YurunaHostRepairAutomationSubject {
 }
 
 Export-ModuleMember -Function Get-HostOperationPrivateRoot, Get-YurunaHostRepairRequestPath, Get-YurunaHostOperationLockPath, `
-    Get-YurunaHostOperationAdmissionLockPath, Get-HostRepairPrivateWorkDir, New-YurunaHostOperationRequestId, `
+    Get-YurunaHostOperationAdmissionLockPath, Get-HostRepairPrivateWorkDir, New-YurunaHostOperationRequestID, `
     Read-HostOperationJournal, Read-YurunaHostRepairRequest, Get-HostOperationActiveRequest, Get-HostRepairResult, `
     Get-HostRepairAdmissionDecision, Request-HostRepairAdmission, Set-HostRepairLaunchOutcome, Stop-HostRepairQueuedRequest, `
     Confirm-HostRepairIntent, Save-HostRepairRecoveryRecord, Set-HostRepairObligationState, Set-HostRepairObligationDisposition, `

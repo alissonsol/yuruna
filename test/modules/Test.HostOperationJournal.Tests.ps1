@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e5f6a7-8b9c-4d0e-af1a-2b3c4d5e6f7a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,7 +38,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.SingleFlightLock.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.CriticalRecord.psm1') -Force -Global -DisableNameChecking
     Import-Module $script:IntentPath -Force -Global -DisableNameChecking
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     $script:Created = [System.Collections.Generic.List[string]]::new()
     # One temp directory per run (TMPDIR decides where), removed in AfterAll.
     # Short names keep the journal's temp file under the 260-character Windows
@@ -52,17 +52,17 @@ BeforeAll {
     $script:TestGate = @{ State = 'open'; RequestId = $null; Generation = '' }
     $gate = $script:TestGate
     ${function:global:Get-YurunaRunnerGateState} = {
-        param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-        $null = $RuntimeDir, $TokenId, $PrivateRoot
+        param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+        $null = $RuntimeDir, $TokenID, $PrivateRoot
         [pscustomobject]@{ State = $gate.State; RequestId = $gate.RequestId; Generation = $gate.Generation; Reason = 'test' }
     }.GetNewClosure()
 
     function Set-TestGate {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: changes what the stubbed gate reader answers.')]
-        param([string]$State = 'open', [string]$RequestId, [string]$Generation = '')
+        param([string]$State = 'open', [string]$RequestID, [string]$Generation = '')
         $script:TestGate.State = $State
-        $script:TestGate.RequestId = if ($RequestId) { $RequestId } else { $null }
+        $script:TestGate.RequestId = if ($RequestID) { $RequestID } else { $null }
         $script:TestGate.Generation = $Generation
     }
 
@@ -86,9 +86,9 @@ BeforeAll {
     }
 
     function Get-TestWorker {
-        param([int]$ProcessId = $PID, [long]$StartTimeUnixMs = -1)
-        $start = if ($StartTimeUnixMs -ge 0) { $StartTimeUnixMs } else { [DateTimeOffset]::new((Get-Process -Id $PID).StartTime).ToUnixTimeMilliseconds() }
-        @{ pid = $ProcessId; startTimeUnixMs = $start; ownerId = '1001'; parent = $null }
+        param([int]$ProcessID = $PID, [long]$StartTimeUnixMs = -1)
+        $start = if ($StartTimeUnixMs -ge 0) { $StartTimeUnixMs } else { [DateTimeOffset]::new((Get-Process -ID $PID).StartTime).ToUnixTimeMilliseconds() }
+        @{ pid = $ProcessID; startTimeUnixMs = $start; ownerId = '1001'; parent = $null }
     }
 
     function Get-TestJournal {
@@ -127,14 +127,14 @@ Describe 'paths and ids' {
     }
 
     It 'mints lowercase 8-4-4-4-12 ids that the authorization module accepts, with the same pattern' {
-        $id = New-YurunaHostOperationRequestId
+        $id = New-YurunaHostOperationRequestID
         Assert-Match '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' $id
-        $mine = & (Get-Module Test.HostOperationJournal) { $script:HostOperationRequestIdPattern }
+        $mine = & (Get-Module Test.HostOperationJournal) { $script:HostOperationRequestIDPattern }
         $authModule = Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.HostRepairAuth.psm1') -PassThru -Force -DisableNameChecking
         try {
-            $theirs = & $authModule { $script:HostOperationRequestIdPattern }
+            $theirs = & $authModule { $script:HostOperationRequestIDPattern }
             Assert-StringEqual $theirs $mine 'the private copy must stay identical to the authorization module pattern'
-            Assert-True (Test-YurunaHostOperationRequestId -RequestId $id)
+            Assert-True (Test-YurunaHostOperationRequestID -RequestID $id)
         } finally { Remove-Module $authModule -Force -ErrorAction SilentlyContinue }
     }
 
@@ -160,8 +160,8 @@ Describe 'Confirm-HostRepairIntent: new local requests' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $id = New-YurunaHostOperationRequestId
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $id = New-YurunaHostOperationRequestID
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-True $claim.Accepted
             Assert-Equal 'accepted-new' $claim.Reason
@@ -180,7 +180,7 @@ Describe 'Confirm-HostRepairIntent: new local requests' {
 
     It 'refuses without the lifetime lock held' {
         $fixture = New-IntentHome
-        $claim = Confirm-HostRepairIntent -LifetimeLock $null -Mode New -RequestId (New-YurunaHostOperationRequestId) -Policy @{ Tier = 'restart' } `
+        $claim = Confirm-HostRepairIntent -LifetimeLock $null -Mode New -RequestID (New-YurunaHostOperationRequestID) -Policy @{ Tier = 'restart' } `
             -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
         Assert-False $claim.Accepted
         Assert-Equal 'refused-lifetime-lock-not-held' $claim.Reason
@@ -190,19 +190,19 @@ Describe 'Confirm-HostRepairIntent: new local requests' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $first = New-YurunaHostOperationRequestId
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $first -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $first = New-YurunaHostOperationRequestID
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $first -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $second = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId (New-YurunaHostOperationRequestId) -Policy @{ Tier = 'restart' } `
+            $second = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID (New-YurunaHostOperationRequestID) -Policy @{ Tier = 'restart' } `
                 -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-False $second.Accepted
             Assert-Equal 'refused-active-other-request' $second.Reason
             Assert-Equal $first $second.Request['requestId']
-            $done = Complete-HostRepairAttempt -RequestId $first -Generation $claim.Generation -Verdict 'already-healthy' -Mutated $false `
+            $done = Complete-HostRepairAttempt -RequestID $first -Generation $claim.Generation -Verdict 'already-healthy' -Mutated $false `
                 -ReasonCode @('verified-noop') -RungResult @() -Confirm:$false
             Assert-True $done.Saved
             Assert-Equal 'completed' $done.State
-            $third = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId (New-YurunaHostOperationRequestId) -Policy @{ Tier = 'restart' } `
+            $third = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID (New-YurunaHostOperationRequestID) -Policy @{ Tier = 'restart' } `
                 -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-True $third.Accepted
             $journal = Get-TestJournal
@@ -215,12 +215,12 @@ Describe 'Confirm-HostRepairIntent: new local requests' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId (New-YurunaHostOperationRequestId) -Policy @{ Tier = 'restart' } `
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID (New-YurunaHostOperationRequestID) -Policy @{ Tier = 'restart' } `
                 -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $null = Complete-HostRepairAttempt -RequestId $claim.Request['requestId'] -Generation $claim.Generation -Verdict 'already-healthy' -Mutated $false -ReasonCode @() -RungResult @() -Confirm:$false
+            $null = Complete-HostRepairAttempt -RequestID $claim.Request['requestId'] -Generation $claim.Generation -Verdict 'already-healthy' -Mutated $false -ReasonCode @() -RungResult @() -Confirm:$false
             $other = Join-Path $fixture.Home 'other-runtime'
             $null = New-Item -ItemType Directory -Path $other
-            $refused = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId (New-YurunaHostOperationRequestId) -Policy @{ Tier = 'restart' } `
+            $refused = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID (New-YurunaHostOperationRequestID) -Policy @{ Tier = 'restart' } `
                 -Worker (Get-TestWorker) -RuntimeDir $other -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-False $refused.Accepted
             Assert-Equal 'refused-owner-mismatch' $refused.Reason
@@ -233,32 +233,32 @@ Describe 'Confirm-HostRepairIntent: retries, restoration and abandonment' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $id = New-YurunaHostOperationRequestId
-            $first = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $id = New-YurunaHostOperationRequestID
+            $first = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $saved = Save-HostRepairRecoveryRecord -RequestId $id -Generation $first.Generation -Recovery @{ probe = @{ state = 'Unresponsive' } } `
+            $saved = Save-HostRepairRecoveryRecord -RequestID $id -Generation $first.Generation -Recovery @{ probe = @{ state = 'Unresponsive' } } `
                 -Obligation @(@{ id = 'runner'; kind = 'runner'; target = 'runner' }) -Confirm:$false
             Assert-True $saved.Saved
             Assert-True $saved.FirstCapture
-            $retry = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $id -Worker (Get-TestWorker) `
+            $retry = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $id -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-Equal 'accepted-retry' $retry.Reason 'a crashed worker with nothing armed is a plain retry'
             Assert-Equal 2 $retry.Attempt
             Assert-False $retry.RestorationOnly
-            $armed = Set-HostRepairObligationState -RequestId $id -Generation $retry.Generation -ObligationId @('runner') -State armed -Confirm:$false
+            $armed = Set-HostRepairObligationState -RequestID $id -Generation $retry.Generation -ObligationID @('runner') -State armed -Confirm:$false
             Assert-True $armed.Saved
-            $observation = Save-HostRepairRecoveryRecord -RequestId $id -Generation $retry.Generation -Recovery @{ probe = @{ state = 'Responsive' } } -Obligation @() -Confirm:$false
+            $observation = Save-HostRepairRecoveryRecord -RequestID $id -Generation $retry.Generation -Recovery @{ probe = @{ state = 'Responsive' } } -Obligation @() -Confirm:$false
             Assert-False $observation.FirstCapture 'a retry never replaces the original capture'
             $third = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Resume -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-Equal 'accepted-restoration-retry' $third.Reason
             Assert-True $third.RestorationOnly
             Assert-Equal 3 $third.Attempt
-            $fourth = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $id -Worker (Get-TestWorker) `
+            $fourth = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $id -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-False $fourth.Accepted
             Assert-Equal 'refused-attempts-exhausted' $fourth.Reason
-            $request = Read-YurunaHostRepairRequest -RequestId $id
+            $request = Read-YurunaHostRepairRequest -RequestID $id
             Assert-Equal 'abandoned' $request['state']
             Assert-Equal 'armed' (@($request['obligations'] | Where-Object { $_['id'] -eq 'runner' })[0]['status']) 'abandonment keeps the obligation'
             Assert-Equal 1 @($request['recovery']['observations']).Count
@@ -271,11 +271,11 @@ Describe 'Confirm-HostRepairIntent: retries, restoration and abandonment' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $id = New-YurunaHostOperationRequestId
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $id = New-YurunaHostOperationRequestID
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $null = Complete-HostRepairAttempt -RequestId $id -Generation $claim.Generation -Verdict 'repaired' -Mutated $true -ReasonCode @() -RungResult @() -Confirm:$false
-            $again = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $id -Worker (Get-TestWorker) `
+            $null = Complete-HostRepairAttempt -RequestID $id -Generation $claim.Generation -Verdict 'repaired' -Mutated $true -ReasonCode @() -RungResult @() -Confirm:$false
+            $again = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $id -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-False $again.Accepted
             Assert-Equal 'refused-terminal' $again.Reason
@@ -287,23 +287,23 @@ Describe 'Confirm-HostRepairIntent: retries, restoration and abandonment' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $id = New-YurunaHostOperationRequestId
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $id = New-YurunaHostOperationRequestID
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $null = Save-HostRepairRecoveryRecord -RequestId $id -Generation $claim.Generation -Recovery @{} `
+            $null = Save-HostRepairRecoveryRecord -RequestID $id -Generation $claim.Generation -Recovery @{} `
                 -Obligation @(@{ id = 'service:caching-proxy'; kind = 'service'; target = 'caching-proxy' }, @{ id = 'listener'; kind = 'listener'; target = 'listener' }) -Confirm:$false
-            $null = Set-HostRepairObligationState -RequestId $id -Generation $claim.Generation -ObligationId @('service:caching-proxy') -State armed -Confirm:$false
-            $done = Complete-HostRepairAttempt -RequestId $id -Generation $claim.Generation -Verdict 'failed' -Mutated $true -ReasonCode @('execution-error') `
+            $null = Set-HostRepairObligationState -RequestID $id -Generation $claim.Generation -ObligationID @('service:caching-proxy') -State armed -Confirm:$false
+            $done = Complete-HostRepairAttempt -RequestID $id -Generation $claim.Generation -Verdict 'failed' -Mutated $true -ReasonCode @('execution-error') `
                 -RungResult @([pscustomobject]@{ name = 'restart-if-hung'; order = 3; outcome = 'failed'; reason = 'x' }) -OperatorAction 'resume-request' -Confirm:$false
             Assert-Equal 'recovery-pending' $done.State 'an armed obligation keeps the request recovery-pending whatever the verdict'
-            $disposition = Set-HostRepairObligationDisposition -ObligationId @('service:caching-proxy', 'listener') -Actor 'ytest' -Confirm:$false
+            $disposition = Set-HostRepairObligationDisposition -ObligationID @('service:caching-proxy', 'listener') -Actor 'ytest' -Confirm:$false
             Assert-Equal 'service:caching-proxy' (@($disposition.Disposed) -join ',')
             Assert-Equal 'listener' (@($disposition.Unknown) -join ',') 'a pending obligation was never disrupted and cannot be disposed'
             Assert-Equal 0 $disposition.RemainingOutstanding
             Assert-Equal 'completed' $disposition.State
-            $request = Read-YurunaHostRepairRequest -RequestId $id
+            $request = Read-YurunaHostRepairRequest -RequestID $id
             Assert-Equal 'ytest' (@($request['obligations'] | Where-Object { $_['id'] -eq 'service:caching-proxy' })[0]['disposedBy'])
-            $result = Get-HostRepairResult -RequestId $id
+            $result = Get-HostRepairResult -RequestID $id
             Assert-True $result.Found
             Assert-Equal 'failed' $result.Verdict
             Assert-Equal 1 $result.ExitCode
@@ -316,25 +316,25 @@ Describe 'Confirm-HostRepairIntent: retries, restoration and abandonment' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $id = New-YurunaHostOperationRequestId
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $id = New-YurunaHostOperationRequestID
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $null = Save-HostRepairRecoveryRecord -RequestId $id -Generation $claim.Generation -Recovery @{} -Obligation @(@{ id = 'service:stash'; kind = 'service'; target = 'stash' }) -Confirm:$false
-            $null = Set-HostRepairObligationState -RequestId $id -Generation $claim.Generation -ObligationId @('service:stash') -State armed -Confirm:$false
-            $own = Set-HostRepairObligationDisposition -ObligationId @('service:stash') -Actor 'superseded-by-operator-intent' -RequestId $id -Confirm:$false
+            $null = Save-HostRepairRecoveryRecord -RequestID $id -Generation $claim.Generation -Recovery @{} -Obligation @(@{ id = 'service:stash'; kind = 'service'; target = 'stash' }) -Confirm:$false
+            $null = Set-HostRepairObligationState -RequestID $id -Generation $claim.Generation -ObligationID @('service:stash') -State armed -Confirm:$false
+            $own = Set-HostRepairObligationDisposition -ObligationID @('service:stash') -Actor 'superseded-by-operator-intent' -RequestID $id -Confirm:$false
             Assert-Equal 'service:stash' (@($own.Disposed) -join ',')
             Assert-Equal 0 $own.RemainingOutstanding
             Assert-Equal 'running' $own.State 'the live worker is mid-attempt and completes it itself'
-            $later = Set-HostRepairObligationState -RequestId $id -Generation $claim.Generation -ObligationId @('runner') -State armed -Confirm:$false
+            $later = Set-HostRepairObligationState -RequestID $id -Generation $claim.Generation -ObligationID @('runner') -State armed -Confirm:$false
             Assert-True $later.Saved 'the attempt still writes under its generation'
-            $null = Set-HostRepairObligationState -RequestId $id -Generation $claim.Generation -ObligationId @('runner') -State discharged -Confirm:$false
-            $done = Complete-HostRepairAttempt -RequestId $id -Generation $claim.Generation -Verdict 'repaired' -Mutated $true -ReasonCode @() -RungResult @() -Confirm:$false
+            $null = Set-HostRepairObligationState -RequestID $id -Generation $claim.Generation -ObligationID @('runner') -State discharged -Confirm:$false
+            $done = Complete-HostRepairAttempt -RequestID $id -Generation $claim.Generation -Verdict 'repaired' -Mutated $true -ReasonCode @() -RungResult @() -Confirm:$false
             Assert-Equal 'completed' $done.State
-            Assert-Equal 'repaired' (Read-YurunaHostRepairRequest -RequestId $id)['verdict']
+            Assert-Equal 'repaired' (Read-YurunaHostRepairRequest -RequestID $id)['verdict']
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
 
         $crashed = New-IntentHome
-        $goneInfo = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+        $goneInfo = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
         $goneInfo.UseShellExecute = $false
         $goneInfo.CreateNoWindow = $true
         foreach ($argument in @('-NoProfile', '-NonInteractive', '-Command', 'exit 0')) { $goneInfo.ArgumentList.Add($argument) }
@@ -345,13 +345,13 @@ Describe 'Confirm-HostRepairIntent: retries, restoration and abandonment' {
         } finally { $gone.Dispose() }
         $lock = Enter-TestLifetimeLock
         try {
-            $id = New-YurunaHostOperationRequestId
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker -ProcessId $gonePid -StartTimeUnixMs 1000) `
+            $id = New-YurunaHostOperationRequestID
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker -ProcessID $gonePid -StartTimeUnixMs 1000) `
                 -RuntimeDir $crashed.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $null = Save-HostRepairRecoveryRecord -RequestId $id -Generation $claim.Generation -Recovery @{} -Obligation @(@{ id = 'service:stash'; kind = 'service'; target = 'stash' }) -Confirm:$false
-            $null = Set-HostRepairObligationState -RequestId $id -Generation $claim.Generation -ObligationId @('service:stash') -State armed -Confirm:$false
+            $null = Save-HostRepairRecoveryRecord -RequestID $id -Generation $claim.Generation -Recovery @{} -Obligation @(@{ id = 'service:stash'; kind = 'service'; target = 'stash' }) -Confirm:$false
+            $null = Set-HostRepairObligationState -RequestID $id -Generation $claim.Generation -ObligationID @('service:stash') -State armed -Confirm:$false
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
-        $disposed = Set-HostRepairObligationDisposition -ObligationId @('service:stash') -Actor 'ytest' -Confirm:$false
+        $disposed = Set-HostRepairObligationDisposition -ObligationID @('service:stash') -Actor 'ytest' -Confirm:$false
         Assert-Equal 'completed' $disposed.State 'a crashed worker''s request closes once nothing is owed'
         Assert-Null (Get-HostOperationActiveRequest) 'nothing blocks new work any more'
     }
@@ -360,10 +360,10 @@ Describe 'Confirm-HostRepairIntent: retries, restoration and abandonment' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $id = New-YurunaHostOperationRequestId
-            $null = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $id = New-YurunaHostOperationRequestID
+            $null = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $stale = Set-HostRepairObligationState -RequestId $id -Generation ('0' * 32) -ObligationId @('runner') -State armed -Confirm:$false
+            $stale = Set-HostRepairObligationState -RequestID $id -Generation ('0' * 32) -ObligationID @('runner') -State armed -Confirm:$false
             Assert-False $stale.Saved
             Assert-Equal 'generation-mismatch' $stale.Reason
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
@@ -373,7 +373,7 @@ Describe 'Confirm-HostRepairIntent: retries, restoration and abandonment' {
         $fixture = New-IntentHome
         $lock = Enter-TestLifetimeLock
         try {
-            $null = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId (New-YurunaHostOperationRequestId) -Policy @{ Tier = 'restart' } `
+            $null = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID (New-YurunaHostOperationRequestID) -Policy @{ Tier = 'restart' } `
                 -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             $path = Get-YurunaHostRepairRequestPath
             $before = [IO.File]::ReadAllBytes($path)
@@ -388,42 +388,57 @@ Describe 'Confirm-HostRepairIntent: retries, restoration and abandonment' {
 }
 
 Describe 'Request-HostRepairAdmission: decisions' {
+    It 'passes each admission lock timeout to the lock in milliseconds' {
+        $fixture = New-IntentHome
+        Mock -ModuleName Test.HostOperationJournal Enter-YurunaSingleFlightLock {
+            [pscustomobject]@{ Held = $false; Reason = 'held-elsewhere' }
+        }
+        $repair = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart `
+            -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -AdmissionLockTimeoutMs 17 -Confirm:$false
+        $cycle = Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime `
+            -AdmissionLockTimeoutMs 31 -Confirm:$false
+        Assert-Equal 'admission-busy' $repair.Reason
+        Assert-Equal 'admission-busy' $cycle.Reason
+        Should -Invoke Enter-YurunaSingleFlightLock -ModuleName Test.HostOperationJournal -Exactly -Times 1 -ParameterFilter { $WaitMilliseconds -eq 17 }
+        Should -Invoke Enter-YurunaSingleFlightLock -ModuleName Test.HostOperationJournal -Exactly -Times 1 -ParameterFilter { $WaitMilliseconds -eq 31 }
+    }
+
     It 'spawns a new id as a queued request, then answers already-claimed while its launcher may still run' {
         $fixture = New-IntentHome
-        $id = New-YurunaHostOperationRequestId
-        $first = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $first = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'spawn' $first.Decision
         Assert-Equal 'queued' $first.State
         Assert-Equal 'restart-broker' $first.Ceiling
-        $request = Read-YurunaHostRepairRequest -RequestId $id
+        $request = Read-YurunaHostRepairRequest -RequestID $id
         Assert-Equal 'listener' $request['channel']
         Assert-Equal $PID $request['launch']['requesterPid']
-        $again = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $again = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'already-claimed' $again.Decision 'the requester is alive and may still be launching'
-        $explicit = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -MaxRung restart-broker -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $explicit = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -MaxRung restart-broker -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'already-claimed' $explicit.Decision 'an explicit ceiling equal to the tier ceiling is the same policy'
     }
 
     It 'does not launch a second repair while a detached Windows worker has not recorded its identity' {
         $fixture = New-IntentHome
-        $id = New-YurunaHostOperationRequestId
-        $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.windows.hyper-v -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.windows.hyper-v -Confirm:$false
         $launch = [pscustomobject]@{ Platform = 'Windows'; LauncherPid = $PID; LauncherStartTimeUnixMs = 1L; FinalPid = $null; FinalStartTimeUnixMs = $null; Handshake = $null }
-        Assert-True (Set-HostRepairLaunchOutcome -RequestId $id -Outcome started -Launch $launch -Confirm:$false).Saved
-        $again = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.windows.hyper-v -Confirm:$false
+        Assert-True (Set-HostRepairLaunchOutcome -RequestID $id -Outcome started -Launch $launch -Confirm:$false).Saved
+        $again = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.windows.hyper-v -Confirm:$false
         Assert-Equal 'already-claimed' $again.Decision 'the dead hop is not the detached worker'
     }
 
     It 'makes a failed launch retryable with the same id' {
         $fixture = New-IntentHome
-        $id = New-YurunaHostOperationRequestId
-        $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
-        $outcome = Set-HostRepairLaunchOutcome -RequestId $id -Outcome launch-failed -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $outcome = Set-HostRepairLaunchOutcome -RequestID $id -Outcome launch-failed -Confirm:$false
         Assert-True $outcome.Saved
-        $retry = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $retry = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'spawn' $retry.Decision
         Assert-Equal 'launch-not-running' $retry.Reason
-        $other = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $other = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'busy' $other.Decision 'a queued request, launch-failed included, keeps the host'
         Assert-Equal 'host-repair' $other.ActiveKind
         Assert-Equal $id $other.ActiveRequestId
@@ -431,29 +446,29 @@ Describe 'Request-HostRepairAdmission: decisions' {
 
     It 'answers policy-mismatch for the same id with another ceiling or channel, even after completion' {
         $fixture = New-IntentHome
-        $id = New-YurunaHostOperationRequestId
-        $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -MaxRung start-if-stopped -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
-        Assert-Equal 'policy-mismatch' (Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -MaxRung reclaim -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
-        Assert-Equal 'policy-mismatch' (Request-HostRepairAdmission -RequestId $id -Channel remote -Tier restart -MaxRung start-if-stopped -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
+        $id = New-YurunaHostOperationRequestID
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -MaxRung start-if-stopped -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        Assert-Equal 'policy-mismatch' (Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -MaxRung reclaim -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
+        Assert-Equal 'policy-mismatch' (Request-HostRepairAdmission -RequestID $id -Channel remote -Tier restart -MaxRung start-if-stopped -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
         $lock = Enter-TestLifetimeLock
         try {
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $id -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $id -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-Equal 'accepted-claim' $claim.Reason
-            $null = Complete-HostRepairAttempt -RequestId $id -Generation $claim.Generation -Verdict 'already-healthy' -Mutated $false -ReasonCode @() -RungResult @() -Confirm:$false
+            $null = Complete-HostRepairAttempt -RequestID $id -Generation $claim.Generation -Verdict 'already-healthy' -Mutated $false -ReasonCode @() -RungResult @() -Confirm:$false
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
-        $completed = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -MaxRung start-if-stopped -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $completed = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -MaxRung start-if-stopped -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'completed' $completed.Decision
         Assert-Equal 'already-healthy' $completed.Verdict
-        Assert-Equal 'policy-mismatch' (Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
+        Assert-Equal 'policy-mismatch' (Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
     }
 
     It 'answers stored for a refused request and never recreates it' {
         $fixture = New-IntentHome
-        $id = New-YurunaHostOperationRequestId
-        $null = Request-HostRepairAdmission -RequestId $id -Channel remote -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
-        $stopped = Stop-HostRepairQueuedRequest -RequestId $id -Reason operator-canceled -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $null = Request-HostRepairAdmission -RequestID $id -Channel remote -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $stopped = Stop-HostRepairQueuedRequest -RequestID $id -Reason operator-canceled -Confirm:$false
         Assert-True $stopped.Stopped
-        $replay = Request-HostRepairAdmission -RequestId $id -Channel remote -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $replay = Request-HostRepairAdmission -RequestID $id -Channel remote -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'stored' $replay.Decision
         Assert-Equal 'refused' $replay.State
     }
@@ -466,50 +481,50 @@ Describe 'Request-HostRepairAdmission: decisions' {
         )
         foreach ($case in $cases) {
             $loop = New-IntentHome
-            $id = New-YurunaHostOperationRequestId
-            $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $loop.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+            $id = New-YurunaHostOperationRequestID
+            $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $loop.Runtime -HostType host.ubuntu.kvm -Confirm:$false
             $lock = Enter-TestLifetimeLock
             try {
                 $worker = Get-TestWorker -StartTimeUnixMs $case.Start
                 if ($case.Start -eq 0) { $worker.startTimeUnixMs = $null }
-                $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $id -Worker $worker -RuntimeDir $loop.Runtime `
+                $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $id -Worker $worker -RuntimeDir $loop.Runtime `
                     -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
                 Assert-True $claim.Accepted
             } finally { Exit-YurunaSingleFlightLock -Lock $lock }
-            $decision = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $loop.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+            $decision = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $loop.Runtime -HostType host.ubuntu.kvm -Confirm:$false
             Assert-Equal $case.Want $decision.Decision $case.Why
         }
     }
 
     It 'spawns a recovery-pending request again with its id' {
         $fixture = New-IntentHome
-        $id = New-YurunaHostOperationRequestId
-        $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         $lock = Enter-TestLifetimeLock
         try {
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $id -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $null = Set-HostRepairObligationState -RequestId $id -Generation $claim.Generation -ObligationId @('runner') -State armed -Confirm:$false
-            $null = Complete-HostRepairAttempt -RequestId $id -Generation $claim.Generation -Verdict 'partial' -Mutated $true -ReasonCode @() -RungResult @() -Confirm:$false
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $id -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
+            $null = Set-HostRepairObligationState -RequestID $id -Generation $claim.Generation -ObligationID @('runner') -State armed -Confirm:$false
+            $null = Complete-HostRepairAttempt -RequestID $id -Generation $claim.Generation -Verdict 'partial' -Mutated $true -ReasonCode @() -RungResult @() -Confirm:$false
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
-        $decision = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $decision = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'spawn' $decision.Decision
         Assert-Equal 'recovery-pending' $decision.State
-        $other = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $other = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'busy' $other.Decision
     }
 
     It 'follows the runner gate: busy while it is closed, unavailable when it is unreadable or its reader is missing' {
         $fixture = New-IntentHome
-        Set-TestGate -State handoff -RequestId 'aaaaaaaa-0000-4000-8000-000000000001' -Generation 'x'
-        $busy = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        Set-TestGate -State handoff -RequestID 'aaaaaaaa-0000-4000-8000-000000000001' -Generation 'x'
+        $busy = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'busy' $busy.Decision
         Assert-Equal 'gate-handoff' $busy.Reason
         Set-TestGate -State unknown
-        Assert-Equal 'unavailable' (Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
+        Assert-Equal 'unavailable' (Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
         $saved = ${function:global:Get-YurunaRunnerGateState}
         Remove-Item -LiteralPath Function:\Get-YurunaRunnerGateState
         try {
-            $missing = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+            $missing = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
             Assert-Equal 'unavailable' $missing.Decision
             Assert-Equal 'gate-reader-missing' $missing.Reason
         } finally { ${function:global:Get-YurunaRunnerGateState} = $saved }
@@ -519,38 +534,38 @@ Describe 'Request-HostRepairAdmission: decisions' {
         $fixture = New-IntentHome
         $path = Get-YurunaHostRepairRequestPath
         [IO.File]::WriteAllText($path, 'not a record')
-        $corrupt = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $corrupt = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'unavailable' $corrupt.Decision
         Assert-Match '^journal-' $corrupt.Reason
         Assert-Equal 'corrupt' (Read-HostOperationJournal).Status
         Remove-Item -LiteralPath $path
         $null = Write-YurunaCriticalRecord -Path $path -Kind 'host-operation.request-journal' -Payload @{ schemaVersion = 3 } -ExpectedGeneration 0 -Confirm:$false
         Assert-Equal 'unknown-version' (Read-HostOperationJournal).Status
-        Assert-Equal 'unavailable' (Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
+        Assert-Equal 'unavailable' (Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
     }
 
     It 'computes a decision under a held lock without writing, and refuses a lock it does not hold' {
         $fixture = New-IntentHome
-        $null = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $null = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         $generation = (Read-HostOperationJournal).Generation
         $lock = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationAdmissionLockPath) -Rank (Get-YurunaLockRank -Name Admission) -WaitMilliseconds 2000
         try {
-            $decision = Get-HostRepairAdmissionDecision -RequestId (New-YurunaHostOperationRequestId) -Channel automatic -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -AdmissionLock $lock
+            $decision = Get-HostRepairAdmissionDecision -RequestID (New-YurunaHostOperationRequestID) -Channel automatic -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -AdmissionLock $lock
             Assert-Equal 'busy' $decision.Decision
-            $admitted = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel automatic -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -AdmissionLock $lock -Confirm:$false
+            $admitted = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel automatic -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -AdmissionLock $lock -Confirm:$false
             Assert-Equal 'busy' $admitted.Decision 'a caller-held lock is used, not re-entered'
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
         Assert-Equal $generation (Read-HostOperationJournal).Generation 'a decision writes nothing'
-        $foreign = Get-HostRepairAdmissionDecision -RequestId (New-YurunaHostOperationRequestId) -Channel automatic -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -AdmissionLock ([pscustomobject]@{ Held = $true; Handle = $null })
+        $foreign = Get-HostRepairAdmissionDecision -RequestID (New-YurunaHostOperationRequestID) -Channel automatic -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -AdmissionLock ([pscustomobject]@{ Held = $true; Handle = $null })
         Assert-Equal 'unavailable' $foreign.Decision
         Assert-Equal 'admission-lock-not-held' $foreign.Reason
     }
 
     It 'rejects a full tier and malformed ids at binding' {
         $fixture = New-IntentHome
-        Assert-Throw { Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier full -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false }
-        Assert-Throw { Request-HostRepairAdmission -RequestId ([Guid]::NewGuid().ToString('N')) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false }
-        Assert-Throw { Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId).ToUpperInvariant() -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false }
+        Assert-Throw { Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier full -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false }
+        Assert-Throw { Request-HostRepairAdmission -RequestID ([Guid]::NewGuid().ToString('N')) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false }
+        Assert-Throw { Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID).ToUpperInvariant() -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false }
     }
 }
 
@@ -558,30 +573,30 @@ Describe 'expiry, tombstones and the journal cap' {
     It 'expires an unclaimed queued request after 30 minutes, keeps its tombstone and answers stored' {
         $fixture = New-IntentHome
         $t0 = [DateTimeOffset]::new(2031, 5, 1, 12, 0, 0, [TimeSpan]::Zero)
-        $id = New-YurunaHostOperationRequestId
-        $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0) -Confirm:$false
-        $early = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddMinutes(29)) -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0) -Confirm:$false
+        $early = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddMinutes(29)) -Confirm:$false
         Assert-Equal 'already-claimed' $early.Decision
-        $late = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddMinutes(31)) -Confirm:$false
+        $late = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddMinutes(31)) -Confirm:$false
         Assert-Equal 'stored' $late.Decision
-        $request = Read-YurunaHostRepairRequest -RequestId $id
+        $request = Read-YurunaHostRepairRequest -RequestID $id
         Assert-Equal 'refused' $request['state']
         Assert-True (@($request['reasonCodes']) -contains 'request-expired')
-        $new = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddMinutes(32)) -Confirm:$false
+        $new = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddMinutes(32)) -Confirm:$false
         Assert-Equal 'spawn' $new.Decision 'an expired request no longer holds the host'
     }
 
     It 'never expires or prunes anything when the clock runs behind' {
         $fixture = New-IntentHome
         $t0 = [DateTimeOffset]::new(2031, 5, 1, 12, 0, 0, [TimeSpan]::Zero)
-        $id = New-YurunaHostOperationRequestId
-        $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0) -Confirm:$false
-        $behind = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddDays(-3)) -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0) -Confirm:$false
+        $behind = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddDays(-3)) -Confirm:$false
         Assert-Equal 'already-claimed' $behind.Decision 'a clock behind the creation time counts as age zero'
-        $null = Stop-HostRepairQueuedRequest -RequestId $id -Reason operator-canceled -UtcNow (Get-TestClock $t0) -Confirm:$false
-        $null = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddDays(-10)) -Confirm:$false
+        $null = Stop-HostRepairQueuedRequest -RequestID $id -Reason operator-canceled -UtcNow (Get-TestClock $t0) -Confirm:$false
+        $null = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddDays(-10)) -Confirm:$false
         Assert-NotNull (@((Get-TestJournal).tombstones | Where-Object { $_['requestId'] -eq $id })[0])
-        $null = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddDays(2)) -Confirm:$false
+        $null = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -UtcNow (Get-TestClock $t0.AddDays(2)) -Confirm:$false
         Assert-Null (@((Get-TestJournal).tombstones | Where-Object { $_['requestId'] -eq $id })[0]) 'an expired tombstone is pruned once the clock is past its retention'
     }
 
@@ -595,7 +610,7 @@ Describe 'expiry, tombstones and the journal cap' {
         }
         $payload = [ordered]@{ schemaVersion = 2; writtenUtc = ''; owner = $null; requests = @(); reservations = @(); tombstones = [object[]]$tombstones }
         $null = Write-YurunaCriticalRecord -Path $path -Kind 'host-operation.request-journal' -Payload $payload -ExpectedGeneration 0 -MaxBytes 4194304 -Confirm:$false
-        $full = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $full = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'unavailable' $full.Decision
         Assert-Equal 'journal-full' $full.Reason
     }
@@ -603,9 +618,9 @@ Describe 'expiry, tombstones and the journal cap' {
     It 'keeps the full records of the last eight terminal requests' {
         $fixture = New-IntentHome
         foreach ($i in 1..10) {
-            $id = New-YurunaHostOperationRequestId
-            $null = Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
-            $null = Stop-HostRepairQueuedRequest -RequestId $id -Reason operator-canceled -Confirm:$false
+            $id = New-YurunaHostOperationRequestID
+            $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+            $null = Stop-HostRepairQueuedRequest -RequestID $id -Reason operator-canceled -Confirm:$false
         }
         $journal = Get-TestJournal
         Assert-Equal 8 $journal.requests.Count
@@ -617,61 +632,61 @@ Describe 'old request file names' {
     It 'never reads, imports or renames a request file left under the retired host-refresh name' {
         $fixture = New-IntentHome
         $null = Get-YurunaHostRepairRequestPath
-        $oldId = [Guid]::NewGuid().ToString('N')
+        $oldID = [Guid]::NewGuid().ToString('N')
         $old = Join-Path $fixture.Root 'host-refresh.request.json'
-        $oldText = (@{ RequestId = $oldId; Policy = @{ Tier = 'restart' }; State = 'completed'; Verdict = 'partial'; Attempt = 1 } | ConvertTo-Json -Compress)
+        $oldText = (@{ RequestId = $oldID; Policy = @{ Tier = 'restart' }; State = 'completed'; Verdict = 'partial'; Attempt = 1 } | ConvertTo-Json -Compress)
         [IO.File]::WriteAllText($old, $oldText)
         $read = Read-HostOperationJournal
         Assert-Equal 'absent' $read.Status
         Assert-Equal 'absent' $read.Reason
-        $null = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $null = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal $oldText ([IO.File]::ReadAllText($old))
         Assert-False ([IO.File]::Exists((Join-Path $fixture.Root 'host-refresh.request.v1.json')))
-        Assert-Equal 0 @((Get-TestJournal).tombstones | Where-Object { $_['requestId'] -eq $oldId }).Count
+        Assert-Equal 0 @((Get-TestJournal).tombstones | Where-Object { $_['requestId'] -eq $oldID }).Count
     }
 }
 
 Describe 'start-cycle reservations' {
     It 'makes a repair busy while a reservation is held, and a reservation busy while a repair is queued' {
         $fixture = New-IntentHome
-        $operation = New-YurunaHostOperationRequestId
-        $reserved = Request-StartCycleReservation -OperationId $operation -RuntimeDir $fixture.Runtime -Confirm:$false
+        $operation = New-YurunaHostOperationRequestID
+        $reserved = Request-StartCycleReservation -OperationID $operation -RuntimeDir $fixture.Runtime -Confirm:$false
         Assert-Equal 'reserved' $reserved.Decision
-        $repair = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $repair = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'busy' $repair.Decision
         Assert-Equal 'start-cycle' $repair.ActiveKind
         Assert-Equal $operation $repair.ActiveRequestId
         $lock = Enter-TestLifetimeLock
         try {
-            $preview = Confirm-StartCycleReservation -OperationId $operation -Generation $reserved.Generation -LifetimeLock $lock -Worker @{ pid = $PID; startTimeUnixMs = (Get-TestWorker).startTimeUnixMs } -WhatIf
+            $preview = Confirm-StartCycleReservation -OperationID $operation -Generation $reserved.Generation -LifetimeLock $lock -Worker @{ pid = $PID; startTimeUnixMs = (Get-TestWorker).startTimeUnixMs } -WhatIf
             Assert-False $preview.Valid
             Assert-Equal 'preview' $preview.Reason
             Assert-Equal 'queued' @((Get-TestJournal).reservations)[0]['state'] 'a preview claims nothing'
-            $confirm = Confirm-StartCycleReservation -OperationId $operation -Generation $reserved.Generation -LifetimeLock $lock -Worker @{ pid = $PID; startTimeUnixMs = (Get-TestWorker).startTimeUnixMs } -Confirm:$false
+            $confirm = Confirm-StartCycleReservation -OperationID $operation -Generation $reserved.Generation -LifetimeLock $lock -Worker @{ pid = $PID; startTimeUnixMs = (Get-TestWorker).startTimeUnixMs } -Confirm:$false
             Assert-True $confirm.Valid
             Assert-Equal 'running' @((Get-TestJournal).reservations)[0]['state']
-            $newRepair = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId (New-YurunaHostOperationRequestId) -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $newRepair = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID (New-YurunaHostOperationRequestID) -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-Equal 'refused-start-cycle-active' $newRepair.Reason
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
-        Assert-False (Complete-StartCycleReservation -OperationId $operation -Generation ('f' * 32) -Confirm:$false).Cleared 'only the matching generation clears'
-        Assert-True (Complete-StartCycleReservation -OperationId $operation -Generation $reserved.Generation -Confirm:$false).Cleared
-        $id = New-YurunaHostOperationRequestId
-        Assert-Equal 'spawn' (Request-HostRepairAdmission -RequestId $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
-        $blocked = Request-StartCycleReservation -OperationId (New-YurunaHostOperationRequestId) -RuntimeDir $fixture.Runtime -Confirm:$false
+        Assert-False (Complete-StartCycleReservation -OperationID $operation -Generation ('f' * 32) -Confirm:$false).Cleared 'only the matching generation clears'
+        Assert-True (Complete-StartCycleReservation -OperationID $operation -Generation $reserved.Generation -Confirm:$false).Cleared
+        $id = New-YurunaHostOperationRequestID
+        Assert-Equal 'spawn' (Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
+        $blocked = Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime -Confirm:$false
         Assert-Equal 'busy' $blocked.Decision
         Assert-Equal 'host-repair' $blocked.ActiveKind
     }
 
     It 'lets the detached Windows worker claim after its unacknowledged launch hop exits' {
         $fixture = New-IntentHome
-        $operation = New-YurunaHostOperationRequestId
-        $reserved = Request-StartCycleReservation -OperationId $operation -RuntimeDir $fixture.Runtime -Confirm:$false
+        $operation = New-YurunaHostOperationRequestID
+        $reserved = Request-StartCycleReservation -OperationID $operation -RuntimeDir $fixture.Runtime -Confirm:$false
         $launch = [pscustomobject]@{ Platform = 'Windows'; LauncherPid = $PID; LauncherStartTimeUnixMs = 1L; FinalPid = $null; FinalStartTimeUnixMs = $null }
-        Assert-True (Set-StartCycleLaunch -OperationId $operation -Generation $reserved.Generation -Outcome started -Launch $launch -Confirm:$false).Saved
+        Assert-True (Set-StartCycleLaunch -OperationID $operation -Generation $reserved.Generation -Outcome started -Launch $launch -Confirm:$false).Saved
         $lock = Enter-TestLifetimeLock
         try {
-            $claim = Confirm-StartCycleReservation -OperationId $operation -Generation $reserved.Generation -LifetimeLock $lock -Worker (Get-TestWorker) -Confirm:$false
+            $claim = Confirm-StartCycleReservation -OperationID $operation -Generation $reserved.Generation -LifetimeLock $lock -Worker (Get-TestWorker) -Confirm:$false
             Assert-True $claim.Valid $claim.Reason
             Assert-Equal 'running' @((Get-TestJournal).reservations)[0]['state']
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
@@ -679,23 +694,23 @@ Describe 'start-cycle reservations' {
 
     It 'still clears a reservation after both acknowledged Windows identities are positively dead' {
         $fixture = New-IntentHome
-        $operation = New-YurunaHostOperationRequestId
-        $reserved = Request-StartCycleReservation -OperationId $operation -RuntimeDir $fixture.Runtime -Confirm:$false
+        $operation = New-YurunaHostOperationRequestID
+        $reserved = Request-StartCycleReservation -OperationID $operation -RuntimeDir $fixture.Runtime -Confirm:$false
         $launch = [pscustomobject]@{ Platform = 'Windows'; LauncherPid = $PID; LauncherStartTimeUnixMs = 1L; FinalPid = $PID; FinalStartTimeUnixMs = 1L }
-        Assert-True (Set-StartCycleLaunch -OperationId $operation -Generation $reserved.Generation -Outcome started -Launch $launch -Confirm:$false).Saved
-        $next = Request-StartCycleReservation -OperationId (New-YurunaHostOperationRequestId) -RuntimeDir $fixture.Runtime -Confirm:$false
+        Assert-True (Set-StartCycleLaunch -OperationID $operation -Generation $reserved.Generation -Outcome started -Launch $launch -Confirm:$false).Saved
+        $next = Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime -Confirm:$false
         Assert-Equal 'reserved' $next.Decision 'acknowledged dead workers do not retain the host'
         Assert-Equal 1 (Get-TestJournal).reservations.Count
     }
 
     It 'removes a reservation whose launch failed, and is busy while the runner gate is closed' {
         $fixture = New-IntentHome
-        $operation = New-YurunaHostOperationRequestId
-        $reserved = Request-StartCycleReservation -OperationId $operation -RuntimeDir $fixture.Runtime -Confirm:$false
-        Assert-True (Set-StartCycleLaunch -OperationId $operation -Generation $reserved.Generation -Outcome launch-failed -Confirm:$false).Saved
+        $operation = New-YurunaHostOperationRequestID
+        $reserved = Request-StartCycleReservation -OperationID $operation -RuntimeDir $fixture.Runtime -Confirm:$false
+        Assert-True (Set-StartCycleLaunch -OperationID $operation -Generation $reserved.Generation -Outcome launch-failed -Confirm:$false).Saved
         Assert-Equal 0 (Get-TestJournal).reservations.Count
-        Set-TestGate -State recovery-pending -RequestId 'aaaaaaaa-0000-4000-8000-000000000001' -Generation 'g'
-        $gated = Request-StartCycleReservation -OperationId (New-YurunaHostOperationRequestId) -RuntimeDir $fixture.Runtime -Confirm:$false
+        Set-TestGate -State recovery-pending -RequestID 'aaaaaaaa-0000-4000-8000-000000000001' -Generation 'g'
+        $gated = Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime -Confirm:$false
         Assert-Equal 'busy' $gated.Decision
         Assert-Equal 'gate-recovery-pending' $gated.Reason
     }
@@ -706,18 +721,18 @@ Describe 'start-cycle reservations' {
 Import-Module '$($script:IntentPath)' -DisableNameChecking
 & (Get-Module Test.HostOperationJournal) { param(`$h) `$script:HostOperationHomePath = `$h } '$($fixture.Home)'
 function global:Get-YurunaRunnerGateState { param([string]`$RuntimeDir) [pscustomobject]@{ State = 'open'; RequestId = `$null; Generation = ''; Reason = 'test' } }
-`$r = Request-StartCycleReservation -OperationId '4242aaaa-0000-4000-8000-000000000009' -RuntimeDir '$($fixture.Runtime)' -Confirm:`$false
+`$r = Request-StartCycleReservation -OperationID '4242aaaa-0000-4000-8000-000000000009' -RuntimeDir '$($fixture.Runtime)' -Confirm:`$false
 if (`$r.Decision -eq 'reserved') { exit 0 } else { exit 3 }
 "@
         $child = Start-Process -FilePath $script:Pwsh -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $script) -PassThru -Wait
         Assert-Equal 0 $child.ExitCode 'the child reserved the host'
         Assert-Equal 1 (Get-TestJournal).reservations.Count
-        $repair = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $repair = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'spawn' $repair.Decision 'the dead requester was cleared by identity'
-        $null = Stop-HostRepairQueuedRequest -RequestId $repair.RequestId -Reason operator-canceled -Confirm:$false
-        $live = Request-StartCycleReservation -OperationId (New-YurunaHostOperationRequestId) -RuntimeDir $fixture.Runtime -Confirm:$false
+        $null = Stop-HostRepairQueuedRequest -RequestID $repair.RequestId -Reason operator-canceled -Confirm:$false
+        $live = Request-StartCycleReservation -OperationID (New-YurunaHostOperationRequestID) -RuntimeDir $fixture.Runtime -Confirm:$false
         Assert-Equal 'reserved' $live.Decision
-        $later = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm `
+        $later = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm `
             -UtcNow (Get-TestClock ([DateTimeOffset]::UtcNow.AddDays(30))) -Confirm:$false
         Assert-Equal 'busy' $later.Decision 'age never clears a reservation whose owner is alive'
     }
@@ -736,7 +751,7 @@ Import-Module '$($script:IntentPath)' -DisableNameChecking
 function global:Get-YurunaRunnerGateState { param([string]`$RuntimeDir) [pscustomobject]@{ State = 'open'; RequestId = `$null; Generation = ''; Reason = 'test' } }
 `$null = Get-YurunaHostOperationAdmissionLockPath
 while (-not [IO.File]::Exists('$barrier')) { Start-Sleep -Milliseconds 5 }
-`$r = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir '$($fixture.Runtime)' -HostType host.ubuntu.kvm -AdmissionWaitMilliseconds 5000 -Confirm:`$false
+`$r = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir '$($fixture.Runtime)' -HostType host.ubuntu.kvm -AdmissionLockTimeoutMs 5000 -Confirm:`$false
 [IO.File]::WriteAllText('$out', `$r.Decision)
 "@
                 Start-Process -FilePath $script:Pwsh -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', $script) -PassThru
@@ -753,27 +768,27 @@ while (-not [IO.File]::Exists('$barrier')) { Start-Sleep -Milliseconds 5 }
 Describe 'recovery record, caller acknowledgment and results' {
     It 'records a caller acknowledgment and reports the outcome by id and generation' {
         $fixture = New-IntentHome
-        $id = New-YurunaHostOperationRequestId
-        $null = Request-HostRepairAdmission -RequestId $id -Channel automatic -Tier restart -MaxRung start-if-stopped -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm `
+        $id = New-YurunaHostOperationRequestID
+        $null = Request-HostRepairAdmission -RequestID $id -Channel automatic -Tier restart -MaxRung start-if-stopped -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm `
             -Context @{ configPath = '/x/test.config.yml'; callerOuter = @{ pid = 4242; startTimeUnixMs = 1 } } -Confirm:$false
         $lock = Enter-TestLifetimeLock
         try {
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $id -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
-            $null = Complete-HostRepairAttempt -RequestId $id -Generation $claim.Generation -Verdict 'repaired' -Mutated $true -ReasonCode @('reclaimed') -RungResult @() `
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $id -Worker (Get-TestWorker) -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
+            $null = Complete-HostRepairAttempt -RequestID $id -Generation $claim.Generation -Verdict 'repaired' -Mutated $true -ReasonCode @('reclaimed') -RungResult @() `
                 -FinalProbe ([pscustomobject]@{ state = 'Responsive'; reason = 'responsive' }) -RunnerReadiness caller-parked -Handoff @{ tokenId = ('a' * 32); purpose = 'resident-outer' } -Confirm:$false
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
-        Assert-True (Set-HostRepairCallerAck -RequestId $id -Readiness ready -CallerPid 4242 -CallerStartTimeUnixMs 1 -Confirm:$false).Saved
-        $request = Read-YurunaHostRepairRequest -RequestId $id
+        Assert-True (Set-HostRepairCallerAck -RequestID $id -Readiness ready -CallerPid 4242 -CallerStartTimeUnixMs 1 -Confirm:$false).Saved
+        $request = Read-YurunaHostRepairRequest -RequestID $id
         Assert-Equal 'ready' $request['callerAck']['readiness']
         Assert-Equal '/x/test.config.yml' $request['context']['configPath']
-        $result = Get-HostRepairResult -RequestId $id -Generation $claim.Generation
+        $result = Get-HostRepairResult -RequestID $id -Generation $claim.Generation
         Assert-True $result.Found
         Assert-Equal 'automatic' $result.Channel
         Assert-Equal 'Responsive' $result.FinalProbeState
         Assert-Equal 'caller-parked' $result.RunnerReadiness
         Assert-Equal 'resident-outer' $result.Handoff['purpose']
         Assert-Equal 0 $result.ExitCode
-        Assert-False (Get-HostRepairResult -RequestId $id -Generation ('0' * 32)).Found 'another generation is not this outcome'
+        Assert-False (Get-HostRepairResult -RequestID $id -Generation ('0' * 32)).Found 'another generation is not this outcome'
     }
 }
 
@@ -795,33 +810,33 @@ Describe 'automation grant subjects' {
 Describe 'repair admission and claim beside a host update' {
     It 'answers busy with the host update''s kind, never adopts its id, and admits a repair once it ends' {
         $fixture = New-IntentHome
-        $updateId = New-YurunaHostOperationRequestId
-        $update = Request-HostUpdateAdmission -RequestId $updateId -Channel listener -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $updateID = New-YurunaHostOperationRequestID
+        $update = Request-HostUpdateAdmission -RequestID $updateID -Channel listener -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'queued' $update.Decision
-        $busy = Request-HostRepairAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        $busy = Request-HostRepairAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'busy' $busy.Decision
         Assert-Equal 'host-update' $busy.ActiveKind
-        Assert-Equal $updateId $busy.ActiveRequestId
-        $reused = Request-HostRepairAdmission -RequestId $updateId -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+        Assert-Equal $updateID $busy.ActiveRequestId
+        $reused = Request-HostRepairAdmission -RequestID $updateID -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
         Assert-Equal 'policy-mismatch' $reused.Decision 'a repair is never launched for a host update''s id'
         $lock = Enter-TestLifetimeLock
         try {
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $updateId -Worker (Get-TestWorker) `
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $updateID -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-False $claim.Accepted
             Assert-Equal 'refused-other-kind' $claim.Reason
             Assert-Null (Get-TestJournal).owner 'the refused claim registered nothing'
-            $new = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestId (New-YurunaHostOperationRequestId) -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
+            $new = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID (New-YurunaHostOperationRequestID) -Policy @{ Tier = 'restart' } -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-Equal 'refused-active-other-request' $new.Reason
-            Assert-Equal $updateId $new.Request['requestId']
-            $controller = Confirm-HostUpdateClaim -RequestId $updateId -LifetimeLock $lock -ControllerPid $PID -ControllerStartTimeUnixMs (Get-TestWorker).startTimeUnixMs `
+            Assert-Equal $updateID $new.Request['requestId']
+            $controller = Confirm-HostUpdateClaim -RequestID $updateID -LifetimeLock $lock -ControllerPid $PID -ControllerStartTimeUnixMs (Get-TestWorker).startTimeUnixMs `
                 -Snapshot '0123456789abcdef' -RepoRoot $script:RepoRoot -Mode claim -Confirm:$false
             Assert-True $controller.Accepted $controller.Reason
-            Assert-True (Complete-HostUpdate -RequestId $updateId -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false).Written
-            $repairId = New-YurunaHostOperationRequestId
-            Assert-Equal 'spawn' (Request-HostRepairAdmission -RequestId $repairId -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
-            $repairClaim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $repairId -Worker (Get-TestWorker) `
+            Assert-True (Complete-HostUpdate -RequestID $updateID -ControllerPid $PID -Verdict updated -OperatorAction none -Confirm:$false).Written
+            $repairID = New-YurunaHostOperationRequestID
+            Assert-Equal 'spawn' (Request-HostRepairAdmission -RequestID $repairID -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false).Decision
+            $repairClaim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $repairID -Worker (Get-TestWorker) `
                 -RuntimeDir $fixture.Runtime -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-True $repairClaim.Accepted $repairClaim.Reason
             Assert-Equal 'accepted-claim' $repairClaim.Reason

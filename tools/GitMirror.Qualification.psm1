@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d0d3f5-5045-4fb5-9bb9-b7a3a91c01d6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -129,12 +129,12 @@ function Get-GitMirrorQualificationContract {
                 $prepare = @{
                     source = 'candidate'; path = 'tools/Invoke-GitMirrorNativeOrigins.ps1'; stage = 'setup'; timeoutSeconds = 600
                     arguments = @('-Action', 'Prepare', '-ProxyHost', '${ProxyHost}', '-SshKeyPath', '${ProxySshKeyPath}',
-                        '-RunId', '${OriginRunId}', '-UpstreamsPath', '${UpstreamsPath}', '-OutputPath', '${OriginPreparePath}', '-DisposableTarget')
+                        '-RunID', '${OriginRunId}', '-UpstreamsPath', '${UpstreamsPath}', '-OutputPath', '${OriginPreparePath}', '-DisposableTarget')
                 }
                 $restore = @{
                     source = 'candidate'; path = 'tools/Invoke-GitMirrorNativeOrigins.ps1'; timeoutSeconds = 180
                     arguments = @('-Action', 'Restore', '-ProxyHost', '${ProxyHost}', '-SshKeyPath', '${ProxySshKeyPath}',
-                        '-RunId', '${OriginRunId}', '-OutputPath', '${OriginRestorePath}', '-DisposableTarget')
+                        '-RunID', '${OriginRunId}', '-OutputPath', '${OriginRestorePath}', '-DisposableTarget')
                 }
                 $recipe.commands = @($prepare) + @($recipe.commands)
                 $cleanup = @(if ($recipe.ContainsKey('cleanupCommands')) { $recipe.cleanupCommands })

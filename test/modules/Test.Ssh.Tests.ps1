@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42539169-cf17-4eb5-b0d6-c972156d3841
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,9 +23,8 @@
     event so the operator/remediator routes the recoverable
     "IP never discovered" lateness class apart from a real sshd/auth fault.
 .DESCRIPTION
-    Throw-based assertions (Pester 5+). The classifier
-    is pure (inputs: IpDiscovered + LastError), so no guest, no network, no
-    module state is involved.
+    The classifier uses only IpDiscovered and LastError. Host key tests use
+    loopback, with a private SSH server on Linux and macOS when available.
 #>
 
 BeforeAll {
@@ -41,54 +40,54 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.ServiceStartS
 Describe 'Get-SshReadinessFailureCause' {
 
     It 'reports ip_not_discovered when no IP was discovered and sshd was never reached' {
-        Assert-Equal 'ip_not_discovered' (Get-SshReadinessFailureCause -IpDiscovered $false -LastError '')
-        Assert-Equal 'ip_not_discovered' (Get-SshReadinessFailureCause -IpDiscovered $false -LastError 'Could not resolve hostname test-vm-01')
+        Assert-Equal 'ip_not_discovered' (Get-SshReadinessFailureCause -IPDiscovered $false -LastError '')
+        Assert-Equal 'ip_not_discovered' (Get-SshReadinessFailureCause -IPDiscovered $false -LastError 'Could not resolve hostname test-vm-01')
     }
 
     It 'ranks reached-sshd evidence ABOVE the IP-discovery signal (VM-name-resolvable host)' {
         # No discovered IP, but the bare name resolved and sshd answered with an
         # auth error -- the true cause is auth, not ip_not_discovered.
-        Assert-Equal 'auth_denied' (Get-SshReadinessFailureCause -IpDiscovered $false -LastError 'Permission denied (publickey).')
-        Assert-Equal 'connection_refused' (Get-SshReadinessFailureCause -IpDiscovered $false -LastError 'ssh: connect to host test-vm port 22: Connection refused')
+        Assert-Equal 'auth_denied' (Get-SshReadinessFailureCause -IPDiscovered $false -LastError 'Permission denied (publickey).')
+        Assert-Equal 'connection_refused' (Get-SshReadinessFailureCause -IPDiscovered $false -LastError 'ssh: connect to host test-vm port 22: Connection refused')
     }
 
     It 'classifies auth failures' {
-        Assert-Equal 'auth_denied' (Get-SshReadinessFailureCause -IpDiscovered $true -LastError 'Permission denied (publickey,password).')
-        Assert-Equal 'auth_denied' (Get-SshReadinessFailureCause -IpDiscovered $true -LastError 'Too many authentication failures')
+        Assert-Equal 'auth_denied' (Get-SshReadinessFailureCause -IPDiscovered $true -LastError 'Permission denied (publickey,password).')
+        Assert-Equal 'auth_denied' (Get-SshReadinessFailureCause -IPDiscovered $true -LastError 'Too many authentication failures')
     }
 
     It 'classifies connection refused (host up, sshd down)' {
-        Assert-Equal 'connection_refused' (Get-SshReadinessFailureCause -IpDiscovered $true -LastError 'connect to host 192.168.7.40 port 22: Connection refused')
+        Assert-Equal 'connection_refused' (Get-SshReadinessFailureCause -IPDiscovered $true -LastError 'connect to host 192.168.7.40 port 22: Connection refused')
     }
 
     It 'keeps a banner exchange timeout distinct from an unreachable network path' {
         foreach ($discovered in @($false, $true)) {
-            Get-SshReadinessFailureCause -IpDiscovered $discovered -IpAnswered $true `
+            Get-SshReadinessFailureCause -IPDiscovered $discovered -IPAnswered $true `
                 -LastError 'Connection timed out during banner exchange' | Should -Be 'probe_timeout'
         }
     }
 
     It 'classifies a changed host key' {
-        Assert-Equal 'host_key_changed' (Get-SshReadinessFailureCause -IpDiscovered $true -LastError 'Host key verification failed.')
-        Assert-Equal 'host_key_changed' (Get-SshReadinessFailureCause -IpDiscovered $true -LastError 'WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!')
+        Assert-Equal 'host_key_changed' (Get-SshReadinessFailureCause -IPDiscovered $true -LastError 'Host key verification failed.')
+        Assert-Equal 'host_key_changed' (Get-SshReadinessFailureCause -IPDiscovered $true -LastError 'WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!')
     }
 
     It 'classifies the per-probe cap (half-dead post-TCP session) as probe_timeout only with a discovered IP' {
-        Assert-Equal 'probe_timeout' (Get-SshReadinessFailureCause -IpDiscovered $true -LastError 'probe timed out after 15s (ssh hung post-TCP; process killed)')
+        Assert-Equal 'probe_timeout' (Get-SshReadinessFailureCause -IPDiscovered $true -LastError 'probe timed out after 15s (ssh hung post-TCP; process killed)')
     }
 
     It 'classifies a no-IP probe timeout as ip_not_discovered, not probe_timeout (discovery lateness)' {
         # A probe that hung against the unresolved bare-VMName fallback (no IP ever
         # discovered) is the recoverable discovery-lateness class -- ssh never had a
         # real host to reach -- not a genuine post-TCP hang.
-        Assert-Equal 'ip_not_discovered' (Get-SshReadinessFailureCause -IpDiscovered $false -LastError 'probe timed out after 15s (ssh hung post-TCP; process killed)')
+        Assert-Equal 'ip_not_discovered' (Get-SshReadinessFailureCause -IPDiscovered $false -LastError 'probe timed out after 15s (ssh hung post-TCP; process killed)')
     }
 
     It 'classifies an unreachable path to an address that HAS answered before' {
         # Something replied at this address earlier in the wait, so the address
         # is owned by a live machine and the fault is the path to it.
-        Assert-Equal 'network_unreachable' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $true -LastError 'connect to host 192.168.7.40 port 22: No route to host')
-        Assert-Equal 'network_unreachable' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $true -LastError 'connect to host 192.168.7.40 port 22: Connection timed out')
+        Assert-Equal 'network_unreachable' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $true -LastError 'connect to host 192.168.7.40 port 22: No route to host')
+        Assert-Equal 'network_unreachable' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $true -LastError 'connect to host 192.168.7.40 port 22: Connection timed out')
     }
 
     It 'separates an address nothing ever answered from a path that broke' {
@@ -97,26 +96,26 @@ Describe 'Get-SshReadinessFailureCause' {
         # address can be discovered, unexpired, and belong to nothing. Calling
         # that network_unreachable sends a reader to audit a network that is
         # working, which is the wrong machine.
-        Assert-Equal 'ip_never_answered' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $false -LastError 'connect to host 192.168.122.120 port 22: No route to host')
-        Assert-Equal 'ip_never_answered' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $false -LastError 'connect to host 192.168.122.120 port 22: Connection timed out')
+        Assert-Equal 'ip_never_answered' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $false -LastError 'connect to host 192.168.122.120 port 22: No route to host')
+        Assert-Equal 'ip_never_answered' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $false -LastError 'connect to host 192.168.122.120 port 22: Connection timed out')
     }
 
     It 'ranks reached-sshd evidence above the never-answered signal' {
         # A refusal or an auth denial IS an answer, so those causes must win
         # even when the caller has not flagged the address as having answered.
-        Assert-Equal 'connection_refused' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $false -LastError 'connect to host 10.0.0.5 port 22: Connection refused')
-        Assert-Equal 'auth_denied' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $false -LastError 'Permission denied (publickey)')
+        Assert-Equal 'connection_refused' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $false -LastError 'connect to host 10.0.0.5 port 22: Connection refused')
+        Assert-Equal 'auth_denied' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $false -LastError 'Permission denied (publickey)')
     }
 
     It 'classifies an unresolved name against a discovered IP context' {
         # Name resolution is decided before the never-answered split, so a
         # resolver fault keeps its own cause whether or not anything answered.
-        Assert-Equal 'name_unresolved' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $false -LastError 'ssh: Could not resolve hostname foo: Name or service not known')
-        Assert-Equal 'name_unresolved' (Get-SshReadinessFailureCause -IpDiscovered $true -LastError 'ssh: Could not resolve hostname foo: Name or service not known')
+        Assert-Equal 'name_unresolved' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $false -LastError 'ssh: Could not resolve hostname foo: Name or service not known')
+        Assert-Equal 'name_unresolved' (Get-SshReadinessFailureCause -IPDiscovered $true -LastError 'ssh: Could not resolve hostname foo: Name or service not known')
     }
 
     It 'falls back to handshake_failed for an unrecognized error on a reachable host' {
-        Assert-Equal 'handshake_failed' (Get-SshReadinessFailureCause -IpDiscovered $true -LastError 'kex_exchange_identification: read: some novel error')
+        Assert-Equal 'handshake_failed' (Get-SshReadinessFailureCause -IPDiscovered $true -LastError 'kex_exchange_identification: read: some novel error')
     }
 }
 
@@ -138,13 +137,13 @@ Password change required but no TTY available.
         # evidence the wait collected, and they name a repair no retry performs.
         $e = Select-SshReadinessEvidence -FinalError 'probe timed out after 14.4s (overall 300s deadline reached mid-probe; process killed)' -AnsweredError $script:ExpiredProbe
         Assert-Equal 'answered_probe' $e.source
-        Assert-Equal 'password_expired' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $true -LastError $e.text)
+        Assert-Equal 'password_expired' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $true -LastError $e.text)
     }
 
     It 'reads the cause from an earlier answer when the final probe got no budget to run in' {
         $e = Select-SshReadinessEvidence -FinalError 'probe timed out with no budget to run in: the 300s wait was already spent when ssh started, so nothing was ever asked of the target (process killed)' -AnsweredError $script:ExpiredProbe
         Assert-Equal 'answered_probe' $e.source
-        Assert-Equal 'password_expired' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $true -LastError $e.text)
+        Assert-Equal 'password_expired' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $true -LastError $e.text)
     }
 
     It 'reads the cause from an earlier answer when the final probe never started' {
@@ -159,18 +158,18 @@ Password change required but no TTY available.
         # verdicts that are not "answers".
         $gone = Select-SshReadinessEvidence -FinalError 'ssh: connect to host 192.168.7.40 port 22: No route to host' -AnsweredError $script:ExpiredProbe
         Assert-Equal 'final_probe' $gone.source
-        Assert-Equal 'network_unreachable' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $true -LastError $gone.text)
+        Assert-Equal 'network_unreachable' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $true -LastError $gone.text)
 
         $refused = Select-SshReadinessEvidence -FinalError 'ssh: connect to host 192.168.7.40 port 22: Connection refused' -AnsweredError $script:ExpiredProbe
         Assert-Equal 'final_probe' $refused.source
-        Assert-Equal 'connection_refused' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $true -LastError $refused.text)
+        Assert-Equal 'connection_refused' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $true -LastError $refused.text)
     }
 
     It 'leaves a pure timeout with nothing ever answered classified as it always was' {
         $e = Select-SshReadinessEvidence -FinalError 'probe timed out after 15s (ssh hung post-TCP; process killed)' -AnsweredError ''
         Assert-Equal 'final_probe' $e.source
-        Assert-Equal 'probe_timeout' (Get-SshReadinessFailureCause -IpDiscovered $true -IpAnswered $false -LastError $e.text)
-        Assert-Equal 'ip_not_discovered' (Get-SshReadinessFailureCause -IpDiscovered $false -IpAnswered $false -LastError $e.text)
+        Assert-Equal 'probe_timeout' (Get-SshReadinessFailureCause -IPDiscovered $true -IPAnswered $false -LastError $e.text)
+        Assert-Equal 'ip_not_discovered' (Get-SshReadinessFailureCause -IPDiscovered $false -IPAnswered $false -LastError $e.text)
     }
 
     It 'keeps the final probe when there is nothing else, whatever it said' {
@@ -638,6 +637,7 @@ Describe 'Per-guest SSH host key pins' {
         $script:PinDir = Join-Path $script:PinRoot 'pins'
         & (Get-Module Test.Ssh) { $script:SavedPinDir = $script:HostKeyPinDir; $script:HostKeyPinDir = $args[0] } $script:PinDir
 
+        # --- REGION: SSH host key fixture
         $script:PinSsh = Get-Command ssh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         $script:PinKeygen = Get-Command ssh-keygen -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         $script:PinSshd = $null
@@ -645,7 +645,7 @@ Describe 'Per-guest SSH host key pins' {
         $script:PinSshReady = $false
         if ($script:PinSsh -and $script:PinKeygen) {
             $sshd = Get-Command sshd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($sshd -and $IsMacOS) {
+            if ($sshd -and ($IsLinux -or $IsMacOS)) {
                 # The exchange only needs a host key. A private loopback server
                 # keeps the test independent of Remote Login and user keys.
                 $hostKey = Join-Path $script:PinRoot 'hostkey'
@@ -671,13 +671,13 @@ DisableForwarding yes
                     -RedirectStandardError $log -PassThru
                 $deadline = (Get-Date).AddSeconds(5)
                 do {
-                    $script:PinSshReady = (Test-TcpConnectOutcome -IpAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 250).Reachable
+                    $script:PinSshReady = (Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 250).Reachable
                     if ($script:PinSshReady -or $script:PinSshd.HasExited) { break }
                     Start-Sleep -Milliseconds 50
                 } until ((Get-Date) -ge $deadline)
                 if (-not $script:PinSshReady) { throw "The loopback SSH fixture did not start. $(Get-Content -LiteralPath $log -Raw)" }
             } else {
-                $script:PinSshReady = (Test-TcpConnectOutcome -IpAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 1000).Reachable
+                $script:PinSshReady = (Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 1000).Reachable
             }
         }
         $script:PinSshArgs = @('-F', '/dev/null', '-p', $script:PinPort, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
@@ -719,6 +719,9 @@ DisableForwarding yes
     }
 
     It 'makes ssh record the key at first contact and refuse a different one (local sshd)' {
+        if (($IsLinux -or $IsMacOS) -and $script:PinSsh -and $script:PinKeygen -and $sshd) {
+            $script:PinPort | Should -Not -Be 22 -Because 'the fixture must be independent of the system SSH service'
+        }
         if (-not $script:PinSshReady) { Set-ItResult -Skipped -Because 'the SSH client or a loopback sshd is unavailable'; return }
         $sshArgs = $script:PinSshArgs
         $options = @(Get-YurunaSshHostKeyOption -VMName 'yuruna-pin-live')
@@ -796,38 +799,38 @@ DisableForwarding yes
         $root = Split-Path -Parent (Split-Path -Parent $here)
         foreach ($file in @('test/modules/Test.RunnerInnerLoop.psm1', 'test/modules/Test.Orchestrator.psm1', 'test/Debug-TestSequence.ps1')) {
             $text = Get-Content -LiteralPath (Join-Path $root $file) -Raw
-            $text | Should -Match ('Reset-GuestHostKeyPin -VMName \$newVmArgs\.VMName -Confirm:\$false \}\r?\n\s*\$r = New-VM @newVmArgs') -Because "$file builds a guest"
+            $text | Should -Match ('Reset-GuestHostKeyPin -VMName \$newVMArgs\.VMName -Confirm:\$false \}\r?\n\s*\$r = New-VM @newVmArgs') -Because "$file builds a guest"
         }
-        $builderFn = Get-YurunaTestFunctionAst -Path (Join-Path $root 'test/modules/Test.ServiceVm.psm1') -Name 'Invoke-YurunaServiceVmBuild'
+        $builderFn = Get-YurunaTestFunctionAst -Path (Join-Path $root 'test/modules/Test.ServiceVm.psm1') -FunctionName 'Invoke-YurunaServiceVMBuild'
         $builder = $builderFn.Extent.Text
         $builder.IndexOf('{ Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false }') | Should -BeGreaterThan 0 -Because 'a rebuilt service guest has new host keys'
-        $builder.IndexOf('{ Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false }') | Should -BeLessThan $builder.IndexOf('Invoke-YurunaServiceVmBuilderRun')
+        $builder.IndexOf('{ Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false }') | Should -BeLessThan $builder.IndexOf('Invoke-YurunaServiceVMBuilderRun')
         # Adoption keeps the running VM, and with it the pin: the reset lives only
         # on the rebuild path, never in the adoption decision.
-        $adoptFn = Get-YurunaTestFunctionAst -Path (Join-Path $root 'test/modules/Test.ServiceVm.psm1') -Name 'Resolve-YurunaServiceVmAdoption'
+        $adoptFn = Get-YurunaTestFunctionAst -Path (Join-Path $root 'test/modules/Test.ServiceVm.psm1') -FunctionName 'Resolve-YurunaServiceVMAdoption'
         $adoptFn.Extent.Text | Should -Not -Match 'Reset-GuestHostKeyPin'
         foreach ($start in @('Start-StashServiceVM.ps1', 'Start-PoolControlServiceVM.ps1', 'Start-DownloadAgentServiceVM.ps1')) {
             # What the start runs: the shared pipeline with its service's readiness part.
             $startText = Get-YurunaServiceStartText -Path (Join-Path $root "test/service/$start")
-            $startText | Should -Match 'Invoke-YurunaServiceVmBuild -BuilderPath' -Because "$start rebuilds only through the shared builder"
-            $startText.IndexOf("'Test.Ssh.psm1'") | Should -BeLessThan $startText.IndexOf('Invoke-YurunaServiceVmBuild -BuilderPath') -Because "the builder's pin reset needs Test.Ssh loaded in $start"
+            $startText | Should -Match 'Invoke-YurunaServiceVMBuild -BuilderPath' -Because "$start rebuilds only through the shared builder"
+            $startText.IndexOf("'Test.Ssh.psm1'") | Should -BeLessThan $startText.IndexOf('Invoke-YurunaServiceVMBuild -BuilderPath') -Because "the builder's pin reset needs Test.Ssh loaded in $start"
             $startText.IndexOf("'Test.Ssh.psm1'") | Should -BeGreaterThan 0
             $startText | Should -Not -Match 'Reset-GuestHostKeyPin' -Because "$start adopts without forgetting the pin"
         }
         $proxy = Get-Content -LiteralPath (Join-Path $root 'test/service/Start-CachingProxyServiceVM.ps1') -Raw
-        $proxy.IndexOf('Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false') | Should -BeLessThan $proxy.IndexOf('Invoke-YurunaServiceVmBuilderRun -BuilderPath $NewVMScript') -Because 'the cache forgets the pin right before its builder runs'
+        $proxy.IndexOf('Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false') | Should -BeLessThan $proxy.IndexOf('Invoke-YurunaServiceVMBuilderRun -BuilderPath $NewVMScript') -Because 'the cache forgets the pin right before its builder runs'
         $proxy.IndexOf('Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false') | Should -BeGreaterThan $proxy.IndexOf('# --- REGION: Create the VM')
         $proxy.IndexOf('Reset-GuestHostKeyPin') | Should -BeGreaterThan $proxy.IndexOf('# --- REGION: Adopt a healthy VM') -Because 'the cache adopts first and forgets the pin only when it rebuilds'
     }
 }
 
 Describe 'Get-GuestAddress' {
-    It 'reads the Hyper-V KVP addresses itself only when no driver Get-VMIp is loaded' {
-        # The driver's Get-VMIp reads these addresses under its cap; a second,
+    It 'reads the Hyper-V KVP addresses itself only when no driver Get-VMIP is loaded' {
+        # The driver's Get-VMIP reads these addresses under its cap; a second,
         # uncapped read after it found none would hold the caller when the
         # service is what failed to answer. The read is gated on Windows, so its
         # placement is pinned by structure rather than by running it.
-        $fn = Get-YurunaTestFunctionAst -Path $modulePath -Name 'Get-GuestAddress'
+        $fn = Get-YurunaTestFunctionAst -Path $modulePath -FunctionName 'Get-GuestAddress'
         $reads = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Get-VMNetworkAdapter' }, $true))
         Assert-Equal 1 $reads.Count 'one raw KVP read'
         $offset = $reads[0].Extent.StartOffset
@@ -840,13 +843,13 @@ Describe 'Get-GuestAddress' {
         Assert-NotNull $clause 'the read sits in an if clause'
         $condition = $clause.Item1.Extent.Text
         # Negated inline, or through a variable assigned from the driver lookup.
-        $negated = $condition -match '-not\s*\(\s*Get-Command\s+Get-VMIp\b'
+        $negated = $condition -match '-not\s*\(\s*Get-Command\s+Get-VMIP\b'
         foreach ($match in [regex]::Matches($condition, '-not\s+\$(\w+)')) {
             $name = $match.Groups[1].Value
-            $assigned = $fn.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq "`$$name" -and $n.Right.Extent.Text -match '^Get-Command\s+Get-VMIp\b' }, $true)
+            $assigned = $fn.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq "`$$name" -and $n.Right.Extent.Text -match '^Get-Command\s+Get-VMIP\b' }, $true)
             if ($assigned) { $negated = $true }
         }
-        Assert-True $negated "the KVP read runs only when no driver Get-VMIp is loaded: if ($condition)"
+        Assert-True $negated "the KVP read runs only when no driver Get-VMIP is loaded: if ($condition)"
     }
 }
 
@@ -857,7 +860,7 @@ Describe 'Invoke-GuestSshPasswordRotation' {
     BeforeAll {
         Import-Module (Join-Path $here 'Test.Log.psm1') -Global -Force -DisableNameChecking
         Import-Module (Join-Path $here 'Test.EventSchema.psm1') -Global -Force -DisableNameChecking
-        $script:Pwsh = (Get-Process -Id $PID).Path
+        $script:Pwsh = (Get-Process -ID $PID).Path
         $script:Current = 'Fixture-Current-7351'
         $script:New = 'Fixture-New-9024'
         $script:StandIn = Join-Path $TestDrive 'ssh-stand-in.ps1'
@@ -933,7 +936,7 @@ switch ($Mode) {
     }
     AfterEach {
         foreach ($id in $script:ClientIds) {
-            $left = Get-Process -Id $id -ErrorAction SilentlyContinue
+            $left = Get-Process -ID $id -ErrorAction SilentlyContinue
             if ($left -and $left.Path -eq $script:Pwsh) { $left.Kill() }
         }
     }
@@ -951,7 +954,7 @@ switch ($Mode) {
         $result.Answered | Should -Be 3
         $result.Target | Should -BeExactly 'fixture@192.0.2.10'
         @(Get-Content -LiteralPath $script:AnswerFile) | Should -Be @($script:Current, $script:New, $script:New)
-        Get-Process -Id $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         Should -Invoke Start-GuestSshRotationClient -ModuleName Test.Ssh -Times 1 -Exactly -ParameterFilter {
             $ArgumentList[0] -eq '-tt' -and $ArgumentList -contains 'fixture@192.0.2.10' -and $ArgumentList -contains 'StrictHostKeyChecking=yes'
         }
@@ -964,7 +967,7 @@ switch ($Mode) {
         $result.Code | Should -BeExactly 'refused'
         $result.Detail | Should -Match 'Authentication token manipulation error'
         @(Get-Content -LiteralPath $script:AnswerFile).Count | Should -Be 3
-        Get-Process -Id $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 
     It 'does not answer a prompt asked again after the last answer' {
@@ -996,7 +999,7 @@ switch ($Mode) {
         $clock.Elapsed.TotalSeconds | Should -BeLessThan 10
         $result.Ok | Should -BeFalse
         $result.Code | Should -BeExactly 'timeout'
-        Get-Process -Id $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         $script:Events.Count | Should -Be 1
         $script:Events[0].failureClass | Should -BeExactly 'credential_expired'
         $script:Events[0].severity | Should -BeExactly 'hard'
@@ -1061,7 +1064,7 @@ Describe 'Set-GuestSshPassword' {
     BeforeAll {
         Import-Module (Join-Path $here 'Test.Log.psm1') -Global -Force -DisableNameChecking
         Import-Module (Join-Path $here 'Test.EventSchema.psm1') -Global -Force -DisableNameChecking
-        $script:Pwsh = (Get-Process -Id $PID).Path
+        $script:Pwsh = (Get-Process -ID $PID).Path
         $script:New = 'Fixture-New-9024'
         $script:StandIn = Join-Path $TestDrive 'ssh-set-stand-in.ps1'
         Set-Content -LiteralPath $script:StandIn -Encoding utf8NoBOM -Value @'
@@ -1104,13 +1107,13 @@ switch ($Mode) {
             $script:ClientIds.Add($process.Id)
             # The command line the operating system holds for the client: what
             # any other process on the host could read.
-            $script:ClientLines.Add((Get-Process -Id $process.Id -ErrorAction SilentlyContinue).CommandLine)
+            $script:ClientLines.Add((Get-Process -ID $process.Id -ErrorAction SilentlyContinue).CommandLine)
             return $process
         }
     }
     AfterEach {
         foreach ($id in $script:ClientIds) {
-            $left = Get-Process -Id $id -ErrorAction SilentlyContinue
+            $left = Get-Process -ID $id -ErrorAction SilentlyContinue
             if ($left -and $left.Path -eq $script:Pwsh) { $left.Kill() }
         }
     }
@@ -1129,7 +1132,7 @@ switch ($Mode) {
                 -not ($ArgumentList -join ' ').Contains($script:New)
         }
         foreach ($line in $script:ClientLines) { ([string]$line).Contains($script:New) | Should -BeFalse }
-        Get-Process -Id $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         $script:Events.Count | Should -Be 1
         $script:Events[0].event | Should -BeExactly 'ssh_password_set'
         $script:Events[0].ok | Should -BeTrue
@@ -1164,7 +1167,7 @@ switch ($Mode) {
         $clock.Elapsed.TotalSeconds | Should -BeLessThan 10
         $result.Ok | Should -BeFalse
         $result.Code | Should -BeExactly 'timeout'
-        Get-Process -Id $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $script:ClientIds[0] -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         $script:Events.Count | Should -Be 1
         $script:Events[0].code | Should -BeExactly 'timeout'
     }

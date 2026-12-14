@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421a49fd-aa32-431c-979f-99704a673b48
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,11 +47,11 @@ function Register-HostConditionProvider {
         Stable host identifier ('host.windows.hyper-v', 'host.macos.utm',
         'host.ubuntu.kvm', or a future plugin's identifier).
     .PARAMETER Assert
-        Scriptblock invoked by Assert-HostConditionSet at runtime.
+        Script block invoked by Assert-HostConditionSet at runtime.
         Signature: `param([string]$HostType)`. Must return [bool]
         and emit Write-Warning / Write-Error for any failed condition.
     .PARAMETER AssertMinimum
-        Scriptblock invoked by Test-HostRequirement for one-off
+        Script block invoked by Test-HostRequirement for one-off
         operator helpers (Remove-TestVMFiles.ps1 etc.). Lighter than
         Assert -- the screen-lock / TCC checks belong in Assert, not
         here, because they false-positive during interactive

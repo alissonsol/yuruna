@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4241baeb-2bf8-4508-8226-252c7f0dd6ac
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 # colored WARNING line or a stray control character truncates the report.
 function Invoke-FixtureScript {
     param([Parameter(Mandatory)][string]$Path)
-    $lines = @(& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $Path 2>&1 | ForEach-Object {
+    $lines = @(& (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $Path 2>&1 | ForEach-Object {
             [regex]::Replace([regex]::Replace("$_", '\x1b\[[0-9;?]*[ -/]*[@-~]', ''), '[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '')
         })
     return @{ ExitCode = $LASTEXITCODE; Lines = $lines }
@@ -243,7 +243,7 @@ if ($IsLinux) {
             Assert-False $r.Ensured 'cannot confirm reachable'
             Assert-False $r.Blocked 'must not warn a healthy host every cycle'
         }
-        It 'words its ufw outcomes for any port, since the config service port goes through it too' {
+        It 'words its ufw outcomes for any port, since the configuration service port goes through it too' {
             Mock Get-Command -ModuleName Test.StatusFirewall -ParameterFilter { $Name -eq 'ufw' } { [pscustomobject]@{ Name = 'ufw' } }
             Mock Invoke-YurunaFirewallNative -ModuleName Test.StatusFirewall { @{ ExitCode = 1; Output = 'sudo: a password is required' } }
             $unread = Set-YurunaStatusFirewallRule -Port 8443 -NonInteractive 4>$null
@@ -256,7 +256,7 @@ if ($IsLinux) {
             Assert-True $added.Changed 'the fixture reached the allow'
             foreach ($message in @($unread.Message, $added.Message)) {
                 Assert-Match ':8443' $message 'the outcome names the port it is about'
-                Assert-False ($message -match '(?i)status') "an outcome for the config service port names no host service: $message"
+                Assert-False ($message -match '(?i)status') "an outcome for the configuration service port names no host service: $message"
             }
         }
     }
@@ -265,7 +265,7 @@ if ($IsLinux) {
 Describe 'Firewall native argument preservation' {
     It 'passes a single argument as one complete native token' {
         InModuleScope Test.StatusFirewall {
-            $result = Invoke-YurunaFirewallNative -CommandLine @((Get-Process -Id $PID).Path, '-Version')
+            $result = Invoke-YurunaFirewallNative -CommandLine @((Get-Process -ID $PID).Path, '-Version')
             Assert-Equal 0 $result.ExitCode
             Assert-Match 'PowerShell 7' $result.Output
         }
@@ -273,7 +273,7 @@ Describe 'Firewall native argument preservation' {
 }
 
 Describe 'Start-ConfigService reports a config-port rule it could not apply' {
-    # Host setup opens the config service port only where it manages the
+    # Host setup opens the configuration service port only where it manages the
     # firewall (ufw on Ubuntu KVM), and the launcher is a no-op while the
     # service stays up, so a launch that cannot confirm the port is open is
     # the operator's notice before a service guest's NAS mount fails against
@@ -322,7 +322,7 @@ Describe 'Start-ConfigService reports a config-port rule it could not apply' {
         # The helper serves the status port too, so the launcher's own words
         # have to say which service the closed port starves.
         $framing = @($run.Lines | Where-Object { $_ -match 'WARNING:' } | ForEach-Object { $_.Replace("fixture: $Message :8443", '') })
-        Assert-Equal 1 @($framing | Where-Object { $_ -match 'config service' -and $_ -match ':8443' }).Count "the warning names the config service and its port; output: $($run.Lines -join ' | ')"
+        Assert-Equal 1 @($framing | Where-Object { $_ -match 'configuration service' -and $_ -match ':8443' }).Count "the warning names the configuration service and its port; output: $($run.Lines -join ' | ')"
         Assert-Equal 0 @($framing | Where-Object { $_ -match '(?i)status' }).Count "the warning does not describe the config port as the status port; output: $($run.Lines -join ' | ')"
     }
 
@@ -502,19 +502,19 @@ Describe 'Start-ConfigService keeps, repairs or reports the Windows config-port 
     }
 }
 
-Describe 'Ubuntu KVM host setup manages the config service port beside the status port' {
-    # Service guests fetch their NAS credential from the config service, and
+Describe 'Ubuntu KVM host setup manages the configuration service port beside the status port' {
+    # Service guests fetch their NAS credential from the configuration service, and
     # an active ufw refuses the launcher's unprivileged attempt to open its
     # port, so the elevated host setup has to open it and the restore has to
     # take it back. Each script's firewall step is sliced out and run in a
     # child process against a configuration seeded with non-default ports,
-    # through the real configuration reader and the config service's own port
+    # through the real configuration reader and the configuration service's own port
     # decision; recorders stand in for the firewall, so no rule is touched.
     BeforeAll {
         $script:SliceRepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory (Split-Path -Parent $PSCommandPath)
         Import-Module (Join-Path $script:SliceRepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:SliceRepoRoot 'test/modules/Test.Prelude.psm1') -Force -DisableNameChecking
-        $script:SeededConfig = "hostService:`n  port: 18080`nconfigService:`n  port: 19443`n"
+        $script:SeededConfig = "hostService:`n  port: 18080`nconfigurationService:`n  port: 19443`n"
 
         function Get-HostSetupFirewallSlice {
             param([string]$Script)
@@ -533,7 +533,7 @@ Describe 'Ubuntu KVM host setup manages the config service port beside the statu
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $modules = Join-Path $root 'test/modules'
             $null = New-Item -ItemType Directory -Path $modules, (Join-Path $root 'bin')
-            $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $root -Default
+            $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $root -Default
             $null = New-Item -ItemType Directory -Path (Split-Path -Parent $configPath) -Force
             [IO.File]::WriteAllText($configPath, $ConfigText)
             # The scripts import their modules from the repository root they
@@ -579,7 +579,7 @@ Describe 'Ubuntu KVM host setup manages the config service port beside the statu
                 "`$ErrorActionPreference = 'Stop'"
                 "Import-Module '$(Join-Path $script:SliceRepoRoot 'automation/Yuruna.Globalization.psm1')' -DisableNameChecking"
                 "`$RepoRoot = '$root'"
-                (Get-YurunaTestFunctionAst -Path $slice.Path -Name 'Invoke-Step').Extent.Text
+                (Get-YurunaTestFunctionAst -Path $slice.Path -FunctionName 'Invoke-Step').Extent.Text
                 $slice.Body
             )
         }
@@ -637,12 +637,12 @@ Describe 'Ubuntu KVM host setup manages the config service port beside the statu
         }
     }
 
-    It 'opens configService.port beside hostService.port for <Case>' -ForEach @(
+    It 'opens configurationService.port beside hostService.port for <Case>' -ForEach @(
         @{ Case = 'non-default ports seeded in the configuration'; Seeded = $true }
-        @{ Case = 'a configuration without a configService node'; Seeded = $false }
+        @{ Case = 'a configuration without a configurationService node'; Seeded = $false }
     ) {
         $configText = if ($Seeded) { $script:SeededConfig } else { "hostService:`n  port: 18080`n" }
-        # Without a configured port, the one the config service itself starts on.
+        # Without a configured port, the one the configuration service itself starts on.
         $configPort = if ($Seeded) { 19443 } else { (Resolve-ConfigServiceStart -Config $null).Port }
         $run = Invoke-EnableFirewallSlice -ConfigText $configText
         $detail = "calls: $($run.Calls -join ' | '); output: $($run.Lines -join ' | ')"
@@ -651,10 +651,10 @@ Describe 'Ubuntu KVM host setup manages the config service port beside the statu
         Assert-Equal 1 @($run.Calls | Where-Object { $_ -eq 'rule|18080|nonInteractive=False' }).Count "the status port keeps its rule; $detail"
         Assert-Equal 1 @($run.Calls | Where-Object { $_ -eq "rule|$configPort|nonInteractive=False" }).Count "the config port goes through the same elevated helper call; $detail"
         Assert-Equal 1 @($run.Lines | Where-Object { $_ -match "status firewall: fixture rule :18080" }).Count "the status outcome is reported; $detail"
-        Assert-Equal 1 @($run.Lines | Where-Object { $_ -match "config service firewall: fixture rule :$configPort" }).Count "the config outcome is reported under its own name; $detail"
+        Assert-Equal 1 @($run.Lines | Where-Object { $_ -match "configuration service firewall: fixture rule :$configPort" }).Count "the config outcome is reported under its own name; $detail"
     }
 
-    It 'removes the config service rule beside the status rule' {
+    It 'removes the configuration service rule beside the status rule' {
         $marker = Get-YurunaStatusFirewallRuleComment
         $status = Format-UfwStatus -Rule @(
             @{ To = '18080/tcp'; From = 'Anywhere'; Comment = $marker }

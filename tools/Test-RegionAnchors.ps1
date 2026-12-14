@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427a25a9-d3c8-4ce6-b877-b396666875b0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -181,7 +181,7 @@ if (-not (Test-Path -LiteralPath $LinkMap -PathType Leaf)) {
 # slug or an array of aliases, and either a single URL or an array; every alias
 # resolves to the same target.
 $slugToDoc = @{}
-$publishedFileIdUrls = @{}
+$publishedFileIDUrls = @{}
 $parsedMap = ConvertFrom-Json -InputObject (Get-Content -LiteralPath $LinkMap -Raw)
 # A map holding one entry parses to a single inner array, and enumerating that
 # yields its three fields instead of one entry -- which reads as a map full of
@@ -198,10 +198,10 @@ foreach ($entry in $mapEntries) {
     $urls  = @($entry[2])
     foreach ($slug in $slugs) {
         if ([string]$slug -cnotmatch '^42[0-9a-f]{6}$') { continue }
-        if (-not $publishedFileIdUrls.ContainsKey($slug)) {
-            $publishedFileIdUrls[$slug] = [Collections.Generic.List[string]]::new()
+        if (-not $publishedFileIDUrls.ContainsKey($slug)) {
+            $publishedFileIDUrls[$slug] = [Collections.Generic.List[string]]::new()
         }
-        foreach ($url in $urls) { $publishedFileIdUrls[$slug].Add([string]$url) }
+        foreach ($url in $urls) { $publishedFileIDUrls[$slug].Add([string]$url) }
     }
     foreach ($url in $urls) {
         $m = [regex]::Match([string]$url,
@@ -352,13 +352,13 @@ if (Test-Path -LiteralPath $AnchorManifest -PathType Leaf) {
 # SBOM documents keep local anchors without joining the localization manifest.
 # Only a published file-id target supplies their document authority.
 $localSbomAnchors = @{}
-foreach ($prefix in $publishedFileIdUrls.Keys) {
+foreach ($prefix in $publishedFileIDUrls.Keys) {
     $target = $slugToDoc[$prefix]
     if (-not $target -or $target.Path -cnotmatch '^docs/sbom/.+\.md$') { continue }
     $set = [Collections.Generic.HashSet[string]]::new()
     $localSbomAnchors[$prefix] = $set
     $matchesTarget = $true
-    foreach ($url in $publishedFileIdUrls[$prefix]) {
+    foreach ($url in $publishedFileIDUrls[$prefix]) {
         $published = [regex]::Match($url,
             '^https://github\.com/[^/]+/([^/]+)/blob/main/([^?#\s]+\.md)(?:#[^\s]*)?$')
         if (-not $published.Success -or $published.Groups[1].Value -cne $target.Repo -or
@@ -370,7 +370,7 @@ foreach ($prefix in $publishedFileIdUrls.Keys) {
     $full = [IO.Path]::GetFullPath((Join-Path $documentRoot $target.Path))
     if (-not $full.StartsWith($sbomRoot, [StringComparison]::Ordinal) -or
         -not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
-    foreach ($id in @(Get-LocalSbomAnchorId -LiteralPath $full)) {
+    foreach ($id in @(Get-LocalSbomAnchorID -LiteralPath $full)) {
         if ($id.StartsWith($prefix + '-', [StringComparison]::Ordinal)) { [void]$set.Add($id) }
     }
 }
@@ -382,23 +382,23 @@ foreach ($prefix in $publishedFileIdUrls.Keys) {
 # reader actually lands on, so the document is what has to be asked.
 $anchorPresence = @{}
 function Test-AnchorInDocument {
-    param([Parameter(Mandatory)][string]$Id)
+    param([Parameter(Mandatory)][string]$ID)
 
-    if ($anchorPresence.ContainsKey($Id)) { return $anchorPresence[$Id] }
-    $known = $anchorDoc[$Id]
-    if (-not $known) { $anchorPresence[$Id] = $false; return $false }
+    if ($anchorPresence.ContainsKey($ID)) { return $anchorPresence[$ID] }
+    $known = $anchorDoc[$ID]
+    if (-not $known) { $anchorPresence[$ID] = $false; return $false }
     $root = $repositoryRoots[$known.Repo]
-    if (-not $root) { $anchorPresence[$Id] = $false; return $false }
+    if (-not $root) { $anchorPresence[$ID] = $false; return $false }
     $full = Join-Path $root ($known.Source -replace '/', [IO.Path]::DirectorySeparatorChar)
-    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { $anchorPresence[$Id] = $false; return $false }
-    $present = ([System.IO.File]::ReadAllText($full)).Contains('<a id="' + $Id + '"></a>')
-    $anchorPresence[$Id] = $present
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { $anchorPresence[$ID] = $false; return $false }
+    $present = ([System.IO.File]::ReadAllText($full)).Contains('<a id="' + $ID + '"></a>')
+    $anchorPresence[$ID] = $present
     return $present
 }
 
 $dangling   = New-Object System.Collections.Generic.List[hashtable]
 $unknown    = New-Object System.Collections.Generic.List[hashtable]
-$unknownId  = New-Object System.Collections.Generic.List[hashtable]
+$unknownID  = New-Object System.Collections.Generic.List[hashtable]
 $checked    = 0
 $templates  = 0
 
@@ -467,15 +467,15 @@ foreach ($candidateFile in $candidateFiles) {
             $prefix = $id.Substring(0, 8)
             if ($localSbomAnchors.ContainsKey($prefix)) {
                 if (-not $localSbomAnchors[$prefix].Contains($id)) {
-                    $unknownId.Add(@{ file = $display; line = $lineNo; id = $id })
+                    $unknownID.Add(@{ file = $display; line = $lineNo; id = $id })
                 }
             } elseif (-not $anchorIds.Contains($id)) {
                 # An id that names no heading is fatal, not merely
                 # unresolvable: unlike a slug, an id can only ever have come
                 # from this repository's own generator.
-                $unknownId.Add(@{ file = $display; line = $lineNo; id = $id })
-            } elseif (-not (Test-AnchorInDocument -Id $id)) {
-                $unknownId.Add(@{ file = $display; line = $lineNo; id = $id })
+                $unknownID.Add(@{ file = $display; line = $lineNo; id = $id })
+            } elseif (-not (Test-AnchorInDocument -ID $id)) {
+                $unknownID.Add(@{ file = $display; line = $lineNo; id = $id })
             }
         }
     }
@@ -550,7 +550,7 @@ foreach ($u in $unknown) {
     Write-Warning ("                slug '{0}' is not a local workspace Markdown target in the link map" -f $u.slug)
 }
 
-foreach ($u in ($unknownId | Sort-Object { $_.file }, { $_.line })) {
+foreach ($u in ($unknownID | Sort-Object { $_.file }, { $_.line })) {
     Write-Warning ("  FAIL  {0}:{1}" -f $u.file, $u.line)
     Write-Warning ("        id '{0}' names no heading in the anchor manifest or its published local SBOM target" -f $u.id)
 }
@@ -579,7 +579,7 @@ if ($HeadingRegion) {
     }
 }
 
-if ($dangling.Count -eq 0 -and $overlayBad.Count -eq 0 -and $unknownId.Count -eq 0) {
+if ($dangling.Count -eq 0 -and $overlayBad.Count -eq 0 -and $unknownID.Count -eq 0) {
     if ($templates -gt 0) {
         Write-Output "Test-RegionAnchors: $templates template pointer(s) match documented destinations; runtime values require consumer validation."
     }
@@ -587,8 +587,8 @@ if ($dangling.Count -eq 0 -and $overlayBad.Count -eq 0 -and $unknownId.Count -eq
     exit $headingVerdict
 }
 
-if ($unknownId.Count -gt 0) {
-    Write-Warning "Test-RegionAnchors: $($unknownId.Count) pointer(s) name an anchor id that does not exist."
+if ($unknownID.Count -gt 0) {
+    Write-Warning "Test-RegionAnchors: $($unknownID.Count) pointer(s) name an anchor id that does not exist."
 }
 
 if ($overlayBad.Count -gt 0) {

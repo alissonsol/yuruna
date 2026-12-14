@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42861ba7-21b4-45b8-96e4-6615fceded8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -97,6 +97,7 @@ function Test-Path { return $true }
 function New-Item { Write-FixtureMutation 'directories' }
 function getent { $global:LASTEXITCODE = 0 }
 function setfacl { Write-FixtureMutation 'home-acl' }
+function Grant-KvmStorageSearchAccess { Write-FixtureMutation 'storage-acl' }
 function Import-Extension { return 'fixture-auth' }
 function Resolve-ExtensionAreaDir { return 'fixture-auth' }
 function Get-YurunaSshPublicKey {
@@ -127,7 +128,7 @@ function Resolve-HyperVGuestSwitch {
     if (-not $ReadOnly) { Write-FixtureMutation 'switch' }
     return 'fixture-switch'
 }
-function Get-GuestReachableHostIp { return '192.0.2.1' }
+function Get-GuestReachableHostIP { return '192.0.2.1' }
 function Get-YurunaHostServiceSeed { return @{ Port = '8080'; Config = @{} } }
 function Get-YurunaPoolSeedValue { Write-FixtureMutation 'host-id'; Write-FixtureMutation 'vault'; return @{} }
 function Get-YurunaStashSeedValue { Write-FixtureMutation 'host-id'; Write-FixtureMutation 'vault'; return @{} }
@@ -210,7 +211,7 @@ Describe 'service VM builders resolve their plan before anything is torn down' {
         $hostDegraded = $text.IndexOf("Write-SeedDegradation -VMName `$VMName -Name 'hostAddress'")
         Assert-True ($hostDegraded -gt 0 -and $hostDegraded -lt $planExit[0].Extent.StartOffset) "$Builder reports an empty host address in its plan"
         # A malformed vmStart.serviceHostNames entry refuses these three seeds. By
-        # the time the builder renders, its Start has removed the proxy VM or
+        # the time the builder renders, its Start has removed the cache VM or
         # withdrawn the service's advertisement, so the plan reads the names.
         if ($Service -ne 'pool-control-service') {
             $names = @(Get-BuilderCommand -Ast $ast -Name 'Get-ExtensionServiceHostNameSeed')
@@ -219,7 +220,7 @@ Describe 'service VM builders resolve their plan before anything is torn down' {
         }
 
         # Every later step that can still refuse the build runs before teardown too.
-        foreach ($prepare in 'Assert-YurunaBaseImage', 'New-CloudInitUserData', 'Get-YurunaConfigServiceSeedMaterial', 'Get-YurunaBumpCa') {
+        foreach ($prepare in 'Assert-YurunaBaseImage', 'New-CloudInitUserData', 'ConvertTo-CloudInitServiceSeed', 'Get-YurunaConfigServiceSeedMaterial', 'Get-YurunaBumpCA') {
             foreach ($call in @(Get-BuilderCommand -Ast $ast -Name $prepare)) {
                 Assert-True ($call.Extent.EndOffset -lt $teardown[0].Extent.StartOffset) "$Builder runs $prepare before its teardown"
             }
@@ -252,37 +253,92 @@ Describe 'service VM builders resolve their plan before anything is torn down' {
         $stub = New-StubBuilder ("`$ErrorActionPreference = 'Stop'`nImport-Module '$module' -DisableNameChecking`n" +
             "`$tc = [ordered]@{ vmStart = [ordered]@{ serviceHostNames = @('cache.lab,stash.lab') } }`n" +
             "$($statement.Extent.Text)`nexit 0")
-        $plan = Test-YurunaServiceVmBuildPlan -BuilderPath $stub -VMName 'fixture-vm' 6>$null
+        $plan = Test-YurunaServiceVMBuildPlan -BuilderPath $stub -VMName 'fixture-vm' 6>$null
         Assert-Equal -Expected $false -Actual $plan.Ok -Because "$Builder refuses the plan"
     }
 }
 
-Describe 'KVM service build plans preserve the host home ACL' {
-    It '<Builder> makes <ExpectedCalls> ACL calls when PlanOnly is <PlanOnly>' -ForEach @(
+Describe 'KVM service builders grant search access after the read-only plan' {
+    It '<Builder> makes <ExpectedCalls> storage ACL calls when PlanOnly is <PlanOnly>' -ForEach @(
         foreach ($service in 'caching-proxy-service', 'stash-service', 'pool-control-service', 'download-agent-service') {
             foreach ($preview in $true, $false) {
                 @{ Builder = "host/ubuntu.kvm/guest.$service/New-VM.ps1"; PlanOnly = $preview; ExpectedCalls = [int](-not $preview) }
             }
         }
     ) {
-        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot $Builder)
-        $marker = [regex]::Match($source, '(?m)^# --- REGION: libvirt-qemu search ACL on \$HOME\r?$')
-        $marker.Success | Should -BeTrue
-        $start = $marker.Index
-        $end = $source.IndexOf('# --- REGION:', $start + 15, [StringComparison]::Ordinal)
-        $end | Should -BeGreaterThan $start
-        $acl = [scriptblock]::Create($source.Substring($start, $end - $start))
-        $script:AclArguments = [Collections.Generic.List[object]]::new()
-        function getent { $global:LASTEXITCODE = 0 }
-        function setfacl {
-            $script:AclArguments.Add(@($args))
-            $global:LASTEXITCODE = 0
+        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:RepoRoot $Builder), [ref]$null, [ref]$null)
+        $grants = @(Get-BuilderCommand -Ast $ast -Name 'Grant-KvmStorageSearchAccess')
+        if ($PlanOnly) {
+            $planExit = $ast.Find({ param($n)
+                    $n -is [Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '$PlanOnly' -and
+                    $null -ne $n.Clauses[0].Item2.Find({ param($child) $child -is [Management.Automation.Language.ExitStatementAst] }, $true)
+                }, $true)
+            $planExit | Should -Not -BeNullOrEmpty
+            @($grants | Where-Object { $_.Extent.StartOffset -lt $planExit.Extent.EndOffset }) | Should -HaveCount $ExpectedCalls
+        } else {
+            $grants | Should -HaveCount $ExpectedCalls
+            $vmDir = Join-Path $TestDrive 'host-data/vms/fixture'
+            function Grant-KvmStorageSearchAccess {
+                [CmdletBinding(SupportsShouldProcess)]
+                param([string[]]$Directory)
+                if ($PSCmdlet.ShouldProcess($Directory -join ', ')) { $Directory }
+            }
+            . ([scriptblock]::Create($grants[0].Extent.Text)) | Should -BeExactly $vmDir
         }
-        $previousExitCode = Get-Variable -Name LASTEXITCODE -Scope Global -ValueOnly -ErrorAction SilentlyContinue
-        try { . $acl } finally { $global:LASTEXITCODE = $previousExitCode }
-        $script:AclArguments.Count | Should -Be $ExpectedCalls
-        if (-not $PlanOnly) {
-            $script:AclArguments[0] | Should -Be @('-m', 'u:libvirt-qemu:--x', $HOME)
+    }
+}
+
+Describe 'KVM storage uses only directory search access' {
+    BeforeAll {
+        Import-Module (Join-Path $script:RepoRoot 'host/ubuntu.kvm/modules/Yuruna.KvmStorage.psm1') -Force -DisableNameChecking
+        $script:KvmStorageModule = Get-Module Yuruna.KvmStorage
+    }
+
+    It 'walks ancestors once for both image and VM directories' {
+        $fixtureRoot = Join-Path $TestDrive 'repo/host-data'
+        $paths = @(Get-KvmStorageSearchDirectory -Directory @((Join-Path $fixtureRoot 'image'), (Join-Path $fixtureRoot 'vms')))
+        $paths | Should -Contain (Join-Path $TestDrive 'repo')
+        $paths | Should -Contain (Join-Path $fixtureRoot 'image')
+        $paths | Should -Contain (Join-Path $fixtureRoot 'vms')
+        @($paths -ceq $fixtureRoot) | Should -HaveCount 1
+    }
+
+    It '<Case>' -ForEach @(
+        @{ Case = 'grants only search on a private directory'; Entry = ''; Mask = ''; Preview = $false; Expected = '-m' }
+        @{ Case = 'keeps a mask that already permits search'; Entry = ''; Mask = 'rwx'; Preview = $false; Expected = '-n -m' }
+        @{ Case = 'preserves an existing broader grant'; Entry = 'r-x'; Mask = 'r-x'; Preview = $false; Expected = '' }
+        @{ Case = 'preserves an existing mask that denies search'; Entry = ''; Mask = 'rw-'; Preview = $false; Expected = '' }
+        @{ Case = 'preserves the ACL when previewing'; Entry = ''; Mask = ''; Preview = $true; Expected = '' }
+    ) {
+        $folder = Join-Path $TestDrive 'private VM directory'
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+        $calls = @(& $script:KvmStorageModule {
+                param($FixturePath, $FixtureEntry, $FixtureMask, $Preview)
+                $fixtureAcl = @(
+                    if ($FixtureEntry) { "user:libvirt-qemu:$FixtureEntry" }
+                    if ($FixtureMask) { "mask::$FixtureMask" }
+                    'other::---'
+                )
+                function getent { $global:LASTEXITCODE = 0 }
+                function getfacl {
+                    $target = $args[-1]
+                    $global:LASTEXITCODE = 0
+                    if ($target -ceq $FixturePath) { $fixtureAcl } else { 'other::r-x' }
+                }
+                function setfacl {
+                    $invocations.Add($args -join ' ')
+                    $global:LASTEXITCODE = 0
+                }
+                function Get-YurunaCurrentOwnerID { @{ Resolved = $true; OwnerId = '1000' } }
+                function Get-YurunaPathOwnerID { @{ Resolved = $true; OwnerId = '1000' } }
+                $invocations = [Collections.Generic.List[string]]::new()
+                Grant-KvmStorageSearchAccess -Directory $FixturePath -WhatIf:$Preview -WarningAction SilentlyContinue
+                $invocations
+            } $folder $Entry $Mask $Preview)
+        if ($Expected) {
+            $calls | Should -Be @("$Expected u:libvirt-qemu:--x $folder")
+        } else {
+            $calls | Should -HaveCount 0
         }
     }
 }
@@ -532,7 +588,7 @@ Describe 'Every service builder validates its actual plan without changing durab
         $before = @(Get-ChildItem -LiteralPath $fixture.State -File | ForEach-Object {
                 "$($_.Name)|$((Get-FileHash -LiteralPath $_.FullName).Hash)|$($_.LastWriteTimeUtc.Ticks)"
             })
-        $output = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $fixture.Path -PlanOnly 2>&1 | Out-String
+        $output = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $fixture.Path -PlanOnly 2>&1 | Out-String
         $exitCode = $LASTEXITCODE
         $after = @(Get-ChildItem -LiteralPath $fixture.State -File | ForEach-Object {
                 "$($_.Name)|$((Get-FileHash -LiteralPath $_.FullName).Hash)|$($_.LastWriteTimeUtc.Ticks)"
@@ -557,33 +613,33 @@ Describe 'Write-SeedDegradation' {
     }
 }
 
-Describe 'Test-YurunaServiceVmBuildPlan' {
+Describe 'Test-YurunaServiceVMBuildPlan' {
     It 'runs the builder with -PlanOnly and accepts exit 0' {
         $record = Join-Path $TestDrive 'plan-args.txt'
         $builder = New-StubBuilder "Set-Content -LiteralPath '$record' -Value (`"`$VMName|`$PlanOnly`"); exit 0"
-        $result = Test-YurunaServiceVmBuildPlan -BuilderPath $builder -VMName 'fixture-vm' 6>$null
+        $result = Test-YurunaServiceVMBuildPlan -BuilderPath $builder -VMName 'fixture-vm' 6>$null
         Assert-True $result.Ok 'an accepted plan'
         Assert-StringEqual -Expected 'fixture-vm|True' -Actual (Get-Content -LiteralPath $record -Raw).Trim()
     }
     It 'refuses with the builder exit code and names the VM' {
         $builder = New-StubBuilder 'exit 3'
-        $result = Test-YurunaServiceVmBuildPlan -BuilderPath $builder -VMName 'fixture-vm' 6>$null
+        $result = Test-YurunaServiceVMBuildPlan -BuilderPath $builder -VMName 'fixture-vm' 6>$null
         Assert-Equal -Expected $false -Actual $result.Ok
         Assert-Equal -Expected 3 -Actual $result.ExitCode
         Assert-True ($result.Error -like '*fixture-vm*exit 3*') "the refusal names the VM and the exit: $($result.Error)"
     }
     It 'refuses a builder that is not there' {
-        $result = Test-YurunaServiceVmBuildPlan -BuilderPath (Join-Path $TestDrive 'absent.ps1') -VMName 'fixture-vm'
+        $result = Test-YurunaServiceVMBuildPlan -BuilderPath (Join-Path $TestDrive 'absent.ps1') -VMName 'fixture-vm'
         Assert-Equal -Expected $false -Actual $result.Ok
     }
     It 'collects the seed values the plan reports baked empty' {
         $builder = New-StubBuilder "Write-Output 'YURUNA_SEED_DEGRADED=hostAddress'; exit 0"
-        $result = Test-YurunaServiceVmBuildPlan -BuilderPath $builder -VMName 'fixture-vm' 6>$null
+        $result = Test-YurunaServiceVMBuildPlan -BuilderPath $builder -VMName 'fixture-vm' 6>$null
         Assert-StringEqual -Expected 'hostAddress' -Actual ($result.Degraded -join ',')
     }
 }
 
-Describe 'Invoke-YurunaServiceVmBuild bounds and relays the builder' {
+Describe 'Invoke-YurunaServiceVMBuild bounds and relays the builder' {
     BeforeAll {
         function global:Wait-VMRunning { param($VMName, $TimeoutSeconds) $null = $VMName, $TimeoutSeconds; $true }
         function global:Start-YurunaConfigServiceIfEnabled { param($Config, $StartScript) $null = $Config, $StartScript }
@@ -596,18 +652,18 @@ Describe 'Invoke-YurunaServiceVmBuild bounds and relays the builder' {
         $pidFile = Join-Path $TestDrive 'builder.pid'
         $builder = New-StubBuilder "Set-Content -LiteralPath '$pidFile' -Value `$PID; Start-Sleep -Seconds 60"
         $clock = [Diagnostics.Stopwatch]::StartNew()
-        $result = Invoke-YurunaServiceVmBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'fixture-vm' -OperationContext @{} -TimeoutSeconds 4 -Confirm:$false 6>$null
+        $result = Invoke-YurunaServiceVMBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'fixture-vm' -OperationContext @{} -TimeoutSeconds 4 -Confirm:$false 6>$null
         $clock.Stop()
         Assert-Equal -Expected $false -Actual $result.Ok
         Assert-StringEqual -Expected 'build-timeout' -Actual $result.Outcome
         Assert-Equal -Expected 124 -Actual $result.ExitCode
         Assert-True ($clock.Elapsed.TotalSeconds -lt 30) "the bound ended the wait ($($clock.Elapsed.TotalSeconds) s)"
         $builderPid = [int](Get-Content -LiteralPath $pidFile -Raw).Trim()
-        Assert-True ($null -eq (Get-Process -Id $builderPid -ErrorAction SilentlyContinue)) 'the builder process is gone'
+        Assert-True ($null -eq (Get-Process -ID $builderPid -ErrorAction SilentlyContinue)) 'the builder process is gone'
     }
     It 'relays verbose builder lines, keeps the degradation tokens out of them, and reports a built VM' {
         $builder = New-StubBuilder "Write-Output 'first line'; Write-Output 'YURUNA_SEED_DEGRADED=aggregatorUrl'; Write-Output 'last line'; exit 0"
-        $all = @(Invoke-YurunaServiceVmBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'fixture-vm' -OperationContext @{} -Confirm:$false -Verbose 4>&1)
+        $all = @(Invoke-YurunaServiceVMBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'fixture-vm' -OperationContext @{} -Confirm:$false -Verbose 4>&1)
         $result = $all | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
         Assert-True $result.Ok 'the build passed'
         Assert-StringEqual -Expected 'built' -Actual $result.Outcome
@@ -618,13 +674,13 @@ Describe 'Invoke-YurunaServiceVmBuild bounds and relays the builder' {
     }
     It 'passes a failing builder exit code through' {
         $builder = New-StubBuilder 'exit 23'
-        $result = Invoke-YurunaServiceVmBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'fixture-vm' -OperationContext @{} -Confirm:$false 6>$null
+        $result = Invoke-YurunaServiceVMBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'fixture-vm' -OperationContext @{} -Confirm:$false 6>$null
         Assert-Equal -Expected 23 -Actual $result.ExitCode
         Assert-StringEqual -Expected 'build-failed' -Actual $result.Outcome
     }
 }
 
-Describe 'Invoke-YurunaServiceVmBuilderRun' {
+Describe 'Invoke-YurunaServiceVMBuilderRun' {
     It 'keeps routine output out of a default run and preserves child warnings without color' {
         # A windowless Windows process can render warnings without escape
         # sequences, so only its prefixed lines identify warnings.
@@ -634,7 +690,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun' {
         try {
             $env:NO_COLOR = '1'
             $env:TERM = 'dumb'
-            $records = @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 4>&1 6>&1)
+            $records = @(Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 4>&1 6>&1)
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
         ($records | Where-Object { $_ -is [hashtable] }).Ok | Should -BeTrue
         $warnings = @($records | Where-Object { $_ -is [Management.Automation.WarningRecord] })
@@ -652,7 +708,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun' {
             & $OutputHandler "diagnostic`r`n" 'stderr'
             [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 0 }
         }
-        $all = @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -Verbose 4>&1 6>&1)
+        $all = @(Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -Verbose 4>&1 6>&1)
         $result = $all | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
         $lines = @($all | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message })
         $errors = @($all | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
@@ -665,7 +721,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun' {
     It 'passes each builder argument after -VMName to the child, a value holding a space included' {
         $builder = Join-Path $TestDrive ("builder-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
         [IO.File]::WriteAllText($builder, "param([string]`$VMName, [string]`$MacAddress, [int]`$MemoryMb, [string]`$SquidCacheMem, [switch]`$AllowPseudoLocale)`nWrite-Output ('BOUND:{0}|{1}|{2}|{3}|{4}' -f `$VMName, `$MacAddress, `$MemoryMb, `$SquidCacheMem, [bool]`$AllowPseudoLocale)`n")
-        $all = @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -AllowPseudoLocale -Verbose `
+        $all = @(Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -AllowPseudoLocale -Verbose `
                 -BuilderArgument @('-MacAddress', '02:42:42:42:42:42', '-MemoryMb', '4096', '-SquidCacheMem', '2 GB') 4>&1)
         $result = $all | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
         $lines = @($all | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message })
@@ -674,15 +730,15 @@ Describe 'Invoke-YurunaServiceVmBuilderRun' {
         Assert-True ($lines -contains 'BOUND:fixture-vm|02:42:42:42:42:42|4096|2 GB|True') "every argument bound by name: $($lines -join ' / ')"
     }
     It 'refuses a builder that is not there without starting a child' {
-        Mock -ModuleName Test.ServiceVm Invoke-ServiceVmBuilderProcess { throw 'must not start a child' }
-        $result = Invoke-YurunaServiceVmBuilderRun -BuilderPath (Join-Path $TestDrive 'absent.ps1') -VMName 'fixture-vm'
+        Mock -ModuleName Test.ServiceVm Invoke-ServiceVMBuilderProcess { throw 'must not start a child' }
+        $result = Invoke-YurunaServiceVMBuilderRun -BuilderPath (Join-Path $TestDrive 'absent.ps1') -VMName 'fixture-vm'
         Assert-Equal -Expected $false -Actual $result.Ok
         Assert-StringEqual -Expected 'build-failed' -Actual $result.Outcome
         Assert-Equal -Expected 1 -Actual $result.ExitCode
     }
 }
 
-Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
+Describe 'Invoke-YurunaServiceVMBuilderRun on a console' {
     # A console that can rewrite a line in place, recorded instead of drawn.
     BeforeAll {
         $script:Console = [pscustomobject]@{ Supported = $true; Events = [Collections.Generic.List[string]]::new() }
@@ -727,7 +783,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
             & $OutputHandler "`e[31;1mWrite-Error: `e[31;1mdiagnostic`e[0m`n" 'stderr'
             [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 0 }
         }
-        $run = Split-BuilderRun @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
+        $run = Split-BuilderRun @(Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
         Assert-True $run.Result.Ok 'the builder succeeded'
         Assert-StringEqual -Expected 'aggregatorUrl' -Actual ($run.Result.Degraded -join ',')
         Assert-StringEqual -Expected 'Write-Error: diagnostic' -Actual ($run.Shown -join '|') -Because 'the error stream is shown with the transport escapes removed'
@@ -745,7 +801,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
             & $OutputHandler ((1..402 | ForEach-Object { "step $_" }) -join "`n") 'stdout'
             [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 3 }
         }
-        $run = Split-BuilderRun @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
+        $run = Split-BuilderRun @(Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
         Assert-Equal -Expected 3 -Actual $run.Result.ExitCode
         Assert-Equal -Expected 401 -Actual $run.Shown.Count
         Assert-StringEqual -Expected "(2 earlier lines of $([IO.Path]::GetFileName($builder)) are not shown.)" -Actual $run.Shown[0]
@@ -760,7 +816,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
             & $OutputHandler "Write-Error: no address in 20 minutes`n" 'stderr'
             [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 1 }
         }
-        $run = Split-BuilderRun @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
+        $run = Split-BuilderRun @(Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
         Assert-StringEqual -Expected 'Write-Error: no address in 20 minutes|step 1|step 2|Write-Error: no address in 20 minutes' -Actual ($run.Shown -join '|') `
             -Because 'the error shows when it comes, and again after the narration that led to it'
     }
@@ -776,7 +832,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
             & $IdleHandler
             [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 0 }
         }
-        $run = Split-BuilderRun @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
+        $run = Split-BuilderRun @(Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
         Assert-Equal -Expected 3 -Actual $run.Frames.Count -Because 'a silent slice redraws at most once a second'
         Assert-True ($run.Frames[0] -match "^00m00s  building 'fixture-vm'$") "the first frame, before any line: $($run.Frames[0])"
         Assert-True ($run.Frames[2] -match "^00m0[1-9]s  building 'fixture-vm' -- Waiting for an address$") "the redrawn frame: $($run.Frames[2])"
@@ -789,7 +845,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
             & $OutputHandler "Creating the VM`n" 'stdout'
             throw 'stopped by the operator'
         }
-        { Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 6>$null } | Should -Throw '*stopped by the operator*'
+        { Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 6>$null } | Should -Throw '*stopped by the operator*'
         Assert-StringEqual -Expected 'close' -Actual $script:Console.Events[-1]
     }
 
@@ -806,8 +862,8 @@ Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
         }
         $script:Console.Supported = $Via -ne 'redirected'
         $record = switch ($Via) {
-            'caller' { @(& { $VerbosePreference = 'Continue'; Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' } 4>&1 6>&1) }
-            default { @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -Verbose 4>&1 6>&1) }
+            'caller' { @(& { $VerbosePreference = 'Continue'; Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' } 4>&1 6>&1) }
+            default { @(Invoke-YurunaServiceVMBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -Verbose 4>&1 6>&1) }
         }
         $run = Split-BuilderRun $record
         Assert-StringEqual -Expected 'first line|second line' -Actual ($run.Detail -join '|')
@@ -816,7 +872,7 @@ Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
     }
 }
 
-Describe 'Invoke-YurunaServiceVmFailureDiagnostic' {
+Describe 'Invoke-YurunaServiceVMFailureDiagnostic' {
     BeforeAll {
         Import-Module (Join-Path $here 'Test.YurunaDir.psm1') -Global -DisableNameChecking
         Import-Module (Join-Path $here 'Test.Ssh.psm1') -Global -DisableNameChecking
@@ -829,7 +885,7 @@ Describe 'Invoke-YurunaServiceVmFailureDiagnostic' {
         Mock -ModuleName Test.ServiceVm Format-GuestSshDiagnosticHint { "ssh $User@$VMName $Command" }
         Set-Item -Path function:global:Get-VMScreenshot -Value { param($VMName, $OutFile) [IO.File]::WriteAllText($OutFile, "frame for $VMName"); $true }
         try {
-            $shown = @(Invoke-YurunaServiceVmFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName 'fixture-vm' 6>&1 |
+            $shown = @(Invoke-YurunaServiceVMFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName 'fixture-vm' 6>&1 |
                 ForEach-Object { "$($_.MessageData)" })
         } finally { Remove-Item -LiteralPath function:global:Get-VMScreenshot -ErrorAction SilentlyContinue }
         $shown | Should -Contain "Guest console captured: $(Join-Path $TestDrive 'stash-service-console_fixture-vm.png')"
@@ -837,7 +893,7 @@ Describe 'Invoke-YurunaServiceVmFailureDiagnostic' {
     }
 }
 
-Describe 'Resolve-YurunaServiceVmAdoption' {
+Describe 'Resolve-YurunaServiceVMAdoption' {
     BeforeAll {
         $script:Hooks = @{
             GetState       = { param($Name) $null = $Name; $script:State }
@@ -858,7 +914,7 @@ Describe 'Resolve-YurunaServiceVmAdoption' {
     ) {
         $script:State = $State; $script:Address = $Address; $script:Serving = $Serving; $script:CloudInit = $CloudInit
         $sourceAnswer = $Source
-        $result = Resolve-YurunaServiceVmAdoption -VMName 'fixture-vm' -Port 80 -GuestKey 'guest.fixture' -User 'fixture-admin' `
+        $result = Resolve-YurunaServiceVMAdoption -VMName 'fixture-vm' -Port 80 -GuestKey 'guest.fixture' -User 'fixture-admin' `
             -SourceCheck { param($a) $null = $a; $sourceAnswer }.GetNewClosure() @script:Hooks
         Assert-StringEqual -Expected $Decision -Actual $result.Decision
         Assert-StringEqual -Expected $Reason -Actual $result.Reason
@@ -885,22 +941,22 @@ Describe 'Resolve-YurunaServiceStartOutcome' {
     }
 }
 
-Describe 'Remove-YurunaServiceVmAdvertisement' {
+Describe 'Remove-YurunaServiceVMAdvertisement' {
     BeforeAll {
         # Loaded first so the module-scope mocks below replace the real commands
         # the function imports, and no host identity or registration is touched.
         Import-Module (Join-Path $here 'Test.YurunaDir.psm1') -Global -DisableNameChecking
         Import-Module (Join-Path $here 'Test.Capability.psm1') -Global -DisableNameChecking
-        Mock -ModuleName Test.ServiceVm Get-YurunaHostId { 'fixture-host' }
+        Mock -ModuleName Test.ServiceVm Get-YurunaHostID { 'fixture-host' }
         Mock -ModuleName Test.ServiceVm Write-HostRegistrationRecord { $script:Registered++; $true }
     }
     It 'removes the marker and regenerates the registration' {
         $script:Registered = 0
         $runtime = Join-Path $TestDrive 'runtime'
         [void](New-Item -ItemType Directory -Path $runtime)
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $runtime -Active $true -VMName 'fixture-vm' -HostType 'host.ubuntu.kvm' -HostingMode 'vm')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $runtime -Active $true -VMName 'fixture-vm' -HostPlatform 'host.ubuntu.kvm' -HostingMode 'vm')
         Assert-True ($null -ne (Read-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $runtime)) 'the fixture marker exists'
-        $removed = Remove-YurunaServiceVmAdvertisement -Area 'stash-service' -HostType 'host.ubuntu.kvm' -RepoRoot $script:RepoRoot -RuntimeDir $runtime -Confirm:$false 6>$null
+        $removed = Remove-YurunaServiceVMAdvertisement -ExtensionArea 'stash-service' -HostPlatform 'host.ubuntu.kvm' -RepoRoot $script:RepoRoot -RuntimeDir $runtime -Confirm:$false 6>$null
         Assert-True $removed 'nothing remains advertised'
         Assert-True ($null -eq (Read-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $runtime)) 'the marker is gone'
         Assert-Equal -Expected 1 -Actual $script:Registered -Because 'the registration record is regenerated once'
@@ -909,7 +965,7 @@ Describe 'Remove-YurunaServiceVmAdvertisement' {
 
 Describe 'Stop-ExtensionServiceHostProcess' {
     BeforeEach {
-        $script:Child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep -Seconds 120') -PassThru
+        $script:Child = Start-Process -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep -Seconds 120') -PassThru
         $script:ChildStart = [DateTimeOffset]::new($script:Child.StartTime).ToUnixTimeMilliseconds()
     }
     AfterEach {
@@ -968,7 +1024,7 @@ Describe 'service Start scripts adopt, plan, withdraw and build in that order' {
         Assert-True ($null -ne ($wrapper.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'ForceRebuild' })) "$Name takes -ForceRebuild"
         # The order is what the start runs: the shared pipeline with the service's readiness part.
         $ast = Get-YurunaServiceStartAst -Path $path
-        $order = foreach ($step in 'Resolve-YurunaServiceVmAdoption', 'Test-YurunaServiceVmBuildPlan', 'Remove-YurunaServiceVmAdvertisement', 'Invoke-YurunaServiceVmBuild') {
+        $order = foreach ($step in 'Resolve-YurunaServiceVMAdoption', 'Test-YurunaServiceVMBuildPlan', 'Remove-YurunaServiceVMAdvertisement', 'Invoke-YurunaServiceVMBuild') {
             $calls = @(Get-BuilderCommand -Ast $ast -Name $step)
             Assert-Equal -Expected 1 -Actual $calls.Count -Because "$Name calls $step once"
             $calls[0]
@@ -982,7 +1038,7 @@ Describe 'service Start scripts adopt, plan, withdraw and build in that order' {
             "$Name plans, withdraws and builds only when it does not adopt"
         $recheck = @(Get-BuilderCommand -Ast $ast -Name 'Test-YurunaServiceOperationCurrent')
         $outcome = @(Get-BuilderCommand -Ast $ast -Name 'Resolve-YurunaServiceStartOutcome')
-        $marker = @(Get-BuilderCommand -Ast $ast -Name 'Write-ExtensionServiceMarker', 'Write-DownloadAgentServiceMarker') | Where-Object { $_.Extent.Text -match '-HostingMode .vm.|-BaseUrl \$downloadAgentServiceBaseUrl' }
+        $marker = @(Get-BuilderCommand -Ast $ast -Name 'Write-ExtensionServiceMarker', 'Write-DownloadAgentServiceMarker') | Where-Object { $_.Extent.Text -match '-HostingMode .vm.|-BaseUrl \$downloadAgentBaseUrl' }
         Assert-True ($outcome.Count -eq 1) "$Name resolves one outcome"
         $before = @($recheck | Where-Object { $_.Extent.EndOffset -lt $outcome[0].Extent.StartOffset -and $_.Extent.StartOffset -gt $order[3].Extent.EndOffset })
         Assert-True ($before.Count -ge 1) "$Name rechecks for a stop after the build and before it decides the outcome"
@@ -1001,8 +1057,8 @@ Describe 'service Start scripts adopt, plan, withdraw and build in that order' {
         $path = Join-Path $script:RepoRoot 'test/service/Start-CachingProxyServiceVM.ps1'
         $text = Get-Content -Raw -LiteralPath $path
         $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
-        $plan = @(Get-BuilderCommand -Ast $ast -Name 'Test-YurunaServiceVmBuildPlan')
-        $run = @(Get-BuilderCommand -Ast $ast -Name 'Invoke-YurunaServiceVmBuilderRun')
+        $plan = @(Get-BuilderCommand -Ast $ast -Name 'Test-YurunaServiceVMBuildPlan')
+        $run = @(Get-BuilderCommand -Ast $ast -Name 'Invoke-YurunaServiceVMBuilderRun')
         $pin = @(Get-BuilderCommand -Ast $ast -Name 'Reset-GuestHostKeyPin')
         Assert-Equal -Expected 1 -Actual $plan.Count -Because 'the proxy plans once'
         Assert-Equal -Expected 1 -Actual $run.Count -Because 'the proxy builds once, through the bounded run'
@@ -1010,7 +1066,7 @@ Describe 'service Start scripts adopt, plan, withdraw and build in that order' {
         Assert-True ($plan[0].Extent.StartOffset -lt $teardown -and $teardown -lt $run[0].Extent.StartOffset) 'plan, then teardown, then build'
         Assert-True ($pin.Count -eq 1 -and $pin[0].Extent.EndOffset -lt $run[0].Extent.StartOffset) 'the rebuilt guest''s pin is forgotten before the build'
         Assert-True ($run[0].Extent.Text -notmatch '-TimeoutSeconds') 'the build takes the shared bound (YURUNA_SERVICE_VM_BUILD_TIMEOUT_SECONDS)'
-        $ready = $text.IndexOf("Write-Output `"== caching-proxy-service is READY")
+        $ready = $text.IndexOf("Write-Output `"== Caching proxy is READY")
         $degraded = $text.IndexOf("'runner.service_start_degraded'")
         Assert-True ($degraded -gt $ready) 'a seed value baked empty is reported when the proxy is ready'
         Assert-True ($text -match '\$cpBuildDegraded = @\(\$cpBuild\.Degraded\)') 'the degraded names come from the build run'
@@ -1036,7 +1092,7 @@ Describe 'Stop-ConfigService follows the lifecycle opening' {
         $previous = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         try {
             $env:YURUNA_RUNTIME_DIR = $runtime
-            $null = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'test/service/Stop-ConfigService.ps1') -WhatIf 2>&1
+            $null = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'test/service/Stop-ConfigService.ps1') -WhatIf 2>&1
             Assert-Equal 0 $LASTEXITCODE -Because 'the script takes -WhatIf, as Stop-HostService does'
         } finally {
             Restore-YurunaTestEnvironment -Saved $previous
@@ -1054,7 +1110,7 @@ Describe 'Stop-HostService follows the lifecycle opening' {
         $previous = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         try {
             $env:YURUNA_RUNTIME_DIR = $runtime
-            $null = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'test/service/Stop-HostService.ps1') -WhatIf
+            $null = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'test/service/Stop-HostService.ps1') -WhatIf
         } finally {
             Restore-YurunaTestEnvironment -Saved $previous
         }

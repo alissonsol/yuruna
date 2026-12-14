@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429be071-3a67-44e5-91dc-fd9c3fe536b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,13 +25,13 @@ Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1')      
 Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.CachingProxyService.psm1') -DisableNameChecking -ErrorAction SilentlyContinue
 # Verify the by-name dependencies resolved at LOAD time, so a broken/moved module surfaces here
 # instead of on the one caching-proxy-service probe per cycle (where it looks like a cache outage).
-foreach ($dep in @('Get-CachingProxyServicePort', 'Test-IpAddress', 'Format-IpUrlHost', 'Read-CachingProxyServiceState')) {
+foreach ($dep in @('Get-CachingProxyServicePort', 'Test-IPAddress', 'Format-IPUrlHost', 'Read-CachingProxyServiceState')) {
     if (-not (Get-Command -Name $dep -ErrorAction SilentlyContinue)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_47be3d3b74bd68b2' -Arguments @{ dep = "$dep" })
     }
 }
 
-function Invoke-PerGuestNewVm {
+function Invoke-PerGuestNewVM {
     <#
     .SYNOPSIS
         Run a guest's per-host New-VM.ps1 as a child process and map its exit
@@ -40,7 +40,7 @@ function Invoke-PerGuestNewVm {
         The host subdirectory under <RepoRoot>/ (e.g. 'host\windows.hyper-v',
         'host/ubuntu.kvm', 'host/macos.utm') is the SOLE platform variable, so
         it is a plain -HostSubdir string param rather than an injected
-        scriptblock; each driver's New-VM wrapper supplies its constant value.
+        script block; each driver's New-VM wrapper supplies its constant value.
 
         -CachingProxyServiceUrl, -Username, -Hostname, -MemoryStartupBytes, -Cores
         and -ExposeVirtualizationExtensions
@@ -190,14 +190,14 @@ function Write-GetImageLine {
     }
 }
 
-function Invoke-WaitVmIp {
+function Invoke-WaitVMIP {
     <#
     .SYNOPSIS
         Poll the driver's IP resolver until an address is discovered or the
         timeout expires.
     .DESCRIPTION
-        -ResolveVmIp is the driver's Get-VMIp passed as a CommandInfo (the
-        driver runs Get-Command Get-VMIp in ITS scope). The discovery is
+        -ResolveVMIP is the driver's Get-VMIP passed as a CommandInfo (the
+        driver runs Get-Command Get-VMIP in ITS scope). The discovery is
         driver-private and unresolvable by name from this module's session
         state, so it must be injected rather than called directly.
 
@@ -229,41 +229,41 @@ function Invoke-WaitVmIp {
         [int]$TimeoutSeconds = 30,
         [int]$PollSeconds    = 3,
         [int]$StableForSeconds = 8,
-        [Parameter(Mandatory)]$ResolveVmIp
+        [Parameter(Mandatory)]$ResolveVMIP
     )
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        $candidate = & $ResolveVmIp -VMName $VMName
+        $candidate = & $ResolveVMIP -VMName $VMName
         if ($candidate) {
             $settled = [string]$candidate
             if ($StableForSeconds -le 0) { return $settled }
             $settleUntil = (Get-Date).AddSeconds($StableForSeconds)
             while ((Get-Date) -lt $settleUntil -and (Get-Date) -lt $deadline) {
                 Start-Sleep -Seconds ([Math]::Max(1, [Math]::Min($PollSeconds, $StableForSeconds)))
-                $again = & $ResolveVmIp -VMName $VMName
+                $again = & $ResolveVMIP -VMName $VMName
                 # Only a DIFFERENT address restarts the window. A resolver that
                 # momentarily returns nothing is not evidence the guest moved --
                 # it is the lease file being rewritten under us -- so an empty
                 # answer leaves the current candidate and its window alone.
                 if ($again -and [string]$again -ne $settled) {
-                    Write-Verbose "Invoke-WaitVmIp: '$VMName' moved $settled -> $again; restarting the ${StableForSeconds}s settle window."
+                    Write-Verbose "Invoke-WaitVMIP: '$VMName' moved $settled -> $again; restarting the ${StableForSeconds}s settle window."
                     $settled = [string]$again
                     $settleUntil = (Get-Date).AddSeconds($StableForSeconds)
                 }
             }
             return $settled
         }
-        # The resolver call itself can be slow (a Get-VMIp that waits on KVP/ARP);
+        # The resolver call itself can be slow (a Get-VMIP that waits on KVP/ARP);
         # re-check the deadline before sleeping so we neither nap a full PollSeconds
         # past an already-expired budget nor spin one extra resolver call past it.
         if ((Get-Date) -ge $deadline) { break }
         Start-Sleep -Seconds $PollSeconds
     }
-    Write-Verbose "Invoke-WaitVmIp: no IP for '$VMName' within ${TimeoutSeconds}s (resolver returned no address)."
+    Write-Verbose "Invoke-WaitVMIP: no IP for '$VMName' within ${TimeoutSeconds}s (resolver returned no address)."
     return $null
 }
 
-function Invoke-ResolveVmIp {
+function Invoke-ResolveVMIP {
     <#
     .SYNOPSIS
         Run an ordered list of address-discovery rungs and return the first
@@ -282,7 +282,7 @@ function Invoke-ResolveVmIp {
         about the real cause. Diagnosing it then means reading the driver to work
         out which rungs could even have answered on this host.
 
-        Rungs are scriptblocks so a driver keeps only its own probe bodies, and
+        Rungs are script blocks so a driver keeps only its own probe bodies, and
         so a test can substitute pre-captured output for any of them. Each is
         invoked as `& $probe $VMName $State` and returns an address or nothing. A
         rung that throws is treated as a decline and narrated with its message:
@@ -290,7 +290,7 @@ function Invoke-ResolveVmIp {
         still answer.
 
         Everything a probe needs arrives in -State; a probe must NOT close over
-        its driver's local variables. Two rules collide here. A scriptblock
+        its driver's local variables. Two rules collide here. A script block
         invoked with `&` runs in the session state where it was DEFINED, which is
         what lets a driver's probe call that driver's private functions from
         inside this module -- but a driver function's locals are not in that
@@ -302,7 +302,7 @@ function Invoke-ResolveVmIp {
         Guest whose address is wanted; passed to every rung.
     .PARAMETER Rung
         Ordered [pscustomobject]/hashtable entries with Name and Probe keys.
-        Name appears in the narration; Probe is the scriptblock.
+        Name appears in the narration; Probe is the script block.
     .PARAMETER State
         Per-lookup values handed to every probe as its second argument -- the
         guest MAC, the host subnet, pre-captured command output in a test.
@@ -329,7 +329,7 @@ function Invoke-ResolveVmIp {
         $name  = [string]$entry.Name
         $probe = $entry.Probe
         if (-not $probe) {
-            Write-Verbose "Invoke-ResolveVmIp: rung '$name' has no probe; skipping."
+            Write-Verbose "Invoke-ResolveVMIP: rung '$name' has no probe; skipping."
             continue
         }
         $tried += $name
@@ -337,17 +337,17 @@ function Invoke-ResolveVmIp {
         try {
             $answer = & $probe $VMName $State
         } catch {
-            Write-Verbose "Invoke-ResolveVmIp: rung '$name' threw for '$VMName': $($_.Exception.Message)"
+            Write-Verbose "Invoke-ResolveVMIP: rung '$name' threw for '$VMName': $($_.Exception.Message)"
             continue
         }
         if ($answer) {
-            Write-Verbose "Invoke-ResolveVmIp: rung '$name' answered $answer for '$VMName'."
+            Write-Verbose "Invoke-ResolveVMIP: rung '$name' answered $answer for '$VMName'."
             return [string]$answer
         }
-        Write-Verbose "Invoke-ResolveVmIp: rung '$name' declined for '$VMName'."
+        Write-Verbose "Invoke-ResolveVMIP: rung '$name' declined for '$VMName'."
     }
     $where = if ($Context) { " on $Context" } else { '' }
-    Write-Verbose "Invoke-ResolveVmIp: every rung declined for '$VMName'$where (tried: $($tried -join ', ')); each said why above."
+    Write-Verbose "Invoke-ResolveVMIP: every rung declined for '$VMName'$where (tried: $($tried -join ', ')); each said why above."
     return $null
 }
 
@@ -520,8 +520,8 @@ function Invoke-GetImage {
 # One host-level record (Get-PortMapStatePath) of which owner holds each
 # forwarded host port, so an owner's Add-PortMap and Remove-PortMap act on its
 # own forwarders alone: the caching proxy re-asserts its forwarders every
-# cycle, and a clear-all there removed the stash, pool-control and
-# download-agent forwarders, which nothing recreated.
+# cycle, and a clear-all there removed the stash, pool control and
+# download agent forwarders, which nothing recreated.
 $script:PortMapOwnerPattern = '^[a-z][a-z0-9-]{0,62}$'
 $script:PortMapLedgerSchema = 'yuruna.portmap/v2'
 
@@ -617,7 +617,7 @@ function Set-YurunaPortMapOwner {
     param(
         [Parameter(Mandatory)][string]$Path,
         [Parameter(Mandatory)][ValidatePattern('^[a-z][a-z0-9-]{0,62}$')][string]$Owner,
-        [string]$VMIp = '',
+        [string]$VMIP = '',
         [object[]]$Mapping = @()
     )
     if (-not $PSCmdlet.ShouldProcess($Path, "record the port forwarders of $Owner")) { return $false }
@@ -637,7 +637,7 @@ function Set-YurunaPortMapOwner {
         $rows = @(foreach ($m in @($Mapping)) {
                 [ordered]@{ hostPort = [int]$m.HostPort; vmPort = [int]$m.VMPort; proxyProtocol = [bool]$m.ProxyProtocol }
             })
-        if ($rows.Count -gt 0) { $owners[$Owner] = [ordered]@{ vmIp = $VMIp; mappings = $rows } } else { $owners.Remove($Owner) }
+        if ($rows.Count -gt 0) { $owners[$Owner] = [ordered]@{ vmIp = $VMIP; mappings = $rows } } else { $owners.Remove($Owner) }
         $ordered = [ordered]@{}
         foreach ($name in @($owners.Keys | Sort-Object)) { $ordered[$name] = $owners[$name] }
         $body = [ordered]@{
@@ -664,21 +664,21 @@ function Set-YurunaPortMapOwner {
 function Invoke-YurunaDiskSnapshotSave {
     <#
     .SYNOPSIS
-        Save snapshot $Id of $VMName as the persisted VM named $Id, the same way
-        on every host. An earlier persisted $Id is replaced only once the new
+        Save snapshot $ID of $VMName as the persisted VM named $ID, the same way
+        on every host. An earlier persisted $ID is replaced only once the new
         snapshot is verified.
     .DESCRIPTION
         Each driver supplies its own hypervisor operations. Resolve interrupted
         saves before modifying a VM, confirm power-off, and take the snapshot
-        under its final name. A VM already named $Id is snapshotted in place.
+        under its final name. A VM already named $ID is snapshotted in place.
     .PARAMETER Primitive
         Script blocks bound in the driver's own module:
           State         { param($Name) }      -> absent | stopped | running | unknown
-          SnapshotState { param($Name, $Id) } -> present | absent | unknown
+          SnapshotState { param($Name, $ID) } -> present | absent | unknown
           Stop          { param($Name) }      -> [bool] stopped and confirmed off
           Rename        { param($Name, $NewName) } -> [bool]
           Remove        { param($Name) }      -> [bool] VM and its storage removed
-          Snapshot      { param($Name, $Id) } -> [bool] replaces a same-named snapshot
+          Snapshot      { param($Name, $ID) } -> [bool] replaces a same-named snapshot
     .OUTPUTS
         [bool] $true when <Id> holds a verified snapshot.
     .LINK
@@ -688,36 +688,36 @@ function Invoke-YurunaDiskSnapshotSave {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [Parameter(Mandatory)][hashtable]$Primitive
     )
     foreach ($name in 'State', 'SnapshotState', 'Stop', 'Rename', 'Remove', 'Snapshot') {
         if ($Primitive[$name] -isnot [scriptblock]) { throw "Invoke-YurunaDiskSnapshotSave: the driver supplied no '$name' primitive." }
     }
-    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_dd94ac62ae57701c' -Arguments @{ id = "$Id" }))) { return $false }
-    $aside = "$Id.previous"
+    if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_dd94ac62ae57701c' -Arguments @{ id = "$ID" }))) { return $false }
+    $aside = "$ID.previous"
     $unsettled = {
         param([string]$Reason)
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.snapshot_leftover_unsettled' -Arguments @{ id = "$Id"; previous = "$aside"; reason = "$Reason" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.snapshot_leftover_unsettled' -Arguments @{ id = "$ID"; previous = "$aside"; reason = "$Reason" })
         return $false
     }
 
     # --- REGION: Settle an interrupted save
     $asideState = & $Primitive.State $aside
     if ($asideState -eq 'unknown') { return (& $unsettled "$aside state unknown") }
-    if ($asideState -ne 'absent' -and $VMName -ne $Id) {
-        $idState = & $Primitive.State $Id
-        if ($idState -eq 'unknown') { return (& $unsettled "$Id state unknown") }
+    if ($asideState -ne 'absent' -and $VMName -ne $ID) {
+        $idState = & $Primitive.State $ID
+        if ($idState -eq 'unknown') { return (& $unsettled "$ID state unknown") }
         if ($idState -eq 'absent') {
-            if (-not (& $Primitive.Rename $aside $Id)) { return (& $unsettled "Rename-VM $aside $Id") }
+            if (-not (& $Primitive.Rename $aside $ID)) { return (& $unsettled "Rename-VM $aside $ID") }
         } else {
-            switch (& $Primitive.SnapshotState $Id $Id) {
+            switch (& $Primitive.SnapshotState $ID $ID) {
                 'present' { if (-not (& $Primitive.Remove $aside)) { return (& $unsettled "Remove-VM $aside") } }
                 'absent' {
-                    if (-not (& $Primitive.Remove $Id)) { return (& $unsettled "Remove-VM $Id") }
-                    if (-not (& $Primitive.Rename $aside $Id)) { return (& $unsettled "Rename-VM $aside $Id") }
+                    if (-not (& $Primitive.Remove $ID)) { return (& $unsettled "Remove-VM $ID") }
+                    if (-not (& $Primitive.Rename $aside $ID)) { return (& $unsettled "Rename-VM $aside $ID") }
                 }
-                default { return (& $unsettled "snapshot $Id state unknown") }
+                default { return (& $unsettled "snapshot $ID state unknown") }
             }
         }
     }
@@ -726,40 +726,40 @@ function Invoke-YurunaDiskSnapshotSave {
     if (-not (& $Primitive.Stop $VMName)) { return $false }
 
     # --- REGION: Snapshot in place
-    if ($VMName -eq $Id) {
-        if (-not (& $Primitive.Snapshot $Id $Id) -or (& $Primitive.SnapshotState $Id $Id) -ne 'present') { return $false }
+    if ($VMName -eq $ID) {
+        if (-not (& $Primitive.Snapshot $ID $ID) -or (& $Primitive.SnapshotState $ID $ID) -ne 'present') { return $false }
         if ($asideState -ne 'absent' -and -not (& $Primitive.Remove $aside)) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.snapshot_previous_not_removed' -Arguments @{ id = "$Id"; previous = "$aside" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.snapshot_previous_not_removed' -Arguments @{ id = "$ID"; previous = "$aside" })
         }
         return $true
     }
 
     # --- REGION: Move the earlier persisted VM aside
-    $idState = & $Primitive.State $Id
-    if ($idState -eq 'unknown') { return (& $unsettled "$Id state unknown") }
+    $idState = & $Primitive.State $ID
+    if ($idState -eq 'unknown') { return (& $unsettled "$ID state unknown") }
     $moved = $false
     if ($idState -ne 'absent') {
-        if (-not (& $Primitive.Rename $Id $aside)) { return $false }
+        if (-not (& $Primitive.Rename $ID $aside)) { return $false }
         $moved = $true
     }
     $rollBack = {
         param([string]$Step, [bool]$WorkingRenamed)
         $restored = $true
-        if ($WorkingRenamed) { $restored = [bool](& $Primitive.Rename $Id $VMName) }
-        if ($restored -and $moved) { $restored = [bool](& $Primitive.Rename $aside $Id) }
+        if ($WorkingRenamed) { $restored = [bool](& $Primitive.Rename $ID $VMName) }
+        if ($restored -and $moved) { $restored = [bool](& $Primitive.Rename $aside $ID) }
         $key = if ($restored) { 'host.snapshot_save_rolled_back' } else { 'host.snapshot_save_rollback_incomplete' }
-        Write-Warning (Format-YurunaOperatorMessage -Key $key -Arguments @{ id = "$Id"; vMName = "$VMName"; step = "$Step" })
+        Write-Warning (Format-YurunaOperatorMessage -Key $key -Arguments @{ id = "$ID"; vMName = "$VMName"; step = "$Step" })
         return $false
     }
 
     # --- REGION: Take the snapshot under its final name
-    if (-not (& $Primitive.Rename $VMName $Id)) { return (& $rollBack 'Rename-VM' $false) }
-    if (-not (& $Primitive.Snapshot $Id $Id)) { return (& $rollBack 'Save-VMDiskSnapshot' $true) }
-    if ((& $Primitive.SnapshotState $Id $Id) -ne 'present') { return (& $rollBack 'Get-VMDiskSnapshotState' $true) }
+    if (-not (& $Primitive.Rename $VMName $ID)) { return (& $rollBack 'Rename-VM' $false) }
+    if (-not (& $Primitive.Snapshot $ID $ID)) { return (& $rollBack 'Save-VMDiskSnapshot' $true) }
+    if ((& $Primitive.SnapshotState $ID $ID) -ne 'present') { return (& $rollBack 'Get-VMDiskSnapshotState' $true) }
 
     # --- REGION: Remove the earlier persisted VM
     if ($moved -and -not (& $Primitive.Remove $aside)) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.snapshot_previous_not_removed' -Arguments @{ id = "$Id"; previous = "$aside" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.snapshot_previous_not_removed' -Arguments @{ id = "$ID"; previous = "$aside" })
     }
     return $true
 }
@@ -767,7 +767,7 @@ function Invoke-YurunaDiskSnapshotSave {
 function Test-TcpConnectWithin {
     <#
     .SYNOPSIS
-        True when a TCP connect to $IpAddress:$Port completes within
+        True when a TCP connect to $IPAddress:$Port completes within
         $TimeoutMs; $false on timeout, refusal, or any socket error.
     .DESCRIPTION
         BeginConnect starts an async connect and WaitOne bounds it, so a
@@ -781,16 +781,16 @@ function Test-TcpConnectWithin {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$IpAddress,
+        [Parameter(Mandatory)][string]$IPAddress,
         [Parameter(Mandatory)][int]$Port,
         [Parameter(Mandatory)][int]$TimeoutMs
     )
     # Thin bool wrapper over Test-TcpConnectOutcome: one socket implementation,
     # so a caller that only needs yes/no cannot drift from one that needs to
     # know refused-versus-timeout.
-    $result = Test-TcpConnectOutcome -IpAddress $IpAddress -Port $Port -TimeoutMs $TimeoutMs
+    $result = Test-TcpConnectOutcome -IPAddress $IPAddress -Port $Port -TimeoutMs $TimeoutMs
     if (-not $result.Reachable) {
-        Write-Verbose (Get-TcpOutcomeExplanation -Outcome $result -Endpoint "${IpAddress}:${Port}")
+        Write-Verbose (Get-TcpOutcomeExplanation -Outcome $result -Endpoint "${IPAddress}:${Port}")
     }
     return [bool]$result.Reachable
 }
@@ -807,10 +807,10 @@ function Invoke-CachingProxyServiceAvailableProbe {
         nc on macOS/kvm); it is a {0}/{1} format string filled with the cache IP
         and HTTP port.
 
-        -NoBracketHost returns bare-IP proxy URLs (skips the Format-IpUrlHost
+        -NoBracketHost returns bare-IP proxy URLs (skips the Format-IPUrlHost
         IPv6 bracketing). The kvm driver sets it so returned URLs keep the
         bare-IP shape its guests/consumers parse; win/mac use the default
-        bracketed shape. For IPv4 the two are identical (Format-IpUrlHost only
+        bracketed shape. For IPv4 the two are identical (Format-IPUrlHost only
         brackets IPv6), so this only affects a would-be IPv6 cache.
 
         -ConnectAttempts / -ConnectBackoffMs add a bounded connect retry for a
@@ -853,32 +853,32 @@ function Invoke-CachingProxyServiceAvailableProbe {
     # answer, return $null (do NOT fall back to local) so misconfiguration
     # surfaces as "no cache" instead of silently flipping target.
     if ($Env:YURUNA_CACHING_PROXY_SERVICE_IP) {
-        $externIp = $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
-        if (-not (Test-IpAddress $externIp)) {
-            & $reportNoCache "YURUNA_CACHING_PROXY_SERVICE_IP='$externIp' is not a valid IPv4 or IPv6 address -- ignoring."
+        $externIP = $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
+        if (-not (Test-IPAddress $externIP)) {
+            & $reportNoCache "YURUNA_CACHING_PROXY_SERVICE_IP='$externIP' is not a valid IPv4 or IPv6 address -- ignoring."
             return $null
         }
         # See https://yuruna.link/42e220c4-0004
         $lastOutcome = $null
         for ($attempt = 1; $attempt -le $ConnectAttempts; $attempt++) {
             if ($attempt -gt 1) { Start-Sleep -Milliseconds $ConnectBackoffMs }
-            $lastOutcome = Test-TcpConnectOutcome -IpAddress $externIp -Port $httpPort -TimeoutMs 3000
+            $lastOutcome = Test-TcpConnectOutcome -IPAddress $externIP -Port $httpPort -TimeoutMs 3000
             if ($lastOutcome.Reachable) {
-                return "http://$(if ($NoBracketHost) { $externIp } else { Format-IpUrlHost $externIp }):${httpPort}"
+                return "http://$(if ($NoBracketHost) { $externIP } else { Format-IPUrlHost $externIP }):${httpPort}"
             }
         }
         # Say which failure it was. "Did not answer" reads as a network problem
         # and sends the operator to the uplink; a refusal in tens of ms is the
         # cache VM answering that its proxy is not running -- a different search
         # entirely, and the common one right after a cache rebuild.
-        & $reportNoCache "YURUNA_CACHING_PROXY_SERVICE_IP=${externIp} set but the cache did not accept: $(Get-TcpOutcomeExplanation -Outcome $lastOutcome -Endpoint "${externIp}:${httpPort}")"
+        & $reportNoCache "YURUNA_CACHING_PROXY_SERVICE_IP=${externIP} set but the cache did not accept: $(Get-TcpOutcomeExplanation -Outcome $lastOutcome -Endpoint "${externIP}:${httpPort}")"
         return $null
     }
 
     # An empty saved IP means no owned cache; an unreachable saved IP is reported.
     # See https://yuruna.link/42e220c4-0004
-    $stateIp = (Read-CachingProxyServiceState).ipAddress
-    if (-not $stateIp -or -not (Test-IpAddress $stateIp)) {
+    $stateIP = (Read-CachingProxyServiceState).ipAddress
+    if (-not $stateIP -or -not (Test-IPAddress $stateIP)) {
         & $reportNoCache "Test-CachingProxyServiceAvailable: state.ipAddress is empty -- no locally-owned cache. Set `$Env:YURUNA_CACHING_PROXY_SERVICE_IP to point at a remote cache, or run Start-CachingProxyServiceVM.ps1."
         return $null
     }
@@ -889,39 +889,39 @@ function Invoke-CachingProxyServiceAvailableProbe {
     # single bootstrap probe and silently strands the whole inner cycle.
     for ($attempt = 1; $attempt -le $ConnectAttempts; $attempt++) {
         if ($attempt -gt 1) { Start-Sleep -Milliseconds $ConnectBackoffMs }
-        if (Test-TcpConnectWithin -IpAddress $stateIp -Port $httpPort -TimeoutMs 1500) {
-            return "http://$(if ($NoBracketHost) { $stateIp } else { Format-IpUrlHost $stateIp }):${httpPort}"
+        if (Test-TcpConnectWithin -IPAddress $stateIP -Port $httpPort -TimeoutMs 1500) {
+            return "http://$(if ($NoBracketHost) { $stateIP } else { Format-IPUrlHost $stateIP }):${httpPort}"
         }
     }
     # Use the VM state to distinguish a stopped cache from a stale address.
     # See https://yuruna.link/42e220c4-0004
     $cause = " If not, re-run Start-CachingProxyServiceVM.ps1 (the VM may have restarted with a new DHCP lease)."
     if (Get-Command Get-VMState -ErrorAction SilentlyContinue) {
-        $cacheVmName = 'yuruna-caching-proxy-service'
-        if (Get-Command Get-YurunaServiceVmRoster -ErrorAction SilentlyContinue) {
-            $entry = @(Get-YurunaServiceVmRoster -Key 'caching-proxy')
-            if ($entry.Count -gt 0 -and $entry[0].VMName) { $cacheVmName = [string]$entry[0].VMName }
+        $cacheVMName = 'yuruna-caching-proxy-service'
+        if (Get-Command Get-YurunaServiceVMRoster -ErrorAction SilentlyContinue) {
+            $entry = @(Get-YurunaServiceVMRoster -Key 'caching-proxy')
+            if ($entry.Count -gt 0 -and $entry[0].VMName) { $cacheVMName = [string]$entry[0].VMName }
         }
-        if (Get-Command Get-CachingProxyServiceVmName -ErrorAction SilentlyContinue) {
-            $cacheVmName = Get-CachingProxyServiceVmName -DefaultName $cacheVmName
+        if (Get-Command Get-CachingProxyServiceVMName -ErrorAction SilentlyContinue) {
+            $cacheVMName = Get-CachingProxyServiceVMName -DefaultName $cacheVMName
         }
         $vmState = ''
-        try { $vmState = [string](Get-VMState -VMName $cacheVmName) } catch {
-            Write-Verbose "Test-CachingProxyServiceAvailable: Get-VMState('$cacheVmName'): $($_.Exception.Message)"
+        try { $vmState = [string](Get-VMState -VMName $cacheVMName) } catch {
+            Write-Verbose "Test-CachingProxyServiceAvailable: Get-VMState('$cacheVMName'): $($_.Exception.Message)"
         }
         switch ($vmState) {
             'stopped' {
-                $cause = " CAUSE: VM '$cacheVmName' is registered but POWERED OFF -- the signature of a host reboot, which leaves every service VM registered and stopped. Start it rather than rebuilding (a rebuild costs ~15 min and discards the warm cache): the next runner cycle starts it automatically, or run 'Start-CachingProxyServiceVM.ps1' now."
+                $cause = " CAUSE: VM '$cacheVMName' is registered but POWERED OFF -- the signature of a host reboot, which leaves every service VM registered and stopped. Start it rather than rebuilding (a rebuild costs ~15 min and discards the warm cache): the next runner cycle starts it automatically, or run 'Start-CachingProxyServiceVM.ps1' now."
             }
             'absent' {
-                $cause = " CAUSE: no VM named '$cacheVmName' is registered on this host, so the recorded address belongs to a cache that no longer exists here. Run Start-CachingProxyServiceVM.ps1 to build one, or point at a remote cache with `$Env:YURUNA_CACHING_PROXY_SERVICE_IP."
+                $cause = " CAUSE: no VM named '$cacheVMName' is registered on this host, so the recorded address belongs to a cache that no longer exists here. Run Start-CachingProxyServiceVM.ps1 to build one, or point at a remote cache with `$Env:YURUNA_CACHING_PROXY_SERVICE_IP."
             }
             'running' {
-                $cause = " CAUSE: VM '$cacheVmName' IS running, so this is an address or networking problem rather than a stopped service -- the recorded address is most likely stale (a new DHCP lease). Re-run Start-CachingProxyServiceVM.ps1 to re-record it."
+                $cause = " CAUSE: VM '$cacheVMName' IS running, so this is an address or networking problem rather than a stopped service -- the recorded address is most likely stale (a new DHCP lease). Re-run Start-CachingProxyServiceVM.ps1 to re-record it."
             }
         }
     }
-    & $reportNoCache "Test-CachingProxyServiceAvailable: state.ipAddress=${stateIp} did not answer :${httpPort} within 1500 ms; treating cache as unavailable. Verify with '$($VerifyHint -f $stateIp, $httpPort)'; if it answers, the cache is running and the next runner cycle will pick it up.$cause"
+    & $reportNoCache "Test-CachingProxyServiceAvailable: state.ipAddress=${stateIP} did not answer :${httpPort} within 1500 ms; treating cache as unavailable. Verify with '$($VerifyHint -f $stateIP, $httpPort)'; if it answers, the cache is running and the next runner cycle will pick it up.$cause"
     return $null
 }
 
@@ -939,11 +939,11 @@ function Invoke-CachingProxyServiceAvailableProbe {
     no platform commands; System.Net.NetworkInformation works on Windows,
     macOS, and Linux alike.
 #>
-function Test-HostOwnIpAddress {
+function Test-HostOwnIPAddress {
     [CmdletBinding()]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$IpAddress)
-    return ((Get-HostOwnIpVerdict -IpAddress $IpAddress) -eq 'local')
+    param([Parameter(Mandatory)][string]$IPAddress)
+    return ((Get-HostOwnIPVerdict -IPAddress $IPAddress) -eq 'local')
 }
 
 <#
@@ -951,7 +951,7 @@ function Test-HostOwnIpAddress {
     Tri-state ownership verdict for an IP literal: 'local', 'nonlocal',
     or 'unknown' when NIC enumeration could not give a complete answer.
 .DESCRIPTION
-    The boolean Test-HostOwnIpAddress collapses "definitely not one of
+    The boolean Test-HostOwnIPAddress collapses "definitely not one of
     this host's addresses" and "could not enumerate every NIC" into the
     same $false -- and on hosts that start/stop guest VMs each cycle,
     interface churn makes transient enumeration failures routine. A
@@ -962,19 +962,19 @@ function Test-HostOwnIpAddress {
     on the safe side. An unparseable literal is also 'unknown' for the
     same reason.
 #>
-function Get-HostOwnIpVerdict {
+function Get-HostOwnIPVerdict {
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][string]$IpAddress)
+    param([Parameter(Mandatory)][string]$IPAddress)
     $parsed = $null
-    if (-not [System.Net.IPAddress]::TryParse($IpAddress.Trim(), [ref]$parsed)) { return 'unknown' }
+    if (-not [System.Net.IPAddress]::TryParse($IPAddress.Trim(), [ref]$parsed)) { return 'unknown' }
     if ([System.Net.IPAddress]::IsLoopback($parsed)) { return 'local' }
     $enumerationIncomplete = $false
     $nics = $null
     try {
         $nics = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()
     } catch {
-        Write-Debug "Get-HostOwnIpVerdict: NIC enumeration failed: $($_.Exception.Message)"
+        Write-Debug "Get-HostOwnIPVerdict: NIC enumeration failed: $($_.Exception.Message)"
         return 'unknown'
     }
     foreach ($nic in $nics) {
@@ -986,7 +986,7 @@ function Get-HostOwnIpVerdict {
             # A NIC that cannot report its addresses (driver quirk, hot
             # unplug race) might be the one owning the probed IP, so the
             # negative answer below is no longer trustworthy.
-            Write-Debug "Get-HostOwnIpVerdict: $($nic.Name): $($_.Exception.Message)"
+            Write-Debug "Get-HostOwnIPVerdict: $($nic.Name): $($_.Exception.Message)"
             $enumerationIncomplete = $true
         }
     }
@@ -995,6 +995,6 @@ function Get-HostOwnIpVerdict {
 }
 
 # --- REGION: Exports
-Export-ModuleMember -Function Invoke-PerGuestNewVm, Write-GetImageLine, Invoke-WaitVmIp, Invoke-ResolveVmIp, Invoke-GetImage, Invoke-CachingProxyServiceAvailableProbe, Test-HostOwnIpAddress, Get-HostOwnIpVerdict, `
+Export-ModuleMember -Function Invoke-PerGuestNewVM, Write-GetImageLine, Invoke-WaitVMIP, Invoke-ResolveVMIP, Invoke-GetImage, Invoke-CachingProxyServiceAvailableProbe, Test-HostOwnIPAddress, Get-HostOwnIPVerdict, `
     New-YurunaHostResult, Get-YurunaProvisionResultPath, Write-YurunaProvisionResult, Read-YurunaProvisionResult, `
     Invoke-YurunaDiskSnapshotSave, Read-YurunaPortMapLedger, Get-YurunaPortMapPlan, Set-YurunaPortMapOwner

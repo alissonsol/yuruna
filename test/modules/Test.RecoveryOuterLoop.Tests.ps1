@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4277cde3-5e56-4d5e-beb5-7bed391f35c5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ BeforeAll {
 $script:TestHome = Enter-YurunaTestHome
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $PSCommandPath
-# The loop reads testCycle.autoRemediation through the config reader, which needs the YAML module;
+# The loop reads cycle.automaticRepair through the config reader, which needs the YAML module;
 # without them the setting silently reads as off and every case below would pass for the wrong reason.
 try { Import-Module powershell-yaml -Force -ErrorAction Stop } catch { throw 'powershell-yaml is required for these cases.' }
 Import-Module (Join-Path $here 'Test.Config.psm1') -Force -Global -DisableNameChecking
@@ -57,7 +57,7 @@ function New-LoopConfig {
         Justification = 'Test fixture: writes a throwaway config file under the suite temp folder.')]
     param([bool]$Enabled, [int]$MaxAttempts = 1)
     $path = Join-Path $script:LoopConfigDir ([guid]::NewGuid().ToString('N') + '.yml')
-    $text = "testCycle:`n  autoRemediation:`n    enabled: $($Enabled.ToString().ToLowerInvariant())`n    maxAttemptsPerCycle: $MaxAttempts`n"
+    $text = "cycle:`n  automaticRepair:`n    enabled: $($Enabled.ToString().ToLowerInvariant())`n    repairAttemptLimit: $MaxAttempts`n"
     Set-Content -LiteralPath $path -Value $text -Encoding utf8
     return $path
 }
@@ -83,7 +83,7 @@ function Invoke-FakeLoop {
 
 Describe 'The failure pause shortcut is budgeted by the ledger' {
     BeforeAll {
-        $script:MessagePattern = "auto-remediation: transient 'wait_timeout'"
+        $script:MessagePattern = "automatic repair: transient 'wait_timeout'"
     }
     BeforeEach {
         $script:Dir = New-YurunaTestTempDir -Prefix 'rol'
@@ -173,7 +173,7 @@ Describe 'The failure pause shortcut is budgeted by the ledger' {
     }
 }
 
-# A host that cannot start a cycle process used to retry every 30 s all day,
+# A host that cannot start a cycle worker used to retry every 30 s all day,
 # with nothing on the status page to say so.
 Describe 'A run of attempts that produce no verdict' {
     BeforeEach {

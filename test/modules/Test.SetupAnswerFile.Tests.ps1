@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427bf883-f57a-449e-98af-a9cec3b9704c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -206,7 +206,7 @@ Describe 'the answer document the writer emits' {
         Assert-StringEqual '//pool.example/custom-pool' $doc.storage.networkPath 'pool coordinates survive'
         Assert-StringEqual 'operator-pool' $doc.storage.networkUser 'pool account survives'
         Assert-StringEqual '//stash.example/archive' $doc.storage.stashStorageNetworkPath 'stash coordinates survive independently'
-        Assert-StringEqual 'operator-stash' $doc.storage.stashStorageNetworkUser 'stash account survives independently'
+        Assert-StringEqual 'operator-stash' $doc.storage.stashStorageSmbAccount 'stash account survives independently'
         Assert-Equal 0 @((Get-DocumentKeyPath -Document $doc) | Where-Object { $_ -match '(?i)password|credential|secret' }).Count 'answer files contain no credentials'
     }
 }
@@ -232,7 +232,7 @@ Describe 'a document the writer emits is one the validator accepts' {
             $problems = @(Test-SetupAnswerSet -SetupType $doc.setup.type -StorageKind $doc.storage.kind `
                 -LocalRoot $doc.storage.localRoot -NetworkPath $doc.storage.networkPath `
                 -NetworkUser $doc.storage.networkUser -OnFailure $doc.storage.onFailure `
-                -StashNetworkPath $doc.storage.stashStorageNetworkPath -StashNetworkUser $doc.storage.stashStorageNetworkUser `
+                -StashNetworkPath $doc.storage.stashStorageNetworkPath -StashNetworkUser $doc.storage.stashStorageSmbAccount `
                 -LabName $(if ($doc.Contains('lab')) { $doc.lab.name } else { '' }))
             Assert-Equal -Expected 0 -Actual $problems.Count -Because ("the writer emitted a document its own reader rejects for " +
                 "$($case.Type)/$($case.Kind)/onFailure $($case.OnFailure): $($problems -join '; ')")
@@ -287,7 +287,7 @@ Describe 'the validator refuses what an unattended run cannot finish' {
             -NetworkPath '//ypool-nas/work/yuruna.pool' -NetworkUser 'yuruna-pool' `
             -StashNetworkPath '//ystash-nas/work/yuruna.stash' -StashNetworkUser '' -OnFailure 'stop')
         Assert-Equal 1 $problems.Count 'the unresolved stash account is the only problem'
-        Assert-True ($problems[0] -match 'storage.stashStorageNetworkUser') 'the error names the missing stash answer'
+        Assert-True ($problems[0] -match 'storage.stashStorageSmbAccount') 'the error names the missing stash answer'
     }
 }
 
@@ -395,7 +395,7 @@ Describe 'projectUrl in test.config.yml across setup runs' {
             $after = @(Get-Content -LiteralPath $cfg)
             Assert-Equal -Expected '  projectUrl: https://example/other-project' -Actual $after[3] -Because 'this writer''s change landed'
             Assert-Equal -Expected '  port: 8081' -Actual $after[5] -Because 'the other process''s edit survives'
-            $entries = @(Get-YurunaConfigHistory -Id test-config -Path $cfg -RepoRoot $repoRoot |
+            $entries = @(Get-YurunaConfigHistory -ID test-config -Path $cfg -RepoRoot $repoRoot |
                     Where-Object Writer -CEQ 'setup-project-url')
             Assert-Equal -Expected 1 -Actual $entries.Count -Because 'one previous version under the writer''s name'
             Assert-StringEqual -Expected $edited -Actual ([IO.File]::ReadAllText($entries[0].Path)) -Because 'the entry holds the bytes read after the holder released the lock'
@@ -455,7 +455,7 @@ Describe 'the answer file a Syzygy worker run writes' {
     It 'replaces the answer file an earlier run left with the answers this run used' {
         $d = New-YurunaTestTempDir -Prefix 'yrn-setup-worker'
         try {
-            $answerOut = Get-YurunaConfigPath -Id 'setup-answers:worker' -RepoRoot $d
+            $answerOut = Get-YurunaConfigPath -ID 'setup-answers:worker' -RepoRoot $d
             $null = New-Item -ItemType Directory -Path (Split-Path -Parent $answerOut) -Force
             Set-Content -LiteralPath $answerOut -Value @('setup:', '  type: worker', 'syzygy:', '  address: http://192.0.2.1/')
             $out = Invoke-WorkerRegion -RepoRoot $d
@@ -472,7 +472,7 @@ Describe 'the answer file a Syzygy worker run writes' {
         $d = New-YurunaTestTempDir -Prefix 'yrn-setup-worker'
         try {
             $out = Invoke-WorkerRegion -RepoRoot $d -EnableAutomation:$false
-            $answerOut = Get-YurunaConfigPath -Id 'setup-answers:worker' -RepoRoot $d
+            $answerOut = Get-YurunaConfigPath -ID 'setup-answers:worker' -RepoRoot $d
             $written = Get-Content -Raw -LiteralPath $answerOut | ConvertFrom-Yaml
             Assert-Equal -Expected $false -Actual $written.setup.runTests
             Assert-True ($out -contains 'handoff|False') ($out -join "`n")
@@ -483,7 +483,7 @@ Describe 'the answer file a Syzygy worker run writes' {
         $d = New-YurunaTestTempDir -Prefix 'yrn-setup-worker'
         try {
             $out = Invoke-WorkerRegion -RepoRoot $d -Failed @('Join the Syzygy lab at http://192.0.2.42/')
-            $answerOut = Get-YurunaConfigPath -Id 'setup-answers:worker' -RepoRoot $d
+            $answerOut = Get-YurunaConfigPath -ID 'setup-answers:worker' -RepoRoot $d
             Assert-Equal `
                 -Expected "join,console|MSG|automation.operator_a0ec8f6ea6d810ce|answerOut=$answerOut,report,warning|MSG|automation.setup_worker_unfinished,exit|1" `
                 -Actual ($out -join ',')
@@ -522,7 +522,7 @@ Describe 'the Syzygy worker completion flow' {
     BeforeAll {
         foreach ($name in @('Invoke-SetupHostConfiguration', 'Invoke-SetupConfigValidation',
                 'Invoke-SetupFinalCheck', 'Write-SetupRunnerHandoff')) {
-            $definition = Get-YurunaTestFunctionAst -Ast $setupAst -Name $name
+            $definition = Get-YurunaTestFunctionAst -Ast $setupAst -FunctionName $name
             if (-not $definition) { throw "$name is not defined in $setupPs1" }
             . ([scriptblock]::Create($definition.Extent.Text))
         }

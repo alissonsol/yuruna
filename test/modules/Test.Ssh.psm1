@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4292b140-f5e0-474e-8de4-bb7e802db56d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -88,7 +88,7 @@ The address the successful handshake used.
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$Address
     )
-    if (-not (Test-IpAddress $Address)) { return }
+    if (-not (Test-IPAddress $Address)) { return }
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'runner.operator_f9b3416b76c9c449' -Arguments @{ address = "$Address" }))) { return }
     $script:ProvenGuestAddress[$VMName] = @{ Address = $Address; AtUtc = (Get-Date).ToUniversalTime() }
 }
@@ -416,7 +416,7 @@ System.String.
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$VMName)
-    if ([string]::IsNullOrWhiteSpace($VMName) -or (Test-IpAddress $VMName)) { return '' }
+    if ([string]::IsNullOrWhiteSpace($VMName) -or (Test-IPAddress $VMName)) { return '' }
     $leaf = if ($VMName -match '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$') { $VMName } else {
         'sha256-' + [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($VMName)), 0, 16).ToLowerInvariant()
     }
@@ -577,7 +577,7 @@ function Get-GuestAddressFromUtmctl {
 The routable address `utmctl ip-address` reports for a guest, or $null.
 .DESCRIPTION
 utmctl is an Apple Events client with no timeout of its own, and this
-lookup sits inside Wait-GuestIp's poll: an unanswered call would hold that
+lookup sits inside Wait-GuestIP's poll: an unanswered call would hold that
 poll past its own budget instead of falling through to the lease file. The
 call is bounded -- through the macOS driver's Invoke-UtmctlProbe when the
 driver is loaded, through Invoke-BoundedNativeCommand otherwise -- and an
@@ -624,14 +624,14 @@ VMName as a sentinel meaning "nothing answered".
 
 That sentinel is truthy and shaped like a hostname, so it is indistinguishable
 from a real answer unless the caller tests for it. Every caller must, and the
-test needs both halves -- `-eq $VMName` AND `-not (Test-IpAddress ...)` --
+test needs both halves -- `-eq $VMName` AND `-not (Test-IPAddress ...)` --
 because a caller is allowed to pass an address as the VMName, and for that
 caller the name comparison alone reports a good address as unresolved.
-Wait-GuestIp wraps this function with exactly that test on a bounded poll and
+Wait-GuestIP wraps this function with exactly that test on a bounded poll and
 is the intended entry point for anyone who can afford to wait.
 
 The authoritative IP-discovery logic lives in the host driver's
-`Get-VMIp` (host/<host>/modules/Yuruna.Host.psm1). This function
+`Get-VMIP` (host/<host>/modules/Yuruna.Host.psm1). This function
 delegates there when available; otherwise it falls back to the
 inline host-conditional probe so standalone Test.Ssh consumers
 still work without a fully-initialized Yuruna.Host session.
@@ -642,20 +642,20 @@ System.String. An IPv4 address if one was discovered, otherwise the VMName.
     [OutputType([string])]
     param([string]$VMName)
 
-    # Prefer the host driver's Get-VMIp -- it has the most up-to-date
+    # Prefer the host driver's Get-VMIP -- it has the most up-to-date
     # discovery (External-vSwitch ARP probes, dhcpd_leases fallback, etc.).
-    $driverAddress = Get-Command Get-VMIp -ErrorAction SilentlyContinue
+    $driverAddress = Get-Command Get-VMIP -ErrorAction SilentlyContinue
     if ($driverAddress) {
         try {
-            $ip = Get-VMIp -VMName $VMName
+            $ip = Get-VMIP -VMName $VMName
             if ($ip) { return [string]$ip }
         } catch {
-            Write-Debug "Get-VMIp failed for ${VMName}: $_"
+            Write-Debug "Get-VMIP failed for ${VMName}: $_"
         }
     }
 
     # See https://yuruna.link/4213a0b3-016f
-    # Only without the driver: its Get-VMIp read these addresses under its cap,
+    # Only without the driver: its Get-VMIP read these addresses under its cap,
     # and an uncapped second read would hold the caller when the service is
     # what failed to answer.
     if ($IsWindows -and -not $driverAddress -and (Get-Command Get-VMNetworkAdapter -ErrorAction SilentlyContinue)) {
@@ -693,8 +693,8 @@ System.String. An IPv4 address if one was discovered, otherwise the VMName.
                 $pinnedHostname = Get-UtmGuestSeedHostname -VMName $VMName
                 $leaseNames = @($pinnedHostname)
                 if ($pinnedHostname -ne $VMName) { $leaseNames += $VMName }
-                $bestIp = Select-DhcpLeaseIpAddress -LeaseText $content -Name $leaseNames
-                if ($bestIp) { return $bestIp }
+                $bestIP = Select-DhcpLeaseIPAddress -LeaseText $content -Name $leaseNames
+                if ($bestIP) { return $bestIP }
             } catch {
                 Write-Debug "dhcpd_leases lookup failed for ${VMName}: $_"
             }
@@ -760,7 +760,7 @@ function Set-GuestSshUserOverride {
 .SYNOPSIS
     Registers a per-cycle SSH-user override for one guest. Get-GuestSshUser
     returns the override (if set) before falling through to the per-guest
-    hardcoded default.
+    hard-coded default.
 .DESCRIPTION
     Called from the runner immediately after the cycle plan is resolved,
     once per guest present in the plan. The Username argument is the
@@ -828,7 +828,7 @@ denied / Connection refused / host-key) ranks ABOVE the IP-discovery signal:
 on a host where the bare VM name resolves, ssh reaches sshd without
 Get-GuestAddress ever returning a discovered IP, so there the auth/refused
 reason is the true cause -- not "ip_not_discovered".
-.PARAMETER IpDiscovered
+.PARAMETER IPDiscovered
 $true if Get-GuestAddress returned a real, validated IPv4 during the wait.
 .PARAMETER LastError
 The final probe's combined stdout+stderr (or the probe-timeout note).
@@ -840,13 +840,13 @@ name_unresolved, network_unreachable, handshake_failed.
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [bool]$IpDiscovered,
+        [bool]$IPDiscovered,
         [string]$LastError,
         # $true once anything at the discovered address answered: a handshake, a
         # refusal, an auth denial, a host-key complaint. Any of them proves the
         # address belongs to something that is listening. Discovery producing an
         # address proves only that a record of one exists.
-        [bool]$IpAnswered
+        [bool]$IPAnswered
     )
     $e = if ($LastError) { $LastError } else { '' }
     # 1. Evidence we reached sshd -- the true cause regardless of IP discovery.
@@ -865,16 +865,16 @@ name_unresolved, network_unreachable, handshake_failed.
     # A killed probe supplies no target verdict. With no discovered IP or
     # explicit SSH exchange evidence, retain the discovery-lateness cause
     # rather than attributing the wait to an established connection.
-    if ($IpDiscovered -and $e -match 'probe timed out')                      { return 'probe_timeout' }
+    if ($IPDiscovered -and $e -match 'probe timed out')                      { return 'probe_timeout' }
     # 2. Never reached sshd. No discovered IP => the host-side discovery layer
     #    (KVP integration services / DHCP lease / utmctl ip-address) never
     #    answered -- the recoverable lateness class, distinct from an sshd or
     #    auth fault.
-    if (-not $IpDiscovered)                                                  { return 'ip_not_discovered' }
+    if (-not $IPDiscovered)                                                  { return 'ip_not_discovered' }
     # 3. A real IP, but the network path to it never came up.
     if ($e -match 'Could not resolve|Name or service not known|nodename nor servname') { return 'name_unresolved' }
     # See https://yuruna.link/4213a0b3-0170
-    if (-not $IpAnswered -and $e -match 'No route to host|Network is unreachable|Connection timed out|Operation timed out|timed out') {
+    if (-not $IPAnswered -and $e -match 'No route to host|Network is unreachable|Connection timed out|Operation timed out|timed out') {
         return 'ip_never_answered'
     }
     if ($e -match 'No route to host|Connection timed out|Operation timed out|timed out') { return 'network_unreachable' }
@@ -1075,9 +1075,9 @@ Marks a failed diagnostic wait as advisory evidence. The failure class,
 severity, boolean result, and all probe deadlines remain the same.
 .PARAMETER Phase
 Optional diagnostic phase carried on a failure event.
-.PARAMETER StepInvocationId
+.PARAMETER StepInvocationID
 Optional caller step identity carried on a failure event.
-.PARAMETER SequenceInvocationId
+.PARAMETER SequenceInvocationID
 Optional caller sequence identity carried on a failure event.
 .PARAMETER OnExpiredLogin
 What a probe answered with an expired password does to the wait. 'Wait', the
@@ -1110,8 +1110,8 @@ System.Boolean. $true if SSH became ready, $false on timeout.
         [int]$PollSeconds = 5,
         [switch]$AdvisoryOnly,
         [string]$Phase,
-        [string]$StepInvocationId,
-        [string]$SequenceInvocationId,
+        [string]$StepInvocationID,
+        [string]$SequenceInvocationID,
         [ValidateSet('Wait', 'Return', 'Fail')][string]$OnExpiredLogin = 'Wait',
         [hashtable]$HostKeyPinScope
     )
@@ -1169,7 +1169,7 @@ System.Boolean. $true if SSH became ready, $false on timeout.
             $lastTarget = $target
         }
         # A real discovered IP (not the Get-GuestAddress VMName fallback).
-        if (-not $ipEverDiscovered -and $target -and $target -ne $VMName -and (Test-IpAddress $target)) {
+        if (-not $ipEverDiscovered -and $target -and $target -ne $VMName -and (Test-IPAddress $target)) {
             $ipEverDiscovered = $true
         }
         $probeArguments = @('-i', $key, '-o', 'BatchMode=yes') + @(Get-YurunaSshHostKeyOption -VMName $VMName) +
@@ -1213,7 +1213,7 @@ System.Boolean. $true if SSH became ready, $false on timeout.
                 $ipEverAnswered = $true
                 $lastAnsweredError = $lastError
             }
-            $probeCause = Get-SshReadinessFailureCause -IpDiscovered $ipEverDiscovered -LastError $lastError -IpAnswered $ipEverAnswered
+            $probeCause = Get-SshReadinessFailureCause -IPDiscovered $ipEverDiscovered -LastError $lastError -IPAnswered $ipEverAnswered
             # An expired password is reported only after the key authenticated,
             # so it confirms the pin as firmly as a shell does.
             if ($probeCause -eq 'password_expired') { Confirm-GuestHostKeyPin -VMName $VMName }
@@ -1247,7 +1247,7 @@ System.Boolean. $true if SSH became ready, $false on timeout.
         if (-not $lastError) { $lastError = "host driver reports VM state 'stopped'" }
     } else {
         $evidence = Select-SshReadinessEvidence -FinalError $lastError -AnsweredError $lastAnsweredError
-        $cause = Get-SshReadinessFailureCause -IpDiscovered $ipEverDiscovered -LastError $evidence.text -IpAnswered $ipEverAnswered
+        $cause = Get-SshReadinessFailureCause -IPDiscovered $ipEverDiscovered -LastError $evidence.text -IPAnswered $ipEverAnswered
     }
     $script:LastSshReadiness = @{ vmName=$VMName; cause=[string]$cause; target=[string]$lastTarget; attempts=$attempts
         ipDiscovered=$ipEverDiscovered; ipAnswered=$ipEverAnswered; lastError=[string]$lastError; evidenceSource=[string]$evidence.source
@@ -1372,8 +1372,8 @@ System.Boolean. $true if SSH became ready, $false on timeout.
             severity         = [string]$severity
         }
         if ($Phase) { $eventRecord.phase = $Phase }
-        if ($StepInvocationId) { $eventRecord.stepInvocationId = $StepInvocationId }
-        if ($SequenceInvocationId) { $eventRecord.sequenceInvocationId = $SequenceInvocationId }
+        if ($StepInvocationID) { $eventRecord.stepInvocationId = $StepInvocationID }
+        if ($SequenceInvocationID) { $eventRecord.sequenceInvocationId = $SequenceInvocationID }
         Send-CycleEventSafely -EventRecord $eventRecord
     }
     return $false
@@ -1412,7 +1412,7 @@ Change a guest account's expired password over SSH by answering the password
 prompts on a forced terminal.
 .DESCRIPTION
 A key login to an account whose password has expired gets no shell: sshd runs
-the password change first and needs a terminal to ask on, so a non-interactive
+the password change first and needs a terminal to ask on, so a noninteractive
 command fails with "Password change required but no TTY available". This opens
 the guest's ordinary SSH connection (the harness key, the pinned host key) with
 -tt, reads what the guest prints, and answers each prompt in turn: the current
@@ -1424,7 +1424,7 @@ matched by pattern, ignoring case.
 The change succeeded when the guest says so (passwd's "password updated
 successfully"), or when the remote command, which sshd runs only after the
 change went through, prints its marker. A session that ends after the third
-answer without either is judged by one non-interactive probe: any answer there
+answer without either is judged by one noninteractive probe: any answer there
 other than an expired password means the change landed. A refusal from PAM, a
 prompt asked again, and a prompt out of order end the attempt without another
 answer, because answering again would type a password into whatever the guest
@@ -1650,7 +1650,7 @@ session-ended, not-expired, still-expired, unconfirmed.
 
     if ($outcome -eq 'probe') {
         # The session ended after the last answer without saying how the change
-        # went. One non-interactive login settles it: an expired password is the
+        # went. One noninteractive login settles it: an expired password is the
         # only answer that means the change did not land.
         $probeArguments = @('-i', $keyPath, '-o', 'BatchMode=yes') + $hostKeyOptions +
             @('-o', 'ConnectTimeout=5', '-o', 'ServerAliveInterval=3', '-o', 'ServerAliveCountMax=2',
@@ -1661,7 +1661,7 @@ session-ended, not-expired, still-expired, unconfirmed.
             $probe = Invoke-BoundedNativeCommand -FilePath 'ssh' -ArgumentList $probeArguments -TimeoutSeconds 15 -Deadline (New-YurunaDeadline -TotalMilliseconds $probeMs)
             if (Test-BoundedNativeResultComplete -Result $probe) {
                 $probeText = ([string]$probe.StdOut + [string]$probe.StdErr).Trim()
-                $probeCause = Get-SshReadinessFailureCause -IpDiscovered $true -LastError $probeText -IpAnswered $true
+                $probeCause = Get-SshReadinessFailureCause -IPDiscovered $true -LastError $probeText -IPAnswered $true
                 $outcome = if ($probeCause -eq 'password_expired') { 'still-expired' } else { 'ok' }
                 if ($probeText) { $result.Detail = ("$($result.Detail)`nprobe: $probeText").Trim() }
             }
@@ -2025,7 +2025,7 @@ System.String. A single shell command line to hand to ssh.
     $commandB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($Command))
     # base64 alphabet only, so single-quoting the two payloads is airtight.
     # `bash -s --` takes the script on stdin and the arguments after it, which
-    # keeps the supervisor off the guest's filesystem entirely.
+    # keeps the supervisor off the guest's file system entirely.
     return ("printf '%s' '{0}' | base64 -d | bash -s -- --token '{1}' --from-line {2} --budget {3} --cmd-b64 '{4}'" -f
         $script:RunSupervisorB64, $Token, $FromLine, $BudgetSeconds, $commandB64)
 }
@@ -2153,10 +2153,10 @@ with a different owner, that is likewise invisible in the exit status.
     $keyPath = if ($PrivateKeyPath) { $PrivateKeyPath } else { Get-YurunaSshPrivateKeyPath }
     $address = if ($ResolvedAddress) { $ResolvedAddress } else { Get-GuestAddress -VMName $VMName }
     # See https://yuruna.link/4213a0b3-0173
-    $addressResolved = -not ($address -eq $VMName -and -not (Test-IpAddress $address))
+    $addressResolved = -not ($address -eq $VMName -and -not (Test-IPAddress $address))
     if (-not $addressResolved -and $AddressWaitSeconds -gt 0) {
         Write-Debug "Invoke-GuestSsh: no address discovered for '$VMName'; re-resolving for up to ${AddressWaitSeconds}s"
-        $resolved = Wait-GuestIp -VMName $VMName -TimeoutSeconds $AddressWaitSeconds -PollSeconds 2
+        $resolved = Wait-GuestIP -VMName $VMName -TimeoutSeconds $AddressWaitSeconds -PollSeconds 2
         if ($resolved) {
             $address         = $resolved
             $addressResolved = $true
@@ -2231,7 +2231,7 @@ with a different owner, that is likewise invisible in the exit status.
             # renumbered is the common reason the previous session died, and
             # redialing the old address would reproduce the same failure.
             $reResolved = Get-GuestAddress -VMName $VMName
-            if ($reResolved -and -not ($reResolved -eq $VMName -and -not (Test-IpAddress $reResolved))) {
+            if ($reResolved -and -not ($reResolved -eq $VMName -and -not (Test-IPAddress $reResolved))) {
                 if ($reResolved -ne $address) {
                     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_69b0df6a07af08a4' -Arguments @{ vMName = "$VMName"; reResolved = "$reResolved"; address = "$address" })
                 }
@@ -2554,7 +2554,7 @@ OutputLines and Tunnel (the table Stop-GuestSshTunnel takes, or $null).
     if (-not $dialAddress) { $dialAddress = [string](Get-ProvenGuestAddress -VMName $VMName) }
     if (-not $dialAddress) {
         $discovered = [string](Get-GuestAddress -VMName $VMName)
-        if ($discovered -and -not ($discovered -eq $VMName -and -not (Test-IpAddress $discovered))) {
+        if ($discovered -and -not ($discovered -eq $VMName -and -not (Test-IPAddress $discovered))) {
             $dialAddress = $discovered
         }
     }
@@ -2939,7 +2939,7 @@ System.Boolean
     }
 }
 
-function Wait-GuestIp {
+function Wait-GuestIP {
 <#
 .SYNOPSIS
 Polls the host's virtualization stack for a guest VM's IPv4 address.
@@ -2973,7 +2973,7 @@ System.String IPv4 on success, $null on timeout.
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         $candidate = Get-GuestAddress -VMName $VMName
-        if ($candidate -and $candidate -ne $VMName -and (Test-IpAddress $candidate)) {
+        if ($candidate -and $candidate -ne $VMName -and (Test-IPAddress $candidate)) {
             return [string]$candidate
         }
         Start-Sleep -Seconds $PollSeconds
@@ -2981,7 +2981,7 @@ System.String IPv4 on success, $null on timeout.
     return $null
 }
 
-function Get-ServiceVmObservedState {
+function Get-ServiceVMObservedState {
 <#
 .SYNOPSIS
 Describes what is actually being OBSERVED of a service guest right now, or says
@@ -3044,7 +3044,7 @@ System.String. One clause, suitable for appending to a progress line.
     }
 }
 
-function Get-ServiceVmReadinessVerdict {
+function Get-ServiceVMReadinessVerdict {
 <#
 .SYNOPSIS
 Turns a service VM readiness result into the bring-up's verdict, and states
@@ -3067,7 +3067,7 @@ Everything else -- including a wait that never ran -- is a failure. A verdict
 that was never taken is not a pass: nothing confirmed the daemon, so nothing
 may claim it.
 .PARAMETER Endpoint
-The record returned by Wait-YurunaServiceVmDaemon / Wait-YurunaServiceVmEndpoint,
+The record returned by Wait-YurunaServiceVMDaemon / Wait-YurunaServiceVMEndpoint,
 or $null when the wait did not run at all.
 .OUTPUTS
 [pscustomobject] Outcome (Ready|Unreachable|StillBuilding|NotServing),
@@ -3161,7 +3161,7 @@ as unresolved and how to resolve it.
         # MAC is this VM and no other. `arp -an` prints each octet with leading
         # zeros stripped, so the two forms are compared by eye, not by grep.
         $lines += "  utmctl ip-address '$vm'       # answers only for guests running UTM integration services"
-        $lines += "  plutil -extract MacAddress raw ~/yuruna/guest.nosync/$vm.utm/config.plist"
+        $lines += "  plutil -extract MacAddress raw ~/.yuruna/guest.nosync/$vm.utm/config.plist"
         $lines += '  arp -an                       # the entry with that MAC (leading zeros dropped per octet) is the guest'
     } elseif ($IsWindows) {
         $lines += "  Get-VMNetworkAdapter -VMName '$vm' | Select-Object -ExpandProperty IPAddresses"
@@ -3241,16 +3241,16 @@ System.String. An IPv4 address, or '' when the guest could not be identified.
             $null = Update-GuestNeighborCache -VMName $VMName -Confirm:$false
         } catch { Write-Verbose "Resolve-GuestDiagnosticAddress: Update-GuestNeighborCache: $($_.Exception.Message)" }
         try { $address = [string](Get-GuestAddress -VMName $VMName) } catch { Write-Verbose "Resolve-GuestDiagnosticAddress: post-warm Get-GuestAddress: $($_.Exception.Message)" }
-        if ($address -and $address -ne $VMName -and (Test-IpAddress $address)) { return $address }
+        if ($address -and $address -ne $VMName -and (Test-IPAddress $address)) { return $address }
     }
 
     # UTM's Shared-NAT subnet is the one candidate no host-subnet sweep reaches,
     # because the guest is not on this host's LAN at all. That rung is
     # UTM-specific by nature, so it is tried last, and a host without it simply
     # has one rung fewer.
-    $byMac = Get-Command Resolve-UtmGuestIpByMac -ErrorAction SilentlyContinue
+    $byMac = Get-Command Resolve-UtmGuestIPByMac -ErrorAction SilentlyContinue
     if (-not $byMac) { return '' }
-    if (-not $BundlePath) { $BundlePath = "$HOME/yuruna/guest.nosync/$VMName.utm" }
+    if (-not $BundlePath) { $BundlePath = "$HOME/.yuruna/guest.nosync/$VMName.utm" }
     $plistPath = Join-Path $BundlePath 'config.plist'
     if (-not (Test-Path -LiteralPath $plistPath)) {
         Write-Verbose "Resolve-GuestDiagnosticAddress: no bundle plist at $plistPath."
@@ -3261,12 +3261,12 @@ System.String. An IPv4 address, or '' when the guest could not be identified.
     # VM is on, and a failed bring-up is exactly the case where that is not
     # already known here: the host LAN /24 covers a Bridged guest, UTM's own
     # 192.168.64.0/24 covers Shared NAT.
-    $hostIp = ''
-    if (Get-Command Get-BestHostIp -ErrorAction SilentlyContinue) {
-        try { $hostIp = [string](Get-BestHostIp) } catch { Write-Verbose "Resolve-GuestDiagnosticAddress: Get-BestHostIp: $($_.Exception.Message)" }
+    $hostIP = ''
+    if (Get-Command Get-BestHostIP -ErrorAction SilentlyContinue) {
+        try { $hostIP = [string](Get-BestHostIP) } catch { Write-Verbose "Resolve-GuestDiagnosticAddress: Get-BestHostIP: $($_.Exception.Message)" }
     }
     $prefixes = @()
-    if ($hostIp -match '^(\d{1,3}\.\d{1,3}\.\d{1,3}\.)\d{1,3}$') { $prefixes += $Matches[1] }
+    if ($hostIP -match '^(\d{1,3}\.\d{1,3}\.\d{1,3}\.)\d{1,3}$') { $prefixes += $Matches[1] }
     if ($prefixes -notcontains '192.168.64.') { $prefixes += '192.168.64.' }
 
     foreach ($prefix in $prefixes) {
@@ -3278,7 +3278,7 @@ System.String. An IPv4 address, or '' when the guest could not be identified.
             # is added to a bring-up that has finished waiting. A guest that did
             # not answer the first sweep is not going to answer a re-sweep
             # seconds later either -- it is either not on this subnet or not up.
-            $found = [string](& $byMac -PlistPath $plistPath -SubnetPrefix $prefix -HostIp $hostIp `
+            $found = [string](& $byMac -PlistPath $plistPath -SubnetPrefix $prefix -HostIP $hostIP `
                 -TimeoutMinutes ([Math]::Max(1, $TimeoutMinutes)) -PollSeconds 5 -MaxAttempt 1)
         } catch { Write-Verbose "Resolve-GuestDiagnosticAddress: MAC match on ${prefix}0/24: $($_.Exception.Message)" }
         if ($found) { return $found }
@@ -3286,7 +3286,7 @@ System.String. An IPv4 address, or '' when the guest could not be identified.
     return ''
 }
 
-function New-ServiceVmRecoveredEndpoint {
+function New-ServiceVMRecoveredEndpoint {
     <#
     .SYNOPSIS
         Copies readiness observations into a new record for a confirmed address.
@@ -3310,7 +3310,7 @@ function New-ServiceVmRecoveredEndpoint {
     return [pscustomobject]$values
 }
 
-function Confirm-ServiceVmAtRecoveredAddress {
+function Confirm-ServiceVMAtRecoveredAddress {
 <#
 .SYNOPSIS
 Second chance for a service bring-up whose readiness wait timed out: locate the
@@ -3372,7 +3372,7 @@ Summary [string].
 
     $recovered = ''
     try { $recovered = [string](Resolve-GuestDiagnosticAddress -VMName $VMName) }
-    catch { Write-Verbose "Confirm-ServiceVmAtRecoveredAddress: $($_.Exception.Message)" }
+    catch { Write-Verbose "Confirm-ServiceVMAtRecoveredAddress: $($_.Exception.Message)" }
     if (-not $recovered) {
         $result.Summary = (Format-YurunaOperatorMessage -Key 'runner.operator_bbda28200e67c553' -Arguments @{ vMName = "$VMName" })
         return [pscustomobject]$result
@@ -3389,7 +3389,7 @@ Summary [string].
     while ((Get-Date) -lt $deadline) {
         $open = $false
         try { $open = [bool](& $TestPortOpen $recovered $Port) }
-        catch { Write-Verbose "Confirm-ServiceVmAtRecoveredAddress: probe ${recovered}:${Port}: $($_.Exception.Message)" }
+        catch { Write-Verbose "Confirm-ServiceVMAtRecoveredAddress: probe ${recovered}:${Port}: $($_.Exception.Message)" }
         if ($open) {
             $result.Ready   = $true
             $result.Summary = (Format-YurunaOperatorMessage -Key 'runner.operator_dccef796140b31b9' -Arguments @{ recovered = "${recovered}"; port = "$Port" })
@@ -3403,18 +3403,18 @@ Summary [string].
 
 # Observation shared between a readiness wait's injected hooks and the progress
 # line that reports it. Module-scoped rather than captured into the hooks: they
-# run inside Wait-YurunaServiceVmEndpoint's call chain, where a local of the same
+# run inside Wait-YurunaServiceVMEndpoint's call chain, where a local of the same
 # name in that function would shadow a dynamically-scoped capture without a
 # sound, and $script: resolves in THIS module regardless of who is calling.
-$script:ServiceVmObservation = $null
+$script:ServiceVMObservation = $null
 
-function Wait-YurunaServiceVmDaemon {
+function Wait-YurunaServiceVMDaemon {
 <#
 .SYNOPSIS
 Wait for a service guest's daemon to answer, reporting on every poll what is
 actually observed of the guest rather than asserting what it is doing.
 .DESCRIPTION
-Wraps Wait-YurunaServiceVmEndpoint, which takes a fixed -ProgressLabel and
+Wraps Wait-YurunaServiceVMEndpoint, which takes a fixed -ProgressLabel and
 prints it unchanged for the whole wait. That label is the one part of the wait
 that is not measured, and it is the part the operator reads: a guest idle at a
 login prompt with cloud-init dead prints the same "building the daemon" as one
@@ -3436,7 +3436,7 @@ else can tell "the guest is up and the daemon is not ready" from "the guest is
 not answering at all", and those two need different actions. It is throttled:
 against a dead address every attempt costs its full timeout.
 .PARAMETER ServiceLabel
-How the daemon is named in the progress line, e.g. 'stash-service daemon'.
+How the daemon is named in the progress line, e.g. 'stash service'.
 .PARAMETER SshPort
 Port used for the reachability probe. sshd's, because it is the one port a
 service guest is expected to answer before its own daemon exists.
@@ -3450,12 +3450,12 @@ Forwarded to the wait, which owns the round trip.
 .PARAMETER TestPortOpen
 .PARAMETER InvokeInGuest
     The three outside effects -- resolve, probe, ask the guest -- as injectable
-    scriptblocks, defaulting to the real ones and forwarded to the wait so both
-    layers observe the same guest. Same reason Wait-YurunaServiceVmEndpoint takes
+    script blocks, defaulting to the real ones and forwarded to the wait so both
+    layers observe the same guest. Same reason Wait-YurunaServiceVMEndpoint takes
     them: they are the only parts that need a running VM, so injecting them is
     what lets the wording and the verdict be tested without one.
 .OUTPUTS
-[pscustomobject] Wait-YurunaServiceVmEndpoint's record, plus ObservedState (the
+[pscustomobject] Wait-YurunaServiceVMEndpoint's record, plus ObservedState (the
 final observation, in words) and Reachability.
 #>
     [CmdletBinding()]
@@ -3489,7 +3489,7 @@ final observation, in words) and Reachability.
     $capSeconds = if ($MaxTimeoutSeconds -le 0) { $TimeoutSeconds * 2 }
                   elseif ($MaxTimeoutSeconds -lt $TimeoutSeconds) { $TimeoutSeconds }
                   else { $MaxTimeoutSeconds }
-    $script:ServiceVmObservation = @{
+    $script:ServiceVMObservation = @{
         VMName          = $VMName
         Address         = [string]$Address
         Reachability    = 'unknown'
@@ -3510,9 +3510,9 @@ final observation, in words) and Reachability.
     }
 
     $paint = {
-        $o = $script:ServiceVmObservation
+        $o = $script:ServiceVMObservation
         if (-not $o -or $o.ProgressMode -eq 'none') { return }
-        $o.State = Get-ServiceVmObservedState -Address $o.Address -Port $o.Port -ProbePort $o.SshPort `
+        $o.State = Get-ServiceVMObservedState -Address $o.Address -Port $o.Port -ProbePort $o.SshPort `
             -Reachability $o.Reachability -CloudInitStatus $o.CloudInitStatus -LastProgress $o.LastProgress
         $mode = $o.ProgressMode
         if ($mode -eq 'auto') { $mode = if (Test-YurunaProgressLineSupported) { 'inplace' } else { 'lines' } }
@@ -3539,9 +3539,9 @@ final observation, in words) and Reachability.
 
     $resolveHook = {
         param($name)
-        $o = $script:ServiceVmObservation
+        $o = $script:ServiceVMObservation
         $addr = ''
-        try { $addr = [string](& $o.Resolve $name) } catch { Write-Verbose "Wait-YurunaServiceVmDaemon: address resolve: $($_.Exception.Message)" }
+        try { $addr = [string](& $o.Resolve $name) } catch { Write-Verbose "Wait-YurunaServiceVMDaemon: address resolve: $($_.Exception.Message)" }
         # The VM-name fallback is not an address; passing it on would have the
         # wait dial a name that does not resolve.
         if ($addr -eq $name) { $addr = '' }
@@ -3561,7 +3561,7 @@ final observation, in words) and Reachability.
         if ($o.Address -and ((Get-Date) - $o.LastReachCheck).TotalSeconds -ge $o.ReachEvery) {
             $o.LastReachCheck = Get-Date
             $reachable = $false
-            try { $reachable = [bool](& $o.PortOpen $o.Address $o.SshPort) } catch { Write-Verbose "Wait-YurunaServiceVmDaemon: reachability probe: $($_.Exception.Message)" }
+            try { $reachable = [bool](& $o.PortOpen $o.Address $o.SshPort) } catch { Write-Verbose "Wait-YurunaServiceVMDaemon: reachability probe: $($_.Exception.Message)" }
             $o.Reachability = if ($reachable) { 'reachable' } else { 'unreachable' }
         }
         & $paint
@@ -3570,11 +3570,11 @@ final observation, in words) and Reachability.
 
     $inGuestHook = {
         param($name, $key, $account, $cmd)
-        $o = $script:ServiceVmObservation
+        $o = $script:ServiceVMObservation
         $answer = $null
         try {
             $answer = & $o.InGuest $name $key $account $cmd
-        } catch { Write-Verbose "Wait-YurunaServiceVmDaemon: in-guest probe: $($_.Exception.Message)" }
+        } catch { Write-Verbose "Wait-YurunaServiceVMDaemon: in-guest probe: $($_.Exception.Message)" }
         # The wait parses this same output for its own decisions, but keeps the
         # readings to itself. Reading them again here is what lets the progress
         # line quote the guest instead of guessing at it.
@@ -3617,8 +3617,8 @@ final observation, in words) and Reachability.
     if ($OnAddressChanged) { $waitArgs.OnAddressChanged = $OnAddressChanged }
 
     try {
-        $result = Wait-YurunaServiceVmEndpoint @waitArgs
-        $o = $script:ServiceVmObservation
+        $result = Wait-YurunaServiceVMEndpoint @waitArgs
+        $o = $script:ServiceVMObservation
         # The returned record is the authority on what the wait concluded; the
         # running observation only fills the gaps it does not carry.
         if ($result) {
@@ -3630,7 +3630,7 @@ final observation, in words) and Reachability.
         $finalState = if ($result -and $result.Ready) {
             "guest $($o.Address) is serving :$Port"
         } else {
-            Get-ServiceVmObservedState -Address $o.Address -Port $Port -ProbePort $SshPort `
+            Get-ServiceVMObservedState -Address $o.Address -Port $Port -ProbePort $SshPort `
                 -Reachability $o.Reachability -CloudInitStatus $o.CloudInitStatus -LastProgress $o.LastProgress
         }
         if ($result) {
@@ -3640,10 +3640,10 @@ final observation, in words) and Reachability.
         return $result
     } finally {
         Close-YurunaWaitProgress
-        $script:ServiceVmObservation = $null
+        $script:ServiceVMObservation = $null
     }
 }
 
-Export-ModuleMember -Function New-ServiceVmRecoveredEndpoint, Initialize-YurunaSshKey, Get-YurunaSshPublicKey, Get-YurunaSshPrivateKeyPath, Get-YurunaSshHostKeyOption, Get-GuestHostKeyPinPath, Reset-GuestHostKeyPin, Move-GuestHostKeyPin, Wait-SshReady, Get-LastSshReadiness, Get-SshReadinessFailureCause, Test-SshEndpointAnswered, Select-SshReadinessEvidence, Invoke-GuestSshPasswordRotation, Set-GuestSshPassword, Test-SshTransportLoss, Test-DetachedRunInterrupted, Get-GuestRunToken, Get-GuestRunWrapperCommand, Invoke-GuestSsh,
+Export-ModuleMember -Function New-ServiceVMRecoveredEndpoint, Initialize-YurunaSshKey, Get-YurunaSshPublicKey, Get-YurunaSshPrivateKeyPath, Get-YurunaSshHostKeyOption, Get-GuestHostKeyPinPath, Reset-GuestHostKeyPin, Move-GuestHostKeyPin, Wait-SshReady, Get-LastSshReadiness, Get-SshReadinessFailureCause, Test-SshEndpointAnswered, Select-SshReadinessEvidence, Invoke-GuestSshPasswordRotation, Set-GuestSshPassword, Test-SshTransportLoss, Test-DetachedRunInterrupted, Get-GuestRunToken, Get-GuestRunWrapperCommand, Invoke-GuestSsh,
     Start-GuestSshTunnel, Stop-GuestSshTunnel, Test-GuestSshTunnel,
-    Set-ProvenGuestAddress, Get-ProvenGuestAddress, Clear-ProvenGuestAddress, Get-GuestSshUser, Set-GuestSshUserOverride, Clear-GuestSshUserOverride, Get-GuestAddress, Wait-GuestIp, Get-ServiceVmObservedState, Get-ServiceVmReadinessVerdict, Format-GuestSshDiagnosticHint, Resolve-GuestDiagnosticAddress, Confirm-ServiceVmAtRecoveredAddress, Wait-YurunaServiceVmDaemon
+    Set-ProvenGuestAddress, Get-ProvenGuestAddress, Clear-ProvenGuestAddress, Get-GuestSshUser, Set-GuestSshUserOverride, Clear-GuestSshUserOverride, Get-GuestAddress, Wait-GuestIP, Get-ServiceVMObservedState, Get-ServiceVMReadinessVerdict, Format-GuestSshDiagnosticHint, Resolve-GuestDiagnosticAddress, Confirm-ServiceVMAtRecoveredAddress, Wait-YurunaServiceVMDaemon

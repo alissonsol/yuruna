@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427af241-f350-490e-872c-815aba062774
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
 .DESCRIPTION
     The tool list answers "what is installed". This answers "what can the
     runtime DO", and the gap between the two is where the expensive failures
-    live: a host can satisfy every version floor and still lack an algorithm
+    live: a host can satisfy every minimum version and still lack an algorithm
     the framework needs, then fail at the moment of use with an error that
     describes the symptom instead of the cause.
 

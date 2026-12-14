@@ -4,11 +4,11 @@
 # the Go daemon under test/extension/pool-control-service/server/ is
 # fetched + built inside the yuruna-pool-control-service VM by that VM's
 # cloud-init user-data, so the area's default.psm1 carries only the metadata
-# stub and the reachability pre-flight.
+# stub and the reachability preflight.
 active:
   - default
 service:
-  displayName: Pool-control service
+  displayName: Pool control service
   vmName: yuruna-pool-control-service
   healthPort: 80
   healthPath: /healthz

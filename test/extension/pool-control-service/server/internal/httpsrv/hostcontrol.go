@@ -103,7 +103,7 @@ func (s *Server) memberAddresses(ctx context.Context, members []string) (map[str
 	}
 	known := map[string]string{}
 	for _, h := range status.Hosts {
-		known[h.HostID] = h.BaseURL
+		known[h.HostID] = h.HostBaseURL
 	}
 	addr := make(map[string]string, len(members))
 	for _, m := range members {
@@ -303,8 +303,8 @@ func (s *Server) handleHostControlApply(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// controlProofs obtains the proof each member is sent, keyed by host id. A
-// non-empty scope narrows each one to that class of the host's routes: the
+// controlProofs obtains the proof each member is sent, keyed by host ID. A
+// nonempty scope narrows each one to that class of the host's routes: the
 // pool-wide action calls only the pause and resume routes, so its proofs open
 // nothing else on the host, while a repair needs the host's full proof.
 //

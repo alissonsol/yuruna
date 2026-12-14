@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42dbfc19-bf21-4ef5-ad59-a132755a721d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -86,7 +86,7 @@ export PATH="$YURUNA_PROBE_BIN:$PATH"
     }
 }
 
-Describe 'Kubernetes installation supplies runtime CNI plugins' -Skip:(-not $script:CanRunBootstrap) {
+Describe 'Kubernetes installation supplies runtime CNI plugins' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBootstrap) {
     It 'Ubuntu <Version> provisions CNI without a transitive kubelet dependency (<Mode>)' -ForEach @(
         @{ Version='24'; Mode='available' }, @{ Version='26'; Mode='available' },
         @{ Version='24'; Mode='install-failed' }, @{ Version='26'; Mode='install-failed' }
@@ -132,7 +132,7 @@ printf 'pod-network-setup\n'
     }
 }
 
-Describe 'Containerd readiness is a bounded API check' -Skip:(-not $script:CanRunBootstrap) {
+Describe 'Containerd readiness is a bounded API check' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBootstrap) {
     It 'Ubuntu <Version> immediately proceeds when the CRI API answers' -ForEach @(@{ Version='24' }, @{ Version='26' }) {
         $fixture = Get-BootstrapFixture -Version $Version -Mode ready
         $result = Invoke-BoundedNativeCommand -FilePath bash -ArgumentList @($fixture.EntryPoint) -TimeoutSeconds 8 -Environment $fixture.Environment
@@ -197,7 +197,7 @@ Describe 'Containerd readiness is a bounded API check' -Skip:(-not $script:CanRu
     }
 }
 
-Describe 'Guest network readiness begins immediately and remains mandatory' -Skip:(-not $script:CanRunBootstrap) {
+Describe 'Guest network readiness begins immediately and remains mandatory' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBootstrap) {
     It 'Ubuntu <Version> validates both successful and failed network readiness' -ForEach @(
         @{ Version='24'; Network='ready' }, @{ Version='26'; Network='ready' },
         @{ Version='24'; Network='failed' }, @{ Version='26'; Network='failed' }
@@ -244,7 +244,7 @@ ls() { return 0; }
     }
 }
 
-Describe 'Existing cluster reset restores Docker bridge networking' -Skip:(-not $script:CanRunBootstrap) {
+Describe 'Existing cluster reset restores Docker bridge networking' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBootstrap) {
     It 'Ubuntu <Version> preserves reset ordering and fails closed for <Mode>' -ForEach @(
         @{ Version='24'; Mode='ready' }, @{ Version='26'; Mode='ready' },
         @{ Version='24'; Mode='cold' }, @{ Version='26'; Mode='cold' },
@@ -364,7 +364,7 @@ Describe 'Kubernetes bootstrap supplies its readiness probe' {
 }
 
 
-Describe 'OpenTofu bootstrap avoids apt work and installs only the pinned, verified release' -Skip:(-not $script:CanRunOpenTofu) {
+Describe 'OpenTofu bootstrap avoids apt work and installs only the pinned, verified release' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunOpenTofu) {
     It 'Ubuntu <Version> handles <Mode> without accepting a stale or failed installation' -ForEach @(
         @{ Version='24'; Mode='healthy' }, @{ Version='26'; Mode='healthy' },
         @{ Version='24'; Mode='missing' }, @{ Version='26'; Mode='missing' },
@@ -462,7 +462,7 @@ printf 'downstream-resource\n'
         $result = Invoke-BoundedNativeCommand -FilePath bash -ArgumentList @($entryPoint) -TimeoutSeconds 12 -Environment @{
             YURUNA_TOFU_MODE=$Mode; YURUNA_TOFU_BIN=$bin; YURUNA_TOFU_SHADOW=$shadow; YURUNA_TOFU_LEGACY=$legacy
             YURUNA_TOFU_TARBALL=$tarball; YURUNA_TOFU_DIGEST=$digest; YURUNA_TOFU_CALLS=$callsPath
-            YURUNA_TOFU_PWSH=(Get-Process -Id $PID).Path
+            YURUNA_TOFU_PWSH=(Get-Process -ID $PID).Path
         }
         $calls = if (Test-Path $callsPath) { @(Get-Content $callsPath) } else { @() }
         $fails = $Mode -in @('download-failed', 'install-failed', 'verify-failed', 'wrong-after-install', 'shadowed-after-install')

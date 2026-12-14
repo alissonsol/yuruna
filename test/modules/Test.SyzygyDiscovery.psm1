@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42639487-cbe5-4897-b7d0-354172955b9e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,7 +37,7 @@ function Get-YurunaSyzygyDashboardLabel {
 function Resolve-YurunaSyzygyDashboardAddress {
     <#
     .SYNOPSIS
-        Extract the URL from a copied Syzygy dashboard line or return the address as entered.
+        Extract the URL from a copied lab dashboard line or return the address as entered.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -139,7 +139,7 @@ function Format-SyzygyEntryText {
 function Get-SyzygyEntryProblem {
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowNull()][object]$Entry, [Parameter(Mandatory)][string]$BuilderHostId)
+    param([AllowNull()][object]$Entry, [Parameter(Mandatory)][string]$BuilderHostID)
 
     $lastError = Format-SyzygyEntryText $Entry.lastError
     $because = if ($lastError) { " ($lastError)" } else { '' }
@@ -151,7 +151,7 @@ function Get-SyzygyEntryProblem {
         return "it has not read $address yet"
     }
     $answering = Format-SyzygyEntryText $Entry.hostId
-    if ($answering -cne $BuilderHostId) { return "$address answers as host $answering, not host $BuilderHostId" }
+    if ($answering -cne $BuilderHostID) { return "$address answers as host $answering, not host $BuilderHostID" }
     return ''
 }
 
@@ -201,15 +201,15 @@ function Get-YurunaSyzygyLab {
     $management = [UriBuilder]::new('http', $proxy.DnsSafeHost, 9310, 'api/hostinfo')
     $cacheIdentity = try { Get-SyzygyJson -Uri $management.Uri -Label 'the caching proxy host identity' }
     catch { Write-Verbose 'The caching proxy management port is unavailable. Checking the pool service registry.' }
-    $hostId = [string]$cacheIdentity.localHostId
-    if (-not $hostId) {
+    $hostID = [string]$cacheIdentity.localHostId
+    if (-not $hostID) {
         # The NAT port map does not include management port 9310. A registry
-        # with a single live caching-proxy identity can still name the builder.
+        # with a single live caching proxy identity can still name the builder.
         $cacheHosts = @($registry.services | Where-Object { $_.area -eq 'caching-proxy-service' -and -not $_.suppressed -and $_.target } |
                 ForEach-Object hostId | Sort-Object -Unique)
-        if ($cacheHosts.Count -eq 1) { $hostId = [string]$cacheHosts[0] }
+        if ($cacheHosts.Count -eq 1) { $hostID = [string]$cacheHosts[0] }
     }
-    if ($hostId -notmatch '^[0-9a-f]{32}$') { throw 'The Syzygy lab did not identify the host that built its caching proxy.' }
+    if ($hostID -notmatch '^[0-9a-f]{32}$') { throw 'The Syzygy lab did not identify the host that built its caching proxy.' }
     # The entry is the aggregator's last poll of the Syzygy, refreshed every 30
     # seconds by default: a lab built moments ago, or one probe that timed out,
     # reads as unconfirmed until a later poll. Re-read for a few polls before
@@ -218,7 +218,7 @@ function Get-YurunaSyzygyLab {
     $attempts = 1 + [math]::Ceiling($SyzygyWaitSeconds / $script:SyzygyEntryRetrySeconds)
     for ($attempt = 1; ; $attempt++) {
         $syzygy = Get-SyzygyJson -Uri $syzygyUri -Label 'the Syzygy service entry' -SkipCertificateCheck:($aggregate.Scheme -eq 'https')
-        $problem = Get-SyzygyEntryProblem -Entry $syzygy -BuilderHostId $hostId
+        $problem = Get-SyzygyEntryProblem -Entry $syzygy -BuilderHostId $hostID
         if (-not $problem) { break }
         if ($attempt -ge $attempts) {
             throw "The Syzygy aggregator does not reach the Syzygy service of the host that built its caching proxy: $problem. Run Start-Syzygy.ps1 on that host."
@@ -241,7 +241,7 @@ function Get-YurunaSyzygyLab {
         ReferenceHost           = $reference.DnsSafeHost
         ReferencePort           = $reference.Port
         ReferenceBaseUrl        = $reference.GetLeftPart([UriPartial]::Authority)
-        ReferenceHostId         = $hostId
+        ReferenceHostId         = $hostID
         PoolConfigurationGitUrl = "$proxyBase/pool-configuration.git"
         PoolControlBaseUrl      = Get-SyzygyExtensionUrl -Registry $registry -Area 'pool-control-service' @local
         DownloadAgentBaseUrl    = Get-SyzygyExtensionUrl -Registry $registry -Area 'download-agent-service' -Optional @local
@@ -252,7 +252,7 @@ function Get-YurunaSyzygyLab {
 function Get-YurunaSyzygyLabToken {
     <#
     .SYNOPSIS
-        Read the current six-character lab code from the Syzygy hosts dashboard.
+        Read the current six-character lab token from the Yuruna hosts dashboard.
     .DESCRIPTION
         Read the dashboard's Prometheus data source on Grafana. The aggregator's
         raw metrics endpoint is loopback-only, and the dashboard's data source
@@ -272,12 +272,12 @@ function Get-YurunaSyzygyLabToken {
     $grafana = [UriBuilder]::new('http', $proxy.DnsSafeHost, 3000)
     $query = [uri]::EscapeDataString('timestamp(yuruna_pool_lab_token) > time() - 90')
     $route = "/api/datasources/proxy/uid/yuruna-prometheus/api/v1/query?query=$query"
-    $reply = Get-SyzygyJson -Uri ([uri]::new($grafana.Uri, $route)) -Label 'the Syzygy dashboard lab code'
-    if ($reply.status -cne 'success' -or $reply.data.resultType -cne 'vector') { throw 'The Syzygy dashboard did not return a lab code.' }
+    $reply = Get-SyzygyJson -Uri ([uri]::new($grafana.Uri, $route)) -Label 'the lab token from the Yuruna hosts dashboard'
+    if ($reply.status -cne 'success' -or $reply.data.resultType -cne 'vector') { throw 'The lab dashboard did not return a lab token.' }
     $anyPool = -not $Lab.ContainsKey('PoolName')
     $codes = @($reply.data.result | Where-Object { ($anyPool -or $_.metric.pool -ceq $Lab.PoolName) -and $_.metric.token -cmatch '^[a-z0-9]{6}$' } |
             ForEach-Object { [string]$_.metric.token } | Sort-Object -Unique)
-    if ($codes.Count -ne 1) { throw 'The Syzygy dashboard does not have a unique, fresh lab code for this lab.' }
+    if ($codes.Count -ne 1) { throw 'The lab dashboard does not have a unique, fresh lab token for this lab.' }
     return $codes[0]
 }
 
@@ -287,7 +287,7 @@ function Wait-YurunaSyzygyLabDiscoverable {
         Wait, on the Syzygy, until a joining host can discover its lab.
     .DESCRIPTION
         Repeat what install/setup.ps1 and Join-YurunaSyzygy read on a joining
-        host: Get-YurunaSyzygyLab and the lab code on the dashboard. The lab is
+        host: Get-YurunaSyzygyLab and the lab token on the dashboard. The lab is
         discoverable once both succeed, the aggregator names this machine's
         Syzygy service, and every service in RequiredService is in the service
         registry. Each read is the aggregator's view, refreshed on its 30-second
@@ -296,7 +296,7 @@ function Wait-YurunaSyzygyLabDiscoverable {
         The dashboard line or address the Syzygy start reports.
     .PARAMETER RequiredService
         The optional services that started and that a joining host must find:
-        stash-service, download-agent-service. The pool-control service is
+        stash-service, download-agent-service. The pool control service is
         always required, as discovery fails without it.
     .PARAMETER TimeoutSeconds
         How long to keep trying before failing with the last reason.

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421c914b-b896-456f-9955-33d362db4fd8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin
+.TAGS yuruna pool administrator
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Emit the pool configuration (pools and the auto-enrollment policy) as JSON. Read-only.
 .DESCRIPTION
-    Backs the pool-control service UI's data reads. Clones/pulls the configuration store and
+    Backs the pool control service UI's data reads. Clones/pulls the configuration store and
     writes a single JSON object to stdout: { ok, pools:[...], autoEnrollment:{...} }
     (the pools and the autoEnrollment block from pools.yml). The pools come
     through Read-YurunaPoolsDoc, so a store still at an older schemaVersion is

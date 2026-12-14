@@ -39,11 +39,7 @@
 # === YURUNA_OVERLAY_LATE_HOST_AGENT ===
     # --- REGION: Copy the journal to the serial console
     # See https://yuruna.link/42885ada-0014
-    # Copy the installed system's journal, every priority, to the PL011 UART the
-    # runner's serial reader logs. UTM's Ubuntu templates are aarch64 only, so the
-    # device is ttyAMA0, the UART the kernel already takes from SPCR.
-    # The service keeps a UART that stops draining from blocking journald, and sudo
-    # and sshd behind it.
+    # Keep serial I/O out of journald so a stalled UART cannot block it.
     - |
       mkdir -p /target/usr/local/lib/yuruna /target/etc/systemd/system/sysinit.target.wants
       cat > /target/usr/local/lib/yuruna/serial-journal << 'EOF'

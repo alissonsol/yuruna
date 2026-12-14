@@ -6,12 +6,12 @@
     "configsync.config_shared_secret_unavailable": {
       "message": "{path}: o hospedeiro de referência não forneceu um segredo verificado. O valor local será mantido.",
       "origin": "machine",
-      "sourceHash": "1b033232dc198afd40fb2c9d801d667ec5b08e28238f68a4b7a26adb795ca236"
+      "sourceHash": "1a0d5996af6f1f44a8833d6896f740009c026e7ab0eaea561b8c4d04d3b0c3cc"
     },
     "configsync.config_shared_secret_replaced": {
       "message": "{path}: {previous} -> <set>",
       "origin": "machine",
-      "sourceHash": "c7c7f2c1f36e5dae02052ec23860687de7dffd8fc41322adbfd5c7b595f9b72b"
+      "sourceHash": "380e208df25230013957dcf1def1c5d4cac37cb3b19aa03f562dd985d53a2012"
     },
     "configsync.credential_action": {
       "sourceHash": "141cae2a72c4faeb5f5a5a5644ec3e40a3cb00b9c79c84d57913c868177f0326",
@@ -73,7 +73,7 @@
       "message": "O host de referência {referenceHost} NÃO está atualizado com o test.config.yml.template deste host:\n{detail}\nCorrigir na fonte: execute 'pwsh tools/Update-TestConfigNaming.ps1' e então 'pwsh test/Test-Config.ps1' no {referenceHost}, então execute novamente esta sincronização."
     },
     "configsync.operator_21a32e8df2354bc6": {
-      "sourceHash": "a56c33415396d0c2a14cce33371250923bdb40cc826507f92f3ff249540626d2",
+      "sourceHash": "4eb3863a4756c8b8f60bd869de7ac6c18525d46888b7599b3fa10aa63d73505a",
       "origin": "machine",
       "message": "Um token do laboratório foi informado, mas nenhum serviço de caching-proxy configurado neste host respondeu na porta :9400; por isso, o token não pode ser resgatado aqui. Cadastre este host separadamente e execute novamente a sincronização: pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceHostService"
     },
@@ -82,8 +82,9 @@
       "message": "Sudo Set-HostAlias para '{name}' terminou {lASTEXITCODE}; adicione '{iPAddress} {name}' para /etc/hosts manualmente."
     },
     "configsync.operator_2273c132a7fe499b": {
-      "sourceHash": "d22fc43a9bd9a3cf5e3b24f1b61d4f1f97c4f2c3c691d7c6fcc96d3c68dadbc6",
-      "message": "{aggregatorUrl} não está respondendo ({why}). Verifique o endereço de cache-proxy-service e que o serviço pool-agregator está rodando nele."
+      "sourceHash": "d5db0d753b0c1c03048414ed1d6f51392b2b014c1a933476e862ab9a9aee5e73",
+      "message": "{aggregatorUrl} não está respondendo ({why}). Verifique o endereço de proxy de cache-service e que o serviço pool-agregator está rodando nele.",
+      "origin": "machine"
     },
     "configsync.operator_259ae96e9169d2f6": {
       "sourceHash": "8f87c8c692f3cfa959e22deee6bb924757dca81bb1a0e14122125ee2bfe39945",
@@ -248,8 +249,9 @@
       "message": "{aggregatorUrl} respondeu à troca, mas a resposta não desencarnou com este token Lab. Ou a resposta veio de algo diferente do agregador do laboratório, ou o código foi consumido contra um proxy diferente; leia o código atual fora do painel de máquinas Yuruna e re-execução."
     },
     "configsync.operator_c593d83f1f3260d0": {
-      "sourceHash": "09f8b7c2a38a1bf2fbbc86b46f0ccf2e2b16741c8abf7fc09492dad65751c493",
-      "message": "{aggregatorUrl} tem a troca lab-token desabilitada (rotação desligada, ou o proxy não possui nenhuma chave de autenticação interna). Reconstruir o serviço de cache-proxy de uma máquina que mantém o token, ou verificar o agregador de grupo Bandeiras de serviço."
+      "sourceHash": "cb1090caa0965454e4fdbf2d7634d34917af1a15eb4be3383542638b3403fade",
+      "message": "{aggregatorUrl} tem a troca lab-token desabilitada (rotação desligada, ou o proxy não possui nenhuma chave de autenticação interna). Reconstruir o proxy de cache de uma máquina que mantém o token, ou verificar o agregador de grupo Bandeiras de serviço.",
+      "origin": "machine"
     },
     "configsync.operator_cb757afbb07cffde": {
       "sourceHash": "7983853d28981ba9c3b060ed8b167c13c53176ad77783cfa5e1d1ac0da68bba8",

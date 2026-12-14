@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bb2613-9d4e-4ac0-aeb2-0784a83e7a8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -117,7 +117,7 @@ function Get-YurunaGitCredentialArg {
 
         Two properties matter:
           * SCOPED to github.com, so the token is never offered to any other
-            remote (a private mirror, the LAN pool-configuration store, a file:// URL).
+            remote (a private mirror, the LAN pool configuration repository, a file:// URL).
           * The helper reads $GH_TOKEN at RUN TIME from the environment git passes
             it, so the token value never appears on a command line (visible to
             `ps`), in git config, or in a log -- only the fixed helper string and
@@ -307,7 +307,7 @@ function Invoke-GitNetworkCommand {
 function Get-GitFirstOutputLine {
     <#
     .SYNOPSIS
-        The first non-blank line of a git command's captured output, trimmed, or
+        The first nonblank line of a git command's captured output, trimmed, or
         an empty string when there is none.
     .DESCRIPTION
         git puts the sentence a human needs first ("remote: Invalid username or
@@ -352,7 +352,7 @@ function Get-GitAuthRefreshRemedy {
     param()
     return [string[]]@(
         "gh auth login   (the runner picks up the gh CLI's stored login by itself)",
-        'export GH_TOKEN=<a valid GitHub token>',
+        'export GH_TOKEN=<valid token for GitHub>',
         'refresh your git credential helper / re-enter the personal access token'
     )
 }
@@ -425,14 +425,14 @@ function Get-GitMirrorVerificationKey {
     param([AllowEmptyCollection()][object[]]$PublicKeys = @())
     $keys = @{}
     foreach ($encoded in $PublicKeys) {
-        if ($encoded -isnot [string] -or $encoded -cnotmatch '^[A-Za-z0-9+/]+={0,2}$') { throw 'Invalid mirror verification public key.' }
+        if ($encoded -isnot [string] -or $encoded -cnotmatch '^[A-Za-z0-9+/]+={0,2}$') { throw 'Invalid Git mirror verification key.' }
         $bytes = [Convert]::FromBase64String($encoded)
-        if ($bytes.Length -gt 1024) { throw 'Invalid mirror verification public key size.' }
+        if ($bytes.Length -gt 1024) { throw 'Invalid Git mirror verification key size.' }
         $rsa = [Security.Cryptography.RSA]::Create()
         try {
             $read = 0
             $rsa.ImportSubjectPublicKeyInfo($bytes, [ref]$read)
-            if ($read -ne $bytes.Length -or $rsa.KeySize -lt 3072) { throw 'Invalid mirror verification public key strength.' }
+            if ($read -ne $bytes.Length -or $rsa.KeySize -lt 3072) { throw 'Invalid Git mirror verification key strength.' }
             $id = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
             $keys[$id] = $bytes
         } finally { $rsa.Dispose() }
@@ -682,7 +682,7 @@ function Resolve-GitSourceSelection {
     $enabled = $mode -ne 'off' -and [bool]$repository
     if ($enabled) {
         try { $keys = Get-GitMirrorVerificationKey -PublicKeys $(if ($SourceContext.verificationPublicKeys) { @($SourceContext.verificationPublicKeys) } else { @() }) }
-        catch { $result.failureClass = 'bootstrap_sync'; $result.detail = 'Invalid mirror verification public key configuration.'; return $result }
+        catch { $result.failureClass = 'bootstrap_sync'; $result.detail = 'Invalid repositories.mirror.verificationPublicKeys value.'; return $result }
         if ($keys.Count -eq 0) { $result.fallbackReason = 'mirror-untrusted'; $enabled = $false }
         elseif (-not $SourceContext.url) { $result.fallbackReason = 'mirror-unavailable'; $enabled = $false }
         else {
@@ -1600,7 +1600,7 @@ namespace Yuruna {
     }
     $enriched = foreach ($h in $unique) {
         $proc = $null
-        try { $proc = Get-Process -Id $h.Pid -ErrorAction Stop } catch { $null = $_ }
+        try { $proc = Get-Process -ID $h.Pid -ErrorAction Stop } catch { $null = $_ }
         [pscustomobject]@{
             Pid         = $h.Pid
             Name        = $h.Name
@@ -2033,7 +2033,7 @@ function Resolve-GitRemoteLink {
     One git remote value as a location a browser can be pointed at:
     [pscustomobject] @{ Url; Kind }.
     .DESCRIPTION
-    Pure string work -- no filesystem, no network -- so it answers for a remote
+    Pure string work -- no file system, no network -- so it answers for a remote
     this machine cannot reach as readily as for one it just cloned, and it never
     leaves the value it was given for a different one: a remote naming a local
     copy stays that local copy.
@@ -2110,7 +2110,7 @@ function Resolve-GitRepositoryWebUrl {
     Resolve a configured repository URL/path to a browser-routable https URL, or $null.
     .DESCRIPTION
     The status document's gitCommits[].repoUrl is a deep-link base: the status
-    page and the pool dashboard build <repoUrl>/commit/<sha> anchors from it,
+    page and the Yuruna hosts dashboard build <repoUrl>/commit/<sha> anchors from it,
     and both only link when the value is http(s). A repository setting may
     legitimately be something a browser cannot open:
 
@@ -2209,7 +2209,7 @@ function Get-GitRepositoryName {
         ('https://github.com/alius-git/amisad.dev' -> 'amisad.dev'), or '' when
         the input names nothing.
     .DESCRIPTION
-        Pure string work -- no filesystem, no network, so it answers for a URL
+        Pure string work -- no file system, no network, so it answers for a URL
         this machine cannot reach as readily as for one it just cloned.
 
         Every clone form ends in the same thing: the name after the last
@@ -2510,7 +2510,7 @@ function Install-PowerShellYamlIfMissing {
     Ensure the powershell-yaml module is available to the runner.
 .DESCRIPTION
     Test.SequencePlanner.Resolve-CyclePlan reads project/test/
-    test.runner.yml and every per-sequence baseline file via
+    test.runner.yml and every sequence file via
     Read-SequenceFile, which imports powershell-yaml on demand.
     pwsh 7 doesn't ship it, so on a freshly-imaged host the planner
     throws -- the inner runner's try/catch then falls back to the

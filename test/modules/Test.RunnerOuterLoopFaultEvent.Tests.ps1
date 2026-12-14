@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4235af32-2433-4a17-983c-401dd12cfbf9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@ BeforeAll {
         param()
         $dir = New-YurunaTestTempDir -Prefix 'yrn-fault-event'
         $doc = [ordered]@{
-            schemaVersion = 1; overallStatus = 'pass'; cycle = 41; cycleStartUtc = '2026-11-02T09:00:00Z'
+            schemaVersion = 1; overallStatus = 'pass'; cycle = 41; cycleStartTimeUtc = '2026-11-02T09:00:00Z'
             cycleGeneration = 'runner:41'; finishedAt = '2026-11-02T09:20:00Z'; guests = @(); gitCommits = @(); history = @(); lastFailure = $null
         }
         [IO.File]::WriteAllText((Join-Path $dir 'status.json'), ($doc | ConvertTo-Json -Depth 8))
@@ -170,11 +170,11 @@ Describe 'A runner fault becomes one runner_fault event per attempt' {
         $dir = New-FaultFixture
         $cycle = Join-Path $dir '000043.2026-11-02.10-30-00.fixturehost.incomplete'
         $null = New-Item -ItemType Directory -Path $cycle -Force
-        $saved = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaCycleIdentity', '__YurunaCycleStartUtc'
+        $saved = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaCycleIdentity', '__YurunaCycleStartTimeUtc'
         try {
             $null = Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState 'fault' -StalledPhase 'config-gate' -FailureClass 'preamble_stall' `
                 -AttemptGeneration 'runner:42' -SpawnedAtUtc ([datetime]::UtcNow.AddMinutes(-11)) -Confirm:$false
-            Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycle; __YurunaCycleIdentity = '000043.2026-11-02.10-30-00.fixturehost'; __YurunaCycleStartUtc = '2026-11-02T10:30:00Z' }
+            Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycle; __YurunaCycleIdentity = '000043.2026-11-02.10-30-00.fixturehost'; __YurunaCycleStartTimeUtc = '2026-11-02T10:30:00Z' }
             (Send-PendingCycleEvent -RuntimeDir $dir).Delivered | Should -Be 1
             $jsonOption = $script:JsonOption
             $lines = @(Get-Content -LiteralPath (Join-Path $cycle 'cycle.events.ndjson') | ForEach-Object { $_ | ConvertFrom-Json -AsHashtable @jsonOption })
@@ -190,7 +190,7 @@ Describe 'A runner fault becomes one runner_fault event per attempt' {
 
 # A runner keeps the modules it started with, so a runner started before it
 # queued its faults never does. Every runner records each failed attempt in the
-# attempt history, and the cycle process, which loads the current code, reads it.
+# attempt history, and the cycle worker, which loads the current code, reads it.
 Describe 'A cycle queues the runner faults its runner did not' {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot 'Test.RunnerAttemptHistory.psm1') -Force -DisableNameChecking
@@ -224,17 +224,17 @@ Describe 'A cycle queues the runner faults its runner did not' {
         function Open-EarlierCycle {
             <#
             .SYNOPSIS
-                Open a cycle that started at the given time the way a cycle process
+                Open a cycle that started at the given time the way a cycle worker
                 older than the attempt-history producer did: it drains the queue
                 into its stream and queues nothing of its own.
             #>
             [CmdletBinding()]
             param([Parameter(Mandatory)][string]$RuntimeDir, [Parameter(Mandatory)][int]$CycleNumber, [Parameter(Mandatory)][datetime]$StartUtc)
             $start = $StartUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [cultureinfo]::InvariantCulture)
-            $name = Format-CycleFolderBaseName -CycleNumber $CycleNumber -CycleStartUtc $start -HostId 'fixturehost'
+            $name = Format-CycleFolderBaseName -CycleNumber $CycleNumber -CycleStartTimeUtc $start -HostID 'fixturehost'
             $folder = Join-Path $RuntimeDir "status/log/$name"
             $null = New-Item -ItemType Directory -Path $folder -Force
-            Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $folder; __YurunaCycleIdentity = $name; __YurunaCycleStartUtc = $start }
+            Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $folder; __YurunaCycleIdentity = $name; __YurunaCycleStartTimeUtc = $start }
             $null = Send-PendingCycleEvent -RuntimeDir $RuntimeDir
         }
 
@@ -249,7 +249,7 @@ Describe 'A cycle queues the runner faults its runner did not' {
             [OutputType([object[]])]
             param([Parameter(Mandatory)][string]$RuntimeDir, [Parameter(Mandatory)][int]$CycleNumber)
             $start = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [cultureinfo]::InvariantCulture)
-            $null = Start-LogFile -TestRoot $RuntimeDir -CycleStartUtc $start -Hostname 'fixture-host' -CycleNumber $CycleNumber -Confirm:$false
+            $null = Start-LogFile -TestRoot $RuntimeDir -CycleStartTimeUtc $start -Hostname 'fixture-host' -CycleNumber $CycleNumber -Confirm:$false
             $path = Join-Path (Get-Variable -Name '__YurunaCycleFolder' -Scope Global -ValueOnly) 'cycle.events.ndjson'
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return @() }
             $jsonOption = $script:JsonOption
@@ -258,12 +258,12 @@ Describe 'A cycle queues the runner faults its runner did not' {
     }
     BeforeEach {
         $script:Dir = New-FaultFixture
-        $script:SavedGlobals = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartUtc'
+        $script:SavedGlobals = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartTimeUtc'
         $script:SavedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_LOG_DIR', 'YURUNA_CYCLE_GENERATION'
         Remove-Item Env:YURUNA_LOG_DIR -ErrorAction SilentlyContinue
         $env:YURUNA_RUNTIME_DIR = $script:Dir
         $env:YURUNA_CYCLE_GENERATION = 'runner:50'
-        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $null; __YurunaLogFile = $null; __YurunaCycleIdentity = $null; __YurunaCycleStartUtc = $null }
+        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $null; __YurunaLogFile = $null; __YurunaCycleIdentity = $null; __YurunaCycleStartTimeUtc = $null }
     }
     AfterEach {
         Restore-YurunaTestGlobal -Saved $script:SavedGlobals

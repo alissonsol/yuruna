@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "host": null,
   "hostname": null,
-  "cycleStartUtc": null,
+  "cycleStartTimeUtc": null,
   "startedAt": null,
   "finishedAt": null,
   "overallStatus": "idle",

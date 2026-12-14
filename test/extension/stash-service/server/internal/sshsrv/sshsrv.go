@@ -365,7 +365,7 @@ const (
 )
 
 // clientReason is the one line the client is shown for a failure at this
-// stage. Categorical on purpose: filesystem paths and driver text describe
+// stage. Categorical on purpose: file system paths and driver text describe
 // the server's insides to a party that cannot act on them and should not see
 // them, and the operator has the log line carrying the detail.
 func (u uploadStage) clientReason(err error) string {

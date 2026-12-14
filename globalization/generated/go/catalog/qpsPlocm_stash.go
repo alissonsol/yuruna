@@ -13,13 +13,13 @@ const DataqpsPlocmstash = `{
   "stash.all_hosts": "[!‮Áļļ ħóšţš‬ ~~~~]",
   "stash.all_types": "[!‮Áļļ ţýƥéš‬ ~~~~]",
   "stash.api_could_not_parse_form": "[!‮çóúļď ñóţ ƥářšé ƒóřɱ‬ ~~~~~~~~]",
-  "stash.api_create_failed": "[!‮ţħé šţášħ çóúļď ñóţ ƀé šţóřéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_delete_failed": "[!‮ţħé šţášħ çóúļď ñóţ ƀé ďéļéţéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_create_failed": "[!‮ţħé šţášħ éñţřý çóúļď ñóţ ƀé šţóřéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_delete_failed": "[!‮ţħé šţášħ éñţřý çóúļď ñóţ ƀé ďéļéţéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.api_invalid_host": "[!‮íñṽáļíď ħóšţ‬ ~~~~~]",
   "stash.api_invalid_json_body": "[!‮íñṽáļíď ĴŠÓÑ ƀóďý‬ ~~~~~~~]",
   "stash.api_invalid_stash_path": "[!‮íñṽáļíď šţášħ ƥáţħ‬ ~~~~~~~~]",
   "stash.api_large_text_busy": "[!‮áñóţħéř ļářğé ţéẋţ íš ƀéíñğ šţóřéď; ţřý áğáíñ šħóřţļý‬ ~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_no_stashes_given": "[!‮ñó šţášħéš ğíṽéñ‬ ~~~~~~~]",
+  "stash.api_no_stashes_given": "[!‮ñó šţášħ éñţříéš ğíṽéñ‬ ~~~~~~~~~]",
   "stash.api_not_an_archive": "[!‮ñóţ áñ ářçħíṽé‬ ~~~~~~]",
   "stash.api_not_found": "[!‮ñóţ ƒóúñď‬ ~~~~]",
   "stash.api_nothing_to_store_provide_text_or_files": "[!‮ñóţħíñğ ţó šţóřé: ƥřóṽíďé ţéẋţ óř ƒíļéš‬ ~~~~~~~~~~~~~~~~]",
@@ -27,12 +27,12 @@ const DataqpsPlocmstash = `{
   "stash.api_open_artifact": "[!‮óƥéñ ářţíƒáçţ‬ ~~~~~~]",
   "stash.api_open_upload": "[!‮óƥéñ úƥļóáď‬ ~~~~~]",
   "stash.api_open_uploads": "[!‮óƥéñ úƥļóáďš‬ ~~~~~]",
-  "stash.api_resolve_failed": "[!‮ţħé šţášħ çóúļď ñóţ ƀé ļóóķéď úƥ; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "stash.api_resolve_failed": "[!‮ţħé šţášħ éñţřý çóúļď ñóţ ƀé ļóóķéď úƥ; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.api_search_failed": "[!‮ţħé šţášħ íñďéẋ çóúļď ñóţ ƀé šéářçħéď; ţħé šéřṽíçé ļóğ ħáš ţħé çáúšé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
-  "stash.api_stash_not_found": "[!‮šţášħ ñóţ ƒóúñď‬ ~~~~~~]",
+  "stash.api_stash_not_found": "[!‮šţášħ éñţřý ñóţ ƒóúñď‬ ~~~~~~~~~]",
   "stash.api_stat_artifact": "[!‮šţáţ ářţíƒáçţ‬ ~~~~~~]",
   "stash.api_too_many_files_in_one_upload": "[!‮ţóó ɱáñý ƒíļéš íñ óñé úƥļóáď‬ ~~~~~~~~~~~~]",
-  "stash.api_too_many_stashes_in_one_request": "[!‮ţóó ɱáñý šţášħéš íñ óñé řéʠúéšţ‬ ~~~~~~~~~~~~~]",
+  "stash.api_too_many_stashes_in_one_request": "[!‮ţóó ɱáñý šţášħ éñţříéš íñ óñé řéʠúéšţ‬ ~~~~~~~~~~~~~~~]",
   "stash.api_uploads_busy": "[!‮ţóó ɱáñý úƥļóáďš ářé ƀéíñğ řéçéíṽéď áţ óñçé; ţřý áğáíñ šħóřţļý‬ ~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.archive": "[!‮Ářçħíṽé‬ ~~~]",
   "stash.archive_contents": "[!‮Ářçħíṽé çóñţéñţš‬ ~~~~~~~]",
@@ -86,7 +86,7 @@ const DataqpsPlocmstash = `{
     },
     "‬ ~~~~~~~~~~]"
   ],
-  "stash.create_stash": "[!‮Çřéáţé šţášħ‬ ~~~~~]",
+  "stash.create_stash": "[!‮Çřéáţé šţášħ éñţřý‬ ~~~~~~~~]",
   "stash.created": "[!‮Çřéáţéď‬ ~~~]",
   "stash.delete": "[!‮Ďéļéţé‬ ~~~]",
   "stash.delete_failed_for_value1_value2": [
@@ -118,25 +118,25 @@ const DataqpsPlocmstash = `{
   "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": "[!‮ Ďéļéţé íš úñáṽáíļáƀļé: ţħíš šéřṽíçé ħáš ñó ƥóóļ áğğřéğáţóř çóñƒíğúřéď, šó ñó Ļáƀ ţóķéñ çáñ ƀé çħéçķéď.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.delete_selected": "[!‮Ďéļéţé šéļéçţéď‬ ~~~~~~]",
   "stash.delete_stash_value1": [
-    "[!‮Ďéļéţé šţášħ ",
+    "[!‮Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "‬ ~~~~~~~~~]"
+    "‬ ~~~~~~~~~~~]"
   ],
   "stash.delete_stash_value1_this_cannot_be_undone": [
-    "[!‮Ďéļéţé šţášħ ",
+    "[!‮Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "? Ţħíš çáññóţ ƀé úñďóñé.‬ ~~~~~~~~~~~~~~~~~~]"
+    "? Ţħíš çáññóţ ƀé úñďóñé.‬ ~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": [
-    "[!‮Ďéļéţé šţášħ ",
+    "[!‮Ďéļéţé šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
@@ -154,7 +154,7 @@ const DataqpsPlocmstash = `{
       "type": "detail",
       "trust": "external"
     },
-    ")? Ţħíš çáññóţ ƀé úñďóñé.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    ")? Ţħíš çáññóţ ƀé úñďóñé.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "stash.delete_value1_this_cannot_be_undone": [
     "[!‮Ďéļéţé ",
@@ -197,13 +197,13 @@ const DataqpsPlocmstash = `{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħ (šħóŵíñğ ",
+        " šţášħ éñţřý (šħóŵíñğ ",
         {
           "arg": "shown",
           "type": "integer",
           "trust": "internal"
         },
-        ")‬ ~~~~~~~~~~~~~]"
+        ")‬ ~~~~~~~~~~~~~~~]"
       ],
       "other": [
         "[!‮",
@@ -212,13 +212,13 @@ const DataqpsPlocmstash = `{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħéš (šħóŵíñğ ",
+        " šţášħ éñţříéš (šħóŵíñğ ",
         {
           "arg": "shown",
           "type": "integer",
           "trust": "internal"
         },
-        ")‬ ~~~~~~~~~~~~~~]"
+        ")‬ ~~~~~~~~~~~~~~~~]"
       ]
     }
   },
@@ -237,8 +237,8 @@ const DataqpsPlocmstash = `{
   "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": "[!‮ Ļóçķéď -- úñļóçķ áçţíóñš ŵíţħ ţħé Ļáƀ ţóķéñ áƀóṽé, óř óƥéñ ţħíš ƥáğé ƒřóɱ ţħé Ýúřúñá ħóšţš ďášħƀóářď.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "stash.menu": "[!‮Ɱéñú‬ ~~]",
   "stash.name": "[!‮Ñáɱé‬ ~~]",
-  "stash.new_stash": "[!‮Ñéŵ šţášħ‬ ~~~~]",
-  "stash.new_stash_yuruna_stash": "[!‮Ñéŵ šţášħ — Ýúřúñá Šţášħ‬ ~~~~~~~~~~]",
+  "stash.new_stash": "[!‮Ñéŵ šţášħ éñţřý‬ ~~~~~~]",
+  "stash.new_stash_yuruna_stash": "[!‮Ñéŵ šţášħ éñţřý — Ýúřúñá šţášħ‬ ~~~~~~~~~~~~]",
   "stash.no_inline_preview_for_this_type_download_to_view": "[!‮Ñó íñļíñé ƥřéṽíéŵ ƒóř ţħíš ţýƥé (ďóŵñļóáď ţó ṽíéŵ).‬ ~~~~~~~~~~~~~~~~~~~~~]",
   "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": [
     "[!‮Ñó ƥóóļ áğğřéğáţóř íš çóñƒíğúřéď, šó ñó Ļáƀ ţóķéñ çáñ ƀé çħéçķéď áñď ñóţħíñğ ħéřé çáñ ƀé ďéļéţéď. Šéţ ",
@@ -274,17 +274,17 @@ const DataqpsPlocmstash = `{
     "‬ ~~~~~~~~~~]"
   ],
   "stash.refresh": "[!‮Řéƒřéšħ‬ ~~~]",
-  "stash.rescan_the_stash_share_for_other_hosts_stashes": "[!‮Řéšçáñ ţħé šţášħ šħářé ƒóř óţħéř ħóšţš' šţášħéš‬ ~~~~~~~~~~~~~~~~~~~]",
+  "stash.rescan_the_stash_share_for_other_hosts_stashes": "[!‮Řéšçáñ šţášħ šţóřáğé ƒóř óţħéř ħóšţš’ šţášħ éñţříéš‬ ~~~~~~~~~~~~~~~~~~~~~]",
   "stash.scp_path": "[!‮ŠÇƤ ƥáţħ‬ ~~~~]",
-  "stash.search_id_filename_user_path": "[!‮Šéářçħ íď, ƒíļéñáɱé, úšéř, ƥáţħ...‬ ~~~~~~~~~~~~~~]",
+  "stash.search_id_filename_user_path": "[!‮Šéářçħ ÍĎ, ƒíļéñáɱé, úšéř, ƥáţħ...‬ ~~~~~~~~~~~~~~]",
   "stash.select_stash_value1": [
-    "[!‮Šéļéçţ šţášħ ",
+    "[!‮Šéļéçţ šţášħ éñţřý ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "‬ ~~~~~~~~~]"
+    "‬ ~~~~~~~~~~~]"
   ],
   "stash.selection_count": {
     "kind": "plural",
@@ -297,7 +297,7 @@ const DataqpsPlocmstash = `{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħ‬ ~~~~~~]"
+        " šţášħ éñţřý‬ ~~~~~~~~]"
       ],
       "other": [
         "[!‮",
@@ -306,7 +306,7 @@ const DataqpsPlocmstash = `{
           "type": "integer",
           "trust": "internal"
         },
-        " šţášħéš‬ ~~~~~~]"
+        " šţášħ éñţříéš‬ ~~~~~~~~~]"
       ]
     }
   },
@@ -314,12 +314,12 @@ const DataqpsPlocmstash = `{
   "stash.six_character_lab_token_from_the_dashboard": "[!‮Šíẋ-çħářáçţéř ļáƀ ţóķéñ ƒřóɱ ţħé ďášħƀóářď‬ ~~~~~~~~~~~~~~~~~]",
   "stash.size": "[!‮Šížé‬ ~~]",
   "stash.source": "[!‮Šóúřçé‬ ~~~]",
-  "stash.stash": "[!‮Šţášħ‬ ~~]",
-  "stash.stash_not_found": "[!‮Šţášħ ñóţ ƒóúñď.‬ ~~~~~~~]",
-  "stash.stash_text_preview": "[!‮Šţášħ ţéẋţ ƥřéṽíéŵ‬ ~~~~~~~~]",
-  "stash.stash_yuruna_stash": "[!‮Šţášħ — Ýúřúñá Šţášħ‬ ~~~~~~~~]",
-  "stash.stashes": "[!‮Šţášħéš‬ ~~~]",
-  "stash.stashes_yuruna_stash": "[!‮Šţášħéš — Ýúřúñá Šţášħ‬ ~~~~~~~~~]",
+  "stash.stash": "[!‮Šţášħ éñţřý‬ ~~~~~]",
+  "stash.stash_not_found": "[!‮Šţášħ éñţřý ñóţ ƒóúñď.‬ ~~~~~~~~~]",
+  "stash.stash_text_preview": "[!‮Šţášħ éñţřý ţéẋţ ƥřéṽíéŵ‬ ~~~~~~~~~~]",
+  "stash.stash_yuruna_stash": "[!‮Šţášħ éñţřý — Ýúřúñá šţášħ‬ ~~~~~~~~~~~]",
+  "stash.stashes": "[!‮Šţášħ éñţříéš‬ ~~~~~~]",
+  "stash.stashes_yuruna_stash": "[!‮Šţášħ éñţříéš — Ýúřúñá šţášħ‬ ~~~~~~~~~~~~]",
   "stash.state_archive": "[!‮ářçħíṽé‬ ~~~]",
   "stash.state_audio": "[!‮áúďíó‬ ~~]",
   "stash.state_complete": "[!‮çóɱƥļéţé‬ ~~~~]",
@@ -343,7 +343,7 @@ const DataqpsPlocmstash = `{
   "stash.unlock_actions_to_delete": "[!‮Úñļóçķ áçţíóñš ţó ďéļéţé‬ ~~~~~~~~~~]",
   "stash.unnamed": "[!‮(úññáɱéď)‬ ~~~~]",
   "stash.upload_file_s": "[!‮Úƥļóáď ƒíļé(š)‬ ~~~~~~]",
-  "stash.upload_stash": "[!‮Úƥļóáď šţášħ‬ ~~~~~]",
+  "stash.upload_stash": "[!‮Úƥļóáď šţášħ éñţřý‬ ~~~~~~~~]",
   "stash.user": "[!‮Úšéř‬ ~~]",
   "stash.value1_malformed_permalink": [
     "[!‮",
@@ -391,11 +391,11 @@ const DataqpsPlocmstash = `{
       "type": "detail",
       "trust": "external"
     },
-    " -- Ýúřúñá Šţášħ‬ ~~~~~~~~~~]"
+    " -- Ýúřúñá šţášħ‬ ~~~~~~~~~~]"
   ],
   "stash.video": "[!‮Ṽíďéó‬ ~~]",
   "stash.web": "[!‮ŵéƀ‬ ~~]",
-  "stash.yuruna_stash": "[!‮Ýúřúñá Šţášħ‬ ~~~~~]",
+  "stash.yuruna_stash": "[!‮Ýúřúñá šţášħ‬ ~~~~~]",
   "stash.yuruna_stash_service": "[!‮Ýúřúñá šţášħ šéřṽíçé‬ ~~~~~~~~]"
 }
 `

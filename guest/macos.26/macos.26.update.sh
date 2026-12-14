@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 420ef4a0-63ff-4c64-9172-1e30aee62980
@@ -23,7 +23,8 @@ esac
 
 # --- REGION: Re-read host coordinates per use
 # See https://yuruna.link/4220a755-004d
-# Match the retry library's four spaced host probes; LAN requests bypass proxies.
+# --- REGION: yuruna_host_livecheck
+# Match the retry library's four spaced host probes and bypass proxies on the LAN.
 yuruna_host_livecheck() {
     local livecheck_url="http://${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}/livecheck"
     local rounds=4 gap=3 round=1
@@ -40,9 +41,9 @@ yuruna_host_livecheck() {
     return 1
 }
 
-# A guest image can carry a retry lib older than this script. This copy of the
-# lib's archive fetch stays identical to it.
 if ! command -v yuruna_fetch_archive >/dev/null 2>&1; then
+# --- REGION: yuruna_fetch_archive
+# Keep archive verification available when the guest's retry library lacks it.
 yuruna_fetch_archive() {
     local url="$1" destination="$2" commit="${3:-}" expected="${4:-}" archive actual rc=1
     if [ -z "$commit" ] || [ -z "$expected" ]; then
@@ -202,12 +203,9 @@ git --version
 # --- REGION: Resolve framework and project URLs
 # See https://yuruna.link/42fa6f45-000c
 echo -e "\e[1;32m==== Resolve framework and project URLs ====\e[0m"
-# Sets FRAMEWORK_URL and PROJECT_URL from the host's /control/test-config. With
-# the guest-channel key it asks with a fresh nonce and takes the two URLs only
-# from an answer that proves the key over them for this guest's host; any other
-# answer sets nothing and says why. Without the key -- a guest built before it
-# existed, or a macOS guest -- the answer is read as served. macOS runs this
-# under bash 3.2, so it keeps to constructs that release has.
+# --- REGION: yuruna_read_repository_urls
+# With a guest-channel key, verify both URLs before setting either one.
+# The same function must run under Bash 3.2 on macOS.
 yuruna_read_repository_urls() {
     local key_file key='' nonce='' CFG_URL answer verdict program tab=$'\t'
     key_file="${YURUNA_GUEST_CHANNEL_KEY_FILE:-/etc/yuruna/guest-channel.key}"
@@ -284,8 +282,9 @@ if [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" 
   yuruna_read_repository_urls || true
 fi
 
-# host.env keeps clone URLs available while the host service is unreachable
-# or its answer is not proven.
+# --- REGION: Use seeded repository URLs
+# See https://yuruna.link/42e220c4-000d
+# Fall back to host.env when the host is unreachable or its answer fails verification.
 : "${FRAMEWORK_URL:=${YURUNA_FRAMEWORK_URL:-}}"
 : "${PROJECT_URL:=${YURUNA_PROJECT_URL:-}}"
 
@@ -416,6 +415,7 @@ YURUNA_PINNED_GIT
 
 # --- REGION: Materialize the yuruna framework and project repos
 # See https://yuruna.link/42e220c4-000e
+# --- REGION: Fetch the framework
 if [ ! -d "$REAL_HOME/yuruna" ]; then
   HOST_OK=false
   if [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]; then
@@ -461,6 +461,7 @@ if [ ! -d "$REAL_HOME/yuruna" ]; then
   fi
 fi
 
+# --- REGION: Fetch the project
 if [ ! -d "$REAL_HOME/yuruna/project" ]; then
   PROJECT_HOST_OK=false
   if [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]; then

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42040d67-5b20-4d5c-a82c-4a95c2371f44
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@
     The reference host's service port: the host service (8080, the default)
     of a pool host, or the Syzygy service (8081) of a Syzygy reference host.
 
-.PARAMETER InternalAuthKey
+.PARAMETER InternalAuthenticationKey
     The internal authentication key used to fetch missing vault credentials.
     Defaults to this host's own vault copy when configured; an interactive
     session prompts as the last resort.
@@ -49,7 +49,7 @@
 .PARAMETER NoPool
     Sync the reference config but do NOT join the pool: the pool + networkStorage
     nodes are dropped, so this host never mounts the NAS, replicates cycles, or
-    registers in the pool set. The caching-proxy service + repository settings still come
+    registers in the pool set. The caching proxy + repository settings still come
     across (cache reuse is unaffected). For disposable / self-verification hosts.
 
 .EXAMPLE
@@ -59,7 +59,7 @@
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
-    'PSAvoidUsingPlainTextForPassword', 'InternalAuthKey',
+    'PSAvoidUsingPlainTextForPassword', 'InternalAuthenticationKey',
     Justification = 'The internal authentication key is handled as the plaintext vault stores it; only its HMAC proof crosses the wire.')]
 [CmdletBinding(SupportsShouldProcess)]
 param(
@@ -68,7 +68,7 @@ param(
     [string]$ReferenceHost,
 
     [Parameter()][int]$ReferencePort = 8080,
-    [Parameter()][Alias('SharedToken')][string]$InternalAuthKey = '',
+    [Parameter()][string]$InternalAuthenticationKey = '',
     [switch]$NonInteractive,
     [switch]$SkipValidation,
     [switch]$NoPool,
@@ -111,7 +111,7 @@ Initialize-HostSetupModule -RepoRoot $RepoRoot -BoundParameters $bootstrapParams
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.ConfigServiceSync.psm1') -Force -DisableNameChecking
 
 Sync-HostConfiguration -ReferenceHost $ReferenceHost -ReferencePort $ReferencePort -RepoRoot $RepoRoot `
-    -InternalAuthKey $InternalAuthKey -NonInteractive:$NonInteractive -SkipValidation:$SkipValidation -NoPool:$NoPool `
+    -InternalAuthenticationKey $InternalAuthenticationKey -NonInteractive:$NonInteractive -SkipValidation:$SkipValidation -NoPool:$NoPool `
     -AllowStaleReference:$AllowStaleReference -AcceptMirrorKey:$AcceptMirrorKey -RequireReferenceCredential:$RequireReferenceCredential
 
 # --- REGION: Guest address-discovery readiness

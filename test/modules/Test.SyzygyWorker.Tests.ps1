@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423fa2cf-8cb7-4089-aefb-b4a549083ecb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ Describe 'Syzygy worker enrollment and conversion consent' {
         $testRoot = Join-Path $root 'test'
         $convert = Join-Path $testRoot 'pool/Convert-ToPoolWorker.ps1'
         [void](New-Item -Path (Split-Path $convert) -ItemType Directory -Force)
-        $config = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
+        $config = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $root
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
         Set-Content -LiteralPath $config -Value 'hostService: {enabled: false}'
         Set-Content -LiteralPath $convert -Value @'
@@ -47,7 +47,7 @@ exit 0
         Mock -ModuleName Test.SyzygyWorker Get-YurunaSyzygyLabToken { 'ab12cd' }
         Mock -ModuleName Test.SyzygyWorker Request-LabTokenExchange { @{ Ok = $true; Token = 'fixture-key' } }
         Mock -ModuleName Test.SyzygyWorker Set-InternalAuthKey { @{ ok = $true } }
-        Mock -ModuleName Test.SyzygyWorker Get-YurunaHostId { '42000000000000000000000000000001' }
+        Mock -ModuleName Test.SyzygyWorker Get-YurunaHostID { '42000000000000000000000000000001' }
         Mock -ModuleName Test.SyzygyWorker Invoke-HostServiceBounce { throw 'A disabled status listener must stay disabled.' }
         Mock -ModuleName Test.SyzygyWorker Add-YurunaSyzygyDefaultMembership { [pscustomobject]@{ PoolId = 'default'; Added = $true } }
     }
@@ -63,7 +63,7 @@ exit 0
         Should -Invoke -ModuleName Test.SyzygyWorker Set-InternalAuthKey -Exactly -Times 1 -ParameterFilter { $Token -eq 'fixture-key' }
         Should -Invoke -ModuleName Test.SyzygyWorker Get-YurunaSyzygyLabToken -Exactly -Times 2
         Should -Invoke -ModuleName Test.SyzygyWorker Add-YurunaSyzygyDefaultMembership -Exactly -Times 1 -ParameterFilter {
-            $LabToken -eq 'ab12cd' -and $PoolControlBaseUrl -eq 'http://192.0.2.43' -and $HostId -eq '42000000000000000000000000000001'
+            $LabToken -eq 'ab12cd' -and $PoolControlBaseUrl -eq 'http://192.0.2.43' -and $HostID -eq '42000000000000000000000000000001'
         }
     }
 
@@ -104,7 +104,7 @@ Describe 'Syzygy host configuration' {
     }
 
     It 'preserves unrelated operator settings on disk and reports each replaced binding with its backup' {
-        $configPath = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $TestDrive
+        $configPath = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $TestDrive
         [void](New-Item -ItemType Directory -Path (Split-Path $configPath) -Force)
         @'
 repositories:
@@ -113,11 +113,11 @@ repositories:
     mode: 'fallback'
     url: 'http://old-mirror'
 networkStorage:
-  poolStorageLocalPath: '/srv/operator-pool'
+  poolStorageMountPoint: '/srv/operator-pool'
   poolStorageNetworkPath: '//old/pool'
   moveLogsToPoolStorage: true
 pool:
-  configurationGitUrl: 'file:///old-pool-config'
+  configurationRepositoryUrl: 'file:///old-pool-config'
 guestSequence:
   - guest.ubuntu.server.26
   - guest.windows.11
@@ -126,9 +126,11 @@ guestSequence:
         Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
             @{
                 repositories = @{ projectUrl = 'https://example.test/project'; mirror = @{ verificationPublicKeys = @($mirrorKey) } }
+                downloadAgentService = @{ imageStorageMode = 'nas' }
                 networkStorage = @{
-                    poolStorageNetworkPath = '//lab/pool'; poolStorageNetworkUser = 'lab-pool'
-                    stashStorageNetworkPath = '//lab/stash'; stashStorageNetworkUser = 'lab-stash'
+                    poolStorageNetworkPath = '//lab/pool'; poolStorageSmbAccount = 'lab-pool'
+                    stashStorageNetworkPath = '//lab/stash'; stashStorageSmbAccount = 'lab-stash'
+                    imagesStorageNetworkPath = '//lab/media/yuruna.images'; imagesStorageNetworkUser = 'private-images'
                 }
             }
         }
@@ -142,23 +144,26 @@ guestSequence:
             NonInteractive = $true; AcceptMirrorKey = $true; RequireReferenceCredential = $true; SkipValidation = $true; Confirm = $false
         }
         $result = @(Sync-HostConfiguration @arguments 6>&1 3>&1)
-        ($result | Out-String) | Should -Match 'pool.configurationGitUrl: file:///old-pool-config -> http://192.0.2.42/pool-configuration.git .*config-sync\.yml'
+        ($result | Out-String) | Should -Match 'pool.configurationRepositoryUrl: file:///old-pool-config -> http://192.0.2.42/pool-configuration.git .*config-sync\.yml'
         ($result | Out-String) | Should -Match 'networkStorage.poolStorageNetworkPath: //old/pool -> //lab/pool .*config-sync\.yml'
         ($result | Out-String) | Should -Match 'repositories.mirror.url: http://old-mirror -> http://192.0.2.42 .*config-sync\.yml'
-        $history = @(Get-YurunaConfigHistory -Id test-config -Path $configPath -RepoRoot $TestDrive)
+        $history = @(Get-YurunaConfigHistory -ID test-config -Path $configPath -RepoRoot $TestDrive)
         $history.Count | Should -Be 1
         $backup = Get-Content -LiteralPath $history[0].Path -Raw | ConvertFrom-Yaml -Ordered
-        $backup.pool.configurationGitUrl | Should -Be 'file:///old-pool-config'
+        $backup.pool.configurationRepositoryUrl | Should -Be 'file:///old-pool-config'
         $null = Sync-HostConfiguration @arguments
         $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Yaml -Ordered
         $config.repositories.projectUrl | Should -Be 'file:///operator/custom-project'
         $config.repositories.mirror.mode | Should -Be 'fallback'
         $config.repositories.mirror.verificationPublicKeys | Should -Be @($mirrorKey)
-        $config.networkStorage.poolStorageLocalPath | Should -Be '/srv/operator-pool'
+        $config.networkStorage.poolStorageMountPoint | Should -Be '/srv/operator-pool'
         $config.networkStorage.moveLogsToPoolStorage | Should -BeTrue
         $config.guestSequence | Should -Be @('guest.ubuntu.server.26', 'guest.windows.11')
-        $config.vmStart.cachingProxyIp | Should -Be '192.0.2.42'
+        $config.vmStart.cachingProxyIPAddress | Should -Be '192.0.2.42'
         $config.pool.enabled | Should -BeTrue
+        $config.downloadAgentService.imageStorageMode | Should -BeExactly 'nas'
+        $config.networkStorage.Contains('imagesStorageNetworkPath') | Should -BeFalse
+        $config.networkStorage.Contains('imagesStorageNetworkUser') | Should -BeFalse
         Should -Invoke -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig -Exactly -Times 2 -ParameterFilter { $Direct }
         Should -Invoke -ModuleName Test.ConfigServiceSync Sync-ConfigSyncHostAlias -Exactly -Times 2 -ParameterFilter { $Direct }
         Should -Invoke -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential -Exactly -Times 2 -ParameterFilter { $Direct }
@@ -167,7 +172,7 @@ guestSequence:
     It 'joins with a warning, copying no key, when the Syzygy offers no valid mirror key' {
         foreach ($offered in @(@(), @('not-a-key'))) {
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString())
-            $configPath = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
+            $configPath = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $root
             [void](New-Item -ItemType Directory -Path (Split-Path $configPath) -Force)
             Set-Content -LiteralPath $configPath -Value 'repositories: {projectUrl: "file:///operator/custom-project"}'
             $script:offeredKeys = $offered
@@ -176,8 +181,8 @@ guestSequence:
                 @{
                     repositories = @{ mirror = @{ verificationPublicKeys = @($script:offeredKeys) } }
                     networkStorage = @{
-                        poolStorageNetworkPath = '//lab/pool'; poolStorageNetworkUser = 'lab-pool'
-                        stashStorageNetworkPath = '//lab/stash'; stashStorageNetworkUser = 'lab-stash'
+                        poolStorageNetworkPath = '//lab/pool'; poolStorageSmbAccount = 'lab-pool'
+                        stashStorageNetworkPath = '//lab/stash'; stashStorageSmbAccount = 'lab-stash'
                     }
                 }
             }
@@ -191,7 +196,7 @@ guestSequence:
                 -NonInteractive -AcceptMirrorKey -RequireReferenceCredential -SkipValidation -Confirm:$false `
                 -WarningVariable warnings -WarningAction SilentlyContinue 6>$null
             $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Yaml -Ordered
-            $config.pool.configurationGitUrl | Should -Be 'http://192.0.2.42/pool-configuration.git' -Because 'the join completed'
+            $config.pool.configurationRepositoryUrl | Should -Be 'http://192.0.2.42/pool-configuration.git' -Because 'the join completed'
             @($config.repositories.mirror.verificationPublicKeys | Where-Object { $_ }).Count | Should -Be 0 -Because 'an invalid key is never copied'
             ($warnings -join "`n") | Should -BeLike '*no enrolled Git mirror signing key*'
             if ($offered.Count) { ($warnings -join "`n") | Should -BeLike '*not valid; they were not copied*' }
@@ -200,7 +205,7 @@ guestSequence:
 
     It 'keeps the current config and pins if a lab credential is unavailable' {
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString())
-        $configPath = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
+        $configPath = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $root
         [void](New-Item -ItemType Directory -Path (Split-Path $configPath) -Force)
         Set-Content -LiteralPath $configPath -Value 'repositories: {projectUrl: "file:///operator/custom-project"}'
         $before = Get-Content -LiteralPath $configPath -Raw
@@ -209,8 +214,8 @@ guestSequence:
             @{
                 repositories = @{ mirror = @{ verificationPublicKeys = @($mirrorKey) } }
                 networkStorage = @{
-                    poolStorageNetworkPath = '//lab/pool'; poolStorageNetworkUser = 'lab-pool'
-                    stashStorageNetworkPath = '//lab/stash'; stashStorageNetworkUser = 'lab-stash'
+                    poolStorageNetworkPath = '//lab/pool'; poolStorageSmbAccount = 'lab-pool'
+                    stashStorageNetworkPath = '//lab/stash'; stashStorageSmbAccount = 'lab-stash'
                 }
             }
         }
@@ -222,7 +227,7 @@ guestSequence:
                 -NonInteractive -AcceptMirrorKey -RequireReferenceCredential -SkipValidation -Confirm:$false
         } | Should -Throw '*verified NAS credentials for lab-stash*'
         Get-Content -LiteralPath $configPath -Raw | Should -BeExactly $before
-        @(Get-YurunaConfigHistory -Id test-config -Path $configPath -RepoRoot $root).Count | Should -Be 0
+        @(Get-YurunaConfigHistory -ID test-config -Path $configPath -RepoRoot $root).Count | Should -Be 0
         Test-Path -LiteralPath "$configPath.backup" | Should -BeFalse
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42541303-69a5-4838-b859-71ad4fcefc3e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,17 +36,17 @@
     Pinned invariants:
       * Both Stop-* scripts gate on an [int]::TryParse of the PID file (the parse
         result controls a stale-PID exit) before Get-Process/Stop-Process, and
-        pass the typed int (not the raw string) to -Id -- a raw non-numeric
-        string reaches -Id and throws a ParameterBindingException that
+        pass the typed int (not the raw string) to -ID -- a raw non-numeric
+        string reaches -ID and throws a ParameterBindingException that
         -ErrorAction SilentlyContinue does NOT suppress.
       * Start-ConfigService gates on an [int]::TryParse of the Linux detached
-        child's echoed PID and probes Get-Process -Id $bgPidInt right after
+        child's echoed PID and probes Get-Process -ID $bgPidInt right after
         launch, so a PID file is never written for a process that died
         immediately.
 
     These are structural guards: they verify the required nodes are present and
     correctly shaped/gated, not that the scripts execute correctly end to end.
-      * The Stash service VM startup captures the Syzygy service start decision,
+      * The Stash VM startup captures the Syzygy service start decision,
         probes its port through Test-TcpEndpointOpen, and warns that an unreachable
         endpoint leaves the aggregator with presence-beacon data alone.
 
@@ -74,13 +74,13 @@ function Get-CommandCall {
     param($Ast, [string]$Name)
     # Bind to a local so the parameter is referenced in the function body itself
     # (the closure below captures it, but PSReviewUnusedParameter cannot see a
-    # use that only occurs inside a scriptblock handed to another command).
+    # use that only occurs inside a script block handed to another command).
     $wanted = $Name
     @($Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq $wanted }, $true))
 }
 
-# Text of the argument bound to -Id on a Get-Process/Stop-Process CommandAst.
-function Get-IdArgumentText {
+# Text of the argument bound to -ID on a Get-Process/Stop-Process CommandAst.
+function Get-IDArgumentText {
     param($CommandAst)
     $els = $CommandAst.CommandElements
     for ($i = 0; $i -lt $els.Count; $i++) {
@@ -210,7 +210,7 @@ function Invoke-ExtensionStopFixture {
             $fixture.Order.Add('remove-marker')
             $true
         }
-        function Get-YurunaHostId { 'host' }
+        function Get-YurunaHostID { 'host' }
         function Write-HostRegistrationRecord { $false }
         function Remove-PortMap {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -280,18 +280,18 @@ $discoveryTestDir = Split-Path -Parent (Split-Path -Parent $PSCommandPath)   # .
 # bring-ups' code. An empty result would make its Describe vacuously pass, so the
 # count is asserted here -- a folder rename must fail loudly, not silently stop
 # checking.
-$serviceVmScriptCases = @(
+$serviceVMScriptCases = @(
     Get-ChildItem -LiteralPath (Join-Path $discoveryTestDir 'service') -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
         Where-Object { (($_.Name -like 'Start-*' -or $_.Name -like 'Stop-*') -and $_.Name -like '*ServiceVM.ps1') -or $_.Name -like 'Start-ExtensionService*.ps1' } |
         Sort-Object Name |
         ForEach-Object { @{ Name = $_.Name; Path = $_.FullName } }
 )
-if ($serviceVmScriptCases.Count -lt 12) {
-    throw "Expected at least 12 Start-/Stop-*ServiceVM.ps1 and Start-ExtensionService scripts under $(Join-Path $discoveryTestDir 'service'), found $($serviceVmScriptCases.Count). The discovery glob is pointed at the wrong folder."
+if ($serviceVMScriptCases.Count -lt 12) {
+    throw "Expected at least 12 Start-/Stop-*ServiceVM.ps1 and Start-ExtensionService scripts under $(Join-Path $discoveryTestDir 'service'), found $($serviceVMScriptCases.Count). The discovery glob is pointed at the wrong folder."
 }
 
 Describe 'service VM scripts leave ErrorActionPreference at the inherited value' {
-    foreach ($case in $serviceVmScriptCases) {
+    foreach ($case in $serviceVMScriptCases) {
         It "$($case.Name) does not force ErrorActionPreference to Stop" -TestCases @(@{ Path = $case.Path; Name = $case.Name }) {
             param([string]$Path, [string]$Name)
             $ast = Get-ScriptAst $Path
@@ -305,12 +305,8 @@ Describe 'service VM scripts leave ErrorActionPreference at the inherited value'
     }
 }
 
-# Both Stop-* scripts carry the identical PID guard, so one It body covers them
-# from a file-scope case list. The per-case path reaches the It body through
-# -TestCases rather than the loop variable: a Describe body -- including a foreach
-# that emits Its -- runs during discovery, and its variables are discarded before
-# any It executes, so a `$case.Path` read inside the body would arrive as $null and
-# assert against an empty path.
+# --- REGION: Service stop fixtures
+# Both launchers use the same PID guard. Pass each discovered path through -TestCases.
 $stopScriptCases = @(
     @{ Name = 'Stop-ConfigService.ps1'; Path = (Join-Path $discoveryTestDir 'service/Stop-ConfigService.ps1') },
     @{ Name = 'Stop-HostService.ps1'; Path = (Join-Path $discoveryTestDir 'service/Stop-HostService.ps1') }
@@ -318,7 +314,7 @@ $stopScriptCases = @(
 
 Describe 'Stop-* scripts parse the PID defensively before process control' {
     foreach ($case in $stopScriptCases) {
-        It "$($case.Name) gates on [int]::TryParse and passes only the typed int to -Id" -TestCases @(@{ Path = $case.Path }) {
+        It "$($case.Name) gates on [int]::TryParse and passes only the typed int to -ID" -TestCases @(@{ Path = $case.Path }) {
             param([string]$Path)
             # Both scripts hand the PID file to the shared stopper, which owns the guard.
             $ast = Get-ScriptAst $Path
@@ -330,8 +326,8 @@ Describe 'Stop-* scripts parse the PID defensively before process control' {
             Assert-True ((Get-IfConditionMember -Ast $stopper) -contains 'TryParse') 'the [int]::TryParse result gates an if-branch (not an ignored expression)'
             foreach ($cmd in @('Get-Process', 'Stop-Process')) {
                 foreach ($call in (Get-CommandCall -Ast $stopper -Name $cmd)) {
-                    $idText = Get-IdArgumentText -CommandAst $call
-                    Assert-True ($idText -eq '$servicePid') "$cmd -Id must use the validated int variable, got '$idText'"
+                    $idText = Get-IDArgumentText -CommandAst $call
+                    Assert-True ($idText -eq '$servicePid') "$cmd -ID must use the validated int variable, got '$idText'"
                 }
             }
         }
@@ -339,13 +335,13 @@ Describe 'Stop-* scripts parse the PID defensively before process control' {
 }
 
 Describe 'Start-ConfigService.ps1 verifies the Linux child survived launch' {
-    It 'gates on [int]::TryParse of the echoed PID and probes Get-Process -Id $bgPidInt' {
+    It 'gates on [int]::TryParse of the echoed PID and probes Get-Process -ID $bgPidInt' {
         $ast = Get-ScriptAst $script:startHostConfig
         Assert-True ((Get-InvokedMember -Ast $ast) -contains 'TryParse') '[int]::TryParse validates the echoed child PID'
         Assert-True ((Get-IfConditionMember -Ast $ast) -contains 'TryParse') 'the [int]::TryParse result gates the survival branch'
         $probes = @(Get-CommandCall -Ast $ast -Name 'Get-Process' |
-            Where-Object { (Get-IdArgumentText -CommandAst $_) -eq '$bgPidInt' })
-        Assert-True ($probes.Count -ge 1) 'Get-Process -Id $bgPidInt survival probe is present'
+            Where-Object { (Get-IDArgumentText -CommandAst $_) -eq '$bgPidInt' })
+        Assert-True ($probes.Count -ge 1) 'Get-Process -ID $bgPidInt survival probe is present'
     }
 }
 

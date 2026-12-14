@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429aa498-3e96-4845-88b0-cbeb890aeb90
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -117,7 +117,7 @@ cat "$last"
         [CmdletBinding()]
         param([string]$Path, [string[]]$Name)
         foreach ($n in $Name) {
-            $definition = Get-YurunaTestFunctionAst -Path $Path -Name $n
+            $definition = Get-YurunaTestFunctionAst -Path $Path -FunctionName $n
             if (-not $definition) { throw "Test.UtmctlOutsideDriver.Tests.ps1: '$n' not found in $Path." }
             $definition.Extent.Text
         }
@@ -227,7 +227,7 @@ Describe 'Remove-OrphanedVMFiles.ps1 -- the sweep end to end against a stand-in 
             [CmdletBinding()]
             param([hashtable]$File, [string[]]$Bundle)
             $homeDir = Join-Path $script:Temp ('home-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
-            $scan = Join-Path $homeDir 'yuruna/guest.nosync'
+            $scan = Join-Path $homeDir '.yuruna/guest.nosync'
             $null = New-Item -ItemType Directory -Path $scan -Force
             foreach ($entry in $Bundle) {
                 $name, $uuid = $entry -split '=', 2
@@ -240,7 +240,7 @@ Describe 'Remove-OrphanedVMFiles.ps1 -- the sweep end to end against a stand-in 
             try {
                 $env:HOME = $homeDir
                 $env:PATH = "$($script:Bin)$([System.IO.Path]::PathSeparator)$($script:SavedPath)"
-                $pwsh = (Get-Process -Id $PID).Path
+                $pwsh = (Get-Process -ID $PID).Path
                 $out = & $pwsh -NoLogo -NoProfile -NonInteractive -File $script:OrphanScript -Force 2>&1
                 $code = $LASTEXITCODE
             } finally { Restore-YurunaTestEnvironment -Saved $savedHome }

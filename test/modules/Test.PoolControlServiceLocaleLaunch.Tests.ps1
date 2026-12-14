@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fe2557-d61c-421d-b8c0-e41640d44f1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Keep the pool-control daemon's locale options connected to every launcher.
+    Keep the pool control service's locale options connected to every launcher.
 .DESCRIPTION
     The Go flags are useful only when the host proof and all three VM seed
     builders carry the validated config value to the live process. These tests
@@ -90,7 +90,7 @@ Describe 'pool-control locale deployment wiring' {
         Assert-True ($text.Contains("'Start-ExtensionService.ps1'") -and $text.Contains('-AllowPseudoLocale:$AllowPseudoLocale')) `
             'the VM launcher does not hand the operator pseudo switch to the shared start'
         $shared = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $script:StartPath) 'Start-ExtensionService.ps1'))
-        Assert-True ($shared -match 'Invoke-YurunaServiceVmBuild [^\n]*-AllowPseudoLocale:\$AllowPseudoLocale') `
+        Assert-True ($shared -match 'Invoke-YurunaServiceVMBuild [^\n]*-AllowPseudoLocale:\$AllowPseudoLocale') `
             'the shared start does not propagate the operator pseudo switch to the builder'
     }
 
@@ -126,7 +126,7 @@ Describe 'pool-control locale deployment wiring' {
     }
 }
 
-Describe 'pool-control guest locale source selection' -Skip:(-not $script:CanRunBash) {
+Describe 'pool-control guest locale source selection' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
     It 'uses <Name>' -ForEach @(
         @{ Name='canonical settings'; Canonical="YURUNA_LANGUAGE=es-ES`nYURUNA_ALLOW_PSEUDO_LOCALE=true"; Legacy="YURUNA_LANGUAGE=fr-FR`nYURUNA_ALLOW_PSEUDO_LOCALE=false"; Expected='es-ES|true' },
         @{ Name='canonical auto and false over stale legacy values'; Canonical="YURUNA_LANGUAGE=auto`nYURUNA_ALLOW_PSEUDO_LOCALE=false"; Legacy="YURUNA_LANGUAGE=fr-FR`nYURUNA_ALLOW_PSEUDO_LOCALE=true"; Expected='auto|false' },

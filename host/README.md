@@ -36,16 +36,16 @@ than duplicating it.
 host/
 +-- macos.utm/         Host setup for macOS + UTM
 |   +-- guest.<name>/  Per-guest Get-Image.ps1 + New-VM.ps1
-|   +-- guest.caching-proxy-service/  Optional caching-proxy service VM
+|   +-- guest.caching-proxy-service/  Optional cache VM
 +-- windows.hyper-v/   Host setup for Windows + Hyper-V
 |   +-- guest.<name>/
 |   +-- guest.caching-proxy-service/
 +-- ubuntu.kvm/        Host setup for Ubuntu + KVM/libvirt
     +-- guest.<name>/  Per-guest Get-Image.ps1 + New-VM.ps1
-    +-- guest.caching-proxy-service/  Optional caching-proxy service VM
+    +-- guest.caching-proxy-service/  Optional cache VM
 ```
 
-The `guest.<service>-service/` folders (stash, pool-control, download-agent)
+The `guest.<service>-service/` folders (`stash`, `pool-control`, `download-agent`)
 hold the same three files on every host and differ only in base image and the
 hypervisor call -- see
 [What each service VM folder holds](../docs/guest-image-setup.md#what-each-service-vm-folder-holds).
@@ -78,7 +78,7 @@ Host setup starts with a single `irm ... | iex` (Windows),
 `curl ... | bash` (macOS), or `bash <(curl ...)` (Ubuntu) line. Each
 host's installer reads `YurunaCacheContent` -- see
 [Caching](../docs/caching.md) for scope, persistence, and
-the optional Squid VM. All installers are idempotent and request
+the optional cache VM. All installers are idempotent and request
 elevation once with an up-front banner. Enabling the host as a test
 host with `Enable-TestAutomation.ps1` (which keeps the display on
 during screenshots) is a separate, manual opt-in step -- the installers
@@ -105,7 +105,9 @@ Manual walk-throughs:
 KVM's host-side guidance lives directly in
 [Ubuntu KVM/libvirt ...](ubuntu.kvm/README.md).
 
-## Optional Squid cache VM
+<a id="optional-squid-cache-vm"></a>
+
+## Optional cache VM
 
 Each host has a `guest.caching-proxy-service/` folder that creates a small
 Ubuntu Server VM running Squid. Run `Get-Image.ps1` then `New-VM.ps1`
@@ -118,15 +120,14 @@ Full setup, monitoring (Grafana on :3000), HTTPS/SSL-bump, and offline
 replay live in [Caching](../docs/caching.md). Test-harness
 wrappers (`Start-CachingProxyServiceVM.ps1`, `Test-CachingProxyService.ps1`,
 `YURUNA_CACHING_PROXY_SERVICE_IP`):
-[Caching-proxy service -- test-harness operator reference](../docs/caching.md#caching-proxy-service--test-harness-operator-reference).
+[Caching proxy operator guide](../docs/caching.md#42f6b05f-003c).
 
 ## VM sizing and connectivity
 
 VM size varies by guest and hypervisor; all disks are dynamic/thin
 (qcow2 sparse or Dynamic VHDX). Most guests get **12 GB RAM, 4 vCPU**;
 the exceptions are macOS 26 (defaults to 8 GB RAM, configurable via
-`-MemoryMb`), the stash-service, pool-control-service and
-download-agent-service guests (**2 GB RAM** each), and the KVM guests,
+`-MemoryMb`), the stash, pool control and download agent VMs (**2 GB RAM** each), and the KVM guests,
 which are sized down to the minimum that carries the workload (8 GB,
 or 4 GB for Amazon Linux 2023). Disk sizes:
 Ubuntu Server 24/26 are **64 GB** on every host; Windows 11 is
@@ -137,7 +138,7 @@ Linux 2023 is **128 GB** on macOS UTM and sized to the base image
 existing VM via the hypervisor UI or `Set-VM` cmdlet. Find a guest's IP
 with `Get-VM` on Hyper-V, by reading `/var/db/dhcpd_leases` on macOS, or
 with `virsh -c qemu:///system domifaddr --source agent <vm>` on Ubuntu
-KVM (see `Get-VMIp` in `host/ubuntu.kvm/modules/Yuruna.Host.psm1` for
+KVM (see `Get-VMIP` in `host/ubuntu.kvm/modules/Yuruna.Host.psm1` for
 the full lease/agent/arp cascade). Full commands:
 [Hosts -- Nerd-Level Details](read.more.md#vm-sizing-and-connectivity).
 
@@ -151,8 +152,8 @@ Per-guest docs cover guest-specific issues. Two patterns recur:
   `<name>.update.sh` workload until clean, then reboot.
 
 Host-side troubleshooting:
-[macOS UTM host -- troubleshooting](../docs/host-macos.md),
-[Windows Hyper-V host -- troubleshooting](../docs/host-hyperv.md).
+[macOS UTM host troubleshooting](../docs/host-macos.md),
+[Windows Hyper-V host troubleshooting](../docs/host-hyperv.md).
 
 Read more: [Hosts -- Nerd-Level Details](read.more.md).
 
@@ -162,6 +163,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

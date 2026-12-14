@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420d8d85-e68a-45ab-a533-01961fd6a672
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -191,7 +191,7 @@ function Get-WorkloadStepListLine {
 function ConvertTo-WorkloadSequenceText {
     <#
     .SYNOPSIS
-        The text of a saved guest sequence: header, identity, resource chain, variables and steps.
+        The text of a saved guest sequence: header, identity, dependency chain, variables and steps.
     .DESCRIPTION
         LF line ends, one final LF, no trailing spaces, pure ASCII. The header
         holds the license pointer above the copyright line and the
@@ -224,8 +224,8 @@ function ConvertTo-WorkloadSequenceText {
     $lines.Add('description: ' + (ConvertTo-WorkloadYamlScalar -Value $Description))
     $lines.Add("keystrokeMechanism: $KeystrokeMechanism")
     $lines.Add('')
-    $lines.Add('# --- REGION: resource')
-    $lines.Add('resource:')
+    $lines.Add('# --- REGION: guestPrerequisites')
+    $lines.Add('guestPrerequisites:')
     $lines.Add("  ${OsKey}:")
     foreach ($name in $Resource) { $lines.Add('    - ' + (ConvertTo-WorkloadYamlScalar -Value $name)) }
     $written = @()
@@ -532,7 +532,7 @@ function Save-WorkloadSequenceFile {
         sequenceRevision   = 1
         description        = $Description
         keystrokeMechanism = $keystroke
-        resource           = [ordered]@{ ([string]$Session.OsKey) = [object[]]@($Resource) }
+        guestPrerequisites           = [ordered]@{ ([string]$Session.OsKey) = [object[]]@($Resource) }
     }
     if ($variables.Count -gt 0) { $intended['variables'] = ConvertTo-WorkloadIntendedValue -Value $variables }
     $intended['component'] = ConvertTo-WorkloadIntendedValue -Value ([object[]]$componentSteps)

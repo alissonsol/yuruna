@@ -93,7 +93,7 @@ const (
 type Prober func(ctx context.Context, ip string) (Host, bool)
 
 // KnownFunc reports the hosts some OTHER registry already monitors, keyed the
-// same way Host.Key is (host id, and address for good measure). A find that is
+// same way Host.Key is (host ID, and address for good measure). A find that is
 // already known there is not an addition -- the operator gains nothing from it,
 // so the scan reports it as already-monitored and leaves the list alone.
 type KnownFunc func(ctx context.Context) map[string]struct{}

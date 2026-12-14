@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4241b748-d045-41cb-81f6-f42876137267
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -257,7 +257,7 @@ Describe 'KVM stable PNG conversion with actual ImageMagick' {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot 'Test.OcrEngine.psm1') -Global -Force -DisableNameChecking
     }
-    It 'preserves decoded colors and nonvolatile chunks while timestamp-only frames share one OCR answer' {
+    It 'preserves decoded colors and nonvolatile chunks while timestamp-only frames share one OCR answer' -Tag 'Host:linux,macos' {
         if (-not $script:ImageMagick -or $IsWindows) {
             Set-ItResult -Skipped -Because 'The Unix KVM converter is not installed on this platform.'
             return

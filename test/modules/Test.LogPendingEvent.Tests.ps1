@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428e1743-73e0-45a5-8145-fdbc9c985582
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -111,14 +111,14 @@ Describe 'The pending cycle-event queue' {
         $script:Runtime = Join-Path $script:Root 'runtime'
         $script:Cycle = Join-Path $script:Root '000042.2026-11-02.12-00-00.fixturehost.incomplete'
         $null = New-Item -ItemType Directory -Path $script:Runtime, $script:Cycle -Force
-        $script:SavedGlobals = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartUtc'
+        $script:SavedGlobals = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartTimeUtc'
         $script:SavedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_LOG_DIR'
         Remove-Item Env:YURUNA_LOG_DIR -ErrorAction SilentlyContinue
         $env:YURUNA_RUNTIME_DIR = $script:Runtime
         Set-YurunaTestGlobal -Value @{
             __YurunaCycleFolder = $script:Cycle
             __YurunaCycleIdentity = '000042.2026-11-02.12-00-00.fixturehost'
-            __YurunaCycleStartUtc = '2026-11-02T12:00:00Z'
+            __YurunaCycleStartTimeUtc = '2026-11-02T12:00:00Z'
         }
         Mock -ModuleName Test.Log Write-Warning { }
         Reset-DeliveryLedger
@@ -241,7 +241,7 @@ Describe 'The pending cycle-event queue' {
         @($stream | ForEach-Object { $_.eventId }) | Should -Be $queuedIds
         foreach ($line in $stream) {
             $line.cycleFolder | Should -Be '000042.2026-11-02.12-00-00.fixturehost' -Because 'a delivered event joins the cycle that carries it'
-            $line.cycleStartUtc | Should -Be '2026-11-02T12:00:00Z'
+            $line.cycleStartTimeUtc | Should -Be '2026-11-02T12:00:00Z'
         }
         Test-Path -LiteralPath (Join-Path $script:Runtime 'cycle-events.pending.json') | Should -BeFalse
     }
@@ -274,7 +274,7 @@ Describe 'The pending cycle-event queue' {
 
         $next = Join-Path $script:Root '000043.2026-11-02.13-00-00.fixturehost.incomplete'
         $null = New-Item -ItemType Directory -Path $next -Force
-        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $next; __YurunaCycleIdentity = '000043.2026-11-02.13-00-00.fixturehost'; __YurunaCycleStartUtc = '2026-11-02T13:00:00Z' }
+        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $next; __YurunaCycleIdentity = '000043.2026-11-02.13-00-00.fixturehost'; __YurunaCycleStartTimeUtc = '2026-11-02T13:00:00Z' }
         Reset-DeliveryLedger
         (Send-PendingCycleEvent -RuntimeDir $script:Runtime).Delivered | Should -Be 2
         $stream = @(Read-StreamEvent -Folder $next)
@@ -308,11 +308,11 @@ Describe 'A cycle opened by Start-LogFile carries the queued events' {
         $script:Root = New-YurunaTestTempDir -Prefix 'yrn-pending-start'
         $script:Runtime = Join-Path $script:Root 'runtime'
         $null = New-Item -ItemType Directory -Path $script:Runtime -Force
-        $script:SavedGlobals = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartUtc'
+        $script:SavedGlobals = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleIdentity', '__YurunaCycleStartTimeUtc'
         $script:SavedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_LOG_DIR'
         Remove-Item Env:YURUNA_LOG_DIR -ErrorAction SilentlyContinue
         $env:YURUNA_RUNTIME_DIR = $script:Runtime
-        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $null; __YurunaLogFile = $null; __YurunaCycleIdentity = $null; __YurunaCycleStartUtc = $null }
+        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $null; __YurunaLogFile = $null; __YurunaCycleIdentity = $null; __YurunaCycleStartTimeUtc = $null }
     }
     AfterEach {
         Restore-YurunaTestGlobal -Saved $script:SavedGlobals
@@ -325,17 +325,17 @@ Describe 'A cycle opened by Start-LogFile carries the queued events' {
         # cycle_start, the host's event stream receives the lines in time order.
         Add-PendingCycleEvent -EventRecord @{ timestamp = '2026-11-02T09:00:00Z'; event = 'runner_fault'; failureClass = 'inner_exited'; severity = 'hard' } | Should -BeTrue
         Add-PendingCycleEvent -EventRecord @{ timestamp = '2026-11-02T09:30:00Z'; event = 'boot_recovery_completed'; archivedCycleCount = 1 } | Should -BeTrue
-        $null = Start-LogFile -TestRoot $script:Root -CycleStartUtc '2026-11-02T11:00:00Z' -Hostname 'fixture-host' -CycleNumber 9 -Confirm:$false
+        $null = Start-LogFile -TestRoot $script:Root -CycleStartTimeUtc '2026-11-02T11:00:00Z' -Hostname 'fixture-host' -CycleNumber 9 -Confirm:$false
         $stream = @(Read-StreamEvent -Folder (Get-OpenedCycleFolder -TestRoot $script:Root))
         @($stream | ForEach-Object { $_.event }) | Should -Be @('runner_fault', 'boot_recovery_completed', 'cycle_start')
         $stream[0].timestamp | Should -Be '2026-11-02T09:00:00Z'
-        $stream[0].cycleStartUtc | Should -Be '2026-11-02T11:00:00Z'
+        $stream[0].cycleStartTimeUtc | Should -Be '2026-11-02T11:00:00Z'
         $stream[0].cycleFolder | Should -Be $stream[2].cycleFolder
         Test-Path -LiteralPath (Join-Path $script:Runtime 'cycle-events.pending.json') | Should -BeFalse
     }
 
     It 'opens with cycle_start when nothing is queued' {
-        $null = Start-LogFile -TestRoot $script:Root -CycleStartUtc '2026-11-02T11:00:00Z' -Hostname 'fixture-host' -CycleNumber 9 -Confirm:$false
+        $null = Start-LogFile -TestRoot $script:Root -CycleStartTimeUtc '2026-11-02T11:00:00Z' -Hostname 'fixture-host' -CycleNumber 9 -Confirm:$false
         @(Read-StreamEvent -Folder (Get-OpenedCycleFolder -TestRoot $script:Root))[0].event | Should -Be 'cycle_start'
     }
 }

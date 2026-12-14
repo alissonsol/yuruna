@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42797929-4086-43ea-846a-16a46da5c267
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -75,7 +75,7 @@ Describe 'KVM storage is deleted only when no defined domain uses it' {
         $script:Vms = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path (Join-Path $script:Vms 'test-01') -Force
         Set-Content -LiteralPath (Join-Path $script:Vms 'test-01/test-01.qcow2') -Value 'baseline disk'
-        InModuleScope Yuruna.Host -Parameters @{ Vms = $script:Vms } { param($Vms) $script:VmRootDir = $Vms }
+        InModuleScope Yuruna.Host -Parameters @{ Vms = $script:Vms } { param($Vms) $script:VMRootDir = $Vms }
         # The promoted domain was renamed, and the storage move never ran.
         $script:Domain = @{ 'snap-base' = "<domain><name>snap-base</name><devices><disk><source file='$(Join-Path $script:Vms 'test-01/test-01.qcow2')'/></disk></devices></domain>" }
         $script:Defined = [System.Collections.Generic.List[string]]::new()
@@ -229,7 +229,7 @@ Describe 'KVM rename back to the name a domain had restores its address' {
         $script:Slot = 'test-guest.ubuntu.server.24-01'
         $null = New-Item -ItemType Directory -Path (Join-Path $script:Vms $script:Slot) -Force
         Set-Content -LiteralPath (Join-Path $script:Vms "$($script:Slot)/$($script:Slot).qcow2") -Value 'disk'
-        InModuleScope Yuruna.Host -Parameters @{ Vms = $script:Vms } { param($Vms) $script:VmRootDir = $Vms }
+        InModuleScope Yuruna.Host -Parameters @{ Vms = $script:Vms } { param($Vms) $script:VMRootDir = $Vms }
         $ledger = Get-Variable -Name 'YurunaRenameMacLedger' -Scope Global -ValueOnly -ErrorAction SilentlyContinue
         if ($ledger) { $ledger.Clear() }
         $script:Identity = (Get-YurunaGuestMacAddress -VMName 'amisad-build').ToLowerInvariant()
@@ -267,7 +267,7 @@ Describe 'Hyper-V storage is deleted only when no registered VM uses it' {
         $ast = Get-YurunaTestFileAst -Path $hostFile
         $script:HyperVHelpers = (@('Get-HyperVDirectoryDiskOwner', 'Repair-HyperVVMStorageLocation', 'Test-HyperVDirectoryFreeToDelete',
                 'Repair-VMStorageLocation', 'Remove-HyperVGuestDefinition', 'Rename-VM', 'Invoke-HyperVLifecycleCmdlet') |
-            ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -Name $_).Extent.Text }) -join "`n"
+            ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -FunctionName $_).Extent.Text }) -join "`n"
         # A lifecycle cmdlet runs in a child pwsh on a host; here it runs in
         # this runspace, where the stand-in Hyper-V module answers it.
         $script:HyperVHelpers += @'
@@ -279,7 +279,7 @@ function Invoke-HyperVBoundedCall {
     catch { @{ TimedOut = $false; Error = $_; Output = @() } }
 }
 '@
-        $script:RemoveBody = (Get-YurunaTestFunctionAst -Ast $ast -Name 'Remove-HyperVTestVM').Extent.Text
+        $script:RemoveBody = (Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Remove-HyperVTestVM').Extent.Text
     }
     BeforeEach {
         $global:__HyperV = @{
@@ -297,11 +297,11 @@ function Invoke-HyperVBoundedCall {
         $fakeHyperV = @'
             function Get-VMHost { [pscustomobject]@{ VirtualHardDiskPath = 'C:\VHD' } }
             function Get-VM {
-                param($Name, $Id)
-                if ($Id) {
-                    $named = @($global:__HyperV.Ids.Keys | Where-Object { $global:__HyperV.Ids[$_] -eq $Id })
-                    if ($named) { return [pscustomobject]@{ Name = $named[0]; State = 'Off'; Id = $Id } }
-                    throw "No VM has Id $Id"
+                param($Name, $ID)
+                if ($ID) {
+                    $named = @($global:__HyperV.Ids.Keys | Where-Object { $global:__HyperV.Ids[$_] -eq $ID })
+                    if ($named) { return [pscustomobject]@{ Name = $named[0]; State = 'Off'; Id = $ID } }
+                    throw "No VM has Id $ID"
                 }
                 if ($Name) { [pscustomobject]@{ Name = $Name; State = 'Off' } } else { $global:__HyperV.Disks.Keys | ForEach-Object { [pscustomobject]@{ Name = $_; State = 'Off' } } }
             }
@@ -436,7 +436,7 @@ function virsh {
 '@
         $path = Join-Path $root 'sweep.ps1'
         [IO.File]::WriteAllText($path, $fixture + "`n" + $script:SweepTail)
-        $output = & (Get-Process -Id $PID).Path -NoLogo -NoProfile -NonInteractive -File $path -Root $root -Fail "$Fail" 2>&1
+        $output = & (Get-Process -ID $PID).Path -NoLogo -NoProfile -NonInteractive -File $path -Root $root -Fail "$Fail" 2>&1
         $LASTEXITCODE | Should -Be $Expected -Because (($output | Out-String).Trim())
         Test-Path -LiteralPath (Join-Path $root 'test-01/test-01.qcow2') | Should -BeTrue -Because 'a defined domain uses it'
         Test-Path -LiteralPath (Join-Path $root 'stale-02') | Should -Be $StaleKept

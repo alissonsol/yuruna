@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b27442-d024-4e11-b9de-4e6650433f1e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,11 +7,12 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Exercise registration, cancellation and isolation in the running services.
 .DESCRIPTION
-    Run as root inside a disposable provisioned Linux proxy VM. These probes
+    Run as root inside a disposable provisioned Linux cache VM. These probes
     enter the actual service namespaces and use the actual serving identities.
     The two temporary registrations are removed in finally. Authentication
     material stays in process memory and is never included in the evidence.
@@ -29,9 +30,9 @@ if (-not $IsLinux -or (& id -u) -ne '0') { throw 'Native service qualification r
 $records = [Collections.Generic.List[object]]::new()
 $units = @{}
 foreach ($name in @('git-mirror-worker', 'git-mirror-reader', 'caching-proxy-service', 'apache2')) {
-    $processId = [int](& systemctl show "$name.service" --property=MainPID --value)
-    if ($LASTEXITCODE -or $processId -le 0 -or -not (Test-Path "/proc/$processId/ns/mnt")) { throw "Required service is not running: $name" }
-    $units[$name] = $processId
+    $processID = [int](& systemctl show "$name.service" --property=MainPID --value)
+    if ($LASTEXITCODE -or $processID -le 0 -or -not (Test-Path "/proc/$processID/ns/mnt")) { throw "Required service is not running: $name" }
+    $units[$name] = $processID
 }
 $repositoryPath = "/var/lib/yuruna/git/$Repository.git"
 if (-not (Test-Path -LiteralPath $repositoryPath)) { throw 'Native sandbox probe requires an existing populated mirror.' }

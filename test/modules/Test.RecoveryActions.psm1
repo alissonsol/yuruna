@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424332a3-0599-4bf6-b2b3-ef2842f9fe93
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@
 
     The context a repair receives carries RepoRoot, ProjectDir, ProjectUrl,
     ConfigPath and RuntimeDir, besides what the ledger adds. A test can replace
-    each outside dependency by putting a scriptblock under the key named for it:
+    each outside dependency by putting a script block under the key named for it:
 
       UpdateProjectClone      -RepoRoot -ProjectUrl, returns the clone result
                               (success, skipped, errorMessage, revision)
@@ -492,7 +492,7 @@ function Test-RecoveryAutoRemediationAllowed {
         Whether the remediation dispatcher lists a failure class as safe to retry
         unattended.
     .DESCRIPTION
-        The allow-list lives with the registry that classifies failures. When the
+        The allowlist lives with the registry that classifies failures. When the
         dispatcher module cannot be loaded the answer is $false: a class nobody
         could classify is the one that should stop and be looked at.
     #>

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a7f823-d59f-4fc6-8a5e-3c728e041b69
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@
     repair orchestrator, runner, listener, or private journal.
 #>
 
-Describe 'Native Windows Hyper-V repair driver' -Tag 'NativeHyperV' -Skip:($env:YURUNA_TEST_NATIVE_HYPERV -cne '1') {
+Describe 'Native Windows Hyper-V repair driver' -Tag 'NativeHyperV', 'Host:windows' -Skip:($env:YURUNA_TEST_NATIVE_HYPERV -cne '1') {
     BeforeAll {
         $script:NativeHyperVModule = $null
         if (-not $IsWindows) { throw 'YURUNA_TEST_NATIVE_HYPERV requires Windows.' }
@@ -50,7 +50,7 @@ Describe 'Native Windows Hyper-V repair driver' -Tag 'NativeHyperV' -Skip:($env:
         $script:NativeHyperVDriver = Join-Path $repoRoot 'host/windows.hyper-v/modules/Yuruna.Host.psm1'
         Import-Module $script:NativeHyperVDriver -Force -Global -DisableNameChecking -ErrorAction Stop
         $script:NativeHyperVModule = Get-Module Yuruna.Host
-        $script:NativeHyperVPwsh = (Get-Process -Id $PID).Path
+        $script:NativeHyperVPwsh = (Get-Process -ID $PID).Path
         $service = Get-HyperVServiceEvidence -TimeoutSeconds 30
         if ($service.TimedOut -or $service.Status -ne 'Running') {
             throw "YURUNA_TEST_NATIVE_HYPERV requires a positively Running VMMS; got $($service.Status)."

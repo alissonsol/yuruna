@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c1f7a0-6b2e-4d55-9f18-3ac6d0e41b72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -90,7 +90,7 @@ $ExitOk        = Get-EntryPointExitCode -Outcome Ok
 $ExitFailure   = Get-EntryPointExitCode -Outcome Failure
 $ExitCannotRun = Get-EntryPointExitCode -Outcome CannotRun
 
-if (-not $TemplatePath) { $TemplatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $Root -Template }
+if (-not $TemplatePath) { $TemplatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $Root -Template }
 if (-not $ReferencePath) { $ReferencePath = Join-Path $Root 'docs/test-config.md' }
 $SyncModule = Join-Path $Root 'test/modules/Test.ConfigSync.psm1'
 
@@ -124,7 +124,7 @@ if (-not (Get-Command -Name 'ConvertTo-MergedHashtable' -ErrorAction SilentlyCon
 }
 
 $template = $null
-try { $template = Get-YurunaConfigContent -Id test-config -RepoRoot $Root -Path $TemplatePath -ThrowOnError }
+try { $template = Get-YurunaConfigContent -ID test-config -RepoRoot $Root -Path $TemplatePath -ThrowOnError }
 catch {
     Write-Error -ErrorAction Continue `
         -Message ("Cannot evaluate the locale seed: the template does not parse as YAML: {0}" -f $_.Exception.Message)
@@ -176,7 +176,7 @@ if ($template.Contains($LocaleKey)) {
 # --- REGION: Validate reference
 $reference = [IO.File]::ReadAllText($ReferencePath)
 
-# The template is the allow-list for reconciliation and the status editor. A
+# The template is the allowlist for reconciliation and the status editor. A
 # missing mirror key would silently park an operator's setting on the next run.
 $mirrorDefaults = [ordered]@{
     'repositories.mirror.mode' = 'prefer'

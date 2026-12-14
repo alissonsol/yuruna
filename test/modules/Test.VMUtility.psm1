@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cfa437-bd81-47fb-8d48-e2ca1335fa07
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -272,7 +272,7 @@ function Invoke-ScreenshotTest {
 function Get-CachingProxyServiceExposedPort {
 <#
 .SYNOPSIS
-    The TCP ports the caching-proxy service exposes to the LAN, resolved in one place so
+    The TCP ports the caching proxy exposes to the LAN, resolved in one place so
     the parent host-service port-map setup, the inner cycle-start gate, and
     Start-CachingProxyServiceVM's install list cannot drift apart on the shared set.
 .DESCRIPTION
@@ -280,15 +280,13 @@ function Get-CachingProxyServiceExposedPort {
     9302 (caching-proxy-parser-service live tail), 9400 (pool-aggregator-service: /metrics,
     /api/v1/pool-status, the /go/* dashboard redirects, and the bearer-gated
     /ingest) -- plus the client-facing squid HTTP/HTTPS ports (each defaulting
-    to Get-CachingProxyServicePort). Add-PortMap replaces the cache's own forwarders
-    with the set it is given, so any port dropped from this set goes dark on the
-    next map; owning the set here
-    keeps the callers in lockstep. A caller that re-maps a reduced set on a
-    platform (e.g. macOS, where only Grafana is re-mapped) keeps that branch and
-    does not call this.
+    to Get-CachingProxyServicePort). On Windows, Add-PortMap replaces the
+    cache's forwarders, so all callers need the same set. On macOS the
+    host service and runner refresh ports 80 and 3000 plus the SSH and
+    proxy remaps. That refresh leaves other mappings in place.
 
     NOTE: forwarding 9400 makes the aggregator's LAN surface reachable on the
-    NAT-fallback path, but it does NOT make the pool dashboard populate there --
+    NAT-fallback path, but it does NOT make the Yuruna hosts dashboard populate there --
     the userspace forwarder (systemd-socket-proxyd) re-originates every
     connection from the host, so squid sees one client (the NAT gateway) for the
     whole LAN and the aggregator, which discovers hosts by their real client IP,
@@ -527,10 +525,10 @@ function Assert-GuestAddressBounded {
     $key = if ([string]::IsNullOrWhiteSpace($Identity)) { $VMName } else { $Identity }
     $outcome = @{ checked = $false; bounded = $true; previous = ''; current = ''; identity = $key }
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'runner.operator_6db5fc69aee3d930'))) { return $outcome }
-    if (-not (Get-Command Get-VMIp -ErrorAction SilentlyContinue)) { return $outcome }
+    if (-not (Get-Command Get-VMIP -ErrorAction SilentlyContinue)) { return $outcome }
 
     $address = ''
-    try { $address = [string](Get-VMIp -VMName $VMName -ErrorAction SilentlyContinue) }
+    try { $address = [string](Get-VMIP -VMName $VMName -ErrorAction SilentlyContinue) }
     catch { Write-Verbose "guest address check: '$VMName' has no resolvable address -- $($_.Exception.Message)" }
     if ([string]::IsNullOrWhiteSpace($address)) { return $outcome }
 
@@ -676,7 +674,7 @@ function Get-StashServiceProbeCommand {
         Update-StashServiceMarkerAddress has to tell "this address IS the stash
         VM" from "this address merely parses", and the extension already owns
         that judgment -- HTTP :80 answering /healthz is the same gate the cycle
-        pre-flight and the guest workloads apply. Borrowing it keeps one
+        preflight and the guest workloads apply. Borrowing it keeps one
         definition of what reachable means instead of a second, subtly
         different probe here.
 
@@ -706,7 +704,7 @@ function Get-StashServiceProbeCommand {
 function Update-StashServiceMarkerAddress {
     <#
     .SYNOPSIS
-        Resolve the stash-service VM's current IPv4 and record it as `stashBaseUrl`
+        Resolve the stash-service VM's current IPv4 and record it as `stashServiceBaseUrl`
         (http://<ip>) in the stash-service.json marker, so the pool-aggregator-service
         can deep-link the Extension hosts cell to the stash-service VM's UI.
     .DESCRIPTION
@@ -715,11 +713,11 @@ function Update-StashServiceMarkerAddress {
         virtualization stack reports it (KVP / dhcpd_leases / utmctl), which can
         lag minutes after boot on a Hyper-V External vSwitch. A caller with an
         address from its readiness check can supply it directly for an HTTP probe.
-        Otherwise resolution goes through the host contract Get-VMIp after
+        Otherwise resolution goes through the host contract Get-VMIP after
         Initialize-YurunaHost. A host without that contract loaded is a no-op.
         Use -TimeoutSeconds to bound polling, or 0 for a single-shot refresh.
         The marker is rewritten only when the URL changes, atomic temp+rename so a
-        polling aggregator never reads a torn file. Format-IpUrlHost brackets an
+        polling aggregator never reads a torn file. Format-IPUrlHost brackets an
         IPv6 literal for the URL authority.
 
         A discovered address is checked against /healthz before it is published,
@@ -771,28 +769,28 @@ function Update-StashServiceMarkerAddress {
         $unconfirmed = $false
         $probeParameters = @{ Attempts = 2; TimeoutSeconds = 3; BackoffMs = 250 }
         if ($PSBoundParameters.ContainsKey('PreferredAddress')) {
-            if ([string]$marker.vmName -cne $VMName -or -not (Test-IpAddress $PreferredAddress)) { return $null }
+            if ([string]$marker.vmName -cne $VMName -or -not (Test-IPAddress $PreferredAddress)) { return $null }
             # The startup wait proves TCP reachability. Advertising the web
             # URL needs a response from the stash's HTTP health route.
             $probe = Get-StashServiceProbeCommand
             if (-not $probe -or -not (& $probe -Address $PreferredAddress @probeParameters)) { return $null }
             $ip = $PreferredAddress
         } else {
-            if (-not (Get-Command Get-VMIp -ErrorAction SilentlyContinue)) { return $null }
+            if (-not (Get-Command Get-VMIP -ErrorAction SilentlyContinue)) { return $null }
 
             # See https://yuruna.link/4213a0b3-018c
             $probe = Get-StashServiceProbeCommand
             if (-not $probe) {
-                Write-Verbose 'Update-StashServiceMarkerAddress: no stash-service probe available; publishing the first address Get-VMIp reports without confirming it.'
+                Write-Verbose 'Update-StashServiceMarkerAddress: no stash-service probe available; publishing the first address Get-VMIP reports without confirming it.'
             }
             $ip            = $null
             $lastCandidate = $null
             $deadline      = (Get-Date).AddSeconds([Math]::Max(0, $TimeoutSeconds))
             while ($true) {
                 $candidate = $null
-                try { $candidate = [string](Get-VMIp -VMName $VMName) }
-                catch { Write-Verbose "Update-StashServiceMarkerAddress: Get-VMIp '$VMName' failed: $($_.Exception.Message)" }
-                if ($candidate -and (Test-IpAddress $candidate)) {
+                try { $candidate = [string](Get-VMIP -VMName $VMName) }
+                catch { Write-Verbose "Update-StashServiceMarkerAddress: Get-VMIP '$VMName' failed: $($_.Exception.Message)" }
+                if ($candidate -and (Test-IPAddress $candidate)) {
                     $lastCandidate = $candidate
                     if (-not $probe) { $ip = $candidate; break }
                     # Two short attempts cover connection setup without using
@@ -822,9 +820,7 @@ function Update-StashServiceMarkerAddress {
             # Retract an address published before the VM moved onto (or was
             # rebuilt on) the private network: leaving it in place would keep
             # feeding the pool an address it cannot reach.
-            $hadAddress = (-not [string]::IsNullOrWhiteSpace([string]$marker.stashBaseUrl) -or
-                           -not [string]::IsNullOrWhiteSpace([string]$marker.baseUrl))
-            # See https://yuruna.link/4213a0b3-018e
+            $hadAddress = -not [string]::IsNullOrWhiteSpace([string]$marker.stashServiceBaseUrl)
             $alreadyWithheld = ($marker.PSObject.Properties.Name -contains 'poolWithheld') -and [bool]$marker.poolWithheld
             $isNewsWorthy = ($hadAddress -or -not $alreadyWithheld)
             $withholdMessage = ("Update-StashServiceMarkerAddress: '$VMName' answers at $ip, which is NOT on this host's pool-facing network" +
@@ -832,13 +828,9 @@ function Update-StashServiceMarkerAddress {
                 ". That address is reachable from this host only -- a stash VM on a hypervisor-private network (macOS shared vmnet, Hyper-V Default Switch, libvirt virbr0) -- so it is NOT advertised to the pool; other hosts would resolve it and time out. Rebuild the stash VM on a bridged interface to serve the pool. The service stays usable from this host, and the daemon's own announce still registers it with the pool.")
             if ($isNewsWorthy) { Write-Warning $withholdMessage } else { Write-Verbose $withholdMessage }
             if ($isNewsWorthy) {
-                # Both keys, together. A marker carries the uniform `baseUrl` and
-                # the area's own `stashBaseUrl`; retracting one and leaving the
-                # other would keep feeding the pool the address this branch
-                # exists to withdraw.
                 $record = [ordered]@{}
                 foreach ($prop in $marker.PSObject.Properties) {
-                    if ($prop.Name -in @('stashBaseUrl', 'baseUrl', 'poolWithheld')) { continue }
+                    if ($prop.Name -in @('stashServiceBaseUrl', 'poolWithheld')) { continue }
                     $record[$prop.Name] = $prop.Value
                 }
                 $record['poolWithheld'] = $true
@@ -849,17 +841,14 @@ function Update-StashServiceMarkerAddress {
             return $null
         }
 
-        $url = "http://$(Format-IpUrlHost $ip)"
+        $url = "http://$(Format-IPUrlHost $ip)"
         # See https://yuruna.link/4213a0b3-018f
-        if ($unconfirmed -and [string]$marker.stashBaseUrl -ne $url) {
+        if ($unconfirmed -and [string]$marker.stashServiceBaseUrl -ne $url) {
             Write-Warning ((Format-YurunaOperatorMessage -Key 'runner.stash_probe_unconfirmed' -Arguments @{ vmName = $VMName; address = $ip; url = $url; budget = $TimeoutSeconds; mode = $(if ($TimeoutSeconds -gt 0) { 'bounded' } else { 'single' }) }))
         }
-        if ([string]$marker.stashBaseUrl -eq $url -and [string]$marker.baseUrl -eq $url -and
+        if ([string]$marker.stashServiceBaseUrl -eq $url -and
             -not (($marker.PSObject.Properties.Name -contains 'poolWithheld') -and [bool]$marker.poolWithheld)) { return $url }
 
-        # Preserve every existing marker field; set/replace the address only --
-        # under BOTH the uniform key every extension marker carries and this
-        # area's own, so a consumer reading either sees the same answer.
         $record = [ordered]@{}
         foreach ($prop in $marker.PSObject.Properties) {
             # poolWithheld is dropped rather than carried: this branch IS the
@@ -870,8 +859,7 @@ function Update-StashServiceMarkerAddress {
             if ($prop.Name -eq 'poolWithheld') { continue }
             $record[$prop.Name] = $prop.Value
         }
-        $record['baseUrl'] = $url
-        $record['stashBaseUrl'] = $url
+        $record['stashServiceBaseUrl'] = $url
         $tmp = "$markerPath.tmp"
         [System.IO.File]::WriteAllText($tmp, ($record | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
         Move-Item -LiteralPath $tmp -Destination $markerPath -Force -ErrorAction Stop
@@ -882,7 +870,7 @@ function Update-StashServiceMarkerAddress {
     }
 }
 
-function Wait-YurunaServiceVmEndpoint {
+function Wait-YurunaServiceVMEndpoint {
 <#
 .SYNOPSIS
     Wait for a service VM's TCP port to answer, RE-RESOLVING the guest's address
@@ -951,8 +939,8 @@ function Wait-YurunaServiceVmEndpoint {
 .PARAMETER TestPortOpen
 .PARAMETER InvokeInGuest
     The three outside effects -- resolve, probe, ask the guest -- as injectable
-    scriptblocks, defaulting to the real ones. Same reason Invoke-WaitVmIp takes
-    -ResolveVmIp: they are the only parts of this function that need a running
+    script blocks, defaulting to the real ones. Same reason Invoke-WaitVMIP takes
+    -ResolveVMIP: they are the only parts of this function that need a running
     VM, so injecting them is what lets the ordering and the verdict logic (which
     is where the faults have been) be tested without one.
 .OUTPUTS
@@ -1034,7 +1022,7 @@ function Wait-YurunaServiceVmEndpoint {
         # discover no address -- a documented fallback for ssh, useless as a
         # probe target -- so that answer is discarded rather than dialed.
         $resolved = ''
-        try { $resolved = [string](& $ResolveAddress $VMName) } catch { & $note "Wait-YurunaServiceVmEndpoint: address resolve: $($_.Exception.Message)" }
+        try { $resolved = [string](& $ResolveAddress $VMName) } catch { & $note "Wait-YurunaServiceVMEndpoint: address resolve: $($_.Exception.Message)" }
         if ($resolved -eq $VMName) { $resolved = '' }
         if ($resolved -and $resolved -ne $current) {
             if ($current) {
@@ -1079,7 +1067,7 @@ function Wait-YurunaServiceVmEndpoint {
         if ($elapsed -ge $nextTick) {
             if ($OnTick) {
                 Close-YurunaWaitProgress
-                try { & $OnTick $elapsed } catch { Write-Verbose "Wait-YurunaServiceVmEndpoint: tick: $($_.Exception.Message)" }
+                try { & $OnTick $elapsed } catch { Write-Verbose "Wait-YurunaServiceVMEndpoint: tick: $($_.Exception.Message)" }
             }
             $nextTick += 30
         }
@@ -1110,7 +1098,7 @@ function Wait-YurunaServiceVmEndpoint {
                      ' | grep -vE "^[[:space:]]*[+|][-+| .oOE=*@%&#SB^~:]*[+|]?[[:space:]]*$"' +
                      ' | tail -n 1)"')
                 ) -join "`n")
-            } catch { & $note "Wait-YurunaServiceVmEndpoint: in-guest probe: $($_.Exception.Message)" }
+            } catch { & $note "Wait-YurunaServiceVMEndpoint: in-guest probe: $($_.Exception.Message)" }
             if ($inGuest -and "$($inGuest.output)" -match 'YURUNA_(NOT_)?LISTENING') {
                 $nextInGuestCheck = $elapsed + [Math]::Max(1, $InGuestCheckEverySeconds)
                 $answer = "$($inGuest.output)"
@@ -1131,7 +1119,7 @@ function Wait-YurunaServiceVmEndpoint {
                     # being probed, the probe target is simply stale -- adopt the
                     # working one and keep waiting instead of reporting a fault.
                     $sshAddress = ''
-                    try { $sshAddress = [string](& $ResolveAddress $VMName) } catch { & $note "Wait-YurunaServiceVmEndpoint: post-SSH resolve: $($_.Exception.Message)" }
+                    try { $sshAddress = [string](& $ResolveAddress $VMName) } catch { & $note "Wait-YurunaServiceVMEndpoint: post-SSH resolve: $($_.Exception.Message)" }
                     if ($sshAddress -and $sshAddress -ne $VMName -and $sshAddress -ne $current) {
                         & $narrate (Format-YurunaOperatorMessage -Key 'runner.operator_fca25ad3ba618f96' -Arguments @{ vMName = "$VMName"; sshAddress = "$sshAddress"; port = "$Port"; current = "$current" })
                         $current = $sshAddress
@@ -1161,7 +1149,7 @@ function Wait-YurunaServiceVmEndpoint {
                     if ($wanted -gt $deadline) {
                         $extendedSeconds += [int]($wanted - $deadline).TotalSeconds
                         $deadline = $wanted
-                        & $note "Wait-YurunaServiceVmEndpoint: cloud-init still running; extended to $([int](($deadline - $probeStart)).TotalSeconds)s (cap ${MaxTimeoutSeconds}s)."
+                        & $note "Wait-YurunaServiceVMEndpoint: cloud-init still running; extended to $([int](($deadline - $probeStart)).TotalSeconds)s (cap ${MaxTimeoutSeconds}s)."
                     }
                 }
             }
@@ -1423,4 +1411,4 @@ function Test-TcpEndpointOpen {
     }
 }
 
-Export-ModuleMember -Function Wait-VMRunning, Get-ScreenshotSchedule, Invoke-ScreenshotTest, Compare-Screenshot, Get-CachingProxyServiceExposedPort, Remove-GuestVMQuietly, Invoke-GuestDhcpRelease, Get-GuestDhcpReleaseTally, Reset-GuestDhcpReleaseTally, Get-GuestAddressLedgerPath, Register-GuestAddressObservation, Assert-GuestAddressBounded, Get-GuestAddressFootprintTally, Reset-GuestAddressFootprintTally, Update-StashServiceMarkerAddress, Wait-YurunaServiceVmEndpoint, Test-TcpEndpointOpen, Write-YurunaWaitProgress, Close-YurunaWaitProgress, Test-YurunaProgressLineSupported
+Export-ModuleMember -Function Wait-VMRunning, Get-ScreenshotSchedule, Invoke-ScreenshotTest, Compare-Screenshot, Get-CachingProxyServiceExposedPort, Remove-GuestVMQuietly, Invoke-GuestDhcpRelease, Get-GuestDhcpReleaseTally, Reset-GuestDhcpReleaseTally, Get-GuestAddressLedgerPath, Register-GuestAddressObservation, Assert-GuestAddressBounded, Get-GuestAddressFootprintTally, Reset-GuestAddressFootprintTally, Update-StashServiceMarkerAddress, Wait-YurunaServiceVMEndpoint, Test-TcpEndpointOpen, Write-YurunaWaitProgress, Close-YurunaWaitProgress, Test-YurunaProgressLineSupported

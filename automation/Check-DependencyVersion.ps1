@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427703ae-4857-433b-ab5f-5f81a7ae94c2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -267,7 +267,7 @@ function Get-VersionStatus {
 }
 
 # Dependency descriptors. Pinned rows carry a manifest key + comparison Kind;
-# the resolver scriptblock returns the upstream-latest FULL version string.
+# the resolver script block returns the upstream-latest FULL version string.
 $pinnedDeps = @(
     @{ Name = 'Kubernetes (minor)'; Key = 'YURUNA_K8S_MINOR';       Kind = 'minor'; Source = 'dl.k8s.io/release/stable.txt';      Resolve = { Get-K8sLatestStableVersion } }
     @{ Name = 'OpenTofu';           Key = 'YURUNA_OPENTOFU_VERSION'; Kind = 'full';  Source = 'github.com/opentofu/opentofu';      Resolve = { Get-GitHubLatestTag -Repo 'opentofu/opentofu' } }

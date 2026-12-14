@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420753a0-884d-4f10-bd0f-fb04fea52a79
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,15 +23,9 @@
     Justification = 'Cross-module-eviction-safe anchor; the only reliable way to keep registry entries across -Force re-imports.')]
 param()
 
-# Cross-domain directory. Every New-YurunaRegistry call records its
-# (Name, AnchorVar, Store) here so an introspection caller can list ALL
-# Yuruna registries through a single API, with no need for callers
-# to know each module's private $script:* anchor.
-# Anchored under a stable $global: name so a -Force re-import of this
-# module does NOT lose the cross-domain index. Every anchor write here passes
-# -WhatIf:$false: the stores are process memory, and an entry point that runs
-# with -WhatIf (Invoke-TestProject -WhatIf) still imports its modules before it
-# asks, so a skipped write would leave every later registration indexing $null.
+# The directory must survive forced imports and initialize even under
+# -WhatIf so later registrations always have a live in-memory store.
+# See https://yuruna.link/4222e5f2-0009
 if (-not (Get-Variable -Name '__YurunaRegistryDirectory' -Scope Global -ErrorAction SilentlyContinue)) {
     Set-Variable -Name '__YurunaRegistryDirectory' -Scope Global -Value ([ordered]@{}) -WhatIf:$false -Confirm:$false
 }
@@ -41,7 +35,7 @@ function New-YurunaRegistry {
     .SYNOPSIS
         Build a closure-bundle for an in-memory, eviction-safe registry.
     .DESCRIPTION
-        Returns a hashtable whose values are scriptblocks (Register,
+        Returns a hashtable whose values are script blocks (Register,
         Get, Has, GetMatrix, Clear) closing over a shared backing
         store. The backing store is anchored under
         $global:__YurunaRegistry__<Name> (or, if -AnchorVar is given,
@@ -208,10 +202,10 @@ function Get-YurunaRegistryDirectory {
         Single introspection entry point for autonomous remediation
         tooling. The returned table maps domain names (e.g.
         'SequenceAction', 'HostIO', 'OcrProvider') to their bundles
-        (Register / Get / GetMatrix / Has / Clear scriptblocks plus
+        (Register / Get / GetMatrix / Has / Clear script blocks plus
         Store, Name, AnchorVar, Comparer). Mutating the table doesn't
         affect the live registries; mutating a returned bundle's
-        scriptblocks DOES affect the registry it represents.
+        script blocks DOES affect the registry it represents.
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary
     #>

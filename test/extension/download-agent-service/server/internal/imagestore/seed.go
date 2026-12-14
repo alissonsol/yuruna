@@ -177,7 +177,11 @@ func (a *Agent) seedPass(ctx context.Context, now time.Time) SeedOutcome {
 		if ctx.Err() != nil {
 			break
 		}
-		if _, ok, err := a.store.ReadPointer(id); err == nil && ok {
+		if a.shared == nil {
+			if _, ok, err := a.store.ReadPointer(id); err == nil && ok {
+				continue
+			}
+		} else if e, _, _, err := a.shared.entry(id, true); err == nil && (e.Pointer != nil || e.Verifying) {
 			continue
 		}
 		if a.flights.SeedLen() >= config.MaxSeedConcurrency {

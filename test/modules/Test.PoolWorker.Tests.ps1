@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42297400-7548-4b09-b1c9-29bdec98ce18
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,15 +41,7 @@ Import-Module (Join-Path $here 'Test.PoolWorker.psm1') -Force -DisableNameChecki
 # everything it declares is discarded before the first It.
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
-# Pester is not installed on every host that runs this repo's scripts, and the
-# assertions above are plain throws, so the harness this file needs is three
-# functions. Defined only when the real ones are absent; every fixture is
-# computed at file scope, so the immediate-run shim and Pester's
-# discovery-then-run split observe the same state. Same shim as
-# Test.StorageTransition.Tests.ps1, for the same reason: the rules under test
-# guard a conversion an operator runs on a machine that may have nothing else
-# installed, and a suite that only runs where Pester happens to be is a suite
-# nobody runs there.
+# See https://yuruna.link/42e220c4-0014
 if (-not (Get-Command -Name 'Describe' -ErrorAction SilentlyContinue)) {
     function Describe { param([string]$Name, [scriptblock]$Fixture) Write-Output "Describe: $Name"; & $Fixture }
     function It       { param([string]$Name, [scriptblock]$Test)    & $Test; Write-Output "    [pass] $Name" }
@@ -166,7 +158,7 @@ Describe 'Get-PoolWorkerAdvertisementPlan' {
 
 Describe 'Get-PoolWorkerCachingProxyArea' {
     It 'covers the aggregator, which has no VM of its own to keep it alive' {
-        # It is hosted INSIDE the caching-proxy VM, so no service-roster entry
+        # It is hosted INSIDE the cache VM, so no service-roster entry
         # covers it and -KeepCachingProxy would otherwise withdraw a claim that
         # is still true.
         Assert-True (@(Get-PoolWorkerCachingProxyArea) -contains 'pool-aggregator-service')
@@ -242,6 +234,37 @@ Describe 'Get-PoolWorkerAliasPlan' {
     }
 }
 
+Describe 'Remove-PoolWorkerAlias' {
+    It 'passes only the hostname to the alias script for direct and elevated removal' {
+        $automation = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'automation')
+        $scriptPath = Join-Path (Split-Path -Parent (Split-Path -Parent $here)) 'automation/Set-HostAlias.ps1'
+        # Retain the real parameter block. The only write the probe can make
+        # is the record of its bound arguments inside this test directory.
+        $declaration = (Get-YurunaTestFileAst -Path $scriptPath).ParamBlock.Extent.Text
+        $capture = 'process { $PSBoundParameters | ConvertTo-Json | Set-Content (Join-Path $PSScriptRoot "bound.json") }'
+        Set-Content -LiteralPath (Join-Path $automation 'Set-HostAlias.ps1') -Value @($declaration, $capture)
+        $userIDs = if ($IsWindows) { '0' } else { '0', '1001' }
+        foreach ($userID in $userIDs) {
+            $result = & (Get-Module Test.PoolWorker) {
+                param($Root, $UserID)
+                function id { $UserID }
+                # Run the fixture in plain pwsh with exactly the generated script arguments.
+                function sudo {
+                    $file = [array]::IndexOf($args, '-File')
+                    $arguments = $args[$file..($args.Count - 1)]
+                    & (Get-Process -ID $PID).Path -NoProfile -NonInteractive @arguments
+                }
+                $plan = @(@{ Name = "host-$UserID.test"; Action = 'drop'; Reason = 'fixture' })
+                Remove-PoolWorkerAlias -RepoRoot $Root -Plan $plan -NonInteractive -Confirm:$false
+            } $TestDrive $userID
+            Assert-Equal 'dropped' $result.Action $result.Message
+            $bound = Get-Content -Raw -LiteralPath (Join-Path $automation 'bound.json') | ConvertFrom-Json -AsHashtable
+            Assert-Equal "host-$userID.test" $bound.Hostname
+            Assert-False ($bound.Contains('IPAddress'))
+        }
+    }
+}
+
 Describe 'Get-PoolWorkerConfiguredServer' {
     It 'reads both tiers out of a config document' {
         $config = @{ networkStorage = @{
@@ -269,7 +292,7 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
     It 'is ready when every service is gone and the rest checks out' {
         $v = Get-PoolWorkerReadinessVerdict -Service @((New-ServiceFact -State 'absent')) `
             -ActiveExtension @() -StorageIsLocal $false -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-True $v.Ready $($v.Problem -join '; ')
         Assert-True ($v.Checked.Count -ge 5) 'every dimension is reported as checked'
     }
@@ -278,27 +301,27 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
         # this host's own stash instead of the lab's.
         $v = Get-PoolWorkerReadinessVerdict -Service @((New-ServiceFact -State 'running')) `
             -ActiveExtension @() -StorageIsLocal $false -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-False $v.Ready
         Assert-True (($v.Problem -join ' ') -match 'wins the address lookup') 'the reason names the lookup precedence'
     }
     It 'refuses a host whose service state could not be read' {
         $v = Get-PoolWorkerReadinessVerdict -Service @((New-ServiceFact -State 'unknown')) `
             -ActiveExtension @() -StorageIsLocal $false -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-False $v.Ready
         Assert-True (($v.Problem -join ' ') -match 'could not be read') 'the reason distinguishes unreadable from present'
     }
     It 'refuses a host still advertising an extension service to the aggregator' {
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @('stash-service') `
             -StorageIsLocal $false -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-False $v.Ready
     }
     It 'refuses a host whose storage still resolves to itself' {
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @() `
             -StorageIsLocal $true -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-False $v.Ready
     }
     It 'refuses a host still publishing the share its configuration mounts from the lab' {
@@ -306,34 +329,34 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
         # session decides which one a mount of that name actually lands on.
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @() `
             -StorageIsLocal $false -ServedShare @('yuruna.pool') -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-False $v.Ready
         Assert-True (($v.Problem -join ' ') -match 'yuruna.pool') 'the reason names the share'
     }
     It 'refuses a host whose configured tier is not mounted' {
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @() `
             -StorageIsLocal $false -UnmountedTier @('stash') -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-False $v.Ready
         Assert-True (($v.Problem -join ' ') -match 'buffer locally') 'the reason names what is lost'
     }
     It 'refuses a host holding a credential the reference never supplied' {
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @() `
             -StorageIsLocal $false -UnconvergedVaultUser @('yuruna-pool') `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-False $v.Ready
         Assert-True (($v.Problem -join ' ') -match 'yuruna-pool') 'the reason names the user'
     }
     It 'refuses a host still pointed at its own caching proxy' {
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @() `
             -StorageIsLocal $false -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.20' -CachingProxyIsLocal $true
+            -CachingProxyIP '192.168.7.20' -CachingProxyIsLocal $true
         Assert-False $v.Ready
     }
     It 'refuses a host with no caching proxy at all' {
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @() `
             -StorageIsLocal $false -UnconvergedVaultUser @() `
-            -CachingProxyIp '' -CachingProxyIsLocal $false
+            -CachingProxyIP '' -CachingProxyIsLocal $false
         Assert-False $v.Ready
     }
     It 'reports every problem at once rather than stopping at the first' {
@@ -341,7 +364,7 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
         # problem; the list is what makes one more run enough.
         $v = Get-PoolWorkerReadinessVerdict -Service @((New-ServiceFact -State 'running')) `
             -ActiveExtension @('stash-service') -StorageIsLocal $true `
-            -UnconvergedVaultUser @('yuruna-pool') -CachingProxyIp '' -CachingProxyIsLocal $false
+            -UnconvergedVaultUser @('yuruna-pool') -CachingProxyIP '' -CachingProxyIsLocal $false
         Assert-True ($v.Problem.Count -ge 5) "expected every problem, got $($v.Problem.Count)"
     }
     It 'does not fail a service the caller deliberately kept' {
@@ -349,7 +372,7 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
         $v = Get-PoolWorkerReadinessVerdict `
             -Service @((New-ServiceFact -Key 'caching-proxy' -DisplayName 'caching-proxy service' -State 'running')) `
             -ActiveExtension @() -StorageIsLocal $false -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false `
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false `
             -ExemptServiceKey @('caching-proxy')
         Assert-True $v.Ready $($v.Problem -join '; ')
     }
@@ -358,7 +381,7 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
                 (New-ServiceFact -Key 'caching-proxy' -State 'running')
                 (New-ServiceFact -Key 'stash-service' -State 'running')) `
             -ActiveExtension @() -StorageIsLocal $false -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false `
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false `
             -ExemptServiceKey @('caching-proxy')
         Assert-False $v.Ready
         Assert-StringEqual 1 $v.Problem.Count
@@ -367,7 +390,7 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @('', '  ') `
             -StorageIsLocal $false -ServedShare @('', '  ') -UnmountedTier @('', '  ') `
             -UnconvergedVaultUser @('', '  ') `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-True $v.Ready $($v.Problem -join '; ')
     }
     It 'is ready on a host with no storage configured at all' {
@@ -376,7 +399,7 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
         # failed mount.
         $v = Get-PoolWorkerReadinessVerdict -Service @() -ActiveExtension @() `
             -StorageIsLocal $false -ServedShare @() -UnmountedTier @() -UnconvergedVaultUser @() `
-            -CachingProxyIp '192.168.7.229' -CachingProxyIsLocal $false
+            -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false
         Assert-True $v.Ready $($v.Problem -join '; ')
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cb87f4-7e53-4a64-bea3-4c874894dd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,11 +18,11 @@
 
 <#
 .SYNOPSIS
-    Creates the Yuruna pool-control service VM on Ubuntu KVM (libvirt).
+    Creates the Yuruna pool control VM on Ubuntu KVM (libvirt).
 
 .DESCRIPTION
     Builds a libvirt VM that boots the Ubuntu 26.04 LTS cloud image
-    for the pool-control-service daemon (operator UI + API for the pool configuration).
+    for the pool control service (operator UI + API for the pool configuration).
     Cloud-init fetches the framework and runs the bring-up script which
     builds the daemon, installs pwsh + the pool-admin CLIs, CIFS-mounts the
     pool NAS for its state dir, and launches it under systemd.
@@ -60,10 +60,12 @@ if ($loadedLogLevel) {
     elseif ($loadedLogLevel.Parameters.ContainsKey('NoTranscript')) { Use-LogLevelFromEnv -NoTranscript }
 }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
+
 # --- REGION: Platform guard
 if (-not $IsLinux) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_e830a3679f57bed6') -ErrorAction Continue
@@ -72,16 +74,6 @@ if (-not $IsLinux) {
 
 $ErrorActionPreference = 'Stop'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-
-# --- REGION: libvirt-qemu search ACL on $HOME
-# See https://yuruna.link/42e220c4-0004
-# Grant libvirt-qemu traverse-only access to the VM storage below this home directory.
-if (-not $PlanOnly -and (Get-Command -Name 'setfacl' -ErrorAction SilentlyContinue)) {
-    & getent passwd libvirt-qemu *>$null
-    if ($LASTEXITCODE -eq 0) {
-        & setfacl -m 'u:libvirt-qemu:--x' $HOME 2>$null
-    }
-}
 
 # --- REGION: Resolve the build plan
 # Every input that can refuse the build is read before anything is torn down,
@@ -114,7 +106,8 @@ if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperato
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
-# Check the shared seed templates before the guest network is resolved.
+# --- REGION: Locate cloud-init templates
+# See https://yuruna.link/42f52e37-001d
 $baseUserData     = Join-Path $repoRoot 'host/vmconfig/pool-control-service.base.user-data'
 $overlayUserData  = Join-Path $repoRoot 'host/vmconfig/pool-control-service.kvm.overlay.yml'
 $metaDataTemplate = Join-Path $repoRoot 'host/vmconfig/pool-control-service.meta-data'
@@ -143,7 +136,7 @@ if ($networkName -eq 'default') {
 
     # --- REGION: Bridge-uplink preflight
     # See https://yuruna.link/42e220c4-0004
-    # Reject a confirmed dead bridge; leave network repair to the caching-proxy launcher.
+    # Reject a confirmed dead bridge; leave network repair to the caching proxy launcher.
     $netXml = (Invoke-Virsh -VirshArgs @('net-dumpxml', $networkName)) -join "`n"
     if ($netXml -match "<forward\s+mode='bridge'" -and $netXml -match "<bridge\s+name='([^']+)'") {
         $extBridge = $Matches[1]
@@ -167,19 +160,19 @@ Import-Module (Join-Path $repoRoot 'test/modules/Test.YurunaDir.psm1')    -Globa
 Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1')       -Global -Force
 Import-Module (Join-Path $repoRoot 'test/modules/Test.Locale.psm1')       -Global -Force
 Import-Module (Join-Path $repoRoot 'test/modules/Test.CachingProxyService.psm1') -Global -Force
-$YurunaHostIp = $guestBinding.HostIp
+$YurunaHostIP = $guestBinding.HostIp
 $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot -Service Syzygy
 $YurunaHostPort = $_statusSeed.Port
 $tc = $_statusSeed.Config
 $poolControlLanguage = Resolve-SeedLanguageTag -Config $tc
 $allowPseudoLocaleValue = if ($AllowPseudoLocale) { 'true' } else { 'false' }
-if (-not $PlanOnly) { $poolNas = Get-YurunaPoolSeedValue -Config $tc -GuestReachableAddress $YurunaHostIp }
+if (-not $PlanOnly) { $poolNas = Get-YurunaPoolSeedValue -Config $tc -GuestReachableAddress $YurunaHostIP }
 
 # --- REGION: Report seed values baked empty
 # The build goes on without them, because the guest can still serve, but it
 # reports each one so the Start says the bring-up is degraded instead of clean.
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.SeedMedia.psm1') -Force
-if (-not $YurunaHostIp) { Write-SeedDegradation -VMName $VMName -Name 'hostAddress' }
+if (-not $YurunaHostIP) { Write-SeedDegradation -VMName $VMName -Name 'hostAddress' }
 
 if ($PlanOnly) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.service_build_plan_accepted' -Arguments @{ vMName = "$VMName" })
@@ -206,28 +199,27 @@ $null = Wait-YurunaAggregatorReady
 $aggregatorSeedUrl = Get-PoolAggregatorServiceSeedUrl
 if (-not $aggregatorSeedUrl -and @(Get-PoolAggregatorServiceClaim).Count -gt 0) { Write-SeedDegradation -VMName $VMName -Name 'aggregatorUrl' }
 # Writable pool-configuration git url the daemon commits to; empty degrades the daemon
-# (read-only). An explicit test.config.yml pool.configurationGitUrl wins; otherwise this
+# (read-only). An explicit test.config.yml pool.configurationRepositoryUrl wins; otherwise this
 # resolves the bare repo on the pool NAS, which the guest creates and seeds on
 # first bring-up so a fresh VM reaches a working UI with nothing pre-staged.
-$configurationGitUrl = Get-PoolConfigurationSeedUrl -Config $tc
+$configurationRepositoryUrl = Get-PoolConfigurationSeedUrl -Config $tc
 # The pool a joining host is added to when it has none: this Syzygy's own,
 # which Start-Syzygy.ps1 and setup's Lab mode create. Empty when this host's LAN
-# address cannot be resolved; pool-control then reports no default pool.
+# address cannot be resolved; the pool control service then reports no default pool.
 Import-Module (Join-Path $repoRoot 'test/modules/Test.Syzygy.psm1') -DisableNameChecking -Verbose:$false
-$defaultPoolId = try { Get-SyzygyName -RepoRoot $repoRoot -HostType 'host.ubuntu.kvm' } catch {
+$defaultPoolID = try { Get-SyzygyName -RepoRoot $repoRoot -HostType 'host.ubuntu.kvm' } catch {
     Write-Verbose "Default pool name lookup failed: $($_.Exception.Message)"
     ''
 }
 
 # --- REGION: Render user-data / meta-data
-# Render user-data from the shared base + KVM overlay (host/vmconfig/
-# pool-control-service.*). New-CloudInitUserData resolves placeholders with literal
-# .Replace(), so values carrying regex-special chars are safe.
+# See https://yuruna.link/42e220c4-0004
+# Render both templates before teardown so an invalid seed leaves the VM intact.
 Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
 # The NAS password is fetched by the guest over mutual TLS; the seed carries
-# only this VM's client leaf for the host config service.
+# only this VM's client leaf for the configuration service.
 Import-Module (Join-Path $PSScriptRoot '../../../test/modules/Test.ConfigServiceCA.psm1') -Force
-$configSeed = Get-YurunaConfigServiceSeedMaterial -VMName $VMName -HostId ([string]$poolNas.HostId) -Config $tc
+$configSeed = Get-YurunaConfigServiceSeedMaterial -VMName $VMName -HostID ([string]$poolNas.HostId) -Config $tc
 $userData = New-CloudInitUserData `
     -BasePath    $baseUserData `
     -OverlayPath $overlayUserData `
@@ -236,12 +228,12 @@ $userData = New-CloudInitUserData `
     -Replacement @{
         SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
         PASSWORD_PLACEHOLDER           = $AdminPassword
-        YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+        YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER     = $YurunaHostIP
         YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         YURUNA_HOST_ID_PLACEHOLDER     = $poolNas.HostId
         YURUNA_AGGREGATOR_URL_PLACEHOLDER      = $aggregatorSeedUrl
-        YURUNA_POOL_CONFIGURATION_GIT_URL_PLACEHOLDER = $configurationGitUrl
-        YURUNA_POOL_DEFAULT_ID_PLACEHOLDER = $defaultPoolId
+        YURUNA_POOL_CONFIGURATION_GIT_URL_PLACEHOLDER = $configurationRepositoryUrl
+        YURUNA_POOL_DEFAULT_ID_PLACEHOLDER = $defaultPoolID
         YURUNA_LANGUAGE_PLACEHOLDER       = $poolControlLanguage
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
         POOL_NAS_NETWORK_PATH_PLACEHOLDER  = $poolNas.NetworkPath
@@ -264,10 +256,15 @@ $virshUri = 'qemu:///system'
 Remove-KvmDomainDefinition -VMName $VMName -Confirm:$false
 
 # --- REGION: Create copies and files for VM
-$vmDir   = Join-Path $HOME "yuruna/vms/$VMName"
+$vmDir   = Join-Path (Get-YurunaHostDataRoot) "vms/$VMName"
 $diskImg = Join-Path $vmDir "$VMName.qcow2"
 $seedImg = Join-Path $vmDir 'seed.iso'
 New-Item -ItemType Directory -Force -Path $vmDir | Out-Null
+
+# --- REGION: KVM storage search ACL
+# See https://yuruna.link/42e220c4-0004
+Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.KvmStorage.psm1') -DisableNameChecking
+Grant-KvmStorageSearchAccess -Directory $vmDir -Confirm:$false
 
 # --- REGION: Copy base image -> per-VM disk
 # See https://yuruna.link/42e220c4-0004
@@ -285,8 +282,8 @@ if ($LASTEXITCODE -ne 0) {
 
 # --- REGION: Grow the per-VM disk to 256 GB
 # Apparent size only: qcow2 grows on write, so the host gives up nothing
-# until the pool-control daemon actually stores that much.
-if (-not (Expand-ExtensionVmDisk -Path $diskImg -SizeBytes 256GB -Format 'qcow2')) {
+# until the pool control service actually stores that much.
+if (-not (Expand-ExtensionVMDisk -Path $diskImg -SizeBytes 256GB -Format 'qcow2')) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6012ed9325995e9f' -Arguments @{ diskImg = "$diskImg" }) -ErrorAction Continue
     exit 1
 }
@@ -342,8 +339,8 @@ try {
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_2c8ff2df499f232c')
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_b93b853caa0a1c89')
 
-$dockIp = Wait-KvmGuestIp -VMName $VMName -DiskPath $diskImg -TimeoutSeconds 1200
-if (-not $dockIp) {
+$dockIP = Wait-KvmGuestIP -VMName $VMName -DiskPath $diskImg -TimeoutSeconds 1200
+if (-not $dockIP) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_95e05e441841ef8e' -Arguments @{ vMName = "$VMName"; virshUri = "$virshUri" }) -ErrorAction Continue
     exit 1
 }
@@ -351,16 +348,16 @@ if (-not $dockIp) {
 Write-Output ""
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_4b8f66555bd13ab8')
 Write-Output "  VM:       $VMName"
-Write-Output "  IP:       $dockIp"
+Write-Output "  IP:       $dockIP"
 Write-Output "  Network:  $networkName"
-Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_bb96ec06f5e4f923' -Arguments @{ dockIp = "$dockIp" })
-Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_005bab80fe0f8f32' -Arguments @{ dockIp = "$dockIp" })
+Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_bb96ec06f5e4f923' -Arguments @{ dockIp = "$dockIP" })
+Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_005bab80fe0f8f32' -Arguments @{ dockIp = "$dockIP" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e974f3b27099a83' -Arguments @{ virshUri = "$virshUri"; vMName = "$VMName" })
 Write-Output ""
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_57389bd87d496290')
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_1bba161bfe1aef2a')
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_be62924d72343522')
-Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_6830e43fa44f64ae' -Arguments @{ dockIp = "$dockIp" })
+Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_6830e43fa44f64ae' -Arguments @{ dockIp = "$dockIP" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e7f311f3856f8c90')
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3d9418096712c514')
 exit 0

@@ -2,7 +2,7 @@
 
 See [Guests -- ...](../README.md) for the guest workload pattern.
 
-Create the guest VM first:
+Create the guest first:
 [macOS UTM](../../host/macos.utm/guest.ubuntu.server.24/README.md) -
 [Windows Hyper-V](../../host/windows.hyper-v/guest.ubuntu.server.24/README.md) -
 [Ubuntu KVM](../../host/ubuntu.kvm/guest.ubuntu.server.24/README.md).
@@ -47,6 +47,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

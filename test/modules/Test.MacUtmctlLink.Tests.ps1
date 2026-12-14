@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b7c9e1-5a4d-4f83-9c26-7d1e08a35b44
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,7 +64,7 @@ BeforeAll {
     # depending on the rest of a 2000-line module.
     function Get-MacFunctionText {
         param([string]$Name)
-        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name $Name
+        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -FunctionName $Name
         if (-not $fn) { return '' }
         return $fn.Extent.Text
     }
@@ -116,7 +116,7 @@ Describe 'the in-bundle utmctl path' {
 }
 
 Describe 'Set-MacUtmctlLink' {
-    It 'is a no-op that reports success when the host is not macOS' {
+    It 'is a no-op that reports success when the host is not macOS' -Tag 'Host:linux,windows' {
         if ($IsMacOS) { Set-ItResult -Skipped -Because 'the non-macOS early return cannot be observed on a Mac'; return }
         # Not merely "does not throw": the host-settings sweep counts a $false
         # as an unmet condition, and a Windows or Linux run reporting an unmet
@@ -136,7 +136,7 @@ Describe 'Set-MacUtmctlLink' {
         # A repair run inside a bounded operation must not outlive it: each
         # call gets at most what the deadline has left, and a deadline with
         # under a second left ends the repair with the manual command.
-        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Set-MacUtmctlLink'
+        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -FunctionName 'Set-MacUtmctlLink'
         Assert-True ($fn.Body.ParamBlock.Parameters.Name.VariablePath.UserPath -contains 'Deadline') 'the repair takes a deadline'
         Assert-Match 'Get-YurunaDeadlineBoundedSeconds' $fn.Extent.Text 'and derives each cap from it'
         $calls = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -in @('Request-MacSudo', 'Invoke-MacPrivilegedSetting') }, $true))
@@ -145,7 +145,7 @@ Describe 'Set-MacUtmctlLink' {
         Assert-Match 'runner\.mac_utmctl_link_deadline' $fn.Extent.Text 'an exhausted deadline names the manual command'
     }
 
-    It 'ends a repair its deadline cannot fit, and bounds one that hangs (<Case>)' -TestCases @(
+    It 'ends a repair its deadline cannot fit, and bounds one that hangs (<Case>)' -Tag 'Host:linux,macos' -TestCases @(
         @{ Case = 'no time left'; Sudo = 'ok';   Milliseconds = 300;  SudoCalls = 0 }
         @{ Case = 'sudo hangs';   Sudo = 'hang'; Milliseconds = 2500; SudoCalls = 1 }
     ) {
@@ -178,7 +178,7 @@ Describe 'Set-MacUtmctlLink' {
 
     It 'bounds its sudo probe and its privileged writes, always with -n' {
         foreach ($name in 'Test-MacSudoAvailable', 'Invoke-MacPrivilegedSetting') {
-            $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name $name
+            $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -FunctionName $name
             Assert-True ($fn.Body.ParamBlock.Parameters.Name.VariablePath.UserPath -contains 'TimeoutSeconds') "$name takes a cap"
             $bare = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'sudo' }, $true))
             Assert-Equal 0 $bare.Count "$name runs no bare sudo"
@@ -273,7 +273,7 @@ Describe 'the macOS bootstrap installer' {
     It 'never reads a brew result through a grep filter' {
         # `brew ... | grep -v <noise> || true` reports GREP's status, so brew's
         # exit code and brew's error text are both discarded and a failed cask
-        # install logs exactly like a successful one.
+        # installation logs exactly like a successful one.
         $offending = @($script:InstallerSource -split "`n" |
             Where-Object { $_ -match '^\s*brew\s+(install|upgrade|reinstall)\b' -and $_ -match '\|\s*grep' })
         Assert-Equal 0 $offending.Count `
@@ -283,7 +283,7 @@ Describe 'the macOS bootstrap installer' {
 
 Describe 'the settings pass asks for sudo only when a setting needs it' {
     BeforeAll {
-        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Request-MacSudo'
+        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -FunctionName 'Request-MacSudo'
         if (-not $fn) { throw 'Test.HostCondition.Mac.psm1 no longer defines Request-MacSudo.' }
         $script:RequestText = $fn.Extent.Text
 
@@ -301,7 +301,7 @@ Describe 'the settings pass asks for sudo only when a setting needs it' {
             $fixture = @(
                 'function Test-MacSudoAvailable { param($TimeoutSeconds) if ($script:ProbeAnswers.Count) { $script:ProbeAnswers.Dequeue() } else { $false } }'
                 'function Initialize-SudoCache { param([string[]]$Reasons) $script:AskCount++; $script:AskedWith = $Reasons.Count; $true }'
-                'function Write-MacSudoNotice { param([string[]]$Reasons, [switch]$Prompting) $script:NoticeCount++ }'
+                'function Write-YurunaSudoNotice { param([string[]]$Reasons, [switch]$Prompting) $script:NoticeCount++ }'
                 $script:RequestText
                 "[pscustomobject]@{ First = (Request-MacSudo$noAskText); Second = (Request-MacSudo$noAskText); Asks = `$script:AskCount; Notices = `$script:NoticeCount }"
             ) -join "`n"
@@ -350,7 +350,7 @@ Describe 'the settings pass asks for sudo only when a setting needs it' {
     }
 
     It 'sets the reasons only outside -NoGuiDisruption, and clears them after the last block that may ask' {
-        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Set-MacHostConditionSet'
+        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -FunctionName 'Set-MacHostConditionSet'
         $sets = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$script:MacSudoAskReason' -and $n.Right.Extent.Text -ne '$null' }, $true))
         Assert-Equal 1 $sets.Count 'the pass sets its reasons in one place'
         $gate = $sets[0].Parent

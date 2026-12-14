@@ -395,7 +395,7 @@ func TestRepairGaugeCardinalityIsBounded(t *testing.T) {
 	for _, kv := range regexp.MustCompile(`(\w+)="`).FindAllStringSubmatch(info[1], -1) {
 		keys = append(keys, kv[1])
 	}
-	want := "pool,poolGuid,hostId,hostIdDashed,hostType,version,commit,commitUrl,projectCommitUrl,baseUrl,cycleStartUtc,cycleFolderUrl,status,control"
+	want := "pool,poolGuid,hostId,hostIdDashed,hostType,version,commit,commitUrl,projectCommitUrl,baseUrl,cycleStartTimeUtc,cycleFolderUrl,status,control"
 	if strings.Join(keys, ",") != want {
 		t.Fatalf("host_info labels changed:\n got  %s\n want %s", strings.Join(keys, ","), want)
 	}

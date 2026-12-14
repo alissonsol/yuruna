@@ -54,9 +54,6 @@
       font: inherit; font-weight: 600; cursor: pointer;
       padding: .5rem 1rem; border-radius: .375rem;
       background: var(--accent, #2563eb); color: #fff; border: 1px solid transparent;
-      /* Comfortably past the 44px touch minimum on a phone, where this page is
-         one button and nothing else. */
-      min-height: 2.75rem;
     }
     #share-go[disabled] { cursor: default; opacity: .55; }
 
@@ -68,24 +65,18 @@
       border-radius: .2rem; font-family: var(--font-mono);
     }
 
-    /* Numbered because the order matters: a draft opened before the file has
-       landed is a message the operator cannot finish. Touch targets sized for a
-       phone, where this page is these two links and nothing else. */
+    /* Download the archive before opening the draft so the attachment is ready. */
     #share-steps { margin: 1rem 0 0; padding-left: 1.4rem; font-size: .9rem; }
     #share-steps li { margin-bottom: .35rem; }
     #share-steps a {
-      display: inline-block; padding: .35rem 0; min-height: 1.75rem;
+      display: inline-flex; align-items: center; padding: .35rem 0;
+      min-height: var(--touch-min); min-width: var(--touch-min);
       font-family: var(--font-mono); word-break: break-all;
     }
     /* Body-sized and in the primary foreground: the second sentence is an
        instruction the operator has to act on before the message is worth
        sending, so it cannot read as fine print. */
     .share-note { color: var(--fg-primary); font-size: 1rem; line-height: 1.55; margin-top: 1.5rem; }
-
-    /* A touch pointer can coexist with a mouse on a wide viewport. */
-    @media (any-pointer: coarse) {
-      #share-steps a { min-height: 44px; min-width: 44px; }
-    }
   </style>
 </head>
 <body>

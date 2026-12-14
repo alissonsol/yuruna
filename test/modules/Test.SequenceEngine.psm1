@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4210c3aa-ab5b-4b2b-9259-5c68ad1cb72e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,12 +31,12 @@ Use-LogLevelFromEnv
 # Shared, cross-module sequence failure-state. The verb Handlers below and
 # the SSH/OCR handlers in Test.SequenceHandler all read and write the SAME
 # slots; binding $script:Fail to the one $global:-anchored store (a
-# scriptblock's $script: otherwise resolves to its own defining module) is
+# script block's $script: otherwise resolves to its own defining module) is
 # what makes that work. See Test.SequenceFailureState.psm1.
 Import-Module (Join-Path $PSScriptRoot 'Test.SequenceFailureState.psm1') -Global -Force
 $script:Fail = Get-SequenceFailureState
 
-# OCR-tolerant matching (Get-OCRNormalized / Test-OCRMatch / Test-CombinedOcrMatch)
+# OCR-tolerant matching (Get-OcrNormalized / Test-OcrMatch / Test-CombinedOcrMatch)
 # lives in its own module so Wait-ForText here and sshWaitReady in
 # Test.SequenceHandler reach the SAME matcher through one export.
 Import-Module (Join-Path $PSScriptRoot 'Test.OcrMatch.psm1') -Global -Force
@@ -164,8 +164,8 @@ Import-Module (Join-Path $PSScriptRoot 'Test.HostIO.psm1') -Global -Force
 Import-Module (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1') -Global -Force
 # Test.Transport carries the per-host keystroke / mouse / VNC backends.
 # -Global so the per-host Test.HostIO.<Host>.psm1 modules (loaded below)
-# resolve Send-KeyHyperV / Send-KeyVNC / Send-KeyUTM / Send-KeyKvm /
-# Send-TextHyperV / Send-TextVNC / Send-TextUTM / Send-TextKvm /
+# resolve Send-KeyHyperV / Send-KeyVnc / Send-KeyUTM / Send-KeyKvm /
+# Send-TextHyperV / Send-TextVnc / Send-TextUTM / Send-TextKvm /
 # Send-ClickHyperV / Send-ClickUtm / Send-ClickKvm by bare name. See
 # docs/host-io.md.
 Import-Module (Join-Path $PSScriptRoot 'Test.Transport.psm1') -Global -Force
@@ -187,16 +187,16 @@ Import-Module (Join-Path $PSScriptRoot 'Test.SequenceHandler.psm1') -Global -For
 # YURUNA_CONFIG_PATH wins over the in-tree template guess so a host running with
 # `-ConfigPath <elsewhere>` seeds its vmCommunication.* defaults from the config
 # it actually runs, not the in-tree template. Matches Test.Transport.
-$_configPath = Get-YurunaConfigPath -Id test-config
-$_cfg = Get-YurunaConfigContent -Id test-config -Path $_configPath
+$_configPath = Get-YurunaConfigPath -ID test-config
+$_cfg = Get-YurunaConfigContent -ID test-config -Path $_configPath
 if ($_cfg) {
     # test.config.yml keys live under the `vmCommunication` node
-    # (`charDelayMs`, `vncPort`, `pollSeconds`, `screenHistorySize`,
+    # (`delayBetweenCharactersMs`, `vncPort`, `pollSeconds`, `screenHistorySize`,
     # `timeoutSeconds`); per-step
     # YAML in sequences still uses `charDelayMs` / `pollSeconds` /
     # `timeoutSeconds` to override these defaults for an individual step.
     $_comm = $_cfg.vmCommunication
-    if ($null -ne $_comm.charDelayMs) { $script:DefaultCharDelayMs = [int]$_comm.charDelayMs }
+    if ($null -ne $_comm.delayBetweenCharactersMs) { $script:DefaultCharDelayMs = [int]$_comm.delayBetweenCharactersMs }
     if ($_comm.vncPort)            { $script:DefaultVncPort            = [int]$_comm.vncPort }
     if ($_comm.pollSeconds)        { $script:DefaultPollSeconds        = [int]$_comm.pollSeconds }
     if ($_comm.timeoutSeconds)     { $script:DefaultTimeoutSeconds     = [int]$_comm.timeoutSeconds }
@@ -266,7 +266,7 @@ function Send-Key {
     return (Invoke-HostIODispatch -HostType $HostType -Action 'Send-Key' -Arguments @{ VMName=$VMName; KeyName=$KeyName })
 }
 
-# --- REGION: Action: type / typeAndEnter
+# --- REGION: Action: inputText / typeTextAndPressEnter
 function Send-Text {
 <#
 .SYNOPSIS
@@ -274,7 +274,7 @@ function Send-Text {
     GUI keyboard input channel, char by char with optional inter-key delay.
 .DESCRIPTION
     Routes by HostType to the matching backend (Send-TextHyperV,
-    Send-TextVNC/Send-TextUTM, Send-TextKvm). Called by the Yuruna.Host
+    Send-TextVnc/Send-TextUTM, Send-TextKvm). Called by the Yuruna.Host
     Send-Text contract so the host driver does not need to import the
     host-specific helpers itself.
 #>
@@ -1172,7 +1172,7 @@ function Get-ConsoleFloodVerdict {
     .PARAMETER Text
         The OCR text of one captured frame.
     .PARAMETER MinLines
-        Fewest non-empty lines before diversity is meaningful.
+        Fewest nonempty lines before diversity is meaningful.
     .OUTPUTS
         [hashtable] Flooded, TotalLines, DistinctLines, DominantLine,
         DominantCount.
@@ -1275,7 +1275,7 @@ function Get-ConsoleLineSignature {
     .PARAMETER Text
         The OCR text of one capture, split on newlines.
     .OUTPUTS
-        [string[]] one signature per non-empty line, in screen order.
+        [string[]] one signature per nonempty line, in screen order.
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
@@ -1482,8 +1482,8 @@ function Test-RecentOcrFramesMatch {
         $joined = [string]::Join("`n", $Frames[$engine])
         $matched = $false
         foreach ($wanted in $Pattern) {
-            $found = if ($segmentOnly) { Test-OCRSegmentMatch -Text $joined -Pattern $wanted }
-                else { Test-OCRMatch -Text $joined -Pattern $wanted -NoSegmentMatch:$NoSegmentMatch }
+            $found = if ($segmentOnly) { Test-OcrSegmentMatch -Text $joined -Pattern $wanted }
+                else { Test-OcrMatch -Text $joined -Pattern $wanted -NoSegmentMatch:$NoSegmentMatch }
             if ($found) { $matched = $true; break }
         }
         $engineMatches += $matched
@@ -1536,7 +1536,7 @@ function Set-OcrMatchSinceStepStart {
     $matched = $false
     if ($text) {
         foreach ($candidate in $Pattern) {
-            if (Test-OCRMatch -Text $text -Pattern $candidate -NoSegmentMatch:$NoSegmentMatch) { $matched = $true; break }
+            if (Test-OcrMatch -Text $text -Pattern $candidate -NoSegmentMatch:$NoSegmentMatch) { $matched = $true; break }
         }
     }
     if ($Result.Match -and -not $matched) { Write-Verbose 'The sought text is present only in the step-start baseline; still waiting.' }
@@ -1574,10 +1574,10 @@ function Get-GuestLivelockVerdict {
         [datetime]$Since = [datetime]::MinValue
     )
     try {
-        if (-not (Get-Command Get-YurunaVmLivelockState -ErrorAction SilentlyContinue)) {
+        if (-not (Get-Command Get-YurunaVMLivelockState -ErrorAction SilentlyContinue)) {
             Import-Module (Join-Path $PSScriptRoot 'Test.HostSampling.psm1') -Global -ErrorAction Stop -Verbose:$false
         }
-        return (Get-YurunaVmLivelockState -VMName $VMName -Since $Since)
+        return (Get-YurunaVMLivelockState -VMName $VMName -Since $Since)
     } catch {
         Write-Verbose "      Host livelock verdict unavailable for '$VMName': $($_.Exception.Message)"
         return $null
@@ -1660,7 +1660,7 @@ function Get-StepGuestKernelFault {
         [AllowEmptyString()][string]$VMName,
         [Nullable[long]]$SerialMark,
         $ExecutionProfile,
-        [AllowEmptyString()][string]$StepInvocationId
+        [AllowEmptyString()][string]$StepInvocationID
     )
     $serial = $null
     $recorder = $null
@@ -1697,7 +1697,7 @@ function Get-StepGuestKernelFault {
         Write-Verbose "      Guest kernel reading unavailable for '$VMName': $($_.Exception.Message)"
     }
     if (-not $serial -and -not $recorder) { return $null }
-    return [ordered]@{ stepInvocationId = $StepInvocationId; serial = $serial; recorder = $recorder }
+    return [ordered]@{ stepInvocationId = $StepInvocationID; serial = $serial; recorder = $recorder }
 }
 
 function Get-GuestKernelStallEnd {
@@ -1879,7 +1879,7 @@ function Get-StepLoginEcho {
         [Nullable[long]]$SerialMark,
         [AllowEmptyString()][AllowNull()][string]$OcrText,
         [AllowEmptyString()][string]$FailurePhase,
-        [AllowEmptyString()][string]$StepInvocationId
+        [AllowEmptyString()][string]$StepInvocationID
     )
     $action = [string]$Step.action
     if (-not $action -or $Step.sensitive -or ($action -ceq 'passwdPrompt' -and $FailurePhase -cne 'wait')) { return $null }
@@ -1898,7 +1898,7 @@ function Get-StepLoginEcho {
     }
     $echo = Get-LoginEchoEvidence -ExpectedName $expected -SerialText $serialText -OcrText $OcrText
     if (-not $echo) { return $null }
-    $echo.Insert(0, 'stepInvocationId', $StepInvocationId)
+    $echo.Insert(0, 'stepInvocationId', $StepInvocationID)
     return $echo
 }
 
@@ -1917,7 +1917,7 @@ function Get-DisplayInactiveLivelockVerdict {
         fail the wait it serves.
         See https://yuruna.link/428e4df6-001c
     .OUTPUTS
-        [pscustomobject] the Get-YurunaVmLivelockVerdict shape plus
+        [pscustomobject] the Get-YurunaVMLivelockVerdict shape plus
         ConsoleSecondOpinion, or $null.
     #>
     [CmdletBinding()]
@@ -2013,7 +2013,7 @@ function Wait-ForText {
         [string[]]$EarlyFailurePattern = @(),
         [int]$EarlyFailureSeconds = 0,
         # End the wait as soon as the host recording shows the guest livelocked
-        # (see Get-YurunaVmLivelockVerdict), or its kernel wedged with one
+        # (see Get-YurunaVMLivelockVerdict), or its kernel wedged with one
         # processor or the whole guest silent (see Get-GuestKernelStallEnd).
         # Callers can then diagnose or cold restart at a safe boundary; a
         # partially executed payload must not be replayed merely because its
@@ -2036,15 +2036,9 @@ function Wait-ForText {
         # host from it; without one, a silent guest never ends the wait early.
         [string]$GuestRecorderPath = ''
     )
-    # Reset the cross-function signals so a prior call can't leak into the next
-    # Wait-ForText invocation. Like WaitForTextMatchedFailurePattern, the cause
-    # slots are populated ONLY at the failure return points below (not at entry),
-    # so a SUCCESSFUL wait leaves them empty and cannot leak its sought-pattern
-    # set into a later non-wait step's failure record.
-    # The wait slots, to their declared defaults. ClosestOnScreen is $null, not
-    # an empty list: the closest-line scan runs on the timeout path only, so
-    # every other way out of this wait -- a match, a failure pattern -- leaves
-    # no reading, and an empty list would report one.
+    # Only a failed wait can supply a cause. Keep ClosestOnScreen null
+    # until a timeout actually compares the frame.
+    # See https://yuruna.link/428e4df6-0007
     Reset-SequenceFailureSlot -Lifetime wait -State $script:Fail
     # See https://yuruna.link/4213a0b3-0126
     $script:Fail.WaitForTextConsoleSignalsMeasured = (-not $FreshMatch)
@@ -2510,7 +2504,7 @@ function Wait-ForText {
                 # spending the rest of its budget; the caller cold-restarts it.
                 # See https://yuruna.link/428e4df6-001c
                 if ($EndOnGuestLivelock) {
-                    if ($result.AnyText -and (Test-OCRMatch -Text ([string]$result.AnyText) -Pattern $script:DisplayInactivePattern)) {
+                    if ($result.AnyText -and (Test-OcrMatch -Text ([string]$result.AnyText) -Pattern $script:DisplayInactivePattern)) {
                         if (-not $displayInactiveSinceUtc) { $displayInactiveSinceUtc = [DateTime]::UtcNow }
                         $inactiveSeconds = [int]([DateTime]::UtcNow - $displayInactiveSinceUtc).TotalSeconds
                         if ($inactiveSeconds -ge $script:DisplayInactiveLivelockSeconds -and [DateTime]::UtcNow -ge $nextDisplayInactiveCheckUtc) {
@@ -2546,7 +2540,7 @@ function Wait-ForText {
                     $failureText = if ($strictFailurePattern[$fp]) {
                         Select-ConsoleTextSinceBaseline -Text $lastOcrText -BaselineSignature $earlyBaseline
                     } else { $lastOcrText }
-                    if (Test-OCRMatch -Text $failureText -Pattern $fp -NoSegmentMatch:([bool]$strictFailurePattern[$fp])) {
+                    if (Test-OcrMatch -Text $failureText -Pattern $fp -NoSegmentMatch:([bool]$strictFailurePattern[$fp])) {
                         $script:Fail.WaitForTextMatchedFailurePattern = $fp
                         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_62980faa8cb2736d' -Arguments @{ fp = "$fp"; elapsed = "${elapsed}"; timeoutSeconds = "${TimeoutSeconds}" })
                         # Set on failure only, so a successful wait can't leak them.
@@ -3135,10 +3129,10 @@ function Invoke-GuestSequenceList {
         # Pick up a mid-sequence saveDiskSnapshot rename so the next sequence in the
         # list targets the renamed VM -- the same Get-SequenceFinishedVMName mechanism
         # Debug-TestSequence's chain runner uses. No-op when nothing renamed.
-        $finishedVm = Get-SequenceFinishedVMName
-        if ($finishedVm -and $finishedVm -ne $VMName) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9d7be750017c3720' -Arguments @{ vMName = "$VMName"; finishedVm = "$finishedVm" }) -InformationAction Continue
-            $VMName = $finishedVm
+        $finishedVM = Get-SequenceFinishedVMName
+        if ($finishedVM -and $finishedVM -ne $VMName) {
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9d7be750017c3720' -Arguments @{ vMName = "$VMName"; finishedVm = "$finishedVM" }) -InformationAction Continue
+            $VMName = $finishedVM
         }
     }
     if ($resuming -and -not $reachedResume) {
@@ -3273,7 +3267,7 @@ function Invoke-Sequence {
         [int]$StartStep = 1,
         [int]$StopStep = 0,
         # An in-memory sequence in the engine's internal shape (an IDictionary
-        # with a non-empty steps array and a description), read in place of
+        # with a nonempty steps array and a description), read in place of
         # SequencePath.
         [System.Collections.IDictionary]$Definition,
         # A variable table the caller owns, used as the run's table itself, so
@@ -3284,13 +3278,13 @@ function Invoke-Sequence {
         [switch]$Continuation
     )
     # $ShowSensitive is consumed inside $invokeStepBlock via dynamic scoping
-    # (see comment block at the scriptblock definition). Touched here as
+    # (see comment block at the script block definition). Touched here as
     # $null = ... so PSReviewUnusedParameter sees a body-level reference.
     $null = $ShowSensitive
 
     # Surfaced VM name for chain-rename propagation. A mid-sequence
     # saveDiskSnapshot renames the live VM (test-X -> <id>); the engine tracks
-    # that internally (below) but the change is local to the step scriptblock, so
+    # that internally (below) but the change is local to the step script block, so
     # chain callers (Invoke-TestSequenceChain, Start-GuestOS / Start-GuestWorkload)
     # read Get-SequenceFinishedVMName after this returns to target the renamed VM
     # in the next sequence. Seeded to the passed name; updated on $ctx.NewVMName.
@@ -3353,7 +3347,7 @@ function Invoke-Sequence {
     # body is snapshotted so a row's sequenceContentHash can be mapped
     # back to the exact sequence that ran. Each invocation gets its own
     # identity even when another VM later reuses the same name and sequence.
-    $sequenceInvocationId = $null
+    $sequenceInvocationID = $null
     if (Get-Command -Name Set-PerfSequenceContext -ErrorAction SilentlyContinue) {
         try {
             $seqName     = [System.IO.Path]::GetFileNameWithoutExtension($SequencePath)
@@ -3373,7 +3367,7 @@ function Invoke-Sequence {
                     error     = $readErr.Exception.Message
                 }
             }
-            $sequenceInvocationId = Set-PerfSequenceContext -SequenceName $seqName -SequenceGuid $seqGuid -SequenceRevision $seqRevision -SequenceContent $seqBody -PassThru
+            $sequenceInvocationID = Set-PerfSequenceContext -SequenceName $seqName -SequenceGuid $seqGuid -SequenceRevision $seqRevision -SequenceContent $seqBody -PassThru
             Set-PerfGuestContext    -GuestKey $GuestKey -VMName $VMName
         } catch {
             $setupErr = $_
@@ -3390,7 +3384,7 @@ function Invoke-Sequence {
 
     # Evidence correlation also applies to direct/debug runs without an active
     # performance cycle. Prefer its ID when available, otherwise own one here.
-    if (-not $sequenceInvocationId) { $sequenceInvocationId = [Guid]::NewGuid().ToString('N') }
+    if (-not $sequenceInvocationID) { $sequenceInvocationID = [Guid]::NewGuid().ToString('N') }
 
     if ($steps.Count -eq 0) {
         Write-Verbose "    No steps defined."
@@ -3644,9 +3638,9 @@ function Invoke-Sequence {
         # failure reads the kernel's reports from here on, not an earlier
         # step's.
         $stepSerialMark = Get-StepSerialLogMark -VMName $VMName
-        $stepInvocationId = [Guid]::NewGuid().ToString('N')
-        $script:Fail.LastFailedStepInvocationId = $stepInvocationId
-        $script:Fail.LastFailedSequenceInvocationId = $sequenceInvocationId
+        $stepInvocationID = [Guid]::NewGuid().ToString('N')
+        $script:Fail.LastFailedStepInvocationId = $stepInvocationID
+        $script:Fail.LastFailedSequenceInvocationId = $sequenceInvocationID
         $ctx = $null
         $ok = $true
 
@@ -3667,8 +3661,8 @@ function Invoke-Sequence {
                 ShowSensitive         = $ShowSensitive
                 SequencePath          = $SequencePath
                 SnapshotPolicy        = $sequence.snapshotPolicy
-                SequenceInvocationId  = $sequenceInvocationId
-                StepInvocationId      = $stepInvocationId
+                SequenceInvocationId  = $sequenceInvocationID
+                StepInvocationId      = $stepInvocationID
                 # Served-repo root (== the base the host service serves at
                 # /yuruna-repo). fetchAndExecute/sshFetchAndExecute use it to
                 # hash the working-tree copy of the script the guest is about to
@@ -3676,7 +3670,7 @@ function Invoke-Sequence {
                 RepoRoot              = $script:repoRoot
                 ExpandVariable        = ${function:Expand-Variable}
                 # Step-default param resolution lives in each handler
-                # scriptblock; these mirror the engine's $script:Default*
+                # script block; these mirror the engine's $script:Default*
                 # values.
                 DefaultCharDelayMs    = $script:DefaultCharDelayMs
                 DefaultPollSeconds    = $script:DefaultPollSeconds
@@ -3705,7 +3699,7 @@ function Invoke-Sequence {
                 # retry wrapping it sees the failure and can run it again.
                 $handlerOrigin = if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) { ([string]$_.InvocationInfo.PositionMessage -split "`n")[0] } else { '' }
                 $script:Fail.StepHandlerError = [ordered]@{
-                    stepInvocationId = $stepInvocationId; message = [string]$_.Exception.Message; origin = $handlerOrigin }
+                    stepInvocationId = $stepInvocationID; message = [string]$_.Exception.Message; origin = $handlerOrigin }
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.step_handler_threw' -Arguments @{
                     action = "$($step.action)"; step = "$stepNum"; message = "$($_.Exception.Message)" })
                 $ok = $false
@@ -3769,11 +3763,11 @@ function Invoke-Sequence {
             action              = [string]$step.action
             description         = [string]$desc
             sequencePath        = $SequencePath
-            sequenceInvocationId = $sequenceInvocationId
-            stepInvocationId    = $stepInvocationId
+            sequenceInvocationId = $sequenceInvocationID
+            stepInvocationId    = $stepInvocationID
         }
         $diagnosticOutcome = if ($ctx -and $ctx.DiagnosticOutcome) { [string]$ctx.DiagnosticOutcome } else { '' }
-        $checkpointSourceStepInvocationId = if ($ctx -and $ctx.CheckpointSourceStepInvocationId) { [string]$ctx.CheckpointSourceStepInvocationId } else { '' }
+        $checkpointSourceStepInvocationID = if ($ctx -and $ctx.CheckpointSourceStepInvocationId) { [string]$ctx.CheckpointSourceStepInvocationId } else { '' }
         $evidenceCaptureDurationMs = if ($ctx -and $ctx.EvidenceCaptureDurationMs) { [long]$ctx.EvidenceCaptureDurationMs } else { 0L }
         if ($diagnosticOutcome) { $stepEndRecord.diagnosticOutcome = $diagnosticOutcome }
         if ($evidenceCaptureDurationMs -gt 0) { $stepEndRecord.evidenceCaptureDurationMs = $evidenceCaptureDurationMs }
@@ -3802,14 +3796,14 @@ function Invoke-Sequence {
                 # A handler that threw is a failure of its own, as a crash is: the
                 # cause signals left behind are a child's or a half-run's, and
                 # read as this step's they would describe a different failure.
-                if ($script:Fail.StepHandlerError -and [string]$script:Fail.StepHandlerError['stepInvocationId'] -ceq $stepInvocationId) {
+                if ($script:Fail.StepHandlerError -and [string]$script:Fail.StepHandlerError['stepInvocationId'] -ceq $stepInvocationID) {
                     $script:Fail.StepProgressAdvisory = $null
                     $script:Fail.WaitForTextConsoleSecondOpinion = $null
                 } else {
                     $script:Fail.StepLoginEcho = Get-StepLoginEcho -Step $step -Vars $vars -VMName $VMName -SerialMark $stepSerialMark `
-                        -OcrText ([string]$script:Fail.WaitForTextOcrTail) -FailurePhase ([string]$script:Fail.StepFailurePhase) -StepInvocationId $stepInvocationId
+                        -OcrText ([string]$script:Fail.WaitForTextOcrTail) -FailurePhase ([string]$script:Fail.StepFailurePhase) -StepInvocationID $stepInvocationID
                     $script:Fail.StepGuestKernelFault = Get-StepGuestKernelFault -VMName $VMName -SerialMark $stepSerialMark `
-                        -ExecutionProfile $(if ($ctx) { $ctx.ExecutionProfile } else { $null }) -StepInvocationId $stepInvocationId
+                        -ExecutionProfile $(if ($ctx) { $ctx.ExecutionProfile } else { $null }) -StepInvocationID $stepInvocationID
                     $processorSummary = Get-GuestProcessorWindowSummary -LivelockVerdict $script:Fail.WaitForTextGuestLivelock
                     $script:Fail.StepProgressAdvisory = Get-GuestProgressAdvisory `
                         -OutputStaticSeconds $script:Fail.WaitForTextOutputStaticSeconds `
@@ -3817,8 +3811,8 @@ function Invoke-Sequence {
                         -KernelFaultKinds @(Get-GuestKernelFaultKind -Reading $script:Fail.StepGuestKernelFault) `
                         -NoInterruptsServicedSeconds $processorSummary.longestNoInterruptsServicedSeconds
                 }
-                $script:Fail.OriginatingStepInvocationId = $stepInvocationId
-                $script:Fail.OriginatingSequenceInvocationId = $sequenceInvocationId
+                $script:Fail.OriginatingStepInvocationId = $stepInvocationID
+                $script:Fail.OriginatingSequenceInvocationId = $sequenceInvocationID
             }
             $stepEndRecord.originatingStepInvocationId = $script:Fail.OriginatingStepInvocationId
             $stepEndRecord.originatingSequenceInvocationId = $script:Fail.OriginatingSequenceInvocationId
@@ -3861,12 +3855,12 @@ function Invoke-Sequence {
                     -ParentStepOrdinal $ParentOrdinal `
                     -ParentAction      $ParentAction `
                     -ParentAttempt     $ParentAttempt `
-                    -StepInvocationId  $stepInvocationId `
-                    -CheckpointSourceStepInvocationId $checkpointSourceStepInvocationId `
+                    -StepInvocationID  $stepInvocationID `
+                    -CheckpointSourceStepInvocationID $checkpointSourceStepInvocationID `
                     -EvidenceCaptureDurationMs $evidenceCaptureDurationMs `
                     -DiagnosticOutcome $diagnosticOutcome
             } catch {
-                Write-Verbose "Write-PerfStepRow failed (non-fatal): $($_.Exception.Message)"
+                Write-Verbose "Write-PerfStepRow failed (nonfatal): $($_.Exception.Message)"
             }
         }
 
@@ -3875,7 +3869,7 @@ function Invoke-Sequence {
 
             # See https://yuruna.link/4213a0b3-0146
             $actionLabel = Get-SequenceActionFailureLabel -Step $step -Vars $vars -ExpandVariable ${function:Expand-Variable} -VMName $VMName -GuestKey $GuestKey
-            if ($script:Fail.StepHandlerError -and [string]$script:Fail.StepHandlerError['stepInvocationId'] -ceq $stepInvocationId) {
+            if ($script:Fail.StepHandlerError -and [string]$script:Fail.StepHandlerError['stepInvocationId'] -ceq $stepInvocationID) {
                 $actionLabel = $actionLabel + " -- the handler threw: $($script:Fail.StepHandlerError['message'])"
             }
 
@@ -3894,8 +3888,8 @@ function Invoke-Sequence {
             $script:Fail.LastFailureFromStep = [string]$step.fromStep
             $script:Fail.LastFailedAction       = $step.action
             $script:Fail.LastFailedStepNumber   = $stepNum
-            $script:Fail.LastFailedStepInvocationId = $stepInvocationId
-            $script:Fail.LastFailedSequenceInvocationId = $sequenceInvocationId
+            $script:Fail.LastFailedStepInvocationId = $stepInvocationID
+            $script:Fail.LastFailedSequenceInvocationId = $sequenceInvocationID
             # The boundary the failure record judges the per-VM screen artifacts
             # against: those files at the log root are sticky and only the verbs
             # that read a screen rewrite them, so one last written before this
@@ -4043,9 +4037,9 @@ function Invoke-Sequence {
   } finally {
     # A web session belongs to the sequence that opened it; a continuation call leaves
     # it to the caller that owns the whole session.
-    if (-not $Continuation -and $sequenceInvocationId -and
+    if (-not $Continuation -and $sequenceInvocationID -and
         (Get-Command Close-GuestWebSession -ErrorAction SilentlyContinue)) {
-        [void](Close-GuestWebSession -OwnerId $sequenceInvocationId -Reason 'sequence-end')
+        [void](Close-GuestWebSession -OwnerID $sequenceInvocationID -Reason 'sequence-end')
     }
   }
 }

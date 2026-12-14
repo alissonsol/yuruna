@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42798304-85e4-4102-8026-ce168ff64fd3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -68,7 +68,7 @@ function Get-ServerFunctionText {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Name)
-    $found = Get-YurunaTestFunctionAst -Ast $script:ServerAst -Name $Name
+    $found = Get-YurunaTestFunctionAst -Ast $script:ServerAst -FunctionName $Name
     if (-not $found) { return '' }
     return $found.Extent.Text
 }
@@ -139,7 +139,7 @@ function Read-FakeResponseJson {
 }
 
 $script:AllowedRung = @('probe', 'reclaim', 'start-if-stopped', 'restart-if-hung', 'restart-broker')
-$script:ValidId = '0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90'
+$script:ValidID = '0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90'
 
 function ConvertTo-BodyByte {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '',
@@ -159,33 +159,33 @@ Describe 'control proofs use the current host identity' {
         $runtimeDir = Join-Path $TestDrive 'late-host-identity'
         $null = New-Item -ItemType Directory -Path $runtimeDir
         $null = $runtimeDir
-        $script:ArchiveHostId = $null
-        . ([scriptblock]::Create((Get-ServerFunctionText -Name 'Get-ArchiveHostId')))
-        Get-ArchiveHostId | Should -BeNullOrEmpty
+        $script:ArchiveHostID = $null
+        . ([scriptblock]::Create((Get-ServerFunctionText -Name 'Get-ArchiveHostID')))
+        Get-ArchiveHostID | Should -BeNullOrEmpty
         $id = '42' + ('a' * 30)
         [IO.File]::WriteAllText((Join-Path $runtimeDir 'host.uuid'), $id)
         $proof = Get-YurunaControlProof -Token fixture -Audience $id -ExpiryUnixSeconds ([DateTimeOffset]::UtcNow.AddMinutes(2).ToUnixTimeSeconds())
-        Test-YurunaControlProof -Token fixture -Wire $proof -Audience (Get-ArchiveHostId) | Should -BeTrue
+        Test-YurunaControlProof -Token fixture -Wire $proof -Audience (Get-ArchiveHostID) | Should -BeTrue
     }
     It 'rejects a stale audience and accepts the replacement identity' {
         $runtimeDir = Join-Path $TestDrive 'changed-host-identity'
         $null = New-Item -ItemType Directory -Path $runtimeDir
         $null = $runtimeDir
-        $script:ArchiveHostId = $null
-        . ([scriptblock]::Create((Get-ServerFunctionText -Name 'Get-ArchiveHostId')))
+        $script:ArchiveHostID = $null
+        . ([scriptblock]::Create((Get-ServerFunctionText -Name 'Get-ArchiveHostID')))
         $file = Join-Path $runtimeDir 'host.uuid'
         $old = '42' + ('b' * 30)
         $current = '42' + ('c' * 30)
         [IO.File]::WriteAllText($file, $old)
-        Get-ArchiveHostId | Should -BeExactly $old
+        Get-ArchiveHostID | Should -BeExactly $old
         [IO.File]::WriteAllText($file, $current)
         $expiry = [DateTimeOffset]::UtcNow.AddMinutes(2).ToUnixTimeSeconds()
         $oldProof = Get-YurunaControlProof -Token fixture -Audience $old -ExpiryUnixSeconds $expiry
         $currentProof = Get-YurunaControlProof -Token fixture -Audience $current -ExpiryUnixSeconds $expiry
-        Test-YurunaControlProof -Token fixture -Wire $oldProof -Audience (Get-ArchiveHostId) | Should -BeFalse
-        Test-YurunaControlProof -Token fixture -Wire $currentProof -Audience (Get-ArchiveHostId) | Should -BeTrue
+        Test-YurunaControlProof -Token fixture -Wire $oldProof -Audience (Get-ArchiveHostID) | Should -BeFalse
+        Test-YurunaControlProof -Token fixture -Wire $currentProof -Audience (Get-ArchiveHostID) | Should -BeTrue
         Remove-Item -LiteralPath $file
-        Get-ArchiveHostId | Should -BeNullOrEmpty
+        Get-ArchiveHostID | Should -BeNullOrEmpty
     }
 }
 
@@ -313,9 +313,9 @@ Describe 'the repair body has one closed schema' {
 
     It 'accepts a complete remote body and a partial loopback body' {
         $remote = ConvertFrom-HostRepairRequestBody -Remote -AllowedRungName $script:AllowedRung `
-            -Bytes (ConvertTo-BodyByte ('{"requestId":"' + $script:ValidId + '","tier":"restart","maxRung":"start-if-stopped"}'))
+            -Bytes (ConvertTo-BodyByte ('{"requestId":"' + $script:ValidID + '","tier":"restart","maxRung":"start-if-stopped"}'))
         Assert-True $remote.Valid $remote.Reason
-        Assert-StringEqual $script:ValidId $remote.RequestId
+        Assert-StringEqual $script:ValidID $remote.RequestId
         Assert-StringEqual 'start-if-stopped' $remote.MaxRung
         Assert-True $remote.RequestIdSupplied
         $loopback = ConvertFrom-HostRepairRequestBody -AllowedRungName $script:AllowedRung -Bytes (ConvertTo-BodyByte '{}')
@@ -328,8 +328,8 @@ Describe 'the repair body has one closed schema' {
     It 'requires every key from a remote caller' {
         foreach ($body in @(
                 ('{"tier":"restart","maxRung":"probe"}'),
-                ('{"requestId":"' + $script:ValidId + '","maxRung":"probe"}'),
-                ('{"requestId":"' + $script:ValidId + '","tier":"restart"}'))) {
+                ('{"requestId":"' + $script:ValidID + '","maxRung":"probe"}'),
+                ('{"requestId":"' + $script:ValidID + '","tier":"restart"}'))) {
             $result = ConvertFrom-HostRepairRequestBody -Remote -AllowedRungName $script:AllowedRung -Bytes (ConvertTo-BodyByte $body)
             Assert-False $result.Valid "remote body $body must be refused"
             Assert-StringEqual 'invalid_value' $result.Reason
@@ -337,7 +337,7 @@ Describe 'the repair body has one closed schema' {
     }
 
     It 'refuses every request id that is not the canonical lowercase form' {
-        foreach ($id in @($script:ValidId.ToUpperInvariant(), ('{' + $script:ValidId + '}'), $script:ValidId.Replace('-', ''), 'not-a-guid', '')) {
+        foreach ($id in @($script:ValidID.ToUpperInvariant(), ('{' + $script:ValidID + '}'), $script:ValidID.Replace('-', ''), 'not-a-guid', '')) {
             $result = ConvertFrom-HostRepairRequestBody -AllowedRungName $script:AllowedRung -Bytes (ConvertTo-BodyByte ('{"requestId":"' + $id + '"}'))
             Assert-False $result.Valid "request id '$id' must be refused"
             Assert-StringEqual 'invalid_value' $result.Reason
@@ -440,10 +440,10 @@ Describe 'the host-update body has one closed schema' {
     }
 
     It 'accepts every full request with the values it names' {
-        $body = '{"requestId":"' + $script:ValidId + '","scope":"full","drainSeconds":600,"expectCommit":"0123456789abcdef0123456789abcdef01234567"}'
+        $body = '{"requestId":"' + $script:ValidID + '","scope":"full","drainSeconds":600,"expectCommit":"0123456789abcdef0123456789abcdef01234567"}'
         $result = ConvertFrom-HostUpdateRequestBody -Bytes (ConvertTo-BodyByte $body)
         Assert-True $result.Valid $result.Reason
-        Assert-StringEqual $script:ValidId $result.RequestId
+        Assert-StringEqual $script:ValidID $result.RequestId
         Assert-True $result.RequestIdSupplied
         Assert-StringEqual 'full' $result.Scope
         Assert-Equal 600 $result.DrainSeconds
@@ -460,7 +460,7 @@ Describe 'the host-update body has one closed schema' {
                 @{ Body = '{"scope":"Restart"}'; Field = 'scope' }
                 @{ Body = '{"scope":"install"}'; Field = 'scope' }
                 @{ Body = '{"scope":null}'; Field = 'scope' }
-                @{ Body = ('{"requestId":"' + $script:ValidId.ToUpperInvariant() + '"}'); Field = 'requestId' }
+                @{ Body = ('{"requestId":"' + $script:ValidID.ToUpperInvariant() + '"}'); Field = 'requestId' }
                 @{ Body = '{"requestId":"not-a-guid"}'; Field = 'requestId' })) {
             $result = ConvertFrom-HostUpdateRequestBody -Bytes (ConvertTo-BodyByte $case.Body)
             Assert-False $result.Valid "$($case.Body) must be refused"
@@ -532,19 +532,19 @@ Describe 'the host-update loopback rule' {
 Describe 'every admission decision maps to exactly one documented reply' {
 
     It 'maps spawn with a launch to 202 spawned and without one to 503 launcher_failed' {
-        $admission = [pscustomobject]@{ Decision = 'spawn'; RequestId = $script:ValidId; Ceiling = 'start-if-stopped' }
+        $admission = [pscustomobject]@{ Decision = 'spawn'; RequestId = $script:ValidID; Ceiling = 'start-if-stopped' }
         $ok = Get-HostRepairAdmissionReply -Admission $admission -Launch ([pscustomobject]@{ Launched = $true; Reason = 'launched' })
         Assert-Equal 202 $ok.StatusCode
         Assert-StringEqual 'spawned' $ok.Body.action
         Assert-True $ok.Body.ok
-        Assert-StringEqual $script:ValidId $ok.Body.requestId
+        Assert-StringEqual $script:ValidID $ok.Body.requestId
         Assert-StringEqual 'start-if-stopped' $ok.Body.ceiling
         Assert-StringEqual '/runtime/host-repair.state.json' $ok.Body.stateUrl
         Assert-StringEqual '' $ok.MessageKey
         $failed = Get-HostRepairAdmissionReply -Admission $admission -Launch ([pscustomobject]@{ Launched = $false; Reason = 'launcher-failed' })
         Assert-Equal 503 $failed.StatusCode
         Assert-StringEqual 'launcher_failed' $failed.Body.reason
-        Assert-StringEqual $script:ValidId $failed.Body.requestId 'a failed launch keeps the queued request identity so it can be retried'
+        Assert-StringEqual $script:ValidID $failed.Body.requestId 'a failed launch keeps the queued request identity so it can be retried'
         Assert-StringEqual '/runtime/host-repair.state.json' $failed.Body.stateUrl
         Assert-StringEqual 'status.api_worker_launcher_failed' $failed.MessageKey
         Assert-StringEqual 'launcher_failed' $failed.MessageArguments.reason
@@ -553,19 +553,19 @@ Describe 'every admission decision maps to exactly one documented reply' {
     }
 
     It 'maps already-claimed, completed, busy, policy-mismatch, stored and unavailable' {
-        $claimed = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'already-claimed'; RequestId = $script:ValidId }) -Ceiling 'reclaim'
+        $claimed = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'already-claimed'; RequestId = $script:ValidID }) -Ceiling 'reclaim'
         Assert-Equal 202 $claimed.StatusCode
         Assert-StringEqual 'already_claimed' $claimed.Body.action
         Assert-StringEqual 'reclaim' $claimed.Body.ceiling
-        $completed = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'completed'; RequestId = $script:ValidId; State = 'completed'; Verdict = 'partial' })
+        $completed = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'completed'; RequestId = $script:ValidID; State = 'completed'; Verdict = 'partial' })
         Assert-Equal 200 $completed.StatusCode
         Assert-True $completed.Body.ok 'ok means the record was retrieved, not that the repair succeeded'
         Assert-StringEqual 'partial' $completed.Body.verdict
         Assert-StringEqual 'completed' $completed.Body.action
-        $healthy = Get-HostRepairAdmissionReply -Admission @{ Decision = 'completed'; RequestId = $script:ValidId; State = 'recovery-pending'; Verdict = 'already-healthy' }
+        $healthy = Get-HostRepairAdmissionReply -Admission @{ Decision = 'completed'; RequestId = $script:ValidID; State = 'recovery-pending'; Verdict = 'already-healthy' }
         Assert-StringEqual 'already_healthy' $healthy.Body.verdict 'private tokens cross the wire underscored'
         Assert-StringEqual 'recovery_pending' $healthy.Body.state
-        $busy = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'busy'; RequestId = $script:ValidId; ActiveRequestId = 'aaaa'; ActiveKind = 'host-repair' })
+        $busy = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'busy'; RequestId = $script:ValidID; ActiveRequestId = 'aaaa'; ActiveKind = 'host-repair' })
         Assert-Equal 409 $busy.StatusCode
         Assert-StringEqual 'busy' $busy.Body.reason
         Assert-StringEqual 'host_repair' $busy.Body.activeKind
@@ -578,10 +578,10 @@ Describe 'every admission decision maps to exactly one documented reply' {
         Assert-StringEqual 'host_update' $busyUpdate.Body.activeKind
         Assert-StringEqual '/runtime/host-update.state.json' $busyUpdate.Body.stateUrl 'a host-update holder is observed at its own state file'
         Assert-StringEqual 'status.api_host_update_busy' $busyUpdate.MessageKey
-        $conflict = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'policy-mismatch'; RequestId = $script:ValidId })
+        $conflict = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'policy-mismatch'; RequestId = $script:ValidID })
         Assert-Equal 409 $conflict.StatusCode
         Assert-StringEqual 'request_conflict' $conflict.Body.reason
-        $stored = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'stored'; RequestId = $script:ValidId; State = 'refused'; Verdict = 'refused' })
+        $stored = Get-HostRepairAdmissionReply -Admission ([pscustomobject]@{ Decision = 'stored'; RequestId = $script:ValidID; State = 'refused'; Verdict = 'refused' })
         Assert-Equal 409 $stored.StatusCode
         Assert-StringEqual 'request_closed' $stored.Body.reason
         Assert-StringEqual 'refused' $stored.Body.state
@@ -601,33 +601,33 @@ Describe 'every admission decision maps to exactly one documented reply' {
     }
 
     It 'maps start-cycle reservations, including a failed launch and each busy holder' {
-        $id = New-StatusOperationId
-        $queued = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'reserved'; Generation = 'g1' }) -Launch ([pscustomobject]@{ Launched = $true }) -OperationId $id
+        $id = New-StatusOperationID
+        $queued = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'reserved'; Generation = 'g1' }) -Launch ([pscustomobject]@{ Launched = $true }) -OperationID $id
         Assert-Equal 202 $queued.StatusCode
         Assert-StringEqual 'queued' $queued.Body.action
         Assert-StringEqual $id $queued.Body.operationId
         Assert-StringEqual '/runtime/start-cycle.state.json' $queued.Body.stateUrl
-        $failed = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'reserved'; Generation = 'g1' }) -Launch ([pscustomobject]@{ Launched = $false; Reason = 'hop-failed' }) -OperationId $id
+        $failed = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'reserved'; Generation = 'g1' }) -Launch ([pscustomobject]@{ Launched = $false; Reason = 'hop-failed' }) -OperationID $id
         Assert-Equal 503 $failed.StatusCode
         Assert-StringEqual 'launcher_failed' $failed.Body.reason
         Assert-StringEqual 'hop_failed' $failed.MessageArguments.reason
-        $repairBusy = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'busy'; ActiveKind = 'host-repair'; ActiveRequestId = $script:ValidId }) -OperationId $id
+        $repairBusy = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'busy'; ActiveKind = 'host-repair'; ActiveRequestId = $script:ValidID }) -OperationID $id
         Assert-Equal 409 $repairBusy.StatusCode
         Assert-StringEqual 'host_repair' $repairBusy.Body.activeKind
         Assert-StringEqual '/runtime/host-repair.state.json' $repairBusy.Body.stateUrl
         Assert-StringEqual 'status.api_host_repair_busy' $repairBusy.MessageKey
-        $cycleBusy = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'busy'; ActiveKind = 'start-cycle'; ActiveRequestId = 'other' }) -OperationId $id
+        $cycleBusy = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'busy'; ActiveKind = 'start-cycle'; ActiveRequestId = 'other' }) -OperationID $id
         Assert-StringEqual 'start_cycle' $cycleBusy.Body.activeKind
         Assert-StringEqual 'status.api_another_start_cycle_request_is_in_progress_3f51d139' $cycleBusy.MessageKey 'an older page still reads the sentence it always read'
-        $updateBusy = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'busy'; ActiveKind = 'host-update'; ActiveRequestId = $script:ValidId }) -OperationId $id
+        $updateBusy = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'busy'; ActiveKind = 'host-update'; ActiveRequestId = $script:ValidID }) -OperationID $id
         Assert-Equal 409 $updateBusy.StatusCode
         Assert-StringEqual 'host_update' $updateBusy.Body.activeKind
         Assert-StringEqual '/runtime/host-update.state.json' $updateBusy.Body.stateUrl
         Assert-StringEqual 'status.api_host_update_busy' $updateBusy.MessageKey
-        $unavailable = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'unavailable'; Reason = 'journal-corrupt' }) -OperationId $id
+        $unavailable = Get-StartCycleAdmissionReply -Reservation ([pscustomobject]@{ Decision = 'unavailable'; Reason = 'journal-corrupt' }) -OperationID $id
         Assert-Equal 503 $unavailable.StatusCode
         Assert-StringEqual 'admission_unavailable' $unavailable.Body.reason
-        Assert-Equal 500 (Get-StartCycleAdmissionReply -Reservation $null -OperationId $id).StatusCode
+        Assert-Equal 500 (Get-StartCycleAdmissionReply -Reservation $null -OperationID $id).StatusCode
     }
 }
 
@@ -695,7 +695,7 @@ Describe 'the capability summary is compact and fails closed' {
 Describe 'every host-update admission decision maps to its reply' {
 
     It 'maps queued and a takeover to 202 queued, and an active replay to already queued or claimed' {
-        $queued = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'queued'; RequestId = $script:ValidId; State = 'queued' }) -Scope 'restart'
+        $queued = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'queued'; RequestId = $script:ValidID; State = 'queued' }) -Scope 'restart'
         Assert-Equal 202 $queued.StatusCode
         Assert-True $queued.Body.ok
         Assert-StringEqual 'queued' $queued.Body.action
@@ -703,18 +703,18 @@ Describe 'every host-update admission decision maps to its reply' {
         Assert-StringEqual '/runtime/host-update.state.json' $queued.Body.stateUrl
         Assert-False ($queued.Body.Contains('supersedes'))
         $other = [Guid]::NewGuid().ToString('D')
-        $takeover = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'taken-over'; RequestId = $script:ValidId; SupersededId = $other }) -Scope 'restart'
+        $takeover = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'taken-over'; RequestId = $script:ValidID; SupersededId = $other }) -Scope 'restart'
         Assert-Equal 202 $takeover.StatusCode
         Assert-StringEqual $other $takeover.Body.supersedes
-        $waiting = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'already-active'; RequestId = $script:ValidId; State = 'queued' })
+        $waiting = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'already-active'; RequestId = $script:ValidID; State = 'queued' })
         Assert-StringEqual 'already_queued' $waiting.Body.action
         foreach ($state in @('running', 'recovery-pending')) {
-            Assert-StringEqual 'already_claimed' (Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'already-active'; RequestId = $script:ValidId; State = $state })).Body.action $state
+            Assert-StringEqual 'already_claimed' (Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'already-active'; RequestId = $script:ValidID; State = $state })).Body.action $state
         }
     }
 
     It 'maps completed, busy, policy-mismatch, policy-invalid and unavailable' {
-        $completed = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'completed'; RequestId = $script:ValidId; State = 'completed'; Verdict = 'updated_with_remarks' })
+        $completed = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'completed'; RequestId = $script:ValidID; State = 'completed'; Verdict = 'updated_with_remarks' })
         Assert-Equal 200 $completed.StatusCode
         Assert-StringEqual 'completed' $completed.Body.action
         Assert-StringEqual 'updated_with_remarks' $completed.Body.verdict
@@ -731,10 +731,10 @@ Describe 'every host-update admission decision maps to its reply' {
             Assert-StringEqual $case.Url $busy.Body.stateUrl $case.Kind
             Assert-StringEqual $case.Key $busy.MessageKey $case.Kind
         }
-        $conflict = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'policy-mismatch'; RequestId = $script:ValidId })
+        $conflict = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'policy-mismatch'; RequestId = $script:ValidID })
         Assert-Equal 409 $conflict.StatusCode
         Assert-StringEqual 'request_conflict' $conflict.Body.reason
-        $invalid = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'policy-invalid'; RequestId = $script:ValidId })
+        $invalid = Get-HostUpdateAdmissionReply -Admission ([pscustomobject]@{ Decision = 'policy-invalid'; RequestId = $script:ValidID })
         Assert-Equal 400 $invalid.StatusCode
         Assert-StringEqual 'invalid_value' $invalid.Body.reason
         Assert-StringEqual 'drain' $invalid.Body.field
@@ -850,19 +850,19 @@ Describe 'a worker vector binds against the script it launches' {
         Set-Content -LiteralPath $script:WorkerScript -Encoding utf8 -Value @'
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$RequestId,
+    [Parameter(Mandatory)][string]$RequestID,
     [long]$DeadlineTickMs,
     [long]$DeadlineTickLimit,
     [Alias('Rt')][string]$RuntimeDir,
     [switch]$Force
 )
-$null = $RequestId, $DeadlineTickMs, $DeadlineTickLimit, $RuntimeDir, $Force
+$null = $RequestID, $DeadlineTickMs, $DeadlineTickLimit, $RuntimeDir, $Force
 '@
     }
     AfterAll { Remove-YurunaTestTempDir $script:WorkerTemp }
 
     It 'accepts a full-name vector with a switch' {
-        $result = Test-StatusWorkerArgument -ScriptPath $script:WorkerScript -ArgumentList @('-RequestId', $script:ValidId, '-DeadlineTickMs', '5000000000', '-Force')
+        $result = Test-StatusWorkerArgument -ScriptPath $script:WorkerScript -ArgumentList @('-RequestID', $script:ValidID, '-DeadlineTickMs', '5000000000', '-Force')
         Assert-True $result.Valid "$($result.Reason) $($result.Parameter)"
         Assert-True (Test-StatusWorkerArgument -ScriptPath $script:WorkerScript -ArgumentList @()).Valid 'an empty vector binds (the script decides what is mandatory)'
     }
@@ -870,7 +870,7 @@ $null = $RequestId, $DeadlineTickMs, $DeadlineTickLimit, $RuntimeDir, $Force
     It 'refuses unknown, abbreviated, ambiguous, aliased and common names' {
         $cases = @(
             @{ Vector = @('-Nope', 'x'); Reason = 'unknown_parameter' }
-            @{ Vector = @('-Request', $script:ValidId); Reason = 'abbreviated_parameter' }
+            @{ Vector = @('-Request', $script:ValidID); Reason = 'abbreviated_parameter' }
             @{ Vector = @('-DeadlineTick', '1'); Reason = 'ambiguous_parameter' }
             @{ Vector = @('-Rt', '/tmp'); Reason = 'abbreviated_parameter' }
             @{ Vector = @('-Verbose'); Reason = 'unknown_parameter' }
@@ -887,13 +887,13 @@ $null = $RequestId, $DeadlineTickMs, $DeadlineTickLimit, $RuntimeDir, $Force
         $cases = @(
             @{ Vector = @('-Force', 'yes'); Reason = 'invalid_value' }
             @{ Vector = @('-Force:$true'); Reason = 'invalid_value' }
-            @{ Vector = @('-RequestId'); Reason = 'missing_value' }
-            @{ Vector = @('-RequestId', ''); Reason = 'missing_value' }
-            @{ Vector = @('-RequestId', '-Force'); Reason = 'missing_value' }
-            @{ Vector = @('-RequestId', "a`nb"); Reason = 'invalid_value' }
-            @{ Vector = @('-RequestId', "a`rb"); Reason = 'invalid_value' }
+            @{ Vector = @('-RequestID'); Reason = 'missing_value' }
+            @{ Vector = @('-RequestID', ''); Reason = 'missing_value' }
+            @{ Vector = @('-RequestID', '-Force'); Reason = 'missing_value' }
+            @{ Vector = @('-RequestID', "a`nb"); Reason = 'invalid_value' }
+            @{ Vector = @('-RequestID', "a`rb"); Reason = 'invalid_value' }
             @{ Vector = @('positional'); Reason = 'invalid_value' }
-            @{ Vector = @('-RequestId', 'a', '-RequestId', 'b'); Reason = 'invalid_value' }
+            @{ Vector = @('-RequestID', 'a', '-RequestID', 'b'); Reason = 'invalid_value' }
         )
         foreach ($case in $cases) {
             $result = Test-StatusWorkerArgument -ScriptPath $script:WorkerScript -ArgumentList $case.Vector
@@ -914,10 +914,10 @@ $null = $RequestId, $DeadlineTickMs, $DeadlineTickLimit, $RuntimeDir, $Force
 
     It 'binds the vectors the listener actually launches against the real worker scripts' {
         $diagnostic = Test-StatusWorkerArgument -ScriptPath (Join-Path $here 'Invoke-HostDiagnosticWorker.ps1') `
-            -ArgumentList @('-RunId', $script:ValidId, '-DiagnosticScriptPath', '/x/Get-SystemDiagnostic.ps1', '-WorkDirectory', '/x/host-diagnostic', '-WorkingDirectory', '/x')
+            -ArgumentList @('-RunID', $script:ValidID, '-DiagnosticScriptPath', '/x/Get-SystemDiagnostic.ps1', '-WorkDirectory', '/x/host-diagnostic', '-WorkingDirectory', '/x')
         Assert-True $diagnostic.Valid "$($diagnostic.Reason) $($diagnostic.Parameter)"
         $startCycle = Test-StatusWorkerArgument -ScriptPath (Join-Path $here 'Invoke-StartCycleWorker.ps1') `
-            -ArgumentList @('-OperationId', $script:ValidId, '-Generation', 'g1', '-RuntimeDir', '/x/runtime', '-CleanupScriptPath', '/x/Remove-TestVMFiles.ps1',
+            -ArgumentList @('-OperationID', $script:ValidID, '-Generation', 'g1', '-RuntimeDir', '/x/runtime', '-CleanupScriptPath', '/x/Remove-TestVMFiles.ps1',
                 '-RunnerScriptPath', '/x/Start-TestRunner.ps1', '-WorkingDirectory', '/x')
         Assert-True $startCycle.Valid "$($startCycle.Reason) $($startCycle.Parameter)"
     }
@@ -968,13 +968,13 @@ Describe 'the diagnostic route serves, waits or spawns from the worker state' {
         Set-DiagState -State @{ schemaVersion = 1; runId = 'r2'; phase = 'completed'; completedUtc = $script:Now.AddSeconds(-5).ToString('o') }
         # The listener spawned r2 itself: a spawn answer here would start a
         # new run on every poll until the cooldown passed.
-        $tooLarge = Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now -MaxServeBytes 3 -LastSpawnUtc $script:Now.AddSeconds(-40) -LastSpawnRunId 'r2'
+        $tooLarge = Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now -MaxServeBytes 3 -LastSpawnUtc $script:Now.AddSeconds(-40) -LastSpawnRunID 'r2'
         Assert-StringEqual 'serve_failure' $tooLarge.Action 'an oversized report is not served'
         Assert-StringEqual 'report_too_large' $tooLarge.FailureReason
         $resultPath = Join-Path $script:DiagTemp 'result.txt'
         Remove-Item -LiteralPath $resultPath -Force
         try {
-            $missing = Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now -LastSpawnUtc $script:Now.AddSeconds(-40) -LastSpawnRunId 'r2'
+            $missing = Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now -LastSpawnUtc $script:Now.AddSeconds(-40) -LastSpawnRunID 'r2'
             Assert-StringEqual 'serve_failure' $missing.Action
             Assert-StringEqual 'report_unavailable' $missing.FailureReason
             Assert-StringEqual 'spawn' (Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now.AddSeconds(20)).Action 'past the cooldown a new run starts'
@@ -990,10 +990,10 @@ Describe 'the diagnostic route serves, waits or spawns from the worker state' {
 
     It 'answers pending for a launch younger than the grace that has written nothing yet' {
         Set-DiagState -State @{ schemaVersion = 1; runId = 'old'; phase = 'completed'; completedUtc = $script:Now.AddMinutes(-5).ToString('o') }
-        $pending = Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now -LastSpawnUtc $script:Now.AddSeconds(-3) -LastSpawnRunId 'new'
+        $pending = Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now -LastSpawnUtc $script:Now.AddSeconds(-3) -LastSpawnRunID 'new'
         Assert-StringEqual 'pending' $pending.Action
         Assert-StringEqual 'new' $pending.RunId
-        Assert-StringEqual 'spawn' (Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now -LastSpawnUtc $script:Now.AddSeconds(-30) -LastSpawnRunId 'new').Action
+        Assert-StringEqual 'spawn' (Get-HostDiagnosticRouteState -WorkDirectory $script:DiagTemp -NowUtc $script:Now -LastSpawnUtc $script:Now.AddSeconds(-30) -LastSpawnRunID 'new').Action
     }
 
     It 'treats a corrupt or foreign state file as no state' {
@@ -1046,7 +1046,7 @@ Write-Output ('RESULT ' + (ConvertTo-Json -Compress @{
                 # Windows derives the home directory from USERPROFILE, not HOME.
                 $env:HOME = $homeDir
                 $env:USERPROFILE = $homeDir
-                $output = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $probe 2>&1 | Out-String
+                $output = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $probe 2>&1 | Out-String
             } finally { Restore-YurunaTestEnvironment -Saved $previous }
             $clean = $output -replace "`e\[[0-9;]*[A-Za-z]", ''
             $line = @($clean -split "`r?`n" | Where-Object { $_ -like 'RESULT *' }) | Select-Object -First 1
@@ -1145,13 +1145,13 @@ Describe 'the runner decision, the recorded arguments and the served-root test' 
             Assert-StringEqual 'Missing' (Get-StatusServerOwnership -PidFile $pidFile -ExpectedScriptPath $script).State
             [IO.File]::WriteAllText($pidFile, 'not-a-pid')
             Assert-StringEqual 'Unknown' (Get-StatusServerOwnership -PidFile $pidFile -ExpectedScriptPath $script).State 'a malformed pidfile is unknown, never absent'
-            $gone = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-NonInteractive', '-Command', 'exit 0' -PassThru
+            $gone = Start-Process -FilePath (Get-Process -ID $PID).Path -ArgumentList '-NoProfile', '-NonInteractive', '-Command', 'exit 0' -PassThru
             $gone.WaitForExit()
             [IO.File]::WriteAllText($pidFile, [string]$gone.Id)
             $goneState = (Get-StatusServerOwnership -PidFile $pidFile -ExpectedScriptPath $script).State
             Assert-True ($goneState -in @('DeadOrRecycled', 'AliveOther', 'Unknown')) "an exited PID is not an owned server ($goneState)"
             [IO.File]::WriteAllText($pidFile, [string]$PID)
-            [IO.File]::SetLastWriteTimeUtc($pidFile, (Get-Process -Id $PID).StartTime.ToUniversalTime().AddMinutes(-10))
+            [IO.File]::SetLastWriteTimeUtc($pidFile, (Get-Process -ID $PID).StartTime.ToUniversalTime().AddMinutes(-10))
             if (-not (Get-Command -Name 'Get-YurunaRunnerRecordState' -ErrorAction SilentlyContinue)) {
                 Import-Module (Join-Path $here 'Test.YurunaDir.psm1') -Force -Global -DisableNameChecking
                 Assert-StringEqual 'AliveOther' (Get-StatusServerOwnership -PidFile $pidFile -ExpectedScriptPath $script).State 'a process that started after the pidfile was written does not own it'
@@ -1171,7 +1171,7 @@ Describe 'the server pidfile is classified with the process-identity classifier 
             $serverScript = Join-Path $runtime '.host-service.ps1'
             $otherScript = Join-Path $root 'other-service.ps1'
             foreach ($path in @($serverScript, $otherScript)) { [IO.File]::WriteAllText($path, 'Start-Sleep -Seconds 60') }
-            $pwsh = (Get-Process -Id $PID).Path
+            $pwsh = (Get-Process -ID $PID).Path
             $owned = Start-Process -FilePath $pwsh -ArgumentList '-NoProfile', '-NonInteractive', '-File', ('"' + $serverScript + '"') -PassThru
             $other = Start-Process -FilePath $pwsh -ArgumentList '-NoProfile', '-NonInteractive', '-File', ('"' + $otherScript + '"') -PassThru
             $standIns = @($owned, $other)
@@ -1282,7 +1282,7 @@ Describe 'the generated server wires the routes the way the listener must' {
         Assert-True ($worker -match 'Test-StatusWorkerArgument -ScriptPath \$ScriptPath -ArgumentList \$ArgumentList') 'every vector is bound-checked before launch'
         Assert-True ($worker -match 'TotalMilliseconds 5000') 'the launch is bounded'
         $repair = Get-ServerFunctionText -Name 'Invoke-HostOperationRequest'
-        Assert-True ($repair -match 'New-HostRepairWorkerArgumentList -RepoRoot \$workerRoot -RequestId \$repairRequestId -Budget') 'the repair vector comes from the fixed builder'
+        Assert-True ($repair -match 'New-HostRepairWorkerArgumentList -RepoRoot \$workerRoot -RequestID \$repairRequestID -Budget') 'the repair vector comes from the fixed builder'
         $repairCode = (@($repair -split "`r?`n" | Where-Object { $_.TrimStart() -notlike '#*' }) -join "`n")
         Assert-True ($repairCode -notmatch 'X-Yuruna-Control') 'the repair proof is never read from the legacy header'
     }
@@ -1385,27 +1385,27 @@ function Get-VirtualizationRepairRung { param($HostType) $null = $HostType
         [pscustomobject]@{ Name = $pair[0]; Order = $pair[1] } } }
 function Get-HostRepairSummaryCached { return $Case.Summary }
 function Import-RouteModule { param($ModuleRelativePath, $RequiredCommand) $null = $ModuleRelativePath, $RequiredCommand; return [bool]$Case.VerifierLoads }
-function Get-ArchiveHostId { return '42af6f0d32ad41c48cffd47c91c16b2d' }
-function Test-YurunaHostRepairAuthorization { param($ProofWire, $HostId, $RequestId, $Tier, $MaxRung)
-    $calls.Add("auth:$ProofWire|$HostId|$RequestId|$Tier|$MaxRung"); return $Case.Authorization }
-function Request-HostRepairAdmission { param($RequestId, $Channel, $Tier, $MaxRung, $RuntimeDir, $HostType, $AdmissionWaitMilliseconds, [switch]$Confirm)
-    $null = $Confirm; $calls.Add("admit:$RequestId|$Channel|$Tier|$MaxRung|$RuntimeDir|$HostType|$AdmissionWaitMilliseconds")
-    $record = $Case.Admission.Clone(); if (-not $record.ContainsKey('RequestId')) { $record.RequestId = $RequestId }; return [pscustomobject]$record }
+function Get-ArchiveHostID { return '42af6f0d32ad41c48cffd47c91c16b2d' }
+function Test-YurunaHostRepairAuthorization { param($ProofWire, $HostID, $RequestID, $Tier, $MaxRung)
+    $calls.Add("auth:$ProofWire|$HostID|$RequestID|$Tier|$MaxRung"); return $Case.Authorization }
+function Request-HostRepairAdmission { param($RequestID, $Channel, $Tier, $MaxRung, $RuntimeDir, $HostType, $AdmissionLockTimeoutMs, [switch]$Confirm)
+    $null = $Confirm; $calls.Add("admit:$RequestID|$Channel|$Tier|$MaxRung|$RuntimeDir|$HostType|$AdmissionLockTimeoutMs")
+    $record = $Case.Admission.Clone(); if (-not $record.ContainsKey('RequestId')) { $record.RequestId = $RequestID }; return [pscustomobject]$record }
 function Get-HostRepairPrivateWorkDir { return $Case.WorkDir }
 function New-HostRepairBudget { return [pscustomobject]@{ TotalExpiryTick = 1 } }
-function New-HostRepairWorkerArgumentList { param($RepoRoot, $RequestId, $Budget) $null = $Budget; $calls.Add("argv:$RepoRoot|$RequestId")
+function New-HostRepairWorkerArgumentList { param($RepoRoot, $RequestID, $Budget) $null = $Budget; $calls.Add("argv:$RepoRoot|$RequestID")
     if ($Case.ArgvThrows) { throw [System.InvalidOperationException]::new('argument list refused') }
-    '-RequestId'; $RequestId }
+    '-RequestID'; $RequestID }
 function Start-StatusWorker { param($Directory, $StdInPath, $ScriptPath, $ArgumentList, $TranscriptStem)
     $calls.Add("launch:$ScriptPath|$($ArgumentList -join ' ')|$TranscriptStem|$Directory"); return $Case.Launch }
 # Answers each record attempt from OutcomeReplies in order (saved, refused or
 # throw), then saved.
-function Set-HostRepairLaunchOutcome { param($RequestId, $Outcome, $Launch, [switch]$Confirm) $null = $Launch, $Confirm; $calls.Add("outcome:$RequestId|$Outcome")
+function Set-HostRepairLaunchOutcome { param($RequestID, $Outcome, $Launch, [switch]$Confirm) $null = $Launch, $Confirm; $calls.Add("outcome:$RequestID|$Outcome")
     $next = 'saved'
     if ($Case.OutcomeReplies -and $Case.OutcomeReplies.Count -gt 0) { $next = [string]$Case.OutcomeReplies[0]; $Case.OutcomeReplies.RemoveAt(0) }
     if ($next -eq 'throw') { throw [System.IO.IOException]::new('journal write failed') }
     return [pscustomobject]@{ Saved = ($next -eq 'saved'); Reason = $next } }
-function Publish-HostRepairQueuedState { param($RuntimeDir, $RequestId, $Channel) $calls.Add("queued:$RuntimeDir|$RequestId|$Channel"); return $true }
+function Publish-HostRepairQueuedState { param($RuntimeDir, $RequestID, $Channel) $calls.Add("queued:$RuntimeDir|$RequestID|$Channel"); return $true }
 $headers = [System.Net.WebHeaderCollection]::new()
 $request = [pscustomobject]@{ Headers = $headers; HttpMethod = 'POST' }
 $response = [pscustomobject]@{ Headers = [System.Net.WebHeaderCollection]::new(); OutputStream = [System.IO.MemoryStream]::new(); StatusCode = 0; ContentType = ''; ContentLength64 = [long]0; KeepAlive = $true }
@@ -1442,7 +1442,7 @@ Invoke-HostOperationRequest -RequestContext $context -BodyBytes ([System.Text.En
         $admit = @($got.Calls | Where-Object { $_ -like 'admit:*' })
         Assert-Equal 1 $admit.Count
         Assert-Match '\|listener\|restart\|start-if-stopped\|/scratch/runtime\|host\.ubuntu\.kvm\|1000$' $admit[0]
-        Assert-True (@($got.Calls | Where-Object { $_ -like 'launch:/scratch/repo/test/lab/Invoke-HostRepair.ps1|-RequestId *' }).Count -eq 1) 'the fixed entry script is launched'
+        Assert-True (@($got.Calls | Where-Object { $_ -like 'launch:/scratch/repo/test/lab/Invoke-HostRepair.ps1|-RequestID *' }).Count -eq 1) 'the fixed entry script is launched'
         Assert-True (@($got.Calls | Where-Object { $_ -like 'outcome:*|started' }).Count -eq 1)
         Assert-True (@($got.Calls | Where-Object { $_ -like 'queued:/scratch/runtime|*|listener' }).Count -eq 1)
         Assert-True ([IO.File]::Exists((Join-Path $script:WorkDir 'stdin.empty'))) 'the stdin sentinel is prepared in the private work directory'
@@ -1482,17 +1482,17 @@ Invoke-HostOperationRequest -RequestContext $context -BodyBytes ([System.Text.En
     }
 
     It 'authorizes a non-loopback caller from its own proof header and admits it on the remote channel' {
-        $body = '{"requestId":"' + $script:ValidId + '","tier":"restart","maxRung":"reclaim"}'
+        $body = '{"requestId":"' + $script:ValidID + '","tier":"restart","maxRung":"reclaim"}'
         $got = & $script:RepairHarness (New-RepairCase @{ Loopback = $false; Body = $body; Proof = 'yrp1.proof' })
         Assert-Equal 202 $got.Response.StatusCode
-        Assert-StringEqual "auth:yrp1.proof|42af6f0d32ad41c48cffd47c91c16b2d|$($script:ValidId)|restart|reclaim" (@($got.Calls | Where-Object { $_ -like 'auth:*' })[0])
+        Assert-StringEqual "auth:yrp1.proof|42af6f0d32ad41c48cffd47c91c16b2d|$($script:ValidID)|restart|reclaim" (@($got.Calls | Where-Object { $_ -like 'auth:*' })[0])
         Assert-Match '\|remote\|restart\|reclaim\|' (@($got.Calls | Where-Object { $_ -like 'admit:*' })[0])
     }
 
     It 'refuses a non-loopback caller without every key, with a refused proof, or with no verifier' {
         $partial = & $script:RepairHarness (New-RepairCase @{ Loopback = $false; Body = '{"tier":"restart"}' })
         Assert-Equal 400 $partial.Response.StatusCode 'a remote body must carry all three keys'
-        $body = '{"requestId":"' + $script:ValidId + '","tier":"restart","maxRung":"reclaim"}'
+        $body = '{"requestId":"' + $script:ValidID + '","tier":"restart","maxRung":"reclaim"}'
         $refused = & $script:RepairHarness (New-RepairCase @{ Loopback = $false; Body = $body; Authorization = @{ Authorized = $false; Reason = 'repair_proof_expired'; HttpStatus = 403 } })
         Assert-Equal 403 $refused.Response.StatusCode
         Assert-StringEqual 'repair_proof_expired' $refused.Json.reason
@@ -1543,15 +1543,15 @@ Invoke-HostOperationRequest -RequestContext $context -BodyBytes ([System.Text.En
     }
 
     It 'keeps an earlier launch transcript of the same attempt' {
-        $body = '{"requestId":"' + $script:ValidId + '"}'
-        $earlier = Join-Path $script:WorkDir "$($script:ValidId).1.out"
+        $body = '{"requestId":"' + $script:ValidID + '"}'
+        $earlier = Join-Path $script:WorkDir "$($script:ValidID).1.out"
         [IO.File]::WriteAllText($earlier, 'the earlier launch')
         try {
             $got = & $script:RepairHarness (New-RepairCase @{ Body = $body })
             Assert-Equal 202 $got.Response.StatusCode
             $launch = @($got.Calls | Where-Object { $_ -like 'launch:*' })
             Assert-Equal 1 $launch.Count
-            Assert-True ($launch[0] -like "*|$($script:ValidId).1.2|*") "the relaunch writes new transcripts: $($launch[0])"
+            Assert-True ($launch[0] -like "*|$($script:ValidID).1.2|*") "the relaunch writes new transcripts: $($launch[0])"
         } finally { Remove-Item -LiteralPath $earlier -Force -ErrorAction SilentlyContinue }
     }
 
@@ -1582,10 +1582,10 @@ function Write-ServerErr { param([string]$msg) $calls.Add("err:$msg") }
 function Resolve-PageLocale { param($AcceptLanguage) $null = $AcceptLanguage; return @{ Tag = 'en-US'; Direction = 'ltr' } }
 if (-not $Case.RealLock) { function Get-HostUpdateControllerLockState { $calls.Add('lock'); return [string]$Case.LockState } }
 function Get-HostUpdateSummaryCached { return $Case.Summary }
-function Request-HostUpdateAdmission { param($RequestId, $Channel, $Scope, $Drain, $DrainSeconds, $ExpectCommit, $RuntimeDir, $HostType, $AdmissionWaitMilliseconds, [switch]$Confirm)
-    $null = $Confirm; $calls.Add("admit:$RequestId|$Channel|$Scope|$Drain|$DrainSeconds|$ExpectCommit|$RuntimeDir|$HostType|$AdmissionWaitMilliseconds")
+function Request-HostUpdateAdmission { param($RequestID, $Channel, $Scope, $Drain, $DrainSeconds, $ExpectCommit, $RuntimeDir, $HostType, $AdmissionLockTimeoutMs, [switch]$Confirm)
+    $null = $Confirm; $calls.Add("admit:$RequestID|$Channel|$Scope|$Drain|$DrainSeconds|$ExpectCommit|$RuntimeDir|$HostType|$AdmissionLockTimeoutMs")
     if ($null -eq $Case.Admission) { throw [System.IO.IOException]::new('journal write failed') }
-    $record = $Case.Admission.Clone(); if (-not $record.ContainsKey('RequestId')) { $record.RequestId = $RequestId }; return [pscustomobject]$record }
+    $record = $Case.Admission.Clone(); if (-not $record.ContainsKey('RequestId')) { $record.RequestId = $RequestID }; return [pscustomobject]$record }
 $headers = [System.Net.WebHeaderCollection]::new()
 $request = [pscustomobject]@{ Headers = $headers; HttpMethod = 'POST' }
 $response = [pscustomobject]@{ Headers = [System.Net.WebHeaderCollection]::new(); OutputStream = [System.IO.MemoryStream]::new(); StatusCode = 0; ContentType = ''; ContentLength64 = [long]0; KeepAlive = $true }
@@ -1619,11 +1619,11 @@ Invoke-HostUpdateRequest -RequestContext $context -BodyBytes ([System.Text.Encod
     }
 
     It 'passes the request id, drainSeconds and expectCommit through, and still drains after the cycle' {
-        $body = '{"requestId":"' + $script:ValidId + '","drainSeconds":600,"expectCommit":"abcdef1"}'
+        $body = '{"requestId":"' + $script:ValidID + '","drainSeconds":600,"expectCommit":"abcdef1"}'
         $got = & $script:UpdateHarness (New-UpdateCase @{ Body = $body })
         Assert-Equal 202 $got.Response.StatusCode
-        Assert-StringEqual $script:ValidId $got.Json.requestId
-        Assert-StringEqual "admit:$($script:ValidId)|listener|restart|after-cycle|600|abcdef1|/scratch/runtime|host.ubuntu.kvm|1000" (@($got.Calls | Where-Object { $_ -like 'admit:*' })[0])
+        Assert-StringEqual $script:ValidID $got.Json.requestId
+        Assert-StringEqual "admit:$($script:ValidID)|listener|restart|after-cycle|600|abcdef1|/scratch/runtime|host.ubuntu.kvm|1000" (@($got.Calls | Where-Object { $_ -like 'admit:*' })[0])
     }
 
     It 'refuses drain in a body before anything else, naming the field' {
@@ -1678,10 +1678,10 @@ Invoke-HostUpdateRequest -RequestContext $context -BodyBytes ([System.Text.Encod
     }
 
     It 'answers busy with the holder, and a takeover with the update it supersedes' {
-        $busy = & $script:UpdateHarness (New-UpdateCase @{ Admission = @{ Decision = 'busy'; ActiveKind = 'host-update'; ActiveRequestId = $script:ValidId } })
+        $busy = & $script:UpdateHarness (New-UpdateCase @{ Admission = @{ Decision = 'busy'; ActiveKind = 'host-update'; ActiveRequestId = $script:ValidID } })
         Assert-Equal 409 $busy.Response.StatusCode
         Assert-StringEqual 'host_update' $busy.Json.activeKind
-        Assert-StringEqual $script:ValidId $busy.Json.activeRequestId
+        Assert-StringEqual $script:ValidID $busy.Json.activeRequestId
         Assert-StringEqual 'status.api_host_update_busy' $busy.Json.code
         $old = [Guid]::NewGuid().ToString('D')
         $takeover = & $script:UpdateHarness (New-UpdateCase @{ Admission = @{ Decision = 'taken-over'; State = 'queued'; SupersededId = $old } })
@@ -1718,16 +1718,16 @@ $calls = [System.Collections.Generic.List[string]]::new()
 function Write-ServerErr { param([string]$msg) $calls.Add("err:$msg") }
 function Resolve-PageLocale { param($AcceptLanguage) $null = $AcceptLanguage; return @{ Tag = 'en-US'; Direction = 'ltr' } }
 function Get-StatusWorkerDirectory { param($Name, $ServedRoot, [switch]$Confirm) $null = $ServedRoot, $Confirm; $calls.Add("directory:$Name"); return $Case.Directory }
-function Request-StartCycleReservation { param($OperationId, $RuntimeDir, $AdmissionWaitMilliseconds, [switch]$Confirm)
-    $null = $Confirm; $calls.Add("reserve:$OperationId|$RuntimeDir|$AdmissionWaitMilliseconds"); return [pscustomobject]$Case.Reservation }
+function Request-StartCycleReservation { param($OperationID, $RuntimeDir, $AdmissionLockTimeoutMs, [switch]$Confirm)
+    $null = $Confirm; $calls.Add("reserve:$OperationID|$RuntimeDir|$AdmissionLockTimeoutMs"); return [pscustomobject]$Case.Reservation }
 function Start-StatusWorker { param($Directory, $StdInPath, $ScriptPath, $ArgumentList, $TranscriptStem)
     $null = $StdInPath; $calls.Add("launch:$ScriptPath|$TranscriptStem|$Directory|$($ArgumentList -join ' ')")
     if ($Case.LaunchThrows) { throw [System.InvalidOperationException]::new('launcher exploded') }
     return $Case.Launch }
 # Answers each record attempt from RecordReplies in order (saved, refused or
 # throw), then saved.
-function Set-StartCycleLaunch { param($OperationId, $Generation, $Outcome, $Launch, [switch]$Confirm) $null = $Launch, $Confirm
-    $calls.Add("record:$OperationId|$Generation|$Outcome")
+function Set-StartCycleLaunch { param($OperationID, $Generation, $Outcome, $Launch, [switch]$Confirm) $null = $Launch, $Confirm
+    $calls.Add("record:$OperationID|$Generation|$Outcome")
     $next = 'saved'
     if ($Case.RecordReplies -and $Case.RecordReplies.Count -gt 0) { $next = [string]$Case.RecordReplies[0]; $Case.RecordReplies.RemoveAt(0) }
     if ($next -eq 'throw') { throw [System.IO.IOException]::new('journal write failed') }
@@ -1766,7 +1766,7 @@ $text = [System.Text.Encoding]::UTF8.GetString($response.OutputStream.ToArray())
         Assert-StringEqual $operation $got.Json.operationId
         $launch = @($got.Calls | Where-Object { $_ -like 'launch:*' })
         Assert-Equal 1 $launch.Count
-        Assert-True ($launch[0] -like "launch:/scratch/repo/test/modules/Invoke-StartCycleWorker.ps1|$operation|/scratch/private/start-cycle|-OperationId $operation -Generation a1b2c3 -RuntimeDir /scratch/runtime *") $launch[0]
+        Assert-True ($launch[0] -like "launch:/scratch/repo/test/modules/Invoke-StartCycleWorker.ps1|$operation|/scratch/private/start-cycle|-OperationID $operation -Generation a1b2c3 -RuntimeDir /scratch/runtime *") $launch[0]
         Assert-Equal 1 @($got.Calls | Where-Object { $_ -ceq "record:$operation|a1b2c3|started" }).Count
     }
 
@@ -1800,8 +1800,8 @@ $text = [System.Text.Encoding]::UTF8.GetString($response.OutputStream.ToArray())
 
     It 'launches and records nothing when the host is busy or admission is unavailable' {
         foreach ($reservation in @(
-                @{ Decision = 'busy'; Generation = $null; ActiveKind = 'host-repair'; ActiveRequestId = $script:ValidId; Reason = 'host-operation-active' },
-                @{ Decision = 'busy'; Generation = $null; ActiveKind = 'start-cycle'; ActiveRequestId = $script:ValidId; Reason = 'start-cycle-active' },
+                @{ Decision = 'busy'; Generation = $null; ActiveKind = 'host-repair'; ActiveRequestId = $script:ValidID; Reason = 'host-operation-active' },
+                @{ Decision = 'busy'; Generation = $null; ActiveKind = 'start-cycle'; ActiveRequestId = $script:ValidID; Reason = 'start-cycle-active' },
                 @{ Decision = 'unavailable'; Generation = $null; ActiveKind = ''; ActiveRequestId = $null; Reason = 'admission-busy' })) {
             $got = & $script:StartCycleHarness (New-StartCycleCase @{ Reservation = $reservation })
             Assert-Equal 0 @($got.Calls | Where-Object { $_ -like 'launch:*' -or $_ -like 'record:*' }).Count "$($reservation.Decision) $($reservation.ActiveKind)"
@@ -1902,8 +1902,8 @@ function Write-ServerErr { param(`$Message) `$null = `$Message }
 function Import-RouteModule { `$false }
 function Get-Password { 'secret' }
 function Get-YurunaPoolStorageConfig { [pscustomobject]@{ NetworkPath = '//nas/work/yuruna.pool'; LocalPath = '$($Root -replace "'", "''")' } }
-function Get-ArchiveHostId { 'host-a' }
-function Get-PoolStorageCycleRootPath { param(`$Config, `$HostId) `$null = `$HostId; `$Config.LocalPath }
+function Get-ArchiveHostID { 'host-a' }
+function Get-PoolStorageCycleRootPath { param(`$Config, `$HostID) `$null = `$HostID; `$Config.LocalPath }
 function Get-PoolStorageLastMountError { 'refused' }
 function Enter-PoolStorageMount { `$script:Calls.Enter++; $(if ($MountWorks) { '$true' } else { '$false' }) }
 function Exit-PoolStorageMount { `$script:Calls.Exit++; @{ Released = `$true; Kept = `$false; Detail = '' } }
@@ -1988,13 +1988,13 @@ Describe 'the merged /log/ index reads the pool share in one pass' {
         Assert-True ($script:ArchiveIndexText -match 'function Get-ArchivedCycleEntry') 'the generated server must define Get-ArchivedCycleEntry'
         $root = New-YurunaTestTempDir -Prefix 'yuruna-archive-index'
         try {
-            $hostId = '42e5e36df63d4edf8b664e6cf6fce463'
-            $complete = @(foreach ($n in 1..5) { '{0:D6}.2026-10-0{1}.12-00-00.{2}' -f (700 + $n), $n, $hostId })
+            $hostID = '42e5e36df63d4edf8b664e6cf6fce463'
+            $complete = @(foreach ($n in 1..5) { '{0:D6}.2026-10-0{1}.12-00-00.{2}' -f (700 + $n), $n, $hostID })
             foreach ($name in $complete) {
                 $dir = [IO.Directory]::CreateDirectory((Join-Path $root $name))
                 [IO.File]::WriteAllText((Join-Path $dir.FullName '.yuruna-complete'), '')
             }
-            $copying = '000706.2026-10-06.12-00-00.{0}' -f $hostId
+            $copying = '000706.2026-10-06.12-00-00.{0}' -f $hostID
             $null = [IO.Directory]::CreateDirectory((Join-Path $root $copying))
             $other = [IO.Directory]::CreateDirectory((Join-Path $root 'not-a-cycle'))
             [IO.File]::WriteAllText((Join-Path $other.FullName '.yuruna-complete'), '')
@@ -2121,9 +2121,9 @@ Describe 'the listener liveness lease' {
         function Set-LeaseRecord {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: writes a lease file into the case''s scratch directory.')]
-            param([string]$Path, [int]$ProcessId = $PID, [string]$State, [long]$Tick, [long]$StartTimeUnixMs = 0, [string]$Route = '')
-            if (-not $StartTimeUnixMs) { $StartTimeUnixMs = [DateTimeOffset]::new((Get-Process -Id $ProcessId).StartTime).ToUnixTimeMilliseconds() }
-            $record = [ordered]@{ schemaVersion = 1; pid = $ProcessId; startTimeUnixMs = $StartTimeUnixMs; state = $State; route = $Route
+            param([string]$Path, [int]$ProcessID = $PID, [string]$State, [long]$Tick, [long]$StartTimeUnixMs = 0, [string]$Route = '')
+            if (-not $StartTimeUnixMs) { $StartTimeUnixMs = [DateTimeOffset]::new((Get-Process -ID $ProcessID).StartTime).ToUnixTimeMilliseconds() }
+            $record = [ordered]@{ schemaVersion = 1; pid = $ProcessID; startTimeUnixMs = $StartTimeUnixMs; state = $State; route = $Route
                 sinceUtc = ''; sinceTick = $Tick; renewedUtc = ''; renewedTick = $Tick; served = 3 }
             [IO.File]::WriteAllText($Path, ($record | ConvertTo-Json -Compress))
         }
@@ -2170,7 +2170,7 @@ Describe 'the listener liveness lease' {
         $path = Join-Path $TestDrive "verdict-$State-$AgeMs.json"
         $now = [long]50000000
         Set-LeaseRecord -Path $path -State $State -Tick ($now - $AgeMs) -Route 'log/x'
-        $verdict = Get-HostServiceLeaseVerdict -Path $path -ProcessId $PID -NowTick $now
+        $verdict = Get-HostServiceLeaseVerdict -Path $path -ProcessID $PID -NowTick $now
         Assert-Equal $Expected $verdict.Verdict
         Assert-Equal ([long][Math]::Floor($AgeMs / 1000)) $verdict.AgeSeconds
         Assert-Equal $State $verdict.State
@@ -2178,15 +2178,15 @@ Describe 'the listener liveness lease' {
 
     It 'has no evidence from a missing lease, another process''s, or an earlier process behind the same PID' {
         $path = Join-Path $TestDrive 'unknown.lease.json'
-        Assert-Equal 'lease-missing' (Get-HostServiceLeaseVerdict -Path $path -ProcessId $PID).Reason
+        Assert-Equal 'lease-missing' (Get-HostServiceLeaseVerdict -Path $path -ProcessID $PID).Reason
         Set-LeaseRecord -Path $path -State idle -Tick ([Environment]::TickCount64)
-        Assert-Equal 'lease-other-process' (Get-HostServiceLeaseVerdict -Path $path -ProcessId ($PID + 1)).Reason
+        Assert-Equal 'lease-other-process' (Get-HostServiceLeaseVerdict -Path $path -ProcessID ($PID + 1)).Reason
         Set-LeaseRecord -Path $path -State idle -Tick ([Environment]::TickCount64) -StartTimeUnixMs 1000
-        $recycled = Get-HostServiceLeaseVerdict -Path $path -ProcessId $PID
+        $recycled = Get-HostServiceLeaseVerdict -Path $path -ProcessID $PID
         Assert-Equal 'unknown' $recycled.Verdict
         Assert-Equal 'lease-other-process' $recycled.Reason
         [IO.File]::WriteAllText($path, '{ not json')
-        Assert-Equal 'lease-unreadable' (Get-HostServiceLeaseVerdict -Path $path -ProcessId $PID).Reason
+        Assert-Equal 'lease-unreadable' (Get-HostServiceLeaseVerdict -Path $path -ProcessID $PID).Reason
     }
 
     It 'replaces the listener only on a second wedged pass that the probe confirms, and then waits before trying again' {

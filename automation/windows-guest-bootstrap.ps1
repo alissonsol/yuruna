@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ae98ea-d3b9-46df-ad7b-f011055484ff
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,12 +30,8 @@ $dir = 'C:\ProgramData\yuruna'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
 # --- REGION: https://yuruna.link/4220a755-002d
-# Coordinates, split by whether DHCP can invalidate them. The seed ISO
-# carrying this script was burned before Windows Setup ran, and Setup takes
-# longer than a short lease, so the address below may already name a host
-# that has moved. The hostId and the caching-proxy address cannot go stale --
-# one is permanent, the other is pinned by MAC reservation -- and they are
-# what let the resolver repair the address.
+# Setup can outlast a DHCP lease. The host ID and reserved cache address
+# let the resolver recover the current host service address at first logon.
 Set-Content -Path (Join-Path $dir 'host.env') -Encoding Ascii -Value @"
 YURUNA_HOST_ID=__HOST_ID__
 YURUNA_HOST_SERVICE_IP=__HOST_SERVICE_IP__
@@ -47,11 +43,12 @@ YURUNA_FRAMEWORK_URL=__FRAMEWORK_URL__
 YURUNA_PROJECT_URL=__PROJECT_URL__
 "@
 
-# The host's guest-channel key: the resolver accepts a host service only when
-# it proves this key, so a directory answer cannot move this guest to another
-# responder. Empty for a host that has none, which leaves the probe unverified.
+# --- REGION: Guest-channel key
+# See https://yuruna.link/42fa6f45-0006
+# An empty key leaves host discovery probes unverified.
 Set-Content -Path (Join-Path $dir 'guest-channel.key') -Encoding Ascii -Value '__GUEST_CHANNEL_KEY__'
 
+# --- REGION: https://yuruna.link/429f3d06-002a
 # Seeded, never fetched: this decides WHERE the guest fetches from, so it has
 # to arrive over the same trusted channel as the answer file rather than over
 # the network it exists to repair.
@@ -120,6 +117,8 @@ foreach ($sid in @([Security.Principal.WindowsIdentity]::GetCurrent().User, (New
 }
 Set-Acl -LiteralPath $tokenFile -AclObject $tokenAcl
 
+# --- REGION: GitHub credential helper
+# See https://yuruna.link/42fa6f45-000c
 # The URL-scoped helper is git's own way to keep a credential to one host: git
 # consults it for https://github.com remotes only, and the empty entry first
 # drops Git Credential Manager for that host so no dialog can appear. The
@@ -163,7 +162,7 @@ echo.
 
 # Machine scope for the non-secret settings, because a profile only reaches the
 # interactive shell of the edition that owns it: pwsh 7 reads a different
-# $PROFILE than powershell.exe, and a non-interactive SSH command reads neither.
+# $PROFILE than powershell.exe, and a noninteractive SSH command reads neither.
 # The helper and the askpass shim read the token file themselves, so no shell
 # needs the token in its environment.
 [Environment]::SetEnvironmentVariable('GIT_ASKPASS', $askpass, 'Machine')

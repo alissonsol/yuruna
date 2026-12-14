@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426ffdec-7946-4b27-9d2c-487151f04ec7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,14 +24,14 @@
     A killed inner never reaches Complete-Run, which is the only writer of a
     cycle-history row. Correcting the live status fields without also recording
     history leaves the host's own page showing an unbroken run of passes while
-    the pool dashboard -- reading its own append-only ledger -- counts the
+    the Yuruna hosts dashboard -- reading its own append-only ledger -- counts the
     failure. Two surfaces disagreeing about the same cycle is the condition
     these tests pin shut: the row is written, it is written once however many
     times the fault path runs, it keeps the '.incomplete/' folder the results
     actually live in, and it carries a classified cause instead of 'unknown'.
 
     The capture side pins the other half. A budget consulted only between rungs
-    does not stop a pre-flight stage that reaches the host driver or the vault
+    does not stop a preflight stage that reaches the host driver or the vault
     from being entered after the deadline and adding its own unbounded wait on
     top of a budget already gone.
 #>
@@ -52,15 +52,15 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Pure builder: constructs and returns the fixture document; changes no system state.')]
         param(
-            [string]$CycleStartUtc = '2026-09-19T17:49:59Z',
+            [string]$CycleStartTimeUtc = '2026-09-19T17:49:59Z',
             [array]$History = @()
         )
         return [ordered]@{
             schemaVersion  = 1
             host           = 'host.ubuntu.kvm'
             hostname       = 'test-host'
-            cycleStartUtc  = $CycleStartUtc
-            startedAt      = $CycleStartUtc
+            cycleStartTimeUtc  = $CycleStartTimeUtc
+            startedAt      = $CycleStartTimeUtc
             finishedAt     = $null
             overallStatus  = 'running'
             cycle          = 1234
@@ -126,7 +126,7 @@ Describe 'A cycle the watchdog killed reaches the host page history' {
     It 'writes the row Complete-Run never got to write' {
         $dir = New-YurunaTestTempDir -Prefix 'yuruna-wdhist'
         try {
-            $older = [ordered]@{ cycleStartUtc = '2026-09-19T16:47:49Z'; overallStatus = 'pass' }
+            $older = [ordered]@{ cycleStartTimeUtc = '2026-09-19T16:47:49Z'; overallStatus = 'pass' }
             $path  = Write-StatusDocument -Dir $dir -Document (New-RunningStatusDocument -History @($older))
 
             Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState 'fault' `
@@ -135,20 +135,20 @@ Describe 'A cycle the watchdog killed reaches the host page history' {
             $doc = Read-StatusDocument -Path $path
             @($doc.history).Count         | Should -Be 2
             # The new row describes the cycle the document is still on.
-            $doc.history[0].cycleStartUtc | Should -Be $doc.cycleStartUtc
+            $doc.history[0].cycleStartTimeUtc | Should -Be $doc.cycleStartTimeUtc
             $doc.history[0].overallStatus | Should -Be 'fail'
             # The row has to be self-dating: a killed cycle has no finishedAt of
             # its own, and a row without one cannot be ordered against the rest.
             $doc.history[0].finishedAt    | Should -Not -BeNullOrEmpty
             # The cycle that already closed its own books is untouched below it.
-            ([datetime]$doc.history[1].cycleStartUtc).ToUniversalTime() | Should -Be ([datetime]'2026-09-19T16:47:49Z').ToUniversalTime()
+            ([datetime]$doc.history[1].cycleStartTimeUtc).ToUniversalTime() | Should -Be ([datetime]'2026-09-19T16:47:49Z').ToUniversalTime()
 
             # The on-disk spelling is the contract: the pool aggregator and the
             # dashboard both parse these stamps out of the file, so the row has
             # to carry the same Z-suffixed form the live document does and not a
             # rendering that depends on who deserialized it.
             $raw = Get-Content -Raw -LiteralPath $path
-            ([regex]::Matches($raw, '"cycleStartUtc":\s*"2026-09-19T17:49:59Z"')).Count | Should -Be 2
+            ([regex]::Matches($raw, '"cycleStartTimeUtc":\s*"2026-09-19T17:49:59Z"')).Count | Should -Be 2
             # No stamp anywhere in the file may come back in .NET round-trip
             # form: re-reading and rewriting the whole document is how a reader's
             # rendering would leak into it, and '2026-09-19T17:49:59.0000000Z' is
@@ -231,7 +231,7 @@ Describe 'A cycle the watchdog killed reaches the host page history' {
     It 'leaves alone a cycle that did close its own books' {
         $dir = New-YurunaTestTempDir -Prefix 'yuruna-wdhist'
         try {
-            $own  = [ordered]@{ cycleStartUtc = '2026-09-19T17:49:59Z'; overallStatus = 'pass' }
+            $own  = [ordered]@{ cycleStartTimeUtc = '2026-09-19T17:49:59Z'; overallStatus = 'pass' }
             $path = Write-StatusDocument -Dir $dir -Document (New-RunningStatusDocument -History @($own))
 
             $null = Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState 'paused' -Confirm:$false
@@ -264,7 +264,7 @@ Describe 'A cycle the watchdog killed reaches the host page history' {
         $dir = New-YurunaTestTempDir -Prefix 'yuruna-wdhist'
         try {
             $rows = 1..5 | ForEach-Object {
-                [ordered]@{ cycleStartUtc = "2026-09-1${_}T00:00:00Z"; overallStatus = 'pass' }
+                [ordered]@{ cycleStartTimeUtc = "2026-09-1${_}T00:00:00Z"; overallStatus = 'pass' }
             }
             $path = Write-StatusDocument -Dir $dir -Document (New-RunningStatusDocument -History @($rows))
             $null = Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState 'fault' `
@@ -540,7 +540,7 @@ Describe 'Attempt evidence distinguishes refusals and watchdog kills' {
         $dir = New-YurunaTestTempDir -Prefix 'yuruna-wdhist'
         try {
             $spawned = [datetime]::UtcNow.AddMinutes(-12)
-            $document = New-RunningStatusDocument -CycleStartUtc $spawned.AddSeconds(1).ToString('o')
+            $document = New-RunningStatusDocument -CycleStartTimeUtc $spawned.AddSeconds(1).ToString('o')
             $document['cycleGeneration'] = 'runner:2'
             $path = Write-StatusDocument -Dir $dir -Document $document
             $kill = @{ attemptGeneration = 'runner:2'; timestamp = [datetime]::UtcNow.ToString('o'); failureClass = 'wait_timeout'; phase = '' }
@@ -571,7 +571,7 @@ Describe 'Fault status uses cycle generation before timestamp heuristics' {
     It 'does not rewrite a different generation even when its timestamp is recent' {
         $dir = New-YurunaTestTempDir -Prefix 'yuruna-wdhist'
         try {
-            $doc = New-RunningStatusDocument -CycleStartUtc ([datetime]::UtcNow.ToString('o'))
+            $doc = New-RunningStatusDocument -CycleStartTimeUtc ([datetime]::UtcNow.ToString('o'))
             $doc['cycleGeneration'] = 'old:1'
             $path = Write-StatusDocument -Dir $dir -Document $doc
             $null = Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState 'fault' -FailureClass 'config_gate_failed' `

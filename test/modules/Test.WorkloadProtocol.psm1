@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f17380-99e5-426b-9d50-f51513b80f7e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -106,7 +106,7 @@ function ConvertFrom-WorkloadFrameLine {
     return , $frame
 }
 
-function Test-WorkloadOperationId {
+function Test-WorkloadOperationID {
     <#
     .SYNOPSIS
         Whether a client's operation id has the documented form.
@@ -152,11 +152,11 @@ function Test-WorkloadProcessIdentity {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][int]$ProcessId,
+        [Parameter(Mandatory)][int]$ProcessID,
         [Parameter(Mandatory)][long]$StartTicks
     )
     try {
-        $process = [System.Diagnostics.Process]::GetProcessById($ProcessId)
+        $process = [System.Diagnostics.Process]::GetProcessById($ProcessID)
         try {
             if ($process.HasExited) { return $false }
             return ([Math]::Abs($process.StartTime.ToUniversalTime().Ticks - $StartTicks) -le [TimeSpan]::TicksPerSecond)
@@ -164,7 +164,7 @@ function Test-WorkloadProcessIdentity {
             $process.Dispose()
         }
     } catch {
-        Write-Verbose "Process $ProcessId cannot be identified: $($_.Exception.Message)"
+        Write-Verbose "Process $ProcessID cannot be identified: $($_.Exception.Message)"
         return $false
     }
 }
@@ -219,15 +219,15 @@ function Register-WorkloadOwnedProcess {
     [OutputType([void])]
     param(
         [Parameter(Mandatory)][string]$SessionDir,
-        [Parameter(Mandatory)][int]$ProcessId,
+        [Parameter(Mandatory)][int]$ProcessID,
         [Parameter(Mandatory)][long]$StartTicks,
         [Parameter(Mandatory)][string]$Role
     )
     $entries = [Collections.Generic.List[object]]::new()
     foreach ($entry in (Read-WorkloadOwnedProcess -SessionDir $SessionDir)) {
-        if ([int]$entry['pid'] -ne $ProcessId) { $entries.Add($entry) }
+        if ([int]$entry['pid'] -ne $ProcessID) { $entries.Add($entry) }
     }
-    $entries.Add(@{ pid = $ProcessId; startTicks = $StartTicks; role = $Role })
+    $entries.Add(@{ pid = $ProcessID; startTicks = $StartTicks; role = $Role })
     Write-WorkloadOwnedProcess -SessionDir $SessionDir -Entry $entries.ToArray()
 }
 
@@ -240,12 +240,12 @@ function Unregister-WorkloadOwnedProcess {
     [OutputType([void])]
     param(
         [Parameter(Mandatory)][string]$SessionDir,
-        [Parameter(Mandatory)][int]$ProcessId
+        [Parameter(Mandatory)][int]$ProcessID
     )
     if (-not (Test-Path -LiteralPath (Get-WorkloadOwnedProcessPath -SessionDir $SessionDir) -PathType Leaf)) { return }
     $entries = [Collections.Generic.List[object]]::new()
     foreach ($entry in (Read-WorkloadOwnedProcess -SessionDir $SessionDir)) {
-        if ([int]$entry['pid'] -ne $ProcessId) { $entries.Add($entry) }
+        if ([int]$entry['pid'] -ne $ProcessID) { $entries.Add($entry) }
     }
     Write-WorkloadOwnedProcess -SessionDir $SessionDir -Entry $entries.ToArray()
 }
@@ -271,19 +271,19 @@ function Invoke-WorkloadOwnedProcessCleanup {
         Write-Verbose "owned-processes.json in '$SessionDir' cannot be read: $($_.Exception.Message)"
     }
     foreach ($entry in $entries) {
-        $processId = [int]$entry['pid']
-        if (-not (Test-WorkloadProcessIdentity -ProcessId $processId -StartTicks ([long]$entry['startTicks']))) { continue }
+        $processID = [int]$entry['pid']
+        if (-not (Test-WorkloadProcessIdentity -ProcessID $processID -StartTicks ([long]$entry['startTicks']))) { continue }
         try {
-            $process = [System.Diagnostics.Process]::GetProcessById($processId)
+            $process = [System.Diagnostics.Process]::GetProcessById($processID)
             try {
                 $process.Kill($true)
                 $null = $process.WaitForExit(2000)
-                $killed.Add($processId)
+                $killed.Add($processID)
             } finally {
                 $process.Dispose()
             }
         } catch {
-            Write-Verbose "Process $processId was not ended: $($_.Exception.Message)"
+            Write-Verbose "Process $processID was not ended: $($_.Exception.Message)"
         }
     }
     Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -308,7 +308,7 @@ function Send-WorkloadMask {
     .SYNOPSIS
         Hands secret values to the registered sink; returns whether it accepted them.
     .DESCRIPTION
-        $true without a sink, or when every value is empty. The non-empty values
+        $true without a sink, or when every value is empty. The nonempty values
         travel as one array argument: .Invoke() and splatting would spread them
         over the sink's parameters.
     #>
@@ -322,7 +322,7 @@ function Send-WorkloadMask {
 }
 
 function Get-WorkloadCollapsedText {
-    # Private: control characters as spaces, white space runs as one space, trimmed.
+    # Private: control characters as spaces, whitespace runs as one space, trimmed.
     [OutputType([string])]
     param([AllowEmptyString()][AllowNull()][string]$Text)
     if ([string]::IsNullOrEmpty($Text)) { return '' }
@@ -335,7 +335,7 @@ function ConvertTo-WorkloadQuotedText {
     .SYNOPSIS
         Text as one double-quoted token of the snapshot grammar.
     .DESCRIPTION
-        Control characters become spaces, white space runs collapse, the text is
+        Control characters become spaces, whitespace runs collapse, the text is
         trimmed, then a backslash is written \\ and a double quote \".
     #>
     [CmdletBinding()]
@@ -377,7 +377,7 @@ function ConvertTo-WorkloadScreenSnapshot {
     param(
         [AllowNull()][AllowEmptyCollection()][object[]]$Line,
         [AllowNull()][System.Collections.IDictionary]$OtherText,
-        [AllowEmptyString()][string]$VmName,
+        [AllowEmptyString()][string]$VMName,
         [AllowEmptyString()][string]$FrameName,
         [int]$Ordinal,
         [long]$ReferenceBase,
@@ -385,7 +385,7 @@ function ConvertTo-WorkloadScreenSnapshot {
     )
     $limit = Get-WorkloadProtocolLimit
     $segments = @($Line | Where-Object { $null -ne $_ })
-    $header = '# surface: screen   snapshot: {0}   vm: {1}   frame: {2}' -f $Ordinal, $VmName, $FrameName
+    $header = '# surface: screen   snapshot: {0}   vm: {1}   frame: {2}' -f $Ordinal, $VMName, $FrameName
     if (-not [string]::IsNullOrEmpty($Find)) { $header += '   find: ' + (ConvertTo-WorkloadQuotedText -Text $Find) }
     if ($segments.Count -eq 0) { $header += '   locator: none' }
 
@@ -568,7 +568,7 @@ function ConvertTo-WorkloadPageSnapshot {
 }
 
 Export-ModuleMember -Function Get-WorkloadProtocolLimit, ConvertTo-WorkloadFrameLine, ConvertFrom-WorkloadFrameLine, `
-    Test-WorkloadOperationId, Get-WorkloadInputHash, Test-WorkloadProcessIdentity, `
+    Test-WorkloadOperationID, Get-WorkloadInputHash, Test-WorkloadProcessIdentity, `
     Register-WorkloadOwnedProcess, Unregister-WorkloadOwnedProcess, Invoke-WorkloadOwnedProcessCleanup, `
     Register-WorkloadMaskSink, Send-WorkloadMask, ConvertTo-WorkloadQuotedText, ConvertTo-WorkloadScreenSnapshot, `
     ConvertTo-WorkloadPageSnapshot

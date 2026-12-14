@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4242f187-1ce6-46a5-a5a4-7c2435ed1ac1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Creates (or recreates) the squid HTTP-caching-proxy service VM on Hyper-V.
+    Creates (or recreates) the Yuruna cache VM on Hyper-V.
 
 .DESCRIPTION
     Builds a lightweight Ubuntu Server cloud-image VM that runs Squid on
@@ -49,6 +49,9 @@
 .PARAMETER PlanOnly
     Resolve and check every input the build needs, report seed values that
     would be baked empty, and exit 0 without changing anything.
+.PARAMETER PoolCARecovery
+    The caller checks pool CA enrollment after the build and warns about
+    affected hosts. Report successful key creation as information.
 
 .EXAMPLE
     .\Get-Image.ps1
@@ -70,7 +73,8 @@ param(
     [Parameter()]
     [string]$SquidCacheMem = '7 GB',
     [switch]$AllowPseudoLocale,
-    [switch]$PlanOnly
+    [switch]$PlanOnly,
+    [switch]$PoolCARecovery
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
@@ -89,6 +93,7 @@ if ($loadedLogLevel) {
     elseif ($loadedLogLevel.Parameters.ContainsKey('NoTranscript')) { Use-LogLevelFromEnv -NoTranscript }
 }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
     exit 1
@@ -109,9 +114,8 @@ if ($hostCores -lt 4) {
     exit 1
 }
 
-# Normalize the optional stable MAC before any teardown/creation work so a
-# typo'd value stops the run while the previous VM is still intact.
-# ConvertTo-YurunaMacAddress comes from Yuruna.Common (global import above).
+# --- REGION: Validate the MAC address
+# Reject an invalid address before fetching the image or replacing the VM.
 if ($MacAddress) {
     $MacAddress = ConvertTo-YurunaMacAddress -MacAddress $MacAddress
     if (-not $MacAddress) {
@@ -127,9 +131,8 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
     exit 1
 }
 
-# Assert-HyperVEnabled calls dism.exe directly instead of
-# Get-WindowsOptionalFeature -- avoids the "Class not registered" COM
-# failure on first post-install runs on fresh Windows 11.
+# --- REGION: Hyper-V feature
+# See https://yuruna.link/429fb30b-001d and https://yuruna.link/429fb30b-001e
 if (-not (Assert-HyperVEnabled)) { exit 1 }
 
 # --- REGION: Resolve the build plan
@@ -172,10 +175,12 @@ Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42'
 if (-not $PlanOnly) { [void](Save-CachingProxyServiceState -Secret $AdminPassword -Confirm:$false) }
 $PasswordFile = Get-CachingProxyServiceStatePath -ReadOnly:$PlanOnly
 
-# Check the shared seed templates before the guest network is resolved.
-foreach ($f in @((Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.base.user-data'),
-        (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.hyperv.overlay.yml'),
-        (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.meta-data'))) {
+# --- REGION: Locate cloud-init templates
+# See https://yuruna.link/42f52e37-001d
+$baseUserData     = Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.base.user-data'
+$overlayUserData  = Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.hyperv.overlay.yml'
+$metaDataTemplate = Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.meta-data'
+foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
     if (-not (Test-Path -LiteralPath $f)) {
         Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
         exit 1
@@ -190,8 +195,8 @@ $switchName = Resolve-HyperVGuestSwitch -ReadOnly:$PlanOnly
 # --- REGION: Yuruna host coordinates
 # See https://yuruna.link/4220a755-001b
 # Bake the host-service address reachable through the selected guest network.
-$YurunaHostIp = Get-GuestReachableHostIp -SwitchName $switchName
-if (-not $YurunaHostIp) { $YurunaHostIp = '' }
+$YurunaHostIP = Get-GuestReachableHostIP -SwitchName $switchName
+if (-not $YurunaHostIP) { $YurunaHostIP = '' }
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Config.psm1') -Global -Force
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Locale.psm1') -Global -Force
 $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $_repoRootForExt -Service Syzygy
@@ -214,7 +219,7 @@ $allowPseudoLocaleValue = if ($AllowPseudoLocale) { 'true' } else { 'false' }
 # The build goes on without them, because the guest can still serve, but it
 # reports each one so the Start says the bring-up is degraded instead of clean.
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.SeedMedia.psm1') -Force
-if (-not $YurunaHostIp) { Write-SeedDegradation -VMName $VMName -Name 'hostAddress' }
+if (-not $YurunaHostIP) { Write-SeedDegradation -VMName $VMName -Name 'hostAddress' }
 
 if ($PlanOnly) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.service_build_plan_accepted' -Arguments @{ vMName = "$VMName" })
@@ -237,15 +242,15 @@ Write-BaseImageProvenance -BaseImagePath $baseImageFile
 
 # --- REGION: Pool storage replication
 # See https://yuruna.link/42f6b05f-0042
-# Bake the networkUser credential name, share path, and host id, resolved
+# Bake the networkUser credential name, share path, and host ID, resolved
 # here on the host (networkStorage pool config + vault).
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.PoolStorage.psm1') -Force
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.YurunaDir.psm1')   -Force
 $ypoolNasCfg = $null
 if ($tc) { try { $ypoolNasCfg = Get-YurunaPoolStorageConfig -Config $tc } catch { Write-Verbose "ypool-nas config: $_" } }
-$ypoolNasHostId = ''
-try { $ypoolNasHostId = [string](Get-YurunaHostId) } catch { $ypoolNasHostId = '' }
-if (-not $ypoolNasHostId) { $ypoolNasHostId = 'unknown-host' }
+$ypoolNasHostID = ''
+try { $ypoolNasHostID = [string](Get-YurunaHostID) } catch { $ypoolNasHostID = '' }
+if (-not $ypoolNasHostID) { $ypoolNasHostID = 'unknown-host' }
 $ypoolNasUser    = if ($ypoolNasCfg) { [string]$ypoolNasCfg.NetworkUser } else { '' }
 $ypoolNasNetPath = if ($ypoolNasCfg) { Get-PoolStorageUncPath -Path $ypoolNasCfg.NetworkPath -Style unix } else { '' }
 # Refuse to bake a value containing a single quote: it would unbalance the guest's
@@ -255,7 +260,7 @@ if (($ypoolNasNetPath -match "'") -or ($ypoolNasUser -match "'")) {
     $ypoolNasUser = ''; $ypoolNasNetPath = ''
 }
 # REPLICATE turns on only when pool storage is configured; the NAS password
-# is NOT baked -- the config service serves it at runtime (/v1/nas/pool).
+# is NOT baked -- the configuration service serves it at runtime (/v1/nas/pool).
 $ypoolNasReplicate = if ($ypoolNasCfg -and $ypoolNasUser -and $ypoolNasNetPath) { 'true' } else { 'false' }
 
 # --- REGION: Internal authentication key
@@ -305,12 +310,11 @@ if ([string]::IsNullOrEmpty($internalAuthKey) -and -not $keyReadFailed) {
     if ($null -eq $keyProvision) {
         $internalAuthKey = ''
     } elseif ($keyProvision.ok) {
-        # A warning, not a status line: this mint sets the key for the WHOLE lab, and
-        # it is silent from every other host's point of view. A pool that was already
-        # enrolled against an earlier proxy keeps the old key and reads as
-        # "onsite (token mismatch)" on the dashboard from the moment this proxy comes
-        # up, with no clue pointing back here.
-        Write-Warning ((Format-YurunaOperatorMessage -Key 'host.operator_2098089a9d722ad9' -Arguments @{ vaultKey = "$($keyProvision.vaultKey)" }))
+        # A direct build has no enrollment check to warn about hosts that
+        # still hold an earlier proxy's key.
+        $keyNotice = Format-YurunaOperatorMessage -Key 'host.operator_2098089a9d722ad9' -Arguments @{ vaultKey = "$($keyProvision.vaultKey)" }
+        if ($PoolCARecovery) { Write-Information $keyNotice -InformationAction Continue }
+        else { Write-Warning $keyNotice }
     } else {
         Write-Warning ((Format-YurunaOperatorMessage -Key 'host.operator_641824f231dc3781' -Arguments @{ keyChanged = "$($keyProvision.keyChanged)"; verified = "$($keyProvision.verified)" }))
         $internalAuthKey = ''
@@ -362,22 +366,22 @@ if ((-not $dockerHubUsername) -or (-not $dockerHubToken)) {
     }
 }
 
-# --- REGION: Config service mTLS materials
+# --- REGION: Configuration service mTLS materials
 # See https://yuruna.link/42f6b05f-0042
 # Mint a per-VM client leaf signed by THIS host's Config CA; PEMs are baked
 # base64 so they survive the cloud-init write_files block scalar.
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.ConfigServiceCA.psm1') -Force
 $configPort = '8443'
-if ($tc -and $tc.configService -and $tc.configService.port) { $configPort = "$($tc.configService.port)" }
+if ($tc -and $tc.configurationService -and $tc.configurationService.port) { $configPort = "$($tc.configurationService.port)" }
 $configClientCertB64 = ''
 $configClientKeyB64  = ''
-$configCaCertB64     = ''
+$configCACertB64     = ''
 try {
-    $clientPem  = New-YurunaConfigClientCertificate -SubjectName $VMName -HostId $ypoolNasHostId
+    $clientPem  = New-YurunaConfigClientCertificate -SubjectName $VMName -HostID $ypoolNasHostID
     $utf8NoBom  = [System.Text.UTF8Encoding]::new($false)
     $configClientCertB64 = [Convert]::ToBase64String($utf8NoBom.GetBytes($clientPem.CertificatePem))
     $configClientKeyB64  = [Convert]::ToBase64String($utf8NoBom.GetBytes($clientPem.PrivateKeyPem))
-    $configCaCertB64     = [Convert]::ToBase64String($utf8NoBom.GetBytes($clientPem.CaCertificatePem))
+    $configCACertB64     = [Convert]::ToBase64String($utf8NoBom.GetBytes($clientPem.CaCertificatePem))
 } catch {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_d4180c81874e5196' -Arguments @{ message = "$($_.Exception.Message)" })
 }
@@ -385,22 +389,22 @@ try {
 Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.Host.psm1') -DisableNameChecking -Verbose:$false
 # Preserve a deployed root before replacing the only disk that holds its key.
 Import-Module (Join-Path $PSScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Global -Force -DisableNameChecking
-$bumpCa = Get-YurunaBumpCa -Create -ReadExistingCa {
+$bumpCA = Get-YurunaBumpCA -Create -ReadExistingCA {
     if ((Get-VMState -VMName $VMName) -ne 'absent') {
-        $existingAddress = Get-VMIp -VMName $VMName
+        $existingAddress = Get-VMIP -VMName $VMName
         if (-not $existingAddress) { throw 'bump-ca-migration-address-unavailable: existing proxy preserved' }
-        Get-CachingProxyServiceLegacyCa -VMName $VMName -Address $existingAddress
+        Get-CachingProxyServiceLegacyCA -VMName $VMName -Address $existingAddress
     }
 } -Confirm:$false
-if (-not $bumpCa) { throw 'bump-ca-unavailable: existing proxy preserved' }
+if (-not $bumpCA) { throw 'bump-ca-unavailable: existing proxy preserved' }
 
-# --- REGION: ssl-bump CA
+# --- REGION: Proxy CA
 # The proxy bumps HTTPS with a CA this host keeps across rebuilds, so the
-# fingerprint every guest and host pins stays the same; see Get-YurunaBumpCa.
+# fingerprint every guest and host pins stays the same; see Get-YurunaBumpCA.
 Import-Module (Join-Path $PSScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Global -Force
-if (-not $bumpCa) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.bump_ca_unavailable') -ErrorAction Continue; exit 1 }
-$bumpCaCertB64 = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($bumpCa.CertPem))
-$bumpCaKeyB64  = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($bumpCa.KeyPem))
+if (-not $bumpCA) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.bump_ca_unavailable') -ErrorAction Continue; exit 1 }
+$bumpCACertB64 = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($bumpCA.CertPem))
+$bumpCAKeyB64  = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($bumpCA.KeyPem))
 
 # --- REGION: Dashboard brand identity
 # The Grafana dashboards this VM serves name the enlistment that built it --
@@ -412,9 +416,9 @@ $brand = Get-YurunaBrandIdentity -RepoRoot $_repoRootForExt -Config $tc
 $gitMirrorSeed = Get-CachingProxyGitMirrorSeedSetting -RepoRoot $_repoRootForExt -Config $tc
 # A host that did not build this proxy trusts its CA through this statement,
 # signed with the key lab hosts enroll to verify mirror receipts; see
-# Resolve-YurunaPinnedProxyCa. No signing key means no statement.
-$proxyCaStatement = ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 ([string]$gitMirrorSeed.SigningKeyBase64) -CaPem $bumpCa.CertPem
-$proxyCaStatementB64 = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($proxyCaStatement))
+# Resolve-YurunaPinnedProxyCA. No signing key means no statement.
+$proxyCAStatement = ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 ([string]$gitMirrorSeed.SigningKeyBase64) -CAPem $bumpCA.CertPem
+$proxyCAStatementB64 = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($proxyCAStatement))
 
 # --- REGION: Grafana admin password
 # See https://yuruna.link/42f6b05f-0041
@@ -424,13 +428,12 @@ $proxyCaStatementB64 = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new
 $grafanaAdminPassword = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
 
 # --- REGION: Render user-data / meta-data
-# Render user-data from the shared base + Hyper-V overlay (host/vmconfig/
-# caching-proxy-service.*). New-CloudInitUserData resolves placeholders with literal
-# .Replace(), so values carrying regex-special chars are safe.
+# See https://yuruna.link/42e220c4-0004
+# Render both templates before teardown so an invalid seed leaves the VM intact.
 Import-Module (Join-Path $_repoRootForExt 'automation/Yuruna.CloudInitTemplate.psm1') -Force
 $UserData = New-CloudInitUserData `
-    -BasePath    (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.base.user-data') `
-    -OverlayPath (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.hyperv.overlay.yml') `
+    -BasePath    $baseUserData `
+    -OverlayPath $overlayUserData `
     -RepoRoot    $_repoRootForExt `
     -ServiceVMName $VMName `
     -Replacement @{
@@ -440,22 +443,22 @@ $UserData = New-CloudInitUserData `
         SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
         PASSWORD_PLACEHOLDER           = $AdminPassword
         YURUNA_GRAFANA_ADMIN_PASSWORD_PLACEHOLDER = $grafanaAdminPassword
-        YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+        YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER     = $YurunaHostIP
         YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         YPOOL_NAS_REPLICATE_PLACEHOLDER     = $ypoolNasReplicate
         YPOOL_NAS_NETWORK_PATH_PLACEHOLDER  = $ypoolNasNetPath
         YPOOL_NAS_NETWORK_USER_PLACEHOLDER  = $ypoolNasUser
-        YPOOL_NAS_HOST_ID_PLACEHOLDER       = $ypoolNasHostId
+        YPOOL_NAS_HOST_ID_PLACEHOLDER       = $ypoolNasHostID
         INTERNAL_AUTH_KEY_PLACEHOLDER  = $internalAuthKey
         YURUNA_DOCKERHUB_USERNAME_PLACEHOLDER = $dockerHubUsername
         YURUNA_DOCKERHUB_TOKEN_PLACEHOLDER    = $dockerHubToken
         YURUNA_CONFIG_SERVICE_PORT_PLACEHOLDER               = $configPort
         YURUNA_CONFIG_SERVICE_CLIENT_CERT_BASE64_PLACEHOLDER = $configClientCertB64
         YURUNA_CONFIG_SERVICE_CLIENT_KEY_BASE64_PLACEHOLDER  = $configClientKeyB64
-        YURUNA_BUMP_CA_CERT_BASE64_PLACEHOLDER               = $bumpCaCertB64
-        YURUNA_BUMP_CA_KEY_BASE64_PLACEHOLDER                = $bumpCaKeyB64
-        YURUNA_PROXY_CA_STATEMENT_BASE64_PLACEHOLDER = $proxyCaStatementB64
-        YURUNA_CONFIG_SERVICE_CA_CERT_BASE64_PLACEHOLDER     = $configCaCertB64
+        YURUNA_BUMP_CA_CERT_BASE64_PLACEHOLDER               = $bumpCACertB64
+        YURUNA_BUMP_CA_KEY_BASE64_PLACEHOLDER                = $bumpCAKeyB64
+        YURUNA_PROXY_CA_STATEMENT_BASE64_PLACEHOLDER = $proxyCAStatementB64
+        YURUNA_CONFIG_SERVICE_CA_CERT_BASE64_PLACEHOLDER     = $configCACertB64
         YURUNA_BRAND_NAME_PLACEHOLDER    = $brand.Name
         YURUNA_BRAND_VERSION_PLACEHOLDER = $brand.Version
         YURUNA_GIT_MIRROR_SIGNING_KEY_BASE64_PLACEHOLDER = $gitMirrorSeed.SigningKeyBase64
@@ -470,12 +473,11 @@ $UserData = New-CloudInitUserData `
     } `
     -AllowedUnresolved 'AGGREGATOR_BASE_PLACEHOLDER' `
     -Confirm:$false
-# Recorded before this builder removes the old VM, so a failed write ends the
-# build first. Run on its own, the builder then leaves that VM running;
-# test/service/Start-CachingProxyServiceVM.ps1 has already removed it in its
-# Step 1, before the builder runs. -ErrorAction Stop because the vault module
-# does not see this script's preference when the builder runs in-process. The
-# vault keeps the value this replaces as previousPassword.
+$metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
+
+# --- REGION: Save the Grafana admin password
+# See https://yuruna.link/42f6b05f-0041
+# Stop on a vault write failure even when the module runs in a separate scope.
 Set-Password -Username 'caching-proxy-grafana-admin' -NewPassword $grafanaAdminPassword -ErrorAction Stop
 
 # --- REGION: Remove existing VM
@@ -501,7 +503,7 @@ Copy-Item -Path $baseImageFile -Destination $vhdxFile -Force
 # --- REGION: Grow the per-VM disk to 512 GB
 # See https://yuruna.link/42e220c4-0004
 # Keep enough virtual capacity for the Squid cache and OS/log headroom.
-if (-not (Expand-ExtensionVmDisk -Path $vhdxFile -SizeBytes 512GB -Format 'vhdx')) {
+if (-not (Expand-ExtensionVMDisk -Path $vhdxFile -SizeBytes 512GB -Format 'vhdx')) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_af869066056e98b8' -Arguments @{ vhdxFile = "$vhdxFile" }) -ErrorAction Continue
     exit 1
 }
@@ -510,25 +512,22 @@ if (-not (Expand-ExtensionVmDisk -Path $vhdxFile -SizeBytes 512GB -Format 'vhdx'
 # The seed carries the admin password. It is staged in a private workspace
 # beside the disk (owner, SYSTEM and Administrators only), published as an
 # image only the new VM may read, and removed on every exit by the finally below.
-$hostVmConfigDir = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'host/vmconfig'
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.SeedMedia.psm1') -Force
 $seedWorkspace = $null
 try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $SeedDir = $seedWorkspace.Source
 
-    $metaDataTemplate = Join-Path $hostVmConfigDir 'caching-proxy-service.meta-data'
-    $metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
+    Set-Content -LiteralPath (Join-Path $SeedDir 'user-data') -Value $UserData -NoNewline
     Set-Content -LiteralPath (Join-Path $SeedDir 'meta-data') -Value $metaData -NoNewline
-
-    Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
-    Copy-Item -Path (Join-Path $hostVmConfigDir 'guest-dhcp.network-config') -Destination "$SeedDir/network-config"
+    Copy-Item -Path (Join-Path $_repoRootForExt 'host/vmconfig/guest-dhcp.network-config') `
+        -Destination (Join-Path $SeedDir 'network-config')
 
     # --- REGION: Generate cloud-init seed ISO
     $SeedIso = Join-Path $vmDir "seed.iso"
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_5f1478be62ab5e8d')
-    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeId "cidata"
+    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeID "cidata"
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
 
     # Surface credentials BEFORE the long VM-create/boot/cloud-init wait.
@@ -547,8 +546,8 @@ try {
     # --- REGION: Create and configure the Hyper-V VM
     New-HyperVServiceGuest -VMName $VMName -SwitchName $switchName -DiskPath $vhdxFile -SeedPath $SeedIso -HostCores $hostCores -MemoryMb $MemoryMb -MacAddress $MacAddress -Confirm:$false
 
-    $createdVm = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName }
-    Grant-SeedMediaVmRead -Path $SeedIso -VMId $createdVm.Id -Confirm:$false
+    $createdVM = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName }
+    Grant-SeedMediaVMRead -Path $SeedIso -VMID $createdVM.Id -Confirm:$false
 
 } finally {
     # --- REGION: Clean up temporary files
@@ -567,7 +566,7 @@ Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e6346c74a10ae90e'
 
 # --- REGION: https://yuruna.link/42e220c4-0004
 # Discover address candidates first; the later Squid probe identifies the serving address.
-$cacheIp = $null
+$cacheIP = $null
 $cacheCandidateIps = @()
 
 # See https://yuruna.link/42e220c4-0004
@@ -586,7 +585,7 @@ if ($uplinkDegraded) {
 $waitSeconds = if ($uplinkDegraded) { 180 } else { 1200 }
 
 # Re-enable Write-Progress for the wait loop (script default is
-# SilentlyContinue so web-download progress doesn't spam non-interactive shells).
+# SilentlyContinue so web-download progress doesn't spam noninteractive shells).
 $ProgressPreference = 'Continue'
 $activity  = "Waiting for '$VMName' cloud-init (squid install)"
 $baselineSizeMB = [math]::Round((Get-Item $vhdxFile).Length / 1MB, 0)
@@ -677,14 +676,14 @@ $portStartTime = Get-Date
 for ($i = 0; $i -lt $portMaxIterations; $i++) {
     # Probe each candidate on :3128. When ARP returned stale + live IPs
     # for one MAC, only the live one answers; whichever responds first
-    # becomes the authoritative $cacheIp. Test-CachingProxyServicePort
+    # becomes the authoritative $cacheIP. Test-CachingProxyServicePort
     # (Yuruna.Host.psm1) is the shared non-blocking probe; 500 ms rides
     # over momentary scheduler stalls during heavy apt-install.
     $cacheHttpPort = Get-CachingProxyServicePort -Scheme http
     $connected = $false
     foreach ($ip in $cacheCandidateIps) {
-        if (Test-CachingProxyServicePort -IpAddress $ip -Port $cacheHttpPort -TimeoutMs 500) {
-            $cacheIp = $ip
+        if (Test-CachingProxyServicePort -IPAddress $ip -Port $cacheHttpPort -TimeoutMs 500) {
+            $cacheIP = $ip
             $connected = $true
             break
         }
@@ -695,8 +694,8 @@ for ($i = 0; $i -lt $portMaxIterations; $i++) {
         Write-Output ""
         Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_4535de8a13b4592f')
         Write-Output "  VM:        $VMName"
-        Write-Output "  IP:        $cacheIp"
-        Write-Output "  Proxy:     http://${cacheIp}:${cacheHttpPort}"
+        Write-Output "  IP:        $cacheIP"
+        Write-Output "  Proxy:     http://${cacheIP}:${cacheHttpPort}"
         Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_1043864cdd7a3dc7')
         Write-Output ""
         Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_a19074ac4867746e')
@@ -714,7 +713,7 @@ for ($i = 0; $i -lt $portMaxIterations; $i++) {
         # sync the lab's images would otherwise surface only in the first Kubernetes
         # guest. The cache tests its own release; this waits for that verdict.
         Write-Output ''
-        $zotCheck = Wait-CachingProxyZotSelfTest -CacheIp $cacheIp -InformationAction Continue
+        $zotCheck = Wait-CachingProxyZotSelfTest -CacheIP $cacheIP -InformationAction Continue
         # A verdict other than PASS is a warning, so it stays on screen when the
         # start hides this builder's narration.
         foreach ($line in $zotCheck.Lines) { if ($zotCheck.Level -eq 'PASS') { Write-Output $line } else { Write-Warning $line } }

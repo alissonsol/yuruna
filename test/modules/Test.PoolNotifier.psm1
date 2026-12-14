@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e65ede-af28-4c1f-8f0d-b5461e23110d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     aggregator's advisory pool-degraded alerts through the existing notification
     extension.
 .DESCRIPTION
-    The pool-aggregator service (read-only, in the caching-proxy-service guest) computes the
+    The pool aggregator (read-only, in the caching-proxy-service guest) computes the
     quorum-degraded ALERT latch and exposes it as the yuruna_pool_alert_active gauge.
     It cannot deliver the alert itself (no pwsh, no notification transport, a
     root-owned + timer-transient NAS mount). So delivery is owned HERE, on the host
@@ -202,12 +202,12 @@ function Get-PoolNotifierReadiness {
     )
     if (-not $EventCode) { $EventCode = $script:PoolAlertEventCode }
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-    if (-not $TransportsPath) { $TransportsPath = Get-YurunaConfigPath -Id transports -RepoRoot $repoRoot }
+    if (-not $TransportsPath) { $TransportsPath = Get-YurunaConfigPath -ID transports -RepoRoot $repoRoot }
     if (-not (Test-Path -LiteralPath $TransportsPath)) { return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_26103724ba127f67') } }
     if (-not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) { return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_876516faaf16bac3') } }
     $cfg = $null
     try {
-        $cfg = Get-YurunaConfigContent -Id transports -Path $TransportsPath -RepoRoot $repoRoot -ThrowOnError
+        $cfg = Get-YurunaConfigContent -ID transports -Path $TransportsPath -RepoRoot $repoRoot -ThrowOnError
     } catch {
         if ($_.Exception.Message -like '*does not contain a mapping.') {
             return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_3355f84da8763f39') }
@@ -317,7 +317,7 @@ function New-RecoveryDisabledSpoolMessage {
     [OutputType([System.Collections.IDictionary], [System.Collections.Specialized.OrderedDictionary])]
     param(
         [Parameter(Mandatory)][string]$HostName,
-        [Parameter()][string]$HostId = '',
+        [Parameter()][string]$HostID = '',
         [Parameter(Mandatory)][string]$State,
         [Parameter()][string]$LedgerPath = '',
         [Parameter()][string]$SinceUtc = '',
@@ -326,13 +326,13 @@ function New-RecoveryDisabledSpoolMessage {
     )
     if ($UnixSeconds -le 0) { $UnixSeconds = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
     if (-not $NowUtc) { $NowUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture) }
-    $label = if ($HostId) { $HostId } else { $HostName }
+    $label = if ($HostID) { $HostID } else { $HostName }
     $subject = "Yuruna host '$HostName' automatic recovery DISABLED ($State)"
     $body = @"
 Yuruna host automatic recovery disabled
 
 Host:            $HostName
-Host id:         $HostId
+Host id:         $HostID
 State:           $State
 Recovery ledger: $LedgerPath
 Since (UTC):     $SinceUtc
@@ -348,7 +348,7 @@ account.
         id         = "recovery-$label-$UnixSeconds"
         eventCode  = $script:PoolAlertEventCode
         host       = $HostName
-        hostId     = $HostId
+        hostId     = $HostID
         event      = 'recovery_disabled'
         state      = $State
         ledgerPath = $LedgerPath
@@ -519,12 +519,12 @@ function Add-RecoveryDisabledSpoolEntry {
     $since = [string]$health['sinceUtc']
     $last = $state['recovery']
     if ($last -is [System.Collections.IDictionary] -and [string]$last['state'] -ceq $kind -and [string]$last['sinceUtc'] -ceq $since) { return 0 }
-    $hostId = ''
-    $hostIdPath = Join-Path $RuntimeDir 'host.uuid'
-    if (Test-Path -LiteralPath $hostIdPath) {
-        try { $hostId = ([System.IO.File]::ReadAllText($hostIdPath)).Trim() } catch { Write-Verbose "Add-RecoveryDisabledSpoolEntry: host.uuid unreadable: $($_.Exception.Message)" }
+    $hostID = ''
+    $hostIDPath = Join-Path $RuntimeDir 'host.uuid'
+    if (Test-Path -LiteralPath $hostIDPath) {
+        try { $hostID = ([System.IO.File]::ReadAllText($hostIDPath)).Trim() } catch { Write-Verbose "Add-RecoveryDisabledSpoolEntry: host.uuid unreadable: $($_.Exception.Message)" }
     }
-    $msg = New-RecoveryDisabledSpoolMessage -HostName ([Environment]::MachineName) -HostId $hostId -State $kind -LedgerPath ([string]$health['ledgerPath']) -SinceUtc $since -NowUtc $NowUtc
+    $msg = New-RecoveryDisabledSpoolMessage -HostName ([Environment]::MachineName) -HostID $hostID -State $kind -LedgerPath ([string]$health['ledgerPath']) -SinceUtc $since -NowUtc $NowUtc
     if (-not (Write-PoolSpoolMessage -SpoolRoot $SpoolRoot -Message $msg -Confirm:$false)) { return 0 }
     $state['recovery'] = @{ state = $kind; sinceUtc = $since }
     $null = Write-PoolNotifierState -StatePath $statePath -State $state -Confirm:$false
@@ -811,7 +811,7 @@ function Write-PoolNotifierSetupNotice {
         if (-not (Get-Command Get-YurunaPoolStorageConfig -ErrorAction SilentlyContinue)) { return $false }
         $cfgDoc = $null
         if ($ConfigPath) {
-            $cfgDoc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
+            $cfgDoc = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
         }
         # Storage-gated: null unless this host has pool storage configured,
         # so only a pool-services candidate gets the reminder.

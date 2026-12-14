@@ -95,9 +95,9 @@ func (s Sender) Queue(client *http.Client, lokiURL string, payload map[string]an
 }
 
 // CycleTransitionPayload snapshots one cycle-status transition for Loki. Labels are strictly
-// {pool,hostId,cycleStartUtc} (low cardinality); the variable fields -- including the
+// {pool,hostId,cycleStartTimeUtc} (low cardinality); the variable fields -- including the
 // CURRENT baseURL for the dashboard's drill-down deep-link -- live in the line.
-// The value timestamp is the proxy-side INGEST clock, not the host cycleStartUtc.
+// The value timestamp is the proxy-side INGEST clock, not the host cycleStartTimeUtc.
 func CycleTransitionPayload(pool string, st *hostStatus, baseURL string, ingest time.Time) map[string]any {
 	// hostname is omitted (pool view is hostname-free). cycleFolderUrl IS carried:
 	// the /go/cycle redirect resolves a PAST cycle's results folder by time off this
@@ -107,7 +107,7 @@ func CycleTransitionPayload(pool string, st *hostStatus, baseURL string, ingest 
 	// that has since aged out of the live view).
 	m := map[string]string{
 		"hostId": st.HostId, "hostType": st.Host,
-		"cycleStartUtc": st.CycleStartUtc, "overallStatus": st.OverallStatus,
+		"cycleStartTimeUtc": st.CycleStartTimeUTC, "overallStatus": st.OverallStatus,
 		"startedAt": st.StartedAt, "finishedAt": st.FinishedAt,
 		"baseUrl": baseURL, "cycleFolderUrl": st.CycleFolderUrl,
 	}
@@ -118,7 +118,7 @@ func CycleTransitionPayload(pool string, st *hostStatus, baseURL string, ingest 
 	}
 	line, _ := json.Marshal(m)
 	return map[string]any{"streams": []map[string]any{{
-		"stream": map[string]string{"pool": pool, "hostId": st.HostId, "cycleStartUtc": st.CycleStartUtc, "src": "cycle"},
+		"stream": map[string]string{"pool": pool, "hostId": st.HostId, "cycleStartTimeUtc": st.CycleStartTimeUTC, "src": "cycle"},
 		"values": [][]string{{fmt.Sprintf("%d", ingest.UnixNano()), string(line)}},
 	}}}
 }
@@ -182,7 +182,7 @@ func PushAnnounce(client *http.Client, lokiURL, pool, hostID, area, target strin
 // named with the opaque hostId, so cycleFolder is hostname-free at the source;
 // scrubbing it is defense-in-depth that also covers a legacy folder name (created
 // before a host adopted hostId naming, which embedded the hostname). Keeps the
-// unauthenticated pool dashboard's event drill-down hostname-free; the host's own
+// unauthenticated Yuruna hosts dashboard's event drill-down hostname-free; the host's own
 // status page keeps the full detail.
 var hostnameEventKeys = []string{"hostname", "cycleFolder"}
 

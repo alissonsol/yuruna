@@ -9,8 +9,8 @@ sequenceRevision: 12
 description: "Ubuntu Server 24.04: first login, change password, run update script, reboot."
 keystrokeMechanism: gui
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   ubuntu.server.24: []
 variables:
   username: yuuser24
@@ -134,7 +134,7 @@ component:
     description: "Let the login shell finish drawing before typing at it"
 
   # A leading space absorbs a dropped first keystroke on ARM64 Hyper-V.
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: " echo yuruna_$(seq -s '' 1 9)_ok"
     description: "Ask the shell to expand a token agetty cannot"
 
@@ -172,7 +172,7 @@ workload:
     id: yuruna.update
     description: "Capture diagnostics"
 
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: "clear; sudo reboot now"
     description: "Reboot the VM"
 

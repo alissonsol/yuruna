@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42601c3e-5eeb-4426-a6de-7eae54f73aa7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -137,9 +137,9 @@ while True:
     function Start-LauncherHold {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Starts a test child process the case owns and the AfterEach ends.')]
-        param([Parameter(Mandatory)][string]$Id)
+        param([Parameter(Mandatory)][string]$ID)
         $info = [System.Diagnostics.ProcessStartInfo]::new('bash')
-        foreach ($argument in @($script:Launcher, 'hold', '--id', $Id)) { $info.ArgumentList.Add($argument) }
+        foreach ($argument in @($script:Launcher, 'hold', '--id', $ID)) { $info.ArgumentList.Add($argument) }
         $info.Environment['YURUNA_WEB_BASE'] = $script:Base
         $info.UseShellExecute = $false
         $info.RedirectStandardInput = $true
@@ -149,7 +149,7 @@ while True:
         $script:Started.Add($process)
         $errorText = $process.StandardError.ReadToEndAsync()
         $first = $process.StandardOutput.ReadLineAsync()
-        if (-not $first.Wait(20000)) { throw "the holder of $Id wrote no line within 20 s" }
+        if (-not $first.Wait(20000)) { throw "the holder of $ID wrote no line within 20 s" }
         return @{ Process = $process; FirstLine = [string]$first.Result; First = (ConvertFrom-LauncherLine -Text ([string]$first.Result)); ErrorText = $errorText }
     }
 
@@ -171,8 +171,8 @@ while True:
 
     # A pid counts as alive while /proc names it and it is not a zombie.
     function Test-ProcessAlive {
-        param([Parameter(Mandatory)][int]$ProcessId)
-        $stat = Get-Content -LiteralPath "/proc/$ProcessId/stat" -Raw -ErrorAction SilentlyContinue
+        param([Parameter(Mandatory)][int]$ProcessID)
+        $stat = Get-Content -LiteralPath "/proc/$ProcessID/stat" -Raw -ErrorAction SilentlyContinue
         if (-not $stat) { return $false }
         $state = $stat.Substring($stat.LastIndexOf(') ') + 2, 1)
         return ($state -ne 'Z' -and $state -ne 'X')
@@ -232,7 +232,7 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
         Assert-True ([int]$r.port -gt 0) 'a port above 0'
         Assert-True ([string]$r.wsPath).StartsWith('/devtools/browser/') 'the browser path'
         $browserPid = [int]$r.pid
-        Assert-True (Test-ProcessAlive -ProcessId $browserPid) 'the browser runs'
+        Assert-True (Test-ProcessAlive -ProcessID $browserPid) 'the browser runs'
         Assert-StringEqual -Expected "$browserPid" -Actual ((& /bin/ps -o sid= -p $browserPid) -join '').Trim() -Because 'the browser leads its own session'
         foreach ($name in 'profile', 't', 'home', 'pid', 'ticks', 'browser.log') {
             Assert-True (Test-Path -LiteralPath (Join-Path $r.dir $name)) "the session folder holds $name"
@@ -251,22 +251,22 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
 
     It 'keeps the browser while its holder has input and ends it when the input ends' {
         $run = Invoke-Launcher -Arguments @('start', '--id', 'a1', '--browser', $script:StandIn)
-        $holder = Start-LauncherHold -Id 'a1'
+        $holder = Start-LauncherHold -ID 'a1'
         Assert-StringEqual -Expected 'holding' -Actual $holder.First.event
-        Assert-True (Test-ProcessAlive -ProcessId ([int]$run.Result.pid)) 'the browser runs while the holder has input'
+        Assert-True (Test-ProcessAlive -ProcessID ([int]$run.Result.pid)) 'the browser runs while the holder has input'
         $holder.Process.StandardInput.Close()
         $end = Wait-LauncherHold -Holder $holder
         Assert-True $end.Exited 'the holder exited within 20 s'
         Assert-Equal -Expected 0 -Actual $end.ExitCode
         Assert-StringEqual -Expected 'released' -Actual $end.Last.event
         Assert-Equal -Expected 1 -Actual ([int]$end.Last.stopped)
-        Assert-False (Test-ProcessAlive -ProcessId ([int]$run.Result.pid)) 'the browser is gone'
+        Assert-False (Test-ProcessAlive -ProcessID ([int]$run.Result.pid)) 'the browser is gone'
         Assert-False (Test-Path -LiteralPath $run.Result.dir) 'the session folder is gone'
     }
 
     It 'ends the hold with exit 70 when the browser dies' {
         $run = Invoke-Launcher -Arguments @('start', '--id', 'a1', '--browser', $script:StandIn)
-        $holder = Start-LauncherHold -Id 'a1'
+        $holder = Start-LauncherHold -ID 'a1'
         Assert-StringEqual -Expected 'holding' -Actual $holder.First.event
         & /bin/kill -KILL ([int]$run.Result.pid)
         $end = Wait-LauncherHold -Holder $holder -Seconds 30
@@ -284,21 +284,21 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
 
     It 'stops the browser when the holder is signaled' {
         $run = Invoke-Launcher -Arguments @('start', '--id', 'a1', '--browser', $script:StandIn)
-        $holder = Start-LauncherHold -Id 'a1'
+        $holder = Start-LauncherHold -ID 'a1'
         Assert-StringEqual -Expected 'holding' -Actual $holder.First.event
         & /bin/kill -TERM $holder.Process.Id
         $end = Wait-LauncherHold -Holder $holder
         Assert-True $end.Exited 'the holder exited within 20 s'
         Assert-Equal -Expected 0 -Actual $end.ExitCode
         Assert-StringEqual -Expected 'signaled' -Actual $end.Last.event
-        Assert-False (Test-ProcessAlive -ProcessId ([int]$run.Result.pid)) 'the browser is gone'
+        Assert-False (Test-ProcessAlive -ProcessID ([int]$run.Result.pid)) 'the browser is gone'
     }
 
     It 'ends an earlier session when a new one starts' {
         $first = Invoke-Launcher -Arguments @('start', '--id', 'a1', '--browser', $script:StandIn)
         $second = Invoke-Launcher -Arguments @('start', '--id', 'a2', '--browser', $script:StandIn)
         Assert-Equal -Expected 0 -Actual $second.ExitCode -Because $second.StdErr
-        Assert-False (Test-ProcessAlive -ProcessId ([int]$first.Result.pid)) 'the browser of a1 is gone'
+        Assert-False (Test-ProcessAlive -ProcessID ([int]$first.Result.pid)) 'the browser of a1 is gone'
         $folders = @(Get-SessionFolder)
         Assert-Equal -Expected 1 -Actual $folders.Count
         Assert-StringEqual -Expected (Split-Path -Leaf $second.Result.dir) -Actual $folders[0]
@@ -345,8 +345,8 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
             Set-Content -LiteralPath (Join-Path $run.Result.dir 'pid') -Value "$($sleeper.Id)" -Encoding ascii
             $stop = Invoke-Launcher -Arguments @('stop', '--id', 'a1')
             Assert-Equal -Expected 0 -Actual $stop.ExitCode
-            Assert-True (Test-ProcessAlive -ProcessId $sleeper.Id) 'the process that only shares the pid still runs'
-            Assert-False (Test-ProcessAlive -ProcessId ([int]$run.Result.pid)) 'the browser is gone: the sweep by profile argument found it'
+            Assert-True (Test-ProcessAlive -ProcessID $sleeper.Id) 'the process that only shares the pid still runs'
+            Assert-False (Test-ProcessAlive -ProcessID ([int]$run.Result.pid)) 'the browser is gone: the sweep by profile argument found it'
         } finally {
             if (-not $sleeper.HasExited) {
                 $sleeper.Kill()
@@ -394,14 +394,14 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
     }
 
     It 'runs from the staged command form' {
-        $startText = InModuleScope Test.WebSession { Get-GuestWebBrowserCommand -Verb start -Id g1 -Window '1280,800' -ReadySeconds 30 }
+        $startText = InModuleScope Test.WebSession { Get-GuestWebBrowserCommand -Verb start -ID g1 -Window '1280,800' -ReadySeconds 30 }
         $startText += " --browser '$($script:StandIn)'"
         $start = Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList @('-c', $startText) -Environment @{ YURUNA_WEB_BASE = $script:Base } -TimeoutSeconds 30
         $started = ConvertFrom-LauncherLine -Text $start.StdOut
         Assert-Equal -Expected 0 -Actual $start.ExitCode -Because $start.StdErr
         Assert-StringEqual -Expected 'started' -Actual $started.event
         Assert-StringEqual -Expected 'g1' -Actual $started.id
-        $holdText = InModuleScope Test.WebSession { Get-GuestWebBrowserCommand -Verb hold -Id g1 }
+        $holdText = InModuleScope Test.WebSession { Get-GuestWebBrowserCommand -Verb hold -ID g1 }
         $hold = Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList @('-c', $holdText) -Environment @{ YURUNA_WEB_BASE = $script:Base } -TimeoutSeconds 30
         $events = @(([string]$hold.StdOut -split "\r?\n") | Where-Object { $_ -like 'YURUNA_WEB_BROWSER *' } | ForEach-Object { (ConvertFrom-LauncherLine -Text $_).event })
         Assert-Equal -Expected 0 -Actual $hold.ExitCode -Because $hold.StdErr
@@ -453,12 +453,12 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
             $bytes.Length -gt 1 -and [Array]::IndexOf($bytes, [byte]0) -eq ($bytes.Length - 1)
         }
         Assert-True $retitled 'the stand-in rewrote its title into one string'
-        $holder = Start-LauncherHold -Id 'r1'
+        $holder = Start-LauncherHold -ID 'r1'
         Assert-StringEqual -Expected 'holding' -Actual $holder.First.event -Because $holder.FirstLine
         $stop = Invoke-Launcher -Arguments @('stop', '--id', 'r1')
         Assert-Equal -Expected 0 -Actual $stop.ExitCode
         Assert-Equal -Expected 1 -Actual ([int]$stop.Result.stopped)
-        Assert-False (Test-ProcessAlive -ProcessId $browserPid) 'the browser is gone'
+        Assert-False (Test-ProcessAlive -ProcessID $browserPid) 'the browser is gone'
         $null = Wait-LauncherHold -Holder $holder -Seconds 30
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c6a229-b03a-4ffe-979e-1360be03ef47
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,7 +64,7 @@ function Get-CachingProxyServiceLockHolder {
     $holderPid = 0
     try { $holderPid = [int]((Get-Content -LiteralPath $PidPath -Raw -ErrorAction Stop).Trim()) } catch { $holderPid = 0 }
     if ($holderPid -le 0) { return @{ Alive = $false; Pid = 0; Role = '' } }
-    $proc = Get-Process -Id $holderPid -ErrorAction SilentlyContinue
+    $proc = Get-Process -ID $holderPid -ErrorAction SilentlyContinue
     if (-not $proc) { return @{ Alive = $false; Pid = $holderPid; Role = '' } }
     $role = ''
     if (Test-Path -LiteralPath $StartPath) {
@@ -162,7 +162,7 @@ function Enter-CachingProxyServiceLock {
             $sw = [System.IO.StreamWriter]::new($fs)
             $sw.Write([string]$PID)
             $sw.Dispose()
-            $rec = [ordered]@{ pid = $PID; role = $Role; startTimeUnixMs = ([DateTimeOffset]((Get-Process -Id $PID).StartTime)).ToUnixTimeMilliseconds(); acquiredAtUtc = (Get-CachingProxyServiceLockUtcNow) }
+            $rec = [ordered]@{ pid = $PID; role = $Role; startTimeUnixMs = ([DateTimeOffset]((Get-Process -ID $PID).StartTime)).ToUnixTimeMilliseconds(); acquiredAtUtc = (Get-CachingProxyServiceLockUtcNow) }
             [System.IO.File]::WriteAllText($startPath, ($rec | ConvertTo-Json -Compress), [System.Text.UTF8Encoding]::new($false))
             $result.Acquired = $true
             return $result
@@ -280,9 +280,9 @@ function Get-CachingProxyServiceAdoptDecision {
         machine, and a probe of that address would vouch for a proxy that is
         not this VM. A recorded address that differs is reported, so the caller
         refreshes the record instead of rebuilding a healthy proxy.
-    .PARAMETER Ip
+    .PARAMETER IP
         The live address, the one the probe was sent to.
-    .PARAMETER RecordedIp
+    .PARAMETER RecordedIP
         The address the state file holds, for the report only.
     .OUTPUTS
         [hashtable] Adoptable [bool], Reason [string], Ip [string] (the live
@@ -291,23 +291,23 @@ function Get-CachingProxyServiceAdoptDecision {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [AllowNull()][string]$VmState,
+        [AllowNull()][string]$VMState,
         [bool]$ProbeSuccess,
-        [AllowNull()][string]$Ip,
-        [AllowNull()][string]$RecordedIp
+        [AllowNull()][string]$IP,
+        [AllowNull()][string]$RecordedIP
     )
-    if ([string]$VmState -ne 'running') { return @{ Adoptable = $false; Reason = "vm-not-running ($VmState)"; Ip = ''; Moved = $false } }
-    if ([string]::IsNullOrWhiteSpace($Ip)) { return @{ Adoptable = $false; Reason = 'no-live-address'; Ip = ''; Moved = $false } }
-    if (-not $ProbeSuccess) { return @{ Adoptable = $false; Reason = 'probe-unhealthy'; Ip = [string]$Ip; Moved = $false } }
-    $moved = (-not [string]::IsNullOrWhiteSpace($RecordedIp)) -and ([string]$RecordedIp -ne [string]$Ip)
-    $reason = if ($moved) { "healthy (address moved from $RecordedIp)" } else { 'healthy' }
-    return @{ Adoptable = $true; Reason = $reason; Ip = [string]$Ip; Moved = $moved }
+    if ([string]$VMState -ne 'running') { return @{ Adoptable = $false; Reason = "vm-not-running ($VMState)"; Ip = ''; Moved = $false } }
+    if ([string]::IsNullOrWhiteSpace($IP)) { return @{ Adoptable = $false; Reason = 'no-live-address'; Ip = ''; Moved = $false } }
+    if (-not $ProbeSuccess) { return @{ Adoptable = $false; Reason = 'probe-unhealthy'; Ip = [string]$IP; Moved = $false } }
+    $moved = (-not [string]::IsNullOrWhiteSpace($RecordedIP)) -and ([string]$RecordedIP -ne [string]$IP)
+    $reason = if ($moved) { "healthy (address moved from $RecordedIP)" } else { 'healthy' }
+    return @{ Adoptable = $true; Reason = $reason; Ip = [string]$IP; Moved = $moved }
 }
 
 function Test-CachingProxyServiceAdoptable {
     <#
     .SYNOPSIS
-        I/O wrapper: resolve the proxy VM state and live address, run a full
+        I/O wrapper: resolve the cache VM state and live address, run a full
         health probe at that address, then apply the pure adopt decision.
     .OUTPUTS
         [hashtable] Adoptable [bool], Reason [string], Ip [string], Moved [bool].
@@ -316,19 +316,19 @@ function Test-CachingProxyServiceAdoptable {
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][string]$VMName)
     $state = if (Get-Command Get-VMState -ErrorAction SilentlyContinue) { [string](Get-VMState -VMName $VMName) } else { 'unknown' }
-    $liveIp = ''
-    if ($state -eq 'running' -and (Get-Command Get-VMIp -ErrorAction SilentlyContinue)) {
-        try { $liveIp = [string](Get-VMIp -VMName $VMName) } catch { $liveIp = '' }
+    $liveIP = ''
+    if ($state -eq 'running' -and (Get-Command Get-VMIP -ErrorAction SilentlyContinue)) {
+        try { $liveIP = [string](Get-VMIP -VMName $VMName) } catch { $liveIP = '' }
     }
-    $recordedIp = ''
+    $recordedIP = ''
     if (Get-Command Read-CachingProxyServiceState -ErrorAction SilentlyContinue) {
-        try { $recordedIp = [string](Read-CachingProxyServiceState).ipAddress } catch { $recordedIp = '' }
+        try { $recordedIP = [string](Read-CachingProxyServiceState).ipAddress } catch { $recordedIP = '' }
     }
     $probeSuccess = $false
-    if ($liveIp -and (Get-Command Invoke-CachingProxyServiceProbe -ErrorAction SilentlyContinue)) {
-        try { $probeSuccess = [bool](Invoke-CachingProxyServiceProbe -CacheIp $liveIp).Success } catch { $probeSuccess = $false }
+    if ($liveIP -and (Get-Command Invoke-CachingProxyServiceProbe -ErrorAction SilentlyContinue)) {
+        try { $probeSuccess = [bool](Invoke-CachingProxyServiceProbe -CacheIP $liveIP).Success } catch { $probeSuccess = $false }
     }
-    return (Get-CachingProxyServiceAdoptDecision -VmState $state -ProbeSuccess $probeSuccess -Ip $liveIp -RecordedIp $recordedIp)
+    return (Get-CachingProxyServiceAdoptDecision -VMState $state -ProbeSuccess $probeSuccess -IP $liveIP -RecordedIP $recordedIP)
 }
 
 Export-ModuleMember -Function `

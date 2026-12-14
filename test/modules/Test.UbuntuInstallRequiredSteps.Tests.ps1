@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42becfc9-11ad-4fcc-b60f-652868f872ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -268,17 +268,32 @@ Describe 'asking for sudo once' {
         Assert-Equal -Expected $ubuntu.Value.Trim() -Actual $mac.Value.Trim() -Because 'one keepalive, tested once, runs in both installers'
     }
 
-    It 'shows the sudo announcement and prompt in yellow in both installers, the same way' {
-        $helpers = '(?ms)^sudo_notice\(\) \{[^\n]*\n^yuruna_sudo_prompt\(\) \{[^\n]*\n.*?^export SUDO_PROMPT$'
+    It 'boxes all sudo reasons without truncation and shows the same yellow prompt in both installers' {
+        $helpers = '(?ms)^sudo_notice\(\) \{.*?^yuruna_sudo_prompt\(\) \{[^\n]*\n.*?^export SUDO_PROMPT$'
         $macText = Get-Content -LiteralPath (Join-Path $repoRoot 'install/macos.utm.sh') -Raw
         $ubuntu = [regex]::Match($script:InstallerText, $helpers)
         $mac = [regex]::Match($macText, $helpers)
         Assert-True $ubuntu.Success 'the Ubuntu installer defines the sudo notice and prompt'
         Assert-Equal -Expected $ubuntu.Value -Actual $mac.Value -Because 'one announcement style, tested once, runs in both installers'
-        $r = Invoke-YurunaTestShell -Body ($ubuntu.Value + "`nsudo_notice 'needed for: x'`nyuruna_sudo_prompt 'make a test change'`necho`nprintf '%s\n' `"`$SUDO_PROMPT`"")
+        $packages = 'apt: install qemu-utils libvirt-daemon-system virt-manager git'
+        $longName = 'a' * 55 + '-tail'
+        $r = Invoke-YurunaTestShell -Body ($ubuntu.Value + "`nsudo_notice 'needed for: x' '$packages' '$longName'`nyuruna_sudo_prompt 'make a test change'`necho`nprintf '%s\n' `"`$SUDO_PROMPT`"")
         $esc = [char]27
-        Assert-True ($r.Output.Contains("$esc[1;33m==> needed for: x$esc[0m")) "the announcement is yellow: $($r.Output)"
-        Assert-True ($r.Output.Contains("$esc[33m[sudo] Administrator rights are needed to make a test change. Login password for %u on this machine: $esc[0m")) "the prompt is yellow and says why: $($r.Output)"
+        $border = '  +---------------------------------------------------------------+'
+        $box = @(
+            "$esc[1;33m$border"
+            ('  | {0,-61} |' -f 'This script needs sudo for:')
+            ('  | {0,-61} |' -f '    * needed for: x')
+            ('  | {0,-61} |' -f '    * apt: install qemu-utils libvirt-daemon-system')
+            ('  | {0,-61} |' -f '      virt-manager git')
+            ('  |     * {0} |' -f ('a' * 55))
+            ('  | {0,-61} |' -f '      -tail')
+            ('  | {0,-61} |' -f 'If prompted, enter your login password on this machine.')
+            "$border$esc[0m"
+        ) -join "`n"
+        $diagnostic = $r.Output.Replace("$esc", '<ESC>')
+        Assert-True ($r.Output.Contains($box)) "one yellow box keeps every reason and wraps long lines: $diagnostic"
+        Assert-True ($r.Output.Contains("$esc[33m[sudo] Administrator rights are needed to make a test change. Login password for %u on this machine: $esc[0m")) "the prompt is yellow and says why: $diagnostic"
         Assert-True ($r.Output.Contains('needed to run the step in progress. Login password for %u')) 'a sudo started without -p still says why it asks'
     }
 
@@ -297,7 +312,7 @@ Describe 'asking for sudo once' {
             $body = 'yuruna_can_elevate() { return 0; }; sudo() { return 1; }; ' +
                 'if yuruna_elevate_late "PowerShell is below its floor"; then echo RAN; else note_issue "left undone"; fi; echo CONTINUED'
             $r = Invoke-StepShell -Root $root -Body $body
-            Assert-Match '(?m)^NOTICE This step needs administrator rights \(sudo\): PowerShell is below its floor$' $r.Output $r.Output
+            Assert-Match '(?m)^NOTICE PowerShell is below its floor$' $r.Output $r.Output
             Assert-Match '(?m)^ISSUE left undone$' $r.Output $r.Output
             Assert-Match '(?m)^CONTINUED$' $r.Output $r.Output
         } finally { Remove-YurunaTestTempDir $root }
@@ -555,13 +570,20 @@ Describe 'a PowerShell this account installs for itself' {
             # Git Bash otherwise copies the target, so readlink cannot show the
             # link the installer wrote. Emulated symlinks need no host privilege.
             $environment = @{}
-            if ($IsWindows) { $environment.MSYS = (@($env:MSYS, 'winsymlinks:sys') | Where-Object { $_ }) -join ' ' }
+            if ($IsWindows) {
+                $environment.MSYS = (@($env:MSYS, 'winsymlinks:sys') | Where-Object { $_ }) -join ' '
+                # Exercise the different /tmp mounts used by concurrent Git Bash workers.
+                $environment.TMP = $environment.TEMP = Join-Path $Root 'home'
+            }
             return Invoke-YurunaTestShell -Body $text -Environment $environment
         }
-        # GNU tar reads a C:\... argument as host:path, so on Windows the shell
-        # gets the POSIX spelling Git Bash gives the same directory.
         function ConvertTo-ShellPath {
             param([Parameter(Mandatory)][string]$Path)
+            # GNU tar treats C:\... as host:path. Keep the drive in /c/... form
+            # because cygpath's /tmp can point at another worker's directory.
+            if ($IsWindows -and $Path -match '^([A-Za-z]):[\\/]') {
+                return '/' + $Matches[1].ToLowerInvariant() + $Path.Substring(2).Replace('\', '/')
+            }
             if ($IsWindows) { return (& cygpath -u $Path) }
             return $Path
         }

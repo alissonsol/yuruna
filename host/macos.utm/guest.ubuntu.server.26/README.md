@@ -1,6 +1,6 @@
 # Ubuntu Server 26.04 guest on macOS UTM host
 
-> Common setup pattern: see [Guest Image Setup](../../../docs/guest-image-setup.md).
+> Common setup pattern: see [Guest image setup](../../../docs/guest-image-setup.md).
 > This file documents only what's HOST/GUEST-specific.
 
 Boots the Ubuntu **Server** 26.04 live ISO for autoinstall. The Server
@@ -32,11 +32,11 @@ pwsh ./New-VM.ps1                   # default ubuntu-server01
 pwsh ./New-VM.ps1 -VMName myhost
 ```
 
-Double-click `HOSTNAME.utm` in `~/yuruna/guest.nosync/` to import and
+Double-click `HOSTNAME.utm` in `~/.yuruna/guest.nosync/` to import and
 start. Autoinstall is fully unattended. When the VM stops at the end of
 the install, start it again; see
 [Ubuntu installs end with a power-off and a cold start](../../../docs/host-macos.md#42885ada-0014).
-Keep the `guest.caching-proxy-service` VM running for much faster
+Keep the cache VM running for much faster
 rebuilds.
 
 Default user is `yuuser26` (override with `-Username`; the same name is
@@ -56,6 +56,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

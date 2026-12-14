@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421b14e8-b8b1-46e2-825f-79867b90bd73
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -97,7 +97,7 @@ BeforeAll {
         $script:WorkerOrder.Add('keepalive')
     }
     function Import-Extension { param([string]$Area, [switch]$RequireSingle) $null = $Area, $RequireSingle; $script:AuthenticationImports++; 'default' }
-    function Get-YurunaConfigContent { param([string]$Id, [string]$Path, [switch]$NoCache) $null = $Id, $Path, $NoCache; $script:Config }
+    function Get-YurunaConfigContent { param([string]$ID, [string]$Path, [switch]$NoCache) $null = $ID, $Path, $NoCache; $script:Config }
     function Test-YurunaCanPrompt { $script:CanPrompt }
     function Test-PoolStorageHostResolvable { param([string]$ServerName) $script:Resolvable -contains $ServerName }
     function Read-Host {
@@ -143,8 +143,8 @@ BeforeAll {
         $script:WorkerOrder = [Collections.Generic.List[string]]::new()
         $script:SyzygyConversionState = [pscustomobject]@{ RequiresConsent = $false; ServiceVMs = @(); Shares = @() }
         $script:Config = [ordered]@{ networkStorage = [ordered]@{
-            poolStorageNetworkPath = '//ypool-nas/work'; poolStorageNetworkUser = 'yuruna-pool'; poolStorageLocalPath = '/custom/pool'
-            stashStorageNetworkPath = ''; stashStorageNetworkUser = ''; stashStorageLocalPath = ''
+            poolStorageNetworkPath = '//ypool-nas/work'; poolStorageSmbAccount = 'yuruna-pool'; poolStorageMountPoint = '/custom/pool'
+            stashStorageNetworkPath = ''; stashStorageSmbAccount = ''; stashStorageMountPoint = ''
         } }
         $script:FixtureConfigPath = Join-Path $TestDrive 'test.config.yml'
         [IO.File]::WriteAllText($script:FixtureConfigPath, '# Fixture existence; Get-YurunaConfigContent supplies the parsed document.')
@@ -258,7 +258,7 @@ Describe 'setup asks for the address of a NAS name this machine does not resolve
         $result = Invoke-AddressStepFixture
         Assert-Match "'ypool-nas' does not resolve" $result.Error
         Assert-Match "'ystash-nas' does not resolve" $result.Error
-        Assert-Match 'Set-HostAlias\.ps1 -ComputerName <name> -IPAddress <NAS address>' $result.Error
+        Assert-Match 'Set-HostAlias\.ps1 -Hostname <name> -IPAddress <NAS address>' $result.Error
         Assert-Equal 0 $script:Reads.Count
     }
 }
@@ -303,7 +303,7 @@ Describe 'setup NAS questionnaire recovery' {
     }
     It 'keeps configured pool and stash coordinates when Enter accepts each nonempty default' {
         $script:Config.networkStorage.stashStorageNetworkPath = '//archive/operator-stash'
-        $script:Config.networkStorage.stashStorageNetworkUser = 'operator-stash'
+        $script:Config.networkStorage.stashStorageSmbAccount = 'operator-stash'
         foreach ($reply in @('', '2', '', '', '', '', '', '', '')) { $script:Replies.Enqueue($reply) }
         $result = Invoke-QuestionnaireFixture
         Assert-Equal '//ypool-nas/work' $result.PoolPath
@@ -316,7 +316,7 @@ Describe 'setup NAS questionnaire recovery' {
     It 'uses an older answer file with stash coordinates already stored on this machine without prompting' {
         $script:Unattended = $true; $script:CanPrompt = $false
         $script:Config.networkStorage.stashStorageNetworkPath = '//archive/existing-stash'
-        $script:Config.networkStorage.stashStorageNetworkUser = 'existing-stash'
+        $script:Config.networkStorage.stashStorageSmbAccount = 'existing-stash'
         $script:Answers = [ordered]@{ setup = [ordered]@{ type = 'lab'; runTests = $false }; storage = [ordered]@{
             kind = 'nas'; networkPath = '//pool/custom'; networkUser = 'custom-pool'; onFailure = 'stop'
         }; lab = [ordered]@{ name = 'fixture-lab' } }
@@ -339,7 +339,7 @@ Describe 'setup NAS questionnaire recovery' {
         $script:Unattended = $true; $script:CanPrompt = $false
         $script:Answers = [ordered]@{ setup = [ordered]@{ type = 'lab'; runTests = $false }; storage = [ordered]@{
             kind = 'nas'; networkPath = '//pool/custom'; networkUser = 'custom-pool'
-            stashStorageNetworkPath = '//archive/answered-stash'; stashStorageNetworkUser = 'answered-stash'; onFailure = 'stop'
+            stashStorageNetworkPath = '//archive/answered-stash'; stashStorageSmbAccount = 'answered-stash'; onFailure = 'stop'
         }; lab = [ordered]@{ name = 'fixture-lab' } }
         $result = Invoke-QuestionnaireFixture
         Assert-Equal '//archive/answered-stash' $result.StashPath

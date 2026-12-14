@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f81a2e-d65b-4d01-a8b1-3eb5638207d8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,11 +38,14 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
     exit 1
 }
 
+# --- REGION: Validate the guest hostname
+# Use the durable name for DHCP even when the VM slot has a temporary name.
 if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_cd82e39650ead9bb' -Arguments @{ hostname = "$Hostname" })
     exit 1
@@ -50,11 +53,25 @@ if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
 $GuestHostname = if ($Hostname) { $Hostname } else { $VMName }
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$GuestDir = "$HOME/yuruna/guest.nosync"
+$GuestDir = "$HOME/.yuruna/guest.nosync"
 New-Item -ItemType Directory -Force -Path $GuestDir | Out-Null
 $UtmDir = "$GuestDir/$VMName.utm"
 $DataDir = "$UtmDir/Data"
-$downloadDir = "$HOME/yuruna/image/amazon.linux.2023"
+$downloadDir = "$HOME/.yuruna/image/amazon.linux.2023"
+
+# --- REGION: Locate cloud-init templates
+# See https://yuruna.link/42e220c4-0004
+$repoRoot         = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+$hostVMConfigDir  = Join-Path $repoRoot 'host/vmconfig'
+$baseUserData     = Join-Path $hostVMConfigDir 'amazon.linux.2023.base.user-data'
+$overlayUserData  = Join-Path $hostVMConfigDir 'amazon.linux.2023.utm.overlay.yml'
+$metaDataTemplate = Join-Path $hostVMConfigDir 'amazon.linux.2023.meta-data'
+foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
+    if (-not (Test-Path -LiteralPath $f)) {
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
+        exit 1
+    }
+}
 
 # --- REGION: Seek the base image
 # See https://yuruna.link/42e220c4-0003
@@ -70,11 +87,12 @@ Write-Verbose "Creating VM '$VMName' using image: $baseImageFile"
 Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'test/modules/Test.Provenance.psm1') -Force
 Write-BaseImageProvenance -BaseImagePath $baseImageFile
 
+# --- REGION: Import host modules
+Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'modules/Yuruna.Host.psm1') -Force
+
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
-Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'modules/Yuruna.Host.psm1') -Force
+# Check the seed templates and base image before removing the working VM.
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
@@ -116,26 +134,6 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $DataDir
     $SeedDir = $seedWorkspace.Source
 
-    # user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
-    # byte-identical across the three host platforms). Anchor contract:
-    # automation/Yuruna.CloudInitTemplate.psm1.
-    $repoRoot        = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
-    $hostVmConfigDir = Join-Path $repoRoot 'host/vmconfig'
-    $baseUserData    = Join-Path $hostVmConfigDir 'amazon.linux.2023.base.user-data'
-    $overlayUserData = Join-Path $hostVmConfigDir 'amazon.linux.2023.utm.overlay.yml'
-    $MetaDataTemplate = Join-Path $hostVmConfigDir 'amazon.linux.2023.meta-data'
-    foreach ($f in @($baseUserData, $overlayUserData, $MetaDataTemplate)) {
-        if (-not (Test-Path -LiteralPath $f)) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
-            exit 1
-        }
-    }
-    Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
-
-    $MetaData = (Get-Content -Raw $MetaDataTemplate) `
-        -replace 'INSTANCE_ID_PLACEHOLDER', $VMName `
-        -replace 'HOSTNAME_PLACEHOLDER', $GuestHostname
-
     # --- REGION: Yuruna harness SSH key
     # See https://yuruna.link/42e220c4-0004
     # Seed the shared harness key so guest provisioning and failure diagnostics agree.
@@ -146,7 +144,7 @@ try {
 
     # --- REGION: Vault user password
     # See https://yuruna.link/42e220c4-0004
-    # Read the persistent authentication vault; a new cycle must not reset credentials.
+    # Read the persistent host vault; a new cycle must not reset credentials.
     $_repoRootForExt = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
     Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
     $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
@@ -160,7 +158,7 @@ try {
     # Bake the host-service address reachable through the selected guest network.
     Import-Module (Join-Path (Split-Path -Parent $ScriptDir) "modules/Yuruna.Host.psm1") -Force
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
-    $YurunaHostIp = Get-GuestReachableHostIp
+    $YurunaHostIP = Get-GuestReachableHostIP
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) 'test/modules/Test.Config.psm1') -Global -Force
     $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir)))
     $YurunaHostPort = $_statusSeed.Port
@@ -168,6 +166,7 @@ try {
     # --- REGION: Render user-data / meta-data
     # See https://yuruna.link/4220a755-0003
     # Embed the guest libraries as base64 write_files entries so bootstrap needs no download.
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
     $UserData = New-CloudInitUserData `
         -BasePath    $baseUserData `
         -OverlayPath $overlayUserData `
@@ -176,12 +175,16 @@ try {
             USERNAME_PLACEHOLDER           = $Username
             PLAINTEXT_PASSWORD_PLACEHOLDER = $Password
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
-            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIP
             YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         } -Confirm:$false
 
-    Set-Content -Path "$SeedDir/meta-data" -Value $MetaData -NoNewline
+    $MetaData = (Get-Content -Raw -LiteralPath $MetaDataTemplate) `
+        -replace 'INSTANCE_ID_PLACEHOLDER', $VMName `
+        -replace 'HOSTNAME_PLACEHOLDER', $GuestHostname
+
     Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
+    Set-Content -Path "$SeedDir/meta-data" -Value $MetaData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
     # Amazon Linux preserves cloud-init fallback networking; pin DHCP identity in user-data.
 
@@ -203,18 +206,17 @@ try {
         exit 1
     }
 
-    $VmUuid = [guid]::NewGuid().ToString().ToUpper()
-    $DiskId = [guid]::NewGuid().ToString().ToUpper()
-    $SeedId = [guid]::NewGuid().ToString().ToUpper()
+    $VMUuid = [guid]::NewGuid().ToString().ToUpper()
+    $DiskID = [guid]::NewGuid().ToString().ToUpper()
+    $SeedID = [guid]::NewGuid().ToString().ToUpper()
     # --- REGION: https://yuruna.link/4220a755-000a
     # Key the MAC by durable guest identity so rebuilds and VM renames keep the DHCP lease.
     $MacAddress = Get-YurunaGuestMacAddress -VMName $GuestHostname
 
-    # Per-VM VNC display number (Get-VncDisplayForVm hashes the name into
-    # 10..89). Get-VncPortForVm in the harness derives the same value from
-    # $VMName, so the producer (this plist) and the consumers (capture,
-    # keystrokes) agree without a sidecar file.
-    $VncDisplay = Get-VncDisplayForVm -VMName $VMName
+    # --- REGION: VNC display
+    # See https://yuruna.link/42e220c4-000b
+    # Use the same VM name as the capture and keyboard clients.
+    $VncDisplay = Get-VncDisplayForVM -VMName $VMName
 
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $hostCores = [int](& /usr/sbin/sysctl -n hw.physicalcpu)
@@ -226,11 +228,11 @@ try {
 
     $plistValues = @{
         '__VM_NAME__' = $VMName
-        '__VM_UUID__' = $VmUuid
+        '__VM_UUID__' = $VMUuid
         '__MAC_ADDRESS__' = $MacAddress
-        '__DISK_IDENTIFIER__' = $DiskId
+        '__DISK_IDENTIFIER__' = $DiskID
         '__DISK_IMAGE_NAME__' = 'disk.qcow2'
-        '__SEED_IDENTIFIER__' = $SeedId
+        '__SEED_IDENTIFIER__' = $SeedID
         '__SEED_IMAGE_NAME__' = 'seed.iso'
         '__VNC_DISPLAY__' = "$VncDisplay"
         '__CPU_COUNT__' = "$vmCores"
@@ -247,7 +249,7 @@ Write-Verbose ""
 Write-Verbose "VM bundle created: $UtmDir"
 Write-Verbose "Backend: QEMU (HVF) with -vnc 127.0.0.1:$VncDisplay (port $(5900 + $VncDisplay))"
 Write-Verbose "Drive without focus: the harness picks up VNC automatically (Get-VncScreenshot,"
-Write-Verbose "Send-TextVNC, Send-KeyVNC). UTM no longer needs to be raised to inject keystrokes."
-Write-Verbose "Double-click '$VMName.utm' in ~/yuruna/guest.nosync/ to import it into UTM."
+Write-Verbose "Send-TextVnc, Send-KeyVnc). UTM no longer needs to be raised to inject keystrokes."
+Write-Verbose "Double-click '$VMName.utm' in ~/.yuruna/guest.nosync/ to import it into UTM."
 Write-Verbose "Cloud-init will configure the VM on first boot."
 Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: vault/current/vault.yml"

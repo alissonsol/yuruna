@@ -147,6 +147,7 @@ func (v *View) RecordSyzygy(r SyzygyReading, now time.Time, ttl time.Duration) {
 		}
 		sv.Reachable, sv.LastError, sv.LastSeenUnixMs = true, "", now.UnixMilli()
 		sv.HostId, sv.HostType, sv.Version = r.Identity.HostID, r.Identity.HostType, r.Identity.Version
+		sv.NAS = r.Identity.NAS
 		if r.RegOK {
 			sv.ActiveExtensions, sv.ExtensionTargets = r.ActiveExtensions, r.ExtensionTargets
 		} else {
@@ -155,6 +156,8 @@ func (v *View) RecordSyzygy(r SyzygyReading, now time.Time, ttl time.Duration) {
 		return
 	}
 	sv.Reachable, sv.LastError = false, r.Err
+	// Only the current builder can confirm which directories and accounts to use.
+	sv.NAS = nil
 	stale := now.UnixMilli()-sv.LastSeenUnixMs > ttl.Milliseconds()
 	if stale || (r.ExpectedHostID != "" && sv.HostId != r.ExpectedHostID) {
 		sv.HostId, sv.HostType, sv.Version = "", "", ""

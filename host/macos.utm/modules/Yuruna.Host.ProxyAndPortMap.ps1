@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c9a53a-2f6e-4b3f-9f81-3316fd505899
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -307,7 +307,7 @@ function Get-UtmEncodedForwarderIdentity {
         if ($parameters.Count -ne 6 -or $parameters.PrependProxyV1 -isnot [bool]) { return }
     } elseif ($parameters.Count -ne 5) { return }
 
-    $stateDir = Join-Path $HOME 'yuruna/image/caching-proxy-service'
+    $stateDir = Join-Path $HOME '.yuruna/image/caching-proxy-service'
     if ($parameters.CacheIp -isnot [string] -or -not (Test-Ipv4Address -Address $parameters.CacheIp) -or
         ($parameters.Port -isnot [long] -and $parameters.Port -isnot [int]) -or $parameters.Port -ne $Port -or
         ($parameters.VMPort -isnot [long] -and $parameters.VMPort -isnot [int]) -or $parameters.VMPort -lt 1 -or $parameters.VMPort -gt 65535 -or
@@ -324,7 +324,7 @@ function Start-CachingProxyServiceForwarder {
 
     .DESCRIPTION
         Exposes the Shared-NAT caching-proxy-service VM to REMOTE LAN hosts: it binds
-        a cache port on the host's LAN IP and tunnels to $CacheIp on the
+        a cache port on the host's LAN IP and tunnels to $CacheIP on the
         192.168.64.0/24 vmnet subnet, so machines elsewhere on the LAN can use
         the cache. Same-Mac UTM guests do NOT need this -- on macOS 26 every
         vmnet-shared VM joins one bridge (192.168.64.1) and guests reach a
@@ -333,25 +333,25 @@ function Start-CachingProxyServiceForwarder {
 
         Start-CachingProxyServiceForwarder spawns Start-CachingProxyServiceForwarder.ps1
         as a detached `pwsh` subprocess that binds :3128 on the host and
-        tunnels to $CacheIp:3128. Detached so the forwarder outlives
+        tunnels to $CacheIP:3128. Detached so the forwarder outlives
         Start-CachingProxyServiceVM.ps1 (it survives the launcher exiting -- it is
         reparented to launchd -- but any Remove-PortMap still tears it down).
 
-        PID is written to $HOME/yuruna/image/caching-proxy-service/forwarder.<Port>.pid.
+        PID is written to $HOME/.yuruna/image/caching-proxy-service/forwarder.<Port>.pid.
         Stop-CachingProxyServiceForwarder reads it and sends SIGTERM.
         Get-CachingProxyServiceForwarder reports liveness without signaling.
 
         Returns $true when the forwarder is verified listening (Start),
         terminated (Stop), or currently running (Get).
 
-    .PARAMETER CacheIp
+    .PARAMETER CacheIP
         IP of the caching-proxy-service VM (Start-CachingProxyServiceForwarder only). Typically
         192.168.64.X discovered by Start-CachingProxyServiceVM.ps1's subnet probe.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$CacheIp,
+        [Parameter(Mandatory)][string]$CacheIP,
         [int]$Port = $(Get-CachingProxyServicePort -Scheme http),
         [int]$VMPort = 0,
         [switch]$PrependProxyV1
@@ -370,10 +370,10 @@ function Start-CachingProxyServiceForwarder {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_e22e1a85f32b3a0b' -Arguments @{ forwarderScript = "$forwarderScript" })
         return $false
     }
-    if (-not $PSCmdlet.ShouldProcess("0.0.0.0:${Port} -> ${CacheIp}:${VMPort}", (Format-YurunaOperatorMessage -Key 'host.operator_67195d8019562611'))) {
+    if (-not $PSCmdlet.ShouldProcess("0.0.0.0:${Port} -> ${CacheIP}:${VMPort}", (Format-YurunaOperatorMessage -Key 'host.operator_67195d8019562611'))) {
         return $false
     }
-    $stateDir = Join-Path $HOME "yuruna/image/caching-proxy-service"
+    $stateDir = Join-Path $HOME ".yuruna/image/caching-proxy-service"
     if (-not (Test-Path $stateDir)) {
         New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
     }
@@ -384,11 +384,11 @@ function Start-CachingProxyServiceForwarder {
     $logFile = Join-Path $stateDir "forwarder.$Port.log"
 
     $proxyTag = if ($PrependProxyV1) { ' [PROXY v1]' } else { '' }
-    Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_c22cbc5129006aa6' -Arguments @{ port = "${Port}"; cacheIp = "${CacheIp}"; vMPort = "${VMPort}"; proxyTag = "${proxyTag}" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_c22cbc5129006aa6' -Arguments @{ port = "${Port}"; cacheIp = "${CacheIP}"; vMPort = "${VMPort}"; proxyTag = "${proxyTag}" }) -InformationAction Continue
     # RedirectStandard* is required: without them pwsh inherits the
     # parent TTY and dies when Start-CachingProxyServiceVM.ps1 exits. The
     # forwarder's own log gets live traffic; stdout/stderr go to files.
-    $forwarderParams = @{ CacheIp = $CacheIp; Port = $Port; VMPort = $VMPort; PidFile = $pidFile; LogFile = $logFile }
+    $forwarderParams = @{ CacheIp = $CacheIP; Port = $Port; VMPort = $VMPort; PidFile = $pidFile; LogFile = $logFile }
     if ($PrependProxyV1) { $forwarderParams.PrependProxyV1 = $true }
     $parameterJson = ConvertTo-Json -InputObject $forwarderParams -Compress
     $parameterBlob = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($parameterJson))
@@ -442,7 +442,7 @@ function Start-CachingProxyServiceForwarder {
                 $upMsg = if ($Port -eq $VMPort) {
                     "Forwarder up (pid $actualPid). Guests should use http://192.168.64.1:${Port}"
                 } else {
-                    "Forwarder up (pid $actualPid): host :${Port} -> ${CacheIp}:${VMPort}"
+                    "Forwarder up (pid $actualPid): host :${Port} -> ${CacheIP}:${VMPort}"
                 }
                 Write-Information "  $upMsg" -InformationAction Continue
                 return $true
@@ -464,7 +464,7 @@ function Start-CachingProxyServiceForwarder {
     if (Test-Path $pidFile) {
         [void](Stop-CachingProxyServiceForwarder -Port $Port -Quiet)
     } else {
-        try { Stop-Process -Id $proc.Id -Force -ErrorAction Stop }
+        try { Stop-Process -ID $proc.Id -Force -ErrorAction Stop }
         catch { Write-Verbose "Could not stop orphaned forwarder pid $($proc.Id): $_" }
     }
     return $false
@@ -475,7 +475,7 @@ function Start-CachingProxyServiceForwarder {
     Terminates the host-side caching-proxy-service TCP forwarder if it is running.
 
 .DESCRIPTION
-    Reads $HOME/yuruna/image/caching-proxy-service/forwarder.<Port>.pid and verifies the
+    Reads $HOME/.yuruna/image/caching-proxy-service/forwarder.<Port>.pid and verifies the
     PID belongs to Start-CachingProxyServiceForwarder.ps1 (via /bin/ps -o
     command=) before signaling -- a stale pidfile pointing at an
     unrelated process must NOT be killed. Sends SIGTERM and waits up to
@@ -501,7 +501,7 @@ function Stop-CachingProxyServiceForwarder {
         [int]$Port = $(Get-CachingProxyServicePort -Scheme http),
         [switch]$Quiet
     )
-    $pidFile = Join-Path $HOME "yuruna/image/caching-proxy-service/forwarder.$Port.pid"
+    $pidFile = Join-Path $HOME ".yuruna/image/caching-proxy-service/forwarder.$Port.pid"
     if (-not (Test-Path $pidFile)) {
         if (-not $Quiet) { Write-Information -MessageData (Format-YurunaOperatorMessage -Key 'host.operator_51cfbd5426e42f8d') -InformationAction Continue }
         return $true
@@ -589,7 +589,7 @@ function Stop-CachingProxyServiceForwarder {
 
 .DESCRIPTION
     Pure observer -- never signals, never removes files. Returns $true
-    iff $HOME/yuruna/image/caching-proxy-service/forwarder.<Port>.pid exists, parses as
+    iff $HOME/.yuruna/image/caching-proxy-service/forwarder.<Port>.pid exists, parses as
     an int, and refers to a live process (via /bin/ps). Does NOT verify
     the process is actually our forwarder; Stop-CachingProxyServiceForwarder
     handles that stricter identity check on the write path.
@@ -602,7 +602,7 @@ function Get-CachingProxyServiceForwarder {
     [CmdletBinding()]
     [OutputType([bool])]
     param([int]$Port = $(Get-CachingProxyServicePort -Scheme http))
-    $pidFile = Join-Path $HOME "yuruna/image/caching-proxy-service/forwarder.$Port.pid"
+    $pidFile = Join-Path $HOME ".yuruna/image/caching-proxy-service/forwarder.$Port.pid"
     if (-not (Test-Path $pidFile)) { return $false }
     $forwarderPid = (Get-Content $pidFile -Raw).Trim()
     if (-not ($forwarderPid -as [int])) { return $false }
@@ -615,7 +615,7 @@ function Get-CachingProxyServiceForwarder {
     Stop every caching-proxy-service port forwarder the host currently has.
 
 .DESCRIPTION
-    Enumerates $HOME/yuruna/image/caching-proxy-service/forwarder.<Port>.pid entries
+    Enumerates $HOME/.yuruna/image/caching-proxy-service/forwarder.<Port>.pid entries
     and sends SIGTERM to each (SIGKILL escalation per port via
     Stop-CachingProxyServiceForwarder). Missing directory / no pidfiles is a
     no-op; safe to call even when nothing is running.
@@ -631,7 +631,7 @@ function Stop-AllCachingProxyServiceForwarder {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([int[]], [System.Object[]])]
     param([switch]$Quiet)
-    $stateDir = Join-Path $HOME "yuruna/image/caching-proxy-service"
+    $stateDir = Join-Path $HOME ".yuruna/image/caching-proxy-service"
     if (-not (Test-Path $stateDir)) { return @() }
     $stopped = @()
     # Glob forwarder.<N>.pid; BaseName strips ".pid" so the regex only
@@ -671,7 +671,7 @@ function Get-PortMapTarget {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param($Deadline)
-    $stateDir = Join-Path $HOME 'yuruna/image/caching-proxy-service'
+    $stateDir = Join-Path $HOME '.yuruna/image/caching-proxy-service'
     if (-not [System.IO.Directory]::Exists($stateDir)) { return }
     foreach ($file in @([System.IO.Directory]::GetFiles($stateDir, 'forwarder.*.pid') | Sort-Object)) {
         $name = [System.IO.Path]::GetFileNameWithoutExtension($file)
@@ -696,7 +696,7 @@ function Get-PortMapTarget {
                 }
             } elseif ($command -match 'Start-CachingProxyServiceForwarder\.ps1') {
                 $verified = $true
-                if ($command -match '-CacheIp\s+(\S+)') { $targetAddress = $Matches[1] }
+                if ($command -match '-CacheIP\s+(\S+)') { $targetAddress = $Matches[1] }
                 if ($command -match '-VMPort\s+(\d+)') { $targetPort = [int]$Matches[1] }
                 elseif ($command -match '-Port\s+(\d+)') { $targetPort = [int]$Matches[1] }
             }

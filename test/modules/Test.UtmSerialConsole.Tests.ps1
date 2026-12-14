@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f1809a-b8c8-4dd4-ba80-fcc20a881d12
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -104,7 +104,7 @@ BeforeAll {
             Justification = 'Test fixture: writes only into the fake host home.')]
         [CmdletBinding()]
         param([string]$Name, [int]$SerialPort = 0, [int]$MonitorPort = 0, [int]$Display = 47, [switch]$Builtin, [switch]$NoSerial)
-        $bundle = Join-Path $script:Fake.Home "yuruna/guest.nosync/$Name.utm"
+        $bundle = Join-Path $script:Fake.Home ".yuruna/guest.nosync/$Name.utm"
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $bundle 'Data')
         $plist = Join-Path $bundle 'config.plist'
         [System.IO.File]::WriteAllText($plist, "<plist/>`n")
@@ -302,7 +302,7 @@ Describe 'UTM Ubuntu templates carry a serial console and a QEMU monitor' {
         @{ Release = '24' }, @{ Release = '26' }
     ) {
         $template = [System.IO.File]::ReadAllText((Join-Path $script:RepoRoot "host/macos.utm/guest.ubuntu.server.$Release/config.plist.template"))
-        $display = Invoke-InDriver { Get-VncDisplayForVm -VMName 'test-guest.ubuntu.server.26-01' }
+        $display = Invoke-InDriver { Get-VncDisplayForVM -VMName 'test-guest.ubuntu.server.26-01' }
         $console = Invoke-InDriver { param($d) Get-UtmConsolePortForDisplay -Display $d } @($display)
         # Every key the builder supplies, with values of the kind it supplies.
         $rendered = $template
@@ -372,7 +372,7 @@ Describe 'Console ports follow the VNC display' {
         }
     }
 
-    It 'reads the ports from the bundle, ignoring other devices, and -1 for one the bundle lacks' {
+    It 'reads the ports from the bundle, ignoring other devices, and -1 for one the bundle lacks' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-ConsoleBundle -Name 'both-vm' -SerialPort 6947 -MonitorPort 7947 -Builtin
         Set-ConsoleBundle -Name 'serial-only-vm' -SerialPort 6950
@@ -390,7 +390,7 @@ Describe 'Console ports follow the VNC display' {
         Assert-Equal (-1) $absent.Serial -Because 'nothing falls back to a port derived from the name'
     }
 
-    It 'moves the console ports with a rewritten display, leaving other devices alone' {
+    It 'moves the console ports with a rewritten display, leaving other devices alone' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         # The fake PlistBuddy records edits without applying them, so the bundle
         # already carries the target display and only the console ports differ.
@@ -403,7 +403,7 @@ Describe 'Console ports follow the VNC display' {
         Assert-Equal 0 @($edits | Where-Object { $_ -like '*Set :Serial:0:*' }).Count -Because 'the built-in terminal has no port'
     }
 
-    It 'reports a console port it could not write' {
+    It 'reports a console port it could not write' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-ConsoleBundle -Name 'stuck-vm' -Display 25 -SerialPort 6947 -MonitorPort 7947
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'plistbuddy.fail' -Value 'Serial:1:TcpPort'
@@ -432,7 +432,7 @@ Describe 'Console ports follow the VNC display' {
     }
 }
 
-Describe 'A start or a rename repairs console ports left on another display' {
+Describe 'A start or a rename repairs console ports left on another display' -Tag 'Host:linux,macos' {
     # A rewrite that failed after the -vnc argument leaves the bundle on the
     # display it will be handed again, with console ports another VM can be
     # given next. Display 47 is the free display handed out here.
@@ -497,7 +497,7 @@ Describe 'A start or a rename repairs console ports left on another display' {
     It 'Rename-VM rewrites the console ports of a bundle already on the display it is handed' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-src' -Status 'stopped'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'rename.from' -Value 'test-src'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'watchdog.mode' -Value 'live'
         Set-ConsoleBundle -Name 'test-src' -Display 47 -SerialPort 6925 -MonitorPort 7925
@@ -508,7 +508,7 @@ Describe 'A start or a rename repairs console ports left on another display' {
     }
 }
 
-Describe 'The serial reader' {
+Describe 'The serial reader' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) {
             Reset-MacUtmFakeHost -FakeHost $script:Fake
@@ -887,7 +887,7 @@ Describe 'The serial reader' {
             Wait-Until { @(Receive-Job -Job $job -Keep).Count -gt 0 } -Because 'the reader''s first output is its identity'
             $identity = @(Receive-Job -Job $job -Keep)[0]
             Assert-True ([int]$identity.ProcessId -ne $PID) 'the reader runs in its own process'
-            Assert-StringEqual 'alive' (Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs)
+            Assert-StringEqual 'alive' (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs)
         } finally {
             Assert-True (Invoke-InDriver { Stop-VMSerialCapture -VMName 'named-vm' }) 'nothing left running'
         }
@@ -913,7 +913,7 @@ Describe 'The serial reader' {
         $clock = [System.Diagnostics.Stopwatch]::StartNew()
         Assert-True (Invoke-InDriver { Stop-VMSerialCapture -VMName 'deaf-vm' }) 'the process the job named is gone, so no reader is left'
         Assert-True ($clock.Elapsed.TotalSeconds -lt 10) "the stop is held to its cap ($([int]$clock.Elapsed.TotalSeconds) s)"
-        Assert-StringEqual 'dead' (Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs)
+        Assert-StringEqual 'dead' (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs)
         Assert-False $job.Finished.WaitOne(0) 'the next stop must meet the job while it still reads Running'
         $clock.Restart()
         Assert-True (Invoke-InDriver { Stop-VMSerialCapture -VMName 'deaf-vm' }) 'the same reader, stopped by name again'
@@ -1059,7 +1059,7 @@ Describe 'The QEMU monitor capture' {
     }
 }
 
-Describe 'The control snapshot reads the guest before UTM' {
+Describe 'The control snapshot reads the guest before UTM' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) {
             Reset-MacUtmFakeHost -FakeHost $script:Fake
@@ -1081,7 +1081,7 @@ Describe 'The control snapshot reads the guest before UTM' {
 
     It 'keeps the monitor answers and the serial tail beside the snapshot while a hung listing spends the deadline' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
         $monitor = Start-FakeQemuMonitor
         try {
@@ -1139,7 +1139,7 @@ Describe 'The control snapshot reads the guest before UTM' {
 
     It 'records a VM without the console devices as such, attempting nothing' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-ConsoleBundle -Name 'yuruna-caching-proxy-service' -NoSerial
         $r = Invoke-InDriver {
             param($d)
@@ -1203,7 +1203,7 @@ Describe 'Start-VM, Remove-VM and Rename-VM manage the reader' {
         Assert-Equal 'stop-capture wired-vm|remove wired-vm' ((Invoke-InDriver { $script:WiringCall }) -join '|')
     }
 
-    It 'stops the old name''s reader once the rename passes its state checks' {
+    It 'stops the old name''s reader once the rename passes its state checks' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Reset-MacUtmFakeHost -FakeHost $script:Fake
         Enter-MacUtmFakeHost -FakeHost $script:Fake
@@ -1241,7 +1241,7 @@ Describe 'The UTM Ubuntu seed forwards the installed journal to the serial conso
         Assert-True (-not $script:UtmSeedText.Contains('98-yuruna-serial.cfg')) 'no GRUB serial drop-in is written on UTM'
     }
 
-    It 'leaves an enabled service whose script copies the journal per line when the late command runs' {
+    It 'leaves an enabled service whose script copies the journal per line when the late command runs' -Tag 'Host:linux,macos' {
         if ($IsWindows) { Set-ItResult -Skipped -Because 'the late command is a POSIX shell script'; return }
         Assert-Equal 1 $script:ForwarderCommand.Count -Because 'one late command installs the journal service'
         $target = Join-Path $TestDrive 'target'

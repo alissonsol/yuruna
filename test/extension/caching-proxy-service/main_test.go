@@ -466,7 +466,7 @@ func TestIndexIsServedWhereTheDashboardLinks(t *testing.T) {
 }
 
 func TestIndexIsSelfContainedAndDoesNotBuildRowsWithInnerHtml(t *testing.T) {
-	// The proxy VM serves this to a browser that may have no route off the lab
+	// The cache VM serves this to a browser that may have no route off the lab
 	// network, so an external asset would render a broken page on exactly the
 	// machine whose job is to make the network unnecessary. And everything
 	// shown comes from squid, zot and an operator-influenced switch source.

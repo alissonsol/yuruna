@@ -100,12 +100,12 @@ func TestLandingListsEveryDashboardAndServiceEvenWhenAbsent(t *testing.T) {
 
 	for _, want := range []string{
 		"Dashboards (may demand a compatible browser)", "Extension hosts",
-		"Yuruna hosts", "Hosts and test execution progress",
-		"Yuruna caching-proxy service", "Caching proxy statistics",
+		"Yuruna hosts dashboard", "Hosts and test execution progress",
+		"Caching proxy dashboard", "Caching proxy statistics",
 		"Zot (official, Grafana ID 20501)", "Community Zot statistics",
-		"Caching-proxy service", "Statistics summary",
-		"Download-agent service", "Download agent control",
-		"Pool-control service", "Assign hosts to pools and pools to test sequences",
+		"Caching proxy", "Statistics summary",
+		"Download agent", "Download agent control",
+		"Pool control service", "Assign hosts to pools and pools to test sequences",
 		"Stash service", "Stash inspection and creating",
 	} {
 		if !strings.Contains(body, want) {
@@ -115,6 +115,79 @@ func TestLandingListsEveryDashboardAndServiceEvenWhenAbsent(t *testing.T) {
 	// Nothing was reachable, so every one of the seven says so.
 	if got := strings.Count(body, "(unavailable)"); got != 7 {
 		t.Errorf("marked %d entries unavailable, want all 7", got)
+	}
+}
+
+func landingWithSyzygy(t *testing.T, syzygy string) string {
+	t.Helper()
+	agg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/syzygy":
+			_, _ = w.Write([]byte(syzygy))
+		case "/api/v1/extension-hosts":
+			_, _ = w.Write([]byte(`{"areas":{"stash-service":{"hostId":"builder","target":"http://192.0.2.8"}}}`))
+		default:
+			t.Errorf("unexpected request to %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer agg.Close()
+	d := &daemon{aggregatorURL: agg.URL, poolClient: pool.New(pool.Options{BaseURL: agg.URL})}
+	body, _ := getLanding(t, d, "192.0.2.1")
+	if !strings.Contains(body, "area=stash-service") {
+		t.Error("the storage read disrupted the stash service link")
+	}
+	return body
+}
+
+func TestLandingStorageShowsOnlyEscapedNASDetails(t *testing.T) {
+	body := landingWithSyzygy(t, `{"configured":true,"reachable":true,"nas":{
+		"poolParentDirectory":"//files/a&b","poolAccount":"pool-user",
+		"stashParentDirectory":"//files/stash","stashAccount":"<script>bad</script>",
+		"imagesParentDirectory":"//files/images","imagesAccount":"images-user",
+		"password":"must-not-pass"}}`)
+	links, storage, ok := strings.Cut(body, ">Storage</h2>")
+	if !ok || !strings.Contains(links, "Extension hosts") {
+		t.Fatal("expected Storage after Extension hosts")
+	}
+	for _, forbidden := range []string{"<script", "<a ", "<input", "must-not-pass"} {
+		if strings.Contains(storage, forbidden) {
+			t.Errorf("storage contains %q", forbidden)
+		}
+	}
+	for _, want := range []string{
+		"NAS parent directory for the pool:", "//files/a&amp;b", "Pool NAS account:", "pool-user",
+		"NAS parent directory for the stash:", "//files/stash", "Stash NAS account:", "&lt;script&gt;bad&lt;/script&gt;",
+		"NAS parent directory for images:", "//files/images", "Images NAS account:", "images-user",
+	} {
+		_, storage, ok = strings.Cut(storage, want)
+		if !ok {
+			t.Fatalf("storage missing or out of order: %q", want)
+		}
+	}
+}
+
+func TestLandingStorageHandlesMissingOrStaleData(t *testing.T) {
+	for _, tc := range []struct {
+		name, response string
+		missing        int
+	}{
+		{"older builder", `{"configured":true,"reachable":true}`, 6},
+		{"unreachable", `{"configured":true,"reachable":false,"nas":{"poolAccount":"stale"}}`, 6},
+		{"unconfigured", `{"configured":false,"reachable":true,"nas":{"poolAccount":"stale"}}`, 6},
+		{"malformed", `{"configured":true,"reachable":true,"nas":{"poolAccount":"stale","stashAccount":{}}}`, 6},
+		{"partial", `{"configured":true,"reachable":true,"nas":{"poolAccount":"current","imagesAccount":"  "}}`, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := landingWithSyzygy(t, tc.response)
+			_, storage, ok := strings.Cut(body, ">Storage</h2>")
+			if !ok || strings.Count(storage, "Unavailable") != tc.missing || strings.Contains(storage, "stale") {
+				t.Fatalf("expected %d unavailable storage values, got %q", tc.missing, storage)
+			}
+			if tc.missing == 5 && !strings.Contains(storage, "current") {
+				t.Error("partial response lost the reported account")
+			}
+		})
 	}
 }
 
@@ -183,7 +256,7 @@ func TestLandingLinksServicesThroughTheAggregatorRedirect(t *testing.T) {
 		t.Error("the pool-control row does not link through the aggregator redirect")
 	}
 	// The two areas nothing announced are still listed, and still say so.
-	for _, absent := range []string{"Download-agent service", "Caching-proxy service"} {
+	for _, absent := range []string{"Download agent", "Caching proxy"} {
 		if !strings.Contains(body, absent) {
 			t.Errorf("%s dropped off the page when the pool could not locate it", absent)
 		}
@@ -328,7 +401,7 @@ func TestLandingIsServedAtItsOwnRouteAndTheStatsPageKeepsRoot(t *testing.T) {
 	}
 
 	// The statistics page stays where the dashboard's Extension hosts cell and
-	// the landing page's own Caching-proxy row both point.
+	// the landing page's own Caching proxy row both point.
 	root, err := http.Get(srv.URL + "/")
 	if err != nil {
 		t.Fatalf("GET /: %v", err)

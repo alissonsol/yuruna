@@ -7,7 +7,7 @@ VM, guest workload pattern) live in [Hosts -- ...](../README.md).
 ## Host architecture
 
 AMD64 and ARM64 hosts are both supported. Each `Get-Image.ps1` reads the
-host architecture and downloads the matching guest image; Hyper-V has no
+host architecture and downloads the matching installation image; Hyper-V has no
 cross-architecture emulation, so the host's architecture is also the
 guest's and there is no flag to force the other one. The image lands
 under the same file name either way, so `New-VM.ps1` is identical on both.
@@ -52,7 +52,7 @@ Not auto-launched: Hyper-V Manager personalizes per user on first run,
 and enterprise-managed machines may need interactive acknowledgment.
 Prefer `pwsh` over `powershell.exe` afterward.
 
-Manual walk-through: [Windows Hyper-V Host Setup - Nerd-Level Details](read.more.md).
+Manual walkthrough: [Windows Hyper-V Host Setup - Nerd-Level Details](read.more.md).
 
 ## The host controller
 
@@ -124,14 +124,18 @@ script refuses the same way. When that start fails, it keeps the task and the co
 folder, says so in the list of what it left, and goes on with the rest. Otherwise it stops
 and removes the task and, once no controller holds its lock, the controller folder.
 
-## Optional: Squid cache VM
+<a id="optional-squid-cache-vm"></a>
 
-See [Hosts -- ...](../README.md#optional-squid-cache-vm) and
-[Caching](../../docs/caching.md). Once `caching-proxy-service` is
+## Optional: cache VM
+
+See [Hosts -- ...](../README.md#optional-cache-vm) and
+[Caching](../../docs/caching.md). Once the caching proxy is
 running, the Ubuntu Server `New-VM.ps1` scripts auto-detect it and
 inject the proxy URL into the seed ISO.
 
-## Next: Create a Guest VM
+<a id="next-create-a-guest-vm"></a>
+
+## Next: Create a guest
 
 - [Amazon Linux 2023](guest.amazon.linux.2023/README.md)
 - [Ubuntu Server 24.04](guest.ubuntu.server.24/README.md)
@@ -146,6 +150,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

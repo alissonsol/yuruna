@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420b9d4a-e9ff-472b-9afa-d978ada39114
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -283,7 +283,7 @@ function Stop-A11yBrowserProfile {
         do {
             # The id is taken before the arguments are matched: a second -match
             # replaces $Matches, and [int] of the group it no longer holds is 0
-            # -- and Stop-Process -Id 0 on Linux signals this script's own
+            # -- and Stop-Process -ID 0 on Linux signals this script's own
             # process group, which takes down whatever runner started it.
             $running = @(& ps -eo 'pid=,args=' 2>$null | ForEach-Object {
                     if ("$_" -match '^\s*(\d+)\s+(.*)$') {
@@ -291,8 +291,8 @@ function Stop-A11yBrowserProfile {
                         if ($candidate -gt 0 -and $candidate -ne $PID -and $Matches[2] -match $ownedArg) { $candidate }
                     }
                 })
-            foreach ($processId in $running) {
-                try { Stop-Process -Id $processId -Force -ErrorAction Stop; $stopped++ } catch { Write-Verbose "browser stop: $($_.Exception.Message)" }
+            foreach ($processID in $running) {
+                try { Stop-Process -ID $processID -Force -ErrorAction Stop; $stopped++ } catch { Write-Verbose "browser stop: $($_.Exception.Message)" }
             }
             if ($running.Count) { Start-Sleep -Milliseconds 200 }
         } while ($running.Count -and [DateTime]::UtcNow -lt $deadline)
@@ -310,7 +310,7 @@ function Stop-A11yBrowserProfile {
                 Where-Object { [string]$_.CommandLine -match $owned })
         foreach ($candidate in $running) {
             # One that exits between the listing and the stop is already what was wanted.
-            try { Stop-Process -Id $candidate.ProcessId -Force -ErrorAction Stop; $stopped++ }
+            try { Stop-Process -ID $candidate.ProcessId -Force -ErrorAction Stop; $stopped++ }
             catch { Write-Verbose "browser stop: $($_.Exception.Message)" }
         }
         if ($running.Count) { Start-Sleep -Milliseconds 200 }
@@ -1000,7 +1000,7 @@ function Get-A11yDefaultView {
 # --- REGION: Browser protocols
 $findings = [Collections.Generic.List[string]]::new()
 $measured = 0
-$nextId = 0
+$nextID = 0
 
 # --- REGION: Browser units side by side
 if ($fanOut) {
@@ -1023,7 +1023,7 @@ if ($fanOut) {
                         })), [Text.UTF8Encoding]::new($false))
             $started.Add([pscustomobject]@{ Unit = $unit; Plan = $planPath; Process = $null; Out = $null; Err = $null })
         }
-        $shell = (Get-Process -Id $PID).Path
+        $shell = (Get-Process -ID $PID).Path
         $pendingStart = [Collections.Generic.Queue[object]]::new([object[]]$started)
         while ($pendingStart.Count -gt 0 -or @($started | Where-Object { $_.Process -and -not $_.Process.HasExited }).Count -gt 0) {
             while ($pendingStart.Count -gt 0 -and @($started | Where-Object { $_.Process -and -not $_.Process.HasExited }).Count -lt $BrowserThrottleLimit) {
@@ -1094,17 +1094,17 @@ function Send-A11yMessage {
         [Parameter(Mandatory)][pscustomobject]$Engine,
         [Parameter(Mandatory)][string]$Method,
         [hashtable]$Params = @{},
-        [string]$SessionId
+        [string]$SessionID
     )
-    $script:nextId++
-    $msg = @{ id = $script:nextId; method = $Method; params = $Params }
-    if ($SessionId) { $msg.sessionId = $SessionId }
+    $script:nextID++
+    $msg = @{ id = $script:nextID; method = $Method; params = $Params }
+    if ($SessionID) { $msg.sessionId = $SessionID }
     $json = $msg | ConvertTo-Json -Depth 10 -Compress
     $buf = [ArraySegment[byte]]::new([Text.Encoding]::UTF8.GetBytes($json))
     if (-not $Engine.Socket.SendAsync($buf, 'Text', $true, [Threading.CancellationToken]::None).Wait(15000)) {
         throw "$($Engine.Protocol) send timed out: $Method"
     }
-    $want = $script:nextId
+    $want = $script:nextID
     $seg = [ArraySegment[byte]]::new([byte[]]::new(262144))
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
     while ([DateTime]::UtcNow -lt $deadline) {
@@ -1131,7 +1131,7 @@ function Send-A11yMessage {
 function Invoke-A11yTabScript {
     param([Parameter(Mandatory)][pscustomobject]$Engine, [Parameter(Mandatory)][pscustomobject]$Tab, [Parameter(Mandatory)][string]$Expression)
     if ($Engine.Kind -eq 'chrome') {
-        $res = Send-A11yMessage -Engine $Engine -Method 'Runtime.evaluate' -SessionId $Tab.Session -Params @{
+        $res = Send-A11yMessage -Engine $Engine -Method 'Runtime.evaluate' -SessionID $Tab.Session -Params @{
             expression = $Expression; returnByValue = $true; awaitPromise = $false }
         if ($res.exceptionDetails) { throw "probe threw: $($res.exceptionDetails.text)" }
         return $res.result.value
@@ -1148,16 +1148,16 @@ function Open-A11yTab {
     if ($Engine.Kind -eq 'chrome') {
         $Tab.Target = (Send-A11yMessage -Engine $Engine -Method 'Target.createTarget' -Params @{ url = 'about:blank' }).targetId
         $Tab.Session = (Send-A11yMessage -Engine $Engine -Method 'Target.attachToTarget' -Params @{ targetId = $Tab.Target; flatten = $true }).sessionId
-        Send-A11yMessage -Engine $Engine -Method 'Emulation.setDeviceMetricsOverride' -SessionId $Tab.Session -Params @{
+        Send-A11yMessage -Engine $Engine -Method 'Emulation.setDeviceMetricsOverride' -SessionID $Tab.Session -Params @{
             width = $view.Profile.Width; height = $view.Profile.Height; deviceScaleFactor = 1; mobile = $view.Profile.Mobile } | Out-Null
         if ($view.Profile.Mobile) {
-            Send-A11yMessage -Engine $Engine -Method 'Emulation.setTouchEmulationEnabled' -SessionId $Tab.Session -Params @{
+            Send-A11yMessage -Engine $Engine -Method 'Emulation.setTouchEmulationEnabled' -SessionID $Tab.Session -Params @{
                 enabled = $true; maxTouchPoints = 5 } | Out-Null
         }
-        Send-A11yMessage -Engine $Engine -Method 'Emulation.setEmulatedMedia' -SessionId $Tab.Session -Params @{
+        Send-A11yMessage -Engine $Engine -Method 'Emulation.setEmulatedMedia' -SessionID $Tab.Session -Params @{
             features = @(@{ name = 'prefers-color-scheme'; value = $view.Scheme }) } | Out-Null
-        Send-A11yMessage -Engine $Engine -Method 'Page.addScriptToEvaluateOnNewDocument' -SessionId $Tab.Session -Params @{ source = $cspWatch } | Out-Null
-        Send-A11yMessage -Engine $Engine -Method 'Page.navigate' -SessionId $Tab.Session -Params @{ url = $view.Url } | Out-Null
+        Send-A11yMessage -Engine $Engine -Method 'Page.addScriptToEvaluateOnNewDocument' -SessionID $Tab.Session -Params @{ source = $cspWatch } | Out-Null
+        Send-A11yMessage -Engine $Engine -Method 'Page.navigate' -SessionID $Tab.Session -Params @{ url = $view.Url } | Out-Null
         return
     }
     $Tab.Context = (Send-A11yMessage -Engine $Engine -Method 'browsingContext.create' -Params @{ type = 'tab' }).context
@@ -1188,7 +1188,7 @@ function Enter-A11yTab {
 function Invoke-A11yTabNavigate {
     param([Parameter(Mandatory)][pscustomobject]$Engine, [Parameter(Mandatory)][pscustomobject]$Tab)
     if ($Engine.Kind -eq 'chrome') {
-        Send-A11yMessage -Engine $Engine -Method 'Page.navigate' -SessionId $Tab.Session -Params @{ url = $Tab.View.Url } | Out-Null
+        Send-A11yMessage -Engine $Engine -Method 'Page.navigate' -SessionID $Tab.Session -Params @{ url = $Tab.View.Url } | Out-Null
     } else {
         Send-A11yMessage -Engine $Engine -Method 'browsingContext.navigate' -Params @{ context = $Tab.Context; url = $Tab.View.Url; wait = 'none' } | Out-Null
     }

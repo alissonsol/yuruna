@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429bfeab-669e-4cbb-ba50-b031e884727c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,8 +76,8 @@ BeforeAll {
     function Get-StartIso {
         [CmdletBinding()]
         [OutputType([string])]
-        param([int]$ProcessId)
-        return (Get-Process -Id $ProcessId).StartTime.ToUniversalTime().ToString('o')
+        param([int]$ProcessID)
+        return (Get-Process -ID $ProcessID).StartTime.ToUniversalTime().ToString('o')
     }
 
     function New-CycleFolder {
@@ -89,7 +89,7 @@ BeforeAll {
         $folder = Join-Path $Log "$Number.2026-09-25.10-00-00.4287d16ff2c346a98ea90fd3a0c307da.incomplete"
         $null = New-Item -ItemType Directory -Path $folder -Force
         if (-not $NoMarker) {
-            $marker = [ordered]@{ cycleStartUtc = '2026-09-25T10:00:00Z'; startedAtUtc = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") }
+            $marker = [ordered]@{ cycleStartTimeUtc = '2026-09-25T10:00:00Z'; startedAtUtc = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") }
             if ($null -ne $MarkerPid) { $marker.pid = $MarkerPid }
             Set-Content -LiteralPath (Join-Path $folder '.incomplete') -Value ($marker | ConvertTo-Json) -Encoding utf8NoBOM
         }
@@ -148,7 +148,7 @@ Describe 'Invoke-YurunaBootRecovery -HandoffPreservation' {
             Assert-True (Test-Path -LiteralPath $breakFile) 'kept without a reclaimed inner'
             $live = Start-LiveProcess
             Set-Content -LiteralPath (Join-Path $f.Runtime 'inner.pid') -Value "$($live.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath (Join-Path $f.Runtime 'inner.start') -Value (Get-StartIso -ProcessId $live.Id) -Encoding utf8NoBOM
+            Set-Content -LiteralPath (Join-Path $f.Runtime 'inner.start') -Value (Get-StartIso -ProcessID $live.Id) -Encoding utf8NoBOM
             $reclaimed = @{ pid = (Get-DeadPid); startTimeUnixMs = [long]1000 }
             $null = Invoke-YurunaBootRecovery -RuntimeDir $f.Runtime -LogDir $f.Log -HandoffPreservation -ReclaimedInner $reclaimed -Confirm:$false 6>$null
             Assert-True (Test-Path -LiteralPath $breakFile) 'kept while a live inner owns the runtime'

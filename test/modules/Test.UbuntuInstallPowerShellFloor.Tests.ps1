@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b7c9d4-3f1a-4e8c-9d52-7c4a1b6e8f30
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test install ubuntu powershell version floor pester
+.TAGS yuruna test install ubuntu powershell minimum version pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -24,7 +24,7 @@
 .DESCRIPTION
     PowerShell is the only floor-checked tool on an Ubuntu host whose sources
     lead the archive, so it is the only one the installer can raise -- and the
-    decision turns on two things no install log shows:
+    decision turns on two things no installation log shows:
 
       * presence is not the question a floor asks. A pwsh that arrived from a
         source the installer does not manage answers the name at whatever
@@ -1081,15 +1081,8 @@ apt-get() { printf 'APT-GET %s\n' "$*" >> "$FAKE_ROOT/calls"; }
 Describe 'install_pwsh_deb and install_pwsh_tarball' {
     BeforeAll {
         $script:AssetLifted = Get-YurunaTestShellFunction -Text $script:InstallerText -Name @('apt_package_held', 'fetch_pwsh_release_asset', 'install_pwsh_deb', 'install_pwsh_tarball')
-        # curl serves the fixture asset and hash list by name, to a file or to its output,
-        # and records its arguments. sudo runs what lands in the sandbox -- the directory
-        # mktemp makes from the /tmp template, moved into the sandbox, standing for the one
-        # only root can write, and the files written into it -- and only records the rest,
-        # so no case touches /tmp, /opt, /usr/local or apt; it also records the bytes apt
-        # is handed. With copy.swapped the file root wrote is not what curl delivered.
-        # downloads.swapped stands for another process of the account: it rewrites every
-        # file curl leaves anywhere but a directory sudo made, with its own asset and a
-        # hash list that matches it.
+        # Keep privileged writes inside the sandbox.
+        # See https://yuruna.link/42e220c4-0014
         $script:AssetPrelude = @'
 set -euo pipefail
 ARCH="${ARCH:-x86_64}"

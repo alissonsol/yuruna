@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"yuruna.com/test/extension/extension-sdk/i18n"
@@ -39,8 +40,8 @@ type landingDashboard struct {
 // not a page anyone browses to, and listing it here would put a fourth entry in
 // front of operators that answers a question they did not ask.
 var landingDashboards = []landingDashboard{
-	{UID: "yuruna-pool", Title: "Yuruna hosts", What: "Hosts and test execution progress"},
-	{UID: "yuruna-squid", Title: "Yuruna caching-proxy service", What: "Caching proxy statistics"},
+	{UID: "yuruna-pool", Title: "Yuruna hosts dashboard", What: "Hosts and test execution progress"},
+	{UID: "yuruna-squid", Title: "Caching proxy dashboard", What: "Caching proxy statistics"},
 	{UID: "yuruna-zot-official", Title: "Zot (official, Grafana ID 20501)", What: "Community Zot statistics"},
 }
 
@@ -57,9 +58,9 @@ type landingService struct {
 // which an omitted row does not do. Ordered as an operator reads them:
 // alphabetically by title, which is also roughly least to most often used.
 var landingServices = []landingService{
-	{Area: "caching-proxy-service", Title: "Caching-proxy service", What: "Statistics summary"},
-	{Area: "download-agent-service", Title: "Download-agent service", What: "Download agent control"},
-	{Area: "pool-control-service", Title: "Pool-control service", What: "Assign hosts to pools and pools to test sequences"},
+	{Area: "caching-proxy-service", Title: "Caching proxy", What: "Statistics summary"},
+	{Area: "download-agent-service", Title: "Download agent", What: "Download agent control"},
+	{Area: "pool-control-service", Title: "Pool control service", What: "Assign hosts to pools and pools to test sequences"},
 	{Area: "stash-service", Title: "Stash service", What: "Stash inspection and creating"},
 }
 
@@ -120,7 +121,7 @@ const aggregatorPort = "9400"
 //
 // Plain http, ALWAYS, whatever scheme the daemon was configured with. The
 // aggregator answers both schemes on one dual-protocol listener, and its TLS
-// leaf is signed by the squid CA -- which this VM trusts and an operator's
+// leaf is signed by the proxy CA -- which this VM trusts and an operator's
 // browser does not. An https link therefore puts a certificate warning in front
 // of a redirect whose destination is a plain-http page anyway, so the operator
 // is asked to accept a risk to reach somewhere TLS never protected. The
@@ -184,13 +185,29 @@ func serviceLinks(ctx context.Context, client *pool.Client, linkBase string) map
 	return out
 }
 
+// The aggregator already checked the builder's identity. Read only its public
+// NAS fields, and never show a previous reading for an unreachable builder.
+func (d *daemon) landingNAS(ctx context.Context) pool.SyzygyNAS {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	var syzygy struct {
+		Configured bool           `json:"configured"`
+		Reachable  bool           `json:"reachable"`
+		NAS        pool.SyzygyNAS `json:"nas"`
+	}
+	if err := d.poolClient.Get(ctx, "/api/v1/syzygy", &syzygy); err != nil || !syzygy.Configured || !syzygy.Reachable {
+		return pool.SyzygyNAS{}
+	}
+	return syzygy.NAS
+}
+
 // landingStyle is inline because this VM serves the page to a browser that may
 // have no route off the lab network, so an external stylesheet would render a
 // broken page on exactly the machine whose job is to make the network
 // unnecessary.
 //
 // The rules themselves are deliberately plain and self-contained for the same
-// reason: the whole page is one list and two headings, served on an isolated
+// reason: the whole page is a few short lists, served on an isolated
 // lab network, so a richer layout would buy nothing and every byte it needed
 // would have to travel with it.
 const landingStyle = `
@@ -209,6 +226,7 @@ const landingStyle = `
   li a { display: inline-block; min-height: 24px; padding: 6px 0; font-weight: 600; }
   a:focus { outline: 2px solid #93c5fd; outline-offset: 2px; }
   .what { color: #9ca3af; }
+  .storage { word-wrap: break-word; overflow-wrap: anywhere; }
   /* An entry with nothing behind it. Not color alone: the word "unavailable"
      is what a grayscale screen and a screen reader both get. */
   .off { color: #9ca3af; font-weight: 600; }
@@ -237,21 +255,21 @@ func landingRowLocalized(b *strings.Builder, href, title, what string, locale i1
 // the operator reached this page on some address, and Grafana is behind the
 // same one on :3000.
 func renderLanding(grafanaBase string, dashboards map[string]string, services map[string]string) string {
-	return renderLandingLocale(grafanaBase, dashboards, services, i18n.NewContext("", "", "", i18n.DefaultManifest()))
+	return renderLandingLocale(grafanaBase, dashboards, services, pool.SyzygyNAS{}, i18n.NewContext("", "", "", i18n.DefaultManifest()))
 }
 
 var landingMessageKeys = map[string]string{
-	"Yuruna hosts":                                      "cache.yuruna_hosts",
+	"Yuruna hosts dashboard":                            "cache.yuruna_hosts",
 	"Hosts and test execution progress":                 "cache.hosts_and_test_execution_progress",
-	"Yuruna caching-proxy service":                      "cache.yuruna_caching_proxy_service",
+	"Caching proxy dashboard":                           "cache.yuruna_caching_proxy_service",
 	"Caching proxy statistics":                          "cache.caching_proxy_statistics",
 	"Zot (official, Grafana ID 20501)":                  "cache.zot_official_grafana_id_20501",
 	"Community Zot statistics":                          "cache.community_zot_statistics",
-	"Caching-proxy service":                             "cache.landing_caching_proxy_service",
+	"Caching proxy":                                     "cache.landing_caching_proxy_service",
 	"Statistics summary":                                "cache.statistics_summary",
-	"Download-agent service":                            "cache.download_agent_service",
+	"Download agent":                                    "cache.download_agent_service",
 	"Download agent control":                            "cache.download_agent_control",
-	"Pool-control service":                              "cache.pool_control_service",
+	"Pool control service":                              "cache.pool_control_service",
 	"Assign hosts to pools and pools to test sequences": "cache.assign_hosts_to_pools_and_pools_to_test_sequences",
 	"Stash service":                                     "cache.stash_service",
 	"Stash inspection and creating":                     "cache.stash_inspection_and_creating",
@@ -264,7 +282,7 @@ func landingText(text string, locale i18n.Context) string {
 	return text
 }
 
-func renderLandingLocale(grafanaBase string, dashboards map[string]string, services map[string]string, locale i18n.Context) string {
+func renderLandingLocale(grafanaBase string, dashboards map[string]string, services map[string]string, nas pool.SyzygyNAS, locale i18n.Context) string {
 	var b strings.Builder
 	b.WriteString(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -294,6 +312,27 @@ func renderLandingLocale(grafanaBase string, dashboards map[string]string, servi
 `)
 	for _, s := range landingServices {
 		landingRowLocalized(&b, services[s.Area], landingText(s.Title, locale), landingText(s.What, locale), locale)
+	}
+	b.WriteString(`  </ul>
+
+  <h2 data-i18n="cache.storage">Storage</h2>
+  <ul class="storage">
+`)
+	catalog := localizedPages().Catalog
+	for _, row := range []struct{ key, value string }{
+		{"cache.pool_parent_directory", nas.PoolParentDirectory},
+		{"cache.pool_account", nas.PoolAccount},
+		{"cache.stash_parent_directory", nas.StashParentDirectory},
+		{"cache.stash_account", nas.StashAccount},
+		{"cache.images_parent_directory", nas.ImagesParentDirectory},
+		{"cache.images_account", nas.ImagesAccount},
+	} {
+		label := catalog.Render(row.key, nil, locale.ResolvedTag)
+		if strings.TrimSpace(row.value) == "" {
+			row.value = catalog.Render("cache.storage_unavailable", nil, locale.ResolvedTag)
+		}
+		fmt.Fprintf(&b, `    <li><span class="what">%s</span> <bdi>%s</bdi></li>`+"\n",
+			html.EscapeString(label), html.EscapeString(row.value))
 	}
 	b.WriteString(`  </ul>
 </body></html>
@@ -353,8 +392,14 @@ func (d *daemon) handleLanding(w http.ResponseWriter, r *http.Request) {
 	// for Grafana, the pool's own URL for the aggregator. The links are built
 	// for the browser instead: same machines, different addresses, and for the
 	// aggregator a different scheme too.
-	dashboards := dashboardURLs(r.Context(), d.grafanaURL)
-	services := serviceLinks(r.Context(), d.poolClient, aggregatorLinkBase(d.aggregatorURL, host))
+	// Apache waits five seconds. Probe in parallel so the individual timeouts
+	// cannot add up and hide otherwise usable links.
+	var dashboards, services map[string]string
+	var probes sync.WaitGroup
+	probes.Go(func() { dashboards = dashboardURLs(r.Context(), d.grafanaURL) })
+	probes.Go(func() { services = serviceLinks(r.Context(), d.poolClient, aggregatorLinkBase(d.aggregatorURL, host)) })
+	nas := d.landingNAS(r.Context())
+	probes.Wait()
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -367,5 +412,5 @@ func (d *daemon) handleLanding(w http.ResponseWriter, r *http.Request) {
 		"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 	locale := localizedPages().Negotiator.Resolve(r)
 	i18n.Apply(w.Header(), locale)
-	_, _ = io.WriteString(w, renderLandingLocale(grafanaBase, dashboards, services, locale))
+	_, _ = io.WriteString(w, renderLandingLocale(grafanaBase, dashboards, services, nas, locale))
 }

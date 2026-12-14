@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42305b75-dbdd-448e-8c59-ffaf93235629
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,8 +18,8 @@
 
 <#
 .SYNOPSIS
-    Pester coverage for the per-pool testCycle override merge in Test.RunnerOuterLoop.psm1:
-    Get-OuterPoolTestCycleOverride (pure extraction) and the override-WINS precedence in
+    Pester coverage for the per-pool cycle override merge in Test.RunnerOuterLoop.psm1:
+    Get-OuterPoolCycleOverride (pure extraction) and the override-WINS precedence in
     Get-OuterAutoRemediation / Get-OuterStepTimeoutSeconds (pool > test.config.yml > default).
     Also the runner gate at the dispatch and cycle sites, the gate
     outcomes of the loop, and its automatic-repair call sites.
@@ -124,16 +124,16 @@ Describe 'Invoke-OuterNetworkGit (bounded, credential-chained runner)' {
     }
 }
 
-Describe 'Get-OuterPoolTestCycleOverride (pure extraction)' {
-    It 'returns an empty map for null / no-config / no-testCycle pools' {
-        Assert-Equal -Expected 0 -Actual (Get-OuterPoolTestCycleOverride -Pool $null).Count -Because 'null -> empty'
-        Assert-Equal -Expected 0 -Actual (Get-OuterPoolTestCycleOverride -Pool ([ordered]@{ poolId = 'lab' })).Count -Because 'no config -> empty'
-        Assert-Equal -Expected 0 -Actual (Get-OuterPoolTestCycleOverride -Pool ([ordered]@{ config = [ordered]@{} })).Count -Because 'no testCycle -> empty'
+Describe 'Get-OuterPoolCycleOverride (pure extraction)' {
+    It 'returns an empty map for null / no-config / no-cycle pools' {
+        Assert-Equal -Expected 0 -Actual (Get-OuterPoolCycleOverride -Pool $null).Count -Because 'null -> empty'
+        Assert-Equal -Expected 0 -Actual (Get-OuterPoolCycleOverride -Pool ([ordered]@{ poolId = 'lab' })).Count -Because 'no config -> empty'
+        Assert-Equal -Expected 0 -Actual (Get-OuterPoolCycleOverride -Pool ([ordered]@{ config = [ordered]@{} })).Count -Because 'no cycle -> empty'
     }
-    It 'returns the testCycle map when present' {
-        $pool = [ordered]@{ config = [ordered]@{ testCycle = [ordered]@{ autoRemediation = [ordered]@{ enabled = $true }; stepTimeoutSeconds = 12 } } }
-        $tc = Get-OuterPoolTestCycleOverride -Pool $pool
-        Assert-True  $tc['autoRemediation']['enabled'] 'nested block carried'
+    It 'returns the cycle map when present' {
+        $pool = [ordered]@{ config = [ordered]@{ cycle = [ordered]@{ automaticRepair = [ordered]@{ enabled = $true }; stepTimeoutSeconds = 12 } } }
+        $tc = Get-OuterPoolCycleOverride -Pool $pool
+        Assert-True  $tc['automaticRepair']['enabled'] 'nested block carried'
         Assert-Equal -Expected 12 -Actual $tc['stepTimeoutSeconds'] -Because 'value carried'
     }
 }
@@ -144,8 +144,8 @@ Describe 'Get-OuterAutoRemediation (pool override WINS over config > default)' {
     # existed -- the override precedence would silently resolve against defaults instead of
     # the authored file. BeforeAll/AfterAll run in the run phase, which keeps them alive.
     BeforeAll {
-        $script:CfgRemediationOn  = New-TempConfig "testCycle:`n  autoRemediation:`n    enabled: true`n    maxAttemptsPerCycle: 4`n"
-        $script:CfgRemediationOff = New-TempConfig "testCycle:`n  autoRemediation:`n    enabled: false`n"
+        $script:CfgRemediationOn  = New-TempConfig "cycle:`n  automaticRepair:`n    enabled: true`n    repairAttemptLimit: 4`n"
+        $script:CfgRemediationOff = New-TempConfig "cycle:`n  automaticRepair:`n    enabled: false`n"
     }
     AfterAll { Remove-Item -LiteralPath $script:CfgRemediationOn, $script:CfgRemediationOff -Force -ErrorAction SilentlyContinue }
 
@@ -160,21 +160,21 @@ Describe 'Get-OuterAutoRemediation (pool override WINS over config > default)' {
         Assert-Equal -Expected 2 -Actual $r.MaxAttempts -Because 'default maxAttempts'
     }
     It 'lets a pool override ENGAGE remediation over a config that is off' {
-        $r = Get-OuterAutoRemediation -ConfigPath $script:CfgRemediationOff -PoolTestCycleOverride @{ autoRemediation = @{ enabled = $true; maxAttemptsPerCycle = 3 } }
+        $r = Get-OuterAutoRemediation -ConfigPath $script:CfgRemediationOff -PoolCycleOverride @{ automaticRepair = @{ enabled = $true; repairAttemptLimit = 3 } }
         Assert-True  $r.Enabled 'override engages'
         Assert-Equal -Expected 3 -Actual $r.MaxAttempts -Because 'override maxAttempts wins'
     }
     It 'lets a pool override DISABLE remediation over a config that is on' {
-        $r = Get-OuterAutoRemediation -ConfigPath $script:CfgRemediationOn -PoolTestCycleOverride @{ autoRemediation = @{ enabled = $false } }
+        $r = Get-OuterAutoRemediation -ConfigPath $script:CfgRemediationOn -PoolCycleOverride @{ automaticRepair = @{ enabled = $false } }
         Assert-False $r.Enabled 'override disables'
     }
     # A half-saved edit read as no configuration turned recovery off on every
     # host that was in the middle of a failure pause.
     It 'keeps the last configuration that parsed while an edit leaves the file broken' {
-        $path = New-TempConfig "testCycle:`n  autoRemediation:`n    enabled: true`n    maxAttemptsPerCycle: 4`n"
+        $path = New-TempConfig "cycle:`n  automaticRepair:`n    enabled: true`n    repairAttemptLimit: 4`n"
         try {
             Assert-True (Get-OuterAutoRemediation -ConfigPath $path).Enabled 'fixture sanity: on'
-            Set-Content -LiteralPath $path -Value "testCycle:`n  autoRemediation: [unclosed" -Encoding utf8
+            Set-Content -LiteralPath $path -Value "cycle:`n  automaticRepair: [unclosed" -Encoding utf8
             $r = Get-OuterAutoRemediation -ConfigPath $path -WarningAction SilentlyContinue
             Assert-True $r.Enabled 'the broken edit does not turn recovery off'
             Assert-Equal -Expected 4 -Actual $r.MaxAttempts -Because 'the last good budget'
@@ -182,7 +182,7 @@ Describe 'Get-OuterAutoRemediation (pool override WINS over config > default)' {
     }
 }
 
-# The resident runner decides from test.config.yml for its whole life, so one
+# The outer runner decides from test.config.yml for its whole life, so one
 # read that drops -LastGoodOnError turns a half-saved edit back into "no
 # configuration" for that decision alone, and every case above still passes.
 Describe 'Every configuration read of the resident runner keeps the last configuration that parsed' {
@@ -335,7 +335,7 @@ Describe 'Invoke-RunnerOuterLoop failure pause (auto-remediation trigger is reac
     # which throws inside the callee and leaves the gate below reading a null result --
     # the trigger then never fires and the only symptom is an error every poll tick.
     BeforeAll {
-        $script:CfgAutoRem   = New-TempConfig "testCycle:`n  autoRemediation:`n    enabled: true`n"
+        $script:CfgAutoRem   = New-TempConfig "cycle:`n  automaticRepair:`n    enabled: true`n"
         $script:PauseTempDir = New-YurunaTestTempDir -Prefix 'ol-rt'
         Set-Content -LiteralPath (Join-Path $script:PauseTempDir 'last_failure.json') `
             -Value '{"failureClass":"wait_timeout"}' -Encoding utf8
@@ -393,7 +393,7 @@ Describe 'Invoke-RunnerOuterLoop failure pause (auto-remediation trigger is reac
             WatchdogPollSeconds       = 1
         } 3>$null) -join "`n"
 
-        Assert-True ($spoken -match "auto-remediation: transient 'wait_timeout'") `
+        Assert-True ($spoken -match "automatic repair: transient 'wait_timeout'") `
             'the gate read a real result, so the transient class ended the pause early'
     }
 }
@@ -427,7 +427,7 @@ Describe 'Typed configuration failures and network recovery holds' {
         $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive 'network-pause'
         $null = New-Item -ItemType Directory -Force $env:YURUNA_RUNTIME_DIR
         Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Wait-DiagnosticVmPreservation { '' }
+        Mock -ModuleName Test.RunnerOuterLoop Wait-DiagnosticVMPreservation { '' }
         Mock -ModuleName Test.RunnerOuterLoop Publish-OuterRecoveryResult { $null }
         Mock -ModuleName Test.RunnerOuterLoop Get-OuterCycleSummaryLine { '' }
         Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog {}
@@ -571,8 +571,8 @@ Describe 'Bounded repository recovery without a new commit' {
 
 Describe 'Get-OuterStepTimeoutSeconds (pool override WINS over config > default)' {
     BeforeAll {
-        $script:CfgTimeout     = New-TempConfig "testCycle:`n  stepTimeoutSeconds: 20`n"
-        $script:CfgTimeoutBare = New-TempConfig "testCycle: {}`n"
+        $script:CfgTimeout     = New-TempConfig "cycle:`n  stepTimeoutSeconds: 20`n"
+        $script:CfgTimeoutBare = New-TempConfig "cycle: {}`n"
     }
     AfterAll { Remove-Item -LiteralPath $script:CfgTimeout, $script:CfgTimeoutBare -Force -ErrorAction SilentlyContinue }
 
@@ -582,11 +582,22 @@ Describe 'Get-OuterStepTimeoutSeconds (pool override WINS over config > default)
     It 'falls back to the default when the config omits the key' {
         Assert-Equal -Expected 90 -Actual (Get-OuterStepTimeoutSeconds -ConfigPath $script:CfgTimeoutBare -DefaultSeconds 90) -Because 'default'
     }
+    It 'keeps the pool timeout separate from the local cycle settings' {
+        $path = New-TempConfig "cycle:`n  stepTimeoutSeconds: 47`n"
+        try {
+            $pool = @{ config = @{ cycle = @{ stepTimeoutSeconds = 31 } } }
+            $override = Get-OuterPoolCycleOverride -Pool $pool
+            Assert-Equal -Expected 31 -Actual (Get-OuterStepTimeoutSeconds -ConfigPath $path -DefaultSeconds 90 -PoolCycleOverride $override)
+            Assert-Equal -Expected 47 -Actual (Get-OuterStepTimeoutSeconds -ConfigPath $path -DefaultSeconds 90)
+        } finally {
+            Remove-Item -LiteralPath $path -Force
+        }
+    }
     It 'lets a pool override win over both config and default' {
-        Assert-Equal -Expected 7 -Actual (Get-OuterStepTimeoutSeconds -ConfigPath $script:CfgTimeout -DefaultSeconds 90 -PoolTestCycleOverride @{ stepTimeoutSeconds = 7 }) -Because 'override wins'
+        Assert-Equal -Expected 7 -Actual (Get-OuterStepTimeoutSeconds -ConfigPath $script:CfgTimeout -DefaultSeconds 90 -PoolCycleOverride @{ stepTimeoutSeconds = 7 }) -Because 'override wins'
     }
     It 'ignores a non-positive override (keeps the config value)' {
-        Assert-Equal -Expected 20 -Actual (Get-OuterStepTimeoutSeconds -ConfigPath $script:CfgTimeout -DefaultSeconds 90 -PoolTestCycleOverride @{ stepTimeoutSeconds = 0 }) -Because 'zero override ignored'
+        Assert-Equal -Expected 20 -Actual (Get-OuterStepTimeoutSeconds -ConfigPath $script:CfgTimeout -DefaultSeconds 90 -PoolCycleOverride @{ stepTimeoutSeconds = 0 }) -Because 'zero override ignored'
     }
 }
 
@@ -722,7 +733,7 @@ Describe 'Invoke-RunnerOuterCycle at its runner-gate sites (in-process, stand-in
             Should -Invoke -CommandName Invoke-OuterGitPull -ModuleName Test.RunnerOuterLoop -Times 0 -Exactly -Scope It
             Assert-True (Test-Path -LiteralPath (Join-Path $f.Log 'last_failure.json')) 'the last failure record is kept'
             Assert-True (Test-Path -LiteralPath (Join-Path $f.Runtime 'break-active.json')) 'the break marker is kept'
-            # The cycle process records the inner it starts, so the files hold the
+            # The cycle worker records the inner it starts, so the files hold the
             # stand-in's identity now; the stale 'x' records must not survive.
             foreach ($name in 'inner.pid', 'inner.start') {
                 $record = Join-Path $f.Runtime $name
@@ -752,7 +763,7 @@ Describe 'Invoke-RunnerOuterCycle at its runner-gate sites (in-process, stand-in
         } finally { Remove-YurunaTestTempDir $f.Root }
     }
     It 'reports gate-held when its own inner was held at an inner site, and carries the barrier to the inner' {
-        $gatedInner = "`$parent = (Get-Process -Id `$PID).Parent.Id; [ordered]@{ schemaVersion = 1; site = 'git-pull'; innerParentPid = `$parent; observedUtc = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path 'RUNTIME' 'runner.gate-held.json'); " + $script:EnvInner
+        $gatedInner = "`$parent = (Get-Process -ID `$PID).Parent.Id; [ordered]@{ schemaVersion = 1; site = 'git-pull'; innerParentPid = `$parent; observedUtc = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path 'RUNTIME' 'runner.gate-held.json'); " + $script:EnvInner
         $f = New-CycleFixture -InnerScript $gatedInner
         try {
             $env:YURUNA_RUNTIME_DIR = $f.Runtime; $env:YURUNA_LOG_DIR = $f.Log
@@ -917,7 +928,7 @@ Describe 'Invoke-RunnerOuterLoop runner-gate outcomes and automatic-repair call 
         Mock -ModuleName Test.RunnerOuterLoop Test-YurunaRunnerHandoffToken { [pscustomobject]@{ Valid = $false; Generation = 'gen-1' } }
         Mock -ModuleName Test.RunnerOuterLoop Complete-YurunaRunnerHandoff { [pscustomobject]@{ Completed = $true; State = 'released'; Reason = 'completed' } }
         $global:__trigger = [System.Collections.Generic.List[string]]::new()
-        function global:Set-HostRepairCallerAck { [CmdletBinding(SupportsShouldProcess)] param($RequestId, $Readiness, $CallerPid, $CallerStartTimeUnixMs, $Reason) $null = $CallerPid, $CallerStartTimeUnixMs, $Reason; if ($PSCmdlet.ShouldProcess($RequestId)) { $global:__trigger.Add("$RequestId|$Readiness") } }
+        function global:Set-HostRepairCallerAck { [CmdletBinding(SupportsShouldProcess)] param($RequestID, $Readiness, $CallerPid, $CallerStartTimeUnixMs, $Reason) $null = $CallerPid, $CallerStartTimeUnixMs, $Reason; if ($PSCmdlet.ShouldProcess($RequestID)) { $global:__trigger.Add("$RequestID|$Readiness") } }
         # The handoff record the trigger returned carries no purpose; the
         # purpose the gate validated at dispatch is what decides.
         $script:Outcomes.Enqueue([pscustomobject]@{ Outcome = 'handoff-preflight'; ExitCode = 0; Cycle = [pscustomobject]@{ Pid = 5; StartTimeUnixMs = [long]6 }
@@ -926,7 +937,7 @@ Describe 'Invoke-RunnerOuterLoop runner-gate outcomes and automatic-repair call 
         $state = New-LoopState -Extra @{ RunnerHandoff = @{ tokenId = ('c' * 32); requestId = 'r4' } }
         $null = Invoke-RunnerOuterLoop -State $state 3>$null 6>$null
         Should -Invoke -CommandName Complete-YurunaRunnerHandoff -ModuleName Test.RunnerOuterLoop -Times 1 -Exactly -Scope It -ParameterFilter {
-            $AsDesignatedOuter -and $Verdict -eq 'released' -and $ExpectedGeneration -eq 'gen-1' -and $TokenId -eq ('c' * 32) }
+            $AsDesignatedOuter -and $Verdict -eq 'released' -and $ExpectedGeneration -eq 'gen-1' -and $TokenID -eq ('c' * 32) }
         Should -Invoke -CommandName Wait-YurunaRunnerReadiness -ModuleName Test.RunnerOuterLoop -Times 1 -Exactly -Scope It -ParameterFilter { $ExpectedCycle.Pid -eq 5 }
         Assert-Equal -Expected 'r4|ready' -Actual ($global:__trigger -join ',')
         Assert-Equal -Expected 'r4' -Actual $script:Dispatches[1].Barrier
@@ -936,7 +947,7 @@ Describe 'Invoke-RunnerOuterLoop runner-gate outcomes and automatic-repair call 
         Mock -ModuleName Test.RunnerOuterLoop Test-YurunaRunnerHandoffToken { [pscustomobject]@{ Valid = $false; Generation = 'gen-2' } }
         Mock -ModuleName Test.RunnerOuterLoop Complete-YurunaRunnerHandoff { [pscustomobject]@{ Completed = $true; State = 'recovery-pending'; Reason = 'completed' } }
         $global:__trigger = [System.Collections.Generic.List[string]]::new()
-        function global:Set-HostRepairCallerAck { [CmdletBinding(SupportsShouldProcess)] param($RequestId, $Readiness, $CallerPid, $CallerStartTimeUnixMs, $Reason) $null = $CallerPid, $CallerStartTimeUnixMs; if ($PSCmdlet.ShouldProcess($RequestId)) { $global:__trigger.Add("$RequestId|$Readiness|$Reason") } }
+        function global:Set-HostRepairCallerAck { [CmdletBinding(SupportsShouldProcess)] param($RequestID, $Readiness, $CallerPid, $CallerStartTimeUnixMs, $Reason) $null = $CallerPid, $CallerStartTimeUnixMs; if ($PSCmdlet.ShouldProcess($RequestID)) { $global:__trigger.Add("$RequestID|$Readiness|$Reason") } }
         $script:Outcomes.Enqueue([pscustomobject]@{ Outcome = 'handoff-preflight'; ExitCode = 0; Cycle = [pscustomobject]@{ Pid = 5; StartTimeUnixMs = [long]6 }
             Handoff = @{ TokenId = ('d' * 32); RequestId = 'r5'; Purpose = 'resident-outer' } })
         $state = New-LoopState -Extra @{ RunnerHandoff = @{ TokenId = ('d' * 32); RequestId = 'r5'; Purpose = 'resident-outer' } }
@@ -953,7 +964,7 @@ Describe 'Invoke-RunnerOuterLoop runner-gate outcomes and automatic-repair call 
                 Owner = @{ pid = $PID; startTimeUnixMs = [long]12345; role = 'resident-outer' } }
         }
         $global:__trigger = [System.Collections.Generic.List[string]]::new()
-        function global:Set-HostRepairCallerAck { [CmdletBinding(SupportsShouldProcess)] param($RequestId, $Readiness, $CallerPid, $CallerStartTimeUnixMs, $Reason) $null = $CallerPid, $CallerStartTimeUnixMs; if ($PSCmdlet.ShouldProcess($RequestId)) { $global:__trigger.Add("$RequestId|$Readiness|$Reason") } }
+        function global:Set-HostRepairCallerAck { [CmdletBinding(SupportsShouldProcess)] param($RequestID, $Readiness, $CallerPid, $CallerStartTimeUnixMs, $Reason) $null = $CallerPid, $CallerStartTimeUnixMs; if ($PSCmdlet.ShouldProcess($RequestID)) { $global:__trigger.Add("$RequestID|$Readiness|$Reason") } }
         $expired = [pscustomobject]@{ State = 'handoff'; Purpose = 'resident-outer'; RequestId = 'r7'; Orphaned = $false; SpawnAllowed = $false; Reason = 'handoff'
             DesignatedOuter = @{ pid = $PID; startTimeUnixMs = [long]12345 } }
         $script:Outcomes.Enqueue([pscustomobject]@{ Outcome = 'gate-held'; ExitCode = 0; Gate = $expired })
@@ -1109,22 +1120,22 @@ Describe 'Invoke-OuterPoolStorageMove times the move on the monotonic clock' {
         # replace it. Every call is mocked, so they are declarations built from
         # text rather than functions whose parameters go unused.
         if (-not (Get-Command Invoke-PoolStorageDrain -ErrorAction SilentlyContinue)) {
-            . ([scriptblock]::Create('function global:Invoke-PoolStorageDrain { [CmdletBinding(SupportsShouldProcess)] param($HostId, $LogDir, $RuntimeDir, [switch]$MoveLogs, [switch]$SpaceCheck) }'))
+            . ([scriptblock]::Create('function global:Invoke-PoolStorageDrain { [CmdletBinding(SupportsShouldProcess)] param($HostID, $LogDir, $RuntimeDir, [switch]$MoveLogs, [switch]$SpaceCheck) }'))
             $script:DrainShim = $true
         }
-        if (-not (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue)) {
-            . ([scriptblock]::Create('function global:Get-YurunaHostId { param([string]$RuntimeDir) }'))
-            $script:HostIdShim = $true
+        if (-not (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue)) {
+            . ([scriptblock]::Create('function global:Get-YurunaHostID { param([string]$RuntimeDir) }'))
+            $script:HostIDShim = $true
         }
     }
     AfterAll {
         if ($script:DrainShim) { Remove-Item Function:\Invoke-PoolStorageDrain -Force -ErrorAction SilentlyContinue }
-        if ($script:HostIdShim) { Remove-Item Function:\Get-YurunaHostId -Force -ErrorAction SilentlyContinue }
+        if ($script:HostIDShim) { Remove-Item Function:\Get-YurunaHostID -Force -ErrorAction SilentlyContinue }
     }
     It 'reports the elapsed time even when the wall clock jumps during the move' {
         $script:MoveClock = @{ Monotonic = 1000.0; Wall = [datetime]'2026-10-26T01:00:00Z'; Lines = [System.Collections.Generic.List[string]]::new() }
         Mock -ModuleName Test.RunnerOuterLoop Import-OuterPoolStorageModuleSet { $true }
-        Mock -ModuleName Test.RunnerOuterLoop Get-YurunaHostId { 'host-a' }
+        Mock -ModuleName Test.RunnerOuterLoop Get-YurunaHostID { 'host-a' }
         Mock -ModuleName Test.RunnerOuterLoop Get-OuterMonotonicTime { $script:MoveClock.Monotonic }
         Mock -ModuleName Test.RunnerOuterLoop Get-Date { $script:MoveClock.Wall }
         Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { $script:MoveClock.Lines.Add([string]$Message) }
@@ -1204,18 +1215,18 @@ Describe 'A cycle holds the pool share only while it runs' {
 Describe 'Copy mode copies inside the cycle, within its time budget' {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot 'Test.PoolStorage.psm1') -Global -DisableNameChecking
-        if (-not (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue)) {
-            . ([scriptblock]::Create('function global:Get-YurunaHostId { param([string]$RuntimeDir) }'))
-            $script:CopyHostIdShim = $true
+        if (-not (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue)) {
+            . ([scriptblock]::Create('function global:Get-YurunaHostID { param([string]$RuntimeDir) }'))
+            $script:CopyHostIDShim = $true
         }
     }
     AfterAll {
-        if ($script:CopyHostIdShim) { Remove-Item Function:\Get-YurunaHostId -Force -ErrorAction SilentlyContinue }
+        if ($script:CopyHostIDShim) { Remove-Item Function:\Get-YurunaHostID -Force -ErrorAction SilentlyContinue }
     }
     It 'runs the drain in copy mode with the budget, and reports the cycles the budget left' {
         $lines = [System.Collections.Generic.List[string]]::new()
         Mock -ModuleName Test.RunnerOuterLoop Import-OuterPoolStorageModuleSet { $true }
-        Mock -ModuleName Test.RunnerOuterLoop Get-YurunaHostId { 'host-a' }
+        Mock -ModuleName Test.RunnerOuterLoop Get-YurunaHostID { 'host-a' }
         Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { $lines.Add([string]$Message) }
         Mock -ModuleName Test.RunnerOuterLoop Invoke-PoolStorageDrain {
             @{ copied = 2; pending = 5; moved = 0; deleted = 0; spaceShort = $false; lockBusy = $false; deadlineReached = $true; error = '' }

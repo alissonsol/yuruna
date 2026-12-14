@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4282b189-cc04-4ccc-b651-075780a31acd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service
+.TAGS yuruna download agent extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -21,7 +21,7 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 
 <#
 .SYNOPSIS
-    Host-side logic for the download-agent service lifecycle: the runtime
+    Host-side logic for the download agent lifecycle: the runtime
     marker, the readiness probe, and the address the host publishes for the
     agent.
 .DESCRIPTION
@@ -33,7 +33,7 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
     peer should be told to use.
 
     The marker (runtime/download-agent-service.json) is the host's claim that it
-    runs a download-agent service. Test.Capability folds it into
+    runs a download agent. Test.Capability folds it into
     host.registration.json, which the pool aggregator polls -- so `active` must
     carry the READINESS VERDICT rather than the fact that a bring-up ran, or the
     dashboard deep-links operators to a UI that is not serving.
@@ -59,7 +59,7 @@ $script:Area = 'download-agent-service'
 $script:DownloadAgentServiceForwardedPort = 8082
 
 # The daemon binds :80 in the guest (CAP_NET_BIND_SERVICE), matching the stash
-# and pool-control services, so a bridged agent needs no port in its URL.
+# and pool control services, so a bridged agent needs no port in its URL.
 $script:DownloadAgentServicePort = 80
 
 # See https://yuruna.link/4213a0b3-0053
@@ -68,7 +68,7 @@ $script:DownloadAgentServiceReadyTimeoutSeconds = 2700
 function Get-DownloadAgentServiceMarkerPath {
     <#
     .SYNOPSIS
-        Absolute path of the download-agent service runtime marker.
+        Absolute path of the download agent runtime marker.
     .PARAMETER RuntimeDir
         Runtime directory holding the marker. Defaults to
         $env:YURUNA_RUNTIME_DIR.
@@ -85,7 +85,7 @@ function Write-DownloadAgentServiceMarker {
     <#
     .SYNOPSIS
         Write runtime/download-agent-service.json, the host's claim that it runs
-        a download-agent service.
+        a download agent.
     .DESCRIPTION
         Key order is fixed so the file is byte-stable across re-runs that change
         nothing: a marker rewritten with reshuffled keys looks like a change to
@@ -127,8 +127,8 @@ function Write-DownloadAgentServiceMarker {
         [AllowEmptyString()][string]$BaseUrl = '',
         [string]$StartedAtUtc = ''
     )
-    return (Write-ExtensionServiceMarker -Area $script:Area -RuntimeDir $RuntimeDir `
-        -Active $Active -VMName $VMName -HostType $HostType -BaseUrl $BaseUrl -StartedAtUtc $StartedAtUtc)
+    return (Write-ExtensionServiceMarker -ExtensionArea $script:Area -RuntimeDir $RuntimeDir `
+        -Active $Active -VMName $VMName -HostPlatform $HostType -BaseUrl $BaseUrl -StartedAtUtc $StartedAtUtc)
 }
 
 function Read-DownloadAgentServiceMarker {
@@ -191,7 +191,7 @@ function Get-DownloadAgentServiceReadyTimeoutSeconds {
         costs nothing on a healthy host; the override exists for the opposite
         case, a quick re-check against a VM that is already up.
 
-        A non-numeric or non-positive override is ignored rather than honored:
+        A non-numeric or nonpositive override is ignored rather than honored:
         an empty or fat-fingered value would otherwise turn the wait into an
         instant failure, which reads as "the daemon is broken" when the truth is
         "the environment is mistyped".
@@ -255,7 +255,7 @@ function Test-DownloadAgentServicePort {
 function Resolve-DownloadAgentServiceBaseUrl {
     <#
     .SYNOPSIS
-        The base URL this host publishes for its download-agent service.
+        The base URL this host publishes for its download agent.
     .DESCRIPTION
         On a bridged network the VM holds a LAN lease and every peer reaches it
         directly, so the VM's own address is the published one.
@@ -273,7 +273,7 @@ function Resolve-DownloadAgentServiceBaseUrl {
         publishing nothing at all for an agent that is serving.
 
         An IPv6 literal is bracketed so the result is a legal URL authority.
-    .PARAMETER VMIp
+    .PARAMETER VMIP
         The VM's address as the host contract reports it. '' when unresolved.
     .PARAMETER NetworkMode
         The bundle's network mode ('Shared' for UTM Shared NAT). Anything else
@@ -289,7 +289,7 @@ function Resolve-DownloadAgentServiceBaseUrl {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [AllowEmptyString()][string]$VMIp = '',
+        [AllowEmptyString()][string]$VMIP = '',
         [AllowEmptyString()][string]$NetworkMode = '',
         [AllowEmptyString()][string]$HostAddress = '',
         [int]$ForwardedPort = $script:DownloadAgentServiceForwardedPort
@@ -297,8 +297,8 @@ function Resolve-DownloadAgentServiceBaseUrl {
     if ($NetworkMode -eq 'Shared' -and -not [string]::IsNullOrWhiteSpace($HostAddress)) {
         return ('http://{0}:{1}' -f (Format-DownloadAgentServiceUrlHost -Address $HostAddress), $ForwardedPort)
     }
-    if ([string]::IsNullOrWhiteSpace($VMIp)) { return '' }
-    return ('http://{0}' -f (Format-DownloadAgentServiceUrlHost -Address $VMIp))
+    if ([string]::IsNullOrWhiteSpace($VMIP)) { return '' }
+    return ('http://{0}' -f (Format-DownloadAgentServiceUrlHost -Address $VMIP))
 }
 
 function Format-DownloadAgentServiceUrlHost {

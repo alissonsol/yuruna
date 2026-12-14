@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a16e14-fbaa-40df-9892-f5dbdcb49b50
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,7 +65,7 @@ function Get-FunctionAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.FunctionDefinitionAst])]
     param([Parameter(Mandatory)]$RootAst, [Parameter(Mandatory)][string]$FunctionName)
-    $func = Get-YurunaTestFunctionAst -Ast $RootAst -Name $FunctionName
+    $func = Get-YurunaTestFunctionAst -Ast $RootAst -FunctionName $FunctionName
     if (-not $func) { throw "Function '$FunctionName' not found." }
     return $func
 }

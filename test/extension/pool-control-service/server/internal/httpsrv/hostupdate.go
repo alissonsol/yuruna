@@ -190,7 +190,7 @@ func (s *Server) handleHostUpdate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cs, err := s.hostctl.ControlStatus(ctx, host.BaseURL)
+	cs, err := s.hostctl.ControlStatus(ctx, host.HostBaseURL)
 	if err != nil {
 		s.refuseUnreadableCapability(w, locale, body, ids, err)
 		return
@@ -202,7 +202,7 @@ func (s *Server) handleHostUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	proofs, err := s.controlProofs(ctx, []string{body.HostID}, map[string]string{body.HostID: host.BaseURL}, "")
+	proofs, err := s.controlProofs(ctx, []string{body.HostID}, map[string]string{body.HostID: host.HostBaseURL}, "")
 	controlProof := proofs[body.HostID]
 	if err == nil && controlProof == "" {
 		err = &controlProofError{reason: controlProofAggregatorRefused, text: "no control proof for " + body.HostID}
@@ -221,11 +221,11 @@ func (s *Server) handleHostUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reply, err := s.hostctl.Update(ctx, host.BaseURL, hostctl.UpdateRequest{RequestID: body.RequestID, Scope: body.Scope,
+	reply, err := s.hostctl.Update(ctx, host.HostBaseURL, hostctl.UpdateRequest{RequestID: body.RequestID, Scope: body.Scope,
 		DrainSeconds: body.DrainSeconds, ExpectCommit: body.ExpectCommit}, controlProof, updateProof)
 	if err == nil {
 		out := mergeFields(ids, map[string]any{"ok": true, "action": reply.Action, "scope": body.Scope, "stateUrl": reply.StateURL,
-			"diagnosticsUrl": hostDiagnosticsURL(host.BaseURL, body.RequestID), "retryable": false})
+			"diagnosticsUrl": hostDiagnosticsURL(host.HostBaseURL, body.RequestID), "retryable": false})
 		code := http.StatusAccepted
 		if reply.Replay {
 			code = http.StatusOK
@@ -260,7 +260,7 @@ func (s *Server) resolveUpdateHost(ctx context.Context, w http.ResponseWriter, l
 		s.writeRepairReply(w, locale, http.StatusNotFound, "pool.host_repair_host_unknown", map[string]any{"hostId": body.HostID}, ids)
 		return pool.Host{}, false
 	}
-	if strings.TrimSpace(host.BaseURL) == "" {
+	if strings.TrimSpace(host.HostBaseURL) == "" {
 		s.recordHostUpdate(body, repairOutcomeHostAddressUnknown, 0, "")
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_host_address_unknown", map[string]any{"hostId": body.HostID}, ids)
 		return pool.Host{}, false
@@ -394,9 +394,9 @@ func (s *Server) handleHostUpdatePrepare(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	out := map[string]any{"ok": true, "hostId": hostID, "address": host.BaseURL, "hostType": host.HostType(), "requestId": requestID,
+	out := map[string]any{"ok": true, "hostId": hostID, "address": host.HostBaseURL, "hostType": host.HostType(), "requestId": requestID,
 		"scope": scope, "drainSeconds": body.DrainSeconds, "expectCommit": body.ExpectCommit}
-	cs, err := s.hostctl.ControlStatus(ctx, host.BaseURL)
+	cs, err := s.hostctl.ControlStatus(ctx, host.HostBaseURL)
 	reason := updateReasonStatusUnreadable
 	if err == nil {
 		reason = updateRefusalReason(cs, scope)

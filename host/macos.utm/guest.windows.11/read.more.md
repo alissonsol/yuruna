@@ -20,12 +20,12 @@ Hypervisor) to run a Windows 11 ARM64 VM.
 ## 1) Get the image
 
 Prerequisites: `brew install --cask utm`, `brew install powershell qemu`.
-Unlike Ubuntu, the Windows 11 ARM64 ISO has no stable direct download
-URL. [`Get-Image.ps1`](./Get-Image.ps1) first tries an automated
-download via a hash-pinned Fido release (pbatard/Fido v1.72, fetched to
-a temp directory per run and deleted after use -- it is never part of
-the enlistment), then falls back to printing manual instructions and
-checking for an existing ISO in `~/yuruna/image/windows.env/`:
+[`Get-Image.ps1`](./Get-Image.ps1) checks for a staged Windows 11 ARM64 ISO
+in `~/.yuruna/image/windows.env/`, then requests the ISO from the lab's
+download agent. When host fallback is permitted, it uses a hash-pinned Fido
+release (pbatard/Fido v1.72) to resolve a publisher URL. The script fetches
+Fido into a temporary directory for that run and deletes it afterward. If
+Fido cannot obtain the ISO, the script prints manual download instructions:
 
 ```
 pwsh ./Get-Image.ps1
@@ -36,15 +36,16 @@ Three sourcing options:
 1. **[UUP dump](https://uupdump.net)** (recommended, free) -- builds the
    ISO from Windows Update packages. Pick latest ARM64, English (US),
    Windows 11 Pro; run the scripts; save as
-   `~/yuruna/image/windows.env/host.macos.utm.guest.windows.11.iso`.
+   `~/.yuruna/image/windows.env/host.macos.utm.guest.windows.11.iso`.
 2. **[Windows Insider Program](https://www.microsoft.com/en-us/software-download/windowsinsiderpreviewARM64)**
-   -- download the ARM64 VHDX and rename it to the path above.
+   -- use an ARM64 installation ISO if one is offered. The builder attaches
+   the installer as a CD. A VHDX requires a separate virtual-disk workflow.
 3. **Volume Licensing** (VLSC) -- for eligible subscribers.
 
 ## 2) Create the VM
 
 [`New-VM.ps1`](./New-VM.ps1) assembles a UTM bundle under
-`~/yuruna/guest.nosync/`:
+`~/.yuruna/guest.nosync/`:
 
 - Copies the ISO as `<vmname>.iso`.
 - Creates a 512 GB blank qcow2 disk (`disk.qcow2`).
@@ -77,7 +78,7 @@ driver not built into Windows.
 
 1. Stop the VM. In UTM -> Drives, remove `<hostname>.iso` and `seed.iso`.
 2. Add a drive -- Type CD/DVD, Interface USB, Image:
-   `~/yuruna/image/windows.env/host.macos.utm.guest.windows.11.spice.iso`.
+   `~/.yuruna/image/windows.env/host.macos.utm.guest.windows.11.spice.iso`.
 3. Start the VM; in File Explorer, open the CD drive and run
    **UTM Guest Tools** (SPICE agent + VirtIO network). Allow reboot.
 4. Stop the VM; remove the `spice.iso` drive; save and start.
@@ -139,7 +140,7 @@ UTM rejected the `config.plist`. Diagnose:
 3. Inspect the config (`New-VM.ps1` runs `plutil -lint`):
 
    ```bash
-   cat ~/yuruna/guest.nosync/windows11-01.utm/config.plist
+   cat ~/.yuruna/guest.nosync/windows11-01.utm/config.plist
    ```
 
 ## Known limitations
@@ -156,6 +157,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

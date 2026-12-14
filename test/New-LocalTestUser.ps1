@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4271255a-d0dd-4c45-8932-15f35ae51cf4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@
 
 .PARAMETER Password
     Initial password for the new account. When omitted the script reuses
-    the password the authentication vault already holds for this account
+    the password the host vault already holds for this account
     if there is one, and otherwise asks interactively rather than leaving
     the account unusable; pass -NoPassword to skip the password entirely.
 
@@ -206,9 +206,9 @@ $ShouldForceChange = $ForcePasswordChange.IsPresent
 # never turns up in `git status`.
 $TestRoot      = $PSScriptRoot
 $RepoRoot      = Split-Path -Parent $TestRoot
-$UsersTemplate = Get-YurunaConfigPath -Id users -Template -RepoRoot $RepoRoot
-$UsersRuntime  = Get-YurunaConfigPath -Id users -RepoRoot $RepoRoot
-$VaultPath     = Get-YurunaConfigPath -Id vault -RepoRoot $RepoRoot
+$UsersTemplate = Get-YurunaConfigPath -ID users -Template -RepoRoot $RepoRoot
+$UsersRuntime  = Get-YurunaConfigPath -ID users -RepoRoot $RepoRoot
+$VaultPath     = Get-YurunaConfigPath -ID vault -RepoRoot $RepoRoot
 
 if (-not (Test-Path -LiteralPath $UsersTemplate)) {
     throw "users.yml.template not found at $UsersTemplate. Is this script under test/ in a Yuruna checkout?"
@@ -265,7 +265,7 @@ function Invoke-SelfElevation {
     param([bool]$WantsPassword)
 
     $shellExe = $null
-    try { $shellExe = (Get-Process -Id $PID).Path } catch { $shellExe = $null }
+    try { $shellExe = (Get-Process -ID $PID).Path } catch { $shellExe = $null }
     if (-not $shellExe) { $shellExe = 'pwsh.exe' }
 
     $argList = @('-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"",
@@ -322,13 +322,14 @@ if ($WhatIfPreference) {
     # Subsequent `sudo` calls reuse the cached credential.
     $invokingUser = $env:USER
     if ([string]::IsNullOrWhiteSpace($invokingUser)) { $invokingUser = & id -un }
-    Write-YurunaSudoNotice -Line @(
+    $sudoReason = "create the local account $AccountName"
+    Write-YurunaSudoNotice -Reasons @($sudoReason) -Line @(
         ''
         (Format-YurunaOperatorMessage -Key 'runner.operator_8b08b414d23d6def')
         "  account : $AccountName ($FullName)"
         "  admin   : $(if ($Admin) { 'yes' } else { 'no' })"
         ''
-        "sudo will prompt for YOUR login password ($invokingUser) -- NOT the"
+        "If sudo prompts, enter YOUR login password ($invokingUser) -- NOT the"
         (Format-YurunaOperatorMessage -Key 'runner.operator_c1b596d7a4419ab5')
         ''
     )
@@ -336,7 +337,7 @@ if ($WhatIfPreference) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_04265e41f16edc05')
         return
     }
-    & sudo -p (Get-YurunaSudoPrompt -Reason "create the local account $AccountName") -v
+    & sudo -p (Get-YurunaSudoPrompt -Reason $sudoReason) -v
     if ($LASTEXITCODE -ne 0) {
         # The check to suggest is OS-specific: dseditgroup does not exist on Ubuntu.
         $checkHint = if ($IsMacOS) {
@@ -565,10 +566,10 @@ function Test-YurunaUserDeclared {
     param([string]$Name, [string]$Path)
     if (-not (Test-Path -LiteralPath $Path)) { return $false }
     if (-not $YamlAvailable) {
-        return (@(Get-DeclaredUserNameFromText -Lines ((Get-YurunaConfigDocument -Id users -Path $Path -RepoRoot $RepoRoot -SkipParse).Text -split '\r?\n')) -contains $Name)
+        return (@(Get-DeclaredUserNameFromText -Lines ((Get-YurunaConfigDocument -ID users -Path $Path -RepoRoot $RepoRoot -SkipParse).Text -split '\r?\n')) -contains $Name)
     }
     try {
-        $cfg = Get-YurunaConfigContent -Id users -Path $Path -RepoRoot $RepoRoot -ThrowOnError
+        $cfg = Get-YurunaConfigContent -ID users -Path $Path -RepoRoot $RepoRoot -ThrowOnError
     } catch {
         # A file too broken to parse is still readable as text, and the entry
         # shape this script writes is recognizable without a YAML parser. Say
@@ -577,7 +578,7 @@ function Test-YurunaUserDeclared {
         # the file.
         if ($Force) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_84832aa8f31a6464' -Arguments @{ path = "$Path"; message = "$($_.Exception.Message)"; name = "$Name" })
-            return (@(Get-DeclaredUserNameFromText -Lines ((Get-YurunaConfigDocument -Id users -Path $Path -RepoRoot $RepoRoot -SkipParse).Text -split '\r?\n')) -contains $Name)
+            return (@(Get-DeclaredUserNameFromText -Lines ((Get-YurunaConfigDocument -ID users -Path $Path -RepoRoot $RepoRoot -SkipParse).Text -split '\r?\n')) -contains $Name)
         }
         throw "Could not parse $Path as YAML: $($_.Exception.Message). Fix the file (entries are two-space-indented keys under the top-level 'users:' mapping), or re-run with -Force to fall back to a text scan of it."
     }
@@ -602,7 +603,7 @@ if ($UsersEntryReused) {
 
 # --- REGION: Get-VaultLocalOsPassword
 # Resolved here, once, and only once: past the elevation gate (so the UAC
-# relaunch does not re-ask) and past the pre-flight checks (so nobody types
+# relaunch does not re-ask) and past the preflight checks (so nobody types
 # a secret for an account the run is about to refuse). Under -WhatIf nothing
 # is created, so there is nothing to protect and no reason to prompt.
 function Get-VaultLocalOsPassword {
@@ -620,7 +621,7 @@ function Get-VaultLocalOsPassword {
     $key = $Name
     if ($UsersPath -and (Test-Path -LiteralPath $UsersPath)) {
         try {
-            $cfg   = Get-YurunaConfigContent -Id users -Path $UsersPath -RepoRoot $RepoRoot -ThrowOnError
+            $cfg   = Get-YurunaConfigContent -ID users -Path $UsersPath -RepoRoot $RepoRoot -ThrowOnError
             $entry = if ($cfg -and $cfg.users -and $cfg.users.Contains($Name)) { $cfg.users[$Name] } else { $null }
             if ($entry -is [System.Collections.IDictionary] -and $entry.Contains('localOsPasswordRef')) {
                 $ref = "$($entry['localOsPasswordRef'])".Trim()
@@ -631,7 +632,7 @@ function Get-VaultLocalOsPassword {
         }
     }
     try {
-        $vault = Get-YurunaConfigContent -Id vault -Path $Path -RepoRoot $RepoRoot -ThrowOnError
+        $vault = Get-YurunaConfigContent -ID vault -Path $Path -RepoRoot $RepoRoot -ThrowOnError
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_905cb8b93b701fa9' -Arguments @{ path = "$Path"; message = "$($_.Exception.Message)" })
         return $null
@@ -964,7 +965,7 @@ function Get-WindowsShellCandidate {
             # This process is a pwsh (`#requires -version 7`), and it may be
             # the only one this operator has.
             $self = $null
-            try { $self = (Get-Process -Id $PID).Path } catch { $self = $null }
+            try { $self = (Get-Process -ID $PID).Path } catch { $self = $null }
             if ($self) { $null = $paths.Add($self) }
         }
 
@@ -1180,7 +1181,7 @@ function Initialize-UsersRuntimeFile {
     if (Test-Path -LiteralPath $Path) { return $true }
     if (-not $PSCmdlet.ShouldProcess($Path, (Format-YurunaOperatorMessage -Key 'runner.operator_f8a9850aa3fba4f6' -Arguments @{ template = "$Template" }))) { return $false }
     try {
-        $seed = New-YurunaConfigDocument -Id users -Path $Path -RepoRoot $RepoRoot -Writer 'new-local-user' -Confirm:$false
+        $seed = New-YurunaConfigDocument -ID users -Path $Path -RepoRoot $RepoRoot -Writer 'new-local-user' -Confirm:$false
         return [bool]$seed.Wrote
     } catch {
         if ($_.Exception.Message -notlike 'config-revision-conflict:*') { throw }
@@ -1194,9 +1195,9 @@ if (-not $UsersEntryReused) {
     $SeededUsers = -not (Test-Path -LiteralPath $UsersRuntime)
     if ((Initialize-UsersRuntimeFile -Path $UsersRuntime -Template $UsersTemplate) -and
         $PSCmdlet.ShouldProcess($UsersRuntime, (Format-YurunaOperatorMessage -Key 'runner.operator_fd5b18a91f365cb8' -Arguments @{ accountName = "$AccountName" }))) {
-        $snapshot = Get-YurunaConfigDocument -Id users -Path $UsersRuntime -RepoRoot $RepoRoot -SkipParse
+        $snapshot = Get-YurunaConfigDocument -ID users -Path $UsersRuntime -RepoRoot $RepoRoot -SkipParse
         $text = $snapshot.Text + $YamlEntry + [Environment]::NewLine
-        $null = Set-YurunaConfigDocument -Id users -Path $UsersRuntime -RepoRoot $RepoRoot -Text $text `
+        $null = Set-YurunaConfigDocument -ID users -Path $UsersRuntime -RepoRoot $RepoRoot -Text $text `
             -ExpectedRevision $snapshot.Revision -Writer 'new-local-user' -Confirm:$false
         # Re-read to confirm the new entry is reachable. With powershell-yaml
         # this also proves the whole file still parses as YAML, which the text
@@ -1204,11 +1205,11 @@ if (-not $UsersEntryReused) {
         # shape it was written.
         try {
             if ($YamlAvailable) {
-                $cfg = Get-YurunaConfigContent -Id users -Path $UsersRuntime -RepoRoot $RepoRoot -ThrowOnError
+                $cfg = Get-YurunaConfigContent -ID users -Path $UsersRuntime -RepoRoot $RepoRoot -ThrowOnError
                 if ($null -eq $cfg.users -or -not $cfg.users.Contains($AccountName)) {
                     throw "Post-write parse did not surface the new entry."
                 }
-            } elseif (@(Get-DeclaredUserNameFromText -Lines ((Get-YurunaConfigDocument -Id users -Path $UsersRuntime -RepoRoot $RepoRoot -SkipParse).Text -split '\r?\n')) -notcontains $AccountName) {
+            } elseif (@(Get-DeclaredUserNameFromText -Lines ((Get-YurunaConfigDocument -ID users -Path $UsersRuntime -RepoRoot $RepoRoot -SkipParse).Text -split '\r?\n')) -notcontains $AccountName) {
                 throw "Post-write scan did not surface the new entry."
             }
         } catch {

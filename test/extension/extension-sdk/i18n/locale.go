@@ -75,7 +75,7 @@ type Context struct {
 	ResolvedTag  string
 	Direction    string
 	Source       Source
-	// TimeZone is the policy a timestamp is written under. Timestamps are
+	// Time zone is the policy a timestamp is written under. Timestamps are
 	// written in one fixed UTC shape in every locale, so a value read off a
 	// page and pasted into a transcript search is the string the transcript
 	// holds. Carried rather than assumed, so a surface that needs the reader's

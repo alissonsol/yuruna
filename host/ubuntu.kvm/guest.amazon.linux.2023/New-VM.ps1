@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4264b221-526c-4487-9f9f-8d58b28b11dd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,6 +37,7 @@ param(
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -DisableNameChecking
 
 # --- REGION: Log level from environment
 # See https://yuruna.link/42e220c4-0003
@@ -47,16 +48,20 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 
+# --- REGION: Validate the guest hostname
+# Use the durable name for DHCP even when the VM slot has a temporary name.
 if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3127c22c5596f553' -Arguments @{ hostname = "$Hostname" }) -ErrorAction Continue
     exit 1
 }
 $GuestHostname = if ($Hostname) { $Hostname } else { $VMName }
+
 # --- REGION: Platform guard
 if (-not $IsLinux) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0deceeff2eb90b38') -ErrorAction Continue
@@ -66,23 +71,27 @@ if (-not $IsLinux) {
 $ErrorActionPreference = 'Stop'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-# --- REGION: libvirt-qemu search ACL on $HOME
-# See https://yuruna.link/42e220c4-0004
-# Grant libvirt-qemu traverse-only access to the VM storage below this home directory.
-if (Get-Command -Name 'setfacl' -ErrorAction SilentlyContinue) {
-    & getent passwd libvirt-qemu *>$null
-    if ($LASTEXITCODE -eq 0) {
-        & setfacl -m 'u:libvirt-qemu:--x' $HOME 2>$null
-    }
-}
-
 # --- REGION: Host architecture
 $arch = (& uname -m).Trim()
+
+# --- REGION: Locate cloud-init templates
+# See https://yuruna.link/42e220c4-0004
+$repoRoot         = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+$hostVMConfigDir  = Join-Path $repoRoot 'host/vmconfig'
+$baseUserData     = Join-Path $hostVMConfigDir 'amazon.linux.2023.base.user-data'
+$overlayUserData  = Join-Path $hostVMConfigDir 'amazon.linux.2023.kvm.overlay.yml'
+$metaDataTemplate = Join-Path $hostVMConfigDir 'amazon.linux.2023.meta-data'
+foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
+    if (-not (Test-Path -LiteralPath $f)) {
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
+        exit 1
+    }
+}
 
 # --- REGION: Seek the base image
 # See https://yuruna.link/42e220c4-0003
 # Fetch missing media once; fail if manual-download requirements remain unmet.
-$downloadDir   = "$HOME/yuruna/image/amazon.linux.2023"
+$downloadDir   = (Join-Path (Get-YurunaHostDataRoot) 'image/amazon.linux.2023')
 $baseImageName = "host.ubuntu.kvm.guest.amazon.linux.2023"
 $baseImageFile = Join-Path $downloadDir "$baseImageName.qcow2"
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'modules/Yuruna.Image.psm1') -Force
@@ -93,11 +102,12 @@ if (-not (Assert-YurunaBaseImage -BaseImageFile $baseImageFile -GuestFolder $PSS
 Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'test/modules/Test.Provenance.psm1') -Force
 Write-BaseImageProvenance -BaseImagePath $baseImageFile
 
+# --- REGION: Import host modules
+Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.Host.psm1') -DisableNameChecking -Verbose:$false
+
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
-Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.Host.psm1') -DisableNameChecking -Verbose:$false
+# Check the seed templates and base image before removing the working VM.
 $virshUri = 'qemu:///system'
 Remove-KvmDomainDefinition -VMName $VMName -Confirm:$false
 
@@ -126,10 +136,15 @@ function New-PrivateBackingImage {
 }
 
 # --- REGION: Create copies and files for VM
-$vmDir   = Join-Path $HOME "yuruna/vms/$VMName"
+$vmDir   = Join-Path (Get-YurunaHostDataRoot) "vms/$VMName"
 $diskImg = Join-Path $vmDir "$VMName.qcow2"
 $seedImg = Join-Path $vmDir 'seed.iso'
 New-Item -ItemType Directory -Force -Path $vmDir | Out-Null
+
+# --- REGION: KVM storage search ACL
+# See https://yuruna.link/42e220c4-0004
+Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.KvmStorage.psm1') -DisableNameChecking
+Grant-KvmStorageSearchAccess -Directory @($vmDir, $downloadDir) -Confirm:$false
 
 # --- REGION: Stage the cloud-init seed directory
 # The seed carries the guest password in plaintext and the harness key. It is
@@ -147,30 +162,14 @@ try {
     # --- REGION: Yuruna harness SSH key
     # See https://yuruna.link/42e220c4-0004
     # Seed the shared harness key so guest provisioning and failure diagnostics agree.
-    $repoRoot      = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
     $TestSshModule = Join-Path $repoRoot 'test/modules/Test.Ssh.psm1'
     Import-Module $TestSshModule -Force -DisableNameChecking
     $sshPub = Get-YurunaSshPublicKey
     if (-not $sshPub) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
-    # --- REGION: Locate cloud-init templates
-    # user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
-    # byte-identical across the three host platforms). Anchor contract:
-    # automation/Yuruna.CloudInitTemplate.psm1.
-    $metaDataTemplate = Join-Path $repoRoot 'host/vmconfig/amazon.linux.2023.meta-data'
-    $hostVmConfigDir  = Join-Path $repoRoot 'host/vmconfig'
-    $baseUserData     = Join-Path $hostVmConfigDir 'amazon.linux.2023.base.user-data'
-    $overlayUserData  = Join-Path $hostVmConfigDir 'amazon.linux.2023.kvm.overlay.yml'
-    foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
-        if (-not (Test-Path -LiteralPath $f)) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
-            exit 1
-        }
-    }
-    Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
     # --- REGION: Vault user password
     # See https://yuruna.link/42e220c4-0004
-    # Read the persistent authentication vault; a new cycle must not reset credentials.
+    # Read the persistent host vault; a new cycle must not reset credentials.
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
@@ -189,7 +188,7 @@ try {
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
     # Bake the host-service address reachable through the selected guest network.
-    $hostIp       = $guestBinding.HostIp
+    $hostIP       = $guestBinding.HostIp
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1') -Global -Force
     $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot
     $hostPort = $_statusSeed.Port
@@ -197,6 +196,7 @@ try {
     # --- REGION: Render user-data / meta-data
     # See https://yuruna.link/4220a755-0003
     # Embed the guest libraries as base64 write_files entries so bootstrap needs no download.
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
     $userData = New-CloudInitUserData `
         -BasePath    $baseUserData `
         -OverlayPath $overlayUserData `
@@ -205,7 +205,7 @@ try {
             USERNAME_PLACEHOLDER           = $Username
             PLAINTEXT_PASSWORD_PLACEHOLDER = $plaintextPassword
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $sshPub
-            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $hostIp
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $hostIP
             YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $hostPort
         } -Confirm:$false
     $metaData = (Get-Content -Raw -LiteralPath $metaDataTemplate).

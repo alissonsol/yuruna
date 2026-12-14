@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42267d15-1bc0-481c-b068-2bb6d74f5ffb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,14 +23,14 @@
 .DESCRIPTION
     See https://yuruna.link/42010605-0080.
 .PARAMETER LabToken
-    The 6-character code currently shown on the dashboard's "Lab token" tile
+    The lab token currently shown on the dashboard's "Lab token" tile
     (lowercase letters and digits; case and surrounding spaces are
     forgiven). It rotates every minute and stays redeemable for about three,
     so read it right before running.
 .PARAMETER CachingProxyService
-    Address (IP or name) of the caching-proxy service whose dashboard shows the Lab
+    Address (IP or name) of the caching proxy whose dashboard shows the Lab
     token. Only needed when this host's configuration does not already name
-    one; when given (or prompted), it is persisted to vmStart.cachingProxyIp
+    one; when given (or prompted), it is persisted to vmStart.cachingProxyIPAddress
     if this host has a test.config.yml to persist it into.
 .PARAMETER BounceHostService
     Restart the host service after storing, so the change is live now
@@ -50,7 +50,7 @@ param(
     [Parameter()][string]$CachingProxyService,
     [switch]$BounceHostService,
     [switch]$NonInteractive,
-    # Skip seeding pool.enabled / pool.configurationGitUrl into test.config.yml.
+    # Skip seeding pool.enabled / pool.configurationRepositoryUrl into test.config.yml.
     # Enrollment is the natural moment to do it -- the operator is present and has
     # just named the proxy -- but a host that must stay standalone can opt out.
     [switch]$NoPoolConfig
@@ -160,12 +160,12 @@ if ($PSBoundParameters.ContainsKey('Confirm')) { $persistArgs['Confirm'] = $PSBo
 $provision = Set-InternalAuthKey @persistArgs
 
 # --- REGION: Bind this host to the lab proxy
-# Persist an operator-supplied address into vmStart.cachingProxyIp -- the key
+# Persist an operator-supplied address into vmStart.cachingProxyIPAddress -- the key
 # every aggregator-address consumer resolves last -- so the enrollment is the
 # one-time step and later runs (and the runner itself) find the proxy on
 # their own. A config-sourced address is already persistent; nothing to do.
 if ($provision.ok -and $proxyAddress -and ($addressSource -in @('parameter', 'prompt'))) {
-    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot (Join-Path $PSScriptRoot '../..')
+    $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot (Join-Path $PSScriptRoot '../..')
     try {
         Import-Module powershell-yaml -ErrorAction Stop
         Import-Module (Join-Path $PSScriptRoot '../modules/Test.ConfigSync.psm1') -Force -DisableNameChecking
@@ -173,14 +173,14 @@ if ($provision.ok -and $proxyAddress -and ($addressSource -in @('parameter', 'pr
             # Read and write under the config's write lock, so a change another
             # writer makes in between is not overwritten.
             Use-TestConfigLock -Path $configPath -Action {
-                $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
+                $cfg = Get-YurunaConfigContent -ID test-config -Path $configPath -ThrowOnError
                 if ($null -eq $cfg) { $cfg = [ordered]@{} }
                 if (-not ($cfg['vmStart'] -is [System.Collections.IDictionary])) { $cfg['vmStart'] = [ordered]@{} }
-                $current = "$($cfg['vmStart']['cachingProxyIp'])".Trim()
+                $current = "$($cfg['vmStart']['cachingProxyIPAddress'])".Trim()
                 if ($current -eq $proxyAddress) {
                     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_d24bb1160e14f86a' -Arguments @{ proxyAddress = "$proxyAddress" }) -InformationAction Continue
                 } else {
-                    $cfg['vmStart']['cachingProxyIp'] = $proxyAddress
+                    $cfg['vmStart']['cachingProxyIPAddress'] = $proxyAddress
                     if (-not (Write-DocumentedTestConfig -ConfigPath $configPath -Config $cfg -Writer 'lab-token' -Confirm:$false)) { throw 'Configuration update could not be written.' }
                     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a7167078df8a485b' -Arguments @{ proxyAddress = "$proxyAddress" }) -InformationAction Continue
                 }
@@ -193,11 +193,11 @@ if ($provision.ok -and $proxyAddress -and ($addressSource -in @('parameter', 'pr
     }
 }
 
-# --- REGION: Seed the pool configuration store binding
+# --- REGION: Seed the pool configuration repository binding
 # See https://yuruna.link/42010605-007e
 $poolHost = if ($proxyAddress) { $proxyAddress } elseif ($baseUrl) { ([uri]$baseUrl).Host } else { '' }
 if ($provision.ok -and $poolHost -and -not $NoPoolConfig) {
-    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot (Join-Path $PSScriptRoot '../..')
+    $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot (Join-Path $PSScriptRoot '../..')
     try {
         Import-Module powershell-yaml -ErrorAction Stop
         Import-Module (Join-Path $PSScriptRoot '../modules/Test.ConfigSync.psm1') -Force -DisableNameChecking
@@ -206,10 +206,10 @@ if ($provision.ok -and $poolHost -and -not $NoPoolConfig) {
         } else {
             # Read and write under the config's write lock, as above.
             Use-TestConfigLock -Path $configPath -Action {
-                $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
+                $cfg = Get-YurunaConfigContent -ID test-config -Path $configPath -ThrowOnError
                 if ($null -eq $cfg) { $cfg = [ordered]@{} }
                 if (-not ($cfg['pool'] -is [System.Collections.IDictionary])) { $cfg['pool'] = [ordered]@{} }
-                $existingUrl = "$($cfg['pool']['configurationGitUrl'])".Trim()
+                $existingUrl = "$($cfg['pool']['configurationRepositoryUrl'])".Trim()
                 # The READ-ONLY http url. The writable path (a file:// or local
                 # path to the bare repo) is for admin commands run ON the proxy;
                 # a runner must never hold a writable remote.
@@ -224,8 +224,8 @@ if ($provision.ok -and $poolHost -and -not $NoPoolConfig) {
                     if ($isOwnStaleSeed) {
                         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b5e4a53c200e2211' -Arguments @{ existingUrl = "$existingUrl"; configurationUrl = "$configurationUrl" }) -InformationAction Continue
                     }
-                    $cfg['pool']['configurationGitUrl'] = $configurationUrl
-                    # enabled goes WITH the url: configurationGitUrl alone is inert, so
+                    $cfg['pool']['configurationRepositoryUrl'] = $configurationUrl
+                    # enabled goes WITH the url: configurationRepositoryUrl alone is inert, so
                     # seeding one without the other would look configured and do
                     # nothing.
                     $cfg['pool']['enabled'] = $true

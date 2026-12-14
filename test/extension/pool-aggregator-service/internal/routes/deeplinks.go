@@ -117,16 +117,16 @@ func (s *Server) lookupCycleAt(pool, hostID string, t time.Time) (folderURL, bas
 	for _, st := range lr.Data.Result {
 		for _, v := range st.Values {
 			var e struct {
-				StartedAt      string `json:"startedAt"`
-				FinishedAt     string `json:"finishedAt"`
-				CycleFolderUrl string `json:"cycleFolderUrl"`
-				BaseUrl        string `json:"baseUrl"`
-				CycleStartUtc  string `json:"cycleStartUtc"`
+				StartedAt         string `json:"startedAt"`
+				FinishedAt        string `json:"finishedAt"`
+				CycleFolderUrl    string `json:"cycleFolderUrl"`
+				BaseUrl           string `json:"baseUrl"`
+				CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
 			}
 			if json.Unmarshal([]byte(v[1]), &e) != nil {
 				continue
 			}
-			c := cycleCand{folderURL: e.CycleFolderUrl, baseURL: e.BaseUrl, cycleID: e.CycleStartUtc}
+			c := cycleCand{folderURL: e.CycleFolderUrl, baseURL: e.BaseUrl, cycleID: e.CycleStartTimeUTC}
 			if ns, perr := strconv.ParseInt(v[0], 10, 64); perr == nil {
 				c.ingest = time.Unix(0, ns)
 			}
@@ -322,7 +322,7 @@ func (s *Server) HandleGoStash(w http.ResponseWriter, r *http.Request) {
 // point on the timeline?" for every cycle deep link. The host's current address
 // comes from ResolveHostBase, so a link survives an IP change; the folder is the
 // current cycle when t falls in it, else cycleFolderAt's answer. Returns ok=false
-// having written the response (no host id 400, unknown host 404); a resolved host
+// having written the response (no host ID 400, unknown host 404); a resolved host
 // with no folder is ok=true with folder "".
 // See https://yuruna.link/42c29d04-0008.
 func (s *Server) resolveClickedCycle(w http.ResponseWriter, r *http.Request) (base, folder string, ok bool) {
@@ -394,7 +394,7 @@ func (s *Server) cycleBeganBetween(hostID, pool, base string, after, click time.
 }
 
 // HostIDRe and ArchiveCycleRe validate an /archive/ request before any
-// filesystem call: the shape check is the authorization, as it is for the host's
+// file system call: the shape check is the authorization, as it is for the host's
 // own /archive/<cycle>.zip route. A cycle leaf must be the stable stripped
 // identity, so an .incomplete or .aborted suffix names nothing here.
 // See https://yuruna.link/42c29d04-001e.
@@ -418,7 +418,7 @@ func (s *Server) ArchiveCommitted(hostID, cycle string) bool {
 		return false
 	}
 	defer root.Close()
-	st, err := root.Stat(path.Join(hostID, "test-cycles", cycle, ".yuruna-complete"))
+	st, err := root.Stat(path.Join(hostID, "cycles", cycle, ".yuruna-complete"))
 	return err == nil && !st.IsDir()
 }
 
@@ -437,7 +437,7 @@ func (s *Server) ResolveFolderByArchive(hostID string, t time.Time) string {
 		return ""
 	}
 	defer root.Close()
-	dir, err := root.Open(path.Join(hostID, "test-cycles"))
+	dir, err := root.Open(path.Join(hostID, "cycles"))
 	if err != nil {
 		return ""
 	}
@@ -467,7 +467,7 @@ func (s *Server) ResolveFolderByArchive(hostID string, t time.Time) string {
 }
 
 // HandleArchive serves archived cycle results straight off the pool share:
-// GET /archive/<hostId>/test-cycles/<cycle>/... . Read-only, GET/HEAD only, and
+// GET /archive/<hostId>/cycles/<cycle>/... . Read-only, GET/HEAD only, and
 // contained by os.Root, so no "..", symlink or case trick escapes the archive
 // root. The root is opened per request, because the share is mounted after the
 // service starts.
@@ -480,7 +480,7 @@ func (s *Server) HandleArchive(w http.ResponseWriter, r *http.Request) {
 	}
 	rel := strings.TrimPrefix(r.URL.Path, "/archive/")
 	segs := strings.Split(strings.Trim(rel, "/"), "/")
-	if len(segs) < 2 || !HostIDRe.MatchString(segs[0]) || segs[1] != "test-cycles" {
+	if len(segs) < 2 || !HostIDRe.MatchString(segs[0]) || segs[1] != "cycles" {
 		http.NotFound(w, r)
 		return
 	}
@@ -643,7 +643,7 @@ func (s *Server) cycleResultsTarget(hostID, base, folder string) string {
 	if leaf := strings.Trim(folder, "/"); leaf != "" {
 		leaf = path.Base(leaf)
 		if s.ArchiveCommitted(hostID, leaf) {
-			return "/archive/" + hostID + "/test-cycles/" + leaf + "/"
+			return "/archive/" + hostID + "/cycles/" + leaf + "/"
 		}
 	}
 	target := strings.TrimRight(base, "/")
@@ -683,7 +683,7 @@ func (s *Server) HandleGoCycleShare(w http.ResponseWriter, r *http.Request) {
 	}
 	// The share page and the host's archive route both name a results folder by
 	// its LEAF -- the folder sits directly under the host's log dir, and the leaf
-	// is what carries the cycle number, the UTC start and the host id that the
+	// is what carries the cycle number, the UTC start and the host ID that the
 	// archive is named from. Every producer here spells it "log/<leaf>/"
 	// (Set-CycleFolderUrl, the listing parser, and the Loki copy of the same
 	// value), so hand on the last segment rather than the path.
@@ -875,7 +875,7 @@ func (s *Server) HandleCycleLinks(w http.ResponseWriter, r *http.Request) {
 		"hostStatusUrl": strings.TrimRight(base, "/"),
 	}
 	if cycleStart != "" {
-		payload["cycleStartUtc"] = cycleStart
+		payload["cycleStartTimeUtc"] = cycleStart
 	}
 	if share := cycleShareTarget(base, folder); share != "" {
 		payload["shareUrl"] = share

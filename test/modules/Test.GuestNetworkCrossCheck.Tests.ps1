@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422dbaf3-8d25-41fa-abc0-e70b2229b2b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -329,8 +329,8 @@ Describe 'proxy listener evidence is separate from host reachability' {
 }
 
 Describe 'missing inputs are readings, not faults' {
-    BeforeEach { $script:SavedCacheIp = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP' }
-    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedCacheIp }
+    BeforeEach { $script:SavedCacheIP = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP' }
+    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedCacheIP }
 
     It 'reads guest-unreachable-proxy-unknown with no cache host anywhere, without probing HTTP' {
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = ''
@@ -376,26 +376,26 @@ Describe 'missing inputs are readings, not faults' {
     It 'takes the address SSH last proved before asking the host driver' {
         Set-ProbeMock -Http up -Ping $false -Neighbor 'absent'
         $sshStub = New-Module -Name Test.Ssh -ScriptBlock { function Get-ProvenGuestAddress { param([string]$VMName) if ($VMName) { '192.0.2.9' } } } | Import-Module -Global -PassThru
-        function global:Get-VMIp { param([string]$VMName) if ($VMName) { '192.0.2.10' } }
+        function global:Get-VMIP { param([string]$VMName) if ($VMName) { '192.0.2.10' } }
         try {
             $result = Invoke-GuestNetworkCrossCheck -VMName 'vm' -GuestKey 'g' -OutputDirectory (New-CrossCheckDirectory) -CacheHost '192.0.2.42' -TcpProbe $script:ClosedProbe
             $result.guestAddress | Should -Be '192.0.2.9'
             $result.guestAddressSource | Should -Be 'proven-ssh'
         } finally {
             Remove-Module -ModuleInfo $sshStub -Force -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath Function:\Global:Get-VMIp -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath Function:\Global:Get-VMIP -ErrorAction SilentlyContinue
         }
     }
 
     It 'asks the host driver when nothing was proved by SSH' {
         Set-ProbeMock -Http up -Ping $false -Neighbor 'absent'
-        function global:Get-VMIp { param([string]$VMName) if ($VMName) { '192.0.2.10' } }
+        function global:Get-VMIP { param([string]$VMName) if ($VMName) { '192.0.2.10' } }
         try {
             $result = Invoke-GuestNetworkCrossCheck -VMName 'vm' -GuestKey 'g' -OutputDirectory (New-CrossCheckDirectory) -CacheHost '192.0.2.42' -TcpProbe $script:ClosedProbe
             $result.guestAddress | Should -Be '192.0.2.10'
             $result.guestAddressSource | Should -Be 'host-driver'
         } finally {
-            Remove-Item -LiteralPath Function:\Global:Get-VMIp -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath Function:\Global:Get-VMIP -ErrorAction SilentlyContinue
         }
     }
 }

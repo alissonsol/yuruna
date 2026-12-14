@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c2450e-2f43-48fd-a465-cda41ea42d2a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Prepare isolated release fixtures and merge measured native qualification.
@@ -121,7 +122,7 @@ if ($PrepareFixtures) {
 foreach ($nativeProfile in $NativeProfilePath) {
     if (-not $DisposableTarget) { throw 'Executing native profiles requires -DisposableTarget.' }
     $nativeOutput = Join-Path $work ('native-' + [guid]::NewGuid().ToString('N'))
-    & (Get-Process -Id $PID).Path -NoProfile -File (Join-Path $PSScriptRoot 'Invoke-GitMirrorNativeQualification.ps1') `
+    & (Get-Process -ID $PID).Path -NoProfile -File (Join-Path $PSScriptRoot 'Invoke-GitMirrorNativeQualification.ps1') `
         -CandidateManifestPath $CandidateManifestPath -FrameworkRoot $FrameworkRoot -ProjectRoot $ProjectRoot `
         -SourceFrameworkCommit $SourceFrameworkCommit -SourceProjectCommit $SourceProjectCommit `
         -ProfilePath $nativeProfile -OutputPath $nativeOutput -DisposableTarget

@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 42e402ad-73e0-4ca2-b05a-7a69c7b55ca0
-  Version: 2026.12.11
+  Version: 2026.12.13
 
   Framework-free checks for the host-repair, start-cycle and diagnostics
   flows in test/status/yuruna.common.js. Run: node host-repair.test.js
@@ -23,7 +23,9 @@ var nodeCrypto = require('crypto');
 
 var src = fs.readFileSync(path.join(__dirname, 'yuruna.common.js'), 'utf8');
 var ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var STORE_KEY = 'yurunaHostRepair';
 
+// --- REGION: makeEl
 function makeEl(id, hidden) {
   var el = {
     id: id, textContent: '', innerHTML: '', className: '', hidden: !!hidden, disabled: false, value: '', style: {},
@@ -41,8 +43,8 @@ function makeEl(id, hidden) {
   return el;
 }
 
-// One page environment. route(url, init, call) answers each fetch with
-// {status, body, headers} or {pending: true} (resolved later with release()).
+// --- REGION: createEnv
+// Each route returns a response, a rejection or a pending call for release().
 function createEnv(opts) {
   var clock = { now: opts.startMs || 1790000000000 };
   var timers = [];
@@ -52,10 +54,10 @@ function createEnv(opts) {
   var measures = [];
   var confirms = [];
   var store = {};
-  var ids = opts.ids || [];
   var elements = {};
-  ids.forEach(function (id) { elements[id] = makeEl(id, id === 'host-repair' || id === 'host-repair-retry'); });
+  (opts.ids || []).forEach(function (id) { elements[id] = makeEl(id, id === 'host-repair' || id === 'host-repair-retry'); });
 
+  // --- REGION: FakeDate
   function FakeDate() {
     var args = Array.prototype.slice.call(arguments);
     if (args.length === 0) { return new Date(clock.now); }
@@ -66,6 +68,7 @@ function createEnv(opts) {
   FakeDate.UTC = Date.UTC;
   FakeDate.prototype = Date.prototype;
 
+  // --- REGION: respond
   function respond(spec) {
     var status = spec.status || 200;
     var headers = spec.headers || {};
@@ -77,8 +80,10 @@ function createEnv(opts) {
       json: function () { return Promise.resolve().then(function () { return typeof body === 'string' ? JSON.parse(body) : body; }); }
     };
   }
+
+  // --- REGION: fetchShim
   function fetchShim(url, init) {
-    var call = { url: String(url), init: init || {}, storedAtCall: store.yurunaHostRepair };
+    var call = { url: String(url), init: init || {}, storedAtCall: store[STORE_KEY] };
     calls.push(call);
     var spec = opts.route(call.url.replace(/\?_=\d+$/, ''), call.init, call) || { status: 404, body: '' };
     if (spec.pending) {
@@ -135,17 +140,18 @@ function createEnv(opts) {
   Object.keys(windowShim).forEach(function (k) { sandbox[k] = windowShim[k]; });
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox, { filename: 'yuruna.common.js' });
-  // Echo the key and its arguments so a check can see which message, and
-  // with what, a state produced.
+  // Compare message keys and arguments across locales.
   sandbox.YurunaI18n.t = function (key, args) { return key + (args ? ' ' + JSON.stringify(args) : ''); };
-  if (opts.stored) { store.yurunaHostRepair = JSON.stringify(opts.stored); }
+  if (opts.stored) { store[STORE_KEY] = JSON.stringify(opts.stored); }
 
+  // --- REGION: settle
   function settle() {
     var chain = Promise.resolve();
     for (var i = 0; i < 30; i++) { chain = chain.then(function () { return new Promise(function (r) { setImmediate(r); }); }); }
     return chain;
   }
-  // Run every timer due within ms, in time order, settling promises between.
+
+  // --- REGION: advance
   function advance(ms) {
     var target = clock.now + ms;
     function step() {
@@ -168,9 +174,13 @@ function createEnv(opts) {
 var HR_IDS = ['host-repair', 'host-repair-title', 'host-repair-note', 'host-repair-start', 'host-repair-retry', 'host-repair-status'];
 function capabilityReply(repair) { return { status: 200, body: repair === undefined ? { ok: true } : { ok: true, repair: repair } }; }
 var AVAILABLE = { protocol: 1, availability: 'available', ceiling: 'start-if-stopped', reason: '', remote: 'missing', state: 'idle' };
+
+// --- REGION: isoAt
 function isoAt(ms) { return new Date(ms).toISOString(); }
 
 var checks = [];
+
+// --- REGION: check
 function check(name, fn) { checks.push({ name: name, fn: fn }); }
 
 // --- REGION: Pure helpers
@@ -365,7 +375,7 @@ check('polls every three seconds without overlap and never reads a 404 or anothe
   }).then(function () {
     assert.match(env.byId['host-repair-status'].textContent, /^status\.host_repair_verdict_repaired /);
     assert.strictEqual(env.byId['host-repair-status'].className, 'host-operation-status ok');
-    assert.strictEqual(env.store.yurunaHostRepair, undefined, 'a terminal request is forgotten');
+    assert.strictEqual(env.store[STORE_KEY], undefined, 'a terminal request is forgotten');
     var polls = env.fetched('/runtime/host-repair.state.json').length;
     return env.advance(30000).then(function () {
       assert.strictEqual(env.fetched('/runtime/host-repair.state.json').length, polls, 'polling stops at the terminal state');
@@ -393,7 +403,7 @@ check('keeps a recovery-pending request for Retry and names the operator action'
     assert.match(text, /status\.host_repair_recovery_pending/);
     assert.match(text, /status\.host_repair_check_host/);
     assert.strictEqual(env.byId['host-repair-retry'].hidden, false);
-    assert.strictEqual(JSON.parse(env.store.yurunaHostRepair).id, id, 'the id is kept for Retry');
+    assert.strictEqual(JSON.parse(env.store[STORE_KEY]).id, id, 'the id is kept for Retry');
     env.byId['host-repair-retry'].click();
     return env.settle();
   }).then(function () {
@@ -435,7 +445,7 @@ check('adopts a busy repair, offers Retry after a failed launch and explains a p
     return env.settle().then(function () { env.byId['host-repair-start'].click(); return env.advance(10); }).then(function () { return env; });
   }
   return run(replies[0]).then(function (env) {
-    var stored = JSON.parse(env.store.yurunaHostRepair);
+    var stored = JSON.parse(env.store[STORE_KEY]);
     assert.strictEqual(stored.id, active, 'the busy request is followed');
     assert.strictEqual(stored.observe, true);
     assert.strictEqual(env.fetched('/runtime/host-repair.state.json').length, 1);
@@ -451,7 +461,7 @@ check('adopts a busy repair, offers Retry after a failed launch and explains a p
     });
   }).then(function (env) {
     assert.match(env.byId['host-repair-status'].textContent, /^status\.host_repair_authorization_refused .*repair_proof_missing/);
-    assert.strictEqual(env.store.yurunaHostRepair, undefined);
+    assert.strictEqual(env.store[STORE_KEY], undefined);
     env.fetched('/runtime/host-repair.state.json').forEach(function (poll) {
       assert.ok(!poll.init.headers || !poll.init.headers['X-Yuruna-Control'], 'polling carries no proof');
     });
@@ -519,7 +529,7 @@ check('stops following a request whose record never appears, offers Retry, and s
     env.byId['host-repair-start'].click();
     return env.advance(10);
   }).then(function () {
-    accepted = JSON.parse(env.store.yurunaHostRepair).acceptedMs;
+    accepted = JSON.parse(env.store[STORE_KEY]).acceptedMs;
     assert.ok(accepted > 0);
     return env.advance(1070000);
   }).then(function () {
@@ -532,7 +542,7 @@ check('stops following a request whose record never appears, offers Retry, and s
     assert.strictEqual(env.byId['host-repair-status'].className, 'host-operation-status error');
     assert.strictEqual(env.byId['host-repair-retry'].hidden, false, 'Retry is offered');
     assert.strictEqual(env.byId['host-repair-start'].disabled, false, 'Start is usable again');
-    assert.strictEqual(JSON.parse(env.store.yurunaHostRepair).id, id, 'the id is kept for Retry');
+    assert.strictEqual(JSON.parse(env.store[STORE_KEY]).id, id, 'the id is kept for Retry');
     var polls = env.fetched('/runtime/host-repair.state.json').length;
     assert.ok(polls < 400, 'polls are bounded: ' + polls);
     return env.advance(600000).then(function () {
@@ -541,7 +551,7 @@ check('stops following a request whose record never appears, offers Retry, and s
   }).then(function () {
     // A reload with the same stored id: the first poll already knows the
     // request is lost, so the page never wedges again.
-    var reloaded = createEnv({ ids: HR_IDS, startMs: env.clock.now, stored: JSON.parse(env.store.yurunaHostRepair), route: function (url) {
+    var reloaded = createEnv({ ids: HR_IDS, startMs: env.clock.now, stored: JSON.parse(env.store[STORE_KEY]), route: function (url) {
       if (url.indexOf('control/control-status') === 0) { return capabilityReply(AVAILABLE); }
       if (url.indexOf('/runtime/host-repair.state.json') === 0) { return { status: 404, body: '' }; }
       return null;
@@ -560,7 +570,7 @@ check('stops following a request whose record never appears, offers Retry, and s
   }).then(function () {
     assert.deepStrictEqual(posts, [id, id], 'Retry re-sends the same id');
     assert.match(env.byId['host-repair-status'].textContent, /^status\.host_repair_closed .*"state":"refused"/, "the host's own answer for the id is shown");
-    assert.strictEqual(env.store.yurunaHostRepair, undefined, 'a closed request is forgotten');
+    assert.strictEqual(env.store[STORE_KEY], undefined, 'a closed request is forgotten');
     assert.strictEqual(env.byId['host-repair-start'].disabled, false);
   });
 });
@@ -616,7 +626,7 @@ check('stops at once when a later request replaced the record, and Retry reads t
     assert.strictEqual(posts.length, 2);
     assert.strictEqual(JSON.parse(posts[1].init.body).requestId, id, 'Retry asks about the same request');
     assert.match(env.byId['host-repair-status'].textContent, /^status\.host_repair_verdict_repaired /, 'the replay gives this request its own verdict');
-    assert.strictEqual(env.store.yurunaHostRepair, undefined);
+    assert.strictEqual(env.store[STORE_KEY], undefined);
   });
 });
 

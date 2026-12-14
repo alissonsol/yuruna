@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4210d385-d4df-4f13-9344-d649676c6dc4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -86,12 +86,12 @@ Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1'
 Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $TestRoot = $PSScriptRoot
 $RepoRoot = Split-Path -Parent $TestRoot
-$ConfigPath           = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
-$TemplatePath         = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Template
+$ConfigPath           = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath
+$TemplatePath         = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Template
 $ExtensionRoot        = Join-Path $TestRoot 'extension'
 $SchemasRoot          = Join-Path $TestRoot 'schemas'
-$NotificationCfgPath  = Get-YurunaConfigPath -Id transports -RepoRoot $RepoRoot
-$NotificationTmplPath = Get-YurunaConfigPath -Id transports -RepoRoot $RepoRoot -Template
+$NotificationCfgPath  = Get-YurunaConfigPath -ID transports -RepoRoot $RepoRoot
+$NotificationTmplPath = Get-YurunaConfigPath -ID transports -RepoRoot $RepoRoot -Template
 
 # --- REGION: Helpers
 # See https://yuruna.link/42010605-0064
@@ -102,7 +102,7 @@ Import-Module (Join-Path $script:ModulesDir 'Test.ConfigValidator.psm1') -Global
 Import-Module (Join-Path $script:ModulesDir 'Test.Config.psm1')          -Global -Force
 # Test.InnerSpawn exports Get-PwshExePath, the macOS-hardened resolver the
 # bootstrap-encoding gate below uses to re-spawn an identical child pwsh. A
-# bare (Get-Process -Id $PID).Path is null on macOS (no /proc), so this gate
+# bare (Get-Process -ID $PID).Path is null on macOS (no /proc), so this gate
 # must route through the shared resolver. Leaf module (no transitive deps).
 Import-Module (Join-Path $script:ModulesDir 'Test.InnerSpawn.psm1')      -Global -Force
 # Test-YurunaCanPrompt / Assert-YurunaPromptable: the one predicate for "can a
@@ -136,7 +136,7 @@ function Test-TcpReachable {
         $startedAtUtc = [datetime]::UtcNow.ToString('o')
         $watch = [Diagnostics.Stopwatch]::StartNew()
         try {
-            $result = Test-TcpConnectOutcome -IpAddress $HostName -Port $Port -TimeoutMs $TimeoutMs
+            $result = Test-TcpConnectOutcome -IPAddress $HostName -Port $Port -TimeoutMs $TimeoutMs
         } catch {
             $result = @{ Outcome = 'error'; Reachable = $false; ElapsedMs = $watch.ElapsedMilliseconds; Detail = $_.Exception.Message }
         } finally { $watch.Stop() }
@@ -224,7 +224,7 @@ function ConvertTo-YurunaBool {
     .DESCRIPTION
         The YAML parser already yields a real [bool] for an unquoted true/false, so the
         common case is correct; this only hardens a QUOTED or typo'd scalar, where a
-        bare [bool] cast reads any non-empty string -- including 'false'/'0'/'no' -- as
+        bare [bool] cast reads any nonempty string -- including 'false'/'0'/'no' -- as
         $true. Map the common spellings explicitly; otherwise fall back to the [bool]
         cast so real booleans, numbers, and $null keep their existing coercion.
     #>
@@ -246,7 +246,7 @@ Write-Section (Format-YurunaOperatorMessage -Key 'runner.operator_b705515c07a5e9
 if (-not (Test-Path $ConfigPath)) {
     if (Test-Path $TemplatePath) {
         try {
-            $null = New-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath -Writer 'test-config-check' -Confirm:$false
+            $null = New-YurunaConfigDocument -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath -Writer 'test-config-check' -Confirm:$false
             Write-Pass (Format-YurunaOperatorMessage -Key 'runner.operator_d13d6f9c4e2630f3' -Arguments @{ templatePath = "$TemplatePath"; configPath = "$ConfigPath" })
             Write-Info (Format-YurunaOperatorMessage -Key 'runner.operator_af63e61533afab65' -Arguments @{ configPath = "$ConfigPath" })
         } catch {
@@ -267,14 +267,14 @@ function Get-ConfigSecretForValidation {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [Parameter(Mandatory)][string]$Key,
         [Parameter(Mandatory)][string]$RepoRoot,
         [string]$Path
     )
-    $descriptor = Get-YurunaConfigSecretDescriptor -Id $Id -Key $Key -RepoRoot $RepoRoot
+    $descriptor = Get-YurunaConfigSecretDescriptor -ID $ID -Key $Key -RepoRoot $RepoRoot
     try {
-        $secret = Get-YurunaConfigValue -Id $Id -Key $Key -Path $Path -RepoRoot $RepoRoot -ResolveSecret
+        $secret = Get-YurunaConfigValue -ID $ID -Key $Key -Path $Path -RepoRoot $RepoRoot -ResolveSecret
     } catch {
         Write-Warn (Format-YurunaOperatorMessage -Key 'runner.config_secret_lookup_warning' -Arguments @{ path = $Key })
         return $null
@@ -306,7 +306,7 @@ function Get-ConfigSecretForValidation {
 Write-Section (Format-YurunaOperatorMessage -Key 'runner.operator_616e3566ba5ee01a')
 
 try {
-    $Config = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath -ThrowOnError
+    $Config = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath -ThrowOnError
     Write-Pass (Format-YurunaOperatorMessage -Key 'runner.operator_0a36a817624fdfc8')
 } catch {
     Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_c57debb1f06af38a' -Arguments @{ configPath = "${ConfigPath}"; value = "$_" }) -FullPath $ConfigPath
@@ -323,7 +323,7 @@ if (-not (Test-Path -LiteralPath $TemplatePath)) {
     Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_c9343e3d94183a5f' -Arguments @{ templatePath = $TemplatePath })
 } else {
     try {
-        $res = Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'validator' -Confirm:$false
+        $res = Update-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'validator' -Confirm:$false
         $Config = $res.Content
         if ($res.Wrote) {
             $summary = [System.Collections.Generic.List[string]]::new()
@@ -356,7 +356,7 @@ if (-not (Test-Path -LiteralPath $TemplatePath)) {
     }
 }
 
-$null = Get-ConfigSecretForValidation -Id test-config -Key 'repositories.ghToken' -RepoRoot $RepoRoot -Path $ConfigPath
+$null = Get-ConfigSecretForValidation -ID test-config -Key 'repositories.gitHubToken' -RepoRoot $RepoRoot -Path $ConfigPath
 
 foreach ($issue in @(Get-YurunaConfigPermissionIssue -RepoRoot $RepoRoot)) {
     Write-Warn (Format-YurunaOperatorMessage -Key 'runner.config_owner_only_warning' -Arguments @{
@@ -379,7 +379,7 @@ if (-not (Test-Path $configNamingMod)) {
     Import-Module $configNamingMod -Global -Force
     $rawConfigText = ''
     try {
-        $configDocument = Get-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath -SkipParse
+        $configDocument = Get-YurunaConfigDocument -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath -SkipParse
         if ($configDocument.Exists) { $rawConfigText = $configDocument.Text }
     } catch { Write-Verbose "Cannot scan retired keys in ${ConfigPath}: $($_.Exception.Message)" }
     $retired = @(Get-RetiredConfigKeyPresent -Text ([string]$rawConfigText))
@@ -1049,9 +1049,9 @@ if ($Config.vmStart -is [System.Collections.IDictionary] -and $Config.vmStart.Co
     Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_734940dcb0b577b7')
 }
 
-if ($Config.testCycle -is [System.Collections.IDictionary] -and $Config.testCycle.Contains("recentDisplayCount")) {
-    $rdc = [int]$Config.testCycle.recentDisplayCount
-    if ($rdc -gt 0) { Write-Pass "'testCycle.recentDisplayCount' = $rdc" }
+if ($Config.cycle -is [System.Collections.IDictionary] -and $Config.cycle.Contains("recentDisplayCount")) {
+    $rdc = [int]$Config.cycle.recentDisplayCount
+    if ($rdc -gt 0) { Write-Pass "'cycle.recentDisplayCount' = $rdc" }
     else            { Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_a565ade81af18324' -Arguments @{ rdc = "$rdc" }) }
 } else {
     Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_b89f268b331febff')
@@ -1084,24 +1084,24 @@ if ($Config.repositories -is [System.Collections.IDictionary] -and $Config.repos
     Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_c3ffd789e9bc70d8')
 }
 
-if ($Config.testCycle -is [System.Collections.IDictionary] -and $Config.testCycle.Contains("stopOnFailure")) {
-    Write-Pass "'testCycle.stopOnFailure' = $($Config.testCycle.stopOnFailure)"
+if ($Config.cycle -is [System.Collections.IDictionary] -and $Config.cycle.Contains("stopOnFailure")) {
+    Write-Pass "'cycle.stopOnFailure' = $($Config.cycle.stopOnFailure)"
 } else {
     Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_0c04aa1d42c0413b')
 }
 
-if ($Config.testCycle -is [System.Collections.IDictionary] -and $Config.testCycle.Contains("autoRepairAfterStalls")) {
+if ($Config.cycle -is [System.Collections.IDictionary] -and $Config.cycle.Contains("automaticHostRepairStallThreshold")) {
     # TryParse, not an [int] cast: a cast throws on a non-number and ends the
     # whole check over one knob, while the runner reads the same value as 0
     # and keeps cycling -- so this reports what the runner will do instead.
-    $arasRaw = $Config.testCycle.autoRepairAfterStalls
+    $arasRaw = $Config.cycle.automaticHostRepairStallThreshold
     $arasVal = 0
     if (-not [int]::TryParse("$arasRaw".Trim(), [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$arasVal)) {
         Write-Warn (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_value_not_integer' -Arguments @{ value = "$arasRaw" })
     } elseif ($arasVal -lt 0) {
         Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_fffaa1debcc46863' -Arguments @{ arasVal = "$arasVal" })
     } else {
-        Write-Pass "'testCycle.autoRepairAfterStalls' = $arasVal"
+        Write-Pass "'cycle.automaticHostRepairStallThreshold' = $arasVal"
         if ($arasVal -eq 1) {
             Write-Warn (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_threshold_raised')
         }
@@ -1117,7 +1117,7 @@ if ($Config.testCycle -is [System.Collections.IDictionary] -and $Config.testCycl
                     Write-Warn (Format-YurunaOperatorMessage -Key 'runner.host_repair_auto_unavailable_on_host' -Arguments @{ value = "$arasVal"; reason = "$($arasSupport.Reason)" })
                 }
             } catch {
-                Write-Verbose "autoRepairAfterStalls availability check skipped: $($_.Exception.Message)"
+                Write-Verbose "automaticHostRepairStallThreshold availability check skipped: $($_.Exception.Message)"
             }
         }
     }
@@ -1147,8 +1147,8 @@ $ExtensionSchema = Join-Path $SchemasRoot "extension-config.schema.yml"
 foreach ($area in (Get-YurunaConfigDocumentList -Family extension -RepoRoot $RepoRoot)) {
     if (-not $area.Exists) { continue }
     $areaName = $area.Id.Substring('extension:'.Length)
-    $areaConfig = Get-YurunaConfigPath -Id $area.Id -RepoRoot $RepoRoot
-    Test-AgainstSchema -Label "$areaName/$($area.FileName)" -ConfigId $area.Id -YamlPath $areaConfig -SchemaPath $ExtensionSchema
+    $areaConfig = Get-YurunaConfigPath -ID $area.Id -RepoRoot $RepoRoot
+    Test-AgainstSchema -Label "$areaName/$($area.FileName)" -ConfigID $area.Id -YamlPath $areaConfig -SchemaPath $ExtensionSchema
 }
 
 if (-not (Test-Path $NotificationCfgPath)) {
@@ -1158,7 +1158,7 @@ if (-not (Test-Path $NotificationCfgPath)) {
         Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_ea6267baeb75b8d8' -Arguments @{ notificationTmplPath = "$NotificationTmplPath" }) -FullPath $NotificationCfgPath
     }
 } else {
-    Test-AgainstSchema -Label "transports.yml" -ConfigId transports `
+    Test-AgainstSchema -Label "transports.yml" -ConfigID transports `
         -YamlPath   $NotificationCfgPath `
         -SchemaPath (Join-Path $SchemasRoot "notification.transports.schema.yml")
 }
@@ -1189,9 +1189,9 @@ if ($AuthAreaLoaded -and (Get-Command Repair-AuthenticationStateFile -ErrorActio
     } catch { Write-Verbose "authentication state repair skipped: $($_.Exception.Message)" }
 }
 
-$VaultPath = Get-YurunaConfigPath -Id vault -RepoRoot $RepoRoot
+$VaultPath = Get-YurunaConfigPath -ID vault -RepoRoot $RepoRoot
 if (Test-Path $VaultPath) {
-    Test-AgainstSchema -Label "vault.yml" -ConfigId vault `
+    Test-AgainstSchema -Label "vault.yml" -ConfigID vault `
         -YamlPath   $VaultPath `
         -SchemaPath (Join-Path $SchemasRoot "vault.schema.yml")
 } else {
@@ -1201,8 +1201,8 @@ if (Test-Path $VaultPath) {
 $labSchemas = @{ lab = 'lab.schema.yml'; 'lab-vault' = 'lab.vault.schema.yml' }
 foreach ($family in @('lab', 'lab-vault')) {
     foreach ($document in (Get-YurunaConfigDocumentList -Family $family -RepoRoot $RepoRoot)) {
-        $labDocumentPath = Get-YurunaConfigPath -Id $document.Id -RepoRoot $RepoRoot
-        Test-AgainstSchema -Label $document.FileName -ConfigId $document.Id -YamlPath $labDocumentPath `
+        $labDocumentPath = Get-YurunaConfigPath -ID $document.Id -RepoRoot $RepoRoot
+        Test-AgainstSchema -Label $document.FileName -ConfigID $document.Id -YamlPath $labDocumentPath `
             -SchemaPath (Join-Path $SchemasRoot $labSchemas[$family])
     }
 }
@@ -1212,8 +1212,8 @@ foreach ($family in @('lab', 'lab-vault')) {
 # See https://yuruna.link/42b11c32-0010
 Write-Section (Format-YurunaOperatorMessage -Key 'runner.operator_fc89ba8b6dd7e701')
 
-$UsersTemplate = Get-YurunaConfigPath -Id users -RepoRoot $RepoRoot -Template
-$UsersPath     = Get-YurunaConfigPath -Id users -RepoRoot $RepoRoot
+$UsersTemplate = Get-YurunaConfigPath -ID users -RepoRoot $RepoRoot -Template
+$UsersPath     = Get-YurunaConfigPath -ID users -RepoRoot $RepoRoot
 $UsersSchema   = Join-Path $SchemasRoot        "users.schema.yml"
 
 if (-not (Test-Path $UsersPath)) {
@@ -1235,7 +1235,7 @@ if ($AuthAreaLoaded -and (Test-Path $UsersPath)) {
 }
 
 if (Test-Path $UsersPath) {
-    Test-AgainstSchema -Label "users.yml" -ConfigId users `
+    Test-AgainstSchema -Label "users.yml" -ConfigID users `
         -YamlPath   $UsersPath `
         -SchemaPath $UsersSchema
 
@@ -1243,7 +1243,7 @@ if (Test-Path $UsersPath) {
     # need the data structure for the completeness checks below).
     $usersDoc = $null
     try {
-        $usersDoc = Get-YurunaConfigContent -Id users -RepoRoot $RepoRoot -Path $UsersPath -ThrowOnError
+        $usersDoc = Get-YurunaConfigContent -ID users -RepoRoot $RepoRoot -Path $UsersPath -ThrowOnError
     } catch {
         Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_a3d2174b6f0894d4' -Arguments @{ usersPath = "${UsersPath}"; message = "$($_.Exception.Message)" }) -FullPath $UsersPath
     }
@@ -1288,7 +1288,7 @@ if (Test-Path $UsersPath) {
         # localOsPasswordRef is not checked: Get-LocalOsPassword auto-generates it.
         $vaultDoc = $null
         if (Test-Path $VaultPath) {
-            try { $vaultDoc = Get-YurunaConfigContent -Id vault -RepoRoot $RepoRoot -Path $VaultPath } catch { Write-Verbose "vault.yml parse for users.yml cross-check failed: $_" }
+            try { $vaultDoc = Get-YurunaConfigContent -ID vault -RepoRoot $RepoRoot -Path $VaultPath } catch { Write-Verbose "vault.yml parse for users.yml cross-check failed: $_" }
         }
         $vaultUsers = if ($vaultDoc -and $vaultDoc.Contains('users') -and $vaultDoc['users'] -is [System.Collections.IDictionary]) { $vaultDoc['users'] } else { $null }
         foreach ($logical in $declared.Keys) {
@@ -1577,7 +1577,7 @@ function Invoke-PoolStorageVaultCredentialOffer {
     }
 
     # Map the account to a vault key equal to its own name when users.yml carries
-    # none: that is the same slot Set-Password writes below, and a non-empty
+    # none: that is the same slot Set-Password writes below, and a nonempty
     # vaultKey is what keeps Get-Password off the auto-generate path from here on.
     $vaultKey = ''
     if (Get-Command Get-EffectiveUser -ErrorAction SilentlyContinue) {
@@ -1645,6 +1645,10 @@ if (-not (Test-Path $poolMod)) {
             Write-Info (Format-YurunaOperatorMessage -Key 'runner.operator_2879ced5085e2e16')
         }
     } else {
+        if ($psRaw.Contains('single-download-limit')) {
+            try { [void](Get-YurunaImagesDownloadLimit -Storage $psRaw) }
+            catch { Write-Fail $_.Exception.Message -FullPath $ConfigPath }
+        }
         # Deprecated kill switch. It no longer means anything: the three populated
         # paths are the opt-in, and moveLogsToPoolStorage selects the mode. Say so
         # once and move on -- failing on a key that has lost its meaning would take
@@ -1663,7 +1667,7 @@ if (-not (Test-Path $poolMod)) {
         }
         $psCfg = Get-YurunaPoolStorageConfig -Config $Config -WarningAction SilentlyContinue
         if (-not $psCfg) {
-            $incomplete = "networkStorage poolStorageNetworkPath / poolStorageNetworkUser / poolStorageLocalPath are not all set"
+            $incomplete = "networkStorage poolStorageNetworkPath / poolStorageSmbAccount / poolStorageMountPoint are not all set"
             if ($psMove) {
                 Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_bb84cf73d6dede95' -Arguments @{ incomplete = "$incomplete" }) -FullPath $ConfigPath
             } elseif ($ExpectStorageConfigured) {
@@ -1687,7 +1691,7 @@ if (-not (Test-Path $poolMod)) {
                     try { $null = Import-Extension -Area 'authentication' -RequireSingle } catch { $null = $_ }
                 }
             }
-            # Captured for the ACTIVE mount + per-host-folder pre-flight below: it
+            # Captured for the ACTIVE mount + per-host-folder preflight below: it
             # is only attempted when a real credential is configured AND the server
             # answered on :445, so a merely-offline NAS stays a transient WARN and
             # never triggers a doomed mount that would FAIL a healthy cycle.
@@ -1742,28 +1746,28 @@ if (-not (Test-Path $poolMod)) {
 
             # See https://yuruna.link/42010605-004a
             if ($psVaultReady -and $psReachable -and $psCanMount -and (Get-Command Initialize-PoolStorageHostFolder -ErrorAction SilentlyContinue)) {
-                if (-not (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue)) {
+                if (-not (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue)) {
                     $ydMod = Join-Path $ModulesDir 'Test.YurunaDir.psm1'
                     if (Test-Path $ydMod) { Import-Module $ydMod -Global -Force -ErrorAction SilentlyContinue }
                 }
-                $poolHostId = ''
-                if (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue) {
-                    try { $poolHostId = [string](Get-YurunaHostId) } catch { $null = $_ }
+                $poolHostID = ''
+                if (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue) {
+                    try { $poolHostID = [string](Get-YurunaHostID) } catch { $null = $_ }
                 }
-                if ([string]::IsNullOrWhiteSpace($poolHostId)) {
+                if ([string]::IsNullOrWhiteSpace($poolHostID)) {
                     Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_dbcd555c3728cb0c')
                 } else {
                     # A lease for the check: the share it mounts is released when the
                     # check ends, unless a runner cycle or the host service uses it.
                     $poolLease = (Get-Command Enter-PoolStorageMount -ErrorAction SilentlyContinue) -and
                         (Enter-PoolStorageMount -Config $psCfg -Holder 'config-check' -NoMount -Confirm:$false)
-                    $poolReady = Initialize-PoolStorageHostFolder -Config $psCfg -HostId $poolHostId -Confirm:$false
+                    $poolReady = Initialize-PoolStorageHostFolder -Config $psCfg -HostID $poolHostID -Confirm:$false
                     # A mount-stage failure on Linux is the passwordless-sudo
                     # precondition. From an interactive session, offer to install
                     # the drop-in now (sudo prompts once) and retry, so the
                     # operator ends with a working mount instead of instructions.
                     if (-not $poolReady.ok -and $poolReady.stage -eq 'mount' -and (Invoke-LinuxSudoInstallOffer)) {
-                        $poolReady = Initialize-PoolStorageHostFolder -Config $psCfg -HostId $poolHostId -Confirm:$false
+                        $poolReady = Initialize-PoolStorageHostFolder -Config $psCfg -HostID $poolHostID -Confirm:$false
                     }
                     if ($poolReady.ok) {
                         Write-Pass (Format-YurunaOperatorMessage -Key 'runner.operator_c7ba05194a3bd438' -Arguments @{ folder = "$($poolReady.folder)" })
@@ -1862,7 +1866,7 @@ if (-not (Test-Path $aggregatorMod)) {
 } else {
     Import-Module $aggregatorMod -Global -Force -DisableNameChecking
     if (Test-Path $cachingProxyMod) { Import-Module $cachingProxyMod -Global -Force -DisableNameChecking }
-    # Test-StashServiceHost is the same /healthz gate the cycle pre-flight and
+    # Test-StashServiceHost is the same /healthz gate the cycle preflight and
     # the guest workloads apply; borrowing it keeps one definition of reachable.
     $stashExtensionMod = Join-Path $ExtensionRoot 'stash-service/default.psm1'
     if (Test-Path $stashExtensionMod) { Import-Module $stashExtensionMod -Global -Force -DisableNameChecking }
@@ -1972,7 +1976,7 @@ if (-not (Test-Path $poolSyncMod)) {
         Write-Info (Format-YurunaOperatorMessage -Key 'runner.operator_11155c290bdca317')
     } else {
         $plEnabled = ConvertTo-YurunaBool $plRaw['enabled']
-        $plUrl     = [string]$plRaw['configurationGitUrl']
+        $plUrl     = [string]$plRaw['configurationRepositoryUrl']
         if ([string]::IsNullOrWhiteSpace($plUrl)) {
             if ($plEnabled) { Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_af0aca34836ac8bb') -FullPath $ConfigPath }
             else            { Write-Info (Format-YurunaOperatorMessage -Key 'runner.operator_93ef9f12e66f06e9') }
@@ -2003,7 +2007,7 @@ if (-not (Test-Path $NotificationCfgPath)) {
 } else {
     $notifCfgReadable = $true
     try {
-        $notifCfg = Get-YurunaConfigContent -Id transports -RepoRoot $RepoRoot -Path $NotificationCfgPath -ThrowOnError
+        $notifCfg = Get-YurunaConfigContent -ID transports -RepoRoot $RepoRoot -Path $NotificationCfgPath -ThrowOnError
         if ($notifCfg.Contains('transports') -and $notifCfg.transports.Contains('resend')) {
             $resend = $notifCfg.transports.resend
         }
@@ -2019,7 +2023,7 @@ if (-not (Test-Path $NotificationCfgPath)) {
 }
 
 if ($resend) {
-    $resendKey = Get-ConfigSecretForValidation -Id transports -Key 'transports.resend.apiKey' -RepoRoot $RepoRoot -Path $NotificationCfgPath
+    $resendKey = Get-ConfigSecretForValidation -ID transports -Key 'transports.resend.apiKey' -RepoRoot $RepoRoot -Path $NotificationCfgPath
     if ($resendKey -and (Test-IsSet $resendKey.Value)) {
         Write-Pass (Format-YurunaOperatorMessage -Key 'runner.operator_525e3b2708c8c8c4')
         if (-not ([string]$resendKey.Value).StartsWith('re_', [StringComparison]::Ordinal)) {

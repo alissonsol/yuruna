@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42213d20-67de-42c8-8f4a-9f107b0b9088
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for the single-instance takeover killing a whole process
-    tree, and for a cycle child that aborts on the way in not being scored as a
+    tree, and for a cycle worker that aborts on the way in not being scored as a
     failed cycle.
 .DESCRIPTION
     Both guards exist for the same incident: a takeover killed only the runner
@@ -102,9 +102,9 @@ Import-Module (Join-Path $PSScriptRoot 'Test.RunnerOuterLoop.psm1') -Global -Dis
     }
 
     function Test-PidAlive {
-        param([int]$ProcessId)
-        if ($ProcessId -le 0) { return $false }
-        return [bool](Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)
+        param([int]$ProcessID)
+        if ($ProcessID -le 0) { return $false }
+        return [bool](Get-Process -ID $ProcessID -ErrorAction SilentlyContinue)
     }
 }
 
@@ -117,7 +117,7 @@ Describe 'Stop-YurunaProcessTree' {
         Assert-True ($tree.ChildPid -gt 0) 'the fixture must have produced a real child to orphan.'
         Assert-True (Test-PidAlive $tree.ChildPid) 'child is alive before the kill.'
 
-        Stop-YurunaProcessTree -ProcessId $tree.ParentPid -GraceMilliseconds 500 -Confirm:$false
+        Stop-YurunaProcessTree -ProcessID $tree.ParentPid -GraceMilliseconds 500 -Confirm:$false
         Start-Sleep -Milliseconds 800
 
         Assert-True (-not (Test-PidAlive $tree.ParentPid)) 'the named process must be gone.'
@@ -134,13 +134,13 @@ Describe 'Stop-YurunaProcessTree' {
         )
         try {
             Assert-True ($tree.Pids.Count -eq 2) 'the fixture must have produced a child and a grandchild.'
-            Stop-YurunaProcessTree -ProcessId $tree.ParentPid -GraceMilliseconds 500 -Confirm:$false
+            Stop-YurunaProcessTree -ProcessID $tree.ParentPid -GraceMilliseconds 500 -Confirm:$false
             Start-Sleep -Milliseconds 500
             Assert-True (-not (Test-PidAlive $tree.ParentPid)) 'the named process must be gone.'
             Assert-True (-not (Test-PidAlive $tree.Pids['child'])) 'the child must be gone.'
             Assert-True (-not (Test-PidAlive $tree.Pids['grandchild'])) 'the GRANDCHILD must be gone too.'
         } finally {
-            foreach ($id in @($tree.Pids.Values) + $tree.ParentPid) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+            foreach ($id in @($tree.Pids.Values) + $tree.ParentPid) { Stop-Process -ID $id -Force -ErrorAction SilentlyContinue }
             Remove-YurunaTestTempDir $tree.Dir
         }
     }
@@ -154,7 +154,7 @@ Describe 'Stop-YurunaProcessTree' {
             'while :; do sleep 0.2; done'
         ) -WaitMilliseconds 2000
         try {
-            Stop-YurunaProcessTree -ProcessId $tree.ParentPid -GraceMilliseconds 1500 -Confirm:$false
+            Stop-YurunaProcessTree -ProcessID $tree.ParentPid -GraceMilliseconds 1500 -Confirm:$false
             Start-Sleep -Milliseconds 500
             $late = 0
             $marker = Join-Path $tree.Dir 'late.pid'
@@ -163,9 +163,9 @@ Describe 'Stop-YurunaProcessTree' {
             Assert-True (-not (Test-PidAlive $tree.ParentPid)) 'the TERM-ignoring parent must be killed.'
             Assert-True (-not (Test-PidAlive $late)) 'the late grandchild must be killed too.'
         } finally {
-            Stop-Process -Id $tree.ParentPid -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID $tree.ParentPid -Force -ErrorAction SilentlyContinue
             $marker = Join-Path $tree.Dir 'late.pid'
-            if (Test-Path -LiteralPath $marker) { Stop-Process -Id ([int]([string](Get-Content -LiteralPath $marker -Raw)).Trim()) -Force -ErrorAction SilentlyContinue }
+            if (Test-Path -LiteralPath $marker) { Stop-Process -ID ([int]([string](Get-Content -LiteralPath $marker -Raw)).Trim()) -Force -ErrorAction SilentlyContinue }
             Remove-YurunaTestTempDir $tree.Dir
         }
     }
@@ -186,7 +186,7 @@ Describe 'Stop-YurunaProcessTree' {
             Assert-True (-not (Test-PidAlive $tree.ParentPid)) 'the root must be gone.'
             Assert-True (-not (Test-PidAlive $tree.Pids['grandchild'])) 'the grandchild must be gone.'
         } finally {
-            foreach ($id in @($tree.Pids.Values) + $tree.ParentPid) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+            foreach ($id in @($tree.Pids.Values) + $tree.ParentPid) { Stop-Process -ID $id -Force -ErrorAction SilentlyContinue }
             Remove-YurunaTestTempDir $tree.Dir
         }
     }
@@ -194,13 +194,13 @@ Describe 'Stop-YurunaProcessTree' {
     It 'refuses to kill the calling process' {
         # A guard worth having explicitly: this runs inside a runner, and a
         # pidfile naming our own PID must never be actioned.
-        Stop-YurunaProcessTree -ProcessId $PID -GraceMilliseconds 100 -Confirm:$false
+        Stop-YurunaProcessTree -ProcessID $PID -GraceMilliseconds 100 -Confirm:$false
         Assert-True (Test-PidAlive $PID) 'still here.'
     }
 
     It 'is a no-op for a PID that is not a process' {
-        Stop-YurunaProcessTree -ProcessId 0 -Confirm:$false
-        Stop-YurunaProcessTree -ProcessId -1 -Confirm:$false
+        Stop-YurunaProcessTree -ProcessID 0 -Confirm:$false
+        Stop-YurunaProcessTree -ProcessID -1 -Confirm:$false
         Assert-True $true 'no throw.'
     }
 }

@@ -1,6 +1,8 @@
 <a id="429f3d06-0001"></a>
 
-# vmconfig topic reference
+<a id="vmconfig-topic-reference"></a>
+
+# VM configuration
 
 This file collects the rationale behind every non-trivial line in the
 per-guest `vmconfig/` artifacts (`user-data`, `meta-data`,
@@ -11,16 +13,16 @@ collapses to one line:
 # --- REGION: https://yuruna.link/429f3d06-0003
 ```
 
-The semi-GUID resolves to a `### <topic name>` heading here and stays stable
+The heading ID resolves to a `### <topic name>` heading here and stays stable
 when the heading is reworded or translated.
 
 Topics are generic (one explanation covers every guest on every host);
 sub-bullets cover the exceptions a specific guest or host needs.
 
-The **caching-proxy-service** VM has its own cloud-init seed
+The **caching proxy** VM has its own cloud-init seed
 (`host/vmconfig/caching-proxy-service.base.user-data`), whose rationale pointers
 use permanent semi-GUID targets; its per-stanza rationale is in
-[Caching-proxy-service seed topics](#caching-proxy-service-seed-topics).
+[Cache VM cloud-init seed](#429f3d06-0032).
 Everything before that section covers the shared *guest* user-data.
 
 ---
@@ -31,7 +33,7 @@ Everything before that section covers the shared *guest* user-data.
 
 Three host platforms (Hyper-V, KVM, UTM) each install Ubuntu Server or
 Amazon Linux 2023 into a freshly created VM via cloud-init's NoCloud
-datasource. The seed ISO they generate carries a `user-data` file
+data source. The seed ISO they generate carries a `user-data` file
 rendered per guest type from a shared base + a per-host overlay + a
 per-cycle replacement table. The rendering pipeline lives in
 [`automation/Yuruna.CloudInitTemplate.psm1`](../automation/Yuruna.CloudInitTemplate.psm1).
@@ -48,18 +50,18 @@ Each `host/<host>/guest.<guest>/New-VM.ps1` merges the shared
 `host/vmconfig/<guest>.base.user-data` with its per-host overlay (via
 `New-CloudInitUserData`) and substitutes these placeholders before
 handing the result to `genisoimage` (KVM), `hdiutil makehybrid`
-(macos.utm) or the cloud-init NoCloud datasource (Hyper-V):
+(macos.utm) or the cloud-init NoCloud data source (Hyper-V):
 
 | Placeholder | Source | Notes |
 |---|---|---|
-| `HOSTNAME_PLACEHOLDER` | `-Hostname` parameter, falling back to `-VMName` when empty | Becomes `identity.hostname` (autoinstall) or the hostname for AL2023 / caching-proxy-service. A sequence sets it by declaring `variables.hostname`, which the planner cascades to `New-VM`; without it the guest is named after the VM. A pinned hostname diverges from the VM name, and the UTM `dhcpd_leases` `name=` lookup keys off the name the guest registered: blocks still filed under the VM name belong to predecessors, so a VM-name-only lookup returns a dead address rather than failing outright. Discovery therefore reads the pinned name from the bundle's seed ISO, tries it first, and rejects leases not on a live host-interface subnet. |
+| `HOSTNAME_PLACEHOLDER` | `-Hostname` parameter, falling back to `-VMName` when empty | Becomes `identity.hostname` (autoinstall) or the hostname for AL2023 / caching proxy. A sequence sets it by declaring `variables.hostname`, which the planner cascades to `New-VM`; without it the guest is named after the VM. A pinned hostname diverges from the VM name, and the UTM `dhcpd_leases` `name=` lookup keys off the name the guest registered: blocks still filed under the VM name belong to predecessors, so a VM-name-only lookup returns a dead address rather than failing outright. Discovery therefore reads the pinned name from the bundle's seed ISO, tries it first, and rejects leases not on a live host-interface subnet. |
 | `INSTANCE_ID_PLACEHOLDER` | `-VMName` parameter | meta-data only. Deliberately NOT the hostname: cloud-init treats a changed instance-id as a new instance, and two VMs may legitimately share a pinned hostname. |
 | `USERNAME_PLACEHOLDER` | `-Username` parameter (per-guest default; see `Test.Ssh\Get-GuestSshUser`) | Account created by autoinstall (Ubuntu Server 24.04) or by the cloud-init `users:` block (AL2023). Same name appears in `passwd --expire`, `sudoers.d/90-yuruna-<user>`, and the GUI sequences. |
-| `HASH_PLACEHOLDER` | `Yuruna.Common\ConvertTo-Sha512CryptHash` (wraps `openssl passwd -6 -- <vault-password>`) | SHA-512 (`$6$`) form. Plaintext password comes from `Get-Password -Username <user>` against the persistent authentication vault (`vault/current/vault.yml`). KVM honors `$YURUNA_GUEST_PASSWORD` as a vault bypass for ad hoc dev runs. The `--` separator preserves passwords beginning with a dash; see "Password hashing: argv leading-dash trap" below. |
+| `HASH_PLACEHOLDER` | `Yuruna.Common\ConvertTo-Sha512CryptHash` (wraps `openssl passwd -6 -- <vault-password>`) | SHA-512 (`$6$`) form. Plaintext password comes from `Get-Password -Username <user>` against the persistent host vault (`vault/current/vault.yml`). KVM honors `$YURUNA_GUEST_PASSWORD` as a vault bypass for ad hoc dev runs. The `--` separator preserves passwords beginning with a dash; see "Password hashing: argv leading-dash trap" below. |
 | `PLAINTEXT_PASSWORD_PLACEHOLDER` | Same as above (AL2023 path) | Used inside `chpasswd:` for AL2023, where the cloud-init module accepts the plaintext form and force-expires it on first login (chpasswd default `expire: true`). |
 | `SSH_AUTHORIZED_KEY_PLACEHOLDER` | `test/status/ssh/yuruna_ed25519.pub` (auto-generated if missing) via `Test.Ssh\Get-YurunaSshPublicKey` | Single ed25519 line; placed under autoinstall.ssh.authorized-keys (Ubuntu) and the cloud-init `users:` block for the test user (AL2023). Same key the post-failure diagnostics path (`Test.Diagnostic\Invoke-RemoteDiagnosticsKeySsh`) authenticates with -- per-host key files would silently break it. |
 | `APT_PROXY_BLOCK_PLACEHOLDER` | Built per-host by New-VM.ps1 | Multi-line `apt:` block. Substring-replaced (not token-aware), so the literal string MUST NOT appear anywhere else in the file. |
-| `CACHING_PROXY_URL_PLACEHOLDER` | `-CachingProxyServiceUrl` parameter | Empty string when no caching-proxy-service is reachable; the `if [ -n ... ]` blocks in user-data are no-ops in that case. |
+| `CACHING_PROXY_URL_PLACEHOLDER` | `-CachingProxyServiceUrl` parameter | Empty string when no caching proxy is reachable; the `if [ -n ... ]` blocks in user-data are no-ops in that case. |
 | `CA_CERT_BASE64_PLACEHOLDER` | All three hosts -- host-fetched CA, base64-embedded | Empty when CA fetch failed; HTTPS apt then bypasses the cache. |
 | `YURUNA_HOST_SERVICE_IP_PLACEHOLDER` | Best-effort host IP discovery | Becomes `/etc/yuruna/host.env` and the `yuruna-host` `/etc/hosts` entry. |
 | `YURUNA_HOST_SERVICE_PORT_PLACEHOLDER` | `config/current/test.config.yml:hostService.port` (default 8080) | Same. |
@@ -174,7 +176,7 @@ order below respects three real dependencies; everything else is a
 convention so the three host variants of each guest stay diff-friendly:
 
 1. `wget no_proxy` MUST precede the fetch-and-execute download and the
-   timezone wget -- both go through `/etc/wgetrc`.
+   time zone wget -- both go through `/etc/wgetrc`.
 2. `update-grub` MUST come after every `99-yuruna-*.cfg` drop-in.
 3. `umount /cdrom` + `losetup -D` MUST be the final late-commands
    (ubuntu.server.24 and .26 -- see "Quiet post-install reboot teardown" below).
@@ -199,7 +201,7 @@ Recommended order (a guest may omit topics that don't apply):
 16. Yuruna host coordinates
 17. wget no_proxy
 18. Install yuruna lib
-19. Timezone via IP geolocation and NTP
+19. Time zone via IP geolocation and NTP
 20. Quiet post-install reboot teardown *(ubuntu.server.24)*
 21. Headless host reboot on framebuffer collapse *(Hyper-V amazon.linux.2023)*
 
@@ -214,14 +216,14 @@ Recommended order (a guest may omit topics that don't apply):
 ### apt proxy block
 
 `apt.proxy` (scoped -- not top-level `proxy:`) routes only `apt`/`apt-get`
-through the local caching-proxy-service. Scope matters: top-level `proxy:` also
+through the local caching proxy. Scope matters: top-level `proxy:` also
 exports `http_proxy`/`https_proxy` into late-commands' env, which breaks
 `wget https://...` against proxies that refuse CONNECT and would route
-the host-service probe through the cache.
+the host service probe through the cache.
 
 `New-VM.ps1` injects the block at `APT_PROXY_BLOCK_PLACEHOLDER` with
 `geoip: false` plus a pinned `primary` mirror; the `proxy:` line is
-omitted when no caching-proxy-service is reachable. Pinning primary + disabling
+omitted when no caching proxy is reachable. Pinning primary + disabling
 geoip skips the `geoip.ubuntu.com` HTTPS lookup that otherwise adds
 seconds to mirror election.
 
@@ -246,7 +248,7 @@ silently drop back to the interactive installer.
 The cloud-init `autoinstall:` schema requires the Ubuntu **server** ISO;
 the desktop ISO uses Ubiquity (or its successor), which has no
 equivalent unattended-install mechanism. The test framework drives
-provisioning by attaching a NoCloud seed (user-data + meta-data), and
+provisioning by attaching a seed ISO (user-data + meta-data), and
 only the server ISO's subiquity reads it. Image selection happens
 in `Get-Image.ps1` per host.
 
@@ -278,7 +280,7 @@ Do NOT add spaces after `USERNAME_PLACEHOLDER:` -- they become part of the passw
 ### Unlocked account needs plain_text_passwd
 
 *(service seeds: caching-proxy-service, download-agent-service,
-pool-control-service, stash-service)*
+pool control service, stash service)*
 
 `plain_text_passwd` is paired with `lock_passwd: false` and must sit in
 the same `users:` entry. cloud-init checks for a password IN THAT BLOCK
@@ -383,7 +385,7 @@ storage:
 `sizing-policy: all` overrides subiquity's server default (`scaled`),
 which allocates only ~50% of the PV to the root LV on <50 G disks and
 as little as ~12.5% on >200 G disks. Without it the node
-ephemeral-storage filesystem on a 64 G qcow2 lands at ~14 GiB and trips
+ephemeral-storage file system on a 64 G qcow2 lands at ~14 GiB and trips
 kubelet's eviction watermark during the website test.
 
 <a id="429f3d06-0011"></a>
@@ -451,11 +453,11 @@ its timer costs nothing; the installed system keeps its own.
 ### Apt cache: persist proxy
 
 Belt-and-suspenders write of `/target/etc/apt/apt.conf.d/99yuruna-apt-cache`,
-so post-install apt-get calls flow through the same caching-proxy-service subiquity
+so post-install apt-get calls flow through the same caching proxy subiquity
 used for the install. `[ -n "$CACHING_PROXY_URL_PLACEHOLDER" ]` short-circuits when
 no cache is configured, leaving the block harmless on hosts without one.
 
-The `if`-block also opts into HTTPS caching by trusting the squid CA
+The `if`-block also opts into HTTPS caching by trusting the proxy CA
 and pointing `Acquire::https::Proxy` at the `:3129` ssl-bump listener:
 
 - **All three hosts:** the host builder fetches the CA before rendering
@@ -475,7 +477,7 @@ vars (PAM, `/etc/profile.d`, systemd `DefaultEnvironment`) plus an
 iptables REJECT on direct 80/443 to catch apps that ignore
 `http_proxy` (snap, some Go binaries, browser auto-updaters). RFC1918
 and link-local stay reachable so the cache, yuruna-host service,
-and LAN services keep working. Conditional on a non-empty
+and LAN services keep working. Conditional on a nonempty
 `CACHING_PROXY_URL_PLACEHOLDER` -- without a cache the rules are
 skipped and traffic flows direct.
 
@@ -1050,9 +1052,16 @@ forever (cloud-init issue #2158, lp #1804957). `status --wait` in
 
 ```
 mkdir -p /etc/yuruna
-cat > /etc/yuruna/host.env <<EOF
+cat > /etc/yuruna/host.env << 'EOF'
+YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
 YURUNA_HOST_SERVICE_IP=YURUNA_HOST_SERVICE_IP_PLACEHOLDER
 YURUNA_HOST_SERVICE_PORT=YURUNA_HOST_SERVICE_PORT_PLACEHOLDER
+YURUNA_CACHING_PROXY_SERVICE_IP=YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER
+YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
+YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
+YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
+YURUNA_FRAMEWORK_URL=YURUNA_FRAMEWORK_URL_PLACEHOLDER
+YURUNA_PROJECT_URL=YURUNA_PROJECT_URL_PLACEHOLDER
 EOF
 grep -q yuruna-host /etc/hosts || echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts
 ```
@@ -1134,15 +1143,15 @@ no_proxy = YURUNA_HOST_SERVICE_IP_PLACEHOLDER
 EOF
 ```
 
-Belt-and-suspenders for the host-service probe. subiquity's
+Belt-and-suspenders for the host service probe. subiquity's
 `apt:proxy` (or AL2023's environment) can leak as `http_proxy` into the
 installed system. Without `no_proxy`, an in-guest `fetch-and-execute.sh`
 that lacks `--no-proxy` routes the `/livecheck` probe through the
-caching-proxy-service, which cannot reach the host's NAT address
+caching proxy, which cannot reach the host's NAT address
 (Hyper-V Default Switch / libvirt default / Apple VZ Shared NAT), and
 silently falls through to GitHub.
 
-MUST come BEFORE the fetch-and-execute download and the timezone wget
+MUST come BEFORE the fetch-and-execute download and the time zone wget
 (both rely on the same `/etc/wgetrc`).
 
 <a id="429f3d06-002c"></a>
@@ -1194,7 +1203,9 @@ truth: `automation/` in the framework repo.
 
 <a id="429f3d06-002d"></a>
 
-### Timezone via IP geolocation and NTP
+<a id="timezone-via-ip-geolocation-and-ntp"></a>
+
+### Time zone via IP geolocation and NTP
 
 ```
 timedatectl set-ntp true
@@ -1266,9 +1277,9 @@ the investigation. It records the installer's mount IDs and propagation, process
 names and wait channels, process references into `/target` (including file
 descriptor mount IDs and relevant mounts in each holder's namespace), the
 target mount tree, mount namespaces, and `fuser` /
-`lsof` candidates for `/target/run`. It never unmounts filesystems or kills their
+`lsof` candidates for `/target/run`. It never unmounts file systems or kills their
 holders. Process arguments and environments are omitted. The filesystem-wide
-holder probes can also report users of another bind mount of the same filesystem;
+holder probes can also report users of another bind mount of the same file system;
 correlate them with the mount IDs and process references before assigning blame.
 
 Each probe has a three-second timeout, a one-second kill grace period, and a
@@ -1289,7 +1300,7 @@ unmet dependencies, taken from curtin's log inside that archive, with duplicates
 and the `/dev/pts` complaint every install prints removed. The runner reads it
 into the failure record's
 [`installerFailure`](failure-schema.md) field, so a failed install names its
-cause on the pool dashboard instead of only "An error occurred". The network
+cause on the Yuruna hosts dashboard instead of only "An error occurred". The network
 snapshot probes the proxy baked into the seed, because curtin writes that proxy
 into the target and the installer's own apt configuration never names it.
 
@@ -1378,21 +1389,23 @@ missing optional agent only sends discovery down to its next rung.
 
 <a id="429f3d06-0032"></a>
 
-## Caching-proxy-service seed topics
+<a id="caching-proxy-service-seed-topics"></a>
+
+## Cache VM cloud-init seed
 
 This section collects the rationale behind every non-trivial cloud-init stanza
 in
 [`host/vmconfig/caching-proxy-service.base.user-data`](../host/vmconfig/caching-proxy-service.base.user-data) --
-the seed that builds the Yuruna **caching-proxy-service** VM (squid SSL-bump cache +
+the seed that builds the **cache VM** (squid SSL-bump cache +
 zot OCI pull-through registry + the Prometheus / Grafana / Loki observability
-stack + the pool-aggregator-service collector). The user-data file stays lean:
+stack + the pool aggregator). The user-data file stays lean:
 each topic collapses to a one-line pointer such as:
 
 ```
 # See https://yuruna.link/429f3d06-0033
 ```
 
-The semi-GUID resolves to the corresponding `### <topic name>` heading in this
+The heading ID resolves to the corresponding `### <topic name>` heading in this
 section without depending on its English heading text.
 
 The docs cover the cache from three angles:
@@ -1400,7 +1413,7 @@ The docs cover the cache from three angles:
 - The guest [Topics](#topics) above -- shared guest user-data rationale; the
   cache appears there only as a *client* concern (apt proxy block, CA trust,
   proxy egress enforcement).
-- [caching.md -> operator reference](caching.md#caching-proxy-service--test-harness-operator-reference) -- the operator / wiring
+- [caching.md -> operator reference](caching.md#42f6b05f-003c) -- the operator / wiring
   (serving remote clients, port-map dispatch, host-proxy promotion): *using*
   the cache, where this section is about how the cache VM is *built*.
 - [caching.md](caching.md) -- squid SSL-bump, refresh_pattern and
@@ -1422,7 +1435,7 @@ Topics follow the top-to-bottom flow of the user-data (cloud-config keys, then
 hostname: yuruna-caching-proxy-service
 ```
 
-The OS-side hostname stays in lock-step with the hypervisor's VM / libvirt
+The OS-side hostname stays in lockstep with the hypervisor's VM / libvirt
 domain name (`yuruna-caching-proxy-service`). Renaming happens HERE only -- the
 source-tree directory `guest.caching-proxy-service/` and the image filename keep the
 `caching-proxy-service` token because they identify the guest type /
@@ -1510,11 +1523,13 @@ unattended-upgrades enable flags. Both timers (apt-daily.timer + apt-daily-upgra
 
 <a id="429f3d06-0040"></a>
 
-### Pool configuration store over read-only HTTP
+<a id="pool-configuration-store-over-read-only-http"></a>
 
-Pool configuration store: serve the bare git repo READ-ONLY over the LAN via apache's static (dumb-HTTP) git protocol. Pooled hosts clone/pull http://<proxy>/pool-configuration.git to learn pool membership, configuredState and each pool's repositories. The repo holds only NON-SECRET configuration (pools.yml / guests.compatibility.yml); writes go through the admin CLI on the proxy (a local/file:// path), never this HTTP route. RFC1918 only, mirroring the cachemgr access policy.
+### Pool configuration repository over read-only HTTP
 
-The `Alias` points at the pool NAS, not a proxy-local copy: the pool-control-service daemon runs on its own VM and can only PUSH to a location it mounts, and this share is the one both it and this proxy mount read-write. Pointing apache at the same bytes keeps one store, so an operator writing configuration in the UI and a runner pulling it cannot diverge. The route 404s while the NAS is unmounted, which is the honest answer; a stale local copy would hide the outage from every runner.
+Pool configuration repository: serve the bare git repo READ-ONLY over the LAN via apache's static (dumb-HTTP) git protocol. Pooled hosts clone/pull http://<proxy>/pool-configuration.git to learn pool membership, configuredState and each pool's repositories. The repo holds only NON-SECRET configuration (pools.yml / guests.compatibility.yml); writes go through the admin CLI on the proxy (a local/file:// path), never this HTTP route. RFC1918 only, mirroring the cachemgr access policy.
+
+The `Alias` points at the pool NAS, not a proxy-local copy: the pool control service runs on its own VM and can only PUSH to a location it mounts, and this share is the one both it and this proxy mount read-write. Pointing apache at the same bytes keeps one store, so an operator writing configuration in the UI and a runner pulling it cannot diverge. The route 404s while the NAS is unmounted, which is the honest answer; a stale local copy would hide the outage from every runner.
 
 <a id="429f3d06-0041"></a>
 
@@ -1536,7 +1551,7 @@ snapshot** rather than a churn-optimized web cache:
 1. objects stay until the disk is nearly full (no proactive release);
 2. the cache keeps serving when origin is unreachable or sends
    cache-hostile headers;
-3. with `offline_mode` (flipped by runcmd after prewarm), a full cache
+3. with `offline_mode` (enabled after cache warming), a full cache
    supports guest installs with zero internet.
 
 **Replacement policies.** `cache_replacement_policy heap LFUDA` keeps
@@ -1551,7 +1566,7 @@ override has no effect.
 
 **cache_mem budget math.** `SQUID_CACHE_MEM_PLACEHOLDER` is resolved with
 the VM memory profile: 3 GB of Squid cache in an 8 GB default VM, or 7 GB in
-a 12 GB lab beacon. Both profiles get half the host cores, rounded down, with a
+a 12 GB Syzygy host. Both profiles get half the host cores, rounded down, with a
 four-vCPU floor (ARM64 Hyper-V caps the allocation at two). RAM and Squid cache size
 must move together because swap is masked. The headroom calculation is in
 [caching.md -> Cache VM sizing](caching.md#cache-vm-sizing).
@@ -1578,15 +1593,15 @@ still free, which is wrong for a sticky snapshot cache.
 
 **offline_mode replay.** `offline_mode on` serves cached objects without
 ever revalidating them with origin. Aggressive on purpose -- this VM
-exists to keep test cycles running when upstream registries (Docker Hub,
+exists to keep cycles running when upstream registries (Docker Hub,
 registry.k8s.io, registry.opentofu.org, public.ecr.aws, etc.) have
 intermittent 5xx / rate-limit incidents. With `offline_mode` off (the
 squid default), the catch-all `refresh_pattern .` revalidates every hit,
 so a single upstream 5xx tears down the cycle even when squid has
 everything else cached. With `offline_mode` on, cache MISSes still fall
 through to upstream (otherwise the VM could never warm up); only HITs are
-served unconditionally. "Flip squid into offline mode" below covers the
-post-prewarm runcmd flip.
+served unconditionally. The section "Flip squid into offline mode" below
+covers the drop-in that runcmd writes after cache warming.
 
 **Container-registry digest caching (OCI + Docker v2).** Diagnostics
 against active cycles showed identical digest-pinned blob/manifest URLs
@@ -1797,7 +1812,7 @@ The service runs as the package's `alloy` user; retain both supplementary groups
 
 Tiny script that reports `squid_offline_mode_configured` (1 if `offline_mode on` is set), `squid_listening` (1 if squid is bound to :3128), and an internet-reachability probe. Output is a Prom-format file under /var/www/html, served by apache, scraped by Prometheus (job: squid_meta).
 
-`offline_mode` is read from squid's **runtime** config via the cachemgr pseudo-URL `http://127.0.0.1:3128/squid-internal-mgr/config`, which `cachemgr_passwd none config` in yuruna.conf permits passwordless from the localhost manager ACL. Querying the daemon means the metric reflects what squid is APPLYING right now, not what `/etc/squid/conf.d/yuruna.conf` says -- which goes stale when someone edits the file but skips `squid -k reconfigure`. If squid is down the curl fails and the metric reports 0, the correct answer: a stopped daemon serves nothing.
+`offline_mode` is read from squid's **runtime** config via the cachemgr pseudo-URL `http://127.0.0.1:3128/squid-internal-mgr/config`, which `cachemgr_passwd none config` in yuruna.conf permits passwordless from the localhost manager ACL. Querying the daemon means the metric reflects what squid is APPLYING right now, not what `/etc/squid/conf.d/yuruna-offline.conf` says -- which goes stale when someone edits the file but skips `squid -k reconfigure`. If squid is down the curl fails and the metric reports 0, the correct answer: a stopped daemon serves nothing.
 
 The internet-connectivity probe is an HTTPS GET to Google's well-known 204 endpoint (the Android / Chrome OS captive-portal canary), sent direct with no proxy chain -- this VM *is* the proxy. The 5s upper bound treats anything slower as "not really reachable" for the cache's purposes. The cache can still serve HITS offline; this metric reflects whether MISSES can be filled.
 
@@ -1840,7 +1855,7 @@ Only a successful read is persisted. Caching a failure would republish it for th
 
 **Authenticated vs anonymous budget.** Hub meters an authenticated sync against the account and an anonymous one against the egress IP; the two allowances differ in both size and in who else is spending them, so a remaining count means nothing until the mode is stated alongside it. A token minted with the account reports the budget zot's pulls actually spend, and the lookup is strictly best-effort -- a rotated or revoked credential must cost the reading its precision, not its existence, so any failure falls through to the anonymous request and the page says which budget it ended up reporting. The credential is passed through a 0600 netrc file rather than on the command line: argv is readable by every account on this VM through `/proc`, and the whole point of the credential's mode is that the token is not. Fields are extracted with `sed` rather than `jq` because this probe has to keep reporting on a boot where package installation is incomplete, and one field out of a flat object does not justify the dependency.
 
-**Three distinct readings.** The MCR tag canary measures the upstream leg of an image kept resident by scheduled polling. It cannot establish that an arbitrary guest image is already stored. Warm-set data comes from the prewarm job: both `warm` and successfully completed `cold` rows count as held, while timeout/failed rows do not. The page separately reports images answered from storage and images copied in during the last run, preserving whether a guest arriving during that run would have waited.
+**Three distinct readings.** The MCR tag canary measures the upstream leg of an image kept resident by scheduled polling. It cannot establish that an arbitrary guest image is already stored. Warm-set data comes from the cache warming job: both `warm` and successfully completed `cold` rows count as held, while timeout/failed rows do not. The page separately reports images answered from storage and images copied in during the last run, preserving whether a guest arriving during that run would have waited.
 
 The guest-path canary sends the same `?ns=registry.k8s.io` manifest request that containerd uses, against an image the last warm run recorded as held. This measures an on-demand upstream without scheduled polling and avoids performing a full cold synchronization on every exporter tick. Its response-header verdict is reported separately from the MCR reading; a wide-cap HTTP 200 can still exceed the guest's 30-second patience.
 
@@ -1848,13 +1863,15 @@ The guest-path canary sends the same `?ns=registry.k8s.io` manifest request that
 
 <a id="429f3d06-004c"></a>
 
-### zot prewarm
+<a id="zot-prewarm"></a>
+
+### zot cache warming
 
 `zot-prewarm.sh`, driven by `zot-prewarm.timer`, keeps the image sets a Kubernetes guest pulls resident in this cache and times every fetch, so the health page can report the path a real pull walks. Operator-facing detail -- the resolved sets, the published reading, and the cold-sync watermark -- is in [caching.md](caching.md#warm-sets-and-the-cold-sync-reading); what follows is why the unit is shaped this way.
 
 **Why warm at all.** zot resolves a TAG by re-running the on-demand upstream sync BEFORE any local-storage check. When the content is not already held, that sync stores the tag's index, and each platform's manifest and layers are copied when a client asks for that child by digest, with the client waiting on that request. A guest meeting that cold pays minutes per image inside a step budget sized for a warm cache, so the run asks for the `linux/amd64` and `linux/arm64` children as well as the tag: asking for the tag alone would hold the index and none of the layers. Warming on a timer moves the cost off the path a guest is waiting on; it does not remove it.
 
-**Why the timing lives here.** This is the only reading that can show the cold path. A tag that a scheduled poll keeps resident answers from local storage in milliseconds however badly a cold sync is behaving, so a canary pinned to such a tag reports green by construction -- it measures the upstream leg and nothing about how long an image the lab does not hold takes to arrive. The prewarm run is fetching content that is genuinely absent, so its own elapsed time is the honest number.
+**Why the timing lives here.** This is the only reading that can show the cold path. A tag that a scheduled poll keeps resident answers from local storage in milliseconds however badly a cold sync is behaving, so a canary pinned to such a tag reports green by construction -- it measures the upstream leg and nothing about how long an image the lab does not hold takes to arrive. The cache warming run is fetching content that is genuinely absent, so its own elapsed time is the honest number.
 
 **`PREWARM_MAX` (900s) is a ceiling, not an expectation.** It exists to stop a wedged upstream pinning the unit forever, not to express what is acceptable: a cold multi-arch control-plane image legitimately takes minutes, and cutting it short would abandon a sync the next run then has to start over.
 
@@ -1884,21 +1901,23 @@ Grafana: anonymous Viewer (no login/sign-up). The `admin` password is new on eve
 
 <a id="429f3d06-004f"></a>
 
-### Grafana datasources pinned UIDs
+<a id="grafana-datasources-pinned-uids"></a>
 
-Grafana datasources: UIDs pinned for stable cross-reference in the provisioned dashboard.
+### Grafana data sources pinned UIDs
+
+Grafana data sources: UIDs pinned for stable cross-reference in the provisioned dashboard.
 
 <a id="429f3d06-0050"></a>
 
 ### Grafana dashboard rewriter
 
-Rewriter for community Grafana dashboards downloaded from grafana.com. Upstream dashboards use a $DS_PROMETHEUS templating placeholder whose embedded default points at the original author's datasource (e.g. "VictoriaMetrics Bagno") -- unrewritten, the dashboard loads but every panel renders "No data" until someone clicks through the picker. This script strips the picker, pins every panel's datasource to yuruna-prometheus, and assigns a stable uid so re-runs are idempotent. Generic across any prometheus-only dashboard; the only caller today is the Zot dashboard install below.
+Rewriter for community Grafana dashboards downloaded from grafana.com. Upstream dashboards use a $DS_PROMETHEUS templating placeholder whose embedded default points at the original author's data source (e.g. "VictoriaMetrics Bagno") -- unrewritten, the dashboard loads but every panel renders "No data" until someone clicks through the picker. This script strips the picker, pins every panel's data source to yuruna-prometheus, and assigns a stable uid so re-runs are idempotent. Generic across any prometheus-only dashboard; the only caller today is the Zot dashboard install below.
 
 <a id="429f3d06-0051"></a>
 
 ### Grafana dashboard rewriter panel repairs
 
-Beyond the datasource rebind above, the rewriter carries a numbered repair pass. Each step exists because a specific upstream panel renders blank under Grafana 13 against zot v2.x; the step numbers match the `# N)` comments in the seed's rewriter script.
+Beyond the data source rebind above, the rewriter carries a numbered repair pass. Each step exists because a specific upstream panel renders blank under Grafana 13 against zot v2.x; the step numbers match the `# N)` comments in the seed's rewriter script.
 
 **3) Drop panels querying metrics zot v2.x does not emit.** Community dashboard 20501 was authored against a newer build that emits `zot_scheduler_workers_tasks_duration_seconds_bucket`; v2.x does not, so the panel renders "No data" forever. List any further missing-metric names in `BAD_METRICS`. Template variables get the same scrub: their `label_values()` query references the same dead metric, so the toolbar dropdown would stay permanently empty and only offer a confusing UI hint.
 
@@ -1906,7 +1925,7 @@ Beyond the datasource rebind above, the rewriter carries a numbered repair pass.
 
 **5) Inline `$storageName`.** Our zot has one storage backend (`/var/lib/zot`). The community dashboard threads it through a template variable so multi-backend deployments can pick one; here that indirection only leaves the heatmap empty until a user opens the variable dropdown. The replacement is a match-any regex, which covers future backend additions without re-introducing a dropdown.
 
-**5.5) Normalize heatmap targets to `format=heatmap`.** Upstream 20501 ships at least one heatmap target with `format=time_series`; under Grafana 13's React heatmap the panel then renders "No data" even when the underlying PromQL returns buckets keyed by `le`. Normalizing makes the datasource emit the bucket frame the panel autodetects. The same step rewrites the now-orphan `$storageName` reference in heatmap titles so it does not render literally.
+**5.5) Normalize heatmap targets to `format=heatmap`.** Upstream 20501 ships at least one heatmap target with `format=time_series`; under Grafana 13's React heatmap the panel then renders "No data" even when the underlying PromQL returns buckets keyed by `le`. Normalizing makes the data source emit the bucket frame the panel autodetects. The same step rewrites the now-orphan `$storageName` reference in heatmap titles so it does not render literally.
 
 **5.6) `[$__interval]` to `[$__rate_interval]` in every PromQL expression.** Grafana resolves `$__interval` as `max(scrape_interval, range / max_data_points)`, and at short time ranges (~1h on a typical heatmap panel width) it lands at 15s -- the scrape interval itself. `increase(metric[15s])` then has only ONE sample per window and PromQL returns nothing, leaving the HTTP Method Latency heatmap blank at 1h and 3h ranges even though the cache is being hit. `$__rate_interval` is guaranteed >= 4 * scrape_interval, so `increase()`/`rate()` always have enough samples; Grafana's "Variables in Prometheus" docs name it the correct interval token for rate/increase queries.
 
@@ -1938,9 +1957,9 @@ Provisioned Grafana unified-alerting rule (`Yuruna` folder) that fires when the 
 
 ### Yuruna host coordinates for source fetch
 
-The platform `New-VM.ps1` bakes the guest-reachable Syzygy service address and `syzygyService.port` into the seed. The `runcmd` block probes `/livecheck` and fetches the collector and parser source from the Syzygy's local working tree at `http://IP:PORT/yuruna-repo/`. With missing coordinates or an unreachable Syzygy service, the build fetches the provisioning checkout's repository and commit from GitHub raw.
+The platform `New-VM.ps1` bakes the guest-reachable Syzygy service address and `syzygyService.port` into the seed. The `runcmd` block probes `/livecheck` and fetches the pool aggregator and parser source from the Syzygy's local working tree at `http://IP:PORT/yuruna-repo/`. With missing coordinates or an unreachable Syzygy service, the build fetches the provisioning checkout's repository and commit from GitHub raw.
 
-`--no-proxy` is required on the host path: the host IP is private and this VM's own squid is in `offline_mode`, so routing that fetch through a proxy would fail. Sourcing `host.env` is safe here -- host-baked keys only (the host id, the Syzygy service address and port, the caching-proxy address, the CA hash, the framework repository and ref), never operator free-text (a malformed value would abort the runcmd phase).
+The host serves its working tree on a private address. Use `--no-proxy` to fetch the current source directly from that host. Sourcing `host.env` is safe here -- host-baked keys only (the host ID, the Syzygy service address and port, the caching proxy address, the CA hash, the framework repository and ref), never operator free-text (a malformed value would abort the runcmd phase).
 
 This cache VM consults the pool directory on loopback because the aggregator runs locally. The host-address resolver rejects loopback addresses returned as a host's advertised address, not loopback as the directory's own listening address. The directory location is a property of this VM's service topology and does not depend on its DHCP lease.
 
@@ -1948,13 +1967,13 @@ This cache VM consults the pool directory on loopback because the aggregator run
 
 ### Yuruna hosts dashboard inlined
 
-Yuruna hosts dashboard. INLINED (like squid.json) so it deploys from the local user-data -- independent of the pool-aggregator-service binary build AND of any GitHub fetch/mirror -- and so shows from first boot ("No data" until the collector is up). Keep in sync with the lintable canonical copy at test/extension/pool-aggregator-service/grafana-pool-dashboard.json.
+Yuruna hosts dashboard. INLINED (like squid.json) so it deploys from the local user-data -- independent of the pool-aggregator-service binary build AND of any GitHub fetch/mirror -- and so shows from first boot ("No data" until the pool aggregator is up). Keep in sync with the lintable canonical copy at test/extension/pool-aggregator-service/grafana-pool-dashboard.json.
 
 <a id="429f3d06-0056"></a>
 
 ### Yuruna hosts dashboard panel autofit
 
-Panel heights are fixed in dashboard JSON, and one fixed height per row does not scale across pool sizes. `yuruna-fit-pool-dashboard.py` reads the host count the collector is reporting through Prometheus on loopback, recomputes each panel's height from the dashboard grid geometry (a panel of `h` units is `38h - 8` px tall, less the chrome, the table header row, and -- on the timeline -- the x-axis and legend), re-stacks the panels below it, and rewrites `/var/lib/grafana/dashboards/pool.json` atomically. The fitter resizes the three per-host panels and repositions the collapsed rows and their contents below them. The summary tiles across the top, including "Lab token" (panel id 18), which folds in the collector's own health, are a fixed 4 units tall. The fitter reads their bottom edge from the dashboard to place the stack below the tiles, which sit below [the brand banner](#grafana-dashboard-brand-tile). Heights round UP: a panel a few px too tall shows blank space, one a few px too short shows a scrollbar, and only the scrollbar is a defect. The `gridPos.h` values inlined above are only the pre-collector default. The Pool hosts table and timeline keep their last heights when the Pool count is zero or unavailable. Extension hosts uses its own row count, including in labs without Pool workers. When the extension count is zero and the Pool count is zero or unavailable, the fitter uses the collector health metric to decide whether to resize Extension hosts to its zero-row height. Row counts track the dashboard's DEFAULT 24h window; a wider range picked in the time picker can still surface an older host and scroll.
+Panel heights are fixed in dashboard JSON, and one fixed height per row does not scale across pool sizes. `yuruna-fit-pool-dashboard.py` reads the host count the pool aggregator is reporting through Prometheus on loopback, recomputes each panel's height from the dashboard grid geometry (a panel of `h` units is `38h - 8` px tall, less the chrome, the table header row, and -- on the timeline -- the x-axis and legend), re-stacks the panels below it, and rewrites `/var/lib/grafana/dashboards/pool.json` atomically. The fitter resizes the three per-host panels and repositions the collapsed rows and their contents below them. The summary tiles across the top, including "Lab token" (panel id 18), which folds in the pool aggregator's own health, are a fixed 4 units tall. The fitter reads their bottom edge from the dashboard to place the stack below the tiles, which sit below [the brand banner](#grafana-dashboard-brand-tile). Heights round UP: a panel a few px too tall shows blank space, one a few px too short shows a scrollbar, and only the scrollbar is a defect. The `gridPos.h` values inlined above are only the default before the pool aggregator starts. The Pool hosts table and timeline keep their last heights when the Pool count is zero or unavailable. Extension hosts uses its own row count, including in labs without Pool workers. When the extension count is zero and the Pool count is zero or unavailable, the fitter uses the pool aggregator health metric to decide whether to resize Extension hosts to its zero-row height. Row counts track the dashboard's DEFAULT 24h window; a wider range picked in the time picker can still surface an older host and scroll.
 
 <a id="429f3d06-0057"></a>
 
@@ -2002,9 +2021,9 @@ Runs zot as an unprivileged service user with ProtectSystem=strict + ReadWritePa
 
 networkStorage pool (ypool-nas) service replication: config + SMB credential + the timer-driven rsync of observability data to the NAS. All values are baked by New-VM.ps1 from the host's networkStorage pool config + vault (empty / REPLICATE=false when off).
 
-The replication job copies Loki, Prometheus, and Grafana observability data into `<mount>/hosts/<hostId>/services/caching-proxy-service/`, beside the host's `test-cycles/` directory. Rebuildable Squid/zot caches and Alloy's tail cursor are excluded. The job is best-effort and publishes mount/copy status at `/ypool-nas-status` for diagnosis without SSH. Older `<hostId>/services/` roots are not read automatically; recovery from them is a manual operation described in [pool storage](pool-storage.md).
+The replication job copies Loki, Prometheus, and Grafana observability data into `<mount>/hosts/<hostId>/services/caching-proxy-service/`, beside the host's `cycles/` directory. Rebuildable Squid/zot caches and Alloy's tail cursor are excluded. The job is best-effort and publishes mount/copy status at `/ypool-nas-status` for diagnosis without SSH. Older `<hostId>/services/` roots are not read automatically; recovery from them is a manual operation described in [pool storage](pool-storage.md).
 
-`yuruna-config-fetch.sh pool` owns the mount and rotated mTLS-fetched credential. Replication triggers a best-effort refresh before checking `mountpoint -q`; `findmnt --target` can incorrectly accept the enclosing root filesystem when the NAS itself is not mounted.
+`yuruna-config-fetch.sh pool` owns the mount and rotated mTLS-fetched credential. Replication triggers a best-effort refresh before checking `mountpoint -q`; `findmnt --target` can incorrectly accept the enclosing root file system when the NAS itself is not mounted.
 
 <a id="429f3d06-005d"></a>
 
@@ -2014,9 +2033,11 @@ cifs credentials (0600 root). The networkUser account -- the single NAS account,
 
 <a id="429f3d06-005e"></a>
 
-### Config service client materials and NAS credential fetch
+<a id="config-service-client-materials-and-nas-credential-fetch"></a>
 
-The NAS connection info and password are fetched from the host's config
+### Configuration service client materials and NAS credential fetch
+
+The NAS connection info and password are fetched from the host's configuration
 service at boot **and hourly**, so a rotated NAS password reaches this
 running VM without a rebuild. The client certificate chains to *this*
 host's Config CA, so the service serves only this host's VMs. The PEMs
@@ -2037,14 +2058,14 @@ at the exact credentials path that script already reads.
 
 Four traps this script encodes:
 
-- **Boot race.** At guest boot the host config service may not be
+- **Boot race.** At guest boot the configuration service may not be
   accepting yet, because host bring-up races VM boot. Five short retries
   beat waiting an hour for the next timer tick; the call is idempotent,
   so the burst is harmless on the hourly path, where it succeeds on the
   first try.
 - **Stale baked host IP.** When the fetch yields nothing, a probe of
   `http://<host>:<hostServicePort>/livecheck` separates "host reachable but
-  the config service is down" from "host unreachable at the baked IP"
+  the configuration service is down" from "host unreachable at the baked IP"
   (which a host DHCP change causes), so the breadcrumb names the actual
   repair.
 - **Unresolvable NAS hostname.** The share's server name is resolved on
@@ -2053,7 +2074,7 @@ Four traps this script encodes:
   address, which resolves to nothing in the guest and fails the mount
   with `cifs_mount -111`. In that configuration the host *is* the
   storage server, so when the guest cannot resolve the name the mount
-  adds `ip=<host>` using the address the config service just answered on
+  adds `ip=<host>` using the address the configuration service just answered on
   -- known-good by construction.
 - **No `iocharset=utf8`.** `nls_utf8` is absent on the minimal cloud
   kernel and the mount fails with `error(79)`. The on-disk names are
@@ -2065,7 +2086,7 @@ Remount happens only when the reported version changed or the mount
 point is not currently mounted.
 
 Sourcing note: `/etc/yuruna/host.env` holds only host-baked keys (the host
-id, the host service and caching-proxy addresses and port, the CA hash, the
+id, the host service and caching proxy addresses and port, the CA hash, the
 framework repository and ref), written from validated values and never from
 operator free-text, so sourcing it is safe. Operator-supplied env files must instead be sed-extracted.
 
@@ -2083,18 +2104,18 @@ the internal authentication key that gates remote control, the aggregator's POST
 
 No stored token -> mint one and store it NOW, so the proxy is never built
 with an empty token (which would mint no control proofs, keep /ingest 503,
-show no Lab token on the dashboard, and turn every joining host's remote
+show no Lab token on the dashboard, and turn every pool worker's remote
 control into a 403). The building host becomes the lab's first enrolled
 member; every other host receives the same value through the dashboard's
 Lab token: on each of them, run
 `pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy-address> -BounceHostService`
-with the code the Lab token tile shows.
+with the code the lab token tile shows.
 
 <a id="429f3d06-0060"></a>
 
 ### runcmd errexit leaks across items
 
-cloud-init concatenates every `runcmd` item into ONE `/bin/sh` script. A `set -e` inside any item therefore stays in effect for every later item, and a single non-zero exit aborts the whole remaining phase -- on this seed the CA generation, ssl_db init, prewarm, exporters, monitoring stack, and ready banner then silently never run. The failure is invisible in `systemctl` output because `write_files` still ran; only `cloud-init status --long` surfaces it.
+cloud-init concatenates every `runcmd` item into ONE `/bin/sh` script. A `set -e` inside any item therefore stays in effect for every later item, and a single non-zero exit aborts the whole remaining phase -- on this seed the CA generation, ssl_db init, cache warming, exporters, monitoring stack, and ready banner then silently never run. The failure is invisible in `systemctl` output because `write_files` still ran; only `cloud-init status --long` surfaces it.
 
 Two conventions keep that contained, both load-bearing rather than stylistic:
 
@@ -2132,7 +2153,9 @@ at the end of `runcmd`.
 
 <a id="429f3d06-0063"></a>
 
-### SSL-bump CA bootstrap
+<a id="ssl-bump-ca-bootstrap"></a>
+
+### Proxy CA bootstrap
 
 both steps idempotent so re-runs don't rotate the CA (rotating would orphan guests that already trusted it). Private key stays proxy:proxy 700; public cert served by Apache. CN includes a timestamp to distinguish deliberate rebuilds.
 
@@ -2142,9 +2165,11 @@ both steps idempotent so re-runs don't rotate the CA (rotating would orphan gues
 
 <a id="429f3d06-0064"></a>
 
-### Pool-aggregator service TLS leaf
+<a id="pool-aggregator-service-tls-leaf"></a>
 
-pool-aggregator-service TLS leaf: mint a server cert for the aggregator's :9400 surface (metrics + ingest), signed by the squid CA above (reused -- no new CA), so the LAN hop is encrypted + authenticated. Idempotent (no rotate). SAN carries the proxy's LAN IP (runners connect by IP) + 127.0.0.1 (loopback Prometheus). Key stays proxy:proxy 600 (the aggregator runs as proxy). Best-effort: a mint failure leaves no leaf and the aggregator falls back to plain HTTP.
+### Pool aggregator TLS leaf
+
+pool aggregator TLS leaf: mint a server cert for the aggregator's :9400 surface (metrics + ingest), signed by the proxy CA above (reused -- no new CA), so the LAN hop is encrypted + authenticated. Idempotent (no rotate). SAN carries the proxy's LAN IP (runners connect by IP) + 127.0.0.1 (loopback Prometheus). Key stays proxy:proxy 600 (the aggregator runs as proxy). Best-effort: a mint failure leaves no leaf and the aggregator falls back to plain HTTP.
 
 When a TLS leaf exists, the aggregator serves TLS and plain HTTP on the same
 `:9400` port so browser links remain usable. The loopback Prometheus scrape
@@ -2154,9 +2179,11 @@ or only IP addresses.
 
 <a id="429f3d06-0065"></a>
 
-### Resolve pool dashboard aggregator URL
+<a id="resolve-pool-dashboard-aggregator-url"></a>
 
-Resolve the Yuruna hosts dashboard's aggregator base URL. The timeline's "Open results or diagnostics for this host at this time" link uses `/go/host-event`, which can open archived cycle results or use the host's current address for live results and diagnostics. "Share cycle results" uses `/go/cycle-share`, and "Open host status page" uses `/go/host`. Extension links use `/go/stash` to resolve the current service address. The proxy's LAN IP is available after boot, so cloud-init substitutes it in both the variable's query and current value. A rerun finds no placeholder. The dashboard provider resyncs the edited file even if Grafana has already started.
+### Resolve the pool aggregator URL
+
+Resolve the Yuruna hosts dashboard's aggregator base URL. The timeline's "Open results or diagnostics for this host at this time" link uses `/go/host-event`, which can open archived cycle results or use the host's current address for live results and diagnostics. "Share cycle results" uses `/go/cycle-share`, and "Open status page" uses `/go/host`. Extension links use `/go/stash` to resolve the current service address. The proxy's LAN IP is available after boot, so cloud-init substitutes it in both the variable's query and current value. A rerun finds no placeholder. The dashboard provider resyncs the edited file even if Grafana has already started.
 
 **The dashboard uses plain HTTP for its aggregator URL.** This lets operators follow dashboard links without a proxy CA certificate interstitial. The aggregator serves HTTP on port 9400 and adds HTTPS when its TLS certificate and key are available. Clients that send tokens use TLS.
 
@@ -2170,7 +2197,9 @@ The `install -d` for /var/lib/squid is NOT redundant: on Ubuntu the squid-openss
 
 <a id="429f3d06-0067"></a>
 
-### Publish squid CA cert
+<a id="publish-squid-ca-cert"></a>
+
+### Publish proxy CA cert
 
 Publish the CA public cert at http://<cache>/yuruna-squid-ca.crt so guests can fetch and trust it during install. Only the public cert is copied -- ca.key stays in /etc/squid/ssl_cert/. Mode 644 is deliberate: RFC1918 reachability is enforced at the network layer (the host switch/bridge/NAT), so trust distribution works without an extra cachemgr-style `Require ip` drop-in. Beside it, http://<cache>/yuruna-squid-ca.sig.json carries the building host's statement of the CA's SHA-256, signed with the lab's mirror signing key, so a host that did not build this proxy can trust the CA without trusting the first answer it receives. The statement is published only while squid bumps with the seeded CA it names; a proxy that had to generate its own CA serves none.
 
@@ -2178,11 +2207,13 @@ Publish the CA public cert at http://<cache>/yuruna-squid-ca.crt so guests can f
 
 ### Publish pool CA cert
 
-Publish the SAME CA under a pool-specific name so a runner can pin the pool-aggregator-service's TLS leaf (it is signed by this CA) without coupling to the squid CA filename. Public cert only; the key never leaves /etc/squid/ssl_cert.
+Publish the SAME CA under a pool-specific name so a runner can pin the pool aggregator's TLS leaf (it is signed by this CA) without coupling to the proxy CA filename. Public cert only; the key never leaves /etc/squid/ssl_cert.
 
 <a id="429f3d06-0069"></a>
 
-### Pre-warm the cache
+<a id="pre-warm-the-cache"></a>
+
+### Cache warming at first boot
 
 security.ubuntu.com rate-limits linux-firmware (~330 MB) hard enough that every cold guest install 429s on it. Pre-fetching via the local proxy puts it in squid before any guest asks, so the first-ever install serves from cache. Pull the HWE meta too so kernel, modules-extra, headers, and microcode .debs land alongside.
 
@@ -2201,19 +2232,25 @@ Only NOW route this VM's own apt through local squid -- squid is confirmed liste
 
 <a id="429f3d06-006b"></a>
 
-### Prewarm download loop
+<a id="prewarm-download-loop"></a>
+
+### Cache warming download loop
 
 Each call: --reinstall --download-only first (forces re-fetch of already-installed packages like linux-firmware); fall back to plain download-only for not-yet-installed packages (linux-generic-hwe-24.04 and friends). `|| true` on the fallback so one miss doesn't abort the loop.
 
 <a id="429f3d06-006c"></a>
 
-### Reclaim apt cache after prewarm
+<a id="reclaim-apt-cache-after-prewarm"></a>
+
+### Reclaim apt cache after cache warming
 
 Squid now has the large .debs cached under /var/spool/squid. Clear /var/cache/apt (squid's store is separate) to reclaim ~1 GB.
 
 <a id="429f3d06-006d"></a>
 
-### Remove prewarm apt proxy dropin
+<a id="remove-prewarm-apt-proxy-dropin"></a>
+
+### Remove the apt proxy drop-in after cache warming
 
 Remove the apt proxy drop-in so future apt inside this VM doesn't loop through its own squid. Guests still reach squid at 3128 over network.
 
@@ -2221,9 +2258,15 @@ Remove the apt proxy drop-in so future apt inside this VM doesn't loop through i
 
 ### Flip squid into offline mode
 
-Flip squid into offline_mode now that prewarm is done. With offline_mode on, squid serves cached objects without contacting origin -- a hit returns stored content, a miss still goes to origin. This enables the "fully disconnected if everything is cached" workflow: guests can apt-install against this proxy with no internet on the host.
+After cache warming, runcmd writes `offline_mode on` to
+`/etc/squid/conf.d/yuruna-offline.conf` and reconfigures
+Squid. A hit returns stored content without revalidation. A miss still
+goes to the origin. Disconnected installs need every requested object in
+the cache.
 
-Flip it AFTER prewarm -- on a warm cache the flip costs nothing and saves a conditional request per object. Dropped as a separate conf.d file so an operator can refresh against origin by removing that one file and running `squid -k reconfigure`.
+This drop-in is the only file that sets `offline_mode`. To resume
+revalidation, remove it and run `squid -k reconfigure`. Verify the
+running configuration before refreshing the cache.
 
 <a id="429f3d06-006f"></a>
 
@@ -2235,9 +2278,9 @@ Single-quote the echo so YAML doesn't parse `cache:` as a mapping key. cloud-ini
 
 ### Build squid-exporter and caching-proxy-parser-service
 
-Build and install squid-exporter + caching-proxy-parser-service. No apt package for either; `go install` (squid-exporter) and `go build` against fetched source (caching-proxy-parser-service) keep this cross-arch path working -- amd64 on Hyper-V/KVM, arm64 on UTM, no URL guessing. squid-exporter is pinned to v1.13.0, the cutoff release: it dropped legacy `cache_mgr://` URI support and switched to Squid 7's `/squid-internal-mgr/` HTTP path. Ubuntu 26.04 (Resolute) ships Squid 7.x, which rejects the old URI; earlier pins (v1.10.5 and below) install fine and scrape clean (squid_up still publishes) but report squid_up=0 and zero counter metrics because the request path to squid is unreachable -- every Grafana panel querying `squid_client_http_*_total` ends up empty. See https://github.com/boynux/squid-exporter/releases/tag/v1.13.0 for the cache_mgr -> squid-internal-mgr swap. Both runs happen AFTER the prewarm proxy cleanup so the Go module fetch (HTTPS to proxy.golang.org + GitHub) doesn't traverse squid -- HTTP squid can't cache HTTPS without SSL-bump.
+Build and install squid-exporter + caching-proxy-parser-service. No apt package for either; `go install` (squid-exporter) and `go build` against fetched source (caching-proxy-parser-service) keep this cross-arch path working -- amd64 on Hyper-V/KVM, arm64 on UTM, no URL guessing. squid-exporter is pinned to v1.13.0, the cutoff release: it dropped legacy `cache_mgr://` URI support and switched to Squid 7's `/squid-internal-mgr/` HTTP path. Ubuntu 26.04 (Resolute) ships Squid 7.x, which rejects the old URI; earlier pins (v1.10.5 and below) install fine and scrape clean (squid_up still publishes) but report squid_up=0 and zero counter metrics because the request path to squid is unreachable -- every Grafana panel querying `squid_client_http_*_total` ends up empty. See https://github.com/boynux/squid-exporter/releases/tag/v1.13.0 for the cache_mgr -> squid-internal-mgr swap. Both runs happen AFTER cleanup of the proxy used for cache warming so the Go module fetch (HTTPS to proxy.golang.org + GitHub) doesn't traverse squid -- HTTP squid can't cache HTTPS without SSL-bump.
 
-The same build phase stages the pool aggregator and caching-proxy management daemon with their complete Go dependency trees. `extension-sdk` is a separate module and must remain a sibling of each daemon's build directory, matching its relative `replace` directive. The staged tree also includes transitive packages such as `labgate`'s i18n dependency. Every destination directory must exist before `wget -O` writes source files.
+The same build phase stages the pool aggregator and caching proxy management daemon with their complete Go dependency trees. `extension-sdk` is a separate module and must remain a sibling of each daemon's build directory, matching its relative `replace` directive. The staged tree also includes transitive packages such as `labgate`'s i18n dependency. Every destination directory must exist before `wget -O` writes source files.
 
 <a id="429f3d06-0071"></a>
 
@@ -2285,19 +2328,23 @@ Armed here, primed after the zot install below: a first run against a registry t
 
 <a id="429f3d06-0077"></a>
 
-### Enable caching-proxy-parser service
+<a id="enable-caching-proxy-parser-service"></a>
+
+### Enable Squid access log parser
 
 caching-proxy-parser-service fails closed (the binary may not be present if the build above failed); `|| true` keeps the rest of runcmd going so loki+alloy+grafana still come up.
 
 <a id="429f3d06-0078"></a>
 
-### Enable pool-aggregator service
+<a id="enable-pool-aggregator-service"></a>
+
+### Enable pool aggregator
 
 pool-aggregator-service: read-only pool view. Soft-fail like the parser -- the binary may be absent if the build above failed; prometheus already has the pool-aggregator-service scrape job (it reads 'down' until the daemon is up).
 
-The unit's `ExecStart` carries `-auth-token-file /etc/yuruna/internal-auth.key -host-ttl 24h -lab-token-rotate 60s`. The token file holds the internal authentication key (see "Internal authentication key" above); the daemon falls back to `/etc/yuruna/lab-auth.token` when that path is absent. `-lab-token-rotate` drives the lab-token exchange: the aggregator mints a 6-character lab connection token (lowercase a-z0-9), rotates it on that interval, surfaces it on the dashboard's "Lab token" tile (via the `yuruna_pool_lab_token` info gauge), and serves the open endpoint `POST /api/v1/lab-token` on :9400 (body `{"labToken":"<code>"}` -> 200 with the internal authentication key; 400 malformed, 403 unknown/expired code, 429 per-IP throttle, 503 exchange disabled). A displayed code stays redeemable for about three rotations; `0` disables the tile and the exchange. Exchanges are counted in `yuruna_pool_lab_token_exchanges_total` and every attempt is audited (aggregator log + Loki, label src="lab-token"). A host enrolls with `pwsh test/lab/Set-LabToken.ps1 -LabToken <code>`.
+The unit's `ExecStart` carries `-auth-token-file /etc/yuruna/internal-auth.key -host-ttl 24h -lab-token-rotate 60s`. The token file holds the internal authentication key (see "Internal authentication key" above); the daemon falls back to `/etc/yuruna/lab-auth.token` when that path is absent. `-lab-token-rotate` drives the lab-token exchange: the aggregator mints a 6-character lab token (lowercase a-z0-9), rotates it on that interval, surfaces it on the dashboard's "Lab token" tile (via the `yuruna_pool_lab_token` info gauge), and serves the open endpoint `POST /api/v1/lab-token` on :9400 (body `{"labToken":"<code>"}` -> 200 with the internal authentication key; 400 malformed, 403 unknown/expired code, 429 per-IP throttle, 503 exchange disabled). A displayed code stays redeemable for about three rotations; `0` disables the tile and the exchange. Exchanges are counted in `yuruna_pool_lab_token_exchanges_total` and every attempt is audited (aggregator log + Loki, label src="lab-token"). A host enrolls with `pwsh test/lab/Set-LabToken.ps1 -LabToken <code>`.
 
-How long a host stays in that view after its last contact is `-host-ttl` in the unit's `ExecStart` (default `24h`): change it and run `systemctl daemon-reload && systemctl restart pool-aggregator-service` -- no rebuild. The `daemon-reload` is load-bearing; without it systemd restarts from its cached copy of the unit and the old value silently stays in force (the same trap [caching.md](caching.md) documents for the squid units). A non-positive value falls back to 24h. A binary that predates the flag exits immediately on it and `Restart=on-failure` turns that into a crash loop, so re-provision such a proxy first.
+How long a host stays in that view after its last contact is `-host-ttl` in the unit's `ExecStart` (default `24h`): change it and run `systemctl daemon-reload && systemctl restart pool-aggregator-service` -- no rebuild. The `daemon-reload` is load-bearing; without it systemd restarts from its cached copy of the unit and the old value silently stays in force (the same trap [caching.md](caching.md) documents for the squid units). A nonpositive value falls back to 24h. A binary that predates the flag exits immediately on it and `Restart=on-failure` turns that into a crash loop, so re-provision such a proxy first.
 
 Restarting is not free, and for this knob it partly works against you. On startup the aggregator re-seeds host stubs from the Loki presence feed over `-rehydrate-window` (default `168h`, **not** the host TTL) and stamps each stub as last-seen *now*, so a machine gone for days comes back as a `Reachable=false` row and then survives a full host TTL of failed probes: the restart you perform to shorten the TTL re-creates the rows you were trying to remove. A restart also resets the degraded/alert hysteresis latch. So `-host-ttl` sets the steady-state window; to evict a specific decommissioned host deterministically use `Remove-PoolHost.ps1` / `POST /api/v1/forget-host`, which also clears its cumulative counters.
 
@@ -2305,9 +2352,11 @@ This 24h is neither the dashboard's default time range above nor the last-seen w
 
 <a id="429f3d06-0079"></a>
 
-### Pool configuration store seeding
+<a id="pool-configuration-store-seeding"></a>
 
-The Yuruna pool configuration store is a bare Git repository that pooled hosts clone
+### Pool configuration repository seeding
+
+The Yuruna pool configuration repository is a bare Git repository that pooled hosts clone
 and pull read-only over HTTP through the `yuruna-pool-configuration` Apache
 configuration. The admin CLI pushes pool membership and `configuredState` here.
 Seed `main` with an empty `pools.yml` using `schemaVersion: 4`: an older schema
@@ -2319,7 +2368,7 @@ Set `receive.updateServerInfo=true` to refresh dumb-HTTP indexes after every
 push. CIFS mount modes prevent making a `post-update` hook executable, so the
 built-in Git setting is required. Set `core.fileMode=false` because CIFS derives
 file modes from mount options. Those options also assign ownership; avoid
-`chown`, which can impose an owner-only ACL and lock out the pool-control VM
+`chown`, which can impose an owner-only ACL and lock out the pool control VM
 that writes the same share.
 
 Create the repository only while the pool NAS is mounted. Initializing it under an unmounted mount point would put configuration on the VM disk; a later mount would shadow that repository and strand updates made in between.
@@ -2334,13 +2383,13 @@ Wait for grafana-server to bind :3000 and dump the journal if it doesn't. On a s
 
 ### Enable yuruna hosts dashboard panel autofit
 
-Enable the timer that keeps the Yuruna hosts dashboard's per-host panels sized to the pool (see "Yuruna hosts dashboard panel autofit" above). It first fires 3min after boot -- by then the collector has polled the pool at least once -- and every 5min after, so a host that joins or leaves shows up within one tick plus the dashboard provider's 30s reload. `--now` also runs it once here: two loopback queries, a no-op on a pool that has not registered yet.
+Enable the timer that keeps the Yuruna hosts dashboard's per-host panels sized to the pool (see "Yuruna hosts dashboard panel autofit" above). It first fires 3min after boot -- by then the pool aggregator has polled the pool at least once -- and every 5min after, so a host that joins or leaves shows up within one tick plus the dashboard provider's 30s reload. `--now` also runs it once here: two loopback queries, a no-op on a pool that has not registered yet.
 
 <a id="429f3d06-007c"></a>
 
 ### Install community Zot dashboard
 
-Install the community Zot dashboard (Grafana ID 20501) alongside the hand-crafted Yuruna caching-proxy-service dashboard. The seed fetches one reviewed revision (2) and checks it against a pinned SHA-256 before the rewriter runs, because the rewriter patches upstream panel ids that a later revision may renumber; adopting a new revision means reviewing the rewriter against it and updating both the revision and the digest. The write_files rewriter (see "Grafana dashboard rewriter" above) pins it to yuruna-prometheus with a stable uid and a friendly title, so re-runs are idempotent. The dashboard provisioner under /etc/grafana/provisioning/dashboards/yuruna.yaml picks the file up on its next 30s tick. The `else` branch keeps cycling: a grafana.com outage or a digest mismatch degrades to "missing extra dashboard" rather than failing the whole runcmd phase, and the dashboard stays missing until the VM is rebuilt (runcmd runs once per instance).
+Install the community Zot dashboard (Grafana ID 20501) alongside the hand-crafted Yuruna caching proxy dashboard. The seed fetches one reviewed revision (2) and checks it against a pinned SHA-256 before the rewriter runs, because the rewriter patches upstream panel ids that a later revision may renumber; adopting a new revision means reviewing the rewriter against it and updating both the revision and the digest. The write_files rewriter (see "Grafana dashboard rewriter" above) pins it to yuruna-prometheus with a stable uid and a friendly title, so re-runs are idempotent. The dashboard provisioner under /etc/grafana/provisioning/dashboards/yuruna.yaml picks the file up on its next 30s tick. The `else` branch keeps cycling: a grafana.com outage or a digest mismatch degrades to "missing extra dashboard" rather than failing the whole runcmd phase, and the dashboard stays missing until the VM is rebuilt (runcmd runs once per instance).
 
 <a id="429f3d06-007d"></a>
 
@@ -2378,7 +2427,7 @@ Confirm the timers that drive the 24-hour cadence are armed. If the apt package'
 
 zot install (binary fetch + systemd activation). ZOT_VERSION is pinned for reproducibility, and the downloaded binary is installed only when its SHA-256 matches `ZOT_SHA256_AMD64` or `ZOT_SHA256_ARM64`; a mismatch leaves no file behind. The hashes are pinned in the seed rather than fetched beside the binary, so a replaced release asset cannot vouch for itself. To bump: read https://github.com/project-zot/zot/releases, including its sync and compat changes, verify the asset names still match `zot-linux-{amd64,arm64}` (NOT `-minimal` -- the sync extension is required for on-demand pull-through caching), change ZOT_VERSION and copy both hashes from the release's `checksums.sha256.txt`, then commit: the pre-commit hook runs `python3 tools/Test-ZotRelease.py`, which downloads the pinned release once, syncs the probe images through the seed's routing table with the seed's own sync self-test, and records the pass the release gate requires (see [When a zot release cannot sync the lab's images](caching.md#when-a-zot-release-cannot-sync-the-labs-images)). A host can install another release instead, through `vmStart.cachingProxyZotVersion` and `vmStart.cachingProxyZotSha256`; the binary is then installed only when it matches that checksum. After zot starts, `zot-sync-selftest.py --heal` syncs the probe images through it and publishes the verdict on `/cache-health` and `/zot-meta`. The binary download goes DIRECT to GitHub (not through this VM's own squid -- chicken-and-egg) and is one-shot per VM build, so the ~220 MB transfer doesn't recur.
 
-With no Docker Hub account configured, remove `credentialsFile` from zot's JSON before deleting the credential file. An interrupted sequence then leaves an unused file rather than a configuration naming a missing file that prevents zot from starting. JSON rewriting must preserve `registries[]` order because that array is the upstream routing table. Arm prewarming after activation instead of waiting for the first cold set during cloud-init.
+With no Docker Hub account configured, remove `credentialsFile` from zot's JSON before deleting the credential file. An interrupted sequence then leaves an unused file rather than a configuration naming a missing file that prevents zot from starting. JSON rewriting must preserve `registries[]` order because that array is the upstream routing table. Schedule cache warming after activation instead of waiting for the first cold set during cloud-init.
 
 <a id="429f3d06-0083"></a>
 
@@ -2395,13 +2444,13 @@ The summary includes the first manifest canary and warm-set reading because `/v2
 
 ### Ready banner YAML mapping trap
 
-Single-quoted: the bare `: ` after "ready" makes YAML parse the scalar as a mapping, shellify() gets a dict instead of a string, and the ENTIRE runcmd phase aborts (CA gen, ssl_db init, prewarm, squid-exporter, monitoring -- none run). Same trap as the offline_mode echo above, and equally silent in systemctl output because write_files still ran; only `cloud-init status --long` surfaces the TypeError.
+Single-quoted: the bare `: ` after "ready" makes YAML parse the scalar as a mapping, shellify() gets a dict instead of a string, and the ENTIRE runcmd phase aborts (CA gen, ssl_db init, cache warming, squid-exporter, monitoring -- none run). Same trap as the offline_mode echo above, and equally silent in systemctl output because write_files still ran; only `cloud-init status --long` surfaces the TypeError.
 
 ---
 
 <a id="429f3d06-0085"></a>
 
-## Stash-service seed topics
+## Stash service seed topics
 
 Topics for `host/vmconfig/stash-service.base.user-data`, reached from the seed as
 `# See https://yuruna.link/429f3d06-0086`.
@@ -2436,7 +2485,9 @@ A Linux guest often cannot resolve a bare NetBIOS name (e.g. `wserver`), so `ip=
 
 <a id="429f3d06-0089"></a>
 
-## Download-agent-service seed topics
+<a id="download-agent-service-seed-topics"></a>
+
+## Download agent seed topics
 
 Topics for `host/vmconfig/download-agent-service.base.user-data`, reached from the seed as
 `# --- REGION: https://yuruna.link/429f3d06-008a`.
@@ -2461,7 +2512,7 @@ The tarball is verified against the release's published hashes before unpacking,
 
 The `hashes.sha256` asset can be UTF-16 (Windows-generated), so a byte-order-mark probe selects normalization to UTF-8. Conversion must succeed before parsing. The checksum row must name the exact archive, with the optional `*` prefix used by checksum tools. Both digests must contain 64 hexadecimal characters and match after case normalization.
 
-Only a verified archive is unpacked. A missing, malformed, absent-file, or mismatched checksum skips the optional PowerShell installation and logs the reason. Without PowerShell the Windows 11 family remains unavailable; the download-agent daemon can still build and serve its other families.
+Only a verified archive is unpacked. A missing, malformed, absent-file, or mismatched checksum skips the optional PowerShell installation and logs the reason. Without PowerShell the Windows 11 family remains unavailable; the download agent can still build and serve its other families.
 
 <a id="429f3d06-008c"></a>
 
@@ -2501,10 +2552,12 @@ with the new file's (Get-FileHash -Algorithm SHA256).Hash.
 
 <a id="429f3d06-008e"></a>
 
-### Caching-proxy-service seed maintenance
+<a id="caching-proxy-service-seed-maintenance"></a>
+
+### Cache VM seed maintenance
 
 - New topic: add a `### <topic name>` section under
-  [Caching-proxy-service seed topics](#caching-proxy-service-seed-topics) above,
+  [Cache VM cloud-init seed](#429f3d06-0032) above,
   assign it a permanent anchor, then add one `# See` pointer to that semi-GUID
   at the matching indent in the user-data.
 - Removed topic: drop the section here AND the one-line pointer in the
@@ -2545,9 +2598,9 @@ with the new file's (Get-FileHash -Algorithm SHA256).Hash.
 
 Rationale for the `Get-Image.ps1` / `New-VM.ps1` image pipeline that is
 shared across hosts but too long to keep inline. (The download
-skip-if-same-source guard and the image sentinel's Last-Modified capture
+image reuse check and the image sentinel's Last-Modified capture
 live in
-[guest-image-setup.md -> Skip-if-same-source guard](guest-image-setup.md#skip-if-same-source-guard).)
+[guest-image-setup.md -> Image reuse check](guest-image-setup.md#42ec97cd-0006).)
 
 <a id="429f3d06-0092"></a>
 
@@ -2735,6 +2788,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

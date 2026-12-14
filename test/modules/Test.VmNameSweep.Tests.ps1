@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e0baf3-f2f9-48ca-aa27-fcf4d1a9763e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Pester coverage for prefix-based VM cleanup: the shared name filter
     (Select-NameByPrefix), the disposable-prefix resolver
-    (Resolve-CleanupVmNamePrefix), and the Get-VMName contract coverage
+    (Resolve-CleanupVMNamePrefix), and the Get-VMName contract coverage
     every host driver must provide.
 .DESCRIPTION
     Throw-based assertions so the file runs under Pester 5+. Every case is driven from in-memory names and config
@@ -85,14 +85,14 @@ Describe 'Select-NameByPrefix' {
     }
 }
 
-Describe 'Resolve-CleanupVmNamePrefix' {
+Describe 'Resolve-CleanupVMNamePrefix' {
 
     It 'defaults to the test prefix when nothing is configured' {
-        Assert-StringEqual 'test-' ((Resolve-CleanupVmNamePrefix -VmStart $null) -join ',')
+        Assert-StringEqual 'test-' ((Resolve-CleanupVMNamePrefix -VmStart $null) -join ',')
     }
 
     It 'honors a customized test-VM prefix' {
-        $got = Resolve-CleanupVmNamePrefix -VmStart @{ testVmNamePrefix = 'yr-' }
+        $got = Resolve-CleanupVMNamePrefix -VmStart @{ testVmNamePrefix = 'yr-' }
         Assert-StringEqual 'yr-' ($got -join ',')
     }
 
@@ -100,7 +100,7 @@ Describe 'Resolve-CleanupVmNamePrefix' {
         # The extra list EXTENDS the sweep; if it replaced the test prefix,
         # an operator who added a project prefix would stop sweeping the
         # framework's own guests and they would pile up every cycle.
-        $got = Resolve-CleanupVmNamePrefix -VmStart @{
+        $got = Resolve-CleanupVMNamePrefix -VmStart @{
             testVmNamePrefix      = 'test-'
             cleanupVmNamePrefixes = @('amisad-', 'amisad.')
         }
@@ -108,17 +108,17 @@ Describe 'Resolve-CleanupVmNamePrefix' {
     }
 
     It 'accepts a bare string for cleanupVmNamePrefixes' {
-        $got = Resolve-CleanupVmNamePrefix -VmStart @{ cleanupVmNamePrefixes = 'amisad-' }
+        $got = Resolve-CleanupVMNamePrefix -VmStart @{ cleanupVmNamePrefixes = 'amisad-' }
         Assert-StringEqual 'test-,amisad-' ($got -join ',')
     }
 
     It 'drops blank entries so the sweep never matches every VM' {
-        $got = Resolve-CleanupVmNamePrefix -VmStart @{ cleanupVmNamePrefixes = @('', '  ', 'amisad-') }
+        $got = Resolve-CleanupVMNamePrefix -VmStart @{ cleanupVmNamePrefixes = @('', '  ', 'amisad-') }
         Assert-StringEqual 'test-,amisad-' ($got -join ',') -Because 'a stray empty list entry must not widen the sweep'
     }
 
     It 'de-duplicates a prefix repeated in the extra list' {
-        $got = Resolve-CleanupVmNamePrefix -VmStart @{
+        $got = Resolve-CleanupVMNamePrefix -VmStart @{
             testVmNamePrefix      = 'test-'
             cleanupVmNamePrefixes = @('test-', 'amisad-')
         }
@@ -216,7 +216,7 @@ $global:LASTEXITCODE = 23
 '@
         $path = Join-Path $root 'sweep.ps1'
         [IO.File]::WriteAllText($path, $fixture + "`n" + $region)
-        $pwsh = (Get-Process -Id $PID).Path
+        $pwsh = (Get-Process -ID $PID).Path
         $output = & $pwsh -NoLogo -NoProfile -NonInteractive -File $path -CleanupPath $cleanupPath -SurvivorCount $Survivors 2>&1
         $code = $LASTEXITCODE
         $code | Should -Be $Expected -Because (($output | Out-String).Trim())
@@ -255,7 +255,7 @@ function Remove-HostDisplay { }
 '@
         $path = Join-Path $root 'sweep.ps1'
         [IO.File]::WriteAllText($path, $fixture + "`n" + $region)
-        $pwsh = (Get-Process -Id $PID).Path
+        $pwsh = (Get-Process -ID $PID).Path
         $output = & $pwsh -NoLogo -NoProfile -NonInteractive -File $path -Root $root -Mode $Mode 2>&1
         $code = $LASTEXITCODE
         $code | Should -Be $Expected -Because (($output | Out-String).Trim())
@@ -291,7 +291,7 @@ Describe 'Concurrent-VM pre-flight' {
     It 'keeps progress out of the success stream so its return stays a boolean' {
         # This function's output IS its return value. A Write-Output here
         # makes it return an array of progress strings ending in the bool,
-        # and a non-empty array is always truthy -- so `-not
+        # and a nonempty array is always truthy -- so `-not
         # (Stop-ConcurrentVM)` would never fire and the failure path would
         # silently stop refusing. Progress belongs on the information stream.
         $text = Get-Content -Raw (Join-Path $script:SweepRepoRoot 'test/modules/Test.HostContract.psm1')
@@ -313,9 +313,9 @@ Describe 'Concurrent-VM pre-flight' {
         foreach ($caller in @('test/modules/Invoke-TestRunnerInnerLoop.ps1', 'test/Debug-TestSequence.ps1')) {
             $text = Get-Content -Raw (Join-Path $script:SweepRepoRoot $caller)
             Assert-True ($text -match 'Invoke-CycleAdmissionStep') "$caller must ask the shared VM admission step"
-            Assert-True ($text -notmatch 'Invoke-HostVmAdmission') "$caller must go through the step, not the wrapped function"
+            Assert-True ($text -notmatch 'Invoke-HostVMAdmission') "$caller must go through the step, not the wrapped function"
             Assert-True ($text -notmatch 'Stop-ConcurrentVM') "$caller must not carry its own stop step"
-            Assert-True ($text -notmatch 'Assert-NoConcurrentUtmVm') "$caller must not carry a host-specific refusal of its own"
+            Assert-True ($text -notmatch 'Assert-NoConcurrentUtmVM') "$caller must not carry a host-specific refusal of its own"
             Assert-True ($text -match [regex]::Escape('exit $admissionStep.ExitCode')) "$caller must exit with the step's code: 'cannot run' for an unknown host, 'failure' for an occupied one"
         }
     }
@@ -325,13 +325,13 @@ Describe 'Concurrent-VM pre-flight' {
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null)
         $fn = @($ast.FindAll({ param($n)
             $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-            $n.Name -eq 'Invoke-HostVmAdmission' }, $true))
-        Assert-True ($fn.Count -eq 1) 'Invoke-HostVmAdmission is defined once'
+            $n.Name -eq 'Invoke-HostVMAdmission' }, $true))
+        Assert-True ($fn.Count -eq 1) 'Invoke-HostVMAdmission is defined once'
         $order = @($fn[0].FindAll({ param($n)
             $n -is [System.Management.Automation.Language.CommandAst] }, $true) |
             Sort-Object { $_.Extent.StartOffset } |
             ForEach-Object { $_.GetCommandName() } |
-            Where-Object { $_ -in @('Get-VmAdmission', 'Stop-ConcurrentVM') })
-        Assert-Equal -Expected 'Get-VmAdmission,Stop-ConcurrentVM,Get-VmAdmission' -Actual ($order -join ',') -Because 'read, stop what is left over, read again'
+            Where-Object { $_ -in @('Get-VMAdmission', 'Stop-ConcurrentVM') })
+        Assert-Equal -Expected 'Get-VMAdmission,Stop-ConcurrentVM,Get-VMAdmission' -Actual ($order -join ',') -Because 'read, stop what is left over, read again'
     }
 }

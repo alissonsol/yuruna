@@ -11,7 +11,7 @@ fases (Recursos->Componentes->Cargas de trabalho), os pontos de entrada da
 CLI e o layout do projeto. Este documento é o guia rápido de Kubernetes
 voltado ao usuário.
 
-Os pré-requisitos estão em [Dependências de preflight](../operator.md#b2-preflight-dependencies).
+Os pré-requisitos estão em [Pré-requisitos do hospedeiro](../operator.md#42ad660e-0014).
 
 <a id="42a76c30-0002"></a>
 
@@ -196,8 +196,8 @@ acrescenta um custo substancial de transferência e configuração, enquanto
 alguns pacotes dos fornecedores continuam indisponíveis em ARM64. Adicione-os
 por meio de uma carga de trabalho explícita e opcional quando um convidado
 precisar deles, em vez de tornar mais lenta a compilação de todas as imagens
-para clusters locais. Veja [Dependências de
-preflight](../operator.md#b2-preflight-dependencies). Padrão de carga de
+para clusters locais. Veja [Pré-requisitos do
+hospedeiro](../operator.md#42ad660e-0014). Padrão de carga de
 trabalho de convidado: [Arquitetura do Yuruna](../architecture.md). O buscador
 exige o SHA-256 esperado do script como `E_SHA` na frente dos comandos Linux
 abaixo; veja [Fornecer o digest manualmente](../../guest/README.md#supplying-the-digest-by-hand).
@@ -282,6 +282,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.11
+Última revisão: 2026.12.13
 
 Voltar para [Yuruna](../../README.md)

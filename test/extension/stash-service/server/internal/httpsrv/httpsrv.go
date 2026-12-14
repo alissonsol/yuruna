@@ -45,7 +45,7 @@ type Server struct {
 	stashRoot   string // parent of the share folder = <mount>/stash
 	localHostID string // base of the share folder = this host's hostId
 	pool        *PoolIndex
-	// poolClient reads the pool-aggregator service, which is how a stash on
+	// poolClient reads the pool aggregator, which is how a stash on
 	// another host becomes a link a browser can follow.
 	poolClient   *poolapi.Client
 	defaultLimit int

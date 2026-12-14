@@ -47,13 +47,13 @@ type cycleIndex struct {
 // holds; the archive resolver answers for those. The outcome fields are set once
 // the backfill has read the cycle's event file, and are what it wrote to Loki.
 type cycleIndexEntry struct {
-	Identity      string `json:"identity"`
-	StartUtc      string `json:"startUtc"`
-	RelDir        string `json:"relDir,omitempty"`
-	CycleStartUtc string `json:"cycleStartUtc,omitempty"`
-	EndUtc        string `json:"endUtc,omitempty"`
-	Status        string `json:"status,omitempty"`
-	FailureClass  string `json:"failureClass,omitempty"`
+	Identity          string `json:"identity"`
+	StartUtc          string `json:"startUtc"`
+	RelDir            string `json:"relDir,omitempty"`
+	CycleStartTimeUTC string `json:"cycleStartTimeUtc,omitempty"`
+	EndUtc            string `json:"endUtc,omitempty"`
+	Status            string `json:"status,omitempty"`
+	FailureClass      string `json:"failureClass,omitempty"`
 }
 
 // indexRelDirRE is the only shape of folder the index may name: a cycle leaf under
@@ -84,12 +84,12 @@ func loadCycleOutcomes(stateDir, hostID string) map[string]cycleOutcome {
 		return out
 	}
 	for _, e := range idx.Cycles {
-		start, okStart := parseUTC(e.CycleStartUtc)
+		start, okStart := parseUTC(e.CycleStartTimeUTC)
 		end, okEnd := parseUTC(e.EndUtc)
 		if e.Status == "" || !okStart || !okEnd {
 			continue
 		}
-		out[e.Identity] = cycleOutcome{CycleStartUtc: e.CycleStartUtc, Start: start, End: end, Status: e.Status, FailureClass: e.FailureClass}
+		out[e.Identity] = cycleOutcome{CycleStartTimeUTC: e.CycleStartTimeUTC, Start: start, End: end, Status: e.Status, FailureClass: e.FailureClass}
 	}
 	return out
 }
@@ -128,7 +128,7 @@ func writeCycleIndex(stateDir, hostID string, folders map[string]cycleFolder, ou
 	for _, cf := range folders {
 		e := cycleIndexEntry{Identity: cf.Identity, StartUtc: formatUTC(cf.Start), RelDir: cf.RelDir}
 		if o, ok := outcomes[cf.Identity]; ok {
-			e.CycleStartUtc, e.EndUtc, e.Status, e.FailureClass = o.CycleStartUtc, formatUTC(o.End), o.Status, o.FailureClass
+			e.CycleStartTimeUTC, e.EndUtc, e.Status, e.FailureClass = o.CycleStartTimeUTC, formatUTC(o.End), o.Status, o.FailureClass
 		}
 		idx.Cycles = append(idx.Cycles, e)
 	}

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f1c309-1ba8-498f-b2f0-a6425d163096
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     plus the host-neutral steps that act on them.
 .DESCRIPTION
     A standalone machine runs the whole lab by itself -- its own caching proxy,
-    its own stash, its own pool-control and download-agent services, its own SMB
+    its own stash, its own pool control service and download agent, its own SMB
     shares served over a loopback alias, and locally minted credentials for all
     of it. Joining a lab replaces every one of those with a remote counterpart,
     and Sync-HostConfiguration replaces the CONFIGURATION that names them. What
@@ -63,7 +63,7 @@
     reachable reference host.
 #>
 
-# Get-YurunaServiceVmRoster is the single source of truth for "which VMs are
+# Get-YurunaServiceVMRoster is the single source of truth for "which VMs are
 # services", and the extension half of it is discovered from the area manifests
 # -- so a service added to the framework joins this teardown by existing.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
@@ -96,7 +96,7 @@ Import-Module (Join-Path -Path (Split-Path -Parent (Split-Path -Parent $PSScript
 # retires, so it is dangling by definition the moment the teardown runs.
 $script:StandaloneOnlyAlias = @('yuruna-dash')
 
-# The extension areas the caching-proxy VM answers for. The aggregator is hosted
+# The extension areas the cache VM answers for. The aggregator is hosted
 # INSIDE that VM and declares no vmName of its own, so no service-roster entry
 # covers it and nothing else would keep its marker alive when the operator keeps
 # the proxy running.
@@ -211,7 +211,7 @@ function Get-PoolWorkerStopScriptName {
     Pure: takes the observed states, returns one decision per service.
 .DESCRIPTION
     Every service is retired, with no exception for the caching proxy. A worker
-    reads vmStart.cachingProxyIp -- which the sync has just repointed at the
+    reads vmStart.cachingProxyIPAddress -- which the sync has just repointed at the
     lab's proxy -- so a local cache VM is memory and disk spent on a squid no
     client is configured to use, and its aggregator would go on answering
     dashboard traffic for a lab it is not part of.
@@ -265,7 +265,7 @@ function Get-PoolWorkerServiceTeardownPlan {
     Two different questions, and conflating them is what makes this dangerous.
 
     The DASHBOARD alias is standalone-only by construction: it names this
-    machine's own proxy VM, which the teardown has just deleted, so it is
+    machine's own cache VM, which the teardown has just deleted, so it is
     dropped whenever it resolves to anything at all.
 
     A STORAGE alias is not standalone-only. 'ypool-nas' means this machine on a
@@ -375,8 +375,8 @@ function Get-PoolWorkerReadinessVerdict {
         # networkStorage users whose vault entry did NOT converge on the
         # reference host's value. Names only -- no secret reaches this rule.
         [Parameter()][AllowEmptyCollection()][AllowNull()][string[]]$UnconvergedVaultUser,
-        # vmStart.cachingProxyIp after the sync.
-        [Parameter()][AllowEmptyString()][AllowNull()][string]$CachingProxyIp,
+        # vmStart.cachingProxyIPAddress after the sync.
+        [Parameter()][AllowEmptyString()][AllowNull()][string]$CachingProxyIP,
         # $true when that address is one of THIS machine's own.
         [Parameter()][AllowNull()][object]$CachingProxyIsLocal,
         # Roster keys the caller deliberately left running, so the verdict does
@@ -441,11 +441,11 @@ function Get-PoolWorkerReadinessVerdict {
     }
 
     [void]$checked.Add('caching proxy is the lab''s')
-    $proxy = "$CachingProxyIp".Trim()
+    $proxy = "$CachingProxyIP".Trim()
     if (-not $proxy) {
-        [void]$problem.Add('vmStart.cachingProxyIp is empty after the sync, so this host has no caching proxy and no aggregator to register with.')
+        [void]$problem.Add('vmStart.cachingProxyIPAddress is empty after the sync, so this host has no caching proxy and no aggregator to register with.')
     } elseif ($CachingProxyIsLocal -is [bool] -and $CachingProxyIsLocal) {
-        [void]$problem.Add("vmStart.cachingProxyIp ($proxy) is an address of this machine. A worker points at the lab's proxy; the reference host's configuration should have supplied it.")
+        [void]$problem.Add("vmStart.cachingProxyIPAddress ($proxy) is an address of this machine. A worker points at the lab's proxy; the reference host's configuration should have supplied it.")
     }
 
     return [pscustomobject]@{
@@ -476,10 +476,10 @@ function Get-PoolWorkerServiceState {
     [OutputType([pscustomobject[]])]
     param([AllowEmptyString()][string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR)
     if (-not $RuntimeDir) { $RuntimeDir = Join-Path $PSScriptRoot '../status/runtime' }
-    $roster = @(Get-YurunaServiceVmRoster)
-    $deployed = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $RuntimeDir).Rows | Where-Object {
+    $roster = @(Get-YurunaServiceVMRoster)
+    $deployed = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $RuntimeDir).Rows | Where-Object {
         -not $_.Ambiguity -and $_.HostingMode -eq 'vm' -and $_.VMName -clike "yuruna-$($_.Key)-*" -and
-            (Test-YurunaSyzygyServiceVmName -VMName $_.VMName)
+            (Test-YurunaSyzygyServiceVMName -VMName $_.VMName)
     })
     $canState = [bool](Get-Command Get-VMState -ErrorAction SilentlyContinue)
     $out = [System.Collections.Generic.List[pscustomobject]]::new()
@@ -575,7 +575,7 @@ function Invoke-PoolWorkerServiceTeardown {
         }
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fd84f55857e825f1' -Arguments @{ displayName = "$($item.DisplayName)"; vMName = "$($item.VMName)"; state = "$($item.State)" }) -InformationAction Continue
         $arguments = @('-NoProfile', '-File', $script)
-        if (Test-YurunaSyzygyServiceVmName -VMName $item.VMName) { $arguments += '-VMName', $item.VMName }
+        if (Test-YurunaSyzygyServiceVMName -VMName $item.VMName) { $arguments += '-VMName', $item.VMName }
         & $pwshExe @arguments | Out-Host
         $code = [int]$LASTEXITCODE
         if ($code -eq 0) {
@@ -679,10 +679,10 @@ function Clear-PoolWorkerAdvertisement {
     }
     if ($cleared -gt 0 -and (Get-Command Write-HostRegistrationRecord -ErrorAction SilentlyContinue)) {
         try {
-            # Write-HostRegistrationRecord resolves the host id from a global the
+            # Write-HostRegistrationRecord resolves the host ID from a global the
             # entry point sets, rather than calling into Test.YurunaDir itself.
-            if (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue) {
-                Set-Variable -Name '__YurunaHostId' -Scope Global -Value (Get-YurunaHostId)
+            if (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue) {
+                Set-Variable -Name '__YurunaHostID' -Scope Global -Value (Get-YurunaHostID)
             }
             if (Write-HostRegistrationRecord -HostType $HostType -RepoRoot $RepoRoot) {
                 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_da650bd0ef8da5a0') -InformationAction Continue
@@ -740,7 +740,7 @@ function Remove-PoolWorkerAlias {
                 # been narrating lab credentials -- which is what an operator
                 # reaches for when the prompt does not say otherwise.
                 $sudoArgs = Get-SudoPwshArgumentList -ScriptPath $aliasScript `
-                    -ScriptArgument @('-ComputerName', $item.Name) -NonInteractive:$NonInteractive `
+                    -ScriptArgument @('-Hostname', $item.Name) -NonInteractive:$NonInteractive `
                     -Prompt (Format-YurunaOperatorMessage -Key 'runner.operator_2d5291a7b88f3857' -Arguments @{ name = "$($item.Name)" })
                 & sudo @sudoArgs
                 if ($LASTEXITCODE -ne 0) {
@@ -749,7 +749,7 @@ function Remove-PoolWorkerAlias {
                     continue
                 }
             } else {
-                & $aliasScript -ComputerName $item.Name
+                & $aliasScript -Hostname $item.Name
             }
             [void]$results.Add([pscustomobject]@{ Name = $item.Name; Action = 'dropped'; Message = [string]$item.Reason })
         } catch {
@@ -1004,7 +1004,7 @@ function Connect-PoolWorkerStorage {
         [Parameter(Mandatory)][AllowEmptyCollection()][AllowNull()][object[]]$Tier,
         # This host's id; the pool tier's per-host destination folder is named
         # for it. Empty skips that half and mounts the share only.
-        [Parameter()][AllowEmptyString()][string]$HostId
+        [Parameter()][AllowEmptyString()][string]$HostID
     )
     $results = [System.Collections.Generic.List[pscustomobject]]::new()
     foreach ($t in @($Tier)) {
@@ -1026,8 +1026,8 @@ function Connect-PoolWorkerStorage {
                 continue
             }
         }
-        if ($t.Kind -eq 'pool' -and $HostId) {
-            $ready = Initialize-PoolStorageHostFolder -Config $t.Storage -HostId $HostId -Confirm:$false
+        if ($t.Kind -eq 'pool' -and $HostID) {
+            $ready = Initialize-PoolStorageHostFolder -Config $t.Storage -HostID $HostID -Confirm:$false
             [void]$results.Add([pscustomobject]@{ Kind = $t.Kind; Mounted = [bool]$ready.ok
                 Action  = $(if ($ready.ok) { 'mounted' } else { 'failed' })
                 Message = $(if ($ready.ok) { (Format-YurunaOperatorMessage -Key 'runner.operator_8f2b0aa29534df99' -Arguments @{ localPath = "$($t.LocalPath)"; folder = "$($ready.folder)" }) } else { [string]$ready.error }) })
@@ -1072,7 +1072,7 @@ function Get-PoolWorkerUnmountedTier {
     $true when an address is one this machine answers on (loopback or a bound
     local interface). Best-effort; any resolver error is $false.
 .DESCRIPTION
-    Used to catch a converted host whose vmStart.cachingProxyIp still names its
+    Used to catch a converted host whose vmStart.cachingProxyIPAddress still names its
     own proxy. Loopback alone is not enough: install/setup.ps1 writes the proxy
     VM's LAN lease into that key, so the value to recognize is a routable
     address that happens to be this machine's.
@@ -1151,21 +1151,21 @@ function Test-PoolWorkerReady {
     $servedShare = if ($KeepServedShare) { @() } else { @(Get-PoolWorkerServedShare -Tier $tiers) }
     $unmounted = @(Get-PoolWorkerUnmountedTier -Tier $tiers)
 
-    $proxyIp = ''
+    $proxyIP = ''
     if ($Config -is [System.Collections.IDictionary] -and $Config['vmStart'] -is [System.Collections.IDictionary]) {
-        $proxyIp = "$($Config['vmStart']['cachingProxyIp'])".Trim()
+        $proxyIP = "$($Config['vmStart']['cachingProxyIPAddress'])".Trim()
     }
 
     return Get-PoolWorkerReadinessVerdict -Service $services -ActiveExtension $active `
         -StorageIsLocal $storageIsLocal -ServedShare $servedShare -UnmountedTier $unmounted `
         -UnconvergedVaultUser $UnconvergedVaultUser `
-        -CachingProxyIp $proxyIp -CachingProxyIsLocal (Test-PoolWorkerAddressIsThisHost -Address $proxyIp) `
+        -CachingProxyIP $proxyIP -CachingProxyIsLocal (Test-PoolWorkerAddressIsThisHost -Address $proxyIP) `
         -ExemptServiceKey $ExemptServiceKey
 }
 
 <#
 .SYNOPSIS
-    The extension areas the caching-proxy VM answers for -- what -KeepCachingProxy
+    The extension areas the cache VM answers for -- what -KeepCachingProxy
     exempts from the advertisement sweep.
 #>
 function Get-PoolWorkerCachingProxyArea {

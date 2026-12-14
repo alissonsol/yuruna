@@ -42,7 +42,7 @@ func TestMintControlProofEmptyToken(t *testing.T) {
 // The answer an extension service cannot work out for itself.
 const proofToken = "sekret-internal-auth-key"
 
-// repairHostIDForProofs is a host id used as the audience of a host-bound proof.
+// repairHostIDForProofs is a host ID used as the audience of a host-bound proof.
 const repairHostIDForProofs = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 // TestVerifyControlProofAcceptsWhatItMints closes the loop on the format: what this

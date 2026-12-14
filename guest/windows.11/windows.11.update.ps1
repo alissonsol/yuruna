@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4202eb15-d68a-475f-9f7f-9e84da9b500a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,12 +44,12 @@ function Invoke-GuestWingetInstall {
         Install a prerequisite or accept its documented already-present outcome.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$PackageId)
+    param([Parameter(Mandatory)][string]$PackageID)
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $false
     $global:LASTEXITCODE = $null
     try {
-        & winget install --id $PackageId --accept-source-agreements --accept-package-agreements --silent
+        & winget install --id $PackageID --accept-source-agreements --accept-package-agreements --silent
         $wingetSucceeded = $?
         $wingetNativeExitCode = $global:LASTEXITCODE
     } catch {
@@ -57,11 +57,11 @@ function Invoke-GuestWingetInstall {
     }
     $wingetExitCode = 0L
     if ($null -eq $wingetNativeExitCode -or -not [long]::TryParse([string]$wingetNativeExitCode, [ref]$wingetExitCode) -or $wingetExitCode -lt -2147483648 -or $wingetExitCode -gt 4294967295) {
-        throw "Package installation failed for $PackageId without a valid native exit code."
+        throw "Package installation failed for $PackageID without a valid native exit code."
     }
     if ($wingetExitCode -ge 2147483648) { $wingetExitCode -= 4294967296 }
     if ($wingetExitCode -notin @(0, -1978335189, -1978335135) -or ($wingetExitCode -eq 0 -and -not $wingetSucceeded)) {
-        throw "Package installation failed for $PackageId (winget exit code $wingetExitCode)."
+        throw "Package installation failed for $PackageID (winget exit code $wingetExitCode)."
     }
 }
 
@@ -71,6 +71,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
 
 # --- REGION: Detect architecture
 # See https://yuruna.link/42e220c4-0015
+# CIM reports native ARM64 (12) even under Windows PowerShell 5.1 emulation.
 $nativeProcessor = Get-CimInstance -ClassName Win32_Processor -Property Architecture -ErrorAction Stop | Select-Object -First 1
 if ($null -eq $nativeProcessor -or $null -eq $nativeProcessor.Architecture) { throw 'Cannot determine the native processor architecture for the guest update.' }
 $arch = switch ($nativeProcessor.Architecture) {
@@ -90,14 +91,14 @@ switch ($arch) {
 }
 
 # --- REGION: Ensure PowerShell is installed
-# See https://yuruna.link/42d69dfa-0036
+# See https://yuruna.link/42e220c4-0005
 Write-Output ""
 Write-Output ">>> Checking for PowerShell 7..."
 $pwshPath = Get-Command pwsh -ErrorAction SilentlyContinue
 if (-not $pwshPath) {
     Write-Output "PowerShell 7 not found. Installing..."
-    Invoke-GuestWingetInstall -PackageId 'Microsoft.PowerShell'
-    # Refresh PATH so the newly installed pwsh is discoverable
+    Invoke-GuestWingetInstall -PackageID 'Microsoft.PowerShell'
+    # Refresh PATH so the newly installed PowerShell is available in this session.
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     Write-Output "<<< PowerShell 7 installation complete."
 } else {
@@ -105,7 +106,7 @@ if (-not $pwshPath) {
 }
 
 # --- REGION: Install powershell-yaml module
-# See https://yuruna.link/42d69dfa-0038
+# See https://yuruna.link/42e220c4-000d
 Write-Output ""
 Write-Output ">>> Installing PowerShell module: powershell-yaml..."
 # 2.8.5.201 is Microsoft's documented TLS-1.2-capable NuGet provider
@@ -140,7 +141,7 @@ function Get-GuestHostArchive {
         [Parameter(Mandatory)][string]$BaseUrl,
         [Parameter(Mandatory)][string]$OutFile,
         [string]$KeyPath = 'C:\ProgramData\yuruna\guest-channel.key',
-        [string]$HostId = ''
+        [string]$HostID = ''
     )
     $route = if ($Archive -eq 'framework') { 'yuruna-archive.tar.gz' } else { 'yuruna-project-archive.tar.gz' }
     $key = ''
@@ -159,17 +160,17 @@ function Get-GuestHostArchive {
     $answer = Invoke-RestMethod -Uri "$BaseUrl/archive-digest?archive=$Archive&nonce=$nonce" -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
     $commit = [string]$answer.commit
     $sha256 = [string]$answer.sha256
-    $answerHostId = [string]$answer.hostId
+    $answerHostID = [string]$answer.hostId
     $proof = [string]$answer.proof
     if ($commit -cnotmatch '^[0-9a-f]{40}$' -or $sha256 -cnotmatch '^[0-9a-f]{64}$' -or $proof -cnotmatch '^[0-9a-f]{64}$') {
         throw "the host's $Archive archive digest answer is incomplete"
     }
-    if ($HostId -and $answerHostId -ne $HostId) {
-        throw "the $Archive archive digest answer speaks for host '$answerHostId', not this guest's host '$HostId'"
+    if ($HostID -and $answerHostID -ne $HostID) {
+        throw "the $Archive archive digest answer speaks for host '$answerHostID', not this guest's host '$HostID'"
     }
     $hmac = New-Object System.Security.Cryptography.HMACSHA256 (, [System.Text.Encoding]::ASCII.GetBytes($key))
     try {
-        $message = [System.Text.Encoding]::UTF8.GetBytes("yuruna-archive-digest/1`n$answerHostId`n$nonce`n$Archive`n$commit`n$sha256")
+        $message = [System.Text.Encoding]::UTF8.GetBytes("yuruna-archive-digest/1`n$answerHostID`n$nonce`n$Archive`n$commit`n$sha256")
         $expected = ($hmac.ComputeHash($message) | ForEach-Object { $_.ToString('x2') }) -join ''
     } finally { $hmac.Dispose() }
     if ($proof -cne $expected) { throw "the $Archive archive digest answer does not prove this host's guest-channel key" }
@@ -194,7 +195,7 @@ function Get-GuestRepositoryUrl {
     param(
         [Parameter(Mandatory)][string]$BaseUrl,
         [string]$KeyPath = 'C:\ProgramData\yuruna\guest-channel.key',
-        [string]$HostId = ''
+        [string]$HostID = ''
     )
     $key = ''
     if (Test-Path -LiteralPath $KeyPath -PathType Leaf) {
@@ -215,16 +216,16 @@ function Get-GuestRepositoryUrl {
     $frameworkUrl = if ($answer.repositories.frameworkUrl -is [string]) { $answer.repositories.frameworkUrl } else { '' }
     $projectUrl = if ($answer.repositories.projectUrl -is [string]) { $answer.repositories.projectUrl } else { '' }
     if ($key) {
-        $answerHostId = [string]$answer.guestChannel.hostId
+        $answerHostID = [string]$answer.guestChannel.hostId
         $proof = [string]$answer.guestChannel.proof
         if ($proof -cnotmatch '^[0-9a-f]{64}$') { throw "the test-config answer does not prove this host's guest-channel key" }
-        if ($HostId -and $answerHostId -ne $HostId) {
+        if ($HostID -and $answerHostID -ne $HostID) {
             # Only id characters reach the transcript from an unproven answer.
-            throw "the test-config answer speaks for host '$($answerHostId -replace '[^A-Za-z0-9_-]', '')', not this guest's host '$HostId'"
+            throw "the test-config answer speaks for host '$($answerHostID -replace '[^A-Za-z0-9_-]', '')', not this guest's host '$HostID'"
         }
         $hmac = New-Object System.Security.Cryptography.HMACSHA256 (, [System.Text.Encoding]::ASCII.GetBytes($key))
         try {
-            $message = [System.Text.Encoding]::UTF8.GetBytes("yuruna-test-config/1`n$answerHostId`n$nonce`n$frameworkUrl`n$projectUrl")
+            $message = [System.Text.Encoding]::UTF8.GetBytes("yuruna-test-config/1`n$answerHostID`n$nonce`n$frameworkUrl`n$projectUrl")
             $expected = ($hmac.ComputeHash($message) | ForEach-Object { $_.ToString('x2') }) -join ''
         } finally { $hmac.Dispose() }
         if ($proof -cne $expected) { throw "the test-config answer does not prove this host's guest-channel key" }
@@ -255,7 +256,7 @@ if ($env:YURUNA_HOST_SERVICE_IP -and $env:YURUNA_HOST_SERVICE_PORT -and -not (Te
         $null = Invoke-WebRequest -Uri $livecheckUrl -Method Head -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
         New-Item -ItemType Directory -Path $yurunaRoot -Force | Out-Null
         $tarPath = (New-TemporaryFile -ErrorAction Stop).FullName
-        Get-GuestHostArchive -Archive framework -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
+        Get-GuestHostArchive -Archive framework -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostID ([string]$env:YURUNA_HOST_ID)
         # tar.exe (bsdtar) ships in-box since Windows 10 1803 and reads .tar.gz directly.
         tar.exe -xzf $tarPath -C $yurunaRoot
         if ($LASTEXITCODE -ne 0) { throw "Framework archive extraction failed (tar exit code $LASTEXITCODE)." }
@@ -325,7 +326,7 @@ Write-Output "<<< Windows update check complete."
 Write-Output ""
 Write-Output ">>> Ensuring Git is installed..."
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-    Invoke-GuestWingetInstall -PackageId 'Git.Git'
+    Invoke-GuestWingetInstall -PackageID 'Git.Git'
     # Refresh PATH so the newly installed Git is discoverable in this session.
     $env:Path = [System.Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path', 'User')
 }
@@ -338,7 +339,7 @@ $frameworkUrl = ''
 $projectUrl   = ''
 if ($env:YURUNA_HOST_SERVICE_IP -and $env:YURUNA_HOST_SERVICE_PORT) {
     try {
-        $served = Get-GuestRepositoryUrl -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -HostId ([string]$env:YURUNA_HOST_ID)
+        $served = Get-GuestRepositoryUrl -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -HostID ([string]$env:YURUNA_HOST_ID)
         $frameworkUrl = $served.FrameworkUrl
         $projectUrl   = $served.ProjectUrl
     } catch {
@@ -346,14 +347,15 @@ if ($env:YURUNA_HOST_SERVICE_IP -and $env:YURUNA_HOST_SERVICE_PORT) {
     }
 }
 
-# host.env keeps clone URLs available while the host service is unreachable
-# or its answer is not proven.
+# --- REGION: Use seeded repository URLs
+# See https://yuruna.link/42e220c4-000d
+# Fall back to host.env when the host is unreachable or its answer fails verification.
 if (-not $frameworkUrl) { $frameworkUrl = [string]$env:YURUNA_FRAMEWORK_URL }
 if (-not $projectUrl) { $projectUrl = [string]$env:YURUNA_PROJECT_URL }
 
 # --- REGION: Keep git non-interactive
 # See https://yuruna.link/4220a755-004f
-# See https://yuruna.link/42e220c4-0005
+# See https://yuruna.link/42e220c4-000d
 $env:GIT_TERMINAL_PROMPT = '0'
 $env:GCM_INTERACTIVE = 'never'
 $gitAskpassShim = 'C:\ProgramData\yuruna\git-askpass.cmd'
@@ -363,6 +365,7 @@ if (Test-Path -LiteralPath $gitAskpassShim -PathType Leaf) {
 
 # --- REGION: Materialize the yuruna framework and project repos
 # See https://yuruna.link/42e220c4-000e
+# --- REGION: Invoke-GuestPinnedFramework
 function Invoke-GuestPinnedFramework {
     <#
     .SYNOPSIS
@@ -374,7 +377,7 @@ function Invoke-GuestPinnedFramework {
         [Parameter(Mandatory)][string]$Destination,
         [Parameter(Mandatory)][string]$Repository,
         [Parameter(Mandatory)][string]$Revision,
-        [string]$MirrorIp = ''
+        [string]$MirrorIP = ''
     )
     if ($Repository -cnotmatch '^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$' -or
         $Revision -cnotmatch '^[0-9a-f]{40}$' -or (Test-Path -LiteralPath $Destination)) { return $false }
@@ -382,7 +385,7 @@ function Invoke-GuestPinnedFramework {
     $stage = "$Destination.fetch.$([Guid]::NewGuid().ToString('N'))"
     $origin = "https://github.com/$Repository.git"
     $sources = @()
-    if ($MirrorIp -cmatch '^[A-Za-z0-9][A-Za-z0-9.-]*$') { $sources += @{ Url = "http://$MirrorIp/git/$Repository.git"; Name = 'lan-mirror' } }
+    if ($MirrorIP -cmatch '^[A-Za-z0-9][A-Za-z0-9.-]*$') { $sources += @{ Url = "http://$MirrorIP/git/$Repository.git"; Name = 'lan-mirror' } }
     $sources += @{ Url = $origin; Name = 'github' }
     try {
         foreach ($source in $sources) {
@@ -418,6 +421,7 @@ function Invoke-GuestPinnedFramework {
     return $false
 }
 
+# --- REGION: Invoke-GuestPinnedGitCommand
 function Invoke-GuestPinnedGitCommand {
     <#
     .SYNOPSIS
@@ -482,6 +486,7 @@ function Invoke-GuestPinnedGitCommand {
     }
 }
 
+# --- REGION: Fetch the framework
 if (-not (Test-Path -LiteralPath $yurunaRoot -PathType Container)) {
     $hostOk = $false
     if ($env:YURUNA_HOST_SERVICE_IP -and $env:YURUNA_HOST_SERVICE_PORT) {
@@ -493,7 +498,7 @@ if (-not (Test-Path -LiteralPath $yurunaRoot -PathType Container)) {
             Write-Output "yuruna: fetching committed tarball from $tarballUrl"
             New-Item -ItemType Directory -Path $yurunaRoot -Force | Out-Null
             $tarPath = (New-TemporaryFile -ErrorAction Stop).FullName
-            Get-GuestHostArchive -Archive framework -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
+            Get-GuestHostArchive -Archive framework -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostID ([string]$env:YURUNA_HOST_ID)
             tar.exe -xzf $tarPath -C $yurunaRoot
             if ($LASTEXITCODE -ne 0) { throw "Framework archive extraction failed (tar exit code $LASTEXITCODE)." }
             if (-not (Test-Path -LiteralPath $frameworkVersion -PathType Leaf) -or (Get-Item -LiteralPath $frameworkVersion).Length -eq 0) {
@@ -510,7 +515,7 @@ if (-not (Test-Path -LiteralPath $yurunaRoot -PathType Container)) {
     $pinnedRepository = if ($env:E_FB_REPO) { $env:E_FB_REPO } else { $env:YURUNA_GITHUB_REPO }
     $pinnedRevision = if ($env:E_FB_REF) { $env:E_FB_REF } else { $env:YURUNA_GITHUB_REF }
     if (-not $hostOk -and ($pinnedRepository -or $pinnedRevision)) {
-        $hostOk = Invoke-GuestPinnedFramework -Destination $yurunaRoot -Repository $pinnedRepository -Revision $pinnedRevision -MirrorIp $env:YURUNA_CACHING_PROXY_SERVICE_IP -Confirm:$false
+        $hostOk = Invoke-GuestPinnedFramework -Destination $yurunaRoot -Repository $pinnedRepository -Revision $pinnedRevision -MirrorIP $env:YURUNA_CACHING_PROXY_SERVICE_IP -Confirm:$false
         if (-not $hostOk) { throw 'The selected framework commit is unavailable; no different revision was installed.' }
     }
     if (-not $hostOk) {
@@ -533,6 +538,7 @@ if (-not (Test-Path -LiteralPath $yurunaRoot -PathType Container)) {
     }
 }
 
+# --- REGION: Fetch the project
 $yurunaProject = Join-Path $yurunaRoot 'project'
 if (-not (Test-Path -LiteralPath $yurunaProject -PathType Container)) {
     $projectHostOk = $false
@@ -543,7 +549,7 @@ if (-not (Test-Path -LiteralPath $yurunaProject -PathType Container)) {
         try {
             New-Item -ItemType Directory -Path $yurunaProject -Force | Out-Null
             $tarPath = (New-TemporaryFile -ErrorAction Stop).FullName
-            Get-GuestHostArchive -Archive project -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
+            Get-GuestHostArchive -Archive project -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostID ([string]$env:YURUNA_HOST_ID)
             tar.exe -xzf $tarPath -C $yurunaProject
             if ($LASTEXITCODE -ne 0) { throw "Project archive extraction failed (tar exit code $LASTEXITCODE)." }
             if (Get-ChildItem -LiteralPath $yurunaProject -Force -ErrorAction SilentlyContinue) {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c2bf4c-4df0-494d-8571-5945ed9ab682
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,12 +44,12 @@ function Invoke-GuestWingetInstall {
         Install a prerequisite or accept its documented already-present outcome.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$PackageId)
+    param([Parameter(Mandatory)][string]$PackageID)
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $false
     $global:LASTEXITCODE = $null
     try {
-        & winget install --id $PackageId --accept-source-agreements --accept-package-agreements --silent
+        & winget install --id $PackageID --accept-source-agreements --accept-package-agreements --silent
         $wingetSucceeded = $?
         $wingetNativeExitCode = $global:LASTEXITCODE
     } catch {
@@ -57,11 +57,11 @@ function Invoke-GuestWingetInstall {
     }
     $wingetExitCode = 0L
     if ($null -eq $wingetNativeExitCode -or -not [long]::TryParse([string]$wingetNativeExitCode, [ref]$wingetExitCode) -or $wingetExitCode -lt -2147483648 -or $wingetExitCode -gt 4294967295) {
-        throw "Package installation failed for $PackageId without a valid native exit code."
+        throw "Package installation failed for $PackageID without a valid native exit code."
     }
     if ($wingetExitCode -ge 2147483648) { $wingetExitCode -= 4294967296 }
     if ($wingetExitCode -notin @(0, -1978335189, -1978335135) -or ($wingetExitCode -eq 0 -and -not $wingetSucceeded)) {
-        throw "Package installation failed for $PackageId (winget exit code $wingetExitCode)."
+        throw "Package installation failed for $PackageID (winget exit code $wingetExitCode)."
     }
 }
 
@@ -70,6 +70,7 @@ Write-Output ""
 Write-Output ">>> Installing JDK (latest LTS OpenJDK)..."
 # winget OpenJDK/Temurin ids are all major-versioned (no float), so resolve
 # the current LTS from the Adoptium API and install its MSI -- no pinned major.
+# --- REGION: Detect architecture
 # See https://yuruna.link/42e220c4-0015
 # CIM reports native ARM64 (12) even under Windows PowerShell 5.1 emulation.
 $jdkProcessor = Get-CimInstance -ClassName Win32_Processor -Property Architecture -ErrorAction Stop | Select-Object -First 1
@@ -156,23 +157,24 @@ Write-Output "<<< .NET SDK installation complete."
 # --- REGION: Install Git
 Write-Output ""
 Write-Output ">>> Installing Git..."
-Invoke-GuestWingetInstall -PackageId 'Git.Git'
+Invoke-GuestWingetInstall -PackageID 'Git.Git'
 Write-Output "<<< Git installation complete."
 
 # --- REGION: Install Visual Studio Code
 Write-Output ""
 Write-Output ">>> Installing Visual Studio Code..."
-Invoke-GuestWingetInstall -PackageId 'Microsoft.VisualStudioCode'
+Invoke-GuestWingetInstall -PackageID 'Microsoft.VisualStudioCode'
 Write-Output "<<< Visual Studio Code installation complete."
 
 # --- REGION: Ensure PowerShell is installed
+# See https://yuruna.link/42e220c4-0005
 Write-Output ""
 Write-Output ">>> Checking for PowerShell 7..."
 $pwshPath = Get-Command pwsh -ErrorAction SilentlyContinue
 if (-not $pwshPath) {
     Write-Output "PowerShell 7 not found. Installing..."
-    Invoke-GuestWingetInstall -PackageId 'Microsoft.PowerShell'
-    # Refresh PATH so the newly installed pwsh is discoverable
+    Invoke-GuestWingetInstall -PackageID 'Microsoft.PowerShell'
+    # Refresh PATH so the newly installed PowerShell is available in this session.
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     Write-Output "<<< PowerShell 7 installation complete."
 } else {
@@ -182,7 +184,7 @@ if (-not $pwshPath) {
 # --- REGION: Install GitHub CLI
 Write-Output ""
 Write-Output ">>> Installing GitHub CLI..."
-Invoke-GuestWingetInstall -PackageId 'GitHub.cli'
+Invoke-GuestWingetInstall -PackageID 'GitHub.cli'
 Write-Output "<<< GitHub CLI installation complete."
 
 # --- REGION: Refresh PATH

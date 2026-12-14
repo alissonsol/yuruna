@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427e2e91-a49b-4c4a-99a0-cf1f450ad4c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -123,7 +123,7 @@ Describe 'Shell installer failure boundaries' -Skip:(-not (Get-Command bash -Err
         $body = [regex]::Match($source, '(?ms)^yuruna_cleanup_tmp_paths\(\) \{.*?^\}').Value + "`n" + $body
         # The trap ends by writing the outcome record; its writer comes along, with
         # the state folder under TestDrive so no record reaches the real home.
-        foreach ($name in 'yuruna_json_string', 'write_install_result') {
+        foreach ($name in 'yuruna_json_string', 'write_installation_result') {
             $body = [regex]::Match($source, "(?ms)^$name\(\) \{.*?^\}").Value + "`n" + $body
         }
         $state = Join-Path $TestDrive 'state'
@@ -134,14 +134,14 @@ SUDO_KEEPALIVE_PID=99999999
 YURUNA_ISSUES=()
 _yuruna_step=fixture-stage
 _yuruna_flush_log() { :; }
-'@ + "`nXDG_STATE_HOME='$state'`nYURUNA_INSTALL_LOG='$(Join-Path $TestDrive 'fixture.log')'"
+'@ + "`nHOME='$state'`nYURUNA_INSTALL_LOG='$(Join-Path $TestDrive 'fixture.log')'"
         [IO.File]::WriteAllText($fixture, $content + "`n" + $body + "`ntrap yuruna_install_cleanup EXIT`nfailing_step() { false; }`nfailing_step`n")
         $output = & bash $fixture 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 1
         $output | Should -Match 'installer exited with code 1'
         $output | Should -Match 'fixture-stage'
         $output | Should -Match 'fixture.log'
-        $record = Get-Content -LiteralPath (Join-Path $state 'yuruna/install-result.json') -Raw | ConvertFrom-Json
+        $record = Get-Content -LiteralPath (Join-Path $state '.yuruna/install-result.json') -Raw | ConvertFrom-Json
         $record.outcome | Should -Be 'failed'
         $record.exitCode | Should -Be 1
         $record.step | Should -Be 'fixture-stage'
@@ -220,7 +220,7 @@ Describe 'Windows installer stops only the processes its PID files still name' {
         $script:Killed = [Collections.Generic.List[int]]::new()
         function Get-CimInstance { $script:CimQueries++; $script:Listed }
         function Get-NetTCPConnection { }
-        function Get-Process { param([int]$Id) if ($script:Killed -contains $Id) { return $null }; [pscustomobject]@{ Id = $Id; ProcessName = 'pwsh'; StartTime = $script:Started } }
+        function Get-Process { param([int]$ID) if ($script:Killed -contains $ID) { return $null }; [pscustomobject]@{ Id = $ID; ProcessName = 'pwsh'; StartTime = $script:Started } }
         function taskkill.exe { $script:Killed.Add([int]$args[1]) }
         function Write-Step { }
         function Write-Warn { }
@@ -230,16 +230,16 @@ Describe 'Windows installer stops only the processes its PID files still name' {
     }
 
     It 'accepts a process that runs a Yuruna script, or one that started when its start record says' {
-        Test-YurunaPidFileOwner -ProcessId 4242 -CommandLine '"pwsh.exe" -File C:\yuruna\test\Start-TestRunner.ps1' -Pattern $script:Pattern | Should -BeTrue
+        Test-YurunaPidFileOwner -ProcessID 4242 -CommandLine '"pwsh.exe" -File C:\yuruna\test\Start-TestRunner.ps1' -Pattern $script:Pattern | Should -BeTrue
         $start = Join-Path $env:YURUNA_RUNTIME_DIR 'runner.start'
         Set-Content -LiteralPath $start -Value $script:Started.ToString('o') -NoNewline
-        Test-YurunaPidFileOwner -ProcessId 4242 -CommandLine '' -Pattern $script:Pattern -StartFile $start | Should -BeTrue
+        Test-YurunaPidFileOwner -ProcessID 4242 -CommandLine '' -Pattern $script:Pattern -StartFile $start | Should -BeTrue
     }
     It 'rejects a recycled PID held by another PowerShell process' {
         $start = Join-Path $env:YURUNA_RUNTIME_DIR 'runner.start'
         Set-Content -LiteralPath $start -Value $script:Started.AddMinutes(-5).ToString('o') -NoNewline
-        Test-YurunaPidFileOwner -ProcessId 4242 -CommandLine '"pwsh.exe" -NoLogo' -Pattern $script:Pattern -StartFile $start | Should -BeFalse
-        Test-YurunaPidFileOwner -ProcessId 4242 -CommandLine '"pwsh.exe" -NoLogo' -Pattern $script:Pattern | Should -BeFalse
+        Test-YurunaPidFileOwner -ProcessID 4242 -CommandLine '"pwsh.exe" -NoLogo' -Pattern $script:Pattern -StartFile $start | Should -BeFalse
+        Test-YurunaPidFileOwner -ProcessID 4242 -CommandLine '"pwsh.exe" -NoLogo' -Pattern $script:Pattern | Should -BeFalse
     }
     It 'leaves alone the operator shell that reused a stale runner.pid, listing processes once' {
         Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.pid') -Value '4242' -NoNewline
@@ -263,7 +263,7 @@ Describe 'Windows installer stops only the processes its PID files still name' {
         $script:CimQueries | Should -Be 1
     }
 }
-Describe 'Shell installers stop only the processes their PID files still name' -Skip:($IsWindows -or -not (Get-Command bash -ErrorAction SilentlyContinue)) {
+Describe 'Shell installers stop only the processes their PID files still name' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not (Get-Command bash -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # A copy of bash named pwsh: ps reports its comm as pwsh, as it does for
         # a real runner, and -c keeps it alive without taking on sleep's name.

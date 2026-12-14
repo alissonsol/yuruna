@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a04c70-e7da-4354-977e-5dd4778e74a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,7 +61,7 @@ function Stop-ConcurrentVM {
         VM names that may keep running. The service VMs are infrastructure the
         cycle CONSUMES, not competitors for the host: the caching proxy serves
         every guest install, the stash service receives the build's binaries, and
-        the pool-control service serves the configuration store, and the download
+        the pool control service serves the configuration store, and the download
         agent supplies base images. Stopping one at cycle
         start does not free the host for the cycle, it removes something the
         cycle is about to require -- the stash service in particular fails the
@@ -74,21 +74,21 @@ function Stop-ConcurrentVM {
 
         The defaults allow the four shipped service VM names and Syzygy's
         address-derived names. Pass an explicit list to use different names.
-    .PARAMETER ExceptVmName
+    .PARAMETER ExceptVMName
         A VM to leave alone -- the dev loop where an operator re-runs a
         sequence against a guest they left up on purpose.
     .OUTPUTS
         [bool] $true when it enumerated the host and nothing disallowed is
         still running; $false when a VM would not stop, or when the host could
         not be enumerated (no driver loaded, or the inventory failed). It does
-        not decide whether a cycle may start -- Get-VmAdmission does, from a
+        not decide whether a cycle may start -- Get-VMAdmission does, from a
         fresh read -- and its return never claims a clean host it did not see.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
-        [string[]]$AlwaysAllow = (Get-YurunaServiceVmName),
-        [string]$ExceptVmName
+        [string[]]$AlwaysAllow = (Get-YurunaServiceVMName),
+        [string]$ExceptVMName
     )
     if (-not (Get-Command Get-VMName -ErrorAction SilentlyContinue)) {
         Write-Verbose "Stop-ConcurrentVM: no host driver loaded; nothing was enumerated."
@@ -106,8 +106,8 @@ function Stop-ConcurrentVM {
     $allowSyzygyNames = -not $PSBoundParameters.ContainsKey('AlwaysAllow')
     $stillRunning = [System.Collections.Generic.List[string]]::new()
     foreach ($name in $all) {
-        if ($AlwaysAllow -contains $name -or ($allowSyzygyNames -and (Test-YurunaSyzygyServiceVmName -VMName $name))) { continue }
-        if ($ExceptVmName -and $name -eq $ExceptVmName) { continue }
+        if ($AlwaysAllow -contains $name -or ($allowSyzygyNames -and (Test-YurunaSyzygyServiceVMName -VMName $name))) { continue }
+        if ($ExceptVMName -and $name -eq $ExceptVMName) { continue }
         if ((Get-VMState -VMName $name) -ne 'running') { continue }
         if (-not $PSCmdlet.ShouldProcess($name, (Format-YurunaOperatorMessage -Key 'runner.operator_984c43950954554c'))) { continue }
         # Progress goes to the information stream, never the success stream:
@@ -129,7 +129,7 @@ function Stop-ConcurrentVM {
     return $true
 }
 
-function Get-VmAdmission {
+function Get-VMAdmission {
     <#
     .SYNOPSIS
         One answer to "is the host free of VMs a cycle may not share it with?":
@@ -139,9 +139,9 @@ function Get-VmAdmission {
         a host it has positively found empty of other guests. That is a three-way
         question, not a boolean:
 
-          clear     the inventory was read and nothing outside the allow-list is
+          clear     the inventory was read and nothing outside the allowlist is
                     running.
-          occupied  at least one VM outside the allow-list is running.
+          occupied  at least one VM outside the allowlist is running.
           unknown   the inventory could not be read, or the state of some VM could
                     not be determined, on every attempt. Nothing was seen
                     running, and nothing was shown not to be.
@@ -155,7 +155,7 @@ function Get-VmAdmission {
     .PARAMETER AlwaysAllow
         VM names that may keep running: the service VMs, which are infrastructure
         the cycle consumes (see Stop-ConcurrentVM).
-    .PARAMETER ExceptVmName
+    .PARAMETER ExceptVMName
         A VM to leave out of the question -- the dev loop where an operator
         re-runs a sequence against a guest they left up on purpose.
     .PARAMETER MaxProbes
@@ -170,8 +170,8 @@ function Get-VmAdmission {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [string[]]$AlwaysAllow = (Get-YurunaServiceVmName),
-        [string]$ExceptVmName,
+        [string[]]$AlwaysAllow = (Get-YurunaServiceVMName),
+        [string]$ExceptVMName,
         [ValidateRange(1, 10)][int]$MaxProbes = 3,
         [ValidateRange(0, 60)][int]$ProbeDelaySeconds = 3
     )
@@ -193,8 +193,8 @@ function Get-VmAdmission {
         try { $names = @(Get-VMName) } catch { $failure = "the inventory failed: $($_.Exception.Message)" }
         if (-not $failure) {
             foreach ($name in $names) {
-                if ($AlwaysAllow -contains $name -or ($allowSyzygyNames -and (Test-YurunaSyzygyServiceVmName -VMName $name))) { continue }
-                if ($ExceptVmName -and $name -eq $ExceptVmName) { continue }
+                if ($AlwaysAllow -contains $name -or ($allowSyzygyNames -and (Test-YurunaSyzygyServiceVMName -VMName $name))) { continue }
+                if ($ExceptVMName -and $name -eq $ExceptVMName) { continue }
                 $state = 'unknown'
                 try { $state = [string](Get-VMState -VMName $name) } catch { $state = 'unknown' }
                 if ($state -eq 'running') { [void]$running.Add($name) }
@@ -210,7 +210,7 @@ function Get-VmAdmission {
     return (& $verdict 'unknown' $reason @() $MaxProbes $detail)
 }
 
-function Write-VmAdmissionRecord {
+function Write-VMAdmissionRecord {
     <#
     .SYNOPSIS
         Records the cycle-start admission verdict beside the other runtime
@@ -223,7 +223,7 @@ function Write-VmAdmissionRecord {
         host that could not show it was free of other guests. Written on every
         verdict, a clear one included, so a later cycle's record replaces an
         older refusal instead of leaving it to be read as current.
-    .PARAMETER StoppedVm
+    .PARAMETER StoppedVM
         Each VM admission found running and stopped (or tried to stop), as its
         hypervisor reported it just before the stop (Get-VMPlatformState).
     .OUTPUTS
@@ -235,7 +235,7 @@ function Write-VmAdmissionRecord {
         [Parameter(Mandatory)]$Admission,
         [string]$HostType,
         [string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
-        [object[]]$StoppedVm = @()
+        [object[]]$StoppedVM = @()
     )
     if ([string]::IsNullOrWhiteSpace($RuntimeDir) -or -not (Test-Path -LiteralPath $RuntimeDir -PathType Container)) { return $false }
     if (-not (Get-Command Write-YurunaStateFileJson -ErrorAction SilentlyContinue)) {
@@ -250,7 +250,7 @@ function Write-VmAdmissionRecord {
         state         = [string]$Admission.State
         reason        = [string]$Admission.Reason
         occupants     = @($Admission.Occupants)
-        stoppedVms    = @($StoppedVm)
+        stoppedVms    = @($StoppedVM)
         probes        = [int]$Admission.Probes
         detail        = [string]$Admission.Detail
         hostType      = [string]$HostType
@@ -319,7 +319,7 @@ function Get-VMPlatformState {
     return $record
 }
 
-function Invoke-HostVmAdmission {
+function Invoke-HostVMAdmission {
     <#
     .SYNOPSIS
         The cycle-start check every entry point runs: stop what is left over,
@@ -340,7 +340,7 @@ function Invoke-HostVmAdmission {
                     one cycle on a host whose hypervisor CLI is wedged, and says
                     so.
 
-        The verdict is recorded (Write-VmAdmissionRecord) whatever it is, with
+        The verdict is recorded (Write-VMAdmissionRecord) whatever it is, with
         each guest it stopped as its hypervisor reported it just before the
         stop. The caller exits on anything but 'clear': 1 for occupied, 2
         (cannot run) for unknown, so the two read differently to whoever looks
@@ -350,35 +350,35 @@ function Invoke-HostVmAdmission {
     .PARAMETER HostType
         The host type string; on macOS UTM an occupied host also gets that
         driver's explanation of why concurrent guests split the vmnet bridge.
-    .PARAMETER ExceptVmName
+    .PARAMETER ExceptVMName
         A VM to leave alone (the dev loop's target).
     .OUTPUTS
-        [pscustomobject] the Get-VmAdmission verdict of the final read.
+        [pscustomobject] the Get-VMAdmission verdict of the final read.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [string]$HostType,
-        [string]$ExceptVmName,
+        [string]$ExceptVMName,
         [ValidateRange(1, 10)][int]$MaxProbes = 3,
         [ValidateRange(0, 60)][int]$ProbeDelaySeconds = 3,
         [string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR
     )
-    $admission = Get-VmAdmission -ExceptVmName $ExceptVmName -MaxProbes $MaxProbes -ProbeDelaySeconds $ProbeDelaySeconds
+    $admission = Get-VMAdmission -ExceptVMName $ExceptVMName -MaxProbes $MaxProbes -ProbeDelaySeconds $ProbeDelaySeconds
     $stoppedVms = @()
     if ($admission.State -eq 'occupied') {
         # Read before the stop: afterwards a guest the hypervisor restored and
         # ran reads as one that never started (Hyper-V Off with no uptime), and
         # the cycle-start sweep that records the leftover guests runs later.
         $stoppedVms = @(foreach ($name in @($admission.Occupants)) { Get-VMPlatformState -VMName $name })
-        $null = Stop-ConcurrentVM -ExceptVmName $ExceptVmName
-        $admission = Get-VmAdmission -ExceptVmName $ExceptVmName -MaxProbes $MaxProbes -ProbeDelaySeconds $ProbeDelaySeconds
+        $null = Stop-ConcurrentVM -ExceptVMName $ExceptVMName
+        $admission = Get-VMAdmission -ExceptVMName $ExceptVMName -MaxProbes $MaxProbes -ProbeDelaySeconds $ProbeDelaySeconds
     }
     switch ($admission.State) {
         'occupied' {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.vm_admission_occupied' -Arguments @{ occupants = "$($admission.Occupants -join ', ')" })
-            if ($HostType -eq 'host.macos.utm' -and (Get-Command Assert-NoConcurrentUtmVm -ErrorAction SilentlyContinue)) {
-                $null = Assert-NoConcurrentUtmVm -ExceptVmName $ExceptVmName
+            if ($HostType -eq 'host.macos.utm' -and (Get-Command Assert-NoConcurrentUtmVM -ErrorAction SilentlyContinue)) {
+                $null = Assert-NoConcurrentUtmVM -ExceptVMName $ExceptVMName
             }
         }
         'unknown' {
@@ -397,8 +397,8 @@ function Invoke-HostVmAdmission {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.vm_storage_reconcile_failed' -Arguments @{ message = "$($_.Exception.Message)" })
         }
     }
-    $null = Write-VmAdmissionRecord -Admission $admission -HostType $HostType -RuntimeDir $RuntimeDir -StoppedVm $stoppedVms -Confirm:$false
+    $null = Write-VMAdmissionRecord -Admission $admission -HostType $HostType -RuntimeDir $RuntimeDir -StoppedVM $stoppedVms -Confirm:$false
     return $admission
 }
 
-Export-ModuleMember -Function Get-HostType, Get-HostFolder, Invoke-LibvirtGroupReExecIfNeeded, Initialize-YurunaHost, Get-GuestList, Test-GuestFolder, Get-TestVMName, Test-ElevationRequired, Test-HostRequirement, Assert-HostConditionSet, Get-HostConditionVerdict, Initialize-SudoCache, Install-PowerShellYamlIfMissing, Install-PSScriptAnalyzerIfMissing, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, Get-MacScreenLockIssue, Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, Set-WindowsHostConditionSet, Invoke-GitPull, Get-CurrentGitCommit, Get-FileLockingProcess, Update-ProjectClone, Test-GitRemoteAuthFailure, Write-GitAuthRefreshBanner, Stop-ConcurrentVM, Get-VmAdmission, Write-VmAdmissionRecord, Get-VMPlatformState, Invoke-HostVmAdmission, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Get-WindowsDisplayScaleSetting, Get-WindowsDisplayScaleIssue
+Export-ModuleMember -Function Get-HostType, Get-HostFolder, Invoke-LibvirtGroupReExecIfNeeded, Initialize-YurunaHost, Get-GuestList, Test-GuestFolder, Get-TestVMName, Test-ElevationRequired, Test-HostRequirement, Assert-HostConditionSet, Get-HostConditionVerdict, Initialize-SudoCache, Install-PowerShellYamlIfMissing, Install-PSScriptAnalyzerIfMissing, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, Get-MacScreenLockIssue, Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, Set-WindowsHostConditionSet, Invoke-GitPull, Get-CurrentGitCommit, Get-FileLockingProcess, Update-ProjectClone, Test-GitRemoteAuthFailure, Write-GitAuthRefreshBanner, Stop-ConcurrentVM, Get-VMAdmission, Write-VMAdmissionRecord, Get-VMPlatformState, Invoke-HostVMAdmission, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Get-WindowsDisplayScaleSetting, Get-WindowsDisplayScaleIssue

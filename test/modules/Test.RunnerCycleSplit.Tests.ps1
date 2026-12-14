@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424757c6-0173-447c-a3d1-c814f73109f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
       * the single-instance pidfile dance -- a child matches the same command-line
         pattern as its parent, so it classifies the parent as a competing runner
         and stops it;
-      * the boot-recovery sweep -- it clears control.step-pause / control.cycle-pause,
+      * the startup recovery -- it clears control.step-pause / control.cycle-pause,
         so an operator's pause would be dropped at every cycle boundary and the
         status-UI pause buttons would appear to do nothing;
       * runner-state initialization -- a fresh runId per cycle breaks run continuity
@@ -44,7 +44,7 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 $script:TestHome = Enter-YurunaTestHome
 $ErrorActionPreference = 'Stop'
 $testRoot   = Split-Path -Parent $PSScriptRoot
-$script:cycleFile  = Join-Path $PSScriptRoot 'Invoke-TestCycleRunner.ps1'
+$script:cycleFile  = Join-Path $PSScriptRoot 'Invoke-CycleWorker.ps1'
 $script:outerFile  = Join-Path $testRoot 'Start-TestRunner.ps1'
 $loopModule = Join-Path $PSScriptRoot 'Test.RunnerOuterLoop.psm1'
 
@@ -92,7 +92,7 @@ Describe 'Per-cycle runner never performs once-per-runner startup' {
         ($outerCommands -contains 'Initialize-RunnerState')     | Should -Be $true
     }
     It 'spawns the cycle runner rather than the inner runner directly' {
-        (Get-Content $script:outerFile -Raw) | Should -Match 'Invoke-TestCycleRunner\.ps1'
+        (Get-Content $script:outerFile -Raw) | Should -Match 'Invoke-CycleWorker\.ps1'
     }
 }
 
@@ -241,9 +241,9 @@ Describe 'The inner spawn inherits the console rather than a pipe' {
             <#
             .SYNOPSIS
                 Rebuild the cycle -> inner -> host-service topology in a temp dir
-                and report whether the cycle process returned once the inner exited.
+                and report whether the cycle worker returned once the inner exited.
             .DESCRIPTION
-                parent.ps1 stands in for Invoke-TestCycleRunner.ps1: it calls a
+                parent.ps1 stands in for Invoke-CycleWorker.ps1: it calls a
                 function that &-spawns child.ps1 (the inner). child.ps1
                 Start-Process-spawns grandchild.ps1 with all three streams
                 redirected -- the shape Start-HostService.ps1 uses on Windows,
@@ -304,10 +304,10 @@ if ($Capture) { $result = Invoke-Cycle; $null = $result } else { Invoke-Cycle }
                 $gcPidFile = Join-Path $dir 'gc.pid'
                 if (Test-Path -LiteralPath $gcPidFile) {
                     $gcPid = try { [int](Get-Content -LiteralPath $gcPidFile -Raw).Trim() } catch { 0 }
-                    if ($gcPid) { Stop-Process -Id $gcPid -Force -ErrorAction SilentlyContinue }
+                    if ($gcPid) { Stop-Process -ID $gcPid -Force -ErrorAction SilentlyContinue }
                 }
                 if ($parent -and -not $parent.HasExited) {
-                    Stop-Process -Id $parent.Id -Force -ErrorAction SilentlyContinue
+                    Stop-Process -ID $parent.Id -Force -ErrorAction SilentlyContinue
                 }
                 Remove-YurunaTestTempDir $dir -Attempts 10
             }
@@ -330,7 +330,7 @@ Describe 'The cycle result travels out of band' {
         # bare in a statement block. An assignment, a pipe, a return, or a
         # [void](...) around it all re-create the pipe and re-wedge every Hyper-V
         # host in the pool after exactly one passing cycle.
-        $cycleScript = Join-Path $PSScriptRoot 'Invoke-TestCycleRunner.ps1'
+        $cycleScript = Join-Path $PSScriptRoot 'Invoke-CycleWorker.ps1'
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($cycleScript, [ref]$null, [ref]$null)
         $calls = @($ast.FindAll({ param($n)
             $n -is [System.Management.Automation.Language.CommandAst] -and
@@ -349,7 +349,7 @@ Describe 'The cycle result travels out of band' {
         $captured -join '; ' | Should -Be ''
     }
     It 'reads the outcome back through the module instead' {
-        $cycleScript = Join-Path $PSScriptRoot 'Invoke-TestCycleRunner.ps1'
+        $cycleScript = Join-Path $PSScriptRoot 'Invoke-CycleWorker.ps1'
         (Get-Content -LiteralPath $cycleScript -Raw) | Should -Match 'Get-LastOuterCycleResult'
     }
     It 'records the result of the cycle it just ran' {
@@ -389,18 +389,18 @@ Describe 'Cycle dispatch' {
     }
     It 'quotes a cycle-script path that contains spaces' {
         # Start-Process joins -ArgumentList with spaces and does NOT quote, so an
-        # unquoted C:\Users\Yuruna Test\...\Invoke-TestCycleRunner.ps1 is re-split by
+        # unquoted C:\Users\Yuruna Test\...\Invoke-CycleWorker.ps1 is re-split by
         # CreateProcess and the child pwsh reports "The argument 'C:\Users\Yuruna' is
         # not recognized as the name of a script file" and exits 64 -- which the outer
         # reads as a failed cycle, so a host whose path has a space never runs one.
         # Self-contained fixtures do not depend on Describe discovery scope.
         $dir = New-YurunaTestTempDir -Prefix 'yuruna cycle'
-        $spacedScript = Join-Path $dir 'Invoke-TestCycleRunner.ps1'
+        $spacedScript = Join-Path $dir 'Invoke-CycleWorker.ps1'
         Set-Content -LiteralPath $spacedScript -Value '# spawn fixture' -Encoding utf8
         $priorRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = $dir
         try {
-            # The stand-in spawn leaves the record a real cycle process leaves; a
+            # The stand-in spawn leaves the record a real cycle worker leaves; a
             # clean exit with no record is not scored as a pass.
             Mock -CommandName Start-Process -MockWith {
                 Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.cycle.outcome.json') `

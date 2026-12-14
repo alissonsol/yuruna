@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428d9261-f6c4-49d0-94e9-7a19661cc048
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,12 +61,12 @@
 
 .PARAMETER SkipSign
     Regenerate install.sha256 and run the gate, but do not sign. The existing
-    .sig is left untouched (and will no longer match -- intended only for a
+    `.sig` file is left untouched (and will no longer match -- intended only for a
     dry-run / pre-key bootstrap).
 
 .PARAMETER SkipPins
     Leave the README verified-download ref unchanged while regenerating and
-    signing the installer manifest. This is the repair path for manifest drift.
+    signing the installer checksum manifest. This is the repair path for manifest drift.
 
 .PARAMETER Commit
     After signing, commit the release artifacts (VERSION, the three installers,
@@ -227,7 +227,7 @@ function Publish-VerifiedManifestPair {
 
     # The candidates and backups share the target directory. That keeps each
     # rename on one volume; the rollback closes the unavoidable gap between the
-    # two filesystem operations if the second replacement fails.
+    # two file system operations if the second replacement fails.
     $token = [Guid]::NewGuid().ToString('N')
     $manifestBackup = Join-Path (Split-Path -Parent $Manifest) ".install.sha256.$token.backup"
     $signatureBackup = Join-Path (Split-Path -Parent $Signature) ".install.sha256.sig.$token.backup"
@@ -304,7 +304,7 @@ function Update-ReleasePin {
         # Windows and of the bash verified-path snippet, and the repair
         # convenience form, which has to name a repair-capable release because
         # an older installer ignores --repair and runs a full install. One
-        # replace repoints all three. The install convenience one-liners
+        # replace repoints all three. The install unverified installation
         # deliberately stay on refs/heads/main (unverified latest).
         @{ file = 'install/README.md';           pat = '(alissonsol/yuruna/)refs/tags/' + $calver; rep = '${1}refs/tags/' + $Version }
     )
@@ -335,7 +335,7 @@ Write-Information "Release version (from VERSION): $version" -InformationAction 
 # Runs FIRST: a BOM/non-ASCII byte in a byte-parsed bootstrap script must
 # never reach a published release.
 if (Test-Path -LiteralPath $asciiGate) {
-    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $asciiGate -Quiet
+    & (Get-Process -ID $PID).Path -NoProfile -ExecutionPolicy Bypass -File $asciiGate -Quiet
     if ($LASTEXITCODE -ne 0) { throw "ASCII/no-BOM gate failed (tools/Test-AsciiNoBom.ps1). Release aborted." }
     Write-Information "ASCII/no-BOM gate: PASS" -InformationAction Continue
 } else {

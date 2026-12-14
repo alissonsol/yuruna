@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42be7ab9-fa9c-488d-9bb3-ba2d13fdc175
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ function Join-YurunaSyzygy {
         Enroll this host in a discovered Syzygy lab and assign it to a pool.
     .DESCRIPTION
         Setup passes a lab discovered from a URL the operator chose to trust.
-        The rotating lab code and the redeemed key stay in this process. The
+        The rotating lab token and the redeemed key stay in this process. The
         converter reads the key from the local vault even if a libvirt group
         relaunch is needed.
     .PARAMETER RetireLocalServices
@@ -75,9 +75,9 @@ function Join-YurunaSyzygy {
     if ($state.RequiresConsent -and -not $RetireLocalServices) {
         throw 'Local service VMs or SMB shares require confirmation. Run setup again and confirm the Syzygy conversion.'
     }
-    $hostId = Get-YurunaHostId
-    if ($hostId -notmatch '^[0-9a-f]{32}$') { throw 'The local host identity could not be resolved.' }
-    if ($hostId -eq $Lab.ReferenceHostId) { throw 'This host already runs the selected Syzygy lab. Join from a different host.' }
+    $hostID = Get-YurunaHostID
+    if ($hostID -notmatch '^[0-9a-f]{32}$') { throw 'The local host identity could not be resolved.' }
+    if ($hostID -eq $Lab.ReferenceHostId) { throw 'This host already runs the selected Syzygy lab. Join from a different host.' }
 
     $testRoot = Join-Path $RepoRoot 'test'
     Import-Module (Join-Path $testRoot 'extension/authentication/default.psm1') -Global -DisableNameChecking -ErrorAction Stop
@@ -85,7 +85,7 @@ function Join-YurunaSyzygy {
     $exchange = Request-LabTokenExchange -AggregatorBaseUrl $Lab.AggregatorBaseUrl -LabToken $code
     if (-not $exchange.Ok) { throw "The Syzygy lab token exchange failed (status $($exchange.Status)). Verify the lab and retry setup." }
     $provision = Set-InternalAuthKey -Token $exchange.Token -Confirm:$false
-    if (-not $provision.ok) { throw 'The Syzygy lab key could not be stored and verified in the host vault.' }
+    if (-not $provision.ok) { throw 'The internal authentication key could not be stored and verified in the host vault.' }
 
     # The status routes build HTTP URLs from their host and port separately.
     $reference = [string]$Lab.ReferenceHost
@@ -98,8 +98,8 @@ function Join-YurunaSyzygy {
 
     # Restart after the configuration change so the listener starts with the
     # new lab bindings and key. Respect an operator's disabled host service.
-    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot (Split-Path -Parent $testRoot)
-    $config = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
+    $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot (Split-Path -Parent $testRoot)
+    $config = Get-YurunaConfigContent -ID test-config -Path $configPath -ThrowOnError
     if ($config.hostService.enabled -ne $false) {
         $status = Join-Path $testRoot 'service/Start-HostService.ps1'
         $bounce = Invoke-HostServiceBounce -PwshExe ([Environment]::ProcessPath) -StartScript $status
@@ -110,7 +110,7 @@ function Join-YurunaSyzygy {
     # Conversion can outlast a code's grace period. Read it again immediately
     # before the central write.
     $code = Get-YurunaSyzygyLabToken -Lab $Lab
-    return (Add-YurunaSyzygyDefaultMembership -PoolControlBaseUrl $Lab.PoolControlBaseUrl -LabToken $code -HostId $hostId -Confirm:$false)
+    return (Add-YurunaSyzygyDefaultMembership -PoolControlBaseUrl $Lab.PoolControlBaseUrl -LabToken $code -HostID $hostID -Confirm:$false)
 }
 
 Export-ModuleMember -Function Get-YurunaSyzygyConversionState, Join-YurunaSyzygy

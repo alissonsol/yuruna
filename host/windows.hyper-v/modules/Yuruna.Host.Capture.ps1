@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4259cf8a-3a2a-4cee-b176-bd4cd6e611ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,6 +27,7 @@
 $script:YurunaDhcpCapture = $null
 
 # --- REGION: Serial console capture
+# See https://yuruna.link/42f52e37-001e
 # See https://yuruna.link/42dc5bb9-0004
 # The COM1 pipe is the one guest-side record that survives a guest whose VMBus
 # devices stop answering. Armed when the VM starts, saved on failure beside the
@@ -42,14 +43,16 @@ function Get-VMSerialPipeName {
 # connect wait. A reader in a read of a guest that writes nothing never sees
 # the request, so for that reader the stop costs this cap plus the kill.
 $script:HyperVSerialReaderStopSeconds = 5
-# The reader is a job named like the pipe, and its record lives in this module
-# instance. Initialize-YurunaHost re-imports the driver with -Force when the
-# sequence engine loads, between the runner's Start-VM phase and a sequence's
-# own startVm, so a reader armed in the first outlives the record of its
-# start: it keeps the pipe and the log, and a reader armed after it never
-# connects. The name survives the re-import, so every path finds the reader
-# by it and a record is rebuilt from the name when the module's is gone.
+
+# --- REGION: Get-VMSerialCaptureJob
 function Get-VMSerialCaptureJob {
+    <#
+    .SYNOPSIS
+        Find the VM's serial reader jobs by name.
+    .DESCRIPTION
+        A driver reload clears module variables but leaves reader jobs running.
+        See https://yuruna.link/42f52e37-001e
+    #>
     [CmdletBinding()]
     [OutputType([object[]])]
     param([Parameter(Mandatory)][string]$VMName)
@@ -71,11 +74,16 @@ function Get-VMSerialCaptureRecord {
         PipeName = Get-VMSerialPipeName -VMName $VMName
     }
 }
-# See https://yuruna.link/42f52e37-001e
-# Requests the stop without waiting on it and kills a reader still running at
-# the cap. $true when no reader is left running: every job has ended, or the
-# process it named has.
+
+# --- REGION: Stop-VMSerialCaptureJob
 function Stop-VMSerialCaptureJob {
+    <#
+    .SYNOPSIS
+        Request a stop and terminate a verified reader still running at the deadline.
+    .OUTPUTS
+        True when every job or its reader process has ended.
+        See https://yuruna.link/42f52e37-001e
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -109,12 +117,12 @@ function Stop-VMSerialCaptureJob {
         $dead = $false
         if (-not $job.Finished.WaitOne(0)) {
             $identity = & $readIdentity $job
-            if ($identity) { $dead = (Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs) -eq 'dead' }
+            if ($identity) { $dead = (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs) -eq 'dead' }
         }
         if (-not $dead -and -not $job.Finished.WaitOne([int][Math]::Max(0, $capMs - $clock.ElapsedMilliseconds))) {
             $identity = & $readIdentity $job
             $liveness = $null
-            if ($identity) { $liveness = Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs }
+            if ($identity) { $liveness = Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs }
             if ($liveness -eq 'alive') {
                 try {
                     $process = [System.Diagnostics.Process]::GetProcessById([int]$identity.ProcessId)
@@ -126,7 +134,7 @@ function Stop-VMSerialCaptureJob {
                 } catch {
                     Write-Verbose "Serial console capture: could not kill process $($identity.ProcessId), the reader of '$VMName': $($_.Exception.Message)"
                 }
-                $liveness = Get-YurunaProcessIdentityLiveness -ProcessId $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs
+                $liveness = Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs
             }
             if ($liveness -ne 'dead') {
                 $left++
@@ -137,13 +145,14 @@ function Stop-VMSerialCaptureJob {
     }
     return ($left -eq 0)
 }
-<#
-.SYNOPSIS
-    Arm a reader on the VM's COM1 named pipe and keep what the guest writes there.
-.OUTPUTS
-    [bool] $true when a reader was started.
-#>
+# --- REGION: Start-VMSerialCapture
 function Start-VMSerialCapture {
+    <#
+    .SYNOPSIS
+        Arm a reader on the VM's COM1 named pipe and keep what the guest writes there.
+    .OUTPUTS
+        [bool] $true when a reader was started.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -244,17 +253,18 @@ function Start-VMSerialCapture {
         return $false
     }
 }
-<#
-.SYNOPSIS
-    Stop the live serial reader and discard its file (the no-failure path).
-.DESCRIPTION
-    With -VMName, stops that VM's reader whether or not this module instance
-    holds the record of it (see Get-VMSerialCaptureJob); a record of another
-    VM is left alone. Without it, stops the recorded reader.
-.OUTPUTS
-    [bool] $true when nothing is left running or on disk.
-#>
+# --- REGION: Stop-VMSerialCapture
 function Stop-VMSerialCapture {
+    <#
+    .SYNOPSIS
+        Stop the live serial reader and discard its file (the no-failure path).
+    .DESCRIPTION
+        With -VMName, stops that VM's reader whether or not this module instance
+        holds the record of it (see Get-VMSerialCaptureJob); a record of another
+        VM is left alone. Without it, stops the recorded reader.
+    .OUTPUTS
+        [bool] $true when no capture is selected or its reader has stopped.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -275,18 +285,19 @@ function Stop-VMSerialCapture {
         return $false
     }
 }
-<#
-.SYNOPSIS
-    Stop the serial reader and keep what it read as serial-console.log in the
-    failure folder (the failure path).
-.DESCRIPTION
-    An empty capture is reported in serial-console.info.txt rather than as an
-    empty log, so "the guest wrote nothing to its serial port" and "the capture
-    never ran" stay distinguishable.
-.OUTPUTS
-    [bool] $true when a log with content was saved.
-#>
+# --- REGION: Save-VMSerialCapture
 function Save-VMSerialCapture {
+    <#
+    .SYNOPSIS
+        Stop the serial reader and keep what it read as serial-console.log in the
+        failure folder (the failure path).
+    .DESCRIPTION
+        An empty capture is reported in serial-console.info.txt rather than as an
+        empty log, so "the guest wrote nothing to its serial port" and "the capture
+        never ran" stay distinguishable.
+    .OUTPUTS
+        [bool] $true when a log with content was saved.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -403,28 +414,29 @@ function Save-VMSerialCapture {
         }
     }
 }
-<#
-.SYNOPSIS
-    Read the live serial capture of a VM without disturbing its reader.
-.DESCRIPTION
-    Opens the file the reader appends to with sharing that lets the reader
-    keep writing, and returns the bytes after -FromOffset, at most -MaxBytes
-    of the newest. The path is built from the VM name the way
-    Start-VMSerialCapture builds it, so a reader that outlived the record of
-    its start is read as well. A file shorter than -FromOffset was replaced by
-    a new capture after the offset was taken: it is read from its start and
-    marked Replaced, because it no longer holds what came before. -MaxBytes 0
-    returns only the length, which is how a step marks where its own console
-    output begins; a capture whose reader has not created the file yet marks
-    0, since everything the file will hold is still to come.
-.OUTPUTS
-    [pscustomobject] Length (bytes in the file now), Offset (where Text
-    starts), Text, Truncated (older bytes after -FromOffset were left out),
-    Replaced and LastWriteUtc (when the reader last wrote to the file, $null
-    without one); $null when no capture file exists to read or it cannot be
-    read.
-#>
+# --- REGION: Read-VMSerialCapture
 function Read-VMSerialCapture {
+    <#
+    .SYNOPSIS
+        Read the live serial capture of a VM without disturbing its reader.
+    .DESCRIPTION
+        Opens the file the reader appends to with sharing that lets the reader
+        keep writing, and returns the bytes after -FromOffset, at most -MaxBytes
+        of the newest. The path is built from the VM name the way
+        Start-VMSerialCapture builds it, so a reader that outlived the record of
+        its start is read as well. A file shorter than -FromOffset was replaced by
+        a new capture after the offset was taken: it is read from its start and
+        marked Replaced, because it no longer holds what came before. -MaxBytes 0
+        returns only the length, which is how a step marks where its own console
+        output begins; a capture whose reader has not created the file yet marks
+        0, since everything the file will hold is still to come.
+    .OUTPUTS
+        [pscustomobject] Length (bytes in the file now), Offset (where Text
+        starts), Text, Truncated (older bytes after -FromOffset were left out),
+        Replaced and LastWriteUtc (when the reader last wrote to the file, $null
+        without one); $null when no capture file exists to read or it cannot be
+        read.
+    #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -492,22 +504,23 @@ function Get-VMSerialCaptureLogPath {
     if ([System.IO.File]::Exists($logPath)) { return $logPath }
     return $null
 }
-<#
-.SYNOPSIS
-    Arm a bounded pktmon capture for one guest VM: every DHCP exchange the
-    host sees, plus the guest's own ARP and ICMP frames.
-.DESCRIPTION
-    DHCP alone says whether a lease was asked for and granted. Whether the
-    guest still speaks at all after it lost an address is a different
-    question, and ARP and ICMP are what a guest with no IPv4 address, or a
-    stale one, still emits. Both are scoped to the guest's MAC so the capture
-    does not grow with the LAN's chatter; pktmon ANDs the conditions inside
-    one filter and ORs across filters. The MAC filters are skipped when the
-    MAC is unknown rather than widened to every frame.
-.OUTPUTS
-    [bool] $true when the capture is running.
-#>
+# --- REGION: Start-VMDhcpCapture
 function Start-VMDhcpCapture {
+    <#
+    .SYNOPSIS
+        Arm a bounded pktmon capture for one guest VM: every DHCP exchange the
+        host sees, plus the guest's own ARP and ICMP frames.
+    .DESCRIPTION
+        DHCP alone says whether a lease was asked for and granted. Whether the
+        guest still speaks at all after it lost an address is a different
+        question, and ARP and ICMP are what a guest with no IPv4 address, or a
+        stale one, still emits. Both are scoped to the guest's MAC so the capture
+        does not grow with the LAN's chatter; pktmon ANDs the conditions inside
+        one filter and ORs across filters. The MAC filters are skipped when the
+        MAC is unknown rather than widened to every frame.
+    .OUTPUTS
+        [bool] $true when the capture is running.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -547,13 +560,14 @@ function Start-VMDhcpCapture {
     }
 }
 
-<#
-.SYNOPSIS
-    Stop the live DHCP capture and discard its file (the no-failure path).
-.OUTPUTS
-    [bool] $true when nothing is left running or on disk.
-#>
+# --- REGION: Stop-VMDhcpCapture
 function Stop-VMDhcpCapture {
+    <#
+    .SYNOPSIS
+        Stop DHCP capture and clean up its capture file.
+    .OUTPUTS
+        [bool] $true when cleanup returns without a terminating error.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -665,22 +679,23 @@ function Get-DhcpCaptureSummary {
     }
 }
 
-<#
-.SYNOPSIS
-    Stop the live DHCP capture and land its evidence next to the failure
-    diagnostics.
-.DESCRIPTION
-    Written in three forms because each answers a different question: the .etl
-    is the lossless original, the .txt carries pktmon's per-component
-    traversal (WHERE a packet stopped), and the .pcapng carries payloads
-    (WHICH identity asked). The converters are guarded separately -- a build
-    that lacks one still lands the others. An info file records the VM's MAC
-    so the reader knows what to grep without resolving it from Hyper-V later,
-    after the VM is gone.
-.OUTPUTS
-    [bool] $true when at least the .etl landed in OutputDirectory.
-#>
+# --- REGION: Save-VMDhcpCapture
 function Save-VMDhcpCapture {
+    <#
+    .SYNOPSIS
+        Stop the live DHCP capture and land its evidence next to the failure
+        diagnostics.
+    .DESCRIPTION
+        Written in three forms because each answers a different question: the .etl
+        is the lossless original, the .txt carries pktmon's per-component
+        traversal (WHERE a packet stopped), and the .pcapng carries payloads
+        (WHICH identity asked). The converters are guarded separately -- a build
+        that lacks one still lands the others. An info file records the VM's MAC
+        so the reader knows what to grep without resolving it from Hyper-V later,
+        after the VM is gone.
+    .OUTPUTS
+        [bool] $true when at least the .etl landed in OutputDirectory.
+    #>
     [CmdletBinding()]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -841,7 +856,7 @@ function Save-VMNetworkState {
         } catch { $state.errors += "Get-VMIntegrationService: $($_.Exception.Message)" }
 
         # KVP reports the MAC as bare hex; Get-NetNeighbor reports it dashed
-        # and upper case, the same conversion Get-VMIp makes.
+        # and upper case, the same conversion Get-VMIP makes.
         try {
             $dashed = @(foreach ($mac in $macs) {
                 $bare = $mac -replace '[^0-9A-Fa-f]', ''

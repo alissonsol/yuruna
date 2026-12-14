@@ -27,7 +27,7 @@ func serve(t *testing.T, path, body string) *httptest.Server {
 // The status read returns the body it parsed, so a reader of fields the public
 // subset leaves out reads them from the same answer instead of a second request.
 func TestFetchStatusReturnsTheParsedBody(t *testing.T) {
-	const body = `{"hostId":"42a","overallStatus":"pass","history":[{"cycleStartUtc":"x","guestSummary":{"g":"pass"}}]}`
+	const body = `{"hostId":"42a","overallStatus":"pass","history":[{"cycleStartTimeUtc":"x","guestSummary":{"g":"pass"}}]}`
 	srv := serve(t, "/runtime/status.json", body)
 	st, raw, err := FetchStatus(srv.Client(), srv.URL)
 	if err != nil {

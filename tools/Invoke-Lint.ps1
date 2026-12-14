@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bd51d4-c3b9-4fa3-ae75-af2ab0905275
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -129,7 +129,7 @@ function Invoke-IsolatedLintAnalysis {
 
     $arguments = @('-NoProfile', '-NonInteractive', '-File', $ToolPath, '-AnalyzerIsolatePath', $Path)
     if ($CommandBindingOnly) { $arguments += '-AnalyzerCommandBindingOnly' }
-    $shell = (Get-Process -Id $PID).Path
+    $shell = (Get-Process -ID $PID).Path
     $output = & $shell @arguments 2>&1 | Out-String
     $code = $LASTEXITCODE
     $result = $null

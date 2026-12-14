@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423aae05-8d83-44cc-b4aa-068ce46e8c35
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,7 +35,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Hash.psm1') -Global -Force
       * is step [seqY][step01] faster on macos.utm than ubuntu.kvm?
       * which guest+host pair is the bottleneck?
     Identity model:
-      * sequenceName (file stem, primary join key) + sequenceGuid
+      * sequenceName (filename stem, primary join key) + sequenceGuid
         (`42`-prefixed, rename anchor) + sequenceRevision (author-bumped).
       * stepName (YAML `name:` -> raw `description:` -> step.action) +
         stepOrdinal as-of-execution + stepOccurrence (Nth time the name
@@ -98,7 +98,7 @@ $script:WaitPoll = $null
 function Test-PerfLogEnabled {
 <#
 .SYNOPSIS
-    Per-host opt-out gate: testCycle.perfLog.enabled in test.config.yml.
+    Per-host opt-out gate: cycle.perfLog.enabled in test.config.yml.
     Returns $true unless the key is present and false.
 .DESCRIPTION
     The knob is per HOST (test.config.yml is host-local and git-ignored),
@@ -114,9 +114,9 @@ function Test-PerfLogEnabled {
     [CmdletBinding()]
     [OutputType([bool])]
     param()
-    $doc = Get-YurunaConfigContent -Id test-config
+    $doc = Get-YurunaConfigContent -ID test-config
     if ($doc -isnot [System.Collections.IDictionary]) { return $true }
-    $tc = $doc['testCycle']
+    $tc = $doc['cycle']
     if ($tc -isnot [System.Collections.IDictionary]) { return $true }
     $pl = $tc['perfLog']
     if ($pl -isnot [System.Collections.IDictionary]) { return $true }
@@ -140,7 +140,7 @@ function Publish-PerfCycleContext {
     try {
         Set-Item -LiteralPath "Env:\$($script:PerfContextEnvVar)" -Value ($ctx | ConvertTo-Json -Compress -Depth 5)
     } catch {
-        Write-Verbose "Publish-PerfCycleContext: failed (non-fatal): $($_.Exception.Message)"
+        Write-Verbose "Publish-PerfCycleContext: failed (nonfatal): $($_.Exception.Message)"
     }
 }
 
@@ -185,7 +185,7 @@ function Resume-PerfCycle {
     $cycleFile = [string]$ctx.cycleFile
     if ([string]::IsNullOrWhiteSpace($cycleFile)) { return $false }
     $script:Cycle = @{
-        cycleStartUtc           = [string]$ctx.cycleStartUtc
+        cycleStartTimeUtc           = [string]$ctx.cycleStartTimeUtc
         cycleStartedAtUtc = [string]$ctx.cycleStartedAtUtc
         hostUuid          = [string]$ctx.hostUuid
         hostname          = [string]$ctx.hostname
@@ -259,10 +259,10 @@ function Get-PerfHostUuid {
     param()
     $runtimeDir = Get-RuntimeRootDir
     if (-not $runtimeDir) { return $null }
-    if (-not (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue)) {
+    if (-not (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue)) {
         Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -DisableNameChecking
     }
-    return Get-YurunaHostId -RuntimeDir $runtimeDir
+    return Get-YurunaHostID -RuntimeDir $runtimeDir
 }
 
 function Get-PerfContentHash {
@@ -301,7 +301,7 @@ function Get-PerfContentHash {
         try {
             [System.IO.File]::WriteAllText($file, $Body)
         } catch {
-            Write-Verbose "Get-PerfContentHash: write failed (non-fatal): $($_.Exception.Message)"
+            Write-Verbose "Get-PerfContentHash: write failed (nonfatal): $($_.Exception.Message)"
             return $null
         }
     }
@@ -312,22 +312,22 @@ function Get-PerfContentHash {
 function Start-PerfCycle {
 <#
 .SYNOPSIS
-    Establishes cycle-level perf context: cycleStartUtc, both commits, host
+    Establishes cycle-level perf context: cycleStartTimeUtc, both commits, host
     identity, hostInfo hash. Call once per cycle, after Initialize-
-    StatusDocument has minted $CycleStartUtc AND the cycle-start host
+    StatusDocument has minted $CycleStartTimeUtc AND the cycle-start host
     diagnostic has been captured.
 .DESCRIPTION
-    On Windows ":" is illegal in filenames, so the ISO cycleStartUtc
+    On Windows ":" is illegal in filenames, so the ISO cycleStartTimeUtc
     "2026-05-21T18:42:11Z" becomes "2026-05-21T18-42-11Z" in the
-    JSONL filename. The cycleStartUtc field inside each row is the
-    untouched ISO so downstream tooling joining on cycleStartUtc across
+    JSONL filename. The cycleStartTimeUtc field inside each row is the
+    untouched ISO so downstream tooling joining on cycleStartTimeUtc across
     sources doesn't have to know about the path-safety transform.
     HostDiagnosticPath is optional; missing file just leaves
     hostInfoHash null on this cycle's rows.
 #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
-        [Parameter(Mandatory)][string]$CycleStartUtc,
+        [Parameter(Mandatory)][string]$CycleStartTimeUtc,
         [Parameter(Mandatory)][string]$HostPlatform,
         [string]$Hostname = (hostname),
         [string]$HarnessCommit,
@@ -339,12 +339,12 @@ function Start-PerfCycle {
         Write-Verbose 'Start-PerfCycle: perf root unresolvable; perf log disabled this cycle.'
         return
     }
-    if (-not $PSCmdlet.ShouldProcess($root, (Format-YurunaOperatorMessage -Key 'runner.operator_d9c25172b9533b74' -Arguments @{ cycleStartUtc = "$CycleStartUtc" }))) { return }
+    if (-not $PSCmdlet.ShouldProcess($root, (Format-YurunaOperatorMessage -Key 'runner.operator_d9c25172b9533b74' -Arguments @{ cycleStartTimeUtc = "$CycleStartTimeUtc" }))) { return }
 
     # Opting the host out must also retract any handle a previous cycle
     # published, or children would keep adopting a cycle nobody is writing.
     if (-not (Test-PerfLogEnabled)) {
-        Write-Verbose 'Start-PerfCycle: disabled by testCycle.perfLog.enabled; no rows will be written this cycle.'
+        Write-Verbose 'Start-PerfCycle: disabled by cycle.perfLog.enabled; no rows will be written this cycle.'
         $script:Cycle = $null; $script:Guest = $null; $script:Sequence = $null
         Clear-PerfCycleContext -Confirm:$false
         return
@@ -360,14 +360,14 @@ function Start-PerfCycle {
         }
     }
 
-    $safeId    = $CycleStartUtc -replace ':', '-'
+    $safeID    = $CycleStartTimeUtc -replace ':', '-'
     $tail      = ([Guid]::NewGuid().ToString('N')).Substring(0, 4)
     $cycleDir  = Join-Path $root 'cycles'
     $null      = New-Item -ItemType Directory -Path $cycleDir -Force -ErrorAction SilentlyContinue
-    $cycleFile = Join-Path $cycleDir "${safeId}__${tail}.jsonl"
+    $cycleFile = Join-Path $cycleDir "${safeID}__${tail}.jsonl"
 
     $script:Cycle = @{
-        cycleStartUtc           = $CycleStartUtc
+        cycleStartTimeUtc           = $CycleStartTimeUtc
         cycleStartedAtUtc = [DateTime]::UtcNow.ToString('o')
         hostUuid          = Get-PerfHostUuid
         hostname          = $Hostname
@@ -436,7 +436,7 @@ function Clear-PerfGuestContext {
 function Set-PerfSequenceContext {
 <#
 .SYNOPSIS
-    Sets per-sequence context: sequenceName (file stem; the primary
+    Sets per-sequence context: sequenceName (filename stem; the primary
     join key), sequenceGuid (`42`-prefixed; rename anchor), sequence-
     Revision (author-bumped int). Optionally snapshots the sequence
     file body into perf/sequences/<hash>.yml so a row carrying the
@@ -521,8 +521,8 @@ function Write-PerfStepRow {
         [int]$ParentStepOrdinal = 0,
         [string]$ParentAction = '',
         [int]$ParentAttempt = 0,
-        [string]$StepInvocationId,
-        [string]$CheckpointSourceStepInvocationId,
+        [string]$StepInvocationID,
+        [string]$CheckpointSourceStepInvocationID,
         [long]$EvidenceCaptureDurationMs = 0,
         [ValidateSet('', 'complete', 'partial', 'timeout', 'unavailable')]
         [string]$DiagnosticOutcome = ''
@@ -539,7 +539,7 @@ function Write-PerfStepRow {
 
     $row = [ordered]@{
         schema              = $script:Schema
-        cycleStartUtc             = $script:Cycle.cycleStartUtc
+        cycleStartTimeUtc             = $script:Cycle.cycleStartTimeUtc
         cycleStartedAtUtc   = $script:Cycle.cycleStartedAtUtc
         hostUuid            = $script:Cycle.hostUuid
         hostname            = $script:Cycle.hostname
@@ -556,7 +556,7 @@ function Write-PerfStepRow {
         vmName              = if ($script:Guest) { $script:Guest.vmName        } else { $null }
         guestInfoHash       = if ($script:Guest) { $script:Guest.guestInfoHash } else { $null }
         stepOrdinal         = $StepOrdinal
-        stepInvocationId    = $StepInvocationId
+        stepInvocationId    = $StepInvocationID
         stepOccurrence      = $stepOccurrence
         stepName            = $StepName
         stepKind            = $StepKind
@@ -582,13 +582,13 @@ function Write-PerfStepRow {
         $script:WaitPoll = $null
     }
     if ($DiagnosticOutcome) { $row.diagnosticOutcome = $DiagnosticOutcome }
-    if ($CheckpointSourceStepInvocationId) { $row.checkpointSourceStepInvocationId = $CheckpointSourceStepInvocationId }
+    if ($CheckpointSourceStepInvocationID) { $row.checkpointSourceStepInvocationId = $CheckpointSourceStepInvocationID }
     if ($EvidenceCaptureDurationMs -gt 0) { $row.evidenceCaptureDurationMs = $EvidenceCaptureDurationMs }
     $line = ConvertTo-Json -InputObject $row -Compress -Depth 5
     try {
         [System.IO.File]::AppendAllText($script:Cycle.cycleFile, $line + "`n")
     } catch {
-        Write-Verbose "Write-PerfStepRow: append failed (non-fatal): $($_.Exception.Message)"
+        Write-Verbose "Write-PerfStepRow: append failed (nonfatal): $($_.Exception.Message)"
     }
 }
 
@@ -673,15 +673,15 @@ function Write-PerfPhaseRow {
 .SYNOPSIS
     Append one duration row for a stretch of a cycle that is not a sequence
     step: a preamble phase, the cycle-end teardown, the inter-cycle delay,
-    the failure pause, or a whole cycle as the resident runner timed it.
+    the failure pause, or a whole cycle as the outer runner timed it.
 .DESCRIPTION
     Step rows covered sequence steps only, so a cycle that grew slower in
     its preamble, its teardown or its waits showed no row that moved. Phase
     rows go to perf/phases/<UTC day>.jsonl, not to the cycle's step file:
     they are written before a perf cycle exists (the preamble) and outside
-    the cycle process (the resident), and every reader of perf/cycles
+    the cycle worker (the resident), and every reader of perf/cycles
     expects step rows. The row names the cycle by YURUNA_CYCLE_GENERATION.
-    Same contract as the step rows: honors testCycle.perfLog.enabled, and a
+    Same contract as the step rows: honors cycle.perfLog.enabled, and a
     row that cannot be written is dropped, never a failure.
 .PARAMETER Scope
     preamble (the inner before its first step), cycle (the inner after it)
@@ -719,7 +719,7 @@ function Write-PerfPhaseRow {
         if ($Extra) { foreach ($key in $Extra.Keys) { $row[$key] = $Extra[$key] } }
         [System.IO.File]::AppendAllText($file, (ConvertTo-Json -InputObject $row -Compress -Depth 5) + "`n")
     } catch {
-        Write-Verbose "Write-PerfPhaseRow: append failed (non-fatal): $($_.Exception.Message)"
+        Write-Verbose "Write-PerfPhaseRow: append failed (nonfatal): $($_.Exception.Message)"
     }
 }
 

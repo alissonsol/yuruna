@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f99a86-84d2-47d2-b799-684a67d03d08
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -91,7 +91,7 @@ function Start-YurunaWindowsInstallerVnc {
                         # Startup reallocates it before arming this worker.
                         $display = if ($KeyboardArmed.IsSet) { Get-VncDisplayFromBundle -VMName $Name } else { -1 }
                         if ($display -ge 0 -and $KeyboardArmed.IsSet) {
-                            $sent = Test.Transport\Send-KeyVNC -VMName $Name -KeyName Space -Port (5900 + $display)
+                            $sent = Test.Transport\Send-KeyVnc -VMName $Name -KeyName Space -Port (5900 + $display)
                             if ($sent -is [bool] -and $sent) {
                                 if ($null -eq $firstKeyMilliseconds) { $firstKeyMilliseconds = $clock.ElapsedMilliseconds }
                                 $keysSent++
@@ -109,7 +109,7 @@ function Start-YurunaWindowsInstallerVnc {
             } finally {
                 # Also release the caller when loading the transport fails.
                 $Ready.Set()
-                if ($transportLoaded) { Test.Transport\Disconnect-VNC }
+                if ($transportLoaded) { Test.Transport\Disconnect-Vnc }
             }
         }
 

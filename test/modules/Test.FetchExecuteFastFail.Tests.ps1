@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42746513-f859-4478-b773-07a4c13848b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -138,17 +138,17 @@ Describe 'Shell-rejection fast-fail: the captured failure' {
         param($ErrorText)
         $frame = "$ErrorText`nyuuser26@yuhost26:~$"
         $matched = @($script:rejectionPatterns | Where-Object {
-            Test-OCRMatch -Text $frame -Pattern $_ -NoSegmentMatch
+            Test-OcrMatch -Text $frame -Pattern $_ -NoSegmentMatch
         })
         Assert-True ($matched.Count -gt 0) 'The production early-rejection set must recognize a shell parse failure.'
-        Assert-True (-not (Test-OCRMatch -Text $frame -Pattern 'NONZERO SCRIPT EXIT:' -NoSegmentMatch)) `
+        Assert-True (-not (Test-OcrMatch -Text $frame -Pattern 'NONZERO SCRIPT EXIT:' -NoSegmentMatch)) `
             'The unexecuted wrapper cannot supply the failure sentinel.'
     }
 
     It 'matches the shell refusal on the frame the transport actually produced' {
         # The anchor of this file. If this stops matching, a damaged command
         # word goes back to costing the step its entire timeout.
-        Assert-True (Test-OCRMatch -Text $script:RejectedEcho -Pattern 'No such file or directory') `
+        Assert-True (Test-OcrMatch -Text $script:RejectedEcho -Pattern 'No such file or directory') `
             'The shell refusing the typed command must be readable on the console frame.'
     }
 
@@ -156,13 +156,13 @@ Describe 'Shell-rejection fast-fail: the captured failure' {
         # The pre-existing fast-fail is printed BY the wrapper, so it proves
         # the wrapper ran. On this frame nothing ran, which is exactly why a
         # second, differently-sourced signal has to exist.
-        Assert-True (-not (Test-OCRMatch -Text $script:RejectedEcho -Pattern 'NONZERO SCRIPT EXIT:')) `
+        Assert-True (-not (Test-OcrMatch -Text $script:RejectedEcho -Pattern 'NONZERO SCRIPT EXIT:')) `
             'A command the shell never started cannot print the wrapper sentinel.'
     }
 
     It 'stays silent on a healthy fetch' {
         foreach ($p in $script:rejectionPatterns) {
-            Assert-True (-not (Test-OCRMatch -Text $script:HealthyEcho -Pattern $p)) `
+            Assert-True (-not (Test-OcrMatch -Text $script:HealthyEcho -Pattern $p)) `
                 "A healthy console must not match the shell-rejection pattern '$p'."
         }
     }
@@ -173,7 +173,7 @@ Describe 'Shell-rejection fast-fail: the captured failure' {
         # the shell refusing to start it: the run was working, and a match
         # here ends it as a hard failure with the guest still building.
         foreach ($p in $script:rejectionPatterns) {
-            Assert-True (-not (Test-OCRMatch -Text $script:BuildFloodEcho -Pattern $p -NoSegmentMatch)) `
+            Assert-True (-not (Test-OcrMatch -Text $script:BuildFloodEcho -Pattern $p -NoSegmentMatch)) `
                 "A healthy build screen must not read as the shell refusal '$p'."
         }
     }
@@ -183,9 +183,9 @@ Describe 'Shell-rejection fast-fail: the captured failure' {
         # evidence a shell refusal leaves is one contiguous line, so the
         # bounded strategies lose nothing, while the unbounded one is the only
         # thing that can answer yes to a screen that never said it.
-        Assert-True (Test-OCRMatch -Text $script:RejectedEcho -Pattern 'No such file or directory' -NoSegmentMatch) `
+        Assert-True (Test-OcrMatch -Text $script:RejectedEcho -Pattern 'No such file or directory' -NoSegmentMatch) `
             'The refusal must still match when only the line-bounded strategies are allowed.'
-        Assert-True (Test-OCRMatch -Text $script:BuildFloodEcho -Pattern 'No such file or directory') `
+        Assert-True (Test-OcrMatch -Text $script:BuildFloodEcho -Pattern 'No such file or directory') `
             'Without the restriction the same screen matches -- which is the reason the restriction exists.'
     }
 

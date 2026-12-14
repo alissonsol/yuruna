@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42281001-28b7-4521-9fc8-c1a9a99192a6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Pester guard on step sentences in Test.StepPhrase.psm1: the tokenizer, the
     phrase libraries, matching, slot values, labels and the reverse writer.
 .DESCRIPTION
-    A sentence step is replaced by action steps when the sequence file is read,
+    A step sentence is replaced by action steps when the sequence file is read,
     so a fault here runs the wrong steps or prints a secret with nothing else
     failing. The cases pin: the generated steps of every starter sentence
     against the checked-in table test/fixtures/step-phrase/starter.expected.json;
@@ -278,7 +278,7 @@ phrases:
   greet:
     sentence: "greet <name>"
     screen:
-      - action: inputTextAndEnter
+      - action: typeTextAndPressEnter
         text: "hello <name>"
 '@
         $caught = Get-CaughtException { $null = @(Resolve-StepPhrase -Sentence 'greet Ann' -Surface page -Library $library) }
@@ -482,7 +482,7 @@ phrases:
   greet:
     sentence: "greet <name>"
     screen:
-      - action: inputTextAndEnter
+      - action: typeTextAndPressEnter
         text: "hello <name>"
 '@
         $library = Get-StepPhraseLibrary -Source @(@{ Path = $framework; Tier = 'framework' }, @{ Path = $project; Tier = 'project' })
@@ -526,8 +526,8 @@ phrases:
         }
         $caught = Get-CaughtException { $null = Get-StepPhraseLibrary -Source $source }
         Assert-StringEqual -Expected 'runner.step_phrase_overlap' -Actual $caught.Data['YurunaMessageCode']
-        Assert-True $caught.Message.Contains("'$FirstId'") $caught.Message
-        Assert-True $caught.Message.Contains("'$SecondId'") $caught.Message
+        Assert-True $caught.Message.Contains("'$FirstID'") $caught.Message
+        Assert-True $caught.Message.Contains("'$SecondID'") $caught.Message
     }
 
     It 'rejects <Case> in the schema and in the reader' -TestCases @(
@@ -574,7 +574,7 @@ phrases:
   say-secret:
     sentence: "say secret <pw:secret>"
     screen:
-      - action: inputTextAndEnter
+      - action: typeTextAndPressEnter
         text: "<pw>"
   run-secret:
     sentence: "run secret <cmd:secret>"

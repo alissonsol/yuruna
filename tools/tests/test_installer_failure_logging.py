@@ -143,7 +143,7 @@ test -s "$FIXTURE_DIR/network-at-failure.txt"
     def test_process_references_include_holder_namespace_and_fd_mount_id(self):
         scan = re.search(r"sh -c '\n(.*?)\n    '\n", HOOK, re.S)[1]
         # A synthetic proc tree keeps the real scanner independent of the
-        # test machine's processes. readlink stands in for Linux proc symlinks.
+        # test host's processes. readlink stands in for Linux proc symlinks.
         fixture = r'''
 set -e
 FIXTURE_DIR=$(mktemp -d)

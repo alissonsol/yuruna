@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425737dc-81c1-4d1d-8e15-006de1ba8931
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,9 +34,9 @@ BeforeAll {
     function New-DiagnosticStepContext {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Builds an in-memory fixture context without changing external state.')]
-        param([string]$Id = 'website')
+        param([string]$ID = 'website')
         return @{
-            Step = @{ action = 'saveSystemDiagnostic'; id = $Id }
+            Step = @{ action = 'saveSystemDiagnostic'; id = $ID }
             Vars = @{}
             VMName = 'fixture-vm'
             GuestKey = 'guest.ubuntu.server.26'
@@ -152,14 +152,14 @@ $mode = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'host-fixture.mode'))
     param($Mode)
     $script:FixtureMode = $Mode
     function script:Save-GuestPerformanceSnapshot {
-        param($VMName, $GuestKey, $OutputFolder, $Id, $StepInvocationId, $SequenceInvocationId)
+        param($VMName, $GuestKey, $OutputFolder, $ID, $StepInvocationID, $SequenceInvocationID)
         [IO.File]::WriteAllText((Join-Path $OutputFolder 'sampling.started'), [string]$PID)
         if ($script:FixtureMode -eq 'sampling-timeout') { Start-Sleep -Seconds 30 }
         return @{ diagnosticOutcome = 'partial'; outPath = 'short-fixture.txt' }
     }
     if ($Mode -eq 'complete') {
         function script:Invoke-GuestDiagnosticCapture {
-            param($VMName, $GuestKey, $OutputFolder, $Id)
+            param($VMName, $GuestKey, $OutputFolder, $ID)
             $capturePath = Join-Path $OutputFolder $script:GuestDiagnosticFileName
             [IO.File]::WriteAllText($capturePath, 'Diagnostics complete.')
             return @{
@@ -229,7 +229,7 @@ if ($mode -in @('console-timeout', 'console-after-ssh', 'console-late')) {
             )) {
             $ast = Get-YurunaTestFileAst -Path (Join-Path $PSScriptRoot $group.Path)
             $definitions[$group.Path] = (@(foreach ($name in $group.Names) {
-                        $function = Get-YurunaTestFunctionAst -Ast $ast -Name $name
+                        $function = Get-YurunaTestFunctionAst -Ast $ast -FunctionName $name
                         if (-not $function) { throw "The diagnostic fixture needs production function $name." }
                         $function.Extent.Text
                     }) -join "`n")
@@ -250,7 +250,7 @@ __SSH_FUNCTIONS__
 } | Import-Module -Global -DisableNameChecking
 New-Module -Name Test.Diagnostic -ScriptBlock {
 function Format-YurunaOperatorMessage { param($Key, $Arguments, $FormatValues, $FormatBindings) return $Key }
-function sshpass { throw 'The fixture has no password SSH transport.' }
+function sshpass { throw 'The fixture has no SSH password authentication transport.' }
 __DIAGNOSTIC_FUNCTIONS__
 } | Import-Module -Global -DisableNameChecking
 Import-Module $request.HostModulePath -Global -DisableNameChecking
@@ -331,7 +331,7 @@ Describe 'saveSystemDiagnostic preserves successful workload progress' {
         Assert-Equal 'available' $captureEvent.hostSnapshot.Status
         Assert-Equal 'partial' $captureEvent.guestSnapshot.diagnosticOutcome
         Should -Invoke Save-GuestDiagnostic -ModuleName Test.SequenceHandler -Times 1 -Exactly -ParameterFilter {
-            $StepInvocationId -eq 'step-fixture' -and $SequenceInvocationId -eq 'sequence-fixture'
+            $StepInvocationID -eq 'step-fixture' -and $SequenceInvocationID -eq 'sequence-fixture'
         }
     }
 
@@ -379,7 +379,7 @@ Describe 'saveSystemDiagnostic preserves successful workload progress' {
 
     It 'rejects a missing capture identifier without starting collection' {
         Mock Save-GuestDiagnostic -ModuleName Test.SequenceHandler { throw 'Capture must not run without an identifier.' }
-        $context = New-DiagnosticStepContext -Id ''
+        $context = New-DiagnosticStepContext -ID ''
 
         $result = Invoke-SequenceActionHandler -Name saveSystemDiagnostic -Context $context -WarningAction SilentlyContinue
 
@@ -431,7 +431,7 @@ Describe 'diagnostic timeout outcomes are independent of display language' {
             foreach ($cultureName in @('en-US', 'tr-TR', 'ar-SA', 'th-TH', 'zh-CN')) {
                 [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::GetCultureInfo($cultureName)
                 $before = [datetime]::UtcNow.ToString('yyyy-MM-dd.HH-mm', [Globalization.CultureInfo]::InvariantCulture)
-                $fileName = Get-DiagnosticsFileName -Id fixture
+                $fileName = Get-DiagnosticsFileName -ID fixture
                 $after = [datetime]::UtcNow.ToString('yyyy-MM-dd.HH-mm', [Globalization.CultureInfo]::InvariantCulture)
                 Assert-True ($fileName -in @("$before.system.diagnostic.fixture.txt", "$after.system.diagnostic.fixture.txt")) `
                     "Host culture $cultureName must not change artifact identifiers or their calendar."
@@ -560,8 +560,8 @@ Describe 'diagnostic collection is isolated behind an enforced process deadline'
         Assert-Equal 'available' $result.hostSnapshot.Status
         Assert-Equal 'partial' $result.guestSnapshot.diagnosticOutcome
         Assert-Equal 'step-worker' $result.stepInvocationId
-        $workerProcessId = [int][IO.File]::ReadAllText((Join-Path $TestDrive 'worker.pid'))
-        Assert-Null (Get-Process -Id $workerProcessId -ErrorAction SilentlyContinue) 'The timed-out worker must not continue alongside later sequence steps.'
+        $workerProcessID = [int][IO.File]::ReadAllText((Join-Path $TestDrive 'worker.pid'))
+        Assert-Null (Get-Process -ID $workerProcessID -ErrorAction SilentlyContinue) 'The timed-out worker must not continue alongside later sequence steps.'
     }
 
     It 'accepts a valid capture even when unrelated worker logging reaches the output limit' {
@@ -643,8 +643,8 @@ Describe 'diagnostic collection is isolated behind an enforced process deadline'
             Assert-True $result.timedOut
             $processIds.Add([int][IO.File]::ReadAllText((Join-Path $folder 'worker.pid')))
         }
-        foreach ($workerProcessId in $processIds) {
-            Assert-Null (Get-Process -Id $workerProcessId -ErrorAction SilentlyContinue) 'Every expired capture must release its worker process.'
+        foreach ($workerProcessID in $processIds) {
+            Assert-Null (Get-Process -ID $workerProcessID -ErrorAction SilentlyContinue) 'Every expired capture must release its worker process.'
         }
     }
 }
@@ -821,7 +821,7 @@ Describe 'the supervised capture retains invocation identity in its final manife
         $sample = @{ Status = 'available'; Path = 'host.json' }
 
         $result = Save-GuestDiagnostic -VMName "m`u{e1}quina" -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive `
-            -Id fixture -StepInvocationId step-final -SequenceInvocationId sequence-final -HostSnapshot $sample
+            -ID fixture -StepInvocationID step-final -SequenceInvocationID sequence-final -HostSnapshot $sample
 
         Assert-False $result.success
         Assert-Equal 'timeout' $result.diagnosticOutcome

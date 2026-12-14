@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4224d5e4-9d07-4231-afd5-1a7a005a431d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,6 +37,7 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
     exit 1
@@ -44,13 +45,14 @@ if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-$GuestDir = "$HOME/yuruna/guest.nosync"
+$GuestDir = "$HOME/.yuruna/guest.nosync"
 New-Item -ItemType Directory -Force -Path $GuestDir | Out-Null
 $UtmDir = "$GuestDir/$VMName.utm"
 $DataDir = "$UtmDir/Data"
-$downloadDir = "$HOME/yuruna/image/windows.env"
+$downloadDir = "$HOME/.yuruna/image/windows.env"
 
 # --- REGION: Environment checks
+# UTM 4.x requires macOS 12 or later.
 $macosVersion = & sw_vers -productVersion 2>$null
 $macosMajor = [int]($macosVersion -split '\.')[0]
 if ($macosMajor -lt 12) {
@@ -59,6 +61,8 @@ if ($macosMajor -lt 12) {
 }
 Write-Verbose "macOS version: $macosVersion (OK)"
 
+# --- REGION: Host architecture
+# QEMU with HVF supports any Apple M chip.
 $chipName = (& system_profiler SPHardwareDataType 2>$null | Select-String "Chip" | ForEach-Object { $_ -replace '.*Chip:\s*', '' }).Trim()
 if (-not $chipName) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a985d0dcd1b4057') -ErrorAction Continue
@@ -70,7 +74,8 @@ if ($chipName -notmatch 'Apple M\d') {
 }
 Write-Verbose "Chip: $chipName (OK)"
 
-# Check UTM version (requires v4.0.0 or later for ConfigurationVersion 4 / QEMU backend)
+# --- REGION: UTM version
+# The QEMU backend uses ConfigurationVersion 4.
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
 if (-not (Test-Path $utmPlist)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6') -ErrorAction Continue
@@ -92,7 +97,9 @@ if ($utmVersion) {
 
 Write-Verbose "All requirements met."
 
-# --- REGION: Resolve network interface for Bridged mode
+# --- REGION: Select the guest network
+# See https://yuruna.link/42e220c4-0004
+# Resolve a bridged interface before replacing the VM.
 Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'modules/Yuruna.Host.psm1') -Force
 if ($NetworkMode -eq "Bridged") {
     if (-not $BridgeInterface) {
@@ -108,6 +115,14 @@ if ($NetworkMode -eq "Bridged") {
     Write-Verbose "Network mode: Shared (NAT)"
 }
 Write-Output ""
+
+# --- REGION: Locate Windows answer file
+# See https://yuruna.link/42e220c4-0004
+$AnswerFileTemplate = Join-Path $PSScriptRoot 'vmconfig/autounattend.xml'
+if (-not (Test-Path -LiteralPath $AnswerFileTemplate)) {
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_659701d157b56883' -Arguments @{ answerFileTemplate = "$AnswerFileTemplate" }) -ErrorAction Continue
+    exit 1
+}
 
 # --- REGION: Seek the base image
 # See https://yuruna.link/42e220c4-0003
@@ -134,8 +149,7 @@ if (-not (Test-Path $spiceImageFile)) {
 
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
+# Check the seed templates and base image before removing the working VM.
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
@@ -147,6 +161,7 @@ $DestIso = "$DataDir/$VMName.iso"
 Copy-Item -Path $baseImageFile -Destination $DestIso
 Write-Verbose "Copied installer ISO as: $VMName.iso"
 
+# --- REGION: Create empty install target
 $DiskImage = "$DataDir/disk.qcow2"
 Write-Verbose "Creating 512GB disk image (qcow2 format for QEMU backend)..."
 & qemu-img create -f qcow2 "$DiskImage" 512G 2>&1 | ForEach-Object { Write-Verbose $_ }
@@ -155,8 +170,7 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# --- REGION: Render the autounattend.xml + build a CD with it
-# Autounattend seed ISO: Windows Setup scans all drives for autounattend.xml.
+# --- REGION: Stage the Windows seed directory
 # The bootstrap carries the repository token and the guest-channel key, the
 # answer file the default password. They are staged in a private (0700)
 # workspace inside the bundle and published as an owner-only image, and the
@@ -169,14 +183,8 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $DataDir
     $SeedDir = $seedWorkspace.Source
 
-    $VmConfigDir = Join-Path $ScriptDir "vmconfig"
-    $AnswerFileTemplate = Join-Path $VmConfigDir "autounattend.xml"
-    if (-not (Test-Path $AnswerFileTemplate)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_659701d157b56883' -Arguments @{ answerFileTemplate = "$AnswerFileTemplate" }) -ErrorAction Continue
-        exit 1
-    }
-
-    # --- REGION: https://yuruna.link/4220a755-002d
+    # --- REGION: Yuruna host coordinates
+    # See https://yuruna.link/4220a755-002d
     # Shared NAT has a stable host gateway; bridged host addresses may need resolver repair.
     $_utmRepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     Import-Module (Join-Path (Split-Path -Parent $ScriptDir) 'modules/Yuruna.Host.psm1') -Force
@@ -184,25 +192,31 @@ try {
     Import-Module (Join-Path $_utmRepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $_utmRepoRoot 'test/modules/Test.Config.psm1') -Global -Force
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
-    $YurunaHostIp = Get-GuestReachableHostIp -NetworkMode $NetworkMode
-    if (-not $YurunaHostIp) { $YurunaHostIp = '' }
+    $YurunaHostIP = Get-GuestReachableHostIP -NetworkMode $NetworkMode
+    if (-not $YurunaHostIP) { $YurunaHostIP = '' }
     $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $_utmRepoRoot
     $YurunaHostPort = $_statusSeed.Port
+
+    # --- REGION: Prepare the Windows bootstrap
+    # See https://yuruna.link/42e220c4-000c
+    # Write the bootstrap and address resolver beside the answer file.
     $ghSource = Get-YurunaGitHubSource -RepoRoot $_utmRepoRoot
-    $_utmBootstrap = New-WindowsGuestBootstrap -RepoRoot $_utmRepoRoot `
-        -HostServiceIp $YurunaHostIp -HostServicePort $YurunaHostPort `
+    $guestBootstrap = New-WindowsGuestBootstrap -RepoRoot $_utmRepoRoot `
+        -HostServiceIP $YurunaHostIP -HostServicePort $YurunaHostPort `
         -GhToken $ghSource.Token `
         -FrameworkUrl $ghSource.FrameworkUrl -ProjectUrl $ghSource.ProjectUrl
 
-    foreach ($seedFile in $_utmBootstrap.Files.Keys) {
-        [IO.File]::WriteAllText((Join-Path $SeedDir $seedFile), $_utmBootstrap.Files[$seedFile], [Text.UTF8Encoding]::new($true))
+    foreach ($seedFile in $guestBootstrap.Files.Keys) {
+        [IO.File]::WriteAllText((Join-Path $SeedDir $seedFile), $guestBootstrap.Files[$seedFile], [Text.UTF8Encoding]::new($true))
     }
 
-    $AnswerFile = (Get-Content -Raw $AnswerFileTemplate) `
+    # --- REGION: Render the Windows answer file
+    $AnswerFile = (Get-Content -Raw -LiteralPath $AnswerFileTemplate) `
         -replace 'COMPUTERNAME_PLACEHOLDER', (Resolve-YurunaWindowsComputerName -Name $VMName) `
-        -replace 'GUEST_BOOTSTRAP_B64_PLACEHOLDER', $_utmBootstrap.EncodedCommand
+        -replace 'GUEST_BOOTSTRAP_B64_PLACEHOLDER', $guestBootstrap.EncodedCommand
     Set-Content -Path "$SeedDir/autounattend.xml" -Value $AnswerFile -NoNewline
 
+    # --- REGION: Generate Windows seed ISO
     $SeedIso = "$DataDir/seed.iso"
     Write-Verbose "Generating seed.iso with autounattend configuration..."
     # OEMDRV volume label causes Windows Setup to automatically pick up autounattend.xml
@@ -221,10 +235,10 @@ try {
         exit 1
     }
 
-    $VmUuid = [guid]::NewGuid().ToString().ToUpper()
-    $DiskId = [guid]::NewGuid().ToString().ToUpper()
-    $IsoId = [guid]::NewGuid().ToString().ToUpper()
-    $SeedId = [guid]::NewGuid().ToString().ToUpper()
+    $VMUuid = [guid]::NewGuid().ToString().ToUpper()
+    $DiskID = [guid]::NewGuid().ToString().ToUpper()
+    $IsoID = [guid]::NewGuid().ToString().ToUpper()
+    $SeedID = [guid]::NewGuid().ToString().ToUpper()
 
     # --- REGION: https://yuruna.link/4220a755-000a
     # Key the MAC by VM name so a rebuild presents the same address and keeps its DHCP lease.
@@ -240,15 +254,15 @@ try {
 
     $plistValues = @{
         '__VM_NAME__' = $VMName
-        '__VM_UUID__' = $VmUuid
+        '__VM_UUID__' = $VMUuid
         '__MAC_ADDRESS__' = $MacAddress
-        '__DISK_IDENTIFIER__' = $DiskId
+        '__DISK_IDENTIFIER__' = $DiskID
         '__DISK_IMAGE_NAME__' = 'disk.qcow2'
-        '__ISO_IDENTIFIER__' = $IsoId
+        '__ISO_IDENTIFIER__' = $IsoID
         '__ISO_IMAGE_NAME__' = "$VMName.iso"
-        '__SEED_IDENTIFIER__' = $SeedId
+        '__SEED_IDENTIFIER__' = $SeedID
         '__SEED_IMAGE_NAME__' = 'seed.iso'
-        '__VNC_DISPLAY__' = "$(Get-VncDisplayForVm -VMName $VMName)"
+        '__VNC_DISPLAY__' = "$(Get-VncDisplayForVM -VMName $VMName)"
         '__CPU_COUNT__' = "$vmCores"
         '__MEMORY_SIZE__' = '12288'
     }

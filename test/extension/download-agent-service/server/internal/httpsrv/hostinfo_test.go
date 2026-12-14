@@ -72,7 +72,7 @@ func TestPageServesChrome(t *testing.T) {
 
 	page := readBody(t, get(t, srv, "/"))
 	for _, want := range []string{
-		`id="header-version"`, `id="machine"`, `Yuruna Download Agent`,
+		`id="header-version"`, `id="machine"`, `Yuruna download agent`,
 		`id="footer-bar"`, `id="footer-ip-list"`, `id="last-loaded"`, `id="countdown"`,
 	} {
 		if !strings.Contains(page, want) {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425315a1-f9bf-4a7b-98ca-d7dfb8a509a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Runner-side push forwarder for the pool-aggregator service's POST /ingest: ships a
+    Runner-side push forwarder for the pool aggregator's POST /ingest: ships a
     cycle's NDJSON events to the aggregator so they reach Loki without waiting for the next
     pull (closes the between-poll trailing-event gap). SUPPLEMENTS pull; pull stays the
     discovery + backfill authority, and Loki dedups the overlap by the event's own
@@ -27,8 +27,8 @@
     The push carries the shared bearer token, so it is delivered over CA-PINNED HTTPS: the
     aggregator's TLS leaf must chain to the published pool CA, else the request is refused
     (a MITM with any other cert can never receive the token). The pinning uses a COMPILED
-    C# validation delegate, not a PowerShell scriptblock -- the cert callback fires on a
-    threadpool thread during the TLS handshake, where a scriptblock-as-delegate has no
+    C# validation delegate, not a PowerShell script block -- the cert callback fires on a
+    thread pool thread during the TLS handshake, where a scriptblock-as-delegate has no
     runspace to run in and hits the GetContextFromTLS crash class.
 
     Every call is bounded (HttpClient timeout) and best-effort: any failure is swallowed and
@@ -92,7 +92,7 @@ function New-PoolX509Certificate {
     [OutputType([System.Security.Cryptography.X509Certificates.X509Certificate2])]
     param([Parameter(Mandatory)][string]$Path)
     # Load via DER bytes so this works on EVERY platform and .NET version. The pool
-    # CA (pool-ca.crt, written by Get-PoolCaCertPath) is a cert-only PEM, which both
+    # CA (pool-ca.crt, written by Get-PoolCACertPath) is a cert-only PEM, which both
     # prior strategies mishandle: X509CertificateLoader.LoadCertificateFromFile does
     # NOT read PEM at all (throws on .NET 9), and the X509Certificate2 file ctor
     # reads PEM on Windows but FAILS on macOS (DER-expecting backend). Strip the PEM
@@ -109,20 +109,20 @@ function New-PoolX509Certificate {
     return [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($bytes)
 }
 
-function Get-PoolCaCertPath {
+function Get-PoolCACertPath {
     <#
     .SYNOPSIS
         Fetch + cache the published pool CA (http://<proxy>/yuruna-pool-ca.crt) to
         runtime/pool-ca.crt for pinning the aggregator's TLS leaf. The pool CA is the
-        proxy's ssl-bump CA, so the fetched copy is accepted only when it matches the CA
-        this host trusts for that proxy (Resolve-YurunaPinnedProxyCa); a different one is
+        proxy's proxy CA, so the fetched copy is accepted only when it matches the CA
+        this host trusts for that proxy (Resolve-YurunaPinnedProxyCA); a different one is
         refused and the trusted copy is kept. Returns the cached path, or $null when
         unfetchable (the caller then cannot push).
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$ProxyIp,
+        [Parameter(Mandatory)][string]$ProxyIP,
         [Parameter(Mandatory)][string]$RuntimeDir,
         [Parameter()][int]$TimeoutSeconds = 10,
         [Parameter()][switch]$Refresh
@@ -131,22 +131,22 @@ function Get-PoolCaCertPath {
     if ((-not $Refresh) -and (Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path).Length -gt 0)) { return $path }
     if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.operator_2e290fc25f055352'))) { return $null }
     try {
-        $resp = Invoke-WebRequest -Uri "http://${ProxyIp}/yuruna-pool-ca.crt" -TimeoutSec $TimeoutSeconds -UseBasicParsing -ErrorAction Stop -Verbose:$false
+        $resp = Invoke-WebRequest -Uri "http://${ProxyIP}/yuruna-pool-ca.crt" -TimeoutSec $TimeoutSeconds -UseBasicParsing -ErrorAction Stop -Verbose:$false
         if ($resp.StatusCode -ne 200) { return $null }
         $content = [string]$resp.Content
         if ($content -notmatch 'BEGIN CERTIFICATE') { return $null }
-        if (-not (Get-Command Resolve-YurunaPinnedProxyCa -ErrorAction SilentlyContinue)) {
+        if (-not (Get-Command Resolve-YurunaPinnedProxyCA -ErrorAction SilentlyContinue)) {
             Import-Module (Join-Path $PSScriptRoot 'Test.CachingProxyService.psm1') -Global -DisableNameChecking -WarningAction SilentlyContinue
         }
-        $pin = Resolve-YurunaPinnedProxyCa -Pem $content -CacheHost $ProxyIp -Statement (Get-CachingProxyServiceCaStatement -CacheHost $ProxyIp -TimeoutSec $TimeoutSeconds)
+        $pin = Resolve-YurunaPinnedProxyCA -Pem $content -CacheHost $ProxyIP -Statement (Get-CachingProxyServiceCAStatement -CacheHost $ProxyIP -TimeoutSec $TimeoutSeconds)
         if (-not $pin.Accepted) {
-            Write-YurunaProxyCaRefusal -CacheHost $ProxyIp -Verdict $pin
+            Write-YurunaProxyCARefusal -CacheHost $ProxyIP -Verdict $pin
             if (-not $pin.Pem) { return $null }
             $content = $pin.Pem
         }
         [System.IO.File]::WriteAllText($path, $content, [System.Text.UTF8Encoding]::new($false))
         return $path
-    } catch { Write-Verbose "Get-PoolCaCertPath: $($_.Exception.Message)"; return $null }
+    } catch { Write-Verbose "Get-PoolCACertPath: $($_.Exception.Message)"; return $null }
 }
 
 function Get-PoolPushBatch {
@@ -185,7 +185,7 @@ function Send-PoolEventBatch {
     [OutputType([int])]
     param(
         [Parameter(Mandatory)][string]$IngestUrl,
-        [Parameter(Mandatory)][string]$CaCertPath,
+        [Parameter(Mandatory)][string]$CACertPath,
         [Parameter(Mandatory)][string]$Token,
         [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Lines,
         [Parameter()][int]$TimeoutSeconds = 15
@@ -195,7 +195,7 @@ function Send-PoolEventBatch {
     $client = $null
     $ca = $null
     try {
-        $ca = New-PoolX509Certificate -Path $CaCertPath
+        $ca = New-PoolX509Certificate -Path $CACertPath
         $client = [YurunaPoolPinnedTls]::Client($ca, $TimeoutSeconds)
         $body = ((@($Lines)) -join "`n")
         $content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, 'application/x-ndjson')
@@ -226,7 +226,7 @@ function Invoke-PoolEventPush {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$CycleFolder,
-        [Parameter(Mandatory)][string]$ProxyIp,
+        [Parameter(Mandatory)][string]$ProxyIP,
         [Parameter(Mandatory)][string]$Token,
         [Parameter(Mandatory)][string]$RuntimeDir,
         [Parameter()][int]$Port = 9400,
@@ -246,28 +246,28 @@ function Invoke-PoolEventPush {
             }
         }
         if ($eventFiles.Count -eq 0) { $summary.reason = (Format-YurunaOperatorMessage -Key 'runner.operator_61f69e28e1bf80b7'); return $summary }
-        $caPath = Get-PoolCaCertPath -ProxyIp $ProxyIp -RuntimeDir $RuntimeDir -TimeoutSeconds $TimeoutSeconds -Confirm:$false
+        $caPath = Get-PoolCACertPath -ProxyIP $ProxyIP -RuntimeDir $RuntimeDir -TimeoutSeconds $TimeoutSeconds -Confirm:$false
         if (-not $caPath) { $summary.reason = (Format-YurunaOperatorMessage -Key 'runner.operator_a41b085e2b6f0524'); return $summary }
         # Per-file read is tolerant: one unreadable nested stream must not
         # cost the cycle the events it can still deliver.
         $lines = @(foreach ($ef in $eventFiles) { Get-Content -LiteralPath $ef -ErrorAction SilentlyContinue })
         if ($lines.Count -eq 0) { $summary.reason = (Format-YurunaOperatorMessage -Key 'runner.operator_61f69e28e1bf80b7'); return $summary }
         $batches = Get-PoolPushBatch -Lines $lines -MaxLines $MaxLines
-        $ingestUrl = "https://${ProxyIp}:$Port/ingest"
+        $ingestUrl = "https://${ProxyIP}:$Port/ingest"
         $refreshed = $false
         foreach ($batch in $batches) {
-            $code = Send-PoolEventBatch -IngestUrl $ingestUrl -CaCertPath $caPath -Token $Token -Lines $batch -TimeoutSeconds $TimeoutSeconds
+            $code = Send-PoolEventBatch -IngestUrl $ingestUrl -CACertPath $caPath -Token $Token -Lines $batch -TimeoutSeconds $TimeoutSeconds
             if (($code -lt 200 -or $code -ge 300) -and -not $refreshed) {
                 # A cached CA that no longer matches the aggregator's leaf (the pool CA was
                 # rotated on a proxy rebuild) makes pinning fail. Re-fetch the published CA
                 # ONCE and retry this batch before giving up. (A host with no mirror
                 # verification key enrolled still trusts a first fetch on first use; see
-                # Resolve-YurunaPinnedProxyCa.)
+                # Resolve-YurunaPinnedProxyCA.)
                 $refreshed = $true
-                $fresh = Get-PoolCaCertPath -ProxyIp $ProxyIp -RuntimeDir $RuntimeDir -TimeoutSeconds $TimeoutSeconds -Refresh -Confirm:$false
+                $fresh = Get-PoolCACertPath -ProxyIP $ProxyIP -RuntimeDir $RuntimeDir -TimeoutSeconds $TimeoutSeconds -Refresh -Confirm:$false
                 if ($fresh) {
                     $caPath = $fresh
-                    $code = Send-PoolEventBatch -IngestUrl $ingestUrl -CaCertPath $caPath -Token $Token -Lines $batch -TimeoutSeconds $TimeoutSeconds
+                    $code = Send-PoolEventBatch -IngestUrl $ingestUrl -CACertPath $caPath -Token $Token -Lines $batch -TimeoutSeconds $TimeoutSeconds
                 }
             }
             $summary.batches++
@@ -294,7 +294,7 @@ function Send-PoolForgetRequest {
     [OutputType([int])]
     param(
         [Parameter(Mandatory)][string]$Url,
-        [Parameter(Mandatory)][string]$CaCertPath,
+        [Parameter(Mandatory)][string]$CACertPath,
         [Parameter(Mandatory)][string]$Token,
         [Parameter()][int]$TimeoutSeconds = 15
     )
@@ -302,7 +302,7 @@ function Send-PoolForgetRequest {
     $client = $null
     $ca = $null
     try {
-        $ca = New-PoolX509Certificate -Path $CaCertPath
+        $ca = New-PoolX509Certificate -Path $CACertPath
         $client = [YurunaPoolPinnedTls]::Client($ca, $TimeoutSeconds)
         $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, $Url)
         [void]$req.Headers.TryAddWithoutValidation('Authorization', "Bearer $Token")
@@ -331,8 +331,8 @@ function Invoke-PoolForgetHost {
         Justification = 'Best-effort remote control call; never throws, mutates only the remote aggregator view.')]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][string]$ProxyIp,
-        [Parameter(Mandatory)][string]$HostId,
+        [Parameter(Mandatory)][string]$ProxyIP,
+        [Parameter(Mandatory)][string]$HostID,
         [Parameter(Mandatory)][string]$Token,
         [Parameter(Mandatory)][string]$RuntimeDir,
         [Parameter()][int]$Port = 9400,
@@ -340,13 +340,13 @@ function Invoke-PoolForgetHost {
     )
     $result = @{ ok = $false; status = 0; reason = '' }
     try {
-        $caPath = Get-PoolCaCertPath -ProxyIp $ProxyIp -RuntimeDir $RuntimeDir -TimeoutSeconds $TimeoutSeconds -Confirm:$false
+        $caPath = Get-PoolCACertPath -ProxyIP $ProxyIP -RuntimeDir $RuntimeDir -TimeoutSeconds $TimeoutSeconds -Confirm:$false
         if (-not $caPath) { $result.reason = (Format-YurunaOperatorMessage -Key 'runner.operator_78269874b33db2eb'); return $result }
-        $url  = "https://${ProxyIp}:$Port/api/v1/forget-host?hostId=$HostId"
-        $code = Send-PoolForgetRequest -Url $url -CaCertPath $caPath -Token $Token -TimeoutSeconds $TimeoutSeconds
+        $url  = "https://${ProxyIP}:$Port/api/v1/forget-host?hostId=$HostID"
+        $code = Send-PoolForgetRequest -Url $url -CACertPath $caPath -Token $Token -TimeoutSeconds $TimeoutSeconds
         if ($code -lt 200 -or $code -ge 300) {
-            $fresh = Get-PoolCaCertPath -ProxyIp $ProxyIp -RuntimeDir $RuntimeDir -TimeoutSeconds $TimeoutSeconds -Refresh -Confirm:$false
-            if ($fresh) { $code = Send-PoolForgetRequest -Url $url -CaCertPath $fresh -Token $Token -TimeoutSeconds $TimeoutSeconds }
+            $fresh = Get-PoolCACertPath -ProxyIP $ProxyIP -RuntimeDir $RuntimeDir -TimeoutSeconds $TimeoutSeconds -Refresh -Confirm:$false
+            if ($fresh) { $code = Send-PoolForgetRequest -Url $url -CACertPath $fresh -Token $Token -TimeoutSeconds $TimeoutSeconds }
         }
         $result.status = $code
         $result.ok     = ($code -ge 200 -and $code -lt 300)
@@ -359,5 +359,5 @@ function Invoke-PoolForgetHost {
 }
 
 Export-ModuleMember -Function `
-    New-PoolX509Certificate, Get-PoolCaCertPath, Get-PoolPushBatch, Send-PoolEventBatch, Invoke-PoolEventPush, `
+    New-PoolX509Certificate, Get-PoolCACertPath, Get-PoolPushBatch, Send-PoolEventBatch, Invoke-PoolEventPush, `
     Send-PoolForgetRequest, Invoke-PoolForgetHost

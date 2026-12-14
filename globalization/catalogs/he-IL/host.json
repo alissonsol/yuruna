@@ -3,17 +3,24 @@
   "domain": "host",
   "locale": "he-IL",
   "messages": {
+    "host.shared_images_retry": {
+      "message": "הדמות המשותפת {imageKey} אינה זמינה. נסו שוב דרך סוכן ההורדות. {detail}",
+      "origin": "machine",
+      "sourceHash": "4cd0c332072cd24dfda14c14ee9b47db23126ceb80ee3f1591417be2f903242b"
+    },
     "host.kvm_running_cache_unreachable": {
-      "sourceHash": "81042c1a1152d4a8d96f13c8007b4cd1eb09b5b61b1e8f1152b1fe97e110ad65",
-      "message": "המכונה הווירטואלית caching-proxy-service פועלת, אך שרת ה-proxy שלה אינו נגיש. הפעילו test/service/Start-CachingProxyServiceVM.ps1 כדי לשחזר אותו, או העבירו -CachingProxyServiceUrl \"\" כדי להוריד ישירות."
+      "sourceHash": "becf2811f73570ad55a743b6f6ffce77856880f8725181e0bcae313369fbe7f8",
+      "message": "המכונה הווירטואלית caching-proxy-service פועלת, אך שרת ה-proxy שלה אינו נגיש. הפעילו test/service/Start-CachingProxyServiceVM.ps1 כדי לשחזר אותו, או העבירו -CachingProxyServiceUrl \"\" כדי להוריד ישירות.",
+      "origin": "machine"
     },
     "host.media_digest_mismatch": {
       "sourceHash": "3ba9e00ae704363ace6af00e2c1f2e0d6babb3b6537232b9285fb2ef73241b85",
       "message": "ל-{file} מ-{url} יש SHA-256 {actual}, ולא {expected} המוצמד לגרסה זו; ההורדה נמחקה והמדיה הקיימת לא שונתה."
     },
     "host.utm_cache_state_unconfirmed": {
-      "sourceHash": "7a6eef76a798f82d67d54f517af7235733d3a48fe238b592158281846a2333d1",
-      "message": "לא ניתן לאמת את מצב המכונה הווירטואלית ⁦caching-proxy-service⁩ ({state}; {reason}). שחזרו את הגישה ל-⁦UTM⁩ או העבירו ⁦-CachingProxyServiceUrl \"\"⁩ כדי להוריד ישירות."
+      "sourceHash": "e430197cf5bdada5630de9eb99b22fc20828bff5fd561912b3c78eeed9dda2f3",
+      "message": "לא ניתן לאמת את מצב המכונה הווירטואלית ⁦caching-proxy-service⁩ ({state}; {reason}). שחזרו את הגישה ל-⁦UTM⁩ או העבירו ⁦-CachingProxyServiceUrl \"\"⁩ כדי להוריד ישירות.",
+      "origin": "machine"
     },
     "host.clock_service_description": {
       "sourceHash": "5a15326d1b76f3fc950232711437544b25ca4014d0c608159929a9c8454af79e",
@@ -24,8 +31,9 @@
       "message": "⁦Enable-TestAutomation⁩: לא ניתן לשלב את ⁦-NoOperatorPrompt⁩ עם ⁦-Confirm⁩, שמבקש אישור לפני כל שינוי; דבר לא תועד או שונה."
     },
     "host.enable_automation_no_prompt_mode": {
-      "sourceHash": "0a9fd378e45bb1f90c1a5e92e5710a5c4870ef2e96e4125e91419576b6c3d12d",
-      "message": "⁦Enable-TestAutomation⁩: פועל עם ⁦-NoOperatorPrompt⁩ -- ללא תיבות דו-שיח להסכמה, ללא הפעלה מחדש של Dock או שומר המסך, ללא התקנת מודולים, ללא בקשת sudo וללא שאלון networkStorage. הגדרות הדורשות התערבות מפעיל מדווחות ככאלה שטרם מולאו."
+      "sourceHash": "6a4dc76bb174c43e9cc0dbb1183f434be568d543758a0fe8721540bff1c3862c",
+      "message": "⁦Enable-TestAutomation⁩: פועל עם ⁦-NoOperatorPrompt⁩ -- ללא תיבות דו-שיח להסכמה, ללא הפעלה מחדש של Dock או שומר המסך, ללא התקנת מודולים, ללא בקשת sudo וללא שאלון networkStorage. הגדרות הדורשות התערבות מפעיל מדווחות ככאלה שטרם מולאו.",
+      "origin": "machine"
     },
     "host.enable_automation_no_prompt_mode_host": {
       "sourceHash": "e03162f05c7c6a53381501fc887c6dd51715adfe3901b4749bb4e4cc39929536",
@@ -69,8 +77,9 @@
       "message": "⁦Stop-VMForce⁩: הקובץ {pidFile} אינו מכיל מזהה תהליך שמיש, ולכן לא נשלח אות לשום תהליך qemu."
     },
     "host.kvm_force_stop_signal_refused": {
-      "sourceHash": "ebfe41022257c23dfbedf78c29a4927f9524a2dd359d013fbb807c5f88ddb869",
-      "message": "⁦Stop-VMForce⁩: הפקודה sudo סירבה לשלוח אות לתהליך qemu שמזההו {processId} של '{vMName}'; התקינו כלל sudoers עבור ⁦/bin/kill⁩ או עצרו את התחום ידנית."
+      "sourceHash": "ed090b4c38cf8d1148101f13014157d3ce53b8950ec87dcc4c41e67bef747d2f",
+      "message": "⁦Stop-VMForce⁩: הפקודה sudo סירבה לשלוח אות לתהליך qemu שמזההו {processId} של '{vMName}'; התקינו כלל sudoers עבור ⁦/bin/kill⁩ או עצרו את התחום ידנית.",
+      "origin": "machine"
     },
     "host.kvm_rename_source_not_stopped": {
       "sourceHash": "5a446b693d51840c77efa385268264bbbf4e20f090ba0ead758ff17c29379495",
@@ -97,8 +106,9 @@
       "message": "חברו מחדש את vmconnect"
     },
     "host.operator_00e0e35404f36e5b": {
-      "sourceHash": "9499ad8d42ee5a29d91a24afc4f6108184eaf455ced1d4265961e80ac8b01af8",
-      "message": "ממשק הגשר: {bridgeInterface} (המכונה הווירטואלית download-agent-service תבקש DHCP ברשת מקומית זו)"
+      "sourceHash": "ec6815cde57d25ef0322a776da27293140b53a76ca67c30c8125084ebc9a4b7c",
+      "message": "ממשק הגשר: {bridgeInterface} (המכונה הווירטואלית download-agent-service תבקש DHCP ברשת מקומית זו)",
+      "origin": "machine"
     },
     "host.operator_016292885d6c36cc": {
       "sourceHash": "ec6dabc896a67e9bee3ee128eb7acbfdedafcd3c3e852e6cf02363b9e0ebf3fa",
@@ -181,8 +191,9 @@
       "message": "  שרת מתווך של המארח: הגדרות Windows WinINet (ProxyEnable⁦/Server/Override⁩) ומשתני הסביבה HTTP_PROXY⁦/HTTPS_PROXY/NO_PROXY⁩ נמחקו"
     },
     "host.operator_0650f798a0996483": {
-      "sourceHash": "0b74ff188b03a2a74df10074b2fd0b90095cbe921e5b2113400244870f7670bb",
-      "message": "    סיסמה: (בכספת האימות תחת 'download-agent-service-admin')"
+      "sourceHash": "65a2efd4843b07740dd0d60cc229fb9292e0397d2b49d9bc5d920192705c5766",
+      "message": "    סיסמה: (בכספת האימות תחת 'download-agent-service-admin')",
+      "origin": "machine"
     },
     "host.operator_06870ad7a1059861": {
       "sourceHash": "f68329ab423edbc14913d55262f6785b32021479e8fd1ea893d663d0ce250403",
@@ -193,8 +204,9 @@
       "message": "לא ניתן היה להפעיל את libvirtd; בדקו באמצעות 'systemctl status libvirtd'."
     },
     "host.operator_0693526b7c911445": {
-      "sourceHash": "068f81d821ec5ad8f77fb1a767813566757aecd301cbed7ab1910bba3bbafdfd",
-      "message": "== נוצרה חבילת המכונה הווירטואלית של stash-service =="
+      "sourceHash": "641805ae2a4d0036cb2fae067541b5259b661f841ec905cd2f66d040d49655c6",
+      "message": "== נוצרה חבילת המכונה הווירטואלית של stash-service ==",
+      "origin": "machine"
     },
     "host.operator_06c9287f29190c68": {
       "sourceHash": "b2ee8419715104162cb38c2dba6d347ab44cdb2d45f9e353f35c4d4f3b99b433",
@@ -413,8 +425,9 @@
       "message": "  להפעלת שימוש במטמון, הריצו: test⁦/service/Start-CachingProxyServiceVM.ps1⁩"
     },
     "host.operator_133c681126464a2b": {
-      "sourceHash": "3e07dff80c52b6b093bcd133909e1b3318cbd25d76046781203b841e05a10f5b",
-      "message": "⁦Get-GuestReachableHostIp⁩: הוגדר ⁦-NetworkMode⁩ Bridged אך למארח זה אין כתובת IPv4 בנתיב ברירת המחדל; לאורח מגושר אין כתובת שדרכה יוכל לגשת אליו."
+      "sourceHash": "ee354442ea1bf8f915d160a41f53e8108ec35d219378771d82071b3282306430",
+      "message": "⁦Get-GuestReachableHostIP⁩: הוגדר ⁦-NetworkMode⁩ Bridged אך למארח זה אין כתובת IPv4 בנתיב ברירת המחדל; לאורח מגושר אין כתובת שדרכה יוכל לגשת אליו.",
+      "origin": "machine"
     },
     "host.operator_135befd0132343f2": {
       "sourceHash": "8759e1110ca42d80e1ac3470158637e45beb2ac3b86acc04dd24abf828aa3e97",
@@ -473,8 +486,9 @@
       "message": "qemu-img נכשל. התקינו את כלי QEMU באמצעות: brew install qemu"
     },
     "host.operator_15cdc9f7300def05": {
-      "sourceHash": "478e33fc24ee68f8204fb84f67f9936d8dffb2e83c1e9d6422de7bb1a9f0e1e0",
-      "message": "== נוצרה חבילת המכונה הווירטואלית של pool-control-service =="
+      "sourceHash": "295cb17d58fbab59805c7a28f1f3232de7cfbeb8c1abaf5f62fcb33fb3c8f22d",
+      "message": "== נוצרה חבילת המכונה הווירטואלית של pool-control-service ==",
+      "origin": "machine"
     },
     "host.operator_16535972b42d607b": {
       "sourceHash": "39452bf56d98c0f920fa6831bf59c86d422eec3712d91503a3ddde1b95584502",
@@ -581,8 +595,9 @@
       "message": "הגדירו שרת מתווך = {proxyUrl}"
     },
     "host.operator_1db4026c87e87900": {
-      "sourceHash": "ef3a7c9c765925b347d29b5acd10da4a65979f5b65524b1e2f9515a46b3191fb",
-      "message": "⁦Resolve-UtmGuestIpByMac⁩: קובץ plist של החבילה לא נמצא ב-{plistPath} -- לא ניתן לזהות את המכונה הווירטואלית לפי כתובת MAC."
+      "sourceHash": "3075cd8cba8782cd843ba66d0c1ee31e644275ffeda8dd3f4cb302d4be4015a6",
+      "message": "⁦Resolve-UtmGuestIPByMac⁩: קובץ plist של החבילה לא נמצא ב-{plistPath} -- לא ניתן לזהות את המכונה הווירטואלית לפי כתובת MAC.",
+      "origin": "machine"
     },
     "host.operator_1deaa24f39b6e1b2": {
       "sourceHash": "28bae627a1d96ac7d22c0dae98f5728652f9cc82f08e2f8ec0c1a5032eb10b3e",
@@ -641,7 +656,7 @@
       "message": "  גשר '{bridgeName}', כתובת שהוקצתה באמצעות DHCP: {value}"
     },
     "host.operator_2098089a9d722ad9": {
-      "sourceHash": "5166802ba89fdba86b6998960741b0d9e4eb86601fe3ef55ab9abf3f88a8ca4a",
+      "sourceHash": "2c728214f4682f68a007f962fb70215991203f854cc6737ae3d095c3760d8f2c",
       "origin": "machine",
       "message": "מפתח אימות פנימי: בכספת של מארח זה לא היה מפתח, ולכן נוצר ונשמר מפתח חדש לכל המעבדה (vaultKey '{vaultKey}'). כל מארח שנרשם מול שרת מתווך קודם עדיין מחזיק במפתח הישן, ולכן הוא מופיע בתור '⁦onsite (token mismatch)⁩' בלוח הבקרה של מארחי Yuruna, קישורי המארח שלו מחזירים 403, ורישום CA של המאגר אצלו נשאר בהמתנה. כדי לרשום מחדש מארח כזה, הריצו בו: ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService⁩, עם הכתובת של השרת המתווך הזה ועם הקוד בן 6 התווים מהאריח 'אסימון מעבדה' בלוח הבקרה של מארחי Yuruna שלו. לאחר שתרשמו אותם מחדש, הריצו במארח זה את ההפעלה שבנתה את השרת המתווך הזה כדי להשלים את רישום CA של המאגר אצלם: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל שרת מתווך אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה)."
     },
@@ -682,8 +697,9 @@
       "message": "⁦Restore-VMDiskSnapshot⁩: אין תמונת מצב '{id}' ב-'{vMName}'."
     },
     "host.operator_2331212c13235927": {
-      "sourceHash": "cdc729e38baaf8ed2604cd01b4f49916dfbfcb1ab5dc24694aaf89d512a156ae",
-      "message": "\nרשת libvirt בשם '{networkName}' פעילה, אך לגשר המארח שלה '{extBridge}' אין\nחיבור פיזי לרשת המקומית (מחוברות רק יציאות tap של אורחים). אורח ברשת זו לא יוכל\nלקבל הקצאת DHCP -- זו ההמתנה ללא הודעה של 20 דקות בשל 'אין IP', ולא אתחול איטי.\n\nתקנו את הגשר, ואז הריצו שוב סקריפט זה:\n    test⁦/service/Start-CachingProxyServiceVM.ps1⁩\n(הוא מנהל את מחזור החיים של הגשר 'yuruna-external' ומתקן אוטומטית או בונה מחדש את\nכרטיס הרשת לחיבור לרשת המקומית). לא נוצר דבר; המכונה הווירטואלית stash-service לא הופעלה."
+      "sourceHash": "41aa91a8cce7743449322c497d4efb892e9e40dc4159b08f50849b98a8391ad6",
+      "message": "\nרשת libvirt בשם '{networkName}' פעילה, אך לגשר המארח שלה '{extBridge}' אין\nחיבור פיזי לרשת המקומית (מחוברות רק יציאות tap של אורחים). אורח ברשת זו לא יוכל\nלקבל הקצאת DHCP -- זו ההמתנה ללא הודעה של 20 דקות בשל 'אין IP', ולא אתחול איטי.\n\nתקנו את הגשר, ואז הריצו שוב סקריפט זה:\n    test⁦/service/Start-CachingProxyServiceVM.ps1⁩\n(הוא מנהל את מחזור החיים של הגשר 'yuruna-external' ומתקן אוטומטית או בונה מחדש את\nכרטיס הרשת לחיבור לרשת המקומית). לא נוצר דבר; המכונה הווירטואלית stash-service לא הופעלה.",
+      "origin": "machine"
     },
     "host.operator_2335b1b944e3bce8": {
       "sourceHash": "f498012ce1006b8c02ceba617c05c180048e6074f3a2a39620453bfbc5477792",
@@ -694,8 +710,9 @@
       "message": "⁦Remove-VM⁩: לא ניתן למחוק את '{vmDir}' ({message})."
     },
     "host.operator_2387f9a3bd0995a8": {
-      "sourceHash": "40438cbdb42aa47c469cfb98f5b2274f643d4fa7b5f6352115ed24cb079a88b8",
-      "message": "\nהמכונה הווירטואלית download-agent-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  virt-viewer --connect {virshUri} {vMName}\n              משתמש: download-agent-service-admin  (הסיסמה בכספת האימות)"
+      "sourceHash": "289d42e34e7de28966b72ad87b327d0dac0dca8459fcc72044913371f0a7349d",
+      "message": "\nהמכונה הווירטואלית download-agent-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  virt-viewer --connect {virshUri} {vMName}\n              משתמש: download-agent-service-admin  (הסיסמה בכספת האימות)",
+      "origin": "machine"
     },
     "host.operator_239ba3e5aec356be": {
       "sourceHash": "cf6f0ab970f9c31e30dec8381a071314b260ede54149ca97106dade5fe0b81ad",
@@ -734,8 +751,9 @@
       "message": "⁦Get-YurunaSshPublicKey⁩ החזירה תוצאה ריקה."
     },
     "host.operator_250f3d63ba951317": {
-      "sourceHash": "edc7f5f2a24024c7c36b13a927d368d059db65a2d6578da6d18888db0e29d9df",
-      "message": "== המכונה הווירטואלית download-agent-service אותחלה (הרשת פעילה; תהליך הרקע עדיין נבנה בתוך האורח) =="
+      "sourceHash": "dc94a638998d19fab4dfcef00fe992f8b5e10a10161bfa18bfe8bd98e7bbcafa",
+      "message": "== המכונה הווירטואלית download-agent-service אותחלה (הרשת פעילה; תהליך הרקע עדיין נבנה בתוך האורח) ==",
+      "origin": "machine"
     },
     "host.operator_263f53927c61a241": {
       "sourceHash": "0fb70a2b785f4476600537d480a28a849c22f25ec171d96ab1f34347a20eb26b",
@@ -762,8 +780,9 @@
       "message": "  נשמר בשם: {baseImageFile}"
     },
     "host.operator_279f98db3ee9e89d": {
-      "sourceHash": "24695f848f98ff9586f57bcdbbfe97942f7786c013d10370d683274c50e067bd",
-      "message": "\nהמכונה הווירטואלית stash-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  vmconnect localhost {vMName}\n              משתמש: stash-admin  (הסיסמה בכספת האימות)"
+      "sourceHash": "591234b70d6424a4ce3a7eb7acc86d7fa46dc2ec462cc250f1be5f7927499d35",
+      "message": "\nהמכונה הווירטואלית stash-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  vmconnect localhost {vMName}\n              משתמש: stash-admin  (הסיסמה בכספת האימות)",
+      "origin": "machine"
     },
     "host.operator_27a71e3ba4d8a962": {
       "sourceHash": "1b15e8a5e445fa12fcf3efcd9b126c44061c2a5a946c2e382ca82a5fe55d0614",
@@ -815,8 +834,8 @@
       "message": "ממתין לקבלת כתובת IP במכונה הווירטואלית..."
     },
     "host.operator_2c990e0b39de5483": {
-      "sourceHash": "f00d494cbc54d7c730828133da9b1bfbb686cf175fd7697d5a827ec35572a54c",
-      "message": "  סקריפט זה מוחק חבילות של מכונות וירטואליות של UTM (.utm) מתוך ~⁦/yuruna/guest.nosync⁩"
+      "sourceHash": "683e7f0345c84d0eebc516d1dd468a9835e8711a56b3c6d87f68e9dcf7d1bb71",
+      "message": "  סקריפט זה מוחק חבילות של מכונות וירטואליות של UTM (.utm) מתוך ~⁦/.yuruna/guest.nosync⁩"
     },
     "host.operator_2d1ab313f776a956": {
       "sourceHash": "5928d8b1c28d707af5378545f0bef936b764a5cdfc0d9a266d8bc6029c1be397",
@@ -851,8 +870,9 @@
       "message": "  שרת מתווך של המארח: שוחזר ל-{previousUrl}"
     },
     "host.operator_4535de8a13b4592f": {
-      "sourceHash": "a5058f1fe23dd19f13682a8d9577bb873d5abc5222502ffa5f128e698e0a0b36",
-      "message": "== caching-proxy-service מוכן =="
+      "sourceHash": "d281c699b2d4ad2c31aeea2f25e68c3785aeaf3fd4f529008be3e1458e0fa236",
+      "message": "== caching-proxy-service מוכן ==",
+      "origin": "machine"
     },
     "host.operator_4551eef5e24cf289": {
       "sourceHash": "b8288d593f3c0493d12cbc34f583cc9651601947a49a80effa7cdfa0c6f620d0",
@@ -903,8 +923,9 @@
       "message": "⁦Get-Password⁩ החזיר ערך ריק עבור 'caching-proxy-service-admin'."
     },
     "host.operator_47be3d3b74bd68b2": {
-      "sourceHash": "c0de4b20243cc126ff920a66d0ad2cb999b87b84e7f07911ae409e6b9cee71ba",
-      "message": "⁦Yuruna.HostProvision⁩: הפקודה הנדרשת '{dep}' אינה זמינה לאחר ייבוא ⁦Yuruna.Common⁩ / ⁦Test.CachingProxyService⁩ -- בדיקת caching-proxy-service תיכשל. ודאו שהמודולים האלה נטענו כראוי."
+      "sourceHash": "6fd1629362317ae5dcd378ff6d610cd27b79f3da04f62ac645bae37ad0507afd",
+      "message": "⁦Yuruna.HostProvision⁩: הפקודה הנדרשת '{dep}' אינה זמינה לאחר ייבוא ⁦Yuruna.Common⁩ / ⁦Test.CachingProxyService⁩ -- בדיקת caching-proxy-service תיכשל. ודאו שהמודולים האלה נטענו כראוי.",
+      "origin": "machine"
     },
     "host.operator_4841cd30859f57a0": {
       "sourceHash": "0dc80e613b30fcbcd89d9552490f6f65fe5431ae64a03bdfe8527983bdb3b3b8",
@@ -971,8 +992,9 @@
       "message": "חלון vmconnect עבור '{vMName}' לא נמצא. פתחו חיבור vmconnect למכונה הווירטואלית הזו לפני השימוש ב-tapOn."
     },
     "host.operator_4b8f66555bd13ab8": {
-      "sourceHash": "2a2c2b84052b4878e3ef5f21bec865b08e982c540598d3b3cad5102fecc2720f",
-      "message": "== המכונה הווירטואלית pool-control-service אותחלה (הרשת פעילה; בניית תהליך הרקע בתוך האורח עדיין נמשכת) =="
+      "sourceHash": "d91fb71d3cb1144682b3bc5a952f96ffcebb57379a55a7beba0ed6b0e2e29d25",
+      "message": "== המכונה הווירטואלית pool-control-service אותחלה (הרשת פעילה; בניית תהליך הרקע בתוך האורח עדיין נמשכת) ==",
+      "origin": "machine"
     },
     "host.operator_4b9f3935d5cddbc4": {
       "sourceHash": "7a2abd00789ef6d99c1be079cac40cca9d654f0a1e53d8dbb6f4277b3733933a",
@@ -1007,12 +1029,14 @@
       "message": "לא ניתן היה לקרוא את ⁦/sys/class/net/⁩{nic}⁦/address⁩ -- כתובת MAC לא תשוכפל לגשר. DHCP עשוי להחזיר כתובת IP שונה מזו שיש כרגע ל-'{nic}'."
     },
     "host.operator_4f80523f8f0b08bf": {
-      "sourceHash": "35f7d789f511917fd4567004b462f5441722cf471033107b5e1cabf5dda1ac66",
-      "message": "סקריפט ההפעלה. לאחר סיומו, תהליך הרקע של מאגר האחסון שולט ב-:22 (מערכת ההפעלה"
+      "sourceHash": "32d9d25a5bf2cdb419ac5cf49024728507fa071324c0e5f5037595921e2e80f7",
+      "message": "סקריפט ההפעלה. לאחר סיומו, תהליך הרקע של מאגר האחסון שולט ב-:22 (מערכת ההפעלה",
+      "origin": "machine"
     },
     "host.operator_4f836dfb9d84f4e5": {
-      "sourceHash": "d79d4137a1c349393766549bee04514e0466881b8a8095587b2569020f641f02",
-      "message": "המאגר networkStorage: הערך networkPath⁦/networkUser⁩ מכיל גרש יחיד; מדלג על שכפול שירות caching-proxy."
+      "sourceHash": "cb206dd65914d3cb33bff72c3b7ffcadb88c057262b45a572c11965c4f2a664a",
+      "message": "המאגר networkStorage: הערך networkPath⁦/networkUser⁩ מכיל גרש יחיד; מדלג על שכפול שרת מתווך עם מטמון.",
+      "origin": "machine"
     },
     "host.operator_4fcc5a4693566633": {
       "sourceHash": "1f2b375b500dec5cfe4951abf4161f8cd7fcc790552a26cbc54743acd7deb7a0",
@@ -1028,8 +1052,9 @@
       "message": "מחקו את כלל host-service שהוסיף Yuruna"
     },
     "host.kvm_config_port_rule_delete": {
-      "sourceHash": "20e8aa7e997c6819f5a1e10b952d15749ec47e3a67641991d4de27ccb1d72443",
-      "message": "מחקו את כלל שירות התצורה שהוסיף Yuruna"
+      "sourceHash": "c43bf0bb6917e99ef28d75372f8f1b9ab705dd957c48e25b1c4bf1b0bf095054",
+      "message": "מחקו את כלל שירות התצורה שהוסיף Yuruna",
+      "origin": "machine"
     },
     "host.operator_50978cbbff00be18": {
       "sourceHash": "b636d7368c722b4a3cdec076709ff9971ba8a3337d36e5d40a13e5c3c6dc81c8",
@@ -1052,8 +1077,8 @@
       "message": "לא נמצאו קבצים יתומים. אין מה לנקות."
     },
     "host.operator_51ad715d8bf6eabf": {
-      "sourceHash": "da2df3ec9943ad0043e9a4d06ea0d7451fb0d2f5bc5ce32a3a09d2bc767387cf",
-      "message": "מאגרי קוד משוכפלים, דמויות מכונות וירטואליות והיסטוריית הרצות תחת ~⁦/yuruna⁩"
+      "sourceHash": "56783048b3b82db59b7888b4e740f2461ff17c95994873a5050b89629aa0fb6e",
+      "message": "עותקים מקומיים של מאגרי הקוד, קובצי הרצה בתוכם וקבצים תחת ⁦~/.yuruna⁩"
     },
     "host.operator_51cfbd5426e42f8d": {
       "sourceHash": "d886f738f40da8d4e203c798eae4dc7b6412fcc023b4254668ae937c2b094d5a",
@@ -1168,8 +1193,9 @@
       "message": "הורידו / רעננו את דמות הבסיס"
     },
     "host.operator_5761fd52ff4ccf77": {
-      "sourceHash": "f27b69bf29d863036110830381713d59c3d2db5c82fc65b813921061db2feac9",
-      "message": "\nהמכונה הווירטואלית pool-control-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך איתור באגים:\n  * מסוף:  vmconnect localhost {vMName}\n              משתמש: pool-control-service-admin  (הסיסמה בכספת האימות)"
+      "sourceHash": "362db765840e46c479f22f56ef6fff412cf9428f3b1c17860174b978a8156847",
+      "message": "\nהמכונה הווירטואלית pool-control-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך איתור באגים:\n  * מסוף:  vmconnect localhost {vMName}\n              משתמש: pool-control-service-admin  (הסיסמה בכספת האימות)",
+      "origin": "machine"
     },
     "host.operator_57638d83b230f03e": {
       "sourceHash": "0736c7eef8e8a7c8588e1004c8b9ce3a5daa2f3ad0dc1d1b3ec7a9d20167c81b",
@@ -1232,8 +1258,9 @@
       "message": "vSwitch החיצוני '{switchName}' מוכן."
     },
     "host.operator_2fcefbb032f41229": {
-      "sourceHash": "27c52af603f799543d7394aa5492c378f8f30e657555a67239ad7c17a0ec5a9e",
-      "message": "== כניסה ל-download-agent-service דרך המסוף⁦/SSH⁩ (זמינה כעת) =="
+      "sourceHash": "a6a2a6cb53de5199a311695488f6e5f114f497172bed52d9be7ec89642186a83",
+      "message": "== כניסה ל-download-agent-service דרך המסוף⁦/SSH⁩ (זמינה כעת) ==",
+      "origin": "machine"
     },
     "host.operator_304b5f00f0993a84": {
       "sourceHash": "a4ca29376839b21fbce361e60e369f06e3d9ad7ee827083c2d316974093bd927",
@@ -1264,16 +1291,19 @@
       "message": "  מתווך המארח: Windows HKCU WinINet + HTTP_PROXY⁦/HTTPS_PROXY/NO_PROXY⁩ הוגדרו ל-{url}"
     },
     "host.operator_32469d88df49b475": {
-      "sourceHash": "4b0a58a462bb4c9e11bec219011815a56af5d94d4d2416de3f3963d419f727d5",
-      "message": "ממשק הגשר: {bridgeInterface} (המכונה הווירטואלית pool-control-service תבקש הקצאת DHCP ברשת מקומית זו)"
+      "sourceHash": "8cc20ec97cce28fff74a4259037f7fb18f4f5cda41d2928094e830b838fb2e9d",
+      "message": "ממשק הגשר: {bridgeInterface} (המכונה הווירטואלית pool-control-service תבקש הקצאת DHCP ברשת מקומית זו)",
+      "origin": "machine"
     },
     "host.operator_32648bd2ca442e7e": {
-      "sourceHash": "c2437cf9381ff91bdc5a3d784da4fd2dc65fbf1e6dfce4457d9a74c4a36fcfc1",
-      "message": "  סיסמה: (בכספת האימות תחת 'download-agent-service-admin')"
+      "sourceHash": "ca8601a061bb26ca731d7d4c61c9b2d5226f587f4ec3551be2e8ee83bc45c96b",
+      "message": "  סיסמה: (בכספת האימות תחת 'download-agent-service-admin')",
+      "origin": "machine"
     },
     "host.operator_32870f9d0f1c87c4": {
-      "sourceHash": "6a7b511ef4e045fea102ca0ea0ff801af8dd1bd596bb5a535ab3c4294ce7784e",
-      "message": "נתיב ברירת המחדל הוא ⁦Wi-Fi⁩ ({bridgeInterface}) -- חיבור מגושר אינו יכול לקבל הקצאה ברשת המקומית דרך ⁦Wi-Fi⁩; המכונה הווירטואלית pool-control-service נבנית על UTM Shared NAT. הסקריפט ⁦Start-PoolControlServiceVM.ps1⁩ יעביר אליה תעבורה מיציאה במארח לצורך גישה מהרשת המקומית."
+      "sourceHash": "3e80062b8b9b7eaa00c69345c00d194365390cb0881e4b1a576b0266529f8b84",
+      "message": "נתיב ברירת המחדל הוא ⁦Wi-Fi⁩ ({bridgeInterface}) -- חיבור מגושר אינו יכול לקבל הקצאה ברשת המקומית דרך ⁦Wi-Fi⁩; המכונה הווירטואלית pool-control-service נבנית על UTM Shared NAT. הסקריפט ⁦Start-PoolControlServiceVM.ps1⁩ יעביר אליה תעבורה מיציאה במארח לצורך גישה מהרשת המקומית.",
+      "origin": "machine"
     },
     "host.operator_32c598c080522dc9": {
       "sourceHash": "0b37699e48a39cb232a19719fe4a71100a9be825a1e790669f1637cedb649030",
@@ -1316,8 +1346,9 @@
       "message": "host⁦/macos.utm/guest.ubuntu.server.26/Get-Image.ps1⁩ פועל רק ב-macOS UTM."
     },
     "host.operator_355f6d92ffafef75": {
-      "sourceHash": "2c5b144f798c32ad7b8013beea88b7ee6db49be13c6414a02280ba4a5291c209",
-      "message": "⁦Resolve-UtmGuestIpByMac⁩: הערך של MacAddress ‏'{ourMacRaw}' ב-{plistPath} אינו מורכב משישה אוקטטים הקסדצימליים -- לא ניתן לזהות את המכונה הווירטואלית לפי MAC."
+      "sourceHash": "2f05004090ecf2d76999af6f401029d841f9e0bbedcac7c2bc3c5bb39608558f",
+      "message": "⁦Resolve-UtmGuestIPByMac⁩: הערך של MacAddress ‏'{ourMacRaw}' ב-{plistPath} אינו מורכב משישה אוקטטים הקסדצימליים -- לא ניתן לזהות את המכונה הווירטואלית לפי MAC.",
+      "origin": "machine"
     },
     "host.operator_356561278d80158b": {
       "sourceHash": "ccbbfb25e375b6e4e535630399d8072151d40c7ea95ab6b1d1a21149bbd7f7fc",
@@ -1332,8 +1363,9 @@
       "message": "מתבצעת הורדת ISO של Windows 11 ARM64"
     },
     "host.operator_35b3305bf5c00a8a": {
-      "sourceHash": "67cc58607c9cc2684646ee0f9ff76d73b5b16049771b70fb43c63cf6fc13f8a6",
-      "message": "    סיסמה: (בכספת האימות תחת 'pool-control-service-admin')"
+      "sourceHash": "9ca6047da13db4cbda96e370ffd1c76e4cdd7ee9c4081e013553bd1cb4729aa8",
+      "message": "    סיסמה: (בכספת האימות תחת 'pool-control-service-admin')",
+      "origin": "machine"
     },
     "host.operator_364385267309aa5b": {
       "sourceHash": "0ecd054e4c5f18eeaf06d088c6dfa9d14ab241a6fecd7eff1379c6d72eb08292",
@@ -1344,8 +1376,9 @@
       "message": "יצירת המעביר נכשלה: {message}"
     },
     "host.operator_36b65584ef16b478": {
-      "sourceHash": "811fa4838fafed7729b13f71ebad81703673f7a2ec2867c25843d482a41dc889",
-      "message": "    סיסמה: (בכספת האימות תחת 'stash-admin')"
+      "sourceHash": "47af2507537a1072216e8c613689bf5ccaf6f3a5b9f0d3924784d7493794c0c9",
+      "message": "    סיסמה: (בכספת האימות תחת 'stash-admin')",
+      "origin": "machine"
     },
     "host.operator_36b84d687b0706c6": {
       "sourceHash": "61bd65779fd277161c07ca12b979b1e95140a3ce8e4a3c2e3419abe5a6bfe4dc",
@@ -1576,8 +1609,8 @@
       "message": "ההורדה האוטומטית נכשלה: {value}"
     },
     "host.operator_a2099ea8e59df16f": {
-      "sourceHash": "f28a10b49b420df0b764dbb98627bf2c791e38458e215d68a93aeeeb68e34936",
-      "message": "    (לא נמצאה חבילה בנתיב ~⁦/yuruna/guest.nosync⁩)"
+      "sourceHash": "9823e4a45dc3b08ce0aba8aa49edd3e8c73a12baef86ea7187314d16beee5d35",
+      "message": "    (לא נמצאה חבילה בנתיב ~⁦/.yuruna/guest.nosync⁩)"
     },
     "host.operator_a22129b198b9c117": {
       "sourceHash": "6209162c3b386736cc5aad5077431bb713dacc3c58e8c74103baa33aac22d819",
@@ -1596,8 +1629,8 @@
       "message": "{artifactLabel} לא נמצא לאחר הפעלה אוטומטית של ⁦Get-Image⁩: {join}. {manualHint}"
     },
     "host.operator_a2880f954215ada2": {
-      "sourceHash": "f2b7eb88a28babc0c26454f792cb80ea822adb16971d52e84fe62f8c18097bc7",
-      "message": "לא נמצאה תיקיית yuruna⁦/guest.nosync⁩ בנתיב '{scanPath}'. אין מה לסרוק."
+      "sourceHash": "56f0e277c5b5f6be5431ec44a13006ad3a2b9434071af049f37ceb290bcfe698",
+      "message": "לא נמצאה תיקיית חבילות של מכונות וירטואליות בנתיב '{scanPath}'."
     },
     "host.operator_a2981769678f97b3": {
       "sourceHash": "5c7f9bdf1180d6f06edc2bd0098fc81af50dccd02fe5b13ed341bba0884e1bd3",
@@ -1708,8 +1741,9 @@
       "message": "לא נמצא קובץ .vhdx בתוך קובץ ה-zip שהורד."
     },
     "host.operator_a992df14833de4b7": {
-      "sourceHash": "1fd858b0a68af01672d70a2e8e1419f40669988bb900b256c434194ede9f5c6b",
-      "message": "נעשה שימוש ברשת libvirt: {networkName} (המכונה הווירטואלית download-agent-service תקבל כתובת IP שניתנת לניתוב ברשת המקומית)"
+      "sourceHash": "c390e9e401a57e422ca3553f959ce7c845ab61038c329702bf270f4d5dfb85e9",
+      "message": "נעשה שימוש ברשת libvirt: {networkName} (המכונה הווירטואלית download-agent-service תקבל כתובת IP שניתנת לניתוב ברשת המקומית)",
+      "origin": "machine"
     },
     "host.operator_a99dc6eac87b11d7": {
       "sourceHash": "11636bcd53b172c541b840d21ca59f6857298764c32332537ad6ee96eed4d956",
@@ -1760,8 +1794,9 @@
       "message": "המכונות הווירטואליות האורחות יזהו אוטומטית את squid ביציאה 3128 כאשר\n⁦New-VM.ps1⁩ שלהן יופעל. השאירו את המכונה הווירטואלית פועלת בין מחזורים."
     },
     "host.operator_acad3d911acdf65d": {
-      "sourceHash": "a734adeb9d601e00a28c2e18aff4e1f549b60b6d6db46397a9c0d3b1c71f3e24",
-      "message": "⁦Resolve-UtmGuestIpByMac⁩: אין MacAddress בתוך {plistPath} -- לא ניתן לזהות את המכונה הווירטואלית לפי כתובת MAC."
+      "sourceHash": "548f34a18b12407466fb4a20051f6b3e4bca7d0f3550fafc72e1f3addf9650bb",
+      "message": "⁦Resolve-UtmGuestIPByMac⁩: אין MacAddress בתוך {plistPath} -- לא ניתן לזהות את המכונה הווירטואלית לפי כתובת MAC.",
+      "origin": "machine"
     },
     "host.operator_ad3787aa98e176ba": {
       "sourceHash": "d995115aa3e4754041c61da29c9abe9bb9d3eed5e8928d7a7677d38431b881fc",
@@ -1912,8 +1947,9 @@
       "message": "ערך ⁦-MacAddress⁩ אינו תקין (ראו את האזהרה למעלה). לא בוצע כל שינוי."
     },
     "host.operator_5a3f633bc62da766": {
-      "sourceHash": "12fb7db79681a669b0318fc5a061de1868e51894c51adc513ed4078b091b959b",
-      "message": "שימוש ברשת libvirt: {networkName} (המכונה הווירטואלית stash-service תקבל כתובת IP הניתנת לניתוב ברשת המקומית)"
+      "sourceHash": "181d778ba27d1dbe06cba88c62cd2f64649d2217e7494fcf7eaf013588457ddf",
+      "message": "שימוש ברשת libvirt: {networkName} (המכונה הווירטואלית stash-service תקבל כתובת IP הניתנת לניתוב ברשת המקומית)",
+      "origin": "machine"
     },
     "host.operator_5a62ca9dd9977b94": {
       "sourceHash": "1120681f00292ce540c05a58b60cfa95df1cb736adc8be376dfe26b8cb36e4df",
@@ -1944,8 +1980,9 @@
       "message": "  חומת אש של שירות המארח: {message}"
     },
     "host.kvm_config_port_firewall": {
-      "sourceHash": "f199338c13ac23b004d72128fe56eb9472639efe0d1e318dc36b5901194192a5",
-      "message": "  חומת אש של שירות התצורה: {message}"
+      "sourceHash": "d25fdf630c5bedfe70010060b9ff29055c0ce0ffcd3df53aa9bf5b1a3f8b6272",
+      "message": "  חומת אש של שירות התצורה: {message}",
+      "origin": "machine"
     },
     "host.operator_5c039b0b7884d16b": {
       "sourceHash": "101159b1afe7d6f546740c18b0617bf2bc82707561f03e625cf08b080983827a",
@@ -2128,8 +2165,9 @@
       "message": "  BITS אינו זמין או נכשל. ההורדה מתבצעת באמצעות ⁦Invoke-WebRequest⁩..."
     },
     "host.operator_67084b575b89cc58": {
-      "sourceHash": "c1d13e5573381e016e89db79f6665e65b49965e5cf2b06e53c925ed32079a59d",
-      "message": "== המכונה הווירטואלית stash-service מוכנה =="
+      "sourceHash": "ebc675bada7083a38f5fa377ffa88db55a30c186faea443145de165dbb0542fa",
+      "message": "== המכונה הווירטואלית stash-service מוכנה ==",
+      "origin": "machine"
     },
     "host.operator_67195d8019562611": {
       "sourceHash": "d5d62d03dd445d31efc13a98db3f34d8de1417d9afa7c8cb9ffddcac57c52071",
@@ -2358,8 +2396,9 @@
       "message": "לא ניתן להסיר את חבילת UTM הקיימת ב-'{utmDir}' לאחר ניסיונות חוזרים. התהליך מבוטל."
     },
     "host.operator_75cf4528e83fec3c": {
-      "sourceHash": "2e4e68fc6ed321a3dacdfdcb27dc3ab2062c1310c9bb0cf2b9b1e75581bf22aa",
-      "message": "== כניסה ל-stash-service דרך מסוף⁦/SSH⁩ (זמינה כעת) =="
+      "sourceHash": "468fc5157221ccfc98605c11ed76b62f97aa1419307cff67619a6b295f17d9d8",
+      "message": "== כניסה ל-stash-service דרך מסוף⁦/SSH⁩ (זמינה כעת) ==",
+      "origin": "machine"
     },
     "host.operator_76032954131178ae": {
       "sourceHash": "d67fb5de3d4c8a2329ec635d604e6d367f22104119043ffdd928ae3d58cdd411",
@@ -2474,8 +2513,9 @@
       "message": "נדרש Apple Silicon (נמצא: {chipName})."
     },
     "host.operator_7e2712db7de40785": {
-      "sourceHash": "613b0af9919b1cb721d5b3298e0adfbaa32d1d1664df0dc8e8f281add8460f9e",
-      "message": "\nהמכונה הווירטואלית download-agent-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  vmconnect localhost {vMName}\n              משתמש: download-agent-service-admin  (הסיסמה בכספת האימות)"
+      "sourceHash": "b16f92fce6cceea20942be92019756ebf4ca35b910acdcaa7f41e742fb39b768",
+      "message": "\nהמכונה הווירטואלית download-agent-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  vmconnect localhost {vMName}\n              משתמש: download-agent-service-admin  (הסיסמה בכספת האימות)",
+      "origin": "machine"
     },
     "host.operator_7e71105ad8861eb3": {
       "sourceHash": "18b61b36207eaa0d1ea0d9693a0f1da2df8cf1c6a35e9e9b4af0ee5292495b3b",
@@ -2786,8 +2826,9 @@
       "message": "⁦Rename-VM⁩: הפקודה virsh domrename עבור '{vMName}' -> '{newName}' נכשלה."
     },
     "host.operator_c08a2cd955043a9e": {
-      "sourceHash": "cc01caabb7bc578564edd31a555f1d0c67cceb60471aecb3d283c6ad0f53f0a1",
-      "message": "שימוש ברשת libvirt: {networkName} (המכונה הווירטואלית pool-control-service תקבל כתובת IP הניתנת לניתוב ברשת LAN)"
+      "sourceHash": "1daa55b26d2426d962ae9a822933ba49db5c79cc03039ea1dda0f31dd1541c81",
+      "message": "שימוש ברשת libvirt: {networkName} (המכונה הווירטואלית pool-control-service תקבל כתובת IP הניתנת לניתוב ברשת LAN)",
+      "origin": "machine"
     },
     "host.operator_c0d4de13cd8a131d": {
       "sourceHash": "80429dc50bd0a425537cc2f5e1bb2902fc5d7594144b4ab58095b0f149b6927f",
@@ -2798,8 +2839,9 @@
       "message": "    6. לחצו על הלחצן '{downloadButton}'"
     },
     "host.operator_c2034aca8b66df6c": {
-      "sourceHash": "96852701bc501d2052431f88b6f9e7bdf03403af8dbcf92488292efe1a7b6e34",
-      "message": "⁦Assert-NoConcurrentUtmVm⁩: ‏utmctl אינו מגיב (כנראה ⁦UTM.app⁩ אינו מגיב עקב עומס על זיכרון המארח); לא ניתן לוודא שאין מכונה וירטואלית נוספת שפועלת -- המשך ללא הבטחה למכונה וירטואלית יחידה במחזור זה."
+      "sourceHash": "6fa77eb7016f32b3ba9b4f8453dadf5d8595cd79f4d88ff05a054e300243b26d",
+      "message": "⁦Assert-NoConcurrentUtmVM⁩: ‏utmctl אינו מגיב (כנראה ⁦UTM.app⁩ אינו מגיב עקב עומס על זיכרון המארח); לא ניתן לוודא שאין מכונה וירטואלית נוספת שפועלת -- המשך ללא הבטחה למכונה וירטואלית יחידה במחזור זה.",
+      "origin": "machine"
     },
     "host.operator_c209cdb5554afd71": {
       "sourceHash": "052106ef8220f33712bb64feddcc4acbc4f09b0b86e657a1300794a3ce4394fa",
@@ -2830,8 +2872,9 @@
       "message": "  כתובות IP שהתגלו עבור {vMName}: {join}"
     },
     "host.operator_c3465a5d4374dceb": {
-      "sourceHash": "3debd9e779f01a19b407dbc7c53dd6e3c8713e51a25405b2a5fb1d56a2bc3bf8",
-      "message": "שימוש ברשת NAT של libvirt בשם 'default' (⁦192.168.122⁩⁦/24⁩). המכונה הווירטואלית download-agent-service נגישה רק ממארח זה, וכנראה אין נתיב אל ה־NAS; הגדירו רשת libvirt מגושרת בשם 'yuruna-external' לגישה ל־LAN ול־NAS."
+      "sourceHash": "6aa2d74dbc8203541ab02f6d8667696610c13bacb40cd37e91da4b10365fbfc4",
+      "message": "שימוש ברשת NAT של libvirt בשם 'default' (⁦192.168.122⁩⁦/24⁩). המכונה הווירטואלית download-agent-service נגישה רק ממארח זה, וכנראה אין נתיב אל ה־NAS; הגדירו רשת libvirt מגושרת בשם 'yuruna-external' לגישה ל־LAN ול־NAS.",
+      "origin": "machine"
     },
     "host.operator_c3812246baa50ef9": {
       "sourceHash": "3573e28f6c40c38c4109761d6a4427ac04d4da96a51868199e3fd3105aa872f7",
@@ -2894,8 +2937,9 @@
       "message": "  התקינו אותן באמצעות: {aptLine}"
     },
     "host.operator_c6ed9927d5052f27": {
-      "sourceHash": "278e3c515bfddfc900785a082cd161335c54723e516b12ca40aae1af9edba08f",
-      "message": "\nרשת libvirt בשם '{networkName}' פעילה, אך לגשר המארח שלה '{extBridge}' אין\nחיבור פיזי לרשת LAN (מחוברות רק יציאות tap של אורחים). אורח ברשת זו לעולם לא יוכל\nלקבל הקצאת DHCP -- זו ההמתנה השקטה בת 20 דקות ללא כתובת IP, ולא אתחול איטי.\n\nתקנו את הגשר, ואז הריצו שוב את הסקריפט הזה:\n    test⁦/service/Start-CachingProxyServiceVM.ps1⁩\n(הוא מנהל את מחזור החיים של הגשר 'yuruna-external' ומתקן אוטומטית או בונה מחדש את\nכרטיס הרשת המחבר לרשת). דבר לא נוצר; המכונה הווירטואלית pool-control-service לא הופעלה."
+      "sourceHash": "0bac4d8b862b8b2f3de3443ef200983c55482d641773aa5eef38f8dfca480271",
+      "message": "\nרשת libvirt בשם '{networkName}' פעילה, אך לגשר המארח שלה '{extBridge}' אין\nחיבור פיזי לרשת LAN (מחוברות רק יציאות tap של אורחים). אורח ברשת זו לעולם לא יוכל\nלקבל הקצאת DHCP -- זו ההמתנה השקטה בת 20 דקות ללא כתובת IP, ולא אתחול איטי.\n\nתקנו את הגשר, ואז הריצו שוב את הסקריפט הזה:\n    test⁦/service/Start-CachingProxyServiceVM.ps1⁩\n(הוא מנהל את מחזור החיים של הגשר 'yuruna-external' ומתקן אוטומטית או בונה מחדש את\nכרטיס הרשת המחבר לרשת). דבר לא נוצר; המכונה הווירטואלית pool-control-service לא הופעלה.",
+      "origin": "machine"
     },
     "host.operator_c748b36dc0a02031": {
       "sourceHash": "6bc45073aefce9705d0f7f7267fff4bc771727f39abb296664cdcf33b7695d94",
@@ -2954,12 +2998,13 @@
       "message": "  הוא שגרם להצגת תיבת הדו־שיח 'זוהתה בעיה במערכת' של Ubuntu."
     },
     "host.operator_cba19cd860e44a28": {
-      "sourceHash": "c414118258102a661c4b44ce5ce3a8363ba1f4b528499ea97c91a56c9331ce7c",
-      "message": "(⁦192.168.122.1⁩), ולכן pool-aggregator-service -- שמגלה מארחים באמצעות"
+      "sourceHash": "63015cec3a02e23fb680111a3355a8c6e7bae1aeb4fef0511de39097a904159a",
+      "message": "(⁦192.168.122.1⁩), ולכן pool-aggregator-service -- שמגלה מארחים באמצעות",
+      "origin": "machine"
     },
     "host.operator_cc667d1ef7c4306b": {
-      "sourceHash": "32031bbadc2951972a03a793c9b968c7b859d4a234e3b20ca281e08ef4c25377",
-      "message": "  סקריפט זה מוחק תיקיות של מכונות וירטואליות תחת ~⁦/yuruna/vms/⁩"
+      "sourceHash": "2461e4d2f8cf12f6dd28bc2b198eab3b7b7d9c3f2b1f6d8bb83d98425b6d03c2",
+      "message": "  סקריפט זה מוחק תיקיות של מכונות וירטואליות תחת ⁦host-data/vms/⁩ בעותק המקומי של המאגר."
     },
     "host.operator_cca9aacb594e0955": {
       "sourceHash": "a4cd2ca82e7ec5b9543210ca4839917dec8cd09b8bbdc4b0a04e61ca18c06a1c",
@@ -3162,8 +3207,9 @@
       "message": "מתבצע איתור של הבנייה היומית מתוך {dailyBaseUrl} ..."
     },
     "host.operator_92c535dbd0464f4c": {
-      "sourceHash": "873961ead5895bddcdeb0f8177b1274e6674bcbfa77b7d1c316f7a09c2ba7c8e",
-      "message": "ממשק הגשר: {bridgeInterface} (המכונה הווירטואלית של stash-service תבקש כתובת באמצעות DHCP ברשת מקומית זו)"
+      "sourceHash": "a2e6234371b88f46aa357aec9d7d3c31e7b0779c743014ecad8eba680d71daf1",
+      "message": "ממשק הגשר: {bridgeInterface} (המכונה הווירטואלית של stash-service תבקש כתובת באמצעות DHCP ברשת מקומית זו)",
+      "origin": "machine"
     },
     "host.operator_92e4fcc8d0e15f7c": {
       "sourceHash": "3ca104fa7e94bc7555654e6303a373a7326645437e4933a7982ab6af46c85dcf",
@@ -3198,8 +3244,9 @@
       "message": "  לאחר מכן הריצו שוב את הסקריפט הזה."
     },
     "host.operator_95e05e441841ef8e": {
-      "sourceHash": "fc8065077802e8391521c3a17ae9cb12baacdf9bd9d6f57ba85270075e68dd2f",
-      "message": "\nהמכונה הווירטואלית '{vMName}' של pool-control-service לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  virt-viewer --connect {virshUri} {vMName}\n              משתמש: pool-control-service-admin  (הסיסמה בכספת האימות)"
+      "sourceHash": "5fcff5e98306f39820043ec4f7cbc5688a02e5c13382a860db9e48a05d81f025",
+      "message": "\nהמכונה הווירטואלית '{vMName}' של pool-control-service לא קיבלה כתובת IP בתוך 10 דקות.\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  virt-viewer --connect {virshUri} {vMName}\n              משתמש: pool-control-service-admin  (הסיסמה בכספת האימות)",
+      "origin": "machine"
     },
     "host.operator_96658c0e8ad547f3": {
       "sourceHash": "8cab30f6d9dcb861b331798622f66ed84322bd80ce0c868d04133f468eb9eb47",
@@ -3218,8 +3265,9 @@
       "message": "⁦Rename-VM⁩: השם שונה ל-'{newName}', אך לא ניתן לקרוא את מתאם הרשת שלה: {message}. הכתובת נשארת כפי שהיא."
     },
     "host.operator_988e727e609d9616": {
-      "sourceHash": "54eb1909240175e41a57c68ed5f83318d82e52797ed6332851c1e6e8f3d5a58e",
-      "message": "== כניסה ל-caching-proxy-service דרך מסוף⁦/SSH⁩ (זמינה כעת) =="
+      "sourceHash": "dcc4a7963c246ddccb3d9b918b8e756ac8a5fae5024604781259853358eca059",
+      "message": "== כניסה ל-caching-proxy-service דרך מסוף⁦/SSH⁩ (זמינה כעת) ==",
+      "origin": "machine"
     },
     "host.operator_98c81fc58f9efc47": {
       "sourceHash": "7d1baf2ef4d49f2c0ba7c549f85b1362bb0ac48e46ebb0e37b3ac78e6252012d",
@@ -3350,8 +3398,9 @@
       "message": "התקינו מעבירי socket-proxy של systemd עבור היציאות {join}"
     },
     "host.operator_d16883e5df36f6c1": {
-      "sourceHash": "a39588fd1644aff2562fbdbd6831975bf78a9a29537420eaf63d6c1c0d5a34c7",
-      "message": "  סיסמה: (בכספת האימות תחת 'stash-admin')"
+      "sourceHash": "8be23f454cb90e1edfb4e31428bf080ce1ab508cf58555cf10fcb79fa9626c1c",
+      "message": "  סיסמה: (בכספת האימות תחת 'stash-admin')",
+      "origin": "machine"
     },
     "host.operator_d190e255da2d0044": {
       "sourceHash": "04cbf9b2e04ad3c16f92566ba7810b4014247e885dd63a1a90ff4a87f3d0ae6e",
@@ -3450,8 +3499,9 @@
       "message": "screencapture נכשל עבור '{vMName}': {captureErr}"
     },
     "host.operator_d8dbc60970be040a": {
-      "sourceHash": "560ed7cfbc5212291405a71a24f59139b2f7d96d0b5a4f058d1409e1bc03799e",
-      "message": "  סיסמה: (בכספת האימות תחת 'pool-control-service-admin')"
+      "sourceHash": "3a7423b2f6afec1ad7609e7e11fb0b00a786b7a870682c276cf3b8f69d59da72",
+      "message": "  סיסמה: (בכספת האימות תחת 'pool-control-service-admin')",
+      "origin": "machine"
     },
     "host.operator_d902ad2cc7a838c6": {
       "sourceHash": "46a799fd7120f6999b7ce8ddb5197a618f31696cdfcb86ad5d729e49257130c8",
@@ -3486,8 +3536,9 @@
       "message": "  vSwitch החיצוני '{switchName}' תוקן: מגושר דרך '{name}', נתיב המארח תקין."
     },
     "host.operator_da47370b58937f49": {
-      "sourceHash": "d60aee074f7dae1f9ee1c2a185bfc72d9d086b944fdd4d03e6e4dc87c85cd7bb",
-      "message": "\nרשת libvirt בשם '{networkName}' פעילה, אך לגשר המארח שלה '{extBridge}' אין\nקישור עולה פיזי לרשת המקומית (מחוברות רק יציאות tap של אורחים). אורח ברשת זו לעולם לא יוכל\nלקבל הקצאת DHCP -- זו ההמתנה השקטה של 20 דקות ללא כתובת IP, ולא אתחול איטי.\n\nתקנו את הגשר, ואז הריצו מחדש את הסקריפט הזה:\n    test⁦/service/Start-CachingProxyServiceVM.ps1⁩\n(הוא מנהל את מחזור החיים של הגשר 'yuruna-external' ומתקן אוטומטית או בונה מחדש את\nכרטיס הרשת של הקישור העולה). דבר לא נוצר; המכונה הווירטואלית download-agent-service לא הופעלה."
+      "sourceHash": "b3a02dfb13a73ba3a88c54bfe5fe5f2b88544beea63dc9457dd98922fa7ba55e",
+      "message": "\nרשת libvirt בשם '{networkName}' פעילה, אך לגשר המארח שלה '{extBridge}' אין\nקישור עולה פיזי לרשת המקומית (מחוברות רק יציאות tap של אורחים). אורח ברשת זו לעולם לא יוכל\nלקבל הקצאת DHCP -- זו ההמתנה השקטה של 20 דקות ללא כתובת IP, ולא אתחול איטי.\n\nתקנו את הגשר, ואז הריצו מחדש את הסקריפט הזה:\n    test⁦/service/Start-CachingProxyServiceVM.ps1⁩\n(הוא מנהל את מחזור החיים של הגשר 'yuruna-external' ומתקן אוטומטית או בונה מחדש את\nכרטיס הרשת של הקישור העולה). דבר לא נוצר; המכונה הווירטואלית download-agent-service לא הופעלה.",
+      "origin": "machine"
     },
     "host.operator_db76a809c970c1de": {
       "sourceHash": "139bd7aab16d632e418629e0e265e6ffcb3970251368f84ad8e18c03adb5e36b",
@@ -3554,8 +3605,9 @@
       "message": "  ערך צפוי : {expectedHash}"
     },
     "host.operator_e12d6ba22d26fe5a": {
-      "sourceHash": "04da0647a881cc0aa2fefaea4ae2e4c1afe18910a5bb236feede431efc21b272",
-      "message": "== נוצרה חבילת המכונה הווירטואלית download-agent-service =="
+      "sourceHash": "0b30543219e80dc577083e430c765dfd1babe08b52403fceb78eefbbe2ce293f",
+      "message": "== נוצרה חבילת המכונה הווירטואלית download-agent-service ==",
+      "origin": "machine"
     },
     "host.operator_e147c2f7708fdd27": {
       "sourceHash": "599e424411c73e8820cd1cb58327c7f197a2e4423b45f331c1d1de55823532ce",
@@ -3938,7 +3990,7 @@
       "message": "  אחזור קובץ סכום הביקורת נכשל"
     },
     "host.orphan_sweep_registration_unknown": {
-      "sourceHash": "3afb9a95efc18cc2c808b624fd2773e21ff2defd2074039db7a9625e8d1aedbe",
+      "sourceHash": "ed2b64376c2efe3087cf89fe8f01f6f306b661c40fcdd782ac722cfdbd215f4a",
       "message": "{path} נשמר: UTM לא השיב אם {target} רשום (utmctl status לא החזיר תשובה מזוהה)."
     },
     "host.rename_vm_relaunch_unconfirmed": {
@@ -4010,11 +4062,11 @@
       "message": "תעדו את זהות תהליך ההשגחה על תיבות הדו-שיח שהופעל זה עתה"
     },
     "host.utm_dialog_watchdog_start_skipped": {
-      "sourceHash": "9689552e905b2d3e3926efbb8aa4568604cd6972008eac6bd0ecbea955555723",
+      "sourceHash": "a7312e269c15a1dfad85735efc93ab6cd0d20409848b3f92e6217e34aacdf782",
       "message": "⁦Start-UtmDialogWatchdog⁩: לא ניתן לאשר שתהליך ההשגחה המתועד ב-{pidFile} נעצר, ולכן לא הופעל תהליך נוסף; הרשומה שלו נשמרת לעצירה הבאה."
     },
     "host.utm_dialog_watchdog_unverified": {
-      "sourceHash": "0097247c74027014403c5d34ffa6326debab671b3496bfebabebd83a5313a582",
+      "sourceHash": "3b77a695dbae83925ed1b1e48f7ba835eb3268d983dde8ce44814144765b1423",
       "message": "⁦Stop-UtmDialogWatchdog⁩: לא ניתן לאמת שמזהה התהליך {processId} המתועד ב-{pidFile} שייך לתהליך ההשגחה על תיבות הדו-שיח של משתמש זה ({reason}); לא נשלח אליו אות."
     },
     "host.utm_restart_evidence_refused": {
@@ -4090,8 +4142,9 @@
       "message": "host⁦/ubuntu.kvm/guest.ubuntu.server.26/New-VM.ps1⁩ פועל רק במערכת Linux."
     },
     "host.operator_6209dfd2fbe5b4e9": {
-      "sourceHash": "4716c72ee3b565596884447d4f4de860001567f6a530777a082954f69b0fbe16",
-      "message": "נתיב ברירת המחדל הוא ⁦Wi-Fi⁩ ({bridgeInterface}) -- חיבור מגושר אינו יכול לקבל חכירת כתובת ברשת המקומית דרך ⁦Wi-Fi⁩; המכונה הווירטואלית של stash-service נבנית בסביבת UTM Shared NAT. הסקריפט ⁦Start-StashServiceVM.ps1⁩ יפנה אליה יציאה במארח לצורך גישה מהרשת המקומית."
+      "sourceHash": "ab42a9724ab5105a153dcacf573381fd0a247b31e47fcf828e5a1ec7b51d8ca4",
+      "message": "נתיב ברירת המחדל הוא ⁦Wi-Fi⁩ ({bridgeInterface}) -- חיבור מגושר אינו יכול לקבל חכירת כתובת ברשת המקומית דרך ⁦Wi-Fi⁩; המכונה הווירטואלית של stash-service נבנית בסביבת UTM Shared NAT. הסקריפט ⁦Start-StashServiceVM.ps1⁩ יפנה אליה יציאה במארח לצורך גישה מהרשת המקומית.",
+      "origin": "machine"
     },
     "host.operator_62a464c885f1b62c": {
       "sourceHash": "5bd63edd1ec9bed6da137b424e5c51a762c889a2ecc8cecf875deae0d9ffcf84",
@@ -4118,8 +4171,9 @@
       "message": "⁦Rename-VM⁩: שם הדומיין שונה לשם '{newName}' אך ההעברה '{oldDir}' -> '{newDir}' נכשלה: {message}. קובץ XML של הדומיין עדיין מפנה לנתיבים הישנים; restore-snapshot עלול להיכשל."
     },
     "host.operator_69e62e2795b0c3d2": {
-      "sourceHash": "81cdb305fbfa4794b690699a3c32da8d2dff95297d13a7f31cd923338fc9b12e",
-      "message": "נתיב ברירת המחדל הוא ⁦Wi-Fi⁩ ({bridgeInterface}) -- חיבור מגושר אינו יכול לקבל חכירת כתובת ברשת המקומית דרך ⁦Wi-Fi⁩; המכונה הווירטואלית של download-agent-service נבנית בסביבת UTM Shared NAT. הסקריפט ⁦Start-DownloadAgentServiceVM.ps1⁩ יפנה אליה יציאה במארח לצורך גישה מהרשת המקומית."
+      "sourceHash": "2efa8729025d528acbcda25f7227bd807d8e3254016325f73d73825250aa84ec",
+      "message": "נתיב ברירת המחדל הוא ⁦Wi-Fi⁩ ({bridgeInterface}) -- חיבור מגושר אינו יכול לקבל חכירת כתובת ברשת המקומית דרך ⁦Wi-Fi⁩; המכונה הווירטואלית של download-agent-service נבנית בסביבת UTM Shared NAT. הסקריפט ⁦Start-DownloadAgentServiceVM.ps1⁩ יפנה אליה יציאה במארח לצורך גישה מהרשת המקומית.",
+      "origin": "machine"
     },
     "host.operator_6c671ec7d3b6b0d2": {
       "sourceHash": "baa63e6e6d93ecc85181aed5887f1cbbbc3e0418ae62ee40ca41725337dfcba1",
@@ -4166,8 +4220,9 @@
       "message": "תיקיית VHDX המוגדרת כברירת המחדל של Hyper-V אינה קיימת: {downloadDir}"
     },
     "host.operator_867ce32ee6d72c7e": {
-      "sourceHash": "b9221c7f773d0e5a9f8e02cea3d720617d031cbd17186f34e2e7ce6c01b918a5",
-      "message": "נעשה שימוש ברשת NAT של libvirt בשם 'default' (⁦192.168.122⁩⁦/24⁩). המכונה הווירטואלית של stash-service נגישה רק מהמארח הזה, וכנראה אין נתיב אל NAS; הגדירו רשת libvirt מגושרת בשם 'yuruna-external' לצורך גישה לרשת המקומית וגם אל NAS."
+      "sourceHash": "c9be724314203f48d29a9d3eac34e4173e7a6a292b4a96485568060d40cd1d7b",
+      "message": "נעשה שימוש ברשת NAT של libvirt בשם 'default' (⁦192.168.122⁩⁦/24⁩). המכונה הווירטואלית של stash-service נגישה רק מהמארח הזה, וכנראה אין נתיב אל NAS; הגדירו רשת libvirt מגושרת בשם 'yuruna-external' לצורך גישה לרשת המקומית וגם אל NAS.",
+      "origin": "machine"
     },
     "host.operator_8756846a3985e94a": {
       "sourceHash": "7f8958b99f85fed7140c6b990b821a15f2fd8cf5defde09bdd89b5ff0bd1eb76",
@@ -4238,8 +4293,9 @@
       "message": "host⁦/ubuntu.kvm/guest.windows.11/New-VM.ps1⁩ פועל רק במערכת Linux."
     },
     "host.operator_9bb7f114ca4530e9": {
-      "sourceHash": "96357326f4c9a92ff029c8445555fe19dcf56f2790ed50b0045d949d5b9ebfc5",
-      "message": "  המכונה הווירטואלית של download-agent-service לא תהיה נגישה מהרשת המקומית דרך כתובת IP משלה, וייתכן שלא תהיה גישה אל NAS."
+      "sourceHash": "15f6bb4424b9a76d9c89533c9e6071820185ccb19a4c87096749e9ceb23d1c88",
+      "message": "  המכונה הווירטואלית של download-agent-service לא תהיה נגישה מהרשת המקומית דרך כתובת IP משלה, וייתכן שלא תהיה גישה אל NAS.",
+      "origin": "machine"
     },
     "host.operator_9c87c921239516dc": {
       "sourceHash": "b6b7da7abebe3ea674f73771163dac7d6db29e7906d77ce2c81f93afa0ddfeeb",
@@ -4258,8 +4314,9 @@
       "message": "את תהליך הרקע, מעגן באמצעות CIFS את התקן NAS של המאגר שמכיל את מאגר ההורדות, וגם"
     },
     "host.operator_05f01e441da81178": {
-      "sourceHash": "e9ed5e831d77fed4862a107fc3294b607ec35cf852b062ec08694335b3e76128",
-      "message": "YURUNA_VIRTUAL_DISPLAY מופעל -- בכל מחזור בדיקה תחובר תצוגה וירטואלית, כך שלכידת מסך⁦/OCR⁩ יפעלו גם ללא צג מחובר. לכיבוי: [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', $null, 'Machine'); ⁦$env:YURUNA_VIRTUAL_DISPLAY⁩ = $null"
+      "sourceHash": "c411275365f982c4a2af97e3c60af2f7c1776cbf83a9b353755cb60b668c9dab",
+      "message": "YURUNA_VIRTUAL_DISPLAY מופעל -- בכל מחזור תחובר תצוגה וירטואלית, כך שלכידת מסך⁦/OCR⁩ יפעלו גם ללא צג מחובר. לכיבוי: [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', $null, 'Machine'); ⁦$env:YURUNA_VIRTUAL_DISPLAY⁩ = $null",
+      "origin": "machine"
     },
     "host.operator_06786a3211f6200f": {
       "sourceHash": "ff2b3dfa11a163a931ec9dd5241c50efd896ab557b200bdc6d326e1790043915",
@@ -4290,8 +4347,9 @@
       "message": "  תוצאה: GetProxy('{u}') = {resolved} (bypassed={bypassed})"
     },
     "host.operator_123fb1ab620bc2d4": {
-      "sourceHash": "4f054fa9491f21e656293c8093a9a4f149bc4becde61397b3c02643a1dfe3d84",
-      "message": "נעשה שימוש ברשת NAT של libvirt בשם 'default' (⁦192.168.122⁩⁦/24⁩). המכונה הווירטואלית pool-control-service נגישה רק ממארח זה, וכנראה אין נתיב אל NAS; הגדירו רשת מגושרת של libvirt בשם 'yuruna-external' לגישה לרשת המקומית וגם אל NAS."
+      "sourceHash": "9fdfe4b41eb90bfd2ae566e3f42fb9b47ee4c4373258d8a47d8680fa35a4eff8",
+      "message": "נעשה שימוש ברשת NAT של libvirt בשם 'default' (⁦192.168.122⁩⁦/24⁩). המכונה הווירטואלית pool-control-service נגישה רק ממארח זה, וכנראה אין נתיב אל NAS; הגדירו רשת מגושרת של libvirt בשם 'yuruna-external' לגישה לרשת המקומית וגם אל NAS.",
+      "origin": "machine"
     },
     "host.operator_126b9e222d96af9b": {
       "sourceHash": "f8f79b24ed9a2b87754207ab678e7ce6adc53e3961f0dfbd1bfa7497628580a1",
@@ -4355,8 +4413,9 @@
       "message": "שום הגדרה לא תשוחזר: כל כוונון macOS ש-Enable נוגע בו הוא הגדרה קיימת מראש, ולכן בלי תיעוד של ערכה הקודם אין שום דבר שבטוח לשחזר. בקר המארח, הקבצים שלו ורשומות ה-sudoers שלו עדיין מוסרים."
     },
     "host.operator_29fdf0ffc1344091": {
-      "sourceHash": "0e1b8678703bdb4d76dec7808476b58ff5436704e6fb18458896c9569e31a9f2",
-      "message": "YURUNA_VIRTUAL_DISPLAY אינו מופעל. השאירו אותו כבוי אם למארח זה תמיד יש\nצג מחובר בזמן הרצת בדיקות. אם הוא יפעל ללא תצוגה מחוברת\n(מחשב ללא צג, מחשב נייד עם מכסה סגור או מתג KVM שעלול לנתק את\nהצג באמצע הריצה), הפעילו אותו כדי שבכל מחזור בדיקה תחובר תצוגה וירטואלית\nולכידת המסך⁦/OCR⁩ לא יקבלו מסך שחור לחלוטין:\n\n  # שמירה בין הפעלות (סקריפט זה פועל בהרשאות מוגברות). מריץ הבדיקות קורא את\n  # הטווח הזה ישירות, כך שהשינוי יחול במחזור הבא גם בהפעלה\n  # ממעטפת זו -- אך 'dir env:' לא יציג אותו עד לפתיחת מסוף חדש:\n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')\n\n  # או רק במעטפת זו, להרצה חד-פעמית (ללא שמירה):\n  ⁦$env:YURUNA_VIRTUAL_DISPLAY⁩ = 'true'\n\nעיינו ב-docs⁦/host-hyperv.md⁩ למידע על מה שמחובר (usbmmidd_v2 המקובע באמצעות סכום ביקורת) ועל החלופות הידניות."
+      "sourceHash": "d9dcd0657fb2dbcc421a6bfff4e82dc88aff633d587a5388bdf1fee262a4923e",
+      "message": "YURUNA_VIRTUAL_DISPLAY אינו מופעל. השאירו אותו כבוי אם למארח זה תמיד יש\nצג מחובר בזמן הרצת בדיקות. אם הוא יפעל ללא תצוגה מחוברת\n(מחשב ללא צג, מחשב נייד עם מכסה סגור או מתג KVM שעלול לנתק את\nהצג באמצע הריצה), הפעילו אותו כדי שבכל מחזור תחובר תצוגה וירטואלית\nולכידת המסך⁦/OCR⁩ לא יקבלו מסך שחור לחלוטין:\n\n  # שמירה בין הפעלות (סקריפט זה פועל בהרשאות מוגברות). מריץ הבדיקות קורא את\n  # הטווח הזה ישירות, כך שהשינוי יחול במחזור הבא גם בהפעלה\n  # ממעטפת זו -- אך 'dir env:' לא יציג אותו עד לפתיחת מסוף חדש:\n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')\n\n  # או רק במעטפת זו, להרצה חד-פעמית (ללא שמירה):\n  ⁦$env:YURUNA_VIRTUAL_DISPLAY⁩ = 'true'\n\nעיינו ב-docs⁦/host-hyperv.md⁩ למידע על מה שמחובר (usbmmidd_v2 המקובע באמצעות סכום ביקורת) ועל החלופות הידניות.",
+      "origin": "machine"
     },
     "host.operator_2a896884b1a21323": {
       "sourceHash": "b75bdcb4d151497f6d8b7157248fa42671766f2c368a8d4104c7da3b103eeca9",
@@ -4383,7 +4442,7 @@
       "message": "  בדיקת ARP פעילה בתת-הרשת של '{switchName}' (מכונת המטמון הווירטואלית קיבלה באמצעות DHCP כתובת IP ברשת המקומית שהמארח טרם ראה; KVP יתעדכן בהמשך)..."
     },
     "host.operator_3116a0bcc76026cb": {
-      "sourceHash": "981c3ee9c3b1db37bd1d86b32be27b4ec8fbd97520e9332d72bb6a1474576a55",
+      "sourceHash": "9bf400c1212a7ce1df4c6821408093ddd6410ec4b9409870e050870e679c44a8",
       "origin": "machine",
       "message": "  שירות המתווך למטמון '{cachingProxyServiceUrl}' מוגדר, אך לא אותרה כתובת IP למטמון; האורח עולה ללא CA ויסתמך על מנגנון התיקון העצמי של CA בשירות host-service של המארח."
     },
@@ -4420,8 +4479,9 @@
       "message": "host⁦/macos.utm/guest.pool-control-service/Get-Image.ps1⁩ פועל רק ב-macOS UTM."
     },
     "host.operator_9cc7515199a7b5a2": {
-      "sourceHash": "ce75de1465c7b6598497726b8eb1eaf61ca13a273fe5a39df2ae9c374c2751ec",
-      "message": "\nהמכונה הווירטואלית stash-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 20 דקות\n(רשת '{networkName}'; המקורות lease, agent, arp החזירו כולם תוצאה ריקה).\n\n  * 'agent' מציין שהסוכן אינו מחובר -> האורח עדיין בשלב התקנת החבילות\n    (או שפעולת apt נכשלה), ולכן qemu-guest-agent עדיין לא הופעל. יומן המסוף\n    להלן מציג את השלב שבו נמצא cloud-init.\n  * כל שלושת המקורות ריקים והמכונה הווירטואלית ברשת מגושרת שהחיבור שלה לרשת הוא ⁦Wi-Fi⁩:\n    חלק מנקודות הגישה מסרבות להעביר את בקשת DHCP של האורח (בידוד בנקודת הגישה\n    לפי MAC). השתמשו בחיבור קווי לרשת, או בטלו את הגדרת 'yuruna-external' כדי לחזור\n    לרשת NAT בשם 'default'.\n\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  virt-viewer --connect {virshUri} {vMName}\n              משתמש: stash-admin  (הסיסמה בכספת האימות)\n              לאחר מכן: cloud-init status --long; ip -4 addr"
+      "sourceHash": "3a53d67d90e76a7e060a586779299203c70a0c2e1b708ce52c5c9b402723d97e",
+      "message": "\nהמכונה הווירטואלית stash-service בשם '{vMName}' לא קיבלה כתובת IP בתוך 20 דקות\n(רשת '{networkName}'; המקורות lease, agent, arp החזירו כולם תוצאה ריקה).\n\n  * 'agent' מציין שהסוכן אינו מחובר -> האורח עדיין בשלב התקנת החבילות\n    (או שפעולת apt נכשלה), ולכן qemu-guest-agent עדיין לא הופעל. יומן המסוף\n    להלן מציג את השלב שבו נמצא cloud-init.\n  * כל שלושת המקורות ריקים והמכונה הווירטואלית ברשת מגושרת שהחיבור שלה לרשת הוא ⁦Wi-Fi⁩:\n    חלק מנקודות הגישה מסרבות להעביר את בקשת DHCP של האורח (בידוד בנקודת הגישה\n    לפי MAC). השתמשו בחיבור קווי לרשת, או בטלו את הגדרת 'yuruna-external' כדי לחזור\n    לרשת NAT בשם 'default'.\n\nגישה למכונה הווירטואלית לצורך ניפוי שגיאות:\n  * מסוף:  virt-viewer --connect {virshUri} {vMName}\n              משתמש: stash-admin  (הסיסמה בכספת האימות)\n              לאחר מכן: cloud-init status --long; ip -4 addr",
+      "origin": "machine"
     },
     "host.operator_9e2d9646b0f0ef93": {
       "sourceHash": "54b8d148a792895d7b4a82d064f646b70f28369632a862e55060180b8742c9e6",
@@ -4466,8 +4526,9 @@
       "message": "     (או שמרו את קובץ ה-ISO בתיקייה של סוכן ההורדות, כדי שכל המארחים יוכלו להשתמש בו: ⁦{folder}⁩)"
     },
     "host.operator_aeb932dd3434973c": {
-      "sourceHash": "d1796662d9a92d338fd34bccf45940b1266160880de491f38a415128baebbd9a",
-      "message": "  המכונה הווירטואלית stash-service לא תהיה נגישה מהרשת המקומית באמצעות כתובת IP משלה, וייתכן שגם התקן NAS לא יהיה נגיש."
+      "sourceHash": "639eaf4b7336d92a9a20fa7447aec20c93b4ae1261971d69439737fe15986119",
+      "message": "  המכונה הווירטואלית stash-service לא תהיה נגישה מהרשת המקומית באמצעות כתובת IP משלה, וייתכן שגם התקן NAS לא יהיה נגיש.",
+      "origin": "machine"
     },
     "host.operator_b0f525825afab689": {
       "sourceHash": "f790f55eeb607647798b2575aa657c94d2c1cbd1a4c4cbbd32868e6f6b3402f6",
@@ -4514,12 +4575,14 @@
       "message": "     לחצו עליו פעמיים כדי לייבא את המכונה הווירטואלית אל UTM."
     },
     "host.operator_d4180c81874e5196": {
-      "sourceHash": "27d64bdd6108c4583b5be52f73ec9728d72a5b253c7c64ec56b77fb09dcd1456",
-      "message": "רשות האישורים של תצורת המארח: לא ניתן להנפיק אישור לקוח ({message}); מכונת המטמון הווירטואלית חוזרת להשתמש בפרטי הגישה המוטמעים בה עבור NAS (החלפה דינמית מושבתת עבור מכונה זו)."
+      "message": "רשות האישורים של המארח לא הצליחה להנפיק אישור לקוח ({message}). בלעדיו המכונה הווירטואלית לא תוכל לקבל את פרטי הגישה ל-NAS משירות התצורה.",
+      "origin": "machine",
+      "sourceHash": "5ab422ff87af0f375b35b2b1b6f5987e3c4bc95b262e8abcac68b525bfa683f1"
     },
     "host.operator_d6fe825a381b5c81": {
-      "sourceHash": "9c915198efd537659804345483a7d51e5c389263583a6dec034efafd0b961864",
-      "message": "  המכונה הווירטואלית pool-control-service לא תהיה נגישה מהרשת המקומית באמצעות כתובת IP משלה, וייתכן שגם התקן NAS לא יהיה נגיש."
+      "sourceHash": "013cd877a1aed45927459bd4d04ea6a0afb0a717d7f0b2dd550cacf175896c80",
+      "message": "  המכונה הווירטואלית pool-control-service לא תהיה נגישה מהרשת המקומית באמצעות כתובת IP משלה, וייתכן שגם התקן NAS לא יהיה נגיש.",
+      "origin": "machine"
     },
     "host.operator_d8f19d509742ffe8": {
       "sourceHash": "0ee7463f37ca8ecae26b04c6178738f999036062739c0b6b79816ed2be4fb63f",
@@ -4578,8 +4641,8 @@
       "message": "קריאות ממאגר התמונה של מנהל המכונות הווירטואליות בהפרש של {intervalSeconds}s שונות זו מזו ({cpuText}): האורח עדיין מצייר, ולכן יש לחשוד במסלול הלכידה או המציג (capture⁦/viewer⁩)"
     },
     "host.operator_e66e5fac2f0dcb7f": {
-      "sourceHash": "016513f8fe882e91d188eedfc45dc1c4f35673203761a50abc043f9a828c33d3",
-      "message": "setfacl נכשל עבור {hOME} -- ייתכן ש-libvirt-qemu לא יוכל לגשת לדיסקים של המכונה הווירטואלית. נסו את 'chmod o+x {hOME}' כחלופה."
+      "sourceHash": "ada01ea3d9ccc93ff05a5989702127d29f7abd4194f85262a0fc454dc257bb66",
+      "message": "לא ניתן להעניק ל-libvirt-qemu הרשאת מעבר ב-⁦{hOME}⁩. ודאו שהתיקייה נמצאת בבעלות המשתמש הנוכחי וש-setfacl יכול לעדכן את ה-ACL שלה."
     },
     "host.operator_e73bb843561f0649": {
       "sourceHash": "f9c4e11dc7abcea11c2ba9fb080835d133748f2a0a890061e79dfa6256772d4a",
@@ -4663,16 +4726,18 @@
       "message": "הגדרות Windows HKCU WinINet + HKCU\\Environment"
     },
     "host.operator_fa53e475b2cdd39b": {
-      "sourceHash": "6963b8f31329e2d45a3835d0966bc191578720809df7076b968577159c471559",
-      "message": "== התחברות אל pool-control-service באמצעות מסוף⁦/SSH⁩ (זמינה כעת) =="
+      "sourceHash": "5007efa8a5e25184103e96d38ce44b4255206d83387a2478ce096e5f963cc0fa",
+      "message": "== התחברות אל pool-control-service באמצעות מסוף⁦/SSH⁩ (זמינה כעת) ==",
+      "origin": "machine"
     },
     "host.operator_fb77dad01082953b": {
       "sourceHash": "adcedef6e42bfaceecf36697a039af9b39103f124b3022c2e9a8a80cdf00095f",
       "message": "הערך המבוקש ⁦-Cores⁩ {coresInt} חורג ממספר הליבות הפיזיות במארח ({hostCores}); הערך יוגבל למספר זה: {hostCores}."
     },
     "host.operator_fc6e553877a41837": {
-      "sourceHash": "096782e1dad914bf01694f9d2697ddb0e654da7269ca3b81b8be00fbdf717633",
-      "message": "swift לא נמצא בנתיבי PATH. התקינו את כלי שורת הפקודה של Xcode: xcode-select --install"
+      "sourceHash": "e188e4689430e3f17c3602d9b5b71800a06fcd10bf78171b0d0464b93ea02fc5",
+      "message": "swift לא נמצא בנתיבי PATH. התקינו את כלי שורת הפקודה של Xcode: xcode-select --install",
+      "origin": "machine"
     },
     "host.orphan_sweep_utmctl_unanswered": {
       "sourceHash": "80373783ece58084b41df85021f62a3214f36ce9714682e5f637f3a6dea861c3",
@@ -4727,23 +4792,24 @@
       "message": "בטלו את השריון המיושן של rail בכתובת {ip}"
     },
     "host.operator_d32b2d3c28f9479a": {
-      "sourceHash": "02d4cee2a7bc0c11401ac50a2593291085cb82ee24c1cf8af75d982a193629e5",
-      "message": "לחשיפה לרשת המקומית וגם ללוח בקרה פעיל של המאגר (המכונה הווירטואלית של המטמון מקבלת כתובת אמיתית"
+      "sourceHash": "b8f2a3b7cf6e8e619858662ccab7f040b5bdc7543d03330a914460779287c0dd",
+      "message": "לחשיפה לרשת המקומית וגם ללוח בקרה פעיל של המאגר (המכונה הווירטואלית של המטמון מקבלת כתובת אמיתית",
+      "origin": "machine"
     },
     "host.windows_installer_boot_key_timeout": {
       "sourceHash": "77b62b3bb39cd82c527244867ce76f4ed23605154ab9ee838554d982c69b8926",
       "message": "המכונה הווירטואלית '{vmName}' לא קיבלה מקש אתחול של מתקין Windows בתוך {seconds} שניות."
     },
     "host.kvm_rename_destination_dir_exists": {
-      "sourceHash": "4b3d974279588ce38a9b8a9905f134cccf65204575d9784698ece0a65c64e943",
+      "sourceHash": "3dc4895c2943136dc1eafc948f6b55090b003fddffbf9d0a5c1647bbaba18920",
       "message": "לא ניתן לשנות את השם ל-'⁦{newName}⁩': התיקייה ⁦{newDir}⁩ כבר קיימת, והעברת האחסון אליה עלולה לדרוס דיסקים."
     },
     "host.vm_storage_reference_unknown": {
-      "sourceHash": "b7939d379e67a7ff686510f6a5505bf09f52e1441d332c73f82703ce78382279",
+      "sourceHash": "f5d7b8075ae62e421102381bb7b99b04a00e3ebf351228b5f099df58aed94501",
       "message": "⁦{vmDir}⁩ נשמר: לא ניתן היה לקרוא אילו מכונות וירטואליות משתמשות בדיסקים שבו ({message})."
     },
     "host.vm_storage_delete_refused": {
-      "sourceHash": "7daeaa25c45a790e4a6e7fe74bb9beb859c436287232fc54de7c3ca5914f40bf",
+      "sourceHash": "c31b7cea2ef0d6a5f0fbfb30866ca12aa19f012df9d725097f66fd4752c1d755",
       "message": "⁦{vmDir}⁩ נשמר: הוא עדיין מכיל דיסקים שמכונה וירטואלית רשומה משתמשת בהם ({owners})."
     },
     "host.vm_storage_relocate_action": {
@@ -4759,7 +4825,7 @@
       "message": "שינוי שם שנקטע הושלם: האחסון של '⁦{vMName}⁩' הועבר מחוץ לתיקייה של '⁦{fromName}⁩'."
     },
     "host.vm_build_storage_in_use": {
-      "sourceHash": "b70e67d63b395dd5953a5d20afe49a4f03d3043d6ee50806052263611ef94b78",
+      "sourceHash": "1ac0944a9858b81f4d5188f455ef85cca3e48997adf5bc16a3b78662da0c265d",
       "message": "'⁦{vMName}⁩' לא נבנתה מחדש: ⁦{vmDir}⁩ עדיין מכיל דיסקים שמכונה וירטואלית אחרת משתמשת בהם, או שלא ניתן היה לקרוא מי משתמש בהם. שום דבר בו לא שונה."
     },
     "host.hyperv_rename_destination_dir_occupied": {
@@ -4799,8 +4865,9 @@
       "message": "לא ניתן היה לבדוק אם ל-'⁦{vMName}⁩' עדיין יש אחסון תחת שם אחר ({message}); האחסון שלה נשאר כפי שהוא, והמחזור הבא יבדוק שוב."
     },
     "host.proxy_ca_refused_build": {
-      "sourceHash": "643de5f5e6aef1937e9ed81d27541922f0d9f67306cc88920fbd9f9dee30887a",
-      "message": "'⁦{vMName}⁩' לא נבנתה: ה-proxy לשמירת מטמון ב-⁦{cacheHost}⁩ מגיש CA שמארח זה אינו סומך עליו (⁦{reason}⁩). האורח אינו מוזרע תוך עקיפה של זה, והכשל מסווג כ-⁦source_integrity⁩."
+      "sourceHash": "a4263e25dd716c6a81f8c2bd04d8057704b10bfe13b7443f66f192e14a7cdb60",
+      "message": "'⁦{vMName}⁩' לא נבנתה: ה-proxy לשמירת מטמון ב-⁦{cacheHost}⁩ מגיש CA שמארח זה אינו סומך עליו (⁦{reason}⁩). האורח אינו מוזרע תוך עקיפה של זה, והכשל מסווג כ-⁦source_integrity⁩.",
+      "origin": "machine"
     },
     "host.agent_image_unverifiable": {
       "sourceHash": "ee96e9d45bc4a212644685e9f24f2d3ed01466c51ba3a84be74f0bc82aeb394a",
@@ -4819,7 +4886,7 @@
       "message": "  ⁦gpg⁩ ומפתחות החתימה המוצמדים של Ubuntu קיימים, אבל לא ניתן היה להוריד או לאמת את החתימה; סכום הביקורת נדחה כלא מאומת."
     },
     "host.base_image_publish_failed": {
-      "sourceHash": "891986811834ded8494d25e5df6050ca2f3681cf7e9737154ed2386097dcea1a",
+      "sourceHash": "05f113973ae687b5df000c012fc8a736c4d08888911a7b47181dd211332ef321",
       "message": "לא ניתן היה להציב את ההורדה במקומה בתור ⁦{baseImageFile}⁩: {message} לא נכתבו עבורה זקיף או רשומת מקור."
     },
     "host.hyperv_lifecycle_unanswered": {
@@ -4847,11 +4914,11 @@
       "message": "העברות הפורטים של {owner} לא שונו: פורט המארח {port} מוחזק על ידי {holder}."
     },
     "host.portmap_ledger_busy": {
-      "sourceHash": "117ac031c1bd8e79d80182a4daa5356dc9a42ab1d6e029868a57f962dc7184f9",
+      "sourceHash": "53b0a18f5aff3511a6bd2f1e2b81964852990ca56e0308dd96fece2faab65a50",
       "message": "רשומת מיפוי הפורטים {path} נשארה נעולה על ידי תהליך אחר; ההעברות של {owner} פעילות אך לא נרשמו."
     },
     "host.portmap_ledger_unwritten": {
-      "sourceHash": "0daf2f7a2ae459aabd351b05cd6ea7eed8ffff398059b43b7eebf906af9fc26d",
+      "sourceHash": "66c1bcd0c0f0a3a81ab757d17e8e40d827d9aaa9a83bda837ee72409e7c681f4",
       "message": "לא ניתן היה לכתוב את רשומת מיפוי הפורטים {path} עבור {owner}: {message}"
     },
     "host.download_incomplete": {
@@ -5409,8 +5476,9 @@
       "message": "ספק האימות {provider} אינו תומך באימות סיסמה לקריאה בלבד. תוכנית יצירת המכונה אינה יכולה לקרוא לפעולת האחזור שמשנה נתונים."
     },
     "host.service_build_plan_cache_state_invalid": {
-      "sourceHash": "e41a8521d8a7909a3e3e0c4aaa094a9cac50b503278b2403197e85d8b2a608bc",
-      "message": "לא ניתן לאמת את מצב caching-proxy בנתיב {path} ללא שינויו: הקובץ הראשי וקובץ הגיבוי מכילים נתונים שאינם שמישים."
+      "sourceHash": "126f988017a444c8261611c7124dd0ef0a35950eff8a932009a763502e5f8458",
+      "message": "לא ניתן לאמת את מצב caching-proxy בנתיב {path} ללא שינויו: הקובץ הראשי וקובץ הגיבוי מכילים נתונים שאינם שמישים.",
+      "origin": "machine"
     },
     "host.kvm_frame_size_unreadable": {
       "sourceHash": "62d0bd9da29b9e6564e96892aeeac69a90f45d037b35330fc5cc2fb26a1eb6f0",

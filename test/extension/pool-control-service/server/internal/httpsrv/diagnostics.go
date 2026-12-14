@@ -98,7 +98,7 @@ type EnvReport struct {
 	StateDir            string `json:"stateDir"`
 	AggregatorURL       string `json:"aggregatorUrl"`
 	HostID              string `json:"hostId"`
-	ConfigurationGitURL string `json:"configurationGitUrl"`
+	ConfigurationGitURL string `json:"configurationRepositoryUrl"`
 	User                string `json:"user"`
 	PATH                string `json:"path"`
 	HOME                string `json:"home"`
@@ -223,7 +223,7 @@ func (s *Server) collectDiagnostics(ctx context.Context, locales ...i18n.Context
 		d.Checks = append(d.Checks, revCheck)
 	}
 
-	// 4. git -- the CLIs clone and push the pool-configuration store through it.
+	// 4. git -- the CLIs clone and push the pool configuration repository through it.
 	if gitPath, err := exec.LookPath("git"); err == nil {
 		ver, verr := runProbe(ctx, "git", "--version")
 		d.Checks = append(d.Checks, Check{

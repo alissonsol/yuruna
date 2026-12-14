@@ -97,8 +97,9 @@
       "message": "如果重新连接失败两次，则转入operator_intervention_required处理"
     },
     "remediation.operator_daf1c9bf1f1bad50": {
-      "sourceHash": "2cc0bb8e6c2371118a7be28503557d9cabcf685bb52b553e4049289683b812e1",
-      "message": "删除共享位置hosts/<hostId>/test-cycles/下的旧周期归档，这些文件夹不可变，因此可以安全地整夹删除"
+      "sourceHash": "4410634762d19e3d970c2da9abb1f9feedd6832bd6f30ed6c3d97d3d22991533",
+      "message": "删除共享位置hosts/<hostId>/cycles/下的旧周期归档，这些文件夹不可变，因此可以安全地整夹删除",
+      "origin": "machine"
     },
     "remediation.operator_db0130b0bf3d4958": {
       "sourceHash": "2a13e6beb91cac118e4fd8ef7f181ee12776811189c61e933278771a9ce8842d",
@@ -167,8 +168,9 @@
       "message": "  拒绝启动，以免周期在缺少状态仪表板或断点控件的情况下运行。\n  请停止该进程（它可能属于其他用户），或在config/current/test.config.yml中\n  为hostService.port设置其他端口，然后重新运行。"
     },
     "remediation.operator_f0a29d5f6e38b4ec": {
-      "sourceHash": "4607a0042dd4ba4f40c2e63a785d7d0fb1c79d5099689d7d38280fe788573f50",
-      "message": "如需在缺少该服务的情况下运行，请使用$env:YURUNA_EXTENSION_HOST_<AREA>固定地址，或将testCycle.labHealth.enabled设为false以停止等待任何服务"
+      "sourceHash": "2615c3e912289d5d34c8c8245a3183b62ee304586d9bc624bd99776950223f5a",
+      "message": "如需在缺少该服务的情况下运行，请使用$env:YURUNA_EXTENSION_HOST_<AREA>固定地址，或将cycle.labHealth.enabled设为false以停止等待任何服务",
+      "origin": "machine"
     },
     "remediation.operator_f0fd4b357ed63f38": {
       "sourceHash": "b5e7f5d1d600a886f63d3833d0c62cef6580fdb9b65f2b22f1ba2ac001192be6",
@@ -339,8 +341,9 @@
       "message": "查看last_failure.json + manifest.json + cycle.events.ndjson"
     },
     "remediation.operator_26e79b3ecf42c48e": {
-      "sourceHash": "7d365d328289cd82193e91b5d68f9c10ad7255077946d4a6371d038c680cf1fe",
-      "message": "对受影响的虚拟机运行Disconnect-VNC"
+      "sourceHash": "b7b72f177cdb13657cc1bad4ea992acd72c9a8d0fda31a365e9e91771171e3fd",
+      "message": "对受影响的虚拟机运行Disconnect-Vnc",
+      "origin": "machine"
     },
     "remediation.operator_2ad54514c8ca7909": {
       "sourceHash": "1148d52540ccb10f80184d31c6bee952b3349f90e1473adf05b274743666ecf9",
@@ -788,8 +791,9 @@
       "message": "阅读last_failure.json中的causeDetail.guestKernelStallEnd和causeDetail.guestLivelock，以及客户机文件夹中serial-console.log里的内核报告"
     },
     "remediation.guest_kernel_stalled_retry_reason": {
-      "sourceHash": "1b906c06363703bde982a019ed4c54ab3c9246b202868ee4a6b500a212af7786",
-      "message": "已停止推进的客户机内核只有在重新启动后才能恢复，而下一次尝试会执行这次启动；这些重试消耗单独的每日预算"
+      "sourceHash": "5d7a6630392af35b823338a6152c018394dc2831ccd8fccadb1bbaabc6e16281",
+      "message": "已停止推进的客户机内核只有在重新启动后才能恢复，而下一次尝试会执行这次启动；这些重试消耗单独的每日预算",
+      "origin": "machine"
     }
   }
 }

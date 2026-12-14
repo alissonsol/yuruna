@@ -8,7 +8,7 @@ import "sort"
 
 // RingRow is one completed cycle as the framework canary ring records it.
 type RingRow struct {
-	Cycle    string // cycleStartUtc, RFC 3339 UTC
+	Cycle    string // cycleStartTimeUtc, RFC 3339 UTC
 	Revision string // full framework commit
 	Passed   bool   // a pass that skipped no planned guest
 }

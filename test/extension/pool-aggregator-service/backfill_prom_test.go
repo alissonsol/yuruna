@@ -206,10 +206,10 @@ func TestStatusTimelineCodeMatchesTheLivePanel(t *testing.T) {
 func TestTimelineFromTransitionsAndHold(t *testing.T) {
 	base := bfAt("2026-09-01T00:00:00Z")
 	entries := []lokiEntry{
-		{At: base.Add(40 * time.Minute), Line: `{"cycleStartUtc":"2026-09-01T00:00:00Z","startedAt":"2026-09-01T00:00:00Z","finishedAt":"2026-09-01T00:40:00Z","overallStatus":"pass"}`},
-		{At: base.Add(41 * time.Minute), Line: `{"cycleStartUtc":"2026-09-01T00:00:00Z","startedAt":"2026-09-01T00:00:00Z","finishedAt":"2026-09-01T00:40:00Z","overallStatus":"pass"}`},
-		{At: base.Add(100 * time.Minute), Line: `{"cycleStartUtc":"2026-09-01T00:45:00Z","startedAt":"","finishedAt":"2026-09-01T01:40:00Z","overallStatus":"fail"}`},
-		{At: base.Add(101 * time.Minute), Line: `{"cycleStartUtc":"garbage","overallStatus":"fail"}`},
+		{At: base.Add(40 * time.Minute), Line: `{"cycleStartTimeUtc":"2026-09-01T00:00:00Z","startedAt":"2026-09-01T00:00:00Z","finishedAt":"2026-09-01T00:40:00Z","overallStatus":"pass"}`},
+		{At: base.Add(41 * time.Minute), Line: `{"cycleStartTimeUtc":"2026-09-01T00:00:00Z","startedAt":"2026-09-01T00:00:00Z","finishedAt":"2026-09-01T00:40:00Z","overallStatus":"pass"}`},
+		{At: base.Add(100 * time.Minute), Line: `{"cycleStartTimeUtc":"2026-09-01T00:45:00Z","startedAt":"","finishedAt":"2026-09-01T01:40:00Z","overallStatus":"fail"}`},
+		{At: base.Add(101 * time.Minute), Line: `{"cycleStartTimeUtc":"garbage","overallStatus":"fail"}`},
 	}
 	cycles := timelineFromTransitions(entries)
 	if len(cycles) != 2 || cycles[1].Code != 3 || !cycles[1].Start.Equal(base.Add(45*time.Minute)) {

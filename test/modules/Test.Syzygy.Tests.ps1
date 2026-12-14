@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cd7138-d97b-403f-ac2c-bb0672057fb5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna lab syzygy service vm pester
+.TAGS yuruna lab Syzygy service VM pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -42,7 +42,7 @@ networkStorage:
   stashStorageNetworkPath: "//ystash-nas/yuruna.stash"
 '@
         Set-Content -LiteralPath $script:storageConfig -Value $config
-        $snapshot = Get-YurunaConfigContent -Id test-config -RepoRoot $script:storageRepo
+        $snapshot = Get-YurunaConfigContent -ID test-config -RepoRoot $script:storageRepo
         $deployed = Get-SyzygyStorageBinding -RepoRoot $script:storageRepo
         $deployed.Rebuild | Should -BeTrue
         $deployed.Recorded | Should -BeFalse
@@ -67,6 +67,28 @@ networkStorage:
         Get-YurunaSyzygyHostTag | Should -BeExactly '5eb4b3344c61e7d5765e59c2c90dde48c30d27837b0f6b091cb9c89c91b4713d'
     }
 
+    It 'changes the download-agent binding when the images share or limit changes' {
+        $config = @'
+networkStorage:
+  labFolder: syzygy/ubuntu
+  poolStorageNetworkPath: //ypool-nas/work/syzygy/ubuntu/yuruna.pool
+  stashStorageNetworkPath: //ystash-nas/work/syzygy/ubuntu/yuruna.stash
+  imagesStorageNetworkPath: //images-nas/work/yuruna.images
+  imagesStorageNetworkUser: backup
+  single-download-limit: 10800
+'@
+        [IO.File]::WriteAllText($script:storageConfig, $config)
+        $lab = Get-SyzygyStorageBinding -RepoRoot $script:storageRepo
+        $images = Get-SyzygyStorageBinding -RepoRoot $script:storageRepo -Images
+        $images.Path | Should -Not -Be $lab.Path
+        Save-SyzygyStorageBinding -RepoRoot $script:storageRepo -Binding $lab -Confirm:$false
+        Save-SyzygyStorageBinding -RepoRoot $script:storageRepo -Binding $images -Confirm:$false
+        (Get-SyzygyStorageBinding -RepoRoot $script:storageRepo -Images).Rebuild | Should -BeFalse
+        [IO.File]::WriteAllText($script:storageConfig, $config.Replace('10800', '900'))
+        (Get-SyzygyStorageBinding -RepoRoot $script:storageRepo -Images).Rebuild | Should -BeTrue
+        (Get-SyzygyStorageBinding -RepoRoot $script:storageRepo).Rebuild | Should -BeFalse
+    }
+
     It 'leaves the existing host workflow alone while a legacy lab keeps its settings' {
         Set-Content -LiteralPath $script:storageConfig -Value @'
 networkStorage:
@@ -80,7 +102,7 @@ networkStorage:
 
 Describe 'Recorded Syzygy service VM stop targets' {
     It 'selects only recorded Syzygy names that match their service' {
-        Mock -ModuleName Test.Syzygy Get-YurunaServiceVmIdentitySet {
+        Mock -ModuleName Test.Syzygy Get-YurunaServiceVMIdentitySet {
             @{ Rows = @(
                 @{ Key = 'stash'; VMName = 'yuruna-stash-ab'; HostingMode = 'vm' }
                 @{ Key = 'caching-proxy'; VMName = 'yuruna-caching-proxy-159'; HostingMode = 'vm' }
@@ -88,7 +110,7 @@ Describe 'Recorded Syzygy service VM stop targets' {
                 @{ Key = 'pool-control'; VMName = 'yuruna-stash-42'; HostingMode = 'vm' }
             ) }
         }
-        $targets = @(Get-SyzygyServiceVmStopTarget -RepoRoot $TestDrive)
+        $targets = @(Get-SyzygyServiceVMStopTarget -RepoRoot $TestDrive)
         $targets.Key -join ',' | Should -BeExactly 'download-agent,pool-control,stash,caching-proxy'
         $targets.VMName -join ',' | Should -BeExactly ',,yuruna-stash-ab,yuruna-caching-proxy-159'
     }
@@ -120,24 +142,24 @@ Describe 'Active Syzygy service VMs' {
     }
 
     It 'finds active guests by registered names in reverse service order' {
-        $active = @(Get-SyzygyActiveServiceVm -RepoRoot $TestDrive -HostType 'host.macos.utm')
+        $active = @(Get-SyzygyActiveServiceVM -RepoRoot $TestDrive -HostType 'host.macos.utm')
         $active.VMName -join ',' | Should -BeExactly 'yuruna-pool-control-42,yuruna-stash-101,yuruna-stash-159,yuruna-caching-proxy-a1'
         $active.StopScript -join ',' | Should -BeExactly 'Stop-PoolControlServiceVM.ps1,Stop-StashServiceVM.ps1,Stop-StashServiceVM.ps1,Stop-CachingProxyServiceVM.ps1'
     }
 
     It 'refuses when the provider cannot list registered guests' {
         Mock -ModuleName Test.Syzygy Get-VMName { throw 'fixture provider offline' }
-        { Get-SyzygyActiveServiceVm -RepoRoot $TestDrive -HostType 'host.macos.utm' } | Should -Throw '*fixture provider offline*'
+        { Get-SyzygyActiveServiceVM -RepoRoot $TestDrive -HostType 'host.macos.utm' } | Should -Throw '*fixture provider offline*'
     }
 
     It 'refuses when a matching guest has unknown state' {
         Mock -ModuleName Test.Syzygy Get-VMPlatformState { @{ state = 'unknown'; reason = 'fixture timeout' } } `
             -ParameterFilter { $VMName -eq 'yuruna-pool-control-42' }
-        { Get-SyzygyActiveServiceVm -RepoRoot $TestDrive -HostType 'host.macos.utm' } | Should -Throw '*yuruna-pool-control-42*fixture timeout*'
+        { Get-SyzygyActiveServiceVM -RepoRoot $TestDrive -HostType 'host.macos.utm' } | Should -Throw '*yuruna-pool-control-42*fixture timeout*'
     }
 
     It 'recognizes a catalog role in the deployment record and a blocked libvirt inventory' {
-        Mock -ModuleName Test.Syzygy Get-YurunaServiceVmIdentitySet {
+        Mock -ModuleName Test.Syzygy Get-YurunaServiceVMIdentitySet {
             @{ Rows = @(@{ Key = 'fixture'; VMName = 'yuruna-fixture-42'; HostingMode = 'vm' }) }
         }
         Mock -ModuleName Test.Syzygy Get-VMName { 'yuruna-fixture-42', 'yuruna-fixture-ABC', 'yuruna-fixture-12345' }
@@ -146,9 +168,9 @@ Describe 'Active Syzygy service VMs' {
 
         InModuleScope Test.Syzygy { $script:SyzygyStopScripts['fixture'] = 'Stop-FixtureServiceVM.ps1' }
         try {
-            $recorded = Get-SyzygyServiceVmStopTarget -RepoRoot $TestDrive | Where-Object Key -eq 'fixture'
+            $recorded = Get-SyzygyServiceVMStopTarget -RepoRoot $TestDrive | Where-Object Key -eq 'fixture'
             $recorded.VMName | Should -BeExactly 'yuruna-fixture-42'
-            $active = @(Get-SyzygyActiveServiceVm -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm')
+            $active = @(Get-SyzygyActiveServiceVM -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm')
             $active | Should -HaveCount 1
             $active[0].VMName | Should -BeExactly 'yuruna-fixture-42'
             $active[0].StopScript | Should -BeExactly $recorded.StopScript
@@ -177,13 +199,13 @@ exit 0
     }
 
     It 'executes the approved targets in order with the forwarded confirmation preference' {
-        Invoke-SyzygyServiceVmStop -RepoRoot $script:stopRoot -Target $script:targets -StopParameters @{ Confirm = $false }
+        Invoke-SyzygyServiceVMStop -RepoRoot $script:stopRoot -Target $script:targets -StopParameters @{ Confirm = $false }
         (Get-Content -LiteralPath $script:stopCalls) -join ',' | Should -BeExactly 'yuruna-stash-155|False,yuruna-caching-proxy-42|False'
     }
 
     It 'reports a failed stop even when the later service stops successfully' {
         Set-Content -LiteralPath (Join-Path $script:stopRoot 'test/service/fail') -Value ''
-        { Invoke-SyzygyServiceVmStop -RepoRoot $script:stopRoot -Target $script:targets -StopParameters @{ Confirm = $false } } |
+        { Invoke-SyzygyServiceVMStop -RepoRoot $script:stopRoot -Target $script:targets -StopParameters @{ Confirm = $false } } |
             Should -Throw '*yuruna-stash-155*'
         (Get-Content -LiteralPath $script:stopCalls) -join ',' | Should -BeExactly 'yuruna-stash-155|False,yuruna-caching-proxy-42|False'
     }
@@ -219,16 +241,16 @@ if ($name -eq 'Stop-HostService' -and -not $WhatIfPreference) {
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:savedHostEnvironment }
 
-    It 'stops the config service, then the Syzygy and host services, and returns once the beacon lock is free' {
+    It 'stops the configuration service, then the Syzygy and host services, and returns once the beacon lock is free' {
         $warnings = $null
         Stop-SyzygyLocalService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } -BeaconWaitSeconds 30 -WarningVariable warnings -WarningAction SilentlyContinue
         (Get-Content -LiteralPath $script:hostCalls) -join ',' | Should -BeExactly 'Stop-ConfigService|False|False,Stop-SyzygyService|False|False,Stop-HostService|False|False'
         $warnings | Should -BeNullOrEmpty
     }
 
-    It 'still stops the Syzygy and host services when the config service stop fails, and reports the failure' {
+    It 'still stops the Syzygy and host services when the configuration service stop fails, and reports the failure' {
         Set-Content -LiteralPath (Join-Path $script:hostRoot 'test/service/Stop-ConfigService.fail') -Value ''
-        { Stop-SyzygyLocalService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } } | Should -Throw '*host config service*'
+        { Stop-SyzygyLocalService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } } | Should -Throw '*host configuration service*'
         (Get-Content -LiteralPath $script:hostCalls) -join ',' | Should -BeExactly 'Stop-ConfigService|False|False,Stop-SyzygyService|False|False,Stop-HostService|False|False'
     }
 
@@ -259,59 +281,59 @@ if ($name -eq 'Stop-HostService' -and -not $WhatIfPreference) {
 Describe 'Syzygy service VM names' {
     BeforeEach {
         $script:hostArguments = @{ RepoRoot = $TestDrive; HostType = 'host.ubuntu.kvm' }
-        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIp { '192.168.7.159' }
-        Mock -ModuleName Test.Syzygy Get-SyzygyInterfaceIp { throw 'Interface lookup was unexpected' }
+        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIP { '192.168.7.159' }
+        Mock -ModuleName Test.Syzygy Get-SyzygyInterfaceIP { throw 'Interface lookup was unexpected' }
     }
 
     It 'uses the same final IPv4 octet for all four service names' {
-        $names = Get-SyzygyServiceVmName @hostArguments
+        $names = Get-SyzygyServiceVMName @hostArguments
         $names.Count | Should -Be 4
         $names['caching-proxy'] | Should -BeExactly 'yuruna-caching-proxy-159'
         $names['stash'] | Should -BeExactly 'yuruna-stash-159'
         $names['pool-control'] | Should -BeExactly 'yuruna-pool-control-159'
         $names['download-agent'] | Should -BeExactly 'yuruna-download-agent-159'
-        Should -Invoke -ModuleName Test.Syzygy Get-SyzygyPrimaryIp -Exactly -Times 1 -ParameterFilter {
+        Should -Invoke -ModuleName Test.Syzygy Get-SyzygyPrimaryIP -Exactly -Times 1 -ParameterFilter {
             $RepoRoot -eq $TestDrive -and $HostType -eq 'host.ubuntu.kvm'
         }
-        Should -Invoke -ModuleName Test.Syzygy Get-SyzygyInterfaceIp -Exactly -Times 0
+        Should -Invoke -ModuleName Test.Syzygy Get-SyzygyInterfaceIP -Exactly -Times 0
     }
 
     It 'uses a new suffix when the host obtains a different IPv4 address' {
-        (Get-SyzygyServiceVmName @hostArguments)['stash'] | Should -BeExactly 'yuruna-stash-159'
-        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIp { '192.168.8.0' }
-        (Get-SyzygyServiceVmName @hostArguments)['stash'] | Should -BeExactly 'yuruna-stash-0'
+        (Get-SyzygyServiceVMName @hostArguments)['stash'] | Should -BeExactly 'yuruna-stash-159'
+        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIP { '192.168.8.0' }
+        (Get-SyzygyServiceVMName @hostArguments)['stash'] | Should -BeExactly 'yuruna-stash-0'
     }
 
     It 'uses the last IPv6 hextet from <Address> when the host is IPv6-only' -ForEach @(
         @{ Address = '2001:db8::00B4%12'; Suffix = 'b4' }
         @{ Address = '2001:db8:3::'; Suffix = '0' }
     ) {
-        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIp { '169.254.1.42' }
-        Mock -ModuleName Test.Syzygy Get-SyzygyInterfaceIp {
+        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIP { '169.254.1.42' }
+        Mock -ModuleName Test.Syzygy Get-SyzygyInterfaceIP {
             [Net.IPAddress]'::1'
             [Net.IPAddress]'fe80::42%12'
             [Net.IPAddress]$Address
         }
-        (Get-SyzygyServiceVmName @hostArguments)['stash'] | Should -BeExactly "yuruna-stash-$Suffix"
+        (Get-SyzygyServiceVMName @hostArguments)['stash'] | Should -BeExactly "yuruna-stash-$Suffix"
     }
 
     It 'prefers a usable interface IPv4 address when the driver has no candidate' {
-        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIp { $null }
-        Mock -ModuleName Test.Syzygy Get-SyzygyInterfaceIp {
+        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIP { $null }
+        Mock -ModuleName Test.Syzygy Get-SyzygyInterfaceIP {
             [Net.IPAddress]'2001:db8::ab'
             [Net.IPAddress]'192.168.7.42'
         }
-        (Get-SyzygyServiceVmName @hostArguments)['stash'] | Should -BeExactly 'yuruna-stash-42'
+        (Get-SyzygyServiceVMName @hostArguments)['stash'] | Should -BeExactly 'yuruna-stash-42'
     }
 
     It 'reports how to recover when no usable host address exists' {
-        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIp { '127.0.0.1' }
-        Mock -ModuleName Test.Syzygy Get-SyzygyInterfaceIp {
+        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIP { '127.0.0.1' }
+        Mock -ModuleName Test.Syzygy Get-SyzygyInterfaceIP {
             [Net.IPAddress]'::'
             [Net.IPAddress]'169.254.11.22'
             [Net.IPAddress]'fe80::42%12'
         }
-        { Get-SyzygyServiceVmName @hostArguments } | Should -Throw '*Connect this host to the lab network*'
+        { Get-SyzygyServiceVMName @hostArguments } | Should -Throw '*Connect this host to the lab network*'
     }
 
     It 'names the <HostType> Syzygy with its host type word and the VM name suffix' -ForEach @(
@@ -321,12 +343,12 @@ Describe 'Syzygy service VM names' {
     ) {
         $name = Get-SyzygyName -RepoRoot $TestDrive -HostType $HostType
         $name | Should -BeExactly $Expected
-        $suffix = (Get-SyzygyServiceVmName -RepoRoot $TestDrive -HostType $HostType)['pool-control'] -replace '^yuruna-pool-control-', ''
+        $suffix = (Get-SyzygyServiceVMName -RepoRoot $TestDrive -HostType $HostType)['pool-control'] -replace '^yuruna-pool-control-', ''
         $name | Should -BeLikeExactly "*-$suffix"
     }
 
     It 'names an IPv6-only Syzygy with the hexadecimal suffix' {
-        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIp { '2001:db8::1a2b' }
+        Mock -ModuleName Test.Syzygy Get-SyzygyPrimaryIP { '2001:db8::1a2b' }
         Get-SyzygyName @hostArguments | Should -BeExactly 'syzygy-ubuntu-1a2b'
     }
 
@@ -353,23 +375,23 @@ function Test-YurunaCanPrompt { $false }
 function Confirm-LabServiceStorage { Write-Host 'storage-check'; $true }
 '@
         Set-Content (Join-Path $script:StartFixture 'test/modules/Test.Syzygy.psm1') @'
-function Get-SyzygyServiceVmName { @{ 'caching-proxy' = 'cache'; stash = 'stash'; 'pool-control' = 'pool'; 'download-agent' = 'download' } }
-function Get-SyzygyServiceVmStopTarget { if ($env:SYZYGY_FIXTURE_RETIRE) { [pscustomobject]@{ Key = 'stash'; VMName = 'old-stash'; StopScript = 'Stop-FixtureServiceVM.ps1' } } }
+function Get-SyzygyServiceVMName { @{ 'caching-proxy' = 'cache'; stash = 'stash'; 'pool-control' = 'pool'; 'download-agent' = 'download' } }
+function Get-SyzygyServiceVMStopTarget { if ($env:SYZYGY_FIXTURE_RETIRE) { [pscustomobject]@{ Key = 'stash'; VMName = 'old-stash'; StopScript = 'Stop-FixtureServiceVM.ps1' } } }
 function Get-SyzygyStorageBinding {}
 function Get-SyzygyName { param([string]$RepoRoot, [string]$HostType) "syzygy-$($HostType.Split('.')[1])-7" }
 function Confirm-SyzygyGitHubToken { param([string]$RepoRoot) $false }
 '@
         Set-Content (Join-Path $script:StartFixture 'test/modules/Test.CachingProxyService.psm1') @'
-function Get-CachingProxyServiceStateIp { '192.0.2.7' }
+function Get-CachingProxyServiceStateIP { '192.0.2.7' }
 function Set-CachingProxyGitMirrorEnrollment {
     [CmdletBinding(SupportsShouldProcess)]
-    param([string]$ConfigPath, [string]$ProxyIp)
+    param([string]$ConfigPath, [string]$ProxyIP)
     $true
 }
 '@
         Set-Content (Join-Path $script:StartFixture 'automation/Yuruna.Configuration.psm1') @'
-function Get-YurunaConfigPath { param([string]$Id, [string]$RepoRoot) Join-Path $RepoRoot 'config/current/test.config.yml' }
-function Get-YurunaConfigContent { param([string]$Id, [string]$RepoRoot, [string]$Path, [switch]$NoCache) @{ pool = @{ configurationGitUrl = "$env:SYZYGY_FIXTURE_CONFIGURATION_GIT_URL" } } }
+function Get-YurunaConfigPath { param([string]$ID, [string]$RepoRoot) Join-Path $RepoRoot 'config/current/test.config.yml' }
+function Get-YurunaConfigContent { param([string]$ID, [string]$RepoRoot, [string]$Path, [switch]$NoCache) @{ pool = @{ configurationRepositoryUrl = "$env:SYZYGY_FIXTURE_CONFIGURATION_GIT_URL" } } }
 '@
         Set-Content (Join-Path $script:StartFixture 'test/modules/Test.PoolStorage.psm1') @'
 function Get-YurunaPoolStorageConfig {
@@ -385,19 +407,31 @@ function Connect-YurunaPoolStorage {
     Write-Warning "connect=$($Config.LocalPath)"
     -not $env:SYZYGY_FIXTURE_POOL_UNMOUNTED
 }
+function Repair-YurunaPoolStorageMount {
+    [CmdletBinding(SupportsShouldProcess)]
+    param($Config)
+    Write-Information "pool-refresh=$($Config.LocalPath)|$($Config.NetworkPath)" -InformationAction Continue
+    if ($global:SyzygyFixturePoolLock) { throw 'The failed attempt still holds its clone lock.' }
+    if ($env:SYZYGY_FIXTURE_POOL_REFRESH_BLOCKED) { return @{ Ok = $false; Detail = 'the mount is in use by runner' } }
+    return @{ Ok = $true; Detail = '' }
+}
+function Format-YurunaOperatorMessage {
+    param($Key, $Arguments)
+    "$Key $($Arguments.Values -join ' ')"
+}
 # Indexes the config it is given, so a caller passing anything but its own
 # parsed config fails under the fixture's stop-on-error preference.
 function Test-PoolStorageLabFolderLocation {
     param([string]$Location, $Config)
-    $Config.pool.configurationGitUrl.Contains($Location) -and $Location -notlike '*/outside/*'
+    $Config.pool.configurationRepositoryUrl.Contains($Location) -and $Location -notlike '*/outside/*'
 }
 '@
         # Like the real New-Pool, the stand-in holds its admin clone's lock file open beside
         # the clone until Unlock-YurunaPoolConfigurationClone releases it, so on Windows the
         # file can be removed only after that release.
         Set-Content (Join-Path $script:StartFixture 'test/pool/New-Pool.ps1') @'
-param([string]$PoolId, [switch]$IfMissing, [string]$ConfigurationGitUrl, [string]$ConfigurationDir)
-"new-pool=$PoolId|$IfMissing|$($ConfigurationGitUrl.Replace('\', '/'))"
+param([string]$PoolID, [switch]$IfMissing, [string]$ConfigurationGitUrl, [string]$ConfigurationDir)
+"new-pool=$PoolID|$IfMissing|$($ConfigurationGitUrl.Replace('\', '/'))"
 if ($ConfigurationDir) {
     $null = New-Item -ItemType Directory -Force -Path $ConfigurationDir
     $global:SyzygyFixturePoolLock = [IO.File]::Open("$ConfigurationDir.lock", 'OpenOrCreate', 'ReadWrite', 'None')
@@ -411,6 +445,15 @@ function global:Unlock-YurunaPoolConfigurationClone {
 if ($env:SYZYGY_FIXTURE_POOL_THROWS) { throw 'fixture-new-pool-throw' }
 if ($env:SYZYGY_FIXTURE_POOL_ERROR) { Write-Error 'fixture-new-pool-error' -ErrorAction Continue; exit 1 }
 if ($env:SYZYGY_FIXTURE_POOL_FAILS) { exit 1 }
+$global:SyzygyFixturePoolAttempts++
+if ($env:SYZYGY_FIXTURE_POOL_STALE -in 'always', 'other' -or
+    ($env:SYZYGY_FIXTURE_POOL_STALE -eq 'once' -and $global:SyzygyFixturePoolAttempts -eq 1)) {
+    # The recovery check matches the exact path passed to Git, including native separators.
+    $store = $ConfigurationGitUrl
+    if ($env:SYZYGY_FIXTURE_POOL_STALE -eq 'other') { $store += '.other' }
+    Write-Error "git init --bare failed for '$store' (exit 128). fatal: cannot mkdir ${store}: Stale file handle" -ErrorAction Continue
+    exit 1
+}
 '@
         Set-Content (Join-Path $script:StartFixture 'test/service/Start-SyzygyService.ps1') 'param()'
         Set-Content (Join-Path $script:StartFixture 'test/service/Stop-FixtureServiceVM.ps1') @'
@@ -537,13 +580,13 @@ else { 'after-unset' }
         @($result | Where-Object { $_ -like 'new-pool=*' }) | Should -HaveCount 0
     }
 
-    It 'warns when pool.configurationGitUrl names a store outside the LabFolder, and still creates the pool in the LabFolder' {
+    It 'warns when pool.configurationRepositoryUrl names a store outside the LabFolder, and still creates the pool in the LabFolder' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'SYZYGY_FIXTURE_CONFIGURATION_GIT_URL'
         try {
             $env:SYZYGY_FIXTURE_CONFIGURATION_GIT_URL = '  //nas/work/outside/pool-configuration.git  '
             $result = & ([Environment]::ProcessPath) -NoProfile -Command $script:StartPoolRun | ForEach-Object { "$_" }
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
-        @($result | Where-Object { $_ -like "*pool.configurationGitUrl*'//nas/work/outside/pool-configuration.git'*//nas/work/lab/yuruna.pool*" }) | Should -HaveCount 1
+        @($result | Where-Object { $_ -like "*pool.configurationRepositoryUrl*'//nas/work/outside/pool-configuration.git'*//nas/work/lab/yuruna.pool*" }) | Should -HaveCount 1
         $result | Should -Contain 'new-pool=syzygy-ubuntu-7|True|/fixture/pool/pool-configuration.git'
         $result | Should -Contain 'pool='
     }
@@ -555,7 +598,7 @@ else { 'after-unset' }
             $env:SYZYGY_FIXTURE_POOL_UNMOUNTED = '1'
             $result = & ([Environment]::ProcessPath) -NoProfile -Command $script:StartPoolRun | ForEach-Object { "$_" }
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
-        @($result | Where-Object { $_ -like '*pool.configurationGitUrl*' }) | Should -HaveCount 1
+        @($result | Where-Object { $_ -like '*pool.configurationRepositoryUrl*' }) | Should -HaveCount 1
         @($result | Where-Object { $_ -like 'new-pool=*' }) | Should -HaveCount 0
     }
 
@@ -565,14 +608,14 @@ else { 'after-unset' }
             $env:SYZYGY_FIXTURE_CONFIGURATION_GIT_URL = 'https://operator:fixture-secret@example.test/outside/pool-configuration.git'
             $result = & ([Environment]::ProcessPath) -NoProfile -Command $script:StartPoolRun | ForEach-Object { "$_" }
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
-        @($result | Where-Object { $_ -like "*pool.configurationGitUrl*'https://example.test/outside/pool-configuration.git'*" }) | Should -HaveCount 1
+        @($result | Where-Object { $_ -like "*pool.configurationRepositoryUrl*'https://example.test/outside/pool-configuration.git'*" }) | Should -HaveCount 1
         @($result | Where-Object { $_ -like '*fixture-secret*' -or $_ -like '*operator:*' }) | Should -HaveCount 0
     }
 
     # A wiring guard: a blank value skips the check, and Start-Syzygy passes
     # its own parsed config and the trimmed value. Which locations count as
     # inside is covered by the Test-PoolStorageLabFolderLocation tests.
-    It 'does not warn when pool.configurationGitUrl is <Case>' -ForEach @(
+    It 'does not warn when pool.configurationRepositoryUrl is <Case>' -ForEach @(
         @{ Case = 'blank'; Value = $null }
         @{ Case = 'a location inside the LabFolder'; Value = ' http://192.0.2.10/pool-configuration.git ' }
     ) {
@@ -581,7 +624,7 @@ else { 'after-unset' }
             if ($Value) { $env:SYZYGY_FIXTURE_CONFIGURATION_GIT_URL = $Value } else { Remove-Item Env:SYZYGY_FIXTURE_CONFIGURATION_GIT_URL -ErrorAction SilentlyContinue }
             $result = & ([Environment]::ProcessPath) -NoProfile -Command $script:StartPoolRun | ForEach-Object { "$_" }
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
-        @($result | Where-Object { $_ -like '*pool.configurationGitUrl*' }) | Should -HaveCount 0
+        @($result | Where-Object { $_ -like '*pool.configurationRepositoryUrl*' }) | Should -HaveCount 0
         $result | Should -Contain 'new-pool=syzygy-ubuntu-7|True|/fixture/pool/pool-configuration.git'
     }
 
@@ -591,7 +634,7 @@ else { 'after-unset' }
     ) {
         $result = & ([Environment]::ProcessPath) -NoProfile -File $script:StartHarness @FixtureArguments -FailStart
         $result | Should -Contain 'cache=Bridged'
-        $result | Should -Contain 'caught=fixture-start-failure'
+        $result | Should -Contain "caught=Caching proxy startup or proxy CA recovery failed for 'cache'. Other service starts were not attempted. fixture-start-failure"
         $result | Should -Contain $After
     }
 
@@ -633,6 +676,52 @@ else { 'after-unset' }
         foreach ($service in 'cache', 'stash', 'pool', 'download') { $run.Lines | Should -Contain "$service=" }
         $run.Lines | Should -Contain 'storage-check'
         $run.Lines | Should -Contain 'pool-unlock=True'
+        $run.Code | Should -Be 0
+    }
+
+    It 'reopens the Linux pool mount and retries a stale store creation with a fresh clone' {
+        $run = Invoke-StartSyzygyFixture -Environment @{ SYZYGY_FIXTURE_POOL_STALE = 'once' } -File
+        $attempts = @(0..($run.Lines.Count - 1) | Where-Object { $run.Lines[$_] -like 'new-pool=*' })
+        $attempts | Should -HaveCount 2
+        $refresh = [array]::IndexOf($run.Lines, 'pool-refresh=/fixture/pool|//nas/work/lab/yuruna.pool')
+        $refresh | Should -BeGreaterThan $attempts[0]
+        $refresh | Should -BeLessThan $attempts[1]
+        [array]::IndexOf($run.Lines, 'cache=') | Should -BeGreaterThan $attempts[1]
+        $clones = @($run.Lines | Where-Object { $_ -like 'pool-clone=*' } | Select-Object -Unique)
+        $clones | Should -HaveCount 2
+        foreach ($clone in $clones) {
+            $path = $clone.Substring('pool-clone='.Length)
+            Test-Path -LiteralPath $path | Should -BeFalse
+            Test-Path -LiteralPath "$path.lock" | Should -BeFalse
+        }
+        @($run.Lines | Where-Object { $_ -like '*could not be created*' }) | Should -HaveCount 0
+        $run.Code | Should -Be 0
+    }
+
+    It 'reports the stale pool mount when recovery <Case>' -ForEach @(
+        @{ Case = 'is blocked by a live user'; Blocked = '1'; Attempts = 1; Hint = '*in use by runner*' }
+        @{ Case = 'also fails on the retry'; Blocked = ''; Attempts = 2; Hint = '*retry*' }
+    ) {
+        $run = Invoke-StartSyzygyFixture -Environment @{
+            SYZYGY_FIXTURE_POOL_STALE = 'always'; SYZYGY_FIXTURE_POOL_REFRESH_BLOCKED = $Blocked
+        } -File
+        @($run.Lines | Where-Object { $_ -like 'new-pool=*' }) | Should -HaveCount $Attempts
+        @($run.Lines | Where-Object { $_ -like 'pool-refresh=*' }) | Should -HaveCount 1
+        $warning = @($run.Lines | Where-Object { $_ -like "*pool 'syzygy-ubuntu-7' could not be created*" })
+        $warning | Should -HaveCount 1
+        $warning[0] | Should -BeLike '*Stale file handle*'
+        $warning[0] | Should -BeLike $Hint
+        $warning[0] | Should -BeLike '*//nas/work/lab/yuruna.pool*'
+        $run.Lines | Should -Contain 'pool='
+        $run.Code | Should -Be 0
+    }
+
+    It 'does not reconnect the mount for a stale handle outside this pool store' {
+        $run = Invoke-StartSyzygyFixture -Environment @{ SYZYGY_FIXTURE_POOL_STALE = 'other' } -File
+        @($run.Lines | Where-Object { $_ -like 'new-pool=*' }) | Should -HaveCount 1
+        @($run.Lines | Where-Object { $_ -like 'pool-refresh=*' }) | Should -HaveCount 0
+        @($run.Lines | Where-Object { $_ -like '*could not be created*Stale file handle*' }) | Should -HaveCount 1
+        $run.Lines | Should -Contain 'cache='
         $run.Code | Should -Be 0
     }
 
@@ -731,7 +820,7 @@ Describe 'Assert-Elevation refuses in words that fit every command calling it' {
     It 'returns its refusal instead of throwing it under a caller that stops on errors' {
         # Update-Syzygy runs with pwsh -File, which makes its Stop preference global,
         # and a bare Write-Error in a module function then throws before the caller's exit.
-        $function = Get-YurunaTestFunctionAst -Path $script:HostDetectionPath -Name 'Assert-Elevation'
+        $function = Get-YurunaTestFunctionAst -Path $script:HostDetectionPath -FunctionName 'Assert-Elevation'
         $writes = @($function.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Write-Error' }, $true))
         $writes.Count | Should -BeGreaterOrEqual 1
         foreach ($write in $writes) {
@@ -804,14 +893,14 @@ Describe 'Syzygy GitHub token check' {
 repositories:
   frameworkUrl: file:///srv/operator/framework.git
   projectUrl: file:///srv/operator/project.git
-  ghToken: ghp_operatorToken0000000000000000000000
+  gitHubToken: ghp_operatorToken0000000000000000000000
 hostService:
   enabled: true
   port: 9180
 '@
         $script:tokenBefore = Get-Content -Raw -LiteralPath $script:tokenConfig
-        $script:tokenPrevious = Get-YurunaConfigPath -Id test-config -Previous -RepoRoot $script:tokenRepo
-        $script:tokenVault = Get-YurunaConfigPath -Id vault -RepoRoot $script:tokenRepo
+        $script:tokenPrevious = Get-YurunaConfigPath -ID test-config -Previous -RepoRoot $script:tokenRepo
+        $script:tokenVault = Get-YurunaConfigPath -ID vault -RepoRoot $script:tokenRepo
         $authRelative = 'test/extension/authentication/default.psm1'
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent (Join-Path $script:tokenRepo $authRelative)))
         [void][IO.Directory]::CreateDirectory((Join-Path $script:tokenRepo 'automation'))
@@ -851,7 +940,7 @@ hostService:
     It 'stops a start that cannot ask, naming the file, and leaves the config as it was' {
         Mock -ModuleName Test.Syzygy Test-SyzygyGitHubToken { [pscustomobject]@{ State = 'invalid'; Login = ''; Detail = 'GitHub answered 401 Unauthorized' } }
         Mock -ModuleName Test.Syzygy Test-YurunaCanPrompt { $false }
-        { Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 6>$null } | Should -Throw "*repositories.ghToken of $($script:tokenConfig)*Nothing was started*"
+        { Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 6>$null } | Should -Throw "*repositories.gitHubToken of $($script:tokenConfig)*Nothing was started*"
         Get-Content -Raw -LiteralPath $script:tokenConfig | Should -BeExactly $script:tokenBefore
     }
 
@@ -878,10 +967,10 @@ hostService:
         Mock -ModuleName Test.Syzygy Test-YurunaCanPrompt { $true }
         Mock -ModuleName Test.Syzygy Read-SyzygyInvalidTokenChoice { 'remove' }
         $report = @(Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 3>&1 6>&1 | ForEach-Object { "$_" })
-        $report -join "`n" | Should -BeLike '*repositories.ghToken: <set> -> <unset>*'
+        $report -join "`n" | Should -BeLike '*repositories.gitHubToken: <set> -> <unset>*'
         $report -join "`n" | Should -BeLike "*previous version: $($script:tokenPrevious)*"
         $after = Get-Content -Raw -LiteralPath $script:tokenConfig | ConvertFrom-Yaml
-        [string]$after.repositories.ghToken | Should -BeExactly ''
+        [string]$after.repositories.gitHubToken | Should -BeExactly ''
         $after.repositories.frameworkUrl | Should -BeExactly 'file:///srv/operator/framework.git'
         $after.repositories.projectUrl | Should -BeExactly 'file:///srv/operator/project.git'
         $after.hostService.port | Should -Be 9180
@@ -904,7 +993,7 @@ hostService:
 
         Should -Invoke -ModuleName Test.Syzygy Test-SyzygyGitHubToken -Times 1 -Exactly -ParameterFilter { $Token -ceq 'ghp_fixtureSeed' }
         $after = Get-Content -Raw -LiteralPath $script:tokenConfig | ConvertFrom-Yaml
-        [string]$after.repositories.ghToken | Should -BeExactly ''
+        [string]$after.repositories.gitHubToken | Should -BeExactly ''
         $after.repositories.projectUrl | Should -BeExactly 'file:///srv/operator/project.git'
         $vault = Get-Content -Raw -LiteralPath $script:tokenVault | ConvertFrom-Yaml
         $vault.users.ContainsKey('github-token') | Should -BeFalse
@@ -933,10 +1022,10 @@ hostService:
         Mock -ModuleName Test.Syzygy Read-SyzygyInvalidTokenChoice { 'replace' }
         Mock -ModuleName Test.Syzygy Read-SyzygySecretText { $newToken }.GetNewClosure()
         $report = @(Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 3>&1 6>&1 | ForEach-Object { "$_" })
-        $report -join "`n" | Should -BeLike '*repositories.ghToken: <set> -> <set>*'
+        $report -join "`n" | Should -BeLike '*repositories.gitHubToken: <set> -> <set>*'
         $report -join "`n" | Should -BeLike "*valid for GitHub user 'octo'*"
         $after = Get-Content -Raw -LiteralPath $script:tokenConfig | ConvertFrom-Yaml
-        $after.repositories.ghToken | Should -BeExactly 'vault:github-token'
+        $after.repositories.gitHubToken | Should -BeExactly 'vault:github-token'
         $report -join "`n" | Should -Not -BeLike "*$newToken*"
         $vault = Get-Content -Raw -LiteralPath $script:tokenVault | ConvertFrom-Yaml
         $vault.users['github-token'].password | Should -BeExactly $newToken

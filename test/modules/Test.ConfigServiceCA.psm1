@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4233151b-e2c8-4ea3-ba1b-6cdcb3e630f4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,17 +22,18 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -D
 
 # See https://yuruna.link/4213a0b3-0038
 
-$script:ConfigCaDirName  = 'host-config-ca'
+$script:ConfigCADirName  = 'host-config-ca'
 $script:ConfigServerSan  = 'yuruna-host-config'
-$script:ConfigCaSubject  = 'CN=Yuruna Host Config CA'
-$script:ConfigCaYears    = 10
+$script:ConfigDownloadAgentSan = 'download-agent.config-client.yuruna.invalid'
+$script:ConfigCASubject  = 'CN=Yuruna Host Config CA'
+$script:ConfigCAYears    = 10
 $script:ConfigLeafYears  = 2
 # EKU OIDs.
 $script:OidServerAuth    = '1.3.6.1.5.5.7.3.1'
 $script:OidClientAuth    = '1.3.6.1.5.5.7.3.2'
 
 # See https://yuruna.link/4213a0b3-0039
-$script:ConfigCaPfxLoadFlags = if ($IsMacOS) {
+$script:ConfigCAPfxLoadFlags = if ($IsMacOS) {
     [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable
 } else {
     [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
@@ -48,7 +49,7 @@ $script:ConfigCaPfxLoadFlags = if ($IsMacOS) {
 .OUTPUTS
     System.String -- the CA directory path.
 #>
-function Get-YurunaConfigCaDir {
+function Get-YurunaConfigCADir {
     [CmdletBinding()]
     [OutputType([string])]
     param()
@@ -59,7 +60,7 @@ function Get-YurunaConfigCaDir {
     if ([string]::IsNullOrWhiteSpace($runtimeDir)) {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_1365372513779503' -Arguments @{ setting = 'YURUNA_RUNTIME_DIR' })
     }
-    $dir = Join-Path $runtimeDir $script:ConfigCaDirName
+    $dir = Join-Path $runtimeDir $script:ConfigCADirName
     if (-not (Test-Path -LiteralPath $dir)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
@@ -139,7 +140,7 @@ function Write-YurunaConfigPrivateFile {
                         [System.Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'Allow'))
                 Set-Acl -LiteralPath $temp -AclObject $acl -ErrorAction Stop -WhatIf:$false -Confirm:$false
             } elseif (([int][System.IO.File]::GetUnixFileMode($temp) -band 0x3F) -ne 0) {
-                # A filesystem that ignores the requested mode would otherwise
+                # A file system that ignores the requested mode would otherwise
                 # receive the key readable by others.
                 throw [System.IO.IOException]::new("private file mode was not retained for $full")
             }
@@ -173,7 +174,7 @@ function New-YurunaConfigSerial {
     Persists ca.pfx (PKCS#12, the signing material) and ca.crt (PEM, the public
     cert baked into VM trust stores) under the runtime tree. Idempotent: an
     existing CA is loaded and returned untouched unless -Force re-mints it.
-    Loaded with $script:ConfigCaPfxLoadFlags (EphemeralKeySet on Windows/Linux so
+    Loaded with $script:ConfigCAPfxLoadFlags (EphemeralKeySet on Windows/Linux so
     per-VM signing leaves no host key-store residue; Exportable on macOS, which
     does not support EphemeralKeySet).
 .OUTPUTS
@@ -183,26 +184,26 @@ function Initialize-YurunaConfigCA {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([System.Security.Cryptography.X509Certificates.X509Certificate2])]
     param([switch]$Force)
-    $dir      = Get-YurunaConfigCaDir
+    $dir      = Get-YurunaConfigCADir
     $caPfx    = Join-Path $dir 'ca.pfx'
     $caCrt    = Join-Path $dir 'ca.crt'
     $utf8     = [System.Text.UTF8Encoding]::new($false)
     if (-not $Force -and (Test-Path -LiteralPath $caPfx)) {
         return [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
-            [System.IO.File]::ReadAllBytes($caPfx), '', $script:ConfigCaPfxLoadFlags)
+            [System.IO.File]::ReadAllBytes($caPfx), '', $script:ConfigCAPfxLoadFlags)
     }
     if (-not $PSCmdlet.ShouldProcess($caPfx, (Format-YurunaOperatorMessage -Key 'runner.operator_d6203ffc40b56597'))) {
         # Nothing to return without minting; surface the absence to the caller.
         if (Test-Path -LiteralPath $caPfx) {
             return [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
-                [System.IO.File]::ReadAllBytes($caPfx), '', $script:ConfigCaPfxLoadFlags)
+                [System.IO.File]::ReadAllBytes($caPfx), '', $script:ConfigCAPfxLoadFlags)
         }
         throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_58320111b08e6feb')
     }
     $ec = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve]::CreateFromFriendlyName('nistP256'))
     try {
         $req = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
-            $script:ConfigCaSubject, $ec, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+            $script:ConfigCASubject, $ec, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
         $req.CertificateExtensions.Add(
             [System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension]::new($true, $true, 0, $true))
         $req.CertificateExtensions.Add(
@@ -212,13 +213,13 @@ function Initialize-YurunaConfigCA {
         $req.CertificateExtensions.Add(
             [System.Security.Cryptography.X509Certificates.X509SubjectKeyIdentifierExtension]::new($req.PublicKey, $false))
         $notBefore = [DateTimeOffset]::UtcNow.AddDays(-1)
-        $notAfter  = [DateTimeOffset]::UtcNow.AddYears($script:ConfigCaYears)
+        $notAfter  = [DateTimeOffset]::UtcNow.AddYears($script:ConfigCAYears)
         $caCert    = $req.CreateSelfSigned($notBefore, $notAfter)
         $pfxBytes  = $caCert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pkcs12)
         Write-YurunaConfigPrivateFile -Path $caPfx -Bytes $pfxBytes
         [System.IO.File]::WriteAllText($caCrt, (ConvertTo-YurunaPem -Label 'CERTIFICATE' -Bytes $caCert.RawData), $utf8)
         return [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
-            $pfxBytes, '', $script:ConfigCaPfxLoadFlags)
+            $pfxBytes, '', $script:ConfigCAPfxLoadFlags)
     } finally {
         $ec.Dispose()
     }
@@ -229,11 +230,11 @@ function Initialize-YurunaConfigCA {
     Returns the Config CA certificate as a PEM string (the value baked into a
     VM's trust store and used by the guest as `curl --cacert`).
 #>
-function Get-YurunaConfigCaCertificatePem {
+function Get-YurunaConfigCACertificatePem {
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    $dir   = Get-YurunaConfigCaDir
+    $dir   = Get-YurunaConfigCADir
     $caCrt = Join-Path $dir 'ca.crt'
     if (Test-Path -LiteralPath $caCrt) {
         return [System.IO.File]::ReadAllText($caCrt)
@@ -254,7 +255,7 @@ function New-YurunaConfigLeaf {
         [Parameter(Mandatory)][string]$Subject,
         [Parameter(Mandatory)][string]$EkuOid,
         [Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]$San,
-        [Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Ca
+        [Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.X509Certificate2]$CA
     )
     $leafEc = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve]::CreateFromFriendlyName('nistP256'))
     $req = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
@@ -274,7 +275,7 @@ function New-YurunaConfigLeaf {
     $notBefore = [DateTimeOffset]::UtcNow.AddDays(-1)
     $notAfter  = [DateTimeOffset]::UtcNow.AddYears($script:ConfigLeafYears)
     $serial    = New-YurunaConfigSerial
-    $signed    = $req.Create($Ca, $notBefore, $notAfter, $serial)
+    $signed    = $req.Create($CA, $notBefore, $notAfter, $serial)
     # Bind the freshly generated private key onto the CA-signed public cert.
     # CopyWithPrivateKey is an EXTENSION method (ECDsaCertificateExtensions), so it
     # must be invoked statically in PowerShell -- $signed.CopyWithPrivateKey(...) is
@@ -285,7 +286,7 @@ function New-YurunaConfigLeaf {
 
 <#
 .SYNOPSIS
-    Ensure the config service server leaf exists; mint it (signed by the
+    Ensure the configuration service server leaf exists; mint it (signed by the
     Config CA) on first call. Returns an X509Certificate2 WITH its private key
     for SslStream.AuthenticateAsServer.
 .DESCRIPTION
@@ -300,7 +301,7 @@ function New-YurunaConfigServerCertificate {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([System.Security.Cryptography.X509Certificates.X509Certificate2])]
     param([switch]$Force)
-    $dir       = Get-YurunaConfigCaDir
+    $dir       = Get-YurunaConfigCADir
     $serverPfx = Join-Path $dir 'server.pfx'
     $flags     = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable
     if (-not $Force -and (Test-Path -LiteralPath $serverPfx)) {
@@ -312,8 +313,8 @@ function New-YurunaConfigServerCertificate {
         $issuedHere = $false
         if ($existing.NotAfter.ToUniversalTime() -gt [DateTime]::UtcNow.AddDays(30) -and
             $existing.NotBefore.ToUniversalTime() -le [DateTime]::UtcNow) {
-            $caPublic = Get-YurunaConfigCaPublicCertificate
-            try { $issuedHere = Test-YurunaConfigClientCertificate -Certificate $existing -CaCertificate $caPublic }
+            $caPublic = Get-YurunaConfigCAPublicCertificate
+            try { $issuedHere = Test-YurunaConfigClientCertificate -Certificate $existing -CACertificate $caPublic }
             finally { $caPublic.Dispose() }
         }
         if ($issuedHere) { return $existing }
@@ -331,7 +332,7 @@ function New-YurunaConfigServerCertificate {
     $san.AddDnsName($script:ConfigServerSan)
     $san.AddIpAddress([System.Net.IPAddress]::Loopback)
     $san.AddIpAddress([System.Net.IPAddress]::IPv6Loopback)
-    $leaf      = New-YurunaConfigLeaf -Subject "CN=$($script:ConfigServerSan)" -EkuOid $script:OidServerAuth -San $san -Ca $ca
+    $leaf      = New-YurunaConfigLeaf -Subject "CN=$($script:ConfigServerSan)" -EkuOid $script:OidServerAuth -San $san -CA $ca
     $pfxBytes  = $leaf.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pkcs12)
     Write-YurunaConfigPrivateFile -Path $serverPfx -Bytes $pfxBytes
     return [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfxBytes, '', $flags)
@@ -341,13 +342,13 @@ function New-YurunaConfigServerCertificate {
 .SYNOPSIS
     Mint a per-VM CLIENT leaf signed by the Config CA. Returns a hashtable with
     the PEM cert, PEM key, and the CA PEM -- the three values baked into a VM's
-    cloud-init seed so the guest can present a client cert to the Host Config
-    Service (and trust the server).
+    cloud-init seed so the guest can present a client cert to the configuration
+    service (and trust the server).
 .DESCRIPTION
     Not persisted on the host (issued per VM, on demand): a rebuilt VM gets a
     fresh client leaf. The subject/SAN carry the VM name (and hostId when given)
-    purely for human/audit legibility -- authorization is "chains to this host's
-    CA", not the subject string.
+    for audit legibility. Only the download agent builder issues a leaf with
+    an additional SAN granting access to the images credential.
 .OUTPUTS
     [hashtable] @{ CertificatePem; PrivateKeyPem; CaCertificatePem }
 #>
@@ -359,13 +360,15 @@ function New-YurunaConfigClientCertificate {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$SubjectName,
-        [Parameter()][string]$HostId = ''
+        [Parameter()][string]$HostID = '',
+        [switch]$DownloadAgent
     )
     $ca  = Initialize-YurunaConfigCA
     $san = [System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new()
     $san.AddDnsName($SubjectName)
-    $cn   = if ($HostId) { "CN=$SubjectName,OU=$HostId" } else { "CN=$SubjectName" }
-    $leaf = New-YurunaConfigLeaf -Subject $cn -EkuOid $script:OidClientAuth -San $san -Ca $ca
+    if ($DownloadAgent) { $san.AddDnsName($script:ConfigDownloadAgentSan) }
+    $cn   = if ($HostID) { "CN=$SubjectName,OU=$HostID" } else { "CN=$SubjectName" }
+    $leaf = New-YurunaConfigLeaf -Subject $cn -EkuOid $script:OidClientAuth -San $san -CA $ca
     # GetECDsaPrivateKey is also an extension method -> static invocation.
     $leafKey = [System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($leaf)
     try {
@@ -380,7 +383,39 @@ function New-YurunaConfigClientCertificate {
     return @{
         CertificatePem   = (ConvertTo-YurunaPem -Label 'CERTIFICATE' -Bytes $leaf.RawData)
         PrivateKeyPem    = (ConvertTo-YurunaPem -Label 'PRIVATE KEY' -Bytes $keyDer)
-        CaCertificatePem = (Get-YurunaConfigCaCertificatePem)
+        CaCertificatePem = (Get-YurunaConfigCACertificatePem)
+    }
+}
+
+# --- REGION: Images credential authorization
+function Test-YurunaConfigDownloadAgentCertificate {
+    <#
+    .SYNOPSIS
+        Check the issuer-assigned download agent role on a chain-verified leaf.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.X509Certificate]$Certificate)
+
+    $copy = $null
+    try {
+        $leaf = $Certificate -as [System.Security.Cryptography.X509Certificates.X509Certificate2]
+        if (-not $leaf) {
+            $copy = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($Certificate)
+            $leaf = $copy
+        }
+        $extension = $leaf.Extensions['2.5.29.17']
+        if (-not $extension) { return $false }
+        $san = [System.Security.Cryptography.X509Certificates.X509SubjectAlternativeNameExtension]::new($extension.RawData, $extension.Critical)
+        $names = @($san.EnumerateDnsNames())
+        # The issuer adds the second SAN through its role flag. A VM name
+        # alone contributes only one SAN.
+        return $names.Count -eq 2 -and $names[1] -ceq $script:ConfigDownloadAgentSan
+    } catch {
+        Write-Verbose "Could not read the download agent client role: $($_.Exception.Message)"
+        return $false
+    } finally {
+        if ($copy) { $copy.Dispose() }
     }
 }
 
@@ -390,11 +425,11 @@ function New-YurunaConfigClientCertificate {
     private key) -- used by the service to validate client certs against a custom
     trust root.
 #>
-function Get-YurunaConfigCaPublicCertificate {
+function Get-YurunaConfigCAPublicCertificate {
     [CmdletBinding()]
     [OutputType([System.Security.Cryptography.X509Certificates.X509Certificate2])]
     param()
-    $dir   = Get-YurunaConfigCaDir
+    $dir   = Get-YurunaConfigCADir
     $caCrt = Join-Path $dir 'ca.crt'
     if (-not (Test-Path -LiteralPath $caCrt)) {
         $ca = Initialize-YurunaConfigCA -Confirm:$false
@@ -409,15 +444,15 @@ function Get-YurunaConfigCaPublicCertificate {
 <#
 .SYNOPSIS
     Validate a presented client certificate: returns $true only when it chains to
-    THIS host's Config CA (custom-root trust, no revocation). The Host Config
-    Service's TLS client-cert callback delegates here.
+    THIS host's Config CA (custom-root trust, no revocation). The configuration
+    service's TLS client-cert callback delegates here.
 #>
 function Test-YurunaConfigClientCertificate {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
         [Parameter()][AllowNull()]$Certificate,
-        [Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.X509Certificate2]$CaCertificate
+        [Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.X509Certificate2]$CACertificate
     )
     if ($null -eq $Certificate) { return $false }
     $client = $Certificate -as [System.Security.Cryptography.X509Certificates.X509Certificate2]
@@ -428,7 +463,7 @@ function Test-YurunaConfigClientCertificate {
     try {
         $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
         $chain.ChainPolicy.TrustMode      = [System.Security.Cryptography.X509Certificates.X509ChainTrustMode]::CustomRootTrust
-        [void]$chain.ChainPolicy.CustomTrustStore.Add($CaCertificate)
+        [void]$chain.ChainPolicy.CustomTrustStore.Add($CACertificate)
         $built = [bool]$chain.Build($client)
         if (-not $built) {
             # Build() surfaces WHY it rejected (expired leaf, partial chain, untrusted
@@ -451,12 +486,12 @@ function Test-YurunaConfigClientCertificate {
 
 <#
 .SYNOPSIS
-    $true when the config service on this machine's $Port is one a guest
+    $true when the configuration service on this machine's $Port is one a guest
     seeded now accepts: it serves a leaf issued by this host's current Config
     CA, accepts a client leaf from that CA, and answers GET /healthz.
 .DESCRIPTION
     A guest trusts only the CA its seed carries, so a port that accepts a TCP
-    connection proves nothing: a config service left running from a removed
+    connection proves nothing: a configuration service left running from a removed
     or replaced runtime tree keeps the port with a CA no new guest trusts.
     This performs the guest's own handshake with a client leaf that is never
     stored. Without ca.pfx no listener can prove anything, so the answer is
@@ -471,12 +506,12 @@ function Test-YurunaConfigServiceIdentity {
     )
     $ca = $null; $caPublic = $null; $leaf = $null; $probe = $null; $tcp = $null; $ssl = $null
     try {
-        if (-not (Test-Path -LiteralPath (Join-Path (Get-YurunaConfigCaDir) 'ca.pfx'))) { return $false }
+        if (-not (Test-Path -LiteralPath (Join-Path (Get-YurunaConfigCADir) 'ca.pfx'))) { return $false }
         $ca = Initialize-YurunaConfigCA -Confirm:$false
         $caPublic = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($ca.RawData)
         $san = [System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new()
         $san.AddDnsName('yuruna-config-probe')
-        $leaf = New-YurunaConfigLeaf -Subject 'CN=yuruna-config-probe' -EkuOid $script:OidClientAuth -San $san -Ca $ca
+        $leaf = New-YurunaConfigLeaf -Subject 'CN=yuruna-config-probe' -EkuOid $script:OidClientAuth -San $san -CA $ca
         # Schannel cannot sign the handshake with the key CopyWithPrivateKey
         # binds; a PKCS#12 round trip gives it one on every platform.
         $probe = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
@@ -535,16 +570,18 @@ function Get-YurunaConfigServiceSeedMaterial {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [AllowEmptyString()][string]$HostId = '',
-        [AllowNull()]$Config
+        [AllowEmptyString()][string]$HostID = '',
+        [AllowNull()]$Config,
+        [switch]$DownloadAgent
     )
     $port = '8443'
-    try { if ($Config -and $Config.configService -and $Config.configService.port) { $port = "$($Config.configService.port)" } }
-    catch { Write-Verbose "configService.port is unreadable: $($_.Exception.Message)" }
+    try { if ($Config -and $Config.configurationService -and $Config.configurationService.port) { $port = "$($Config.configurationService.port)" } }
+    catch { Write-Verbose "configurationService.port is unreadable: $($_.Exception.Message)" }
     $material = @{ Port = $port; CaCertBase64 = ''; ClientCertBase64 = ''; ClientKeyBase64 = '' }
     try {
         $leafArgs = @{ SubjectName = $VMName }
-        if ($HostId) { $leafArgs.HostId = $HostId }
+        if ($HostID) { $leafArgs.HostId = $HostID }
+        if ($DownloadAgent) { $leafArgs.DownloadAgent = $true }
         $pem = New-YurunaConfigClientCertificate @leafArgs
         $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
         $material.ClientCertBase64 = [Convert]::ToBase64String($utf8NoBom.GetBytes($pem.CertificatePem))
@@ -558,12 +595,13 @@ function Get-YurunaConfigServiceSeedMaterial {
 
 Export-ModuleMember -Function `
     Get-YurunaConfigServiceSeedMaterial, `
-    Get-YurunaConfigCaDir, `
+    Get-YurunaConfigCADir, `
     Initialize-YurunaConfigCA, `
-    Get-YurunaConfigCaCertificatePem, `
-    Get-YurunaConfigCaPublicCertificate, `
+    Get-YurunaConfigCACertificatePem, `
+    Get-YurunaConfigCAPublicCertificate, `
     New-YurunaConfigServerCertificate, `
     New-YurunaConfigClientCertificate, `
     Test-YurunaConfigClientCertificate, `
+    Test-YurunaConfigDownloadAgentCertificate, `
     Test-YurunaConfigServiceIdentity, `
     ConvertTo-YurunaPem

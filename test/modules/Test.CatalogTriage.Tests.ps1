@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ca1dd9-3a18-467e-94a5-26a3b73501e2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -381,10 +381,10 @@ Describe 'the candidate set is the inventory set' {
         # and then one number is reported and a different one is closed.
         $findings = @()
         foreach ($name in @('Test-IsProseCandidate', 'Get-ScannedStringLiteral', 'Test-IsSentenceFragment')) {
-            if (Get-YurunaTestFunctionAst -Path $script:Tool -Name $name) {
+            if (Get-YurunaTestFunctionAst -Path $script:Tool -FunctionName $name) {
                 $findings += "the triage defines its own $name instead of reusing the inventory's"
             }
-            if (-not (Get-YurunaTestFunctionAst -Path $script:InventoryTool -Name $name)) {
+            if (-not (Get-YurunaTestFunctionAst -Path $script:InventoryTool -FunctionName $name)) {
                 $findings += "the inventory no longer defines $name, which the triage lifts"
             }
         }

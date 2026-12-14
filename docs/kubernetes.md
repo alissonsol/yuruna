@@ -1,16 +1,16 @@
 <a id="42a76c30-0001"></a>
 
-# Kubernetes Deployment
+# Kubernetes deployment
 
 Deploy containerized applications to Kubernetes across localhost, Azure,
 and AWS with a single workflow (GCP is planned, not yet available). Write
 the configuration once; switch target clouds by changing a parameter.
 
-See [Yuruna Architecture](architecture.md) for the three-phase model
+See [Yuruna architecture](architecture.md) for the three-phase model
 (Resources->Components->Workloads), the CLI entry points, and the project
 layout. This doc is the user-facing quick start for Kubernetes.
 
-Prerequisites are in [Preflight dependencies](operator.md#b2-preflight-dependencies).
+Prerequisites are in [Host prerequisites](operator.md#42ad660e-0014).
 
 <a id="42a76c30-0002"></a>
 
@@ -91,7 +91,7 @@ Set-Resource.ps1 website gcp;   Set-Component.ps1 website gcp;   Set-Workload.ps
 ### Control-plane access hardening (required for EKS / AKS)
 
 The managed clusters restrict their Kubernetes API server to an explicit
-CIDR allow-list instead of exposing it to the whole internet, so an EKS or
+CIDR allowlist instead of exposing it to the whole internet, so an EKS or
 AKS deployment **requires** `apiServerAuthorizedCidrs` in your
 `resources.yml` `globalVariables`:
 
@@ -107,7 +107,7 @@ It wires to EKS `endpoint_public_access_cidrs` and AKS
 `api_server_access_profile.authorized_ip_ranges`. There is **no default** --
 omitting it fails at `tofu plan` (fail-closed) rather than silently exposing
 `0.0.0.0/0`. EKS keeps private endpoint access on for in-VPC node/pod
-traffic; the external `kubectl`/`helm` deploy uses the allow-list. For a
+traffic; the external `kubectl`/`helm` deploy uses the allowlist. For a
 fully private control plane, set EKS `endpoint_public_access = false` / AKS
 `private_cluster_enabled = true` and run the deploy from a VPN or in-VPC/VNet
 host.
@@ -191,8 +191,8 @@ and installing the full set adds substantial transfer and setup cost while some
 vendor packages remain unavailable on ARM64. Add them through an explicit
 opt-in workload when a guest needs them instead of slowing every local-cluster
 image build. See
-[Preflight dependencies](operator.md#b2-preflight-dependencies). Guest workload
-pattern: [Yuruna Architecture](architecture.md). The fetcher requires the
+[Host prerequisites](operator.md#42ad660e-0014). Guest workload
+pattern: [Yuruna architecture](architecture.md). The fetcher requires the
 script's expected SHA-256 as `E_SHA` in front of the Linux commands below; see
 [Supplying the digest by hand](../guest/README.md#supplying-the-digest-by-hand).
 
@@ -258,15 +258,15 @@ disk that was enough to trip kubelet's 85% ephemeral-storage watermark,
 get the workload + nginx-ingress pods Evicted, and leave their
 replacements stuck on the disk-pressure taint. The workload scripts
 prune both caches before the cluster deploys; failure there is
-non-fatal -- only the side effect matters.
+nonfatal -- only the side effect matters.
 
 <a id="42a76c30-000d"></a>
 
 ## See also
 
-- [Yuruna Architecture](architecture.md#cli-entry-points) -- CLI reference for the three phases
-- [Yuruna Workarounds and FAQ](workarounds.md)
-- [Yuruna Website example](https://github.com/alissonsol/yuruna-project/tree/main/example/website), [Further reading](README.md#further-reading)
+- [Yuruna architecture](architecture.md#cli-entry-points) -- CLI reference for the three phases
+- [Workarounds and FAQ](workarounds.md)
+- [Yuruna website example](https://github.com/alissonsol/yuruna-project/tree/main/example/website), [Further reading](README.md#further-reading)
 
 ---
 
@@ -274,6 +274,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

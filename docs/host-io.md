@@ -10,7 +10,7 @@ looks up the current host's backend in a registry exported by
 
 The registry pattern mirrors the OCR provider model
 ([OCR providers](ocr.md)) and seeds the
-[capability matrix](test-harness.md#capability-matrix-and-cycle-plan-gate): every (host, action) pair
+[capability matrix](test-harness.md#42d38664-000f): every (host, action) pair
 is enumerable at startup.
 
 <a id="4222e5f2-0002"></a>
@@ -36,9 +36,9 @@ lookup table. Adding a new host or a new action verb is a single
 Adding the same host across three separate `if/elseif` chains
 (one per action) invites "Send-Key works on the new host but
 Send-Text was forgotten" drift -- with every pair enumerable, the
-[capability gate](test-harness.md#capability-matrix-and-cycle-plan-gate) refuses cycles that reference
+[capability gate](test-harness.md#42d38664-000f) refuses cycles that reference
 an unwired backend rather than failing mid-step. The same pattern
-recurs across the workspace: [SequenceAction](test-sequences.md#handler-contract)
+recurs across the workspace: [SequenceAction](test-sequences.md#428e4df6-0029)
 (verb registry), [Component registry login](authentication.md#component-registry-login)
 and [Host-condition registry](test-harness.md#host-condition-registry) (provider
 matrices), [Remediation dispatcher](failure-schema.md#remediation-dispatcher) (failure-class
@@ -92,7 +92,7 @@ a press. A domain that has received a monitor command shows
 is shut off.
 
 The macOS Send-Key VNC-first / AppleScript-fallback decision lives in
-the registered scriptblock, in one place -- not a branch repeated across
+the registered script block, in one place -- not a branch repeated across
 three dispatchers. VNC comes first because UTM's SwiftUI VM display
 does not route Accessibility keyboard events into the guest:
 `AXUIElementPostKeyboardEvent` reports success but the keys never reach
@@ -117,7 +117,7 @@ brittle: QEMU closes every client when its VM stops, so a guest reboot or a VNC
 server restart leaves the cached handle closed at the server's end while
 `TcpClient.Connected` still reports it open. A key written to such a handle
 succeeds locally and is discarded, and only the write after it fails. So
-`Connect-VNC` checks the handle before reusing it (`Test-VncConnectionOpen`: a
+`Connect-Vnc` checks the handle before reusing it (`Test-VncConnectionOpen`: a
 socket whose peer closed is readable with nothing to read) and opens a new
 connection when the server has closed it. Each open, each closed connection
 found, and each failed write is kept as a connection event
@@ -220,10 +220,10 @@ hardware and can be overridden with `vmCommunication.settleMs` in
 `test.config.yml`.
 
 **Every send starts with a modifier-release prefix.** The controller keeps a
-flat "is key down" state per scan code, and the only thing that flips a key back
+flat "is key down" state per scancode, and the only thing that flips a key back
 to up is the matching break code. If a prior keyboard event left a modifier
 held -- a dropped LShift break from a canceled `Send-Text`, a make/break race
-during a VM reboot, an operator clicking the vmconnect window with Shift held,
+during a VM reboot, an operator clicking the VMConnect window with Shift held,
 an IDE stealing focus mid-send -- every character sent afterward inherits that
 modifier and lands shifted. The recognizable symptom is the test user arriving
 at the login prompt as `YAUSER!` instead of `yauser1`, normally first seen on a
@@ -286,7 +286,7 @@ Get-HostIOProviderMatrix   # @{ host.X.Y = @('Send-Key','Send-Text',...) }
 Clear-HostIOProvider       # for tests
 ```
 
-Each `Implementation` is a `param([hashtable]$a)` scriptblock returning
+Each `Implementation` is a `param([hashtable]$a)` script block returning
 `[bool]`. The dispatcher passes named arguments through the hashtable.
 
 <a id="4222e5f2-0007"></a>
@@ -322,7 +322,7 @@ Each `Implementation` is a `param([hashtable]$a)` scriptblock returning
 4. Register the verb in
    [`Test.SequenceAction`](../test/modules/Test.SequenceAction.psm1)
    with its `-HostIORequirement` so the
-   [capability gate](test-harness.md#capability-matrix-and-cycle-plan-gate) refuses cycles on hosts
+   [capability gate](test-harness.md#42d38664-000f) refuses cycles on hosts
    without a backend.
 5. Add a dispatcher (`Send-Scroll`, three-line wrapper) and export it
    from `Test.SequenceEngine.psm1` so the
@@ -347,6 +347,13 @@ anchor name (`$global:YurunaScreenshotProviders`,
 `$global:YurunaVncProviders`, ...) as the backing store so registrations
 survive `-Force` re-imports and cross-module eviction.
 
+`New-YurunaRegistry` records each registry's name, anchor and live store in
+`$global:__YurunaRegistryDirectory`. An entry point such as
+`Invoke-TestProject -WhatIf` imports its modules before asking whether to act.
+The directory and its anchors exist only in process memory, so their
+`Set-Variable` calls use `-WhatIf:$false`. Skipping those writes would leave
+later registrations without a store.
+
 <a id="4222e5f2-000a"></a>
 
 ## Backend module layout
@@ -357,12 +364,12 @@ per-host I/O backends consumed by the registry:
 - **Key code maps** -- `UTMKeyMap`, `MacCharKeyCodes`, `PS2ScanCodes`,
   `CharScanCodes` (KVM key map lives inside `Get-KvmCharKeyMap`).
 - **Cached connections** -- `Get-HyperVKeyboard` +
-  `script:CachedKb`/`KbVM`; `Connect-VNC` / `Disconnect-VNC` + the
+  `script:CachedKb`/`KbVM`; `Connect-Vnc` / `Disconnect-Vnc` + the
   cached VNC handle.
-- **Send-Key backends** -- `Send-KeyHyperV` / `Send-KeyVNC` /
+- **Send-Key backends** -- `Send-KeyHyperV` / `Send-KeyVnc` /
   `Send-KeyUTM` / `Send-KeyKvm` / `Send-KeyAXUI`, plus `Send-ChordUTM`
   for the macOS modifier-chord path.
-- **Send-Text backends** -- `Send-TextHyperV` / `Send-TextVNC` /
+- **Send-Text backends** -- `Send-TextHyperV` / `Send-TextVnc` /
   `Send-TextUTM` / `Send-TextKvm` / `Send-TextAXUI`, plus the
   `Test-HardCharsInText` + `ConvertTo-ShellEscapedText` helpers used
   only by `Send-TextUTM`.
@@ -381,11 +388,11 @@ imported with `-Global`.
 
 ## Transport config reload at module load
 
-`Test.Transport` reads transport-level defaults (`charDelayMs`,
+`Test.Transport` reads transport-level defaults (`delayBetweenCharactersMs`,
 `vncPort`, ...) from `test.config.yml` at module-load time via
 `Test.Config` (mtime-cached, so this is cheap even on re-import).
 Modules are re-imported every cycle, so a freshly-committed
-`vmCommunication.charDelayMs` / `vmCommunication.vncPort` takes
+`vmCommunication.delayBetweenCharactersMs` / `vmCommunication.vncPort` takes
 effect on the next step rather than requiring a runner restart. This
 mirrors the broader live-edit responsiveness contract -- an operator
 clicking "Stop on failure" in the dashboard at step 5 must abort the
@@ -402,7 +409,7 @@ still cost ~1-2 ms each, compounding across 8+ re-imports per step.
 
 Click-by-OCR feeds the captured image's pixel coordinates straight back as
 client coordinates: the capture is taken so that image `(x, y)` equals the
-vmconnect client `(x, y)`. `HyperVCapture` grabs that frame under
+VMConnect client `(x, y)`. `HyperVCapture` grabs that frame under
 Per-Monitor-V2 awareness, so the image is in the window's true physical pixels,
 and the click has to map those same physical client coordinates. That is why
 `ClientToScreen` and `SetCursorPos` run under a matching Per-Monitor-V2
@@ -420,6 +427,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

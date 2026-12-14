@@ -1,10 +1,10 @@
 # Amazon Linux 2023 guest on Ubuntu KVM host
 
-> Common setup pattern: see [Guest Image Setup](../../../docs/guest-image-setup.md).
+> Common setup pattern: see [Guest image setup](../../../docs/guest-image-setup.md).
 > This file documents only what's HOST/GUEST-specific.
 
 Boots the AL2023 KVM cloud image (`kvm` on x86_64, `kvm-arm64` on
-aarch64) with a cloud-init NoCloud seed.
+aarch64) with a cloud-init NoCloud seed ISO.
 
 Cross-host concepts: [Hosts -- ...](../../README.md).
 
@@ -24,7 +24,7 @@ pwsh ./New-VM.ps1 -VMName myhost            # custom name
 ```
 
 `New-VM.ps1` clones the qcow2 cloud image as a backing-file disk under
-`~/yuruna/vms/<vmname>/`, builds a NoCloud seed ISO from `vmconfig/`,
+`~/git/yuruna/host-data/vms/<vmname>/`, builds a NoCloud seed ISO from `vmconfig/`,
 and defines the VM via `virt-install --import` against `qemu:///system`.
 
 ## Defaults
@@ -59,6 +59,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

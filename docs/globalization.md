@@ -64,8 +64,8 @@ derived from the manifest for PowerShell, browser assets, and Go registries.
 Each consumer reads one copy of a table. PowerShell reads
 `globalization/generated/powershell`. A browser page gets the default locale
 inside the runtime it loads and every other locale as one served file. A Go
-service reads its module's `internal/catalog/registry.go`. The pool-control,
-stash and download-agent services serve their embedded `web/assets` catalog
+service reads its module's `internal/catalog/registry.go`. The pool control service,
+stash and download agent services serve their embedded `web/assets` catalog
 files, so their registries carry no second copy of those tables. No registry
 repeats the default locale's browser tables, because its kernel block already
 holds them.
@@ -87,7 +87,7 @@ every other listed language. New or changed English is first drafted by
 machine translation and marked in the catalog as a draft
 (`"origin": "machine"`). Professional translations then replace the drafts
 in batches that the maintainers import. An entry is either accepted (no
-marker) or a machine draft; drafts ship, and the marker is removed only
+marker) or a machine translation; drafts ship, and the marker is removed only
 when a professional return replaces the text. The commit that lands a
 translation is its record.
 
@@ -131,7 +131,7 @@ delegating to it would break agreement with PowerShell and Go even when every
 runtime received the same value.
 
 See [contributing](../CONTRIBUTING.md), [operator configuration](operator.md),
-and [project display text](https://github.com/alissonsol/yuruna-project/blob/main/docs/globalization.md).
+and [display text](https://github.com/alissonsol/yuruna-project/blob/main/docs/globalization.md).
 
 ---
 

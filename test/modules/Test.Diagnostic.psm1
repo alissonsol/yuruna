@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a266d5-29ef-459f-9141-78b35e35cc6c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Collects post-failure system diagnostic captures from a guest VM
+    Collects post-failure guest diagnostics from a guest VM
     and drops them into the per-guest cycleGuestDataFolder next to the
     screenshot and OCR text.
 
@@ -81,7 +81,7 @@ try {
 }
 
 # Remote script path. We deliberately use $HOME (shell-expanded on the
-# guest) rather than a hardcoded /home/<user>/ -- works for ec2-user,
+# guest) rather than a hard-coded /home/<user>/ -- works for ec2-user,
 # the per-guest test user, ubuntu without any per-guest fork.
 $script:RemoteDiagScript = '$HOME/yuruna/automation/Get-SystemDiagnostic.ps1'
 
@@ -159,7 +159,7 @@ function Get-DiagnosticsFileName {
     The Id tag is what lets a single cycle hold multiple captures
     (each saveSystemDiagnostic step in a sequence supplies a distinct
     Id) without filenames colliding.
-.PARAMETER Id
+.PARAMETER ID
     Caller-supplied tag appended after 'system.diagnostic.' and before
     '.txt'. Use snake/dot-case (no slashes, no spaces, no '..'). The
     'id' field on each saveSystemDiagnostic sequence step chooses the
@@ -168,10 +168,10 @@ function Get-DiagnosticsFileName {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Id
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$ID
     )
     $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd.HH-mm', [Globalization.CultureInfo]::InvariantCulture)
-    return "$stamp.system.diagnostic.$Id.txt"
+    return "$stamp.system.diagnostic.$ID.txt"
 }
 
 function Resolve-StoredPassword {
@@ -333,14 +333,14 @@ function Resolve-HostServiceEndpoint {
     service, as @{ ip; port; url }, or $null if either piece can't be
     determined.
 .DESCRIPTION
-    IP comes from the active host driver's Get-GuestReachableHostIp
+    IP comes from the active host driver's Get-GuestReachableHostIP
     (same call site that New-VM.ps1 uses to seed cloud-init); port
     comes from test.config.yml's hostService.port with the 8080
     default the server uses when the field is missing.
 
     When VMName is supplied and Hyper-V's Get-VMNetworkAdapter is
     available, we resolve the VM's actual vSwitch and pass it as
-    -SwitchName to Get-GuestReachableHostIp. Without that hint, the
+    -SwitchName to Get-GuestReachableHostIP. Without that hint, the
     Hyper-V driver falls back to the Default Switch IP (172.x.x.x),
     which is unreachable from a guest attached to the External
     vSwitch and produces the symptom "console keystroke fallback
@@ -361,9 +361,9 @@ function Resolve-HostServiceEndpoint {
     )
 
     $ip = $null
-    if (Get-Command Get-GuestReachableHostIp -ErrorAction SilentlyContinue) {
+    if (Get-Command Get-GuestReachableHostIP -ErrorAction SilentlyContinue) {
         try {
-            # Hyper-V: look up the VM's switch so Get-GuestReachableHostIp
+            # Hyper-V: look up the VM's switch so Get-GuestReachableHostIP
             # returns the host's LAN IP (External vSwitch) instead of the
             # Default Switch IP. KVM/UTM don't expose Get-VMNetworkAdapter,
             # so the lookup quietly no-ops and we keep the legacy no-arg
@@ -379,11 +379,11 @@ function Resolve-HostServiceEndpoint {
                 }
             }
             if ($switchName) {
-                $ip = Get-GuestReachableHostIp -SwitchName $switchName
+                $ip = Get-GuestReachableHostIP -SwitchName $switchName
             } else {
-                $ip = Get-GuestReachableHostIp
+                $ip = Get-GuestReachableHostIP
             }
-        } catch { Write-Verbose "Get-GuestReachableHostIp threw: $($_.Exception.Message)" }
+        } catch { Write-Verbose "Get-GuestReachableHostIP threw: $($_.Exception.Message)" }
     }
     if (-not $ip) { return $null }
 
@@ -394,9 +394,9 @@ function Resolve-HostServiceEndpoint {
         $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     }
     $port = 8080
-    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+    $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
     # The configuration provider caches unchanged bytes between diagnostic calls.
-    $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath
+    $cfg = Get-YurunaConfigContent -ID test-config -Path $configPath
     if ($cfg -and $cfg.hostService.port) { $port = [int]$cfg.hostService.port }
     return @{ ip = [string]$ip; port = [int]$port; url = "http://${ip}:${port}" }
 }
@@ -450,12 +450,12 @@ function Wait-DiagnosticsFile {
 <#
 .SYNOPSIS
     Polls $FailureFolderPath/$DiagnosticsFileName until it exists and
-    is non-empty, OR the timeout elapses. Returns the file size on
+    is nonempty, OR the timeout elapses. Returns the file size on
     success, $null on timeout.
 .DESCRIPTION
     The console path is best-effort: the guest writes the file
     indirectly via the host service's /diagnostics POST handler, so
-    "did it land" is observable on the host filesystem. We poll on a
+    "did it land" is observable on the host file system. We poll on a
     1-second cadence -- fast enough to confirm a healthy capture
     within a few seconds of curl returning, slow enough not to
     saturate the disk.
@@ -737,14 +737,14 @@ function Test-ConsoleEchoIntact {
     # The normalizer lives in Test.OcrMatch, whose import is allowed to
     # fail. Without it there is no noise-tolerant comparison to make, and
     # guessing is worse than declining to judge.
-    if (-not (Get-Command Get-OCRNormalized -ErrorAction SilentlyContinue)) {
-        Write-Verbose '  Diagnostics: Get-OCRNormalized unavailable; console echo verification skipped.'
+    if (-not (Get-Command Get-OcrNormalized -ErrorAction SilentlyContinue)) {
+        Write-Verbose '  Diagnostics: Get-OcrNormalized unavailable; console echo verification skipped.'
         return 'unknown'
     }
     if ([string]::IsNullOrWhiteSpace($Expected)) { return 'unknown' }
 
-    $normExpected = Get-OCRNormalized -Text $Expected
-    $normOcr      = Get-OCRNormalized -Text $OcrText
+    $normExpected = Get-OcrNormalized -Text $Expected
+    $normOcr      = Get-OcrNormalized -Text $OcrText
 
     if ($normExpected.Length -lt $GramSize) { return 'unknown' }
     # Too little text to distinguish "the screen was unreadable" from "the
@@ -1142,7 +1142,7 @@ function Invoke-GuestEvidenceSsh {
     }
     if (-not $address) {
         Import-Module (Join-Path $PSScriptRoot 'Test.HostSampling.psm1') -Global -ErrorAction Stop
-        $hostModule = (Get-Command Get-VMIp -ErrorAction SilentlyContinue).Module.Path
+        $hostModule = (Get-Command Get-VMIP -ErrorAction SilentlyContinue).Module.Path
         $config = @{ vmName=$VMName; sshModule=$sshModule.Path; hostModule=$hostModule } | ConvertTo-Json -Compress
         $encodedConfig = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($config))
         $probe = @'
@@ -1701,7 +1701,7 @@ function ConvertFrom-GuestKernelFaultText {
         guest's serial console or kernel journal text.
     .DESCRIPTION
         A Hyper-V guest's serial log carries the kernel's console output and
-        every journal line the guest copies there, PowerShell script-block
+        every journal line the guest copies there, PowerShell script block
         text included, so a keyword anywhere on a line proves nothing: 'loops'
         contains 'oops', and a forwarded script can quote any kernel message.
         Each physical line is split at its printk timestamps (two records can
@@ -2030,7 +2030,7 @@ function Save-GuestCpuRestartEvidence {
     param([Parameter(Mandatory)][string]$VMName, [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$OutputFolder,
         [Parameter(Mandatory)][ValidateSet('before-cpu-restart','after-cpu-restart')][string]$Phase,
-        [string]$StepInvocationId, [string]$SequenceInvocationId)
+        [string]$StepInvocationID, [string]$SequenceInvocationID)
     $capture = @{ schema='yuruna.cpu-restart-evidence/v1'; phase=$Phase; diagnosticOutcome='unavailable'; samples=@(); advisoryOnly=$true }
     try {
         $capture.hostContext=Save-HyperVCpuRestartHostContext -VMName $VMName -OutputFolder $OutputFolder -Phase $Phase
@@ -2040,7 +2040,7 @@ function Save-GuestCpuRestartEvidence {
             $readiness = $null
             try {
                 $ready = [bool](Test.Ssh\Wait-SshReady -VMName $VMName -GuestKey $GuestKey -TimeoutSeconds $script:CpuRestartSshReadySeconds -PollSeconds 2 `
-                    -AdvisoryOnly -Phase $Phase -StepInvocationId $StepInvocationId -SequenceInvocationId $SequenceInvocationId)
+                    -AdvisoryOnly -Phase $Phase -StepInvocationID $StepInvocationID -SequenceInvocationID $SequenceInvocationID)
                 $readiness = Test.Ssh\Get-LastSshReadiness
             } catch { Write-Verbose "CPU restart evidence: the SSH readiness wait failed: $($_.Exception.Message)" }
             $capture.sshReadiness = @{ ready=$ready; waitedSeconds=[math]::Round($waitClock.Elapsed.TotalSeconds, 1)
@@ -2049,7 +2049,7 @@ function Save-GuestCpuRestartEvidence {
         $source=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../automation/guest-performance-snapshot.sh') -Raw
         $encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($source))
         $prefix='E_CLOCK_ONLY=1 '
-        foreach ($entry in @(@('E_SI',$StepInvocationId),@('E_QI',$SequenceInvocationId))) {
+        foreach ($entry in @(@('E_SI',$StepInvocationID),@('E_QI',$SequenceInvocationID))) {
             if ($entry[1] -match '^[A-Za-z0-9-]{1,64}$') { $prefix += "$($entry[0])=$($entry[1]) " }
         }
         $clock=@{beforeUtc=[DateTime]::UtcNow.ToString('o');beforeTicks=[Diagnostics.Stopwatch]::GetTimestamp();frequency=[Diagnostics.Stopwatch]::Frequency}
@@ -2064,7 +2064,7 @@ function Save-GuestCpuRestartEvidence {
         $capture.sshProbe=Test-GuestSshPortProbe -Address $probeAddress
         $safe=Protect-GuestEvidenceText -Text ([string]$result.output)
         $capture.samples=ConvertFrom-GuestClockEvidence -Text $safe
-        $capture.stepInvocationId=$StepInvocationId; $capture.sequenceInvocationId=$SequenceInvocationId
+        $capture.stepInvocationId=$StepInvocationID; $capture.sequenceInvocationId=$SequenceInvocationID
         $capture.diagnosticOutcome=if ($result.success -and $safe -match '(?m)^snapshotCompleteUtc=' -and @($capture.samples | Where-Object { $_.valid }).Count -ge 2) { 'complete' }
             elseif ($capture.samples.Count -gt 0) { 'partial' } else { 'unavailable' }
         if ($capture.diagnosticOutcome -ne 'complete') {
@@ -2098,17 +2098,17 @@ function Save-GuestPerformanceSnapshot {
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$OutputFolder,
-        [string]$Id = 'snapshot',
-        [string]$StepInvocationId,
-        [string]$SequenceInvocationId,
+        [string]$ID = 'snapshot',
+        [string]$StepInvocationID,
+        [string]$SequenceInvocationID,
         [ValidateRange(1,60)][int]$TimeoutSeconds = 20
     )
-    $path = Join-Path $OutputFolder ((Get-DiagnosticsFileName -Id $Id) -replace '\.txt$', '.snapshot.txt')
+    $path = Join-Path $OutputFolder ((Get-DiagnosticsFileName -ID $ID) -replace '\.txt$', '.snapshot.txt')
     try {
         if ($GuestKey -match 'windows|macos') { return @{ diagnosticOutcome='unavailable'; outPath=$null; reason=(Format-YurunaOperatorMessage -Key 'runner.operator_9c627f468ca0a406') } }
         $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../automation/guest-performance-snapshot.sh') -Raw
         $prefix = ''
-        foreach ($entry in @(@('E_SI',$StepInvocationId), @('E_QI',$SequenceInvocationId))) {
+        foreach ($entry in @(@('E_SI',$StepInvocationID), @('E_QI',$SequenceInvocationID))) {
             if ($entry[1] -match '^[A-Za-z0-9-]{1,64}$') { $prefix += "$($entry[0])=$($entry[1]) " }
         }
         $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($source))
@@ -2176,13 +2176,13 @@ function Get-GuestExecutionLogVerdict {
     param(
         [AllowNull()]$ExecutionLog,
         [string]$ScriptPath,
-        [string]$StepInvocationId,
-        [string]$SequenceInvocationId
+        [string]$StepInvocationID,
+        [string]$SequenceInvocationID
     )
     $verdict = @{ state='unavailable'; reasonCode='execution-log-absent';
         scriptPath=''; stepInvocationId=''; sequenceInvocationId='';
-        expectedScriptPath=$ScriptPath; expectedStepInvocationId=$StepInvocationId;
-        expectedSequenceInvocationId=$SequenceInvocationId }
+        expectedScriptPath=$ScriptPath; expectedStepInvocationId=$StepInvocationID;
+        expectedSequenceInvocationId=$SequenceInvocationID }
     $text = if ($ExecutionLog -is [System.Array]) {
         (@($ExecutionLog) | ForEach-Object { [string]$_ }) -join "`n"
     } else { [string]$ExecutionLog }
@@ -2193,8 +2193,8 @@ function Get-GuestExecutionLogVerdict {
     }
     # A script name alone cannot distinguish two executions of the same step.
     # Older guests without invocation IDs remain inspectable, but unattributed.
-    if ($StepInvocationId -notmatch '^[A-Za-z0-9-]{1,64}$' -or
-        $SequenceInvocationId -notmatch '^[A-Za-z0-9-]{1,64}$') {
+    if ($StepInvocationID -notmatch '^[A-Za-z0-9-]{1,64}$' -or
+        $SequenceInvocationID -notmatch '^[A-Za-z0-9-]{1,64}$') {
         $verdict.reasonCode='execution-invocation-unavailable'; return $verdict
     }
     $rows = @($text -split "`r?`n")
@@ -2222,8 +2222,8 @@ function Get-GuestExecutionLogVerdict {
         if (-not $valid) { $verdict.reasonCode='execution-header-invalid'; return $verdict }
         $verdict[$key]=$value
     }
-    foreach ($entry in @(@('scriptPath',$ScriptPath,'script'), @('stepInvocationId',$StepInvocationId,'step'),
-        @('sequenceInvocationId',$SequenceInvocationId,'sequence'))) {
+    foreach ($entry in @(@('scriptPath',$ScriptPath,'script'), @('stepInvocationId',$StepInvocationID,'step'),
+        @('sequenceInvocationId',$SequenceInvocationID,'sequence'))) {
         if ($verdict[$entry[0]] -cne $entry[1]) {
             $verdict.state='stale'; $verdict.reasonCode="execution-$($entry[2])-mismatch"; return $verdict
         }
@@ -2272,11 +2272,11 @@ function Save-GuestExecutionProfile {
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$OutputFolder,
-        [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9-]{1,64}$')][string]$StepInvocationId,
+        [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9-]{1,64}$')][string]$StepInvocationID,
         [ValidateRange(1,60)][int]$TimeoutSeconds = 20,
         [hashtable]$Variables = @{},
         [string]$ScriptPath,
-        [string]$SequenceInvocationId
+        [string]$SequenceInvocationID
     )
     $command = @'
 f=/tmp/yuruna-last-fetch-and-execute.log
@@ -2314,7 +2314,7 @@ case "$r" in /tmp/yuruna-fae-recorder.*)
 esac
 exit "$profile_rc"
 '@
-    $strictIdentity = $PSBoundParameters.ContainsKey('ScriptPath') -or $PSBoundParameters.ContainsKey('SequenceInvocationId')
+    $strictIdentity = $PSBoundParameters.ContainsKey('ScriptPath') -or $PSBoundParameters.ContainsKey('SequenceInvocationID')
     # A body tail can omit the original header. Keep a bounded copy separate so
     # large execution logs can still prove their identity before publication.
     $identityProbe = if ($strictIdentity) {
@@ -2324,12 +2324,12 @@ exit "$profile_rc"
     } else { '' }
     $command = $command.Replace('__IDENTITY_HEADER__', $identityProbe)
     $capture = @{ success=$false; diagnosticOutcome='unavailable'; outPath=$null
-        stepInvocationId=$StepInvocationId; reasonCode='profile-unavailable'; reason=$null
+        stepInvocationId=$StepInvocationID; reasonCode='profile-unavailable'; reason=$null
         exitCode=-1; sshResponsive=$false; timedOut=$false; outputTruncated=$false
         transport='unknown'; transportDetail=''; transportFailed=$false }
     try {
         $result = Invoke-GuestEvidenceSsh -VMName $VMName -GuestKey $GuestKey `
-            -Command $command.Replace('__STEP__',$StepInvocationId) -TimeoutSeconds $TimeoutSeconds -MaxCapturedChars 2097152
+            -Command $command.Replace('__STEP__',$StepInvocationID) -TimeoutSeconds $TimeoutSeconds -MaxCapturedChars 2097152
         $capture.exitCode = [int]$result.exitCode
         $capture.outputTruncated = [bool]$result.outputTruncated
         $transport = Get-GuestTransportVerdict -Result $result
@@ -2349,7 +2349,7 @@ exit "$profile_rc"
             $headerMatch = [regex]::Match([string]$result.output,
                 '(?ms)^--- YURUNA EXECUTION HEADER ---\r?\n(?<header>.*?)^--- YURUNA EXECUTION LOG BODY ---(?:\r?\n|$)')
             $identity = Get-GuestExecutionLogVerdict -ExecutionLog $headerMatch.Groups['header'].Value `
-                -ScriptPath $ScriptPath -StepInvocationId $StepInvocationId -SequenceInvocationId $SequenceInvocationId
+                -ScriptPath $ScriptPath -StepInvocationID $StepInvocationID -SequenceInvocationID $SequenceInvocationID
             $capture.executionLog = $identity
             if ($identity.state -ne 'current') {
                 # A transport that never reached the guest says nothing about
@@ -2364,7 +2364,7 @@ exit "$profile_rc"
         }
         if ([string]$result.output -match '(?m)^--- YURUNA EXECUTION LOG ---') {
             [void][System.IO.Directory]::CreateDirectory($OutputFolder)
-            $path = Join-Path $OutputFolder "fetch-and-execute.$StepInvocationId.profile.log"
+            $path = Join-Path $OutputFolder "fetch-and-execute.$StepInvocationID.profile.log"
             [System.IO.File]::WriteAllText($path, $capture.reason)
             $capture.outPath = $path
             $capture.success = [bool]($result.success -and -not $capture.outputTruncated -and
@@ -2391,9 +2391,9 @@ function Save-GuestDiagnostic {
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$OutputFolder,
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Id,
-        [string]$StepInvocationId,
-        [string]$SequenceInvocationId,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$ID,
+        [string]$StepInvocationID,
+        [string]$SequenceInvocationID,
         [AllowNull()]$HostSnapshot
     )
     # Copy only session data needed by this guest. Reimporting a driver in a
@@ -2405,11 +2405,11 @@ function Save-GuestDiagnostic {
     $addresses = @{}
     $proven = Get-Variable -Name YurunaProvenGuestAddress -Scope Global -ValueOnly -ErrorAction SilentlyContinue
     if ($proven -and $proven.ContainsKey($VMName)) { $addresses[$VMName] = $proven[$VMName] }
-    $fileName = Get-DiagnosticsFileName -Id $Id
+    $fileName = Get-DiagnosticsFileName -ID $ID
     $request = @{
-        VMName=$VMName; GuestKey=$GuestKey; Id=$Id
+        VMName=$VMName; GuestKey=$GuestKey; Id=$ID
         OutputFolder=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputFolder)
-        StepInvocationId=$StepInvocationId; SequenceInvocationId=$SequenceInvocationId
+        StepInvocationId=$StepInvocationID; SequenceInvocationId=$SequenceInvocationID
         HostSnapshot=$HostSnapshot; HostModulePath=if ($driver) { $driver.Path } else { $null }
         WorkingDirectory=(Get-Location).ProviderPath
         GuestSshUserOverrides=$users; ProvenGuestAddress=$addresses
@@ -2419,8 +2419,8 @@ function Save-GuestDiagnostic {
         PerCommandTimeoutSeconds=$script:SaveGuestDiagnosticPerCommandTimeoutSeconds
     }
     $manifest = Invoke-GuestDiagnosticWorker -Request $request -TimeoutSeconds $script:SaveGuestDiagnosticTotalTimeoutSeconds
-    $manifest.stepInvocationId = $StepInvocationId
-    $manifest.sequenceInvocationId = $SequenceInvocationId
+    $manifest.stepInvocationId = $StepInvocationID
+    $manifest.sequenceInvocationId = $SequenceInvocationID
     try {
         [void][System.IO.Directory]::CreateDirectory($request.OutputFolder)
         $manifestPath = Join-Path $request.OutputFolder ($fileName -replace '\.txt$', '.manifest.json')
@@ -2441,8 +2441,8 @@ function Invoke-GuestDiagnosticWorker {
         [Parameter(Mandatory)][ValidateRange(1,3600)][int]$TimeoutSeconds
     )
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    $captureId = [guid]::NewGuid().ToString('N')
-    $workFolder = Join-Path ([System.IO.Path]::GetTempPath()) "yuruna-diagnostic-$captureId"
+    $captureID = [guid]::NewGuid().ToString('N')
+    $workFolder = Join-Path ([System.IO.Path]::GetTempPath()) "yuruna-diagnostic-$captureID"
     $requestPath = Join-Path $workFolder 'request.json'
     $resultPath = Join-Path $workFolder 'result.json'
     $checkpointPath = Join-Path $workFolder 'checkpoint.json'
@@ -2456,7 +2456,7 @@ function Invoke-GuestDiagnosticWorker {
     try {
         [void][System.IO.Directory]::CreateDirectory($workFolder)
         $workerRequest = $Request.Clone()
-        $workerRequest.CaptureId = $captureId
+        $workerRequest.CaptureId = $captureID
         $workerRequest.ResultPath = $resultPath
         $workerRequest.CheckpointPath = $checkpointPath
         $workerRequest.ExpiryTick = $deadline.ExpiryTick
@@ -2475,7 +2475,7 @@ function Invoke-GuestDiagnosticWorker {
             if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
             try {
                 $envelope = [System.IO.File]::ReadAllText($candidate) | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-                if ($envelope.captureId -cne $captureId -or $envelope.manifest -isnot [hashtable] -or
+                if ($envelope.captureId -cne $captureID -or $envelope.manifest -isnot [hashtable] -or
                     $envelope.manifest.success -isnot [bool]) { continue }
                 $manifest = $envelope.manifest
                 $resultAccepted = $complete -and $candidate -eq $resultPath
@@ -2533,7 +2533,7 @@ function Update-GuestDiagnosticCheckpoint {
     param([Parameter(Mandatory)][hashtable]$Values)
     if (-not $script:GuestDiagnosticCheckpointPath) { return }
     foreach ($key in $Values.Keys) { $script:GuestDiagnosticCheckpointManifest[$key] = $Values[$key] }
-    $envelope = @{ captureId=$script:GuestDiagnosticCaptureId; manifest=$script:GuestDiagnosticCheckpointManifest }
+    $envelope = @{ captureId=$script:GuestDiagnosticCaptureID; manifest=$script:GuestDiagnosticCheckpointManifest }
     $tempPath = "$script:GuestDiagnosticCheckpointPath.tmp"
     [System.IO.File]::WriteAllText($tempPath, ($envelope | ConvertTo-Json -Depth 12))
     [System.IO.File]::Move($tempPath, $script:GuestDiagnosticCheckpointPath, $true)
@@ -2618,9 +2618,9 @@ function Save-GuestDiagnosticCore {
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$OutputFolder,
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Id,
-        [string]$StepInvocationId,
-        [string]$SequenceInvocationId,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$ID,
+        [string]$StepInvocationID,
+        [string]$SequenceInvocationID,
         [AllowNull()]$HostSnapshot
     )
     $captureClock = [System.Diagnostics.Stopwatch]::StartNew()
@@ -2637,12 +2637,12 @@ function Save-GuestDiagnosticCore {
     }
     Update-GuestDiagnosticCheckpoint -Values @{ hostSnapshot=$hostSample }
     $guestSample = Save-GuestPerformanceSnapshot -VMName $VMName -GuestKey $GuestKey -OutputFolder $OutputFolder `
-        -Id $Id -StepInvocationId $StepInvocationId -SequenceInvocationId $SequenceInvocationId
+        -ID $ID -StepInvocationID $StepInvocationID -SequenceInvocationID $SequenceInvocationID
     Update-GuestDiagnosticCheckpoint -Values @{ guestSnapshot=$guestSample }
     # The supervisor owns the deadline. Checkpoints keep completed samples
     # and rung output available even when a subsequent provider stops returning.
     try {
-        $manifest = Invoke-GuestDiagnosticCapture -VMName $VMName -GuestKey $GuestKey -OutputFolder $OutputFolder -Id $Id
+        $manifest = Invoke-GuestDiagnosticCapture -VMName $VMName -GuestKey $GuestKey -OutputFolder $OutputFolder -ID $ID
     } catch {
         $manifest = if ($script:GuestDiagnosticCheckpointManifest) { $script:GuestDiagnosticCheckpointManifest.Clone() }
             else { @{ outPath=$null; mechanism='none'; attempted=@(); exitCode=-1; bytes=0L; skipped=$false } }
@@ -2663,8 +2663,8 @@ function Save-GuestDiagnosticCore {
     $manifest.hostSnapshot = $hostSample
     $manifest.guestSnapshot = $guestSample
     $manifest.sshReadiness = $script:LastDiagnosticSshReadiness
-    $manifest.stepInvocationId = $StepInvocationId
-    $manifest.sequenceInvocationId = $SequenceInvocationId
+    $manifest.stepInvocationId = $StepInvocationID
+    $manifest.sequenceInvocationId = $SequenceInvocationID
     Update-GuestDiagnosticCheckpoint -Values $manifest
     return $manifest
 }
@@ -2677,7 +2677,7 @@ function Invoke-GuestDiagnosticCapture {
 .DESCRIPTION
     Called from two places:
       (a) Copy-FailureArtifactsToStatusLog -- on cycle failure, captures
-          the post-mortem state right after the screenshot + OCR copy.
+          the postmortem state right after the screenshot + OCR copy.
       (b) The `saveSystemDiagnostic` sequence action, fired wherever an
           explicit checkpoint step appears in the YAML.
 
@@ -2699,7 +2699,7 @@ function Invoke-GuestDiagnosticCapture {
     cycleGuestDataFolder produced by Get-CycleGuestDataFolder; the
     function creates the folder if it does not yet exist (so a caller
     that only knows the path string need not pre-create it).
-.PARAMETER Id
+.PARAMETER ID
     Tag appended to the saved filename -- see Get-DiagnosticsFileName
     for the exact format. Sequence steps supply their own value: the
     saveSystemDiagnostic action requires an 'id' field on each step so
@@ -2727,7 +2727,7 @@ function Invoke-GuestDiagnosticCapture {
                      output: rung, path of its own evidence file, bytes,
                      exitCode, timedOut, drainTimedOut, outputTruncated
     Boolean-coercible: callers that did `if ($result)` continue to work
-    because PowerShell coerces a non-empty hashtable to $true. Use
+    because PowerShell coerces a nonempty hashtable to $true. Use
     $result.success for explicit pass/fail.
 #>
     [CmdletBinding()]
@@ -2736,7 +2736,7 @@ function Invoke-GuestDiagnosticCapture {
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$OutputFolder,
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Id
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$ID
     )
     # Attempted-rung accumulator hoisted to the top so every early-return
     # site can include it in the manifest. Each rung pushes its label
@@ -2827,7 +2827,7 @@ function Invoke-GuestDiagnosticCapture {
         Write-Debug "Save-GuestDiagnostic: Update-GuestNeighborCache threw: $($_.Exception.Message)"
     }
 
-    # Pre-flight: real-handshake Wait-SshReady gate (mid-reboot races,
+    # Preflight: real-handshake Wait-SshReady gate (mid-reboot races,
     # half-up sshd, late-binding KVP). Budget capped to the cycle's
     # remaining diag budget. Full rationale and trap class:
     # https://yuruna.link/42d38664
@@ -2890,13 +2890,13 @@ function Invoke-GuestDiagnosticCapture {
         Write-Verbose "Save-GuestDiagnostic: Resolve-HostServiceEndpoint threw: $($_.Exception.Message)"
     }
 
-    # Strategy chain (keyed SSH -> password SSH -> console). The all-rungs-failed
+    # Strategy chain (SSH key authentication -> SSH password authentication -> console). The all-rungs-failed
     # fallback keeps the SSH rung with the fuller captured error text; the
     # console rung POSTs its capture to disk and adds no manifest text:
     # https://yuruna.link/42d38664
     # Only this function writes the main capture file. Each rung writes to its
     # own sibling file, so no rung can replace the evidence another one left.
-    $fileName = if ($script:GuestDiagnosticFileName) { $script:GuestDiagnosticFileName } else { Get-DiagnosticsFileName -Id $Id }
+    $fileName = if ($script:GuestDiagnosticFileName) { $script:GuestDiagnosticFileName } else { Get-DiagnosticsFileName -ID $ID }
     $outPath  = Join-Path $FailureFolderPath $fileName
     $consoleUploadName = Split-Path -Leaf (Get-GuestDiagnosticRungEvidencePath -OutPath $outPath -Rung 'console')
     $rungEvidence = [System.Collections.Generic.List[hashtable]]::new()
@@ -2904,7 +2904,7 @@ function Invoke-GuestDiagnosticCapture {
     $result      = $null
     $lastResult  = $null
 
-    # Primary: key SSH (most reliable rung on a healthy guest). Skipped when the pre-flight
+    # Primary: key SSH (most reliable rung on a healthy guest). Skipped when the preflight
     # showed SSH is unreachable -- the console rung below is the fallback for that case.
     $keyBudget = if ($sshReady) { Get-PerCmdBudget } else { 0 }
     if (-not $sshReady) {
@@ -2926,11 +2926,11 @@ function Invoke-GuestDiagnosticCapture {
         if ($keyResult.success) {
             $result = $keyResult
         } else {
-            Write-Verbose "  Diagnostics: key SSH failed (exit=$($keyResult.exitCode)); trying password SSH if available."
+            Write-Verbose "  Diagnostics: key SSH failed (exit=$($keyResult.exitCode)); trying SSH password authentication if available."
         }
     }
 
-    # Backup: password SSH. Useful for the early-bootstrap case where
+    # Backup: SSH password authentication. Useful for the early-bootstrap case where
     # the yuruna_ed25519 key hasn't been installed yet; needs sshpass
     # on PATH (Linux-only out of the box -- the macOS installer does
     # not bring it in by design).
@@ -2954,7 +2954,7 @@ function Invoke-GuestDiagnosticCapture {
             if ($passwordResult.success) {
                 $result = $passwordResult
             } else {
-                Write-Verbose "  Diagnostics: password SSH failed (exit=$($passwordResult.exitCode))."
+                Write-Verbose "  Diagnostics: SSH password authentication failed (exit=$($passwordResult.exitCode))."
             }
         } else {
             # Discriminate the three vault-side failure modes so an
@@ -2969,7 +2969,7 @@ function Invoke-GuestDiagnosticCapture {
                 elseif ($pwReason -eq 'get-password-not-exported')  { (Format-YurunaOperatorMessage -Key 'runner.operator_79eb693e18673223' -Arguments @{ user = "$user" }) }
                 elseif ($pwReason -eq 'get-password-threw')         { (Format-YurunaOperatorMessage -Key 'runner.operator_0e9e9264026f513e' -Arguments @{ user = "$user" }) }
                 else                                                 { (Format-YurunaOperatorMessage -Key 'runner.operator_2be4fdfd7f69bd4d' -Arguments @{ user = "$user" }) }
-            Write-Verbose "  Diagnostics: $reason -- skipping password SSH."
+            Write-Verbose "  Diagnostics: $reason -- skipping SSH password authentication."
         }
     }
 

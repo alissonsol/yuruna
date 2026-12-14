@@ -1,13 +1,15 @@
 <a id="420f54a5-0001"></a>
 
-# Scripts de instalação
+<a id="scripts-de-instalação"></a>
+
+# Scripts de instalação no hospedeiro
 
 Um instalador inicial por hospedeiro. Cada um é idempotente, solicita
 elevação uma única vez com um aviso antecipado e clona o repositório em
 `~/git/yuruna` (ou `%USERPROFILE%\git\yuruna` no Windows).
 
 Por padrão, o clone acompanha o branch `main`, de modo que o hospedeiro
-**atualiza automaticamente o framework a cada ciclo de teste**. Para
+**atualiza automaticamente o framework a cada ciclo**. Para
 congelar um hospedeiro em uma versão fixa, veja **Fixar em um release** abaixo.
 
 No Windows e no Ubuntu, as configurações do hospedeiro de testes (suspensão
@@ -41,15 +43,15 @@ pwsh install/setup.ps1 -logLevel Debug    # everything the run and its children 
 
 | Modo | O que ele configura |
 |------|-----------------|
-| **Hospedeiro de grupo** (Pool worker) | Entra em um laboratório Syzygy existente pelo endereço do caching proxy. Descobre os serviços do laboratório, cadastra o hospedeiro e o adiciona ao grupo Syzygy do laboratório se ele ainda não pertencer a um grupo. Um laboratório configurado antes dos grupos Syzygy o adiciona ao grupo `default`. Sem nenhum dos dois, o hospedeiro fica sem grupo e a configuração emite um aviso. |
-| **Hospedeiro autônomo** (Standalone host) | Uma máquina que executa os testes sozinha: configurações do hospedeiro, armazenamento, o caching-proxy-service e o serviço stash. |
-| **Laboratório** (Lab) | Um ponto de descoberta ao qual outras máquinas se conectam: armazenamento compartilhado, o caching-proxy-service, os serviços stash, pool-control e download-agent, este hospedeiro cadastrado e o grupo próprio do Syzygy, `syzygy-<host type>-N` (por exemplo, `syzygy-macos-159`), em que `N` é o sufixo dos nomes das VMs de serviço. |
+| **Hospedeiro de grupo** (Pool worker) | Entra em um laboratório Syzygy existente pelo endereço do proxy de cache. Descobre os serviços do laboratório, cadastra o hospedeiro e o adiciona ao grupo Syzygy do laboratório se ele ainda não pertencer a um grupo. Um laboratório configurado antes dos grupos Syzygy o adiciona ao grupo `default`. Sem nenhum dos dois, o hospedeiro fica sem grupo e a configuração emite um aviso. |
+| **Hospedeiro autônomo** (Standalone host) | Uma máquina que executa os testes sozinha: configurações do hospedeiro, armazenamento, o proxy de cache e o serviço de stash. |
+| **Laboratório** (Lab) | Um laboratório Syzygy ao qual outras máquinas se conectam: armazenamento compartilhado, o proxy de cache, o serviço de stash, o serviço de controle do grupo e o agente de download, este hospedeiro cadastrado e o grupo próprio do Syzygy, `syzygy-<host type>-N` (por exemplo, `syzygy-macos-159`), em que `N` é o sufixo dos nomes das VMs de serviço. |
 
 Para entrar no Syzygy, responda **Yes** (Sim) à primeira pergunta da
-configuração e informe a URL da página inicial do caching proxy, por exemplo
+configuração e informe a URL da página inicial do proxy de cache, por exemplo
 `http://192.168.7.42/`. Use o endereço de um laboratório em que você confia.
-A configuração usa o código de cadastro atual do painel do laboratório,
-descobre os serviços download-agent e pool-control e configura o caching proxy,
+A configuração usa o token atual do laboratório exibido no painel,
+descobre o agente de download e o serviço de controle do grupo e configura o proxy de cache,
 a confiança no espelho Git e o armazenamento compartilhado do laboratório.
 Se a máquina tiver VMs de serviço ou compartilhamentos SMB locais, a
 configuração lista esses recursos e pede confirmação antes de removê-los.
@@ -65,15 +67,15 @@ Hospedeiros autônomos e laboratórios podem usar **compartilhamentos SMB
 locais** ou **compartilhamentos NAS existentes**. Crie os compartilhamentos
 NAS e suas contas antes da configuração. O modo autônomo usa
 compartilhamentos locais por padrão e também oferece **nenhum** para dispensar
-o armazenamento e o serviço stash.
+o armazenamento e o serviço de stash.
 
 A configuração do NAS prepara e verifica **o armazenamento do grupo e do
 stash**. Nos arquivos de respostas, `storage.networkPath` e
 `storage.networkUser` continuam identificando o caminho e a conta do grupo.
-`storage.stashStorageNetworkPath` e `storage.stashStorageNetworkUser`
-identificam o compartilhamento e a conta do stash. Valores omitidos usam a
-configuração `networkStorage.*` existente, oferecida como padrão nas perguntas
-interativas.
+`storage.stashStorageNetworkPath` e `storage.stashStorageSmbAccount`
+identificam o compartilhamento de rede e a conta de armazenamento do stash.
+Valores omitidos usam a configuração `networkStorage.*` existente,
+oferecida como padrão nas perguntas interativas.
 Os caminhos locais de montagem existentes são preservados; os padrões da
 plataforma preenchem os caminhos ausentes. Uma substituição escolhida é
 informada como `previous -> new` antes da gravação da configuração, e o arquivo
@@ -106,8 +108,8 @@ operador, em vez de selecionar um padrão que ninguém viu.
 
 A configuração orquestra os scripts existentes do repositório. Em hospedeiros
 autônomos e laboratórios, ela configura o armazenamento **antes** das VMs de
-serviço, pois o serviço stash sai com código 1 sem ele e o
-caching-proxy-service incorpora essa configuração na inicialização do
+serviço, pois o serviço de stash sai com código 1 sem ele e o
+proxy de cache incorpora essa configuração na inicialização do
 convidado durante sua criação.
 
 Reexecutar é seguro: cada etapa detecta o que já está feito e a pula, então
@@ -208,13 +210,11 @@ mas a substituição de processo o mantém como um argumento de arquivo real
 para o bash, o que contorna um caso limite de stdin/prompt do sudo em que
 alguns terminais do Ubuntu apresentam falhas.
 
-> Os one-liners acima são o **caminho de conveniência** e são **NÃO
-> VERIFICADOS** por definição (um único pipe executa os bytes antes que
-> qualquer coisa possa checá-los). Eles buscam a referência móvel
-> `refs/heads/main`, e o clone resultante **acompanha `main` e se atualiza
+> Os comandos acima fazem uma **instalação não verificada** porque o
+> pipe executa os bytes antes que seja possível verificá-los. Eles buscam a
+> referência móvel `refs/heads/main`, e o clone resultante **acompanha `main` e se atualiza
 > automaticamente a cada ciclo** (veja **Fixar em um release** abaixo).
-> Para uma instalação com assinatura verificada, prefira o caminho
-> **verificado** abaixo.
+> Para uma **instalação verificada**, siga as etapas abaixo.
 
 <a id="420f54a5-0005"></a>
 
@@ -345,12 +345,12 @@ bash install/ubuntu.kvm.sh --all-users
 > Disponível para **tags** de release publicadas. Os artefatos de
 > assinatura (`install.sha256.sig`, `install/keys/`) são publicados pela
 > primeira vez no release `2026.06.12`; para uma tag anterior, use
-> os one-liners de conveniência acima.
+> a instalação não verificada acima.
 
 Um release com tag publica, ao lado de cada instalador:
 
 - `install/install.sha256` -- o SHA-256 dos três instaladores, e
-- `install/install.sha256.sig` -- uma assinatura RSA destacada desse manifesto,
+- `install/install.sha256.sig` -- a assinatura RSA destacada do manifesto,
 
 verificáveis com a chave pública incluída
 `install/keys/yuruna-release-signing.pub` (`.pem` para o `openssl`, `.xml`
@@ -374,7 +374,7 @@ bloco é uma única instrução, então uma verificação que falha o interrompe
 quando o console executa as linhas coladas uma de cada vez:
 
 ```
-& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
+& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
 'install/windows.hyper-v.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
 $k=New-Object System.Security.Cryptography.RSACryptoServiceProvider; $k.FromXmlString((Get-Content "$t\yuruna-release-signing.pub.xml" -Raw))
 if(-not $k.VerifyData([IO.File]::ReadAllBytes("$t\install.sha256"),'SHA256',[IO.File]::ReadAllBytes("$t\install.sha256.sig"))){throw 'SIGNATURE INVALID -- do not run'}
@@ -386,7 +386,7 @@ $ErrorActionPreference='Continue'; & "$t\windows.hyper-v.ps1" }
 defina `S=install/ubuntu.kvm.sh` na primeira linha:
 
 ```
-BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11'; S=install/macos.utm.sh
+BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13'; S=install/macos.utm.sh
 t=$(mktemp -d); for f in "$S" install/install.sha256 install/install.sha256.sig install/keys/yuruna-release-signing.pub.pem; do curl -fsSL "$BASE/$f" -o "$t/$(basename "$f")" || { echo "DOWNLOAD FAILED: $f -- do not run"; exit 1; }; done
 openssl dgst -sha256 -verify "$t/yuruna-release-signing.pub.pem" -signature "$t/install.sha256.sig" "$t/install.sha256" || { echo 'SIGNATURE INVALID -- do not run'; exit 1; }
 got=$(openssl dgst -sha256 -r "$t/$(basename "$S")" | cut -d' ' -f1); want=$(awk -v p="$S" 'NF == 2 && $2 == p { print $1; n++ } END { if (n != 1) exit 1 }' "$t/install.sha256") || want=''
@@ -421,12 +421,12 @@ chamavam esses sinais de `--refresh` e `YURUNA_REFRESH=1`; o instalador agora
 recusa qualquer um deles com uma mensagem que cita `--repair`, e não aceita
 nenhum dos dois em seu lugar.
 
-Forma de conveniência (não verificada), fixada em uma tag de release. O `_`
+Instalação não verificada, fixada em uma tag de release. O `_`
 ocupa a posição de `$0` que o `bash -c` dá ao texto do script, para que
 `--repair` chegue como argumento:
 
 ```
-YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11/install/macos.utm.sh')" _ --repair
+YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13/install/macos.utm.sh')" _ --repair
 ```
 
 Forma verificada: execute o bloco **macOS UTM / Ubuntu KVM** de **Instalação
@@ -481,6 +481,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.11
+Última revisão: 2026.12.13
 
 Voltar para [Yuruna](../../../README.md)

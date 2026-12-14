@@ -39,7 +39,7 @@ func Mint(token string, ttl time.Duration) string {
 	return Proof(token, time.Now().Add(ttl).Unix())
 }
 
-// A bound proof names the one target it unlocks, its audience: a host id for a
+// A bound proof names the one target it unlocks, its audience: a host ID for a
 // host's /control/* routes, or "svc-<service>" for an extension service's UI.
 // The key is pool-wide, so a proof that named no target, copied from one host's
 // address bar (a screenshot, a pasted link), would work on every host for its

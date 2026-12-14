@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b98737-f5a4-45fd-a853-c26c9d97ec84
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -124,23 +124,23 @@ function Format-DomainXml {
 Describe 'Get-YurunaGuestMacAddress -- the identity property' {
     It 'returns the SAME MAC for the same host and VM, every time' {
         # This is the whole point: a rebuilt guest must reclaim its existing lease.
-        $first = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA
+        $first = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA
         foreach ($i in 1..25) {
-            Assert-Equal -Expected $first -Actual (Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA) -Because 'derivation is deterministic'
+            Assert-Equal -Expected $first -Actual (Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA) -Because 'derivation is deterministic'
         }
     }
     It 'ignores casing and surrounding whitespace in both inputs' {
         # An operator retyping a VM name with different casing must not mint a
         # second identity for a slot that already has one.
-        $canonical = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA
-        Assert-Equal -Expected $canonical -Actual (Get-YurunaGuestMacAddress -VMName $script:VM1.ToUpperInvariant() -HostId $script:HOSTA.ToUpperInvariant()) -Because 'case-insensitive'
-        Assert-Equal -Expected $canonical -Actual (Get-YurunaGuestMacAddress -VMName "  $script:VM1  " -HostId "  $script:HOSTA  ") -Because 'whitespace-insensitive'
+        $canonical = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA
+        Assert-Equal -Expected $canonical -Actual (Get-YurunaGuestMacAddress -VMName $script:VM1.ToUpperInvariant() -HostID $script:HOSTA.ToUpperInvariant()) -Because 'case-insensitive'
+        Assert-Equal -Expected $canonical -Actual (Get-YurunaGuestMacAddress -VMName "  $script:VM1  " -HostID "  $script:HOSTA  ") -Because 'whitespace-insensitive'
     }
 }
 
 Describe 'Get-YurunaGuestMacAddress -- the wire format' {
     It 'is a canonical uppercase MAC starting with the Yuruna 42 marker' {
-        $mac = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA
+        $mac = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA
         Assert-True ($mac -cmatch '^42(:[0-9A-F]{2}){5}$') "got '$mac'; expected 42:XX:XX:XX:XX:XX uppercase"
     }
     It 'is a valid locally-administered UNICAST address' {
@@ -148,12 +148,12 @@ Describe 'Get-YurunaGuestMacAddress -- the wire format' {
         # DHCP will lease to it; bit 1 (locally administered) set so it cannot
         # collide with a real vendor OUI on the LAN. Both matter -- a multicast
         # first octet is silently never leased.
-        $first = [Convert]::ToInt32(((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA) -split ':')[0], 16)
+        $first = [Convert]::ToInt32(((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA) -split ':')[0], 16)
         Assert-Equal -Expected 0 -Actual ($first -band 0x01) -Because 'unicast (multicast bit clear)'
         Assert-Equal -Expected 2 -Actual ($first -band 0x02) -Because 'locally administered bit set'
     }
     It 'survives the shared MAC validator unchanged' {
-        $mac = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA
+        $mac = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA
         Assert-Equal -Expected $mac -Actual (ConvertTo-YurunaMacAddress -MacAddress $mac) -Because 'already canonical'
     }
 }
@@ -162,20 +162,20 @@ Describe 'Get-YurunaGuestMacAddress -- the 42:HH:HH:VV:VV:VV layout' {
     It 'keeps the host pair constant across every guest on one host' {
         # This is what makes a DHCP lease table readable: all of a host's leases
         # share a visible prefix, so an operator can group them by machine.
-        $prefix = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA) -split ':')[0..2] -join ':'
+        $prefix = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA) -split ':')[0..2] -join ':'
         foreach ($vm in @($script:VM2, 'test-guest.windows.11-01', 'test-guest.amazon.linux.2023-01')) {
-            $got = ((Get-YurunaGuestMacAddress -VMName $vm -HostId $script:HOSTA) -split ':')[0..2] -join ':'
+            $got = ((Get-YurunaGuestMacAddress -VMName $vm -HostID $script:HOSTA) -split ':')[0..2] -join ':'
             Assert-Equal -Expected $prefix -Actual $got -Because "host pair is stable for '$vm'"
         }
     }
     It 'gives different hosts different host pairs' {
-        $a = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA) -split ':')[1..2] -join ':'
-        $b = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTB) -split ':')[1..2] -join ':'
-        Assert-NotEqual -NotExpected $a -Actual $b -Because 'host pair separates hosts'
+        $a = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA) -split ':')[1..2] -join ':'
+        $b = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTB) -split ':')[1..2] -join ':'
+        Assert-NotEqual -ExcludedValue $a -Actual $b -Because 'host pair separates hosts'
     }
     It 'gives different guest slots on one host different addresses' {
-        Assert-NotEqual -NotExpected (Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA) `
-                        -Actual      (Get-YurunaGuestMacAddress -VMName $script:VM2 -HostId $script:HOSTA) -Because 'slots must not share a lease'
+        Assert-NotEqual -ExcludedValue (Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA) `
+                        -Actual      (Get-YurunaGuestMacAddress -VMName $script:VM2 -HostID $script:HOSTA) -Because 'slots must not share a lease'
     }
     It 'varies the VM bytes BY HOST, not by name alone' {
         # The subtle one. Guest slots are named identically on every host
@@ -183,9 +183,9 @@ Describe 'Get-YurunaGuestMacAddress -- the 42:HH:HH:VV:VV:VV layout' {
         # by itself would make the whole address depend on the two host bytes --
         # and two hosts landing on the same pair would then collide on every guest
         # they share. Mixing the host into the VM hash restores the full 40 bits.
-        $a = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA) -split ':')[3..5] -join ':'
-        $b = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTB) -split ':')[3..5] -join ':'
-        Assert-NotEqual -NotExpected $a -Actual $b -Because 'same slot name on two hosts must not share VM bytes'
+        $a = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA) -split ':')[3..5] -join ':'
+        $b = ((Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTB) -split ':')[3..5] -join ':'
+        Assert-NotEqual -ExcludedValue $a -Actual $b -Because 'same slot name on two hosts must not share VM bytes'
     }
 }
 
@@ -203,11 +203,11 @@ Describe 'Get-YurunaGuestMacAddress -- fleet-scale uniqueness' {
         $seen = @{}
         $dupes = 0
         foreach ($h in 1..60) {
-            $hostId = '42{0:x30}' -f $h
+            $hostID = '42{0:x30}' -f $h
             foreach ($s in $slots) {
-                $mac = Get-YurunaGuestMacAddress -VMName $s -HostId $hostId
+                $mac = Get-YurunaGuestMacAddress -VMName $s -HostID $hostID
                 if ($seen.ContainsKey($mac)) { $dupes++ }
-                $seen[$mac] = "$hostId/$s"
+                $seen[$mac] = "$hostID/$s"
             }
         }
         Assert-Equal -Expected 720 -Actual $seen.Count -Because 'every (host, slot) pair got its own address'
@@ -217,8 +217,8 @@ Describe 'Get-YurunaGuestMacAddress -- fleet-scale uniqueness' {
 
 Describe 'Get-YurunaHostMacSeed -- what the host half is keyed on' {
     It 'prefers an explicitly supplied host id' {
-        Assert-Equal -Expected $script:HOSTA -Actual (Get-YurunaHostMacSeed -HostId $script:HOSTA) -Because 'explicit wins'
-        Assert-Equal -Expected $script:HOSTA -Actual (Get-YurunaHostMacSeed -HostId "  $script:HOSTA ") -Because 'trimmed'
+        Assert-Equal -Expected $script:HOSTA -Actual (Get-YurunaHostMacSeed -HostID $script:HOSTA) -Because 'explicit wins'
+        Assert-Equal -Expected $script:HOSTA -Actual (Get-YurunaHostMacSeed -HostID "  $script:HOSTA ") -Because 'trimmed'
     }
     It 'falls back to something STABLE, never to randomness, when no id exists' {
         # A random fallback would hand every guest a new MAC on every build -- the
@@ -246,7 +246,7 @@ Describe 'Get-YurunaHostMacSeed -- what the host half is keyed on' {
             Set-Content -LiteralPath (Join-Path $tmp 'host.uuid') -Value "$script:HOSTB`n" -NoNewline
             $env:YURUNA_RUNTIME_DIR = $tmp
             Assert-Equal -Expected $script:HOSTB -Actual (Get-YurunaHostMacSeed) -Because 'host.uuid is the preferred seed'
-            Assert-Equal -Expected (Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTB) `
+            Assert-Equal -Expected (Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTB) `
                          -Actual  (Get-YurunaGuestMacAddress -VMName $script:VM1) -Because 'resolved seed matches an explicit one'
         } finally {
             Restore-YurunaTestEnvironment -Saved $saved
@@ -274,7 +274,7 @@ Describe 'the guest is pinned at build time to the identity it keeps' {
         # address would move at each step -- which is what makes the input to the
         # derivation, asserted above, the whole of the fix.
         $carried = @($script:VM1, 'amisad-core-k8s', 'amisad-core')
-        $byCarriedName = @($carried | ForEach-Object { Get-YurunaGuestMacAddress -VMName $_ -HostId $script:HOSTA })
+        $byCarriedName = @($carried | ForEach-Object { Get-YurunaGuestMacAddress -VMName $_ -HostID $script:HOSTA })
         Assert-Equal -Expected $carried.Count -Actual (@($byCarriedName | Select-Object -Unique).Count) `
             -Because 'each name the VM wears derives its own address, so the carried name cannot be the key'
     }
@@ -282,26 +282,26 @@ Describe 'the guest is pinned at build time to the identity it keeps' {
         # The collision this whole scheme guards: four guests built serially in
         # one slot must never end up sharing an address on one switch.
         $macs = @('amisad-build', 'amisad-edge-a', 'amisad-edge-b', 'amisad-core') |
-            ForEach-Object { Get-YurunaGuestMacAddress -VMName $_ -HostId $script:HOSTA }
+            ForEach-Object { Get-YurunaGuestMacAddress -VMName $_ -HostID $script:HOSTA }
         Assert-Equal -Expected 4 -Actual (@($macs | Select-Object -Unique).Count) -Because 'four identities, four addresses'
-        Assert-True ($macs -notcontains (Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA)) `
+        Assert-True ($macs -notcontains (Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA)) `
             'and none of them is the slot address, so the next build of the slot is free'
     }
 }
 
 Describe 'Test-YurunaGuestMacMatchesName -- whose address is this NIC on?' {
     It 'recognizes the address a name derives, in any notation a hypervisor reports' {
-        $mac = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA
+        $mac = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA
         foreach ($form in @($mac, $mac.ToLowerInvariant(), ($mac -replace ':', ''), ($mac -replace ':', '-'))) {
-            Assert-True (Test-YurunaGuestMacMatchesName -MacAddress $form -VMName $script:VM1 -HostId $script:HOSTA) `
+            Assert-True (Test-YurunaGuestMacMatchesName -MacAddress $form -VMName $script:VM1 -HostID $script:HOSTA) `
                 "'$form' is the same address as '$mac'"
         }
     }
     It 'says no for an address belonging to any other name' {
-        $mac = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA
-        Assert-True (-not (Test-YurunaGuestMacMatchesName -MacAddress $mac -VMName 'amisad-core' -HostId $script:HOSTA)) `
+        $mac = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA
+        Assert-True (-not (Test-YurunaGuestMacMatchesName -MacAddress $mac -VMName 'amisad-core' -HostID $script:HOSTA)) `
             'a guest on its own identity must not be mistaken for one on the slot address'
-        Assert-True (-not (Test-YurunaGuestMacMatchesName -MacAddress '52:54:00:aa:bb:cc' -VMName $script:VM1 -HostId $script:HOSTA)) `
+        Assert-True (-not (Test-YurunaGuestMacMatchesName -MacAddress '52:54:00:aa:bb:cc' -VMName $script:VM1 -HostID $script:HOSTA)) `
             'nor must an address this scheme never issued'
     }
     It 'treats an address it could not read as no match, quietly' {
@@ -309,7 +309,7 @@ Describe 'Test-YurunaGuestMacMatchesName -- whose address is this NIC on?' {
         # therefore answer $false -- and without a warning, because this is a
         # question about state, not an assertion that the state is wrong.
         foreach ($bad in @('', '   ', 'not-a-mac', '42:7E:F9:EA:82')) {
-            Assert-True (-not (Test-YurunaGuestMacMatchesName -MacAddress $bad -VMName $script:VM1 -HostId $script:HOSTA -WarningAction Stop)) `
+            Assert-True (-not (Test-YurunaGuestMacMatchesName -MacAddress $bad -VMName $script:VM1 -HostID $script:HOSTA -WarningAction Stop)) `
                 "'$bad' is not a match"
         }
     }
@@ -336,9 +336,9 @@ Describe 'a rename releases the name it vacates, and nothing else' {
         $slotMac = (Get-YurunaGuestMacAddress -VMName $script:VM1).ToLowerInvariant()
         $build = [regex]::Match((Set-GuestMacInDomainXml -DomainXml (Format-DomainXml -Mac $slotMac) -VMName 'amisad-build'), "address='([^']+)'").Groups[1].Value
         $edge  = [regex]::Match((Set-GuestMacInDomainXml -DomainXml (Format-DomainXml -Mac $slotMac) -VMName 'amisad-edge-a'), "address='([^']+)'").Groups[1].Value
-        Assert-NotEqual -NotExpected $slotMac -Actual $build -Because 'the promoted VM must release the slot address'
-        Assert-NotEqual -NotExpected $slotMac -Actual $edge  -Because 'and so must the next one'
-        Assert-NotEqual -NotExpected $build   -Actual $edge  -Because 'two promoted guests must not share an address'
+        Assert-NotEqual -ExcludedValue $slotMac -Actual $build -Because 'the promoted VM must release the slot address'
+        Assert-NotEqual -ExcludedValue $slotMac -Actual $edge  -Because 'and so must the next one'
+        Assert-NotEqual -ExcludedValue $build   -Actual $edge  -Because 'two promoted guests must not share an address'
     }
     It 'writes the address in the casing libvirt itself uses' {
         # dumpxml emits lowercase. Matching it keeps an unchanged domain comparing
@@ -471,34 +471,34 @@ Describe 'a rename back restores the address the VM carried under that name' {
     }
 
     It 'keeps a guest pinned to its promoted identity on its own address, there and back' {
-        $own = Get-YurunaGuestMacAddress -VMName $script:Promoted -HostId $script:HOSTA
-        Assert-True (Test-YurunaGuestMacMatchesName -MacAddress $own -VMName $script:Promoted -HostId $script:HOSTA) `
+        $own = Get-YurunaGuestMacAddress -VMName $script:Promoted -HostID $script:HOSTA
+        Assert-True (Test-YurunaGuestMacMatchesName -MacAddress $own -VMName $script:Promoted -HostID $script:HOSTA) `
             'precondition: on the way back the rule alone would move this address'
-        Assert-Equal -Expected '' -Actual (Resolve-YurunaRenameMac -MacAddress $own -VMName $script:VM1 -NewName $script:Promoted -HostId $script:HOSTA) -Because 'promotion leaves an identity-pinned address alone'
+        Assert-Equal -Expected '' -Actual (Resolve-YurunaRenameMac -MacAddress $own -VMName $script:VM1 -NewName $script:Promoted -HostID $script:HOSTA) -Because 'promotion leaves an identity-pinned address alone'
         Register-YurunaRenameMac -VMName $script:VM1 -NewName $script:Promoted -Before $own -After $own
-        Assert-Equal -Expected '' -Actual (Resolve-YurunaRenameMac -MacAddress $own -VMName $script:Promoted -NewName $script:VM1 -HostId $script:HOSTA) -Because 'undoing it must not move the address either'
+        Assert-Equal -Expected '' -Actual (Resolve-YurunaRenameMac -MacAddress $own -VMName $script:Promoted -NewName $script:VM1 -HostID $script:HOSTA) -Because 'undoing it must not move the address either'
     }
     It 'returns a slot-pinned guest to the slot address when its promotion is undone' {
-        $slot = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA
-        $promoted = Resolve-YurunaRenameMac -MacAddress $slot -VMName $script:VM1 -NewName $script:Promoted -HostId $script:HOSTA
-        Assert-Equal -Expected (Get-YurunaGuestMacAddress -VMName $script:Promoted -HostId $script:HOSTA) -Actual $promoted -Because 'the slot address follows the slot'
+        $slot = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA
+        $promoted = Resolve-YurunaRenameMac -MacAddress $slot -VMName $script:VM1 -NewName $script:Promoted -HostID $script:HOSTA
+        Assert-Equal -Expected (Get-YurunaGuestMacAddress -VMName $script:Promoted -HostID $script:HOSTA) -Actual $promoted -Because 'the slot address follows the slot'
         Register-YurunaRenameMac -VMName $script:VM1 -NewName $script:Promoted -Before $slot -After $promoted
-        Assert-Equal -Expected $slot -Actual (Resolve-YurunaRenameMac -MacAddress $promoted -VMName $script:Promoted -NewName $script:VM1 -HostId $script:HOSTA)
+        Assert-Equal -Expected $slot -Actual (Resolve-YurunaRenameMac -MacAddress $promoted -VMName $script:Promoted -NewName $script:VM1 -HostID $script:HOSTA)
     }
     It 'restores an address it did not derive, in canonical form and without a warning' {
         Register-YurunaRenameMac -VMName $script:VM1 -NewName $script:Promoted -Before '00155d0a0b0c' -After '42:A1:B2:C3:D4:E5'
-        $restored = Resolve-YurunaRenameMac -MacAddress '42a1b2c3d4e5' -VMName $script:Promoted -NewName $script:VM1 -HostId $script:HOSTA -WarningAction Stop
+        $restored = Resolve-YurunaRenameMac -MacAddress '42a1b2c3d4e5' -VMName $script:Promoted -NewName $script:VM1 -HostID $script:HOSTA -WarningAction Stop
         Assert-Equal -Expected '00:15:5D:0A:0B:0C' -Actual $restored
     }
     It 'falls back to the rule when the NIC changed since the rename it would undo' {
-        $slot = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostId $script:HOSTA
+        $slot = Get-YurunaGuestMacAddress -VMName $script:VM1 -HostID $script:HOSTA
         Register-YurunaRenameMac -VMName $script:VM1 -NewName $script:Promoted -Before $slot -After '42:A1:B2:C3:D4:E5'
-        $own = Get-YurunaGuestMacAddress -VMName $script:Promoted -HostId $script:HOSTA
-        Assert-Equal -Expected $slot -Actual (Resolve-YurunaRenameMac -MacAddress $own -VMName $script:Promoted -NewName $script:VM1 -HostId $script:HOSTA) `
+        $own = Get-YurunaGuestMacAddress -VMName $script:Promoted -HostID $script:HOSTA
+        Assert-Equal -Expected $slot -Actual (Resolve-YurunaRenameMac -MacAddress $own -VMName $script:Promoted -NewName $script:VM1 -HostID $script:HOSTA) `
             -Because 'the record no longer describes this NIC, so the address the outgoing name derives follows the name'
     }
     It 'spends a record once it has been undone' {
-        $own = Get-YurunaGuestMacAddress -VMName $script:Promoted -HostId $script:HOSTA
+        $own = Get-YurunaGuestMacAddress -VMName $script:Promoted -HostID $script:HOSTA
         Register-YurunaRenameMac -VMName $script:VM1 -NewName $script:Promoted -Before $own -After $own
         Register-YurunaRenameMac -VMName $script:Promoted -NewName $script:VM1 -Before $own -After $own
         $ledger = Get-Variable -Name 'YurunaRenameMacLedger' -Scope Global -ValueOnly
@@ -506,10 +506,10 @@ Describe 'a rename back restores the address the VM carried under that name' {
         Assert-True ($ledger.ContainsKey("$($script:Promoted)|$($script:VM1)")) 'and the rename back is now the one a later undo would reverse'
     }
     It 'keeps its records across a forced re-import of the module' {
-        $own = Get-YurunaGuestMacAddress -VMName $script:Promoted -HostId $script:HOSTA
+        $own = Get-YurunaGuestMacAddress -VMName $script:Promoted -HostID $script:HOSTA
         Register-YurunaRenameMac -VMName $script:VM1 -NewName $script:Promoted -Before $own -After $own
         Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
-        Assert-Equal -Expected '' -Actual (Resolve-YurunaRenameMac -MacAddress $own -VMName $script:Promoted -NewName $script:VM1 -HostId $script:HOSTA)
+        Assert-Equal -Expected '' -Actual (Resolve-YurunaRenameMac -MacAddress $own -VMName $script:Promoted -NewName $script:VM1 -HostID $script:HOSTA)
     }
 }
 

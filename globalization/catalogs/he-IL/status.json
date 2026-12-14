@@ -32,12 +32,14 @@
       "message": "קומיט של המסגרת: {commit}"
     },
     "status.runner_resident": {
-      "sourceHash": "00191ed0dbffee631a5072dbc56e99023685bc24871c31502852b459958d0d26",
-      "message": "המריץ הקבוע: קומיט {commit}, הופעל ב-{startedAt}."
+      "sourceHash": "c02eaab0df8d2e793dee24f3b7ea1e08af8307b97178e68b143f04258c9c021d",
+      "message": "המריץ הקבוע: קומיט {commit}, הופעל ב-{startedAt}.",
+      "origin": "machine"
     },
     "status.runner_resident_unreported": {
-      "sourceHash": "ffd2cea7762a327c4f1d878c418b606bb7687adc1aef41a7d1145fc3a05bf708",
-      "message": "המריץ הקבוע לא דיווח על הקומיט ועל שעת ההפעלה שלו. מריץ שהופעל לפני שדיווח זה היה קיים ידווח עליהם לאחר ההפעלה מחדש הבאה שלו."
+      "sourceHash": "9da162693142b0740d5bfa865737a4898dd82c585c75c300fbfaa8de95947d00",
+      "message": "המריץ החיצוני טרם דיווח על מזהה הגרסה ושעת ההתחלה. מריצים ישנים מדווחים על שניהם בהפעלה מחדש.",
+      "origin": "machine"
     },
     "status.timing_kind": {
       "sourceHash": "ce46993a6c4a47ed5faee2e76d326f4c72946cf55951d3f517386e0b1b659878",
@@ -194,8 +196,9 @@
       "message": "לא ניתן היה לבדוק תחילה את תיקיית המחזור. "
     },
     "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": {
-      "sourceHash": "967d3355265442d0341f3a5550bc8e549b66b7b62036aa6157ee1d5cb0679e4f",
-      "message": "לא ניתן היה לקבוע את מצב רכיב ההרצה ({value1}). מכונות וירטואליות שפועלות כעת (אם ישנן) יוסרו תחילה -- עד כ־30 שניות לכל מכונה פועלת (macOS⁦/UTM⁩ הוא האיטי ביותר), ולכן תחילת המחזור החדש עשויה להתעכב בדקה או שתיים. לשמור ולהתחיל מחזור בכל זאת?"
+      "sourceHash": "6f231e3d980cf5235a5ffb13c2ffa6a2fa70cac39e1feb3d69f8813ebec8db17",
+      "message": "מצב המריץ אינו ידוע ({value1}). לשמור ולהתחיל מחזור בכל זאת? לכל מכונה וירטואלית יינתנו כ־30 שניות לכיבוי לפני ההסרה. אם יש כמה מכונות, התהליך עשוי להימשך דקה או שתיים, במיוחד ב־macOS/UTM.",
+      "origin": "machine"
     },
     "status.could_not_load_aggregates_value1": {
       "sourceHash": "608c2173d17e171d1b18150008e2ea4d9c17b115a8892d36d64fbc58dfb7d9bc",
@@ -294,8 +297,9 @@
       "message": "בטלו את השינויים"
     },
     "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": {
-      "sourceHash": "23cca4b3efc0477206a3b810f2704af090fdb927e672f5f94a80e43b5be92417",
-      "message": "מחזור פועל כעת. המכונות הווירטואליות שבפעולה יוסרו תחילה. התהליך אינו מיידי: לכל מכונה פועלת ניתנות עד ~30 שניות לכיבוי (macOS⁦/UTM⁩ הוא האיטי ביותר), ולכן כשכמה מכונות פועלות, המחזור החדש עשוי להתחיל רק כעבור דקה או שתיים. לשמור את התצורה, לבטל את המחזור הפועל ולהתחיל מחזור חדש?"
+      "sourceHash": "a7be1539a72fd79425b9856c5678efb0e4717d1cfc4c09b295e3bc04d523e066",
+      "message": "לשמור את התצורה, לבטל את המחזור הנוכחי ולהתחיל מחזור חדש? לכל מכונה וירטואלית יינתנו כ־30 שניות לכיבוי לפני ההסרה. אם יש כמה מכונות, התהליך עשוי להימשך דקה או שתיים, במיוחד ב־macOS/UTM.",
+      "origin": "machine"
     },
     "status.add_item": {
       "sourceHash": "6e6d91c6625136e8d967f706c183c4e60df57e2a2a13965976b73945f2fe06d6",
@@ -376,8 +380,9 @@
       "message": "הגישה אסורה"
     },
     "status.api_forbidden_deny_list_1c7d1cfa": {
-      "sourceHash": "17eb6de23467b38c4a9c9a9effd22a14836fe4418314e3bb6689edcfa25162e7",
-      "message": "הגישה אסורה (רשימת חסימה)"
+      "sourceHash": "88f593ceaaaf0332225eebfcc9a8317134cfd33eae65dbccd4529437e135aace",
+      "message": "הגישה אסורה (רשימת חסימה)",
+      "origin": "machine"
     },
     "status.api_forbidden_directory_listing_disabled_5d107f5b": {
       "sourceHash": "f6f01585c8b76762f8a2a194baa28e0a97706351efff8c0f809a6abac810358e",
@@ -458,8 +463,9 @@
       "message": "אין הפסקה פעילה"
     },
     "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": {
-      "sourceHash": "8c5310494dae103c533768f7b93a9de3172945c3b2a2eb0cd246eb7760ecb2f3",
-      "message": "לא ניתן לאתר רשות אישורים עבור caching-proxy-service"
+      "sourceHash": "64076aaa921bb2e02f54c0871edbe04f0526a8bd9e50a527ca2a6081d6789e9d",
+      "message": "לא ניתן לאתר רשות אישורים עבור שרת מתווך עם מטמון",
+      "origin": "machine"
     },
     "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": {
       "sourceHash": "5f6e8c93c088f0f0c232b25094194ef99a55614c8314480838252e0e2c0183aa",
@@ -618,40 +624,48 @@
       "message": "מריץ הבדיקות נעצר"
     },
     "status.cache_caching_proxy_service_306beb37": {
-      "sourceHash": "9789f74305471c49498897976c0288b348a41c0292204d20e26235d062b2238a",
-      "message": "שירות מתווך עם מטמון:"
+      "sourceHash": "c0abca12c5a54f2d69f5772c933779d71b2fae0bebfb459ad19ae540edca8176",
+      "message": "שרת מתווך עם מטמון:",
+      "origin": "machine"
     },
     "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": {
-      "sourceHash": "a824c0a877584374786a3ae0961f15f0b57cd086ec7b91bd5fd36793966451b2",
-      "message": "שירות מתווך עם מטמון: מוגדר בכתובת {address}, אינו מגיב"
+      "sourceHash": "c9bddc5743ac0f414cd2c672cd0bffb4f80ff96ff6c5c3755882911d584227cf",
+      "message": "שרת מתווך עם מטמון: מוגדר בכתובת {address}, אינו מגיב",
+      "origin": "machine"
     },
     "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": {
-      "sourceHash": "041fd1130d136ec6d537b90b1abba19377b4787cab793a57b6102d5495f8b062",
-      "message": "שירות מתווך עם מטמון: זוהה (מיפוי היציאות נכשל)"
+      "sourceHash": "c7c117a5d0cd12d8b13dbeaafb4afd1c80f354a794e929790fea8609627d8fba",
+      "message": "שרת מתווך עם מטמון: זוהה (מיפוי היציאות נכשל)",
+      "origin": "machine"
     },
     "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": {
-      "sourceHash": "4a492a3c00652a2371ff14ccb5f1826cd787ab843d53c87dabf9a31527c4316b",
-      "message": "שירות מתווך עם מטמון: זוהה (מיפוי היציאות בבעלות תהליך הקמה)"
+      "sourceHash": "24c83dff1f739d35f59a9a7ca04cbdfb61a960447e778cb82780d9f87e0c1b2d",
+      "message": "שרת מתווך עם מטמון: זוהה (מיפוי היציאות בבעלות תהליך הקמה)",
+      "origin": "machine"
     },
     "status.cache_caching_proxy_service_not_detected_eeb2edfb": {
-      "sourceHash": "3c5f01fc80fd28bdac4729c8e8deb8b72135b3c25253081726f7d093dd888b55",
-      "message": "שירות מתווך עם מטמון: לא זוהה"
+      "sourceHash": "73a4864f3c10e1a6d02c99efb3d6d3f51fa4d098835253c877cf36ba2bd973eb",
+      "message": "שרת מתווך עם מטמון: לא זוהה",
+      "origin": "machine"
     },
     "status.cache_detected_b96da48a": {
       "sourceHash": "5003b540fad3ed214ebc1659b62ca492781e932ccf3336fe279950ced1b53459",
       "message": "זוהה"
     },
     "status.caching_proxy_test_endpoint_unavailable_value1": {
-      "sourceHash": "1fc705673392f0b7764bf9ba4697f40186f045c2e329ca227ff22423aa46e8e7",
-      "message": "נקודת הקצה לבדיקת המתווך עם המטמון אינה זמינה: {value1}"
+      "sourceHash": "52acdbb9c1984a2d289b39b7a0f8802e1f05cf3cc93eb6a0b485abfa7ea0d645",
+      "message": "נקודת הקצה לבדיקת המתווך עם המטמון אינה זמינה: {value1}",
+      "origin": "machine"
     },
     "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": {
-      "sourceHash": "6e89f1b5ee71898753a9b10be158448166120ee692987ddb3676326b7305b7ce",
-      "message": "תם הזמן הקצוב לבדיקת המתווך עם המטמון (15 s) - אין גישה ממארח זה?"
+      "sourceHash": "6fc378d69e97e483f21e556887d03f6ada8f769bf158ed4f9023fb3e95252dd8",
+      "message": "תם הזמן הקצוב לבדיקת המתווך עם המטמון (15 s) - אין גישה ממארח זה?",
+      "origin": "machine"
     },
     "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": {
-      "sourceHash": "5a37e158231478f4a6e8f751a473d40571d9ada8154200cdad42f84a44126221",
-      "message": "תם הזמן הקצוב לבדיקת המתווך עם המטמון (15 s) — אין גישה ממארח זה?"
+      "sourceHash": "4c1dbfb4978d6799080c7eed96104de6bdc1e9810f88204fb428c19468a90eac",
+      "message": "תם הזמן הקצוב לבדיקת המתווך עם המטמון (15 s) — אין גישה ממארח זה?",
+      "origin": "machine"
     },
     "status.commit": {
       "sourceHash": "a57cb1a2cceb4d10a5581a4677fcd0e55e826ba0b0bb685d2429b5431d18e58c",
@@ -706,8 +720,9 @@
       "message": "(ריק)"
     },
     "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": {
-      "sourceHash": "bb43a760d0b6dfc547ba7e51ded7e78e774a58a11b080538f6c40b24697e59dd",
-      "message": "הזינו כתובת IP תקינה כדי לבדוק קישוריות מהמארח אל caching-proxy-service."
+      "sourceHash": "b0e231a979f890ff0eecaac0f6330ee5c22fb116ab5be47fd3dd6b3865f0be12",
+      "message": "הזינו כתובת IP תקינה כדי לבדוק קישוריות מהמארח אל שרת מתווך עם מטמון.",
+      "origin": "machine"
     },
     "status.enum_invalid": {
       "sourceHash": "02e2aeb68744274af302087b74404bb292f407c01a42dbc2eefa35607d525b70",
@@ -1011,8 +1026,9 @@
       }
     },
     "status.host_update_blocks": {
-      "sourceHash": "d3cc897255a6cb0108ae9c1e284dcad9d868fa9815eb3cca3be1698b9d150c36",
-      "message": "עדכון מארח ({requestId}) מתבצע; נסו שוב לאחר שיסתיים."
+      "sourceHash": "18feb95e63ff704bd3d65f48902157d6f0b1eb7933e631f94d95a859f5e7ea95",
+      "message": "עדכון מארח ({requestId}) מתבצע; נסו שוב לאחר שיסתיים.",
+      "origin": "machine"
     },
     "status.host_update_queued": {
       "sourceHash": "473c787be3d6c5584ea2d5fe007c7d119eea2fccb675f8241a91a5f5577e3af5",
@@ -1162,8 +1178,9 @@
       }
     },
     "status.leave_the_field_to_test_caching_proxy_service_from_host": {
-      "sourceHash": "c9652c23b05db13d574de2f35c1b51330c8db65abfcd721601ad2b0ecafa8061",
-      "message": "צאו מהשדה כדי לבדוק את שירות caching-proxy מהמארח."
+      "sourceHash": "a6c45bc12055ec8d27ea0d17306fb11f8baa99fd10030f47b8e66afd039d7154",
+      "message": "צאו מהשדה כדי לבדוק את שרת מתווך עם מטמון מהמארח.",
+      "origin": "machine"
     },
     "status.loaded": {
       "sourceHash": "2c2201eabdeb6e65b1d943228b527fd107465892c7cac79c53ae4dab20fe7016",
@@ -1251,9 +1268,10 @@
       "sourceHash": "f520e5df2ffe003ebfd64cc96eda791c4f7fd6be7fd1026c694a763565f09fd0",
       "message": "(אין פלט)"
     },
-    "status.no_perf_data_yet_run_at_least_one_test_cycle": {
-      "sourceHash": "c0e0a5535b21fbb7bb6479f96e90d12628d999696f984a73b5d5c8a7746aeccb",
-      "message": "אין עדיין נתוני ביצועים — הריצו לפחות מחזור בדיקה אחד."
+    "status.no_perf_data_yet_run_at_least_one_cycle": {
+      "sourceHash": "78abc0ea754b81e002141ed2587c9c5c6db4531f06d74e99a23b6dcbe71391eb",
+      "message": "אין עדיין נתוני ביצועים — הריצו לפחות מחזור אחד.",
+      "origin": "machine"
     },
     "status.no_test_data_yet": {
       "sourceHash": "2178f6c7aee65328565bded18ad6d39ed4ef982754ec2655af1e82a095974d02",
@@ -1356,9 +1374,9 @@
       "message": "עומס עבודה"
     },
     "status.process_environment_value_the_host_service_inherited_at_startup": {
-      "sourceHash": "37a304682ab15a622ea42686fb8b7f8f9f36637a2387ad05c85cacb41240725c",
+      "sourceHash": "5d12ab18c1ad900f02127c5da753c3de141a6d67a28e44f95f9d27af450f80c9",
       "origin": "machine",
-      "message": "ערך מסביבת התהליך שירש host service בעת ההפעלה. לקריאה בלבד כאן; משמש רק כמקור חלופי: בתחילת המחזור נבדק תחילה השדה ⁦vmStart.cachingProxyIp⁩ שלעיל, והוא מקבל עדיפות כשמתקבלת תשובה דרך :3128 שלו. ייצאו ערך זה במעטפת שמפעילה את ⁦Start-TestRunner.ps1⁩ עבור מארחים ששדה התצורה שלהם ריק."
+      "message": "ערך חלופי לקריאה בלבד מסביבת שירות המארח. בתחילת המחזור יש עדיפות ל־vmStart.cachingProxyIPAddress אם יציאה 3128 מגיבה. יש לייצא את הערך במעטפת שמפעילה את Start-TestRunner.ps1."
     },
     "status.quarantine_pinned": {
       "sourceHash": "cbdd272181a458b0009ea754c0ae55d337ba8cb60cc8c249a1405d8510cc5ccb",
@@ -1409,13 +1427,15 @@
       "sourceHash": "1492a606eb89a3e4375d43b3f854119bd3786402434c9ed38353ebccb23a4d9f",
       "message": "המשיכו את הרצף ממצבו הנוכחי (ללא שחזור תמונת מצב)"
     },
-    "status.run_command1_to_start_a_test_cycle": {
-      "sourceHash": "c8749c3084fdeff344a07942e270650aeabbedce5bcfc99bbdf666babfe7d1db",
-      "message": "הריצו את {command1} כדי להתחיל מחזור בדיקה."
+    "status.run_command1_to_start_a_cycle": {
+      "sourceHash": "586bf5e709b72fc516a91efa69746881e7a9c35fe82ef62a2be2aa1f78254590",
+      "message": "הריצו את {command1} כדי להתחיל מחזור.",
+      "origin": "machine"
     },
-    "status.run_start_testrunner_ps1_to_start_a_test_cycle": {
-      "sourceHash": "154e1047c15a6c496d0eccb27e5658616a9d0397fe4bbb000be8cdf7fa8f7dac",
-      "message": "הריצו את ⁦Start-TestRunner.ps1⁩ כדי להתחיל מחזור בדיקה."
+    "status.run_start_testrunner_ps1_to_start_a_cycle": {
+      "sourceHash": "2886f2dd4bf8f2b487662096441fdd3cc9eace4564f3c98463e060430461d93a",
+      "message": "הריצו את ⁦Start-TestRunner.ps1⁩ כדי להתחיל מחזור.",
+      "origin": "machine"
     },
     "status.save": {
       "sourceHash": "e397dcaa7762faf99f6efc4289af6b24e6537928dcbdca416e18ea4a4b32c2cc",
@@ -1510,32 +1530,39 @@
       "message": "שחזרו את תמונת המצב שמזההּ {snapshot}, הפעילו מחדש את המכונה הווירטואלית ואז המשיכו את הרצף"
     },
     "status.start_cycle_blocked_by_repair": {
-      "sourceHash": "679089f9cee1945f16f08320fed398d6f100cd9bea9b85dedbf5e6bb1d3d7ab8",
-      "message": "תיקון מארח ({requestId}) מתבצע; לא ניתן להתחיל את המחזור עד לסיומו."
+      "sourceHash": "8b75bd585d19d255c80e59fb8ff310733a0dd8891818d938036be3ee7455c4ff",
+      "message": "תיקון מארח ({requestId}) מתבצע; לא ניתן להתחיל את המחזור עד לסיומו.",
+      "origin": "machine"
     },
     "status.start_cycle_cycle_restarted": {
-      "sourceHash": "777f87538467b94b76119cfba7f06cf9b399e88621f084591bfdcc89ec5b5eba",
-      "message": "המחזור התחיל מחדש"
+      "sourceHash": "3040e6bdc1e422ed644aef7fc0e4a7c7c5e7a1d8efc57f4ceb02a3e13f7402a3",
+      "message": "המחזור התחיל מחדש",
+      "origin": "machine"
     },
     "status.start_cycle_failed": {
-      "sourceHash": "3a056f2340554ab93603f39e56ae0fcd3abfb9afac0a8325edcfb059940f0929",
-      "message": "התחלת המחזור נכשלה ({reason})."
+      "sourceHash": "a7a92da4ff8742da779eddb9cc98a7d200c5c150974b016f3317ddc45cb82f21",
+      "message": "התחלת המחזור נכשלה ({reason}).",
+      "origin": "machine"
     },
     "status.start_cycle_no_report": {
-      "sourceHash": "0dcf50e7f8ed17d2327243ae2a8ee522c28a36e93a4230eeb89d5b5280a8f70f",
-      "message": "פעולת התחלת המחזור {operationId} לא דיווחה לאחר {seconds} שניות; בדקו את המארח."
+      "sourceHash": "187d4b6feb5ee495954708b384c6e6d64853fc943bc909f0e06cacbe80f4b15f",
+      "message": "פעולת התחלת המחזור {operationId} לא דיווחה לאחר {seconds} שניות; בדקו את המארח.",
+      "origin": "machine"
     },
     "status.start_cycle_not_spawned": {
-      "sourceHash": "3101d0e30a6dd60ecf87a31369713f8c55ccabbb7b4605455fda09b3b2f9f158",
-      "message": "התבקשה התחלה מחדש של המחזור, אך לא ניתן היה לאמת את מצב תהליך ההרצה, ולכן לא הופעל תהליך הרצה נוסף ({reason}). תהליך הרצה פעיל מתחיל מחדש את המחזור שלו; אם אין תהליך פעיל, הפעילו אותו במארח."
+      "sourceHash": "84010ede54272b06a60c39a5cb82675aee4d46ffdbb75186c3cb4a9bb9a734d2",
+      "message": "מצב המריץ אינו ידוע ({reason}). כדי למנוע הפעלת מריץ נוסף התבקשה רק הפעלה מחדש של המחזור. אם אין מריץ פעיל, הפעילו אותו במארח.",
+      "origin": "machine"
     },
     "status.start_cycle_queued": {
-      "sourceHash": "fcc2f0ce8fc2d1fb6c09522be088f3f85e935af5deef316d82ce2e1df9ba89ca",
-      "message": "הבקשה להתחלת מחזור התקבלה; מתבצעת עצירה של מכונות וירטואליות פעילות והפעלת תהליך ההרצה..."
+      "sourceHash": "52dd71f17f87d44dfabfef25f591d627966697088a63d5e476eab2a04f2f0367",
+      "message": "הבקשה להתחלת מחזור התקבלה; מתבצעת עצירה של מכונות וירטואליות פעילות והפעלת תהליך ההרצה...",
+      "origin": "machine"
     },
     "status.start_cycle_runner_started": {
-      "sourceHash": "58f43380871f4e102a1123638c086cfad39c13e95373d64d4998efcc78ff4227",
-      "message": "תהליך ההרצה הופעל"
+      "sourceHash": "fd9e45d786da5421147c5440aa811e513b494dd57fee08063bbfc485ee45a80e",
+      "message": "תהליך ההרצה הופעל",
+      "origin": "machine"
     },
     "status.started": {
       "sourceHash": "bba4438c6b12e48c59d830924b3378ca74925a3b7a41a3018f608a22d8f003b1",
@@ -1558,12 +1585,14 @@
       "message": "לא נרשמו זמני שלבים במחזור זה."
     },
     "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": {
-      "sourceHash": "bc94c773bb256e63ccc7f5f9c567c1baa84d1adef82d2ef33d2aae78596d86e0",
-      "message": "בדיקת שירות מתווך המטמון מהמארח נכשלה ({value1} כישלון{value2}{value3})."
+      "sourceHash": "2411bd9feed1bf34e0eea6a2530c56e53170a35fefb2ce42fa62d81db332f877",
+      "message": "בדיקת שירות מתווך המטמון מהמארח נכשלה ({value1} כישלון{value2}{value3}).",
+      "origin": "machine"
     },
     "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": {
-      "sourceHash": "4ab70c518126ff319fc09d216035490557a6a75c30eedb6b96b43d3c27e176ac",
-      "message": "בדיקת שירות מתווך המטמון מהמארח הצליחה ({value1} הצלחה{value2})."
+      "sourceHash": "a4323d8cf27d12ef2aa3f408c71be1ae2bb2ea7963259f941e5ea32c0d782e02",
+      "message": "בדיקת שירות מתווך המטמון מהמארח הצליחה ({value1} הצלחה{value2}).",
+      "origin": "machine"
     },
     "status.test_config_yml": {
       "sourceHash": "d0da169165b67397007b3c0f1587f94b8899598ee6f3c000a9eb6fed046aab87",
@@ -1574,8 +1603,9 @@
       "message": "רצפי בדיקה"
     },
     "status.testing_caching_proxy_service_from_host": {
-      "sourceHash": "19d1f85c500e0cc6c7f354ed50a6ca56b670ece043d6f2aaae4ff42dc76fdbfc",
-      "message": "מתבצעת בדיקת שירות מתווך המטמון מהמארח…"
+      "sourceHash": "c33f1c57930192ed9dcdbf4c2a230bda5fd133e9fab3664aca0e1411712d0e35",
+      "message": "מתבצעת בדיקת שירות מתווך המטמון מהמארח…",
+      "origin": "machine"
     },
     "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": {
       "sourceHash": "7b45b6acf92c9b2c9193db23bee052677ad7e5f4fa35f617c86ae80a38454790",
@@ -1631,33 +1661,39 @@
       "message": "רשומה לא שלמה"
     },
     "status.config_field_stashstoragelocalpath": {
-      "sourceHash": "7e9e465a502e647097d1019362597c0b67c3772dcd98d668b4018734742aed34",
-      "message": "נתיב מקומי למאגר אחסון (stashStorageLocalPath)"
+      "sourceHash": "c8c9295d128f30372eec9c25e737bb32bdb243fce35ea331f5f5600c7468fd73",
+      "message": "נקודת עיגון למאגר האחסון",
+      "origin": "machine"
     },
     "status.config_field_stashstoragenetworkpath": {
-      "sourceHash": "36abca4e0668352d0005f6c70ab01e5ab716ad8b305beb5e6861e49758d45160",
-      "message": "נתיב רשת למאגר אחסון (stashStorageNetworkPath)"
+      "sourceHash": "e431482911587633a0927f3c0629697c5731a7886b0c0f3f667d2747f2ddd315",
+      "message": "נתיב רשת למאגר האחסון",
+      "origin": "machine"
     },
     "status.config_field_stashstoragenetworkuser": {
-      "sourceHash": "5f53ea2dba9b2d8cd46b6dbbd12ff4c1683539b0314e895011a560b2c84d696c",
-      "message": "משתמש רשת למאגר אחסון (stashStorageNetworkUser)"
+      "sourceHash": "19dbff121d0d9e4946a3dffa0d0ef51477123f76b468407a47bbdf9b8ad9ccdd",
+      "message": "חשבון SMB למאגר האחסון",
+      "origin": "machine"
     },
     "status.config_field_hostservice": {
-      "sourceHash": "40dd8dc7e1e305b021004687e0499ef2e6e71871af5159f61b16cd858bd59e0e",
+      "sourceHash": "b535a53a2f6cc4d28b33feac2330a752adb901779d8af05ecb261aaaaeaed074",
       "origin": "machine",
-      "message": "שירות מארח (hostService)"
+      "message": "שירות המארח"
     },
     "status.config_field_steptimeoutseconds": {
-      "sourceHash": "4cbc61ad5276c54220be96d1dfab36853bf4ec34929fdc16ab3af7a473886e7c",
-      "message": "זמן קצוב לשלב בשניות (stepTimeoutSeconds)"
+      "sourceHash": "cbbcb882d41a84bc3c006b4cd5ef5b6e0cf9c1f290d9ff1f63e82d0a98dafbe8",
+      "message": "זמן קצוב לשלב",
+      "origin": "machine"
     },
     "status.config_field_stoponfailure": {
-      "sourceHash": "6b7fd31d8ac18f080dfd52348b95244e9aa24b59129c91e201c56c705fe66352",
-      "message": "עצירה בעת כשל (stopOnFailure)"
+      "sourceHash": "eaae054c4138471a803ff951a7461a448d1b12a2d287c0391d2d18e523682989",
+      "message": "עצירת המחזור במקרה של כשל",
+      "origin": "machine"
     },
-    "status.config_field_testcycle": {
-      "sourceHash": "ff9eca19f13fe1bd86db1cd239c9082cfbe9fb68251b758e50fe5af3c96a8df2",
-      "message": "מחזור בדיקה (testCycle)"
+    "status.config_field_cycle": {
+      "sourceHash": "6a43722cd6a2a54b2ff7b82ba114b810c8c617f43630c01a445f153aa2d104d5",
+      "message": "מחזור",
+      "origin": "machine"
     },
     "status.config_field_testvmnameprefix": {
       "sourceHash": "ed00b46d2b5f3dce4947e83f3c8b27c1d9b8cd77b6ef7fec049bbc64e647deb4",
@@ -1726,32 +1762,37 @@
       }
     },
     "status.config_field_autorepairafterstalls": {
-      "sourceHash": "99f6efebe46c49d3fdc47bb3824ea53a81d46ba77b713823f280f5b5c23d7959",
-      "message": "תיקון אוטומטי לאחר תקיעות (autoRepairAfterStalls)"
+      "sourceHash": "970e105f3596dcbe3e8674f1e389ed1ff343395463a6c5c4c58f8e66d9592732",
+      "message": "סף תקיעות לתיקון אוטומטי של המארח",
+      "origin": "machine"
     },
     "status.config_field_autoremediation": {
-      "sourceHash": "6bb8e0c2e87ca41c03715f5a8759b3b43ba9ed339ec09f80bdd735cd560459cf",
-      "message": "תיקון אוטומטי (autoRemediation)"
+      "sourceHash": "3b50d5593b6d821917db847b25dffcc84dfb7b318521cfda4b24907edeedc05c",
+      "message": "תיקון אוטומטי",
+      "origin": "machine"
     },
     "status.config_field_bootdelayseconds": {
       "sourceHash": "8f341bcfd49a06a03c205bfdc5603392b00fa59bd75b14b7b65b3cbfd5938198",
       "message": "השהיית אתחול בשניות (bootDelaySeconds)"
     },
     "status.config_field_cachingproxyip": {
-      "sourceHash": "9f368496ea69e4995c19f63918cc980d757cb4d897cee92ac2673f6787ed0431",
-      "message": "כתובת IP של שרת מתווך עם מטמון (cachingProxyIp)"
+      "sourceHash": "1c1595cbfb453d1d0edb8a06309fc7d1be260680a71149c7f0ed482c930d1624",
+      "message": "כתובת IP של שרת מתווך עם מטמון",
+      "origin": "machine"
     },
     "status.config_field_chardelayms": {
-      "sourceHash": "6acee2c630e53a0d71187071d67bca23b37326dbcf6b5abeef80242cb17d1a64",
-      "message": "השהיה בין תווים באלפיות שנייה (charDelayMs)"
+      "sourceHash": "a914402969f9f5a6c5e394d9fe8539281164116f43d1dec1fab88f3610d554b0",
+      "message": "השהיה בין תווים",
+      "origin": "machine"
     },
     "status.config_field_cleanupvmnameprefixes": {
       "sourceHash": "afd97afac733f7d797558617b33b2679e0f087199cfbd017dd6f1fa94c84d74d",
       "message": "קידומות שמות של מכונות וירטואליות לניקוי (cleanupVmNamePrefixes)"
     },
     "status.config_field_configservice": {
-      "sourceHash": "5140b1b4409807f84d52889652830024647870dc2ab1f3e412bb9b4b930cd4a3",
-      "message": "שירות תצורה (configService)"
+      "sourceHash": "2cc4e0f68ca8ca0fb5daa5fb0bf55072d643ff03ea6e47aab8f086254b4efcc1",
+      "message": "שירות התצורה",
+      "origin": "machine"
     },
     "status.config_field_cycledelayseconds": {
       "sourceHash": "21501cc1aa7962db454eca7f819aec448411007c9e9fb98cfdcc92bfe3526958",
@@ -1786,8 +1827,9 @@
       "message": "משך עדכניות בשניות (freshnessSeconds)"
     },
     "status.config_field_ghtoken": {
-      "sourceHash": "26b01be5f5e74377ec6029a589d5a0ab6c67f187c6d0628436edd80b8ef1c392",
-      "message": "אסימון GitHub (ghToken)"
+      "sourceHash": "2813bf82227aab21cb1c1d7f5783ebf11d69e81b5bc023fb3239e874cc120a0c",
+      "message": "אסימון GitHub",
+      "origin": "machine"
     },
     "status.config_field_guestquarantine": {
       "sourceHash": "8bfc93df3a60eb468b1579c6d2791cd582e8dbc540798d72c1aa630408fa1f54",
@@ -1818,8 +1860,9 @@
       "message": "מספר ניסיונות מרבי (maxAttempts)"
     },
     "status.config_field_maxattemptspercycle": {
-      "sourceHash": "dd9c4633eb895ca6c5593e1e1be326d53dbf08292705ac054e17768822338ff8",
-      "message": "מספר ניסיונות מרבי למחזור (maxAttemptsPerCycle)"
+      "sourceHash": "23544c1444d92c925a06fe29962dd1d39d2ce867858a4bb5f23529b914f59f41",
+      "message": "מספר מרבי של ניסיונות תיקון",
+      "origin": "machine"
     },
     "status.config_field_minintervalseconds": {
       "sourceHash": "feaf84bbdbada8d219b898e937c730e61b99a8af9cd247915b23aec18fb8774a",
@@ -1847,19 +1890,23 @@
     },
     "status.config_field_pool": {
       "sourceHash": "cbdbf59e8f985ff0526f2897035a5aeb388ff964ee9075f1930e8b759ba874b1",
-      "message": "מאגר (pool)"
+      "message": "מאגר",
+      "origin": "machine"
     },
     "status.config_field_poolstoragelocalpath": {
-      "sourceHash": "a1716307fc94063dd8e62be543be5d2e560f1bb87bc11b41b838c7c935eac612",
-      "message": "נתיב מקומי לאחסון המאגר (poolStorageLocalPath)"
+      "sourceHash": "bbed62e1c7732507662a60975f7c008cc750f7832937ac154736034ec58bad24",
+      "message": "נקודת עיגון לאחסון המאגר",
+      "origin": "machine"
     },
     "status.config_field_poolstoragenetworkpath": {
-      "sourceHash": "ef228f0102c64709f44eadedd1b5e88a9ee3bcbbdba91dccad74961258dc886e",
-      "message": "נתיב רשת לאחסון המאגר (poolStorageNetworkPath)"
+      "sourceHash": "3057dc2ab06a4fdde4398d854af304d93b53af3be7f3bd6e176f12bb1b57260a",
+      "message": "נתיב רשת לאחסון המאגר",
+      "origin": "machine"
     },
     "status.config_field_poolstoragenetworkuser": {
-      "sourceHash": "3f6584851cb1d6ff783fa60cdec18910e1a5e82cd5b781d11b1e008a34595406",
-      "message": "משתמש רשת לאחסון המאגר (poolStorageNetworkUser)"
+      "sourceHash": "fb237936848274b8e0f2c8f387eaa3447146540dab8f8c97512c03dd6183ddf9",
+      "message": "חשבון SMB לאחסון המאגר",
+      "origin": "machine"
     },
     "status.config_field_port": {
       "sourceHash": "0ec2603cb77e31a613e3178523aa053f030a6b30c61d0a3135d858b0466373b2",
@@ -1882,8 +1929,9 @@
       "message": "מספר פריטים אחרונים להצגה (recentDisplayCount)"
     },
     "status.config_field_refreshseconds": {
-      "sourceHash": "3a3588381b99b9d304d9a4002c41d34b4d0b7401f5820647a1656b940f84ac84",
-      "message": "מרווח רענון בשניות (refreshSeconds)"
+      "sourceHash": "1e811b7485864960ab1c8a53ca4b89d0047edbf8233616c0720bb111d1ed1ff1",
+      "message": "מרווח רענון של תמונת המכונה הווירטואלית",
+      "origin": "machine"
     },
     "status.config_field_repositories": {
       "sourceHash": "bf3d9c6ec672258b8dd444271ee89dbb3e8000dbc46905907cb83cb2679a02c4",
@@ -1938,8 +1986,9 @@
       "message": "הזנה ראשונית אוטומטית"
     },
     "status.config_field_configurationgiturl": {
-      "sourceHash": "ac9565b481637f7acf24127525da76871af6c5be17a012ad0ff6873689105ee2",
-      "message": "כתובת URL של Git עבור הכוונה"
+      "sourceHash": "36d8c359164a0ac347a822aa2edc22f961585eb49462481c998ce63b9ca88db8",
+      "message": "כתובת מאגר התצורה של המאגר",
+      "origin": "machine"
     },
     "status.config_field_maxholdattempts": {
       "sourceHash": "6ca2c7b91abfc9e73417ef38ebe90725b2b01c3bd0786f23dddf3555cd6c36e4",
@@ -1958,7 +2007,7 @@
       "message": "הצלחות לפני דריכה מחדש"
     },
     "status.preflight_failed": {
-      "sourceHash": "a843b2f63689b9e6da8f590b6d6d89351a1c608a00afe197aad2e6b610af8f0f",
+      "sourceHash": "14b5c8745016df3f09b3e8e4c65da13a4b81662920dd38f5d0c931e6240cf1e8",
       "origin": "machine",
       "message": "בדיקה מקדימה נכשלה"
     },
@@ -1967,8 +2016,9 @@
       "message": "כישלונות בניסיונות הרצה"
     },
     "status.runner_attempts_description": {
-      "sourceHash": "151b16e1809895e2c67bbe2ede8f529406759faf7883cbd3722eded0a2e257a1",
-      "message": "כישלונות מתוך 20 ניסיונות ההרצה האחרונים נשמרים כאן לאחר ההתאוששות, וכך גם עד 30 כישלונות ישנים יותר שלאחריהם ניסיון מאוחר יותר עבר בהצלחה. כישלונות בבדיקה המקדימה מתרחשים לפני תחילת מחזור בדיקות חדש."
+      "sourceHash": "6f584405b87ca00baf5f3900448029bca1e95f1c8ec8c8cb616a18777abfaff8",
+      "message": "מוצגים כשלים מ־20 ניסיונות ההרצה האחרונים ועד 30 כשלים ישנים יותר שאחריהם הייתה הצלחה. בדיקות מקדימות מתבצעות לפני תחילת המחזור.",
+      "origin": "machine"
     },
     "status.runner_attempts_empty": {
       "sourceHash": "c9d1b0d4291b2e1d28e3c3562b21885552523dbb427ce4f6222f4512e95d4ffd",
@@ -1979,27 +2029,27 @@
       "message": "היסטוריית ניסיונות ההרצה אינה זמינה."
     },
     "status.git_source_mirror_confirmed": {
-      "sourceHash": "f38fd90765626a1007d70d481897b93e867abadda54dc4cfef7d8e4404ac651b",
+      "sourceHash": "9d66b626993e4e63ccd7623214a4b59c4fcde39e8419dd887f275bd3cbb1be54",
       "origin": "machine",
       "message": "⁦mirror⁩"
     },
     "status.git_source_mirror_stale": {
-      "sourceHash": "637a40d9c185d570bd730149a8b2e0ba4c025e35a776f8bed3b8a53d146a3b06",
+      "sourceHash": "16c1d6fcaa192b560c31562095cf3c8aaa949d6ad43530c33afba9eb95082350",
       "origin": "machine",
       "message": "⁦mirror stale⁩"
     },
     "status.git_source_origin_direct": {
-      "sourceHash": "f9a8df9544a6c32d6cc83db834d47310ebefb2c8324675a22c62c84c78343cd6",
+      "sourceHash": "c1cba6ae416fb3c9a70c65dd73b4732180e7f134f7baf7e8f2d738f0a68d4ac7",
       "origin": "machine",
       "message": "⁦remote⁩"
     },
     "status.git_source_not_applicable": {
-      "sourceHash": "c49f6189f0b466dd920e2eae6fdc65d867c23bed2341f944662548afcc71a0b7",
+      "sourceHash": "43d10b5b588ea24e148e79137b2e05e0c7cbda39c598f6053cf838f92f943e26",
       "origin": "machine",
       "message": "⁦not applicable⁩"
     },
     "status.git_source_mirror_fresh": {
-      "sourceHash": "b6fe61002a32fdfd3c46020094204b52654bd9ffb6b8056179c68ca85c77ef23",
+      "sourceHash": "c84b770fbedf9797135c491d80bf35d0c3dd6d85712d23a90ce2f86b07d0170c",
       "origin": "machine",
       "message": "⁦mirror fresh⁩"
     },
@@ -2064,8 +2114,9 @@
       "message": "מפתח API"
     },
     "status.config_field_configurationgitpath": {
-      "sourceHash": "b5b57d55808fc39b79e601c09fdce150db9ca62dc7f2f609127cab837624b01a",
-      "message": "נתיב מאגר Git של התצורה"
+      "sourceHash": "8d02338ea252f4bddf960d902ae5b50921554cf215e52db8228b3d7f7b56cde2",
+      "message": "נתיב מאגר התצורה של המאגר",
+      "origin": "machine"
     },
     "status.config_field_corporate": {
       "sourceHash": "984458a7d3f160bb61ddff571ea58a7b61dcfcfea41dc9c99fdfdb34982f5416",
@@ -2184,8 +2235,9 @@
       "message": "מניפסט המאגר"
     },
     "status.config_pool_overlays_hidden": {
-      "sourceHash": "67f3d16612b81554d7032ebd2536aff3aa503d719c790f9feb73654e62eab938",
-      "message": "שינויי ההגדרות של המאגר עבור testCycle אינם מוצגים כאן."
+      "sourceHash": "31e19c99cc073e4f0e564c7f42b72fe6d0ddeb4987ac624c791ad94a5f5ceb06",
+      "message": "שינויי ההגדרות של המאגר עבור cycle אינם מוצגים כאן.",
+      "origin": "machine"
     },
     "status.config_read_only": {
       "sourceHash": "8e2f52dfdfcb77b8d05e9e96bdc62ab36c89acc5371a6f07d9311d1cc8d13ff9",
@@ -2208,16 +2260,18 @@
       "message": "רשומת הכספת חסרה"
     },
     "status.config_secret_host_steps": {
-      "sourceHash": "ae4736d18157ea7b1b106f556849e27a0f9da3e19f5b58fb11d50ec9b66171b0",
-      "message": "1. במארח הפעילו את {command} והזינו את הערך הסודי. 2. הגדירו את {key} לערך {reference}."
+      "sourceHash": "3636f211bdc1d3dc599ebbc781ad6a3139429f51e34436d6f64e8380972165ba",
+      "message": "1. במארח הפעילו את {command} והזינו את הערך הסודי. 2. הגדירו את {key} לערך {reference}.",
+      "origin": "machine"
     },
     "status.config_secret_on_host": {
       "sourceHash": "9fc2f3a9e742a7d7b961e27f930ae6f41f67cab4ad038b477fc5f08429be10f1",
       "message": "ערכו ערך סודי זה במארח."
     },
     "status.config_secret_reference": {
-      "sourceHash": "0dbd384eb09a82152827b7c5c8d94a29d2a475e8ea94f3960487a7afd06b914c",
-      "message": "הפניה לכספת עבור {key}"
+      "sourceHash": "79d12bc936381dcfc807fb7dff97c4bb06a5050fd36f79e6fd3077e07bf1dce1",
+      "message": "הפניה לכספת עבור {key}",
+      "origin": "machine"
     },
     "status.config_secret_reference_invalid": {
       "sourceHash": "fa83c0e9fe981aa347035bf41a282b8ce7cb4d0aaa570c959a654ff3e921620c",
@@ -2250,6 +2304,26 @@
     "status.config_user_name_invalid": {
       "sourceHash": "dd320cc9e0dd84eb10170ecfe0b43e6b5ccae1758586a3858f7c8363b607971c",
       "message": "השתמשו באותיות, ספרות, נקודות, קווים תחתונים או מקפים."
+    },
+    "status.config_field_configurationservice_enabled": {
+      "sourceHash": "492e50db1d18a3581a00a988634e4bc583d620b45287c51b6f66bf54fe8dfdd4",
+      "origin": "machine",
+      "message": "הפעלת שירות התצורה"
+    },
+    "status.config_field_hostservice_enabled": {
+      "sourceHash": "85b7cb57d29583f4a83f5c3666361f2336652242188cfd68d01333f11c17cd7f",
+      "origin": "machine",
+      "message": "הפעלת שירות המארח"
+    },
+    "status.config_field_hostservice_port": {
+      "sourceHash": "20a79d16fcbb762a064dd6eea2bfb3edb4499adc051ae17d26d734a401ac80a1",
+      "origin": "machine",
+      "message": "יציאת שירות המארח"
+    },
+    "status.config_field_automaticrepair_enabled": {
+      "sourceHash": "2196f13a6abe628ff0abde0294c7445ac21f664640655cbc7cf37443a4241039",
+      "origin": "machine",
+      "message": "הפעלת תיקון אוטומטי של המחזור"
     }
   }
 }

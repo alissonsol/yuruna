@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a8d418-346c-4b29-bf3f-051073afc17f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Control a bounded worker fault through an authenticated disposable proxy.
@@ -21,14 +22,14 @@ param(
     [Parameter(Mandatory)][ValidateSet('EnableOutage', 'RestoreOutage', 'NoUpstream', 'Populate', 'KillMidFetch')][string]$Action,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.@:-]*$')][string]$ProxyHost,
     [Parameter(Mandatory)][string]$SshKeyPath,
-    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$RunId,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$RunID,
     [ValidateSet('Reset', 'Unauthorized')][string]$Mode = 'Reset',
     [string]$Repository,
     [string]$Ref = 'HEAD',
     [Parameter(Mandatory)][string]$OutputPath
 )
 $ErrorActionPreference = 'Stop'
-$request = @{ action = $Action; runId = $RunId; mode = $Mode; repository = $Repository; ref = $Ref }
+$request = @{ action = $Action; runId = $RunID; mode = $Mode; repository = $Repository; ref = $Ref }
 $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($request | ConvertTo-Json -Compress))).Replace('+', '-').Replace('/', '_')
 $start = [Diagnostics.ProcessStartInfo]::new((Get-Command ssh -CommandType Application).Source)
 foreach ($argument in @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10',

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b667c7-9705-40d2-b7ab-42c08bffb2a3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ function Get-FunctionAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.FunctionDefinitionAst])]
     param([Parameter(Mandatory)]$RootAst, [Parameter(Mandatory)][string]$FunctionName)
-    $found = Get-YurunaTestFunctionAst -Ast $RootAst -Name $FunctionName
+    $found = Get-YurunaTestFunctionAst -Ast $RootAst -FunctionName $FunctionName
     if (-not $found) { throw "Function $FunctionName not found" }
     return $found
 }
@@ -260,13 +260,13 @@ Describe 'hostgit-install -- every installer copy of a pin equals the host''s' {
         # than by a pin, so Install-Module appears once, inside that install.
         $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'tools/Install-TestModule.ps1')
         Get-YurunaTestCommandCallCount -Ast $ast -CommandName 'Install-Module' | Should -Be 1
-        $pester = Get-YurunaTestFunctionAst -Ast $ast -Name 'Install-NewestPester'
+        $pester = Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Install-NewestPester'
         Get-YurunaTestCommandCallCount -Ast $pester -CommandName 'Install-Module' | Should -Be 1
     }
 
     It 'the Windows installer and Install-TestModule.ps1 install a pinned package through one function' {
         $copies = foreach ($path in 'install/windows.hyper-v.ps1', 'tools/Install-TestModule.ps1') {
-            $found = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot $path) -Name 'Install-YurunaPinnedGalleryModule'
+            $found = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot $path) -FunctionName 'Install-YurunaPinnedGalleryModule'
             if (-not $found) { throw "$path carries no Install-YurunaPinnedGalleryModule" }
             $found.Extent.Text.Replace("`r`n", "`n")
         }

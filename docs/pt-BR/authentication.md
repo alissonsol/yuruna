@@ -1,11 +1,12 @@
 <a id="427ac634-0001"></a>
 
-# Instruções de autenticação do Yuruna
+<a id="instruções-de-autenticação-do-yuruna"></a>
+
+# Autenticação
 
 Como um operador se autentica em cada nuvem suportada, como o pipeline
 de push de componentes se autentica em um registro de contêineres de
-forma não assistida e o modelo de ameaças do repositório de credenciais
-da infraestrutura de testes.
+forma não assistida e o modelo de ameaças do cofre do hospedeiro.
 
 <a id="427ac634-0002"></a>
 
@@ -151,7 +152,7 @@ A ordem importa e é preservada: padrões mais específicos precedem o
 `docker-generic`, que captura todo o resto. Um provedor que um projeto
 registra fora do módulo é consultado antes de todos esses, o registrado mais
 recentemente primeiro, de modo que o `docker-generic` não o encobre e um
-projeto pode substituir um tipo embutido para os seus próprios hosts. A
+projeto pode substituir um tipo embutido para os seus próprios hospedeiros. A
 tolerância a sufixo de caminho (`(/|$)`) faz com que `foo.azurecr.io/myimage`
 corresponda ao mesmo provedor que o nome do hospedeiro sem o caminho.
 
@@ -199,11 +200,13 @@ qualquer registro sem credenciais fornecidas por um provedor.
 
 <a id="427ac634-000d"></a>
 
-## Cofre da infraestrutura de testes — modelo de ameaças
+<a id="cofre-da-infraestrutura-de-testes--modelo-de-ameaças"></a>
 
-A infraestrutura de testes mantém um repositório de credenciais separado e
-leve em `vault/current/vault.yml`. **O arquivo usa YAML em texto simples por
-decisão de projeto.** Use-o somente para segredos de teste.
+## Modelo de ameaças do cofre do hospedeiro
+
+A infraestrutura de testes mantém o cofre do hospedeiro em
+`vault/current/vault.yml`. **O cofre usa YAML em texto simples.**
+Guarde os segredos de produção em outro local.
 
 O que vai parar nele:
 
@@ -311,6 +314,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.11
+Última revisão: 2026.12.13
 
 Voltar para [Yuruna](../../README.md)

@@ -170,7 +170,7 @@ type Claims struct {
 	ExpiryUnix int64
 }
 
-// CanonicalHostID lowercases a host id and removes dashes, and reports whether
+// CanonicalHostID lowercases a host ID and removes dashes, and reports whether
 // the result is the canonical 32-hex form. The dashed rendering dashboards show
 // and the bare form hosts write therefore name the same host.
 func CanonicalHostID(s string) (string, bool) {
@@ -222,7 +222,7 @@ func mac(key []byte, message string) []byte {
 
 // DeriveHostKey is HMAC-SHA256(authority, label + hostID). Each host holds only
 // its own derived key, so a compromised host can verify proofs for itself but
-// can mint nothing for any other host. Derivation accepts any non-empty
+// can mint nothing for any other host. Derivation accepts any nonempty
 // authority; the 32-byte floor is enforced where an authority is loaded.
 func DeriveHostKey(authority []byte, hostID string) ([]byte, error) {
 	if len(authority) == 0 {
@@ -340,7 +340,7 @@ func Verify(hostKey []byte, wire string, want Claims, now time.Time, maxLifetime
 		sk = 0
 	}
 	// Clamped so the differences below cannot overflow: both instants are
-	// non-negative, so neither subtraction can leave the int64 range.
+	// nonnegative, so neither subtraction can leave the int64 range.
 	nowUnix := now.Unix()
 	if nowUnix < 0 {
 		nowUnix = 0

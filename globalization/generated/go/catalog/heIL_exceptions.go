@@ -910,7 +910,7 @@ const DataheILexceptions = `{
     ")"
   ],
   "exceptions.runner_1365372513779503": [
-    "⁦Get-YurunaConfigCaDir⁩: לא ניתן לאתר את תיקיית זמן הריצה (הגדירו $env:",
+    "⁦Get-YurunaConfigCADir⁩: לא ניתן לאתר את תיקיית זמן הריצה (הגדירו $env:",
     {
       "arg": "setting",
       "type": "identifier",
@@ -1118,7 +1118,15 @@ const DataheILexceptions = `{
       "trust": "internal"
     }
   ],
-  "exceptions.runner_40552def8b1fec50": "התחביר הישן 'baseline:' אינו נתמך עוד -- שנו את שמו ל-'resource:'. עיינו ב-docs⁦/test-sequences.md⁩ (resource⁦/component/workload⁩).",
+  "exceptions.runner_40552def8b1fec50": [
+    "התחביר הישן '",
+    {
+      "arg": "field",
+      "type": "token",
+      "trust": "internal"
+    },
+    ":' אינו נתמך עוד -- שנו את שמו ל-'guestPrerequisites:'. עיינו ב-docs⁦/test-sequences.md⁩ (resource⁦/component/workload⁩)."
+  ],
   "exceptions.runner_44419ed3590574a4": [
     "לא רשום בלוק סקריפט Handler עבור פעולת הרצף '",
     {

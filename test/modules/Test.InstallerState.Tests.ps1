@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d9d074-28e8-46bf-a0d7-68b45ee5ec8c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -292,7 +292,7 @@ param([string]$ConfigPath, [switch]$NoGitPull, [switch]$NoHostService, [switch]$
 $ErrorActionPreference = 'Stop'
 Import-Module '__MODULE__' -DisableNameChecking
 $runtime = $env:YURUNA_RUNTIME_DIR
-$process = Get-Process -Id $PID
+$process = Get-Process -ID $PID
 [IO.File]::WriteAllText((Join-Path $runtime 'runner.start'), $process.StartTime.ToUniversalTime().ToString('o'))
 [IO.File]::WriteAllText((Join-Path $runtime 'runner.pid'), [string]$PID)
 $forward = @{ YURUNA_RUNTIME_DIR = $runtime; YURUNA_TEST_SECRET = $env:YURUNA_TEST_SECRET }
@@ -341,7 +341,7 @@ Start-Sleep -Seconds 20
             $pidFile = Join-Path $f.Runtime 'runner.pid'
             if (Test-Path $pidFile) {
                 $fixturePid = [int][IO.File]::ReadAllText($pidFile)
-                Stop-Process -Id $fixturePid -Force -ErrorAction SilentlyContinue
+                Stop-Process -ID $fixturePid -Force -ErrorAction SilentlyContinue
             }
         }
     }

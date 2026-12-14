@@ -11,7 +11,7 @@ backing those with non-trivial cross-host divergence.
   registry in
   [`test/modules/Test.SequenceHandler.psm1`](../test/modules/Test.SequenceHandler.psm1).
 - Schema for a sequence file, with the `action` enum and the fields of
-  each verb, is
+  each action, is
   [`test/schemas/sequence.schema.yml`](../test/schemas/sequence.schema.yml).
 - Short one-paragraph catalog is
   [`actions.yml`](../test/sequences/actions.yml), whose shape is
@@ -19,7 +19,7 @@ backing those with non-trivial cross-host divergence.
   this file is its prose-style complement.
 - [`Test.SequenceCatalogParity.Tests.ps1`](../test/modules/Test.SequenceCatalogParity.Tests.ps1)
   fails when the registry, the two schema enums, `actions.yml` and the
-  [Action reference](#action-reference) below name different verbs.
+  [Action reference](#action-reference) below name different actions.
 - Sentences a step may be written as are defined in
   [`_phrases.yml`](../test/sequences/_phrases.yml); see
   [Step sentences](#step-sentences).
@@ -28,9 +28,8 @@ backing those with non-trivial cross-host divergence.
 
 ## How a sequence step runs
 
-Every step is a YAML map with exactly one of `action` (a verb), `snippet` (a
-named step list) or `step` (a sentence); snippets and sentences are replaced
-by action steps when the file is read. An action step carries a free-form
+Every step is a YAML map with exactly one of `action`, `snippet` or `step`.
+The loader expands snippets and step sentences into actions. An action step carries a free-form
 `description` shown in the cycle log. The engine substitutes `${var}`
 references (sequence-level `variables`, built-ins `${vmName}`,
 `${hostType}`, `${guestKey}`, plus `${ext:area.Method(args)}` extension
@@ -38,12 +37,25 @@ calls) before dispatching to the per-action handler. A step succeeds
 when its handler returns `$true`; the sequence stops on the first
 failure (with retry-wrapping as documented under `retry`).
 
+A workload authoring session runs the same steps through `Invoke-Sequence`.
+At startup the worker loads the planner, engine and host driver once.
+[`Test.WorkloadSession`](../test/modules/Test.WorkloadSession.psm1) calls
+them by name so it cannot replace the engine while a session is running.
+
+Before returning a reply or writing a journal entry, failure view or screen
+reading, the worker filters secrets learned from variable names, authentication
+results and sensitive steps. The worker calls `Enable-SequenceSecretFilter`.
+Other callers can set `YURUNA_SECRET_FILTER=1` before the first import of
+[`Test.SequenceSecret`](../test/modules/Test.SequenceSecret.psm1). The filter
+is off by default. Separate registries preserve its state and registered values
+when the engine reloads the module.
+
 <a id="428e4df6-0003"></a>
 
 ### Pause gates and consumable prompts
 
 Two gates can hold a run inside `Invoke-Sequence`: one at `[sequence start]`,
-one at each step boundary. Both hold the **runner**. The guest VM is created and
+one at each step boundary. Both hold the **runner**. The guest is created and
 started before the sequence begins, so it keeps running -- and printing -- for
 as long as the hold lasts.
 
@@ -121,9 +133,9 @@ reading as a guest that never printed.
   declared.
 
 `Expand-Variable` (`test/modules/Test.SequenceVariable.psm1`) is kept outside
-the sequence engine so both the engine's own by-name calls and the verb
+the sequence engine so both the engine's own by-name calls and the action
 handlers share one definition -- a handler receives it as the
-`${function:Expand-Variable}` scriptblock reference through the step
+`${function:Expand-Variable}` script block reference through the step
 context, rather than each side carrying its own copy of the substitution
 rules above. `Test.Extension` is imported lazily inside
 `Invoke-ExtensionExpression` so the import travels with the function itself
@@ -144,15 +156,18 @@ sequence sets the value for its whole chain:
 | `username` | `-Username` | cloud-init account | per-guest (`yuuser24`) |
 | `hostname` | `-Hostname` | cloud-init `local-hostname` | the VM name |
 | `memoryStartupBytes` | `-MemoryStartupBytes` | VM RAM | 12 GB (Hyper-V / UTM), 8 GB (KVM) |
-| `cores` | `-Cores` | vCPU count (overrules the host/2 default) | `max(4, host/2)` (Hyper-V / UTM), `min(host-1, max(2, host/2))` (KVM) |
+| `cores` | `-Cores` | vCPU count before platform caps | `max(4, floor(host/2))` (Hyper-V / UTM), `min(host-1, max(2, floor(host/2)))` (KVM) |
 | `exposeVirtualizationExtensions` | `-ExposeVirtualizationExtensions` | nested virtualization (Hyper-V guests only) | `false` |
 
 `memoryStartupBytes` accepts a raw byte count or a binary `KB`/`MB`/`GB`/`TB`
 suffix (`34359738368`, `32768MB`, and `32GB` are equivalent) -- normalized by
 `ConvertTo-MemoryStartupBytes` in `automation/Yuruna.Common.psm1`. `cores` is a
-positive integer, clamped to the host's physical core count. Both are honored
-by the `guest.ubuntu.server.24` scripts on all three hosts; other guests adopt
-them by adding the parameter (the plumbing already forwards it).
+positive integer capped at the host count. Hyper-V and UTM count physical
+cores. KVM counts logical processors. The Ubuntu Server 24 and 26 builders
+on all three hosts accept both settings. On ARM64 Hyper-V, the builders
+cap provisioning at two vCPUs for Ubuntu 24 and one for Ubuntu 26, even
+with an override. The Ubuntu 26 start sequences restore two vCPUs before
+restarting the VM for workloads.
 
 `exposeVirtualizationExtensions: true` exposes virtualization extensions to
 the guest so it can run its own hypervisor (a nested host running KVM, a
@@ -184,6 +199,18 @@ log directory (`$env:YURUNA_LOG_DIR`):
 | `failure_screenshot_<VM>.png` | Last VM screenshot at failure time. Present for every failing step that has a host-IO backend. |
 | `failure_ocr_<VM>.txt` | Last OCR text. Written by `waitForText` family failures and by a failed `tapOn`, which writes the words it read, one run of adjacent words per line. |
 
+[`Test.SequenceFailureState`](../test/modules/Test.SequenceFailureState.psm1)
+declares each field's default and lifetime together. A sequence start resets
+sequence, step and wait fields. Each step attempt, including a nested step,
+resets step and wait fields. Each screen wait resets wait fields again so a
+later failure cannot inherit an earlier wait's evidence. The pause gate clears
+its own field before it runs so the first step can read the hold it recorded.
+The engine overwrites process fields before each use.
+
+A failed wait records what it sought. `WaitForTextClosestOnScreen` stays null
+unless the timeout path compares the final frame. An empty list means the
+comparison ran and found no close match.
+
 The per-cycle `manifest.json` ([`Stop-LogFile`](../test/modules/Test.Log.psm1)) enumerates every artifact in the cycle folder with `kind`, `sizeBytes`, `sha256`, and `modifiedUtc` -- a single well-known entry point for autonomous remediators.
 
 ---
@@ -193,7 +220,7 @@ The per-cycle `manifest.json` ([`Stop-LogFile`](../test/modules/Test.Log.psm1)) 
 ## Sequence-level fields
 
 Top-level keys in a sequence YAML, complementing `description:`,
-`keystrokeMechanism:` (gui|ssh, default gui), `resource:`, `variables:`,
+`keystrokeMechanism:` (gui|ssh, default gui), `guestPrerequisites:`, `variables:`,
 `component:`, `workload:`, and `defaultSurface:` (screen|page, default
 screen: the surface of a [step sentence](#step-sentences) that has no `on:`).
 Full schema:
@@ -204,7 +231,7 @@ Full schema:
 ### requiresSnapshot
 
 Declares that this sequence is a CONSUMER of a disk snapshot produced
-by an earlier sequence in its `resource:` chain (typically a sibling
+by an earlier sequence in its `guestPrerequisites:` chain (typically a sibling
 `.baseline.yml` that ends in [`saveDiskSnapshot`](#savedisksnapshot)).
 The runner uses it for two decisions:
 
@@ -216,7 +243,7 @@ The runner uses it for two decisions:
    rename happens at `saveDiskSnapshot` time, with the runner detecting
    the rename and swapping its `$VMName` for subsequent chain entries.
 
-2. **Chain skip.** Before walking the `resource:` chain, the runner
+2. **Chain skip.** Before walking the `guestPrerequisites:` chain, the runner
    probes the host driver via [`Test-VMDiskSnapshot`](#test-vmdisksnapshot).
    Hit: skip every prereq sequence and run only this top-level (the
    first [`loadDiskSnapshot`](#loaddisksnapshot) reverts the disk).
@@ -303,7 +330,9 @@ ordinary VM startup path and does not perform this prerequisite skip.
 
 <a id="428e4df6-000a"></a>
 
-## Snippets (reusable step lists)
+<a id="snippets-reusable-step-lists"></a>
+
+## Snippets
 
 A **snippet** is a named, reusable list of steps spliced into a sequence
 wherever a `snippet:` step appears -- so a common preamble lives in one
@@ -363,6 +392,12 @@ Schema: [`test/schemas/snippets.schema.yml`](../test/schemas/snippets.schema.yml
   references the snippet, at execute time. Snippets are parameter-free.
 - **Snippets may reference snippets.** Nesting is expanded recursively;
   a reference cycle is a fatal error.
+- **Each use gets its own copy.** `Expand-StepList` copies the steps and
+  expands snippets and sentences inside both `retry.steps` and
+  `stepsAfterVmRestart`. All nested sentences share the enclosing sequence's
+  default surface and phrase library, which loads once on first use. The
+  resolver tracks active snippet names to detect cycles, bounds nesting depth
+  and includes the step path in form errors, such as `workload[3].steps[1]`.
 - **Expansion is invisible downstream.** Splicing happens at file-read
   time, so step windows (`-StartStep`/`-StopStep`), perf step rows, and
   the executor all see the already-expanded steps -- identical to writing
@@ -413,23 +448,25 @@ workload:
 
 <a id="428e4df6-003d"></a>
 
-### Writing a sentence step
+<a id="writing-a-sentence-step"></a>
+
+### Writing a step sentence
 
 | Key | Type | Notes |
 |---|---|---|
 | `step` | string | Required. The sentence, written as a quoted YAML string. |
 | `on` | string | The surface the sentence acts on: `screen` or `page`. Default: the sequence's `defaultSurface`, else `screen`. The vocabulary table names the surfaces each sentence has. |
-| `timeoutSeconds` | integer | 1 or more. Set on every generated step whose verb takes `timeoutSeconds`; it bounds each of those steps, not the sentence as a whole. A sentence none of whose steps takes it fails to load. |
+| `timeoutSeconds` | integer | 1 or more. Set on every generated step whose action takes `timeoutSeconds`; it bounds each of those steps, not the sentence as a whole. A sentence none of whose steps takes it fails to load. |
 | `description` | string | Label for the cycle log and the status page, in place of the generated one. A sentence that becomes several steps adds ` (1/2)`, ` (2/2)` to it. |
 | `descriptionLocalized` | map | Localized labels, as on an action step. Needs `description`. |
 
-A sentence step accepts no other key. It is written wherever an action step
-is in a guest sequence (a file with `resource:`): in `component` and
+A step sentence accepts no other key. It is written wherever an action step
+is in a guest sequence (a file with `guestPrerequisites:`): in `component` and
 `workload`, under `steps` and `stepsAfterVmRestart` of a `retry`, and in a
 snippet such a sequence uses. An orchestration sequence takes none.
 
 - **Words.** The fixed words of a sentence match without regard to case or
-  extra spaces. Sentences are English only: they are source text, like verb
+  extra spaces. Sentences are English only: they are source text, like action
   names. What an operator reads is the description, which localizes through
   `descriptionLocalized`.
 - **Values.** A value (`<label>` in the table below) is one bare word, a
@@ -442,7 +479,7 @@ snippet such a sequence uses. An orchestration sequence takes none.
 - **Secrets.** A value in a secret position (`<password:secret>`,
   `<text:secret>`) belongs in the file as a reference such as
   `${ext:authentication.GetPassword(${username})}`. The generated step is
-  `sensitive`, so `inputText`, `inputTextAndEnter`, `passwdPrompt`, `webFill`
+  `sensitive`, so `inputText`, `typeTextAndPressEnter`, `passwdPrompt`, `webFill`
   and `webExpect` keep the typed text out of the logs, and the label shows
   `***` in its place. A literal there is accepted and masked in labels, but
   it is then stored in the sequence file.
@@ -473,8 +510,8 @@ snippet such a sequence uses. An orchestration sequence takes none.
 | `wait for text <text>` | screen | `waitForText` with `noSegmentMatch: true` |
 | `expect text <text>` | screen, page | `waitForText` with `noSegmentMatch: true`, `webExpect` |
 | `type <text>` | screen | `inputText` |
-| `type <text> and press Enter` | screen | `inputTextAndEnter` |
-| `type secret <text:secret> and press Enter` | screen | `inputTextAndEnter`, sensitive |
+| `type <text> and press Enter` | screen | `typeTextAndPressEnter` |
+| `type secret <text:secret> and press Enter` | screen | `typeTextAndPressEnter`, sensitive |
 | `press <key:key>` | screen, page | `pressKey`, `webPress` |
 | `wait <n:int> seconds` | screen, page | `waitForSeconds` |
 | `click button <label>` | screen, page | `tapOn` with `match: word`, `webClick` role button |
@@ -541,7 +578,7 @@ phrases:
   open-orders:
     sentence: "open the orders list for <customer>"
     screen:
-      - action: inputTextAndEnter
+      - action: typeTextAndPressEnter
         text: "orders --customer <customer>"
       - action: waitForText
         pattern: "Orders for <customer>"
@@ -555,8 +592,8 @@ phrases:
   that is never shown, `<name:int>` for a whole number and `<name:key>` for a
   [`pressKey`](#presskey) key name; the angle brackets keep it apart from
   `${variable}` references.
-- A template step is an action step of a registered verb, with the fields
-  that verb requires. It holds none of `step`, `snippet`, `description`,
+- A template step uses a registered action, with the fields
+  that action requires. It holds none of `step`, `snippet`, `description`,
   `descriptionLocalized` and `fromStep`. Each surface's steps use every value
   of the sentence and no other. A field of a template step holds no text of
   the form `<word>` other than a value of the sentence, and a secret value
@@ -585,27 +622,24 @@ Schema: [`test/schemas/phrases.schema.yml`](../test/schemas/phrases.schema.yml).
 
 <a id="428e4df6-000f"></a>
 
-### break
+<a id="break"></a>
 
-Cooperative breakpoint, and the framework's canonical
-**resume-from-step-N** primitive. Authors place a `break` at the
-boundary they want to resume from; the runner pauses there and waits
-for an operator decision. The same code path covers "investigate a
-guest while it's still alive" and "skip the long bring-up cycle next
-time and re-run only the last few steps".
+### breakpoint
 
-Writes `.yuruna-break-<NNN>.lock` under the per-guest
+Use `breakpoint` to pause a sequence at a step boundary. Inspect the live
+guest before continuing, or restore a snapshot to repeat the last few steps.
+
+The action writes `.yuruna-break-<NNN>.lock` under the per-guest
 `cycleGuestDataFolder` and busy-waits for one of two resume signals.
 
-By default a `break` is a plain breakpoint: on either resume signal the
-sequence picks up at the next step **in place** -- no snapshot restore,
-no VM restart. The `id` field is a label only (shown in the marker file
+By default either resume signal continues at the next step **in place**,
+without restoring a snapshot or restarting the VM. The `id` field is a label only (shown in the marker file
 and the status UI); it does NOT trigger a restore, even when it matches
 a real snapshot name such as the workload's `requiresSnapshot` /
 [`loadDiskSnapshot`](#loaddisksnapshot) `id`.
 
 - **Manual** -- operator deletes the marker file. Always resumes in
-  place. The VM stays as it was when the break fired, so the
+  place. The VM stays as it was when the breakpoint fired, so the
   operator's mid-pause edits carry forward. Use it to inspect or fix
   the live guest before continuing.
 - **UI Continue** -- operator clicks the **Continue** button on
@@ -614,7 +648,7 @@ a real snapshot name such as the workload's `requiresSnapshot` /
   action consumes the flag and resumes. By default this also resumes in
   place; only when the step set `restoreOnContinue: true` (and `id`
   names an existing snapshot) does it call
-  [`Restore-VMDiskSnapshot`](#restore-vmdisksnapshot) with `break.id`
+  [`Restore-VMDiskSnapshot`](#restore-vmdisksnapshot) with `breakpoint.id`
   then [`Start-VM`](#yurunahost-contract) (snapshot restore always
   leaves the VM stopped) before resuming.
 
@@ -622,11 +656,11 @@ a real snapshot name such as the workload's `requiresSnapshot` /
 
 #### restoreOnContinue (opt-in rewind)
 
-Set `restoreOnContinue: true` on a `break` to rewind the disk to
-`break.id` and restart the VM on UI Continue -- the
+Set `restoreOnContinue: true` on a `breakpoint` to rewind the disk to
+`breakpoint.id` and restart the VM on UI Continue -- the
 **resume-from-known-good-state** case, where you iterate on the steps
-after a checkpoint (pair it with a prior
-[`saveDiskSnapshot`](#savedisksnapshot) `-Id <same>`). Marker-delete
+after a disk-only snapshot (pair it with a prior
+[`saveDiskSnapshot`](#savedisksnapshot) `-ID <same>`). Marker-delete
 always resumes in place regardless of this flag.
 
 The Continue button is driven by `/runtime/break-active.json`, a sidecar
@@ -634,11 +668,11 @@ the action writes on entry and removes on exit. Not a failure -- the
 step succeeds either way. `YURUNA_BREAK_DISABLED=1` turns the action
 into a no-op for unattended runs.
 
-A break always has a bound: the step's `timeoutSeconds`, else
-`YURUNA_BREAK_MAX_SECONDS`, else `testCycle.stepTimeoutSeconds` (2700 s
-without one). At the bound the break ends with its timeout warning and the
+A breakpoint always has a bound: the step's `timeoutSeconds`, else
+`YURUNA_BREAK_MAX_SECONDS`, else `cycle.stepTimeoutSeconds` (2700 s
+without one). At the bound the breakpoint ends with its timeout warning and the
 sequence carries on, instead of outliving the step watchdog and having the
-whole cycle killed. While it holds, the break moves the step heartbeat
+whole cycle killed. While it holds, the breakpoint moves the step heartbeat
 every 10 seconds.
 
 <a id="428e4df6-0011"></a>
@@ -649,11 +683,11 @@ The UI button has a one-to-one programmatic equivalent -- useful for CI
 hooks, scripted iteration loops, or remote-debug sessions with no
 browser handy. All three paths produce the same on-disk state
 (`<runtimeDir>/control.break-continue` exists), which the running
-sequence's `break` handler polls for:
+sequence's `breakpoint` handler polls for:
 
 ```
-# HTTP (mirrors the UI button exactly; refuses with 409 when no break
-# is active, so a stray POST cannot arm the NEXT break).
+# HTTP (mirrors the UI button exactly; refuses with 409 when no breakpoint
+# is active, so a stray POST cannot arm the NEXT breakpoint).
 curl -fsS -X POST -H 'X-Yuruna: 1' http://localhost:8080/control/break-continue
 
 # Direct flag-file write (no host service required; useful on a
@@ -674,7 +708,7 @@ Login after a snapshot-restore is **the sequence author's
 responsibility** -- the guest boots fresh from the snapshot disk and
 sits at the login prompt, so place
 [`passwdPrompt`](#passwdprompt) / [`sshWaitReady`](#sshwaitready) /
-similar steps after the break.
+similar steps after the breakpoint.
 
 | Parameter | Type | Notes |
 |---|---|---|
@@ -685,13 +719,13 @@ similar steps after the break.
 > **On "resume from step N" generally.** Yuruna does not expose a
 > `--resume-from N` flag on the runner: mid-sequence resumption is only
 > safe when the author has guaranteed the precondition state for step N,
-> and Yuruna can't infer that from the YAML. A `break` (optionally paired with a
+> and Yuruna can't infer that from the YAML. A `breakpoint` (optionally paired with a
 > [`saveDiskSnapshot`](#savedisksnapshot)) is the author's explicit
 > assertion that "resumption here is well-defined", which is also what
 > snapshot-restore + Start-VM materializes at runtime. For ad-hoc dev
 > iteration on a specific step, [`Debug-TestSequence.ps1`](../test/Debug-TestSequence.ps1)
 > takes `-StartStep` / `-StopStep` and indexes into the concatenated
-> resource chain.
+> dependency chain.
 
 <a id="428e4df6-0012"></a>
 
@@ -716,7 +750,7 @@ Type a command + Enter, then wait for `waitPattern` to appear on screen
 | Parameter | Type | Notes |
 |---|---|---|
 | `text` | string | Command to type. |
-| `charDelayMs` | number | Default `vmCommunication.charDelayMs` (`10` ms). |
+| `charDelayMs` | number | Default `vmCommunication.delayBetweenCharactersMs` (`10` ms). |
 | `delaySeconds` | number | Drain pause before Enter; default `2` for the final input and `0` for intermediate verified staging lines, except on `host.macos.utm`, where intermediate lines keep `2`. An explicit value applies to every line. |
 | `waitPattern` | string | Required completion marker. |
 | `noSegmentMatch` | boolean | Default `false`. Require the completion pattern within one line and a bounded character span, preserving OCR character tolerance. |
@@ -762,7 +796,7 @@ old launcher, failed probe or unexpected answer retains the original GUI input
 before anything is typed; the first fetch on a fresh VM can therefore use the
 original form.
 
-For non-sensitive steps, the execution evidence manifest records the selected
+For nonsensitive steps, the execution evidence manifest records the selected
 input format and the capability probe's reason and duration. Legacy staging
 also retains a console image and OCR sidecar after each of the first 16 input
 lines, the final verification line, and any failed send. These copies live
@@ -820,20 +854,21 @@ Type a text string.
 |---|---|---|
 | `text` | string | |
 | `sensitive` | boolean | Masks output in logs. |
-| `charDelayMs` | number | Default `vmCommunication.charDelayMs` (`10` ms). Hyper-V uses `Msvm_Keyboard.TypeScancodes`. |
+| `charDelayMs` | number | Default `vmCommunication.delayBetweenCharactersMs` (`10` ms). Hyper-V uses `Msvm_Keyboard.TypeScancodes`. |
 
 <a id="428e4df6-0016"></a>
 
-### inputTextAndEnter
+<a id="inputtextandenter"></a>
 
-Type, wait, press Enter. `typeAndEnter` is a deprecated alias: both names run
-the same handler and take the same parameters.
+### typeTextAndPressEnter
+
+Type the text, wait for the configured delay and press Enter.
 
 | Parameter | Type | Notes |
 |---|---|---|
 | `text` | string | |
 | `sensitive` | boolean | |
-| `charDelayMs` | number | Default `vmCommunication.charDelayMs` (`10` ms). |
+| `charDelayMs` | number | Default `vmCommunication.delayBetweenCharactersMs` (`10` ms). |
 | `delaySeconds` | number | Default `2`. |
 | `acknowledgeWithinSeconds` | nonnegative integer | Optional. After Enter, capture console frames until the screen differs from the frame taken before typing. The host reports keystrokes as delivered even when the guest has stopped servicing its keyboard. An unchanged console within this window fails the step as `input_lost` and records the guest as silent. `0` (default) skips the check. |
 
@@ -870,7 +905,7 @@ Windows.11 is a no-op reminder (TODO). Uses the `Send-Text` and
 | Parameter | Type | Notes |
 |---|---|---|
 | `text` | string | Optional override of the typed command. Default `bash /usr/local/lib/yuruna/yuruna-network.sh release` (Ubuntu / Amazon only). |
-| `charDelayMs` | number | Per-character delay; default `vmCommunication.charDelayMs` (`10` ms). |
+| `charDelayMs` | number | Per-character delay; default `vmCommunication.delayBetweenCharactersMs` (`10` ms). |
 
 <a id="428e4df6-0019"></a>
 
@@ -1061,7 +1096,7 @@ read off the screen: at least 120 seconds of currently unchanged console
 content, an independent Hyper-V framebuffer verdict of `guest-static`, and
 pre-installer evidence in the OCR tail: `/scripts/casper-` or
 `Setting up console keyboard`. The second comes from the hypervisor: the host
-recording shows every virtual processor of the VM pinned in the hypervisor
+recording shows every vCPU of the VM pinned in the hypervisor
 for 300 seconds (see [host metrics](host-hyperv.md#42dc5bb9-0010)). The
 second proof covers boots that wedge before the console prints anything --
 a blank framebuffer has no casper line to read and no text to call unchanged
@@ -1106,7 +1141,8 @@ Wait for a guest-requested clean shutdown, optionally change the processor
 count of an ARM64 Hyper-V guest while it is off, then start it through the host
 driver. On other hosts, and on AMD64 Hyper-V, the processor option changes
 nothing. This is the provisioning-to-workload transition used by Ubuntu 26:
-one vCPU for the serial installer/update path, two for kubeadm afterward.
+one vCPU to avoid the measured intercept storm during installation and update,
+then two to meet kubeadm's minimum for the workload.
 The macOS UTM Ubuntu start sequences also use it, with `installPowerOff`, to
 wait for the install's own power-off and cold-start the installed system (see
 [Ubuntu installs end with a power-off and a cold start](host-macos.md#42885ada-0014)).
@@ -1126,10 +1162,19 @@ record's `causeDetail` carries the state the host observed and the seconds
 waited (`vmState`, `vmStateWaitedSeconds`, `vmStateRequestedAtUtc`), the
 console frame and OCR text at that moment, and the host sampler's livelock
 verdict, and the guest is recorded as silent (`firstGuestSilenceUtc`). A step
-with `installPowerOff` instead keeps the verb's `provisioning_failure`, with
+with `installPowerOff` instead keeps the action's `provisioning_failure`, with
 the same evidence and no silence marker, because no shutdown was requested.
 Otherwise, precede it with `stopVm` so the shutdown itself is requested and
 observed through the host.
+
+<a id="428e4df6-0048"></a>
+
+### Windows Setup media prompt
+
+The Hyper-V and UTM Windows VM builders answer the DVD boot prompt themselves.
+Their start sequences hand control directly to `autounattend.xml`. Sending
+Enter again at that point can activate Windows Setup controls. The generic
+Windows start sequence answers the prompt when the host builder leaves it open.
 
 <a id="428e4df6-003b"></a>
 
@@ -1243,7 +1288,7 @@ unless `allowFailure=true`.
 | `timeoutSeconds` | number | Default `vmCommunication.timeoutSeconds`. |
 | `allowFailure` | boolean | If true, non-zero exit logs a warning instead of failing. |
 | `sensitive` | boolean | Masks command in logs. |
-| `detach` | boolean | Ignored here; this verb never detaches. See [Surviving a dropped session](#surviving-a-dropped-session). Off for this verb because it runs whatever the YAML names, and a detached run stages that command to a file on the guest -- which the deploy sequence's password piping must not do. |
+| `detach` | boolean | Ignored here; this action never detaches. See [Surviving a dropped session](#surviving-a-dropped-session). Off for this action because it runs whatever the YAML names, and a detached run stages that command to a file on the guest -- which the deploy sequence's password piping must not do. |
 | `transportRetries` | number | Default `0`. Reconnects to spend when the session dies mid-command. Raise it only for a command that is safe to run twice. |
 
 <a id="428e4df6-0020"></a>
@@ -1332,7 +1377,7 @@ set, the later `authentication.SetPassword` would store a password the guest
 never received. A set that fails, including a `sudo` that asks for a password,
 fails the step, so the store never runs; the `ssh_password_set` event records
 how the set ended. A step that rotated the password does not set it again.
-The verb is still replayed as an observation, because replaying it in place
+The action is still replayed as an observation, because replaying it in place
 is what puts `newPassword` back after a resume, but a workload operation that
 runs it reports the effect `applied` when the step rotated or set the
 password, and `uncertain` when either failed after the guest may have taken
@@ -1428,7 +1473,7 @@ pointer provider cannot send the requested click kind (Hyper-V and UTM send
 
 Wait for a text pattern via OCR, then type a string + Enter. Parameters
 are `waitForText`'s set plus `text`, `sensitive`, `tabCount`,
-`charDelayMs`, `delaySeconds` (same defaults as `inputTextAndEnter`),
+`charDelayMs`, `delaySeconds` (same defaults as `typeTextAndPressEnter`),
 plus the blind-answer set below.
 
 | Parameter | Type | Notes |
@@ -1502,7 +1547,7 @@ tests nothing; that costs one poll but is never wrong.
 Use it wherever the pattern's own words also occur in the text standing
 above the prompt -- a PAM prompt under the banner announcing that the
 password must be changed is the standard case -- because a fuzzy match
-against that banner returns on the first poll, and the verb then answers a
+against that banner returns on the first poll, and the action then answers a
 prompt the guest has not printed yet. `failurePatterns` keep reading the
 whole frame either way: a crash screen is evidence whenever it is visible,
 including when it was already visible on arrival. It is independent of
@@ -1537,7 +1582,7 @@ patterns before pressing the key.
 
 ### Page steps
 
-The page verbs drive a web page in a browser that runs inside the guest. The
+The page actions drive a web page in a browser that runs inside the guest. The
 browser is Google Chrome, headless, started in the guest through SSH. A
 sequence installs it once with `sshFetchAndExecute` of
 `guest/shared/ubuntu.browser.sh` and needs working SSH before its first page
@@ -1549,8 +1594,8 @@ lab addresses. A page that needs external HTTPS through the lab's
 intercepting proxy is not promised to load: no proxy certificate authority is
 imported into the browser.
 
-**Lifetime.** The first `webOpen` of a guest opens its page, and no other verb
-does; any other page verb without an open page fails as a step that cannot
+**Lifetime.** The first `webOpen` of a guest opens its page, and no other action
+does; any other page action without an open page fails as a step that cannot
 run. The page ends at `webClose`, when the sequence that opened it ends, and
 before the VM is stopped, started, saved as a snapshot, restored or
 power-cycled. A sequence needs no closing step.
@@ -1558,7 +1603,7 @@ power-cycled. A sequence needs no closing step.
 **The locator.** `webClick`, `webFill`, `webSelect` and `webExpect` find an
 element by `role` and `name`, with `match` (`exact`, the default, or
 `contains`) and `nth`, or by `css`, which reads the top document only. Names
-compare without regard to case, with white space collapsed; there is no
+compare without regard to case, with whitespace collapsed; there is no
 case-sensitive mode. Roles are those of the browser's accessibility tree:
 `image`, not `img`; `spinbutton` for a number field; `searchbox` for a search
 field. Two matches without `nth` fail the step before any input, and the
@@ -1592,7 +1637,7 @@ failure record: `kind`, `locator`, `candidates` and `effect`.
 ### webClick
 
 Click the page element found by the locator with one left click. With
-`checked`, the element must have a checked state: a check box that is
+`checked`, the element must have a checked state: a checkbox that is
 already in the state asked for gets no click, and after the click the state
 is read back and must equal it.
 
@@ -1604,7 +1649,7 @@ is read back and must equal it.
 | `nth` | integer from 1 | Which match to click, in document order. |
 | `css` | string | A selector of the top document, instead of `role` and `name`; expands `${...}`. |
 | `timeoutSeconds` | integer from 1 | Default `vmCommunication.timeoutSeconds`. |
-| `checked` | boolean | The state to set on a check box. |
+| `checked` | boolean | The state to set on a checkbox. |
 
 <a id="428e4df6-0042"></a>
 
@@ -1673,7 +1718,7 @@ Press one key in the page. The key goes to whatever has the focus.
 ### webSelect
 
 Choose an option of a native, single-choice `select` by its label, compared
-without case and with white space collapsed. An option that is already
+without case and with whitespace collapsed. An option that is already
 selected is left as it is.
 
 | Parameter | Type | Notes |
@@ -1686,15 +1731,17 @@ selected is left as it is.
 
 <a id="428e4df6-0029"></a>
 
-## Handler contract
+<a id="handler-contract"></a>
+
+## Action handler contract
 
 Everything above is the sequence author's view. This section is the
-implementer's view: what a verb's Handler receives, what it must
+implementer's view: what an action's Handler receives, what it must
 return, and how to add a new one.
 
-A **Handler** is a PowerShell scriptblock registered against a verb
+A **Handler** is a PowerShell script block registered against an action
 name via `Register-SequenceAction`. When the engine hits a step with
-`action: <verb>` it looks the verb up in
+`action: <action>` it looks the action up in
 `$global:YurunaSequenceActions` and dispatches through
 `Invoke-SequenceActionHandler`. A registration without a Handler is a
 hard step failure -- the engine warns "Unknown action" and fails the
@@ -1707,23 +1754,23 @@ Three modules carry the contract:
   `Test-...HasHandler`, `Clear-`). Owns the field shape and the
   `FailureClass` / `Severity` / `SuggestedRecoveries` value sets.
 - **[`Test.SequenceHandler.psm1`](../test/modules/Test.SequenceHandler.psm1)** --
-  the Handler bodies for built-in verbs. Adding a new verb is a local
+  the Handler bodies for built-in actions. Adding a new action is a local
   edit here, not a merge-conflict magnet on the engine.
 - **[`Test.WebHandler.psm1`](../test/modules/Test.WebHandler.psm1)** --
-  the Handler bodies of the page verbs, imported last by
+  the Handler bodies of the page actions, imported last by
   `Test.SequenceHandler.psm1`, so loading the handler module alone still
   registers the whole catalog.
 
 `Test.SequenceEngine.psm1` imports `Test.SequenceHandler.psm1` `-Global` at
 module load, so that module's `Register-SequenceAction` side effects
 populate the same registry the engine dispatches against, without the
-engine itself carrying a per-verb branch. The built-in catalog registered
+engine itself carrying a per-action branch. The built-in catalog registered
 that way includes `retry` and `recoverFromSnapshot`; the cross-module
 failure state those two coordinate through lives in the shared
 `Test.SequenceFailureState` store (see
-[Failure record schema](failure-schema.md#failure-record-schema)), which is
+[Failure records and remediation](failure-schema.md#42820e91-0001)), which is
 what lets the engine module itself stay a pure executor with no
-verb-specific state of its own.
+action-specific state of its own.
 
 <a id="428e4df6-002a"></a>
 
@@ -1739,7 +1786,7 @@ dispatch.
 | `StepNum`              | `int` (1-based)               | Position of this step within the current sequence.                         |
 | `StepCount`            | `int`                         | Total step count in the current sequence.                                  |
 | `Steps`                | `IList`                       | Full parsed sequence; only `retry` typically inspects this.                |
-| `Vars`                 | `hashtable` (writable)        | Variable scope. `Expand-Variable` reads from it; some verbs write back.    |
+| `Vars`                 | `hashtable` (writable)        | Variable scope. `Expand-Variable` reads from it; some actions write back.    |
 | `VMName`               | `string`                      | Target VM name on the current host.                                        |
 | `GuestKey`             | `string`                      | Planner identity for the guest (e.g. `ubuntu.server.24`).                  |
 | `HostType`             | `string`                      | Host platform (`host.windows.hyper-v`, `host.macos.utm`, `host.ubuntu.kvm`, ...).         |
@@ -1750,13 +1797,13 @@ dispatch.
 | `Description`          | `string`                      | Engine-expanded human description for this step.                           |
 | `ShowSensitive`        | `bool`                        | When `$true`, masked text (passwords) may be logged literally.             |
 | `ExpandVariable`       | `scriptblock` reference       | Live `Expand-Variable` function (Test.SequenceAction does not import it).  |
-| `DefaultTimeoutSeconds`| `int`                         | Engine default for verbs that take a `timeoutSeconds:` field.              |
-| `DefaultPollSeconds`   | `int`                         | Engine default for verbs that poll.                                        |
-| `DefaultCharDelayMs`   | `int`                         | Engine default per-character delay for text-typing verbs.                  |
-| `RepoRoot`             | `string`                      | Served-repo root (the base the host service serves at `/yuruna-repo`); fetch verbs hash the script the guest is about to fetch. |
+| `DefaultTimeoutSeconds`| `int`                         | Engine default for actions that take a `timeoutSeconds:` field.              |
+| `DefaultPollSeconds`   | `int`                         | Engine default for actions that poll.                                        |
+| `DefaultCharDelayMs`   | `int`                         | Engine default per-character delay for text-typing actions.                  |
+| `RepoRoot`             | `string`                      | Served-repo root (the base the host service serves at `/yuruna-repo`); fetch actions hash the script the guest is about to fetch. |
 | `WriteCurrentAction`   | `scriptblock`                 | Engine callback for updating the "current action" status feed.             |
 | `WaitWhilePaused`      | `scriptblock`                 | Engine callback that blocks until a pause flag clears.                     |
-| `InvokeStepBlock`      | `scriptblock`                 | Recursive dispatcher for verbs that nest steps (`retry`, ...).             |
+| `InvokeStepBlock`      | `scriptblock`                 | Recursive dispatcher for actions that nest steps (`retry`, ...).             |
 
 Handlers should treat `$Context` as read-mostly. The mutable fields are
 `$Context.Vars` (write a captured value back for later steps) and the
@@ -1786,32 +1833,32 @@ A bare `return` (no value) is coerced to `$false`. Always be explicit.
 | Parameter            | Type / values                                                                                                                                                                                                                                                                                  | Notes                                                                                                                                                       |
 |----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `Name`               | `[string]` (mandatory)                                                                                                                                                                                                                                                                         | Verb as it appears in YAML `action:` fields. Case-sensitive on read, OrdinalIgnoreCase on registry lookup.                                                  |
-| `FailureLabel`       | `[scriptblock]` `param($Context)` -> `[string]`                                                                                                                                                                                                                                                 | Builds the human-readable failure label. Defaults to the verb name when omitted.                                                                            |
+| `FailureLabel`       | `[scriptblock]` `param($Context)` -> `[string]`                                                                                                                                                                                                                                                 | Builds the human-readable failure label. Defaults to the action name when omitted.                                                                            |
 | `HostIORequirement`  | `[string[]]` from `Send-Key`, `Send-Text`, `Send-Click`                                                                                                                                                                                                                                        | Consumed by `Test-CyclePlanCapability` to refuse cycles on hosts that can't drive the needed I/O.                                                           |
 | `HostCommandRequirement` | `[string[]]` of host command names, such as `ssh`                                                                                                                                                                                                                                              | Host commands the Handler runs, looked up with `Get-Command -CommandType Application` the way `Invoke-BoundedNativeCommand` finds what it launches. `Test-CyclePlanCapability` refuses a plan whose steps need one this host lacks, as `plan_invalid`, before any VM is built. `sshWaitReady`, `sshExec` and `sshFetchAndExecute` declare `ssh` and `ssh-keygen`. |
-| `OcrRequired`        | `[bool]`                                                                                                                                                                                                                                                                                       | `$true` when the verb needs at least one enabled OCR provider.                                                                                              |
+| `OcrRequired`        | `[bool]`                                                                                                                                                                                                                                                                                       | `$true` when the action needs at least one enabled OCR provider.                                                                                              |
 | `OcrEngineRequirement` | `[string[]]` of OCR provider names, such as `tesseract` | The OCR providers, named as `Register-OcrProvider` names them, that the Handler calls directly whatever providers are enabled. `Test-CyclePlanCapability` refuses a plan whose steps need one this host lacks (`missingOcrEngine`), as `plan_invalid`. `tapOn` declares `tesseract`. |
 | `Description`        | `[string]`                                                                                                                                                                                                                                                                                     | Free-form note carried on the entry. Nothing in the engine reads it; it is there for `Get-SequenceAction` consumers (matrix dumps, docs generators).         |
 | `Aliases`            | `[string[]]`                                                                                                                                                                                                                                                                                   | Alternate YAML names that resolve to the same entry (legacy renames).                                                                                       |
-| `Handler`            | `[scriptblock]` `param([hashtable]$c)` -> `[bool]`                                                                                                                                                                                                                                              | The body that runs when the verb dispatches.                                                                                                                |
+| `Handler`            | `[scriptblock]` `param([hashtable]$c)` -> `[bool]`                                                                                                                                                                                                                                              | The body that runs when the action dispatches.                                                                                                                |
 | `FailureClass`       | `ValidateSet`: `ocr_timeout`, `console_flooded`, `network_timeout`, `credential_expired`, `host_io_blocked`, `pattern_matched_failure`, `retry_exhausted`, `snapshot_restore_failed`, `script_error`, `wait_timeout`, `extension_error`, `instrumentation_failure`, `provisioning_failure`, `bootstrap_sync`, `plan_invalid`, `elevation_required`, `project_access_denied`, `host_network_degraded`, `ip_not_discovered`, `payload_unavailable`, `pool_storage_full`, `dhcp_identity_unbounded`, `lab_dependency_down`, `input_lost`, `hypervisor_unresponsive`, `source_integrity`, `vm_not_stopped`, `guest_run_lost`, `guest_kernel_stalled`, `guest_display_stalled`, `web_step_failed`, `unknown` | Machine-readable failure category for downstream routing (no regex-on-label needed). The canonical list lives in `Test.FailureTaxonomy.psm1`; the ValidateSet is a literal copy because an attribute argument must be a constant expression, and `Assert-FailureTaxonomyInSync` at module load catches the two drifting apart. |
 | `Severity`           | `ValidateSet`: `hard`, `soft`, `unknown`                                                                                                                                                                                                                                                       | `soft` = retry is plausible; `hard` = retry won't help (e.g. snapshot restore failed); `unknown` = no claim either way.                                     |
 | `SuggestedRecoveries`| `[string[]]` -- free-form, ordered                                                                                                                                                                                                                                                              | Hints for an autonomous remediation loop. Common values: `retry_immediately`, `retry_with_backoff`, `restart_from_snapshot`, `operator_intervention_required`. A token outside the remediation dispatcher's vocabulary warns at registration. |
-| `UsesWaitSignals`    | `[bool]`                                                                                                                                                                                                                                                                                       | **Changes engine behavior.** `$true` lets the engine append `-- matched failurePattern "..."` to the step's failure label when the verb short-circuited on an anti-pattern. Set it on any verb that writes that signal: without it the step is labeled as a plain "pattern not found within Ns" timeout, so the ERROR banner and `last_failure.json` both hide the real cause -- a guest process that crashed and printed why. |
-| `CapturesOwnFailureScreenshot` | `[bool]`                                                                                                                                                                                                                                                                             | **Changes engine behavior.** `$true` suppresses the engine's generic post-failure `Get-VMScreenshot`. Set it on a verb that already writes `failure_screenshot_<vm>.png` from inside its own failure path: that frame was captured at the moment of failure, and the engine's later capture would overwrite it with whatever the screen shows once the step has given up. |
-| `ReplaySafety`       | `ValidateSet`: `observe`, `input`, `state-changing`, `restore-point`, `composite`, `unclassified` (default) | **Changes warm-resume behavior.** What running this step a second time, in place, on top of a failed first attempt's leftovers can do. Only `observe` verbs are replayed with no restore point; `unclassified` counts as unsafe. Every built-in verb declares one, and `Test.WarmResume.Tests.ps1` fails when a registered verb does not. |
+| `UsesWaitSignals`    | `[bool]`                                                                                                                                                                                                                                                                                       | **Changes engine behavior.** `$true` lets the engine append `-- matched failurePattern "..."` to the step's failure label when the action short-circuited on an anti-pattern. Set it on any action that writes that signal: without it the step is labeled as a plain "pattern not found within Ns" timeout, so the ERROR banner and `last_failure.json` both hide the real cause -- a guest process that crashed and printed why. |
+| `CapturesOwnFailureScreenshot` | `[bool]`                                                                                                                                                                                                                                                                             | **Changes engine behavior.** `$true` suppresses the engine's generic post-failure `Get-VMScreenshot`. Set it on an action that already writes `failure_screenshot_<vm>.png` from inside its own failure path: that frame was captured at the moment of failure, and the engine's later capture would overwrite it with whatever the screen shows once the step has given up. |
+| `ReplaySafety`       | `ValidateSet`: `observe`, `input`, `state-changing`, `restore-point`, `composite`, `unclassified` (default) | **Changes warm-resume behavior.** What running this step a second time, in place, on top of a failed first attempt's leftovers can do. Only `observe` actions are replayed with no restore point; `unclassified` counts as unsafe. Every built-in action declares one, and `Test.WarmResume.Tests.ps1` fails when a registered action does not. |
 
-Both flags are registry entries rather than verb-name lists inside the engine
+Both flags are registry entries rather than action-name lists inside the engine
 because the engine's two decision sites would otherwise each carry a literal
-list that silently goes stale the moment a verb is added -- a new wait verb would
-lose its annotation, and a new self-capturing verb would have its frame
+list that silently goes stale the moment an action is added -- a new wait action would
+lose its annotation, and a new self-capturing action would have its frame
 overwritten, with nothing failing. Today `waitForText`, `waitForTextWithNudge`,
 `waitForAndEnter` and `passwdPrompt` set both; `sshWaitReady` sets only `UsesWaitSignals`;
 `fetchAndExecute` and `tapOn` set only `CapturesOwnFailureScreenshot`.
 `Test.SequenceEngineFlags.Tests.ps1` pins those sets.
 
 `ReplaySafety` is a registry entry for the same reason, and it defaults the other
-way: a verb added without a decision reads as `unclassified`, which a warm resume
+way: an action added without a decision reads as `unclassified`, which a warm resume
 refuses to replay in place, instead of as harmless. The classes are `observe`
 (waits, reads the screen, captures evidence: a second run costs time only),
 `input` (keystrokes, text or clicks: a second run types over what the first left
@@ -1827,7 +1874,7 @@ is `observe` is replayed in place; see
 
 ### Example registrations
 
-A pure-PowerShell verb with no host I/O:
+A pure-PowerShell action with no host I/O:
 
 ```
 Register-SequenceAction -Name 'waitForSeconds' -ReplaySafety 'observe' `
@@ -1848,7 +1895,7 @@ Register-SequenceAction -Name 'waitForSeconds' -ReplaySafety 'observe' `
     }
 ```
 
-A verb that drives host I/O adds the `HostIORequirement` plus a
+An action that drives host I/O adds the `HostIORequirement` plus a
 `FailureLabel` so the rendered failure includes the key name:
 
 ```
@@ -1871,7 +1918,9 @@ stylistic -- see [Naming collisions to watch](#naming-collisions-to-watch).
 
 <a id="428e4df6-002e"></a>
 
-### How a new verb gets added
+<a id="how-a-new-verb-gets-added"></a>
+
+### How a new action gets added
 
 1. Pick a Name (camelCase, present-tense imperative) and decide which
    `HostIORequirement` items it needs (`@()` if pure-PowerShell with
@@ -1886,28 +1935,28 @@ stylistic -- see [Naming collisions to watch](#naming-collisions-to-watch).
 4. Write the Handler body. Use `$c.ExpandVariable` for any
    user-supplied string fields; `$c.Vars` for variable expansion
    context. Return `[bool]`.
-5. If the verb has a non-trivial failure label (e.g. the YAML field
-   names the target), add a `FailureLabel` scriptblock.
-6. If the verb replaces a deprecated verb name, add the old name to
+5. If the action has a non-trivial failure label (e.g. the YAML field
+   names the target), add a `FailureLabel` script block.
+6. If the action replaces a deprecated action name, add the old name to
    `Aliases` so existing sequences keep resolving.
-7. If the verb waits on text, or saves its own failure screenshot, set the
+7. If the action waits on text, or saves its own failure screenshot, set the
    matching engine flag (`UsesWaitSignals` / `CapturesOwnFailureScreenshot`).
-   Both default to `$false`, and a verb that needs one but omits it still
+   Both default to `$false`, and an action that needs one but omits it still
    passes and still fails -- it just loses the annotation or the frame.
 8. Declare `ReplaySafety`. Ask what a second run does on top of the first
    attempt's leftovers: nothing but spend time (`observe`), re-type over them
    (`input`), or change state that outlives the step (`state-changing`). When in
-   doubt, pick the less safe class; omitting it leaves the verb `unclassified`.
-9. List the verb wherever verbs are listed, in the same change: the `action`
+   doubt, pick the less safe class; omitting it leaves the action `unclassified`.
+9. List the action wherever actions are listed, in the same change: the `action`
    enum of [`test/schemas/sequence.schema.yml`](../test/schemas/sequence.schema.yml)
    with an `if` branch for its fields, the property-name enum of
    [`test/schemas/actions.schema.yml`](../test/schemas/actions.schema.yml), an
    entry in [`test/sequences/actions.yml`](../test/sequences/actions.yml), a
-   `### <verb>` section under [Action reference](#action-reference), and the
+   `### <action>` section under [Action reference](#action-reference), and the
    requirement table of
    [test-harness.md](test-harness.md#42d38664-0013) and of
    its translation. An alias goes in both enums and in `actions.yml`, and its
-   verb's section names it.
+   action's section names it.
    [`Test.SequenceCatalogParity.Tests.ps1`](../test/modules/Test.SequenceCatalogParity.Tests.ps1)
    fails until all of them agree with the registry.
 
@@ -1926,7 +1975,7 @@ they go through a per-host driver under
 [`host/<short-host>/modules/Yuruna.Host.psm1`](../host). The driver
 exports a fixed surface; the engine resolves the active driver via
 `Initialize-YurunaHost` (in [`Test.HostContract`](../test/modules/Test.HostContract.psm1)).
-See [Test harness -- architecture](test-harness.md#yurunahost-contract) for the full list.
+See [Test harness architecture](test-harness.md#yurunahost-contract) for the full list.
 
 Below are the contract functions whose **per-host behavior diverges in
 operationally significant ways** -- where a sequence author needs to
@@ -1940,7 +1989,7 @@ Backs the [`saveDiskSnapshot`](#savedisksnapshot) action. Two
 operations run in sequence through the shared save
 (`Invoke-YurunaDiskSnapshotSave`): move the VM out of the `test-*`
 namespace so it survives the next cycle's cleanup sweep, then capture a
-disk-only point under that final name. The rename is **part of the contract** -- calling the
+disk-only snapshot under that final name. The rename is **part of the contract** -- calling the
 contract function commits to both legs and returns `$false` if either
 fails, after renaming the VMs back.
 
@@ -1949,10 +1998,10 @@ fails, after renaming the VMs back.
 #### Hyper-V -- full support
 
 - **Snapshot:** stop VM (`Stop-VM` graceful, `Stop-VMForce` fallback
-  that escalates to killing `vmwp.exe`), drop any prior checkpoint with
-  the same id, call `Hyper-V\Checkpoint-VM` on the offline guest. With
+  that escalates to killing `vmwp.exe`), drop any prior disk-only snapshot with
+  the same ID, then call `Hyper-V\Checkpoint-VM` on the offline guest. With
   no RAM to capture, the resulting `.avhdx` differencing disk + `.vmrs`
-  pair is effectively a disk-only point.
+  pair is effectively a disk-only snapshot.
 - **Rename:** `Hyper-V\Rename-VM -Name <old> -NewName <id>` followed by
   `Hyper-V\Move-VMStorage -DestinationStoragePath
   <VirtualHardDiskPath>\<id>\`. The storage move is essential --
@@ -1971,7 +2020,7 @@ fails, after renaming the VMs back.
   offline domain. `--atomic` rolls back partial snapshots on failure.
 - **Rename:** `virsh domrename <old> <new>` (libvirt >= 1.2.19;
   available on the Ubuntu baseline). Followed by:
-  - `Rename-Item ~/yuruna/vms/<old>/` -> `<new>/`
+  - `Rename-Item ~/git/yuruna/host-data/vms/<old>/` -> `<new>/`
   - Per-file rename for files whose basename starts with `<old>`
     (qcow2, seed.iso, autounattend.iso, nvram), so `ls` is
     self-consistent.
@@ -1994,13 +2043,13 @@ Rename-VM performs direct on-disk surgery while UTM is offline:
 
 - **Snapshot:** stop VM (`utmctl stop`), 2-second settle pause (QEMU
   helper can keep the qcow2 open briefly), then for each `*.qcow2`
-  under `~/yuruna/guest.nosync/<vm>.utm/Data/`:
+  under `~/.yuruna/guest.nosync/<vm>.utm/Data/`:
   `qemu-img snapshot -d <id>` (idempotent overwrite) followed by
   `qemu-img snapshot -c <id>`. Multi-disk VMs get the same id on every
   disk so [`Restore-VMDiskSnapshot`](#restore-vmdisksnapshot) reverts
   them as a group.
 - **Rename:** with UTM quit, `killall cfprefsd` to drop the
-  preference daemon's cache; renames `~/yuruna/guest.nosync/<old>.utm`
+  preference daemon's cache; renames `~/.yuruna/guest.nosync/<old>.utm`
   -> `<new>.utm` (qcow2 disks + snapshots ride the directory); then
   PlistBuddy sets `:Information:Name` in the new bundle's
   `config.plist`, and both `:Registry:<UUID>:Name` and
@@ -2022,7 +2071,7 @@ Backs the [`loadDiskSnapshot`](#loaddisksnapshot) action.
 
 | Host | Implementation |
 |---|---|
-| Hyper-V | Verifies checkpoint exists, stops VM, `Hyper-V\Restore-VMCheckpoint`. |
+| Hyper-V | Verifies that the disk-only snapshot exists, stops the VM and calls `Hyper-V\Restore-VMCheckpoint`. |
 | KVM | Verifies snapshot via `virsh snapshot-info`, force-stops an active domain, confirms `shut off`, then runs `virsh snapshot-revert`. |
 | UTM | For each `*.qcow2` in the bundle's `Data/`: `qemu-img snapshot -a <id>`. |
 
@@ -2058,7 +2107,7 @@ per host (and per the sequence's own `keystrokeMechanism`):
 
 | Host | GUI mode | SSH mode |
 |---|---|---|
-| Hyper-V | Batched PS/2 scancodes through `Msvm_Keyboard.TypeScancodes`; mouse via vmconnect + `SendInput`. | OpenSSH to the per-host harness key in `test/status/ssh/`. |
+| Hyper-V | Batched PS/2 scancodes through `Msvm_Keyboard.TypeScancodes`; mouse via VMConnect + `SendInput`. | OpenSSH to the per-host harness key in `test/status/ssh/`. |
 | KVM | libvirt text chords / `virsh send-key` named keys / `virsh screenshot`; mouse through the QEMU monitor (`virsh qemu-monitor-command`). | Same. |
 | UTM | VNC first for keys and text, with AppleScript / CGEvent fallback; mouse via CGEvent. | Same. |
 
@@ -2071,8 +2120,8 @@ per-host driver routes the gui vs ssh backend.
 
 For VM lifecycle (`New-VM`, `Start-VM`, `Stop-VM`, `Remove-VM`,
 `Get-VMState`), image fetch (`Get-Image`, `Get-ImagePath`),
-discovery (`Wait-VMIp`, `Get-VMIp`, `Get-VMMac`), networking,
-caching-proxy-service port maps, and host-side proxy:
+discovery (`Wait-VMIP`, `Get-VMIP`, `Get-VMMac`), networking,
+caching proxy port maps, and host-side proxy:
 see [Test harness -- Yuruna.Host contract](test-harness.md#yurunahost-contract) for the per-function
 summary, and each driver's source under
 [`host/<short-host>/modules/Yuruna.Host.psm1`](../host) for the
@@ -2106,6 +2155,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

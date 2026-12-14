@@ -189,7 +189,7 @@ func validID(id string) bool {
 }
 
 // safeSegment accepts a single path segment that cannot traverse out of its
-// parent dir: non-empty, no separators, and no "." / ".." (so a crafted
+// parent dir: nonempty, no separators, and no "." / ".." (so a crafted
 // hostId can't escape stashRoot in resolve's filepath.Join). A NUL or other
 // control character names no folder the stash writes, and would reach the
 // file system calls only to come back as an error naming share paths.

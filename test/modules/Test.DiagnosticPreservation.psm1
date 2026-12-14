@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42805144-34fe-4c3d-8d6b-916357d3b102
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -11,8 +11,8 @@
 #requires -version 7
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
-# --- REGION: Get-DiagnosticVmPreservation
-function Get-DiagnosticVmPreservation {
+# --- REGION: Get-DiagnosticVMPreservation
+function Get-DiagnosticVMPreservation {
     <#
     .SYNOPSIS
         Read the durable failed-VM hold without treating a corrupt marker as release.
@@ -41,8 +41,8 @@ function Get-DiagnosticVmPreservation {
     }
 }
 
-# --- REGION: Set-DiagnosticVmPreservation
-function Set-DiagnosticVmPreservation {
+# --- REGION: Set-DiagnosticVMPreservation
+function Set-DiagnosticVMPreservation {
     <#
     .SYNOPSIS
         Persist a failed VM hold before diagnostic capture can throw or hang.
@@ -69,7 +69,7 @@ function Set-DiagnosticVmPreservation {
             guestKey = $GuestKey
             stepName = $StepName
             reason = 'stopOnFailure'
-            release = 'Remove diagnostic-preserve.json or set testCycle.stopOnFailure to false.'
+            release = 'Remove diagnostic-preserve.json or set cycle.stopOnFailure to false.'
         }
         [IO.File]::WriteAllText($temporary, ($record | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
         [IO.File]::Move($temporary, $path, $true)
@@ -82,8 +82,8 @@ function Set-DiagnosticVmPreservation {
     }
 }
 
-# --- REGION: Wait-DiagnosticVmPreservation
-function Wait-DiagnosticVmPreservation {
+# --- REGION: Wait-DiagnosticVMPreservation
+function Wait-DiagnosticVMPreservation {
     <#
     .SYNOPSIS
         Park the runner before recovery or VM cleanup until the operator releases evidence.
@@ -98,19 +98,19 @@ function Wait-DiagnosticVmPreservation {
         [string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
         [switch]$HoldOnFailure
     )
-    if (-not (Get-DiagnosticVmPreservation -RuntimeDir $RuntimeDir)) {
+    if (-not (Get-DiagnosticVMPreservation -RuntimeDir $RuntimeDir)) {
         if ($HoldOnFailure -and $ConfigPath -and (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
             try {
-                $failedConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ErrorAction Stop
-                if ($failedConfig.testCycle.stopOnFailure -is [bool] -and $failedConfig.testCycle.stopOnFailure) {
-                    if (-not (Set-DiagnosticVmPreservation -VMName '(unknown)' -RuntimeDir $RuntimeDir -Confirm:$false)) {
+                $failedConfig = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -ErrorAction Stop
+                if ($failedConfig.cycle.stopOnFailure -is [bool] -and $failedConfig.cycle.stopOnFailure) {
+                    if (-not (Set-DiagnosticVMPreservation -VMName '(unknown)' -RuntimeDir $RuntimeDir -Confirm:$false)) {
                         $ShutdownState['Requested'] = $true
                         return 'shutdown'
                     }
                 }
             } catch { Write-Verbose 'Unable to resolve failure preservation configuration.' }
         }
-        if (-not (Get-DiagnosticVmPreservation -RuntimeDir $RuntimeDir)) { return 'absent' }
+        if (-not (Get-DiagnosticVMPreservation -RuntimeDir $RuntimeDir)) { return 'absent' }
     }
     $path = Join-Path $RuntimeDir 'diagnostic-preserve.json'
     try {
@@ -138,8 +138,8 @@ function Wait-DiagnosticVmPreservation {
             $nextConfigRead = [DateTime]::UtcNow.AddSeconds(2)
             try {
                 if ($ConfigPath -and (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
-                    $config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ErrorAction Stop
-                    $cycleConfig = $config.testCycle
+                    $config = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -ErrorAction Stop
+                    $cycleConfig = $config.cycle
                     if ($cycleConfig -is [Collections.IDictionary] -and $cycleConfig.Contains('stopOnFailure') -and
                         $cycleConfig['stopOnFailure'] -is [bool] -and -not $cycleConfig['stopOnFailure']) {
                         Remove-Item -LiteralPath $path -Force -ErrorAction Stop
@@ -164,4 +164,4 @@ function Wait-DiagnosticVmPreservation {
     }
 }
 
-Export-ModuleMember -Function Get-DiagnosticVmPreservation, Set-DiagnosticVmPreservation, Wait-DiagnosticVmPreservation
+Export-ModuleMember -Function Get-DiagnosticVMPreservation, Set-DiagnosticVMPreservation, Wait-DiagnosticVMPreservation

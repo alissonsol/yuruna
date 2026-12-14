@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428d1a31-188c-4b3f-8536-74c55e9f6bcb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -223,6 +223,55 @@ Describe 'the six conditions that must fail a run' {
             $allowed.ExitCode | Should -Be 0 -Because "the override reports instead of failing; output: $($allowed.Output)"
             $allowed.Result.skipGrowthAllowed | Should -BeTrue
             @($allowed.Result.skipGrowth).Count | Should -Be 1
+        } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'keeps other-host fixtures in discovery and charges only this host for skip growth' {
+        $root = New-FixtureTree
+        try {
+            $body = @'
+Describe 'platforms' {
+    Context 'other host' -Skip:(-not $IsOTHER) {
+        It 'fixture <_>' -ForEach 1, 2 { throw 'wrong host' }
+    }
+    It 'off platform' -Skip:$IsHERE { throw 'wrong host' }
+    It 'dynamic eligibility' -Tag 'Host:OTHER' { Set-ItResult -Skipped -Because 'host unavailable' }
+    It 'local tool' -Tag 'Host:HERE' { 1 | Should -Be 1 }
+}
+'@
+            $body = $body.Replace('OTHER', $script:OtherPlatform).Replace('HERE', $script:ThisPlatform)
+            Set-FixtureSuite -Root $root -Name Alpha -Body $body
+            $refresh = Invoke-Runner -Root $root -UpdateBaseline
+            $refresh.ExitCode | Should -Be 0 -Because $refresh.Output
+            $refresh.Result.totals.tests | Should -Be 5
+            $refresh.Result.totals.skipped | Should -Be 4
+            $refresh.Result.suites[0].otherHostSkipped | Should -Be 4
+            (Get-BaselineRow -Root $root -Suite Alpha).Row.skipped | Should -Be 0
+
+            Set-FixtureSuite -Root $root -Name Alpha -Body ($body.Replace('1 | Should -Be 1', "Set-ItResult -Skipped -Because 'missing tool'"))
+            $run = Invoke-Runner -Root $root
+            $run.ExitCode | Should -Be 1
+            $run.Result.totals.skipped | Should -Be 5
+            ($run.Result.problems -join ' ') | Should -Match '1 skipped, budget 0 -- tests stopped running; first: platforms\.local tool'
+            Set-BaselineRow -Root $root -Suite Alpha -Field @{ platformSkipped = @{ $script:ThisPlatform = 1 } }
+            (Invoke-Runner -Root $root).ExitCode | Should -Be 0
+        } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'counts ambiguous guards and unknown host names against this host' {
+        $root = New-FixtureTree
+        try {
+            Set-FixtureSuite -Root $root -Name Alpha -Body $script:PassingSuite
+            (Invoke-Runner -Root $root -UpdateBaseline).ExitCode | Should -Be 0
+            Set-FixtureSuite -Root $root -Name Alpha -Body @'
+Describe 'unrecognized' {
+    It 'misspelling' -Tag 'Host:other' -Skip {}
+    It 'conditional' -Skip:($IsWindows -or $true) {}
+}
+'@
+            $run = Invoke-Runner -Root $root
+            $run.ExitCode | Should -Be 1
+            ($run.Result.problems -join ' ') | Should -Match '2 skipped, budget 0'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
 

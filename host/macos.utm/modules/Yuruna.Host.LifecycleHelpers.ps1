@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cdd325-97d4-41ad-8d67-4e3593a0e961
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,15 +24,15 @@
 # --- REGION: UTM dialog watchdog
 # Background osascript that clicks accept buttons on UTM dialogs every ~2 s
 # (custom-args import warning, intermittent QEMU "Invalid argument"). PID
-# kept at $HOME/yuruna/image/utm-dialog-watchdog.pid.
+# kept at $HOME/.yuruna/image/utm-dialog-watchdog.pid.
 
-$script:WatchdogPidFile      = Join-Path $HOME "yuruna/image/utm-dialog-watchdog.pid"
-$script:WatchdogScriptPath   = Join-Path $HOME "yuruna/image/utm-dialog-watchdog.applescript"
-$script:WatchdogLogPath      = Join-Path $HOME "yuruna/image/utm-dialog-watchdog.log"
+$script:WatchdogPidFile      = Join-Path $HOME ".yuruna/image/utm-dialog-watchdog.pid"
+$script:WatchdogScriptPath   = Join-Path $HOME ".yuruna/image/utm-dialog-watchdog.applescript"
+$script:WatchdogLogPath      = Join-Path $HOME ".yuruna/image/utm-dialog-watchdog.log"
 # Beside the plain pid file: the uid, start time and script of the process
 # that was spawned, so a later stop can tell that process from an unrelated
 # one that inherited its pid.
-$script:WatchdogIdentityPath = Join-Path $HOME "yuruna/image/utm-dialog-watchdog.identity.json"
+$script:WatchdogIdentityPath = Join-Path $HOME ".yuruna/image/utm-dialog-watchdog.identity.json"
 $script:WatchdogInterpreterPath = '/usr/bin/osascript'
 
 <#
@@ -78,7 +78,7 @@ function Stop-UtmDialogWatchdog {
         param([string]$Reason)
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.utm_dialog_watchdog_unverified' -Arguments @{ processId = "$watchdogPid"; pidFile = "$script:WatchdogPidFile"; reason = "$Reason" })
     }
-    $identity = Get-UtmProcessIdentity -ProcessId $watchdogPid -Deadline $Deadline
+    $identity = Get-UtmProcessIdentity -ProcessID $watchdogPid -Deadline $Deadline
     if (-not $identity.Found) {
         if ($identity.Reason -eq 'not-found') { & $clearRecords; return }
         & $unverified $identity.Reason
@@ -100,7 +100,7 @@ function Stop-UtmDialogWatchdog {
     $null = Invoke-UtmHostTool -Tool 'kill' -ArgumentList @('-TERM', "$watchdogPid") -TimeoutSeconds 5 -Deadline $Deadline
     $exitWait = Get-UtmChildDeadline -Milliseconds 2000 -Parent $Deadline
     do {
-        $after = Get-UtmProcessIdentity -ProcessId $watchdogPid -Deadline $Deadline
+        $after = Get-UtmProcessIdentity -ProcessID $watchdogPid -Deadline $Deadline
         if (-not $after.Found -and $after.Reason -eq 'not-found') { & $clearRecords; return }
     } while (Wait-UtmInterval -Milliseconds 100 -Deadline $exitWait)
     Write-Verbose "Stop-UtmDialogWatchdog: pid $watchdogPid was signaled but had not exited within 2 s; its records are kept for the next stop."
@@ -180,7 +180,7 @@ end repeat
         -PassThru
     $proc.Id | Set-Content -LiteralPath $script:WatchdogPidFile
     Write-Debug "      UTM dialog watchdog started (pid $($proc.Id))"
-    Write-UtmDialogWatchdogIdentity -ProcessId $proc.Id
+    Write-UtmDialogWatchdogIdentity -ProcessID $proc.Id
 }
 
 <#
@@ -196,23 +196,23 @@ end repeat
 function Write-UtmDialogWatchdogIdentity {
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Low')]
     [OutputType([void])]
-    param([Parameter(Mandatory)][int]$ProcessId)
+    param([Parameter(Mandatory)][int]$ProcessID)
     if (-not $PSCmdlet.ShouldProcess($script:WatchdogIdentityPath, (Format-YurunaOperatorMessage -Key 'host.utm_dialog_watchdog_identity_action'))) { return }
     $identity = $null
     $readWait = New-YurunaDeadline -TotalMilliseconds 2000
     do {
-        $identity = Get-UtmProcessIdentity -ProcessId $ProcessId
+        $identity = Get-UtmProcessIdentity -ProcessID $ProcessID
         if ($identity.Found -or $identity.Reason -ne 'not-found') { break }
     } while (Wait-UtmInterval -Milliseconds 100 -Deadline $readWait)
     # A record left by an earlier watchdog would describe the wrong process.
     Remove-Item -LiteralPath $script:WatchdogIdentityPath -Force -ErrorAction SilentlyContinue
     if (-not $identity -or -not $identity.Found) {
-        Write-Verbose "Start-UtmDialogWatchdog: pid $ProcessId could not be read back ($($identity.Reason)); no identity record written."
+        Write-Verbose "Start-UtmDialogWatchdog: pid $ProcessID could not be read back ($($identity.Reason)); no identity record written."
         return
     }
     $record = [ordered]@{
         schemaVersion = 1
-        pid           = $ProcessId
+        pid           = $ProcessID
         uid           = $identity.Uid
         startText     = $identity.StartText
         scriptPath    = [string]$script:WatchdogScriptPath
@@ -239,7 +239,7 @@ function Confirm-UtmVMCreated {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$VMName)
-    $configPlist = "$HOME/yuruna/guest.nosync/$VMName.utm/config.plist"
+    $configPlist = "$HOME/.yuruna/guest.nosync/$VMName.utm/config.plist"
     if (Test-Path $configPlist) {
         Write-Output "Verified: $configPlist"
         return $true
@@ -357,7 +357,7 @@ function ConvertFrom-UtmctlListResult {
 
 <#
 .SYNOPSIS
-    The inventory record shape shared by Get-UtmRunningVmInventory and the
+    The inventory record shape shared by Get-UtmRunningVMInventory and the
     responsiveness probe.
 #>
 function ConvertTo-UtmInventoryRecord {
@@ -478,7 +478,7 @@ function Remove-UtmVMRegistration {
     }
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_b0f525825afab689'))) { return $false }
 
-    $utmBundle = "$HOME/yuruna/guest.nosync/$VMName.utm"
+    $utmBundle = "$HOME/.yuruna/guest.nosync/$VMName.utm"
     $placeholderPath = $null
     try {
         for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
@@ -541,7 +541,7 @@ function Remove-UtmTestVM {
         return $false
     }
     Write-Verbose "Deleted UTM VM from registry: $VMName"
-    $utmBundle = "$HOME/yuruna/guest.nosync/$VMName.utm"
+    $utmBundle = "$HOME/.yuruna/guest.nosync/$VMName.utm"
     if (Test-Path $utmBundle) {
         if (Remove-UtmBundleWithRetry -Path $utmBundle) {
             Write-Information -MessageData (Format-YurunaOperatorMessage -Key 'host.operator_fdce3f3a724deacc' -Arguments @{ utmBundle = "$utmBundle" }) -InformationAction Continue
@@ -788,7 +788,7 @@ function Start-UtmVM {
         # Called after the VNC display is reserved, before UTM can power on.
         [scriptblock]$BeforeLaunch
     )
-    $utmBundle = "$HOME/yuruna/guest.nosync/$VMName.utm"
+    $utmBundle = "$HOME/.yuruna/guest.nosync/$VMName.utm"
     if (-not (Test-Path $utmBundle)) {
         # See https://yuruna.link/42e5cdfd-0003
         switch (Get-UtmVMRegistrationState -VMName $VMName) {
@@ -823,7 +823,7 @@ function Start-UtmVM {
             }
             # See https://yuruna.link/42e5cdfd-0003
             $wantDisplay = Find-FreeVncDisplay `
-                -Preferred (Get-VncDisplayForVm -VMName $VMName) `
+                -Preferred (Get-VncDisplayForVM -VMName $VMName) `
                 -ExcludeDisplays (Get-ClaimedVncDisplay -ExcludeVMName $VMName)
             if ($wantDisplay -lt 0) {
                 return @{ success = $false; errorMessage = (Format-YurunaOperatorMessage -Key 'host.operator_239ba3e5aec356be' -Arguments @{ vMName = "$VMName" }) }
@@ -961,7 +961,7 @@ function Wait-UtmVMPoweredOff {
         [int]$TimeoutSeconds = 30,
         $Deadline
     )
-    $dataDir  = "$HOME/yuruna/guest.nosync/$VMName.utm/Data"
+    $dataDir  = "$HOME/.yuruna/guest.nosync/$VMName.utm/Data"
     $budgetMs = [long][Math]::Max(0, $TimeoutSeconds) * 1000
     $wait     = Get-UtmChildDeadline -Milliseconds $budgetMs -Parent $Deadline
     # Escalation point: the moment half of this call's own budget remains.
@@ -1009,7 +1009,7 @@ function Wait-UtmVMPoweredOff {
     Listed=$true, and only then does an empty Name mean nothing is running.
     Callers that must tell the two apart (Rename-VM's pre-quit capture, the
     concurrency guard, the responsiveness probe) read this record rather than
-    Get-RunningVmName.
+    Get-RunningVMName.
 .PARAMETER Deadline
     Optional shared deadline (New-YurunaDeadline).
 .PARAMETER TimeoutSeconds
@@ -1020,7 +1020,7 @@ function Wait-UtmVMPoweredOff {
     | 'deadline-exhausted'), HeaderSeen, Row [object[]] {Uuid; Status; Name},
     Name [string[]] (rows whose Status is 'started'), UnrecognizedLineCount.
 #>
-function Get-UtmRunningVmInventory {
+function Get-UtmRunningVMInventory {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -1044,15 +1044,15 @@ function Get-UtmRunningVmInventory {
 
 .DESCRIPTION
     utmctl list columns are UUID, Status, Name. A caller that must tell
-    "none running" from "could not ask" uses Get-UtmRunningVmInventory
+    "none running" from "could not ask" uses Get-UtmRunningVMInventory
     instead: this wrapper emits nothing in both cases.
 #>
-function Get-RunningVmName {
+function Get-RunningVMName {
     [CmdletBinding()]
     [OutputType([string[]])]
     param()
     # See https://yuruna.link/42e220c4-0004
-    $inventory = Get-UtmRunningVmInventory
+    $inventory = Get-UtmRunningVMInventory
     if (-not $inventory.Listed) { return }
     foreach ($name in $inventory.Name) { if ($name) { $name } }
 }
@@ -1153,7 +1153,7 @@ function Test-UtmctlResponsive {
 
 <#
 .SYNOPSIS
-    Refuse the cycle start when any UTM VM other than $ExceptVmName is
+    Refuse the cycle start when any UTM VM other than $ExceptVMName is
     currently `started`. Writes a multi-line actionable warning naming
     each offender + the exact `utmctl stop` command, then returns $false.
     Returns $true on success (no concurrent VMs).
@@ -1179,17 +1179,17 @@ function Test-UtmctlResponsive {
         192.168.64.x IP; the build uploads to the stash service; the configuration store
         is served by pool-control. A running service is a dependency, not an
         offender, and refusing over one blocks the cycle on something it needs.
-      * $ExceptVmName -- the dev-loop case where Debug-TestSequence is re-invoked
+      * $ExceptVMName -- the dev-loop case where Debug-TestSequence is re-invoked
         against a VM the operator left running for inspection.
 
-.PARAMETER ExceptVmName
+.PARAMETER ExceptVMName
     Optional. A single VM name to exclude from the running-VM list
     before the refuse check. Typically the cycle's target test VM.
 #>
-function Assert-NoConcurrentUtmVm {
+function Assert-NoConcurrentUtmVM {
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$ExceptVmName)
+    param([string]$ExceptVMName)
     # See https://yuruna.link/42e5cdfd-0004
     if (-not (Test-UtmctlResponsive)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_c2034aca8b66df6c')
@@ -1198,20 +1198,20 @@ function Assert-NoConcurrentUtmVm {
     # The listing itself can still fail after the responsiveness check passed
     # (a denial or a timeout on this second call); a failed listing is the same
     # "could not check" as an unresponsive utmctl, never an empty running set.
-    $inventory = Get-UtmRunningVmInventory
+    $inventory = Get-UtmRunningVMInventory
     if (-not $inventory.Listed) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_c2034aca8b66df6c')
         return $true
     }
-    # The service VMs are infrastructure designed to coexist with test cycles;
+    # The service VMs are infrastructure designed to coexist with cycles;
     # never let one count as a concurrent offender (see .DESCRIPTION). Shared with
     # Stop-ConcurrentVM's exemption list, because a name exempt from one guard and
     # not the other is worse than being absent from both: the first guard stops
     # the service, and the second still refuses the cycle over it.
-    $alwaysAllow = @(Get-YurunaServiceVmName) + @($inventory.Name | Where-Object { Test-YurunaSyzygyServiceVmName -VMName $_ })
+    $alwaysAllow = @(Get-YurunaServiceVMName) + @($inventory.Name | Where-Object { Test-YurunaSyzygyServiceVMName -VMName $_ })
     $running = @($inventory.Name | Where-Object { $_ -and $alwaysAllow -notcontains $_ })
-    if ($ExceptVmName) {
-        $running = @($running | Where-Object { $_ -ne $ExceptVmName })
+    if ($ExceptVMName) {
+        $running = @($running | Where-Object { $_ -ne $ExceptVMName })
     }
     if ($running.Count -eq 0) { return $true }
     Write-Warning "========"
@@ -1227,8 +1227,8 @@ function Assert-NoConcurrentUtmVm {
     foreach ($vm in $running) { Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_dd2f6150f71e2f9e' -Arguments @{ vm = "$vm" }) }
     Write-Warning ""
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_afea0597f2c66720' -Arguments @{ join = "$($alwaysAllow -join ', ')" })
-    if ($ExceptVmName) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_aee40e2e224cb007' -Arguments @{ exceptVmName = "$ExceptVmName" })
+    if ($ExceptVMName) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_aee40e2e224cb007' -Arguments @{ exceptVmName = "$ExceptVMName" })
     }
     Write-Warning "========"
     return $false
@@ -1280,7 +1280,7 @@ function Restart-UtmConsole {
     of sending the power-off event.
 .PARAMETER Request
     With 'stop' only: `utmctl stop --request`, which asks the guest operating
-    system to shut down and flush its filesystems. Mutually exclusive with Kill.
+    system to shut down and flush its file systems. Mutually exclusive with Kill.
 .PARAMETER Deadline
     Optional shared deadline (New-YurunaDeadline).
 .PARAMETER TimeoutSeconds
@@ -1291,7 +1291,7 @@ function Restart-UtmConsole {
 .OUTPUTS
     [hashtable] the Invoke-BoundedNativeCommand keys plus Verb, VMName, Kill,
     TimeoutSeconds, DeadlineExhausted, OutcomeKnown, FailureKind ('qemu' |
-    'apple-event' | 'none') and Text (the non-empty output lines joined).
+    'apple-event' | 'none') and Text (the nonempty output lines joined).
 #>
 function Invoke-UtmctlLifecycle {
     [CmdletBinding(DefaultParameterSetName = 'Default')]
@@ -1358,7 +1358,7 @@ function Invoke-UtmctlLifecycle {
     [pscustomobject] Reason ('ok' | 'probe-timeout' | 'probe-failed' |
     'deadline-exhausted'), ProcessId [int[]].
 #>
-function Get-UtmUserProcessId {
+function Get-UtmUserProcessID {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -1429,9 +1429,9 @@ function Get-UtmApplicationState {
     }
     $uid = Get-UtmCurrentUid -Deadline $Deadline
     if (-not $uid) { return (& $emit 'unknown' 'uid-unknown' $null @() @()) }
-    $app = Get-UtmUserProcessId -Uid $uid -Match @('-i', '-x', 'UTM') -Deadline $Deadline
+    $app = Get-UtmUserProcessID -Uid $uid -Match @('-i', '-x', 'UTM') -Deadline $Deadline
     if ($app.Reason -ne 'ok') { return (& $emit 'unknown' $app.Reason $uid @() @()) }
-    $helper = Get-UtmUserProcessId -Uid $uid -Match @('-f', $script:UtmHelperCommandPattern) -Deadline $Deadline
+    $helper = Get-UtmUserProcessID -Uid $uid -Match @('-f', $script:UtmHelperCommandPattern) -Deadline $Deadline
     if ($helper.Reason -ne 'ok') { return (& $emit 'unknown' $helper.Reason $uid $app.ProcessId @()) }
     if ($app.ProcessId.Count -gt 0 -or $helper.ProcessId.Count -gt 0) {
         return (& $emit 'running' 'observed' $uid $app.ProcessId $helper.ProcessId)
@@ -1560,30 +1560,30 @@ function Stop-UtmOwnedProcess {
         [Parameter(Mandatory)][string]$ProcessName,
         $Deadline
     )
-    $processId = [int]$Baseline.ProcessId
-    if (-not $PSCmdlet.ShouldProcess("$ProcessName ($processId)", (Format-YurunaOperatorMessage -Key 'host.utm_app_signal_action'))) { return }
+    $processID = [int]$Baseline.ProcessId
+    if (-not $PSCmdlet.ShouldProcess("$ProcessName ($processID)", (Format-YurunaOperatorMessage -Key 'host.utm_app_signal_action'))) { return }
     foreach ($signal in @('TERM', 'KILL')) {
-        $now = Get-UtmProcessIdentity -ProcessId $processId -Deadline $Deadline
+        $now = Get-UtmProcessIdentity -ProcessID $processID -Deadline $Deadline
         if (-not $now.Found) {
             if ($now.Reason -ne 'not-found') {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.utm_app_identity_unreadable' -Arguments @{ operation = 'Stop-UtmApplication'; processName = "$ProcessName"; processId = "$processId"; reason = "$($now.Reason)" })
-                [pscustomobject]@{ ProcessId = $processId; ProcessName = $ProcessName; Signal = $signal; Result = 'skipped-unreadable' }
+                Write-Warning (Format-YurunaOperatorMessage -Key 'host.utm_app_identity_unreadable' -Arguments @{ operation = 'Stop-UtmApplication'; processName = "$ProcessName"; processId = "$processID"; reason = "$($now.Reason)" })
+                [pscustomobject]@{ ProcessId = $processID; ProcessName = $ProcessName; Signal = $signal; Result = 'skipped-unreadable' }
             }
             return
         }
         if ($now.Uid -ne $Baseline.Uid -or $now.StartText -ne $Baseline.StartText -or $now.Command -ne $Baseline.Command) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.utm_app_identity_changed' -Arguments @{ processId = "$processId"; processName = "$ProcessName" })
-            [pscustomobject]@{ ProcessId = $processId; ProcessName = $ProcessName; Signal = $signal; Result = 'skipped-identity' }
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.utm_app_identity_changed' -Arguments @{ processId = "$processID"; processName = "$ProcessName" })
+            [pscustomobject]@{ ProcessId = $processID; ProcessName = $ProcessName; Signal = $signal; Result = 'skipped-identity' }
             return
         }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.utm_app_hard_stop_signal' -Arguments @{ signal = "$signal"; processName = "$ProcessName"; processId = "$processId" })
-        $sent = Invoke-UtmHostTool -Tool 'kill' -ArgumentList @("-$signal", "$processId") -TimeoutSeconds 5 -Deadline $Deadline
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.utm_app_hard_stop_signal' -Arguments @{ signal = "$signal"; processName = "$ProcessName"; processId = "$processID" })
+        $sent = Invoke-UtmHostTool -Tool 'kill' -ArgumentList @("-$signal", "$processID") -TimeoutSeconds 5 -Deadline $Deadline
         $result = if ((Test-UtmBoundedResultComplete -Result $sent) -and $sent.ExitCode -eq 0) { 'sent' } else { 'failed' }
-        [pscustomobject]@{ ProcessId = $processId; ProcessName = $ProcessName; Signal = $signal; Result = $result }
+        [pscustomobject]@{ ProcessId = $processID; ProcessName = $ProcessName; Signal = $signal; Result = $result }
         if ($result -ne 'sent') { return }
         $exitWait = Get-UtmChildDeadline -Milliseconds $script:UtmHardStopWaitMilliseconds -Parent $Deadline
         do {
-            $after = Get-UtmProcessIdentity -ProcessId $processId -Deadline $Deadline
+            $after = Get-UtmProcessIdentity -ProcessID $processID -Deadline $Deadline
             if (-not $after.Found -and $after.Reason -eq 'not-found') { return }
         } while (Wait-UtmInterval -Milliseconds $script:UtmStatePollMilliseconds -Deadline $exitWait)
     }
@@ -1696,7 +1696,7 @@ function Stop-UtmApplication {
         )
         $targets = [System.Collections.Generic.List[object]]::new()
         foreach ($candidate in $candidates) {
-            $baseline = Get-UtmProcessIdentity -ProcessId $candidate.ProcessId -Deadline $Deadline
+            $baseline = Get-UtmProcessIdentity -ProcessID $candidate.ProcessId -Deadline $Deadline
             $skip = ''
             if (-not $baseline.Found) {
                 if ($baseline.Reason -eq 'not-found') { continue }
@@ -2119,14 +2119,14 @@ function Save-UtmControlSnapshot {
         } catch { $problems.Add("census: $($_.Exception.Message)") }
         $processes = [System.Collections.Generic.List[object]]::new()
         if ($app) {
-            foreach ($processId in @(@($app.UtmPid) + @($app.HelperPid) | Where-Object { $_ -gt 0 } | Select-Object -Unique)) {
+            foreach ($processID in @(@($app.UtmPid) + @($app.HelperPid) | Where-Object { $_ -gt 0 } | Select-Object -Unique)) {
                 try {
-                    $identity = Get-UtmProcessIdentity -ProcessId $processId -Deadline $Deadline
+                    $identity = Get-UtmProcessIdentity -ProcessID $processID -Deadline $Deadline
                     $processes.Add([ordered]@{
-                        pid = [int]$processId; found = [bool]$identity.Found; reason = [string]$identity.Reason
+                        pid = [int]$processID; found = [bool]$identity.Found; reason = [string]$identity.Reason
                         startText = [string]$identity.StartText; command = (& $cap ([string]$identity.Command) 400)
                     })
-                } catch { $problems.Add("process ${processId}: $($_.Exception.Message)") }
+                } catch { $problems.Add("process ${processID}: $($_.Exception.Message)") }
             }
         }
         $record.processes = @($processes)

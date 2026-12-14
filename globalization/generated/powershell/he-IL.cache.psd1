@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421b54f8-cf6e-eef9-5bb2-b9a5f4f92c14
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,9 +21,9 @@
 @{
     'cache.assign_hosts_to_pools_and_pools_to_test_sequences' = 'שייכו מארחים למאגרים ומאגרים לרצפי בדיקות'
     'cache.cache_size_kb' = 'גודל המטמון (KB)'
-    'cache.caching_proxy_service' = 'שירות שרת מתווך עם מטמון'
+    'cache.caching_proxy_service' = 'שרת מתווך עם מטמון'
     'cache.caching_proxy_service_value1' = @(
-        'שירות שרת מתווך עם מטמון - '
+        'שרת מתווך עם מטמון - '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -36,15 +36,17 @@
     'cache.community_zot_statistics' = 'נתונים סטטיסטיים קהילתיים של Zot'
     'cache.dashboards_may_demand_a_compatible_browser' = 'לוחות מחוונים (ייתכן שנדרש דפדפן תואם)'
     'cache.download_agent_control' = 'בקרת סוכן הורדות'
-    'cache.download_agent_service' = 'שירות סוכן הורדות'
+    'cache.download_agent_service' = 'סוכן הורדות'
     'cache.error' = 'שגיאה'
     'cache.everything_this_lab_serves_and_whether_it_is_reachable_right_now' = 'כל מה שמעבדה זו מספקת, והאם ניתן לגשת אליו כעת.'
     'cache.extension_hosts' = 'מארחי הרחבות'
     'cache.file_descriptors' = 'מתארי קבצים'
     'cache.flip_a_switch_post_api_switches_offline_on_true_with_the_internal' = 'שנו מצב מתג: POST ⁦/api/switches/offline⁩ {"on":true} עם מפתח אימות פנימי כאסימון נושא.'
     'cache.hit_ratio_5min' = 'שיעור פגיעות במטמון (5min %)'
-    'cache.hosts_and_test_execution_progress' = 'מארחים והתקדמות ביצוע הבדיקות'
-    'cache.landing_caching_proxy_service' = 'שירות שרת מתווך עם מטמון'
+    'cache.hosts_and_test_execution_progress' = 'מארחים והתקדמות הבדיקות'
+    'cache.images_account' = 'חשבון ה-NAS של תמונות המערכת:'
+    'cache.images_parent_directory' = 'תיקיית האב של תמונות המערכת ב-NAS:'
+    'cache.landing_caching_proxy_service' = 'שרת מתווך עם מטמון'
     'cache.landing_unavailable' = @(
         @{
             'arg' = 'description'
@@ -72,7 +74,9 @@
     'cache.ok' = 'תקין'
     'cache.on' = 'מופעל'
     'cache.pause_auto_refresh' = 'השהו רענון אוטומטי'
-    'cache.pool_control_service' = 'שירות בקרת מאגרים'
+    'cache.pool_account' = 'חשבון ה-NAS של המאגר:'
+    'cache.pool_control_service' = 'שירות בקרת המאגר'
+    'cache.pool_parent_directory' = 'תיקיית האב של המאגר ב-NAS:'
     'cache.prewarm_held' = 'טעינה מראש מעוכבת'
     'cache.prewarm_last_run' = 'ההרצה האחרונה של טעינה מראש'
     'cache.reachable' = 'ניתן לגישה'
@@ -102,9 +106,13 @@
     'cache.repositories' = 'מאגרי תוכן'
     'cache.requests' = 'בקשות'
     'cache.resume_auto_refresh' = 'חדשו רענון אוטומטי'
+    'cache.stash_account' = 'חשבון ה-NAS של מאגר האחסון:'
     'cache.stash_inspection_and_creating' = 'בדיקה ויצירה של מאגרי אחסון'
+    'cache.stash_parent_directory' = 'תיקיית האב של מאגר האחסון ב-NAS:'
     'cache.stash_service' = 'שירות מאגר אחסון'
     'cache.statistics_summary' = 'סיכום נתונים סטטיסטיים'
+    'cache.storage' = 'אחסון'
+    'cache.storage_unavailable' = 'לא זמין'
     'cache.switches' = 'מתגים'
     'cache.upstream_fetch_refused' = 'האחזור משרת המקור נדחה'
     'cache.uptime_s' = 'משך פעילות (s)'
@@ -131,7 +139,7 @@
     )
     'cache.version' = 'גרסה'
     'cache.yes' = 'כן'
-    'cache.yuruna_caching_proxy_service' = 'שירות שרת מתווך עם מטמון של Yuruna'
-    'cache.yuruna_hosts' = 'מארחי Yuruna'
+    'cache.yuruna_caching_proxy_service' = 'לוח הבקרה של שרת מתווך עם מטמון'
+    'cache.yuruna_hosts' = 'לוח הבקרה של מארחי Yuruna'
     'cache.zot_official_grafana_id_20501' = 'Zot (רשמי, מזהה Grafana 20501)'
 }

@@ -1,12 +1,14 @@
 <a id="428405a0-0001"></a>
 
-# poolStorage (ypool-nas) -- NAS-backed durable replication
+<a id="poolstorage-ypool-nas----nas-backed-durable-replication"></a>
+
+# Pool storage
 
 Hosts in the Yuruna pool are **reimageable at any time**, exactly like the guests
 they test. So host-local storage is treated as fast and **ephemeral**, and
-the durable tier is an **optional** Network-Attached Storage share -- the *yuruna
+the durable tier is an **optional** NAS share -- the *yuruna
 pool storage path* (**ypool-nas**). When configured, each host archives its finished
-test-cycle output to the share over **SMB3** (the one network-file protocol uniform
+cycle output to the share over **SMB3** (the one network-file protocol uniform
 across Windows, macOS, and Linux). Nothing host-local is load-bearing: wipe a host
 and its archived cycles still live on the NAS.
 
@@ -53,15 +55,15 @@ which have to be created on the device itself. See
   replicated `<hostId>/` roots stay a durable, browsable backup, not a hot
   path. **The share as a whole is not cold**, though: the
   pool services keep their own live subtrees beside the archive -- the
-  pool-control service its audit log and status, and the download-agent service
+  pool control service its audit log and status, and the download agent
   the guest-image **Download pool** it continuously writes, re-verifies and
   serves to hosts over HTTP (see [On-share layout](#on-share-layout)). Sizing and
   retention are therefore a live concern, not just an archival one.
 - **Per-host namespacing.** Each host writes under
-  `<poolStorageLocalPath>/hosts/<hostId>/...`, keyed on the stable opaque `hostId`
+  `<poolStorageMountPoint>/hosts/<hostId>/...`, keyed on the stable opaque `hostId`
   (`runtime/host.uuid`), so many hosts use one share without collision.
 - **The three paths are the opt-in.** Any of `poolStorageNetworkPath`,
-  `poolStorageNetworkUser`, `poolStorageLocalPath` left empty is a complete no-op:
+  `poolStorageSmbAccount`, `poolStorageMountPoint` left empty is a complete no-op:
   no mount, no copy, no background work. Populating all three turns archiving on;
   `moveLogsToPoolStorage` then selects copy vs move.
 - **Everything is best-effort** in copy mode: a missing, unreachable,
@@ -70,6 +72,14 @@ which have to be created on the device itself. See
   Every network-touching subprocess is bounded by a wall-clock cap and killed
   on timeout, so a wedged NAS can never freeze the loop. Move mode is the
   deliberate exception at the edges, described next.
+
+[`Test.LabStorageSetup`](../test/modules/Test.LabStorageSetup.psm1) handles the
+NAS questions for both tiers. `install/setup.ps1` loads the NAS commands into
+its session. Loading them again inside the module would shadow commands the
+caller supplied, including the recording substitutes in setup tests.
+`Initialize-LabStorage` and `Confirm-LabServiceStorage` load those dependencies
+for lab starts. The module imports its prompt helpers directly because
+`Start-Syzygy` can ask a question before either storage check runs.
 
 <a id="428405a0-0015"></a>
 
@@ -85,7 +95,7 @@ folder that a client holds open.
 
 Each user of the share records a lease in the runtime folder: the runner cycle
 (`runner`), the configuration check in `Test-Config.ps1` (`config-check`), a
-drain run by hand (`drain`), and the host service while it serves an archived
+manual replication run (`drain`), and the host service while it serves an archived
 cycle (`host-service`). A release unmounts the share, without forcing it, only
 when no live lease remains, so the end of a cycle leaves the share to a host
 service still reading from it. A mount that no live lease holds, such as one
@@ -99,42 +109,43 @@ it mounts through the same passwordless sudo rule as the runner. A mount that
 fails is not tried again for five minutes.
 
 The stash share is never mounted on a Pool host: the configuration check only
-confirms its credential and that the server answers, and the stash service VM
+confirms its credential and that the server answers, and the stash VM
 mounts the share inside the VM. Each cycle release also unmounts a stash share
 left mounted on the host.
 
 <a id="428405a0-0003"></a>
 
-## How replication works -- the PoolStorageReplicator
+<a id="how-replication-works----the-poolstoragereplicator"></a>
+
+## How pool storage replication works
 
 At the end of every cycle, while the cycle still holds the share mounted, the
-outer runner loop
+outer runner
 ([Test.RunnerOuterLoop.psm1](../test/modules/Test.RunnerOuterLoop.psm1)) runs
-the drain in-process. The drain is the replicator; the orchestration
-lives in `Invoke-PoolStorageDrain`
+pool storage replication in the same process through `Invoke-PoolStorageDrain`
 ([Test.PoolStorage.psm1](../test/modules/Test.PoolStorage.psm1)).
 [Invoke-PoolStorageDrain.ps1](../test/modules/Invoke-PoolStorageDrain.ps1) runs
-the same drain by hand.
+the same operation manually.
 
-**Bounded in copy mode.** A copy-mode drain starts no new cycle copy once 10
+**Bounded in copy mode.** Replication in copy mode starts no new cycle copy once 10
 minutes have passed; the cycles it did not reach stay pending and are copied at
 the end of the next cycle. A copy already started finishes under its own cap.
 
-**Fail-fast.** Before mounting, the drain probes `<server>:445` (a bounded TCP
+**Fail-fast.** Before mounting, the replication process probes `<server>:445` (a bounded TCP
 connect, ~5 s). An unreachable NAS is detected in seconds, recorded in the local
-ledger (`lastConnectOk=false`, `lastError`), and the drain exits -- the backlog is
+ledger (`lastConnectOk=false`, `lastError`), and replication stops -- the backlog is
 left for next time.
 
-**Backlog-draining.** Each run copies **every** cycle not yet recorded as
+**Replication backlog.** Each run copies **every** cycle not yet recorded as
 replicated, **oldest first**, scanning both the top-level log directory and the
 rotated `history.YYYY-MM-DD/` buckets. It is capped at **100 cycles per run**
 (`-MaxPerRun`) so a first-time catch-up of a large history can't run for hours;
-the next run continues where it left off. Steady state (one new cycle per drain)
+the next run continues where it left off. Steady state (one new cycle per replication run)
 never approaches the cap. A big initial catch-up can be hurried with a one-off
 `Invoke-PoolStorageDrain ... -MaxPerRun 500`.
 
 **Atomic -- a cycle is copied, or it is not.** Each cycle is copied into
-`<poolStorageLocalPath>/hosts/<hostId>/test-cycles/<cycle>/`, then a tiny
+`<poolStorageMountPoint>/hosts/<hostId>/cycles/<cycle>/`, then a tiny
 `.yuruna-complete` **sentinel** file
 is written **last**, and only then is the cycle recorded in the ledger. A copy
 interrupted partway leaves no sentinel and no ledger entry, so the next run
@@ -147,31 +158,30 @@ key on the suffix-stripped identity
 ([Get-CycleFolderIdentity](../test/modules/Test.Log.psm1)) so a crashed cycle is
 replicated **once**, not again under each renamed form.
 
-**Single-instance.** The drain takes a lock file
+**Single-instance.** Pool storage replication takes a lock file
 (`runtime/poolstorage.drain.lock`) via an atomic create-if-not-exists, recording
-its PID **and** process StartTime. A second drain fired while one is still
-draining a backlog bails instantly; a stale lock from a crashed drain is
-reclaimed -- and because the check matches both PID and StartTime, OS PID reuse
-after a crash cannot make a stale lock masquerade as a running drain (which would
-otherwise silently stall replication forever). Same hardening as the runner's
-`runner.pid` + `runner.start`.
+its PID **and** process start time. A second replication run exits immediately
+if the first is still active. If a process crashed, the next run reclaims its
+stale lock. Checking the start time along with the PID prevents a reused PID
+from blocking replication indefinitely. The runner uses the same check with
+`runner.pid` and `runner.start`.
 
-**Loud-fail vault pre-check.** Before mounting, the drain confirms a real SMB
-credential exists for `poolStorageNetworkUser`. If the user has an empty `vaultKey` **and**
+**Loud-fail vault pre-check.** Before mounting, the replication process confirms a real SMB
+credential exists for `poolStorageSmbAccount`. If the user has an empty `vaultKey` **and**
 no stored vault entry, mounting would make `Get-Password` auto-generate a random
-password the NAS will reject -- so the drain **warns and bails** (no mount,
+password the NAS will reject -- so replication **stops with a warning** (no mount,
 no junk vault entry). The check is read-only
 ([Test-VaultEntry](../test/extension/authentication/default.psm1) -- it never
 writes the vault or auto-generates). The fix is the recommended vault setup in
 [test-config.md](test-config.md#setting-the-smb-passwords-in-the-vault):
-map a non-empty `vaultKey` and `Set-Password` it.
+map a nonempty `vaultKey` and `Set-Password` it.
 
 <a id="428405a0-0004"></a>
 
 ## On-share layout
 
 ```
-<poolStorageLocalPath>/
+<poolStorageMountPoint>/
   pool-configuration.git/                           # bare pool configuration repository
   pool-control-service/
     audit.jsonl                             # pool-control UI/API mutations
@@ -179,7 +189,7 @@ map a non-empty `vaultKey` and `Set-Password` it.
   hosts/
     info.<hostId>.yml                       # host registry (uuid + fingerprint)
     <hostId>/
-      test-cycles/
+      cycles/
         000123.2026-06-10.14-22-08.<hostId>/   # one finished cycle's folder
           ...cycle artifacts...
           .yuruna-complete                     # sentinel: copy verified + committed
@@ -187,37 +197,43 @@ map a non-empty `vaultKey` and `Set-Password` it.
           ...
       services/                             # this host's service data (proxy)
         caching-proxy-service/{loki,prometheus,grafana}/
-  images/                                   # the Download pool (download-agent service)
-    .agent-lease.json                       # single-writer lease {hostId, vmName, renewedAtUtc}
-    <hostType>/<imageKey>/                  # ubuntu.kvm/guest.ubuntu.server.26/, ...
-      current.<arch>.<variant>.json         # servable pointer -- written LAST
-      <upstreamFilename>.<sha256[:12]>            # generation artifact
-      <upstreamFilename>.<sha256[:12]>.meta.json  # its metadata sidecar
-      .staging/                             # agent-private temp area (PID-suffixed)
-      manual/<arch>.<variant>/              # drop a hand-downloaded artifact here
   download-agent-service/
     audit.<agent>.jsonl                     # one line per UI/API mutation, per agent
     status.<agent>.json                     # last-write / heartbeat snapshot, per agent
+
+<images share root>/
+  <hostType>/<imageKey>/                    # ubuntu.kvm/guest.ubuntu.server.26/, ...
+    current.<arch>.<variant>.json           # local-mode pointer, written last
+    <upstreamFilename>.<sha256[:12]>         # local-mode generation
+    <upstreamFilename>.<sha256[:12]>.meta.json  # local-mode metadata sidecar
+    .staging/                              # local-mode agent staging
+    manual/<arch>.<variant>/                # drop a hand-downloaded artifact here
+  .downloads/                              # shared NAS reservations, payloads, and results
 ```
 
-`images/` and `download-agent-service/` belong to the **download-agent service**
-VM, which CIFS-mounts this same share at `/mnt/yuruna-pool`. Artifacts are
-stored under generation names (the upstream filename plus the first 12 hex chars
-of its SHA-256) so a refresh writes a new file rather than renaming over one a
-host may be streaming; the tiny `current.<arch>.<variant>.json` pointer is
-written last and is the only thing whose replacement changes what is served. The
-current generation plus one previous is retained per
-`(hostType, imageKey, arch, variant)`. The state directory sits *beside*
-`images/` rather than inside it so the images tree stays artifacts-only, and pool
-walkers skip dot-prefixed entries (`.agent-lease.json`, `.staging/`). The
-`manual/` folders are the one place on this share meant to be written by hand:
-an artifact the agent cannot fetch itself (Windows 11, when Microsoft refuses
-the resolve) is copied in there and adopted into the pool on the next scan --
-see [download-agent.md](download-agent.md#when-the-resolver-is-refused-the-drop-folder).
-Sizing:
-these are full guest ISOs and cloud images, so budget for the families the lab's
-host types use -- the UI's totals row reports the current draw. See
-[pool-admin.md](pool-admin.md#download-agent-service).
+The **download agent** VM mounts pool storage at `/mnt/yuruna-pool`
+and image storage at `/mnt/yuruna-images`. Its audit and status files are
+under the pool share's `download-agent-service/` directory. A local lab's
+images share is beside its pool and stash shares under the LabFolder. A
+shared NAS's `yuruna.images` directory is directly under the selected SMB
+share and can serve several labs.
+
+Generation names include the upstream filename and the first 12 hexadecimal
+characters of its SHA-256. Distinct names let a refresh publish a new file
+while a host is still streaming the old one. In local mode, the agent writes
+the `current.<arch>.<variant>.json` pointer last and retains the current and
+previous generation per `(hostType, imageKey, arch, variant)`. In NAS mode,
+each attempt stages and publishes under `.downloads/`, adding its attempt
+ID to the filename. The agent writes the verified result record last. Shared
+generations remain until an operator deletes them manually. The normal catalog
+walk skips dot-prefixed directories.
+
+Use the `manual/` drop folder for Windows 11 media the agent cannot resolve.
+The agent checks the drop on its next scan. See
+[download-agent.md](download-agent.md#when-the-resolver-is-refused-the-drop-folder).
+These are full guest ISOs and cloud images, so budget for the families the
+lab's host types use. The UI's totals row reports the current draw. See
+[pool-admin.md](pool-admin.md#4207d71a-0016).
 
 Each run also refreshes `hosts/info.<hostId>.yml` with this host's uuid + a
 hardware fingerprint, so a reimaged box can **reclaim** its prior `hostId` instead
@@ -258,8 +274,7 @@ diagnostics for move mode.
 
 Entries whose cycle folder no longer exists locally (rotated fully away) are
 pruned so the ledger stays bounded. The ledger lives on the host's **ephemeral**
-disk: a reimaged host loses it and re-drains its (small, post-rotation) local
-backlog -- wasted work, never lost or duplicated data, since copies are idempotent
+disk: a reimaged host loses it and replicates its small local backlog again -- wasted work, never lost or duplicated data, since copies are idempotent
 onto immutable folders.
 
 In move mode the pruning empties the `replicated` map almost as fast as it fills,
@@ -298,7 +313,7 @@ because the missing files were never attempted.
 
 What is never moved: the **live cycle** and any folder whose on-disk leaf still ends
 in `.incomplete`. Rotated `history.YYYY-MM-DD/` buckets **are** archived, flattened
-into `test-cycles/` -- on-share leaves are always the bare cycle identity, with
+into `cycles/` -- on-share leaves are always the bare cycle identity, with
 `.incomplete` / `.aborted.<UTC>` suffixes stripped.
 
 <a id="428405a0-0007"></a>
@@ -340,15 +355,15 @@ Every link in the product still names the local URL (`log/<cycle>/...`), recorde
 those after the fact, two read paths resolve them against the share:
 
 - **The host's own host service** re-roots a `log/...` request at
-  `<poolStorageLocalPath>/hosts/<hostId>/test-cycles/` when the local file is gone,
+  `<poolStorageMountPoint>/hosts/<hostId>/cycles/` when the local file is gone,
   mapping the URL onto the flat share layout (a leading `history.<date>/` segment is
-  dropped and lifecycle suffixes are stripped). The same containment and deny-list
+  dropped and lifecycle suffixes are stripped). The same containment and denylist
   checks apply to the share root as to the local one, and only this host's own
   `hostId` is ever used. The `/cycle/<n>` short link and the `.zip` share page use
   the same fallback, so **Share cycle results** keeps working. The `/log/` index
   merges archived cycle names in, so the directory does not look empty.
-- **The pool-aggregator-service** serves the share directly at
-  `/archive/<hostId>/test-cycles/<cycle>/...` on `:9400`, from the mount the proxy
+- **The pool aggregator** serves the share directly at
+  `/archive/<hostId>/cycles/<cycle>/...` on `:9400`, from the mount the proxy
   already has (`-pool-archive-root`). `/go/cycle` -- the dashboard's *Open cycle
   results* link -- redirects there whenever the cycle is committed on the share, which
   keeps the link working even when the host is switched off or reimaged. Only
@@ -367,11 +382,11 @@ A host's pool identity is `runtime/host.uuid` (a `42`-prefixed 32-hex id). It
 lives on the **ephemeral** disk, so a reimage would normally mint a fresh uuid
 and fork the host's pool history. To avoid that:
 
-- **Registry.** After every successful drain the host writes
+- **Registry.** After every successful replication run the host writes
   `hosts/info.<hostId>.yml` to the share, carrying its `hostUuid`, `hostname`,
   `hostType`/`platform`, and a hardware **fingerprint** (SMBIOS product UUID,
   baseboard serial, MAC addresses, CPU model/count, RAM size). Best-effort --
-  never blocks the drain.
+  never blocks replication.
 - **Reclaim.** `Enable-TestAutomation` (all three host platforms) ends with an
   interactive **"Configure poolStorage now?"** prompt. On a host with **no local
   uuid**, it mounts the share, fingerprints the hardware, scans `hosts/` and
@@ -383,9 +398,9 @@ and fork the host's pool history. To avoid that:
   is harder).
 - **Why the fingerprint is captured at enable time.** The strong, near-unique keys
   (`/sys/class/dmi/id/product_uuid`, `board_serial`) are **root-only on Linux**,
-  which the unprivileged per-cycle drain cannot read. `Enable-TestAutomation` has
+  which the unprivileged replication process cannot read. `Enable-TestAutomation` has
   sudo primed, so it captures the full fingerprint once and caches it to
-  `runtime/host.hwid.json`; the drain publishes from that cache. A host that never
+  `runtime/host.hwid.json`; replication uses that cached fingerprint. A host that never
   ran the enable step still publishes a degraded (non-privileged) fingerprint --
   weaker, but MAC + CPU + RAM still corroborate.
 - **Match weighting.** SMBIOS UUID and baseboard serial are strong (near-unique);
@@ -395,7 +410,7 @@ and fork the host's pool history. To avoid that:
   alone clears the suggest threshold; corroboration alone needs several agreeing
   weak fields. The operator-confirm step is the backstop against a wrong reclaim
   (e.g. cloned VM SMBIOS).
-- **Non-interactive runs** (CI, an installer that redirects stdin) **skip** the
+- **Noninteractive runs** (CI, an installer that redirects stdin) **skip** the
   prompt with a warning; re-run `Enable-TestAutomation` in a terminal to configure
   poolStorage and reclaim. The prompt is also skipped under `-WhatIf`.
 
@@ -405,7 +420,7 @@ and fork the host's pool history. To avoid that:
 
 The mount is idempotent (a correctly-mounted share is a no-op) and every native
 mount/copy subprocess is wall-clock-bounded + killed on timeout, so a wedged NAS
-can never hang the drain.
+can never stall replication.
 
 | OS | Mount | Credential handling |
 |---|---|---|
@@ -418,7 +433,7 @@ without a `NOPASSWD` rule it fails fast (recorded in `lastError`, loop unaffecte
 and the share is never archived. The `/etc/sudoers.d/yuruna-poolstorage` drop-in
 grants the test account the exact commands the mount runs for each configured
 tier (pool and stash), not the `mkdir`, `mount` and `umount` binaries: a bare
-`mount` grant lets the account mount any filesystem over any directory, which is
+`mount` grant lets the account mount any file system over any directory, which is
 root access. Per tier the rule names `mkdir -p <localPath>` (used when `localPath` sits
 under a **root-owned** parent such as `/mnt`, since `mount` does not create its
 own target), the full `mount -t cifs <share> <localPath> -o credentials=...`
@@ -462,12 +477,12 @@ Under `-NonInteractive`, an already-authorized sudo cache allows installation
 through bounded `sudo -n` commands. A cold cache returns the manual installation
 instructions without prompting. [Guided setup](../install/README.md#guided-setup)
 takes sudo authorization before the no-prompt phase and repairs both pool and
-stash NAS mounts. Its hidden SMB password questions are separate from the sudo
+stash storage mounts. Its hidden SMB password questions are separate from the sudo
 login password; Enter retains a stored SMB credential. Existing storage
 coordinates and local mount paths are retained unless the operator chooses
 replacements. Answer files use `storage.networkPath` / `storage.networkUser`
 for the pool and `storage.stashStorageNetworkPath` /
-`storage.stashStorageNetworkUser` for the stash, with existing config values
+`storage.stashStorageSmbAccount` for the stash, with existing config values
 filling omissions. Unattended runs require the real SMB credentials in the
 vault beforehand; passwords never belong in an answer file.
 
@@ -475,8 +490,8 @@ vault beforehand; passwords never belong in an answer file.
 
 ### Guest-side pool NAS CIFS mount options
 
-The table above is the host side. The service guests -- the download-agent and
-pool-control VMs -- mount the same share themselves, at `/mnt/yuruna-pool`, and
+The table above is the host side. The service guests -- the download agent and
+pool control VMs -- mount the same share themselves, at `/mnt/yuruna-pool`, and
 persist it through `/etc/fstab` so it survives a reboot and so systemd exposes a
 `.mount` unit the daemon can order `After=`. The option string is short and every
 part of it is load-bearing:
@@ -509,7 +524,7 @@ whenever it is present.
 dir, the installers check `mountpoint -q` and run `chown` only when the path is NOT
 on the share. On a mounted share the `uid`/`gid` options have already placed
 ownership, so the `chown` would buy nothing -- and worse, on a mode-mapped mount it
-can push an owner-only ACL back onto the server and lock the hosts out of the very
+can push an owner-only ACL back onto the server and lock the hosts out of the
 pool the guest is maintaining. When the mount is absent the daemon degrades to a
 local directory that really is POSIX-owned, and there the `chown` is what lets the
 unprivileged service user write.
@@ -529,39 +544,41 @@ than refusing to run.
 - **Not replicated:** the **Squid cache** (`/var/spool/squid`). It is fully
   rebuildable from upstream and is handled by Squid itself; copying it would
   be churn with no durability value.
-- **Service data (caching-proxy-service):** the proxy's **Loki, Prometheus, and Grafana**
+- **Service data (caching proxy):** the proxy's **Loki, Prometheus, and Grafana**
   data -- archived to ypool-nas by the guest itself (see *Service replication* below).
   The **stash** service is deferred (no data dir yet); zot's OCI cache is excluded
   too (rebuildable).
 
 <a id="428405a0-000d"></a>
 
-## Service replication (caching-proxy-service)
+<a id="service-replication-caching-proxy-service"></a>
 
-Beyond the host-side cycle replication above, the caching-proxy-service VM archives its own
+## Service replication (caching proxy)
+
+Beyond the host-side cycle replication above, the cache VM archives its own
 **observability data** to the same share so a reimaged proxy can be restored.
 The proxy mounts the share with credentials fetched at runtime from the host
-config service, and its hourly `ypool-nas-replicate.timer` copies the data to
+configuration service, and its hourly `ypool-nas-replicate.timer` copies the data to
 `<poolStorageNetworkPath>/hosts/<hostId>/services/caching-proxy-service/<svc>/`.
 
 - **Replicated:** `loki` + `prometheus` via `rsync -a` (crash-consistent, additive);
   `grafana` via `sqlite3 .backup` of the live `grafana.db` (a plain rsync of an open
   WAL sqlite can restore corrupt) plus an rsync of the rest. **Excluded:** squid +
   zot (caches), alloy (tail cursor).
-- **Account (`networkStorage.poolStorageNetworkUser`).** The proxy mounts with the **single**
-  `poolStorageNetworkUser` -- the same account the host uses for cycle replication, with no
-  separate guest credential. **Operator prerequisite:** scope `poolStorageNetworkUser`
+- **Account (`networkStorage.poolStorageSmbAccount`).** The proxy mounts with the **single**
+  `poolStorageSmbAccount` -- the same account the host uses for cycle replication, with no
+  separate guest credential. **Operator prerequisite:** scope `poolStorageSmbAccount`
   **storage-only** on the NAS -- write access to `poolStorageNetworkPath` and nothing else -- and
   `Set-Password` its vault entry. **The password is NOT baked into the seed:** the proxy
-  fetches it at boot and hourly from the **config service** over mutual TLS
+  fetches it at boot and hourly from the **configuration service** over mutual TLS
   (`yuruna-config-fetch pool` -> `GET /v1/nas/pool`), writing `/etc/yuruna/ypool-nas.cifs.cred`
   (0600) and remounting on change -- so **rotating the vault password reaches the running
   proxy without a rebuild** (the host serves the current value live via `Get-Password`).
   Because the account is storage-only, a leaked credential is confined to the pool share
-  (no host login, no other service). Empty `poolStorageNetworkUser` => service replication stays off.
+  (no host login, no other service). Empty `poolStorageSmbAccount` => service replication stays off.
 - **Enablement** is baked at VM-create time: the seed gets `YPOOL_NAS_REPLICATE=true`
   whenever poolStorage is **configured** (the three `poolStorage*` paths set) -- the
-  password need not exist at bake time. Until the vault entry is set, the config
+  password need not exist at bake time. Until the vault entry is set, the configuration
   service answers `503` for `/v1/nas/pool`, the credential file stays empty, the mount
   fails (`nofail`), and replication no-ops -- self-healing on the next hourly run once you
   `Set-Password`. Activating the dynamic fetch requires a baked **client certificate**
@@ -576,7 +593,9 @@ config service, and its hourly `ypool-nas-replicate.timer` copies the data to
 
 <a id="428405a0-000e"></a>
 
-### Restoring the caching-proxy-service after a reimage (manual)
+<a id="restoring-the-caching-proxy-service-after-a-reimage-manual"></a>
+
+### Restoring the caching proxy after a reimage (manual)
 Replication is one-way; restore is a documented manual step. On the fresh proxy, with
 the share mounted at `/mnt/ypool-nas`:
 ```sh
@@ -587,7 +606,7 @@ done
 chown -R loki:loki /var/lib/loki; chown -R prometheus:prometheus /var/lib/prometheus; chown -R grafana:grafana /var/lib/grafana
 systemctl start loki prometheus grafana-server
 ```
-(Grafana also self-rebuilds its datasources + dashboards from the seed's provisioning,
+(Grafana also self-rebuilds its data sources + dashboards from the seed's provisioning,
 so a restore mainly recovers retained metrics/logs + any runtime dashboard edits.)
 
 A proxy that has not been rebuilt since the per-host roots were unified is still
@@ -615,7 +634,7 @@ being cleared.
 The renames it handles are in `Get-RetiredConfigKeyMap`
 (`test/modules/Test.ConfigNaming.psm1`) -- including the six
 `networkStorage.pool*`/`stash*` -> `*Storage*` moves and unit changes such as
-`testCycle.stepTimeoutMinutes` -> `stepTimeoutSeconds` (x60).
+`cycle.stepTimeoutMinutes` -> `stepTimeoutSeconds` (x60).
 
 The translation is **per sync**. The reference keeps serving old names to
 everything else, so the sync warns and points at the permanent fix -- run
@@ -639,7 +658,7 @@ reference host's *cache* but must NOT join the pool can pass `-NoPool`: the sync
 drops the `pool` + `networkStorage` nodes, so the host never mounts the NAS,
 replicates cycles, or writes a `hosts/info.<hostId>.yml` record. Without it an
 ephemeral host (a fresh `hostId` every rebuild) leaves a new dead entry in the
-pool set on each run. `vmStart.cachingProxyIp` + `repositories.*` still come
+pool set on each run. `vmStart.cachingProxyIPAddress` + `repositories.*` still come
 across, so cache reuse is unaffected.
 
 What it does, in order:
@@ -649,7 +668,7 @@ What it does, in order:
    values: share paths get the local slash style (`\\server\share` vs
    `//server/share`), and an EMPTY local mount path gets the local
    convention -- `y:`/`z:` (Windows), `/mnt/<server>` (Ubuntu),
-   `~/Shares/<server>` (macOS). An already-populated local mount path is
+   `~/.yuruna/mounts/<tier>/<server>` (macOS). An already-populated local mount path is
    kept (it reflects a working mount). The local `secrets` node survives;
    the reference's is never adopted. Non-portable reference values
    (`file://` projectUrl, absolute `pool.localClonePath`) are kept local
@@ -684,7 +703,7 @@ What it does, in order:
    password it could never have used. With the token in place a re-run
    **refreshes a rotated password** -- the fetched value is compared to the
    stored one and rewritten only when they differ. A user that already has a
-   local entry and no key available is kept as-is (pass `-InternalAuthKey`, or
+   local entry and no key available is kept as-is (pass `-InternalAuthenticationKey`, or
    store an `internal-auth-key`, to have re-runs check it against the
    reference). Values are stored with `Set-Password`; an operator prompt is
    the last resort, only for a missing entry the reference cannot serve.
@@ -713,8 +732,8 @@ host.
 networkStorage pool block (all three pool paths set, a usable vault credential so
 the mount won't auto-generate a junk password, and SMB `:445` reachability) before
 a cycle runs. When the credential is configured **and** the server is reachable, it
-**actively mounts `poolStorageLocalPath` and creates the per-host
-folder `<poolStorageLocalPath>/hosts/<hostId>`** -- the same write the replicator does -- so a wrong
+**actively mounts `poolStorageMountPoint` and creates the per-host
+folder `<poolStorageMountPoint>/hosts/<hostId>`** -- the same write that pool storage replication performs -- so a wrong
 SMB password, a share-name typo, a missing Linux passwordless-sudo rule, or a
 read-only share is caught here instead of failing silently at cycle end.
 With `moveLogsToPoolStorage: true` a failure of this active step is a **FAIL that stops the
@@ -730,23 +749,23 @@ and the share is not writable. The one-shot entry points never archive on their 
 a finished folder from `Debug-TestSequence` / `Invoke-TestProject` waits for the
 next runner-driven cycle.
 
-Everything the drain writes lives under the runtime directory:
+Pool storage replication keeps its local state in the runtime directory.
 
 | File | Purpose |
 |---|---|
 | `runtime/poolstorage.state.json` | the ledger (archived set + last-run status + the move diagnostics) |
-| `runtime/poolstorage.drain.lock` | single-instance lock (`{pid,startTicks}`); absent between runs. Taken by the archiver itself, so it covers a drain run by hand and the runner's copy or move alike |
+| `runtime/poolstorage.drain.lock` | single-instance lock (`{pid,startTicks}`); absent between runs. Taken by the archiver itself, so it covers manual replication and the runner's copy or move |
 | `runtime/poolstorage.lease.<key>.<user>.lock` | one lease per user of the mounted share (`runner`, `config-check`, `drain`, `host-service`), named for the mount point; see [the share is mounted only while it is used](#the-share-is-mounted-only-while-it-is-used) |
 | `runtime/poolstorage.mount.<key>.lock` | serializes the mounts and releases that leases make |
 | `runtime/poolstorage.space-fail.notified` | latch so a share that stays full alerts once per streak rather than once per hour; cleared by the next run that finds room |
 
-A drain's summary line reads e.g. `connectOk=True copied=20 pending=1097 error=''`.
+A replication summary might read `connectOk=True copied=20 pending=1097 error=''`.
 
-**Run a drain by hand** (without waiting for a cycle), from a runner-active shell
+**Run pool storage replication manually** (without waiting for a cycle), from a runner-active shell
 where `$env:YURUNA_*` are set:
 
 ```powershell
-pwsh -NoProfile -File ./test/modules/Invoke-PoolStorageDrain.ps1 -HostId '<hostId>'
+pwsh -NoProfile -File ./test/modules/Invoke-PoolStorageDrain.ps1 -HostID '<hostId>'
 ```
 
 The script resolves the mode from config, so a hand-run on a move-mode host moves
@@ -760,7 +779,7 @@ extension):
 
 ```powershell
 Import-Module ./test/modules/Test.PoolStorage.psm1 -Force
-Invoke-PoolStorageDrain -HostId '<hostId>' -LogDir $env:YURUNA_LOG_DIR -RuntimeDir $env:YURUNA_RUNTIME_DIR -MaxPerRun 500
+Invoke-PoolStorageDrain -HostID '<hostId>' -LogDir $env:YURUNA_LOG_DIR -RuntimeDir $env:YURUNA_RUNTIME_DIR -MaxPerRun 500
 ```
 
 Common findings:
@@ -769,7 +788,7 @@ Common findings:
   NAS off, wrong `poolStorageNetworkPath`, or a firewall. The loop is unaffected; the backlog
   resumes when the NAS returns.
 - **`error='vault credential not configured'`** -- the loud-fail pre-check: set the
-  `poolStorageNetworkUser` password per [test-config.md](test-config.md#setting-the-smb-passwords-in-the-vault).
+  `poolStorageSmbAccount` password per [test-config.md](test-config.md#setting-the-smb-passwords-in-the-vault).
 - **`error='mount failed'` on Linux** -- usually missing passwordless sudo for
   `mount` (see the precondition above).
 - **Linux: a message blames the `networkUser` password, but the password is
@@ -785,18 +804,18 @@ Common findings:
   afterward. If the rule answers but the mount was still refused, look for
   another `/etc/sudoers.d` file sorting **after** the poolStorage drop-in -- the
   last matching rule wins, so a later one re-requiring a password overrides it.
-- **The cycle won't start, gate FAILs on `poolStorageLocalPath / per-host folder
-  pre-flight FAILED`** -- `moveLogsToPoolStorage: true` and the active preflight could not
-  mount the share or could not create `<poolStorageLocalPath>/hosts/<hostId>` on it. The FAIL line
+- **The cycle won't start, gate FAILs on `poolStorageMountPoint / per-host folder
+  preflight FAILED`** -- `moveLogsToPoolStorage: true` and the active preflight could not
+  mount the share or could not create `<poolStorageMountPoint>/hosts/<hostId>` on it. The FAIL line
   names the stage: a *mount* failure points at the password / share name / Linux
   sudo; a *folder* failure points at a read-only share or missing write
-  permission for `poolStorageNetworkUser` under `poolStorageLocalPath`. Fix the share, or set
+  permission for `poolStorageSmbAccount` under `poolStorageMountPoint`. Fix the share, or set
   `moveLogsToPoolStorage: false` (downgrades it to advisory), or bypass once with
   `-NoConfigGate` for an unrelated in-progress edit.
 - **`spaceShort=True`, or the cycle fails with `pool_storage_full`** -- the share is
   out of room (see [Free space](#free-space-and-what-a-full-share-does)). Nothing was
   archived and nothing was deleted, so no results were lost. Delete old cycle
-  archives under `<poolStorageLocalPath>/hosts/*/test-cycles/`, or retire dead hosts
+  archives under `<poolStorageMountPoint>/hosts/*/cycles/`, or retire dead hosts
   with `test/pool/Remove-PoolHost.ps1`; the runner re-checks before each cycle and
   resumes on its own. Check what else is on the volume first -- the guest-image pool
   under `images/` is usually the largest tenant.
@@ -813,8 +832,8 @@ Common findings:
 - **`another poolStorage run holds the lock`** -- a previous run is still working
   through a backlog (a first archiving pass after a long outage can take a while).
   This cycle's results stay local and the next run picks them up. Nothing is lost.
-- **The whole config won't load** -- a Windows drive-letter `poolStorageLocalPath` must be
-  **quoted** in YAML (`poolStorageLocalPath: 'w:'`, not `w:`); unquoted it breaks the entire
+- **The whole config won't load** -- a Windows drive-letter `poolStorageMountPoint` must be
+  **quoted** in YAML (`poolStorageMountPoint: 'w:'`, not `w:`); unquoted it breaks the entire
   `test.config.yml` parse. See the YAML-quoting note in [test-config.md](test-config.md).
 - **macOS: the mount is refused however correct the password is** -- macOS keeps a
   separate credential per authentication authority and `smbd` accepts only the
@@ -845,22 +864,24 @@ The SMB password lives only in the per-host, gitignored vault
 is passed in-process (Windows) or through a transient `0600` credentials file
 (Linux); on macOS it is briefly on the `mount_smbfs` argv (the one residual
 exposure, documented above). The vault pre-check is purely read-only: the
-replicator neither writes the vault nor alters the password alphabet, length,
+replication process neither writes the vault nor alters the password alphabet, length,
 or storage.
 
-The service VMs that mount a share -- stash (the stash share), pool-control and the
-download-agent (the pool share) -- never carry the SMB password in their seed. Each
-seed carries a client certificate minted for that VM by the building host's Config
-CA, and at first boot `/usr/local/bin/yuruna-nas-credential.sh` fetches the
-credential from the host config service (`GET /v1/nas/stash` or `/v1/nas/pool`)
-over mutual TLS and writes the `0600` credentials file the mount reads.
-The service start pipeline ensures the host config service before building
-these VMs. A stash, pool-control, or download-agent guest that cannot reach
-the config service leaves the share unmounted and records that in
+The stash service mounts stash storage, the pool control service mounts pool
+storage, and the download agent mounts pool and image storage. Each VM's seed carries a
+client certificate minted by the building host's Config CA. At first boot,
+`/usr/local/bin/yuruna-nas-credential.sh` fetches the password from the host
+configuration service over mutual TLS and writes the mount's `0600` credentials file.
+The configuration service is the only source of these SMB passwords for the guests.
+The routes are `/v1/nas/stash`, `/v1/nas/pool`, and `/v1/nas/images`.
+The images route requires a download agent client certificate.
+The service start pipeline ensures the configuration service before building
+these VMs. A stash, pool control service, or download agent guest that cannot reach
+the configuration service leaves the share unmounted and records that in
 `cloud-init-output.log`. An unconfigured share has the same outcome. The
 caching proxy fetches its pool share credential through
 `yuruna-config-fetch.sh` at boot and hourly. With a share configured, stash,
-pool-control, and download-agent also start
+pool control service, and download agent also start
 `yuruna-nas-credential-refresh.timer`, which runs their credential helper
 with the mount point every 30 minutes. A credential that changed on the host
 replaces the file, and a share that is mounted is
@@ -883,7 +904,7 @@ until the first refresh, 15 minutes later. The remedy is a rebuild, which
 the bring-up configured in `/etc/fstab` but could not mount at first boot, because
 the credential, the NAS address or the NAS itself was not available yet, is
 mounted by the refresh once it can be. An fstab entry without an `ip=` option
-takes the address the host config service sends, so a NAS name the guest cannot
+takes the address the configuration service sends, so a NAS name the guest cannot
 resolve still mounts. The guest's bring-up script then runs again, so the service
 picks the paths it skipped while the share was absent, and restarts. It runs
 under the lock the first-boot bring-up holds, so the two never overlap. A mount
@@ -893,8 +914,13 @@ them. A failed remount keeps the old mount and is logged in the unit's journal.
 `Start-Syzygy.ps1` verifies the service mounts after startup. It retries the stash
 HTTP check and looks up the VM's address again if needed. On macOS, if the stash
 mount still cannot be verified over HTTP, UTM's guest agent checks the CIFS mount
-in the named VM. When it finds a missing mount, startup ensures the host config
-service, runs the existing guest refresh unit, and verifies the mount again.
+in the named VM. When it finds a missing mount, startup ensures the configuration service, runs the existing guest refresh unit, and verifies the mount again.
+
+The download agent VM reads media from `/mnt/yuruna-images` and keeps its
+audit and service state under `/mnt/yuruna-pool/download-agent-service`.
+Its two mounts refresh their credentials separately. The image account goes
+to the download agent VM through the configuration service. Pool workers get
+image bytes over HTTP. [Download agent](download-agent.md)
 
 All twelve
 service builders, and the nine test-guest builders, also stage every seed in a private
@@ -909,14 +935,14 @@ token.
 
 ## Pool harness -- membership, configuration, and assigned-project execution
 
-The **pool-control service plane** -- creating pools, adding hosts, assigning already-developed
+The **pool control service plane** -- creating pools, adding hosts, assigning already-developed
 test sequences, and operating the fleet -- is documented step by step in
 **[pool-admin.md](pool-admin.md)**; read that to *use* pools. This
 page covers only the NAS replication of pool observability data described above.
 
 In brief: the operator authors slow-changing **configuration** (pool membership +
 `configuredState` + the pool's framework and project repositories) into a small **git repo
-on the caching-proxy-service** (`/mnt/ypool-nas/pool-configuration.git`, served read-only over
+on the caching proxy** (`/mnt/ypool-nas/pool-configuration.git`, served read-only over
 HTTP). Each runner pulls it at cycle start, finds its pool by locating its `hostId` in
 `members[]`, and -- when the pool carries repositories -- switches to that framework and
 project for the cycle and runs the project's own `test.runner.yml` instead of its local
@@ -933,6 +959,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

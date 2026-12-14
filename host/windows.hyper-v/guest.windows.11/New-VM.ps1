@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427027e4-02aa-49bd-8f50-95db47263320
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,6 +35,7 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
     exit 1
@@ -69,9 +70,8 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
     exit 1
 }
 
-# Assert-HyperVEnabled calls dism.exe directly instead of
-# Get-WindowsOptionalFeature -- avoids the "Class not registered" COM
-# failure on first post-install runs on fresh Windows 11.
+# --- REGION: Hyper-V feature
+# See https://yuruna.link/429fb30b-001d and https://yuruna.link/429fb30b-001e
 if (-not (Assert-HyperVEnabled -InformationAction Continue)) { exit 1 }
 
 $downloadDir = (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VMHost').VirtualHardDiskPath
@@ -80,6 +80,7 @@ if (!(Test-Path -Path $downloadDir)) {
     exit 1
 }
 
+# --- REGION: Nested virtualization
 # See https://yuruna.link/42e220c4-0004
 $exposeVirt = $false
 if ($ExposeVirtualizationExtensions) {
@@ -90,6 +91,14 @@ if ($ExposeVirtualizationExtensions) {
 }
 if ($exposeVirt -and [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne [System.Runtime.InteropServices.Architecture]::X64) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_09429947681e4567' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }) -ErrorAction Continue
+    exit 1
+}
+
+# --- REGION: Locate Windows answer file
+# See https://yuruna.link/42e220c4-0004
+$AnswerFileTemplate = Join-Path $PSScriptRoot 'vmconfig/autounattend.xml'
+if (-not (Test-Path -LiteralPath $AnswerFileTemplate)) {
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_659701d157b56883' -Arguments @{ answerFileTemplate = "$AnswerFileTemplate" }) -ErrorAction Continue
     exit 1
 }
 
@@ -109,8 +118,7 @@ Write-BaseImageProvenance -BaseImagePath $baseImageFile
 
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
+# Check the seed templates and base image before removing the working VM.
 Remove-HyperVGuestDefinition -VMName $VMName -Confirm:$false
 
 # --- REGION: Create copies and files for VM
@@ -122,11 +130,12 @@ $vhdxFile = Join-Path $vmDir "$VMName.vhdx"
 if (Test-Path -Path $vhdxFile) {
     Remove-Item -Path $vhdxFile -Force
 }
+
+# --- REGION: Create empty install target
 Write-Verbose "Creating 512GB dynamically expanding VHDX..."
 $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\New-VHD' -Parameter @{ Path = $vhdxFile; SizeBytes = 512GB; Dynamic = $true }
 
-# --- REGION: Render the autounattend.xml + build a CD with it
-# Autounattend seed ISO: Windows Setup scans all drives for autounattend.xml.
+# --- REGION: Stage the Windows seed directory
 # The bootstrap carries the repository token and the guest-channel key, the
 # answer file the default password. They are staged in a private workspace
 # beside the disk (owner, SYSTEM and Administrators only), published as an
@@ -141,35 +150,28 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $SeedDir = $seedWorkspace.Source
 
-    $VmConfigDir = Join-Path $ScriptDir "vmconfig"
-    $AnswerFileTemplate = Join-Path $VmConfigDir "autounattend.xml"
-    if (-not (Test-Path $AnswerFileTemplate)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_659701d157b56883' -Arguments @{ answerFileTemplate = "$AnswerFileTemplate" }) -ErrorAction Continue
-        exit 1
-    }
-
     # --- REGION: Select the guest network
     # See https://yuruna.link/42e220c4-0004
     # Select the switch before resolving the host address reachable through it.
     $switchName = Resolve-HyperVGuestSwitch
 
-    # --- REGION: https://yuruna.link/4220a755-002d
+    # --- REGION: Yuruna host coordinates
+    # See https://yuruna.link/4220a755-002d
     # Seed durable host identity; treat the status address as a hint that may expire during Setup.
-    $YurunaHostIp = Get-GuestReachableHostIp -SwitchName $switchName
-    if (-not $YurunaHostIp) { $YurunaHostIp = '' }
+    $YurunaHostIP = Get-GuestReachableHostIP -SwitchName $switchName
+    if (-not $YurunaHostIP) { $YurunaHostIP = '' }
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1') -Global -Force
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot
     $YurunaHostPort = $_statusSeed.Port
 
-    # The first-logon bootstrap: coordinates, resolver, refresh schedule, then git
-    # credentials. Shared with the UTM and KVM Windows guests -- the script it
-    # builds is byte-identical given the same inputs, and only the resolution of
-    # those inputs above is per-platform.
+    # --- REGION: Prepare the Windows bootstrap
+    # See https://yuruna.link/42e220c4-000c
+    # Write the bootstrap and address resolver beside the answer file.
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.GuestSeed.psm1') -Force -DisableNameChecking
     $ghSource = Get-YurunaGitHubSource -RepoRoot $repoRoot
     $guestBootstrap = New-WindowsGuestBootstrap -RepoRoot $repoRoot `
-        -HostServiceIp $YurunaHostIp -HostServicePort $YurunaHostPort `
+        -HostServiceIP $YurunaHostIP -HostServicePort $YurunaHostPort `
         -GhToken $ghSource.Token `
         -FrameworkUrl $ghSource.FrameworkUrl -ProjectUrl $ghSource.ProjectUrl
 
@@ -177,20 +179,20 @@ try {
         [IO.File]::WriteAllText((Join-Path $SeedDir $seedFile), $guestBootstrap.Files[$seedFile], [Text.UTF8Encoding]::new($true))
     }
 
-    # Windows Setup applies only the answer-file components whose architecture
-    # matches the image, and Get-Image fetches ARM64 media on an ARM64 host, so
-    # an amd64-only answer file would leave Setup waiting on its first page.
+    # --- REGION: Render the Windows answer file
+    # Setup ignores components whose architecture differs from the install media.
     $answerArch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64) { 'arm64' } else { 'amd64' }
-    $AnswerFile = (Get-Content -Raw $AnswerFileTemplate) `
+    $AnswerFile = (Get-Content -Raw -LiteralPath $AnswerFileTemplate) `
         -replace 'COMPUTERNAME_PLACEHOLDER', (Resolve-YurunaWindowsComputerName -Name $VMName) `
         -replace 'GUEST_BOOTSTRAP_B64_PLACEHOLDER', $guestBootstrap.EncodedCommand `
         -replace 'processorArchitecture="amd64"', "processorArchitecture=`"$answerArch`""
     Set-Content -Path "$SeedDir/autounattend.xml" -Value $AnswerFile -NoNewline
 
+    # --- REGION: Generate Windows seed ISO
     $SeedIso = Join-Path $vmDir "seed.iso"
     Write-Verbose "Generating seed.iso with autounattend configuration..."
     # OEMDRV volume label causes Windows Setup to automatically pick up autounattend.xml
-    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeId "OEMDRV"
+    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeID "OEMDRV"
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
 
     # --- REGION: Create and configure the Hyper-V VM
@@ -225,7 +227,7 @@ try {
     if ($prunedAce -gt 0) { Write-Verbose "Pruned $prunedAce stale per-VM ACE(s) from base image before attach." }
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Add-VMDvdDrive' -Parameter @{ VMName = $VMName; Path = $baseImageFile }
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Add-VMDvdDrive' -Parameter @{ VMName = $VMName; Path = $SeedIso }
-    Grant-SeedMediaVmRead -Path $SeedIso -VMId (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName }).Id -Confirm:$false
+    Grant-SeedMediaVMRead -Path $SeedIso -VMID (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName }).Id -Confirm:$false
 
     # The DVD drive is named by the image it holds; the call finds the drive.
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Set-VMFirmware' -Parameter @{ VMName = $VMName; FirstBootDevice = $baseImageFile }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4269bfd0-3aed-475d-942d-47e877a194c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,7 +40,7 @@ BeforeAll {
             answers from a scripted queue, one item per call past the queue end.
         #>
         param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][object[]]$Answer)
-        # GetNewClosure snapshots plain locals into the scriptblock's own scope
+        # GetNewClosure snapshots plain locals into the script block's own scope
         # at registration time; without it every registered provider would
         # share one dynamically-scoped lookup instead of its own state. An
         # explicit $script: reference is not a plain local, so the call log
@@ -94,7 +94,7 @@ Describe 'OCR answers are unchanged' {
         # A literal $null inside the queue would make the Mandatory array
         # parameter itself bind to $null (PowerShell rejects a Mandatory
         # argument that resolves to null, element or not), so the null answer
-        # is wrapped in a scriptblock the same way a non-trivial one would be.
+        # is wrapped in a script block the same way a non-trivial one would be.
         Register-CountingOcrProvider -Name 'cache-fixture-null' -Answer @({ $null })
         $frame = New-OcrFrame -Name 'null.png' -Bytes ([byte[]](10, 11))
         Invoke-OcrProvider -Name 'cache-fixture-null' -ImagePath $frame | Should -BeNullOrEmpty

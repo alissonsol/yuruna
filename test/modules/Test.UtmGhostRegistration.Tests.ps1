@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42caf871-b327-4fe1-9fdb-2ee70289ee2b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@
     Run: Invoke-Pester -Path test/modules/Test.UtmGhostRegistration.Tests.ps1
 #>
 
-Describe 'A UTM registration whose bundle is gone (host.macos.utm)' {
+Describe 'A UTM registration whose bundle is gone (host.macos.utm)' -Tag 'Host:linux,macos' {
 
     BeforeAll {
         $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -67,7 +67,7 @@ Describe 'A UTM registration whose bundle is gone (host.macos.utm)' {
         $script:GhostBinDir = Join-Path $script:GhostRoot 'bin'
         $script:GhostHome   = Join-Path $script:GhostRoot 'home'
         $script:GhostRegDir = Join-Path $script:GhostRoot 'registry'
-        $script:GhostStore  = Join-Path $script:GhostHome 'yuruna/guest.nosync'
+        $script:GhostStore  = Join-Path $script:GhostHome '.yuruna/guest.nosync'
         $script:GhostLog    = Join-Path $script:GhostRoot 'calls.log'
 
         # See https://yuruna.link/42e220c4-0014

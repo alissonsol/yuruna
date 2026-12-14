@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429cf70d-40bb-4de7-a305-1a10d263253b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -128,7 +128,7 @@ Describe 'kvm DHCP evidence: armed at the only moment that sees the first ask' {
         $fn | Should -Match 'Start-VMDhcpCapture' -Because 'a builder that boots the domain leaves no later hook before the first ask'
         $fn | Should -Match "Get-VirshDomState -VMName \`$VMName\) -eq 'running'" `
             -Because 'a builder that left the domain shut off must be armed by Start-VM instead, which is earlier'
-        $createAt = $fn.IndexOf('Invoke-PerGuestNewVm')
+        $createAt = $fn.IndexOf('Invoke-PerGuestNewVM')
         $armAt    = $fn.IndexOf('Start-VMDhcpCapture')
         ($createAt -ge 0 -and $armAt -gt $createAt) | Should -BeTrue -Because 'a window for a domain that was never created describes nothing'
     }
@@ -141,7 +141,7 @@ Describe 'kvm DHCP evidence: armed at the only moment that sees the first ask' {
         # The shape assertions above cannot tell the guard from its inverse, and
         # an inverted guard arms exactly the guests Start-VM already covers while
         # leaving the ones that need it unarmed.
-        Mock -ModuleName 'Yuruna.Host' Invoke-PerGuestNewVm { @{ success = $Created; errorMessage = $null } }
+        Mock -ModuleName 'Yuruna.Host' Invoke-PerGuestNewVM { @{ success = $Created; errorMessage = $null } }
         Mock -ModuleName 'Yuruna.Host' Get-VirshDomState { $State }
         Mock -ModuleName 'Yuruna.Host' Start-VMDhcpCapture { $true }
         $r = Yuruna.Host\New-VM -GuestKey 'guest.test' -RepoRoot '/tmp' -VMName 'test-vm-01' -Confirm:$false

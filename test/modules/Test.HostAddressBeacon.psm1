@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d5663b-af64-472f-8342-ab50456c2fc4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
 .DESCRIPTION
     The guest-side resolver (automation/yuruna-host-locate.sh and its Windows
     peer) can only be as right as the directory it asks. That directory --
-    the pool aggregator on the caching-proxy machine -- discovers hosts by
+    the pool aggregator on the caching proxy machine -- discovers hosts by
     tailing the squid access log, which is PULL-only and therefore lags
     exactly when it matters: a host appears in the log when it or its guests
     pull through the proxy, so between cycles the view ages out and the
@@ -63,7 +63,7 @@ $script:NudgeTimeoutSec    = 5
 
 # The aggregator's port, and squid's. Properties of those services rather
 # than of this host, so they are not configurable here: a lab that moves them
-# has changed the caching-proxy build, which is where the change belongs.
+# has changed the caching proxy build, which is where the change belongs.
 $script:AggregatorPort = 9400
 $script:SquidPort      = 3128
 
@@ -99,9 +99,9 @@ $script:BeaconAddress              = ''
 $script:BeaconAddressResolvedUtc   = [datetime]::MinValue
 $script:BeaconAddressChangeVersion = -1
 
-# A static class rather than a scriptblock handler: NetworkAddressChanged
+# A static class rather than a script block handler: NetworkAddressChanged
 # fires on a thread pool thread with no PowerShell runspace, where a
-# scriptblock cannot run at all. The counter only needs to be read and
+# script block cannot run at all. The counter only needs to be read and
 # compared, so a plain Interlocked-guarded int clears that bar without a
 # runspace of its own.
 $script:NetworkChangeAvailable = $false
@@ -162,7 +162,7 @@ function Get-BeaconHostAddress {
     MaxAgeSeconds behind an answer that was never true.
 .PARAMETER Resolve
     Returns the host's current best address. Defaults to the per-driver
-    Get-BestHostIp already imported by the caller.
+    Get-BestHostIP already imported by the caller.
 .PARAMETER MaxAgeSeconds
     How long a resolved answer is trusted without a network-change signal.
 .OUTPUTS
@@ -170,7 +170,7 @@ function Get-BeaconHostAddress {
 #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([scriptblock]$Resolve = { Get-BestHostIp }, [int]$MaxAgeSeconds = 120)
+    param([scriptblock]$Resolve = { Get-BestHostIP }, [int]$MaxAgeSeconds = 120)
     $currentVersion = if ($script:NetworkChangeAvailable) { [YurunaNetworkChange]::Version } else { $script:BeaconAddressChangeVersion }
     $ageSeconds = ((Get-BeaconClockUtc) - $script:BeaconAddressResolvedUtc).TotalSeconds
     $stale = [string]::IsNullOrWhiteSpace($script:BeaconAddress) -or
@@ -292,8 +292,8 @@ function Send-HostAddressAnnounce {
     could not make it durable, and the contract is that the announcer keeps
     its catch-up cadence until it sees a success.
 .PARAMETER CacheAddress
-    The caching-proxy machine's address (the pool services host).
-.PARAMETER HostId
+    The caching proxy machine's address (the pool services host).
+.PARAMETER HostID
     This host's stable hostId (runtime/host.uuid).
 .PARAMETER HostServicePort
     The port this host's host service listens on.
@@ -304,12 +304,12 @@ function Send-HostAddressAnnounce {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$CacheAddress,
-        [Parameter(Mandatory)][string]$HostId,
+        [Parameter(Mandatory)][string]$HostID,
         [Parameter(Mandatory)][int]$HostServicePort
     )
     try {
         $uri  = "http://${CacheAddress}:$($script:AggregatorPort)/api/v1/host-announce"
-        $body = @{ hostId = $HostId; hostServicePort = $HostServicePort } | ConvertTo-Json -Compress
+        $body = @{ hostId = $HostID; hostServicePort = $HostServicePort } | ConvertTo-Json -Compress
         $null = Invoke-RestMethod -Method Post -Uri $uri -Body $body -ContentType 'application/json' `
             -TimeoutSec $script:AnnounceTimeoutSec -NoProxy -ErrorAction Stop
         return $true
@@ -327,7 +327,7 @@ function Invoke-HostAddressSquidNudge {
     The aggregator's original discovery path reads that log, so one request
     through the proxy is enough to make a renumbered host visible to a
     collector that has never heard of the announce route. The target is a
-    page on the caching-proxy machine itself, so this needs no internet
+    page on the caching proxy machine itself, so this needs no internet
     egress and cannot be defeated by a lab with no route out.
 
     Failure is not reported: this is the redundant path, and the announce
@@ -1012,13 +1012,13 @@ function Assert-HostAddressStability {
 function Resolve-HostAddressBeaconDirectory {
 <#
 .SYNOPSIS
-    The caching-proxy address to announce to: the one the beacon was started
+    The caching proxy address to announce to: the one the beacon was started
     with or, when that was empty, the first aggregator that answers.
 .DESCRIPTION
     A beacon starts with whatever $env:YURUNA_CACHING_PROXY_SERVICE_IP held
     when the host service spawned it, and the host service sets that
     variable only once the proxy answers. Start-CachingProxyServiceVM starts
-    the host service in the step before it creates the proxy VM, so the
+    the host service in the step before it creates the cache VM, so the
     beacon it spawns starts empty. Being single-instance and bound to
     server.pid, that beacon also outlives every later host-service start
     that would have handed it the address -- so without a second look this
@@ -1090,7 +1090,7 @@ function Invoke-HostAddressBeaconTick {
     this module holds no opinion about how a host finds its own address --
     that belongs to the per-host drivers.
 .PARAMETER CacheAddress
-    The caching-proxy machine's address. Empty means no pool directory in
+    The caching proxy machine's address. Empty means no pool directory in
     this lab, and the tick reduces to keeping the local record honest.
 .PARAMETER HostServicePort
     The port this host's host service listens on.
@@ -1153,18 +1153,18 @@ function Invoke-HostAddressBeaconTick {
         return $moved
     }
 
-    $hostId = ''
+    $hostID = ''
     try {
         $uuidPath = Join-Path $RuntimeDir 'host.uuid'
         if (Test-Path -LiteralPath $uuidPath -PathType Leaf) {
-            $hostId = ([string](Get-Content -LiteralPath $uuidPath -Raw -ErrorAction Stop)).Trim()
+            $hostID = ([string](Get-Content -LiteralPath $uuidPath -Raw -ErrorAction Stop)).Trim()
         }
     } catch {
         Write-Verbose "host address beacon: could not read host.uuid -- $($_.Exception.Message)"
     }
-    if ([string]::IsNullOrWhiteSpace($hostId)) { return $false }
+    if ([string]::IsNullOrWhiteSpace($hostID)) { return $false }
 
-    $announced = Send-HostAddressAnnounce -CacheAddress $CacheAddress -HostId $hostId -HostServicePort $HostServicePort
+    $announced = Send-HostAddressAnnounce -CacheAddress $CacheAddress -HostID $hostID -HostServicePort $HostServicePort
     Invoke-HostAddressSquidNudge -CacheAddress $CacheAddress
 
     # Only a confirmed announce advances the state. A failed one leaves the

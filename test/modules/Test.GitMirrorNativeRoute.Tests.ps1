@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4271842b-e024-4afd-9528-b8212179e1c4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,7 +67,7 @@ vmStart: {}
 
     It 'records actual origin confirmation and preserves nondefault operator configuration' {
         $before = [IO.File]::ReadAllBytes($script:Config)
-        $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList $script:Arguments `
+        $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList $script:Arguments `
             -Environment $script:Environment -TimeoutSeconds 30
         $process.ExitCode | Should -Be 0 -Because $process.StdErr
         $evidence = Get-Content -Raw -LiteralPath $script:Evidence | ConvertFrom-Json -AsHashtable
@@ -85,7 +85,7 @@ vmStart: {}
     It 'rejects a successful origin that advanced beyond the frozen candidate' {
         [IO.File]::WriteAllText((Join-Path $script:Origin VERSION), 'later commit')
         $null = Invoke-NativeRouteGit $script:Origin @('commit', '-qam', 'advanced')
-        $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList $script:Arguments `
+        $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList $script:Arguments `
             -Environment $script:Environment -TimeoutSeconds 30
         $process.ExitCode | Should -Not -Be 0
         $evidence = Get-Content -Raw -LiteralPath $script:Evidence | ConvertFrom-Json -AsHashtable
@@ -96,7 +96,7 @@ vmStart: {}
     }
 
     It 'requires the explicit disposable target acknowledgment before producing evidence' {
-        $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path `
+        $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path `
             -ArgumentList @($script:Arguments | Where-Object { $_ -cne '-DisposableTarget' }) `
             -Environment $script:Environment -TimeoutSeconds 30
         $process.ExitCode | Should -Not -Be 0
@@ -138,7 +138,7 @@ vmStart: {}
             $arguments = @($script:Arguments | ForEach-Object {
                     if ($_ -ceq 'GM-MISSING-TRUST') { 'GM-MIRROR-FIRST-HOST-OFFLINE' } else { $_ }
                 })
-            $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList $arguments `
+            $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList $arguments `
                 -Environment $script:Environment -TimeoutSeconds 40
             $process.ExitCode | Should -Be 0 -Because $process.StdErr
             $evidence = Get-Content -Raw -LiteralPath $script:Evidence | ConvertFrom-Json -AsHashtable
@@ -194,7 +194,7 @@ Invoke-RecoveryProbe
                 }, $true))
         $launch.Count | Should -Be 1
         $arguments = @(& ([scriptblock]::Create($launch[0].Condition.Extent.Text)))
-        $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path `
+        $process = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path `
             -ArgumentList $arguments -TimeoutSeconds 10
         $process.ExitCode | Should -Be 0 -Because $process.StdErr
         $process.StdOut | Should -Match ([regex]::Escape('Repository access recovered; ending the transient network hold.'))

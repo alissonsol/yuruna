@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ebb62d-e1a8-4c57-811c-f982498db617
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -50,7 +50,7 @@ function Get-FunctionFromServer {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Name)
-    $found = Get-YurunaTestFunctionAst -Ast $script:ServerAst -Name $Name
+    $found = Get-YurunaTestFunctionAst -Ast $script:ServerAst -FunctionName $Name
     if (-not $found) { return '' }
     return $found.Extent.Text
 }
@@ -201,7 +201,7 @@ Describe 'the committed-content tarball names the commit it was cut from' {
             'the streamer no longer hands the resolved commit to the shared archive construction'
         $hostGit = [Management.Automation.Language.Parser]::ParseFile(
             (Join-Path $script:RepoRoot 'test/modules/Test.HostGit.psm1'), [ref]$null, [ref]$null)
-        $export = (Get-YurunaTestFunctionAst -Ast $hostGit -Name 'Export-YurunaGitArchive').Extent.Text
+        $export = (Get-YurunaTestFunctionAst -Ast $hostGit -FunctionName 'Export-YurunaGitArchive').Extent.Text
         Assert-True ($export -match "@\('-o',\s*\`$OutFile,\s*\`$Commit\)") `
             'the archive is still taken of HEAD, so a commit landing mid-request destroys the match'
     }
@@ -348,15 +348,7 @@ Describe 'the committed-content tarball names the commit it was cut from' {
     }
 
     It 'cuts byte-identical archive bytes for one commit, however many times it is cut' {
-        # A launch command can carry the SHA-256 of this tarball so a guest can
-        # verify it before extracting. The digest is taken from one cut and the
-        # guest's download may be another (a restarted service, an evicted
-        # cache entry), so the digest means something only while a cut of one
-        # commit is the same bytes every time: tar entries carry the commit
-        # time, not the wall clock, and the gzip header carries no timestamp.
-        # The second cut comes from a clone in another directory, so the
-        # streamer's per-repository cache cannot answer it, and it waits long
-        # enough for any embedded clock to differ.
+        # See https://yuruna.link/42e220c4-0014
         $source = New-ArchiveFixtureRepo
         $cloneDir = New-YurunaTestTempDir -Prefix 'archive-provenance-clone'
         try {

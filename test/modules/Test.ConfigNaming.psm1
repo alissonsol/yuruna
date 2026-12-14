@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424e6b7b-ee0a-4ebd-a491-d47db10eedbc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,10 +34,8 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
       * Reference-host configuration sync translates retired active keys before
         judging freshness or adopting the reference values.
 
-    Detection is deliberately TEXT-based (Test-RetiredConfigKeyLine). The YAML
-    parser hands back case-INSENSITIVE dictionaries, so a parsed lookup cannot
-    tell `cachingProxyIP` from `cachingProxyIp` -- the pair that differs only in
-    the acronym's casing would then be undetectable and unmigratable.
+    Detection reads raw YAML so that case-insensitive dictionaries cannot
+    hide a spelling difference in an operator-supplied key.
 #>
 
 
@@ -52,36 +50,36 @@ function Get-RetiredConfigKeyMap {
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param()
     $map = [ordered]@{}
-    $map['pool.intentGitUrl']                            = @{ New = 'pool.configurationGitUrl';                     Factor = 1 }
+    $map['pool.intentGitUrl']                            = @{ New = 'pool.configurationRepositoryUrl';                     Factor = 1 }
     # Durations: two units only -- Ms below a second, Seconds for everything else.
-    $map['testCycle.stepTimeoutMinutes']                 = @{ New = 'testCycle.stepTimeoutSeconds';                  Factor = 60 }
-    $map['vmImage.refreshHours']                         = @{ New = 'vmImage.refreshSeconds';                        Factor = 3600 }
-    $map['vmCommunication.characterDelayMs']             = @{ New = 'vmCommunication.charDelayMs';                   Factor = 1 }
+    $map['cycle.stepTimeoutMinutes']                     = @{ New = 'cycle.stepTimeoutSeconds';                            Factor = 60 }
+    $map['vmImage.refreshHours']                         = @{ New = 'vmImage.refreshIntervalSeconds';                      Factor = 3600 }
+    $map['vmCommunication.characterDelayMs']             = @{ New = 'vmCommunication.delayBetweenCharactersMs';            Factor = 1 }
     # Booleans: bare adjective or verb phrase, no is/should prefix, no Enabled suffix.
-    $map['configService.isEnabled']                      = @{ New = 'configService.enabled';                         Factor = 1 }
-    $map['statusService.isEnabled']                      = @{ New = 'hostService.enabled';                           Factor = 1 }
-    $map['testCycle.shouldStopOnFailure']                = @{ New = 'testCycle.stopOnFailure';                       Factor = 1 }
-    $map['testCycle.autoRemediationEnabled']             = @{ New = 'testCycle.autoRemediation.enabled';             Factor = 1 }
-    $map['testCycle.autoRemediationMaxAttemptsPerCycle'] = @{ New = 'testCycle.autoRemediation.maxAttemptsPerCycle'; Factor = 1 }
+    $map['configurationService.isEnabled']               = @{ New = 'configurationService.enabled';                        Factor = 1 }
+    $map['statusService.isEnabled']                      = @{ New = 'hostService.enabled';                                 Factor = 1 }
+    $map['cycle.shouldStopOnFailure']                    = @{ New = 'cycle.stopOnFailure';                                 Factor = 1 }
+    $map['cycle.autoRemediationEnabled']                 = @{ New = 'cycle.automaticRepair.enabled';                       Factor = 1 }
+    $map['cycle.autoRemediationMaxAttemptsPerCycle']     = @{ New = 'cycle.automaticRepair.repairAttemptLimit';            Factor = 1 }
     # Acronyms are words in camelCase; SCREAMING_SNAKE is for environment
     # variables, which a YAML key is not.
-    $map['vmStart.cachingProxyIP']                       = @{ New = 'vmStart.cachingProxyIp';                        Factor = 1 }
-    $map['repositories.GH_TOKEN']                        = @{ New = 'repositories.ghToken';                          Factor = 1 }
+    $map['vmStart.cachingProxyIP']                       = @{ New = 'vmStart.cachingProxyIPAddress';                       Factor = 1 }
+    $map['repositories.GH_TOKEN']                        = @{ New = 'repositories.gitHubToken';                            Factor = 1 }
     # "pool" unqualified names the host fleet; the NAS the fleet shares is
-    # pool STORAGE, which is what the code calls it everywhere else.
-    $map['networkStorage.poolLocalPath']                 = @{ New = 'networkStorage.poolStorageLocalPath';           Factor = 1 }
-    $map['networkStorage.poolNetworkPath']               = @{ New = 'networkStorage.poolStorageNetworkPath';         Factor = 1 }
-    $map['networkStorage.poolNetworkUser']               = @{ New = 'networkStorage.poolStorageNetworkUser';         Factor = 1 }
-    $map['networkStorage.stashLocalPath']                = @{ New = 'networkStorage.stashStorageLocalPath';          Factor = 1 }
-    $map['networkStorage.stashNetworkPath']              = @{ New = 'networkStorage.stashStorageNetworkPath';        Factor = 1 }
-    $map['networkStorage.stashNetworkUser']              = @{ New = 'networkStorage.stashStorageNetworkUser';        Factor = 1 }
+    # pool storage, which is what the code calls it everywhere else.
+    $map['networkStorage.poolLocalPath']                 = @{ New = 'networkStorage.poolStorageMountPoint';                Factor = 1 }
+    $map['networkStorage.poolNetworkPath']               = @{ New = 'networkStorage.poolStorageNetworkPath';               Factor = 1 }
+    $map['networkStorage.poolNetworkUser']               = @{ New = 'networkStorage.poolStorageSmbAccount';                Factor = 1 }
+    $map['networkStorage.stashLocalPath']                = @{ New = 'networkStorage.stashStorageMountPoint';               Factor = 1 }
+    $map['networkStorage.stashNetworkPath']              = @{ New = 'networkStorage.stashStorageNetworkPath';              Factor = 1 }
+    $map['networkStorage.stashNetworkUser']              = @{ New = 'networkStorage.stashStorageSmbAccount';               Factor = 1 }
     # The repair the threshold starts is a host repair; "refresh" names
     # neither host operation.
-    $map['testCycle.autoRefreshAfterStalls']             = @{ New = 'testCycle.autoRepairAfterStalls';               Factor = 1 }
-    # The per-host HTTP service is the host service; the Syzygy's own service
+    $map['cycle.autoRefreshAfterStalls']                 = @{ New = 'cycle.automaticHostRepairStallThreshold';             Factor = 1 }
+    # The retired statusService keys configure the host service; the Syzygy's own service
     # for joining hosts and service VMs is the Syzygy service.
-    $map['statusService.enabled']                        = @{ New = 'hostService.enabled';                           Factor = 1 }
-    $map['statusService.port']                           = @{ New = 'hostService.port';                              Factor = 1 }
+    $map['statusService.enabled']                        = @{ New = 'hostService.enabled';                                 Factor = 1 }
+    $map['statusService.port']                           = @{ New = 'hostService.port';                                    Factor = 1 }
     return $map
 }
 
@@ -90,11 +88,11 @@ function Test-RetiredConfigKeyLine {
     .SYNOPSIS
         $true when the raw YAML text carries the retired leaf of $DottedPath at
         the nesting depth that path implies. Case-SENSITIVE, which is what makes
-        an acronym-only rename (cachingProxyIP -> cachingProxyIp) detectable.
+        the spelling of the key unambiguous.
     .PARAMETER Text
         Raw test.config.yml content.
     .PARAMETER DottedPath
-        A key from Get-RetiredConfigKeyMap, e.g. 'testCycle.stepTimeoutMinutes'.
+        A key from Get-RetiredConfigKeyMap, e.g. 'cycle.stepTimeoutMinutes'.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -149,12 +147,8 @@ function Get-ConfigNamingOrdinalKey {
     .SYNOPSIS
     The key of $Container whose name matches $Name CASE-SENSITIVELY, or $null.
     .DESCRIPTION
-    Ordinal on purpose. PowerShell dictionaries compare keys case-insensitively,
-    so `$c.Contains('cachingProxyIP')` is true for a config that spells it the
-    CURRENT way, `cachingProxyIp` -- and a migration built on that would "find" a
-    retired key in every clean config, then Remove() the current one on its way
-    to rewriting it. The acronym renames are precisely the ones where case is the
-    only difference between old and new.
+    Match the spelling as supplied. PowerShell dictionaries would otherwise
+    match keys that differ only in capitalization.
     .OUTPUTS
     [string] the actual key as stored, or $null.
     #>
@@ -216,8 +210,7 @@ function Set-ConfigNamingValueAtPath {
     $leaf = $Segment[$Segment.Count - 1]
     # Remove a case-variant of the leaf FIRST. Assigning through a
     # case-insensitive dictionary updates the value under the key name already
-    # stored, so writing 'cachingProxyIp' onto a config holding 'cachingProxyIP'
-    # would leave the retired spelling in place with a new value in it.
+    # stored, preserving its casing even when the new spelling differs.
     if (-not (Get-ConfigNamingOrdinalKey -Container $cur -Name $leaf) -and $cur.Contains($leaf)) {
         $cur.Remove($leaf)
     }

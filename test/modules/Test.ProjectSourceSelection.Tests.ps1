@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42adb3a3-d392-473c-9950-ce00a1d52620
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,7 +63,7 @@ Describe 'The cycle refreshes the project from the pin its gate selected' {
         $script:RecordPath = Join-Path $TestDrive 'handoff.json'
         $script:InstalledPath = Join-Path $TestDrive 'installed.json'
         Remove-Item $script:RecordPath, $script:InstalledPath -Force -ErrorAction SilentlyContinue
-        $script:FixtureConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:FixtureRepo -Default
+        $script:FixtureConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $script:FixtureRepo -Default
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:FixtureConfigPath), $script:Origin -Force
         foreach ($path in $script:FixtureRepo, $script:Origin) {
             $null = New-YurunaTestGitRepository -Path $path -File @{ VERSION = "selected`n" } -CommitMessage 'selected'
@@ -190,7 +190,7 @@ function Stop-WithReason { param($Code,$Step,$Reason) $script:Stopped=@{Code=$Co
         try {
             $env:YURUNA_RUNTIME_DIR = $runtime
             $env:YURUNA_LOG_DIR = Join-Path $TestDrive 'log'
-            $out = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $entry -WhatIf -ConfigPath $config 2> $stderrPath
+            $out = & (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $entry -WhatIf -ConfigPath $config 2> $stderrPath
             $exit = $LASTEXITCODE
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
         [IO.File]::ReadAllText($stderrPath) | Should -BeNullOrEmpty -Because 'the preview raises no error while its modules import'
@@ -216,7 +216,7 @@ Describe 'Invoke-TestProject runs one runner cycle' {
         $owner | Should -Not -BeNullOrEmpty
         $owner.Finally.Extent.Text | Should -Match '\$env:YURUNA_CYCLE_GENERATION = \$previousGeneration'
         $state = $script:EntryAst.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$cycleState' }, $true)
-        $state.Right.Extent.Text | Should -Match 'CycleScript\s+= Join-Path \$ModulesDir ''Invoke-TestCycleRunner\.ps1'''
+        $state.Right.Extent.Text | Should -Match 'CycleScript\s+= Join-Path \$ModulesDir ''Invoke-CycleWorker\.ps1'''
         $state.Right.Extent.Text | Should -Match 'NoGitPull\s+= \$true'
         $state.Right.Extent.Text | Should -Match 'CycleGeneration = \$env:YURUNA_CYCLE_GENERATION'
     }

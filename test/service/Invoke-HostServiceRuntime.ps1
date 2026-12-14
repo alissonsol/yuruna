@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e0b38b-31d7-437e-bc6b-f7a324adb32c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -83,12 +83,12 @@ $ErrorActionPreference = 'Stop'
 # Every configuration view and save follows the file selected by the runner.
 # The checkout default applies only when no configuration path was supplied.
 Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking -ErrorAction Stop
-$serverConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot -Path $serverConfigPath
+$serverConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot -Path $serverConfigPath
 $testConfigFile = $serverConfigPath
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add("http://*:$Port/")
-# Test-IpAddress and Get-CachingProxyServicePort are used to validate
-# vmStart.cachingProxyIp at save time in /control/test-config. Detached
+# Test-IPAddress and Get-CachingProxyServicePort are used to validate
+# vmStart.cachingProxyIPAddress at save time in /control/test-config. Detached
 # server runspace is fresh -- import the module that exports them.
 Import-Module (Join-Path $repoRoot 'test/modules/Test.VMUtility.psm1') -Force -DisableNameChecking -Verbose:$false -ErrorAction SilentlyContinue
 # Invoke-CachingProxyServiceProbe (used by /control/test-caching-proxy-service) lives in
@@ -161,7 +161,7 @@ $secretNameShapes = @('*.snapshot.json', '*.snapshot.*.json', '*.backup', '*.bak
 
 # --- REGION: Served source files
 # See https://yuruna.link/42185271-000d
-# The repository mount serves what git lists in each checkout; the deny lists still apply.
+# The repository mount serves what git lists in each checkout; the denylists still apply.
 $script:ServedSourceCache = @{}
 function Get-ServedSourceSet {
     param([Parameter(Mandatory)][string]$Root, [switch]$Refresh)
@@ -196,7 +196,7 @@ function Get-ServedSourceSet {
     return $entry
 }
 function Test-ServedSourceFile {
-    # True or false when git answered for Root; null when the deny lists decide alone.
+    # True or false when git answered for Root; null when the denylists decide alone.
     param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$Relative)
     $entry = Get-ServedSourceSet -Root $Root
     if (-not $entry.Available) { return $null }
@@ -268,7 +268,7 @@ function Resolve-PageLocale {
     if (-not $PSBoundParameters.ContainsKey('ConfigLanguage')) {
         $ConfigLanguage = ''
         try {
-            $localeConfig = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $testConfigFile
+            $localeConfig = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile
             if ($localeConfig) {
                 $ConfigLanguage = [string](Get-TestConfigValue -Config $localeConfig -Path 'language')
             }
@@ -489,7 +489,7 @@ function Get-StatusMessageBytes {
 function Get-ControlIdentityCached {
     try {
         $revision = (@('vault', 'users') | ForEach-Object {
-            (Get-YurunaConfigDocument -Id $_ -RepoRoot $repoRoot).Revision
+            (Get-YurunaConfigDocument -ID $_ -RepoRoot $repoRoot).Revision
         }) -join '|'
     } catch {
         Write-Verbose 'Control identity configuration could not be read.'
@@ -593,7 +593,7 @@ function Test-StatusRouteReady {
     if ($cachedReady -and $checkedAt -lt $cachedReady.ValidUntil) { return $cachedReady }
     $routeReady = (Import-RouteModule -ModuleRelativePath 'automation/Yuruna.Common.psm1' -RequiredCommand 'New-YurunaDeadline')
     if ($routeReady) {
-        $routeReady = Import-RouteModule -ModuleRelativePath 'test/modules/Test.StatusControlRoute.psm1' -RequiredCommand 'New-StatusBoundedBodyRead', 'Update-StatusBoundedBodyRead', 'Get-StatusBoundedBodyReadWait', 'Close-StatusBoundedBodyRead', 'Test-HostControlContentType', 'ConvertFrom-HostRepairRequestBody', 'Get-HostRepairControlSummary', 'Get-HostRepairAdmissionReply', 'Get-StartCycleAdmissionReply', 'Test-StatusWorkerArgument', 'Get-StatusWorkerDirectory', 'Get-HostDiagnosticRouteState', 'New-StatusOperationId', 'Test-StatusRouteCommandSet', 'Save-StatusLaunchOutcome', 'Get-StatusWorkerTranscriptStem', 'ConvertFrom-HostUpdateRequestBody', 'Test-HostUpdateLoopbackCaller', 'Get-HostUpdateControlSummary', 'Get-HostUpdateAdmissionReply'
+        $routeReady = Import-RouteModule -ModuleRelativePath 'test/modules/Test.StatusControlRoute.psm1' -RequiredCommand 'New-StatusBoundedBodyRead', 'Update-StatusBoundedBodyRead', 'Get-StatusBoundedBodyReadWait', 'Close-StatusBoundedBodyRead', 'Test-HostControlContentType', 'ConvertFrom-HostRepairRequestBody', 'Get-HostRepairControlSummary', 'Get-HostRepairAdmissionReply', 'Get-StartCycleAdmissionReply', 'Test-StatusWorkerArgument', 'Get-StatusWorkerDirectory', 'Get-HostDiagnosticRouteState', 'New-StatusOperationID', 'Test-StatusRouteCommandSet', 'Save-StatusLaunchOutcome', 'Get-StatusWorkerTranscriptStem', 'ConvertFrom-HostUpdateRequestBody', 'Test-HostUpdateLoopbackCaller', 'Get-HostUpdateControlSummary', 'Get-HostUpdateAdmissionReply'
     }
     if ($routeReady) {
         $routeReady = Import-RouteModule -ModuleRelativePath 'test/modules/Test.InnerSpawn.psm1' -RequiredCommand 'Start-YurunaDetachedProcess'
@@ -611,10 +611,10 @@ function Test-StatusRouteReady {
             if ($routeReady) {
                 $routeReady = Import-RouteModule -ModuleRelativePath 'test/modules/Test.HostOperationJournal.psm1' -RequiredCommand 'Request-HostRepairAdmission', 'Set-HostRepairLaunchOutcome', 'Get-HostRepairPrivateWorkDir'
             }
-            $routeRequirement['Request-HostRepairAdmission'] = @('RequestId', 'Channel', 'Tier', 'MaxRung', 'RuntimeDir', 'HostType', 'AdmissionWaitMilliseconds')
-            $routeRequirement['Set-HostRepairLaunchOutcome'] = @('RequestId', 'Outcome', 'Launch')
-            $routeRequirement['New-HostRepairWorkerArgumentList'] = @('RepoRoot', 'RequestId', 'Budget')
-            $routeRequirement['Publish-HostRepairQueuedState'] = @('RuntimeDir', 'RequestId', 'Channel')
+            $routeRequirement['Request-HostRepairAdmission'] = @('RequestID', 'Channel', 'Tier', 'MaxRung', 'RuntimeDir', 'HostType', 'AdmissionLockTimeoutMs')
+            $routeRequirement['Set-HostRepairLaunchOutcome'] = @('RequestID', 'Outcome', 'Launch')
+            $routeRequirement['New-HostRepairWorkerArgumentList'] = @('RepoRoot', 'RequestID', 'Budget')
+            $routeRequirement['Publish-HostRepairQueuedState'] = @('RuntimeDir', 'RequestID', 'Channel')
             $routeRequirement['Get-HostRepairCapability'] = @('HostType', 'RepoRoot')
             $routeRequirement['Get-VirtualizationRepairRung'] = @('HostType')
             $routeWorker = $hostRepairEntry
@@ -623,15 +623,15 @@ function Test-StatusRouteReady {
             if ($routeReady) {
                 $routeReady = Import-RouteModule -ModuleRelativePath 'test/modules/Test.HostOperationJournal.psm1' -RequiredCommand 'Request-StartCycleReservation', 'Set-StartCycleLaunch'
             }
-            $routeRequirement['Request-StartCycleReservation'] = @('OperationId', 'RuntimeDir', 'AdmissionWaitMilliseconds')
-            $routeRequirement['Set-StartCycleLaunch'] = @('OperationId', 'Generation', 'Outcome', 'Launch')
+            $routeRequirement['Request-StartCycleReservation'] = @('OperationID', 'RuntimeDir', 'AdmissionLockTimeoutMs')
+            $routeRequirement['Set-StartCycleLaunch'] = @('OperationID', 'Generation', 'Outcome', 'Launch')
             $routeWorker = $startCycleWorker
-            $routeVector = @('-OperationId', '00000000-0000-0000-0000-000000000000', '-Generation', 'probe', '-RuntimeDir', $runtimeDir,
+            $routeVector = @('-OperationID', '00000000-0000-0000-0000-000000000000', '-Generation', 'probe', '-RuntimeDir', $runtimeDir,
                 '-CleanupScriptPath', $startCycleCleanupScript, '-RunnerScriptPath', $startCycleRunnerScript, '-WorkingDirectory', $repoRoot)
         }
         'host-diagnostic' {
             $routeWorker = $hostDiagnosticWorker
-            $routeVector = @('-RunId', '00000000-0000-0000-0000-000000000000', '-DiagnosticScriptPath', $diagScriptPath,
+            $routeVector = @('-RunID', '00000000-0000-0000-0000-000000000000', '-DiagnosticScriptPath', $diagScriptPath,
                 '-WorkDirectory', $runtimeDir, '-WorkingDirectory', $repoRoot)
         }
         # No worker: the host controller claims the queued row itself, so
@@ -640,7 +640,7 @@ function Test-StatusRouteReady {
             if ($routeReady) {
                 $routeReady = Import-RouteModule -ModuleRelativePath 'test/modules/Test.HostOperationJournal.psm1' -RequiredCommand 'Request-HostUpdateAdmission', 'Get-HostUpdateControllerLockState', 'Get-HostUpdateCapability'
             }
-            $routeRequirement['Request-HostUpdateAdmission'] = @('RequestId', 'Channel', 'Scope', 'Drain', 'DrainSeconds', 'ExpectCommit', 'RuntimeDir', 'HostType', 'AdmissionWaitMilliseconds')
+            $routeRequirement['Request-HostUpdateAdmission'] = @('RequestID', 'Channel', 'Scope', 'Drain', 'DrainSeconds', 'ExpectCommit', 'RuntimeDir', 'HostType', 'AdmissionLockTimeoutMs')
             $routeRequirement['Get-HostUpdateCapability'] = @('RepoRoot', 'RuntimeDir')
             $routeRequirement['Get-HostUpdateControllerLockState'] = @()
         }
@@ -654,7 +654,7 @@ function Test-StatusRouteReady {
     }
     if ($routeReady -and $Route -eq 'host-repair') {
         try {
-            $routeVector = @(New-HostRepairWorkerArgumentList -RepoRoot $workerRoot -RequestId '00000000-0000-0000-0000-000000000000' -Budget (New-HostRepairBudget))
+            $routeVector = @(New-HostRepairWorkerArgumentList -RepoRoot $workerRoot -RequestID '00000000-0000-0000-0000-000000000000' -Budget (New-HostRepairBudget))
         } catch {
             $routeReady = $false
             Write-ServerErr "route host-repair cannot build its worker vector: $($_.Exception.Message)"
@@ -689,7 +689,7 @@ function Get-HostRepairSummaryCached {
         if (-not $script:HostRepairRemoteCache -or $summaryAt -ge $script:HostRepairRemoteCache.ValidUntil) {
             $remoteState = 'unqualified'
             if (Import-RouteModule -ModuleRelativePath 'test/modules/Test.HostRepairAuth.psm1' -RequiredCommand 'Get-YurunaHostRepairRemoteState') {
-                try { $remoteState = [string](Get-YurunaHostRepairRemoteState -HostId (Get-ArchiveHostId)).Remote } catch { $remoteState = 'unqualified' }
+                try { $remoteState = [string](Get-YurunaHostRepairRemoteState -HostID (Get-ArchiveHostID)).Remote } catch { $remoteState = 'unqualified' }
             }
             $script:HostRepairRemoteCache = [pscustomobject]@{ Remote = $remoteState; ValidUntil = $summaryAt.AddSeconds(30) }
         }
@@ -863,6 +863,22 @@ function Complete-StatusArtifactUpload {
 function Merge-StatusConfigDocument {
     param([System.Collections.IDictionary]$Current, [System.Collections.IDictionary]$Proposed)
 
+    # The worker view omits Syzygy-only bindings. Preserve them when the
+    # status editor returns that view, and keep the advertised mode read-only.
+    $privateSettings = @(
+        'networkStorage.imagesStorageNetworkPath', 'networkStorage.imagesStorageNetworkUser',
+        'networkStorage.imagesStorageLocalPath', 'networkStorage.single-download-limit',
+        'downloadAgentService.imageStorageMode'
+    )
+    foreach ($key in $privateSettings) {
+        $segments = $key -split '\.'
+        foreach ($leaf in @(Get-ConfigMappingLeaf -Mapping $Proposed -Segments $segments)) {
+            $leaf.Parent.Remove($leaf.Name)
+        }
+        $stored = Get-ConfigValueAtPath -Config $Current -Path $key
+        if ($stored.Found) { Set-ConfigMappingLeaf -Mapping $Proposed -Segments $segments -Value $stored.Value }
+    }
+
     foreach ($leaf in @(Get-ConfigMappingLeaf -Mapping $Proposed -Segments @('secrets'))) {
         $posted = $leaf.Parent[$leaf.Name]
         $diskJson = ConvertTo-Json -InputObject $Current['secrets'] -Depth 100 -Compress
@@ -876,7 +892,7 @@ function Merge-StatusConfigDocument {
     }
     if ($Current.Contains('secrets')) { $Proposed['secrets'] = $Current['secrets'] }
 
-    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -Id test-config -RepoRoot $repoRoot | Where-Object Key -NE 'secrets') {
+    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -ID test-config -RepoRoot $repoRoot | Where-Object Key -NE 'secrets') {
         $stored = (Get-ConfigValueAtPath -Config $Current -Path $descriptor.Key).Value
         foreach ($retiredPath in Get-ConfigRetiredKeyPath -Key $descriptor.Key) {
             $segments = $retiredPath -split '\.'
@@ -923,20 +939,20 @@ function Write-StatusConfigDocument {
     param([System.Collections.IDictionary]$Document, [string]$ExpectedRevision)
 
     $posted = $Document
-    Use-YurunaConfigLock -Id test-config -RepoRoot $repoRoot -Path $testConfigFile -RequireLock:([bool]$ExpectedRevision) -Action {
-        $snapshot = Get-YurunaConfigDocument -Id test-config -RepoRoot $repoRoot -Path $testConfigFile -NoCache
+    Use-YurunaConfigLock -ID test-config -RepoRoot $repoRoot -Path $testConfigFile -RequireLock:([bool]$ExpectedRevision) -Action {
+        $snapshot = Get-YurunaConfigDocument -ID test-config -RepoRoot $repoRoot -Path $testConfigFile -NoCache
         if ($ExpectedRevision -and $ExpectedRevision -cne $snapshot.Revision) {
             throw 'config-revision-conflict: test-config changed since it was read.'
         }
         $current = if ($snapshot.Exists) { $snapshot.Content } else { [ordered]@{} }
         $proposed = Merge-StatusConfigDocument -Current $current -Proposed $posted
-        $templatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot -Template
+        $templatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot -Template
         $render = if (Test-Path -LiteralPath $templatePath) { @{ Content = $proposed } }
             else { @{ Text = ($proposed | ConvertTo-Yaml) } }
         # On Unix the detached server discards its standard output. Forward
         # change warnings to the retained log as the writer emits each one.
         $preconditions = if ($ExpectedRevision) { @{ ExpectedRevision = $ExpectedRevision } } else { @{} }
-        Set-YurunaConfigDocument -Id test-config -RepoRoot $repoRoot -Path $testConfigFile @render @preconditions -Writer 'status-editor' -Confirm:$false -WarningAction Continue 3>&1 |
+        Set-YurunaConfigDocument -ID test-config -RepoRoot $repoRoot -Path $testConfigFile @render @preconditions -Writer 'status-editor' -Confirm:$false -WarningAction Continue 3>&1 |
             ForEach-Object {
                 if ($_ -is [System.Management.Automation.WarningRecord]) { Write-ServerErr $_.Message }
             }
@@ -946,37 +962,37 @@ function Write-StatusConfigDocument {
 function Get-StatusConfigProxyAddressError {
     param([Collections.IDictionary]$ParsedDoc)
     # See https://yuruna.link/42e5cdfd-0045
-    $cacheIpErr = $null
+    $cacheIPErr = $null
     if ($parsedDoc -is [System.Collections.IDictionary] -and $parsedDoc.Contains('vmStart')) {
         $vsNode = $parsedDoc['vmStart']
-        if ($vsNode -is [System.Collections.IDictionary] -and $vsNode.Contains('cachingProxyIp')) {
-            $cacheIp = "$($vsNode['cachingProxyIp'])".Trim()
-            $vsNode['cachingProxyIp'] = $cacheIp
-            if ($cacheIp) {
-                if (-not (Get-Command Test-IpAddress -ErrorAction SilentlyContinue)) {
-                    $cacheIpErr = "Test-IpAddress not available in this runspace -- cannot validate vmStart.cachingProxyIp"
-                } elseif (-not (Test-IpAddress $cacheIp)) {
-                    $cacheIpErr = "vmStart.cachingProxyIp='$cacheIp' is not a valid IPv4 or IPv6 address"
+        if ($vsNode -is [System.Collections.IDictionary] -and $vsNode.Contains('cachingProxyIPAddress')) {
+            $cacheIP = "$($vsNode['cachingProxyIPAddress'])".Trim()
+            $vsNode['cachingProxyIPAddress'] = $cacheIP
+            if ($cacheIP) {
+                if (-not (Get-Command Test-IPAddress -ErrorAction SilentlyContinue)) {
+                    $cacheIPErr = "Test-IPAddress not available in this runspace -- cannot validate vmStart.cachingProxyIPAddress"
+                } elseif (-not (Test-IPAddress $cacheIP)) {
+                    $cacheIPErr = "vmStart.cachingProxyIPAddress='$cacheIP' is not a valid IPv4 or IPv6 address"
                 } else {
                     $cachePort = Get-CachingProxyServicePort -Scheme http
                     $probeTcp = New-Object System.Net.Sockets.TcpClient
                     $probeOk  = $false
                     try {
-                        $probeAsync = $probeTcp.BeginConnect($cacheIp, $cachePort, $null, $null)
+                        $probeAsync = $probeTcp.BeginConnect($cacheIP, $cachePort, $null, $null)
                         $probeOk    = ($probeAsync.AsyncWaitHandle.WaitOne(1500) -and $probeTcp.Connected)
                     } catch {
-                        Write-ServerErr "save-time cachingProxyIp probe ${cacheIp}:${cachePort} threw: $($_.Exception.Message)"
+                        Write-ServerErr "save-time cachingProxyIPAddress probe ${cacheIP}:${cachePort} threw: $($_.Exception.Message)"
                     } finally {
                         $probeTcp.Close()
                     }
                     if (-not $probeOk) {
-                        $cacheIpErr = "vmStart.cachingProxyIp='$cacheIp' is not reachable on TCP :$cachePort"
+                        $cacheIPErr = "vmStart.cachingProxyIPAddress='$cacheIP' is not reachable on TCP :$cachePort"
                     }
                 }
             }
         }
     }
-    return $cacheIpErr
+    return $cacheIPErr
 }
 
 # The write half of POST /control/test-config, once the whole body is in.
@@ -1000,13 +1016,13 @@ function Invoke-TestConfigWrite {
     }
     $expected = if ($null -ne $req.Headers) { [string]$req.Headers['If-Match'] }
     if ($expected -and $expected -cmatch '^"([^"]+)"\z') { $expected = $Matches[1] }
-    $cacheIpErr = Get-StatusConfigProxyAddressError -ParsedDoc $parsedDoc
-    if ($cacheIpErr) {
+    $cacheIPErr = Get-StatusConfigProxyAddressError -ParsedDoc $parsedDoc
+    if ($cacheIPErr) {
         # The reply reason stays on this host's log too: a caller that keeps
         # only the status of a refusal, as a proxy builder enrolling the pool
         # does, points the operator here.
-        Write-ServerErr "test-config write refused: $cacheIpErr"
-        $errMsg = (ConvertTo-JsonEscapedString $cacheIpErr)
+        Write-ServerErr "test-config write refused: $cacheIPErr"
+        $errMsg = (ConvertTo-JsonEscapedString $cacheIPErr)
         Send-JsonError -Response $res -StatusCode 400 -Json ('{"ok":false,"error":"' + $errMsg + '"}')
         return
     }
@@ -1050,11 +1066,11 @@ function Get-StatusConfigView {
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([string]$Id, [string]$RepoRoot, [string]$Path)
+    param([string]$ID, [string]$RepoRoot, [string]$Path)
 
-    $info = Get-YurunaConfigDocumentInfo -Id $Id -RepoRoot $RepoRoot
+    $info = Get-YurunaConfigDocumentInfo -ID $ID -RepoRoot $RepoRoot
     if ($info.Store -ne 'config') { throw 'config-id-invalid: a configuration id is required.' }
-    $record = Get-YurunaConfigDocument -Id $Id -RepoRoot $RepoRoot -Path $Path
+    $record = Get-YurunaConfigDocument -ID $ID -RepoRoot $RepoRoot -Path $Path
     if (-not $record.Exists -and $info.Seed -eq 'writer') { throw 'config-id-invalid: the document has not been created.' }
 
     $document = if ($record.Content) { $record.Content } else { [ordered]@{} }
@@ -1066,9 +1082,9 @@ function Get-StatusConfigView {
     }
 
     $hints = [ordered]@{}
-    foreach ($descriptor in @(Get-YurunaConfigSecretDescriptor -Id $Id -RepoRoot $RepoRoot)) {
+    foreach ($descriptor in @(Get-YurunaConfigSecretDescriptor -ID $ID -RepoRoot $RepoRoot)) {
         $stored = Find-StatusConfigLeaf -Document $document -Segments $descriptor.Segments
-        if ($Id -eq 'test-config') {
+        if ($ID -eq 'test-config') {
             foreach ($retiredPath in Get-ConfigRetiredKeyPath -Key $descriptor.Key) {
                 foreach ($leaf in @(Get-ConfigMappingLeaf -Mapping $document -Segments ($retiredPath -split '\.'))) {
                     if ([string]::IsNullOrEmpty([string]$stored.Value)) {
@@ -1080,7 +1096,7 @@ function Get-StatusConfigView {
             }
         }
         if ($descriptor.VaultKey) {
-            $state = Get-YurunaConfigSecretState -Id $Id -Key $descriptor.Segments -RepoRoot $RepoRoot -Path $Path -StoredValue $stored.Value
+            $state = Get-YurunaConfigSecretState -ID $ID -Key $descriptor.Segments -RepoRoot $RepoRoot -Path $Path -StoredValue $stored.Value
             $marker = switch ($state.State) {
                 'unset' { 'unset' }
                 { $_ -in 'dangling', 'invalid' } { 'dangling' }
@@ -1103,10 +1119,10 @@ function Get-StatusConfigView {
     }
 
     return [pscustomobject]@{
-        id = $Id
+        id = $ID
         revision = $record.Revision
         document = $document
-        overrides = Get-YurunaConfigOverride -Id $Id -RepoRoot $RepoRoot -Path $Path
+        overrides = Get-YurunaConfigOverride -ID $ID -RepoRoot $RepoRoot -Path $Path
         readOnly = @{
             framework = $framework
             hostOnlyPaths = $info.HostOnlyPaths
@@ -1138,17 +1154,17 @@ function Merge-StatusConfigPost {
     [CmdletBinding()]
     [OutputType([Collections.IDictionary])]
     param(
-        [string]$Id,
+        [string]$ID,
         [string]$RepoRoot,
         [AllowNull()][Collections.IDictionary]$Current,
         [Collections.IDictionary]$Proposed
     )
 
-    if ($Id -eq 'test-config') { return (Merge-StatusConfigDocument -Current $Current -Proposed $Proposed) }
-    if ($Id -eq 'users' -and -not (Test-StatusConfigUserEdit -Stored $Current.users -Proposed $Proposed.users)) {
+    if ($ID -eq 'test-config') { return (Merge-StatusConfigDocument -Current $Current -Proposed $Proposed) }
+    if ($ID -eq 'users' -and -not (Test-StatusConfigUserEdit -Stored $Current.users -Proposed $Proposed.users)) {
         throw 'config-key-readonly: the user vault mappings and existing user roster are managed on the host.'
     }
-    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -Id $Id -RepoRoot $RepoRoot) {
+    foreach ($descriptor in Get-YurunaConfigSecretDescriptor -ID $ID -RepoRoot $RepoRoot) {
         $before = Find-StatusConfigLeaf -Document $Current -Segments $descriptor.Segments
         $kept = $before.Value
         foreach ($leaf in @(Get-ConfigMappingLeaf -Mapping $Proposed -Segments $descriptor.Segments)) {
@@ -1207,11 +1223,11 @@ function Invoke-StatusConfigPost {
         return
     }
     try {
-        $written = Set-YurunaConfigDocument -Id $id -RepoRoot $repoRoot -Path $Completion.Path -Content $document -Writer 'status-editor' `
+        $written = Set-YurunaConfigDocument -ID $id -RepoRoot $repoRoot -Path $Completion.Path -Content $document -Writer 'status-editor' `
             -ExpectedRevision $Completion.ExpectedRevision -Confirm:$false -WarningAction Continue -Merge {
                 param($current, $posted)
                 if ($null -eq $current) { $current = [ordered]@{} }
-                $merged = Merge-StatusConfigPost -Id $id -RepoRoot $repoRoot -Current $current -Proposed $posted
+                $merged = Merge-StatusConfigPost -ID $id -RepoRoot $repoRoot -Current $current -Proposed $posted
                 # Framework fields are refused by the document policy even
                 # when they would also fail the JSON schema.
                 $hasFrameworkFields = $Completion.Merge -eq 'operator-keys' -and @($merged.Keys).Where({ $_ -cne 'active' }).Count -gt 0
@@ -1269,7 +1285,7 @@ function Invoke-StatusConfigRoute {
     }
 
     $id = $RoutePath.Substring('control/config/'.Length)
-    $info = try { Get-YurunaConfigDocumentInfo -Id $id -RepoRoot $repoRoot } catch { Write-Debug 'The requested configuration id is not registered.' }
+    $info = try { Get-YurunaConfigDocumentInfo -ID $id -RepoRoot $repoRoot } catch { Write-Debug 'The requested configuration id is not registered.' }
     if (-not $info -or $info.Store -ne 'config') {
         Send-JsonError -Response $response -Request $request -StatusCode 404 -Key 'status.error_not_found'
         return
@@ -1277,7 +1293,7 @@ function Invoke-StatusConfigRoute {
     $selectedPath = if ($id -ceq 'test-config') { $testConfigFile }
     if ($method -in @('GET', 'HEAD')) {
         try {
-            $view = Get-StatusConfigView -Id $id -RepoRoot $repoRoot -Path $selectedPath
+            $view = Get-StatusConfigView -ID $id -RepoRoot $repoRoot -Path $selectedPath
         } catch {
             $status = if ($_.Exception.Message -clike 'config-id-invalid:*') { 404 } else { 500 }
             $key = if ($status -eq 404) { 'status.error_not_found' } else { 'status.api_yaml_parse_failed_detail_363d5cf4' }
@@ -1293,7 +1309,7 @@ function Invoke-StatusConfigRoute {
         Send-JsonError -Response $response -Request $request -StatusCode 405 -Key 'status.api_method_not_allowed_be4fb6a2'
         return
     }
-    $record = Get-YurunaConfigDocument -Id $id -RepoRoot $repoRoot -Path $selectedPath -SkipParse
+    $record = Get-YurunaConfigDocument -ID $id -RepoRoot $repoRoot -Path $selectedPath -SkipParse
     if (-not $record.Exists -and $info.Seed -eq 'writer') {
         Send-JsonError -Response $response -Request $request -StatusCode 404 -Key 'status.error_not_found'
         return
@@ -1339,7 +1355,7 @@ function Invoke-PerfCheckpointWrite {
         return
     }
     # Bounded, validated copy of the checkpoint list (max 500;
-    # name <= 200 chars; offsetMs a non-negative int). Off-shape
+    # name <= 200 chars; offsetMs a nonnegative int). Off-shape
     # entries are dropped, not rejected, so a partial run still
     # records the checkpoints it did capture.
     $cleanCkpts = New-Object System.Collections.ArrayList
@@ -1366,14 +1382,14 @@ function Invoke-PerfCheckpointWrite {
     if ($parsed.Contains('hostname') -and $null -ne $parsed.hostname) { $guestHost = [string]$parsed.hostname }
     $ckptExit = 0
     try { if ($parsed.Contains('exitCode')) { $ckptExit = [int]$parsed.exitCode } } catch { $ckptExit = 0 }
-    $remoteIp = ''
-    try { $remoteIp = $req.RemoteEndPoint.Address.ToString() } catch { $remoteIp = '' }
+    $remoteIP = ''
+    try { $remoteIP = $req.RemoteEndPoint.Address.ToString() } catch { $remoteIP = '' }
 
     $receivedUtc = [DateTime]::UtcNow.ToString('o')
     $sidecar = [ordered]@{
         schema        = 1
         receivedAtUtc = $receivedUtc
-        remoteIp      = $remoteIp
+        remoteIp      = $remoteIP
         scriptPath    = $scriptPathIn
         source        = $srcTag
         hostname      = $guestHost
@@ -1523,7 +1539,7 @@ function Invoke-HostOperationRequest {
                 -MessageKey 'status.api_host_repair_unavailable' -MessageArguments @{ reason = $(if ($repairSummary.reason) { [string]$repairSummary.reason } else { 'no_qualified_rung' }) }
             return
         }
-        $repairRequestId = if ($repairBody.RequestIdSupplied) { [string]$repairBody.RequestId } else { New-StatusOperationId }
+        $repairRequestID = if ($repairBody.RequestIdSupplied) { [string]$repairBody.RequestId } else { New-StatusOperationID }
         $repairChannel = 'listener'
         if (-not $Loopback) {
             # The repair proof is its own layer: the generic guard above has
@@ -1535,7 +1551,7 @@ function Invoke-HostOperationRequest {
                     -MessageKey 'status.api_host_repair_authorization_refused' -MessageArguments @{ reason = 'repair_verifier_unavailable' }
                 return
             }
-            $repairAuthorization = Test-YurunaHostRepairAuthorization -ProofWire $ProofWire -HostId (Get-ArchiveHostId) -RequestId $repairRequestId -Tier 'restart' -MaxRung $repairCeiling
+            $repairAuthorization = Test-YurunaHostRepairAuthorization -ProofWire $ProofWire -HostID (Get-ArchiveHostID) -RequestID $repairRequestID -Tier 'restart' -MaxRung $repairCeiling
             if (-not $repairAuthorization.Authorized) {
                 $refusalStatus = [int]$repairAuthorization.HttpStatus
                 if ($refusalStatus -lt 400) { $refusalStatus = 403 }
@@ -1545,8 +1561,8 @@ function Invoke-HostOperationRequest {
             }
             $repairChannel = 'remote'
         }
-        $repairAdmission = Request-HostRepairAdmission -RequestId $repairRequestId -Channel $repairChannel -Tier 'restart' -MaxRung $repairCeiling `
-            -RuntimeDir $runtimeDir -HostType $serverHostType -AdmissionWaitMilliseconds 1000 -Confirm:$false
+        $repairAdmission = Request-HostRepairAdmission -RequestID $repairRequestID -Channel $repairChannel -Tier 'restart' -MaxRung $repairCeiling `
+            -RuntimeDir $runtimeDir -HostType $serverHostType -AdmissionLockTimeoutMs 1000 -Confirm:$false
         $repairLaunch = $null
         if ([string]$repairAdmission.Decision -ceq 'spawn') {
             # See https://yuruna.link/42e5cdfd-0045
@@ -1563,25 +1579,25 @@ function Invoke-HostOperationRequest {
                 } else {
                     $repairStdIn = Join-Path ([string]$workDirectory) 'stdin.empty'
                     if (-not [System.IO.File]::Exists($repairStdIn)) { [System.IO.File]::WriteAllBytes($repairStdIn, [byte[]]@()) }
-                    $repairVector = @(New-HostRepairWorkerArgumentList -RepoRoot $workerRoot -RequestId $repairRequestId -Budget (New-HostRepairBudget))
+                    $repairVector = @(New-HostRepairWorkerArgumentList -RepoRoot $workerRoot -RequestID $repairRequestID -Budget (New-HostRepairBudget))
                     $repairAttempt = 0
                     $null = [int]::TryParse([string]$repairAdmission.Attempt, [ref]$repairAttempt)
                     if ($repairAttempt -lt 1) { $repairAttempt = 1 }
                     # A relaunch reuses the attempt number, and the earlier
                     # launch's transcripts are the evidence of why it failed.
-                    $repairStem = Get-StatusWorkerTranscriptStem -Directory ([string]$workDirectory) -Stem ('{0}.{1}' -f $repairRequestId, $repairAttempt)
+                    $repairStem = Get-StatusWorkerTranscriptStem -Directory ([string]$workDirectory) -Stem ('{0}.{1}' -f $repairRequestID, $repairAttempt)
                     $repairLaunch = Start-StatusWorker -Directory ([string]$workDirectory) -StdInPath $repairStdIn -ScriptPath $hostRepairEntry `
                         -ArgumentList $repairVector -TranscriptStem $repairStem
                 }
             } finally {
                 $launchOutcome = if ($repairLaunch -and $repairLaunch.Launched) { 'started' } else { 'launch-failed' }
-                $launchRecord = Save-StatusLaunchOutcome -Argument @{ RequestId = $repairRequestId; Outcome = $launchOutcome; Launch = $repairLaunch } -Record {
+                $launchRecord = Save-StatusLaunchOutcome -Argument @{ RequestId = $repairRequestID; Outcome = $launchOutcome; Launch = $repairLaunch } -Record {
                     param([hashtable]$A, [int]$Attempt)
                     $null = $Attempt
-                    Set-HostRepairLaunchOutcome -RequestId $A.RequestId -Outcome $A.Outcome -Launch $A.Launch -Confirm:$false
+                    Set-HostRepairLaunchOutcome -RequestID $A.RequestId -Outcome $A.Outcome -Launch $A.Launch -Confirm:$false
                 }
                 if (-not $launchRecord.Saved) {
-                    Write-ServerErr "control/host-repair could not record launch outcome '$launchOutcome' for $repairRequestId after $($launchRecord.Attempts) attempt(s); admission reads it as pending until the queued expiry: $(@($launchRecord.Failure) -join '; ')"
+                    Write-ServerErr "control/host-repair could not record launch outcome '$launchOutcome' for $repairRequestID after $($launchRecord.Attempts) attempt(s); admission reads it as pending until the queued expiry: $(@($launchRecord.Failure) -join '; ')"
                 }
             }
             if ($repairPrivateUnavailable) {
@@ -1590,7 +1606,7 @@ function Invoke-HostOperationRequest {
                 return
             }
             if ($repairLaunch -and $repairLaunch.Launched) {
-                try { $null = Publish-HostRepairQueuedState -RuntimeDir $runtimeDir -RequestId $repairRequestId -Channel $repairChannel } catch {
+                try { $null = Publish-HostRepairQueuedState -RuntimeDir $runtimeDir -RequestID $repairRequestID -Channel $repairChannel } catch {
                     Write-ServerErr "control/host-repair could not publish the queued state: $($_.Exception.Message)"
                 }
             }
@@ -1647,7 +1663,7 @@ function Invoke-HostUpdateRequest {
                 return
             }
             $authorizationArguments = @{
-                ProofWire = $ProofWire; HostId = (Get-ArchiveHostId); RequestId = [string]$updateBody.RequestId; Scope = [string]$updateBody.Scope
+                ProofWire = $ProofWire; HostId = (Get-ArchiveHostID); RequestId = [string]$updateBody.RequestId; Scope = [string]$updateBody.Scope
                 DrainSeconds = [int]$updateBody.DrainSeconds; ExpectCommit = $(if ($updateBody.ExpectCommit) { [string]$updateBody.ExpectCommit } else { '' })
             }
             $updateAuthorization = Test-YurunaHostUpdateAuthorization @authorizationArguments
@@ -1672,14 +1688,14 @@ function Invoke-HostUpdateRequest {
                 -MessageKey 'status.api_host_update_scope_unavailable' -MessageArguments @{ scope = [string]$updateBody.Scope }
             return
         }
-        $updateRequestId = if ($updateBody.RequestIdSupplied) { [string]$updateBody.RequestId } else { New-StatusOperationId }
+        $updateRequestID = if ($updateBody.RequestIdSupplied) { [string]$updateBody.RequestId } else { New-StatusOperationID }
         $admissionArguments = @{
-            RequestId = $updateRequestId; Channel = $updateChannel; Scope = [string]$updateBody.Scope; Drain = 'after-cycle'; DrainSeconds = [int]$updateBody.DrainSeconds
-            RuntimeDir = $runtimeDir; HostType = $serverHostType; AdmissionWaitMilliseconds = 1000
+            RequestId = $updateRequestID; Channel = $updateChannel; Scope = [string]$updateBody.Scope; Drain = 'after-cycle'; DrainSeconds = [int]$updateBody.DrainSeconds
+            RuntimeDir = $runtimeDir; HostType = $serverHostType; AdmissionLockTimeoutMs = 1000
         }
         if ($updateBody.ExpectCommit) { $admissionArguments.ExpectCommit = [string]$updateBody.ExpectCommit }
         $updateAdmission = Request-HostUpdateAdmission @admissionArguments -Confirm:$false
-        $admissionReply = Get-HostUpdateAdmissionReply -Admission $updateAdmission -RequestId $updateRequestId -Scope ([string]$updateBody.Scope) `
+        $admissionReply = Get-HostUpdateAdmissionReply -Admission $updateAdmission -RequestID $updateRequestID -Scope ([string]$updateBody.Scope) `
             -StateUrl $hostUpdateStateUrl -RepairStateUrl $hostRepairStateUrl -StartCycleStateUrl $startCycleStateUrl
         Send-JsonReply -Response $updateResponse -Request $updateRequest -StatusCode $admissionReply.StatusCode -Body $admissionReply.Body `
             -MessageKey $admissionReply.MessageKey -MessageArguments $admissionReply.MessageArguments
@@ -1700,9 +1716,9 @@ function Invoke-StartCycleRequest {
             -MessageKey 'status.api_private_state_unavailable' -MessageArguments @{ reason = $privateReason }
         return
     }
-    $startCycleOperation = New-StatusOperationId
-    $startCycleReservation = Request-StartCycleReservation -OperationId $startCycleOperation -RuntimeDir $runtimeDir `
-        -AdmissionWaitMilliseconds 1000 -Confirm:$false
+    $startCycleOperation = New-StatusOperationID
+    $startCycleReservation = Request-StartCycleReservation -OperationID $startCycleOperation -RuntimeDir $runtimeDir `
+        -AdmissionLockTimeoutMs 1000 -Confirm:$false
     $startCycleLaunch = $null
     if ([string]$startCycleReservation.Decision -ceq 'reserved') {
         $startCycleGeneration = [string]$startCycleReservation.Generation
@@ -1710,7 +1726,7 @@ function Invoke-StartCycleRequest {
         try {
             $startCycleLaunch = Start-StatusWorker -Directory $startCycleDirectory.Path -StdInPath $startCycleDirectory.StdInPath `
                 -ScriptPath $startCycleWorker -TranscriptStem $startCycleOperation `
-                -ArgumentList @('-OperationId', $startCycleOperation, '-Generation', $startCycleGeneration, '-RuntimeDir', $runtimeDir,
+                -ArgumentList @('-OperationID', $startCycleOperation, '-Generation', $startCycleGeneration, '-RuntimeDir', $runtimeDir,
                     '-CleanupScriptPath', $startCycleCleanupScript, '-RunnerScriptPath', $startCycleRunnerScript, '-WorkingDirectory', $repoRoot)
         } finally {
             $startCycleOutcome = if ($startCycleLaunch -and $startCycleLaunch.Launched) { 'started' } else { 'launch-failed' }
@@ -1719,7 +1735,7 @@ function Invoke-StartCycleRequest {
             } -Record {
                 param([hashtable]$A, [int]$Attempt)
                 $null = $Attempt
-                Set-StartCycleLaunch -OperationId $A.OperationId -Generation $A.Generation -Outcome $A.Outcome -Launch $A.Launch
+                Set-StartCycleLaunch -OperationID $A.OperationId -Generation $A.Generation -Outcome $A.Outcome -Launch $A.Launch
             }
             if (-not $startCycleRecord.Saved) {
                 Write-ServerErr "start-cycle could not record launch outcome '$startCycleOutcome' for $startCycleOperation after $($startCycleRecord.Attempts) attempt(s); the reservation stays until this listener exits: $(@($startCycleRecord.Failure) -join '; ')"
@@ -1727,7 +1743,7 @@ function Invoke-StartCycleRequest {
         }
     }
     $startCycleReply = Get-StartCycleAdmissionReply -Reservation $startCycleReservation -Launch $startCycleLaunch `
-        -OperationId $startCycleOperation -StateUrl $startCycleStateUrl -RepairStateUrl $hostRepairStateUrl
+        -OperationID $startCycleOperation -StateUrl $startCycleStateUrl -RepairStateUrl $hostRepairStateUrl
     Send-JsonReply -Response $Response -Request $Request -StatusCode $startCycleReply.StatusCode -Body $startCycleReply.Body `
         -MessageKey $startCycleReply.MessageKey -MessageArguments $startCycleReply.MessageArguments
 }
@@ -1794,10 +1810,10 @@ function Send-ArchiveDigest {
             -MessageKey 'status.api_internal_error'
         return
     }
-    $digestHostId = Get-ArchiveHostId
-    $proof = Get-YurunaGuestChannelProof -Key $channelKey -HostId $digestHostId -Nonce $nonce -Scope 'archive-digest' -Value @($kind, $commit, $sha256)
+    $digestHostID = Get-ArchiveHostID
+    $proof = Get-YurunaGuestChannelProof -Key $channelKey -HostID $digestHostID -Nonce $nonce -Scope 'archive-digest' -Value @($kind, $commit, $sha256)
     Send-JsonReply -Response $Response -Request $Request -StatusCode 200 -Body ([ordered]@{
-            ok = $true; archive = $kind; commit = $commit; sha256 = $sha256; hostId = $digestHostId; proof = $proof })
+            ok = $true; archive = $kind; commit = $commit; sha256 = $sha256; hostId = $digestHostID; proof = $proof })
 }
 # --- REGION: Get-TestConfigChannelProof
 # The guest-channel answer to /control/test-config?nonce=: this host's id and an
@@ -1815,10 +1831,10 @@ function Get-TestConfigChannelProof {
         $url = if ($repositories -is [System.Collections.IDictionary]) { $repositories[$name] } else { $null }
         if ($url -is [string]) { $url } else { '' }
     }
-    $channelHostId = Get-ArchiveHostId
+    $channelHostID = Get-ArchiveHostID
     return [ordered]@{
-        hostId = $channelHostId
-        proof  = Get-YurunaGuestChannelProof -Key $channelKey -HostId $channelHostId -Nonce $Nonce -Scope 'test-config' -Value $urls
+        hostId = $channelHostID
+        proof  = Get-YurunaGuestChannelProof -Key $channelKey -HostID $channelHostID -Nonce $Nonce -Scope 'test-config' -Value $urls
     }
 }
 # --- REGION: Send-GitArchive
@@ -1897,13 +1913,52 @@ function Send-GitArchive {
 }
 # --- REGION: Archived cycle results (poolStorage move mode)
 # See https://yuruna.link/42e5cdfd-0045
-function Get-ArchiveHostId {
+function Get-ArchiveHostID {
     # The listener may start before host.uuid exists, and host repair can
     # replace it. Read the small local identity file rather than retaining an
     # empty or old audience that rejects correctly bound control proofs.
     try {
         return [IO.File]::ReadAllText((Join-Path $runtimeDir 'host.uuid')).Trim()
     } catch { return '' }
+}
+
+function Get-SyzygyNasSummary {
+    # This identity is public. Only the NAS setup answers belong here, never
+    # the configuration mapping, local SMB accounts or host mount points.
+    param($Config)
+    $storage = if ($Config -is [Collections.IDictionary]) { $Config['networkStorage'] }
+    if ($storage -isnot [Collections.IDictionary] -or $storage['labStorageRoot']) { return }
+
+    $folder = $storage['labFolder']
+    $nas = [ordered]@{}
+    foreach ($tier in 'pool', 'stash', 'images') {
+        $path = $storage["${tier}StorageNetworkPath"]
+        $account = if ($tier -eq 'images') { $storage.imagesStorageNetworkUser } else { $storage["${tier}StorageSmbAccount"] }
+        if ($path -isnot [string] -or $account -isnot [string]) { continue }
+        # Accept an SMB account (including DOMAIN\user), never a credential
+        # string, vault reference or user information embedded in a UNC host.
+        $account = $account.Trim()
+        if ($account -notmatch '\A(?:[\p{L}\p{N}._-]+\\)?[\p{L}\p{M}\p{N} ._@$-]+\z') { continue }
+        $path = $path.Trim().Replace('\', '/').TrimEnd('/')
+        if ($path -notmatch '\A//[\p{L}\p{N}_-][\p{L}\p{N}._-]*(?:/[^/:*?"<>|\p{Cc}]+)+\z' -or
+            $path -match '/\.{1,2}/') { continue }
+
+        # Only pool and stash carry the LabFolder. Shared images are directly
+        # under the share root. Do not guess a parent for an unrelated path.
+        if ($tier -eq 'images') {
+            $suffix = '/yuruna.images'
+            if ($path -notmatch '\A//[^/]+/[^/]+/yuruna\.images\z') { continue }
+        } else {
+            if ($folder -isnot [string] -or [string]::IsNullOrWhiteSpace($folder)) { continue }
+            $suffix = "/$($folder.Replace('\', '/'))/yuruna.$tier"
+            if (-not $path.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        }
+        $parent = $path.Substring(0, $path.Length - $suffix.Length)
+        if ($parent -notmatch '\A//[^/]+/') { continue }
+        $nas["${tier}ParentDirectory"] = $parent
+        $nas["${tier}Account"] = $account
+    }
+    if ($nas.Count) { return $nas }
 }
 
 # The runner holds the pool share only during a cycle, so between cycles this
@@ -1960,10 +2015,10 @@ function Get-ArchiveCycleRoot {
     # share cannot be mounted.
     try {
         if (-not (Get-Command Get-YurunaPoolStorageConfig -ErrorAction SilentlyContinue)) { return '' }
-        $hid = Get-ArchiveHostId
+        $hid = Get-ArchiveHostID
         if ([string]::IsNullOrWhiteSpace($hid)) { return '' }
         if (-not (Test-Path -LiteralPath $testConfigFile)) { return '' }
-        $psCfg = Get-YurunaPoolStorageConfig -Config (Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $testConfigFile) -WarningAction SilentlyContinue
+        $psCfg = Get-YurunaPoolStorageConfig -Config (Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile) -WarningAction SilentlyContinue
         if (-not $psCfg) { return '' }
         # A lease even when a cycle has the share mounted, so the cycle's release
         # at its end leaves the share to this server until it is idle.
@@ -1972,7 +2027,7 @@ function Get-ArchiveCycleRoot {
             if (-not (Request-ArchiveMount -Config $psCfg)) { return '' }
         }
         $script:ArchiveMountUsedMs = [Environment]::TickCount64
-        $root = Get-PoolStorageCycleRootPath -Config $psCfg -HostId $hid
+        $root = Get-PoolStorageCycleRootPath -Config $psCfg -HostID $hid
         if (-not (Test-Path -LiteralPath $root)) { return '' }
         return $root
     } catch { return '' }
@@ -2105,7 +2160,7 @@ try {
     $pendingBodies = [System.Collections.Generic.List[object]]::new()
     $contextTask = $null
     $script:HostDiagSpawnUtc = $null
-    $script:HostDiagSpawnRunId = ''
+    $script:HostDiagSpawnRunID = ''
     # Cross-request memoized per-sequence aggregates served at
     # /control/perf-aggregates. Cleared on POST to that endpoint.
     # $perfAggregatesBytes holds the serialized response so a GET on an
@@ -2187,10 +2242,17 @@ try {
                     $syzygyIdentity = [ordered]@{
                         schemaVersion = 1
                         service       = $syzygyServiceName
-                        hostId        = Get-ArchiveHostId
+                        hostId        = Get-ArchiveHostID
                         hostType      = [string]$serverHostType
                         hostname      = [Environment]::MachineName
                         version       = $syzygyVersion
+                    }
+                    if (Get-Command Get-YurunaImagesStorageMode -ErrorAction SilentlyContinue) {
+                        $syzygyConfig = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile
+                        $imagesMode = Get-YurunaImagesStorageMode -Config $syzygyConfig
+                        if ($imagesMode) { $syzygyIdentity['imageStorageMode'] = $imagesMode }
+                        $nas = Get-SyzygyNasSummary -Config $syzygyConfig
+                        if ($nas) { $syzygyIdentity['nas'] = $nas }
                     }
                     $res.ContentType = 'application/json; charset=utf-8'
                     $res.Headers.Add('Cache-Control', 'no-store')
@@ -2283,7 +2345,7 @@ try {
                             $ctlReason = 'host-token-missing'
                         } elseif ([string]::IsNullOrWhiteSpace($ctlWire)) {
                             $ctlReason = 'proof-missing'
-                        } elseif (-not (Test-YurunaControlProof -Token $ctlToken -Wire $ctlWire -Audience (Get-ArchiveHostId) -AllowedScope $ctlScope)) {
+                        } elseif (-not (Test-YurunaControlProof -Token $ctlToken -Wire $ctlWire -Audience (Get-ArchiveHostID) -AllowedScope $ctlScope)) {
                             # Expired vs forged is decidable from the wire's own expiry
                             # segment without trusting it: a well-formed but past expiry is
                             # the routine case (the operator sat on the page too long).
@@ -2333,14 +2395,25 @@ try {
                     # answer, never a configuration section.
                     $configNonce = [string]$req.QueryString['nonce']
                     try {
-                        $snapshot = Get-YurunaConfigDocument -Id test-config -RepoRoot $repoRoot -Path $testConfigFile
+                        $snapshot = Get-YurunaConfigDocument -ID test-config -RepoRoot $repoRoot -Path $testConfigFile
                         if (-not $snapshot.Exists) {
                             Write-ServerErr "test-config read refused: $testConfigFile does not exist"
                             Send-JsonError -Response $res -StatusCode 404 -Request $req -Key 'status.api_test_config_yml_not_found_3b38d785'
                             continue
                         }
                         $view = $snapshot.Content
-                        foreach ($descriptor in Get-YurunaConfigSecretDescriptor -Id test-config -RepoRoot $repoRoot | Where-Object Key -NE 'secrets') {
+                        if ($view['networkStorage'] -is [System.Collections.IDictionary]) {
+                            if ($view.networkStorage['imagesStorageNetworkPath']) {
+                                $imagesMode = Get-YurunaImagesStorageMode -Config $view
+                                if ($imagesMode) {
+                                    Set-ConfigMappingLeaf -Mapping $view -Segments @('downloadAgentService', 'imageStorageMode') -Value $imagesMode
+                                }
+                            }
+                            foreach ($key in 'imagesStorageNetworkPath', 'imagesStorageNetworkUser', 'imagesStorageLocalPath', 'single-download-limit') {
+                                $view.networkStorage.Remove($key)
+                            }
+                        }
+                        foreach ($descriptor in Get-YurunaConfigSecretDescriptor -ID test-config -RepoRoot $repoRoot | Where-Object Key -NE 'secrets') {
                             $protectedPaths = @($descriptor.Key) + @(Get-ConfigRetiredKeyPath -Key $descriptor.Key)
                             foreach ($key in $protectedPaths) {
                                 foreach ($leaf in @(Get-ConfigMappingLeaf -Mapping $view -Segments ($key -split '\.'))) {
@@ -2458,7 +2531,7 @@ try {
                     $hfUrl = @{ framework = ''; project = '' }
                     if (Import-RouteModule -ModuleRelativePath 'test/modules/Test.Config.psm1' -RequiredCommand 'Get-TestConfigValue') {
                         try {
-                            $hfCfg = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $testConfigFile
+                            $hfCfg = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile
                             $hfUrl.framework = "$(Get-TestConfigValue -Config $hfCfg -Path 'repositories.frameworkUrl')".Trim()
                             $hfUrl.project   = "$(Get-TestConfigValue -Config $hfCfg -Path 'repositories.projectUrl')".Trim()
                         } catch { $null = $_ }
@@ -2484,7 +2557,7 @@ try {
                         }
                     }
                 }
-                # The commit the resident runner loaded and when it started, as
+                # The commit the outer runner loaded and when it started, as
                 # the runner reported them in status.json; empty until a runner
                 # started with that report.
                 $hfRunner = $null
@@ -2551,9 +2624,9 @@ try {
                     # path for its Complete-Run -MaxHistoryRuns.
                     $recentLimit = 30
                     try {
-                        $doc = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $testConfigFile
-                        if ($doc -and ($doc.testCycle -is [System.Collections.IDictionary]) -and $doc.testCycle.Contains('recentDisplayCount')) {
-                            $v = [int]$doc.testCycle.recentDisplayCount
+                        $doc = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile
+                        if ($doc -and ($doc.cycle -is [System.Collections.IDictionary]) -and $doc.cycle.Contains('recentDisplayCount')) {
+                            $v = [int]$doc.cycle.recentDisplayCount
                             if ($v -gt 0) { $recentLimit = $v }
                         }
                     } catch {
@@ -2573,7 +2646,7 @@ try {
                                         $line = $reader.ReadLine()
                                         if ([string]::IsNullOrWhiteSpace($line)) { continue }
                                         try { $row = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
-                                        if ($row.sequenceName -and $row.cycleStartUtc) { $perfRows.Add($row) }
+                                        if ($row.sequenceName -and $row.cycleStartTimeUtc) { $perfRows.Add($row) }
                                     }
                                 } finally { $reader.Close() }
                             } catch {
@@ -2691,7 +2764,7 @@ try {
                 $ipQ = "$ipQ".Trim()
                 $ipValid = $false
                 if ($ipQ) {
-                    try { $ipValid = [bool](Test-IpAddress $ipQ) } catch { $ipValid = $false }
+                    try { $ipValid = [bool](Test-IPAddress $ipQ) } catch { $ipValid = $false }
                 }
                 # SSRF containment: the probe makes host-side TCP connects and
                 # an HTTP fetch against the requested target, so only targets
@@ -2700,17 +2773,17 @@ try {
                 # external cache IP. Public addresses are refused.
                 if ($ipValid) {
                     $ipAllowed = $false
-                    $parsedIp = $null
-                    if ([System.Net.IPAddress]::TryParse($ipQ, [ref]$parsedIp)) {
-                        if ([System.Net.IPAddress]::IsLoopback($parsedIp)) { $ipAllowed = $true }
-                        elseif ($parsedIp.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
-                            $b = $parsedIp.GetAddressBytes()
+                    $parsedIP = $null
+                    if ([System.Net.IPAddress]::TryParse($ipQ, [ref]$parsedIP)) {
+                        if ([System.Net.IPAddress]::IsLoopback($parsedIP)) { $ipAllowed = $true }
+                        elseif ($parsedIP.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
+                            $b = $parsedIP.GetAddressBytes()
                             $ipAllowed = (($b[0] -eq 10) -or
                                           ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or
                                           ($b[0] -eq 192 -and $b[1] -eq 168) -or
                                           ($b[0] -eq 169 -and $b[1] -eq 254))
                         }
-                        elseif ($parsedIp.IsIPv6LinkLocal -or $parsedIp.IsIPv6UniqueLocal) { $ipAllowed = $true }
+                        elseif ($parsedIP.IsIPv6LinkLocal -or $parsedIP.IsIPv6UniqueLocal) { $ipAllowed = $true }
                     }
                     if (-not $ipAllowed -and $env:YURUNA_CACHING_PROXY_SERVICE_IP -and ($ipQ -eq "$env:YURUNA_CACHING_PROXY_SERVICE_IP".Trim())) { $ipAllowed = $true }
                     if (-not $ipAllowed) {
@@ -2732,7 +2805,7 @@ try {
                     } | ConvertTo-Json -Compress -Depth 4
                 } else {
                     try {
-                        $probe = Invoke-CachingProxyServiceProbe -CacheIp $ipQ -CacheSource 'host-service /control/test-caching-proxy-service'
+                        $probe = Invoke-CachingProxyServiceProbe -CacheIP $ipQ -CacheSource 'host-service /control/test-caching-proxy-service'
                         $payload = [pscustomobject]@{
                             ok                 = $true
                             ip                 = $ipQ
@@ -2833,9 +2906,9 @@ try {
                     # See https://yuruna.link/42e5cdfd-0045
                     $stepBound = 2700; $preBound = 600
                     try {
-                        $cfgLive = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $testConfigFile
-                        $sv = Get-TestConfigValue -Config $cfgLive -Path 'testCycle.stepTimeoutSeconds'
-                        $pv = Get-TestConfigValue -Config $cfgLive -Path 'testCycle.preambleTimeoutSeconds'
+                        $cfgLive = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile
+                        $sv = Get-TestConfigValue -Config $cfgLive -Path 'cycle.stepTimeoutSeconds'
+                        $pv = Get-TestConfigValue -Config $cfgLive -Path 'cycle.preambleTimeoutSeconds'
                         $tmp = 0
                         if ($null -ne $sv -and [int]::TryParse("$sv".Trim(), [ref]$tmp) -and $tmp -gt 0) { $stepBound = $tmp }
                         $tmp = 0
@@ -2910,7 +2983,7 @@ try {
                 # See https://yuruna.link/42e5cdfd-0045
                 $payload = @{
                     ok              = $true
-                    hostId          = Get-ArchiveHostId
+                    hostId          = Get-ArchiveHostID
                     tokenConfigured = (-not [string]::IsNullOrWhiteSpace($csToken))
                     tokenTag        = $csTag
                     utcNow          = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
@@ -2948,19 +3021,19 @@ try {
                         $diagnosticText = Format-CatalogMessage -Key $diagnosticCode -Locale $diagnosticLocale.Tag -Arguments @{ path = $diagScriptPath }
                     } else {
                         $diagnosticState = Get-HostDiagnosticRouteState -WorkDirectory $diagnosticDirectory.Path -NowUtc ([DateTime]::UtcNow) `
-                            -LastSpawnUtc $script:HostDiagSpawnUtc -LastSpawnRunId ([string]$script:HostDiagSpawnRunId)
+                            -LastSpawnUtc $script:HostDiagSpawnUtc -LastSpawnRunID ([string]$script:HostDiagSpawnRunID)
                         if ($diagnosticState.Action -eq 'serve') {
                             $diagnosticText = [System.IO.File]::ReadAllText($diagnosticState.ResultPath)
                         } elseif ($diagnosticState.Action -eq 'serve_failure') {
                             $diagnosticCode = 'status.api_diagnostic_failed'
                             $diagnosticText = Format-CatalogMessage -Key $diagnosticCode -Locale $diagnosticLocale.Tag -Arguments @{ detail = [string]$diagnosticState.FailureReason }
                         } else {
-                            $diagnosticRunId = [string]$diagnosticState.RunId
+                            $diagnosticRunID = [string]$diagnosticState.RunId
                             if ($diagnosticState.Action -eq 'spawn') {
-                                $diagnosticRunId = New-StatusOperationId
+                                $diagnosticRunID = New-StatusOperationID
                                 $diagnosticLaunch = Start-StatusWorker -Directory $diagnosticDirectory.Path -StdInPath $diagnosticDirectory.StdInPath `
-                                    -ScriptPath $hostDiagnosticWorker -TranscriptStem $diagnosticRunId `
-                                    -ArgumentList @('-RunId', $diagnosticRunId, '-DiagnosticScriptPath', $diagScriptPath, '-WorkDirectory', $diagnosticDirectory.Path, '-WorkingDirectory', $repoRoot)
+                                    -ScriptPath $hostDiagnosticWorker -TranscriptStem $diagnosticRunID `
+                                    -ArgumentList @('-RunID', $diagnosticRunID, '-DiagnosticScriptPath', $diagScriptPath, '-WorkDirectory', $diagnosticDirectory.Path, '-WorkingDirectory', $repoRoot)
                                 if (-not $diagnosticLaunch.Launched) {
                                     $launchReason = ([string]$diagnosticLaunch.Reason).Replace('-', '_')
                                     Send-JsonReply -Response $res -Request $req -StatusCode 503 -Body ([ordered]@{ ok = $false; reason = 'launcher_failed' }) `
@@ -2968,10 +3041,10 @@ try {
                                     continue
                                 }
                                 $script:HostDiagSpawnUtc = [DateTime]::UtcNow
-                                $script:HostDiagSpawnRunId = $diagnosticRunId
+                                $script:HostDiagSpawnRunID = $diagnosticRunID
                             }
                             Send-JsonReply -Response $res -Request $req -StatusCode 202 -RetryAfter '3' `
-                                -Body ([ordered]@{ ok = $true; action = 'pending'; runId = $diagnosticRunId; retryAfterSeconds = 3 })
+                                -Body ([ordered]@{ ok = $true; action = 'pending'; runId = $diagnosticRunID; retryAfterSeconds = 3 })
                             continue
                         }
                     }
@@ -3014,7 +3087,7 @@ try {
                     $bytes = (Get-StatusMessageBytes -Request $req -Response $res -Key 'status.api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c' -Json)
                 } else {
                     try {
-                        $doc = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $testConfigFile -ThrowOnError
+                        $doc = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile -ThrowOnError
                         $ns  = if ($doc -is [System.Collections.IDictionary]) { $doc['networkStorage'] } else { $null }
                         $aliases    = [ordered]@{}
                         $unresolved = [System.Collections.Generic.List[string]]::new()
@@ -3075,7 +3148,7 @@ try {
                     # consulting the internal key. Its existence is public metadata.
                     if ($qSecret -cmatch '^(.+):([^:]+)\z') {
                         try {
-                            $descriptor = Get-YurunaConfigSecretDescriptor -Id $Matches[1] -Key $Matches[2] -RepoRoot $repoRoot -Shareable |
+                            $descriptor = Get-YurunaConfigSecretDescriptor -ID $Matches[1] -Key $Matches[2] -RepoRoot $repoRoot -Shareable |
                                 Where-Object { "$($_.Id):$($_.Key)" -ceq $qSecret }
                         } catch { Write-Debug 'The requested configuration id is not registered.' }
                     }
@@ -3101,10 +3174,10 @@ try {
                 if (-not $vcError) {
                     try {
                         if ($qUser) {
-                            $doc = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $testConfigFile -ThrowOnError
+                            $doc = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $testConfigFile -ThrowOnError
                             $ns = if ($doc -is [System.Collections.IDictionary]) { $doc['networkStorage'] }
                             $allowed = if ($ns -is [System.Collections.IDictionary]) {
-                                foreach ($key in 'poolStorageNetworkUser', 'stashStorageNetworkUser') {
+                                foreach ($key in 'poolStorageSmbAccount', 'stashStorageSmbAccount') {
                                     ([string]$ns[$key]).Trim()
                                 }
                             }
@@ -3124,7 +3197,7 @@ try {
                                 $pw = $null
                                 if ($descriptor) {
                                     $options = if ($descriptor.Id -eq 'test-config') { @{ Path = $testConfigFile } } else { @{} }
-                                    $secret = Get-YurunaConfigValue -Id $descriptor.Id -Key $descriptor.Segments -RepoRoot $repoRoot -ResolveSecret @options
+                                    $secret = Get-YurunaConfigValue -ID $descriptor.Id -Key $descriptor.Segments -RepoRoot $repoRoot -ResolveSecret @options
                                     if ($secret.Source -eq 'current' -and $secret.State -in @('set', 'literal')) { $pw = [string]$secret.Value }
                                     if (-not $pw) {
                                         $vcStatus = 404
@@ -3423,9 +3496,9 @@ try {
                     $channelKey = ''
                     try { $channelKey = Get-YurunaGuestChannelKey } catch { Write-ServerErr "guest-channel key read failed: $($_.Exception.Message)" }
                     if ($channelKey) {
-                        $livecheckHostId = Get-ArchiveHostId
-                        $livecheck.hostId = $livecheckHostId
-                        $livecheck.proof = Get-YurunaGuestChannelProof -Key $channelKey -HostId $livecheckHostId -Nonce $nonce
+                        $livecheckHostID = Get-ArchiveHostID
+                        $livecheck.hostId = $livecheckHostID
+                        $livecheck.proof = Get-YurunaGuestChannelProof -Key $channelKey -HostID $livecheckHostID -Nonce $nonce
                     }
                 }
                 $payload = $livecheck | ConvertTo-Json -Compress
@@ -3447,7 +3520,7 @@ try {
             # See https://yuruna.link/42e5cdfd-0045
             if ($path -eq 'ca.crt' -or $path -eq 'ca.crt/') {
                 $caRes = $null
-                try { $caRes = Resolve-CachingProxyServiceCaCertPem } catch { $caRes = $null }
+                try { $caRes = Resolve-CachingProxyServiceCACertPem } catch { $caRes = $null }
                 if ($caRes -and $caRes.Pem) {
                     $res.ContentType = 'application/x-x509-ca-cert'
                     $res.Headers.Add('Cache-Control', 'no-store')
@@ -3542,7 +3615,7 @@ try {
             # Replaces `git clone` for guests in the dev iteration loop:
             # `git archive --format=tar.gz HEAD` streams a tarball of
             # the latest committed tree, no .git/, no working-tree
-            # uncommitted noise. Sidesteps the deny-list (which forbids
+            # uncommitted noise. Sidesteps the denylist (which forbids
             # .git/) since it does not expose the repo internals.
             if ($path -eq 'yuruna-archive.tar.gz') {
                 # See https://yuruna.link/42e5cdfd-0045
@@ -3675,7 +3748,7 @@ try {
                 $srcDir = Join-Path $logDir $cycleFolder
                 if (-not (Test-Path -LiteralPath $srcDir -PathType Container)) {
                     # Archived: pack from the share instead. The zip is still built
-                    # on this host from a filesystem it can see, so the share page
+                    # on this host from a file system it can see, so the share page
                     # keeps working for a cycle whose local folder has been deleted.
                     $archivedSrc = Resolve-ArchivedLogPath -Rel $cycleFolder
                     if ($archivedSrc -and (Test-Path -LiteralPath $archivedSrc -PathType Container)) { $srcDir = $archivedSrc }
@@ -3767,7 +3840,7 @@ try {
             # Dispatch file serving by URL prefix (yuruna-repo/ ->
             # $repoRoot, runtime/ -> $runtimeDir, log/ -> $logDir,
             # else $statusDir); each branch pins the path under its
-            # mount root, then the unified deny-list ($denyLikeStatus)
+            # mount root, then the unified denylist ($denyLikeStatus)
             # blocks secrets on every route. See docs/control-routes.md.
             if ($path -like 'yuruna-repo/*') {
                 $rel  = $path.Substring(12)
@@ -3832,7 +3905,7 @@ try {
             # --- REGION: Runtime allow-list
             # See https://yuruna.link/42185271-000d
             # A file under the runtime directory, through any mount, is served only
-            # when it names one of these leaves: a deny list fails open.
+            # when it names one of these leaves: a denylist fails open.
             $runtimeRoot = [System.IO.Path]::GetFullPath($runtimeDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
             $runtimeComparison = if ($IsLinux) { [System.StringComparison]::Ordinal } else { [System.StringComparison]::OrdinalIgnoreCase }
             if ($file.StartsWith($runtimeRoot + [System.IO.Path]::DirectorySeparatorChar, $runtimeComparison)) {
@@ -3894,18 +3967,20 @@ try {
                 continue
             }
             if ($path -like 'yuruna-repo/*') {
-                # Deny-list: secrets, vault state, the .git directory.
+                # Denylist: secrets, vault state, the .git directory.
                 # Pattern-based so future credential / event-log files
                 # in the same families are auto-protected.
                 # The yuruna-project sequence files live elsewhere; this
                 # only governs what ships out of the framework's repo.
                 $denyExact = @(
                     'test/test.config.yml',
+                    'host-data',
                     '.git'
                 )
                 $denyLike = @(
                     '*.pfx',
                     '.git/*',
+                    'host-data/*',
                     'config/current/*',
                     'config/previous/*',
                     'vault/*',

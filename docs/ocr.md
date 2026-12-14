@@ -185,7 +185,7 @@ Two non-obvious transforms protect every macOS UTM screenshot before
    Mixing the two crops the bottom of the image where the top was meant,
    and Vision then sees a black tile and returns 0 observations.
 
-2. **PNG round-trip to strip DisplayP3 + 144 DPI.** Vision's text
+2. **PNG round trip to strip DisplayP3 + 144 DPI.** Vision's text
    detector silently returns 0 observations on wide-gamut, 144 DPI
    PNGs that it reads cleanly when re-encoded as sRGB / 72 DPI.
    `CGImageDestination/PNG` strips both tags. Required for
@@ -238,7 +238,7 @@ Every neighboring mode drops text the harness depends on:
    ```
 3. The startup capability matrix lists it under `OCR:` when the
    `IsAvailable` check passes. See
-   [Capability matrix](test-harness.md#capability-matrix-and-cycle-plan-gate).
+   [Capability matrix](test-harness.md#42d38664-000f).
 
 The capability gate fails the cycle when a sequence references an
 OCR-requiring action (`waitForText`, `passwdPrompt`, ...) and no
@@ -268,7 +268,7 @@ strictly worse than no check at all.
 So the test does not ask "does the screen match the command" but "does the
 screen contain a long stretch the command cannot explain":
 
-1. Both strings are normalized through `Get-OCRNormalized`, which folds known
+1. Both strings are normalized through `Get-OcrNormalized`, which folds known
    OCR confusion groups (`o`/`O`/`0`/`@`, `l`/`I`/`1`/`i`, `S`/`5`/`s`,
    `:`/`;`/`.`, ...) and drops characters OCR routinely invents or loses.
 2. The command's distinct `GramSize`-character windows form the set of
@@ -289,7 +289,7 @@ screen contain a long stretch the command cannot explain":
 4. Independently, the fraction of the command's windows that appear anywhere
    in the OCR text is the truncation signal.
 
-**Deliberately not used: `Test-OCRMatch`.** It answers "is this prompt on
+**Deliberately not used: `Test-OcrMatch`.** It answers "is this prompt on
 screen" by splitting its pattern on whitespace and punctuation and requiring
 only that each fragment appear somewhere -- measured against a fully
 corrupted frame it still returns true for the pattern `rm -f y.ps1 y.txt`, so
@@ -316,6 +316,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

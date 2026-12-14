@@ -31,7 +31,7 @@ func inodeOf(fi os.FileInfo) uint64 {
 }
 
 // follow tails the squid log forever. On first open it seeds the ring
-// from the last ~64 KB of the file (so the panel is non-empty on cold
+// from the last ~64 KB of the file (so the panel is nonempty on cold
 // start). It detects logrotate by stat'ing the path and comparing
 // inodes; on rotation it closes the old fd and re-opens from byte 0.
 func follow(path string, r *ring, s *stats) {

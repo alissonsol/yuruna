@@ -1,12 +1,12 @@
 # yuruna-project examples diagram
 
-The `examples:` namespace, `https://yuruna.com/ontology/2026/11/examples#`,
+The `examples:` namespace, `https://yuruna.com/ontology/2026/12/examples#`,
 holds the vocabulary of the example projects: the AmisAd matching and settlement
 example, and the yuruna-project examples with their Text-to-SQL agent and
 website. This page draws the yuruna-project examples (the Text-to-SQL agent with
 its subscription schema, the website, and the project template): these classes,
 the object properties of the namespace drawn here, and the existential
-restrictions on these classes, from version 2026/11 of the [Yuruna
+restrictions on these classes, from version 2026/12 of the [Yuruna
 ontology](../yuruna.owl).
 
 The namespace's other pages: [AmisAd example](examples-amisad.md).
@@ -114,6 +114,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna ontology diagrams](../../../README.md#425aed30-0005)

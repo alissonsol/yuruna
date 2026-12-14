@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4289a687-9c25-47df-950d-d43149e821f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@ $script:ExtensionDir = $PSScriptRoot
 $script:RepoRoot     = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $script:ExtensionDir))
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
-$script:ConfigPath = Get-YurunaConfigPath -Id transports -RepoRoot $script:RepoRoot
+$script:ConfigPath = Get-YurunaConfigPath -ID transports -RepoRoot $script:RepoRoot
 
 function Read-NotificationConfig {
     if (-not (Test-Path -LiteralPath $script:ConfigPath)) {
@@ -34,7 +34,7 @@ function Read-NotificationConfig {
         return [ordered]@{ transports = [ordered]@{}; subscribers = [ordered]@{} }
     }
     try {
-        $parsed = Get-YurunaConfigContent -Id transports -Path $script:ConfigPath -RepoRoot $script:RepoRoot -ThrowOnError
+        $parsed = Get-YurunaConfigContent -ID transports -Path $script:ConfigPath -RepoRoot $script:RepoRoot -ThrowOnError
     } catch {
         if ($_.Exception.Message -like '*does not contain a mapping.') {
             Write-Warning (Format-YurunaOperatorMessage -Key 'notification.config_mapping_required')
@@ -59,7 +59,7 @@ function Send-EmailViaResend {
         [Parameter(Mandatory)][string]$Subject,
         [Parameter(Mandatory)][string]$BodyText
     )
-    $secret = Get-YurunaConfigValue -Id transports -Key 'transports.resend.apiKey' -Path $script:ConfigPath -RepoRoot $script:RepoRoot -ResolveSecret
+    $secret = Get-YurunaConfigValue -ID transports -Key 'transports.resend.apiKey' -Path $script:ConfigPath -RepoRoot $script:RepoRoot -ResolveSecret
     if (-not $ResendCfg -or -not $secret.Value -or -not $ResendCfg.fromEmail) {
         throw (Format-YurunaOperatorMessage -Key 'notification.resend_config_required')
     }

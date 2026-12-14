@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ed1667-e5c7-4bea-b28b-0e6c1706de72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -385,7 +385,7 @@ function Get-MacScreenLockDisabled {
     The raw first line captured from `sysadminctl -screenLock status 2>&1`.
     .OUTPUTS
     [pscustomobject] with .Status (NSLog-stripped text for messages) and
-    .Disabled ([bool] $true when the lock is off / delay is -1).
+    `.Disabled` ([bool] $true when the lock is off / delay is -1).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -493,7 +493,7 @@ function Get-MacScreenLockIssue {
         }
     }
 
-    # 2. Screen saver idleTime (defaults read com.apple.screensaver idleTime).
+    # 2. Screensaver idleTime (defaults read com.apple.screensaver idleTime).
     #    0 = disabled. A MISSING key is NOT safe -- macOS falls back to
     #    a built-in default (~1200s), which lets the screensaver engage
     #    after 20 min despite the script reporting "already disabled".
@@ -516,7 +516,7 @@ function Get-MacScreenLockIssue {
         $issues += (Format-YurunaOperatorMessage -Key 'runner.operator_7b67c3902dc07998' -Arguments @{ trim = "$($idleTimeHost.Text)" })
     }
 
-    # 3. Password after screen saver (askForPassword). Missing key on
+    # 3. Password after screensaver (askForPassword). Missing key on
     #    some macOS versions defaults to 1 (on) -- flag missing AND
     #    explicit 1. Check both domains.
     $askPw     = & $read 'defaults' @('read', 'com.apple.screensaver', 'askForPassword') 'screen lock password check'
@@ -536,7 +536,7 @@ function Get-MacScreenLockIssue {
         $issues += (Format-YurunaOperatorMessage -Key 'runner.operator_bf9d6d4e7f4db662')
     }
 
-    # 4. Hot corners bound to Start Screen Saver / Sleep Display / Lock
+    # 4. Hot corners bound to Start Screensaver / Sleep Display / Lock
     #    Screen. A drifting cursor during an unattended run can trigger
     #    these and drop the UTM window from CGWindowList. A missing key
     #    (non-zero exit) is no corner.
@@ -605,7 +605,7 @@ function Get-MacScreenLockIssue {
 function Assert-ScreenLock {
     <#
     .SYNOPSIS
-    macOS: verify screen saver lock and display sleep won't blank the
+    macOS: verify screensaver lock and display sleep won't blank the
     screen during long-running VM tests. Returns $true if settings are
     acceptable (or not on macOS). Prints instructions and returns $false
     otherwise.
@@ -987,7 +987,7 @@ function Initialize-SudoCache {
     Idempotent: if `sudo -n true` already succeeds (cache warm because
     the install/<host>.sh wrapper primed it, or a prior call in this
     pwsh process already cached), the function returns silently with no
-    output and no prompt. Skipped entirely when running as root.
+    output and no prompt unless ShowWhenAuthorized is set. Skipped when running as root.
 
     NEVER prompts when $env:YURUNA_NONINTERACTIVE is '1' (the test runner
     sets it around every inner spawn): it returns $false silently instead.
@@ -1002,6 +1002,9 @@ function Initialize-SudoCache {
     One-line descriptions of what the caller will do with sudo. Printed
     inside a fenced box just above the password prompt so the operator
     knows why they are being asked. Empty array prints a generic notice.
+.PARAMETER ShowWhenAuthorized
+    Show the reasons even on a warm terminal at an attended entry point.
+    Nested operations reuse authorization silently.
 .OUTPUTS
     [bool] $true on success (cache is now warm or no elevation needed),
     $false on failure (sudo missing, user canceled, wrong password).
@@ -1011,12 +1014,11 @@ function Initialize-SudoCache {
         throw "Cannot proceed without sudo."
     }
 #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The notice must reach the terminal the operator is watching, immediately above sudo''s own prompt. Every caller wraps this in [void](...), which discards the success stream -- so an information-stream notice is exactly what went missing and left operators facing an unexplained password prompt.')]
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [string[]]$Reasons = @()
+        [string[]]$Reasons = @(),
+        [switch]$ShowWhenAuthorized
     )
     # Pinned locally: the warm-cache fast path below decides on the exit code of a
     # `sudo -n true` that is EXPECTED to fail on a cold timestamp, and the cold
@@ -1035,9 +1037,14 @@ function Initialize-SudoCache {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_a889a69a513cc1af')
         return $false
     }
-    # Cache already warm? Silent fast path -- no notice, no prompt.
+    # The parent may already have announced the reasons for the whole run.
     & sudo -n true 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) { return $true }
+    if ($LASTEXITCODE -eq 0) {
+        if ($ShowWhenAuthorized -and $env:YURUNA_SUDO_PRIMED -ne '1' -and (Test-YurunaCanPrompt)) {
+            Write-YurunaSudoNotice -Reasons $Reasons
+        }
+        return $true
+    }
     # See https://yuruna.link/4213a0b3-0066
     if ($env:YURUNA_SUDO_PRIMED -eq '1') {
         return $false
@@ -1049,36 +1056,9 @@ function Initialize-SudoCache {
     }
     # See https://yuruna.link/4213a0b3-0068
     $script:MacSudoAsked = $true
-    Write-MacSudoNotice -Reasons $Reasons -Prompting
+    Write-YurunaSudoNotice -Reasons $Reasons -Prompting
     & sudo -p (Get-YurunaSudoPrompt -Reason 'make the changes listed above') -v
     return ($LASTEXITCODE -eq 0)
-}
-
-function Write-MacSudoNotice {
-<#
-.SYNOPSIS
-    The fenced box naming what sudo is for, above the password prompt or, on a
-    credential this process already holds, before the first write it makes.
-#>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The notice must reach the terminal the operator is watching, next to sudo''s own prompt; callers discard the success stream.')]
-    [CmdletBinding()]
-    param([string[]]$Reasons = @(), [switch]$Prompting)
-    Write-Host ""
-    Write-Host "  +---------------------------------------------------------------+" -ForegroundColor Yellow
-    Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_c88e562e75b59971') -ForegroundColor Yellow
-    if ($Reasons.Count -gt 0) {
-        foreach ($r in $Reasons) {
-            $line = "    * $r"
-            if ($line.Length -gt 63) { $line = $line.Substring(0, 60) + '...' }
-            Write-Host ("  | {0,-61} |" -f $line) -ForegroundColor Yellow
-        }
-    } else {
-        Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_83d80b6c49723386') -ForegroundColor Yellow
-    }
-    if ($Prompting) { Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_5c7f305d982ab7e1') -ForegroundColor Yellow }
-    Write-Host "  +---------------------------------------------------------------+" -ForegroundColor Yellow
-    Write-Host ""
 }
 
 # The reasons an attended settings pass shows when it first needs root, or
@@ -1132,7 +1112,7 @@ function Request-MacSudo {
     if (Test-MacSudoAvailable -TimeoutSeconds $TimeoutSeconds) {
         if ($script:MacSudoAskReason -and -not $script:MacSudoAsked) {
             $script:MacSudoAsked = $true
-            Write-MacSudoNotice -Reasons $script:MacSudoAskReason
+            Write-YurunaSudoNotice -Reasons $script:MacSudoAskReason
         }
         return $true
     }
@@ -1472,7 +1452,7 @@ function Set-MacHostConditionSet {
     <#
     .SYNOPSIS
     Configures macOS host settings needed for unattended VM testing:
-    disables display sleep, screen saver idle, and screen lock password;
+    disables display sleep, screensaver idle, and screen lock password;
     triggers first-run prompts for the Accessibility and Screen Recording
     TCC permissions (both required -- keystroke injection + per-window
     capture). Requires sudo for pmset. Idempotent.
@@ -1586,7 +1566,7 @@ function Set-MacHostConditionSet {
     }
 
     # --- REGION: Screen lock (password after screen saver) -> OFF
-    # Same "missing key != safe" as the "Screen saver idle time -> 0" region: some macOS versions default
+    # Same "missing key != safe" as the "Screensaver idle time -> 0" region: some macOS versions default
     # askForPassword to 1. Write 0 unless the key is explicitly "0".
     $askPwAnswer = Invoke-MacBoundedTool -Tool 'defaults' -Arguments @('read', 'com.apple.screensaver', 'askForPassword') -Context 'screensaver askForPassword'
     $askPw = $askPwAnswer.Text
@@ -1606,7 +1586,7 @@ function Set-MacHostConditionSet {
     # --- REGION: Screen saver idle -- per-host variant (Ventura+)
     # Modern macOS stores screensaver prefs in the ByHost domain. Without
     # this, System Settings still shows non-zero idle time after the
-    # "Screen saver idle time -> 0" region above and
+    # "Screensaver idle time -> 0" region above and
     # the saver still kicks in. Same missing-key-is-unsafe logic as that region.
     $ssIdleHostAnswer = Invoke-MacBoundedTool -Tool 'defaults' -Arguments @('-currentHost', 'read', 'com.apple.screensaver', 'idleTime') -Context 'screensaver -currentHost idleTime'
     $ssIdleHost = $ssIdleHostAnswer.Text
@@ -1624,7 +1604,7 @@ function Set-MacHostConditionSet {
     }
 
     # --- REGION: Screen lock password -- per-host variant
-    # Same missing-key-is-unsafe logic as the "Screen lock (password after screen saver) -> OFF" region.
+    # Same missing-key-is-unsafe logic as the "Screen lock (password after screensaver) -> OFF" region.
     $askPwHostAnswer = Invoke-MacBoundedTool -Tool 'defaults' -Arguments @('-currentHost', 'read', 'com.apple.screensaver', 'askForPassword') -Context 'screensaver -currentHost askForPassword'
     $askPwHost = $askPwHostAnswer.Text
     $askPwHostRead = ($askPwHostAnswer.ExitCode -eq 0)
@@ -1801,7 +1781,7 @@ function Set-MacHostConditionSet {
     # window server, and drop the window from CGWindowListCopyWindowInfo
     # -- exactly the "UTM window for '<vm>' not found" symptom even when
     # the VM is fine. Opt UTM out unconditionally.
-    $utmBundleId = 'com.utmapp.UTM'
+    $utmBundleID = 'com.utmapp.UTM'
     # Bounded, like every other read of this container: a preference service
     # that has stopped answering must not stall a host-setup run. A read that
     # does not return leaves the state unknown, which falls through to the
@@ -1809,12 +1789,12 @@ function Set-MacHostConditionSet {
     # attempting it costs a few seconds where skipping it would leave the knob
     # unset on a host that merely blinked.
     $napProbe = Invoke-MacBoundedTool -Tool 'defaults' `
-        -Arguments @('read', $utmBundleId, 'NSAppSleepDisabled') -Context 'UTM App Nap state'
+        -Arguments @('read', $utmBundleID, 'NSAppSleepDisabled') -Context 'UTM App Nap state'
     $napAlreadyOff = ($napProbe.Text -eq '1')
     if (-not $napAlreadyOff) {
-        if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_2bbf6a84911b853e' -Arguments @{ utmBundleId = "$utmBundleId" }), "Disable (NSAppSleepDisabled = YES)")) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_005c437d3c3a955c' -Arguments @{ utmBundleId = "$utmBundleId" })
-            if (Confirm-MacDefaultWrite -DefaultsArgs @($utmBundleId, 'NSAppSleepDisabled') -WriteType '-bool' -WriteValue 'YES' -ExpectRead '1') {
+        if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_2bbf6a84911b853e' -Arguments @{ utmBundleId = "$utmBundleID" }), "Disable (NSAppSleepDisabled = YES)")) {
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_005c437d3c3a955c' -Arguments @{ utmBundleId = "$utmBundleID" })
+            if (Confirm-MacDefaultWrite -DefaultsArgs @($utmBundleID, 'NSAppSleepDisabled') -WriteType '-bool' -WriteValue 'YES' -ExpectRead '1') {
                 $changed = $true
             }
         }
@@ -1824,12 +1804,12 @@ function Set-MacHostConditionSet {
 
     # See https://yuruna.link/4213a0b3-006d
     $keepProbe = Invoke-MacBoundedTool -Tool 'defaults' `
-        -Arguments @('read', $utmBundleId, 'KeepRunningAfterLastWindowClosed') -Context 'UTM last-window state'
+        -Arguments @('read', $utmBundleID, 'KeepRunningAfterLastWindowClosed') -Context 'UTM last-window state'
     $keepRunningAlready = ($keepProbe.Text -eq '1')
     if (-not $keepRunningAlready) {
-        if ($PSCmdlet.ShouldProcess("UTM.app ($utmBundleId)", (Format-YurunaOperatorMessage -Key 'runner.operator_b997e21f331391d1'))) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_6a6ff8c7e20e3fa6' -Arguments @{ utmBundleId = "$utmBundleId" })
-            if (Confirm-MacDefaultWrite -DefaultsArgs @($utmBundleId, 'KeepRunningAfterLastWindowClosed') -WriteType '-bool' -WriteValue 'YES' -ExpectRead '1') {
+        if ($PSCmdlet.ShouldProcess("UTM.app ($utmBundleID)", (Format-YurunaOperatorMessage -Key 'runner.operator_b997e21f331391d1'))) {
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_6a6ff8c7e20e3fa6' -Arguments @{ utmBundleId = "$utmBundleID" })
+            if (Confirm-MacDefaultWrite -DefaultsArgs @($utmBundleID, 'KeepRunningAfterLastWindowClosed') -WriteType '-bool' -WriteValue 'YES' -ExpectRead '1') {
                 $changed = $true
             }
         }
@@ -1916,7 +1896,7 @@ function Set-MacHostConditionSet {
     if (-not $autoLogoutOff) {
         # Required: Assert-ScreenLock refuses a host with an active auto-logout.
         # It kicks the session to loginwindow mid-cycle, which looks exactly
-        # like a lock and no screen-saver or pmset key prevents it.
+        # like a lock and no screensaver or pmset key prevents it.
         if (-not (Request-MacSudo)) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_3e8ed1eb930028a7' -Arguments @{ trim = "$($autoLogoutDelay.Trim())" })
             $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_8757c94f54a9c89f'))
@@ -1991,7 +1971,7 @@ function Set-MacHostConditionSet {
     # wait and re-read so the outcome is confirmed. What is still missing after
     # that is an unmet condition, which is what makes this script's exit 2 mean
     # "a person has to click something" rather than "look through the log".
-    foreach ($grantId in @(Invoke-MacOperatorGrantAssist -NoPrompt:$NoGuiDisruption)) { $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_ce67c4c9f3cfdb1a' -Arguments @{ grantId = "$grantId" })) }
+    foreach ($grantID in @(Invoke-MacOperatorGrantAssist -NoPrompt:$NoGuiDisruption)) { $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_ce67c4c9f3cfdb1a' -Arguments @{ grantId = "$grantID" })) }
 
     # --- REGION: Host clock
     # Guests inherit this clock at power-on; see Sync-MacHostClock for what
@@ -2401,7 +2381,7 @@ function Get-MacOperatorGrant {
     #>
     [CmdletBinding()]
     [OutputType([object[]])]
-    param([string]$Id)
+    param([string]$ID)
 
     $all = @(
         [pscustomobject]@{
@@ -2519,7 +2499,7 @@ try { ObjC.bindFunction('CGRequestScreenCaptureAccess', ['bool', []]); } catch (
         }
     )
 
-    if ($Id) { return @($all | Where-Object { $_.Id -eq $Id }) }
+    if ($ID) { return @($all | Where-Object { $_.Id -eq $ID }) }
     return $all
 }
 
@@ -2537,9 +2517,9 @@ function Get-MacOperatorGrantState {
     #>
     [CmdletBinding()]
     [OutputType([object[]])]
-    param([string]$Id)
+    param([string]$ID)
 
-    $out = foreach ($g in (Get-MacOperatorGrant -Id $Id)) {
+    $out = foreach ($g in (Get-MacOperatorGrant -ID $ID)) {
         $state = if (-not $g.Probe) { 'unprobed' } else { & $g.Probe }
         if ($state -ne 'granted' -and $g.SkipEnvVar) {
             if ([Environment]::GetEnvironmentVariable($g.SkipEnvVar) -eq '1') { $state = 'overridden' }
@@ -2627,9 +2607,9 @@ function Assert-MacOperatorGrant {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$Id)
+    param([Parameter(Mandatory)][string]$ID)
 
-    $s = @(Get-MacOperatorGrantState -Id $Id) | Select-Object -First 1
+    $s = @(Get-MacOperatorGrantState -ID $ID) | Select-Object -First 1
     if (-not $s) { return $true }
 
     switch ($s.State) {
@@ -2765,7 +2745,7 @@ function Assert-Accessibility {
     [OutputType([bool])]
     param([string]$HostType)
     if ($HostType -ne "host.macos.utm") { return $true }
-    return (Assert-MacOperatorGrant -Id 'Accessibility')
+    return (Assert-MacOperatorGrant -ID 'Accessibility')
 }
 
 function Assert-MacUtmAppData {
@@ -2783,7 +2763,7 @@ function Assert-MacUtmAppData {
     [OutputType([bool])]
     param([string]$HostType)
     if ($HostType -ne "host.macos.utm") { return $true }
-    return (Assert-MacOperatorGrant -Id 'UtmAppData')
+    return (Assert-MacOperatorGrant -ID 'UtmAppData')
 }
 
 function Assert-ScreenRecording {
@@ -2800,7 +2780,7 @@ function Assert-ScreenRecording {
     [OutputType([bool])]
     param([string]$HostType)
     if ($HostType -ne "host.macos.utm") { return $true }
-    return (Assert-MacOperatorGrant -Id 'ScreenRecording')
+    return (Assert-MacOperatorGrant -ID 'ScreenRecording')
 }
 
 function Sync-MacHostClock {
@@ -2865,7 +2845,7 @@ function Assert-MacHostConditionSet {
     permissions, screen lock / display sleep settings. Returns $true on
     non-macOS or when all conditions pass; $false with diagnostics on
     failure. Also reports the host clock -- warn-only, never a reason to
-    refuse. Invoke once at startup and again before each test cycle.
+    refuse. Invoke once at startup and again before each cycle.
     #>
     param([string]$HostType)
     $script:HostConditionFailure = $null

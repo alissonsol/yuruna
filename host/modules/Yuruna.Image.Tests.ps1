@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fd17d5-cc0b-4b81-94e7-4b54d311a679
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -430,6 +430,7 @@ Describe 'image preparation returns only its boolean outcome' {
             OriginFile = (Join-Path $TestDrive 'fixture-extension.txt'); Format = 'vhdx'
         }
         Mock -ModuleName Yuruna.Image Resolve-DownloadAgentEndpoint { 'http://127.0.0.1:1' }
+        Mock -ModuleName Yuruna.Image Get-DownloadAgentStorageMode { '' }
         Mock -ModuleName Yuruna.Image Request-DownloadAgentImage {
             if ($script:AgentOutcome -eq 'downloaded') { [IO.File]::WriteAllBytes($StagingPath, [byte[]]@(1, 2, 3, 4)) }
             @{ outcome = $script:AgentOutcome; sourceUrl = 'https://example.invalid/image.img'; filename = 'image.img'; lastModified = '' }
@@ -439,6 +440,81 @@ Describe 'image preparation returns only its boolean outcome' {
         Mock -ModuleName Yuruna.Image Save-ImageWithChecksum { throw 'The fixture agent already supplied the bytes.' }
         Mock -ModuleName Yuruna.Image Convert-Qcow2ToVhdx { $false }
         Mock -ModuleName Yuruna.Image Resolve-QemuImgCommand { $null }
+    }
+
+    It 'does not open an origin stream when a NAS image is pending or the agent is unreachable' -ForEach @(
+        @{ Endpoint = ''; Mode = 'nas' }
+        @{ Endpoint = ''; Mode = 'unknown' }
+        @{ Endpoint = 'http://127.0.0.1:1'; Mode = 'nas' }
+    ) {
+        $script:AgentOutcome = 'pending'
+        Mock -ModuleName Yuruna.Image Resolve-DownloadAgentEndpoint { $Endpoint }
+        Mock -ModuleName Yuruna.Image Get-DownloadAgentStorageMode { $Mode }
+        [IO.File]::WriteAllText($script:FixtureImage.BaseImageFile, 'existing')
+        { Save-UbuntuExtensionImage -Image $script:FixtureImage -ErrorAction Stop } | Should -Throw '*ubuntu.extension.26*'
+        Should -Invoke -ModuleName Yuruna.Image Save-ImageWithChecksum -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Image Test-DownloadAlreadyCurrent -Times 0 -Exactly
+    }
+
+    It 'allows standalone and local storage fallback and the service bootstrap exception' -ForEach @(
+        @{ Mode = ''; Bootstrap = $false }
+        @{ Mode = 'local'; Bootstrap = $false }
+        @{ Mode = ''; Bootstrap = $true }
+        @{ Mode = 'unknown'; Bootstrap = $true }
+        @{ Mode = 'nas'; Bootstrap = $true }
+    ) {
+        Mock -ModuleName Yuruna.Image Resolve-DownloadAgentEndpoint { '' }
+        Mock -ModuleName Yuruna.Image Get-DownloadAgentStorageMode { $Mode }
+        Mock -ModuleName Yuruna.Image Test-DownloadAlreadyCurrent { $true }
+        [IO.File]::WriteAllLines($script:FixtureImage.OriginFile, @('fixture.img', 'https://example.invalid/image.img', '4'))
+        Save-UbuntuExtensionImage -Image $script:FixtureImage -ServiceBootstrap:$Bootstrap | Should -BeTrue
+        Should -Invoke -ModuleName Yuruna.Image Test-DownloadAlreadyCurrent -Times 1 -Exactly
+    }
+
+    It 'bootstraps with an existing <Cache> image when the NAS agent is offline' -ForEach @(
+        @{ Cache = 'current'; Current = $true; Downloads = 0; ExpectedImage = 'existing' }
+        @{ Cache = 'stale'; Current = $false; Downloads = 1; ExpectedImage = 'replacement' }
+    ) {
+        $script:FixtureImage.Format = 'qcow2'
+        $script:FixtureImage.BaseImageFile = Join-Path $TestDrive 'fixture-extension.qcow2'
+        [IO.File]::WriteAllText($script:FixtureImage.BaseImageFile, 'existing')
+        [IO.File]::WriteAllLines($script:FixtureImage.OriginFile, @('image.img', $script:FixtureImage.SourceUrl, '8', ''))
+        Mock -ModuleName Yuruna.Image Get-DownloadAgentStorageMode { 'nas' }
+        Mock -ModuleName Yuruna.Image Resolve-DownloadAgentEndpoint { '' }
+        Mock -ModuleName Yuruna.Image Test-DownloadAlreadyCurrent { $Current }
+        Mock -ModuleName Yuruna.Image Save-ImageWithChecksum {
+            [IO.File]::WriteAllText($DestPath, 'replacement')
+            return $true
+        } -ParameterFilter { $VerifyUbuntuSignature -and $OnMismatch -eq 'WarnAndDelete' }
+
+        Save-UbuntuExtensionImage -Image $script:FixtureImage -ServiceBootstrap -MinimumBytes 1 | Should -BeTrue
+
+        [IO.File]::ReadAllText($script:FixtureImage.BaseImageFile) | Should -BeExactly $ExpectedImage
+        Should -Invoke -ModuleName Yuruna.Image Save-ImageWithChecksum -Times $Downloads -Exactly
+    }
+
+    It 'does not bypass a reachable NAS agent returning <Outcome> during bootstrap' -ForEach @(
+        @{ Outcome = 'pending' }
+        @{ Outcome = 'failed' }
+    ) {
+        $script:AgentOutcome = $Outcome
+        Mock -ModuleName Yuruna.Image Get-DownloadAgentStorageMode { 'nas' }
+        [IO.File]::WriteAllText($script:FixtureImage.BaseImageFile, 'existing')
+
+        { Save-UbuntuExtensionImage -Image $script:FixtureImage -ServiceBootstrap -ErrorAction Stop } | Should -Throw '*ubuntu.extension.26*'
+
+        Should -Invoke -ModuleName Yuruna.Image Request-DownloadAgentImage -Times 1 -Exactly
+        Should -Invoke -ModuleName Yuruna.Image Test-DownloadAlreadyCurrent -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Image Save-ImageWithChecksum -Times 0 -Exactly
+    }
+
+    It 'preserves the explicit manual Windows path when a NAS agent cannot resolve it' {
+        Mock -ModuleName Yuruna.Image Get-DownloadAgentStorageMode { 'nas' }
+        Mock -ModuleName Yuruna.Image Request-DownloadAgentImage { @{
+            outcome = 'unavailable'; unsupported = $true; manualFallbackFolder = '//nas/media/yuruna.images/manual'
+        } }
+        $result = Invoke-DownloadAgentFirst -HostType 'ubuntu.kvm' -ImageKey 'guest.windows.11' -Arch 'amd64' -StagingPath (Join-Path $TestDrive 'manual.iso')
+        $result.Result.manualFallbackFolder | Should -Be '//nas/media/yuruna.images/manual'
     }
 
     It 'rejects an undersized agent download with one false value' {
@@ -455,11 +531,19 @@ Describe 'image preparation returns only its boolean outcome' {
         Should -Invoke -ModuleName Yuruna.Image Convert-Qcow2ToVhdx -Times 1 -Exactly
     }
 
-    It 'reports an already-current agent result with one true value' {
+    It 'honors an already-current NAS agent result with bootstrap=<Bootstrap>' -ForEach @(
+        @{ Bootstrap = $false }
+        @{ Bootstrap = $true }
+    ) {
         $script:AgentOutcome = 'skipped'
-        $result = Save-UbuntuExtensionImage -Image $script:FixtureImage -MinimumBytes 1
+        Mock -ModuleName Yuruna.Image Get-DownloadAgentStorageMode { 'nas' }
+        [IO.File]::WriteAllText($script:FixtureImage.BaseImageFile, 'existing')
+        $result = Save-UbuntuExtensionImage -Image $script:FixtureImage -ServiceBootstrap:$Bootstrap -MinimumBytes 1
         Assert-StringEqual 'Boolean' $result.GetType().Name 'skip progress belongs outside the return stream'
         Assert-True $result
+        Should -Invoke -ModuleName Yuruna.Image Request-DownloadAgentImage -Times 1 -Exactly
+        Should -Invoke -ModuleName Yuruna.Image Test-DownloadAlreadyCurrent -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Image Save-ImageWithChecksum -Times 0 -Exactly
     }
 
     It 'reports a completed qcow2 promotion with one true value' {
@@ -483,7 +567,7 @@ Describe 'image preparation returns only its boolean outcome' {
     }
 
     It 'rejects an unavailable resize tool with one false value' {
-        $result = Expand-ExtensionVmDisk -Path (Join-Path $TestDrive 'fixture.qcow2') -SizeBytes 256GB -Format qcow2 -WarningAction SilentlyContinue
+        $result = Expand-ExtensionVMDisk -Path (Join-Path $TestDrive 'fixture.qcow2') -SizeBytes 256GB -Format qcow2 -WarningAction SilentlyContinue
         Assert-StringEqual 'Boolean' $result.GetType().Name 'resize progress must not bypass the caller failure gate'
         Assert-False $result
     }
@@ -519,7 +603,7 @@ Describe 'The Windows 11 ISO is fetched on the resumable download engine' {
             "`$downloadFile = '" + $downloadFile.Replace("'", "''") + "'"
         )
         [IO.File]::WriteAllText($fixture, ($header -join "`n") + "`n" + $body + "`nexit 0`n")
-        $output = @(& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $fixture 2>&1 | ForEach-Object { "$_" })
+        $output = @(& (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $fixture 2>&1 | ForEach-Object { "$_" })
         Assert-Equal 0 $LASTEXITCODE "the sliced fetch of $Script must complete; output: $($output -join ' | ')"
         Assert-True ([IO.File]::Exists($downloadFile)) "$Script stages the ISO at its download path"
         Assert-StringEqual "engine $url" ([IO.File]::ReadAllText($downloadFile)) "on $Driver the bytes must come from Save-CachedHttpUri, the engine every other image fetch uses"

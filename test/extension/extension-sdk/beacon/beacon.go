@@ -3,7 +3,7 @@
 // GUID: 4292b191-5f7d-4ec0-b2ac-87fda0bf58ba
 
 // Package beacon self-announces an extension service's presence to the
-// pool-aggregator service. See
+// pool aggregator. See
 // ../../../../docs/pool-admin.md#architecture for why this has to keep
 // working independently of the owning host's host service. -- beacon.go
 package beacon

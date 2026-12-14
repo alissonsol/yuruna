@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422c4baa-b4df-4b35-a65a-b6bdf04ee952
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin
+.TAGS yuruna pool administrator
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -21,20 +21,20 @@
     Read-only: show pools, members, configuredState, and each pool's framework and
     project repositories from the configuration store.
 .DESCRIPTION
-    Pool admin CLI (read-only -- never writes/commits). Clones/pulls the configuration
+    Pool administrator CLI (read-only -- never writes/commits). Clones/pulls the configuration
     store and prints each pool's membership + configuredState + repositories. Live
-    host health is on the Grafana pool dashboard (the aggregator); this reports
+    host health is on the Grafana Yuruna hosts dashboard (the aggregator); this reports
     the authored CONFIGURATION.
-.PARAMETER PoolId
+.PARAMETER PoolID
     Optional: restrict output to one pool.
 .EXAMPLE
     ./Get-PoolStatus.ps1
-    ./Get-PoolStatus.ps1 -PoolId lab
+    ./Get-PoolStatus.ps1 -PoolID lab
 #>
 
 [CmdletBinding()]
 param(
-    [string]$PoolId,
+    [string]$PoolID,
     [string]$ConfigurationGitUrl,
     [string]$ConfigurationDir
 )
@@ -72,9 +72,9 @@ if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFa
 # --- REGION: Report
 $doc   = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
 $pools = @($doc['pools'] | Where-Object { $_ -is [System.Collections.IDictionary] })
-if ($PoolId) { $pools = @($pools | Where-Object { [string]$_['poolId'] -eq $PoolId }) }
+if ($PoolID) { $pools = @($pools | Where-Object { [string]$_['poolId'] -eq $PoolID }) }
 if ($pools.Count -eq 0) {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_11ce0062a4d872e8' -Arguments @{ poolId = "$(if ($PoolId) { " matching '$PoolId'" })" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_11ce0062a4d872e8' -Arguments @{ poolId = "$(if ($PoolID) { " matching '$PoolID'" })" }) -InformationAction Continue
     exit $ExitOk
 }
 

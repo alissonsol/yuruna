@@ -32,13 +32,13 @@ phrases:
   type-and-enter:
     sentence: "type <text> and press Enter"
     screen:
-      - action: inputTextAndEnter
+      - action: typeTextAndPressEnter
         text: "<text>"
 
   type-secret-and-enter:
     sentence: "type secret <text:secret> and press Enter"
     screen:
-      - action: inputTextAndEnter
+      - action: typeTextAndPressEnter
         text: "<text>"
         sensitive: true
 

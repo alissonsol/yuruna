@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c11373-6ab6-4218-89d7-d152de3a1e3a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@
     The ceiling is a Windows rule, so the arithmetic is asserted through the
     predicate's explicit -WindowsHost parameter: a guard that only runs on
     Windows is a guard that goes unrun until a lab cycle fails on it. The
-    filesystem behavior around the handle runs on every platform.
+    file system behavior around the handle runs on every platform.
 
     Throw-based assertions, Pester 3.4 / 5+.
     Run: Invoke-Pester -Path test/modules/Test.OcrPath.Tests.ps1
@@ -58,7 +58,7 @@ function Get-FunctionAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.FunctionDefinitionAst])]
     param([Parameter(Mandatory)]$RootAst, [Parameter(Mandatory)][string]$FunctionName)
-    return Get-YurunaTestFunctionAst -Ast $RootAst -Name $FunctionName
+    return Get-YurunaTestFunctionAst -Ast $RootAst -FunctionName $FunctionName
 }
 
 # True iff the AST subtree invokes a command named $CommandName.

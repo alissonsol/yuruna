@@ -12,10 +12,10 @@ From a fresh **Terminal**:
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/macos.utm.sh)"
 ```
 
-Installs Xcode Command Line Tools, Homebrew, `git`, `pwsh`, `tesseract`, `tmux`, and UTM;
+Installs Command Line Tools for Xcode, Homebrew, `git`, `pwsh`, `tesseract`, `tmux`, and UTM;
 clones the repo to `~/git/yuruna`; seeds `config/current/test.config.yml`.
 Idempotent; prompts for your macOS password once. Disabling display
-sleep and screen-saver lock for unattended runs is a separate opt-in
+sleep and screensaver lock for unattended runs is a separate opt-in
 step -- run [`Enable-TestAutomation.ps1`](Enable-TestAutomation.ps1)
 manually after install, or let `pwsh install/setup.ps1` do it as one step
 of a guided [standalone-host or lab setup](../../install/README.md#guided-setup).
@@ -30,7 +30,7 @@ After the script finishes, follow the steps in
   [Hosts -- ...](../README.md#install-one-liner-convention).
 
   `Enable-TestAutomation.ps1` also flips `AppleSpacesSwitchOnActivation`
-  to `false` so UTM activation during an AVF-guest keystroke doesn't
+  to `false` so UTM activation during a keystroke sent through the Apple Virtualization framework doesn't
   yank you off another Space. One manual step the script doesn't
   automate (Dock plist edits are fragile): right-click UTM in the Dock
   -> Options -> Assign To -> All Desktops. With both, a long
@@ -38,7 +38,7 @@ After the script finishes, follow the steps in
   Space 2. See
   [macOS UTM Host Setup - Nerd-Level Details](read.more.md#running-across-macos-spaces-desktops).
 
-Manual walk-through of the installer: [macOS UTM Host Setup - Nerd-Level Details](read.more.md).
+Manual walkthrough of the installer: [macOS UTM Host Setup - Nerd-Level Details](read.more.md).
 
 ## System requirements
 
@@ -46,7 +46,7 @@ The installer's tested baseline is **macOS 26+ (Tahoe)**, **Apple
 Silicon (arm64)**, **16+ physical cores**, **32 GB+ RAM**, and
 **512 GB+ free disk**. A preflight check warns and prompts for
 confirmation if any is unmet; continuing is permitted but UNTESTED.
-See [Installation -- system-requirements preflight](../../docs/install.md#system-requirements-preflight).
+See [System requirements preflight](../../docs/install.md#system-requirements-preflight).
 
 ## The host controller
 
@@ -119,7 +119,7 @@ recovering, or while the request journal cannot be read, which could hide one; a
 does not block it. Otherwise it ends the `yuruna-controller` session (refusing, and keeping
 every file, when the controller claimed an update meanwhile or the journal can no longer be
 read), waits up to 30 seconds for the controller's lock to be free, removes the controller
-folder, and then removes a temporary sudo rule a `full` host update may have left and the
+folder, and then removes a temporary sudoers rule a `full` host update may have left and the
 sudoers entry. It does all of this whether or not a captured state exists, and keeps the rule and
 the entry while a controller may still run.
 
@@ -161,9 +161,11 @@ pins, and keeps the previous PowerShell keg (`HOMEBREW_NO_INSTALL_CLEANUP=1`, no
 run from it. When it moved PowerShell to a new version, the controller stops the listener
 and starts again on the new PowerShell before the settings phase.
 
-## Optional: Squid cache VM
+<a id="optional-squid-cache-vm"></a>
 
-See [Hosts -- ...](../README.md#optional-squid-cache-vm) and
+## Optional: cache VM
+
+See [Hosts -- ...](../README.md#optional-cache-vm) and
 [Caching](../../docs/caching.md).
 
 The cache VM uses UTM's QEMU **bridged networking** on an Ethernet
@@ -171,14 +173,14 @@ default route -- it gets its own DHCP-assigned IP on the host's LAN,
 identical in shape to the Hyper-V Yuruna-External vSwitch path, and
 Squid sees real client IPs at TCP level with no host-side TCP
 forwarder layer. On a Wi-Fi-only default route `New-VM.ps1` builds it
-on UTM Shared NAT instead, and `Start-CachingProxyServiceVM.ps1` forwards host
+on the UTM Shared Network (NAT) instead, and `Start-CachingProxyServiceVM.ps1` forwards host
 ports to it.
 
 - **Local install VMs** on VZ Shared NAT reach the cache through VMnet's
   outbound NAT to the LAN IP. `guest.ubuntu.server.24/New-VM.ps1` delegates
   to `Test-CachingProxyServiceAvailable` and injects e.g.
   `http://192.168.7.150:3128` into the autoinstall seed ISO.
-- **Remote LAN hosts** set `vmStart.cachingProxyIp: <cache-lan-ip>` in
+- **Remote LAN hosts** set `vmStart.cachingProxyIPAddress: <cache-lan-ip>` in
   their `config/current/test.config.yml` (probed first at cycle start) -- or
   `YURUNA_CACHING_PROXY_SERVICE_IP=<cache-lan-ip>` before `Start-TestRunner.ps1`
   on hosts whose config key is empty; a populated, reachable config
@@ -194,7 +196,9 @@ ports to it.
 refresh state file" tool; forwarders are created only for the Wi-Fi
 Shared NAT build. `test/service/Stop-CachingProxyServiceVM.ps1` tears them down.
 
-## Next: Create a Guest VM
+<a id="next-create-a-guest-vm"></a>
+
+## Next: Create a guest
 
 - [Amazon Linux 2023](guest.amazon.linux.2023/README.md)
 - [macOS 26](guest.macos.26/README.md)
@@ -210,6 +214,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

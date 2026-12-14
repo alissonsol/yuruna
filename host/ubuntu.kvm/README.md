@@ -2,7 +2,7 @@
 
 One-time setup for an Ubuntu host running KVM via libvirt. Cross-host
 concepts (install-one-liner convention, post-install steps, optional
-Squid cache VM, guest workload pattern) live in
+Cache VM, guest workload pattern) live in
 [Hosts -- ...](../README.md).
 
 ## Quick install (one line)
@@ -83,11 +83,11 @@ whose controller no longer runs; a queued one does not block it. An update the c
 claims while the unit is being stopped (or a journal that can no longer be read) is found
 when the unit has stopped: the unit is started again to continue it, and the script refuses
 the same way. When that start fails, it keeps the unit and the controller folder, says so
-in the list of what it left, leaves any temporary sudo rule in place, and goes on with the
+in the list of what it left, leaves any temporary sudoers rule in place, and goes on with the
 rest. Otherwise it stops, disables and removes the unit (`daemon-reload`), waits up to 30
 seconds for the controller's lock to be free, and removes the controller folder; both appear
 in its restored list, or in the list of what it left when a step fails or a controller still
-holds its lock. Once no controller runs, it also removes the temporary sudo rule a `full`
+holds its lock. Once no controller runs, it also removes the temporary sudoers rule a `full`
 host update may have left, and stops its timer.
 
 ### The full scope
@@ -95,7 +95,7 @@ host update may have left, and stops its timer.
 A host update with the scope `full` also runs the installer of the checkout
 (`install/ubuntu.kvm.sh --unattended`) and `Enable-TestAutomation.ps1 -SkipPoolStorage
 -NoOperatorPrompt`, after the source update and before the listener and the runner start
-again. The Diagnostics page offers it while the runner's passwordless sudo rule for `systemctl`,
+again. The Diagnostics page offers it while the runner's passwordless sudoers rule for `systemctl`,
 `tee` and `rm` is in place. For each of the two phases the controller writes one rule,
 `/etc/sudoers.d/yuruna-host-update` (`<account> ALL=(ALL:ALL) NOPASSWD: ALL`), checked by
 `visudo -cf` before it is written and confirmed with `sudo -n -k true`, and root starts the
@@ -124,7 +124,9 @@ again on the new PowerShell before the settings phase.
 | Amazon Linux 2023   | Yes    | Yes |
 | Windows 11     | Yes    | No (use macOS UTM) |
 
-## Next: Create a Guest VM
+<a id="next-create-a-guest-vm"></a>
+
+## Next: Create a guest
 
 - [Amazon Linux 2023](guest.amazon.linux.2023/README.md)
 - [Ubuntu Server 24.04](guest.ubuntu.server.24/README.md)
@@ -133,7 +135,7 @@ again on the new PowerShell before the settings phase.
 
 ## Installing the Ubuntu Host
 
-The really short guide. A self-serving memory!
+The short guide. A self-serving memory!
 
 - Download the latest [Ubuntu Server](https://ubuntu.com/download/server).
 - Create a bootable USB, with tools like [Rufus](https://rufus.ie).
@@ -231,7 +233,7 @@ no systemd, no sudo, a malformed target), and 2 when a component failed.
 Running it again changes only what drifted; without `-NetconsoleTarget` it
 keeps the target already set.
 
-On a host that runs the test runner, the runner's boot recovery copies up to
+On a host that runs the test runner, the runner's startup recovery copies up to
 four of the newest bundles written since a cycle's last write into that cycle's folder, and it
 can read the bundles only as a member of the `systemd-journal` group.
 [`Enable-TestAutomation.ps1`](Enable-TestAutomation.ps1) adds the runner
@@ -300,7 +302,7 @@ pwsh test/lab/Receive-Netconsole.ps1 -Port 6666
 ```
 
 [`Receive-Netconsole.ps1`](../../test/lab/Receive-Netconsole.ps1) writes
-`netconsole-<sender address>-<yyyyMMdd>.log` under `~/yuruna/netconsole`
+`netconsole-<sender address>-<yyyyMMdd>.log` under `~/.yuruna/netconsole`
 (`-OutputDirectory` changes it): one line per record, prefixed with the UTC
 time it arrived and flushed to the file at once. Extended netconsole records
 show their level, sequence number and time since boot. A log that reaches
@@ -388,6 +390,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

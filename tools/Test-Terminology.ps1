@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d6b0f7-8b28-44dd-9e89-c3a26a7d82f1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -244,7 +244,7 @@ function Get-RetiredNamePair {
 }
 
 $requiredTerms = @('host', 'guest', 'pool', 'cycle', 'workload', 'component', 'resource',
-    'stash', 'pause', 'drain', 'cache')
+    'stash', 'stash service', 'stash entry', 'pause', 'drain', 'cache')
 $expectedRulings = @(
     [pscustomobject]@{ retired = 'status server'; current = 'host service' },
     [pscustomobject]@{ retired = 'status service'; current = 'host service' },

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d2490f-e2d9-4303-a287-fa13182fb811
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test dashboard host id guid grafana pester
+.TAGS yuruna test dashboard host ID guid grafana pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Guards how the Yuruna hosts dashboard shows a host id, and that the proxy
+    Guards how the Yuruna hosts dashboard shows a host ID, and that the proxy
     is seeded with the same dashboard the repo holds.
 .DESCRIPTION
     Three claims, each one a way the panels can lie or break silently.
@@ -66,10 +66,10 @@ $script:MemoryPanels        = @(23, 24)
 $script:HostTables          = @($script:PanelPoolHosts, $script:PanelExtensionHosts) + $script:MemoryPanels
 
 function Get-Panel {
-    param([Parameter(Mandatory)][int]$Id)
+    param([Parameter(Mandatory)][int]$ID)
     $panels = @($script:Dashboard.panels) + @($script:Dashboard.panels | ForEach-Object { $_.panels } | Where-Object { $_ })
-    $p = @($panels | Where-Object { $_.id -eq $Id }) | Select-Object -First 1
-    if (-not $p) { throw "panel $Id is missing from the dashboard" }
+    $p = @($panels | Where-Object { $_.id -eq $ID }) | Select-Object -First 1
+    if (-not $p) { throw "panel $ID is missing from the dashboard" }
     return $p
 }
 
@@ -82,9 +82,9 @@ function Get-Override {
 }
 
 function Get-OverrideProperty {
-    param([Parameter(Mandatory)]$Override, [Parameter(Mandatory)][string]$Id)
-    $p = @($Override.properties | Where-Object { $_.id -eq $Id }) | Select-Object -First 1
-    if (-not $p) { throw "override for '$($Override.matcher.options)' has no '$Id' property" }
+    param([Parameter(Mandatory)]$Override, [Parameter(Mandatory)][string]$ID)
+    $p = @($Override.properties | Where-Object { $_.id -eq $ID }) | Select-Object -First 1
+    if (-not $p) { throw "override for '$($Override.matcher.options)' has no '$ID' property" }
     return $p.value
 }
 
@@ -116,7 +116,7 @@ Describe 'the Host ID a dashboard panel shows' {
 
     It 'shows the first 8 characters in every host table' {
         foreach ($id in $script:HostTables) {
-            $mappings = Get-OverrideProperty -Override (Get-Override -Panel (Get-Panel -Id $id) -Column 'Host ID') -Id 'mappings'
+            $mappings = Get-OverrideProperty -Override (Get-Override -Panel (Get-Panel -ID $id) -Column 'Host ID') -ID 'mappings'
             $regex = @($mappings | Where-Object { $_.type -eq 'regex' }) | Select-Object -First 1
             Assert-True ($null -ne $regex) -Because "panel $id must map the Host ID cell to a short id"
             # Asserted by RUNNING the mapping, not by matching its text: what the
@@ -128,7 +128,7 @@ Describe 'the Host ID a dashboard panel shows' {
     }
 
     It 'labels each timeline row with the same 8 characters' {
-        $t = @((Get-Panel -Id $script:PanelTimeline).transformations | Where-Object { $_.id -eq 'renameByRegex' }) | Select-Object -First 1
+        $t = @((Get-Panel -ID $script:PanelTimeline).transformations | Where-Object { $_.id -eq 'renameByRegex' }) | Select-Object -First 1
         Assert-True ($null -ne $t) -Because 'the timeline renames its series to a readable row label'
         $full = '426d17ef0b88426b922180dad1a9e921'
         $shown = [regex]::Replace($full, $t.options.regex, ($t.options.renamePattern -replace '\$(\d)', '$$$1'))
@@ -139,12 +139,12 @@ Describe 'the Host ID a dashboard panel shows' {
         # Two entries or it is not a menu: a Grafana table cell with ONE data link
         # navigates on click, and the id would never be shown at all.
         foreach ($id in $script:HostTables) {
-            $links = @(Get-OverrideProperty -Override (Get-Override -Panel (Get-Panel -Id $id) -Column 'Host ID') -Id 'links')
+            $links = @(Get-OverrideProperty -Override (Get-Override -Panel (Get-Panel -ID $id) -Column 'Host ID') -ID 'links')
             Assert-True ($links.Count -ge 2) -Because "panel $id's Host ID cell must open a menu, not follow one link"
             Assert-Equal -Expected '${__data.fields.hostIdDashed}' -Actual $links[0].title -Because "panel $id must name the full id first"
             Assert-Equal -Expected '#' -Actual $links[0].url -Because "panel $id's id entry is text to copy and must navigate nowhere"
         }
-        $tl = @((Get-Panel -Id $script:PanelTimeline).fieldConfig.defaults.links)
+        $tl = @((Get-Panel -ID $script:PanelTimeline).fieldConfig.defaults.links)
         Assert-Equal -Expected '${__field.labels.hostIdDashed}' -Actual $tl[0].title -Because 'the timeline names the full id first'
         Assert-Equal -Expected '#' -Actual $tl[0].url -Because "the timeline's id entry must navigate nowhere"
     }
@@ -154,7 +154,7 @@ Describe 'the Host ID a dashboard panel shows' {
         # ${__data.fields["Host ID"]} now carries 8 characters and /go/host
         # answers "missing host" for it. Links read the hidden full-id column.
         foreach ($id in $script:HostTables) {
-            $panel = Get-Panel -Id $id
+            $panel = Get-Panel -ID $id
             foreach ($ov in @($panel.fieldConfig.overrides)) {
                 foreach ($prop in @($ov.properties | Where-Object { $_.id -eq 'links' })) {
                     foreach ($link in @($prop.value)) {
@@ -170,8 +170,8 @@ Describe 'the Host ID a dashboard panel shows' {
         # hostIdDashed is exported per host beside hostId; a panel that hides it
         # must still keep it in the frame, or every link above resolves empty.
         foreach ($id in $script:HostTables) {
-            $panel = Get-Panel -Id $id
-            $hidden = Get-OverrideProperty -Override (Get-Override -Panel $panel -Column 'hostIdDashed') -Id 'custom.hidden'
+            $panel = Get-Panel -ID $id
+            $hidden = Get-OverrideProperty -Override (Get-Override -Panel $panel -Column 'hostIdDashed') -ID 'custom.hidden'
             Assert-True ([bool]$hidden) -Because "panel $id must hide the full-id column it links from"
             $organize = @($panel.transformations | Where-Object { $_.id -eq 'organize' }) | Select-Object -First 1
             Assert-True ($null -ne $organize) -Because "panel $id organizes its columns"
@@ -188,7 +188,7 @@ Describe 'the Host ID a dashboard panel shows' {
         # the cells that just changed. topk ranks on the value, which the collector
         # exports as the host's last-seen time, so the newest series is the one that
         # survives; a plain selector has no ranking to apply and would leave both.
-        $panel = Get-Panel -Id $script:PanelPoolHosts
+        $panel = Get-Panel -ID $script:PanelPoolHosts
         $target = @($panel.targets | Where-Object { $_.expr -and $_.expr -match 'yuruna_pool_host_info' }) |
             Select-Object -First 1
         Assert-True ($null -ne $target) -Because 'the Pool hosts table reads yuruna_pool_host_info'
@@ -201,7 +201,7 @@ Describe 'the Host ID a dashboard panel shows' {
 
 Describe 'a continuous timeline across pool membership changes' {
     It 'returns identity labels only so historical pool labels cannot create duplicate rows' {
-        $timeline = Get-Panel -Id $script:PanelTimeline
+        $timeline = Get-Panel -ID $script:PanelTimeline
         $query = $timeline.targets[0].expr
         Assert-True ($query -match '^max by \(hostId, hostIdDashed\) \(') 'each output series must have one stable host identity'
         Assert-True ($query -match 'pool=~"\$pool"') 'pool selection still filters the input history'
@@ -209,7 +209,7 @@ Describe 'a continuous timeline across pool membership changes' {
     }
 
     It 'selects the newest sample before collapsing state codes' {
-        $timeline = Get-Panel -Id $script:PanelTimeline
+        $timeline = Get-Panel -ID $script:PanelTimeline
         $query = $timeline.targets[0].expr
         Assert-True ($query -match ' and topk by \(hostId\) \(1, timestamp\(') 'a stale fail code must not override a newer running code'
         $selectors = @([regex]::Matches($query, 'yuruna_pool_host_status\{[^}]+\}').Value)
@@ -227,7 +227,7 @@ Describe 'memory readings alongside the complete host inventory' {
         @{ Column = 'Latest'; Index = 3 },
         @{ Column = 'Exporter'; Index = 4 }
     ) {
-        $commit = Get-Panel -Id 24
+        $commit = Get-Panel -ID 24
         $organize = @($commit.transformations | Where-Object { $_.id -eq 'organize' })[0].options
         $source = @($organize.renameByName.PSObject.Properties | Where-Object Value -EQ $Column)[0].Name
         Assert-True (-not [string]::IsNullOrWhiteSpace($source)) "the $Column column must remain visible"
@@ -235,8 +235,8 @@ Describe 'memory readings alongside the complete host inventory' {
     }
 
     It 'omits the support column without substituting labels for missing or negative byte readings' {
-        $available = Get-Panel -Id 23
-        $commit = Get-Panel -Id 24
+        $available = Get-Panel -ID 23
+        $commit = Get-Panel -ID 24
         $fields = @($commit.transformations | Where-Object { $_.id -eq 'filterFieldsByName' })[0].options.include.names
         Assert-True ($fields -notcontains 'headroomSupport') 'missing byte readings already show n/a'
         $organize = @($commit.transformations | Where-Object { $_.id -eq 'organize' })[0]
@@ -255,13 +255,13 @@ Describe 'memory readings alongside the complete host inventory' {
     }
 
     It 'includes native Unix memory readings in the current values and historical minimums' {
-        $available = Get-Panel -Id 23
+        $available = Get-Panel -ID 23
         foreach ($ref in 'B', 'C') {
             $query = @($available.targets | Where-Object { $_.refId -eq $ref })[0].expr
             Assert-True ($query -match 'windows_memory_available_bytes') 'Windows readings remain available'
             Assert-True ($query -match 'yuruna_host_memory_available_bytes') 'Ubuntu and macOS readings must reach the table'
         }
-        $commit = Get-Panel -Id 24
+        $commit = Get-Panel -ID 24
         foreach ($ref in 'B', 'C') {
             $query = @($commit.targets | Where-Object { $_.refId -eq $ref })[0].expr
             Assert-True ($query -match 'windows_memory_commit_limit') 'Windows commit readings remain available'
@@ -276,7 +276,7 @@ Describe 'memory readings alongside the complete host inventory' {
     It 'uses the current Windows commit-limit name with its legacy fallback in query <Ref>' -ForEach @(
         @{ Ref = 'B' }, @{ Ref = 'C' }
     ) {
-        $commit = Get-Panel -Id 24
+        $commit = Get-Panel -ID 24
         $query = @($commit.targets | Where-Object { $_.refId -eq $Ref })[0].expr
         $selector = '{job="pool-host",pool=~"$pool"}'
         $current = 'windows_memory_commit_limit_bytes' + $selector
@@ -293,7 +293,7 @@ Describe 'memory readings alongside the complete host inventory' {
 
     It 'keeps hosts without exporter samples and does not invent zero memory' {
         foreach ($id in $script:MemoryPanels) {
-            $panel = Get-Panel -Id $id
+            $panel = Get-Panel -ID $id
             Assert-Equal 'table' $panel.type
             $inventory = @($panel.targets | Where-Object { $_.refId -eq 'A' })[0]
             Assert-True ($inventory.instant -and $inventory.expr -match 'topk\(1, yuruna_pool_host_info')
@@ -310,7 +310,7 @@ Describe 'memory readings alongside the complete host inventory' {
 
     It 'preserves memory history and labels the exporter separately from the readings' {
         foreach ($id in $script:MemoryPanels) {
-            $panel = Get-Panel -Id $id
+            $panel = Get-Panel -ID $id
             $history = @($panel.targets | Where-Object { $_.refId -eq 'B' })[0]
             Assert-True ([bool]$history.range) 'the sparkline retains the selected time window'
             $trend = @($panel.transformations | Where-Object { $_.id -eq 'timeSeriesTable' })[0]
@@ -329,7 +329,7 @@ Describe 'memory readings alongside the complete host inventory' {
 
 Describe 'failure class documentation links' {
     It 'links every class to its own documented meaning' {
-        $panel = Get-Panel -Id 15
+        $panel = Get-Panel -ID 15
         $links = @(Get-OverrideProperty (Get-Override $panel 'Failure class') 'links')
         Assert-Equal 1 $links.Count
         $url = $links[0].url.Replace('${__value.raw}', 'network_timeout')
@@ -341,8 +341,8 @@ Describe 'failure class documentation links' {
 
 Describe 'host restarts and runner faults on the pool dashboard' {
     It 'lists the restart, fault, lost-runner and silent-host events from the pool event stream, and no other event' {
-        $panel = Get-Panel -Id 33
-        Assert-Equal 1 @((Get-Panel -Id 8).panels | Where-Object { $_.id -eq 33 }).Count 'the panel belongs to the incidents & cycle events drill-down'
+        $panel = Get-Panel -ID 33
+        Assert-Equal 1 @((Get-Panel -ID 8).panels | Where-Object { $_.id -eq 33 }).Count 'the panel belongs to the incidents & cycle events drill-down'
         Assert-Equal 'logs' $panel.type
         Assert-Equal 'yuruna-loki' $panel.datasource.uid
         $targets = @($panel.targets)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ee3a5e-8d68-44a7-b9d5-2584bc194d84
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@ $here = Split-Path -Parent $PSCommandPath
 $repoRoot = Split-Path -Parent (Split-Path -Parent $here)
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
-$script:newVmPath = Join-Path $repoRoot 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1'
+$script:newVMPath = Join-Path $repoRoot 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1'
 $script:hostPath = Join-Path $repoRoot 'host/windows.hyper-v/modules/Yuruna.Host.psm1'
 $script:handlerPath = Join-Path $repoRoot 'test/modules/Test.SequenceHandler.psm1'
 $script:sequencePaths = @(
@@ -40,7 +40,7 @@ $script:sequencePaths = @(
 
 Describe 'Ubuntu 26 ARM64 Hyper-V processor phases' {
     It 'caps only the initial Ubuntu 26 provisioning VM at one processor' {
-        $src = Get-Content -Raw -LiteralPath $script:newVmPath
+        $src = Get-Content -Raw -LiteralPath $script:newVMPath
         Assert-True ($src -match 'Limit-HyperVLinuxGuestCoreCount\s+-RequestedCores\s+\$vmCores\s+-MaximumCores\s+1') `
             'Ubuntu 26 New-VM must use the one-vCPU provisioning cap'
     }
@@ -80,7 +80,7 @@ Describe 'Ubuntu 26 ARM64 Hyper-V processor phases' {
 
     It 'waits for stopped state, applies the ARM64 transition, then starts through the host driver' {
         $src = Get-Content -Raw -LiteralPath $script:handlerPath
-        $registration = [regex]::Match($src, "(?s)Register-SequenceAction -Name 'startVm'.*?(?=Register-SequenceAction -Name 'break')")
+        $registration = [regex]::Match($src, "(?s)Register-SequenceAction -Name 'startVm'.*?(?=Register-SequenceAction -Name 'breakpoint')")
         Assert-True $registration.Success 'startVm action registration must exist'
         $body = $registration.Value
         Assert-True ($body -match 'Get-VMState') 'startVm must observe the shutdown boundary'

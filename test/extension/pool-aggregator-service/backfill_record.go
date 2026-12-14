@@ -17,11 +17,11 @@ const maxBackfillLineBytes = 200 << 10
 
 // cycleRecord is one finished cycle as its event file describes it.
 type cycleRecord struct {
-	// CycleStartUtc is the cycle's key exactly as the host wrote it, so a
+	// CycleStartTimeUTC is the cycle's key exactly as the host wrote it, so a
 	// backfilled line names the same cycle a live line does.
-	CycleStartUtc string
-	Start         time.Time
-	End           time.Time
+	CycleStartTimeUTC string
+	Start             time.Time
+	End               time.Time
 	// Status is the overallStatus the host's status.json recorded for the cycle:
 	// pass, fail, or skipped for a cycle a held runner gate aborted.
 	Status string
@@ -36,14 +36,14 @@ type cycleRecord struct {
 
 // cycleOutcome is how a cycle ended, as the backfill wrote it to Loki.
 type cycleOutcome struct {
-	CycleStartUtc string
-	Start, End    time.Time
-	Status        string
-	FailureClass  string
+	CycleStartTimeUTC string
+	Start, End        time.Time
+	Status            string
+	FailureClass      string
 }
 
 func outcomeOf(rec cycleRecord) cycleOutcome {
-	return cycleOutcome{CycleStartUtc: rec.CycleStartUtc, Start: rec.Start, End: rec.End, Status: rec.Status, FailureClass: rec.FailureClass}
+	return cycleOutcome{CycleStartTimeUTC: rec.CycleStartTimeUTC, Start: rec.Start, End: rec.End, Status: rec.Status, FailureClass: rec.FailureClass}
 }
 
 // statusForOutcome maps a cycle_end outcome to the overallStatus the runner wrote
@@ -82,13 +82,12 @@ func reconstructCycle(cf cycleFolder, data []byte) cycleRecord {
 			continue
 		}
 		var e struct {
-			Event         string `json:"event"`
-			Timestamp     string `json:"timestamp"`
-			CycleStartUtc string `json:"cycleStartUtc"`
-			CycleID       string `json:"cycleId"`
-			Outcome       string `json:"outcome"`
-			Reason        string `json:"reason"`
-			FailureClass  string `json:"failureClass"`
+			Event             string `json:"event"`
+			Timestamp         string `json:"timestamp"`
+			CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
+			Outcome           string `json:"outcome"`
+			Reason            string `json:"reason"`
+			FailureClass      string `json:"failureClass"`
 		}
 		if json.Unmarshal([]byte(line), &e) != nil {
 			continue
@@ -97,11 +96,7 @@ func reconstructCycle(cf cycleFolder, data []byte) cycleRecord {
 			last = t
 		}
 		if cycleStart == "" {
-			if e.CycleStartUtc != "" {
-				cycleStart = e.CycleStartUtc
-			} else if e.CycleID != "" {
-				cycleStart = e.CycleID
-			}
+			cycleStart = e.CycleStartTimeUTC
 		}
 		switch e.Event {
 		case "cycle_end":
@@ -116,10 +111,10 @@ func reconstructCycle(cf cycleFolder, data []byte) cycleRecord {
 		rec.Stamps = append(rec.Stamps, last.UnixNano())
 	}
 	if t, ok := parseUTC(cycleStart); ok {
-		rec.CycleStartUtc = strings.TrimSpace(cycleStart)
+		rec.CycleStartTimeUTC = strings.TrimSpace(cycleStart)
 		rec.Start = t
 	} else {
-		rec.CycleStartUtc = formatUTC(cf.Start)
+		rec.CycleStartTimeUTC = formatUTC(cf.Start)
 	}
 	if t, ok := parseUTC(endAt); sawEnd && ok {
 		rec.End = t

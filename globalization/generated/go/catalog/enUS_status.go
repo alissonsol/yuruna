@@ -9,7 +9,7 @@ package catalog
 // DataenUSstatus is the compiled catalog for this locale and domain. It is a
 // string so the package carries no init cost until a caller decodes it.
 const DataenUSstatus = `{
-  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "A cycle is currently running. Save the config, abort the running cycle, and start a new one? In-progress VMs are removed first -- this is not instant: each running VM is given up to ~30 seconds to shut down (macOS/UTM is the slowest), so with several VMs up the new cycle can take a minute or two to begin.",
+  "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": "Save the configuration, abort the current cycle and start a new one? First, each VM has about 30 seconds to shut down before removal. With several VMs this may take a minute or two, especially on macOS/UTM.",
   "status.add_item": "+ add item",
   "status.add_item_all_guests_added": "+ add item (all guests added)",
   "status.aggregate_summary": {
@@ -115,7 +115,7 @@ const DataenUSstatus = `{
   "status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5": "folder segment contains traversal or backslash",
   "status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1": "follow guidance at https://yuruna.link/42185271-0007",
   "status.api_forbidden_78342a09": "Forbidden",
-  "status.api_forbidden_deny_list_1c7d1cfa": "Forbidden (deny-list)",
+  "status.api_forbidden_deny_list_1c7d1cfa": "Forbidden (denylist)",
   "status.api_forbidden_directory_listing_disabled_5d107f5b": "Forbidden (directory listing disabled)",
   "status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5": "forbidden: missing X-Yuruna request header (cross-site request guard)",
   "status.api_forbidden_not_served": "Forbidden (not a served file)",
@@ -188,7 +188,7 @@ const DataenUSstatus = `{
   "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": "method not allowed; POST the checkpoint body",
   "status.api_method_not_allowed_post_the_dump_body_fa73866b": "method not allowed; POST the dump body",
   "status.api_no_break_active_bc29bdab": "no break active",
-  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "no caching-proxy-service CA resolvable",
+  "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": "no caching proxy CA resolvable",
   "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": [
     "No cycle ",
     {
@@ -320,9 +320,9 @@ const DataenUSstatus = `{
   ],
   "status.banner_stopped": "Test runner stopped",
   "status.banner_unguarded": "Test in progress without the step watchdog; the runner bounds this cycle instead",
-  "status.cache_caching_proxy_service_306beb37": "Caching-proxy service:",
+  "status.cache_caching_proxy_service_306beb37": "Caching proxy:",
   "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": [
-    "Caching-proxy service: configured at ",
+    "Caching proxy: configured at ",
     {
       "arg": "address",
       "type": "detail",
@@ -330,20 +330,20 @@ const DataenUSstatus = `{
     },
     ", not answering"
   ],
-  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "Caching-proxy service: detected (port map failed)",
-  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "Caching-proxy service: detected (port map owned by a bring-up)",
-  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "Caching-proxy service: not detected",
+  "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": "Caching proxy: detected (port map failed)",
+  "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": "Caching proxy: detected (port map owned by a bring-up)",
+  "status.cache_caching_proxy_service_not_detected_eeb2edfb": "Caching proxy: not detected",
   "status.cache_detected_b96da48a": "detected",
   "status.caching_proxy_test_endpoint_unavailable_value1": [
-    "Caching-proxy test endpoint unavailable: ",
+    "Caching proxy test endpoint unavailable: ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     }
   ],
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "Caching-proxy test timed out (15 s) - not reachable from this host?",
-  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "Caching-proxy test timed out (15 s) — not reachable from this host?",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": "Caching proxy test timed out (15 s) - not reachable from this host?",
+  "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "Caching proxy test timed out (15 s) — not reachable from this host?",
   "status.commit": "Commit",
   "status.config": "Config",
   "status.config_add_user": "Add user",
@@ -364,18 +364,21 @@ const DataenUSstatus = `{
   "status.config_field_alwaysredownload": "alwaysRedownload",
   "status.config_field_apikey": "API key",
   "status.config_field_armwindowhours": "armWindowHours",
-  "status.config_field_autoremediation": "autoRemediation",
-  "status.config_field_autorepairafterstalls": "autoRepairAfterStalls",
+  "status.config_field_automaticrepair_enabled": "enable automatic cycle repair",
+  "status.config_field_autoremediation": "automatic repair",
+  "status.config_field_autorepairafterstalls": "stall threshold for automatic host repair",
   "status.config_field_autoseed": "autoSeed",
   "status.config_field_bootdelayseconds": "bootDelaySeconds",
-  "status.config_field_cachingproxyip": "cachingProxyIp",
-  "status.config_field_chardelayms": "charDelayMs",
+  "status.config_field_cachingproxyip": "caching proxy IP address",
+  "status.config_field_chardelayms": "delay between characters",
   "status.config_field_cleanupvmnameprefixes": "cleanupVmNamePrefixes",
-  "status.config_field_configservice": "configService",
-  "status.config_field_configurationgitpath": "Configuration Git repository path",
-  "status.config_field_configurationgiturl": "configurationGitUrl",
+  "status.config_field_configservice": "configuration service",
+  "status.config_field_configurationgitpath": "Pool configuration repository path",
+  "status.config_field_configurationgiturl": "pool configuration repository URL",
+  "status.config_field_configurationservice_enabled": "enable the configuration service",
   "status.config_field_corporate": "Corporate identity",
   "status.config_field_createdutc": "Created at (UTC)",
+  "status.config_field_cycle": "cycle",
   "status.config_field_cycledelayseconds": "cycleDelaySeconds",
   "status.config_field_discoveryintervalseconds": "discoveryIntervalSeconds",
   "status.config_field_domain": "Domain",
@@ -386,10 +389,12 @@ const DataenUSstatus = `{
   "status.config_field_frameworkurl": "frameworkUrl",
   "status.config_field_freshnessseconds": "freshnessSeconds",
   "status.config_field_fromemail": "Sender email",
-  "status.config_field_ghtoken": "ghToken",
+  "status.config_field_ghtoken": "GitHub token",
   "status.config_field_guestquarantine": "guestQuarantine",
   "status.config_field_guestsequence": "guestSequence",
-  "status.config_field_hostservice": "hostService",
+  "status.config_field_hostservice": "host service",
+  "status.config_field_hostservice_enabled": "enable the host service",
+  "status.config_field_hostservice_port": "host service port",
   "status.config_field_lab": "Lab",
   "status.config_field_labhealth": "labHealth",
   "status.config_field_language": "language",
@@ -398,7 +403,7 @@ const DataenUSstatus = `{
   "status.config_field_localosuser": "Local OS user",
   "status.config_field_loglevel": "logLevel",
   "status.config_field_maxattempts": "maxAttempts",
-  "status.config_field_maxattemptspercycle": "maxAttemptsPerCycle",
+  "status.config_field_maxattemptspercycle": "repair attempt limit",
   "status.config_field_maxholdattempts": "maxHoldAttempts",
   "status.config_field_minintervalseconds": "minIntervalSeconds",
   "status.config_field_movelogstopoolstorage": "moveLogsToPoolStorage",
@@ -409,16 +414,16 @@ const DataenUSstatus = `{
   "status.config_field_pollseconds": "pollSeconds",
   "status.config_field_pool": "pool",
   "status.config_field_poolpath": "Pool path",
-  "status.config_field_poolstoragelocalpath": "poolStorageLocalPath",
-  "status.config_field_poolstoragenetworkpath": "poolStorageNetworkPath",
-  "status.config_field_poolstoragenetworkuser": "poolStorageNetworkUser",
+  "status.config_field_poolstoragelocalpath": "pool storage mount point",
+  "status.config_field_poolstoragenetworkpath": "pool storage network path",
+  "status.config_field_poolstoragenetworkuser": "pool storage SMB account",
   "status.config_field_port": "port",
   "status.config_field_preambletimeoutseconds": "preambleTimeoutSeconds",
   "status.config_field_prefetchleadseconds": "prefetchLeadSeconds",
   "status.config_field_projecturl": "projectUrl",
   "status.config_field_pulltimeoutseconds": "pullTimeoutSeconds",
   "status.config_field_recentdisplaycount": "recentDisplayCount",
-  "status.config_field_refreshseconds": "refreshSeconds",
+  "status.config_field_refreshseconds": "VM image refresh interval",
   "status.config_field_repositories": "repositories",
   "status.config_field_require": "require",
   "status.config_field_resend": "Resend",
@@ -431,15 +436,14 @@ const DataenUSstatus = `{
   "status.config_field_skipcycles": "skipCycles",
   "status.config_field_starttimeoutseconds": "startTimeoutSeconds",
   "status.config_field_stashpath": "Stash path",
-  "status.config_field_stashstoragelocalpath": "stashStorageLocalPath",
-  "status.config_field_stashstoragenetworkpath": "stashStorageNetworkPath",
-  "status.config_field_stashstoragenetworkuser": "stashStorageNetworkUser",
-  "status.config_field_steptimeoutseconds": "stepTimeoutSeconds",
-  "status.config_field_stoponfailure": "stopOnFailure",
+  "status.config_field_stashstoragelocalpath": "stash storage mount point",
+  "status.config_field_stashstoragenetworkpath": "stash storage network path",
+  "status.config_field_stashstoragenetworkuser": "stash storage SMB account",
+  "status.config_field_steptimeoutseconds": "step timeout",
+  "status.config_field_stoponfailure": "stop the cycle on failure",
   "status.config_field_strict": "Require declared users",
   "status.config_field_subscribers": "Subscribers",
   "status.config_field_successesbeforerearm": "successesBeforeRearm",
-  "status.config_field_testcycle": "testCycle",
   "status.config_field_testvmnameprefix": "testVmNamePrefix",
   "status.config_field_timeoutseconds": "timeoutSeconds",
   "status.config_field_transport": "Transport",
@@ -473,7 +477,7 @@ const DataenUSstatus = `{
   ],
   "status.config_override_launch_record": "The runner launch record",
   "status.config_override_pool_manifest": "The pool manifest",
-  "status.config_pool_overlays_hidden": "Pool overrides for testCycle settings are not shown.",
+  "status.config_pool_overlays_hidden": "Pool overrides for cycle settings are not shown.",
   "status.config_read_only": "Read-only",
   "status.config_reload_edits": "1 Reload and lose my edits",
   "status.config_reload_required": "Reload this document before saving again.",
@@ -616,13 +620,13 @@ const DataenUSstatus = `{
   "status.control_verifier_unavailable": "This host’s host service could not load its token verifier (check test/status/runtime/server.err on the host).",
   "status.could_not_check_the_cycle_folder_first": "Could not check the cycle folder first. ",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
-    "Could not determine runner status (",
+    "Runner status unknown (",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "). Save and start cycle anyway? In-progress VMs (if any) are removed first -- up to ~30 seconds per running VM (macOS/UTM is the slowest), so the new cycle may take a minute or two to begin."
+    "). Save and start a cycle anyway? First, each VM has about 30 seconds to shut down before removal. With several VMs this may take a minute or two, especially on macOS/UTM."
   ],
   "status.could_not_load_aggregates_value1": [
     "Could not load aggregates: ",
@@ -762,7 +766,7 @@ const DataenUSstatus = `{
   "status.empty_array": "(empty array)",
   "status.empty_object": "(empty object)",
   "status.empty_value": "(empty)",
-  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "Enter a valid IP address to test caching-proxy-service connectivity from host.",
+  "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": "Enter a valid IP address to test caching proxy connectivity from host.",
   "status.enum_invalid": [
     {
       "arg": "value",
@@ -1829,7 +1833,7 @@ const DataenUSstatus = `{
       ]
     }
   },
-  "status.leave_the_field_to_test_caching_proxy_service_from_host": "Leave the field to test caching-proxy service from host.",
+  "status.leave_the_field_to_test_caching_proxy_service_from_host": "Leave the field to test caching proxy from host.",
   "status.loaded": "Loaded:",
   "status.loading": "Loading…",
   "status.loading_47d2a515": "Loading...",
@@ -1903,7 +1907,7 @@ const DataenUSstatus = `{
   "status.no_data": "(no data)",
   "status.no_ip_set_nothing_to_test": "No IP set — nothing to test.",
   "status.no_output": "(no output)",
-  "status.no_perf_data_yet_run_at_least_one_test_cycle": "No perf data yet — run at least one test cycle.",
+  "status.no_perf_data_yet_run_at_least_one_cycle": "No perf data yet — run at least one cycle.",
   "status.no_test_data_yet": "No test data yet",
   "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": "Not a valid IPv4 or IPv6 address. Save will be rejected.",
   "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": "Not a valid IPv4 or IPv6 address — test skipped.",
@@ -1968,7 +1972,7 @@ const DataenUSstatus = `{
   "status.pill_start_guestos": "Start OS",
   "status.pill_start_guestworkload": "Workload",
   "status.preflight_failed": "Preflight failed",
-  "status.process_environment_value_the_host_service_inherited_at_startup": "Process-environment value the host service inherited at startup. Read-only here; fallback source only: at cycle start the vmStart.cachingProxyIp field above is probed first and wins when its :3128 answers. Export this in the shell that launches Start-TestRunner.ps1 for hosts whose config field is empty.",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "Read-only fallback from the host service environment. At cycle start, vmStart.cachingProxyIPAddress takes priority if port 3128 responds. Export the fallback in the shell that starts Start-TestRunner.ps1.",
   "status.quarantine_pinned": [
     "Quarantined after repeated same-class failures (skipped until a new commit; pinned at ",
     {
@@ -1996,16 +2000,16 @@ const DataenUSstatus = `{
   ],
   "status.resume": "Resume",
   "status.resume_in_place": "Resume the sequence in place (no snapshot restore)",
-  "status.run_command1_to_start_a_test_cycle": [
+  "status.run_command1_to_start_a_cycle": [
     "Run ",
     {
       "arg": "command1",
       "type": "token",
       "trust": "internal"
     },
-    " to start a test cycle."
+    " to start a cycle."
   ],
-  "status.run_start_testrunner_ps1_to_start_a_test_cycle": "Run Start-TestRunner.ps1 to start a test cycle.",
+  "status.run_start_testrunner_ps1_to_start_a_cycle": "Run Start-TestRunner.ps1 to start a cycle.",
   "status.runner_attempt_failed": [
     "Runner attempt failed: ",
     {
@@ -2022,7 +2026,7 @@ const DataenUSstatus = `{
       "trust": "external"
     }
   ],
-  "status.runner_attempts_description": "Failures from the latest 20 runner attempts remain here after recovery, and so do up to 30 older failures that a later attempt passed after. Preflight failures occur before a new test cycle starts.",
+  "status.runner_attempts_description": "Shows failures from the last 20 runner attempts and up to 30 older failures followed by a pass. Preflight failures occur before a cycle starts.",
   "status.runner_attempts_empty": "No retained runner attempt failures.",
   "status.runner_attempts_title": "Runner attempt failures",
   "status.runner_attempts_unavailable": "Runner attempt history is unavailable.",
@@ -2037,7 +2041,7 @@ const DataenUSstatus = `{
     }
   ],
   "status.runner_resident": [
-    "Resident runner: commit ",
+    "Outer runner: commit ",
     {
       "arg": "commit",
       "type": "detail",
@@ -2051,7 +2055,7 @@ const DataenUSstatus = `{
     },
     "."
   ],
-  "status.runner_resident_unreported": "The resident runner has not reported its commit and start time. A runner started before that report existed reports them after its next restart.",
+  "status.runner_resident_unreported": "The outer runner has yet to report its commit and start time. Older runners report both on restart.",
   "status.save": "Save",
   "status.save_and_start_cycle": "Save and start cycle",
   "status.save_and_start_cycle_failed_value1": [
@@ -2175,13 +2179,13 @@ const DataenUSstatus = `{
     " seconds; check the host."
   ],
   "status.start_cycle_not_spawned": [
-    "The cycle restart was requested, but the runner's state could not be confirmed, so no second runner was started (",
+    "Runner status unknown (",
     {
       "arg": "reason",
       "type": "identifier",
       "trust": "external"
     },
-    "). A running runner restarts its cycle; if none is running, start it on the host."
+    "). To avoid starting a second runner, only a cycle restart was requested. If no runner is active, start it on the host."
   ],
   "status.start_cycle_queued": "Start-cycle accepted; stopping in-progress VMs and starting the runner...",
   "status.start_cycle_runner_started": "Runner started",
@@ -2191,7 +2195,7 @@ const DataenUSstatus = `{
   "status.status_unavailable": "Status unavailable",
   "status.step_timing_unavailable": "No per-step timing was recorded for this cycle.",
   "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": [
-    "Test caching-proxy service from host failed (",
+    "Test caching proxy from host failed (",
     {
       "arg": "value1",
       "type": "detail",
@@ -2211,7 +2215,7 @@ const DataenUSstatus = `{
     ")."
   ],
   "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": [
-    "Test caching-proxy service from host succeeded (",
+    "Test caching proxy from host succeeded (",
     {
       "arg": "value1",
       "type": "detail",
@@ -2228,7 +2232,7 @@ const DataenUSstatus = `{
   "status.test_config_yml": "test.config.yml",
   "status.test_config_yml_yuruna": "test.config.yml — Yuruna",
   "status.test_sequences": "Test sequences",
-  "status.testing_caching_proxy_service_from_host": "Testing caching-proxy service from host…",
+  "status.testing_caching_proxy_service_from_host": "Testing caching proxy from host…",
   "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": "The archive is built from server logs only and downloaded to this machine. No data from this browsing session is included.",
   "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": "The control proof expired. Re-open this host from the dashboard link to get a fresh one.",
   "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": "The control proof was rejected. It may have been minted with a different internal authentication key than this host holds; re-enrolling with test/lab/Set-LabToken.ps1 realigns them.",

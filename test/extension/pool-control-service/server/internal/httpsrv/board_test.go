@@ -326,7 +326,7 @@ func hostsAggStub(t *testing.T) *httptest.Server {
 }
 
 // hostsPayload reads /api/hosts through the mux, with or without the bearer, and
-// returns the whole answer plus its rows keyed by host id.
+// returns the whole answer plus its rows keyed by host ID.
 func hostsPayload(t *testing.T, s *Server, bearer string) (map[string]any, map[string]map[string]any) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/hosts", nil)

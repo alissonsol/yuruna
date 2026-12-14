@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e3bcc4-f80a-473e-9173-4d943fa7def8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -142,7 +142,7 @@ function Get-YurunaGitHubSource {
         digest the host computed from its working tree does not. Pinning the
         commit is what lets the fallback bytes match that digest at all.
 
-        Token is resolved from test.config.yml's repositories.ghToken and is
+        Token is resolved from test.config.yml's repositories.gitHubToken and is
         required only when the repository is private -- raw.githubusercontent.com
         and the Contents API both refuse an unauthenticated read of a private repo.
         FrameworkUrl / ProjectUrl are the clone URLs, carried alongside so a guest
@@ -179,9 +179,9 @@ function Get-YurunaGitHubSource {
     }
     if ([IO.File]::Exists((Join-Path $RepoRoot 'test/Start-TestRunner.ps1')) -and
         (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
-        $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+        $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
         try {
-            $config = Get-YurunaConfigContent -Id test-config -Path $configPath -RepoRoot $RepoRoot -ThrowOnError
+            $config = Get-YurunaConfigContent -ID test-config -Path $configPath -RepoRoot $RepoRoot -ThrowOnError
             if ($config -is [System.Collections.IDictionary] -and $config.Contains('repositories')) {
                 $repositories = $config['repositories']
                 if ($repositories -is [System.Collections.IDictionary]) {
@@ -194,7 +194,7 @@ function Get-YurunaGitHubSource {
                 }
             }
             try {
-                $secret = Get-YurunaConfigValue -Id test-config -Key 'repositories.ghToken' -Path $configPath -RepoRoot $RepoRoot -ResolveSecret
+                $secret = Get-YurunaConfigValue -ID test-config -Key 'repositories.gitHubToken' -Path $configPath -RepoRoot $RepoRoot -ResolveSecret
                 $result.Token = ([string]$secret.Value).Trim()
             } catch {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'automation.config_github_token_unreadable' -Arguments @{ path = $configPath })

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c5e353-0701-44d3-9ece-c8318df10ad6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -68,7 +68,7 @@ function Get-FileAst {
 
 function Get-FunctionAst {
     param([string]$Path, [string]$Name)
-    return Get-YurunaTestFunctionAst -Path $Path -Name $Name
+    return Get-YurunaTestFunctionAst -Path $Path -FunctionName $Name
 }
 
 # See https://yuruna.link/42e220c4-0014
@@ -333,7 +333,7 @@ Describe 'host-clock-skew repair where a console can answer' {
         # The offer is the operator's decision, and the unattended config
         # gate runs this same file -- so it must ask, and only when asked to
         # a console that can answer. The promptability question has one
-        # canonical spelling (redirected stdin OR stdout, the non-interactive
+        # canonical spelling (redirected stdin OR stdout, the noninteractive
         # environment contract, and a missing console object all disqualify);
         # a local re-spelling here would pass on a headless run whose stdout is
         # captured, and stall it on a keystroke nobody knows to press.

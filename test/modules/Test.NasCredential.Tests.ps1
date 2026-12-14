@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426f60c6-12ae-47e8-bf91-92c9c1eadd18
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Pins that a service guest gets its NAS password over mutual TLS at first
     boot, and that no service seed carries it.
 .DESCRIPTION
-    The stash, pool-control and download-agent seeds used to render the NAS
+    The stash, pool control and download agent seeds used to render the NAS
     password into user-data, so it sat in the seed media and in the staging
     files a failed build left behind. The guest helper is run under sh with a
     stand-in curl on PATH; the seeds are rendered with the real renderer.
@@ -129,13 +129,23 @@ Describe 'yuruna-nas-credential.sh' -Skip:$IsWindows {
         $r.Code | Should -Be 1 -Because $r.Output
         Test-Path -LiteralPath $r.Cred | Should -BeFalse
     }
-    It 'refuses a name other than stash or pool' {
+    It 'refuses an unknown storage tier' {
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         (Invoke-NasCredentialHelper -Root $root -Name 'other' -Json '{}').Code | Should -Be 1
     }
 }
 
 Describe 'yuruna-nas-credential.sh as the periodic refresh' -Skip:$IsWindows {
+    It 'refreshes the images mount independently, including a share name with spaces' {
+        $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $fstab = '//nas/image\040share/yuruna.images /mnt/yuruna-images cifs credentials=/c,cache=none,actimeo=0 0 0'
+        $json = '{"username":"images","password":"rotated","networkPath":"//nas/image share/yuruna.images"}'
+        $result = Invoke-NasCredentialHelper -Root $root -Name 'images' -Mount '/mnt/yuruna-images' -Mounted -Fstab $fstab -Json $json
+        $result.Code | Should -Be 0 -Because $result.Output
+        (Get-Content -Raw -LiteralPath $result.Args) | Should -Match '/v1/nas/images'
+        (Get-Content -Raw -LiteralPath $result.MountArgs).Trim() | Should -BeExactly '-o remount /mnt/yuruna-images'
+        (Get-Content -Raw -LiteralPath $result.Cred) | Should -BeExactly "username=images`npassword=rotated`n"
+    }
     BeforeAll {
         $script:Rotated = '{"username":"ypool","password":"rotated"}'
     }
@@ -525,7 +535,7 @@ Describe 'service guests can reach the config service' {
         $block = $ast.Find({ param($n) $n -is [Management.Automation.Language.IfStatementAst] -and
                 $n.Clauses[0].Item1.Extent.Text -eq '$IsLinux' }, $true)
         $block | Should -Not -BeNullOrEmpty
-        # $PSScriptRoot is empty in a created scriptblock; the block runs as the script would.
+        # $PSScriptRoot is empty in a created script block; the block runs as the script would.
         $serviceDir = (Join-Path $script:RepoRoot 'test/service').Replace("'", "''")
         $text = $block.Extent.Text.Replace('$PSScriptRoot', "'$serviceDir'")
         $Port = 8443

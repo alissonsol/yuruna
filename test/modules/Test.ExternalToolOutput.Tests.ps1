@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c8b0e7-91d4-4a36-b5f8-2e7c19d3a640
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,7 +63,7 @@ function Get-NamedFunctionText {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Name)
-    $found = Get-YurunaTestFunctionAst -Path $Path -Name $Name
+    $found = Get-YurunaTestFunctionAst -Path $Path -FunctionName $Name
     if (-not $found) { return '' }
     return $found.Extent.Text
 }
@@ -206,7 +206,7 @@ Describe 'a Windows principal is identified by its value, not its display name' 
         # See https://yuruna.link/42e220c4-0014
         $text = Get-NamedFunctionText -Path $script:HyperVHost -Name 'Get-YurunaVMAccountSid'
         Assert-True ([bool]$text) 'the Hyper-V host module has no Get-YurunaVMAccountSid'
-        $derive = [scriptblock]::Create($text + "`nGet-YurunaVMAccountSid -VMId ([guid]`$args[0])")
+        $derive = [scriptblock]::Create($text + "`nGet-YurunaVMAccountSid -VMID ([guid]`$args[0])")
 
         $cases = @(
             @{ Guid = '00000000-0000-0000-0000-000000000000'; Sid = 'S-1-5-83-1-0-0-0-0' }

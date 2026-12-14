@@ -2,10 +2,10 @@
 // Copyright (c) 2019-2026 by Alisson Sol et al.
 // GUID: 4220cfdd-06dc-4793-a8ff-18bab584857b
 
-// Command pool-control-service is the Yuruna pool-control service daemon: a small HTTP service
+// Command pool-control-service is the Yuruna pool control service daemon: a small HTTP service
 // that serves the operator UI (board, hosts, pools, scan, diagnostics) and drives
 // the pool-configuration git store by shelling out to the PowerShell pool-admin CLIs. It
-// self-announces to the pool-aggregator service (beacon) so it shows up in the
+// self-announces to the pool aggregator (beacon) so it shows up in the
 // Extension hosts table, exactly like the stash service.
 package main
 
@@ -61,7 +61,7 @@ func run() error {
 	pwshPath := flag.String("pwsh", "pwsh", "path to the pwsh executable")
 	repoDir := flag.String("repo-dir", "", "path to the yuruna framework checkout (the pool-admin CLIs live at <repo-dir>/test/*.ps1) [required]")
 	defaultPoolID := flag.String("default-pool-id", "", "pool a joining host is added to when it has none, reported by /api/hostinfo (empty reports none)")
-	configurationGitURL := flag.String("configuration-git-url", "", "writable pool-configuration git URL forwarded to the CLIs (defaults to test.config.yml's pool.configurationGitUrl when empty)")
+	configurationGitURL := flag.String("configuration-git-url", "", "writable pool-configuration git URL forwarded to the CLIs (defaults to test.config.yml's pool.configurationRepositoryUrl when empty)")
 	stateDir := flag.String("state-dir", "", "directory (under poolStorageNetworkPath/pool-control-service/) for the audit log + status.json; empty disables persistence")
 	monitorInterval := flag.Duration("monitor-interval", 60*time.Second, "how often to probe the configuration + refresh status.json")
 	configPath := flag.String("config-file", "/etc/yuruna/pool-control-service.env", "env file re-read before each configuration operation for POOL_CONTROL_CONFIGURATION_GIT_URL (empty pins the launch flag)")
@@ -186,10 +186,10 @@ func run() error {
 func readTokenFile(path string) string {
 	token, source, err := servicecfg.ReadAuthToken(path, config.DefaultAuthTokenFile, config.LegacyAuthTokenFile)
 	if err != nil {
-		log.Printf("pool-control-service: internal auth key file %s unreadable (%v); bearer auth disabled", path, err)
+		log.Printf("pool-control-service: internal authentication key file %s unreadable (%v); bearer auth disabled", path, err)
 	}
 	if source == config.LegacyAuthTokenFile {
-		log.Printf("pool-control-service: internal auth key read from %s; rebuild this VM to move it to %s", source, config.DefaultAuthTokenFile)
+		log.Printf("pool-control-service: internal authentication key read from %s; rebuild this VM to move it to %s", source, config.DefaultAuthTokenFile)
 	}
 	return token
 }

@@ -19,7 +19,7 @@ import (
 // endpoint, so the chrome needs no page-specific data shape -- and it is
 // intentionally cheap so the footer's periodic poll stays trivial.
 //
-// goBaseUrl rides along because the tables turn every host id into a link to
+// goBaseUrl rides along because the tables turn every host ID into a link to
 // that host's own status page, and the only durable way there is the
 // aggregator's /go/host redirect (it resolves the host's CURRENT IP server-side
 // and hands the browser a short-lived control proof). Empty when this daemon was
@@ -63,7 +63,7 @@ func (s *Server) handleHostInfo(w http.ResponseWriter, _ *http.Request) {
 // plain-http base for exactly this reason.
 //
 // A non-http(s) or unparseable value yields "": it can only have come from a
-// mistyped flag, and an unlinked host id reads better than a dead link.
+// mistyped flag, and an unlinked host ID reads better than a dead link.
 func goBaseURL(configured string) string {
 	trimmed := strings.TrimRight(strings.TrimSpace(configured), "/")
 	if trimmed == "" {

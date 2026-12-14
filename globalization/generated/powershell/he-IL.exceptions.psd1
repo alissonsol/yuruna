@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4285f6b7-ed85-acb7-05f2-67970932d046
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -920,7 +920,7 @@
         ')'
     )
     'exceptions.runner_1365372513779503' = @(
-        '⁦Get-YurunaConfigCaDir⁩: לא ניתן לאתר את תיקיית זמן הריצה (הגדירו $env:'
+        '⁦Get-YurunaConfigCADir⁩: לא ניתן לאתר את תיקיית זמן הריצה (הגדירו $env:'
         @{
             'arg' = 'setting'
             'type' = 'identifier'
@@ -1128,7 +1128,15 @@
             'trust' = 'internal'
         }
     )
-    'exceptions.runner_40552def8b1fec50' = 'התחביר הישן ''baseline:'' אינו נתמך עוד -- שנו את שמו ל-''resource:''. עיינו ב-docs⁦/test-sequences.md⁩ (resource⁦/component/workload⁩).'
+    'exceptions.runner_40552def8b1fec50' = @(
+        'התחביר הישן '''
+        @{
+            'arg' = 'field'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+        ':'' אינו נתמך עוד -- שנו את שמו ל-''guestPrerequisites:''. עיינו ב-docs⁦/test-sequences.md⁩ (resource⁦/component/workload⁩).'
+    )
     'exceptions.runner_44419ed3590574a4' = @(
         'לא רשום בלוק סקריפט Handler עבור פעולת הרצף '''
         @{

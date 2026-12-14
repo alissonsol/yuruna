@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420a1aa7-8b02-47f6-a89d-1a0d0b35585e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -304,11 +304,11 @@ exec bash -c "${@: -1}"
         Mock Save-HyperVCpuRestartHostContext -ModuleName Test.Diagnostic { return @{ status='complete' } }
         Mock Test-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$false } }
         $capture = Save-GuestCpuRestartEvidence -VMName fixture-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive `
-            -Phase after-cpu-restart -StepInvocationId step-fixture -SequenceInvocationId sequence-fixture
+            -Phase after-cpu-restart -StepInvocationID step-fixture -SequenceInvocationID sequence-fixture
         $capture.advisoryOnly | Should -BeTrue
         Should -Invoke 'Test.Ssh\Wait-SshReady' -ModuleName Test.Diagnostic -Times 1 -Exactly -ParameterFilter {
             $VMName -eq 'fixture-vm' -and $GuestKey -eq 'guest.ubuntu.server.26' -and $TimeoutSeconds -eq 10 -and $PollSeconds -eq 2 -and
-            $AdvisoryOnly -and $Phase -eq 'after-cpu-restart' -and $StepInvocationId -eq 'step-fixture' -and $SequenceInvocationId -eq 'sequence-fixture'
+            $AdvisoryOnly -and $Phase -eq 'after-cpu-restart' -and $StepInvocationID -eq 'step-fixture' -and $SequenceInvocationID -eq 'sequence-fixture'
         }
     }
 

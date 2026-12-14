@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420cb71b-a0c8-4471-9a53-9f8a03416299
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -114,7 +114,7 @@ Describe 'the test programs beside the tools still pass' {
         $programExitCode=$null
         Write-TestProgramProgress -Program 'tools/tests/medium_contracts.ps1' -Phase start
         try {
-            $output = ConvertTo-PlainProgramOutput (& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'tools/tests/medium_contracts.ps1') 2>&1)
+            $output = ConvertTo-PlainProgramOutput (& (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'tools/tests/medium_contracts.ps1') 2>&1)
             $programExitCode=$LASTEXITCODE
         } finally { Write-TestProgramProgress -Program 'tools/tests/medium_contracts.ps1' -Phase end -ElapsedMs $programClock.ElapsedMilliseconds -ExitCode $programExitCode }
         $LASTEXITCODE | Should -Be 0 -Because $output
@@ -126,7 +126,7 @@ Describe 'the test programs beside the tools still pass' {
         $programExitCode=$null
         Write-TestProgramProgress -Program 'tools/tests/stop_process_contracts.ps1' -Phase start
         try {
-            $output = ConvertTo-PlainProgramOutput (& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'tools/tests/stop_process_contracts.ps1') 2>&1)
+            $output = ConvertTo-PlainProgramOutput (& (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'tools/tests/stop_process_contracts.ps1') 2>&1)
             $programExitCode=$LASTEXITCODE
         } finally { Write-TestProgramProgress -Program 'tools/tests/stop_process_contracts.ps1' -Phase end -ElapsedMs $programClock.ElapsedMilliseconds -ExitCode $programExitCode }
         $LASTEXITCODE | Should -Be 0 -Because $output

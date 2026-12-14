@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d688a7-5a4c-4a38-bf7b-1bde823ce93b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,15 +21,21 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Global -DisableNameChecking
     Import-Module powershell-yaml -ErrorAction Stop
     $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/setup.ps1')
+    $folderStep = $setupAst.Find({ param($node)
+        $node -is [Management.Automation.Language.CommandAst] -and
+        $node.GetCommandName() -eq 'Invoke-SetupStep' -and $node.Extent.Text.Contains('Create the image, VM, log and runtime folders')
+    }, $true)
+    $script:SetupFolderAction = ($folderStep.CommandElements | Where-Object { $_ -is [Management.Automation.Language.ScriptBlockExpressionAst] }).ScriptBlock.GetScriptBlock()
     # The NAS functions setup.ps1 calls live in Test.LabStorageSetup, which a lab
     # start shares; they are defined here, beside the stand-ins below, rather than
     # imported, so the stand-ins answer their calls.
     $storageAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/modules/Test.LabStorageSetup.psm1')
     foreach ($source in @(
         @{ Ast = $storageAst; Names = @('Resolve-LabNasStorageTier', 'Set-LabNasStorageConfig', 'Initialize-LabNasCredential', 'Save-LabNasCredential', 'Invoke-LabNasStorage', 'Set-LabNasHostAlias') },
-        @{ Ast = $setupAst; Names = @('Initialize-SetupElevation', 'Initialize-SetupElevationOnce') })) {
+        @{ Ast = $setupAst; Names = @('Initialize-SetupElevation', 'Initialize-SetupElevationOnce', 'Write-SetupSudoNotice') })) {
         foreach ($wanted in $source.Names) {
             $name = $wanted
             $definition = $source.Ast.FindAll({ param($n)
@@ -51,7 +57,7 @@ BeforeAll {
     }
     function Write-SetupDetail { param([string]$Message) $script:Messages.Add($Message) }
     function Write-SetupWarning { param([string]$Message) $script:Messages.Add($Message) }
-    function Write-SetupSudoNotice { param([AllowEmptyString()][string]$Message = '') $script:Messages.Add("NOTICE $Message") }
+    function Write-SetupLogLine { param([string]$Level, [string]$Message) if ($Level -eq 'INFO') { $script:Messages.Add("NOTICE $Message") } }
     function Get-YurunaSudoPrompt { param([string]$Reason) "PROMPT($Reason)" }
     function Write-SetupVerbose { param([string]$Message) $script:Messages.Add($Message) }
     function Format-YurunaOperatorMessage { param([string]$Key, [hashtable]$Arguments) $null = $Arguments; $Key }
@@ -134,8 +140,8 @@ BeforeAll {
             [pscustomobject]@{ Kind = 'stash'; ConfigPrefix = 'stashStorage'; NetworkPath = '//nas-stash/work/stash'; NetworkUser = 'stash-user'; LocalPath = '/custom/stash' }
         )
         $script:Config = [ordered]@{ networkStorage = [ordered]@{
-            poolStorageNetworkPath = '//nas-pool/work/pool'; poolStorageNetworkUser = 'pool-user'; poolStorageLocalPath = '/custom/pool'
-            stashStorageNetworkPath = '//nas-stash/work/stash'; stashStorageNetworkUser = 'stash-user'; stashStorageLocalPath = '/custom/stash'
+            poolStorageNetworkPath = '//nas-pool/work/pool'; poolStorageSmbAccount = 'pool-user'; poolStorageMountPoint = '/custom/pool'
+            stashStorageNetworkPath = '//nas-stash/work/stash'; stashStorageSmbAccount = 'stash-user'; stashStorageMountPoint = '/custom/stash'
             moveLogsToPoolStorage = $false
         }; repositories = @{ projectUrl = 'file:///operator/project' } }
     }
@@ -174,6 +180,35 @@ BeforeAll {
     }
 }
 
+Describe 'Setup host runtime folders' {
+    It 'creates only the framework directories used by <HostType>' -ForEach @(
+        @{ HostType = 'host.ubuntu.kvm'; Expected = @('checkout/host-data/image', 'checkout/host-data/vms') }
+        @{ HostType = 'host.macos.utm'; Expected = @('home/.yuruna/image', 'home/.yuruna/guest.nosync') }
+        @{ HostType = 'host.windows.hyper-v'; Expected = @() }
+    ) {
+        $fixture = Join-Path $TestDrive $HostType
+        $RepoRoot = Join-Path $fixture 'checkout'
+        $TestRoot = Join-Path $RepoRoot 'test'
+        $fixtureHome = Join-Path $fixture 'home'
+        $originalHome = $HOME
+        $savedEnvironment = Save-YurunaTestEnvironment -Name @('HOME', 'USERPROFILE')
+        try {
+            Set-Variable -Name HOME -Value $fixtureHome -Scope Local -Force
+            $env:HOME = $fixtureHome
+            $env:USERPROFILE = $fixtureHome
+            & $script:SetupFolderAction
+        } finally {
+            Set-Variable -Name HOME -Value $originalHome -Scope Local -Force
+            Restore-YurunaTestEnvironment -Saved $savedEnvironment
+        }
+        Test-Path -LiteralPath (Join-Path $TestRoot 'status/log') -PathType Container | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $TestRoot 'status/runtime') -PathType Container | Should -BeTrue
+        foreach ($relative in $Expected) { Test-Path -LiteralPath (Join-Path $fixture $relative) -PathType Container | Should -BeTrue }
+        Test-Path -LiteralPath (Join-Path $fixtureHome 'yuruna') | Should -BeFalse
+        if ($HostType -eq 'host.windows.hyper-v') { Test-Path -LiteralPath (Join-Path $fixtureHome '.yuruna') | Should -BeFalse }
+    }
+}
+
 Describe 'NAS storage coordinates' {
     BeforeEach { Initialize-StorageFixture }
     It 'keeps existing pool and stash coordinates when no replacement was supplied' {
@@ -197,8 +232,8 @@ Describe 'NAS storage coordinates' {
         Assert-Equal 'file:///operator/project' $script:Config.repositories.projectUrl
     }
     It 'fills blank mount points using the host platform conventions' {
-        $script:Config.networkStorage.poolStorageLocalPath = ''
-        $script:Config.networkStorage.stashStorageLocalPath = ''
+        $script:Config.networkStorage.poolStorageMountPoint = ''
+        $script:Config.networkStorage.stashStorageMountPoint = ''
         foreach ($platform in @('host.ubuntu.kvm', 'host.macos.utm', 'host.windows.hyper-v')) {
             $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType $platform)
             Assert-Equal (Get-ConfigSyncLocalPathDefault -HostType $platform -Tier pool -ServerName nas-pool) $tier[0].LocalPath
@@ -208,8 +243,8 @@ Describe 'NAS storage coordinates' {
     It 'gives two shares on the same NAS distinct conventional mount points' {
         $script:Config.networkStorage.poolStorageNetworkPath = '//nas/pool'
         $script:Config.networkStorage.stashStorageNetworkPath = '//nas/stash'
-        $script:Config.networkStorage.poolStorageLocalPath = ''
-        $script:Config.networkStorage.stashStorageLocalPath = ''
+        $script:Config.networkStorage.poolStorageMountPoint = ''
+        $script:Config.networkStorage.stashStorageMountPoint = ''
         $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
         Assert-Equal '/mnt/ypool-nas' $tier[0].LocalPath
         Assert-Equal '/mnt/ystash-nas' $tier[1].LocalPath
@@ -217,16 +252,16 @@ Describe 'NAS storage coordinates' {
     It 'keeps a configured mount point while moving only a colliding default' {
         $script:Config.networkStorage.poolStorageNetworkPath = '//nas/pool'
         $script:Config.networkStorage.stashStorageNetworkPath = '//nas/stash'
-        $script:Config.networkStorage.poolStorageLocalPath = '/mnt/nas'
-        $script:Config.networkStorage.stashStorageLocalPath = ''
+        $script:Config.networkStorage.poolStorageMountPoint = '/mnt/nas'
+        $script:Config.networkStorage.stashStorageMountPoint = ''
         $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
         Assert-Equal '/mnt/nas' $tier[0].LocalPath
         Assert-Equal '/mnt/ystash-nas' $tier[1].LocalPath
     }
     It 'refuses configured mount collisions without replacing either operator value' {
-        $script:Config.networkStorage.stashStorageLocalPath = '/custom/pool'
-        Assert-Throw { Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' } 'poolStorageLocalPath.*stashStorageLocalPath'
-        Assert-Equal '/custom/pool' $script:Config.networkStorage.stashStorageLocalPath
+        $script:Config.networkStorage.stashStorageMountPoint = '/custom/pool'
+        Assert-Throw { Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' } 'poolStorageMountPoint.*stashStorageMountPoint'
+        Assert-Equal '/custom/pool' $script:Config.networkStorage.stashStorageMountPoint
     }
     It 'preserves operator values on disk when applying the resolved existing settings' {
         $path = Join-Path $TestDrive 'preserve.yml'
@@ -262,14 +297,14 @@ Describe 'NAS storage coordinates' {
     }
     It 'reports a value it replaces and keeps the blanks it fills off the console, when the caller names no reporter' {
         $path = Join-Path $TestDrive 'lab-fill.yml'
-        foreach ($key in 'poolStorageNetworkPath', 'poolStorageNetworkUser', 'poolStorageLocalPath') { $script:Config.networkStorage[$key] = '' }
+        foreach ($key in 'poolStorageNetworkPath', 'poolStorageSmbAccount', 'poolStorageMountPoint') { $script:Config.networkStorage[$key] = '' }
         $script:Config.networkStorage.stashStorageNetworkPath = '//old/stash'
         [IO.File]::WriteAllText($path, (ConvertTo-Yaml $script:Config))
         $record = @(Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $script:Tier -Confirm:$false -Verbose 4>&1 6>&1)
         $shown = @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
         $detail = @($record | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object Message | Where-Object { $_ -like 'networkStorage.*' })
         Assert-StringEqual -Expected "networkStorage.stashStorageNetworkPath: //old/stash -> //nas-stash/work/stash|Previous storage configuration is recoverable in $path.previous" -Actual ($shown -join '|')
-        Assert-StringEqual -Expected 'networkStorage.poolStorageNetworkPath: (blank) -> //nas-pool/work/pool|networkStorage.poolStorageNetworkUser: (blank) -> pool-user|networkStorage.poolStorageLocalPath: (blank) -> /custom/pool' -Actual ($detail -join '|')
+        Assert-StringEqual -Expected 'networkStorage.poolStorageNetworkPath: (blank) -> //nas-pool/work/pool|networkStorage.poolStorageSmbAccount: (blank) -> pool-user|networkStorage.poolStorageMountPoint: (blank) -> /custom/pool' -Actual ($detail -join '|')
         Assert-Equal '//nas-pool/work/pool' (ConvertFrom-Yaml ([IO.File]::ReadAllText($path))).networkStorage.poolStorageNetworkPath
     }
     It 'shows nothing for a configuration it only fills, when the caller names no reporter' {
@@ -384,9 +419,9 @@ Describe 'NAS credentials before unattended work' {
         $shown = @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
         $detail = @($record | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object Message | Where-Object { $_ -like 'NAS credential*' })
         Assert-StringEqual -Expected "NAS credential 'pool-user': (no stored credential) -> (operator-supplied credential); the vault retains the previous password." -Actual ($detail -join '|')
-        Assert-StringEqual -Expected ("NAS credential for 'pool-user' stored in the authentication vault.|" +
+        Assert-StringEqual -Expected ("NAS credential for 'pool-user' stored in the host vault.|" +
             "NAS credential 'stash-user': (stored credential) -> (operator-supplied credential); the vault retains the previous password.|" +
-            "NAS credential for 'stash-user' stored in the authentication vault.") -Actual ($shown -join '|')
+            "NAS credential for 'stash-user' stored in the host vault.") -Actual ($shown -join '|')
         Assert-Equal 2 $script:Saved.Count
         Assert-False ((($shown + $detail) -join "`n") -match 'fixture-new') 'passwords never reach reports'
     }
@@ -483,7 +518,9 @@ Describe 'setup sudo authorization' {
         Assert-Equal '-p PROMPT(make the setup changes listed above) -v' $script:SudoCalls[1]
     }
     It 'announces the ask in the notice color with every reason, before sudo prompts' -Skip:$IsWindows {
-        $null = Initialize-SetupElevation -Reason @('first reason', 'second reason')
+        $screen = @(Initialize-SetupElevation -Reason @('first reason', 'second reason') 6>&1)
+        $text = ($screen | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { $_.MessageData.Message }) -join "`n"
+        Assert-True ($text -match '(?s)This script needs sudo for:.*\* first reason.*\* second reason.*You will be prompted') $text
         $notice = @($script:Messages | Where-Object { $_ -like 'NOTICE *' })
         Assert-True ($notice -contains 'NOTICE   * first reason') ($script:Messages -join ' | ')
         Assert-True ($notice -contains 'NOTICE   * second reason') ($script:Messages -join ' | ')

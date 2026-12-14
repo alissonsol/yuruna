@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42369f8d-10e5-451c-9a33-46b95af76542
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -400,11 +400,12 @@ function Get-KvmUnitStartDisposition {
     return (& $emit 'refuse' 'unit-state-unknown' $before)
 }
 
-<#
-.SYNOPSIS
-    Build one action row of a Yuruna.VirtualizationStartResult.
-#>
+# --- REGION: New-VirtualizationStartAction
 function New-VirtualizationStartAction {
+    <#
+    .SYNOPSIS
+        Build one action row of a Yuruna.VirtualizationStartResult.
+    #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds an in-memory record only; nothing on disk or in process state changes.')]
     [CmdletBinding()]
@@ -424,16 +425,17 @@ function New-VirtualizationStartAction {
     return (New-YurunaVirtualizationStartAction @PSBoundParameters)
 }
 
-<#
-.SYNOPSIS
-    Build a Yuruna.VirtualizationStartResult (schema version 1), deriving the
-    outcome from the actions unless one is given.
-.DESCRIPTION
-    Derived precedence: any failed action -> failed; else any unknown ->
-    unknown; else any started -> started; else any preview -> preview; else
-    already-running. The reason is the first matching action's reason.
-#>
+# --- REGION: New-VirtualizationStartResult
 function New-VirtualizationStartResult {
+    <#
+    .SYNOPSIS
+        Build a Yuruna.VirtualizationStartResult (schema version 1), deriving the
+        outcome from the actions unless one is given.
+    .DESCRIPTION
+        Derived precedence: any failed action -> failed; else any unknown ->
+        unknown; else any started -> started; else any preview -> preview; else
+        already-running. The reason is the first matching action's reason.
+    #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds an in-memory record only; nothing on disk or in process state changes.')]
     [CmdletBinding()]

@@ -106,7 +106,7 @@
   }
 
   // --- REGION: Data
-  // Header version + host id and the footer bar. stamp() (not markLoaded) records
+  // Header version + host ID and the footer bar. stamp() (not markLoaded) records
   // each pass, because the 30 s poll below would otherwise keep resetting the
   // 60 s countdown and it would never reach zero. refreshOnVisible is off -- the
   // board already reloads on that event.

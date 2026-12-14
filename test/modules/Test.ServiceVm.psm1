@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426c2f81-86df-422e-8db7-a94bd7ff61fe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 # --- REGION: https://yuruna.link/42ad660e-0021
 # Host-neutral by construction: every driver implements the same VM contract
-# (Get-VMState / Start-VM / Get-VMIp), and those names are resolved at CALL
+# (Get-VMState / Start-VM / Get-VMIP), and those names are resolved at CALL
 # time, so a caller that has not run Initialize-YurunaHost degrades to a
 # reported no-op instead of an error.
 
@@ -27,17 +27,17 @@
 # one is called dead.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
-$script:ServiceVmProbeTimeoutMs = 1500
-# The longest a driver's full Get-VMIp can take where a passive resolver also
+$script:ServiceVMProbeTimeoutMs = 1500
+# The longest a driver's full Get-VMIP can take where a passive resolver also
 # exists. On macOS that chain is a guest-agent utmctl call, a bundle read, an
 # ARP read, a state query and a subnet sweep, each under its own cap, and it
 # takes no deadline; under a shared deadline it runs only when this much is
 # left, and the passive resolver answers otherwise.
-$script:ServiceVmFullAddressLookupMs = 75000
+$script:ServiceVMFullAddressLookupMs = 75000
 # Private-root reasons under which no root exists at all, so no census, no
 # recorded intent and no operation lock can exist either. Any other reason is
 # a root that may exist but cannot be trusted, and may hold an intent.
-$script:ServiceVmRootAbsentReason = @('absent', 'no-home', 'create-failed')
+$script:ServiceVMRootAbsentReason = @('absent', 'no-home', 'create-failed')
 
 # The extension half of the roster comes from the area manifests. Imported here
 # rather than assumed in scope: this module is loaded on its own by the reboot
@@ -52,7 +52,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.ExtensionService.psm1') -Force -Dis
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.ServiceCensus.psm1') -DisableNameChecking
 
-function Get-YurunaServiceVmRoster {
+function Get-YurunaServiceVMRoster {
     <#
     .SYNOPSIS
         The service VMs this framework builds, as records. Pure: no I/O, no
@@ -74,12 +74,12 @@ function Get-YurunaServiceVmRoster {
 
         HealthPort is what a CONSUMER connects to, deliberately, rather than
         whatever the guest happens to also listen on: :3128 is the squid port
-        guests proxy through, and :80 is the /healthz the stash pre-flight and
+        guests proxy through, and :80 is the /healthz the stash preflight and
         the pool-control UI are gated on. A VM that is 'running' but not
         answering that port is not yet a service. The caching proxy's
         management daemon listens elsewhere and reports its own liveness to the
         pool through its beacon, so this port stays squid's: it is the one a
-        proxy VM can answer whether or not it has been rebuilt since the daemon
+        cache VM can answer whether or not it has been rebuilt since the daemon
         was added.
     .PARAMETER Key
         Optional filter. Unknown keys yield nothing rather than throwing, so a
@@ -91,13 +91,13 @@ function Get-YurunaServiceVmRoster {
     [OutputType([pscustomobject[]])]
     param([string[]]$Key)
 
-    $all = @(Get-ExtensionServiceVmRoster)
+    $all = @(Get-ExtensionServiceVMRoster)
     if (-not $Key -or @($Key | Where-Object { $_ }).Count -eq 0) { return [pscustomobject[]]$all }
     $wanted = @($Key | Where-Object { $_ } | ForEach-Object { "$_".Trim() })
     return [pscustomobject[]]@($all | Where-Object { $wanted -contains $_.Key })
 }
 
-function Test-YurunaServiceVmPort {
+function Test-YurunaServiceVMPort {
     <#
     .SYNOPSIS
         $true when a TCP connect to Address:Port completes inside the cap.
@@ -105,8 +105,8 @@ function Test-YurunaServiceVmPort {
     .DESCRIPTION
         A connect, not a protocol exchange: the question here is only whether the
         service is up enough to be worth handing to its own probe. The
-        authoritative verdicts still live where they were -- the caching-proxy
-        gate and the stash pre-flight -- and this must not become a second,
+        authoritative verdicts still live where they were -- the caching proxy
+        gate and the stash preflight -- and this must not become a second,
         divergent opinion of what "healthy" means.
     #>
     [CmdletBinding()]
@@ -114,7 +114,7 @@ function Test-YurunaServiceVmPort {
     param(
         [Parameter(Mandatory)][AllowNull()][AllowEmptyString()][string]$Address,
         [Parameter(Mandatory)][int]$Port,
-        [int]$TimeoutMs = $script:ServiceVmProbeTimeoutMs
+        [int]$TimeoutMs = $script:ServiceVMProbeTimeoutMs
     )
     if ([string]::IsNullOrWhiteSpace($Address)) { return $false }
     $client = $null
@@ -127,30 +127,30 @@ function Test-YurunaServiceVmPort {
         $client.EndConnect($async)
         return [bool]$client.Connected
     } catch {
-        Write-Verbose "Test-YurunaServiceVmPort($Address`:$Port): $($_.Exception.Message)"
+        Write-Verbose "Test-YurunaServiceVMPort($Address`:$Port): $($_.Exception.Message)"
         return $false
     } finally {
         if ($client) { try { $client.Close() } catch { $null = $_ } }
     }
 }
 
-function Get-YurunaServiceVmAddress {
+function Get-YurunaServiceVMAddress {
     <#
     .SYNOPSIS
         The address this host would dial to reach a service VM, or '' when none
         could be resolved. Never throws.
     .DESCRIPTION
-        Resolved through the host driver's Get-VMIp, which is the same answer
+        Resolved through the host driver's Get-VMIP, which is the same answer
         every consumer of a service is handed. Absence is a legitimate reading
         rather than an error: a Bridged UTM guest has no lease file and no guest
         agent, so a host can genuinely be unable to name a VM it is running.
         Callers decide what that means for them -- which is why it comes back as
         an empty string instead of a throw.
 
-        Get-VMIp takes no deadline. Under -Deadline, a driver that also
+        Get-VMIP takes no deadline. Under -Deadline, a driver that also
         offers the passive resolver (Get-VMPassiveAddressContext and
         Get-VMPassiveAddress, which are bounded by it) is asked that way
-        first, and its full Get-VMIp chain runs only while its whole worst
+        first, and its full Get-VMIP chain runs only while its whole worst
         case still fits in what is left; nothing is asked once the deadline
         is spent.
     .PARAMETER VMName
@@ -177,20 +177,20 @@ function Get-YurunaServiceVmAddress {
                         if ($found -and [string]$found.Reason -eq 'ok' -and $found.Address) { return [string]$found.Address }
                     }
                 } catch {
-                    Write-Verbose "Get-YurunaServiceVmAddress('$VMName'): passive resolver: $($_.Exception.Message)"
+                    Write-Verbose "Get-YurunaServiceVMAddress('$VMName'): passive resolver: $($_.Exception.Message)"
                 }
             }
-            if ((Get-YurunaDeadlineRemainingMs -Deadline $Deadline) -lt $script:ServiceVmFullAddressLookupMs) { return '' }
+            if ((Get-YurunaDeadlineRemainingMs -Deadline $Deadline) -lt $script:ServiceVMFullAddressLookupMs) { return '' }
         }
     }
-    if (-not (Get-Command Get-VMIp -ErrorAction SilentlyContinue)) { return '' }
-    try { return [string](Get-VMIp -VMName $VMName) } catch {
-        Write-Verbose "Get-YurunaServiceVmAddress('$VMName'): $($_.Exception.Message)"
+    if (-not (Get-Command Get-VMIP -ErrorAction SilentlyContinue)) { return '' }
+    try { return [string](Get-VMIP -VMName $VMName) } catch {
+        Write-Verbose "Get-YurunaServiceVMAddress('$VMName'): $($_.Exception.Message)"
         return ''
     }
 }
 
-function Test-ServiceVmEndpointSet {
+function Test-ServiceVMEndpointSet {
     <#
     .SYNOPSIS
         Parallel TCP connects to a set of endpoints under one bounded wait:
@@ -211,7 +211,7 @@ function Test-ServiceVmEndpointSet {
     return $answered
 }
 
-function ConvertTo-ServiceVmIdentityRow {
+function ConvertTo-ServiceVMIdentityRow {
     <#
     .SYNOPSIS
         One identity row, from a capture (pscustomobject) or read back from
@@ -226,7 +226,7 @@ function ConvertTo-ServiceVmIdentityRow {
     param([Parameter(Mandatory)]$Row)
     # Bound to a local so the read below is visibly a use of the parameter.
     $source = $Row
-    # A verdict row (Test-YurunaServiceVmRunning Services, RecoverySet) carries
+    # A verdict row (Test-YurunaServiceVMRunning Services, RecoverySet) carries
     # the captured identity row under Identity; the advertised endpoint and
     # forwarders live only there, so the identity row is what is normalized.
     $nested = if ($source -is [System.Collections.IDictionary]) { $source['Identity'] } elseif ($source.PSObject.Properties['Identity']) { $source.Identity } else { $null }
@@ -279,7 +279,7 @@ function ConvertTo-ServiceVmIdentityRow {
     }
 }
 
-function Get-ServiceVmStateObservation {
+function Get-ServiceVMStateObservation {
     <#
     .SYNOPSIS
         One VM's state through the host driver: {State; RawState; Reason;
@@ -320,14 +320,14 @@ function Get-ServiceVmStateObservation {
             if (-not $reason) { $reason = if ([string]$record.State -eq 'unknown') { 'unclassified' } else { 'observed' } }
             return (& $emit ([string]$record.State) ([string]$record.RawState) $reason $true)
         } catch {
-            Write-Verbose "Get-ServiceVmStateObservation('$VMName'): $($_.Exception.Message)"
+            Write-Verbose "Get-ServiceVMStateObservation('$VMName'): $($_.Exception.Message)"
             return (& $emit 'unknown' '' 'unclassified' $false)
         }
     }
     try {
         $state = [string](Get-VMState -VMName $VMName)
     } catch {
-        Write-Verbose "Get-ServiceVmStateObservation('$VMName'): $($_.Exception.Message)"
+        Write-Verbose "Get-ServiceVMStateObservation('$VMName'): $($_.Exception.Message)"
         $state = 'unknown'
     }
     $reason = if ($state -eq 'unknown' -or -not $state) { 'unclassified' } else { 'observed' }
@@ -335,10 +335,10 @@ function Get-ServiceVmStateObservation {
     return (& $emit $state $state $reason $false)
 }
 
-function ConvertTo-ServiceVmRereadState {
+function ConvertTo-ServiceVMRereadState {
     <#
     .SYNOPSIS
-        One per-VM reading (Get-ServiceVmStateObservation) as a restore row's
+        One per-VM reading (Get-ServiceVMStateObservation) as a restore row's
         state: {State; RawState; Reason}.
     .DESCRIPTION
         Used where the hypervisor probe found its app stopped and the row
@@ -370,7 +370,7 @@ function ConvertTo-ServiceVmRereadState {
     return [pscustomobject]@{ State = 'Unknown'; RawState = ''; Reason = $reason }
 }
 
-function Test-ServiceVmCensusReadable {
+function Test-ServiceVMCensusReadable {
     <#
     .SYNOPSIS
         $true when a census read shows every intent there is to see: a valid
@@ -381,10 +381,10 @@ function Test-ServiceVmCensusReadable {
     param([AllowNull()]$Census)
     if ($null -eq $Census) { return $false }
     if ([bool]$Census.Valid) { return $true }
-    return ([string]$Census.Reason -eq 'root-unavailable' -and [string]$Census.Detail -in $script:ServiceVmRootAbsentReason)
+    return ([string]$Census.Reason -eq 'root-unavailable' -and [string]$Census.Detail -in $script:ServiceVMRootAbsentReason)
 }
 
-function Resolve-YurunaServiceVmPolicy {
+function Resolve-YurunaServiceVMPolicy {
     <#
     .SYNOPSIS
         Turn gathered service evidence into a verdict under the Preserve or
@@ -412,7 +412,7 @@ function Resolve-YurunaServiceVmPolicy {
         for one service never satisfies the set, and an unexplained roster
         disagreement or an ambiguous identity refuses as well.
     .PARAMETER Evidence
-        Gathered rows (see Test-YurunaServiceVmRunning).
+        Gathered rows (see Test-YurunaServiceVMRunning).
     .PARAMETER Hypervisor
         {State; Reason; Probed; ElapsedMs} of the hypervisor probe.
     .PARAMETER UnknownMeans
@@ -425,14 +425,14 @@ function Resolve-YurunaServiceVmPolicy {
         Names present in only one of the manifest and hard-coded rosters.
     .PARAMETER CensusValid
         $false when the census could not be read.
-    .PARAMETER RestoreServiceVmName
+    .PARAMETER RestoreServiceVMName
         Local operator selection: unknown or stopped guests to restore.
-    .PARAMETER LeaveStoppedServiceVmName
+    .PARAMETER LeaveStoppedServiceVMName
         Local operator selection: guests to leave stopped.
     .PARAMETER AllowOperatorSelection
         Set only by the local channel; without it any selection refuses.
     .OUTPUTS
-        [pscustomobject] Yuruna.ServiceVmVerdict (see Test-YurunaServiceVmRunning).
+        [pscustomobject] Yuruna.ServiceVmVerdict (see Test-YurunaServiceVMRunning).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -444,8 +444,8 @@ function Resolve-YurunaServiceVmPolicy {
         [Parameter(Mandatory)][AllowNull()]$Capability,
         [AllowNull()][string[]]$RosterDisagreement,
         [bool]$CensusValid = $true,
-        [AllowNull()][string[]]$RestoreServiceVmName,
-        [AllowNull()][string[]]$LeaveStoppedServiceVmName,
+        [AllowNull()][string[]]$RestoreServiceVMName,
+        [AllowNull()][string[]]$LeaveStoppedServiceVMName,
         [switch]$AllowOperatorSelection
     )
     $hypervisorRecord = [pscustomobject]@{
@@ -455,8 +455,8 @@ function Resolve-YurunaServiceVmPolicy {
         ElapsedMs = if ($Hypervisor) { [long]$Hypervisor.ElapsedMs } else { [long]0 }
     }
     $usableForRepair = [bool]($Capability -and $Capability.EvidenceUsableForRepair)
-    $restoreNames = @($RestoreServiceVmName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [string]$_ })
-    $leaveNames = @($LeaveStoppedServiceVmName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [string]$_ })
+    $restoreNames = @($RestoreServiceVMName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [string]$_ })
+    $leaveNames = @($LeaveStoppedServiceVMName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [string]$_ })
     $repair = ($UnknownMeans -eq 'Repair')
     $selectionRefusal = ''
     $selectionKeys = [System.Collections.Generic.List[string]]::new()
@@ -590,7 +590,7 @@ function Resolve-YurunaServiceVmPolicy {
     }
 }
 
-function Test-YurunaServiceVmRunning {
+function Test-YurunaServiceVMRunning {
     <#
     .SYNOPSIS
         Gather per-service evidence and judge it under the Preserve or Repair
@@ -614,9 +614,9 @@ function Test-YurunaServiceVmRunning {
         question the installer asks squid with `nc -G 2`.
 
         Census evidence, operator selections and intents are then applied by
-        Resolve-YurunaServiceVmPolicy.
+        Resolve-YurunaServiceVMPolicy.
     .PARAMETER Identity
-        Captured identity rows (Get-YurunaServiceVmIdentitySet), or the whole
+        Captured identity rows (Get-YurunaServiceVMIdentitySet), or the whole
         identity set. Captured custom names are used as given. Omitted: the
         identity is captured now. The whole set carries its roster
         disagreement; rows passed alone, without -RosterDisagreement, still
@@ -634,9 +634,9 @@ function Test-YurunaServiceVmRunning {
         Runtime directory for identity capture.
     .PARAMETER HostType
         Defaults to Get-HostType when loaded.
-    .PARAMETER RestoreServiceVmName
+    .PARAMETER RestoreServiceVMName
         Local operator selection (Repair, with -AllowOperatorSelection).
-    .PARAMETER LeaveStoppedServiceVmName
+    .PARAMETER LeaveStoppedServiceVMName
         Local operator selection (Repair, with -AllowOperatorSelection).
     .PARAMETER AllowOperatorSelection
         Set only by the local channel.
@@ -673,8 +673,8 @@ function Test-YurunaServiceVmRunning {
         [AllowEmptyString()][string]$StateRoot,
         [AllowEmptyString()][string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
         [AllowEmptyString()][string]$HostType,
-        [AllowNull()][string[]]$RestoreServiceVmName,
-        [AllowNull()][string[]]$LeaveStoppedServiceVmName,
+        [AllowNull()][string[]]$RestoreServiceVMName,
+        [AllowNull()][string[]]$LeaveStoppedServiceVMName,
         [switch]$AllowOperatorSelection,
         [switch]$NoServiceProbe,
         $Deadline,
@@ -698,7 +698,7 @@ function Test-YurunaServiceVmRunning {
     $rows = [System.Collections.Generic.List[object]]::new()
     $identityInput = @($Identity | Where-Object { $null -ne $_ })
     if (-not $PSBoundParameters.ContainsKey('Identity')) {
-        $set = Get-YurunaServiceVmIdentitySet -RuntimeDir $RuntimeDir -Census $Census -StateRoot $StateRoot -HostType $HostType -NowUnixMs $NowUnixMs
+        $set = Get-YurunaServiceVMIdentitySet -RuntimeDir $RuntimeDir -Census $Census -StateRoot $StateRoot -HostType $HostType -NowUnixMs $NowUnixMs
         $identityInput = @($set.Rows)
         $disagreement = @($set.RosterDisagreement)
     } elseif ($identityInput.Count -eq 1 -and $identityInput[0].PSObject.Properties['Rows'] -and $identityInput[0].PSObject.Properties['RosterDisagreement']) {
@@ -716,7 +716,7 @@ function Test-YurunaServiceVmRunning {
             elseif ($capturedSource -ceq 'hard-coded') { $disagreement += "hard-coded-only:$capturedName" }
         }
     }
-    foreach ($candidate in $identityInput) { $rows.Add((ConvertTo-ServiceVmIdentityRow -Row $candidate)) }
+    foreach ($candidate in $identityInput) { $rows.Add((ConvertTo-ServiceVMIdentityRow -Row $candidate)) }
 
     $hypervisor = [ordered]@{ State = ''; Reason = 'unclassified'; Probed = $false; ElapsedMs = [long]0 }
     if ($HypervisorProbe) {
@@ -740,7 +740,7 @@ function Test-YurunaServiceVmRunning {
                     $hypervisor.State = [string]$probe.state
                     $hypervisor.Reason = [string]$probe.reason
                 } catch {
-                    Write-Verbose "Test-YurunaServiceVmRunning: hypervisor probe: $($_.Exception.Message)"
+                    Write-Verbose "Test-YurunaServiceVMRunning: hypervisor probe: $($_.Exception.Message)"
                     $hypervisor.State = 'Undetermined'
                     $hypervisor.Reason = 'invalid-response'
                 }
@@ -759,7 +759,7 @@ function Test-YurunaServiceVmRunning {
                 [pscustomobject]@{ Id = $_.Key; Address = $_.Advertised.Address; Port = $_.Advertised.Port } })
         if ($targets.Count -gt 0) {
             $cap = [int][Math]::Min([long]2000, (Get-YurunaDeadlineRemainingMs -Deadline $Deadline))
-            $answered = Test-ServiceVmEndpointSet -Target $targets -TimeoutMilliseconds $cap
+            $answered = Test-ServiceVMEndpointSet -Target $targets -TimeoutMilliseconds $cap
         }
     }
 
@@ -780,7 +780,7 @@ function Test-YurunaServiceVmRunning {
         } elseif (-not $canState) {
             $observation = [pscustomobject]@{ State = 'Unknown'; RawState = ''; Reason = 'not-probed'; FromRecord = $false }
         } else {
-            $read = Get-ServiceVmStateObservation -VMName $row.VMName -Deadline $Deadline
+            $read = Get-ServiceVMStateObservation -VMName $row.VMName -Deadline $Deadline
             $raw = ([string]$read.RawState).ToLowerInvariant()
             $mapped = 'Unknown'
             $reason = [string]$read.Reason
@@ -846,14 +846,14 @@ function Test-YurunaServiceVmRunning {
         Capability                = (Get-YurunaServiceCensusCapability -HostType $HostType)
         RosterDisagreement        = [string[]]$disagreement
         CensusValid               = [bool]$Census.Valid
-        RestoreServiceVmName      = $RestoreServiceVmName
-        LeaveStoppedServiceVmName = $LeaveStoppedServiceVmName
+        RestoreServiceVmName      = $RestoreServiceVMName
+        LeaveStoppedServiceVmName = $LeaveStoppedServiceVMName
         AllowOperatorSelection    = $AllowOperatorSelection
     }
-    return Resolve-YurunaServiceVmPolicy @policyArguments
+    return Resolve-YurunaServiceVMPolicy @policyArguments
 }
 
-function Get-ServiceVmRestoreRow {
+function Get-ServiceVMRestoreRow {
     <#
     .SYNOPSIS
         The rows a restore pass works on. Use the explicit capture if given.
@@ -876,10 +876,10 @@ function Get-ServiceVmRestoreRow {
     if ($IdentityGiven) {
         $source = @($Identity | Where-Object { $null -ne $_ })
         if ($source.Count -eq 1 -and $source[0].PSObject.Properties['Rows'] -and $source[0].PSObject.Properties['RosterDisagreement']) { $source = @($source[0].Rows) }
-    } elseif ($ObserveOnly -or ($Census.Services.Values | Where-Object { Test-YurunaSyzygyServiceVmName -VMName $_.intent.vmName } | Select-Object -First 1)) {
-        $source = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $RuntimeDir -Census $Census -StateRoot $StateRoot).Rows)
+    } elseif ($ObserveOnly -or ($Census.Services.Values | Where-Object { Test-YurunaSyzygyServiceVMName -VMName $_.intent.vmName } | Select-Object -First 1)) {
+        $source = @((Get-YurunaServiceVMIdentitySet -RuntimeDir $RuntimeDir -Census $Census -StateRoot $StateRoot).Rows)
     } else {
-        $source = @(Get-YurunaServiceVmRoster -Key $wanted | ForEach-Object {
+        $source = @(Get-YurunaServiceVMRoster -Key $wanted | ForEach-Object {
                 [pscustomobject]@{
                     Key = $_.Key; VMName = $_.VMName; DisplayName = $_.DisplayName; HealthPort = $_.HealthPort
                     StartScript = $_.StartScript; HostingMode = 'vm'; Source = 'manifest'; VMNameSource = 'manifest-default'
@@ -887,13 +887,13 @@ function Get-ServiceVmRestoreRow {
             })
     }
     foreach ($candidate in $source) {
-        $row = ConvertTo-ServiceVmIdentityRow -Row $candidate
+        $row = ConvertTo-ServiceVMIdentityRow -Row $candidate
         if ($wanted.Count -gt 0 -and $wanted -notcontains $row.Key) { continue }
         $row
     }
 }
 
-function New-ServiceVmRestoreRecord {
+function New-ServiceVMRestoreRecord {
     <#
     .SYNOPSIS
         One Restore-YurunaServiceVM record with every field present.
@@ -939,7 +939,7 @@ function New-ServiceVmRestoreRecord {
     }
 }
 
-function Wait-ServiceVmHealth {
+function Wait-ServiceVMHealth {
     <#
     .SYNOPSIS
         Resolve a running guest's address and wait for its health port, both
@@ -963,11 +963,11 @@ function Wait-ServiceVmHealth {
     $healthy = $false
     while ($true) {
         if (-not $address -and (Get-YurunaDeadlineRemainingMs -Deadline $Deadline) -gt 0) {
-            $address = Get-YurunaServiceVmAddress -VMName $VMName -Deadline $Deadline
+            $address = Get-YurunaServiceVMAddress -VMName $VMName -Deadline $Deadline
         }
         if ($address) {
-            $cap = [int][Math]::Min([long]$script:ServiceVmProbeTimeoutMs, (Get-YurunaDeadlineRemainingMs -Deadline $Deadline))
-            if ($cap -gt 0 -and (Test-YurunaServiceVmPort -Address $address -Port $HealthPort -TimeoutMs $cap)) { $healthy = $true; break }
+            $cap = [int][Math]::Min([long]$script:ServiceVMProbeTimeoutMs, (Get-YurunaDeadlineRemainingMs -Deadline $Deadline))
+            if ($cap -gt 0 -and (Test-YurunaServiceVMPort -Address $address -Port $HealthPort -TimeoutMs $cap)) { $healthy = $true; break }
         }
         if ($Once) { break }
         if (-not (Wait-YurunaDeadlineInterval -Deadline $Deadline -Milliseconds 3000 -Sleep $Sleep)) { break }
@@ -975,7 +975,7 @@ function Wait-ServiceVmHealth {
     return [pscustomobject]@{ Address = $address; Healthy = $healthy }
 }
 
-function Test-ServiceVmConsumerEndpoint {
+function Test-ServiceVMConsumerEndpoint {
     <#
     .SYNOPSIS
         Whether the endpoint a service advertises reaches the guest that just
@@ -1008,8 +1008,8 @@ function Test-ServiceVmConsumerEndpoint {
     $endpoint = "$($advertised.Address):$port"
     $checkDeadline = $Deadline
     $answers = {
-        $cap = [int][Math]::Min([long]$script:ServiceVmProbeTimeoutMs, (Get-YurunaDeadlineRemainingMs -Deadline $checkDeadline))
-        ($cap -gt 0) -and (Test-YurunaServiceVmPort -Address ([string]$advertised.Address) -Port $port -TimeoutMs $cap)
+        $cap = [int][Math]::Min([long]$script:ServiceVMProbeTimeoutMs, (Get-YurunaDeadlineRemainingMs -Deadline $checkDeadline))
+        ($cap -gt 0) -and (Test-YurunaServiceVMPort -Address ([string]$advertised.Address) -Port $port -TimeoutMs $cap)
     }
     $forwarder = @($Row.Forwarders | Where-Object { $null -ne $_ -and [int]$_.HostPort -eq $port -and [bool]$_.OwnerVerified }) | Select-Object -First 1
     if ($forwarder) {
@@ -1034,7 +1034,7 @@ function Test-ServiceVmConsumerEndpoint {
                         if ($unicast.Address.Equals($parsed)) { $hostOwn = $true }
                     }
                 }
-            } catch { Write-Verbose "Test-ServiceVmConsumerEndpoint: interface list unreadable: $($_.Exception.Message)" }
+            } catch { Write-Verbose "Test-ServiceVMConsumerEndpoint: interface list unreadable: $($_.Exception.Message)" }
         }
     }
     if ($hostOwn) {
@@ -1060,11 +1060,11 @@ function Restore-YurunaServiceVM {
 
         'absent' is NOT a failure and never triggers anything. A standalone host
         legitimately runs no stash service, and a host that never built the
-        pool-control service must not have one conjured for it: absent means "not
+        pool control service must not have one conjured for it: absent means "not
         this host's job", and only a REGISTERED-but-stopped VM is something this
         host owns and failed to start.
 
-        State comes from Test-YurunaServiceVmRunning under the Preserve policy.
+        State comes from Test-YurunaServiceVMRunning under the Preserve policy.
         A service whose state could not be read is reported as state-unknown
         with the probe's reason and is never started: a denied or timed-out
         probe is not a registered-and-stopped VM, and starting from it would
@@ -1082,7 +1082,7 @@ function Restore-YurunaServiceVM {
         Every wait is bounded by the shared deadline as well as its own cap.
         The health wait is best-effort and deliberately non-authoritative. A
         freshly resumed guest can take a while to re-open its listener, and the
-        real gates (the caching-proxy probe, the stash pre-flight) run
+        real gates (the caching proxy probe, the stash preflight) run
         afterwards and own the verdict. Reporting a slow starter as failed here
         would only produce a scary line for a service that comes up seconds later.
     .PARAMETER Key
@@ -1184,10 +1184,10 @@ function Restore-YurunaServiceVM {
     $canState = [bool](Get-Command Get-VMState -ErrorAction SilentlyContinue)
     $canStart = [bool](Get-Command Start-VM   -ErrorAction SilentlyContinue)
     if (-not $canState -or (-not $canStart -and -not $ObserveOnly)) {
-        $rosterRows = @(Get-ServiceVmRestoreRow -Key $Key -Identity $Identity -IdentityGiven:$PSBoundParameters.ContainsKey('Identity') `
+        $rosterRows = @(Get-ServiceVMRestoreRow -Key $Key -Identity $Identity -IdentityGiven:$PSBoundParameters.ContainsKey('Identity') `
                 -ObserveOnly:$false -RuntimeDir $RuntimeDir -Census $null -StateRoot $StateRoot)
         foreach ($row in $rosterRows) {
-            $results.Add((New-ServiceVmRestoreRecord -Row $row -Outcome 'no-host-driver' -StateBefore 'unknown' -ProbeReason 'not-probed' `
+            $results.Add((New-ServiceVMRestoreRecord -Row $row -Outcome 'no-host-driver' -StateBefore 'unknown' -ProbeReason 'not-probed' `
                         -Obligation 'state-unresolved' -Message (Format-YurunaOperatorMessage -Key 'runner.operator_6ce1157be9fb6a1c')))
         }
         return $results.ToArray()
@@ -1201,12 +1201,12 @@ function Restore-YurunaServiceVM {
         $Deadline = New-YurunaDeadline @deadlineArguments
     }
     if ($null -eq $Census) { $Census = Read-YurunaServiceCensus -StateRoot $StateRoot }
-    $rows = @(Get-ServiceVmRestoreRow -Key $Key -Identity $Identity -IdentityGiven:$PSBoundParameters.ContainsKey('Identity') `
+    $rows = @(Get-ServiceVMRestoreRow -Key $Key -Identity $Identity -IdentityGiven:$PSBoundParameters.ContainsKey('Identity') `
             -ObserveOnly:([bool]$ObserveOnly) -RuntimeDir $RuntimeDir -Census $Census -StateRoot $StateRoot)
     if ($rows.Count -eq 0) { return $results.ToArray() }
     if (Test-YurunaDeadlineExpired -Deadline $Deadline) {
         foreach ($row in $rows) {
-            $results.Add((New-ServiceVmRestoreRecord -Row $row -Outcome 'deadline-exhausted' -ProbeReason 'deadline-exhausted' -Obligation 'state-unresolved' `
+            $results.Add((New-ServiceVMRestoreRecord -Row $row -Outcome 'deadline-exhausted' -ProbeReason 'deadline-exhausted' -Obligation 'state-unresolved' `
                         -Message (Format-YurunaOperatorMessage -Key 'runner.service_restore_deadline_exhausted')))
         }
         return $results.ToArray()
@@ -1217,7 +1217,7 @@ function Restore-YurunaServiceVM {
         StateRoot = $StateRoot; RuntimeDir = $RuntimeDir; Deadline = $Deadline
     }
     if ($HypervisorProbe) { $verdictArguments.HypervisorProbe = $HypervisorProbe }
-    $verdict = Test-YurunaServiceVmRunning @verdictArguments
+    $verdict = Test-YurunaServiceVMRunning @verdictArguments
     $hypervisorState = [string]$verdict.Hypervisor.State
 
     foreach ($svc in @($verdict.Services)) {
@@ -1233,7 +1233,7 @@ function Restore-YurunaServiceVM {
             # tells a registered-and-stopped guest from an absent one, and
             # absent must never become a start. On macOS this read launches
             # UTM, which the start it may lead to would do anyway.
-            $reread = ConvertTo-ServiceVmRereadState -Observation (Get-ServiceVmStateObservation -VMName $row.VMName -Deadline $Deadline) -HostingMode ([string]$row.HostingMode)
+            $reread = ConvertTo-ServiceVMRereadState -Observation (Get-ServiceVMStateObservation -VMName $row.VMName -Deadline $Deadline) -HostingMode ([string]$row.HostingMode)
             $state = $reread.State
             $rawState = $reread.RawState
             $rowReason = $reread.Reason
@@ -1255,7 +1255,7 @@ function Restore-YurunaServiceVM {
             foreach ($k in $common.Keys) { $all[$k] = $common[$k] }
             foreach ($k in $Fields.Keys) { $all[$k] = $Fields[$k] }
             $all.ElapsedMs = $stopwatch.ElapsedMilliseconds
-            $results.Add((New-ServiceVmRestoreRecord @all))
+            $results.Add((New-ServiceVMRestoreRecord @all))
         }
 
         if (Test-YurunaDeadlineExpired -Deadline $Deadline) {
@@ -1263,8 +1263,8 @@ function Restore-YurunaServiceVM {
             continue
         }
         if ($state -eq 'HostProcess') {
-            $processId = if ($row.HostProcess -and $row.HostProcess.Pid) { [string]$row.HostProcess.Pid } else { '0' }
-            & $emit @{ Outcome = 'not-a-guest'; Message = (Format-YurunaOperatorMessage -Key 'runner.service_restore_not_a_guest' -Arguments @{ pid = $processId }) }
+            $processID = if ($row.HostProcess -and $row.HostProcess.Pid) { [string]$row.HostProcess.Pid } else { '0' }
+            & $emit @{ Outcome = 'not-a-guest'; Message = (Format-YurunaOperatorMessage -Key 'runner.service_restore_not_a_guest' -Arguments @{ pid = $processID }) }
             continue
         }
         if ($state -in @('Absent', 'NotDeployed')) {
@@ -1292,7 +1292,7 @@ function Restore-YurunaServiceVM {
                 # resume, so it waits (bounded) for a listener to reopen.
                 $healthWindowMs = if ($ObserveOnly) { [long]$healthSeconds * 1000 } else { [long]5000 }
                 $healthDeadline = New-YurunaDeadline -Parent $Deadline -TotalMilliseconds $healthWindowMs
-                $health = Wait-ServiceVmHealth -VMName $row.VMName -HealthPort $row.HealthPort -Deadline $healthDeadline -Sleep $sleep -Once:(-not $ObserveOnly)
+                $health = Wait-ServiceVMHealth -VMName $row.VMName -HealthPort $row.HealthPort -Deadline $healthDeadline -Sleep $sleep -Once:(-not $ObserveOnly)
                 $address = [string]$health.Address
                 $healthy = [bool]$health.Healthy
                 if (-not $address) {
@@ -1308,7 +1308,7 @@ function Restore-YurunaServiceVM {
                     $obligation = 'health-unverified'
                 }
                 if ($ObserveOnly -and $healthy) {
-                    $check = Test-ServiceVmConsumerEndpoint -Row $row -FreshAddress $address -Deadline $Deadline
+                    $check = Test-ServiceVMConsumerEndpoint -Row $row -FreshAddress $address -Deadline $Deadline
                     $endpointState = $check.State
                     $endpoint = $check.Endpoint
                     $obligation = $check.Obligation
@@ -1340,7 +1340,7 @@ function Restore-YurunaServiceVM {
             $observeDeadline = New-YurunaDeadline -Parent $Deadline -TotalMilliseconds ([long]$healthSeconds * 1000)
             $nowRunning = $false
             while (Wait-YurunaDeadlineInterval -Deadline $observeDeadline -Milliseconds 3000 -Sleep $sleep) {
-                $seen = Get-ServiceVmStateObservation -VMName $row.VMName -Deadline $observeDeadline
+                $seen = Get-ServiceVMStateObservation -VMName $row.VMName -Deadline $observeDeadline
                 if ($seen.State -eq 'running') { $nowRunning = $true; break }
             }
             if (-not $nowRunning) {
@@ -1348,7 +1348,7 @@ function Restore-YurunaServiceVM {
                     Message = (Format-YurunaOperatorMessage -Key 'runner.operator_1fa3b2464af15be3' -Arguments @{ state = "$stateBefore" }) }
                 continue
             }
-            $health = Wait-ServiceVmHealth -VMName $row.VMName -HealthPort $row.HealthPort -Deadline $observeDeadline -Sleep $sleep
+            $health = Wait-ServiceVMHealth -VMName $row.VMName -HealthPort $row.HealthPort -Deadline $observeDeadline -Sleep $sleep
             $address = [string]$health.Address
             if (-not $address) {
                 & $emit @{ Outcome = 'running'; Obligation = 'health-unverified'; Message = (Format-YurunaOperatorMessage -Key 'runner.service_restore_no_address') }
@@ -1359,7 +1359,7 @@ function Restore-YurunaServiceVM {
                     Message = (Format-YurunaOperatorMessage -Key 'runner.service_restore_health_unverified' -Arguments @{ healthPort = "$($row.HealthPort)"; address = "$address"; seconds = "$healthSeconds" }) }
                 continue
             }
-            $check = Test-ServiceVmConsumerEndpoint -Row $row -FreshAddress $address -Deadline $Deadline
+            $check = Test-ServiceVMConsumerEndpoint -Row $row -FreshAddress $address -Deadline $Deadline
             $message = (Format-YurunaOperatorMessage -Key 'runner.operator_5cf6a67db15856c2' -Arguments @{ healthPort = "$($row.HealthPort)"; address = "$address" })
             if ($check.State -eq 'stale-advertisement') {
                 $message = Format-YurunaOperatorMessage -Key 'runner.service_restore_endpoint_stale' -Arguments @{ address = "$address"; advertised = "$($check.Endpoint)" }
@@ -1385,7 +1385,7 @@ function Restore-YurunaServiceVM {
         } else {
             $ownedLock = Enter-YurunaServiceOperationLockSet -Key @($row.Key) -Deadline $Deadline -WaitMilliseconds 0 -Purpose 'restore' -StateRoot $StateRoot -Confirm:$false -WhatIf:$false
             if (-not $ownedLock.Held) {
-                if ($ownedLock.Reason -eq 'root-unavailable' -and [string]$ownedLock.RootReason -in $script:ServiceVmRootAbsentReason) {
+                if ($ownedLock.Reason -eq 'root-unavailable' -and [string]$ownedLock.RootReason -in $script:ServiceVMRootAbsentReason) {
                     # No private root exists, so no Start or Stop script can
                     # have recorded an intent or can take this lock (they
                     # refuse without the root): the sweep proceeds
@@ -1416,7 +1416,7 @@ function Restore-YurunaServiceVM {
             # lock was taken, wins over the start. A census that cannot be
             # read may hold such a stop, so it is not a start either.
             $censusNow = Read-YurunaServiceCensus -StateRoot $StateRoot
-            if (-not (Test-ServiceVmCensusReadable -Census $censusNow)) {
+            if (-not (Test-ServiceVMCensusReadable -Census $censusNow)) {
                 $censusReason = if ($censusNow.Detail) { [string]$censusNow.Detail } else { [string]$censusNow.Reason }
                 & $emit @{ Outcome = 'state-unknown'; Obligation = 'state-unresolved'
                     Message = (Format-YurunaOperatorMessage -Key 'runner.service_restore_intent_unreadable' -Arguments @{ reason = $censusReason }) }
@@ -1432,7 +1432,7 @@ function Restore-YurunaServiceVM {
                 continue
             }
             if (-not $PSBoundParameters.ContainsKey('Identity') -and $intentNow.VMName -and $intentNow.VMName -cne $row.VMName -and
-                ((Test-YurunaSyzygyServiceVmName -VMName $row.VMName) -or (Test-YurunaSyzygyServiceVmName -VMName $intentNow.VMName))) {
+                ((Test-YurunaSyzygyServiceVMName -VMName $row.VMName) -or (Test-YurunaSyzygyServiceVMName -VMName $intentNow.VMName))) {
                 # A deployment that changed its name before the lock was taken
                 # makes the earlier state query obsolete.
                 & $emit @{ Outcome = 'state-unknown'; Obligation = 'state-unresolved'; IntentGeneration = [long]$intentNow.Generation
@@ -1462,7 +1462,7 @@ function Restore-YurunaServiceVM {
             $startDeadline = New-YurunaDeadline -Parent $Deadline -TotalMilliseconds ([long]$startSeconds * 1000)
             $running = $false
             while (Wait-YurunaDeadlineInterval -Deadline $startDeadline -Milliseconds 2000 -Sleep $sleep) {
-                $seen = Get-ServiceVmStateObservation -VMName $row.VMName -Deadline $startDeadline
+                $seen = Get-ServiceVMStateObservation -VMName $row.VMName -Deadline $startDeadline
                 if ($seen.State -eq 'running') { $running = $true; break }
             }
             if (-not $running) {
@@ -1476,7 +1476,7 @@ function Restore-YurunaServiceVM {
             $message = 'started'
             if ($healthSeconds -gt 0) {
                 $healthDeadline = New-YurunaDeadline -Parent $Deadline -TotalMilliseconds ([long]$healthSeconds * 1000)
-                $health = Wait-ServiceVmHealth -VMName $row.VMName -HealthPort $row.HealthPort -Deadline $healthDeadline -Sleep $sleep
+                $health = Wait-ServiceVMHealth -VMName $row.VMName -HealthPort $row.HealthPort -Deadline $healthDeadline -Sleep $sleep
                 $address = [string]$health.Address
                 $healthy = [bool]$health.Healthy
                 $message = if (-not $address) { (Format-YurunaOperatorMessage -Key 'runner.operator_482acc3cc0fb29aa') }
@@ -1492,7 +1492,7 @@ function Restore-YurunaServiceVM {
     return $results.ToArray()
 }
 
-function Write-YurunaServiceVmRestoreReport {
+function Write-YurunaServiceVMRestoreReport {
     <#
     .SYNOPSIS
         Print the outcomes worth an operator's attention. Silent when every
@@ -1514,7 +1514,7 @@ function Write-YurunaServiceVmRestoreReport {
                 if ($r.Healthy) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_1d4e7f0d61957110' -Arguments @{ displayName = "$($r.DisplayName)"; message = "$($r.Message)" }) -InformationAction Continue }
                 else { Write-Warning "$($r.DisplayName): $($r.Message)." }
             }
-            'start-failed'  { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d11e9f40765785d8' -Arguments @{ displayName = "$($r.DisplayName)"; vMName = "$($r.VMName)"; message = "$($r.Message)"; startScript = "$((Get-YurunaServiceVmRoster -Key $r.Key).StartScript)" }) }
+            'start-failed'  { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d11e9f40765785d8' -Arguments @{ displayName = "$($r.DisplayName)"; vMName = "$($r.VMName)"; message = "$($r.Message)"; startScript = "$((Get-YurunaServiceVMRoster -Key $r.Key).StartScript)" }) }
             'start-timeout' { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_47b0ccd4d36eff29' -Arguments @{ displayName = "$($r.DisplayName)"; vMName = "$($r.VMName)"; message = "$($r.Message)" }) }
             'state-unknown' {
                 $reason = if ($r.PSObject.Properties['ProbeReason'] -and $r.ProbeReason) { [string]$r.ProbeReason } else { 'unclassified' }
@@ -1530,7 +1530,7 @@ function Write-YurunaServiceVmRestoreReport {
     }
 }
 
-function Get-ServiceVmBuildTimeout {
+function Get-ServiceVMBuildTimeout {
     <#
     .SYNOPSIS
         The wall-clock bound of one service VM build, in seconds.
@@ -1551,7 +1551,7 @@ function Get-ServiceVmBuildTimeout {
     return 5400
 }
 
-function Invoke-ServiceVmBuilderProcess {
+function Invoke-ServiceVMBuilderProcess {
     <#
     .SYNOPSIS
         Run a service VM builder in a child pwsh under a wall-clock bound,
@@ -1688,7 +1688,7 @@ function Invoke-ServiceVmBuilderProcess {
     return @{ Native = $native; Degraded = [string[]]$degraded.ToArray() }
 }
 
-function Test-YurunaServiceVmBuildPlan {
+function Test-YurunaServiceVMBuildPlan {
     <#
     .SYNOPSIS
         Run a builder's -PlanOnly pass while the working VM and its
@@ -1717,7 +1717,7 @@ function Test-YurunaServiceVmBuildPlan {
     }
     $arguments = @('-VMName', $VMName, '-PlanOnly')
     if ($AllowPseudoLocale) { $arguments += '-AllowPseudoLocale' }
-    $run = Invoke-ServiceVmBuilderProcess -BuilderPath $BuilderPath -Argument $arguments -TimeoutSeconds $TimeoutSeconds `
+    $run = Invoke-ServiceVMBuilderProcess -BuilderPath $BuilderPath -Argument $arguments -TimeoutSeconds $TimeoutSeconds `
         -Activity "checking the build plan of '$VMName'"
     $native = $run.Native
     if ($native.Started -and -not $native.TimedOut -and $native.ExitCode -eq 0) {
@@ -1731,7 +1731,7 @@ function Test-YurunaServiceVmBuildPlan {
         Error = (Format-YurunaOperatorMessage -Key 'runner.service_build_plan_refused' -Arguments @{ vmName = $VMName; detail = $detail }) }
 }
 
-function Invoke-YurunaServiceVmBuilderRun {
+function Invoke-YurunaServiceVMBuilderRun {
     <#
     .SYNOPSIS
         Run a service VM builder as a bounded child and classify how it ended:
@@ -1739,7 +1739,7 @@ function Invoke-YurunaServiceVmBuilderRun {
         Error}.
     .DESCRIPTION
         The one build run of every service Start. The extension services reach
-        it through Invoke-YurunaServiceVmBuild, which then starts and waits for
+        it through Invoke-YurunaServiceVMBuild, which then starts and waits for
         the guest; the caching proxy calls it directly, because its Start
         registers, starts and waits for its own guest. A builder that does not
         start, exits non-zero, or outlives the bound is a failed build, the
@@ -1752,15 +1752,15 @@ function Invoke-YurunaServiceVmBuilderRun {
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][string]$BuilderPath, [Parameter(Mandatory)][string]$VMName,
         [string[]]$BuilderArgument = @(), [switch]$AllowPseudoLocale,
-        [ValidateRange(1, 2147483)][int]$TimeoutSeconds = (Get-ServiceVmBuildTimeout))
-    # See Test-YurunaServiceVmBuildPlan: the caller's -Verbose decides the relay.
+        [ValidateRange(1, 2147483)][int]$TimeoutSeconds = (Get-ServiceVMBuildTimeout))
+    # See Test-YurunaServiceVMBuildPlan: the caller's -Verbose decides the relay.
     if (-not $PSBoundParameters.ContainsKey('Verbose')) {
         $VerbosePreference = $PSCmdlet.SessionState.PSVariable.GetValue('VerbosePreference', $VerbosePreference)
     }
     if (-not (Test-Path -LiteralPath $BuilderPath)) { return @{ Ok = $false; ExitCode = 1; Outcome = 'build-failed'; Degraded = @(); Error = "VM builder missing: $BuilderPath" } }
     $arguments = @('-VMName', $VMName) + @($BuilderArgument)
     if ($AllowPseudoLocale) { $arguments += '-AllowPseudoLocale' }
-    $run = Invoke-ServiceVmBuilderProcess -BuilderPath $BuilderPath -Argument $arguments -TimeoutSeconds $TimeoutSeconds `
+    $run = Invoke-ServiceVMBuilderProcess -BuilderPath $BuilderPath -Argument $arguments -TimeoutSeconds $TimeoutSeconds `
         -Activity "building '$VMName'"
     $native = $run.Native
     if (-not $native.Started) {
@@ -1775,7 +1775,7 @@ function Invoke-YurunaServiceVmBuilderRun {
     return @{ Ok = $true; ExitCode = 0; Outcome = 'built'; Degraded = $run.Degraded; Error = '' }
 }
 
-function Invoke-YurunaServiceVmBuild {
+function Invoke-YurunaServiceVMBuild {
     <#
     .SYNOPSIS
         Build a service VM under a wall-clock bound, honor its start intent,
@@ -1789,22 +1789,22 @@ function Invoke-YurunaServiceVmBuild {
     param([Parameter(Mandatory)][string]$BuilderPath, [Parameter(Mandatory)][string]$HostType,
         [Parameter(Mandatory)][string]$VMName, [Parameter(Mandatory)]$OperationContext,
         [switch]$AllowPseudoLocale,
-        [ValidateRange(1, 2147483)][int]$TimeoutSeconds = (Get-ServiceVmBuildTimeout))
-    # See Test-YurunaServiceVmBuildPlan: the caller's -Verbose decides the relay.
+        [ValidateRange(1, 2147483)][int]$TimeoutSeconds = (Get-ServiceVMBuildTimeout))
+    # See Test-YurunaServiceVMBuildPlan: the caller's -Verbose decides the relay.
     if (-not $PSBoundParameters.ContainsKey('Verbose')) {
         $VerbosePreference = $PSCmdlet.SessionState.PSVariable.GetValue('VerbosePreference', $VerbosePreference)
     }
     if (-not (Test-Path -LiteralPath $BuilderPath)) { return @{ Ok = $false; ExitCode = 1; Outcome = 'build-failed'; Degraded = @(); Error = "VM builder missing: $BuilderPath" } }
     if (-not $PSCmdlet.ShouldProcess($VMName, 'Build and start service VM')) { return @{ Ok = $false; ExitCode = 1; Outcome = 'declined'; Degraded = @(); Error = 'Build declined.' } }
     if (-not (Test-YurunaServiceOperationCurrent -Context $OperationContext)) { return @{ Ok = $false; ExitCode = 1; Outcome = 'declined'; Degraded = @(); Error = 'The service start intent changed before build.' } }
-    # A service guest fetches its NAS credential from this host's config service
+    # A service guest fetches its NAS credential from this host's configuration service
     # at first boot, so the service is ensured before the guest is built.
     if (Get-Command Start-YurunaConfigServiceIfEnabled -ErrorAction SilentlyContinue) {
         $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-        $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot
+        $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot
         $config = $null
         if ((Test-Path -LiteralPath $configPath) -and (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
-            try { $config = Get-YurunaConfigContent -Id test-config -Path $configPath } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
+            try { $config = Get-YurunaConfigContent -ID test-config -Path $configPath } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
         }
         $null = Start-YurunaConfigServiceIfEnabled -Config $config -StartScript (Join-Path $repoRoot 'test/service/Start-ConfigService.ps1')
     }
@@ -1812,10 +1812,10 @@ function Invoke-YurunaServiceVmBuild {
     # SSH host key). The rebuilt guest has new host keys, so the pin is forgotten
     # here; the start scripts load Test.Ssh before their adoption check.
     if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false }
-    $run = Invoke-YurunaServiceVmBuilderRun -BuilderPath $BuilderPath -VMName $VMName -AllowPseudoLocale:$AllowPseudoLocale -TimeoutSeconds $TimeoutSeconds
+    $run = Invoke-YurunaServiceVMBuilderRun -BuilderPath $BuilderPath -VMName $VMName -AllowPseudoLocale:$AllowPseudoLocale -TimeoutSeconds $TimeoutSeconds
     if (-not $run.Ok) { return $run }
     if ($HostType -eq 'host.macos.utm') {
-        $bundle = Join-Path $HOME "yuruna/guest.nosync/$VMName.utm"
+        $bundle = Join-Path $HOME ".yuruna/guest.nosync/$VMName.utm"
         if (-not (Test-Path -LiteralPath $bundle)) { return @{ Ok = $false; ExitCode = 1; Outcome = 'build-failed'; Degraded = $run.Degraded; Error = "UTM bundle missing: $bundle" } }
         $started = Start-VM -VMName $VMName -Confirm:$false
         if (-not $started.success) { return @{ Ok = $false; ExitCode = 1; Outcome = 'build-failed'; Degraded = $run.Degraded; Error = "Could not start '$VMName': $($started.errorMessage)" } }
@@ -1827,7 +1827,7 @@ function Invoke-YurunaServiceVmBuild {
     return @{ Ok = $true; ExitCode = 0; Outcome = 'built'; Degraded = $run.Degraded; Error = '' }
 }
 
-function Resolve-YurunaServiceVmAdoption {
+function Resolve-YurunaServiceVMAdoption {
     <#
     .SYNOPSIS
         Decide whether a Start keeps the service VM that is already running
@@ -1862,8 +1862,8 @@ function Resolve-YurunaServiceVmAdoption {
         [string]$User = '',
         [scriptblock]$SourceCheck,
         [scriptblock]$GetState = { param($Name) Get-VMState -VMName $Name },
-        [scriptblock]$ResolveAddress = { param($Name) Get-YurunaServiceVmAddress -VMName $Name },
-        [scriptblock]$TestPortOpen = { param($Address, $PortNumber) Test-YurunaServiceVmPort -Address $Address -Port $PortNumber },
+        [scriptblock]$ResolveAddress = { param($Name) Get-YurunaServiceVMAddress -VMName $Name },
+        [scriptblock]$TestPortOpen = { param($Address, $PortNumber) Test-YurunaServiceVMPort -Address $Address -Port $PortNumber },
         [scriptblock]$InvokeInGuest = {
             param($Address, $Key, $Account, $Command)
             if (-not (Get-Command Invoke-GuestSsh -ErrorAction SilentlyContinue)) { return $null }
@@ -1872,17 +1872,17 @@ function Resolve-YurunaServiceVmAdoption {
     )
     $decision = { param($d, $r, $a = '', $c = '') [pscustomobject]@{ Decision = $d; Reason = $r; Address = $a; CloudInitStatus = $c } }
     $state = 'unknown'
-    try { $state = [string](& $GetState $VMName) } catch { Write-Verbose "Resolve-YurunaServiceVmAdoption: state: $($_.Exception.Message)" }
+    try { $state = [string](& $GetState $VMName) } catch { Write-Verbose "Resolve-YurunaServiceVMAdoption: state: $($_.Exception.Message)" }
     if ($state -ne 'running') { return (& $decision 'rebuild' "vm-not-running ($state)") }
     $address = ''
-    try { $address = [string](& $ResolveAddress $VMName) } catch { Write-Verbose "Resolve-YurunaServiceVmAdoption: address: $($_.Exception.Message)" }
+    try { $address = [string](& $ResolveAddress $VMName) } catch { Write-Verbose "Resolve-YurunaServiceVMAdoption: address: $($_.Exception.Message)" }
     if ([string]::IsNullOrWhiteSpace($address)) { return (& $decision 'rebuild' 'no-live-address') }
     $answers = $false
-    try { $answers = [bool](& $TestPortOpen $address $Port) } catch { Write-Verbose "Resolve-YurunaServiceVmAdoption: port: $($_.Exception.Message)" }
+    try { $answers = [bool](& $TestPortOpen $address $Port) } catch { Write-Verbose "Resolve-YurunaServiceVMAdoption: port: $($_.Exception.Message)" }
     if ($answers) {
         if ($SourceCheck) {
             $accepted = $true
-            try { $accepted = [bool](& $SourceCheck $address) } catch { Write-Verbose "Resolve-YurunaServiceVmAdoption: source check: $($_.Exception.Message)" }
+            try { $accepted = [bool](& $SourceCheck $address) } catch { Write-Verbose "Resolve-YurunaServiceVMAdoption: source check: $($_.Exception.Message)" }
             if (-not $accepted) { return (& $decision 'rebuild' 'stale-build' $address) }
         }
         return (& $decision 'adopt-serving' 'serving' $address)
@@ -1892,13 +1892,13 @@ function Resolve-YurunaServiceVmAdoption {
     try {
         $answer = & $InvokeInGuest $address $GuestKey $User 'echo "YURUNA_CLOUDINIT=$(cloud-init status 2>/dev/null | head -n 1 | sed -e "s/^status: //")"'
         if ($answer -and ([string]$answer.output) -match 'YURUNA_CLOUDINIT=(\S*)') { $status = $Matches[1].Trim() }
-    } catch { Write-Verbose "Resolve-YurunaServiceVmAdoption: in-guest probe: $($_.Exception.Message)" }
+    } catch { Write-Verbose "Resolve-YurunaServiceVMAdoption: in-guest probe: $($_.Exception.Message)" }
     if ($status -eq 'running') { return (& $decision 'adopt-building' 'building' $address $status) }
     $why = if ($status) { "not-serving (cloud-init: $status)" } else { 'not-serving (guest silent)' }
     return (& $decision 'rebuild' $why $address $status)
 }
 
-function Remove-YurunaServiceVmAdvertisement {
+function Remove-YurunaServiceVMAdvertisement {
     <#
     .SYNOPSIS
         Withdraw a service's advertisement before its VM is torn down for a
@@ -1912,12 +1912,12 @@ function Remove-YurunaServiceVmAdvertisement {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$Area,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$ExtensionArea,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$RepoRoot,
         [string]$RuntimeDir
     )
-    if (-not $PSCmdlet.ShouldProcess($Area, 'Withdraw the service advertisement')) { return $false }
+    if (-not $PSCmdlet.ShouldProcess($ExtensionArea, 'Withdraw the service advertisement')) { return $false }
     if (-not (Get-Command Initialize-YurunaRuntimeDir -ErrorAction SilentlyContinue)) {
         Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -Global -DisableNameChecking -Verbose:$false
     }
@@ -1925,13 +1925,13 @@ function Remove-YurunaServiceVmAdvertisement {
         try { $RuntimeDir = Initialize-YurunaRuntimeDir } catch { Write-Verbose "runtime directory: $($_.Exception.Message)" }
     }
     if (-not $RuntimeDir) { return $true }
-    $removed = [bool](Remove-ExtensionServiceMarker -Area $Area -RuntimeDir $RuntimeDir -Confirm:$false)
+    $removed = [bool](Remove-ExtensionServiceMarker -Area $ExtensionArea -RuntimeDir $RuntimeDir -Confirm:$false)
     try {
-        Set-Variable -Name '__YurunaHostId' -Scope Global -Value (Get-YurunaHostId)
+        Set-Variable -Name '__YurunaHostID' -Scope Global -Value (Get-YurunaHostID)
         Import-Module (Join-Path $PSScriptRoot 'Test.Capability.psm1') -Global -DisableNameChecking -Verbose:$false
-        [void](Write-HostRegistrationRecord -HostType $HostType -RepoRoot $RepoRoot)
+        [void](Write-HostRegistrationRecord -HostType $HostPlatform -RepoRoot $RepoRoot)
     } catch { Write-Verbose "registration refresh: $($_.Exception.Message)" }
-    if ($removed) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.service_advertisement_withdrawn' -Arguments @{ area = $Area }) -InformationAction Continue }
+    if ($removed) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.service_advertisement_withdrawn' -Arguments @{ area = $ExtensionArea }) -InformationAction Continue }
     return $removed
 }
 
@@ -1976,7 +1976,7 @@ function Resolve-YurunaServiceStartOutcome {
     return (& $make 'confirmed' $true 'Ok' 'serving')
 }
 
-function Invoke-YurunaServiceVmFailureDiagnostic {
+function Invoke-YurunaServiceVMFailureDiagnostic {
     <#
     .SYNOPSIS
         Capture the service console and bounded SSH boot diagnostics, retaining partial output.
@@ -1985,7 +1985,7 @@ function Invoke-YurunaServiceVmFailureDiagnostic {
     param([Parameter(Mandatory)][ValidatePattern('^[a-z0-9-]+$')][string]$ServiceName,
         [Parameter(Mandatory)][string]$GuestKey, [Parameter(Mandatory)][string]$User,
         [Parameter(Mandatory)][string]$VMName, [string]$Address, [string]$MountPath)
-    if ($Address -and -not (Test-IpAddress $Address)) { throw 'The diagnostic address must be an IP address.' }
+    if ($Address -and -not (Test-IPAddress $Address)) { throw 'The diagnostic address must be an IP address.' }
     try {
         $log = Initialize-YurunaLogDir
         if ($log -and (Get-Command Get-VMScreenshot -ErrorAction SilentlyContinue)) {
@@ -2026,7 +2026,7 @@ function Invoke-YurunaServiceVmFailureDiagnostic {
     Write-Verbose '========'
 }
 
-Export-ModuleMember -Function Invoke-YurunaServiceVmBuild, Invoke-YurunaServiceVmBuilderRun, Test-YurunaServiceVmBuildPlan, Resolve-YurunaServiceVmAdoption, `
-    Remove-YurunaServiceVmAdvertisement, Resolve-YurunaServiceStartOutcome, Get-ServiceVmBuildTimeout, Invoke-YurunaServiceVmFailureDiagnostic, Get-YurunaServiceVmRoster, Test-YurunaServiceVmPort, `
-    Get-YurunaServiceVmAddress, Restore-YurunaServiceVM, Write-YurunaServiceVmRestoreReport, `
-    Resolve-YurunaServiceVmPolicy, Test-YurunaServiceVmRunning
+Export-ModuleMember -Function Invoke-YurunaServiceVMBuild, Invoke-YurunaServiceVMBuilderRun, Test-YurunaServiceVMBuildPlan, Resolve-YurunaServiceVMAdoption, `
+    Remove-YurunaServiceVMAdvertisement, Resolve-YurunaServiceStartOutcome, Get-ServiceVMBuildTimeout, Invoke-YurunaServiceVMFailureDiagnostic, Get-YurunaServiceVMRoster, Test-YurunaServiceVMPort, `
+    Get-YurunaServiceVMAddress, Restore-YurunaServiceVM, Write-YurunaServiceVMRestoreReport, `
+    Resolve-YurunaServiceVMPolicy, Test-YurunaServiceVMRunning

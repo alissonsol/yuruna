@@ -529,13 +529,13 @@ const DataenUSautomation = `{
     }
   ],
   "automation.operator_12ce8eb88f3b2110": [
-    "NOTE: this machine has only the system drive (",
+    "The suggested lab storage root is on the system drive (",
     {
       "arg": "systemDrive",
       "type": "detail",
       "trust": "external"
     },
-    "), so the lab's"
+    "). Pool archives can fill this drive. Use NAS storage if system drive capacity is limited."
   ],
   "automation.operator_13047337e502a109": [
     "Time (local) : ",
@@ -1419,7 +1419,6 @@ const DataenUSautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_43fd2598d28c6a0d": "      storage goes on it. A pool share grows without bound (pruning retired",
   "automation.operator_44307ca3abfeb77b": "Source context cannot be empty",
   "automation.operator_44b14d5da1878689": [
     "Only ",
@@ -1958,7 +1957,7 @@ const DataenUSautomation = `{
     },
     " OOM-killer event(s) -- memory pressure has killed a process. Review dmesg for details."
   ],
-  "automation.operator_5fda31960d8c149a": "df -P (local filesystems, POSIX 1K-block format)",
+  "automation.operator_5fda31960d8c149a": "df -P (local file systems, POSIX 1K-block format)",
   "automation.operator_60108482ffac31eb": "  -> Run 'kubectl get nodes' manually to investigate.",
   "automation.operator_601b6a8a371d20bf": [
     "  NOT granted on ",
@@ -2493,7 +2492,6 @@ const DataenUSautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_7a6f4736fc5e969c": "      on another drive.",
   "automation.operator_7a8a2cc13729acb4": [
     "docker-generic Authenticator: set YURUNA_REGISTRY_USERNAME and YURUNA_REGISTRY_PASSWORD env vars to enable login for '",
     {
@@ -3052,7 +3050,7 @@ const DataenUSautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_9aae0dfbbf78d36e": "  2. start the pool-control daemon with --auto-enroll",
+  "automation.operator_9aae0dfbbf78d36e": "  2. start the pool control service with --auto-enroll",
   "automation.operator_9afc6dc3fd49c033": [
     "   (descendant walk capped at ",
     {
@@ -3149,7 +3147,6 @@ const DataenUSautomation = `{
     },
     "."
   ],
-  "automation.operator_9f3473ece2877e46": "      hosts is manual), and a full system drive takes the whole machine down,",
   "automation.operator_a0085d33a3129918": [
     "CPU: maximum processor state capped at ",
     {
@@ -3470,7 +3467,7 @@ const DataenUSautomation = `{
   "automation.operator_ac4b5b8a5b1fb746": "LINUX: /etc/resolv.conf is missing -- name resolution will fail.",
   "automation.operator_ac55f29eb491874d": "(no previous boot, or no warning+ entries)",
   "automation.operator_acf06d0797fb527b": "  -> Swap is ON. Kubernetes requires swap to be disabled:",
-  "automation.operator_acfdc6c69e5739b9": "Runtime pre-flight failed; no workload was deployed.",
+  "automation.operator_acfdc6c69e5739b9": "Runtime preflight failed; no workload was deployed.",
   "automation.operator_ad4c01d36493a583": "-- full process forest (first 250 lines) --",
   "automation.operator_ad5cd796383abcb2": "    bound NIC: (not evaluable)",
   "automation.operator_ad9c42ff8e5e7995": [
@@ -4658,7 +4655,6 @@ const DataenUSautomation = `{
   "automation.operator_e22147108d6ae87f": "  (no VERSION_CODENAME found: probing directory indexes, which a cache can answer without reaching the origin)",
   "automation.operator_e288495c99f6fc3b": "Docker CLI present but daemon unreachable.",
   "automation.operator_e2efc72fae64b6d2": "Blame (top 20):",
-  "automation.operator_e3409ddcbcaf5655": "      not just the lab. Set storage.localRoot in an answer file to place it",
   "automation.operator_e342099ae5f2fc9f": "    bound NIC: (the named adapter is not present on this host)",
   "automation.operator_e36c08286c075185": "Virtualization stack (UTM/QEMU/utmctl)",
   "automation.operator_e3804b3eb9e6aaab": [
@@ -5489,7 +5485,7 @@ const DataenUSautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    "). A refusal is an answer, not a copy in progress: every guest that asks for those images gets it again until the cause is fixed. zot's sync log names the cause in the \"Sync / upstream lines\" panel of the cache-health dashboard."
+    "). A refusal is an answer, not a copy in progress: every guest that asks for those images gets it again until the cause is fixed. zot's sync log names the cause in the \"Sync / upstream lines\" panel of the cache health dashboard."
   ],
   "automation.system_diagnostic_registry_images_refused_status_unknown": [
     "REGISTRY: the cache refused ",
@@ -5510,7 +5506,7 @@ const DataenUSautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " set a guest pulls. A refusal is an answer, not a copy in progress: every guest that asks for those images gets it again until the cause is fixed. zot's sync log names the cause in the \"Sync / upstream lines\" panel of the cache-health dashboard."
+    " set a guest pulls. A refusal is an answer, not a copy in progress: every guest that asks for those images gets it again until the cause is fixed. zot's sync log names the cause in the \"Sync / upstream lines\" panel of the cache health dashboard."
   ],
   "automation.system_diagnostic_registry_zot_compat_repaired": [
     "REGISTRY: the cache's zot ",

@@ -17,7 +17,9 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"download-agent-service/internal/imagestore"
@@ -46,10 +48,8 @@ type fakeImages struct {
 	refreshAllErr error
 }
 
-func (f *fakeImages) PoolAvailable() bool { return f.available }
-
-func (f *fakeImages) Status(time.Time) imagestore.Status {
-	return imagestore.Status{PoolAvailable: f.available, ScanIntervalSeconds: 900}
+func (f *fakeImages) StatusWithTotals(_ time.Time, totals imagestore.Totals) imagestore.Status {
+	return imagestore.Status{PoolAvailable: f.available, ImagesAvailable: f.available, ScanIntervalSeconds: 900, Totals: totals}
 }
 
 func (f *fakeImages) Catalog(time.Time) ([]imagestore.CatalogEntry, imagestore.Totals) {
@@ -172,6 +172,40 @@ func newServer(t *testing.T, opts Options) (*httptest.Server, *fakeImages) {
 	srv := httptest.NewServer(New(opts).Handler())
 	t.Cleanup(srv.Close)
 	return srv, f
+}
+
+func TestNASImagesAdvertiseModeAndProtectCompletedMedia(t *testing.T) {
+	agent, err := imagestore.NewAgent(t.Context(), imagestore.Options{
+		ImagesMode: "nas", ImagesDir: t.TempDir(), ImagesNetworkPath: "//nas/work/yuruna.images", HostID: "lab",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := New(Options{Images: agent, AuthToken: "test-token"}).Handler()
+	for _, test := range []struct {
+		path   string
+		status int
+		reason string
+	}{
+		{"ensure", http.StatusServiceUnavailable, imagestore.ReasonImagesUnavailable},
+		{"delete", http.StatusConflict, imagestore.ReasonSharedRetention},
+		{"prune", http.StatusConflict, imagestore.ReasonSharedRetention},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "http://localhost/api/v1/images/ubuntu.kvm/guest.ubuntu.server.26/"+test.path+"?arch=amd64", nil)
+		req.Header.Set("Authorization", "Bearer test-token")
+		reply := httptest.NewRecorder()
+		handler.ServeHTTP(reply, req)
+		var body map[string]any
+		if err := json.Unmarshal(reply.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if reply.Code != test.status || body["reason"] != test.reason {
+			t.Fatalf("%s replied with %d %s", test.path, reply.Code, reply.Body.String())
+		}
+		if test.path == "ensure" && body["imageStorageMode"] != "nas" {
+			t.Fatalf("ensure lost the storage mode on failure: %s", reply.Body.String())
+		}
+	}
 }
 
 func get(t *testing.T, srv *httptest.Server, path string) *http.Response {
@@ -568,6 +602,73 @@ func TestApiResponsesAreNotCached(t *testing.T) {
 			t.Errorf("GET %s Cache-Control = %q, want no-store", path, got)
 		}
 	}
+}
+
+type slowCatalog struct {
+	*fakeImages
+	reads atomic.Int32
+}
+
+func (s *slowCatalog) Catalog(now time.Time) ([]imagestore.CatalogEntry, imagestore.Totals) {
+	n := s.reads.Add(1)
+	if n <= 2 {
+		time.Sleep(15 * time.Second)
+	}
+	rows, totals := s.fakeImages.Catalog(now)
+	rows[0].Generation = fmt.Sprintf("generation-%d", n)
+	return rows, totals
+}
+
+func TestSlowCatalogDoesNotBlockThePageOrStartOverOnEachPoll(t *testing.T) {
+	store := &slowCatalog{fakeImages: newFake(t)}
+	handler := New(Options{Images: store}).Handler()
+	synctest.Test(t, func(t *testing.T) {
+		read := func(path string, status int) map[string]any {
+			t.Helper()
+			start := time.Now()
+			resp := httptest.NewRecorder()
+			handler.ServeHTTP(resp, httptest.NewRequest("GET", "http://localhost/api/v1/"+path, nil))
+			if elapsed := time.Since(start); elapsed >= 5*time.Second || resp.Code != status {
+				t.Fatalf("%s took %s and returned %d, want %d before the next poll", path, elapsed, resp.Code, status)
+			}
+			if status == 503 && resp.Header().Get("Retry-After") == "" {
+				t.Fatal("missing retry interval")
+			}
+			return decodeBody(t, resp.Result())
+		}
+		pending := read("images", 503)
+		if pending["reason"] != "catalog-pending" || !strings.Contains(fmt.Sprint(pending["error"]), "image catalog") {
+			t.Fatalf("no explanation of the storage delay: %v", pending)
+		}
+		status := read("status", 200)
+		agent := status["agent"].(map[string]any)
+		if status["catalogPendingSeconds"] == nil || agent["imagesAvailable"] != true || agent["totals"] != nil {
+			t.Fatalf("startup needs mount readiness even before the first catalog, without invented totals: %v", status)
+		}
+		if store.reads.Load() != 1 {
+			t.Fatal("the status probe started another NAS walk")
+		}
+		time.Sleep(10 * time.Second)
+		first := read("images", 200)
+		generation := func(body map[string]any) any {
+			return body["images"].([]any)[0].(map[string]any)["generation"]
+		}
+		if generation(first) != "generation-1" || first["asOfUtc"] == nil || first["catalogPendingSeconds"] != nil {
+			t.Fatalf("lost completed scan: %v", first)
+		}
+		time.Sleep(6 * time.Second)
+		warm := read("images", 200)
+		if generation(warm) != "generation-1" || warm["asOfUtc"] != first["asOfUtc"] || warm["catalogPendingSeconds"].(float64) < 1 {
+			t.Fatalf("stale data must retain its timestamp and explain the delay: %v", warm)
+		}
+		if status := read("status", 200); status["asOfUtc"] != warm["asOfUtc"] || status["catalogPendingSeconds"] == nil || store.reads.Load() != 2 {
+			t.Fatalf("overlapping clients saw different scans: %v", status)
+		}
+		time.Sleep(10 * time.Second)
+		if fresh := read("images", 200); generation(fresh) != "generation-2" || fresh["catalogPendingSeconds"] != nil {
+			t.Fatalf("did not recover: %v", fresh)
+		}
+	})
 }
 
 func TestUIPageAndAssetsAreEmbedded(t *testing.T) {

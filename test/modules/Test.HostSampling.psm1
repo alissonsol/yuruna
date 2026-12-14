@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d6d3a9-02a1-4fb8-87ed-a2137333c910
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -72,7 +72,7 @@ function Resolve-YurunaHostCounterCapability {
         Match discovered localized paths without inventing counters or conflating idle with absent.
     #>
     [CmdletBinding()]
-    param([object[]]$CounterSets, [hashtable]$NameMap = @{}, [Nullable[int]]$RunningVmCount)
+    param([object[]]$CounterSets, [hashtable]$NameMap = @{}, [Nullable[int]]$RunningVMCount)
     $specification = @(Get-YurunaHostCounterSpecification)
     $vpObject = 'Hyper-V Hypervisor Virtual Processor'
     $localVpObject = if ($NameMap.ContainsKey($vpObject)) { $NameMap[$vpObject] } else { $vpObject }
@@ -93,7 +93,7 @@ function Resolve-YurunaHostCounterCapability {
         $counterName = if ($NameMap.ContainsKey($spec.Counter)) { $NameMap[$spec.Counter] } else { $spec.Counter }
         $set = @($CounterSets | Where-Object CounterSetName -EQ $objectName | Select-Object -First 1)
         $paths = @($set | ForEach-Object { $_.Paths } | Where-Object { $_.EndsWith('\' + $counterName, [StringComparison]::OrdinalIgnoreCase) })
-        $status = if ($spec.Guest -and $null -ne $RunningVmCount -and $RunningVmCount -eq 0) { 'not-applicable' } elseif ($paths.Count) { 'present' } else { 'absent' }
+        $status = if ($spec.Guest -and $null -ne $RunningVMCount -and $RunningVMCount -eq 0) { 'not-applicable' } elseif ($paths.Count) { 'present' } else { 'absent' }
         [pscustomobject]@{ Object = $spec.Object; Counter = $spec.Counter; LocalObject = $objectName; LocalCounter = $counterName; Paths = $paths; Guest = $spec.Guest; Status = $status; Reason = if ($status -eq 'not-applicable') { (Format-YurunaOperatorMessage -Key 'runner.operator_66b5545928b78b87') } elseif ($status -eq 'absent') { (Format-YurunaOperatorMessage -Key 'runner.operator_74ab27201629f72c') } else { '' } }
     }
 }
@@ -109,9 +109,9 @@ function Get-YurunaHostCounterInventory {
     try {
         $english = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Perflib\009' -Name Counter -ErrorAction Stop).Counter
         $local = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Perflib\CurrentLanguage' -Name Counter -ErrorAction Stop).Counter
-        $byId = @{}
-        for ($i = 0; $i -lt $local.Count - 1; $i += 2) { $byId[$local[$i]] = $local[$i + 1] }
-        for ($i = 0; $i -lt $english.Count - 1; $i += 2) { if ($byId.ContainsKey($english[$i])) { $map[$english[$i + 1]] = $byId[$english[$i]] } }
+        $byID = @{}
+        for ($i = 0; $i -lt $local.Count - 1; $i += 2) { $byID[$local[$i]] = $local[$i + 1] }
+        for ($i = 0; $i -lt $english.Count - 1; $i += 2) { if ($byID.ContainsKey($english[$i])) { $map[$english[$i + 1]] = $byID[$english[$i]] } }
         $localization = 'resolved'
     } catch { Write-Verbose $_.Exception.Message }
     try {
@@ -147,7 +147,7 @@ public static class YurunaHostPower {
     } catch { [pscustomobject]@{ Status = 'absent'; Source = 'unknown'; Reason = $_.Exception.Message } }
 }
 
-function Get-YurunaHostVmSnapshot {
+function Get-YurunaHostVMSnapshot {
     <# .SYNOPSIS
         Read VM identity and allocated resources, retaining an explicit unavailable result.
     #>
@@ -249,7 +249,7 @@ function Invoke-YurunaHostSampling {
         Collect flushed host evidence in a dedicated process with a stop sentinel.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Directory, [ValidateRange(1,86400)][int]$DurationSeconds = 60, [ValidateRange(1,300)][int]$IntervalSeconds = 15, [int]$OwnerProcessId = 0)
+    param([Parameter(Mandatory)][string]$Directory, [ValidateRange(1,86400)][int]$DurationSeconds = 60, [ValidateRange(1,300)][int]$IntervalSeconds = 15, [int]$OwnerProcessID = 0)
     $null = [IO.Directory]::CreateDirectory($Directory)
     Write-YurunaHostSampleRecord -Directory $Directory -Record @{ Kind='state'; Status='collecting'; Utc=[datetime]::UtcNow.ToString('o'); MonotonicTicks=[Diagnostics.Stopwatch]::GetTimestamp(); MonotonicFrequency=[Diagnostics.Stopwatch]::Frequency }
     if (-not $IsWindows) {
@@ -265,22 +265,22 @@ function Invoke-YurunaHostSampling {
     # Waiting on the owner's handle below replaces a process lookup per slice;
     # a handle also cannot be fooled by the PID being reused.
     $owner = $null
-    if ($OwnerProcessId -gt 0) {
-        try { $owner = [Diagnostics.Process]::GetProcessById($OwnerProcessId) } catch { $owner = $null }
+    if ($OwnerProcessID -gt 0) {
+        try { $owner = [Diagnostics.Process]::GetProcessById($OwnerProcessID) } catch { $owner = $null }
     }
-    $capabilityVmCount = $null
+    $capabilityVMCount = $null
     $capabilitiesResolved = $false
     try {
         while ($timer.Elapsed.TotalSeconds -lt $DurationSeconds -and -not (Test-Path (Join-Path $Directory 'stop'))) {
-            if ($OwnerProcessId -gt 0 -and -not (Get-Process -Id $OwnerProcessId -ErrorAction SilentlyContinue)) { break }
+            if ($OwnerProcessID -gt 0 -and -not (Get-Process -ID $OwnerProcessID -ErrorAction SilentlyContinue)) { break }
             $start = $timer.Elapsed.TotalSeconds
-            $vm = Get-YurunaHostVmSnapshot
+            $vm = Get-YurunaHostVMSnapshot
             # The inventory is fixed for this recording; only the running-VM
             # count changes which capabilities apply.
-            if (-not $capabilitiesResolved -or $vm.RunningCount -ne $capabilityVmCount) {
+            if (-not $capabilitiesResolved -or $vm.RunningCount -ne $capabilityVMCount) {
                 $capabilities = @(Resolve-YurunaHostCounterCapability -CounterSets $inventory.CounterSets -NameMap $inventory.NameMap -RunningVmCount $vm.RunningCount)
                 $paths = @($capabilities | Where-Object Status -EQ 'present' | ForEach-Object Paths | Select-Object -Unique)
-                $capabilityVmCount = $vm.RunningCount
+                $capabilityVMCount = $vm.RunningCount
                 $capabilitiesResolved = $true
             }
             $record = [ordered]@{ Kind='sample'; Utc=[datetime]::UtcNow.ToString('o'); MonotonicTicks=[Diagnostics.Stopwatch]::GetTimestamp(); MonotonicFrequency=[Diagnostics.Stopwatch]::Frequency; ClockDomain='host-qpc'; Power=(Get-YurunaHostPowerStatus); Vm=$vm; Capabilities=$capabilities; Counters=@(); CounterStatus='absent'; CounterReason='No applicable counters.' }
@@ -350,7 +350,7 @@ function Start-YurunaHostSampling {
         Start a supervised sampler sibling of the inner runner; never block a cycle on PDH.
     #>
     [CmdletBinding(SupportsShouldProcess)]
-    param([Parameter(Mandatory)][string]$RuntimeDirectory, [string]$PwshPath = (Get-Process -Id $PID).Path)
+    param([Parameter(Mandatory)][string]$RuntimeDirectory, [string]$PwshPath = (Get-Process -ID $PID).Path)
     if (-not $PSCmdlet.ShouldProcess($RuntimeDirectory, (Format-YurunaOperatorMessage -Key 'runner.operator_2276f721ecc44594'))) { return $null }
     $setting = Get-YurunaHostSamplingSetting
     if (-not $setting.Enabled) {
@@ -368,7 +368,7 @@ function Start-YurunaHostSampling {
         $info = [Diagnostics.ProcessStartInfo]::new($PwshPath)
         $info.UseShellExecute = $false
         $info.CreateNoWindow = $true
-        foreach ($arg in @('-NoLogo','-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot '../../automation/Collect-HostPerformance.ps1'),'-Worker','-OutputDirectory',$directory,'-DurationSeconds','86400','-IntervalSeconds',"$($setting.IntervalSeconds)",'-OwnerProcessId',"$PID")) { $info.ArgumentList.Add($arg) }
+        foreach ($arg in @('-NoLogo','-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot '../../automation/Collect-HostPerformance.ps1'),'-Worker','-OutputDirectory',$directory,'-DurationSeconds','86400','-IntervalSeconds',"$($setting.IntervalSeconds)",'-OwnerProcessID',"$PID")) { $info.ArgumentList.Add($arg) }
         $process = [Diagnostics.Process]::Start($info)
         $interval = $setting.IntervalSeconds
         $job = Start-ThreadJob -ScriptBlock {
@@ -473,26 +473,26 @@ function Save-YurunaHostSampleSnapshot {
 # Parsed virtual-processor readings from the live recording. A wait that asks
 # once a minute then parses only the lines written since it last asked, not
 # the whole multi-MiB ring.
-$script:VmRunCache = @{ Directory = ''; Offsets = @{}; Samples = [Collections.Generic.List[object]]::new() }
+$script:VMRunCache = @{ Directory = ''; Offsets = @{}; Samples = [Collections.Generic.List[object]]::new() }
 
 # The per-cause intercept rates a livelock verdict averages, so the record
 # names what the trapping virtual processors were trapping on. Named causes
 # never cover every PDH sub-counter Hyper-V Hypervisor Virtual Processor
-# carries; Get-YurunaVmLivelockVerdict adds what these leave unaccounted for
+# carries; Get-YurunaVMLivelockVerdict adds what these leave unaccounted for
 # against Total Intercepts/sec, so a gap here reads as "not yet named"
 # rather than as a measured zero.
 $script:LivelockCauseCounters = @('Hypercalls/sec','SysReg Accesses/sec','MSR Accesses/sec','IO Instructions/sec','Virtual Interrupts/sec','Synthetic Interrupts/sec','Hardware Interrupts/sec','Pending Interrupts/sec','Memory Intercept Messages/sec','Nested Page Fault Intercepts/sec','Other Intercepts/sec',
     'SMC Instructions/sec','CPPC Request Context Switches/sec','External Interrupts/sec','Posted Interrupt Scans/sec','Posted Interrupt Notifications/sec','Extended Hypercall Intercept Messages/sec','Reflected Guest Page Faults/sec','Other Reflected Guest Exceptions/sec','Global I/O TLB Flushes/sec','Local I/O TLB Flushes/sec')
-# Synthetic bucket name for Get-YurunaVmLivelockVerdict's unexplained
+# Synthetic bucket name for Get-YurunaVMLivelockVerdict's unexplained
 # remainder; never a real PDH counter, so it can never collide with one.
 $script:LivelockUnaccountedLabel = 'Unaccounted/sec'
 # Counters whose raw count and timestamp a run sample keeps beside the
 # cooked value. The cooked value is a rate over the sampler's one-second
 # collection, which a single interrupt can lift above zero or a quiet second
 # can drop to it; the raw pair gives the count over the whole interval.
-$script:VmRunRawCounters = @('Virtual Interrupts/sec')
+$script:VMRunRawCounters = @('Virtual Interrupts/sec')
 
-function ConvertTo-YurunaVmRunSample {
+function ConvertTo-YurunaVMRunSample {
     <# .SYNOPSIS
         Reduce one sampler record to per-VM virtual-processor readings keyed by English counter name.
     #>
@@ -523,7 +523,7 @@ function ConvertTo-YurunaVmRunSample {
         if (-not $machines.ContainsKey($vm)) { $machines[$vm] = @{} }
         if (-not $machines[$vm].ContainsKey($vp)) { $machines[$vm][$vp] = @{} }
         $machines[$vm][$vp][$name] = [double]$counter.Value
-        if ($name -in $script:VmRunRawCounters -and $null -ne $counter.RawValue -and $null -ne $counter.SecondValue) {
+        if ($name -in $script:VMRunRawCounters -and $null -ne $counter.RawValue -and $null -ne $counter.SecondValue) {
             if (-not $raw.ContainsKey($vm)) { $raw[$vm] = @{} }
             if (-not $raw[$vm].ContainsKey($vp)) { $raw[$vm][$vp] = @{} }
             $raw[$vm][$vp][$name] = [pscustomobject]@{ Count = [double]$counter.RawValue; Ticks = [double]$counter.SecondValue }
@@ -546,14 +546,14 @@ function ConvertTo-YurunaVmRunSample {
     [pscustomobject]@{ Utc = $utc; VMs = $machines; RawCounters = $raw; Running = $running; CounterCapabilities = @($Record.Capabilities | Where-Object Object -EQ 'Hyper-V Hypervisor Virtual Processor' | Select-Object Counter, Status, Reason) }
 }
 
-function Read-YurunaHostVmRunSample {
+function Read-YurunaHostVMRunSample {
     <# .SYNOPSIS
         Return the samples the live host recording holds for a recent window.
     .DESCRIPTION
         Reads the recording the outer runner's sampler is writing, so the inner
         runner learns what the hypervisor saw without a PDH query of its own.
         Every sample in the window is returned, including samples without
-        virtual-processor readings, which Get-YurunaVmLivelockVerdict needs to
+        virtual-processor readings, which Get-YurunaVMLivelockVerdict needs to
         see a power cycle.
         Returns nothing when no recording exists, which is every host but
         Windows and any host with sampling turned off.
@@ -568,7 +568,7 @@ function Read-YurunaHostVmRunSample {
             if ([IO.File]::Exists($pointer)) { $directory = [string]([IO.File]::ReadAllText($pointer) | ConvertFrom-Json).Directory }
         }
     } catch { $directory = '' }
-    $cache = $script:VmRunCache
+    $cache = $script:VMRunCache
     if (-not $directory -or -not [IO.Directory]::Exists($directory)) {
         $cache.Directory = ''
         $cache.Offsets = @{}
@@ -615,7 +615,7 @@ function Read-YurunaHostVmRunSample {
             }
             try { $record = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
             if ($record.Kind -ne 'sample') { continue }
-            $sample = ConvertTo-YurunaVmRunSample -Record $record
+            $sample = ConvertTo-YurunaVMRunSample -Record $record
             # Samples without virtual-processor readings are kept: one taken while
             # the guest was powered off is what ends a pinned run at the power cycle.
             if ($sample.Utc -ge $cutoff) { $cache.Samples.Add($sample) }
@@ -647,7 +647,7 @@ function Test-YurunaVpStormed {
     return [bool]($pinned -or $storming)
 }
 
-function Get-YurunaVmQuietProcessorRun {
+function Get-YurunaVMQuietProcessorRun {
     <# .SYNOPSIS
         The newest unbroken run in which one processor took no virtual
         interrupt while it had the storm shape.
@@ -672,7 +672,7 @@ function Get-YurunaVmQuietProcessorRun {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([object[]]$Reading, [string]$VMKey, [string]$Processor, [int]$GapLimit)
-    $counter = $script:VmRunRawCounters[0]
+    $counter = $script:VMRunRawCounters[0]
     $measured = 0
     $runEnd = $null; $runStart = $null
     for ($i = $Reading.Count - 1; $i -ge 1; $i--) {
@@ -695,7 +695,7 @@ function Get-YurunaVmQuietProcessorRun {
     [pscustomobject]@{ Seconds = [int]($runEnd - $runStart).TotalSeconds; SinceUtc = $runStart.ToString('o') }
 }
 
-function Get-YurunaVmProcessorWindow {
+function Get-YurunaVMProcessorWindow {
     <# .SYNOPSIS
         Summarize each processor independently of the automatic recovery predicate.
     #>
@@ -765,7 +765,7 @@ function Get-YurunaVmProcessorWindow {
         }
         # Judged over every reading the caller passed, not only the window:
         # the run is as long as the readings since the wait began show it.
-        $quiet = Get-YurunaVmQuietProcessorRun -Reading $Reading -VMKey $VMKey -Processor ([string]$id) -GapLimit $GapLimit
+        $quiet = Get-YurunaVMQuietProcessorRun -Reading $Reading -VMKey $VMKey -Processor ([string]$id) -GapLimit $GapLimit
         [pscustomobject]@{
             Processor = [string]$id; Counters = $counters
             HypervisorShare = $hypervisorShare
@@ -812,7 +812,7 @@ function Get-YurunaVmProcessorWindow {
     }
 }
 
-function Get-YurunaVmLivelockVerdict {
+function Get-YurunaVMLivelockVerdict {
     <# .SYNOPSIS
         Decide whether every virtual processor of a VM has stayed pinned inside the hypervisor long enough to call the guest livelocked.
     .DESCRIPTION
@@ -880,7 +880,7 @@ function Get-YurunaVmLivelockVerdict {
     if ($stopped.Count) { $readings = @($readings | Where-Object { $_.Utc -gt $stopped[-1].Utc }) }
     $gapLimit = [math]::Max(45, 3 * $IntervalSeconds)
     if ($readings.Count) {
-        $result.ProcessorWindow = Get-YurunaVmProcessorWindow -Reading $readings -VMKey $key -WindowSeconds $MinimumSeconds -GapLimit $gapLimit
+        $result.ProcessorWindow = Get-YurunaVMProcessorWindow -Reading $readings -VMKey $key -WindowSeconds $MinimumSeconds -GapLimit $gapLimit
     }
     # With no reading since the VM was last listed as stopped, that listing is
     # the newest word on the guest: recent, it means no run is in progress.
@@ -964,7 +964,7 @@ function Get-YurunaVmLivelockVerdict {
     return [pscustomobject]$result
 }
 
-function Get-YurunaVmLivelockState {
+function Get-YurunaVMLivelockState {
     <# .SYNOPSIS
         Read the live host recording and return the livelock verdict for one VM.
     .OUTPUTS
@@ -981,9 +981,9 @@ function Get-YurunaVmLivelockState {
         # Readings older than this are not judged; a wait passes its own start.
         [datetime]$Since = [datetime]::MinValue
     )
-    $samples = @(Read-YurunaHostVmRunSample -RuntimeDirectory $RuntimeDirectory -WindowSeconds ([math]::Max(3600, 2 * $MinimumSeconds)))
-    if (-not $script:VmRunCache.Directory) { return $null }
-    Get-YurunaVmLivelockVerdict -VMName $VMName -Sample $samples -MinimumSeconds $MinimumSeconds -IntervalSeconds (Get-YurunaHostSamplingSetting).IntervalSeconds -Since $Since
+    $samples = @(Read-YurunaHostVMRunSample -RuntimeDirectory $RuntimeDirectory -WindowSeconds ([math]::Max(3600, 2 * $MinimumSeconds)))
+    if (-not $script:VMRunCache.Directory) { return $null }
+    Get-YurunaVMLivelockVerdict -VMName $VMName -Sample $samples -MinimumSeconds $MinimumSeconds -IntervalSeconds (Get-YurunaHostSamplingSetting).IntervalSeconds -Since $Since
 }
 
-Export-ModuleMember -Function Invoke-YurunaHostBoundedCommand, Get-YurunaHostSamplingSetting, Get-YurunaHostCounterSpecification, Resolve-YurunaHostCounterCapability, Get-YurunaHostCounterInventory, Get-YurunaHostPowerStatus, Get-YurunaHostVmSnapshot, Get-YurunaHostSampleInfo, ConvertTo-YurunaHostCounterSample, Write-YurunaHostSampleRecord, Invoke-YurunaHostSampling, Start-YurunaHostSampling, Stop-YurunaHostSampling, Save-YurunaHostSampleSnapshot, ConvertTo-YurunaVmRunSample, Read-YurunaHostVmRunSample, Get-YurunaVmLivelockVerdict, Get-YurunaVmLivelockState
+Export-ModuleMember -Function Invoke-YurunaHostBoundedCommand, Get-YurunaHostSamplingSetting, Get-YurunaHostCounterSpecification, Resolve-YurunaHostCounterCapability, Get-YurunaHostCounterInventory, Get-YurunaHostPowerStatus, Get-YurunaHostVMSnapshot, Get-YurunaHostSampleInfo, ConvertTo-YurunaHostCounterSample, Write-YurunaHostSampleRecord, Invoke-YurunaHostSampling, Start-YurunaHostSampling, Stop-YurunaHostSampling, Save-YurunaHostSampleSnapshot, ConvertTo-YurunaVMRunSample, Read-YurunaHostVMRunSample, Get-YurunaVMLivelockVerdict, Get-YurunaVMLivelockState

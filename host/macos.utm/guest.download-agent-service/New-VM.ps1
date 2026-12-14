@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4219b9e1-52b6-463b-b9d7-5d2aecaadd27
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service
+.TAGS yuruna download agent extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,14 +18,13 @@
 
 <#
 .SYNOPSIS
-    Builds the Yuruna download-agent service VM bundle for macOS UTM.
+    Builds the Yuruna download agent VM bundle for macOS UTM.
 
 .DESCRIPTION
     Creates a UTM .utm bundle (QEMU backend with -vnc) that boots the
     arm64 Ubuntu 26.04 LTS cloud image. Cloud-init fetches the framework
-    and runs the bring-up script which builds the download-agent-service
-    daemon, CIFS-mounts the pool NAS that holds the download pool, and
-    launches it under systemd.
+    and runs the bring-up script, which mounts image storage and the per-lab
+    pool state share, builds the daemon, and launches it under systemd.
 
     See https://yuruna.link/4268e4cb for the full specification.
 
@@ -61,19 +60,20 @@ if ($loadedLogLevel) {
     elseif ($loadedLogLevel.Parameters.ContainsKey('NoTranscript')) { Use-LogLevelFromEnv -NoTranscript }
 }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
     exit 1
 }
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$GuestDir = "$HOME/yuruna/guest.nosync"
+$GuestDir = "$HOME/.yuruna/guest.nosync"
 if (-not $PlanOnly) { New-Item -ItemType Directory -Force -Path $GuestDir | Out-Null }
 $UtmDir = "$GuestDir/$VMName.utm"
 $DataDir = "$UtmDir/Data"
 # Per-service scratch dir (cloud-init seed staging). The base image itself is
 # shared with the other extension services and lives elsewhere.
-$downloadDir = "$HOME/yuruna/image/download-agent-service"
+$downloadDir = "$HOME/.yuruna/image/download-agent-service"
 
 # --- REGION: Environment checks
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
@@ -113,10 +113,12 @@ if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperato
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
-# Check the shared seed templates before the guest network is resolved.
-foreach ($f in @((Join-Path $_repoRoot 'host/vmconfig/download-agent-service.base.user-data'),
-        (Join-Path $_repoRoot 'host/vmconfig/download-agent-service.utm.overlay.yml'),
-        (Join-Path $_repoRoot 'host/vmconfig/download-agent-service.meta-data'))) {
+# --- REGION: Locate cloud-init templates
+# See https://yuruna.link/42f52e37-001d
+$baseUserData     = Join-Path $_repoRoot 'host/vmconfig/download-agent-service.base.user-data'
+$overlayUserData  = Join-Path $_repoRoot 'host/vmconfig/download-agent-service.utm.overlay.yml'
+$metaDataTemplate = Join-Path $_repoRoot 'host/vmconfig/download-agent-service.meta-data'
+foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
     if (-not (Test-Path -LiteralPath $f)) {
         Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
         exit 1
@@ -140,17 +142,21 @@ $NetworkMode = Resolve-UtmNetworkMode
 # Bake the host-service address and storage coordinates for the selected network.
 # YURUNA_GUEST_REACHABLE_HOST_IP overrides the host address.
 if ($env:YURUNA_GUEST_REACHABLE_HOST_IP) {
-    $YurunaHostIp = $env:YURUNA_GUEST_REACHABLE_HOST_IP
+    $YurunaHostIP = $env:YURUNA_GUEST_REACHABLE_HOST_IP
 } else {
-    $YurunaHostIp = Get-GuestReachableHostIp -NetworkMode $NetworkMode
+    $YurunaHostIP = Get-GuestReachableHostIP -NetworkMode $NetworkMode
 }
-if (-not $YurunaHostIp) { $YurunaHostIp = '' }
+if (-not $YurunaHostIP) { $YurunaHostIP = '' }
 $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $_repoRoot -Service Syzygy
 $YurunaHostPort = $_statusSeed.Port
 $tc = $_statusSeed.Config
 $serviceLanguage = Resolve-SeedLanguageTag -Config $tc
 $allowPseudoLocaleValue = if ($AllowPseudoLocale) { 'true' } else { 'false' }
-if (-not $PlanOnly) { $poolNas = Get-YurunaPoolSeedValue -Config $tc -GuestReachableAddress $YurunaHostIp }
+if (-not $PlanOnly) {
+    $poolNas = Get-YurunaPoolSeedValue -Config $tc -GuestReachableAddress $YurunaHostIP
+    $imagesNas = Get-YurunaImagesSeedValue -Config $tc -GuestReachableAddress $YurunaHostIP
+    $imagesMode = if ($imagesNas.SharedNas) { 'nas' } else { 'local' }
+}
 # The names the VM answers to besides its addresses, from this host's
 # test.config.yml. Read in the plan, while the working VM is still advertised,
 # because a malformed vmStart.serviceHostNames entry refuses the build.
@@ -162,7 +168,7 @@ catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
 # The build goes on without them, because the guest can still serve, but it
 # reports each one so the Start says the bring-up is degraded instead of clean.
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.SeedMedia.psm1') -Force
-if (-not $YurunaHostIp) { Write-SeedDegradation -VMName $VMName -Name 'hostAddress' }
+if (-not $YurunaHostIP) { Write-SeedDegradation -VMName $VMName -Name 'hostAddress' }
 
 if ($PlanOnly) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.service_build_plan_accepted' -Arguments @{ vMName = "$VMName" })
@@ -188,7 +194,7 @@ $null = Wait-YurunaAggregatorReady
 $aggregatorSeedUrl = Get-PoolAggregatorServiceSeedUrl
 if (-not $aggregatorSeedUrl -and @(Get-PoolAggregatorServiceClaim).Count -gt 0) { Write-SeedDegradation -VMName $VMName -Name 'aggregatorUrl' }
 
-# --- REGION: Download-agent configuration
+# --- REGION: Download agent configuration
 # Config seconds become Go durations here because the value lands unmodified on
 # the daemon's flag line. Defaults match the daemon's own frozen defaults, so a
 # host with no downloadAgentService block and a bare daemon behave identically.
@@ -207,34 +213,34 @@ if ($tc -and $tc.downloadAgentService) {
         $agentAutoSeed = if ($agentConfig.autoSeed) { 'true' } else { 'false' }
     }
 }
-# Squid coordinates for the daemon's byte downloads. Resolve-CacheHostIp answers
+# Squid coordinates for the daemon's byte downloads. Resolve-CacheHostIP answers
 # with an address THIS HOST can dial, and on macOS that can be 127.0.0.1 -- the
 # local forwarder into the cache VM, which no guest can reach -- so a loopback
 # answer is not a usable seed value.
-$cacheProxyIp = ''
+$cacheProxyIP = ''
 try {
-    $cacheProxyIp = [string](Resolve-CacheHostIp)
+    $cacheProxyIP = [string](Resolve-CacheHostIP)
 } catch {
-    Write-Verbose "Resolve-CacheHostIp: $($_.Exception.Message)"
+    Write-Verbose "Resolve-CacheHostIP: $($_.Exception.Message)"
 }
-if (-not $cacheProxyIp -or $cacheProxyIp -eq '127.0.0.1' -or $cacheProxyIp -eq '::1') { $cacheProxyIp = '' }
+if (-not $cacheProxyIP -or $cacheProxyIP -eq '127.0.0.1' -or $cacheProxyIP -eq '::1') { $cacheProxyIP = '' }
 # The proxy CA travels in the seed, resolved through this host's pin
-# (Resolve-YurunaPinnedProxyCa), instead of the guest fetching it over HTTP.
-$cacheCaB64 = ''
-if ($cacheProxyIp) {
+# (Resolve-YurunaPinnedProxyCA), instead of the guest fetching it over HTTP.
+$cacheCAB64 = ''
+if ($cacheProxyIP) {
     Import-Module (Join-Path $PSScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Global -Force -WarningAction SilentlyContinue
-    $cacheUrlHost = if ($cacheProxyIp.Contains(':')) { "[$cacheProxyIp]" } else { $cacheProxyIp }
-    $cacheCa = Get-CachingProxyServiceCaCertBase64 -CacheCaUrl "http://$cacheUrlHost/yuruna-squid-ca.crt" -CacheHost $cacheProxyIp -MaxAttempts 2
-    if ($cacheCa.Refused) {
+    $cacheUrlHost = if ($cacheProxyIP.Contains(':')) { "[$cacheProxyIP]" } else { $cacheProxyIP }
+    $cacheCA = Get-CachingProxyServiceCACertBase64 -CacheCAUrl "http://$cacheUrlHost/yuruna-squid-ca.crt" -CacheHost $cacheProxyIP -MaxAttempts 2
+    if ($cacheCA.Refused) {
         # An agent seeded with another root would meet a proxy that bumps with
         # this one; the refusal is reported as source_integrity, not built around.
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.proxy_ca_refused_build' -Arguments @{ vMName = "$VMName"; cacheHost = "$cacheProxyIp"; reason = "$($cacheCa.Reason)" }) -ErrorAction Continue
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.proxy_ca_refused_build' -Arguments @{ vMName = "$VMName"; cacheHost = "$cacheProxyIP"; reason = "$($cacheCA.Reason)" }) -ErrorAction Continue
         exit (Get-YurunaSourceIntegrityExitCode)
     }
-    $cacheCaB64 = [string]$cacheCa.CaCertBase64
+    $cacheCAB64 = [string]$cacheCA.CaCertBase64
 }
-if ($cacheProxyIp) {
-    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d4bb65397ec1cb33' -Arguments @{ cacheProxyIp = "$cacheProxyIp" })
+if ($cacheProxyIP) {
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d4bb65397ec1cb33' -Arguments @{ cacheProxyIp = "$cacheProxyIP" })
 } else {
     # Every pool image then bypasses the cache, so this is a warning, which a
     # start that hides this builder's narration still shows.
@@ -242,17 +248,16 @@ if ($cacheProxyIp) {
 }
 
 # --- REGION: Render user-data / meta-data
-# Render user-data from the shared base + UTM overlay (host/vmconfig/
-# download-agent-service.*). New-CloudInitUserData resolves placeholders with literal
-# .Replace(), so values carrying regex-special chars are safe.
+# See https://yuruna.link/42e220c4-0004
+# Render both templates before teardown so an invalid seed leaves the VM intact.
 Import-Module (Join-Path $_repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
 # The NAS password is fetched by the guest over mutual TLS; the seed carries
-# only this VM's client leaf for the host config service.
+# only this VM's client leaf for the configuration service.
 Import-Module (Join-Path $PSScriptRoot '../../../test/modules/Test.ConfigServiceCA.psm1') -Force
-$configSeed = Get-YurunaConfigServiceSeedMaterial -VMName $VMName -HostId ([string]$poolNas.HostId) -Config $tc
+$configSeed = Get-YurunaConfigServiceSeedMaterial -VMName $VMName -HostID ([string]$poolNas.HostId) -Config $tc -DownloadAgent
 $UserData = New-CloudInitUserData `
-    -BasePath    (Join-Path $_repoRoot 'host/vmconfig/download-agent-service.base.user-data') `
-    -OverlayPath (Join-Path $_repoRoot 'host/vmconfig/download-agent-service.utm.overlay.yml') `
+    -BasePath    $baseUserData `
+    -OverlayPath $overlayUserData `
     -RepoRoot    $_repoRoot `
     -ServiceVMName $VMName `
     -Replacement @{
@@ -260,13 +265,17 @@ $UserData = New-CloudInitUserData `
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
         SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
         PASSWORD_PLACEHOLDER           = $AdminPassword
-        YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+        YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER     = $YurunaHostIP
         YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         YURUNA_HOST_ID_PLACEHOLDER     = $poolNas.HostId
         YURUNA_AGGREGATOR_URL_PLACEHOLDER      = $aggregatorSeedUrl
         POOL_NAS_NETWORK_PATH_PLACEHOLDER  = $poolNas.NetworkPath
         POOL_NAS_NETWORK_IP_PLACEHOLDER    = $poolNas.NetworkIp
         POOL_NAS_NETWORK_USER_PLACEHOLDER  = $poolNas.NetworkUser
+        IMAGES_NAS_NETWORK_PATH_PLACEHOLDER = $imagesNas.NetworkPath
+        IMAGES_NAS_NETWORK_IP_PLACEHOLDER   = $imagesNas.NetworkIp
+        IMAGES_STORAGE_MODE_PLACEHOLDER     = $imagesMode
+        IMAGES_SINGLE_DOWNLOAD_LIMIT_PLACEHOLDER = $imagesNas.SingleDownloadLimit
         YURUNA_CONFIG_SERVICE_PORT_PLACEHOLDER               = $configSeed.Port
         YURUNA_CONFIG_SERVICE_CA_CERT_BASE64_PLACEHOLDER     = $configSeed.CaCertBase64
         YURUNA_CONFIG_SERVICE_CLIENT_CERT_BASE64_PLACEHOLDER = $configSeed.ClientCertBase64
@@ -275,10 +284,11 @@ $UserData = New-CloudInitUserData `
         DOWNLOAD_AGENT_FRESHNESS_PLACEHOLDER     = $agentFreshness
         DOWNLOAD_AGENT_PREFETCH_LEAD_PLACEHOLDER = $agentPrefetchLead
         DOWNLOAD_AGENT_AUTO_SEED_PLACEHOLDER     = $agentAutoSeed
-        YURUNA_CACHE_PROXY_IP_PLACEHOLDER        = $cacheProxyIp
-        YURUNA_CACHE_CA_CERT_BASE64_PLACEHOLDER  = $cacheCaB64
+        YURUNA_CACHE_PROXY_IP_PLACEHOLDER        = $cacheProxyIP
+        YURUNA_CACHE_CA_CERT_BASE64_PLACEHOLDER  = $cacheCAB64
         YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER    = $serviceHostNames
     } -Confirm:$false
+$metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
 
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
@@ -295,7 +305,7 @@ New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 
 # --- REGION: Copy base image -> per-VM disk
 # See https://yuruna.link/429f3d06-0092
-# Copy the pre-built qcow2 cloud image into the bundle as the boot disk; qcow2,
+# Copy the prebuilt qcow2 cloud image into the bundle as the boot disk; qcow2,
 # not raw, avoids the macOS F_PUNCHHOLE alignment failure a raw disk hits.
 $DiskImage = "$DataDir/disk.qcow2"
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_6288433a06ff55be')
@@ -310,9 +320,9 @@ if ($LASTEXITCODE -ne 0) {
 
 # --- REGION: Grow the per-VM disk to 256 GB
 # Apparent size only: qcow2 grows on write, so the host gives up nothing
-# until the download-agent daemon actually stores that much. The pool itself
+# until the download agent actually stores that much. The pool itself
 # lives on the NAS, not here.
-if (-not (Expand-ExtensionVmDisk -Path $DiskImage -SizeBytes 256GB -Format 'qcow2')) {
+if (-not (Expand-ExtensionVMDisk -Path $DiskImage -SizeBytes 256GB -Format 'qcow2')) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a636fde131a5a2f' -Arguments @{ diskImage = "$DiskImage" }) -ErrorAction Continue
     exit 1
 }
@@ -329,14 +339,11 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $DataDir
     $SeedDir = $seedWorkspace.Source
 
-    $hostVmConfigDir = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) 'host/vmconfig'
-    $metaDataTemplate = Join-Path $hostVmConfigDir 'download-agent-service.meta-data'
-    $metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
+    Set-Content -LiteralPath (Join-Path $SeedDir 'user-data') -Value $UserData -NoNewline
     Set-Content -LiteralPath (Join-Path $SeedDir 'meta-data') -Value $metaData -NoNewline
-
-    Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
-    Copy-Item -Path (Join-Path $hostVmConfigDir 'guest-dhcp.network-config') -Destination "$SeedDir/network-config"
+    Copy-Item -Path (Join-Path $_repoRoot 'host/vmconfig/guest-dhcp.network-config') `
+        -Destination (Join-Path $SeedDir 'network-config')
 
     # --- REGION: Generate cloud-init seed ISO
     $SeedIso = "$DataDir/seed.iso"
@@ -352,7 +359,7 @@ try {
     # config.plist selects the QEMU backend.
     Import-Module (Join-Path $PSScriptRoot '../modules/Yuruna.Host.psm1') -DisableNameChecking -Verbose:$false
     New-UtmServiceBundleConfiguration -TemplatePath (Join-Path $ScriptDir 'config.plist.template') -BundlePath $UtmDir -VMName $VMName -NetworkMode $NetworkMode -MemoryMb 2048 -Confirm:$false
-    $VncDisplay = Get-VncDisplayForVm -VMName $VMName
+    $VncDisplay = Get-VncDisplayForVM -VMName $VMName
 
 } finally {
     # --- REGION: Clean up temporary files
@@ -406,4 +413,4 @@ Write-Output ($guidance.
 # --- REGION: Restore operator file ownership
 # See https://yuruna.link/42e220c4-0004
 # If invoked through sudo, return generated artifacts to the original operator.
-[void](Restore-SudoUserOwnership -Path @("$HOME/yuruna", (Join-Path $_repoRoot 'test/status')) -Confirm:$false)
+[void](Restore-SudoUserOwnership -Path @("$HOME/.yuruna", "$HOME/.yuruna/image", $GuestDir, (Join-Path $_repoRoot 'test/status')) -Confirm:$false)

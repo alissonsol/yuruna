@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4298f408-0d55-233d-18ab-45d061f819d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -229,7 +229,7 @@
         "上先运行`“pwsh tools/Update-TestConfigNaming.ps1`”，再运行`“pwsh test/Test-Config.ps1`”，然后重新运行此次同步。"
     )
     'configsync.operator_21a32e8df2354bc6' = @(
-        '已输入实验室令牌，但此宿主机指定的缓存代理服务均未在:9400上响应，因此无法在此兑换令牌。请单独注册后重新运行此次同步：pwsh test/lab/Set-LabToken.ps1 -LabToken '
+        '已输入实验室令牌，但此宿主机指定的缓存代理均未在:9400上响应，因此无法在此兑换令牌。请单独注册后重新运行此次同步：pwsh test/lab/Set-LabToken.ps1 -LabToken '
         @{
             'arg' = 'code'
             'type' = 'detail'

@@ -53,7 +53,7 @@ const (
 	// StashArea is the extension area of the stash service -- the default for
 	// /go/stash and the area whose target rides as pool-status stashBaseUrl.
 	StashArea = "stash-service"
-	// PoolControlServiceArea is the extension area of the pool-control service. Named
+	// PoolControlServiceArea is the extension area of the pool control service. Named
 	// alongside StashArea because both are answered by /api/v1/extension-hosts,
 	// the coordinate lookup a host uses to find a service it does not run
 	// itself.
@@ -331,11 +331,9 @@ func (s *Server) HandleExtensionHosts(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// SyzygyStatus is the /api/v1/syzygy answer: the Syzygy machine as the last
-// poll read it. Every field is always present, so a consumer can read
-// configured and reachable without guarding for absent keys. It names the
-// machine by its opaque host ID only: like every other aggregator view it is
-// open, so it discloses no hostname.
+// SyzygyStatus is the /api/v1/syzygy answer: the Syzygy host as the last
+// poll read it. Only nas is optional, for builders that do not report it or
+// did not answer. The open view identifies the builder by its opaque host ID.
 type SyzygyStatus struct {
 	Configured bool   `json:"configured"`
 	Reachable  bool   `json:"reachable"`
@@ -345,11 +343,12 @@ type SyzygyStatus struct {
 	BaseURL    string `json:"baseUrl"`
 	// ConfiguredBaseURL is the address host.env names; it differs from
 	// BaseURL when the poll found the Syzygy at another address.
-	ConfiguredBaseURL string            `json:"configuredBaseUrl"`
-	LastSeenUTC       string            `json:"lastSeenUtc"`
-	LastError         string            `json:"lastError"`
-	ActiveExtensions  []string          `json:"activeExtensions"`
-	ExtensionTargets  map[string]string `json:"extensionTargets"`
+	ConfiguredBaseURL string             `json:"configuredBaseUrl"`
+	LastSeenUTC       string             `json:"lastSeenUtc"`
+	LastError         string             `json:"lastError"`
+	NAS               *sdkpool.SyzygyNAS `json:"nas,omitempty"`
+	ActiveExtensions  []string           `json:"activeExtensions"`
+	ExtensionTargets  map[string]string  `json:"extensionTargets"`
 }
 
 // HandleSyzygy answers what this aggregator knows about the Syzygy, the
@@ -363,6 +362,7 @@ func (s *Server) HandleSyzygy(w http.ResponseWriter, r *http.Request) {
 		out = SyzygyStatus{
 			Configured: sv.Configured, Reachable: sv.Reachable, HostId: sv.HostId, HostType: sv.HostType,
 			Version: sv.Version, BaseURL: sv.BaseURL, ConfiguredBaseURL: sv.ConfiguredBaseURL, LastError: sv.LastError,
+			NAS:              sv.NAS,
 			ActiveExtensions: append([]string{}, sv.ActiveExtensions...),
 			ExtensionTargets: map[string]string{},
 		}
@@ -463,7 +463,7 @@ func (s *Server) RequireInternalBearer(w http.ResponseWriter, r *http.Request) b
 }
 
 // HandleMetrics serves the Prometheus exposition to this machine only: it
-// carries the current lab connection token in plain text, and Prometheus scrapes
+// carries the current lab token in plain text, and Prometheus scrapes
 // it over loopback. A remote caller is refused with 403 rather than served a
 // redacted body.
 // See https://yuruna.link/42c29d04-001f.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422c7a57-c395-4a3c-9648-066af9dbee1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,26 +21,16 @@
     Stages the Windows 11 install ISO + virtio-win driver ISO for KVM.
 
 .DESCRIPTION
-    Two artifacts are required to install Windows 11 on KVM/QEMU:
-      * Windows 11 multi-edition x64 ISO (from microsoft.com/software-download).
-        Microsoft serves this only via a JS-driven page that issues
-        short-lived signed download URLs -- there is no clean wget-able
-        link. A download agent that holds the media can serve it to this
-        host; failing that, this script prints manual-download
-        instructions and exits non-zero until the operator drops the ISO
-        at the expected path.
-      * virtio-win ISO (Fedora's signed driver bundle). This IS publicly
-        downloadable; we pull the latest stable from fedorapeople.org.
-
-    Apple Virtualization Framework guests on macOS UTM use the
-    Win11 ARM64 ISO; KVM x86_64 hosts use the regular x64 ISO. ARM64
-    Windows 11 on KVM aarch64 is not currently supported by this script
-    (UUP-dump-assembled ISOs work but are out of scope).
+    Accepts a local x64 Windows ISO or fetches it from the download agent.
+    If neither is available, prints manual download instructions and exits
+    nonzero. The virtio-win driver ISO is pinned by version and SHA-256.
+    See https://yuruna.link/42e220c4-0003
 #>
 
 # --- REGION: Log level from environment
 # Reuse the caller's log module so an in-process fetch preserves its state.
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -DisableNameChecking
 $_logLevelMod = Join-Path $PSScriptRoot '../../../test/modules/Test.LogLevel.psm1'
 if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (Test-Path $_logLevelMod)) {
     Import-Module $_logLevelMod -Global
@@ -48,8 +38,8 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 # --- REGION: Failure records
-# A failure this script can name is recorded for the runner before it exits:
-# https://yuruna.link/42820e91-000a
+# See https://yuruna.link/42820e91-000a
+# Record named failures before they reach the runner.
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1') -DisableNameChecking
 
 # --- REGION: Platform guard
@@ -68,16 +58,17 @@ if ($arch -ne 'x86_64') {
 }
 
 # --- REGION: Configuration
-$downloadDir   = "$HOME/yuruna/image/windows.11"
+$downloadDir   = (Join-Path (Get-YurunaHostDataRoot) 'image/windows.11')
 $baseImageName = "host.ubuntu.kvm.guest.windows.11"
 $winIso        = Join-Path $downloadDir "$baseImageName.iso"
 $virtioIso     = Join-Path $downloadDir 'virtio-win.iso'
 $virtioOrigin  = Join-Path $downloadDir 'virtio-win.txt'
 
+# --- REGION: Resolve the image directory
 New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
 
-# Publish-YurunaBaseImage proves each swap below before its origin record is
-# written, so a failed move cannot end in a reported success.
+# --- REGION: Import host modules
+# Publish-YurunaBaseImage verifies the swap before writing the origin record.
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'modules/Yuruna.Image.psm1') -DisableNameChecking
 
 # --- REGION: Seek the base image
@@ -112,7 +103,7 @@ if (-not (Test-Path -LiteralPath $winIso)) {
     # --- REGION: Try the download agent
     # See https://yuruna.link/42ec97cd-0005
     $agentStagingFile = Join-Path $downloadDir 'downloaded.iso'
-    # The host driver carries the download-agent client. It is imported again
+    # The host driver carries the download agent client. It is imported again
     # further down for the virtio-win fetch; here the import is guarded because
     # a driver that cannot load is a host with no agent, not a failed run.
     if (-not (Get-Command -Name Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContinue)) {
@@ -124,53 +115,39 @@ if (-not (Test-Path -LiteralPath $winIso)) {
     }
     if ((Get-Command -Name Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContinue) -and
         (Get-Command -Name Request-DownloadAgentImage -ErrorAction SilentlyContinue)) {
-        $agentBaseUrl = ''
-        try { $agentBaseUrl = [string](Resolve-DownloadAgentEndpoint) } catch { $agentBaseUrl = '' }
-        if (-not $agentBaseUrl) {
-            Write-Verbose "No download agent reachable; the Windows 11 ISO stays a manual download."
-        } else {
-            $agentResult = $null
+        $agentProbe = Invoke-DownloadAgentFirst -HostType 'ubuntu.kvm' -ImageKey 'guest.windows.11' -Arch 'amd64' `
+            -StagingPath $agentStagingFile -ExpectedFilenamePattern '(?i)^(?!.*arm).+'
+        $agentBaseUrl = $agentProbe.BaseUrl
+        $agentResult = $agentProbe.Result
+        if ($agentResult -and $agentResult.outcome -eq 'downloaded') {
+            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_22010fb874c3c316' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; filename = "$($agentResult.filename)"; agentStagingFile = "$agentStagingFile" })
+            $previousFile = Join-Path $downloadDir "$baseImageName.previous.iso"
             try {
-                Remove-Item $agentStagingFile -Force -ErrorAction SilentlyContinue
-                $agentResult = Request-DownloadAgentImage -BaseUrl $agentBaseUrl -HostType 'ubuntu.kvm' `
-                    -ImageKey 'guest.windows.11' -Arch 'amd64' -Variant 'stable' `
-                    -StagingPath $agentStagingFile -DeadlineSeconds 7200 -ExpectedFilenamePattern '(?i)^(?!.*arm).+'
+                $stagedSize = (Get-Item -LiteralPath $agentStagingFile -ErrorAction Stop).Length
+                $keptPrevious = Publish-YurunaBaseImage -DownloadFile $agentStagingFile -BaseImageFile $winIso -PreviousFile $previousFile -ExpectedSize $stagedSize -Confirm:$false
             } catch {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_ebf285f00d214782' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; message = "$($_.Exception.Message)" })
-                $agentResult = $null
+                $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$winIso"; message = "$($_.Exception.Message)" }
+                Write-YurunaProvisionResult -Kind tool -Message $message
+                Write-Error $message -ErrorAction Continue
+                exit 1
             }
-            if ($agentResult -and $agentResult.outcome -eq 'downloaded') {
-                Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_22010fb874c3c316' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; filename = "$($agentResult.filename)"; agentStagingFile = "$agentStagingFile" })
-                $previousFile = Join-Path $downloadDir "$baseImageName.previous.iso"
-                try {
-                    $stagedSize = (Get-Item -LiteralPath $agentStagingFile -ErrorAction Stop).Length
-                    $keptPrevious = Publish-YurunaBaseImage -DownloadFile $agentStagingFile -BaseImageFile $winIso -PreviousFile $previousFile -ExpectedSize $stagedSize -Confirm:$false
-                } catch {
-                    $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$winIso"; message = "$($_.Exception.Message)" }
-                    Write-YurunaProvisionResult -Kind tool -Message $message
-                    Write-Error $message -ErrorAction Continue
-                    exit 1
-                }
-                if ($keptPrevious) {
-                    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_05027812540d620c' -Arguments @{ previousFile = "$previousFile" })
-                }
-                # The 2-line sidecar (filename + URL) Write-BaseImageProvenance
-                # reads, the same shape the adoption path above writes.
-                $baseImageOrigin = Join-Path $downloadDir "$baseImageName.txt"
-                Set-Content -Path $baseImageOrigin -Value @([string]$agentResult.filename, [string]$agentResult.sourceUrl)
-                Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_69295e2d532ea585' -Arguments @{ baseImageOrigin = "$baseImageOrigin" })
-            } elseif ($agentResult -and $agentResult.outcome -eq 'failed') {
-                $detail = if ($agentResult.error) { ": $($agentResult.error)" } else { '' }
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_8756846a3985e94a' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; detail = "$detail" })
-            } elseif ($agentResult) {
-                # 'unavailable' is what a working agent answers for a family it
-                # does not hold, the documented steady state for Windows 11.
-                # The agent's reason and its drop folder go into the banner
-                # below: a copy placed there is adopted and served to every host.
-                Write-Verbose "Download agent at $agentBaseUrl answered '$($agentResult.outcome)'; the Windows 11 ISO stays a manual download."
-                $agentUnavailableReason = [string]$agentResult.unavailableReason
-                $agentManualFolder      = [string]$agentResult.manualFallbackFolder
+            if ($keptPrevious) {
+                Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_05027812540d620c' -Arguments @{ previousFile = "$previousFile" })
             }
+            # The 2-line sidecar (filename + URL) Write-BaseImageProvenance
+            # reads, the same shape the adoption path above writes.
+            $baseImageOrigin = Join-Path $downloadDir "$baseImageName.txt"
+            Set-Content -Path $baseImageOrigin -Value @([string]$agentResult.filename, [string]$agentResult.sourceUrl)
+            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_69295e2d532ea585' -Arguments @{ baseImageOrigin = "$baseImageOrigin" })
+        } elseif ($agentResult -and $agentResult.outcome -eq 'failed') {
+            $detail = if ($agentResult.error) { ": $($agentResult.error)" } else { '' }
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_8756846a3985e94a' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; detail = "$detail" })
+        } elseif ($agentResult) {
+            # Show the agent's reason and drop folder so a manually supplied
+            # ISO can be adopted and served to other hosts.
+            Write-Verbose "Download agent at $agentBaseUrl answered '$($agentResult.outcome)'; the Windows 11 ISO stays a manual download."
+            $agentUnavailableReason = [string]$agentResult.unavailableReason
+            $agentManualFolder      = [string]$agentResult.manualFallbackFolder
         }
     }
 }
@@ -233,55 +210,23 @@ $virtioAgentUrl     = ''
 $virtioAgentLastModified = ''
 if ((Get-Command -Name Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContinue) -and
     (Get-Command -Name Request-DownloadAgentImage -ErrorAction SilentlyContinue)) {
-    $agentBaseUrl = ''
-    try { $agentBaseUrl = [string](Resolve-DownloadAgentEndpoint) } catch { $agentBaseUrl = '' }
-    if (-not $agentBaseUrl) {
-        Write-Verbose "No download agent reachable; using the origin path for virtio-win."
-    } else {
-        # Fingerprint the local copy with the sentinel's filename + byte count
-        # and no SHA-256: re-hashing the ISO every run would cost more than the
-        # transfer it can save.
-        $agentArgs = @{
-            BaseUrl         = $agentBaseUrl
-            HostType        = 'ubuntu.kvm'
-            ImageKey        = 'virtio-win'
-            Arch            = 'amd64'
-            Variant         = 'stable'
-            StagingPath     = $tmp
-            DeadlineSeconds = 7200
-        }
-        if ((Test-Path -LiteralPath $virtioIso) -and (Test-Path -LiteralPath $virtioOrigin)) {
-            $sentinelLines = @(Get-Content -LiteralPath $virtioOrigin -ErrorAction SilentlyContinue)
-            $sentinelBytes = 0L
-            if ($sentinelLines.Count -ge 3 -and [int64]::TryParse($sentinelLines[2].Trim(), [ref]$sentinelBytes) -and $sentinelBytes -gt 0) {
-                $agentArgs['LocalFilename']  = $sentinelLines[0].Trim()
-                $agentArgs['LocalByteCount'] = $sentinelBytes
-            }
-        }
-        $agentResult = $null
-        try {
-            Remove-Item $tmp -Force -ErrorAction SilentlyContinue
-            $agentResult = Request-DownloadAgentImage @agentArgs
-        } catch {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_57234ab9582f912d' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; message = "$($_.Exception.Message)" })
-            $agentResult = $null
-        }
-        if ($agentResult -and $agentResult.outcome -eq 'skipped') {
-            $virtioAgentSkipped = $true
-        } elseif ($agentResult -and $agentResult.outcome -eq 'downloaded') {
-            $virtioAgentServed = $true
-            # An agent that served bytes but published no origin URL still has
-            # to produce a sentinel: Write-ImageSentinel refuses an empty
-            # SourceUrl, and under this script's Stop preference that refusal
-            # would abort a run whose download actually succeeded.
-            $virtioAgentUrl = [string]$agentResult.sourceUrl
-            if (-not $virtioAgentUrl) { $virtioAgentUrl = $virtioUrl }
-            $virtioAgentLastModified = [string]$agentResult.lastModified
-            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c9280c32bb45be5e' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; filename = "$($agentResult.filename)"; tmp = "$tmp" })
-        } elseif ($agentResult) {
-            $detail = if ($agentResult.error) { ": $($agentResult.error)" } else { '' }
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_eacd62147f05f2a6' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; outcome = "$($agentResult.outcome)"; detail = "$detail" })
-        }
+    $agentProbe = Invoke-DownloadAgentFirst -HostType 'ubuntu.kvm' -ImageKey 'virtio-win' -Arch 'amd64' `
+        -StagingPath $tmp -BaseImageFile $virtioIso -OriginFile $virtioOrigin
+    $agentBaseUrl = $agentProbe.BaseUrl
+    $agentResult = $agentProbe.Result
+    if ($agentResult -and $agentResult.outcome -eq 'skipped') {
+        $virtioAgentSkipped = $true
+    } elseif ($agentResult -and $agentResult.outcome -eq 'downloaded') {
+        $virtioAgentServed = $true
+        # Use the publisher URL for the sentinel when the agent has no
+        # publisher URL of its own.
+        $virtioAgentUrl = [string]$agentResult.sourceUrl
+        if (-not $virtioAgentUrl -or $virtioAgentUrl -like 'agent:*') { $virtioAgentUrl = $virtioUrl }
+        $virtioAgentLastModified = [string]$agentResult.lastModified
+        Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c9280c32bb45be5e' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; filename = "$($agentResult.filename)"; tmp = "$tmp" })
+    } elseif ($agentResult) {
+        $detail = if ($agentResult.error) { ": $($agentResult.error)" } else { '' }
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_eacd62147f05f2a6' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; outcome = "$($agentResult.outcome)"; detail = "$detail" })
     }
 }
 

@@ -1,9 +1,9 @@
 # Amazon Linux 2023 guest on macOS UTM host
 
-> Common setup pattern: see [Guest Image Setup](../../../docs/guest-image-setup.md).
+> Common setup pattern: see [Guest image setup](../../../docs/guest-image-setup.md).
 > This file documents only what's HOST/GUEST-specific.
 
-Minimal commands. Walk-through: [Amazon Linux 2023 guest on macOS UTM host -- Nerd-Level Details](read.more.md). Cross-host
+Minimal commands. Walkthrough: [Amazon Linux 2023 guest on macOS UTM host -- Nerd-Level Details](read.more.md). Cross-host
 concepts: [Hosts -- ...](../../README.md).
 
 ## One-time
@@ -21,7 +21,7 @@ pwsh ./New-VM.ps1                   # default hostname
 pwsh ./New-VM.ps1 -VMName myhost
 ```
 
-Double-click `HOSTNAME.utm` in `~/yuruna/guest.nosync/` to
+Double-click `HOSTNAME.utm` in `~/.yuruna/guest.nosync/` to
 import and start. Cloud-init sets hostname, default user, and password
 on first boot. The Display tab shows a text console until a GUI is
 installed.
@@ -62,6 +62,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

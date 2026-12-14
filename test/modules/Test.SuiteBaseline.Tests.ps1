@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b8e14c-5d27-4a93-8c60-71fe2a0db339
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Tool = Join-Path $script:RepoRoot 'tools/Test-SuiteBaseline.ps1'
 $script:BaselinePath = Join-Path $script:RepoRoot 'test/modules/suite-baseline.json'
-$script:Pwsh = (Get-Process -Id $PID).Path
+$script:Pwsh = (Get-Process -ID $PID).Path
 
 # Every mutation runs against a copy, so a failing run cannot leave the tracked
 # baseline edited behind it.

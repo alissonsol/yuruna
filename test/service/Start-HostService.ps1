@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fba995-7607-4a66-acfd-0149a2a9f06a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -99,6 +99,8 @@ param(
     [Parameter(ParameterSetName = 'NonDestructive')][ValidateRange(1, [long]::MaxValue)][long]$DeadlineTickMs
 )
 
+# --- REGION: Initialize service runtime
+# See https://yuruna.link/42e220c4-0008
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 
 $ErrorActionPreference = "Stop"
@@ -155,7 +157,7 @@ function Complete-NonDestructiveStart {
             'port-privilege-required', 'start-timeout', 'admission-busy', 'launch-failed', 'generation-failed', 'invalid-invocation')]
         [string]$Outcome,
         [string]$Reason = '',
-        [int]$ProcessId = 0,
+        [int]$ProcessID = 0,
         [long]$StartTimeUnixMs = 0,
         [string]$Sha = '',
         [Nullable[bool]]$ShaMatches
@@ -166,7 +168,7 @@ function Complete-NonDestructiveStart {
             schemaVersion   = 1
             outcome         = $Outcome
             port            = $Port
-            pid             = $ProcessId
+            pid             = $ProcessID
             startTimeUnixMs = $StartTimeUnixMs
             sha             = $Sha
             shaMatches      = $ShaMatches
@@ -177,8 +179,8 @@ function Complete-NonDestructiveStart {
         }
     }
     switch ($Outcome) {
-        'existing-ready' { Write-Output (Format-YurunaOperatorMessage -Key 'runner.status_non_destructive_existing_ready' -Arguments @{ processId = $ProcessId; port = $Port }) }
-        'started' { Write-Output (Format-YurunaOperatorMessage -Key 'runner.status_non_destructive_started' -Arguments @{ processId = $ProcessId; port = $Port }) }
+        'existing-ready' { Write-Output (Format-YurunaOperatorMessage -Key 'runner.status_non_destructive_existing_ready' -Arguments @{ processId = $ProcessID; port = $Port }) }
+        'started' { Write-Output (Format-YurunaOperatorMessage -Key 'runner.status_non_destructive_started' -Arguments @{ processId = $ProcessID; port = $Port }) }
         'invalid-invocation' { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.status_non_destructive_refused' -Arguments @{ reason = $Reason }) }
         default { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.status_non_destructive_partial' -Arguments @{ port = $Port; outcome = $Outcome; reason = $Reason }) }
     }
@@ -231,7 +233,7 @@ $SyzygyRole  = $Role -eq 'Syzygy'
 $ServiceName = if ($SyzygyRole) { 'syzygy-service' } else { 'host-service' }
 $StateDir    = if ($SyzygyRole) { Join-Path $RuntimeDir 'syzygy-service' } else { $RuntimeDir }
 if ($SyzygyRole) { [void][IO.Directory]::CreateDirectory($StateDir) }
-# The route every readiness and liveness probe asks for: the host status page,
+# The route every readiness and liveness probe asks for: the status page,
 # which a Syzygy listener does not serve, or the Syzygy reachability probe.
 $ProbePath   = if ($SyzygyRole) { 'livecheck' } else { 'status/' }
 $StopHintKey = if ($SyzygyRole) { 'runner.syzygy_service_stop_hint' } else { 'runner.operator_1ab8b41c49078fda' }
@@ -247,7 +249,7 @@ if ($script:NonDestructiveResultPath -and -not (Test-StatusPathOutsideServedRoot
 if ($Port -le 0) {
     if (Test-Path -LiteralPath $ServerConfigPath) {
         try {
-            $config = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $ServerConfigPath -ThrowOnError
+            $config = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $ServerConfigPath -ThrowOnError
             $configuredPort = if ($SyzygyRole) { $config.syzygyService.port } else { $config.hostService.port }
             if ($configuredPort) { $Port = [int]$configuredPort }
         } catch { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_b679e6af39104f7b' -Arguments @{ value = "$_" }) }
@@ -364,8 +366,8 @@ function Save-HostServiceErrorLog {
 if ($SyzygyRole) {
     # /syzygy.json reports the stable host ID the caching proxy this machine
     # builds also reports, so the pool can tie the two together.
-    $builderId = [string](Get-YurunaHostId -RuntimeDir $RuntimeDir)
-    if ($builderId -notmatch '^[0-9a-f]{32}$') {
+    $builderID = [string](Get-YurunaHostID -RuntimeDir $RuntimeDir)
+    if ($builderID -notmatch '^[0-9a-f]{32}$') {
         Exit-HostServiceStartupLock
         throw "Could not read this machine's host ID in '$(Join-Path $RuntimeDir 'host.uuid')'. Check the runtime directory permissions."
     }
@@ -374,9 +376,9 @@ if ($SyzygyRole) {
 if ($Restart -and (Test-Path $PidFile)) {
     $oldPid = (Get-Content $PidFile).Trim()
     if ($oldPid) {
-        $proc = Get-Process -Id $oldPid -ErrorAction SilentlyContinue
+        $proc = Get-Process -ID $oldPid -ErrorAction SilentlyContinue
         if ($proc -and (Test-PidFileIdentity -PidFile $PidFile -Process $proc)) {
-            Stop-Process -Id $oldPid -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID $oldPid -Force -ErrorAction SilentlyContinue
             Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_7d154137c3c42ce0' -Arguments @{ oldPid = "$oldPid" })
             Start-Sleep -Seconds 1
         } elseif ($proc) {
@@ -429,9 +431,9 @@ if ($NonDestructive) {
                 } catch { Write-Verbose "non-destructive probe of the owned server did not answer: $($_.Exception.Message)" }
             }
             if (-not $answers -and $ReplaceWedged) {
-                $lease = Get-HostServiceLeaseVerdict -Path (Join-Path $StateDir 'server.lease.json') -ProcessId ([int]$ownership.Pid)
+                $lease = Get-HostServiceLeaseVerdict -Path (Join-Path $StateDir 'server.lease.json') -ProcessID ([int]$ownership.Pid)
                 if ($lease.Verdict -cne 'wedged') {
-                    Complete-NonDestructiveStart -Outcome 'existing-unresponsive' -ProcessId $ownership.Pid -StartTimeUnixMs $ownership.StartTimeUnixMs -Reason "lease-$($lease.Verdict)"
+                    Complete-NonDestructiveStart -Outcome 'existing-unresponsive' -ProcessID $ownership.Pid -StartTimeUnixMs $ownership.StartTimeUnixMs -Reason "lease-$($lease.Verdict)"
                 }
                 # Ownership was proven just above by command line and start time,
                 # so the process stopped here is this runtime's listener.
@@ -440,38 +442,38 @@ if ($NonDestructive) {
                 $stopWaitMs = [int][Math]::Max(0, [Math]::Min(10000, (Get-YurunaDeadlineRemainingMs -Deadline $script:NonDestructiveDeadline) - 8000))
                 $exited = $false
                 try {
-                    $wedged = Get-Process -Id ([int]$ownership.Pid) -ErrorAction Stop
-                    Stop-Process -Id ([int]$ownership.Pid) -Force -ErrorAction Stop
+                    $wedged = Get-Process -ID ([int]$ownership.Pid) -ErrorAction Stop
+                    Stop-Process -ID ([int]$ownership.Pid) -Force -ErrorAction Stop
                     $exited = $wedged.WaitForExit($stopWaitMs)
                 } catch [Microsoft.PowerShell.Commands.ProcessCommandException] { $exited = $true }
                 catch { Write-Verbose "wedged listener stop failed: $($_.Exception.Message)" }
                 if (-not $exited) {
-                    Complete-NonDestructiveStart -Outcome 'existing-unresponsive' -ProcessId $ownership.Pid -StartTimeUnixMs $ownership.StartTimeUnixMs -Reason 'stop-failed'
+                    Complete-NonDestructiveStart -Outcome 'existing-unresponsive' -ProcessID $ownership.Pid -StartTimeUnixMs $ownership.StartTimeUnixMs -Reason 'stop-failed'
                 }
                 Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
                 $script:NonDestructivePortWaitMs = $stopWaitMs
                 $answers = $null
             }
             if ($answers -eq $false) {
-                Complete-NonDestructiveStart -Outcome 'existing-unresponsive' -ProcessId $ownership.Pid -StartTimeUnixMs $ownership.StartTimeUnixMs -Reason 'status-unanswered'
+                Complete-NonDestructiveStart -Outcome 'existing-unresponsive' -ProcessID $ownership.Pid -StartTimeUnixMs $ownership.StartTimeUnixMs -Reason 'status-unanswered'
             }
             if ($null -eq $answers) { break }
             $currentSha = Get-NonDestructiveFrameworkSha
             $persistedSha = ''
             try { if (Test-Path -LiteralPath $ShaFile) { $persistedSha = ([System.IO.File]::ReadAllText($ShaFile)).Trim() } } catch { $persistedSha = '' }
             $shaMatches = if ($currentSha -and $persistedSha) { [string]::Equals($currentSha, $persistedSha, [StringComparison]::Ordinal) } else { $null }
-            Complete-NonDestructiveStart -Outcome 'existing-ready' -ProcessId $ownership.Pid -StartTimeUnixMs $ownership.StartTimeUnixMs `
+            Complete-NonDestructiveStart -Outcome 'existing-ready' -ProcessID $ownership.Pid -StartTimeUnixMs $ownership.StartTimeUnixMs `
                 -Sha $persistedSha -ShaMatches $shaMatches -Reason ([string]$ownership.Reason)
         }
-        'AliveOther' { Complete-NonDestructiveStart -Outcome 'unknown-owner' -ProcessId $ownership.Pid -Reason ([string]$ownership.Reason) }
-        'Unknown' { Complete-NonDestructiveStart -Outcome 'unknown-owner' -ProcessId $ownership.Pid -Reason ([string]$ownership.Reason) }
+        'AliveOther' { Complete-NonDestructiveStart -Outcome 'unknown-owner' -ProcessID $ownership.Pid -Reason ([string]$ownership.Reason) }
+        'Unknown' { Complete-NonDestructiveStart -Outcome 'unknown-owner' -ProcessID $ownership.Pid -Reason ([string]$ownership.Reason) }
     }
 }
 if (-not $NonDestructive -and (Test-Path $PidFile)) {
     $oldPid = (Get-Content $PidFile).Trim()
     $serverAlive = $false
     if ($oldPid) {
-        $proc = Get-Process -Id $oldPid -ErrorAction SilentlyContinue
+        $proc = Get-Process -ID $oldPid -ErrorAction SilentlyContinue
         # Confirm identity -- a PowerShell process that predates the pidfile --
         # not merely the process name: on a long-uptime host the OS can recycle
         # this PID onto an unrelated process, and force-killing it (below, when
@@ -492,7 +494,7 @@ if (-not $NonDestructive -and (Test-Path $PidFile)) {
                 # says whether it is serving or wedged; one that is serving is
                 # left running, and any restart for new code waits for the next
                 # start rather than cutting a request off.
-                $lease = Get-HostServiceLeaseVerdict -Path (Join-Path $StateDir 'server.lease.json') -ProcessId ([int]$oldPid)
+                $lease = Get-HostServiceLeaseVerdict -Path (Join-Path $StateDir 'server.lease.json') -ProcessID ([int]$oldPid)
                 if ($lease.Verdict -in @('alive', 'busy')) {
                     Write-Output (Format-YurunaOperatorMessage -Key 'runner.status_listener_busy' -Arguments @{
                         processId = "$oldPid"; port = "$Port"; route = "$($lease.Route)"; seconds = "$($lease.AgeSeconds)" })
@@ -502,7 +504,7 @@ if (-not $NonDestructive -and (Test-Path $PidFile)) {
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_804eb754aac66717' -Arguments @{ oldPid = "$oldPid"; port = "$Port" })
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.status_listener_lease_verdict' -Arguments @{
                     processId = "$oldPid"; verdict = "$($lease.Verdict)"; reason = "$($lease.Reason)"; seconds = "$($lease.AgeSeconds)" })
-                Stop-Process -Id $oldPid -Force -ErrorAction SilentlyContinue
+                Stop-Process -ID $oldPid -Force -ErrorAction SilentlyContinue
                 Start-Sleep -Seconds 1
             }
         }
@@ -531,7 +533,7 @@ if (-not $NonDestructive -and (Test-Path $PidFile)) {
             Format-YurunaOperatorMessage -Key 'runner.status_restart_changed_head' -Arguments @{ processId = $oldPid; previous = $persistedSha; current = $currentSha }
         }
         Write-Output $restartMessage
-        Stop-Process -Id $oldPid -Force -ErrorAction SilentlyContinue
+        Stop-Process -ID $oldPid -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 1
     }
     Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
@@ -578,7 +580,7 @@ $StatusFile = Join-Path $RuntimeDir "status.json"
 if (-not $NonDestructive -and -not $SyzygyRole -and (Test-Path $StatusFile)) {
     try {
         $statusDoc = Get-Content -Raw $StatusFile | ConvertFrom-Json
-        $config = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $ServerConfigPath
+        $config = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $ServerConfigPath
         $repoUrl = $null
         if ($config -and $config.repositories -and $config.repositories.frameworkUrl) { $repoUrl = $config.repositories.frameworkUrl }
         if (-not $repoUrl -and $statusDoc.repoUrl) { $repoUrl = $statusDoc.repoUrl }
@@ -651,7 +653,7 @@ if (-not $NonDestructive -and -not $SyzygyRole) {
 
 # --- REGION: Enumerate host IPs -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt
 # See https://yuruna.link/42e5cdfd-0041
-$IpAddressesFile = Join-Path $RuntimeDir "ipaddresses.txt"
+$IPAddressesFile = Join-Path $RuntimeDir "ipaddresses.txt"
 try {
     $collectedAddresses = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
         Where-Object { $_.OperationalStatus -eq 'Up' } |
@@ -685,8 +687,8 @@ try {
         $reportCount = $ipv4.Count + $ipv6.Count
     }
     # UTF-8 without BOM so a browser fetch() yields a clean string.
-    [System.IO.File]::WriteAllText($IpAddressesFile, $fileContent, [System.Text.UTF8Encoding]::new($false))
-    Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_e009e767fbf24bd9' -Arguments @{ reportCount = "$reportCount"; ipAddressesFile = "$IpAddressesFile" })
+    [System.IO.File]::WriteAllText($IPAddressesFile, $fileContent, [System.Text.UTF8Encoding]::new($false))
+    Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_e009e767fbf24bd9' -Arguments @{ reportCount = "$reportCount"; ipAddressesFile = "$IPAddressesFile" })
 } catch {
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_da36587ee2ba9291' -Arguments @{ value = "$_" })
     # Best-effort: leave a previous file intact.
@@ -707,7 +709,7 @@ try {
 # --- REGION: Announce the forwarder teardown's sudo
 # See https://yuruna.link/42e5cdfd-0042
 if ($IsMacOS -and -not $NonDestructive -and -not $SyzygyRole) {
-    $forwarderStateDir = Join-Path $HOME 'yuruna/image/caching-proxy-service'
+    $forwarderStateDir = Join-Path $HOME '.yuruna/image/caching-proxy-service'
     $hasRootForwarder  = $false
     $meIsRoot          = $false
     try { $meIsRoot = ((& '/usr/bin/id' -u) -eq '0') } catch { Write-Verbose "id -u check failed, assuming non-root: $_" }
@@ -742,14 +744,14 @@ $CachingProxyServiceFile = Join-Path $RuntimeDir "caching-proxy-service.txt"
 try {
     if ($NonDestructive) {
         # The probe loads the host driver and rewrites the host-wide port map
-        # under the caching-proxy lock; a non-destructive start changes neither
+        # under the caching proxy lock; a non-destructive start changes neither
         # and keeps the banner the last full start wrote.
-        Write-Verbose 'Non-destructive start: caching-proxy probe and port map left as they are.'
+        Write-Verbose 'Non-destructive start: caching proxy probe and port map left as they are.'
     } elseif ($SyzygyRole) {
         # The banner and the port map serve the host status pages and the
-        # runner's guests; the caching-proxy start that follows a Syzygy
+        # runner's guests; the caching proxy start that follows a Syzygy
         # service start maintains its own port map.
-        Write-Verbose 'Syzygy service start: caching-proxy probe left to the host service.'
+        Write-Verbose 'Syzygy service start: caching proxy probe left to the host service.'
     } elseif ($detectedHost) {
         # -Global: this script is &-invoked from the inner cycle runner (a module
         # context), where a -Force import without -Global pulls the host contract
@@ -768,21 +770,21 @@ try {
         # so it is imported here next to its only consumer.
         Import-Module (Join-Path $ModulesDir 'Test.CachingProxyServiceLock.psm1') -Global -Force -DisableNameChecking -Verbose:$false
         # See https://yuruna.link/42e5cdfd-0044
-        $configuredCacheIp = ''
+        $configuredCacheIP = ''
         if (-not $Env:YURUNA_CACHING_PROXY_SERVICE_IP) {
             try {
-                $proxyConfig = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $ServerConfigPath
-                if ($proxyConfig.vmStart -and $proxyConfig.vmStart.cachingProxyIp) {
-                    $configuredCacheIp = "$($proxyConfig.vmStart.cachingProxyIp)".Trim()
+                $proxyConfig = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $ServerConfigPath
+                if ($proxyConfig.vmStart -and $proxyConfig.vmStart.cachingProxyIPAddress) {
+                    $configuredCacheIP = "$($proxyConfig.vmStart.cachingProxyIPAddress)".Trim()
                 }
-            } catch { Write-Verbose "Could not read vmStart.cachingProxyIp for the caching-proxy banner: $_" }
-            if ($configuredCacheIp -and (Get-Command Resolve-CachingProxyServiceEndpoint -ErrorAction SilentlyContinue)) {
+            } catch { Write-Verbose "Could not read vmStart.cachingProxyIPAddress for the caching proxy banner: $_" }
+            if ($configuredCacheIP -and (Get-Command Resolve-CachingProxyServiceEndpoint -ErrorAction SilentlyContinue)) {
                 try {
-                    $resolvedCacheEndpoint = Resolve-CachingProxyServiceEndpoint -EnvIp '' -ConfigIp $configuredCacheIp
+                    $resolvedCacheEndpoint = Resolve-CachingProxyServiceEndpoint -EnvIP '' -ConfigIP $configuredCacheIP
                     if ($resolvedCacheEndpoint.EffectiveIp) {
                         $Env:YURUNA_CACHING_PROXY_SERVICE_IP = $resolvedCacheEndpoint.EffectiveIp
                     }
-                } catch { Write-Verbose "Caching-proxy endpoint resolution failed for the banner: $_" }
+                } catch { Write-Verbose "Caching proxy endpoint resolution failed for the banner: $_" }
             }
         }
         $cachingProxyUrl = Test-CachingProxyServiceAvailable -Quiet
@@ -790,12 +792,12 @@ try {
             # See https://yuruna.link/42e5cdfd-0044
             $cachingProxyContent = $null
             $mapOk = $false
-            $bestIp = $null
+            $bestIP = $null
             $isExternal = [bool]$Env:YURUNA_CACHING_PROXY_SERVICE_IP
             if ($isExternal) {
-                $externUrlIp = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
+                $externUrlIP = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
                 # See https://yuruna.link/42e5cdfd-0044
-                if ($externUrlIp -and ((Get-HostOwnIpVerdict -IpAddress $externUrlIp) -ne 'nonlocal')) {
+                if ($externUrlIP -and ((Get-HostOwnIPVerdict -IPAddress $externUrlIP) -ne 'nonlocal')) {
                     $isExternal = $false
                 }
             }
@@ -814,49 +816,49 @@ try {
                     # in the dashboard link. Clear any stale local
                     # mapping from a prior local-cache cycle.
                     [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
-                    $bestIp = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
-                    $mapOk = [bool]$bestIp
+                    $bestIP = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
+                    $mapOk = [bool]$bestIP
                 } else {
                     # See https://yuruna.link/42e5cdfd-0044
                     if ($IsMacOS) {
-                        $vmIp = $null
+                        $vmIP = $null
                         $candidate = (Read-CachingProxyServiceState).ipAddress
-                        if ($candidate -and (Test-IpAddress $candidate)) { $vmIp = $candidate }
+                        if ($candidate -and (Test-IPAddress $candidate)) { $vmIP = $candidate }
                     } else {
-                        $vmIp = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
-                        if ($vmIp -and (Test-HostOwnIpAddress -IpAddress $vmIp)) {
+                        $vmIP = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
+                        if ($vmIP -and (Test-HostOwnIPAddress -IPAddress $vmIP)) {
                             # Own-address URL (locally-owned cache fronted
                             # by this host's forwarders): the port-map
                             # target must be the cache VM's real IP, never
                             # the host address fronting it (self-loop).
-                            $stateVmIp = Get-CachingProxyServiceVmIp
-                            if ($stateVmIp) { $vmIp = $stateVmIp }
+                            $stateVMIP = Get-CachingProxyServiceVMIP
+                            if ($stateVMIP) { $vmIP = $stateVMIP }
                         }
                     }
                     # See https://yuruna.link/42e5cdfd-0044
-                    $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork -VMName (Get-CachingProxyServiceVmName))
+                    $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork -VMName (Get-CachingProxyServiceVMName))
                     if ($cacheOnExternalSwitch) {
                         [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
                         $mapOk = $true
-                        $bestIp = $vmIp
-                    } elseif ($vmIp -and (Test-HostOwnIpAddress -IpAddress $vmIp)) {
+                        $bestIP = $vmIP
+                    } elseif ($vmIP -and (Test-HostOwnIPAddress -IPAddress $vmIP)) {
                         # The target resolved no further than one of this
                         # host's own addresses: a forwarder aimed there
                         # would loop each port back onto its own listener.
                         # Keep the port map that is currently serving
                         # traffic instead of replacing it with a loop.
                         $mapOk = $true
-                        $bestIp = Get-BestHostIp
-                        if (-not $bestIp) { $bestIp = $vmIp }
+                        $bestIP = Get-BestHostIP
+                        if (-not $bestIP) { $bestIP = $vmIP }
                     } else {
                         # See https://yuruna.link/42e5cdfd-0044
                         $cacheHttpPort  = Get-CachingProxyServicePort -Scheme http
                         $cacheHttpsPort = Get-CachingProxyServicePort -Scheme https
                         # See https://yuruna.link/42e5cdfd-0044
                         $squidPorts = if ($IsMacOS) { @(80, 3000) } else { Get-CachingProxyServiceExposedPort -HttpPort $cacheHttpPort -HttpsPort $cacheHttpsPort }
-                        if ($vmIp) {
+                        if ($vmIP) {
                             $portMapArgs = @{
-                                VMIp = $vmIp
+                                VMIP = $vmIP
                                 Port = $squidPorts
                                 PortRemap = @{ 8022 = 22 }
                             }
@@ -869,8 +871,8 @@ try {
                             $mapOk = [bool]$mapResult
                         }
                         if ($mapOk) {
-                            $bestIp = Get-BestHostIp
-                            if (-not $bestIp) { $bestIp = $vmIp }  # routable-iface fallback
+                            $bestIP = Get-BestHostIP
+                            if (-not $bestIP) { $bestIP = $vmIP }  # routable-iface fallback
                         }
                     }
                 }
@@ -879,28 +881,28 @@ try {
                 }
             }
             if ($portMapDeferred) {
-                $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937">Caching-proxy service: detected (port map owned by a bring-up)</span>'
+                $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937">Caching proxy: detected (port map owned by a bring-up)</span>'
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_05564109830bf14c' -Arguments @{ cachingProxyServiceFile = "$CachingProxyServiceFile" })
             } elseif ($mapOk) {
                 # See https://yuruna.link/42e5cdfd-0044
-                $dashboardUrl = "http://${bestIp}"
-                $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_306beb37">Caching-proxy service:</span> <a data-i18n="status.cache_detected_b96da48a" href="' + $dashboardUrl + '" target="_blank">detected</a>'
+                $dashboardUrl = "http://${bestIP}"
+                $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_306beb37">Caching proxy:</span> <a data-i18n="status.cache_detected_b96da48a" href="' + $dashboardUrl + '" target="_blank">detected</a>'
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_8b6ee3aa9ee2accc' -Arguments @{ dashboardUrl = "$dashboardUrl"; cachingProxyServiceFile = "$CachingProxyServiceFile" })
             } else {
-                $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf">Caching-proxy service: detected (port map failed)</span>'
+                $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf">Caching proxy: detected (port map failed)</span>'
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_7b24fa88b4b5c43b' -Arguments @{ cachingProxyServiceFile = "$CachingProxyServiceFile" })
             }
-        } elseif ($configuredCacheIp) {
+        } elseif ($configuredCacheIP) {
             # A cache IS configured and did not answer. That is a different
             # report from "this host has no cache", and conflating the two sends
             # the reader to the configuration when the configuration is right and
             # the cache is down -- or unreachable from here.
-            $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d" data-i18n-args="' + [System.Net.WebUtility]::HtmlEncode((@{ address = $configuredCacheIp } | ConvertTo-Json -Compress)) + '">Caching-proxy service: configured at ' + [System.Net.WebUtility]::HtmlEncode($configuredCacheIp) + ', not answering</span>'
+            $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d" data-i18n-args="' + [System.Net.WebUtility]::HtmlEncode((@{ address = $configuredCacheIP } | ConvertTo-Json -Compress)) + '">Caching proxy: configured at ' + [System.Net.WebUtility]::HtmlEncode($configuredCacheIP) + ', not answering</span>'
             # A start that is rebuilding the cache has just removed it.
-            $report = Format-YurunaOperatorMessage -Key 'runner.operator_d1a8b606d415b200' -Arguments @{ configuredCacheIp = "$configuredCacheIp"; cachingProxyServiceFile = "$CachingProxyServiceFile" }
+            $report = Format-YurunaOperatorMessage -Key 'runner.operator_d1a8b606d415b200' -Arguments @{ configuredCacheIp = "$configuredCacheIP"; cachingProxyServiceFile = "$CachingProxyServiceFile" }
             if ($CacheRebuild) { Write-Verbose $report } else { Write-Output $report }
         } else {
-            $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_not_detected_eeb2edfb">Caching-proxy service: not detected</span>'
+            $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_not_detected_eeb2edfb">Caching proxy: not detected</span>'
             Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_4e4329f6b3a6f23d' -Arguments @{ cachingProxyServiceFile = "$CachingProxyServiceFile" })
         }
         [System.IO.File]::WriteAllText($CachingProxyServiceFile, $cachingProxyContent, [System.Text.UTF8Encoding]::new($false))
@@ -954,7 +956,7 @@ foreach ($parsedScript in @($serverScriptFile, $serverRuntimeFile)) {
 
 # -NonInteractive: the server runs with no console, so a command that
 # prompted for a missing mandatory value would park the whole request loop
-# on a read nobody can answer; non-interactive, it fails that one request.
+# on a read nobody can answer; noninteractive, it fails that one request.
 try {
     Save-HostServiceErrorLog -RuntimeDirectory $StateDir -Confirm:$false
     if ($IsWindows) {
@@ -1016,14 +1018,14 @@ if (-not $serverReady) {
         $launchedPid = 0
         try { $null = [int]::TryParse(([System.IO.File]::ReadAllText($PidFile)).Trim(), [ref]$launchedPid) } catch { $launchedPid = 0 }
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.status_non_destructive_not_ready' -Arguments @{ processId = $launchedPid; seconds = $readyWaitSeconds })
-        Complete-NonDestructiveStart -Outcome 'start-timeout' -ProcessId $launchedPid -Reason 'status-unanswered'
+        Complete-NonDestructiveStart -Outcome 'start-timeout' -ProcessID $launchedPid -Reason 'status-unanswered'
     }
 }
 
-# --- REGION: Host-address beacon
+# --- REGION: Host address beacon
 # See https://yuruna.link/42e5cdfd-0046
 # See https://yuruna.link/4220a755-002d
-# The beacon announces a test host's address to the pool; a Syzygy machine is
+# The beacon announces a test host's address to the pool; a Syzygy host is
 # not one.
 if ($serverReady -and -not $SyzygyRole) {
     try {
@@ -1137,9 +1139,9 @@ if ($NonDestructive) {
     $startedAt = [long]0
     try { $null = [int]::TryParse(([System.IO.File]::ReadAllText($PidFile)).Trim(), [ref]$startedPid) } catch { $startedPid = 0 }
     if ($startedPid -gt 0) {
-        try { $startedAt = [DateTimeOffset]::new((Get-Process -Id $startedPid -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds() } catch { $startedAt = [long]0 }
+        try { $startedAt = [DateTimeOffset]::new((Get-Process -ID $startedPid -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds() } catch { $startedAt = [long]0 }
     }
-    Complete-NonDestructiveStart -Outcome 'started' -ProcessId $startedPid -StartTimeUnixMs $startedAt -Sha ([string]$launchSha) -ShaMatches $true
+    Complete-NonDestructiveStart -Outcome 'started' -ProcessID $startedPid -StartTimeUnixMs $startedAt -Sha ([string]$launchSha) -ShaMatches $true
 }
 Exit-HostServiceStartupLock
 } finally {

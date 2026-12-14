@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42845e56-1775-4a56-8dcc-254ef57bcd50
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,11 +33,11 @@ $here = Split-Path -Parent $PSCommandPath
 # --- REGION: https://yuruna.link/42d38664-000a
 # The runtime dir is named from $PID and held in an UNQUALIFIED file-scope
 # variable. Both are load-bearing -- see the doc before changing either.
-$CaTestRuntime = Join-Path ([System.IO.Path]::GetTempPath()) "yrn-configca-$PID"
+$CATestRuntime = Join-Path ([System.IO.Path]::GetTempPath()) "yrn-configca-$PID"
 $script:PreviousRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
-$env:YURUNA_RUNTIME_DIR = $CaTestRuntime
-Remove-Item -LiteralPath $CaTestRuntime -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path $CaTestRuntime | Out-Null
+$env:YURUNA_RUNTIME_DIR = $CATestRuntime
+Remove-Item -LiteralPath $CATestRuntime -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $CATestRuntime | Out-Null
 Import-Module (Join-Path $here 'Test.ConfigServiceCA.psm1') -Force -DisableNameChecking
 
 
@@ -61,11 +61,11 @@ Describe 'Test.ConfigServiceCA' {
     It 'recovers a public certificate from the existing CA when the PEM file is missing' {
         $ca = Initialize-YurunaConfigCA -Confirm:$false
         $public = $null
-        $pemPath = Join-Path (Get-YurunaConfigCaDir) 'ca.crt'
+        $pemPath = Join-Path (Get-YurunaConfigCADir) 'ca.crt'
         $savedPem = [IO.File]::ReadAllBytes($pemPath)
         try {
             Remove-Item -LiteralPath $pemPath -Force
-            $public = Get-YurunaConfigCaPublicCertificate
+            $public = Get-YurunaConfigCAPublicCertificate
             $public.Thumbprint | Should -Be $ca.Thumbprint
             $public.HasPrivateKey | Should -BeFalse
         } finally {
@@ -80,8 +80,8 @@ Describe 'Test.ConfigServiceCA' {
         Assert-True ($ca.HasPrivateKey) 'CA must carry its signing key'
         $bc = $ca.Extensions | Where-Object { $_ -is [System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension] } | Select-Object -First 1
         Assert-True ($bc -and $bc.CertificateAuthority) 'CA must assert the certificate-authority basic constraint'
-        Assert-True (Test-Path -LiteralPath (Join-Path $CaTestRuntime 'host-config-ca/ca.pfx')) 'ca.pfx persisted'
-        Assert-True (Test-Path -LiteralPath (Join-Path $CaTestRuntime 'host-config-ca/ca.crt')) 'ca.crt persisted'
+        Assert-True (Test-Path -LiteralPath (Join-Path $CATestRuntime 'host-config-ca/ca.pfx')) 'ca.pfx persisted'
+        Assert-True (Test-Path -LiteralPath (Join-Path $CATestRuntime 'host-config-ca/ca.crt')) 'ca.crt persisted'
         $ca2 = Initialize-YurunaConfigCA -Confirm:$false
         Assert-True ($ca2.Thumbprint -eq $ca.Thumbprint) 'second call returns the same persisted CA (idempotent)'
     }
@@ -107,17 +107,17 @@ Describe 'Test.ConfigServiceCA' {
 
     It 'mints a new server leaf when the CA it was issued by was replaced' {
         $before = New-YurunaConfigServerCertificate -Confirm:$false
-        $dir = Get-YurunaConfigCaDir
+        $dir = Get-YurunaConfigCADir
         # Every CA carries the same subject, so a leaf of the old one would
         # still look current by its dates and names alone.
         foreach ($name in @('ca.pfx', 'ca.crt')) { Remove-Item -LiteralPath (Join-Path $dir $name) -Force }
         $ca = Initialize-YurunaConfigCA -Confirm:$false
         $after = New-YurunaConfigServerCertificate -Confirm:$false
-        $caPublic = Get-YurunaConfigCaPublicCertificate
+        $caPublic = Get-YurunaConfigCAPublicCertificate
         $again = New-YurunaConfigServerCertificate -Confirm:$false
         try {
             $after.Thumbprint | Should -Not -Be $before.Thumbprint
-            Test-YurunaConfigClientCertificate -Certificate $after -CaCertificate $caPublic | Should -BeTrue -Because 'a guest seeded now trusts only the current CA'
+            Test-YurunaConfigClientCertificate -Certificate $after -CACertificate $caPublic | Should -BeTrue -Because 'a guest seeded now trusts only the current CA'
             $again.Thumbprint | Should -Be $after.Thumbprint -Because 'a leaf of the current CA is reused'
         } finally {
             foreach ($cert in @($before, $after, $again, $ca, $caPublic)) { $cert.Dispose() }
@@ -125,16 +125,16 @@ Describe 'Test.ConfigServiceCA' {
     }
 
     It 'issues a per-VM client leaf that validates as chaining to this host CA' {
-        $client = New-YurunaConfigClientCertificate -SubjectName 'yuruna-caching-proxy-service' -HostId '42deadbeefdeadbeefdeadbeefdead01'
+        $client = New-YurunaConfigClientCertificate -SubjectName 'yuruna-caching-proxy-service' -HostID '42deadbeefdeadbeefdeadbeefdead01'
         Assert-True ($client.CertificatePem -match 'BEGIN CERTIFICATE') 'client cert PEM emitted'
         Assert-True ($client.PrivateKeyPem -match 'BEGIN PRIVATE KEY') 'client key PEM emitted'
         Assert-True ($client.CaCertificatePem -match 'BEGIN CERTIFICATE') 'CA PEM bundled for the guest trust store'
-        $caPublic   = Get-YurunaConfigCaPublicCertificate
+        $caPublic   = Get-YurunaConfigCAPublicCertificate
         # PowerShell can't bind a [string] to CreateFromPem's ReadOnlySpan<char>
         # overload, so reconstruct the cert from its DER bytes.
         $b64 = (($client.CertificatePem -split "`n") | Where-Object { $_ -and ($_ -notmatch 'CERTIFICATE') }) -join ''
         $clientCert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String($b64))
-        Assert-True (Test-YurunaConfigClientCertificate -Certificate $clientCert -CaCertificate $caPublic) 'a client leaf signed by this CA must validate'
+        Assert-True (Test-YurunaConfigClientCertificate -Certificate $clientCert -CACertificate $caPublic) 'a client leaf signed by this CA must validate'
     }
 
     It 'creates the CA and server PFX owner-only from the start, with no chmod and no temporary file left' -Skip:$IsWindows {
@@ -142,11 +142,11 @@ Describe 'Test.ConfigServiceCA' {
         # missing or fails: the key must still never be readable by others.
         Mock chmod { } -ModuleName Test.ConfigServiceCA
         # Fresh files: an overwrite keeps the mode an earlier case left behind.
-        foreach ($name in @('ca.pfx', 'server.pfx')) { Remove-Item -LiteralPath (Join-Path (Get-YurunaConfigCaDir) $name) -Force -ErrorAction SilentlyContinue }
+        foreach ($name in @('ca.pfx', 'server.pfx')) { Remove-Item -LiteralPath (Join-Path (Get-YurunaConfigCADir) $name) -Force -ErrorAction SilentlyContinue }
         $ca = Initialize-YurunaConfigCA -Force -Confirm:$false
         $srv = New-YurunaConfigServerCertificate -Force -Confirm:$false
         try {
-            $dir = Get-YurunaConfigCaDir
+            $dir = Get-YurunaConfigCADir
             foreach ($name in @('ca.pfx', 'server.pfx')) {
                 $mode = [int][System.IO.File]::GetUnixFileMode((Join-Path $dir $name))
                 ($mode -band 0x3F) | Should -Be 0 -Because "$name must carry no group or other permission bits"
@@ -160,13 +160,13 @@ Describe 'Test.ConfigServiceCA' {
     }
 
     It 'rejects a foreign (self-signed) certificate' {
-        $caPublic = Get-YurunaConfigCaPublicCertificate
+        $caPublic = Get-YurunaConfigCAPublicCertificate
         $ec = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve]::CreateFromFriendlyName('nistP256'))
         try {
             $req = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=impostor', $ec, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
             $foreign = $req.CreateSelfSigned([DateTimeOffset]::UtcNow.AddDays(-1), [DateTimeOffset]::UtcNow.AddDays(1))
         } finally { $ec.Dispose() }
-        Assert-True (-not (Test-YurunaConfigClientCertificate -Certificate $foreign -CaCertificate $caPublic)) 'a cert not chaining to this host CA must be rejected'
-        Assert-True (-not (Test-YurunaConfigClientCertificate -Certificate $null -CaCertificate $caPublic)) 'a null cert (no client cert presented) must be rejected'
+        Assert-True (-not (Test-YurunaConfigClientCertificate -Certificate $foreign -CACertificate $caPublic)) 'a cert not chaining to this host CA must be rejected'
+        Assert-True (-not (Test-YurunaConfigClientCertificate -Certificate $null -CACertificate $caPublic)) 'a null cert (no client cert presented) must be rejected'
     }
 }

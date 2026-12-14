@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427504bf-8d60-4048-9647-daa181e19b63
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     A renamed or removed function leaves its old name in the prose that points
     readers at it. tools/Test-SymbolReference.ps1 resolves every Verb-Noun name
     in the Markdown and the PowerShell comments of each repository against the
-    tree, the running PowerShell and a reviewed allow-list; this suite holds the
+    tree, the running PowerShell and a reviewed allowlist; this suite holds the
     repositories to it and pins the rules that keep it from crying wolf.
 #>
 
@@ -32,7 +32,7 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $script:Tool = Join-Path $script:RepoRoot 'tools/Test-SymbolReference.ps1'
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     function Get-WorkspaceSymbolRoot {
         param([Parameter(Mandatory)][string]$Repository)
         $workspace = Split-Path -Parent $Repository

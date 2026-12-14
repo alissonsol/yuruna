@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424882ac-09a5-499f-af1e-64e5b6e9bf94
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,8 +64,8 @@ Describe 'account bootstrap protects existing identities' {
     }
     It 'resolves a warm-path target before the concurrent VM sweep' {
         $ast = Get-RuntimeSafetyAst "$script:TestRoot/Debug-TestSequence.ps1"
-        $retarget = $ast.Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$VMName' -and $node.Right.Extent.Text -eq '$requiredSnapshotId' }, $true)
-        $sweep = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Invoke-CycleAdmissionStep' -and $node.Extent.Text -match '-ExceptVmName' }, $true)
+        $retarget = $ast.Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$VMName' -and $node.Right.Extent.Text -eq '$requiredSnapshotID' }, $true)
+        $sweep = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Invoke-CycleAdmissionStep' -and $node.Extent.Text -match '-ExceptVMName' }, $true)
         $retarget.Extent.EndOffset | Should -BeLessThan $sweep.Extent.StartOffset
     }
 }
@@ -104,8 +104,8 @@ Describe 'runner reclamation follows process generations' {
         $runtime = Join-Path $TestDrive 'runner'
         $null = New-Item -ItemType Directory -Path $runtime
         Set-Content "$runtime/inner.pid" 12345
-        Stop-StaleRunner -ProcessId 12344 -RuntimeDir $runtime -TestRoot $TestDrive -WaitForExitMs 0 -Confirm:$false
-        Should -Invoke Stop-YurunaProcessTree -ModuleName Test.SingleInstance -Times 0 -Exactly -ParameterFilter { $ProcessId -eq 12345 }
+        Stop-StaleRunner -ProcessID 12344 -RuntimeDir $runtime -TestRoot $TestDrive -WaitForExitMs 0 -Confirm:$false
+        Should -Invoke Stop-YurunaProcessTree -ModuleName Test.SingleInstance -Times 0 -Exactly -ParameterFilter { $ProcessID -eq 12345 }
         Should -Invoke Get-YurunaRunnerRecordState -ModuleName Test.SingleInstance -Times 1 -Exactly -ParameterFilter { $StartFile -like '*[/\]inner.start' -and $ExpectedScriptPath -like '*[/\]Invoke-TestRunnerInnerLoop.ps1' }
     }
 }
@@ -129,7 +129,7 @@ Describe 'native service invocation preserves failure and argument boundaries' {
             $process | Add-Member ScriptMethod WaitForExit { param($milliseconds) return $milliseconds -gt 0 }
             return $process
         }
-        & (Get-Module Test.HostMetricsExporter) { Invoke-YurunaWingetInstall -WingetPath 'C:\Program Files\winget.exe' -PackageId fixture -TimeoutSec 10 -LogPath 'C:\Users\Test User\install log.txt' -Confirm:$false } | Out-Null
+        & (Get-Module Test.HostMetricsExporter) { Invoke-YurunaWingetInstall -WingetPath 'C:\Program Files\winget.exe' -PackageID fixture -TimeoutSec 10 -LogPath 'C:\Users\Test User\install log.txt' -Confirm:$false } | Out-Null
         Should -Invoke Start-Process -ModuleName Test.HostMetricsExporter -Times 1 -Exactly -ParameterFilter { $ArgumentList -match '"C:\\Users\\Test User\\install log.txt"' }
     }
     It 'waits for a VM address before configuring the shared NAT forwarder in <Name>' -ForEach @(
@@ -139,11 +139,11 @@ Describe 'native service invocation preserves failure and argument boundaries' {
         # What the start runs: the shared pipeline, whose address step holds the
         # wait, with the service's part, which runs that step, in place.
         $ast = Get-YurunaServiceStartAst -Path "$script:TestRoot/service/$Name"
-        $step = $ast.Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$resolveServiceVmAddress' }, $true)
+        $step = $ast.Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$resolveServiceVMAddress' }, $true)
         $step | Should -Not -BeNullOrEmpty
-        $wait = $step.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Wait-VMIp' }, $true)
+        $wait = $step.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Wait-VMIP' }, $true)
         $wait | Should -Not -BeNullOrEmpty
-        $run = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.InvocationOperator -eq 'Dot' -and $node.CommandElements[0].Extent.Text -eq '$resolveServiceVmAddress' }, $true)
+        $run = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.InvocationOperator -eq 'Dot' -and $node.CommandElements[0].Extent.Text -eq '$resolveServiceVMAddress' }, $true)
         $run | Should -Not -BeNullOrEmpty
         $forward = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Add-PortMap' }, $true)
         $forward | Should -Not -BeNullOrEmpty

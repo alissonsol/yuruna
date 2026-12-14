@@ -2,7 +2,7 @@
 
 See [Guests -- ...](../README.md) for the guest workload pattern.
 
-Create the guest VM first:
+Create the guest first:
 [macOS UTM](../../host/macos.utm/guest.ubuntu.server.26/README.md) -
 [Windows Hyper-V](../../host/windows.hyper-v/guest.ubuntu.server.26/README.md) -
 [Ubuntu KVM](../../host/ubuntu.kvm/guest.ubuntu.server.26/README.md).
@@ -32,7 +32,7 @@ Run `ubuntu.server.26.update.sh` first.
 | `k8s` | [k8s](../../docs/kubernetes.md#guest-side-prerequisites): Docker, Kubernetes, PowerShell, Helm, OpenTofu, mkcert |
 | `stash-service` | [stash service](../../docs/stash-guide.md): Yuruna distributed storage backend |
 | `download-agent-service` | [download agent](../../docs/download-agent.md): one download for the whole lab |
-| `pool-control-service` | [pool control](../../docs/pool-admin.md): pool control daemon for host-pool assignment |
+| `pool-control-service` | [pool control service](../../docs/pool-admin.md) for assigning hosts to pools |
 
 The [browser](../../docs/guest-image-setup.md#browser) for page steps has no entrypoint
 here; run the shared script by its path:
@@ -50,6 +50,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

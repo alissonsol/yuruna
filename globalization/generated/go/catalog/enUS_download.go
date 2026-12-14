@@ -105,6 +105,15 @@ const DataenUSdownload = `{
   ],
   "download.auto_seed": "Auto-seed",
   "download.available": "available",
+  "download.backup_eligible_at": [
+    "A backup download can start at ",
+    {
+      "arg": "time",
+      "type": "detail",
+      "trust": "external"
+    },
+    "."
+  ],
   "download.best_effort": "Best effort",
   "download.best_effort_identity": [
     {
@@ -115,6 +124,38 @@ const DataenUSdownload = `{
     " - best effort"
   ],
   "download.byte_downloads_go_direct": "Byte downloads go direct.",
+  "download.catalog_pending": [
+    "The agent has been reading the image catalog for ",
+    {
+      "arg": "seconds",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " s. If the delay continues, check the Images share."
+  ],
+  "download.catalog_refresh_pending": [
+    "Reading image storage for ",
+    {
+      "arg": "seconds",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " s. Showing the last catalog from ",
+    {
+      "arg": "time",
+      "type": "detail",
+      "trust": "external"
+    },
+    "."
+  ],
+  "download.catalog_request_failed": [
+    "Could not load the image catalog from /api/v1/images. ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "download.checksum": "Checksum",
   "download.command_line": "Command line",
   "download.configured": "configured",
@@ -164,7 +205,7 @@ const DataenUSdownload = `{
       "trust": "external"
     }
   ],
-  "download.diagnostics_yuruna_download_agent": "Diagnostics — Yuruna Download Agent",
+  "download.diagnostics_yuruna_download_agent": "Diagnostics — Yuruna download agent",
   "download.discard_the_previous_generations_of_value1_value2_value3_value4_t": [
     "Discard the previous generations of ",
     {
@@ -193,7 +234,7 @@ const DataenUSdownload = `{
     ")?\n\nThe current generation is kept. The discarded ones are not recoverable."
   ],
   "download.download_pool": "Download pool",
-  "download.download_pool_yuruna_download_agent": "Download pool — Yuruna Download Agent",
+  "download.download_pool_yuruna_download_agent": "Download pool — Yuruna download agent",
   "download.enter_the_dashboard_lab_token_to_enable_actions": "Enter the dashboard Lab token to enable actions",
   "download.entry": "Entry",
   "download.entry_bytes": {
@@ -534,6 +575,7 @@ const DataenUSdownload = `{
   "download.running_a_resolve_can_take_up_to_3_minutes": "Running — a resolve can take up to 3 minutes…",
   "download.runs_the_vendored_fido_once_with_the_exact_parameters_a_resolve_u": "Runs the vendored Fido once with the exact parameters a resolve uses.\n      It mints a signed URL and downloads nothing, but each run spends a\n      Microsoft session (their servers rate-ban chatty addresses), so use it to\n      diagnose, not to poll. A successful test clears a remembered failure on\n      the spot; a failed one re-arms it.",
   "download.scanner": "Scanner",
+  "download.shared_images_manual_delete": "Delete completed shared images manually on the NAS.",
   "download.six_character_lab_token_from_the_dashboard": "Six-character lab token from the dashboard",
   "download.size_current_previous": "Size (current / previous)",
   "download.skipped_value1": [
@@ -659,6 +701,6 @@ const DataenUSdownload = `{
   "download.when": "When",
   "download.windows_11_family": "Windows 11 family",
   "download.writer": "writer",
-  "download.yuruna_download_agent": "Yuruna Download Agent"
+  "download.yuruna_download_agent": "Yuruna download agent"
 }
 `

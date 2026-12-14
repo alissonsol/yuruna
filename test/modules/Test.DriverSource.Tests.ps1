@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c6f065-60ee-4e8b-8462-a3be21141250
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -105,12 +105,12 @@ Describe 'Reading a driver split into a root module and parts' {
         $repo = New-DriverFixture -Root $script:Root -Part $script:Part
         $rootPath = Join-Path $repo 'host/macos.utm/modules/Yuruna.Host.psm1'
         Get-YurunaTestSourceText -Path $rootPath | Should -BeExactly (Get-YurunaDriverText -Driver macos.utm -RepoRoot $repo)
-        (Get-YurunaTestFunctionAst -Path $rootPath -Name Get-Capture) | Should -Not -BeNullOrEmpty
+        (Get-YurunaTestFunctionAst -Path $rootPath -FunctionName Get-Capture) | Should -Not -BeNullOrEmpty
         $partPath = Join-Path $repo 'host/macos.utm/modules/Yuruna.Host.Capture.ps1'
         [IO.File]::WriteAllText($partPath, $script:PartHeader + "function Get-Renamed { 'renamed' }`n")
         (Get-Item -LiteralPath $partPath).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(1)
-        (Get-YurunaTestFunctionAst -Path $rootPath -Name Get-Renamed) | Should -Not -BeNullOrEmpty -Because 'a cached parse of the root alone would miss the part''s change'
-        (Get-YurunaTestFunctionAst -Path $rootPath -Name Get-Capture) | Should -BeNullOrEmpty
+        (Get-YurunaTestFunctionAst -Path $rootPath -FunctionName Get-Renamed) | Should -Not -BeNullOrEmpty -Because 'a cached parse of the root alone would miss the part''s change'
+        (Get-YurunaTestFunctionAst -Path $rootPath -FunctionName Get-Capture) | Should -BeNullOrEmpty
     }
 
     It 'refuses a missing function, a function defined in two files, and a part the root loads but nobody wrote' {

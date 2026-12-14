@@ -507,7 +507,7 @@ func TestUnmountedPoolIsUnavailableAndCreatesNothing(t *testing.T) {
 	}
 	// The availability probe must never create the images root: doing so on a
 	// failed mount masks the mount point and sends multi-gigabyte artifacts to
-	// the guest's own root filesystem.
+	// the guest's own root file system.
 	if _, err := os.Stat(config.ImagesDirFor(poolDir)); !os.IsNotExist(err) {
 		t.Fatalf("the availability probe created the images root on the local disk: %v", err)
 	}

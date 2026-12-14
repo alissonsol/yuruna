@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a69299-ddc0-4dba-a6ac-a1103140522a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna host macos utm caching-proxy forwarder
+.TAGS yuruna host macos utm caching proxy forwarder
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -21,59 +21,25 @@
     Cross-platform userspace TCP forwarder for the caching-proxy-service VM.
 
 .DESCRIPTION
-    On macOS UTM this exposes the Shared-NAT cache VM to REMOTE LAN hosts:
-    it binds the host's LAN IP and tunnels to the cache's 192.168.64.x
-    address. It is NOT needed for same-Mac UTM guests -- on macOS 26 every
-    vmnet-shared VM joins one bridge (192.168.64.1) and guests route to a
-    sibling VM directly, so a test guest reaches the cache at its
-    192.168.64.x IP without any host-side hop -- shared-NAT does not
-    isolate guest-to-guest traffic there, despite the name.
-    Also used on Windows when source-IP preservation matters -- e.g. for
-    squid:3128/3129 with PROXY protocol, where netsh portproxy would lose
-    the real client IP at the NAT hop.
-    Pure PowerShell (TcpListener + runspace pool per connection) -- no
-    brew/socat/HAProxy dependency, runs anywhere pwsh runs.
+    The UTM and Hyper-V host drivers run one detached worker per port.
+    UTM exposes the shared-NAT VM to remote hosts. Guests on the same
+    macOS 26 shared bridge can reach the cache directly. On Windows,
+    PROXY protocol lets Squid identify clients across the NAT hop.
 
-    On Windows: launched by the host driver's Add-PortMap
-    when -ProxyProtocolPort lists a port; -PrependProxyV1 then makes
-    the forwarder write a HAProxy PROXY v1 header before the byte
-    stream so squid (with `accept-proxy-protocol`) sees the real
-    client IP/port instead of the host's NAT-side IP.
-
-    Typically launched detached by Start-CachingProxyServiceVM.ps1 (via
-    Yuruna.Host.psm1's Start-CachingProxyServiceForwarder) and killed by
-    Stop-CachingProxyServiceVM.ps1. PID is written to -PidFile so the stopper can
-    find it without pgrep.
-
-.PARAMETER CacheIp
-    IP of the caching-proxy-service VM on the VZ shared-NAT subnet (typically
-    192.168.64.X for some X).
+.PARAMETER CacheIP
+    IP address of the upstream VM.
 
 .PARAMETER Port
-    TCP port to listen on (the HOST-side port). Default 3128.
+    Host listen port. Defaults to YURUNA_CACHING_PROXY_SERVICE_HTTP_PORT
+    when set, otherwise 3128.
 
 .PARAMETER VMPort
-    TCP port to connect to on the cache VM. Defaults to -Port (same on
-    both sides -- the common case for proxy/Grafana/etc.). Set explicitly
-    when the host port differs from the VM port (e.g. 8022 on the host
-    forwarding to 22 on the VM for SSH, to avoid colliding with the
-    host's own sshd on :22).
+    Upstream port. Defaults to the host listen port.
 
 .PARAMETER PrependProxyV1
-    Send a HAProxy PROXY v1 header to upstream before the bidirectional
-    byte copy starts: `PROXY TCP4 <client_ip> <bind_ip> <client_port> <bind_port>\r\n`.
-    Squid with `accept-proxy-protocol` on the listening http_port reads
-    this first and uses the supplied client IP for ACLs and access.log.
-    Without this, when the forwarder runs on a NAT host, squid sees only
-    the host's NAT-side IP for every forwarded connection.
-
-    Only enable this against an upstream that explicitly speaks PROXY
-    protocol -- sending the header to a vanilla TCP listener corrupts
-    the stream (squid without accept-proxy-protocol will reply with
-    400 Bad Request and close).
-
-    IPv6 clients fall back to `PROXY UNKNOWN\r\n` (squid still accepts
-    the connection, but no source IP is supplied).
+    Send the client address in a PROXY v1 TCP4 or TCP6 header before
+    forwarding data. Other address families use PROXY UNKNOWN. Enable
+    only for an upstream listener configured to accept PROXY protocol.
 
 .PARAMETER BindAddress
     Interface to bind on. Default "0.0.0.0" (all interfaces) picks up
@@ -87,28 +53,30 @@
     forwarded/closed). Stdout is still written either way.
 
 .EXAMPLE
-    pwsh Start-CachingProxyServiceForwarder.ps1 -CacheIp 192.168.64.3
+    pwsh Start-CachingProxyServiceForwarder.ps1 -CacheIP 192.168.64.3
 
 .EXAMPLE
     # SSH on a non-standard host port:
-    pwsh Start-CachingProxyServiceForwarder.ps1 -CacheIp 192.168.64.3 -Port 8022 -VMPort 22
+    pwsh Start-CachingProxyServiceForwarder.ps1 -CacheIP 192.168.64.3 -Port 8022 -VMPort 22
 
 .EXAMPLE
     # How Start-CachingProxyServiceVM.ps1 launches it (detached):
     Start-Process pwsh -ArgumentList @(
         '-NoProfile','-File', $forwarderScript,
-        '-CacheIp', '192.168.64.3',
-        '-PidFile', "$HOME/yuruna/image/caching-proxy-service/forwarder.pid",
-        '-LogFile', "$HOME/yuruna/image/caching-proxy-service/forwarder.log"
+        '-CacheIP', '192.168.64.3', '-Port', 3128,
+        '-PidFile', "$HOME/.yuruna/image/caching-proxy-service/forwarder.3128.pid",
+        '-LogFile', "$HOME/.yuruna/image/caching-proxy-service/forwarder.3128.log"
     )
+
+.LINK
+    https://yuruna.link/42f6b05f-002d
+.LINK
+    https://yuruna.link/42f6b05f-002e
 #>
 
 param(
-    # Default port honors $env:YURUNA_CACHING_PROXY_SERVICE_HTTP_PORT (3128 fallback).
-    # This script runs in a fresh pwsh subprocess (Start-Process pwsh -File),
-    # so the Get-CachingProxyServicePort helper is not yet imported -- read the env
-    # var directly to keep the same defaulting behavior callers expect.
-    [Parameter(Mandatory)][string]$CacheIp,
+    # The detached process resolves the port before importing host helpers.
+    [Parameter(Mandatory)][string]$CacheIP,
     [int]$Port = $(if ($env:YURUNA_CACHING_PROXY_SERVICE_HTTP_PORT -as [int]) { [int]$env:YURUNA_CACHING_PROXY_SERVICE_HTTP_PORT } else { 3128 }),
     [int]$VMPort = 0,
     [switch]$PrependProxyV1,
@@ -117,20 +85,20 @@ param(
     [string]$LogFile
 )
 
-# 0 sentinel (instead of `[int]$VMPort = $Port`, which doesn't work because
-# parameter defaults can't reference other parameters): when unset, mirror
-# host port. Most callers don't pass it; only split-port mappings do.
+# --- REGION: Configuration
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 if ($VMPort -eq 0) { $VMPort = $Port }
 
 $ErrorActionPreference = "Stop"
 
-# Pin log path to script scope so Write-ForwarderLog accesses it
-# explicitly (and PSScriptAnalyzer's PSReviewUnusedParameter sees
-# $LogFile as consumed -- the helper function is invisible to that check).
 $script:ForwarderLogFile = $LogFile
 
+# --- REGION: Write-ForwarderLog
 function Write-ForwarderLog {
+    <#
+    .SYNOPSIS
+        Write a timestamped line to stdout and, when available, the log file.
+    #>
     param([string]$Message)
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Message
     Write-Output $line
@@ -143,32 +111,28 @@ function Write-ForwarderLog {
     }
 }
 
+# --- REGION: Start the listener
 if ($PidFile) {
     try { $PID | Out-File -FilePath $PidFile -Encoding ascii -Force } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_57638d83b230f03e' -Arguments @{ pidFile = "$PidFile"; message = "$($_.Exception.Message)" })
     }
 }
 
-$bindIp = [System.Net.IPAddress]::Parse($BindAddress)
-$listener = [System.Net.Sockets.TcpListener]::new($bindIp, $Port)
+$bindIP = [System.Net.IPAddress]::Parse($BindAddress)
+$listener = [System.Net.Sockets.TcpListener]::new($bindIP, $Port)
 try {
     $listener.Start()
 } catch {
     Write-ForwarderLog "FATAL: could not bind ${BindAddress}:${Port} -- $($_.Exception.Message)"
     exit 1
 }
-Write-ForwarderLog "listening on ${BindAddress}:${Port} -> ${CacheIp}:${VMPort} (pid $PID)"
+Write-ForwarderLog "listening on ${BindAddress}:${Port} -> ${CacheIP}:${VMPort} (pid $PID)"
 
-# Runspace pool: each forwarded connection on its own thread without
-# PowerShell-job startup cost. 64 concurrent tunnels covers apt/cloud-init.
+# --- REGION: Forward connections
+# A bounded runspace pool avoids starting a new process for every connection.
 $pool = [RunspaceFactory]::CreateRunspacePool(1, 64)
 $pool.Open()
 
-# Per-connection worker: accept client socket + upstream target, open
-# matching TcpClient, optionally send a HAProxy PROXY v1 header so the
-# upstream sees the real client IP/port (otherwise it sees the
-# forwarder's source IP), then shuttle bytes both ways until either end
-# closes.
 $workerScript = {
     param($client, $targetHost, $targetPort, $sendProxyV1)
     $upstream = $null
@@ -177,11 +141,7 @@ $workerScript = {
         $upstream.Connect($targetHost, $targetPort)
         $cs = $client.GetStream()
         $us = $upstream.GetStream()
-        # PROXY v1: text line, must be the FIRST bytes on the upstream
-        # connection (before any TLS handshake or HTTP request line).
-        # Format: `PROXY TCP4 <src_ip> <dst_ip> <src_port> <dst_port>\r\n`
-        # IPv6 clients fall back to `PROXY UNKNOWN\r\n` -- squid still
-        # accepts but doesn't get a source-IP override.
+        # The PROXY header must precede any TLS handshake or HTTP request.
         if ($sendProxyV1) {
             try {
                 $remote = $client.Client.RemoteEndPoint
@@ -225,7 +185,7 @@ try {
         $ps.RunspacePool = $pool
         [void]$ps.AddScript($workerScript).
                 AddArgument($client).
-                AddArgument($CacheIp).
+                AddArgument($CacheIP).
                 AddArgument($VMPort).
                 AddArgument($PrependProxyV1.IsPresent)
         [void]$ps.BeginInvoke()

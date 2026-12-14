@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426b5e54-fbb6-4398-849c-4e49eda31278
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    config service: serves NAS connection info + credentials over mutual
+    configuration service: serves NAS connection info + credentials over mutual
     TLS to ONLY the VMs running under this host.
 .DESCRIPTION
     A small TcpListener + SslStream service (cross-platform: SslStream works
@@ -35,6 +35,7 @@
       GET /healthz          -> "ok"
       GET /v1/nas/stash     -> ystash-nas connection info + credential (JSON)
       GET /v1/nas/pool      -> ypool-nas connection info + credential (JSON)
+      GET /v1/nas/images    -> images connection info + credential (download agent role only)
 
     Design: docs/test-config.md. Posture
     (mTLS, TLS, EC P-256) is operator-approved; the NAS password keeps its
@@ -45,7 +46,7 @@
     this script detached with -Serve and records config-server.pid. -Serve runs
     the blocking listener loop.
 .PARAMETER Port
-    TCP port to listen on. 0 (default) resolves configService.port from
+    TCP port to listen on. 0 (default) resolves configurationService.port from
     the configuration inherited through YURUNA_CONFIG_PATH, or the in-tree
     test.config.yml when unset, falling back to 8443.
 .PARAMETER Serve
@@ -64,6 +65,8 @@ param(
     [switch]$Restart
 )
 
+# --- REGION: Initialize service runtime
+# See https://yuruna.link/42e220c4-0008
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 
 $ErrorActionPreference = 'Stop'
@@ -108,9 +111,9 @@ if ($Port -le 0) {
     $configPath = $paths.ConfigPath
     if (Test-Path -LiteralPath $configPath) {
         try {
-            $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -RepoRoot $paths.RepoRoot -ThrowOnError
-            if ($cfg.configService -and $cfg.configService.port) { $Port = [int]$cfg.configService.port }
-        } catch { Write-Verbose "configService.port parse failed: $($_.Exception.Message)" }
+            $cfg = Get-YurunaConfigContent -ID test-config -Path $configPath -RepoRoot $paths.RepoRoot -ThrowOnError
+            if ($cfg.configurationService -and $cfg.configurationService.port) { $Port = [int]$cfg.configurationService.port }
+        } catch { Write-Verbose "configurationService.port parse failed: $($_.Exception.Message)" }
     }
 }
 
@@ -120,39 +123,41 @@ function Resolve-YurunaNasPayload {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][ValidateSet('stash', 'pool')][string]$Name,
+        [Parameter(Mandatory)][ValidateSet('stash', 'pool', 'images')][string]$Name,
         [Parameter(Mandatory)][string]$ConfigPath
     )
     if (-not (Test-Path -LiteralPath $ConfigPath)) { return $null }
-    $tc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
+    $tc = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
     if (-not $tc) { return $null }
-    $nasCfg = if ($Name -eq 'stash') {
-        Get-YurunaStashStorageConfig -Config $tc
-    } else {
-        Get-YurunaPoolStorageConfig -Config $tc
+    $nasCfg = switch ($Name) {
+        'stash' { Get-YurunaStashStorageConfig -Config $tc }
+        'pool' { Get-YurunaPoolStorageConfig -Config $tc }
+        'images' { Get-YurunaImagesStorageConfig -Config $tc }
     }
     if (-not $nasCfg) { return $null }
     $user = [string]$nasCfg.NetworkUser
     if ([string]::IsNullOrWhiteSpace($user)) { return $null }
     # Gate exactly like New-VM / the host drain: only fetch when a real
-    # credential exists (a non-empty vaultKey, or an already-stored entry).
-    $hasReal = $false
-    try {
-        # The authentication extension keeps users.yml for the life of a
-        # process, and this one serves for days: a vaultKey mapped after it
-        # started, such as a NAS account a lab start just stored, would stay
-        # invisible and the share refused until a restart.
-        if (Get-Command Reset-UsersConfigCache -ErrorAction SilentlyContinue) { Reset-UsersConfigCache -Confirm:$false }
-        $eff = Get-EffectiveUser -LogicalUser $user
-        $vaultKey = if ($eff -and $eff.vaultKey) { [string]$eff.vaultKey } else { $user }
-        $hasReal = (-not [string]::IsNullOrWhiteSpace($eff.vaultKey)) -or (Test-VaultEntry -VaultKey $vaultKey)
-    } catch { Write-Verbose "vault gate: $($_.Exception.Message)" }
-    if (-not $hasReal) { return $null }
+    # credential exists (a nonempty vaultKey, or an already-stored entry).
     $pw = $null
-    try { $pw = Get-Password -Username $user } catch { Write-Verbose "Get-Password: $($_.Exception.Message)" }
+    if ($Name -eq 'images' -and $nasCfg.SharedNas) {
+        try { $pw = Get-VaultSecret -VaultKey $nasCfg.CredentialKey }
+        catch { Write-Verbose 'Could not read the scoped images credential from the vault.' }
+    } else {
+        try {
+            # Refresh mappings in this long-lived process so a new local SMB
+            # account becomes available without restarting the service.
+            if (Get-Command Reset-UsersConfigCache -ErrorAction SilentlyContinue) { Reset-UsersConfigCache -Confirm:$false }
+            $eff = Get-EffectiveUser -LogicalUser $user
+            $vaultKey = if ($eff -and $eff.vaultKey) { [string]$eff.vaultKey } else { $user }
+            if ((-not [string]::IsNullOrWhiteSpace($eff.vaultKey)) -or (Test-VaultEntry -VaultKey $vaultKey)) {
+                $pw = Get-Password -Username $user
+            }
+        } catch { Write-Verbose "NAS vault lookup: $($_.Exception.Message)" }
+    }
     if ([string]::IsNullOrEmpty($pw)) { return $null }
     $networkPath = Get-PoolStorageUncPath -Path $nasCfg.NetworkPath -Style unix
-    $networkIp = ''
+    $networkIP = ''
     try {
         # Hosts-file and NetBIOS aliases known to the host may not resolve in
         # a Linux guest. Send the resolved address over the same mTLS channel.
@@ -160,9 +165,9 @@ function Resolve-YurunaNasPayload {
         $addresses = @([System.Net.Dns]::GetHostAddresses($server))
         $address = $addresses | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1
         if (-not $address) { $address = $addresses | Select-Object -First 1 }
-        if ($address) { $networkIp = $address.ToString() }
+        if ($address) { $networkIP = $address.ToString() }
     } catch { Write-Verbose "NAS address resolution unavailable for $Name" }
-    $verSrc = "$Name|$networkPath|$networkIp|$user|$pw"
+    $verSrc = "$Name|$networkPath|$networkIP|$user|$pw"
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try {
         $verBytes = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($verSrc))
@@ -171,7 +176,7 @@ function Resolve-YurunaNasPayload {
     return @{
         name        = $Name
         networkPath = $networkPath
-        networkIp   = $networkIp
+        networkIp   = $networkIP
         username    = $user
         password    = $pw
         localPath   = $nasCfg.LocalPath
@@ -240,7 +245,7 @@ function Invoke-YurunaConfigServeLoop {
         [Parameter(Mandatory)][string]$ConfigPath
     )
     $serverCert = New-YurunaConfigServerCertificate
-    $caPublic   = Get-YurunaConfigCaPublicCertificate
+    $caPublic   = Get-YurunaConfigCAPublicCertificate
     $tls = [System.Security.Authentication.SslProtocols]::Tls12 -bor [System.Security.Authentication.SslProtocols]::Tls13
     # The private host CA is intentionally absent from the OS trust store.
     # Give the handshake its own trust root; a null callback otherwise uses
@@ -253,7 +258,7 @@ function Invoke-YurunaConfigServeLoop {
 
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any, $ListenPort)
     $listener.Start()
-    Write-Information "config service listening (mTLS) on 0.0.0.0:$ListenPort" -InformationAction Continue
+    Write-Information "configuration service listening (mTLS) on 0.0.0.0:$ListenPort" -InformationAction Continue
     try {
         while ($true) {
             $client = $null; $ssl = $null
@@ -271,7 +276,7 @@ function Invoke-YurunaConfigServeLoop {
                 $opts.CertificateRevocationCheckMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
                 $ssl.AuthenticateAsServer($opts)
 
-                $clientOk = Test-YurunaConfigClientCertificate -Certificate $ssl.RemoteCertificate -CaCertificate $caPublic
+                $clientOk = Test-YurunaConfigClientCertificate -Certificate $ssl.RemoteCertificate -CACertificate $caPublic
                 if (-not $clientOk) {
                     Write-YurunaHttpResponse -Stream $ssl -StatusCode 403 -StatusText 'Forbidden' -Body '{"ok":false,"error":"client certificate not issued by this host"}'
                     continue
@@ -288,8 +293,12 @@ function Invoke-YurunaConfigServeLoop {
                     Write-YurunaHttpResponse -Stream $ssl -StatusCode 200 -StatusText 'OK' -Body 'ok' -ContentType 'text/plain'
                     continue
                 }
-                if ($path -match '^/v1/nas/(stash|pool)$') {
+                if ($path -match '^/v1/nas/(stash|pool|images)$') {
                     $name = $Matches[1]
+                    if ($name -eq 'images' -and -not (Test-YurunaConfigDownloadAgentCertificate -Certificate $ssl.RemoteCertificate)) {
+                        Write-YurunaHttpResponse -Stream $ssl -StatusCode 403 -StatusText 'Forbidden' -Body '{"ok":false,"error":"the download-agent client role is required"}'
+                        continue
+                    }
                     $payload = Resolve-YurunaNasPayload -Name $name -ConfigPath $ConfigPath
                     if (-not $payload) {
                         Write-YurunaHttpResponse -Stream $ssl -StatusCode 503 -StatusText 'Service Unavailable' -Body "{`"ok`":false,`"error`":`"$name NAS is not configured or its vault credential is unset`"}"
@@ -356,7 +365,7 @@ function Show-YurunaConfigServerLog {
         $clean = $clean.Trim()
         if ([string]::IsNullOrWhiteSpace($clean)) { continue }
         $shownAny = $true
-        Write-Warning "  --- config service $($entry[1]) ($($entry[0])) ---"
+        Write-Warning "  --- configuration service $($entry[1]) ($($entry[0])) ---"
         foreach ($line in ($clean -split "`r?`n")) {
             if (-not [string]::IsNullOrWhiteSpace($line)) { Write-Warning "    $($line.TrimEnd())" }
         }
@@ -376,30 +385,30 @@ function Show-YurunaConfigServerLog {
 # to a fresh launch -- self-healing.
 $existingPid = $null
 if (Test-Path -LiteralPath $PidFile) { try { $existingPid = [int](Get-Content -Raw -LiteralPath $PidFile).Trim() } catch { $existingPid = $null } }
-$existingProc = if ($existingPid) { Get-Process -Id $existingPid -ErrorAction SilentlyContinue } else { $null }
+$existingProc = if ($existingPid) { Get-Process -ID $existingPid -ErrorAction SilentlyContinue } else { $null }
 $existingRecorded = $existingProc -and (Test-PidFileIdentity -PidFile $PidFile -Process $existingProc)
 if (-not $Restart -and $existingRecorded -and (Test-YurunaConfigServiceIdentity -Port $Port)) {
-    Write-Verbose "config service already running (pid $existingPid) on :$Port; no action."
+    Write-Verbose "configuration service already running (pid $existingPid) on :$Port; no action."
     Write-YurunaConfigHealth -Up $true -HealthPort $Port
     return
 }
 if ($existingRecorded) {
     # Without -Restart, the recorded instance failed the guests' handshake.
-    if ($Restart) { Write-Verbose "Replacing config service (pid $existingPid)..." }
-    else { Write-Warning "The config service (pid $existingPid) on :$Port does not pass the guests' handshake with this machine's certificate authority; replacing it." }
-    Stop-Process -Id $existingPid -Force -ErrorAction SilentlyContinue
+    if ($Restart) { Write-Verbose "Replacing configuration service (pid $existingPid)..." }
+    else { Write-Warning "The configuration service (pid $existingPid) on :$Port does not pass the guests' handshake with this machine's certificate authority; replacing it." }
+    Stop-Process -ID $existingPid -Force -ErrorAction SilentlyContinue
     # Its socket closes with it; the port check below must not find it there.
-    Wait-Process -Id $existingPid -Timeout 10 -ErrorAction SilentlyContinue
+    Wait-Process -ID $existingPid -Timeout 10 -ErrorAction SilentlyContinue
 } elseif ($existingProc) {
     # Confirm identity before a force-kill: the OS can recycle config-server.pid
     # onto an unrelated process on a long-uptime host, and killing that would
     # take down whatever now owns the PID. Not ours -> leave it, clear the stale file.
-    Write-Warning "PID $existingPid is not the config service (started after the PID file -- recycled onto an unrelated process); leaving it running and clearing the stale PID file."
+    Write-Warning "PID $existingPid is not the configuration service (started after the PID file -- recycled onto an unrelated process); leaving it running and clearing the stale PID file."
 }
 if (Test-Path -LiteralPath $PidFile) { Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue }
 
-# --- REGION: Reclaim the port from an unrecorded config service
-# A config service keeps serving after its PID file is gone -- its runtime tree
+# --- REGION: Reclaim the port from an unrecorded configuration service
+# A configuration service keeps serving after its PID file is gone -- its runtime tree
 # removed or replaced while it ran -- and then holds the port with a CA no newly
 # seeded guest trusts, so a new listener could not bind. Only such a service of
 # this user and this tree is stopped; any other holder is named and nothing is
@@ -407,12 +416,12 @@ if (Test-Path -LiteralPath $PidFile) { Remove-Item -LiteralPath $PidFile -Force 
 # free the port, not to move the service.
 $holder = Resolve-YurunaConfigPortHolder -Port $Port -ScriptPath $PSCommandPath -Confirm:$false
 if ($holder.Status -eq 'Conflict') {
-    Write-Warning "Port $Port is held by another process, so the config service cannot start and service VMs cannot fetch their NAS credential: $($holder.Detail). Stop that process; the config service starts on the next service start."
+    Write-Warning "Port $Port is held by another process, so the configuration service cannot start and service VMs cannot fetch their NAS credential: $($holder.Detail). Stop that process; the configuration service starts on the next service start."
     Write-YurunaConfigHealth -Up $false -HealthPort $Port
     return
 }
 if ($holder.Status -eq 'Recovered') {
-    Write-Warning "Stopped a config service that no PID file recorded on :$Port ($($holder.Detail)), as one left from a removed runtime tree is: newly seeded guests cannot verify it."
+    Write-Warning "Stopped a configuration service that no PID file recorded on :$Port ($($holder.Detail)), as one left from a removed runtime tree is: newly seeded guests cannot verify it."
 }
 
 # --- REGION: Mint the CA and the server leaf
@@ -489,8 +498,8 @@ if ($IsWindows) {
     # See https://yuruna.link/42e220c4-0008
     $bgPidInt = 0
     if (-not [int]::TryParse("$bgPid".Trim(), [ref]$bgPidInt) -or
-        -not (Get-Process -Id $bgPidInt -ErrorAction SilentlyContinue)) {
-        Write-Warning "Detached config service did not survive launch (pid '$bgPid'). Captured output:"
+        -not (Get-Process -ID $bgPidInt -ErrorAction SilentlyContinue)) {
+        Write-Warning "Detached configuration service did not survive launch (pid '$bgPid'). Captured output:"
         Show-YurunaConfigServerLog -RuntimeDir $RuntimeDir
         $launchFailedEarly = $true
     } else {
@@ -510,20 +519,20 @@ $deadline = [DateTime]::UtcNow.AddSeconds($script:ConfigServiceReadyTimeoutSecon
 $ready = $false
 $childExited = $false
 while ([DateTime]::UtcNow -lt $deadline) {
-    $childExited = if ($IsWindows) { $proc.HasExited } else { -not (Get-Process -Id $bgPidInt -ErrorAction SilentlyContinue) }
+    $childExited = if ($IsWindows) { $proc.HasExited } else { -not (Get-Process -ID $bgPidInt -ErrorAction SilentlyContinue) }
     if ($childExited) { break }
     if (Test-YurunaConfigServiceIdentity -Port $Port) { $ready = $true; break }
     Start-Sleep -Milliseconds 500
 }
 Write-YurunaConfigHealth -Up $ready -HealthPort $Port
 if ($ready) {
-    Write-Output "config service up on :$Port (mTLS; serves NAS creds to this host's VMs)."
+    Write-Output "configuration service up on :$Port (mTLS; serves NAS creds to this host's VMs)."
 } elseif ($childExited) {
-    Write-Warning "config service process exited before it served on :$Port. Captured output from the detached service (plain text):"
+    Write-Warning "configuration service process exited before it served on :$Port. Captured output from the detached service (plain text):"
     Show-YurunaConfigServerLog -RuntimeDir $RuntimeDir
     Write-Warning "Full logs: $(Join-Path $RuntimeDir 'config-server.err') (stderr), $(Join-Path $RuntimeDir 'config-server.out') (stdout)."
 } else {
-    Write-Warning "config service process started but did not pass the guests' mutual-TLS handshake on :$Port within $script:ConfigServiceReadyTimeoutSeconds s."
+    Write-Warning "configuration service process started but did not pass the guests' mutual-TLS handshake on :$Port within $script:ConfigServiceReadyTimeoutSeconds s."
     Write-Warning "Captured output from the detached service (plain text):"
     Show-YurunaConfigServerLog -RuntimeDir $RuntimeDir
     Write-Warning "Full logs: $(Join-Path $RuntimeDir 'config-server.err') (stderr), $(Join-Path $RuntimeDir 'config-server.out') (stdout)."

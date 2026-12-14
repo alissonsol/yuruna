@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424a2e17-dfe4-4ca3-ae90-6837265945f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,12 +40,12 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 # function, as "command not found") -- and the test then quietly exercises the
 # empty path instead of the one it names.
 $script:unixRef = [ordered]@{
-    poolStorageLocalPath   = '/mnt/ypool-nas'
+    poolStorageMountPoint   = '/mnt/ypool-nas'
     poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'
-    poolStorageNetworkUser = 'yuruna-pool'
-    stashStorageLocalPath   = '~/Shares/ystash-nas'
+    poolStorageSmbAccount = 'yuruna-pool'
+    stashStorageMountPoint   = '~/Shares/ystash-nas'
     stashStorageNetworkPath = '//ystash-nas/work/yuruna.stash'
-    stashStorageNetworkUser = 'yuruna-stash'
+    stashStorageSmbAccount = 'yuruna-stash'
 }
 
 function New-ReferenceDoc {
@@ -54,12 +54,12 @@ function New-ReferenceDoc {
     [CmdletBinding()] [OutputType([hashtable])] param()
     return @{
         networkStorage = @{
-            poolStorageLocalPath = '/mnt/ypool-nas'; poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageNetworkUser = 'yuruna-pool'
-            stashStorageLocalPath = ''; stashStorageNetworkPath = ''; stashStorageNetworkUser = ''
+            poolStorageMountPoint = '/mnt/ypool-nas'; poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageSmbAccount = 'yuruna-pool'
+            stashStorageMountPoint = ''; stashStorageNetworkPath = ''; stashStorageSmbAccount = ''
         }
         repositories = @{ frameworkUrl = 'https://example/framework'; projectUrl = 'https://example/project' }
         pool         = @{ enabled = $false; localClonePath = ''; networkReplicate = $true }
-        vmStart      = @{ cachingProxyIp = '192.168.7.229' }
+        vmStart      = @{ cachingProxyIPAddress = '192.168.7.229' }
     }
 }
 
@@ -70,9 +70,9 @@ Describe 'Get-ConfigSyncLocalPathDefault' {
         Assert-Equal -Expected 'y:' -Actual (Get-ConfigSyncLocalPathDefault -HostType 'host.windows.hyper-v' -Tier pool  -ServerName 'ypool-nas')
         Assert-Equal -Expected 'z:' -Actual (Get-ConfigSyncLocalPathDefault -HostType 'host.windows.hyper-v' -Tier stash -ServerName 'ystash-nas')
     }
-    It 'uses /mnt/`<server`> on Ubuntu and ~/Shares/`<server`> on macOS' {
+    It 'uses an OS mount point on Ubuntu and a tier-qualified home path on macOS' {
         Assert-Equal -Expected '/mnt/ypool-nas'      -Actual (Get-ConfigSyncLocalPathDefault -HostType 'host.ubuntu.kvm' -Tier pool -ServerName 'ypool-nas')
-        Assert-Equal -Expected '~/Shares/ystash-nas' -Actual (Get-ConfigSyncLocalPathDefault -HostType 'host.macos.utm' -Tier stash -ServerName 'ystash-nas')
+        Assert-Equal -Expected '~/.yuruna/mounts/stash/ystash-nas' -Actual (Get-ConfigSyncLocalPathDefault -HostType 'host.macos.utm' -Tier stash -ServerName 'ystash-nas')
     }
     It 'returns empty when a POSIX default has no server name to build from' {
         Assert-Equal -Expected '' -Actual (Get-ConfigSyncLocalPathDefault -HostType 'host.ubuntu.kvm' -Tier pool -ServerName '')
@@ -80,6 +80,38 @@ Describe 'Get-ConfigSyncLocalPathDefault' {
 }
 
 Describe 'Convert-ConfigSyncNetworkStorage' {
+    It 'keeps the macOS pool and stash mounts separate when they use one server' {
+        $reference = [ordered]@{} + $script:unixRef
+        $reference.poolStorageNetworkPath = '//nas/work/yuruna.pool'
+        $reference.stashStorageNetworkPath = '//nas/work/yuruna.stash'
+        $worker = Convert-ConfigSyncNetworkStorage -Reference $reference -Local $null -HostType 'host.macos.utm'
+        $worker.NetworkStorage.poolStorageMountPoint | Should -BeExactly '~/.yuruna/mounts/pool/nas'
+        $worker.NetworkStorage.stashStorageMountPoint | Should -BeExactly '~/.yuruna/mounts/stash/nas'
+    }
+
+    It 'keeps the local images binding and limit without importing peer coordinates' {
+        $reference = [ordered]@{} + $script:unixRef
+        $reference.imagesStorageNetworkPath = '//peer/media/yuruna.images'
+        $reference.imagesStorageNetworkUser = 'peer-image-account'
+        $reference['single-download-limit'] = 60
+        $local = @{
+            imagesStorageNetworkPath = '//operator/media/yuruna.images'
+            imagesStorageNetworkUser = 'operator-image-account'
+            imagesStorageLocalPath = '/mnt/operator-images'
+            'single-download-limit' = 1234
+        }
+
+        $existing = Convert-ConfigSyncNetworkStorage -Reference $reference -Local $local -HostType 'host.macos.utm'
+        foreach ($key in $local.Keys) {
+            Assert-Equal -Expected $local[$key] -Actual $existing.NetworkStorage[$key]
+        }
+
+        $worker = Convert-ConfigSyncNetworkStorage -Reference $reference -Local $null -HostType 'host.macos.utm'
+        foreach ($key in $local.Keys) {
+            Assert-False ($worker.NetworkStorage.Contains($key)) "$key must stay on the Syzygy host"
+        }
+    }
+
     It 'retains local Syzygy folder settings without importing a reference host backing parent' {
         $reference = [ordered]@{} + $script:unixRef
         $reference.labFolder = 'syzygy/reference'
@@ -98,30 +130,30 @@ Describe 'Convert-ConfigSyncNetworkStorage' {
         $r = Convert-ConfigSyncNetworkStorage -Reference $script:unixRef -Local $null -HostType 'host.windows.hyper-v'
         Assert-Equal -Expected '\\ypool-nas\work\yuruna.pool'   -Actual $r.NetworkStorage['poolStorageNetworkPath']
         Assert-Equal -Expected '\\ystash-nas\work\yuruna.stash' -Actual $r.NetworkStorage['stashStorageNetworkPath']
-        Assert-Equal -Expected 'y:' -Actual $r.NetworkStorage['poolStorageLocalPath']
-        Assert-Equal -Expected 'z:' -Actual $r.NetworkStorage['stashStorageLocalPath']
-        Assert-Equal -Expected 'yuruna-pool' -Actual $r.NetworkStorage['poolStorageNetworkUser']
+        Assert-Equal -Expected 'y:' -Actual $r.NetworkStorage['poolStorageMountPoint']
+        Assert-Equal -Expected 'z:' -Actual $r.NetworkStorage['stashStorageMountPoint']
+        Assert-Equal -Expected 'yuruna-pool' -Actual $r.NetworkStorage['poolStorageSmbAccount']
         Assert-Equal -Expected 0 -Actual @($r.Warnings).Count -Because 'a clean conversion warns about nothing'
     }
     It 'converts a Windows-style reference for a Linux host' {
         $winRef = [ordered]@{
-            poolStorageLocalPath = 'y:'; poolStorageNetworkPath = '\\ypool-nas\work\yuruna.pool'; poolStorageNetworkUser = 'yuruna-pool'
-            stashStorageLocalPath = ''; stashStorageNetworkPath = ''; stashStorageNetworkUser = ''
+            poolStorageMountPoint = 'y:'; poolStorageNetworkPath = '\\ypool-nas\work\yuruna.pool'; poolStorageSmbAccount = 'yuruna-pool'
+            stashStorageMountPoint = ''; stashStorageNetworkPath = ''; stashStorageSmbAccount = ''
         }
         $r = Convert-ConfigSyncNetworkStorage -Reference $winRef -Local $null -HostType 'host.ubuntu.kvm'
         Assert-Equal -Expected '//ypool-nas/work/yuruna.pool' -Actual $r.NetworkStorage['poolStorageNetworkPath']
-        Assert-Equal -Expected '/mnt/ypool-nas' -Actual $r.NetworkStorage['poolStorageLocalPath']
+        Assert-Equal -Expected '/mnt/ypool-nas' -Actual $r.NetworkStorage['poolStorageMountPoint']
         Assert-Equal -Expected '' -Actual $r.NetworkStorage['stashStorageNetworkPath'] -Because 'an unconfigured reference tier stays unconfigured'
     }
     It 'keeps a populated local mount path instead of the derived default' {
-        $local = [ordered]@{ poolStorageLocalPath = 'x:'; poolStorageNetworkPath = '\\old\share'; poolStorageNetworkUser = 'old' }
+        $local = [ordered]@{ poolStorageMountPoint = 'x:'; poolStorageNetworkPath = '\\old\share'; poolStorageSmbAccount = 'old' }
         $r = Convert-ConfigSyncNetworkStorage -Reference $script:unixRef -Local $local -HostType 'host.windows.hyper-v'
-        Assert-Equal -Expected 'x:' -Actual $r.NetworkStorage['poolStorageLocalPath'] -Because 'a working local mount point survives the sync'
-        Assert-Equal -Expected 'z:' -Actual $r.NetworkStorage['stashStorageLocalPath'] -Because 'a tier with no local value still gets the default'
+        Assert-Equal -Expected 'x:' -Actual $r.NetworkStorage['poolStorageMountPoint'] -Because 'a working local mount point survives the sync'
+        Assert-Equal -Expected 'z:' -Actual $r.NetworkStorage['stashStorageMountPoint'] -Because 'a tier with no local value still gets the default'
     }
     It 'clears a locally-populated tier the reference does not configure, with a warning' {
-        $ref   = [ordered]@{ poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageNetworkUser = 'yuruna-pool'; poolStorageLocalPath = '/mnt/ypool-nas' }
-        $local = [ordered]@{ stashStorageLocalPath = 'z:'; stashStorageNetworkPath = '\\ystash-nas\work\yuruna.stash'; stashStorageNetworkUser = 'yuruna-stash' }
+        $ref   = [ordered]@{ poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageSmbAccount = 'yuruna-pool'; poolStorageMountPoint = '/mnt/ypool-nas' }
+        $local = [ordered]@{ stashStorageMountPoint = 'z:'; stashStorageNetworkPath = '\\ystash-nas\work\yuruna.stash'; stashStorageSmbAccount = 'yuruna-stash' }
         $r = Convert-ConfigSyncNetworkStorage -Reference $ref -Local $local -HostType 'host.windows.hyper-v'
         Assert-Equal -Expected '' -Actual $r.NetworkStorage['stashStorageNetworkPath']
         Assert-True (@($r.Warnings) -match 'stash') 'clearing a populated tier is warned about'
@@ -131,7 +163,7 @@ Describe 'Convert-ConfigSyncNetworkStorage' {
 Describe 'Merge-ConfigSyncReferenceConfig' {
     It 'copies host-agnostic values verbatim and converts networkStorage' {
         $m = Merge-ConfigSyncReferenceConfig -Reference (New-ReferenceDoc) -Local $null -HostType 'host.windows.hyper-v'
-        Assert-Equal -Expected '192.168.7.229' -Actual $m.Config['vmStart']['cachingProxyIp'] -Because 'the caching-proxy service is shared LAN infrastructure'
+        Assert-Equal -Expected '192.168.7.229' -Actual $m.Config['vmStart']['cachingProxyIPAddress'] -Because 'the caching-proxy service is shared LAN infrastructure'
         Assert-Equal -Expected '\\ypool-nas\work\yuruna.pool' -Actual $m.Config['networkStorage']['poolStorageNetworkPath']
     }
     It 'never adopts the reference secrets node and preserves the local one' {
@@ -146,16 +178,16 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
         $stored = [guid]::NewGuid().ToString('N')
         $ref = New-ReferenceDoc
         $ref.repositories.GH_TOKEN = 'remote-retired-fixture'
-        $ref.repositories.ghToken = 'vault:remote-entry'
+        $ref.repositories.gitHubToken = 'vault:remote-entry'
         $local = [ordered]@{ repositories = [ordered]@{ GH_TOKEN = $stored } }
         $m = Merge-ConfigSyncReferenceConfig -Reference $ref -Local $local -HostType 'host.ubuntu.kvm'
-        ($m.Config.repositories.ghToken -ceq $stored) | Should -BeTrue
+        ($m.Config.repositories.gitHubToken -ceq $stored) | Should -BeTrue
         $m.Config.repositories.Contains('GH_TOKEN') | Should -BeFalse
         ($local.repositories.GH_TOKEN -ceq $stored) | Should -BeTrue
 
-        $local.repositories.ghToken = 'vault:local-entry'
+        $local.repositories.gitHubToken = 'vault:local-entry'
         { Merge-ConfigSyncReferenceConfig -Reference $ref -Local $local -HostType 'host.ubuntu.kvm' } |
-            Should -Throw '*repositories.GH_TOKEN*repositories.ghToken*'
+            Should -Throw '*repositories.GH_TOKEN*repositories.gitHubToken*'
     }
 
     It 'keeps the local projectUrl when the reference value is a non-portable local path' {
@@ -178,7 +210,7 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
         $m = Merge-ConfigSyncReferenceConfig -Reference (New-ReferenceDoc) -Local $null -HostType 'host.windows.hyper-v' -NoPool
         Assert-True (-not $m.Config.Contains('pool'))           'pool node is dropped (-NoPool = no pool membership / registration)'
         Assert-True (-not $m.Config.Contains('networkStorage')) 'networkStorage node is dropped (-NoPool = no NAS mount / replication)'
-        Assert-Equal -Expected '192.168.7.229' -Actual $m.Config['vmStart']['cachingProxyIp'] -Because 'cache reuse survives -NoPool'
+        Assert-Equal -Expected '192.168.7.229' -Actual $m.Config['vmStart']['cachingProxyIPAddress'] -Because 'cache reuse survives -NoPool'
         Assert-Equal -Expected 'https://example/framework' -Actual $m.Config['repositories']['frameworkUrl'] -Because 'repository settings survive -NoPool'
         Assert-True (@($m.Warnings) -match 'NoPool') 'dropping the pool nodes is warned about'
     }
@@ -191,13 +223,13 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
     # enumerated here so that adding one without saying so breaks this test.
     It 'copies ordinary settings from the reference, including unknown settings' {
         $ref = New-ReferenceDoc
-        $ref['repositories']['ghToken'] = 'github_pat_FROM_REFERENCE'
+        $ref['repositories']['gitHubToken'] = 'github_pat_FROM_REFERENCE'
         $ref['someFutureSection']        = @{ someFutureKey = 'future-value' }
         $ref['logLevel']                 = 'Debug'
 
         $m = Merge-ConfigSyncReferenceConfig -Reference $ref -Local $null -HostType 'host.windows.hyper-v'
 
-        Assert-False ($m.Config['repositories'].Contains('ghToken')) 'credentials come through a separate encrypted request'
+        Assert-False ($m.Config['repositories'].Contains('gitHubToken')) 'credentials come through a separate encrypted request'
         Assert-Equal -Expected 'future-value' -Actual $m.Config['someFutureSection']['someFutureKey'] `
             -Because 'a section this merge has never heard of still has to survive it'
         Assert-Equal -Expected 'Debug' -Actual $m.Config['logLevel']
@@ -208,17 +240,17 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
     # through untouched EXCEPT these -- each deliberately host-local, each warned about.
     It 'alters only the documented exceptions: networkStorage, secret leaves, non-portable projectUrl / localClonePath' {
         $ref = New-ReferenceDoc
-        $ref['repositories']['ghToken'] = 'tok'
-        $ref['testCycle'] = @{ cycleDelaySeconds = 300; stopOnFailure = $true }
-        $ref['vmImage']   = @{ refreshSeconds = 168 }
+        $ref['repositories']['gitHubToken'] = 'tok'
+        $ref['cycle'] = @{ cycleDelaySeconds = 300; stopOnFailure = $true }
+        $ref['vmImage']   = @{ refreshIntervalSeconds = 168 }
 
         $m = Merge-ConfigSyncReferenceConfig -Reference $ref -Local $null -HostType 'host.ubuntu.kvm'
 
         # Portable values are byte-for-byte what the reference had.
-        Assert-Equal -Expected 300  -Actual $m.Config['testCycle']['cycleDelaySeconds']
-        Assert-Equal -Expected $true -Actual $m.Config['testCycle']['stopOnFailure']
-        Assert-Equal -Expected 168  -Actual $m.Config['vmImage']['refreshSeconds']
-        Assert-False ($m.Config['repositories'].Contains('ghToken')) 'the reference secret is never copied into the config'
+        Assert-Equal -Expected 300  -Actual $m.Config['cycle']['cycleDelaySeconds']
+        Assert-Equal -Expected $true -Actual $m.Config['cycle']['stopOnFailure']
+        Assert-Equal -Expected 168  -Actual $m.Config['vmImage']['refreshIntervalSeconds']
+        Assert-False ($m.Config['repositories'].Contains('gitHubToken')) 'the reference secret is never copied into the config'
 
         # No key the reference had went missing.
         foreach ($k in $ref.Keys) {
@@ -266,16 +298,16 @@ Describe 'Shared-token credential envelope' {
 
 Describe 'Windows drive-letter YAML round-trip' {
     It 'serializes a drive-letter localPath so it parses back intact' {
-        # An unquoted `poolStorageLocalPath: y:` is invalid YAML and would break the
+        # An unquoted `poolStorageMountPoint: y:` is invalid YAML and would break the
         # whole config parse; the serializer must quote it.
-        $doc  = [ordered]@{ networkStorage = [ordered]@{ poolStorageLocalPath = 'y:' } }
+        $doc  = [ordered]@{ networkStorage = [ordered]@{ poolStorageMountPoint = 'y:' } }
         $back = ($doc | ConvertTo-Yaml) | ConvertFrom-Yaml -Ordered
-        Assert-Equal -Expected 'y:' -Actual $back['networkStorage']['poolStorageLocalPath']
+        Assert-Equal -Expected 'y:' -Actual $back['networkStorage']['poolStorageMountPoint']
     }
 }
 
 Describe 'Yuruna control proof (host-service control-route auth)' {
-    # The proof the pool-aggregator service mints (Go) and the host service verifies (PowerShell)
+    # The proof the pool aggregator mints (Go) and the host service verifies (PowerShell)
     # to gate the mutating /control/* routes. The golden vector is shared with the Go test
     # (test/extension/pool-aggregator-service/control_proof_test.go) so the two mints cannot drift.
     It 'mints the shared golden wire (must equal the Go controlProofFor vector)' {
@@ -366,7 +398,7 @@ Describe 'Yuruna control proof (host-service control-route auth)' {
 
 Describe 'Yuruna control tag (dashboard Control column)' {
     # The non-secret name for an internal authentication key that /control/control-status
-    # publishes and the pool-aggregator service compares with its own, to tell
+    # publishes and the pool aggregator compares with its own, to tell
     # "this host is enrolled here" from "this host is enrolled against a proxy
     # that has since been rebuilt". The golden vector is shared with the Go test
     # (test/extension/pool-aggregator-service/control_state_test.go) so the two derivations
@@ -421,7 +453,7 @@ Describe 'internal-auth-key provisioning' {
         $script:PatSavedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_TEST_PAT_DIR'
         $env:YURUNA_TEST_PAT_DIR = $patTmpDir
         Set-YurunaConfigRoot $patTmpDir
-        $usersTemplate = Get-YurunaConfigPath -Id users -Template -RepoRoot $patTmpDir
+        $usersTemplate = Get-YurunaConfigPath -ID users -Template -RepoRoot $patTmpDir
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $usersTemplate))
         [IO.File]::WriteAllText($usersTemplate, "users: {}$([Environment]::NewLine)")
         $null = [IO.Directory]::CreateDirectory((Join-Path $patTmpDir 'test/extension/authentication'))
@@ -432,10 +464,10 @@ Describe 'internal-auth-key provisioning' {
             InModuleScope default {
                 $script:RepoRoot    = $env:YURUNA_TEST_PAT_DIR
                 $script:VaultDir    = Join-Path $script:RepoRoot 'test/status/extension/authentication'
-                $script:VaultPath   = Get-YurunaConfigPath -Id vault -RepoRoot $script:RepoRoot
+                $script:VaultPath   = Get-YurunaConfigPath -ID vault -RepoRoot $script:RepoRoot
                 $script:LogPath     = Join-Path $script:VaultDir 'events.log'
-                $script:UsersPath   = Get-YurunaConfigPath -Id users -RepoRoot $script:RepoRoot
-                $script:UsersTemplate = Get-YurunaConfigPath -Id users -Template -RepoRoot $script:RepoRoot
+                $script:UsersPath   = Get-YurunaConfigPath -ID users -RepoRoot $script:RepoRoot
+                $script:UsersTemplate = Get-YurunaConfigPath -ID users -Template -RepoRoot $script:RepoRoot
                 $script:UsersConfig = $null
             }
         }
@@ -459,18 +491,18 @@ Describe 'internal-auth-key provisioning' {
         $config = Join-Path $patTmpDir ("shared-secret-$Syzygy.yml")
         $entry = if ($Syzygy) { 'custom-github-entry' } else { 'github-token' }
         $stored = if ($Syzygy) { "vault:$entry" } else { 'fixture-original-literal' }
-        $original = "repositories:`n  ghToken: $stored`n  projectUrl: file:///operator/project`n"
+        $original = "repositories:`n  gitHubToken: $stored`n  projectUrl: file:///operator/project`n"
         [IO.File]::WriteAllText($config, $original)
         $null = Set-Password -Username $entry -NewPassword 'fixture-original-secret'
         Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
         Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
             @{
-                repositories = @{ projectUrl = 'https://example.test/project'; ghToken = 'fixture-plaintext-ignored' }
+                repositories = @{ projectUrl = 'https://example.test/project'; gitHubToken = 'fixture-plaintext-ignored' }
                 networkStorage = @{
                     poolStorageNetworkPath = '//fixture-nas/work/pool'
-                    poolStorageNetworkUser = 'fixture-pool'
+                    poolStorageSmbAccount = 'fixture-pool'
                     stashStorageNetworkPath = '//fixture-nas/work/stash'
-                    stashStorageNetworkUser = 'fixture-stash'
+                    stashStorageSmbAccount = 'fixture-stash'
                 }
             }
         }
@@ -481,7 +513,7 @@ Describe 'internal-auth-key provisioning' {
             [pscustomobject]@{ Converged = $true; User = 'fixture-stash' }
         }
         Mock -ModuleName Test.ConfigServiceSync Receive-ConfigSyncSharedSecret {
-            [pscustomobject]@{ Descriptor = (Get-YurunaConfigSecretDescriptor -Id test-config -Shareable); Value = 'fixture-fetched-secret' }
+            [pscustomobject]@{ Descriptor = (Get-YurunaConfigSecretDescriptor -ID test-config -Shareable); Value = 'fixture-fetched-secret' }
         }
         $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
         try {
@@ -493,16 +525,16 @@ Describe 'internal-auth-key provisioning' {
             Restore-YurunaTestEnvironment -Saved $saved
         }
         ($result | Where-Object { $_ -is [Management.Automation.WarningRecord] }).Message |
-            Should -Contain 'repositories.ghToken: <set> -> <set>'
+            Should -Contain 'repositories.gitHubToken: <set> -> <set>'
         ($result | Where-Object { $_ -isnot [Management.Automation.WarningRecord] }).Wrote | Should -BeTrue
-        $content = Get-YurunaConfigContent -Id test-config -RepoRoot $patTmpDir -Path $config -NoCache
-        $content.repositories.ghToken | Should -BeExactly "vault:$entry"
+        $content = Get-YurunaConfigContent -ID test-config -RepoRoot $patTmpDir -Path $config -NoCache
+        $content.repositories.gitHubToken | Should -BeExactly "vault:$entry"
         $content.repositories.projectUrl | Should -BeExactly $ExpectedOrigin
         [IO.File]::ReadAllText($config) | Should -Not -Match 'fixture-(?:fetched|plaintext|original-literal)'
         Get-VaultSecret -VaultKey $entry -RepoRoot $patTmpDir | Should -BeExactly 'fixture-fetched-secret'
-        $vault = Get-YurunaConfigContent -Id vault -RepoRoot $patTmpDir -NoCache
+        $vault = Get-YurunaConfigContent -ID vault -RepoRoot $patTmpDir -NoCache
         $vault.users[$entry].previousPassword | Should -BeExactly 'fixture-original-secret'
-        @(Get-YurunaConfigHistory -Id test-config -Path $config -RepoRoot $patTmpDir).Count | Should -Be $Versions
+        @(Get-YurunaConfigHistory -ID test-config -Path $config -RepoRoot $patTmpDir).Count | Should -Be $Versions
     }
 
     It 'keeps the local token when the credential request answers HTTP <Status>' -ForEach @(
@@ -510,17 +542,17 @@ Describe 'internal-auth-key provisioning' {
     ) {
         Assert-True $patReady 'the fixture authentication extension must be importable'
         $config = Join-Path $patTmpDir "shared-unavailable-$Status.yml"
-        [IO.File]::WriteAllText($config, "repositories:`n  ghToken: fixture-local-token`n  projectUrl: file:///operator/project`n")
+        [IO.File]::WriteAllText($config, "repositories:`n  gitHubToken: fixture-local-token`n  projectUrl: file:///operator/project`n")
         Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
         Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
-            @{ repositories = @{ projectUrl = 'https://example.test/project'; ghToken = 'old-peer-literal' } }
+            @{ repositories = @{ projectUrl = 'https://example.test/project'; gitHubToken = 'old-peer-literal' } }
         }
         Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
             $ResolvedAuthKey.Value = 'fixture-auth-key'
         }
         Mock -ModuleName Test.ConfigServiceSync Request-ConfigSyncVaultCredential {
             @{ Ok = $false; Status = $Status }
-        } -ParameterFilter { $Secret -eq 'test-config:repositories.ghToken' }
+        } -ParameterFilter { $Secret -eq 'test-config:repositories.gitHubToken' }
         $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
         try {
             $env:YURUNA_CONFIG_PATH = $config
@@ -530,10 +562,10 @@ Describe 'internal-auth-key provisioning' {
             Restore-YurunaTestEnvironment -Saved $saved
         }
         Should -Invoke Request-ConfigSyncVaultCredential -ModuleName Test.ConfigServiceSync -Times 1 -Exactly -ParameterFilter {
-            $Secret -eq 'test-config:repositories.ghToken' -and $Token -eq 'fixture-auth-key'
+            $Secret -eq 'test-config:repositories.gitHubToken' -and $Token -eq 'fixture-auth-key'
         }
-        ($warnings -join ' ') | Should -Match 'repositories.ghToken: .*Keeping the local value'
-        (Get-YurunaConfigContent -Id test-config -RepoRoot $patTmpDir -Path $config -NoCache).repositories.ghToken |
+        ($warnings -join ' ') | Should -Match 'repositories.gitHubToken: .*Keeping the local value'
+        (Get-YurunaConfigContent -ID test-config -RepoRoot $patTmpDir -Path $config -NoCache).repositories.gitHubToken |
             Should -BeExactly 'fixture-local-token'
     }
 
@@ -624,7 +656,7 @@ Describe 'host-service bounce' {
         $bnBody = @'
 param([switch]$Restart)
 Write-Output 'Stopped existing host service (PID 1234).'
-Write-Output 'Caching-proxy service: detected, port map OK'
+Write-Output 'Caching proxy: detected, port map OK'
 $dir  = '<BNDIR>'
 $sink = Join-Path $dir 'stdin.empty'
 if (-not (Test-Path $sink)) { [System.IO.File]::WriteAllBytes($sink, [byte[]]@()) }
@@ -648,7 +680,7 @@ exit 0
     AfterAll {
         if (Test-Path -LiteralPath $bnPidFile) {
             $gcPid = (Get-Content -LiteralPath $bnPidFile -Raw).Trim()
-            if ($gcPid) { Stop-Process -Id $gcPid -Force -ErrorAction SilentlyContinue }
+            if ($gcPid) { Stop-Process -ID $gcPid -Force -ErrorAction SilentlyContinue }
         }
         Remove-YurunaTestTempDir $bnDir
         # The helper names its transcript after this process and leaves it for
@@ -672,7 +704,7 @@ exit 0
         Assert-True ($sw.Elapsed.TotalSeconds -lt 15) `
             "bounce returned in $([int]$sw.Elapsed.TotalSeconds)s -- it is not waiting on the detached server"
         Assert-True (Test-Path -LiteralPath $r.logPath) 'the child transcript is left for the operator'
-        Assert-True ((Get-Content -LiteralPath $r.logPath -Raw) -match 'Caching-proxy service') `
+        Assert-True ((Get-Content -LiteralPath $r.logPath -Raw) -match 'Caching proxy') `
             'the transcript carries the child progress lines the operator needs'
     }
 }
@@ -917,23 +949,23 @@ if (-not $IsWindows) {
 Describe 'secret leaves stay local until the peer supplies an encrypted value' {
     It 'keeps the local reference and drops a legacy peer literal during a merge' {
         $reference = New-ReferenceDoc
-        $reference.repositories.ghToken = 'legacy-peer-fixture'
-        $local = @{ repositories = @{ ghToken = 'vault:local-github' } }
+        $reference.repositories.gitHubToken = 'legacy-peer-fixture'
+        $local = @{ repositories = @{ gitHubToken = 'vault:local-github' } }
         $merged = Merge-ConfigSyncReferenceConfig -Reference $reference -Local $local -NoPool -HostType 'host.ubuntu.kvm'
-        $merged.Config.repositories.ghToken | Should -BeExactly 'vault:local-github'
+        $merged.Config.repositories.gitHubToken | Should -BeExactly 'vault:local-github'
 
         $reference = New-ReferenceDoc
-        $reference.repositories.ghToken = 'vault:peer-entry'
+        $reference.repositories.gitHubToken = 'vault:peer-entry'
         $merged = Merge-ConfigSyncReferenceConfig -Reference $reference -Local $null -NoPool -HostType 'host.ubuntu.kvm'
-        $merged.Config.repositories.Contains('ghToken') | Should -BeFalse
+        $merged.Config.repositories.Contains('gitHubToken') | Should -BeFalse
     }
 
     It 'does not count an omitted secret or its marker toward freshness' {
         $template = Join-Path $TestDrive 'freshness.yml'
-        [IO.File]::WriteAllText($template, "repositories:`n  ghToken: ''`n  projectUrl: file:///fixture`n")
+        [IO.File]::WriteAllText($template, "repositories:`n  gitHubToken: ''`n  projectUrl: file:///fixture`n")
         $reference = @{ repositories = @{ projectUrl = 'file:///fixture' } }
         (Test-ConfigSyncReferenceFreshness -Reference $reference -TemplatePath $template).IsCurrent | Should -BeTrue
-        $reference.repositories['ghToken'] = @{ secret = 'set' }
+        $reference.repositories['gitHubToken'] = @{ secret = 'set' }
         (Test-ConfigSyncReferenceFreshness -Reference $reference -TemplatePath $template).IsCurrent | Should -BeTrue
     }
 
@@ -945,14 +977,14 @@ Describe 'secret leaves stay local until the peer supplies an encrypted value' {
                 $query[$name] = [uri]::UnescapeDataString($value)
             }
             $query.Contains('user') | Should -BeFalse
-            $query.secret | Should -BeExactly 'test-config:repositories.ghToken'
+            $query.secret | Should -BeExactly 'test-config:repositories.gitHubToken'
             Test-ConfigSyncProof -Token 'fixture-auth-key' -User $query.secret -Nonce $query.nonce -Proof $query.proof |
                 Should -BeTrue
             $envelope = Protect-ConfigSyncCredential -Token 'fixture-auth-key' -User $query.secret -ClientNonce $query.nonce -Password 'synthetic-secret'
             $envelope['ok'] = $true
             @{ StatusCode = 200; Content = ($envelope | ConvertTo-Json -Compress) }
         }
-        $result = Request-ConfigSyncVaultCredential -ReferenceHost 'fixture-host' -Secret 'test-config:repositories.ghToken' -Token 'fixture-auth-key'
+        $result = Request-ConfigSyncVaultCredential -ReferenceHost 'fixture-host' -Secret 'test-config:repositories.gitHubToken' -Token 'fixture-auth-key'
         $result.Ok | Should -BeTrue
         $result.Password | Should -BeExactly 'synthetic-secret'
         Should -Invoke Invoke-WebRequest -ModuleName Test.ConfigServiceSync -Times 1 -Exactly
@@ -964,16 +996,16 @@ Describe 'a Syzygy join uses the revision it read before exchanging credentials'
         $root = Join-Path $TestDrive 'unverified-nas'
         $config = Join-Path $root 'operator.config.yml'
         [void][IO.Directory]::CreateDirectory($root)
-        $original = "repositories:`n  ghToken: vault:existing-entry`n"
+        $original = "repositories:`n  gitHubToken: vault:existing-entry`n"
         [IO.File]::WriteAllText($config, $original)
         Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
         Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
             @{
                 networkStorage = @{
                     poolStorageNetworkPath = '//fixture-nas/work/pool'
-                    poolStorageNetworkUser = 'fixture-pool'
+                    poolStorageSmbAccount = 'fixture-pool'
                     stashStorageNetworkPath = '//fixture-nas/work/stash'
-                    stashStorageNetworkUser = 'fixture-stash'
+                    stashStorageSmbAccount = 'fixture-stash'
                 }
             }
         }
@@ -999,7 +1031,7 @@ Describe 'a Syzygy join uses the revision it read before exchanging credentials'
 
     It 'refuses a concurrent edit and preserves the new operator URL on disk' {
         $root = Join-Path $TestDrive 'concurrent-sync'
-        $script:ChosenSyncConfig = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
+        $script:ChosenSyncConfig = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $root
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:ChosenSyncConfig))
         $script:BeforeSync = "repositories:`n  projectUrl: file:///operator/before`n"
         [IO.File]::WriteAllText($script:ChosenSyncConfig, $script:BeforeSync)
@@ -1009,9 +1041,9 @@ Describe 'a Syzygy join uses the revision it read before exchanging credentials'
             @{
                 networkStorage = @{
                     poolStorageNetworkPath = '//fixture-nas/work/pool'
-                    poolStorageNetworkUser = 'fixture-pool'
+                    poolStorageSmbAccount = 'fixture-pool'
                     stashStorageNetworkPath = '//fixture-nas/work/stash'
-                    stashStorageNetworkUser = 'fixture-stash'
+                    stashStorageSmbAccount = 'fixture-stash'
                 }
             }
         }
@@ -1021,7 +1053,7 @@ Describe 'a Syzygy join uses the revision it read before exchanging credentials'
             [pscustomobject]@{ Converged = $true; User = 'fixture-stash' }
         }
         Mock -ModuleName Test.ConfigServiceSync Receive-ConfigSyncSharedSecret {
-            [pscustomobject]@{ Descriptor = (Get-YurunaConfigSecretDescriptor -Id test-config -Shareable); Value = 'synthetic-peer-secret' }
+            [pscustomobject]@{ Descriptor = (Get-YurunaConfigSecretDescriptor -ID test-config -Shareable); Value = 'synthetic-peer-secret' }
         }
         Mock -ModuleName Test.ConfigServiceSync Set-ConfigSyncSharedSecret {}
         $priorPath = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
@@ -1038,6 +1070,6 @@ Describe 'a Syzygy join uses the revision it read before exchanging credentials'
         Should -Invoke Set-ConfigSyncSharedSecret -ModuleName Test.ConfigServiceSync -Times 0 -Exactly
         [IO.File]::ReadAllText($script:ChosenSyncConfig) | Should -BeExactly $script:ConcurrentText
         [IO.File]::Exists("$script:ChosenSyncConfig.backup") | Should -BeFalse
-        @(Get-YurunaConfigHistory -Id test-config -Path $script:ChosenSyncConfig -RepoRoot $root).Count | Should -Be 0
+        @(Get-YurunaConfigHistory -ID test-config -Path $script:ChosenSyncConfig -RepoRoot $root).Count | Should -Be 0
     }
 }

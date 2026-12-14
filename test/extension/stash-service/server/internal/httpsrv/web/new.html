@@ -8,13 +8,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title data-i18n="stash.new_stash_yuruna_stash">New stash &mdash; Yuruna Stash</title>
+  <title data-i18n="stash.new_stash_yuruna_stash">New stash entry &mdash; Yuruna stash</title>
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body class="has-footer-bar">
   <header class="app">
     <div class="brand">
-      <span class="name" id="header-name"><a href="/" data-i18n="stash.yuruna_stash">Yuruna Stash</a></span>
+      <span class="name" id="header-name"><a href="/" data-i18n="stash.yuruna_stash">Yuruna stash</a></span>
       <span class="version" id="header-version"></span>
     </div>
     <span class="spacer"></span>
@@ -24,14 +24,14 @@
         <span class="menu-icon" aria-hidden="true">&#9776;</span><span class="menu-label" data-i18n="stash.menu">Menu</span>
       </button>
       <nav class="menu-panel" id="menu-panel" aria-label="Pages" hidden data-i18n-aria-label="stash.pages">
-        <a href="/" data-i18n="stash.stashes">Stashes</a>
-        <a href="/new" aria-current="page" data-i18n="stash.new_stash">New stash</a>
+        <a href="/" data-i18n="stash.stashes">Stash entries</a>
+        <a href="/new" aria-current="page" data-i18n="stash.new_stash">New stash entry</a>
         <a class="menu-out" href="https://yuruna.link/42f5e921" target="_blank" rel="noopener" data-i18n="stash.guide">Guide</a>
       </nav>
     </div>
   </header>
   <main>
-    <h1 data-i18n="stash.new_stash">New stash</h1>
+    <h1 data-i18n="stash.new_stash">New stash entry</h1>
     <div id="msg" role="alert"></div>
     <!-- Real buttons, not styled divs. The upload form below starts hidden and
          these are the only thing that reveals it, so as <div>s they put one of
@@ -53,7 +53,7 @@
       <label for="text" data-i18n="stash.content">Content</label>
       <textarea id="text" name="text" placeholder="Paste content here..." data-i18n-placeholder="stash.paste_content_here"></textarea>
       <div class="actions">
-        <button class="btn primary" type="submit" data-i18n="stash.create_stash">Create stash</button>
+        <button class="btn primary" type="submit" data-i18n="stash.create_stash">Create stash entry</button>
       </div>
     </form>
 
@@ -63,7 +63,7 @@
       <label for="files" data-i18n="stash.file_s_multiple_files_are_grouped_into_one_zip">File(s) -- multiple files are grouped into one ZIP</label>
       <input type="file" id="files" name="files" multiple>
       <div class="actions">
-        <button class="btn primary" type="submit" data-i18n="stash.upload_stash">Upload stash</button>
+        <button class="btn primary" type="submit" data-i18n="stash.upload_stash">Upload stash entry</button>
       </div>
     </form>
   </main>

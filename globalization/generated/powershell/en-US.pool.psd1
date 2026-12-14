@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4287c576-70ba-465a-5472-248e943d02a9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -124,7 +124,7 @@
         }
         ').'
     )
-    'pool.board_yuruna_pool_control' = 'Board — Yuruna Pool Control'
+    'pool.board_yuruna_pool_control' = 'Board — Yuruna pool control service'
     'pool.cancel' = 'Cancel'
     'pool.check' = 'Check'
     'pool.command1_scans_command2_through_command3_a_smaller_prefix_number_' = @(
@@ -274,7 +274,7 @@
     'pool.detail' = 'Detail'
     'pool.diagnostic_auto_enrollment_assignment' = 'Hosts land here automatically and keep running their own project.'
     'pool.diagnostic_configuration_absent' = 'no configuration URL to check'
-    'pool.diagnostic_configuration_configure' = 'The guest bring-up creates a writable store on the pool NAS when one is absent; an empty value here means the NAS was not mounted at bring-up. Set POOL_CONTROL_CONFIGURATION_GIT_URL in /etc/yuruna/pool-control-service.env (re-read per request, no restart needed), or pool.configurationGitUrl in config/current/test.config.yml before rebuilding.'
+    'pool.diagnostic_configuration_configure' = 'The guest bring-up creates a writable store on the pool NAS when one is absent; an empty value here means the NAS was not mounted at bring-up. Set POOL_CONTROL_CONFIGURATION_GIT_URL in /etc/yuruna/pool-control-service.env (re-read per request, no restart needed), or pool.configurationRepositoryUrl in config/current/test.config.yml before rebuilding.'
     'pool.diagnostic_configuration_empty' = 'empty: no configuration store resolved from the launch flag or the config file'
     'pool.diagnostic_configuration_initialize' = 'The pool NAS store is created by the guest bring-up; if the NAS mounted late, re-run the bring-up script or git init --bare it.'
     'pool.diagnostic_configuration_not_bare' = @(
@@ -465,7 +465,7 @@
         ': writable'
     )
     'pool.diagnostics' = 'Diagnostics'
-    'pool.diagnostics_yuruna_pool_control' = 'Diagnostics — Yuruna Pool Control'
+    'pool.diagnostics_yuruna_pool_control' = 'Diagnostics — Yuruna pool control service'
     'pool.discovered' = 'discovered'
     'pool.discovered_hosts_are_not_being_saved_value1' = @(
         'Discovered hosts are not being saved: '
@@ -496,7 +496,7 @@
         }
         '.'
     )
-    'pool.enter_a_pool_id' = 'Enter a pool id.'
+    'pool.enter_a_pool_id' = 'Enter a pool ID.'
     'pool.enter_the_lab_token' = 'Enter the Lab token'
     'pool.every_dependency_a_ui_request_touches_probed_in_the_order_a_reque' = 'Every dependency a UI request touches, probed in the order a request touches it. A failing check names what to fix in the guest.'
     'pool.every_host_the_aggregator_knows_control_command1_this_lab_s_token' = @(
@@ -572,7 +572,7 @@
     'pool.host_id' = 'Host ID'
     'pool.host_id_7b624c8f' = 'Host ID'
     'pool.host_id_to_add_to_pool_value1' = @(
-        'Host id to add to pool '
+        'Host ID to add to pool '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -636,7 +636,7 @@
         }
         ' but has no address for it.'
     )
-    'pool.host_repair_host_id_invalid' = 'hostId must be a 32-character hexadecimal host id.'
+    'pool.host_repair_host_id_invalid' = 'hostId must be a 32-character hexadecimal host ID.'
     'pool.host_repair_host_refused' = @(
         'Host '
         @{
@@ -957,7 +957,7 @@
         ').'
     )
     'pool.host_update_open_diagnostics' = 'Open the host''s Diagnostics page'
-    'pool.host_update_page_title' = 'Update host — Yuruna Pool Control'
+    'pool.host_update_page_title' = 'Update host — Yuruna pool control service'
     'pool.host_update_request_conflict' = @(
         'Request '
         @{
@@ -1162,7 +1162,7 @@
             )
         }
     }
-    'pool.hosts_yuruna_pool_control' = 'Hosts — Yuruna Pool Control'
+    'pool.hosts_yuruna_pool_control' = 'Hosts — Yuruna pool control service'
     'pool.ips' = 'IPs:'
     'pool.it_will_also_be_excluded_from_auto_enrollment_so_the_sweep_will_n' = "`n`nIt will also be excluded from auto-enrollment, so the sweep will not add it back."
     'pool.lab_token' = 'Lab token'
@@ -1288,7 +1288,7 @@
         }
     )
     'pool.pool_id' = 'Pool ID'
-    'pool.pool_id_66d3d3f3' = 'Pool id'
+    'pool.pool_id_66d3d3f3' = 'Pool ID'
     'pool.pool_membership_moved_to_value1' = @(
         'Pool membership moved to '
         @{
@@ -1336,7 +1336,7 @@
         ''' has no members; nothing to drive.'
     )
     'pool.pools' = 'Pools'
-    'pool.pools_yuruna_pool_control' = 'Pools — Yuruna Pool Control'
+    'pool.pools_yuruna_pool_control' = 'Pools — Yuruna pool control service'
     'pool.process' = 'Process'
     'pool.process_environment' = 'Process environment'
     'pool.progress' = 'Progress'
@@ -1661,7 +1661,7 @@
             'trust' = 'external'
         }
     )
-    'pool.scan_yuruna_pool_control' = 'Scan — Yuruna Pool Control'
+    'pool.scan_yuruna_pool_control' = 'Scan — Yuruna pool control service'
     'pool.service_diagnostics' = 'Service diagnostics'
     'pool.service_user' = 'Service user'
     'pool.show_hostnames' = 'Show hostnames'
@@ -1922,5 +1922,5 @@
     'pool.what_to_do' = 'What to do'
     'pool.which_build_is_actually_running_and_for_how_long_establishes_whet' = 'Which build is actually running, and for how long — establishes whether a fix was deployed at all.'
     'pool.which_network_cidr_notation' = 'Which network? (CIDR notation)'
-    'pool.yuruna_pool_control' = 'Yuruna Pool Control'
+    'pool.yuruna_pool_control' = 'Yuruna pool control service'
 }

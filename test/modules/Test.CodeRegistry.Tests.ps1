@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b58e0c-4d71-4936-a2f5-91c30d6b7e48
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -119,8 +119,8 @@ Describe 'every stable code is declared once and spelled the same everywhere' {
                 $property = if ($role -eq 'producer') { 'producedBy' } else { 'consumedBy' }
                 foreach ($rel in @($c.$property)) {
                     if (-not $rel) { continue }
-                    $edgeId = "code:$($c.wireCode):$role`:$rel"
-                    $edge = @($map.consumers | Where-Object id -CEQ $edgeId)
+                    $edgeID = "code:$($c.wireCode):$role`:$rel"
+                    $edge = @($map.consumers | Where-Object id -CEQ $edgeID)
                     if ($edge.Count -ne 1) {
                         $findings += "'$($c.wireCode)' has no unique generated $role edge for $rel"
                     } elseif ([int]$edge[0].matchCount -lt 1) {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ea8af8-5cff-4141-a7b1-74224e2ce4d0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -11,8 +11,8 @@
 BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module powershell-yaml -Force
-    $script:hostId = '42abcdef0123456789abcdef01234567'
-    $script:peerId = '42bbbbbb0123456789abcdef01234567'
+    $script:hostID = '42abcdef0123456789abcdef01234567'
+    $script:peerID = '42bbbbbb0123456789abcdef01234567'
     $repoRoot = Split-Path (Split-Path $PSScriptRoot)
     $source = Get-Content -Raw (Join-Path $repoRoot 'test/pool/Remove-HostFromPool.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
@@ -28,7 +28,7 @@ Import-Module '__GLOBAL__' -Force -DisableNameChecking
 Import-Module powershell-yaml
 $ExitOk = 0
 $ExitFailure = 1
-function Format-YurunaHostId { param($HostId) return $HostId }
+function Format-YurunaHostID { param($HostID) return $HostID }
 function Open-YurunaPoolAdminStore { param($ConfigurationGitUrl, $ConfigurationDir, $Confirm) return @{ Ok = $true; Target = @{ ConfigurationGitUrl = 'fixture'; ConfigurationDir = $ConfigurationDir }; Error = '' } }
 function Publish-YurunaPoolDocChange {
     param($ConfigurationDir, $RelPath, $Doc, $SchemaName, $Message, $Confirm)
@@ -49,10 +49,10 @@ function Publish-YurunaPoolDocChange {
         param([bool]$Member = $true, [bool]$Policy = $true)
         $dir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $dir
-        $members = @($script:peerId)
-        if ($Member) { $members += $script:hostId }
+        $members = @($script:peerID)
+        if ($Member) { $members += $script:hostID }
         $doc = [ordered]@{ schemaVersion = 2; pools = @([ordered]@{ poolId = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; members = $members }) }
-        if ($Policy) { $doc['autoEnrollment'] = [ordered]@{ enabled = $true; targetPoolId = 'lab'; excluded = @($script:peerId) } }
+        if ($Policy) { $doc['autoEnrollment'] = [ordered]@{ enabled = $true; targetPoolId = 'lab'; excluded = @($script:peerID) } }
         Set-Content -LiteralPath (Join-Path $dir 'pools.yml') -Value (ConvertTo-Yaml $doc)
         return $dir
     }
@@ -64,38 +64,38 @@ Describe 'durable auto-enrollment exclusions' {
         @{ Member = $false; Policy = $false }
     ) {
         $dir = New-ExclusionFixture -Member $Member -Policy $Policy
-        $output = & pwsh -NoProfile -NonInteractive -File $script:child -HostId $script:hostId -Exclude -ConfigurationDir $dir 2>&1
+        $output = & pwsh -NoProfile -NonInteractive -File $script:child -HostID $script:hostID -Exclude -ConfigurationDir $dir 2>&1
         Assert-Equal 0 $LASTEXITCODE ($output -join "`n")
         $saved = Get-Content -Raw (Join-Path $dir 'pools.yml') | ConvertFrom-Yaml
-        Assert-False ($saved.pools[0].members -contains $script:hostId)
-        Assert-True ($saved.pools[0].members -contains $script:peerId)
-        Assert-True ($saved.autoEnrollment.excluded -contains $script:hostId)
+        Assert-False ($saved.pools[0].members -contains $script:hostID)
+        Assert-True ($saved.pools[0].members -contains $script:peerID)
+        Assert-True ($saved.autoEnrollment.excluded -contains $script:hostID)
         # The v2 fixture is written back at schemaVersion 4: every admin write
         # persists the upgrade Read-YurunaPoolsDoc applies.
         Assert-Equal 4 $saved.schemaVersion
-        Assert-Equal "pool: exclude $($script:hostId) from auto-enrollment" (Get-Content -Raw (Join-Path $dir 'published')).Trim()
+        Assert-Equal "pool: exclude $($script:hostID) from auto-enrollment" (Get-Content -Raw (Join-Path $dir 'published')).Trim()
         if ($Policy) {
-            Assert-True ($saved.autoEnrollment.excluded -contains $script:peerId)
+            Assert-True ($saved.autoEnrollment.excluded -contains $script:peerID)
             Assert-True $saved.autoEnrollment.enabled
         }
         Assert-Equal 1 @(Get-Content (Join-Path $dir 'published')).Count
-        $output = & pwsh -NoProfile -NonInteractive -File $script:child -HostId $script:hostId -Exclude -ConfigurationDir $dir 2>&1
+        $output = & pwsh -NoProfile -NonInteractive -File $script:child -HostID $script:hostID -Exclude -ConfigurationDir $dir 2>&1
         Assert-Equal 0 $LASTEXITCODE ($output -join "`n")
         Assert-Equal 1 @(Get-Content (Join-Path $dir 'published')).Count 'repeated exclusion must not publish again'
     }
     It 'retains ordinary pool-only removal semantics without the switch' {
         $dir = New-ExclusionFixture -Policy $false
-        $output = & pwsh -NoProfile -NonInteractive -File $script:child -PoolId lab -HostId $script:hostId -ConfigurationDir $dir 2>&1
+        $output = & pwsh -NoProfile -NonInteractive -File $script:child -PoolID lab -HostID $script:hostID -ConfigurationDir $dir 2>&1
         Assert-Equal 0 $LASTEXITCODE ($output -join "`n")
         $saved = Get-Content -Raw (Join-Path $dir 'pools.yml') | ConvertFrom-Yaml
-        Assert-False ($saved.pools[0].members -contains $script:hostId)
+        Assert-False ($saved.pools[0].members -contains $script:hostID)
         Assert-False $saved.ContainsKey('autoEnrollment')
-        Assert-Equal "pool: remove $($script:hostId) from lab" (Get-Content -Raw (Join-Path $dir 'published')).Trim()
+        Assert-Equal "pool: remove $($script:hostID) from lab" (Get-Content -Raw (Join-Path $dir 'published')).Trim()
     }
     It 'reports a publication refusal instead of promising a durable exclusion' {
         $dir = New-ExclusionFixture
         Set-Content -LiteralPath (Join-Path $dir 'publish.fail') -Value 'refuse'
-        $null = & pwsh -NoProfile -NonInteractive -File $script:child -HostId $script:hostId -Exclude -ConfigurationDir $dir 2>&1
+        $null = & pwsh -NoProfile -NonInteractive -File $script:child -HostID $script:hostID -Exclude -ConfigurationDir $dir 2>&1
         Assert-NotEqual 0 $LASTEXITCODE
         Assert-False (Test-Path (Join-Path $dir 'published'))
     }

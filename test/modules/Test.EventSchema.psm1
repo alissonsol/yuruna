@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d40efa-2d27-4f91-93ff-3707aaa44c6b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -73,7 +73,7 @@ $script:RequiredField = @('timestamp', 'event')
 $script:TypedField = @{
     timestamp           = 'string'
     event               = 'string'
-    cycleStartUtc       = 'string'
+    cycleStartTimeUtc       = 'string'
     runId               = 'string'
     cycleFolder         = 'string'
     cycleNumber         = 'int'

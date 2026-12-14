@@ -4,7 +4,7 @@
   "locale": "en-US",
   "messages": {
     "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": {
-      "message": "A cycle is currently running. Save the config, abort the running cycle, and start a new one? In-progress VMs are removed first -- this is not instant: each running VM is given up to ~30 seconds to shut down (macOS/UTM is the slowest), so with several VMs up the new cycle can take a minute or two to begin.",
+      "message": "Save the configuration, abort the current cycle and start a new one? First, each VM has about 30 seconds to shut down before removal. With several VMs this may take a minute or two, especially on macOS/UTM.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -162,7 +162,7 @@
       "lifecycle": "active"
     },
     "status.api_forbidden_deny_list_1c7d1cfa": {
-      "message": "Forbidden (deny-list)",
+      "message": "Forbidden (denylist)",
       "description": "Host status HTTP refusal; nonlinguistic URL/path values arrive as typed arguments.",
       "lifecycle": "active"
     },
@@ -329,7 +329,7 @@
       "lifecycle": "active"
     },
     "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": {
-      "message": "no caching-proxy-service CA resolvable",
+      "message": "no caching proxy CA resolvable",
       "description": "Host status HTTP refusal; nonlinguistic URL/path values arrive as typed arguments.",
       "lifecycle": "active"
     },
@@ -607,12 +607,12 @@
       "lifecycle": "active"
     },
     "status.cache_caching_proxy_service_306beb37": {
-      "message": "Caching-proxy service:",
+      "message": "Caching proxy:",
       "description": "Cached status HTML label preceding the detected-service link.",
       "lifecycle": "active"
     },
     "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": {
-      "message": "Caching-proxy service: configured at {address}, not answering",
+      "message": "Caching proxy: configured at {address}, not answering",
       "description": "Caching proxy health summary; address is untrusted data.",
       "lifecycle": "active",
       "placeholders": {
@@ -624,17 +624,17 @@
       }
     },
     "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": {
-      "message": "Caching-proxy service: detected (port map failed)",
+      "message": "Caching proxy: detected (port map failed)",
       "description": "Cached status HTML summary of the local caching proxy.",
       "lifecycle": "active"
     },
     "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": {
-      "message": "Caching-proxy service: detected (port map owned by a bring-up)",
+      "message": "Caching proxy: detected (port map owned by a bring-up)",
       "description": "Cached status HTML summary of the local caching proxy.",
       "lifecycle": "active"
     },
     "status.cache_caching_proxy_service_not_detected_eeb2edfb": {
-      "message": "Caching-proxy service: not detected",
+      "message": "Caching proxy: not detected",
       "description": "Cached status HTML summary of the local caching proxy.",
       "lifecycle": "active"
     },
@@ -644,7 +644,7 @@
       "lifecycle": "active"
     },
     "status.caching_proxy_test_endpoint_unavailable_value1": {
-      "message": "Caching-proxy test endpoint unavailable: {value1}",
+      "message": "Caching proxy test endpoint unavailable: {value1}",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -656,12 +656,12 @@
       }
     },
     "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": {
-      "message": "Caching-proxy test timed out (15 s) - not reachable from this host?",
+      "message": "Caching proxy test timed out (15 s) - not reachable from this host?",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
     "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": {
-      "message": "Caching-proxy test timed out (15 s) — not reachable from this host?",
+      "message": "Caching proxy test timed out (15 s) — not reachable from this host?",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -688,12 +688,12 @@
     "status.config_field_autorepairafterstalls": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "autoRepairAfterStalls"
+      "message": "stall threshold for automatic host repair"
     },
     "status.config_field_autoremediation": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "autoRemediation"
+      "message": "automatic repair"
     },
     "status.config_field_autoseed": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -708,12 +708,12 @@
     "status.config_field_cachingproxyip": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "cachingProxyIp"
+      "message": "caching proxy IP address"
     },
     "status.config_field_chardelayms": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "charDelayMs"
+      "message": "delay between characters"
     },
     "status.config_field_cleanupvmnameprefixes": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -723,7 +723,7 @@
     "status.config_field_configservice": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "configService"
+      "message": "configuration service"
     },
     "status.config_field_cycledelayseconds": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -768,7 +768,7 @@
     "status.config_field_ghtoken": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "ghToken"
+      "message": "GitHub token"
     },
     "status.config_field_guestquarantine": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -783,7 +783,7 @@
     "status.config_field_configurationgiturl": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "configurationGitUrl"
+      "message": "pool configuration repository URL"
     },
     "status.config_field_labhealth": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -813,7 +813,7 @@
     "status.config_field_maxattemptspercycle": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "maxAttemptsPerCycle"
+      "message": "repair attempt limit"
     },
     "status.config_field_maxholdattempts": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -858,17 +858,17 @@
     "status.config_field_poolstoragelocalpath": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "poolStorageLocalPath"
+      "message": "pool storage mount point"
     },
     "status.config_field_poolstoragenetworkpath": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "poolStorageNetworkPath"
+      "message": "pool storage network path"
     },
     "status.config_field_poolstoragenetworkuser": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "poolStorageNetworkUser"
+      "message": "pool storage SMB account"
     },
     "status.config_field_port": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -903,7 +903,7 @@
     "status.config_field_refreshseconds": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "refreshSeconds"
+      "message": "VM image refresh interval"
     },
     "status.config_field_repositories": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -938,42 +938,42 @@
     "status.config_field_stashstoragelocalpath": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "stashStorageLocalPath"
+      "message": "stash storage mount point"
     },
     "status.config_field_stashstoragenetworkpath": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "stashStorageNetworkPath"
+      "message": "stash storage network path"
     },
     "status.config_field_stashstoragenetworkuser": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "stashStorageNetworkUser"
+      "message": "stash storage SMB account"
     },
     "status.config_field_hostservice": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "hostService"
+      "message": "host service"
     },
     "status.config_field_steptimeoutseconds": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "stepTimeoutSeconds"
+      "message": "step timeout"
     },
     "status.config_field_stoponfailure": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "stopOnFailure"
+      "message": "stop the cycle on failure"
     },
     "status.config_field_successesbeforerearm": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
       "message": "successesBeforeRearm"
     },
-    "status.config_field_testcycle": {
+    "status.config_field_cycle": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "testCycle"
+      "message": "cycle"
     },
     "status.config_field_testvmnameprefix": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -1172,7 +1172,7 @@
       "lifecycle": "active"
     },
     "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": {
-      "message": "Could not determine runner status ({value1}). Save and start cycle anyway? In-progress VMs (if any) are removed first -- up to ~30 seconds per running VM (macOS/UTM is the slowest), so the new cycle may take a minute or two to begin.",
+      "message": "Runner status unknown ({value1}). Save and start a cycle anyway? First, each VM has about 30 seconds to shut down before removal. With several VMs this may take a minute or two, especially on macOS/UTM.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -1463,7 +1463,7 @@
       "message": "(empty)"
     },
     "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": {
-      "message": "Enter a valid IP address to test caching-proxy-service connectivity from host.",
+      "message": "Enter a valid IP address to test caching proxy connectivity from host.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -2265,7 +2265,7 @@
     },
     "status.host_update_blocks": {
       "message": "A host update ({requestId}) is in progress; try again when it finishes.",
-      "description": "Diagnostics page result when a host repair, or Config page result when a start-cycle, was refused because a host update holds the host (test/status/yuruna.common.js).",
+      "description": "Diagnostics page result when a host repair, or Configuration page result when a start-cycle, was refused because a host update holds the host (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
         "requestId": {
@@ -2631,7 +2631,7 @@
       }
     },
     "status.leave_the_field_to_test_caching_proxy_service_from_host": {
-      "message": "Leave the field to test caching-proxy service from host.",
+      "message": "Leave the field to test caching proxy from host.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -2765,8 +2765,8 @@
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
-    "status.no_perf_data_yet_run_at_least_one_test_cycle": {
-      "message": "No perf data yet — run at least one test cycle.",
+    "status.no_perf_data_yet_run_at_least_one_cycle": {
+      "message": "No perf data yet — run at least one cycle.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -2934,7 +2934,7 @@
       "message": "Workload"
     },
     "status.process_environment_value_the_host_service_inherited_at_startup": {
-      "message": "Process-environment value the host service inherited at startup. Read-only here; fallback source only: at cycle start the vmStart.cachingProxyIp field above is probed first and wins when its :3128 answers. Export this in the shell that launches Start-TestRunner.ps1 for hosts whose config field is empty.",
+      "message": "Read-only fallback from the host service environment. At cycle start, vmStart.cachingProxyIPAddress takes priority if port 3128 responds. Export the fallback in the shell that starts Start-TestRunner.ps1.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -3012,8 +3012,8 @@
       "lifecycle": "active",
       "message": "Resume the sequence in place (no snapshot restore)"
     },
-    "status.run_command1_to_start_a_test_cycle": {
-      "message": "Run {command1} to start a test cycle.",
+    "status.run_command1_to_start_a_cycle": {
+      "message": "Run {command1} to start a cycle.",
       "description": "Complete paragraph or standalone label in test/status/index.html. Command placeholders preserve literal machine syntax.",
       "lifecycle": "active",
       "placeholders": {
@@ -3024,8 +3024,8 @@
         }
       }
     },
-    "status.run_start_testrunner_ps1_to_start_a_test_cycle": {
-      "message": "Run Start-TestRunner.ps1 to start a test cycle.",
+    "status.run_start_testrunner_ps1_to_start_a_cycle": {
+      "message": "Run Start-TestRunner.ps1 to start a cycle.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -3076,8 +3076,8 @@
       }
     },
     "status.runner_resident": {
-      "message": "Resident runner: commit {commit}, started {startedAt}.",
-      "description": "Host page line in the runner attempt failures section (test/status/yuruna.common.js renderRunnerResident): the framework commit the resident runner loaded and when it started, as status.json reports them. Values are untrusted display data; keep placeholders.",
+      "message": "Outer runner: commit {commit}, started {startedAt}.",
+      "description": "Host page line in the runner attempt failures section (test/status/yuruna.common.js renderRunnerResident): the framework commit the outer runner loaded and when it started, as status.json reports them. Values are untrusted display data; keep placeholders.",
       "lifecycle": "active",
       "placeholders": {
         "commit": {
@@ -3093,8 +3093,8 @@
       }
     },
     "status.runner_resident_unreported": {
-      "message": "The resident runner has not reported its commit and start time. A runner started before that report existed reports them after its next restart.",
-      "description": "Host page line in the runner attempt failures section (test/status/yuruna.common.js renderRunnerResident) when status.json carries no report from the resident runner.",
+      "message": "The outer runner has yet to report its commit and start time. Older runners report both on restart.",
+      "description": "Host page line in the runner attempt failures section (test/status/yuruna.common.js renderRunnerResident) when status.json carries no report from the outer runner.",
       "lifecycle": "active"
     },
     "status.save": {
@@ -3273,7 +3273,7 @@
     },
     "status.start_cycle_blocked_by_repair": {
       "message": "A host repair ({requestId}) is in progress; the cycle cannot start until it finishes.",
-      "description": "Config page result when start-cycle was refused because a host repair holds the host (test/status/yuruna.common.js).",
+      "description": "Configuration page result when start-cycle was refused because a host repair holds the host (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
         "requestId": {
@@ -3285,12 +3285,12 @@
     },
     "status.start_cycle_cycle_restarted": {
       "message": "Cycle restarted",
-      "description": "Config page result when the start-cycle worker woke a running runner (test/status/yuruna.common.js); shown inside the returning-to-status sentence.",
+      "description": "Configuration page result when the start-cycle worker woke a running runner (test/status/yuruna.common.js); shown inside the returning-to-status sentence.",
       "lifecycle": "active"
     },
     "status.start_cycle_failed": {
       "message": "Start-cycle failed ({reason}).",
-      "description": "Config page result when the start-cycle worker was refused or failed (test/status/yuruna.common.js); the reason is a machine code shown as inert text.",
+      "description": "Configuration page result when the start-cycle worker was refused or failed (test/status/yuruna.common.js); the reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -3302,7 +3302,7 @@
     },
     "status.start_cycle_no_report": {
       "message": "Start-cycle {operationId} has not reported after {seconds} seconds; check the host.",
-      "description": "Config page result when the start-cycle worker published no outcome before the page's cap (test/status/yuruna.common.js).",
+      "description": "Configuration page result when the start-cycle worker published no outcome before the page's cap (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
         "operationId": {
@@ -3318,8 +3318,8 @@
       }
     },
     "status.start_cycle_not_spawned": {
-      "message": "The cycle restart was requested, but the runner's state could not be confirmed, so no second runner was started ({reason}). A running runner restarts its cycle; if none is running, start it on the host.",
-      "description": "Config page result when the start-cycle worker wrote the restart request but left the runner alone because its state was unknown (test/status/yuruna.common.js); starting a second runner beside a live one is what this avoids. The reason is a machine code shown as inert text.",
+      "message": "Runner status unknown ({reason}). To avoid starting a second runner, only a cycle restart was requested. If no runner is active, start it on the host.",
+      "description": "Configuration page result when the start-cycle worker wrote the restart request but left the runner alone because its state was unknown (test/status/yuruna.common.js); starting a second runner beside a live one is what this avoids. The reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -3331,12 +3331,12 @@
     },
     "status.start_cycle_queued": {
       "message": "Start-cycle accepted; stopping in-progress VMs and starting the runner...",
-      "description": "Config page status while the start-cycle worker runs (test/status/yuruna.common.js).",
+      "description": "Configuration page status while the start-cycle worker runs (test/status/yuruna.common.js).",
       "lifecycle": "active"
     },
     "status.start_cycle_runner_started": {
       "message": "Runner started",
-      "description": "Config page result when the start-cycle worker started a runner (test/status/yuruna.common.js); shown inside the returning-to-status sentence.",
+      "description": "Configuration page result when the start-cycle worker started a runner (test/status/yuruna.common.js); shown inside the returning-to-status sentence.",
       "lifecycle": "active"
     },
     "status.started": {
@@ -3365,7 +3365,7 @@
       "lifecycle": "active"
     },
     "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": {
-      "message": "Test caching-proxy service from host failed ({value1} fail{value2}{value3}).",
+      "message": "Test caching proxy from host failed ({value1} fail{value2}{value3}).",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -3387,7 +3387,7 @@
       }
     },
     "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": {
-      "message": "Test caching-proxy service from host succeeded ({value1} pass{value2}).",
+      "message": "Test caching proxy from host succeeded ({value1} pass{value2}).",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -3419,7 +3419,7 @@
       "lifecycle": "active"
     },
     "status.testing_caching_proxy_service_from_host": {
-      "message": "Testing caching-proxy service from host…",
+      "message": "Testing caching proxy from host…",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -3735,7 +3735,7 @@
     },
     "status.preflight_failed": {
       "message": "Preflight failed",
-      "description": "Host state and badge for configuration validation failure before a new test cycle starts.",
+      "description": "Host state and badge for configuration validation failure before a new cycle starts.",
       "lifecycle": "active"
     },
     "status.runner_attempts_title": {
@@ -3744,7 +3744,7 @@
       "lifecycle": "active"
     },
     "status.runner_attempts_description": {
-      "message": "Failures from the latest 20 runner attempts remain here after recovery, and so do up to 30 older failures that a later attempt passed after. Preflight failures occur before a new test cycle starts.",
+      "message": "Shows failures from the last 20 runner attempts and up to 30 older failures followed by a pass. Preflight failures occur before a cycle starts.",
       "description": "Host page explanation of retained attempt failures, including the older failures runner-attempts/index.json keeps past the latest 20 attempts, and preflight lifecycle.",
       "lifecycle": "active"
     },
@@ -3760,27 +3760,27 @@
     },
     "status.git_source_mirror_confirmed": {
       "message": "mirror",
-      "description": "Git provenance display label shown in brackets beside a cycle commit. Keep the English word mirror exactly in every locale, matching the pool dashboard; the underlying protocol value remains mirror-confirmed.",
+      "description": "Git provenance display label shown in brackets beside a cycle commit. Keep the English word mirror exactly in every locale, matching the Yuruna hosts dashboard; the underlying protocol value remains mirror-confirmed.",
       "lifecycle": "active"
     },
     "status.git_source_mirror_fresh": {
       "message": "mirror fresh",
-      "description": "Legacy Git provenance display label shown in brackets beside a cycle commit. Keep the English words mirror fresh exactly in every locale, matching the pool dashboard; the underlying legacy protocol value remains mirror-fresh.",
+      "description": "Legacy Git provenance display label shown in brackets beside a cycle commit. Keep the English words mirror fresh exactly in every locale, matching the Yuruna hosts dashboard; the underlying legacy protocol value remains mirror-fresh.",
       "lifecycle": "active"
     },
     "status.git_source_mirror_stale": {
       "message": "mirror stale",
-      "description": "Git provenance display label shown in brackets beside a cycle commit. Keep the English words mirror stale exactly in every locale, matching the pool dashboard; the underlying protocol value remains mirror-stale. Freshness is unconfirmed, so the code does not necessarily differ from GitHub.",
+      "description": "Git provenance display label shown in brackets beside a cycle commit. Keep the English words mirror stale exactly in every locale, matching the Yuruna hosts dashboard; the underlying protocol value remains mirror-stale. Freshness is unconfirmed, so the code does not necessarily differ from GitHub.",
       "lifecycle": "active"
     },
     "status.git_source_origin_direct": {
       "message": "remote",
-      "description": "Git provenance display label shown in brackets beside a cycle commit. Keep the English word remote exactly in every locale, matching the pool dashboard; the underlying protocol value remains origin-direct.",
+      "description": "Git provenance display label shown in brackets beside a cycle commit. Keep the English word remote exactly in every locale, matching the Yuruna hosts dashboard; the underlying protocol value remains origin-direct.",
       "lifecycle": "active"
     },
     "status.git_source_not_applicable": {
       "message": "not applicable",
-      "description": "Git provenance display label shown in brackets beside a cycle commit. Keep the English words not applicable exactly in every locale, matching the pool dashboard; the underlying protocol value remains not-applicable.",
+      "description": "Git provenance display label shown in brackets beside a cycle commit. Keep the English words not applicable exactly in every locale, matching the Yuruna hosts dashboard; the underlying protocol value remains not-applicable.",
       "lifecycle": "active"
     },
     "status.banner_unguarded": {
@@ -3873,7 +3873,7 @@
       "lifecycle": "active"
     },
     "status.config_field_configurationgitpath": {
-      "message": "Configuration Git repository path",
+      "message": "Pool configuration repository path",
       "description": "Configuration document editor operator text.",
       "lifecycle": "active"
     },
@@ -4035,7 +4035,7 @@
       "lifecycle": "active"
     },
     "status.config_pool_overlays_hidden": {
-      "message": "Pool overrides for testCycle settings are not shown.",
+      "message": "Pool overrides for cycle settings are not shown.",
       "description": "Configuration document editor operator text.",
       "lifecycle": "active"
     },
@@ -4077,7 +4077,7 @@
         "key": {
           "type": "detail",
           "trust": "external",
-          "example": "repositories.ghToken"
+          "example": "repositories.gitHubToken"
         },
         "reference": {
           "type": "detail",
@@ -4099,7 +4099,7 @@
         "key": {
           "type": "detail",
           "trust": "external",
-          "example": "repositories.ghToken"
+          "example": "repositories.gitHubToken"
         }
       }
     },
@@ -4141,6 +4141,26 @@
     "status.config_user_name_invalid": {
       "message": "Use letters, digits, dots, underscores, or hyphens.",
       "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_configurationservice_enabled": {
+      "message": "enable the configuration service",
+      "description": "Label for a specific setting in the runner configuration editor.",
+      "lifecycle": "active"
+    },
+    "status.config_field_hostservice_enabled": {
+      "message": "enable the host service",
+      "description": "Label for a specific setting in the runner configuration editor.",
+      "lifecycle": "active"
+    },
+    "status.config_field_hostservice_port": {
+      "message": "host service port",
+      "description": "Label for a specific setting in the runner configuration editor.",
+      "lifecycle": "active"
+    },
+    "status.config_field_automaticrepair_enabled": {
+      "message": "enable automatic cycle repair",
+      "description": "Label for a specific setting in the runner configuration editor.",
       "lifecycle": "active"
     }
   }

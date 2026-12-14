@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42a2e15f-718a-4b8e-97d9-4b0c1aa172ab
@@ -74,19 +74,19 @@ if ! yuruna_verify_sha256 /tmp/dotnet-install.sh "${YURUNA_DOTNET_INSTALL_SHA256
 fi
 sudo bash /tmp/dotnet-install.sh --channel LTS --install-dir /usr/local/dotnet
 rm -f /tmp/dotnet-install.sh
-
 sudo ln -sf /usr/local/dotnet/dotnet /usr/local/bin/dotnet
 if ! grep -q 'export DOTNET_ROOT=/usr/local/dotnet' /etc/bashrc 2>/dev/null; then
   echo 'export DOTNET_ROOT=/usr/local/dotnet' | sudo tee -a /etc/bashrc
 fi
-dotnet --version || echo "dotnet: version probe failed (non-fatal)"
+dotnet --version || echo "dotnet: version probe failed (nonfatal)"
 
 # --- REGION: Install Visual Studio Code
 echo ""
 echo -e "\e[1;36m==== VS Code ====\e[0m"
-# --- REGION: https://yuruna.link/4220a755-001e
-# arg1 = key file; remaining args = ALLOWED primary fingerprints, FIRST also required.
 if ! command -v _yuruna_verify_key_fpr >/dev/null 2>&1; then
+# --- REGION: _yuruna_verify_key_fpr
+# See https://yuruna.link/4220a755-001e
+# After the key file, list allowed primary fingerprints with the required one first.
 _yuruna_verify_key_fpr() {
     local keyfile="$1"; shift
     local required="${1^^}" allowed=("$@") present a fpr ok found=0

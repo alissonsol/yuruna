@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bc0016-f193-426d-a72c-0c102ad1e5f2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -296,12 +296,12 @@ Describe 'Website shell readiness and single build ownership' -Skip:(-not $scrip
         $login = "Ubuntu $Version.04.1 LTS yuhost$Version tty1`nyuhost$Version login:`nyuhost$Version login: yuuser$Version`nPassword:"
         $prompt = "Welcome to Ubuntu`nyuuser$Version@yuh0st$Version : ~ `$"
         $wait.noSegmentMatch | Should -BeTrue
-        Test-OCRMatch -Text $login -Pattern $pattern -NoSegmentMatch:$wait.noSegmentMatch | Should -BeFalse
-        Test-OCRMatch -Text $prompt -Pattern $pattern -NoSegmentMatch:$wait.noSegmentMatch | Should -BeTrue
+        Test-OcrMatch -Text $login -Pattern $pattern -NoSegmentMatch:$wait.noSegmentMatch | Should -BeFalse
+        Test-OcrMatch -Text $prompt -Pattern $pattern -NoSegmentMatch:$wait.noSegmentMatch | Should -BeTrue
         @($sequence.component | Where-Object { $_.snippet -eq 'shellInputPrime' }).Count | Should -Be 1
     }
 
-    It '<Example> Ubuntu <Version> publishes once and stops before deployment when component publishing fails (<FailComponent>)' -ForEach @(
+    It '<Example> Ubuntu <Version> publishes once and stops before deployment when component publishing fails (<FailComponent>)' -Tag 'Host:linux,macos' -ForEach @(
         @{ Example = 'website'; Version = '24'; FailComponent = '0' }, @{ Example = 'website'; Version = '26'; FailComponent = '0' },
         @{ Example = 'website'; Version = '24'; FailComponent = '1' }, @{ Example = 'website'; Version = '26'; FailComponent = '1' },
         @{ Example = 'text-to-sql'; Version = '24'; FailComponent = '0' }, @{ Example = 'text-to-sql'; Version = '24'; FailComponent = '1' }
@@ -365,7 +365,7 @@ function pwsh() {
 }
 
 Describe 'Application image package resolution and compilation' -Skip:(-not $script:ProjectAvailable) {
-    It '<Example> restores once and compiles during publish, preserving <Failure> failures' -ForEach @(
+    It '<Example> restores once and compiles during publish, preserving <Failure> failures' -Tag 'Host:linux,macos' -ForEach @(
         @{ Example='website'; Component='website'; Failure='none' },
         @{ Example='website'; Component='website'; Failure='restore' },
         @{ Example='website'; Component='website'; Failure='compile' },
@@ -468,6 +468,10 @@ Describe 'Project sequence readiness and entrypoint consistency' -Skip:(-not $sc
     ) {
         $baseline = ConvertFrom-File (Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.baseline.ssh.yml")
         $warm = ConvertFrom-File (Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.warm.ssh.yml")
+        $expectedSnapshot = "ubuntu-server-$Version-04-kubernetes-baseline-snapshot"
+        $warm.requiresSnapshot.id | Should -BeExactly $expectedSnapshot
+        @($baseline.workload | Where-Object action -EQ 'saveDiskSnapshot').id | Should -BeExactly $expectedSnapshot
+        @($warm.component | Where-Object action -EQ 'loadDiskSnapshot').id | Should -BeExactly $expectedSnapshot
         ($baseline.snapshotPolicy.sourceFiles -join "`n") | Should -BeExactly ($warm.snapshotPolicy.sourceFiles -join "`n")
         $required = @(
             foreach ($platform in 'windows.hyper-v', 'macos.utm', 'ubuntu.kvm') {
@@ -526,7 +530,7 @@ Describe 'Project sequence readiness and entrypoint consistency' -Skip:(-not $sc
         }
     }
 
-    It 'Ubuntu <Version> SSH HTTP checks preserve helper exit <ExitCode> even when output contains 200' -ForEach @(
+    It 'Ubuntu <Version> SSH HTTP checks preserve helper exit <ExitCode> even when output contains 200' -Tag 'Host:linux,macos' -ForEach @(
         @{ Version = '24'; ExitCode = 0 }, @{ Version = '26'; ExitCode = 0 },
         @{ Version = '24'; ExitCode = 17 }, @{ Version = '26'; ExitCode = 17 }
     ) {
@@ -565,8 +569,8 @@ exit "$YURUNA_HTTP_EXIT"
         $login = "$($sequence.variables.hostname) login: $($sequence.variables.username)`nPassword:"
         $shell = "$($sequence.variables.username)@$($sequence.variables.hostname):~ `$"
         $wait.noSegmentMatch | Should -BeTrue
-        Test-OCRMatch -Text $login -Pattern $pattern -NoSegmentMatch | Should -BeFalse
-        Test-OCRMatch -Text $shell -Pattern $pattern -NoSegmentMatch | Should -BeTrue
+        Test-OcrMatch -Text $login -Pattern $pattern -NoSegmentMatch | Should -BeFalse
+        Test-OcrMatch -Text $shell -Pattern $pattern -NoSegmentMatch | Should -BeTrue
         $sequence.component[-1].snippet | Should -BeExactly 'shellInputPrime'
         foreach ($step in @($sequence.component) + @($sequence.workload)) {
             $step.Keys | Should -Not -Contain 'charDelayMs'
@@ -680,7 +684,7 @@ exit "$YURUNA_HTTP_EXIT"
     It 'the website page sequence chains on the SSH deployment with the same guest identity' {
         $page = ConvertFrom-File (Join-Path $script:ProjectRoot 'example/website/test/workload.guest.ubuntu.server.26.k8s.website.page.ssh.yml')
         $ssh = ConvertFrom-File (Join-Path $script:ProjectRoot 'example/website/test/workload.guest.ubuntu.server.26.k8s.website.ssh.yml')
-        $chain = @($page.resource['ubuntu.server.26'])
+        $chain = @($page.guestPrerequisites['ubuntu.server.26'])
         $chain.Count | Should -Be 1
         $chain[0] | Should -BeExactly 'workload.guest.ubuntu.server.26.k8s.website.ssh'
         $page.variables.username | Should -BeExactly $ssh.variables.username
@@ -840,7 +844,7 @@ cp '$srv/'"`$rel" "`$out"
         }
     }
 
-    It 'runs the installer, answering its prompt, only after every check passed' {
+    It 'runs the installer, answering its prompt, only after every check passed' -Tag 'Host:linux,macos' {
         if ($IsWindows -or -not $script:NestedOpenSsl -or -not $script:NestedBash) {
             Set-ItResult -Skipped -Because 'The script runs under Bash with openssl on its Ubuntu guest.'; return
         }
@@ -877,7 +881,7 @@ cp '$srv/'"`$rel" "`$out"
         $check.Output | Should -Match ([regex]::Escape('LOG Proceeding despite unmet requirements.'))
     }
 
-    It 'refuses before the installer runs when any download or check fails' {
+    It 'refuses before the installer runs when any download or check fails' -Tag 'Host:linux,macos' {
         if ($IsWindows -or -not $script:NestedOpenSsl -or -not $script:NestedBash) {
             Set-ItResult -Skipped -Because 'The script runs under Bash with openssl on its Ubuntu guest.'; return
         }
@@ -919,7 +923,7 @@ Describe 'Guest bootstrap account and phase consistency' {
         $helper.GetHelpContent().Synopsis.Trim() | Should -BeExactly 'Install a prerequisite or accept its documented already-present outcome.'
     }
 
-    It 'macOS <Stage> restores the login group for an account home with <HomeShape>' -ForEach @(
+    It 'macOS <Stage> restores the login group for an account home with <HomeShape>' -Tag 'Host:linux,macos' -ForEach @(
         @{ Stage = 'early'; HomeShape = 'plain' }, @{ Stage = 'early'; HomeShape = 'spaces and quotes' },
         @{ Stage = 'final'; HomeShape = 'plain' }, @{ Stage = 'final'; HomeShape = 'spaces and quotes' }
     ) {
@@ -984,7 +988,7 @@ sudo() {
         }
     }
 
-    It 'macOS rejects unusable account metadata before touching a checkout (<HomeShape>)' -ForEach @(
+    It 'macOS rejects unusable account metadata before touching a checkout (<HomeShape>)' -Tag 'Host:linux,macos' -ForEach @(
         @{ HomeShape = 'empty' }, @{ HomeShape = 'relative' }, @{ HomeShape = 'lookup-error' },
         @{ HomeShape = 'empty-group' }, @{ HomeShape = 'group-lookup-error' }
     ) {

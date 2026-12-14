@@ -18,7 +18,7 @@ import (
 // what it meant.
 //
 // Self-contained, like its neighbor in this VM: no external stylesheet, no
-// script host, no font. The proxy VM serves this to a browser that may have no
+// script host, no font. The cache VM serves this to a browser that may have no
 // route off the lab network, so an external asset would render a broken page on
 // exactly the machine whose job is to make the network unnecessary. Rows are
 // built with textContent, never innerHTML -- everything shown here comes from

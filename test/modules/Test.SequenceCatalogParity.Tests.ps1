@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426ff71f-7dce-4dfe-a8b5-44f149d582a9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -142,7 +142,7 @@ $record = [ordered]@{
 exit 0
 '@
         $engine = Join-Path $script:RepoRoot 'test/modules/Test.SequenceEngine.psm1'
-        $result = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path -TimeoutSeconds 120 `
+        $result = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path -TimeoutSeconds 120 `
             -Environment @{ NO_COLOR = '1' } -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive',
                 '-File', $probe, '-EnginePath', $engine, '-OutFile', $outFile)
         if (-not $result.Started -or $result.TimedOut -or $result.ExitCode -ne 0 -or
@@ -164,7 +164,7 @@ exit 0
         [ordered]@{
             description        = 'schema probe'
             keystrokeMechanism = 'gui'
-            resource           = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
+            guestPrerequisites           = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
             component          = @($Step)
         } | ConvertTo-Json -Depth 32
     }
@@ -264,13 +264,13 @@ Describe 'the verb registry a runner process loads' {
 
 Describe 'verb names agree across the catalogs' {
     It 'reports a missing, an unregistered, a case-variant and a repeated name' {
-        $result = @(Compare-VerbCatalog -Registered 'stopVm', 'typeAndEnter' -Listed 'stopvm', 'typeAndEnter', 'typeAndEnter', 'ghost' -Catalog 'fixture')
+        $result = @(Compare-VerbCatalog -Registered 'stopVm', 'typeTextAndPressEnter' -Listed 'stopvm', 'typeTextAndPressEnter', 'typeTextAndPressEnter', 'ghost' -Catalog 'fixture')
         Assert-Equal 4 $result.Count ("the comparison gave: " + ($result -join ' | '))
         foreach ($expected in @(
                 "fixture: 'ghost' is listed and not registered (names are compared case-sensitively)",
                 "fixture: 'stopvm' is listed and not registered (names are compared case-sensitively)",
                 "fixture: 'stopVm' is registered and not listed",
-                "fixture: 'typeAndEnter' is listed more than once")) {
+                "fixture: 'typeTextAndPressEnter' is listed more than once")) {
             Assert-True ($result -ccontains $expected) "missing finding: $expected"
         }
     }
@@ -342,7 +342,7 @@ Describe 'the framework sequences use only what the schema accepts' {
         foreach ($file in Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot 'test/sequences') -Filter '*.yml' -File) {
             $parsed = Read-CatalogYaml -Path $file.FullName
             if ($parsed -isnot [System.Collections.IDictionary]) { continue }
-            if (-not ($parsed.Contains('resource') -or $parsed.Contains('keystrokeMechanism'))) { continue }
+            if (-not ($parsed.Contains('guestPrerequisites') -or $parsed.Contains('keystrokeMechanism'))) { continue }
             $checked++
             $schemaError = Get-YurunaJsonSchemaError -Json ($parsed | ConvertTo-Json -Depth 32) -Schema $script:SequenceSchemaJson
             if (-not $schemaError) { continue }

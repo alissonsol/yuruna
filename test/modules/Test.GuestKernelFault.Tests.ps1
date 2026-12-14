@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b6c1f4-8e37-4d2a-9a51-7f0c3e6d2b84
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -506,7 +506,7 @@ Describe 'A failed step reads the kernel''s reports from its own start' {
     It 'reads the console from the mark and keeps how much it read' {
         $capture = [pscustomobject]@{ Length = 9000L; Offset = 5000L; Text = $script:JumpAndGrowingLockup; Truncated = $true; Replaced = $false }
         & (Get-Module Test.SequenceEngine) { param($c) Set-SerialProbe -Capture $c } $capture
-        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 4000 -StepInvocationId 'leaf' }
+        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 4000 -StepInvocationID 'leaf' }
         $reading.stepInvocationId | Should -Be 'leaf'
         $reading.serial.faultRecords | Should -BeGreaterThan 0
         $reading.serial.bytesRead | Should -Be 4000
@@ -519,14 +519,14 @@ Describe 'A failed step reads the kernel''s reports from its own start' {
     It 'says when the capture was replaced after the mark, so a clean reading does not clear the step' {
         $capture = [pscustomobject]@{ Length = 120L; Offset = 0L; Text = '[    1.000000] systemd[1]: Started journald.'; Truncated = $false; Replaced = $true }
         & (Get-Module Test.SequenceEngine) { param($c) Set-SerialProbe -Capture $c } $capture
-        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 9000 -StepInvocationId 'wrapper' }
+        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 9000 -StepInvocationID 'wrapper' }
         $reading.serial.faultRecords | Should -Be 0
         $reading.serial.replaced | Should -BeTrue
     }
 
     It 'keeps a console that was read and held no report, apart from one never read' {
         & (Get-Module Test.SequenceEngine) { Set-SerialProbe -Capture ([pscustomobject]@{ Length = 10L; Offset = 10L; Text = ''; Truncated = $false }) }
-        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 10 -StepInvocationId 's' }
+        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 10 -StepInvocationID 's' }
         $reading.serial.faultRecords | Should -Be 0
         $reading.serial.records | Should -Be 0
         @($reading.serial.kinds).Count | Should -Be 0
@@ -537,7 +537,7 @@ Describe 'A failed step reads the kernel''s reports from its own start' {
         $lastWrite = [datetime]::new(2026, 1, 2, 9, 55, 22, [DateTimeKind]::Utc)
         $capture = [pscustomobject]@{ Length = 66323L; Offset = 66323L; Text = ''; Truncated = $false; Replaced = $false; LastWriteUtc = $lastWrite }
         & (Get-Module Test.SequenceEngine) { param($c) Set-SerialProbe -Capture $c } $capture
-        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 66323 -StepInvocationId 'leaf' }
+        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 66323 -StepInvocationID 'leaf' }
         $reading.serial.bytesRead | Should -Be 0
         $reading.serial.totalBytes | Should -Be 66323 -Because 'the reader had received the boot''s output, so it was alive'
         $reading.serial.lastByteUtc | Should -BeExactly '2026-01-02T09:55:22.0000000Z'
@@ -548,7 +548,7 @@ Describe 'A failed step reads the kernel''s reports from its own start' {
         @{ Case = 'undated'; Capture = @{ Length = 120L; Offset = 120L; Text = ''; Truncated = $false; Replaced = $false } }
     ) {
         & (Get-Module Test.SequenceEngine) { param($c) Set-SerialProbe -Capture ([pscustomobject]$c) } $Capture
-        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 0 -StepInvocationId 's' }
+        $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 0 -StepInvocationID 's' }
         $reading.serial.lastByteUtc | Should -BeNullOrEmpty
         $reading.serial.totalBytes | Should -Be $Capture.Length
     }
@@ -556,15 +556,15 @@ Describe 'A failed step reads the kernel''s reports from its own start' {
     It 'takes the recorder''s frozen stall without a console, and answers $null with neither' {
         $recorderReading = ConvertFrom-GuestKernelFaultText -Text $script:RecorderSection -Source recorder
         $executionProfile = @{ recorder = @{ kernelStall = $recorderReading } }
-        $reading = & (Get-Module Test.SequenceEngine) { param($p) Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark $null -ExecutionProfile $p -StepInvocationId 's' } $executionProfile
+        $reading = & (Get-Module Test.SequenceEngine) { param($p) Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark $null -ExecutionProfile $p -StepInvocationID 's' } $executionProfile
         $reading.serial | Should -BeNullOrEmpty
         $reading.recorder.source | Should -Be 'recorder'
-        & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark $null -StepInvocationId 's' } | Should -BeNullOrEmpty
+        & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark $null -StepInvocationID 's' } | Should -BeNullOrEmpty
     }
 
     It 'never lets an unreadable console fail the step it describes' {
         & (Get-Module Test.SequenceEngine) { Set-SerialProbe -Capture $null -Throw }
-        { & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 0 -StepInvocationId 's' } } | Should -Not -Throw
+        { & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 0 -StepInvocationID 's' } } | Should -Not -Throw
         & (Get-Module Test.SequenceEngine) { Get-StepSerialLogMark -VMName 'vm-01' } | Should -BeNullOrEmpty
     }
 
@@ -572,7 +572,7 @@ Describe 'A failed step reads the kernel''s reports from its own start' {
         $capture = [pscustomobject]@{ Length = 2000L; Offset = 100L; Text = $script:PersistentJump; Truncated = $false; Replaced = $false }
         & (Get-Module Test.SequenceEngine) { param($c) Set-SerialProbe -Capture $c; Set-CreationProbe -Created ([DateTime]::UtcNow.AddSeconds(-2694)) } $capture
         try {
-            $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 100 -StepInvocationId 'leaf' }
+            $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 100 -StepInvocationID 'leaf' }
         } finally { & (Get-Module Test.SequenceEngine) { Set-CreationProbe -Created $null } }
         @($reading.serial.kinds) | Should -Be @('clock-jump')
         $reading.serial.uptimeLimitSeconds | Should -BeGreaterOrEqual 2694
@@ -590,7 +590,7 @@ Describe 'A failed step reads the kernel''s reports from its own start' {
         $when = if ($Created -eq 'future') { [DateTime]::UtcNow.AddHours(1) } else { $null }
         & (Get-Module Test.SequenceEngine) { param($c, $t, $fail) Set-SerialProbe -Capture $c; Set-CreationProbe -Created $t -Throw:$fail } $capture $when $Throw
         try {
-            $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 100 -StepInvocationId 'leaf' }
+            $reading = & (Get-Module Test.SequenceEngine) { Get-StepGuestKernelFault -VMName 'vm-01' -SerialMark 100 -StepInvocationID 'leaf' }
         } finally { & (Get-Module Test.SequenceEngine) { Set-CreationProbe -Created $null } }
         @($reading.serial.kinds).Count | Should -Be 0
         $reading.serial.uptimeLimitSeconds | Should -BeNullOrEmpty

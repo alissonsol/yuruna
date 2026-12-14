@@ -59,23 +59,23 @@ func statusTimelineCode(status string) int {
 }
 
 // timelineFromTransitions turns a host's final transition lines into timeline
-// cycles, one per cycleStartUtc, ordered by start.
+// cycles, one per cycleStartTimeUtc, ordered by start.
 func timelineFromTransitions(entries []lokiEntry) []timelineCycle {
 	seen := map[string]bool{}
 	var out []timelineCycle
 	for _, e := range entries {
 		var l struct {
-			CycleStartUtc string `json:"cycleStartUtc"`
-			StartedAt     string `json:"startedAt"`
-			FinishedAt    string `json:"finishedAt"`
-			OverallStatus string `json:"overallStatus"`
+			CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
+			StartedAt         string `json:"startedAt"`
+			FinishedAt        string `json:"finishedAt"`
+			OverallStatus     string `json:"overallStatus"`
 		}
-		if json.Unmarshal([]byte(e.Line), &l) != nil || seen[l.CycleStartUtc] {
+		if json.Unmarshal([]byte(e.Line), &l) != nil || seen[l.CycleStartTimeUTC] {
 			continue
 		}
 		start, ok := parseUTC(l.StartedAt)
 		if !ok {
-			if start, ok = parseUTC(l.CycleStartUtc); !ok {
+			if start, ok = parseUTC(l.CycleStartTimeUTC); !ok {
 				continue
 			}
 		}
@@ -83,8 +83,8 @@ func timelineFromTransitions(entries []lokiEntry) []timelineCycle {
 		if !ok || end.Before(start) {
 			end = start
 		}
-		seen[l.CycleStartUtc] = true
-		out = append(out, timelineCycle{Key: cycleKey(l.CycleStartUtc), Start: start, End: end, Code: statusTimelineCode(l.OverallStatus)})
+		seen[l.CycleStartTimeUTC] = true
+		out = append(out, timelineCycle{Key: cycleKey(l.CycleStartTimeUTC), Start: start, End: end, Code: statusTimelineCode(l.OverallStatus)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out
@@ -100,7 +100,7 @@ func mergeTimeline(fromLoki []timelineCycle, outcomes map[string]cycleOutcome) [
 		have[c.Key] = true
 	}
 	for _, o := range outcomes {
-		key := cycleKey(o.CycleStartUtc)
+		key := cycleKey(o.CycleStartTimeUTC)
 		if have[key] {
 			continue
 		}
@@ -121,9 +121,9 @@ func timelineFromHistory(history []cycleVerdict, now time.Time) []timelineCycle 
 		if row.OverallStatus != "pass" && row.OverallStatus != "fail" && row.OverallStatus != "skipped" {
 			continue
 		}
-		start, startOK := parseUTC(row.CycleStartUtc)
+		start, startOK := parseUTC(row.CycleStartTimeUTC)
 		end, endOK := parseUTC(row.FinishedAt)
-		key := cycleKey(row.CycleStartUtc)
+		key := cycleKey(row.CycleStartTimeUTC)
 		if !startOK || !endOK || end.Before(start) || end.After(now) || seen[key] {
 			continue
 		}

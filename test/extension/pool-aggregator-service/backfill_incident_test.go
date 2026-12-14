@@ -110,10 +110,10 @@ func TestReplayHostIncidentsEdgeCases(t *testing.T) {
 func TestFailsFromTransitionsTakesOneFailPerCycle(t *testing.T) {
 	at := bfAt("2026-09-01T00:00:00Z")
 	entries := []lokiEntry{
-		{At: at, Line: `{"cycleStartUtc":"c1","overallStatus":"fail","failureClass":"guest_boot"}`},
-		{At: at.Add(time.Minute), Line: `{"cycleStartUtc":"c1","overallStatus":"fail","failureClass":"guest_boot"}`},
-		{At: at.Add(2 * time.Minute), Line: `{"cycleStartUtc":"c2","overallStatus":"pass"}`},
-		{At: at.Add(3 * time.Minute), Line: `{"cycleStartUtc":"c3","overallStatus":"fail"}`},
+		{At: at, Line: `{"cycleStartTimeUtc":"c1","overallStatus":"fail","failureClass":"guest_boot"}`},
+		{At: at.Add(time.Minute), Line: `{"cycleStartTimeUtc":"c1","overallStatus":"fail","failureClass":"guest_boot"}`},
+		{At: at.Add(2 * time.Minute), Line: `{"cycleStartTimeUtc":"c2","overallStatus":"pass"}`},
+		{At: at.Add(3 * time.Minute), Line: `{"cycleStartTimeUtc":"c3","overallStatus":"fail"}`},
 		{At: at.Add(4 * time.Minute), Line: `not json`},
 	}
 	got := failsFromTransitions(entries)
@@ -129,10 +129,10 @@ func TestMergeFailsAddsWhatLokiCannotAnswerForYet(t *testing.T) {
 	at := bfAt("2026-09-01T00:00:00Z")
 	fromLoki := map[string]failRec{cycleKey("2026-09-01T00:00:00Z"): {At: at.Add(40 * time.Minute), Class: "guest_boot"}}
 	outcomes := map[string]cycleOutcome{
-		"a": {CycleStartUtc: "2026-09-01T00:00:00Z", End: at.Add(39 * time.Minute), Status: "fail", FailureClass: "other"},
-		"b": {CycleStartUtc: "2026-09-01T01:00:00Z", End: at.Add(100 * time.Minute), Status: "fail"},
-		"c": {CycleStartUtc: "2026-09-01T02:00:00Z", End: at.Add(160 * time.Minute), Status: "pass"},
-		"d": {CycleStartUtc: "2026-09-01T03:00:00Z", End: at.Add(220 * time.Minute), Status: "fail", FailureClass: "late"},
+		"a": {CycleStartTimeUTC: "2026-09-01T00:00:00Z", End: at.Add(39 * time.Minute), Status: "fail", FailureClass: "other"},
+		"b": {CycleStartTimeUTC: "2026-09-01T01:00:00Z", End: at.Add(100 * time.Minute), Status: "fail"},
+		"c": {CycleStartTimeUTC: "2026-09-01T02:00:00Z", End: at.Add(160 * time.Minute), Status: "pass"},
+		"d": {CycleStartTimeUTC: "2026-09-01T03:00:00Z", End: at.Add(220 * time.Minute), Status: "fail", FailureClass: "late"},
 	}
 	got := mergeFails(fromLoki, outcomes, at.Add(200*time.Minute))
 	want := []failRec{{At: at.Add(40 * time.Minute), Class: "guest_boot"}, {At: at.Add(100 * time.Minute), Class: "unknown"}}

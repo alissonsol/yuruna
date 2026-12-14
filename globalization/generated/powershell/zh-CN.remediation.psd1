@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42be03d8-4355-03c3-fc00-b4ab4c0856f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -188,7 +188,7 @@
     'remediation.operator_229beccf1c8615fb' = '注册内置恢复处理程序'
     'remediation.operator_25ef3aa3a8d0b7fb' = '解决该底层故障'
     'remediation.operator_26c6f6da9a72b538' = '查看last_failure.json + manifest.json + cycle.events.ndjson'
-    'remediation.operator_26e79b3ecf42c48e' = '对受影响的虚拟机运行Disconnect-VNC'
+    'remediation.operator_26e79b3ecf42c48e' = '对受影响的虚拟机运行Disconnect-Vnc'
     'remediation.operator_2ad54514c8ca7909' = 'Test.Remediation注册表'
     'remediation.operator_2aed02135c2ad75f' = '检查客户机诊断信息的NETWORK部分，查找停滞或缓慢的软件包镜像源'
     'remediation.operator_2b9a82d1d78b3138' = @(
@@ -602,7 +602,7 @@
     )
     'remediation.operator_d7f954ed2c939cf9' = '检查框架和项目仓库的工作树是否存在分歧或本地修改'
     'remediation.operator_d9a4a3e89d4a670b' = '如果重新连接失败两次，则转入operator_intervention_required处理'
-    'remediation.operator_daf1c9bf1f1bad50' = '删除共享位置hosts/<hostId>/test-cycles/下的旧周期归档，这些文件夹不可变，因此可以安全地整夹删除'
+    'remediation.operator_daf1c9bf1f1bad50' = '删除共享位置hosts/<hostId>/cycles/下的旧周期归档，这些文件夹不可变，因此可以安全地整夹删除'
     'remediation.operator_db0130b0bf3d4958' = '退避等待后重新运行失败的步骤（客户机安装脚本具有幂等性）'
     'remediation.operator_dcc4abf58182f0f3' = @(
         '处理程序抛出异常：'
@@ -671,7 +671,7 @@
         '发生snapshot_restore_failed：快照子系统本身已损坏。没有可用的还原原语，自动恢复就无法继续。'
     )
     'remediation.operator_efc4491d25c27bc3' = "  拒绝启动，以免周期在缺少状态仪表板或断点控件的情况下运行。`n  请停止该进程（它可能属于其他用户），或在config/current/test.config.yml中`n  为hostService.port设置其他端口，然后重新运行。"
-    'remediation.operator_f0a29d5f6e38b4ec' = '如需在缺少该服务的情况下运行，请使用$env:YURUNA_EXTENSION_HOST_<AREA>固定地址，或将testCycle.labHealth.enabled设为false以停止等待任何服务'
+    'remediation.operator_f0a29d5f6e38b4ec' = '如需在缺少该服务的情况下运行，请使用$env:YURUNA_EXTENSION_HOST_<AREA>固定地址，或将cycle.labHealth.enabled设为false以停止等待任何服务'
     'remediation.operator_f0fd4b357ed63f38' = '确认上一个周期已释放宿主机的CPU和内存（没有孤立虚拟机占用资源）'
     'remediation.operator_f170c655d3aa9ec7' = '如果再次失败，请将屏幕截图和OCR产物保存到周期文件夹下，并暂停以供检查'
     'remediation.operator_f279084b2eb96f2c' = '或者将池的项目 URL 设置为所有成员都能读取的仓库'

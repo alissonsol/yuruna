@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42782448-e44d-4353-957b-a836ffda43e7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test cache proxy guest topology pester
+.TAGS yuruna test caching proxy guest topology pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -27,7 +27,7 @@
     topology it is in and configure only what that topology supports. The failure
     this pins is quiet and expensive: a step that addresses the cache
     unconditionally fails with "could not resolve host", which reads as a broken
-    proxy VM and sends the reader to a machine that was never meant to exist,
+    cache VM and sends the reader to a machine that was never meant to exist,
     after burning the step's timeout first.
 
     The guards are structural, over the shipped script text, because the guests
@@ -47,15 +47,7 @@ $script:k8sPaths = @(
 $script:al2023Update = Join-Path $repoRoot 'guest/amazon.linux.2023/amazon.linux.2023.update.sh'
 $script:retryLib     = Join-Path $repoRoot 'automation/yuruna-retry.sh'
 
-# The guest scripts above are only half of what runs inside a guest. A project
-# supplies its own workload scripts, and they address the cache the same way --
-# so the contract has to reach them too, or it pins the engine's copy of a rule
-# while the copy that actually failed goes unchecked.
-#
-# A project is a separate checkout: the operator mounts one at <repo>/project,
-# and a workspace may hold siblings beside the engine. Both are searched, and
-# whichever exist contribute their scripts. The scan is by content rather than
-# by name so a workload script added later is covered without this list moving.
+# See https://yuruna.link/42e220c4-0014
 $script:projectRoots = @(
     (Join-Path $repoRoot 'project')
     (Join-Path (Split-Path -Parent $repoRoot) 'yuruna-project')

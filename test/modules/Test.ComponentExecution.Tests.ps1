@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428f620a-6793-4a91-af55-61a1a07b3e6c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -180,7 +180,7 @@ Start-Sleep -Seconds 60
         Assert-True ($log -match 'phase=end .*pid=[1-9][0-9]* exit=124 outcome=timed_out killFailed=False')
         Assert-False ($log.Contains($env:YURUNA_REGISTRY_PASSWORD))
         $childPid = [int](Get-Content -LiteralPath $env:componentChildPid)
-        $child = Get-Process -Id $childPid -ErrorAction SilentlyContinue
+        $child = Get-Process -ID $childPid -ErrorAction SilentlyContinue
         if ($child -and $IsLinux) {
             $state = (Get-Content -LiteralPath "/proc/$childPid/stat" -ErrorAction SilentlyContinue) -replace '^.*\) ', ''
             Assert-True ($state.StartsWith('Z ')) 'a live descendant must not survive a timed-out phase'
@@ -234,7 +234,7 @@ Set-Content -LiteralPath $env:componentHolderPid -Value $holder.Id
             Assert-Match '(?m)^== \[build\[sample\]\] phase=end .* exit=124 outcome=drain_incomplete ' $log
         } finally {
             $holderPid = [int](Get-Content -LiteralPath $env:componentHolderPid -ErrorAction SilentlyContinue)
-            if ($holderPid -gt 0) { Stop-Process -Id $holderPid -Force -ErrorAction SilentlyContinue }
+            if ($holderPid -gt 0) { Stop-Process -ID $holderPid -Force -ErrorAction SilentlyContinue }
         }
     }
 

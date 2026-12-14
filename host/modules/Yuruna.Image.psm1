@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b38afa-a30f-4806-9948-a381706b1765
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,6 +36,7 @@
 # `<sha256>  <filename>` shape (two spaces). Override -ChecksumPattern to
 # match a different mirror layout.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 $script:DefaultChecksumPattern = '^([0-9a-fA-F]{64})\s+\*?{0}\s*$'
 
 # Pin Ubuntu primary signing keys; verify rotations before changing trust.
@@ -678,7 +679,7 @@ function Get-QemuImgVersion {
     .SYNOPSIS
         The version one qemu-img binary reports, or $null when it reports none.
     .DESCRIPTION
-        Reads the first non-blank line of `--version`: "qemu-img version 11.1.0
+        Reads the first nonblank line of `--version`: "qemu-img version 11.1.0
         (v11.1.0-...)" from current builds, "qemu-img version 2.3.0, Copyright
         ..." from the old Windows port. A binary that cannot run, or prints no
         version, answers $null rather than throwing.
@@ -918,7 +919,7 @@ function Get-UbuntuExtensionImageBaseName {
     <#
     .SYNOPSIS
         On-disk stem of the shared extension-service base image for a host
-        type, with no filesystem or hypervisor lookup.
+        type, with no file system or hypervisor lookup.
     .DESCRIPTION
         Split out from Get-UbuntuExtensionImageInfo for callers that only need
         the name -- notably the orphan sweeps, which run this before they have
@@ -965,7 +966,7 @@ function Get-UbuntuExtensionImageInfo {
             # Stays qcow2: a raw disk trips the macOS F_PUNCHHOLE 4 KiB-alignment
             # EINVAL under UTM's discard=unmap.
             $format = 'qcow2'
-            $dir    = Join-Path $HOME "yuruna/image/$script:UbuntuExtensionImageStem"
+            $dir    = Join-Path $HOME ".yuruna/image/$script:UbuntuExtensionImageStem"
         }
         'ubuntu.kvm' {
             $machine = (& uname -m).Trim()
@@ -976,7 +977,7 @@ function Get-UbuntuExtensionImageInfo {
             }
             # libvirt-qemu boots qcow2 natively; no conversion needed.
             $format = 'qcow2'
-            $dir    = Join-Path $HOME "yuruna/image/$script:UbuntuExtensionImageStem"
+            $dir    = Join-Path (Get-YurunaHostDataRoot) "image/$script:UbuntuExtensionImageStem"
         }
         'windows.hyper-v' {
             # OSArchitecture, not $env:PROCESSOR_ARCHITECTURE: an x64 pwsh
@@ -1029,7 +1030,7 @@ function Save-UbuntuExtensionImage {
             hold the current artifact" or serves verified bytes with the
             origin never contacted
             (https://yuruna.link/42ec97cd-0004)
-          * skip-if-same-source guard on the 4-line sentinel, so the second
+          * image reuse check on the 4-line sentinel, so the second
             and third service asking for the image cost one HEAD request
           * SHA-256 + pinned-key GPG verification of the publisher checksum
           * previous artifact preserved as <stem>.previous.<ext>
@@ -1053,7 +1054,8 @@ function Save-UbuntuExtensionImage {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][hashtable]$Image,
-        [long]$MinimumBytes = 100MB
+        [long]$MinimumBytes = 100MB,
+        [switch]$ServiceBootstrap
     )
     foreach ($dependency in @('Test-DownloadAlreadyCurrent', 'Write-ImageSentinel')) {
         if (-not (Get-Command -Name $dependency -ErrorAction SilentlyContinue)) {
@@ -1073,15 +1075,12 @@ function Save-UbuntuExtensionImage {
 
     # --- REGION: Try the download agent
     # See https://yuruna.link/42ec97cd-0004
-    # Ask the download agent before the origin is touched at all. The hook lands
-    # ahead of the same-source guard and the single Save-ImageWithChecksum call
-    # below, so this chain consults the agent exactly once; every other answer --
-    # no client module, no agent, no pool, a checksum mismatch, a deadline --
-    # falls through to the guard-plus-download path below.
+    # Ask the agent first. The proxy and agent must be able to validate or
+    # refresh their local base disk while bootstrapping without an agent.
     $agentServed       = $false
     $agentSourceUrl    = ''
     $agentLastModified = ''
-    $agentProbe = Invoke-DownloadAgentFirst -HostType $Image.HostType -ImageKey 'ubuntu.extension.26' -Arch $Image.Arch -StagingPath $downloadFile -BaseImageFile $Image.BaseImageFile -OriginFile $Image.OriginFile
+    $agentProbe = Invoke-DownloadAgentFirst -HostType $Image.HostType -ImageKey 'ubuntu.extension.26' -Arch $Image.Arch -StagingPath $downloadFile -BaseImageFile $Image.BaseImageFile -OriginFile $Image.OriginFile -ServiceBootstrap:$ServiceBootstrap
     $agentBaseUrl = $agentProbe.BaseUrl
     $agentResult = $agentProbe.Result
     if ($agentResult -and $agentResult.outcome -eq 'skipped') {
@@ -1150,7 +1149,7 @@ function Save-UbuntuExtensionImage {
 
     # --- REGION: Stage the final artifact
     # Left at the cloud image's native capacity on purpose; each New-VM.ps1
-    # grows its own copy (Expand-ExtensionVmDisk) to the size that service needs.
+    # grows its own copy (Expand-ExtensionVMDisk) to the size that service needs.
     $stagedFile = Join-Path $Image.DownloadDir "$($Image.BaseImageName).staging.$PID.$($Image.Format)"
     Remove-Item -LiteralPath $stagedFile -Force -ErrorAction SilentlyContinue
     if ($Image.Format -eq 'vhdx') {
@@ -1205,8 +1204,8 @@ function Save-UbuntuExtensionImage {
     return $true
 }
 
-# --- REGION: Expand-ExtensionVmDisk
-function Expand-ExtensionVmDisk {
+# --- REGION: Expand-ExtensionVMDisk
+function Expand-ExtensionVMDisk {
     <#
     .SYNOPSIS
         Grow a per-VM copy of the shared extension-service base image to the
@@ -1338,6 +1337,42 @@ function Assert-YurunaBaseImage {
     return $false
 }
 
+# --- REGION: Get-DownloadAgentStorageMode
+function Get-DownloadAgentStorageMode {
+    <#
+    .SYNOPSIS
+        Resolve the host's images binding before contacting a download agent.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    $root = Join-Path $PSScriptRoot '../..'
+    $configurationModule = Join-Path $root 'automation/Yuruna.Configuration.psm1'
+    if (-not (Test-Path -LiteralPath $configurationModule -PathType Leaf)) { return '' }
+    try {
+        if (-not (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
+            Import-Module $configurationModule -DisableNameChecking -ErrorAction Stop
+        }
+        $path = Get-YurunaConfigPath -ID test-config -RepoRoot $root
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return '' }
+        $config = Get-YurunaConfigContent -ID test-config -RepoRoot $root -Path $path -ThrowOnError
+    } catch {
+        Write-Verbose "Cannot read the image storage mode: $($_.Exception.Message)"
+        return 'unknown'
+    }
+
+    $hasLocalBinding = [bool]$config.networkStorage.imagesStorageNetworkPath
+    $enrolled = $config.pool.enabled -eq $true
+    $enrolledMode = if ($enrolled) { [string]$config.downloadAgentService.imageStorageMode }
+    # A host can retain its own storage settings after joining another lab.
+    # Honor a NAS limit from either binding until its role is clear.
+    if ($enrolledMode -ceq 'nas' -or ($hasLocalBinding -and -not $config.networkStorage.labStorageRoot)) { return 'nas' }
+    if ($enrolledMode -ceq 'local' -or $hasLocalBinding) { return 'local' }
+    if ($enrolled) { return 'unknown' }
+    return ''
+}
+
 # --- REGION: Invoke-DownloadAgentFirst
 function Invoke-DownloadAgentFirst {
     <#
@@ -1348,19 +1383,25 @@ function Invoke-DownloadAgentFirst {
     [OutputType([hashtable])]
     param([string]$HostType, [string]$ImageKey, [string]$Arch, [string]$Variant = 'stable',
         [Parameter(Mandatory)][string]$StagingPath, [string]$BaseImageFile, [string]$OriginFile,
-        [string]$ExpectedFilenamePattern)
+        [string]$ExpectedFilenamePattern, [switch]$ServiceBootstrap)
     $reply = @{ BaseUrl = ''; Result = $null }
     if (-not $HostType -or -not $ImageKey -or
         -not (Get-Command Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContinue) -or
         -not (Get-Command Request-DownloadAgentImage -ErrorAction SilentlyContinue)) { return $reply }
+    $mode = if ($ImageKey -cin @('guest.ubuntu.server.24', 'guest.ubuntu.server.26', 'ubuntu.extension.26', 'guest.amazon.linux.2023', 'guest.windows.11', 'virtio-win') -and
+        (Get-Command Get-DownloadAgentStorageMode -ErrorAction SilentlyContinue)) { Get-DownloadAgentStorageMode }
     try { $reply.BaseUrl = [string](Resolve-DownloadAgentEndpoint) } catch { Write-Verbose $_.Exception.Message }
-    if (-not $reply.BaseUrl) { return $reply }
+    if (-not $reply.BaseUrl) {
+        # The VMs needed to bring up the agent can bootstrap before it is reachable.
+        if ($mode -and -not $ServiceBootstrap) { Assert-DownloadAgentFallback -Mode $mode -ImageKey $ImageKey }
+        return $reply
+    }
     $request = @{ BaseUrl = $reply.BaseUrl; HostType = $HostType; ImageKey = $ImageKey; Arch = $Arch;
         Variant = $Variant; StagingPath = $StagingPath; DeadlineSeconds = 7200 }
     if ($ExpectedFilenamePattern) { $request.ExpectedFilenamePattern = $ExpectedFilenamePattern }
-    # The local origin record has a filename and byte count, not a verified
+    # The image metadata file has a filename and byte count, not a verified
     # SHA-256. Send only that fingerprint; the agent checks its own artifact.
-    if ((Test-Path -LiteralPath $BaseImageFile) -and (Test-Path -LiteralPath $OriginFile)) {
+    if ($BaseImageFile -and $OriginFile -and (Test-Path -LiteralPath $BaseImageFile) -and (Test-Path -LiteralPath $OriginFile)) {
         $lines = @(Get-Content -LiteralPath $OriginFile -ErrorAction SilentlyContinue)
         $bytes = 0L
         if ($lines.Count -ge 3 -and [int64]::TryParse($lines[2].Trim(), [ref]$bytes) -and $bytes -gt 0) {
@@ -1383,7 +1424,26 @@ function Invoke-DownloadAgentFirst {
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_57234ab9582f912d' -Arguments @{ agentBaseUrl = "$($reply.BaseUrl)"; message = "$($_.Exception.Message)" })
     }
+    if ($mode) { Assert-DownloadAgentFallback -Mode $mode -ImageKey $ImageKey -Result $reply.Result }
     return $reply
+}
+
+# --- REGION: Assert-DownloadAgentFallback
+function Assert-DownloadAgentFallback {
+    [CmdletBinding()]
+    param([string]$Mode, [string]$ImageKey, [System.Collections.IDictionary]$Result)
+
+    if (-not $Mode -or $Result.outcome -in 'downloaded', 'skipped') { return }
+    if ($Mode -eq 'local' -and $Result.imageStorageMode -ne 'nas') { return }
+    if ($Mode -eq 'unknown' -and $Result.imageStorageMode -eq 'local') { return }
+    if ($ImageKey -eq 'guest.windows.11' -and $Result.unsupported) { return }
+
+    # An origin fallback would open a stream outside the share's admission slots.
+    $message = (Format-YurunaOperatorMessage -Key 'host.shared_images_retry' -Arguments @{
+        imageKey = $ImageKey; detail = [string]$Result.error
+    }).Trim()
+    Write-ImageFailureKind -Kind network -Message $message
+    throw $message
 }
 
 # --- REGION: Publish-YurunaBaseImage
@@ -1444,5 +1504,5 @@ function Publish-YurunaBaseImage {
 # --- REGION: Exports
 Export-ModuleMember -Function Get-YurunaHttpErrorStatus, Invoke-DownloadAgentFirst, Save-ImageWithChecksum, Get-ImageChecksumLine, Get-PublishedChecksumBody, ConvertTo-ChecksumText, `
     Convert-Qcow2ToVhdx, Test-PublishedChecksumSignature, `
-    Resolve-QemuImgCommand, Get-QemuImgVersion, Get-QemuImgCandidate, Select-QemuImgCandidate, Get-UbuntuExtensionImageBaseName, Get-UbuntuExtensionImageInfo, Save-UbuntuExtensionImage, Expand-ExtensionVmDisk, `
+    Resolve-QemuImgCommand, Get-QemuImgVersion, Get-QemuImgCandidate, Select-QemuImgCandidate, Get-UbuntuExtensionImageBaseName, Get-UbuntuExtensionImageInfo, Save-UbuntuExtensionImage, Expand-ExtensionVMDisk, `
     Assert-YurunaBaseImage, Publish-YurunaBaseImage

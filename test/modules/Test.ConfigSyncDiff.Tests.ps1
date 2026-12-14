@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fca3ae-ff54-4779-a27e-25c44c02ade3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,7 +40,7 @@ function Get-FunctionAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.FunctionDefinitionAst])]
     param([Parameter(Mandatory)]$RootAst, [Parameter(Mandatory)][string]$FunctionName)
-    $f = Get-YurunaTestFunctionAst -Ast $RootAst -Name $FunctionName
+    $f = Get-YurunaTestFunctionAst -Ast $RootAst -FunctionName $FunctionName
     if (-not $f) { throw "Function '$FunctionName' not found." }
     return $f
 }
@@ -94,8 +94,8 @@ function Format-YurunaOperatorMessage {
     param($Key, $Arguments)
     "$Key $($Arguments | ConvertTo-Json -Compress)"
 }
-$TemplatePath = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $RepoRoot
-$ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+$TemplatePath = Get-YurunaConfigPath -ID test-config -Template -RepoRoot $RepoRoot
+$ConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
 $HandoffMode = @{ Mode = $Mode }
 $ExitFailure = 1
 

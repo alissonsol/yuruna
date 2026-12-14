@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f65e66-8ecf-5728-a2d5-83dd16a2a464
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -273,7 +273,7 @@
     'pool.detail' = 'פירוט'
     'pool.diagnostic_auto_enrollment_assignment' = 'מארחים מצורפים לכאן אוטומטית וממשיכים להריץ את הפרויקט שלהם.'
     'pool.diagnostic_configuration_absent' = 'אין כתובת URL של התצורה לבדיקה'
-    'pool.diagnostic_configuration_configure' = 'תהליך ההקמה של האורח יוצר אחסון שניתן לכתוב אליו בהתקן NAS של המאגר אם אין כזה; ערך ריק כאן מציין שהתקן NAS לא היה מעוגן בעת ההקמה. הגדירו את POOL_CONTROL_CONFIGURATION_GIT_URL בקובץ ⁦/etc/yuruna/pool-control-service.env⁩ (נקרא מחדש בכל בקשה, אין צורך בהפעלה מחדש), או את ⁦pool.configurationGitUrl⁩ בקובץ ⁦config/current/test.config.yml⁩ לפני בנייה מחדש.'
+    'pool.diagnostic_configuration_configure' = 'תהליך ההקמה של האורח יוצר אחסון שניתן לכתוב אליו בהתקן NAS של המאגר אם אין כזה; ערך ריק כאן מציין שהתקן NAS לא היה מעוגן בעת ההקמה. הגדירו את POOL_CONTROL_CONFIGURATION_GIT_URL בקובץ ⁦/etc/yuruna/pool-control-service.env⁩ (נקרא מחדש בכל בקשה, אין צורך בהפעלה מחדש), או את ⁦pool.configurationRepositoryUrl⁩ בקובץ ⁦config/current/test.config.yml⁩ לפני בנייה מחדש.'
     'pool.diagnostic_configuration_empty' = 'ריק: לא אותר מאגר תצורה דרך דגל ההפעלה או קובץ התצורה'
     'pool.diagnostic_configuration_initialize' = 'האחסון בהתקן NAS של המאגר נוצר בתהליך ההקמה של האורח; אם התקן NAS עוגן באיחור, הריצו שוב את סקריפט ההקמה או אתחלו את האחסון באמצעות git init --bare.'
     'pool.diagnostic_configuration_not_bare' = @(

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42570333-9ac2-4031-a0fd-695d1459461e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -97,7 +97,7 @@ function Find-Tesseract {
 
     # Linux: check standard package-manager and snap locations, so a tesseract
     # present on disk but absent from a stripped-down PATH (e.g. a non-login
-    # service shell) is still found, matching the Windows/macOS filesystem
+    # service shell) is still found, matching the Windows/macOS file system
     # fallbacks above.
     if ($IsLinux) {
         foreach ($candidate in @("/usr/bin/tesseract", "/usr/local/bin/tesseract", "/snap/bin/tesseract")) {

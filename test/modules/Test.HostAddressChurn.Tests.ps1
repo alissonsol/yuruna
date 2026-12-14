@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42218fa5-018e-4ea0-a6fe-a80cc7202613
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -265,7 +265,7 @@ Describe 'The counter is reachable from the session that actually records it' {
                 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Log.psm1') -DisableNameChecking
                 $before = [bool](Get-Command Get-HostAddressChangeCount -ErrorAction SilentlyContinue)
                 Set-Variable -Name __YurunaCycleFolder -Scope Global -Value $Cycle
-                Set-Variable -Name __YurunaCycleStartUtc -Scope Global -Value ([datetime]::UtcNow.AddMinutes(-5).ToString('o'))
+                Set-Variable -Name __YurunaCycleStartTimeUtc -Scope Global -Value ([datetime]::UtcNow.AddMinutes(-5).ToString('o'))
                 Set-Variable -Name __YurunaHostId -Scope Global -Value '42cafe0000000000000000000000dead'
                 [IO.File]::WriteAllText((Join-Path $Runtime 'hostaddress.changes.ndjson'),
                     (@{ event = 'host_address_change'; changedAtUtc = [datetime]::UtcNow.AddMinutes(-1).ToString('o'); previous = '192.0.2.1'; current = '192.0.2.2' } | ConvertTo-Json -Compress) + "`n")

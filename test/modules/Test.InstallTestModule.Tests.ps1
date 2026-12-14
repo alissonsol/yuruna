@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42318205-4701-4ec4-97ce-64b0837ff71b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,7 +48,7 @@ BeforeAll {
 
     $moduleScript = Join-Path $script:RepoRoot 'tools/Install-TestModule.ps1'
     foreach ($name in @('Get-InstalledPester', 'Install-NewestPester', 'Install-PSScriptAnalyzerAtPin', 'Install-YurunaPinnedGalleryModule')) {
-        $ast = Get-YurunaTestFunctionAst -Path $moduleScript -Name $name
+        $ast = Get-YurunaTestFunctionAst -Path $moduleScript -FunctionName $name
         if (-not $ast) { throw "$name not found in tools/Install-TestModule.ps1" }
         . ([scriptblock]::Create($ast.Extent.Text))
     }
@@ -60,7 +60,7 @@ BeforeAll {
     . ([scriptblock]::Create($pinTable.Extent.Text))
     $preflight = Join-Path $script:RepoRoot 'tools/Invoke-Preflight.ps1'
     foreach ($name in @('Select-ModuleVersion', 'Get-VersionBoundProblem', 'Get-PowerShellFloor')) {
-        $ast = Get-YurunaTestFunctionAst -Path $preflight -Name $name
+        $ast = Get-YurunaTestFunctionAst -Path $preflight -FunctionName $name
         if (-not $ast) { throw "$name not found in tools/Invoke-Preflight.ps1" }
         . ([scriptblock]::Create($ast.Extent.Text))
     }
@@ -364,7 +364,7 @@ pwsh() { [[ -f "$FAKE_ROOT/pwsh.out" ]] && cat "$FAKE_ROOT/pwsh.out"; return "${
 
 Describe 'Install-YurunaTestModule in the Windows installer' {
     BeforeAll {
-        $ast = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Name 'Install-YurunaTestModule'
+        $ast = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -FunctionName 'Install-YurunaTestModule'
         if (-not $ast) { throw 'Install-YurunaTestModule not found in install/windows.hyper-v.ps1' }
         . ([scriptblock]::Create($ast.Extent.Text))
         function Write-Step { param([string]$m) Write-Output "STEP $m" }
@@ -481,7 +481,7 @@ Describe 'Invoke-Preflight floor for pwsh' {
             }
             $mode = if ($Release) { ' -Release' } else { '' }
             $command = "`$env:PATH = '$bin' + [IO.Path]::PathSeparator + `$env:PATH; & '$script:Preflight'$mode; exit `$LASTEXITCODE"
-            $output = & (Get-Process -Id $PID).Path -NoProfile -Command $command 2>&1 | Out-String
+            $output = & (Get-Process -ID $PID).Path -NoProfile -Command $command 2>&1 | Out-String
             $code = $LASTEXITCODE
             $row = [regex]::Match($output, '(?m)^\S+\s+pwsh\s.*$').Value
             return [pscustomobject]@{ Code = $code; Row = $row; Output = $output }
@@ -494,7 +494,7 @@ Describe 'Invoke-Preflight floor for pwsh' {
             "  - tool: `"PowerShell`"`n    command: |-`n      x`n    version: `"7.7.0 (Core)`"`n")
         Assert-StringEqual -Expected '7.7.0' -Actual (Get-PowerShellFloor -Path $yml) 'the floor is the number in the PowerShell entry'
         [IO.File]::WriteAllText($yml, "requirements:`n  - tool: `"git`"`n    version: `"2.53.0`"`n")
-        { Get-PowerShellFloor -Path $yml } | Should -Throw -ExpectedMessage '*No PowerShell version floor*'
+        { Get-PowerShellFloor -Path $yml } | Should -Throw -ExpectedMessage '*No PowerShell minimum version*'
     }
 
     It 'holds the patch level a three-part floor names' {

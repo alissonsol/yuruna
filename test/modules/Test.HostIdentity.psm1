@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4277ce69-f7e3-434d-85c2-cf1468b28b01
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
 # like a match. Compared lowercased after trimming.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
-$script:HostIdJunkValues = @(
+$script:HostIDJunkValues = @(
     '', '0',
     '00000000-0000-0000-0000-000000000000',
     'ffffffff-ffff-ffff-ffff-ffffffffffff',
@@ -43,7 +43,7 @@ function Test-HostFingerprintValueUsable {
     [OutputType([bool])]
     param([Parameter()][AllowNull()][string]$Value)
     if ([string]::IsNullOrWhiteSpace($Value)) { return $false }
-    return -not ($script:HostIdJunkValues -contains $Value.Trim().ToLowerInvariant())
+    return -not ($script:HostIDJunkValues -contains $Value.Trim().ToLowerInvariant())
 }
 
 <#
@@ -87,7 +87,7 @@ function ConvertTo-NormalizedMacList {
 # keys; a MAC overlap is medium (NICs can be swapped/cloned); cpu/ram/platform
 # only corroborate. Tuned so a strong key alone clears the suggest threshold and
 # corroboration alone needs several agreeing weak fields.
-$script:HostIdWeights = [ordered]@{
+$script:HostIDWeights = [ordered]@{
     smbiosUuid      = 50
     baseboardSerial = 30
     macAddresses    = 20
@@ -99,7 +99,7 @@ $script:HostIdWeights = [ordered]@{
 }
 # Auto-suggest reclaim at or above this score; below it the match is too weak to
 # put in front of the operator as "probably this host".
-$script:HostIdSuggestThreshold = 25
+$script:HostIDSuggestThreshold = 25
 
 <#
 .SYNOPSIS
@@ -118,21 +118,21 @@ function Get-HostIdentityMatchScore {
     foreach ($key in @('smbiosUuid', 'baseboardSerial', 'cpuModel', 'platform', 'hostType')) {
         $a = ConvertTo-NormalizedFingerprintValue -Value ([string]$Mine[$key])
         $b = ConvertTo-NormalizedFingerprintValue -Value ([string]$Candidate[$key])
-        if ($a -and $b -and $a -eq $b) { $score += $script:HostIdWeights[$key]; $matched.Add($key) }
+        if ($a -and $b -and $a -eq $b) { $score += $script:HostIDWeights[$key]; $matched.Add($key) }
     }
     # Numeric corroboration: only count when BOTH sides report a positive value.
     foreach ($key in @('cpuCount', 'ramBytes')) {
         $a = 0L; $b = 0L
         [void][int64]::TryParse([string]$Mine[$key], [ref]$a)
         [void][int64]::TryParse([string]$Candidate[$key], [ref]$b)
-        if ($a -gt 0 -and $a -eq $b) { $score += $script:HostIdWeights[$key]; $matched.Add($key) }
+        if ($a -gt 0 -and $a -eq $b) { $score += $script:HostIDWeights[$key]; $matched.Add($key) }
     }
     # MAC overlap: any shared physical address scores the medium weight.
     $mineMac = ConvertTo-NormalizedMacList -Mac ([string[]]@($Mine['macAddresses']))
     $candMac = ConvertTo-NormalizedMacList -Mac ([string[]]@($Candidate['macAddresses']))
     if ($mineMac.Count -gt 0 -and $candMac.Count -gt 0) {
         $shared = @($mineMac | Where-Object { $candMac -contains $_ })
-        if ($shared.Count -gt 0) { $score += $script:HostIdWeights['macAddresses']; $matched.Add('macAddresses') }
+        if ($shared.Count -gt 0) { $score += $script:HostIDWeights['macAddresses']; $matched.Add('macAddresses') }
     }
 
     $strong = ($matched -contains 'smbiosUuid') -or ($matched -contains 'baseboardSerial')
@@ -156,10 +156,10 @@ function Get-HostIdentityReclaimDecision {
     $list = @($Ranked | Where-Object { $_ })
     if ($list.Count -eq 0) { return @{ action = 'none'; candidate = $null; candidates = @() } }
     $top = $list[0]
-    if ([int]$top.score -lt $script:HostIdSuggestThreshold) {
+    if ([int]$top.score -lt $script:HostIDSuggestThreshold) {
         return @{ action = 'none'; candidate = $null; candidates = @() }
     }
-    $aboveThreshold = @($list | Where-Object { [int]$_.score -ge $script:HostIdSuggestThreshold })
+    $aboveThreshold = @($list | Where-Object { [int]$_.score -ge $script:HostIDSuggestThreshold })
     $strongCount = @($aboveThreshold | Where-Object { $_.strong }).Count
     $nearTie = $false
     if ($aboveThreshold.Count -ge 2) {
@@ -181,13 +181,13 @@ function New-HostInfoRecordObject {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
-        [Parameter(Mandatory)][string]$HostId,
+        [Parameter(Mandatory)][string]$HostID,
         [Parameter(Mandatory)][hashtable]$Fingerprint,
         [Parameter(Mandatory)][string]$LastSeenUtc
     )
     $fp = $Fingerprint
     return [ordered]@{
-        hostUuid    = $HostId
+        hostUuid    = $HostID
         hostname    = [string]$fp['hostname']
         hostType    = [string]$fp['hostType']
         platform    = [string]$fp['platform']
@@ -423,7 +423,7 @@ function Get-HostFingerprintLinux {
 # A macOS sysctl read, guarded so a failed or empty read cannot silently poison the
 # fingerprint. Resolve-GuardedSysctlValue is the pure gate (testable without sysctl):
 # it returns the trimmed value only when the read succeeded (exit 0) AND produced
-# non-empty output, otherwise $null plus a Write-Verbose breadcrumb -- so a numeric
+# nonempty output, otherwise $null plus a Write-Verbose breadcrumb -- so a numeric
 # caller keeps its default (0) rather than casting '' -> 0 into the fingerprint, and a
 # chronically degraded fingerprint (which silently weakens reclaim) is observable under
 # -Verbose. Get-SysctlValue is the thin OS-touching wrapper around it.
@@ -455,7 +455,7 @@ function Get-HostFingerprintMacOS {
         $serLine = ($ioreg | Where-Object { $_ -match 'IOPlatformSerialNumber' } | Select-Object -First 1)
         if ($serLine -match '"IOPlatformSerialNumber"\s*=\s*"([^"]+)"') { $fp.baseboardSerial = $Matches[1] }
     } catch { $null = $_ }
-    # Only a successful, non-empty sysctl read overwrites the field's default, so a
+    # Only a successful, nonempty sysctl read overwrites the field's default, so a
     # failed read leaves cpuModel=''/cpuCount=0/ramBytes=0 (no fingerprint change, no
     # re-key) while surfacing the degraded read in the verbose breadcrumb.
     $cpuModelVal = Get-SysctlValue -Key 'machdep.cpu.brand_string'
@@ -552,13 +552,13 @@ function Get-CachedHostHardwareFingerprint {
     return (Get-HostHardwareFingerprint -NoCache)
 }
 
-# --- REGION: Hardware-seeded host id
+# --- REGION: Hardware-seeded host ID
 function ConvertTo-SeededHostUuid {
     <#
     .SYNOPSIS
-    Derives the 42-prefixed 32-hex host id that one stable hardware key implies; pure and deterministic.
+    Derives the 42-prefixed 32-hex host ID that one stable hardware key implies; pure and deterministic.
     .DESCRIPTION
-    The id is a hash of the key, not the key itself, for two reasons. A host id
+    The id is a hash of the key, not the key itself, for two reasons. A host ID
     travels through logs, dashboards, pool membership and NAS folder names, and a
     board serial or firmware UUID is hardware provenance that has no business in any
     of them. And the shape has to stay exactly what every consumer already accepts:
@@ -586,9 +586,9 @@ function ConvertTo-SeededHostUuid {
 
 <#
 .SYNOPSIS
-The host id this machine's hardware implies, or '' when no key on it is stable enough to trust.
+The host ID this machine's hardware implies, or '' when no key on it is stable enough to trust.
 .DESCRIPTION
-A host id is minted into the runtime directory, so anything that takes that
+A host ID is minted into the runtime directory, so anything that takes that
 directory away -- a reimage, a re-clone, a wiped checkout -- used to leave the
 machine to invent a fresh identity. Its pool history then forked: the aggregator
 and the scan list both key hosts by id, so one machine occupied a row per id it
@@ -659,13 +659,13 @@ function Write-HostInfoRecord {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$MountRoot,
-        [Parameter(Mandatory)][string]$HostId,
+        [Parameter(Mandatory)][string]$HostID,
         [Parameter(Mandatory)][hashtable]$Fingerprint,
         [string]$LastSeenUtc
     )
     if ([string]::IsNullOrWhiteSpace($MountRoot)) { return $null }
     $hostsDir = Join-Path $MountRoot 'hosts'
-    $path = Join-Path $hostsDir ("info.$HostId.yml")
+    $path = Join-Path $hostsDir ("info.$HostID.yml")
     if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.operator_3fd8d7edc73a5241'))) { return $null }
     if (-not (Get-Command ConvertTo-Yaml -ErrorAction SilentlyContinue)) {
         Write-Verbose "Write-HostInfoRecord: powershell-yaml not available; skipping."
@@ -678,7 +678,7 @@ function Write-HostInfoRecord {
         if (-not (Test-Path -LiteralPath $hostsDir)) {
             New-Item -ItemType Directory -Force -Path $hostsDir -ErrorAction Stop | Out-Null
         }
-        $record = New-HostInfoRecordObject -HostId $HostId -Fingerprint $Fingerprint -LastSeenUtc $LastSeenUtc
+        $record = New-HostInfoRecordObject -HostID $HostID -Fingerprint $Fingerprint -LastSeenUtc $LastSeenUtc
         $yaml = ConvertTo-Yaml $record
         $wrote = $false
         if (Get-Command Write-YurunaStateFile -ErrorAction SilentlyContinue) {
@@ -698,7 +698,7 @@ function Write-HostInfoRecord {
 .SYNOPSIS
 Reads every <MountRoot>/hosts/info.*.yml, scores each against the fingerprint, and returns the matches ranked by score DESC.
 .DESCRIPTION
-Records whose own hostUuid equals -ExcludeHostId are dropped (a host never matches its own record). Returns @() when the folder is absent or nothing scores > 0.
+Records whose own hostUuid equals -ExcludeHostID are dropped (a host never matches its own record). Returns @() when the folder is absent or nothing scores > 0.
 #>
 function Find-PriorHostIdentity {
     [CmdletBinding()]
@@ -706,7 +706,7 @@ function Find-PriorHostIdentity {
     param(
         [Parameter(Mandatory)][string]$MountRoot,
         [Parameter(Mandatory)][hashtable]$Fingerprint,
-        [string]$ExcludeHostId
+        [string]$ExcludeHostID
     )
     $hostsDir = Join-Path $MountRoot 'hosts'
     if (-not (Test-Path -LiteralPath $hostsDir)) { return @() }
@@ -719,7 +719,7 @@ function Find-PriorHostIdentity {
         if (-not ($record -is [System.Collections.IDictionary])) { continue }
         $uuid = [string]$record['hostUuid']
         if ([string]::IsNullOrWhiteSpace($uuid)) { continue }
-        if ($ExcludeHostId -and ($uuid -eq $ExcludeHostId)) { continue }
+        if ($ExcludeHostID -and ($uuid -eq $ExcludeHostID)) { continue }
         $candFp = ConvertFrom-HostInfoRecord -Record $record
         $m = Get-HostIdentityMatchScore -Mine $Fingerprint -Candidate $candFp
         if ([int]$m.score -le 0) { continue }
@@ -737,7 +737,7 @@ function Find-PriorHostIdentity {
 
 # --- REGION: Enable-TestAutomation orchestrator (interactive)
 # Test-HostIdentityInteractive returns $false when no operator can answer a
-# prompt (redirected stdin / non-interactive host), so the orchestrator degrades
+# prompt (redirected stdin / noninteractive host), so the orchestrator degrades
 # to a clean no-op instead of blocking an unattended/CI Enable-TestAutomation.
 function Test-HostIdentityInteractive {
     [CmdletBinding()]
@@ -756,8 +756,8 @@ function Format-HostIdentityUuid {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter()][AllowNull()][string]$Uuid)
-    if (Get-Command Format-YurunaHostId -ErrorAction SilentlyContinue) {
-        return [string](Format-YurunaHostId -HostId $Uuid)
+    if (Get-Command Format-YurunaHostID -ErrorAction SilentlyContinue) {
+        return [string](Format-YurunaHostID -HostID $Uuid)
     }
     return [string]$Uuid
 }
@@ -807,14 +807,14 @@ function Set-PoolStorageConfigValue {
         $written = Use-TestConfigLock -Path $ConfigPath -Action {
             $doc = $null
             if (Test-Path -LiteralPath $ConfigPath) {
-                $doc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
+                $doc = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -ThrowOnError
             }
             if (-not ($doc -is [System.Collections.IDictionary])) { $doc = [ordered]@{} }
             if (-not ($doc['networkStorage'] -is [System.Collections.IDictionary])) { $doc['networkStorage'] = [ordered]@{} }
             $ps = $doc['networkStorage']
             $ps['poolStorageNetworkPath']  = $NetworkPath
-            $ps['poolStorageNetworkUser']  = $NetworkUser
-            $ps['poolStorageLocalPath']    = $LocalPath
+            $ps['poolStorageSmbAccount']  = $NetworkUser
+            $ps['poolStorageMountPoint']    = $LocalPath
             $ps['moveLogsToPoolStorage']   = [bool]$MoveLogs
             # A leftover deprecated kill switch is dropped as the document is rewritten,
             # so a host configured here does not keep tripping the config-gate advisory.
@@ -935,18 +935,18 @@ function Invoke-PoolStorageSetupAndReclaim {
     # so the reclaim/mint flow below is skipped rather than forking pool history
     # under a fresh id and attempting a write to an empty path.
     $uuidExists = $runtimeResolved -and (Test-Path -LiteralPath $uuidFile)
-    $cfgPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+    $cfgPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
 
     # Current values (defaults for the prompts), read with -NoCache so a stale config
     # cache never hides an edit the operator just made by hand.
     $curPath = ''; $curUser = ''; $curLocal = ''; $curMove = $false
     if ((Test-Path -LiteralPath $cfgPath) -and (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
         try {
-            $cur = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $cfgPath -NoCache -ThrowOnError
+            $cur = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $cfgPath -NoCache -ThrowOnError
             if ($cur -is [System.Collections.IDictionary] -and $cur['networkStorage'] -is [System.Collections.IDictionary]) {
                 $curPath  = [string]$cur['networkStorage']['poolStorageNetworkPath']
-                $curUser  = [string]$cur['networkStorage']['poolStorageNetworkUser']
-                $curLocal = [string]$cur['networkStorage']['poolStorageLocalPath']
+                $curUser  = [string]$cur['networkStorage']['poolStorageSmbAccount']
+                $curLocal = [string]$cur['networkStorage']['poolStorageMountPoint']
                 if (Get-Command ConvertTo-PoolStorageBool -ErrorAction SilentlyContinue) {
                     $curMove = ConvertTo-PoolStorageBool -Value $cur['networkStorage']['moveLogsToPoolStorage']
                 }
@@ -1022,10 +1022,10 @@ function Invoke-PoolStorageSetupAndReclaim {
         # yet, so we EXTEND a complete config rather than writing a poolStorage-only
         # file that drops every other setting.
         if (-not (Test-Path -LiteralPath $cfgPath)) {
-            $tmpl = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Template
+            $tmpl = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Template
             if (Test-Path -LiteralPath $tmpl) {
                 try {
-                    $seed = New-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $cfgPath -Writer 'pool-storage' -Confirm:$false
+                    $seed = New-YurunaConfigDocument -ID test-config -RepoRoot $RepoRoot -Path $cfgPath -Writer 'pool-storage' -Confirm:$false
                     if ($seed.Wrote) { Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_fedf2a012ff69145') }
                 }
                 catch { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_15ccdb82a11ae302' -Arguments @{ message = "$($_.Exception.Message)" }) }
@@ -1052,7 +1052,7 @@ function Invoke-PoolStorageSetupAndReclaim {
     # the first cycle.
     $cfg = $null
     if (Get-Command Get-YurunaPoolStorageConfig -ErrorAction SilentlyContinue) {
-        try { $cfg = Get-YurunaPoolStorageConfig -Config (Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $cfgPath -NoCache) } catch { Write-Verbose "config reload: $($_.Exception.Message)" }
+        try { $cfg = Get-YurunaPoolStorageConfig -Config (Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $cfgPath -NoCache) } catch { Write-Verbose "config reload: $($_.Exception.Message)" }
     }
     if (-not $cfg) { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d389397a3c53cd45'); return }
 
@@ -1141,7 +1141,7 @@ function Invoke-PoolStorageSetupAndReclaim {
 
 <#
 .SYNOPSIS
-Writes the chosen uuid to runtime/host.uuid so the next Get-YurunaHostId adopts it, validating the 42-prefixed 32-hex shape so a typo can't poison the pool join key.
+Writes the chosen uuid to runtime/host.uuid so the next Get-YurunaHostID adopts it, validating the 42-prefixed 32-hex shape so a typo can't poison the pool join key.
 .DESCRIPTION
 A GUID-dashed id is accepted and stored undashed: every surface that shows an
 operator a full id spells it 8-4-4-4-12, so that is the form a pasted one arrives
@@ -1149,7 +1149,7 @@ in, while host.uuid must hold the bare 32 hex the pool joins telemetry on.
 #>
 function Set-ReclaimedHostUuid {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'Syncs $global:__YurunaHostId -- the single cache slot the harness reads the host id from -- so an already-cached id is consistent with the reclaimed runtime/host.uuid.')]
+        Justification = 'Syncs $global:__YurunaHostID -- the single cache slot the harness reads the host id from -- so an already-cached id is consistent with the reclaimed runtime/host.uuid.')]
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
@@ -1167,7 +1167,7 @@ function Set-ReclaimedHostUuid {
         $dir = Split-Path -Parent $UuidFile
         if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
         [System.IO.File]::WriteAllText($UuidFile, $u, [System.Text.UTF8Encoding]::new($false))
-        if ($global:__YurunaHostId) { $global:__YurunaHostId = $u }
+        if ($global:__YurunaHostID) { $global:__YurunaHostID = $u }
         Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_f1da25da2e236417' -Arguments @{ u = "$(Format-HostIdentityUuid -Uuid $u)" })
         return $true
     } catch {

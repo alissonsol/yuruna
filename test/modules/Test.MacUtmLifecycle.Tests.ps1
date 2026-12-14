@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421bcd14-05b3-497a-86ea-db4eb3a90148
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -119,7 +119,29 @@ Describe 'UTM console activation result' {
     }
 }
 
-Describe 'UTM application primitives (host.macos.utm)' {
+Describe 'UTM bundle storage (host.macos.utm)' {
+    It 'reads a service bundle from the hidden runtime directory on a clean host' -Tag 'Host:linux,macos' {
+        if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
+        Reset-MacUtmFakeHost -FakeHost $script:Fake
+        Enter-MacUtmFakeHost -FakeHost $script:Fake
+        try {
+            $name = 'yuruna-caching-proxy-42'
+            $bundle = Join-Path $script:Fake.Home ".yuruna/guest.nosync/$name.utm"
+            $null = New-Item -ItemType Directory -Path $bundle -Force
+            $plist = Join-Path $bundle 'config.plist'
+            [IO.File]::WriteAllText($plist, '<plist/>')
+            [IO.File]::WriteAllText("$plist.json", '{"Network":[{"Mode":"Bridged","MacAddress":"52:54:00:AA:BB:CC"}]}')
+
+            $network = Invoke-InDriver { Get-UtmBundleNetwork -VMName $args[0] } -Argument @($name)
+            Assert-True ($network -and $network.Readable) 'the driver located the new bundle'
+            Assert-Equal $plist $network.PlistPath
+            Assert-Equal 'Bridged' $network.Mode
+            Assert-Equal '52:54:00:AA:BB:CC' $network.MacAddress
+        } finally { Exit-MacUtmFakeHost -FakeHost $script:Fake }
+    }
+}
+
+Describe 'UTM application primitives (host.macos.utm)' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) { Reset-MacUtmFakeHost -FakeHost $script:Fake; Enter-MacUtmFakeHost -FakeHost $script:Fake }
     }
@@ -129,8 +151,8 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Stop-UtmApplication quits gracefully without a single signal' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 610 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper'
         $r = Stop-UtmApplication -QuitWaitSeconds 2 -Confirm:$false
         Assert-True $r.Stopped
         Assert-StringEqual 'quit' $r.Outcome
@@ -141,8 +163,8 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Stop-UtmApplication leaves UTM and helpers intact without -AllowHardStop' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 610 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper'
         Set-State 'quit.mode' 'ignore'
         $r = Stop-UtmApplication -QuitWaitSeconds 1 -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $r.Stopped
@@ -154,12 +176,12 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Stop-UtmApplication -AllowHardStop signals UTM first and helpers last, KILL only for survivors' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 610 -Name 'QEMUHelper'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 611 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 611 -Name 'QEMUHelper'
         # Another user's processes are never listed nor signaled.
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 700 -Name 'UTM' -Uid '502'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 710 -Name 'QEMUHelper' -Uid '502'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 700 -Name 'UTM' -Uid '502'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 710 -Name 'QEMUHelper' -Uid '502'
         Set-State 'quit.mode' 'ignore'
         Set-State 'kill.mode' 'survive-term'
         $r = Stop-UtmApplication -QuitWaitSeconds 1 -AllowHardStop -Confirm:$false -WarningAction SilentlyContinue
@@ -174,7 +196,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Stop-UtmApplication sends only TERM when that is enough' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-State 'quit.mode' 'ignore'
         $r = Stop-UtmApplication -QuitWaitSeconds 1 -AllowHardStop -Confirm:$false -WarningAction SilentlyContinue
         Assert-StringEqual 'hard-stopped' $r.Outcome
@@ -183,7 +205,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Stop-UtmApplication does not signal a pid whose identity changed after capture' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-State 'quit.mode' 'ignore'
         # The capture reads one start time, the revalidation another: the pid
         # now belongs to a different process instance.
@@ -200,13 +222,13 @@ Describe 'UTM application primitives (host.macos.utm)' {
     ) {
         param($Quit, $Kills)
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         # Names the helper only in an argument: never a census match at all.
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 620 -Name 'tail' -Command '/usr/bin/tail -f /Users/op/Library/Logs/QEMUHelper.log'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 620 -Name 'tail' -Command '/usr/bin/tail -f /Users/op/Library/Logs/QEMUHelper.log'
         # Carries the helper bundle path in an argument: listed, not signaled.
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 621 -Name 'less' -Command '/usr/bin/less /Applications/UTM.app/Contents/XPCServices/QEMUHelper.xpc/Contents/Info.plist'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 621 -Name 'less' -Command '/usr/bin/less /Applications/UTM.app/Contents/XPCServices/QEMUHelper.xpc/Contents/Info.plist'
         # Shares UTM's process name, not its executable.
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 630 -Name 'utm' -Command '/opt/tools/utm --serve'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 630 -Name 'utm' -Command '/opt/tools/utm --serve'
         Set-State 'quit.mode' $Quit
         $r = Stop-UtmApplication -QuitWaitSeconds 1 -AllowHardStop -Confirm:$false -WarningAction SilentlyContinue
         Assert-StringEqual $Kills ((Get-Call 'kill') -join '|') -Because 'only the process running UTM itself is ever signaled'
@@ -221,9 +243,9 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Stop-UtmApplication -AllowHardStop reads every identity before the first signal and stops the QEMU process inside the helper bundle' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 610 -Name 'QEMUHelper'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 612 -Name 'QEMULauncher' `
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 612 -Name 'QEMULauncher' `
             -Command '/Applications/UTM.app/Contents/XPCServices/QEMUHelper.xpc/Contents/MacOS/QEMULauncher.app/Contents/MacOS/QEMULauncher /Applications/UTM.app/Contents/Frameworks/qemu-aarch64-softmmu.framework/qemu-aarch64-softmmu -L /x'
         Set-State 'quit.mode' 'ignore'
         $r = Stop-UtmApplication -QuitWaitSeconds 1 -AllowHardStop -Confirm:$false -WarningAction SilentlyContinue
@@ -242,7 +264,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
     ) {
         param($Case, $Queue)
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-State 'quit.mode' 'ignore'
         Set-State 'ps.queue' $Queue
         $r = Stop-UtmApplication -QuitWaitSeconds 1 -AllowHardStop -Confirm:$false -WarningAction SilentlyContinue
@@ -253,7 +275,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Stop-UtmApplication -FlushPreferenceCache flushes once, after the processes are gone' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $r = Stop-UtmApplication -QuitWaitSeconds 2 -FlushPreferenceCache -Confirm:$false
         Assert-True $r.PreferenceCacheFlushed
         Assert-Equal 1 (Get-Call 'killall').Count
@@ -265,7 +287,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
     It 'Stop-UtmApplication skips the flush as root' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-MacUtmFakeUid -FakeHost $script:Fake -Uid '0'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM' -Uid '0'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM' -Uid '0'
         $r = Stop-UtmApplication -QuitWaitSeconds 2 -FlushPreferenceCache -Confirm:$false -WarningAction SilentlyContinue
         Assert-True $r.Stopped
         Assert-False $r.PreferenceCacheFlushed
@@ -300,7 +322,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Start-UtmApplication leaves a running UTM alone' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $r = Start-UtmApplication -FlushPreferenceCache -Confirm:$false
         Assert-StringEqual 'already-running' $r.Outcome
         Assert-True $r.Started
@@ -352,9 +374,9 @@ Describe 'UTM application primitives (host.macos.utm)' {
         Assert-StringEqual 'not-observed' $r.Outcome
         $spawned = @([IO.File]::ReadAllLines((Join-Path $script:Fake.State 'spawned')) | Where-Object { $_ })
         Assert-True ($spawned.Count -ge 1) 'the stand-in launcher recorded itself'
-        $launcher = Get-Process -Id ([int]$spawned[-1]) -ErrorAction SilentlyContinue
+        $launcher = Get-Process -ID ([int]$spawned[-1]) -ErrorAction SilentlyContinue
         Assert-NotNull $launcher 'the launcher was left running, not killed'
-        Stop-Process -Id $launcher.Id -Force -ErrorAction SilentlyContinue
+        Stop-Process -ID $launcher.Id -Force -ErrorAction SilentlyContinue
     }
 
     It 'Restart-UtmApplication refuses evidence that does not permit disruption: <Case>' -TestCases @(
@@ -366,7 +388,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
     ) {
         param($Case, $State, $Reason, $Corroborated, $Age)
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $r = Restart-UtmApplication -Evidence (Get-Evidence -State $State -Reason $Reason -Corroborated $Corroborated -AgeMs $Age) -Confirm:$false -WarningAction SilentlyContinue
         Assert-StringEqual 'refused' $r.Outcome $Case
         Assert-Equal 0 (Get-MacUtmFakeCall -FakeHost $script:Fake).Count -Because "$Case must touch nothing"
@@ -374,8 +396,8 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Restart-UtmApplication restarts on fresh corroborated evidence, without flushing' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 610 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper'
         $r = Restart-UtmApplication -Evidence (Get-Evidence) -QuitWaitSeconds 2 -LaunchWaitSeconds 2 -Confirm:$false
         Assert-StringEqual 'restarted' $r.Outcome
         Assert-False $r.HardStopUsed
@@ -388,8 +410,8 @@ Describe 'UTM application primitives (host.macos.utm)' {
 
     It 'Restart-UtmApplication stops short of the relaunch when the stop is partial' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 610 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper'
         Set-State 'quit.mode' 'app-only'
         $r = Restart-UtmApplication -Evidence (Get-Evidence) -QuitWaitSeconds 1 -Confirm:$false -WarningAction SilentlyContinue
         Assert-StringEqual 'partial' $r.Outcome
@@ -400,7 +422,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
     It 'Restart-UtmApplication refuses a remote session after valid evidence' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Use-FakeHost -SessionKind 'Remote'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $r = Restart-UtmApplication -Evidence (Get-Evidence) -Confirm:$false -WarningAction SilentlyContinue
         Assert-StringEqual 'refused' $r.Outcome
         Assert-StringEqual 'no-session' $r.Reason
@@ -408,7 +430,7 @@ Describe 'UTM application primitives (host.macos.utm)' {
     }
 }
 
-Describe 'Save-UtmControlSnapshot (host.macos.utm)' {
+Describe 'Save-UtmControlSnapshot (host.macos.utm)' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) {
             Reset-MacUtmFakeHost -FakeHost $script:Fake
@@ -435,8 +457,8 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' {
     }
     It 'records the census, the listing, recent crash reports and the log excerpt' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM' -StartText 'Wed Oct 15 06:39:04 2026'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 601 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM' -StartText 'Wed Oct 15 06:39:04 2026'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 601 -Name 'QEMUHelper'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'amisad-edge-a' -Status 'stopped'
         $null = Add-FakeCrashReport -Name 'UTM-2026-10-15-063905.ips' -AgeMinutes 3
         $null = Add-FakeCrashReport -Name 'QEMUHelper-2026-10-15-063906.ips' -AgeMinutes 4
@@ -470,7 +492,7 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' {
 
     It 'names the crash report it did not copy, keeping the newest few and nothing large' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         foreach ($i in 1..4) { $null = Add-FakeCrashReport -Name "UTM-2026-10-15-06390$i.ips" -AgeMinutes (10 - $i) }
         $null = Add-FakeCrashReport -Name 'UTM-2026-10-15-063900.ips' -AgeMinutes 1 -Bytes (3MB)
         $r = Invoke-InDriver { param($d) Save-UtmControlSnapshot -OutputDirectory $d -Trigger 'many' -Confirm:$false } @($script:SnapshotDir)
@@ -483,7 +505,7 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' {
 
     It 'resolves the cycle folder from the published cycle context, then the log root, and writes nothing without either' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $none = Invoke-InDriver { Save-UtmControlSnapshot -Trigger 'nowhere' -Confirm:$false }
         Assert-False $none.Written
         Assert-StringEqual 'no-output-directory' $none.Reason
@@ -508,7 +530,7 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' {
     ) {
         param($Case, $Mode, $TimedOut)
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-State 'log.mode' $Mode
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $r = Invoke-InDriver { param($d) Save-UtmControlSnapshot -OutputDirectory $d -Trigger 'log' -LogTimeoutSeconds 1 -Confirm:$false } @($script:SnapshotDir)
@@ -530,7 +552,7 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' {
 
     It 'captures the named VM through the contract screenshot verb and records a verb that fails' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $original = Invoke-InDriver { ${function:Get-VMScreenshot} }
         try {
             Invoke-InDriver { Set-Item -Path 'function:script:Get-VMScreenshot' -Value { param([string]$VMName, [string]$Source = 'frame', [string]$OutFile) $null = @($VMName, $Source); [System.IO.File]::WriteAllBytes($OutFile, [byte[]]@(137, 80, 78, 71)); return $true } }
@@ -550,7 +572,7 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' {
     }
     It 'omits the screenshot when a shared startup diagnostic budget must stay bounded' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $original = Invoke-InDriver { ${function:Get-VMScreenshot} }
         try {
             Invoke-InDriver {
@@ -580,15 +602,15 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' {
     }
 }
 
-Describe 'Rename-VM on the UTM primitives (host.macos.utm)' {
+Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) {
             Reset-MacUtmFakeHost -FakeHost $script:Fake
             Enter-MacUtmFakeHost -FakeHost $script:Fake
-            $display = Invoke-InDriver { Get-VncDisplayForVm -VMName 'test-dst' }
+            $display = Invoke-InDriver { Get-VncDisplayForVM -VMName 'test-dst' }
             Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-src' -Status 'stopped' -WithBundle -Display $display
             Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-stash-service' -Status 'started'
-            Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+            Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
             Set-State 'rename.from' 'test-src'
             Set-State 'watchdog.mode' 'live'
         }
@@ -617,7 +639,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' {
         Assert-Equal 1 (Get-Call 'open').Count
         Assert-Equal 1 (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count
         Assert-Equal 0 (Get-Call 'kill' | Where-Object { $_ -notlike 'kill -TERM *' }).Count -Because 'a quit that was honored is never escalated'
-        Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home 'yuruna/guest.nosync/test-dst.utm')) 'the bundle moved'
+        Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home '.yuruna/guest.nosync/test-dst.utm')) 'the bundle moved'
     }
 
     It 'leaves a guest pinned to its promoted identity on its own address when its rename is undone' {
@@ -628,7 +650,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' {
         $ledger = Get-Variable -Name 'YurunaRenameMacLedger' -Scope Global -ValueOnly -ErrorAction SilentlyContinue
         if ($ledger) { $ledger.Clear() }
         $identity = Invoke-InDriver { Get-YurunaGuestMacAddress -VMName 'amisad-build' }
-        $display = Invoke-InDriver { Get-VncDisplayForVm -VMName 'amisad-build' }
+        $display = Invoke-InDriver { Get-VncDisplayForVM -VMName 'amisad-build' }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-src' -Status 'stopped' -WithBundle -MacAddress $identity -Display $display
         Assert-True (Rename-VM -VMName 'test-src' -NewName 'amisad-build' -Confirm:$false -WarningAction SilentlyContinue) 'the promotion surfaced'
         Set-State 'rename.from' 'amisad-build'
@@ -642,7 +664,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' {
         Set-State 'plistbuddy.fail' ':Registry:'
         $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
-        Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home 'yuruna/guest.nosync/test-src.utm')) 'the bundle was renamed back'
+        Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home '.yuruna/guest.nosync/test-src.utm')) 'the bundle was renamed back'
         Assert-Equal 2 (Get-Call 'killall').Count -Because 'the registry may hold a partial edit, so it is re-read'
         Assert-Equal 1 (Get-Call 'open').Count
         Assert-Equal 1 (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count
@@ -653,7 +675,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' {
         Set-State 'plistbuddy.fail' 'Set :Information:Name test-dst'
         $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
-        Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home 'yuruna/guest.nosync/test-src.utm')) 'the bundle was renamed back'
+        Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home '.yuruna/guest.nosync/test-src.utm')) 'the bundle was renamed back'
         Assert-Equal 1 (Get-Call 'killall').Count -Because 'only the post-quit flush'
         Assert-Equal 1 (Get-Call 'open').Count
         Assert-Equal 1 (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count
@@ -661,7 +683,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' {
 
     It 'relaunches once without a pre-relaunch flush when the bundle rename fails' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        $store = Join-Path $script:Fake.Home 'yuruna/guest.nosync'
+        $store = Join-Path $script:Fake.Home '.yuruna/guest.nosync'
         # A read-only parent makes the directory rename fail after the quit.
         & chmod 555 $store
         try {
@@ -695,13 +717,13 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' {
 
     It 'edits nothing when UTM and its helpers survive the quit and the hard stop' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 610 -Name 'QEMUHelper'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper'
         Set-State 'quit.mode' 'ignore'
         Set-State 'kill.mode' 'survive'
         $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
         Assert-Equal 0 (Get-Call 'PlistBuddy' | Where-Object { $_ -like '*Set *' }).Count
-        Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home 'yuruna/guest.nosync/test-src.utm')) 'the bundle is where it was'
+        Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home '.yuruna/guest.nosync/test-src.utm')) 'the bundle is where it was'
         Assert-True (@(Get-Call 'kill' | Where-Object { $_ -like 'kill -TERM 600' }).Count -eq 1) 'UTM was signaled'
         $utmTerm = Get-CallIndex 'kill -TERM 600'
         $helperTerm = Get-CallIndex 'kill -TERM 610'
@@ -725,7 +747,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' {
     }
 }
 
-Describe 'UTM dialog watchdog identity (host.macos.utm)' {
+Describe 'UTM dialog watchdog identity (host.macos.utm)' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) { Reset-MacUtmFakeHost -FakeHost $script:Fake; Enter-MacUtmFakeHost -FakeHost $script:Fake }
     }
@@ -760,7 +782,7 @@ Describe 'UTM dialog watchdog identity (host.macos.utm)' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         $paths = Invoke-InDriver { @($script:WatchdogPidFile, $script:WatchdogIdentityPath, $script:WatchdogScriptPath) }
         $cmd = if ($Command -eq 'script') { "/usr/bin/osascript $($paths[2])" } else { '/usr/bin/some-other-tool' }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 800 -Name 'osascript' -Uid $Uid -StartText $Start -Command $cmd
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 800 -Name 'osascript' -Uid $Uid -StartText $Start -Command $cmd
         [IO.File]::WriteAllText($paths[0], "800`n")
         if ($Sidecar) {
             [IO.File]::WriteAllText($paths[1], (@{ schemaVersion = 1; pid = 800; uid = '501'; startText = 'Thu Sep 25 01:00:00 2026'; scriptPath = $paths[2] } | ConvertTo-Json -Compress))
@@ -774,7 +796,7 @@ Describe 'UTM dialog watchdog identity (host.macos.utm)' {
     It 'keeps its records when the identity cannot be read' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         $paths = Invoke-InDriver { @($script:WatchdogPidFile, $script:WatchdogScriptPath) }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 800 -Name 'osascript' -Command "/usr/bin/osascript $($paths[1])"
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 800 -Name 'osascript' -Command "/usr/bin/osascript $($paths[1])"
         [IO.File]::WriteAllText($paths[0], "800`n")
         Set-State 'ps.queue' 'hang'
         Stop-UtmDialogWatchdog -Confirm:$false -WarningAction SilentlyContinue
@@ -798,7 +820,7 @@ Describe 'UTM dialog watchdog identity (host.macos.utm)' {
             Assert-StringEqual $record (Get-Content -Raw -LiteralPath $paths[1]) -Because 'and so does its identity record'
             Assert-Equal 1 @(Get-Call 'osascript' | Where-Object { $_ -notlike 'osascript -*' }).Count -Because 'exactly one watchdog was ever spawned'
             Assert-Equal 0 (Get-Call 'kill').Count
-            Assert-NotNull (Get-Process -Id ([int]$first) -ErrorAction SilentlyContinue) 'the first watchdog is still the one running'
+            Assert-NotNull (Get-Process -ID ([int]$first) -ErrorAction SilentlyContinue) 'the first watchdog is still the one running'
         } finally {
             # A readable identity again: the ordinary verified stop ends it.
             Set-MacUtmFakeState -FakeHost $script:Fake -Key 'ps.queue' -Remove
@@ -827,7 +849,7 @@ Describe 'Encoded caching proxy forwarder process identity' {
         if ($script:CanShim) { Exit-MacUtmFakeHost -FakeHost $script:Fake }
     }
 
-    It 'reports the destination and stops only the recorded forwarder for <Case>' -TestCases @(
+    It 'reports the destination and stops only the recorded forwarder for <Case>' -Tag 'Host:linux,macos' -TestCases @(
         @{ Case = 'the exact launcher command'; Expected = $true }
         @{ Case = 'a different script path'; Expected = $false }
         @{ Case = 'extra code after the command'; Expected = $false }
@@ -835,7 +857,7 @@ Describe 'Encoded caching proxy forwarder process identity' {
     ) {
         param($Case, $Expected)
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        $dir = Join-Path $script:Fake.Home 'yuruna/image/caching-proxy-service'
+        $dir = Join-Path $script:Fake.Home '.yuruna/image/caching-proxy-service'
         $null = New-Item -ItemType Directory -Force -Path $dir
         $pidFile = Join-Path $dir 'forwarder.8022.pid'
         [IO.File]::WriteAllText($pidFile, "900`n")
@@ -856,7 +878,7 @@ Describe 'Encoded caching proxy forwarder process identity' {
         $scriptText = '$p = ConvertFrom-Json -AsHashtable -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(''{0}''))); & ''{1}'' @p' -f $blob, $escapedPath
         if ($Case -eq 'extra code after the command') { $scriptText += '; exit 1' }
         $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($scriptText))
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 900 -Name 'pwsh' -Command "/usr/local/bin/pwsh -NoProfile -NoLogo -EncodedCommand $encoded"
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 900 -Name 'pwsh' -Command "/usr/local/bin/pwsh -NoProfile -NoLogo -EncodedCommand $encoded"
         $target = @(Get-PortMapTarget)
         Assert-Equal 1 $target.Count
         Assert-Equal $Expected $target[0].OwnerVerified
@@ -888,7 +910,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         if ($script:CanShim) { Exit-MacUtmFakeHost -FakeHost $script:Fake }
     }
 
-    It 'Invoke-UtmVMStartWithRetry: <Case>' -TestCases @(
+    It 'Invoke-UtmVMStartWithRetry: <Case>' -Tag 'Host:linux,macos' -TestCases @(
         @{ Case = 'unconfirmed state starts nothing'; Registered = $true;  Status = 'deny-exit0'; Start = '';             Kind = 'unresolved'; Starts = 0; Success = $false }
         @{ Case = 'never registered starts nothing';   Registered = $false; Status = '';           Start = '';             Kind = 'absent';     Starts = 0; Success = $false }
         @{ Case = 'stopped then running';              Registered = $true;  Status = '';           Start = '';             Kind = 'none';       Starts = 1; Success = $true }
@@ -908,7 +930,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         if (-not $Success) { Assert-True ([bool]$r.errorMessage) "$Case carries a reason" }
     }
 
-    It 'Invoke-UtmVMStartWithRetry carries controlHung and the Apple Event row in every record' {
+    It 'Invoke-UtmVMStartWithRetry carries controlHung and the Apple Event row in every record' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'stopped'
         $r = Invoke-InDriver { Invoke-UtmVMStartWithRetry -VMName 'svc' -MaxAttempts 1 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
@@ -917,7 +939,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-StringEqual 'none' $r.appleEventReason
     }
 
-    It 'Invoke-UtmVMStartWithRetry ends after two consecutive control-channel timeouts (<Case>)' -TestCases @(
+    It 'Invoke-UtmVMStartWithRetry ends after two consecutive control-channel timeouts (<Case>)' -Tag 'Host:linux,macos' -TestCases @(
         @{ Case = 'Apple Event timeouts';           Queue = "timeout-text`ntimeout-text";              Reason = 'timeout' }
         @{ Case = 'a lost connection then a timeout'; Queue = "conninvalid`ntimeout-text";              Reason = 'timeout' }
         @{ Case = 'two lost connections';           Queue = "conninvalid`nconninvalid";                Reason = 'connection-invalid' }
@@ -936,7 +958,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Match 'Invoke-HostRepair' $r.errorMessage 'the message names the repair'
     }
 
-    It 'Invoke-UtmVMStartWithRetry resets the streak on an answer, even a refusal' {
+    It 'Invoke-UtmVMStartWithRetry resets the streak on an answer, even a refusal' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'stopped'
         Set-State 'start.queue' "timeout-text`ndeny`ntimeout-text"
@@ -947,7 +969,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 3 @(Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count -Because 'every attempt ran'
     }
 
-    It 'Invoke-UtmVMStartWithRetry returns inside its shared deadline' {
+    It 'Invoke-UtmVMStartWithRetry returns inside its shared deadline' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'stopped'
         Set-State 'start.mode' 'drop'
@@ -958,7 +980,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-False $r.success
     }
 
-    It 'Resume-YurunaServiceVM shares one deadline across services' {
+    It 'Resume-YurunaServiceVM shares one deadline across services' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         $deadline = New-YurunaDeadline -TotalMilliseconds 3000
         $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -971,7 +993,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 0 (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count
     }
 
-    It 'Resume-YurunaServiceVM -NoDialogWatchdog starts no watchdog' {
+    It 'Resume-YurunaServiceVM -NoDialogWatchdog starts no watchdog' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'suspended'
         $failed = @(Resume-YurunaServiceVM -VMName 'svc' -TimeoutSeconds 10 -NoDialogWatchdog -Confirm:$false)
@@ -980,11 +1002,11 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 1 (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start svc' }).Count
     }
 
-    It 'Resume-YurunaServiceVM leaves the saved state byte-identical after a refused start' {
+    It 'Resume-YurunaServiceVM leaves the saved state byte-identical after a refused start' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'suspended' -WithBundle -VmState 'saved-ram-bytes'
+        Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'suspended' -WithBundle -VMState 'saved-ram-bytes'
         Set-State 'start.mode' 'deny'
-        $vmstate = Join-Path $script:Fake.Home 'yuruna/guest.nosync/svc.utm/Data/vmstate'
+        $vmstate = Join-Path $script:Fake.Home '.yuruna/guest.nosync/svc.utm/Data/vmstate'
         $before = (Get-FileHash -LiteralPath $vmstate).Hash
         $records = @(Resume-YurunaServiceVM -VMName 'svc' -TimeoutSeconds 3 -NoDialogWatchdog -Detailed -Confirm:$false -WarningAction SilentlyContinue)
         Assert-True ($records[0].Outcome -in @('start-failed', 'unresolved')) "a refused start is not a resume ($($records[0].Outcome))"
@@ -993,7 +1015,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 0 (Get-Call 'open').Count -Because 'no cold boot through Start-UtmVM'
     }
 
-    It 'Resume-YurunaServiceVM starts only from a positive stopped reading' {
+    It 'Resume-YurunaServiceVM starts only from a positive stopped reading' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'suspended'
         Set-State 'status.mode' 'deny-exit0'
@@ -1003,7 +1025,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 0 (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count
     }
 
-    It 'Resume-YurunaServiceVM -Detailed emits one typed record per VM' {
+    It 'Resume-YurunaServiceVM -Detailed emits one typed record per VM' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Assert-Equal 0 @(Resume-YurunaServiceVM -VMName @() -Detailed -Confirm:$false).Count
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc-a' -Status 'started'
@@ -1018,7 +1040,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
     }
 
     It 'Resume-YurunaServiceVM never cold-boots or touches saved state' {
-        $fn = Get-YurunaTestFunctionAst -Path $script:DriverPath -Name 'Resume-YurunaServiceVM'
+        $fn = Get-YurunaTestFunctionAst -Path $script:DriverPath -FunctionName 'Resume-YurunaServiceVM'
         $commands = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() } | Where-Object { $_ })
         Assert-True ($commands -notcontains 'Start-UtmVM') 'no Start-UtmVM'
         Assert-True ($commands -notcontains 'Start-VM') 'no Start-VM'
@@ -1034,7 +1056,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         }
     }
 
-    It 'Wait-UtmVMPoweredOff kills once, on a positive running reading, and then sees the disks free' {
+    It 'Wait-UtmVMPoweredOff kills once, on a positive running reading, and then sees the disks free' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started' -WithBundle -DiskCount 2
         Assert-True (Wait-UtmVMPoweredOff -VMName 'svc' -TimeoutSeconds 4) 'powered off and unlocked'
@@ -1042,7 +1064,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 2 (Get-Call 'qemu-img').Count -Because 'each disk lock is checked'
     }
 
-    It 'Wait-UtmVMPoweredOff never kills on an unconfirmed state and never reports it off' {
+    It 'Wait-UtmVMPoweredOff never kills on an unconfirmed state and never reports it off' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started' -WithBundle -DiskCount 1
         Set-State 'status.mode' 'deny-exit0'
@@ -1051,7 +1073,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 0 (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl stop*' }).Count
     }
 
-    It 'Wait-UtmVMPoweredOff gives up within the shorter of its budget and the deadline' {
+    It 'Wait-UtmVMPoweredOff gives up within the shorter of its budget and the deadline' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started' -WithBundle -DiskCount 1
         Set-State 'stop.mode' 'ignore'
@@ -1060,7 +1082,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-True ($sw.Elapsed.TotalSeconds -lt 3.5) "the deadline wins ($($sw.Elapsed.TotalSeconds) s)"
     }
 
-    It 'Wait-UtmVMPoweredOff waits for a held disk lock' {
+    It 'Wait-UtmVMPoweredOff waits for a held disk lock' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'stopped' -WithBundle -DiskCount 1
         Set-State 'qemuimg.locked' '1'
@@ -1068,7 +1090,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-True ((Get-Call 'qemu-img').Count -ge 1) 'the lock was probed'
     }
 
-    It 'Confirm-UtmVMStarted accepts only a positive running state' {
+    It 'Confirm-UtmVMStarted accepts only a positive running state' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
         Assert-True (@(Confirm-UtmVMStarted -VMName 'svc' -TimeoutSeconds 2)[-1]) 'running is running'
@@ -1081,7 +1103,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-True ($sw.Elapsed.TotalSeconds -lt 3) 'the deadline wins'
     }
 
-    It 'Stop-VM requests guest shutdown without using UTM default force-stop' {
+    It 'Stop-VM requests guest shutdown without using UTM default force-stop' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
         Assert-True (Stop-VM -VMName 'svc' -ShutdownTimeoutSeconds 1 -NoForce -Confirm:$false)
@@ -1089,7 +1111,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 0 (Get-Call 'utmctl' | Where-Object { $_ -eq 'utmctl stop svc' -or $_ -like '*--kill*' }).Count
     }
 
-    It 'Stop-VM leaves an ignored guest shutdown running without force escalation' {
+    It 'Stop-VM leaves an ignored guest shutdown running without force escalation' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
         Set-State 'stop.mode' 'ignore'
@@ -1099,7 +1121,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Equal 0 (Get-Call 'utmctl' | Where-Object { $_ -eq 'utmctl stop svc' -or $_ -like '*--kill*' }).Count
     }
 
-    It 'Stop-VMForce is bounded by -StopTimeoutSeconds and trusts only a clean answer' {
+    It 'Stop-VMForce is bounded by -StopTimeoutSeconds and trusts only a clean answer' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
         Assert-True (Stop-VMForce -VMName 'svc' -Confirm:$false) 'a clean kill'
@@ -1112,13 +1134,13 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-False (Stop-VMForce -VMName 'svc' -Confirm:$false) 'a denial at exit 0 is not a kill'
     }
 
-    It 'Stop-VMForce spends only a short slice of its cap on the dialog-watchdog stop' {
+    It 'Stop-VMForce spends only a short slice of its cap on the dialog-watchdog stop' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
         # A recorded watchdog whose identity read never answers, and a kill
         # that never returns: each would take its whole allowance.
         $paths = Invoke-InDriver { @($script:WatchdogPidFile, $script:WatchdogScriptPath) }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 800 -Name 'osascript' -Command "/usr/bin/osascript $($paths[1])"
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 800 -Name 'osascript' -Command "/usr/bin/osascript $($paths[1])"
         [IO.File]::WriteAllText($paths[0], "800`n")
         Set-State 'ps.mode' 'hang'
         Set-State 'stop.mode' 'hang'

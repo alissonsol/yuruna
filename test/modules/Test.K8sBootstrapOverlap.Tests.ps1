@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cdf6b6-938d-4e26-ae2b-c1d96da2bed0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -101,7 +101,7 @@ Describe 'Kubernetes bootstrap overlap for Ubuntu <Version>' -ForEach @(
         $helper | Should -Match 'wait --for=condition=ready node --all --timeout=180s'
         $helper | Should -Not -Match '\bsleep\s'
     }
-    It 'finishes only when the actual node readiness command succeeds' {
+    It 'finishes only when the actual node readiness command succeeds' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $result = Invoke-NetworkReadinessFixture -Source $script:Source -RolloutExit 0 -NodeExit 0
         $result.Code | Should -Be 0
@@ -109,7 +109,7 @@ Describe 'Kubernetes bootstrap overlap for Ubuntu <Version>' -ForEach @(
         $result.Commands | Should -Match '<--kubeconfig=/home/guest user \[literal\]/\.kube/config>'
         ($result.Commands -split "`n" | Where-Object { $_ }).Count | Should -Be 2
     }
-    It 'preserves the advisory rollout timeout while requiring a Ready node' {
+    It 'preserves the advisory rollout timeout while requiring a Ready node' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $result = Invoke-NetworkReadinessFixture -Source $script:Source -RolloutExit 124 -NodeExit 0
         $result.Code | Should -Be 0
@@ -117,7 +117,7 @@ Describe 'Kubernetes bootstrap overlap for Ubuntu <Version>' -ForEach @(
         $result.Output | Should -Match 'passed-readiness-gate'
         $result.Commands | Should -Match '<wait><--for=condition=ready><node><--all><--timeout=180s>'
     }
-    It 'fails and retains nodes, pods and CNI evidence when networking never becomes ready' {
+    It 'fails and retains nodes, pods and CNI evidence when networking never becomes ready' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $result = Invoke-NetworkReadinessFixture -Source $script:Source -RolloutExit 0 -NodeExit 1
         $result.Code | Should -Be 1

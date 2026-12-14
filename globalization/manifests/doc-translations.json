@@ -6,154 +6,176 @@
       "source": "docs/authentication.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/authentication.md",
-      "sourceHash": "b12dba865c07b3ea2a8eac53f395ad15a7777b4750c22a285322bf0622b06092"
+      "sourceHash": "6b92d6c62d5ae9c62af8ee1af7a4a419a518aa2fce3a705d5b9ecc6309ed8d8c",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/extensions-api.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/extensions-api.md",
-      "sourceHash": "1a2e23c8be2f0f3be0431693d070377b7f58c305bc5c4f1e519b7d2a32d6868d"
+      "sourceHash": "9e66bd11c03b678976a2f3141af3681306eeb7e327167a7dcba024040f03a08f",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/failure-schema.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/failure-schema.md",
-      "sourceHash": "49b0aa07828221862752229d215c15aba7f4e407802f00adafb338601e05bd05"
+      "sourceHash": "dbf52aa82cc30b6bd17e4ec3b5c44e5928d4d3c71c53bc28ff3b73d7997d6971",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/framework-implementation-notes.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/framework-implementation-notes.md",
-      "sourceHash": "e4c50df8ae4303a9e0d685c72515fff613fe9e6967d3e3df0dfb17eaa4e0ee33"
+      "sourceHash": "54c668fd7c5b45503f51803107ad57c8f2770ce048aa735456679fa97a000777",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/host-implementation-notes.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/host-implementation-notes.md",
-      "sourceHash": "9c2bbeed0682f84f0ca15fc0880375cd49e303fbdcba00d62d78031d3fc6552d"
+      "sourceHash": "620bf404acabd7f1ef37d42d7a3f561a2081b5dbb5c8e3d9f90d4ba8c7d37522",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/install.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/install.md",
-      "sourceHash": "ec231515d4e442d7f1e7d1ebe35370f1906ca0bb9ce8a8aff835eeff66d95a68"
+      "sourceHash": "ed7eb2d7df908fe7cf71a2d06038a824627473bf82958d7168e7c96919902191",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/kubernetes.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/kubernetes.md",
-      "sourceHash": "900e3f70cbcf7ef2f15a908f8ff882a31a2e3e2745eb276ab8f542649cd98dcd"
+      "sourceHash": "8c17dbd9637245944b8d9991775162719ff071c6dbbf83ef604dfb703fcae56a",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/lab-operator.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/lab-operator.md",
-      "sourceHash": "18099df0c8fbe24d2e0ef04893a5fa2f2e6cb8ca4a9220830158dd01b04b3225"
+      "sourceHash": "f0952bba23446da3d09b84388c0430ef97ac37f590a681c799a723b525f547d4",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/operator.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/operator.md",
-      "sourceHash": "419b97ac3c6c275b7b71b246e14e7e29f65b0f4ff1697849a7c2c8c86397e5aa"
+      "sourceHash": "217f15d1e70963e688e609085ee96be063ca6fa2eec31f277923287400f6ac9a",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/pool-admin.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/pool-admin.md",
-      "sourceHash": "3ff4263d92e9a2b1e05407ab7d3554cf55c4abd10116e85671c6144870ed3ced"
+      "sourceHash": "de22b6a420808ef8cf29a5ee1e41f57af9b96ed2adf319749d67fc85cccbb384",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/project-implementation-notes.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/project-implementation-notes.md",
-      "sourceHash": "03eaddb9f7ef5a40df65993953b9d300969ee5821864dff78082a838bc43b592"
+      "sourceHash": "e3bf61b4c267f54368bb17045bbc77fa8daefa98df746019f8600071b17cc26b",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/test-harness.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/test-harness.md",
-      "sourceHash": "50771db31d4661fdd4d12475fac3c4cc066a17f66b43dcaade6b66f2d96ff063"
+      "sourceHash": "b78de728e28f22ee3323628b4115d781b05ee91b7cafe6cc10ba343cdae7112b",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/vmconfig.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/vmconfig.md",
-      "sourceHash": "f15a07e6b912e07ea41cb069771d62524bbc4cf2ed5ae7a9802f171b02bcbbf5"
+      "sourceHash": "833bce55f9c8c2313f3c1af988f0300b264f7b7a45f922e33f3574f001c3f832",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/workarounds.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/workarounds.md",
-      "sourceHash": "5a573360d88a64a2453c7df1d1b0e9f62a395fd0d388a9e011ec5906b0815986"
+      "sourceHash": "d0ec2a3dcba2351d61fb3e81efaed70188ef68489e5b0f8fb8d18620e22e4a13",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "install/README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/install/README.md",
-      "sourceHash": "9da1fe17bce72bf7e76b762af51644fc9e81ea4ff8e3f4e008edbf40a5c7f220"
+      "sourceHash": "f4210178ca0a6f2d4ea8dc11e9066c2884bd91b076c16c84fb0636de0a452182",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/README.md",
-      "sourceHash": "fcf0e7bf7e6cc121541d1089f71d375347974efa8d74c525f5e78cb84348ed4b"
+      "sourceHash": "9da9b871c2cd4e73fdc781d7c23e3ca9d14421e1f9a9d37db84e7b871d1b822e",
+      "origin": "machine"
     },
     {
       "repo": "yuruna-project",
       "source": "example/README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/example/README.md",
-      "sourceHash": "81b749946278625f8ed5094aaf870add371a84c02f090fcc301939214148c131"
+      "sourceHash": "1a6e366b7fae9c58b3027dce0bc2522ebbe701b6ee637e667232a9cebc68c81c",
+      "origin": "machine"
     },
     {
       "repo": "yuruna-project",
       "source": "example/text-to-sql/README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/example/text-to-sql/README.md",
-      "sourceHash": "d72cdecc177250e3685e2b95c8d839a98ec879578565c2a082b79a17179e1656"
+      "sourceHash": "af962efe014cdf883c48c1e09c5c4319e0ed33c0a46b6a393eabcf63588ec606",
+      "origin": "machine"
     },
     {
       "repo": "yuruna-project",
       "source": "example/website/components/frontend/website/README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/example/website/components/frontend/website/README.md",
-      "sourceHash": "a7b68208c391ff474b47cc85d40bc16451fb69916fb3cab968fbbb83d19639fc"
+      "sourceHash": "29b9858a846687930b20f6324546bfdba59ac47e820d235c1d111cfc6c373b7e",
+      "origin": "machine"
     },
     {
       "repo": "yuruna-project",
       "source": "example/website/README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/example/website/README.md",
-      "sourceHash": "f7ee40ca694d134ead8e7446ec5d2bb1af5f51bfb2d2a42e9db95152f422b3f0"
+      "sourceHash": "441b20cd8aacc4fce11623f4679e614fcc09f14219da3cd0b1aa4db55379c649",
+      "origin": "machine"
     },
     {
       "repo": "yuruna-project",
       "source": "README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/README.md",
-      "sourceHash": "d4b8c00600748ed0c7eb6e241e6dcc941ee716815ff44405e5b97f222c3eea00"
+      "sourceHash": "71c9ddb6a691dc4f12b67a79a21c1a73199b984df0b3d2fcbe6e1e692ceee6a8",
+      "origin": "machine"
     },
     {
       "repo": "yuruna-project",
       "source": "template/README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/template/README.md",
-      "sourceHash": "a2ce4f8b9190249125a91b3986929ea456b71c7438cfcdf25e338e309521590c"
+      "sourceHash": "43c0920cb619ce887468ec4d54bf5cc202e2402c00eb5bf9c7e8f7dcc7e785f4",
+      "origin": "machine"
     }
   ]
 }

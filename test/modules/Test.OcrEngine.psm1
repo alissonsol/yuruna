@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425af8de-0326-440d-a6ef-cfcf1c3376cb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.OcrPath.psm1') -Global -Force
 
 .DESCRIPTION
     Provides a provider pattern for OCR engines. Each provider is registered with
-    a name, an invocation scriptblock (image path -> text), and an availability
+    a name, an invocation script block (image path -> text), and an availability
     check. Built-in providers: tesseract, winrt (Windows), macos-vision (macOS).
 
     Configuration:
@@ -63,10 +63,10 @@ function Register-OcrProvider {
     .PARAMETER Name
         Unique name for this provider (e.g. 'tesseract', 'winrt', 'macos-vision').
     .PARAMETER Invoke
-        Scriptblock that takes a single string parameter (image path) and returns
+        Script block that takes a single string parameter (image path) and returns
         the recognized text as a string.
     .PARAMETER IsAvailable
-        Scriptblock that returns $true if this provider can run on the current platform.
+        Script block that returns $true if this provider can run on the current platform.
     #>
     param(
         [Parameter(Mandatory)] [string]$Name,
@@ -1115,7 +1115,7 @@ $script:VisionOcrBinaryPath = $null
 # Process-lifetime negative cache: once swiftc is found missing or a compile
 # fails, Get-VisionOcrBinaryPath returns $null without re-probing swiftc or
 # re-attempting the compile on every OCR poll (the `swift script.swift`
-# interpreter fallback costs ~1-2s per call). The runner is a per-cycle process,
+# interpreter fallback costs ~1-2s per call). The runner is a cycle worker,
 # so a newly-installed swiftc is re-probed on the next cycle.
 $script:VisionOcrBinaryProbeFailed = $false
 

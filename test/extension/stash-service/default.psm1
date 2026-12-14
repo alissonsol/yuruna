@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424f40c7-7c46-41e1-bd5e-d9b72a02a026
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -79,14 +79,14 @@ function Get-PublishedStashServiceHost {
         published one.
     .DESCRIPTION
         A lab whose stash is a fixed-address service rather than a VM on
-        this host can never be answered by Get-VMIp, so the address is
+        this host can never be answered by Get-VMIP, so the address is
         resolved once at the start of a cycle -- confirmed to answer
         /healthz there -- and written by Publish-StashServiceHost. Reading it makes
         every later ${ext:stash-service.ResolveHost(<vm>)} expansion agree
-        with the address that pre-flight accepted, at no discovery cost and
+        with the address that preflight accepted, at no discovery cost and
         without each sequence re-reporting an absent VM.
 
-        The file is per-cycle state, not a cache: the pre-flight rewrites it
+        The file is per-cycle state, not a cache: the preflight rewrites it
         on success and clears it on failure, so a stash that moved between
         cycles never leaves a stale address behind for the next one. Within a
         cycle the same guarantee is Resolve-Host's, which probes this value
@@ -129,7 +129,7 @@ function Test-StashServiceHost {
         attempt.
 
         -NoProxy is deliberate: the stash sits on the lab LAN and the host
-        may have a caching-proxy service in its environment that would neither reach
+        may have a caching proxy in its environment that would neither reach
         it nor be meant to.
     .PARAMETER Address
         Host name, IP literal, or host:port authority of the stash service. A
@@ -171,7 +171,7 @@ function Publish-StashServiceHost {
         Written atomically (write .tmp + Move-Item) so a sequence expanding
         the variable concurrently never reads a half-written file. An empty
         Address CLEARS the record rather than publishing a blank: a cycle
-        whose stash pre-flight found nothing must not leave the previous
+        whose stash preflight found nothing must not leave the previous
         cycle's address in place for the guests to trust.
     .PARAMETER Address
         Resolved stash address, or '' to clear the record.
@@ -204,7 +204,7 @@ function Get-DiscoveredStashServiceHost {
     .DESCRIPTION
         Thin, failure-tolerant wrapper over the framework's
         Get-ExtensionHostAddress so the stash resolver has one call to make and
-        every "nothing to ask" shape -- no framework module, no caching-proxy service,
+        every "nothing to ask" shape -- no framework module, no caching proxy,
         no aggregator, an aggregator that does not answer, an area nobody
         serves -- collapses to the same empty string rather than an error the
         caller must sort out.
@@ -232,7 +232,7 @@ function Get-DiscoveredStashServiceHost {
         }
     }
     try {
-        $addresses = @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '')
+        $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName '')
         if ($addresses.Count -eq 0) { return '' }
         return [string]$addresses[0]
     } catch {
@@ -250,14 +250,14 @@ function Resolve-Host {
     .DESCRIPTION
         Three sources, nearest first:
 
-        1. Live host-contract lookup (Get-VMIp) -- the same mechanism the
+        1. Live host-contract lookup (Get-VMIP) -- the same mechanism the
            caching-proxy-service and edge VMs are discovered by -- so a stash-service VM on this
            host is always found at its current address, never a hard-coded
            literal.
         2. The address published for this cycle (Get-PublishedStashServiceHost),
-           re-probed before it is handed out: the one the pre-flight proved
+           re-probed before it is handed out: the one the preflight proved
            answers /healthz, so a sequence agrees with the cycle instead of
-           re-deriving it -- for as long as it still answers. The pre-flight
+           re-deriving it -- for as long as it still answers. The preflight
            runs once and a cycle runs for tens of minutes, so on a lab whose
            service addresses come from DHCP the published address can stop
            being the stash's address while the cycle that published it is still
@@ -283,16 +283,16 @@ function Resolve-Host {
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$VMName = 'yuruna-stash-service')
-    if (-not $PSBoundParameters.ContainsKey('VMName') -and (Get-Command Get-ExtensionServiceLocalVmName -ErrorAction SilentlyContinue)) {
-        $VMName = Get-ExtensionServiceLocalVmName -Area 'stash-service'
+    if (-not $PSBoundParameters.ContainsKey('VMName') -and (Get-Command Get-ExtensionServiceLocalVMName -ErrorAction SilentlyContinue)) {
+        $VMName = Get-ExtensionServiceLocalVMName -Area 'stash-service'
     }
     $ip = ''
-    if (Get-Command Get-VMIp -ErrorAction SilentlyContinue) {
-        try { $ip = [string](Get-VMIp -VMName $VMName) } catch {
-            Write-Verbose "stash-service.ResolveHost: Get-VMIp '$VMName' failed: $($_.Exception.Message)"
+    if (Get-Command Get-VMIP -ErrorAction SilentlyContinue) {
+        try { $ip = [string](Get-VMIP -VMName $VMName) } catch {
+            Write-Verbose "stash-service.ResolveHost: Get-VMIP '$VMName' failed: $($_.Exception.Message)"
         }
     } else {
-        Write-Verbose "stash-service.ResolveHost: host contract has no Get-VMIp; cannot discover '$VMName'."
+        Write-Verbose "stash-service.ResolveHost: host contract has no Get-VMIP; cannot discover '$VMName'."
     }
     if ($ip) { return $ip }
     $published = Get-PublishedStashServiceHost

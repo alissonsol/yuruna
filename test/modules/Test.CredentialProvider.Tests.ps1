@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423d0447-f082-4bcc-aa8c-feb1b6cfab81
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
     providers, the disjoint Authenticator (self-heal after a 401/403) and
     LoginCommand (batch push pipeline) surfaces, the env-var gating that makes
     a LoginCommand return $null, and the capability-matrix snapshot's promise
-    not to leak the Authenticator scriptblock.
+    not to leak the Authenticator script block.
 
     No test shells out to a registry: the Authenticator under test is a stub
     registered over an existing provider Type, so nothing needs az / aws /
@@ -199,7 +199,7 @@ Describe 'Get-CredentialProviderMatrix' {
         Assert-True  ($m['azurecr'] -is [string]) 'the matrix carries the Pattern string'
     }
     It 'never exposes the Authenticator scriptblock' {
-        # The startup capability matrix is rendered into logs; a scriptblock
+        # The startup capability matrix is rendered into logs; a script block
         # value here would print provider internals to the operator's console.
         $m = Get-CredentialProviderMatrix
         Assert-True (@($m.Keys).Count -ge 5) 'the matrix must not be empty'
@@ -279,7 +279,7 @@ Describe 'a registry login under the deadline' {
     # stop the child fails by its own duration check. The bound is lowered in
     # the module for the run and comes back with the re-import in AfterAll.
     BeforeAll {
-        $pwsh = (Get-Process -Id $PID).Path
+        $pwsh = (Get-Process -ID $PID).Path
         $script:hangingTool = [scriptblock]::Create("& '$pwsh' -NoProfile -NonInteractive -Command 'Start-Sleep -Seconds 60'")
         $script:answeringTool = { 'fixture-token'; $global:LASTEXITCODE = 0 }
         & (Get-Module Yuruna.CredentialProvider) { $script:RegistryLoginTimeoutSeconds = 2 }

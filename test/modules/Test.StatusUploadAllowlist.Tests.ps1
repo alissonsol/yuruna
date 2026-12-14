@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42db5b4f-9255-4491-9e61-27cc60af1914
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     so it cannot require a credential. The extension allowlist is what keeps
     that surface narrow, and it is load-bearing in two directions -- too tight
     and a real installer artifact is dropped silently (the guest sees only a
-    non-fatal curl error and the evidence is gone with the VM), too loose and
+    nonfatal curl error and the evidence is gone with the VM), too loose and
     an unauthenticated writer can land a script under the served log tree.
 
     The regex is read out of the service source rather than restated here, so
@@ -65,7 +65,7 @@ Describe 'host-service /log-upload allowlist' {
         # Each of these is PUT by the error-commands block in
         # host/vmconfig/ubuntu.server.base.user-data. One silently rejected
         # extension means that artifact is missing from every future installer
-        # post-mortem, and nothing reports the loss.
+        # postmortem, and nothing reports the loss.
         foreach ($name in @(
             'subiquity-server-debug.log',
             'installer-journal.txt',

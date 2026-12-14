@@ -14,7 +14,7 @@ pools:
       frameworkUrl: https://github.com/alissonsol/yuruna
       projectUrl: https://github.com/alissonsol/yuruna-project
     config:
-      testCycle:
+      cycle:
         stepTimeoutSeconds: 45
     gating:
       failuresBeforeAlert: 3

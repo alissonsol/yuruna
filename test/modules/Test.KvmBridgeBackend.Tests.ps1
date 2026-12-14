@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b1ac37-5615-4bfc-a3de-731b717694e9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -157,6 +157,49 @@ Describe 'Ubuntu-KVM bridge build: uplink-NIC eligibility' {
     }
 }
 
+Describe 'Ubuntu-KVM bridge repair authorization' {
+    It 'requests sudo only for repair and explains interactive requests (<Backend>, interactive=<Interactive>)' -ForEach @(
+        @{ Backend = 'netplan'; Interactive = $true }
+        @{ Backend = 'NetworkManager'; Interactive = $true }
+        @{ Backend = 'NetworkManager'; Interactive = $false }
+        @{ Backend = 'healthy'; Interactive = $true }
+    ) {
+        # Exercise the repair without reaching host networking or sudo.
+        $repair = Get-YurunaTestFunctionAst -Path $modulePath -FunctionName 'Repair-YurunaExternalBridgeSlave'
+        . ([scriptblock]::Create($repair.Extent.Text))
+        $calls = [Collections.Generic.List[string]]::new()
+        function Test-YurunaLibvirtNetworkIsBridgeMode { $true }
+        function Get-YurunaLibvirtNetworkBridge { 'test-br0' }
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like '*/brif' }
+        Mock Test-Path { $Backend -eq 'netplan' } -ParameterFilter { $LiteralPath -like '/etc/netplan/*' }
+        function Test-YurunaBridgeHasUplink { $Backend -eq 'healthy' }
+        function Test-YurunaNetworkManagerActive { $true }
+        function Wait-YurunaBridgeUplink { $true }
+        function Test-YurunaCanPrompt { $Interactive }
+        function Get-YurunaSudoPrompt { param($Reason, [switch]$IncludeNotice) "notice=$IncludeNotice $Reason" }
+        function Format-YurunaOperatorMessage { 'fixture' }
+        function netplan { throw 'netplan requires sudo' }
+        function nmcli { if ($args[1] -eq 'NAME') { 'test-profile' } else { 'test-br0' } }
+        function sudo {
+            $calls.Add($args -join ' ')
+            Set-Variable -Scope 1 -Name LASTEXITCODE -Value 0
+            if ($args -contains 'cat') { 'test-br0: {}' }
+        }
+        $result = Repair-YurunaExternalBridgeSlave -NetworkName fixture -WarningAction SilentlyContinue
+        if ($Backend -eq 'healthy') {
+            Assert-Equal 'healthy' $result 'a working uplink needs no repair'
+            Assert-Equal 0 $calls.Count 'no sudo for a healthy bridge'
+            return
+        }
+        Assert-Equal 'healed' $result 'the bridge repair still runs'
+        Assert-Equal $(if ($Backend -eq 'netplan') { 2 } else { 1 }) $calls.Count 'no extra validation prompt'
+        foreach ($call in $calls) {
+            if ($Interactive) { Assert-Match '^-p notice=True .*test-br0' $call 'the notice names the bridge' }
+            else { Assert-Match '^-n ' $call 'an unattended repair cannot ask for a password' }
+        }
+    }
+}
+
 Describe 'Ubuntu-KVM bridge lifecycle: half-built-state source guards' {
     # Source guards for the residue/verification behaviors that keep the
     # bridge bring-up reliable. Each literal below is load-bearing: if a
@@ -203,8 +246,8 @@ Describe 'Ubuntu-KVM bridge lifecycle: half-built-state source guards' {
         Assert-True ($src -match '\$active\s+= Invoke-Virsh -VirshArgs @\(''net-list'', ''--name''\)') 'a defined-but-stopped network must never be handed to virt-install'
     }
     It 'caching-proxy-service New-VM refuses to create a VM on an uplink-less bridge -- but only for bridge-mode networks' {
-        $newVmPath = Join-Path $repo 'host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1'
-        $src = Get-Content -Raw -LiteralPath $newVmPath
+        $newVMPath = Join-Path $repo 'host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1'
+        $src = Get-Content -Raw -LiteralPath $newVMPath
         Assert-True ($src.Contains('/brif')) 'the 20-minute IP wait must be preempted by a bridge-uplink probe'
         Assert-True ($src -match "<forward\\s\+mode='bridge'") 'NAT/routed networks own a virbr bridge with no uplink by design; probing it would veto a working network'
     }

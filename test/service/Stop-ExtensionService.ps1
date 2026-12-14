@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42046a95-dbf3-4dd6-b06d-4ee539c58a98
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -134,9 +134,9 @@ if ($hostProcessLeftRunning -or $markerLeftPresent) {
 # --- REGION: Publish the service withdrawal
 # Publish the removal NOW: regenerate host.registration.json so the marker's absence
 # (activeExtensions drops this service) reaches the aggregator on its next poll,
-# without waiting for a test cycle.
+# without waiting for a cycle.
 try {
-    Set-Variable -Name '__YurunaHostId' -Scope Global -Value (Get-YurunaHostId)
+    Set-Variable -Name '__YurunaHostID' -Scope Global -Value (Get-YurunaHostID)
     Import-Module (Join-Path $ModulesDir 'Test.Capability.psm1') -Global -Force
     if (Write-HostRegistrationRecord -HostType $HostType -RepoRoot $RepoRoot) {
         Write-Information "  Refreshed host.registration.json (host drops from Extension hosts within one aggregator poll)." -InformationAction Continue

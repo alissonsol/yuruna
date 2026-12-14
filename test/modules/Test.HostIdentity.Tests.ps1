@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c5c7b3-f42f-44df-81b8-ce01b38b4d9d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -173,7 +173,7 @@ Describe 'Get-HostIdentityReclaimDecision' {
 Describe 'New-HostInfoRecordObject + ConvertFrom-HostInfoRecord (YAML round-trip)' {
     It 'round-trips through ConvertTo/ConvertFrom-Yaml with fields intact' {
         $fp = Get-TestFingerprint -Mac @('00:1A:2B:3C:4D:5E', 'aa-bb-cc-dd-ee-ff')
-        $rec = New-HostInfoRecordObject -HostId '42abcabcabcabcabcabcabcabcabcabc' -Fingerprint $fp -LastSeenUtc '2026-06-09T12:00:00Z'
+        $rec = New-HostInfoRecordObject -HostID '42abcabcabcabcabcabcabcabcabcabc' -Fingerprint $fp -LastSeenUtc '2026-06-09T12:00:00Z'
         Assert-Equal -Expected '42abcabcabcabcabcabcabcabcabcabc' -Actual $rec.hostUuid -Because 'uuid set'
         Assert-Equal -Expected 2 -Actual $rec.hardware.macAddresses.Count -Because 'macs normalized into record'
         $yaml = ConvertTo-Yaml $rec
@@ -193,13 +193,13 @@ Describe 'Write-HostInfoRecord + Find-PriorHostIdentity (temp share)' {
         try {
             $fp = Get-TestFingerprint
             $myUuid = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
-            $p = Write-HostInfoRecord -MountRoot $root -HostId $myUuid -Fingerprint $fp -Confirm:$false
+            $p = Write-HostInfoRecord -MountRoot $root -HostID $myUuid -Fingerprint $fp -Confirm:$false
             Assert-True ($null -ne $p) 'returns a path'
             Assert-True (Test-Path -LiteralPath (Join-Path -Path $root -ChildPath 'hosts' -AdditionalChildPath "info.$myUuid.yml")) 'record file exists'
 
             # A second, unrelated host record (no shared keys) must NOT rank.
             $other = @{ smbiosUuid='11111111-1111-1111-1111-111111111111'; baseboardSerial='ZZZ'; cpuModel='Other'; cpuCount=4; ramBytes=8589934592; macAddresses=@('99:99:99:99:99:99'); platform='windows'; hostType='windows.hyper-v'; hostname='box-b' }
-            $null = Write-HostInfoRecord -MountRoot $root -HostId '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -Fingerprint $other -Confirm:$false
+            $null = Write-HostInfoRecord -MountRoot $root -HostID '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -Fingerprint $other -Confirm:$false
 
             # Search with MY fingerprint, excluding nothing: the strong self-match wins.
             $ranked = @(Find-PriorHostIdentity -MountRoot $root -Fingerprint $fp)
@@ -208,7 +208,7 @@ Describe 'Write-HostInfoRecord + Find-PriorHostIdentity (temp share)' {
             Assert-True $ranked[0].strong 'top match is strong'
 
             # Excluding my own uuid drops the self-match; the unrelated host does not score.
-            $rankedEx = @(Find-PriorHostIdentity -MountRoot $root -Fingerprint $fp -ExcludeHostId $myUuid)
+            $rankedEx = @(Find-PriorHostIdentity -MountRoot $root -Fingerprint $fp -ExcludeHostID $myUuid)
             Assert-False ($rankedEx.uuid -contains $myUuid) 'excluded uuid is gone'
         } finally {
             Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
@@ -274,7 +274,7 @@ Describe 'ConvertTo-SeededHostUuid (the shape and the secrecy of a derived id)' 
     }
 
     It 'never carries the hardware key into the id' {
-        # A host id reaches logs, dashboards, pool membership and NAS folder
+        # A host ID reaches logs, dashboards, pool membership and NAS folder
         # names. A firmware UUID or board serial is hardware provenance that has
         # no business in any of them, which is why the id is a hash of the key.
         $serial = 'D8Q3XR2'

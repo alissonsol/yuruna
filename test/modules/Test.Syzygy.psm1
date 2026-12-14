@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42823366-4b3c-48fb-9b30-61a984578adc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna lab syzygy service vm
+.TAGS yuruna lab Syzygy service VM
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -37,22 +37,22 @@ $script:SyzygyHostTypeWord = @{
     'host.ubuntu.kvm'      = 'ubuntu'
 }
 
-function Get-SyzygyPrimaryIp {
+function Get-SyzygyPrimaryIP {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostType)
 
     try {
         [void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostType $HostType)
-        # Get-BestHostIp follows the LAN-facing host address. The address a
+        # Get-BestHostIP follows the LAN-facing host address. The address a
         # guest uses to reach its own host can be a shared NAT gateway.
-        return Get-BestHostIp -ErrorAction Stop
+        return Get-BestHostIP -ErrorAction Stop
     } catch {
         Write-Verbose "Syzygy host driver address lookup failed: $($_.Exception.Message)"
     }
 }
 
-function Get-SyzygyInterfaceIp {
+function Get-SyzygyInterfaceIP {
     [CmdletBinding()]
     [OutputType([Net.IPAddress])]
     param()
@@ -76,7 +76,7 @@ function Get-SyzygyInterfaceIp {
     }
 }
 
-function Test-SyzygyLanIp {
+function Test-SyzygyLanIP {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Net.IPAddress]$Address)
@@ -105,9 +105,9 @@ function Get-SyzygyAddressSuffix {
     param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostType)
 
     $address = $null
-    $primary = Get-SyzygyPrimaryIp -RepoRoot $RepoRoot -HostType $HostType
-    if (-not [Net.IPAddress]::TryParse($primary, [ref]$address) -or -not (Test-SyzygyLanIp -Address $address)) {
-        $candidates = @(Get-SyzygyInterfaceIp | Where-Object { Test-SyzygyLanIp -Address $_ })
+    $primary = Get-SyzygyPrimaryIP -RepoRoot $RepoRoot -HostType $HostType
+    if (-not [Net.IPAddress]::TryParse($primary, [ref]$address) -or -not (Test-SyzygyLanIP -Address $address)) {
+        $candidates = @(Get-SyzygyInterfaceIP | Where-Object { Test-SyzygyLanIP -Address $_ })
         $address = $candidates | Where-Object AddressFamily -EQ 'InterNetwork' | Select-Object -First 1
         if (-not $address -and $candidates.Count) { $address = $candidates[0] }
     }
@@ -120,7 +120,7 @@ function Get-SyzygyAddressSuffix {
     return ('{0:x}' -f (([int]$bytes[-2] -shl 8) -bor $bytes[-1]))
 }
 
-function Get-SyzygyServiceVmName {
+function Get-SyzygyServiceVMName {
     <#
     .SYNOPSIS
         Resolve the four Syzygy service VM names from this host's LAN address.
@@ -157,7 +157,7 @@ function Get-SyzygyName {
     return "syzygy-$word-$(Get-SyzygyAddressSuffix -RepoRoot $RepoRoot -HostType $HostType)"
 }
 
-function Test-SyzygyServiceVmForRole {
+function Test-SyzygyServiceVMForRole {
     <# .SYNOPSIS
         Match the exact address-suffixed VM name for a Syzygy role.
     #>
@@ -168,7 +168,7 @@ function Test-SyzygyServiceVmForRole {
     return $VMName -cmatch ('\Ayuruna-' + [regex]::Escape($Key) + '-[0-9a-f]{1,4}\z')
 }
 
-function Get-SyzygyServiceVmStopTarget {
+function Get-SyzygyServiceVMStopTarget {
     <#
     .SYNOPSIS
         Read the recorded Syzygy VM names in reverse startup order.
@@ -178,7 +178,7 @@ function Get-SyzygyServiceVmStopTarget {
     param([Parameter(Mandatory)][string]$RepoRoot)
 
     $runtimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $RepoRoot 'test/status/runtime' }
-    $identity = Get-YurunaServiceVmIdentitySet -RuntimeDir $runtimeDir
+    $identity = Get-YurunaServiceVMIdentitySet -RuntimeDir $runtimeDir
     foreach ($key in $script:SyzygyStopScripts.Keys) {
         $row = $identity.Rows | Where-Object Key -CEQ $key | Select-Object -First 1
         $name = [string]$row.VMName
@@ -187,12 +187,12 @@ function Get-SyzygyServiceVmStopTarget {
         [pscustomobject]@{
             Key = $key
             StopScript = $script:SyzygyStopScripts[$key]
-            VMName = if ($row.HostingMode -eq 'vm' -and (Test-SyzygyServiceVmForRole -Key $key -VMName $name)) { $name } else { '' }
+            VMName = if ($row.HostingMode -eq 'vm' -and (Test-SyzygyServiceVMForRole -Key $key -VMName $name)) { $name } else { '' }
         }
     }
 }
 
-function Get-SyzygyActiveServiceVm {
+function Get-SyzygyActiveServiceVM {
     <#
     .SYNOPSIS
         Find the registered local Syzygy guests that can still hold lab storage.
@@ -214,7 +214,7 @@ function Get-SyzygyActiveServiceVm {
     }
     $targets = foreach ($key in $script:SyzygyStopScripts.Keys) {
         foreach ($name in $names) {
-            if (-not (Test-SyzygyServiceVmForRole -Key $key -VMName $name)) { continue }
+            if (-not (Test-SyzygyServiceVMForRole -Key $key -VMName $name)) { continue }
             # The normalized state folds paused and suspended into stopped
             # on some hosts even while the guest can still hold NAS handles.
             $observation = Get-VMPlatformState -VMName $name
@@ -231,7 +231,7 @@ function Get-SyzygyActiveServiceVm {
     return $targets
 }
 
-function Invoke-SyzygyServiceVmStop {
+function Invoke-SyzygyServiceVMStop {
     <#
     .SYNOPSIS
         Run the existing service teardown scripts for the given Syzygy targets.
@@ -269,17 +269,17 @@ function Stop-SyzygyLocalService {
         Stop the config, Syzygy and host services a Syzygy start left running.
     .DESCRIPTION
         Start-Syzygy.ps1 starts the Syzygy service and the caching proxy start
-        starts the config service. The host service is stopped too, because a
+        starts the configuration service. The host service is stopped too, because a
         host service started from the same checkout keeps it busy the same way.
         All are detached processes of the checkout: they hold their logs in its
         runtime directory and the working directory they inherited, and
         Windows refuses to delete or rename a checkout while they run. Call
         this only after every service VM stopped, because the VMs read their
-        NAS credentials from the config service. A later test cycle can
-        start the host service when enabled. The caching proxy owns config
+        NAS credentials from the configuration service. A later cycle can
+        start the host service when enabled. The caching proxy owns configuration
         service startup.
 
-        The host service's host-address beacon exits on its own once the
+        The host service's host address beacon exits on its own once the
         service is gone. Wait a bounded time for it to release its lock and
         warn when it still holds it. A declined or previewed stop leaves the
         host service recorded, so there is nothing to wait for.
@@ -295,7 +295,7 @@ function Stop-SyzygyLocalService {
 
     $serviceDirectory = Join-Path $RepoRoot 'test/service'
     $failed = [Collections.Generic.List[string]]::new()
-    foreach ($service in @(@('Stop-ConfigService.ps1', 'config service'), @('Stop-SyzygyService.ps1', 'Syzygy service'),
+    foreach ($service in @(@('Stop-ConfigService.ps1', 'configuration service'), @('Stop-SyzygyService.ps1', 'Syzygy service'),
             @('Stop-HostService.ps1', 'host service'))) {
         try {
             & (Join-Path $serviceDirectory $service[0]) @StopParameters
@@ -315,10 +315,10 @@ function Stop-SyzygyLocalService {
             [IO.File]::Open($lockPath, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::None).Dispose()
             return
         } catch {
-            Write-Verbose "The host-address beacon still holds '$lockPath': $($_.Exception.Message)"
+            Write-Verbose "The host address beacon still holds '$lockPath': $($_.Exception.Message)"
         }
         if ([DateTime]::UtcNow -ge $deadline) {
-            Write-Warning "The host-address beacon still holds '$lockPath' $BeaconWaitSeconds seconds after the host service stopped. It exits after its current pass; if it does not, end the PowerShell process running Invoke-HostAddressBeacon.ps1."
+            Write-Warning "The host address beacon still holds '$lockPath' $BeaconWaitSeconds seconds after the host service stopped. It exits after its current pass; if it does not, end the PowerShell process running Invoke-HostAddressBeacon.ps1."
             return
         }
         Start-Sleep -Milliseconds 500
@@ -336,32 +336,41 @@ function Get-SyzygyStorageBinding {
     .PARAMETER Config
         A configuration snapshot already read by the caller. Compare the binding
         against the same settings used to select the storage targets.
+    .PARAMETER Images
+        Compare the images binding used only by the download agent VM.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Collections.IDictionary]$Config
+        [Collections.IDictionary]$Config,
+        [switch]$Images
     )
 
     if (-not $PSBoundParameters.ContainsKey('Config')) {
-        $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+        $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
         if (-not (Test-Path -LiteralPath $configPath)) { return }
-        $Config = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $configPath -NoCache
+        $Config = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot -Path $configPath -NoCache
     }
     $storage = if ($Config) { $Config['networkStorage'] }
     if ($storage -isnot [Collections.IDictionary] -or -not $storage['labFolder']) { return }
-
-    $coordinates = foreach ($key in 'labFolder', 'labStorageRoot', 'poolStorageNetworkPath', 'poolStorageNetworkUser', 'stashStorageNetworkPath', 'stashStorageNetworkUser') {
-        [string]$storage[$key]
+    if ($Images -and -not $storage['imagesStorageNetworkPath']) { return }
+    $coordinates = if ($Images) {
+        $limit = if ($storage.Contains('single-download-limit')) { [string]$storage['single-download-limit'] } else { '10800' }
+        @([string]$storage['labStorageRoot'], [string]$storage['imagesStorageNetworkPath'], [string]$storage['imagesStorageNetworkUser'], $limit)
+    } else {
+        foreach ($key in 'labFolder', 'labStorageRoot', 'poolStorageNetworkPath', 'poolStorageSmbAccount', 'stashStorageNetworkPath', 'stashStorageSmbAccount') {
+            [string]$storage[$key]
+        }
     }
     $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @($coordinates) -Compress))
     $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
     $runtimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $RepoRoot 'test/status/runtime' }
-    $path = Join-Path $runtimeDir 'syzygy-storage-binding.txt'
+    $name = if ($Images) { 'syzygy-images-storage-binding.txt' } else { 'syzygy-storage-binding.txt' }
+    $path = Join-Path $runtimeDir $name
     $recorded = Test-Path -LiteralPath $path
     $previous = if ($recorded) { Get-Content -LiteralPath $path -Raw -ErrorAction Stop }
-    [pscustomobject]@{ Path = $path; Fingerprint = $fingerprint; Recorded = $recorded; Rebuild = ($previous -cne $fingerprint) }
+    [pscustomobject]@{ Path = $path; Fingerprint = $fingerprint; Recorded = $recorded; Rebuild = ($previous -cne $fingerprint); Images = $Images.IsPresent }
 }
 
 function Save-SyzygyStorageBinding {
@@ -372,7 +381,7 @@ function Save-SyzygyStorageBinding {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][pscustomobject]$Binding)
 
-    $current = Get-SyzygyStorageBinding -RepoRoot $RepoRoot
+    $current = Get-SyzygyStorageBinding -RepoRoot $RepoRoot -Images:([bool]$Binding.Images)
     if (-not $current -or $current.Fingerprint -cne $Binding.Fingerprint) {
         Write-Warning 'Lab storage changed during startup. Run Start-Syzygy.ps1 again to apply the current settings.'
         return
@@ -499,37 +508,37 @@ function Set-SyzygyGhToken {
         [AllowEmptyString()][string]$Token,
         [string]$RepoRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     )
-    if (-not $PSCmdlet.ShouldProcess($ConfigPath, 'Write repositories.ghToken')) { return $false }
-    $key = 'repositories.ghToken'
-    return Use-YurunaConfigLock -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -RequireLock -Action {
-        $document = Get-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot
+    if (-not $PSCmdlet.ShouldProcess($ConfigPath, 'Write repositories.gitHubToken')) { return $false }
+    $key = 'repositories.gitHubToken'
+    return Use-YurunaConfigLock -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -RequireLock -Action {
+        $document = Get-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot
         $repositories = $document.Content['repositories']
         if ($null -ne $repositories -and $repositories -isnot [Collections.IDictionary]) {
             throw 'config-key-invalid: repositories is not a mapping.'
         }
-        $stored = if ($repositories) { [string]$repositories['ghToken'] } else { '' }
+        $stored = if ($repositories) { [string]$repositories['gitHubToken'] } else { '' }
         $entry = if ($stored -cmatch '^vault:([A-Za-z0-9._-]+)\z') { $Matches[1] }
         $reference = ''
         if ($Token -or $entry) {
-            $authentication = Get-YurunaConfigContent -Id 'extension:authentication' -RepoRoot $RepoRoot -ThrowOnError
+            $authentication = Get-YurunaConfigContent -ID 'extension:authentication' -RepoRoot $RepoRoot -ThrowOnError
             if ($authentication.active -ne 'default') {
-                throw 'config-secret-resolver-unavailable: repositories.ghToken requires the file-backed authentication provider.'
+                throw 'config-secret-resolver-unavailable: repositories.gitHubToken requires the file-backed authentication provider.'
             }
             $vaultModule = Import-Module (Join-Path $RepoRoot 'test/extension/authentication/default.psm1') -PassThru -DisableNameChecking -ErrorAction Stop
         }
         if ($Token) {
             if (-not $entry) {
-                $entry = (Get-YurunaConfigSecretDescriptor -Id test-config -Key $key -RepoRoot $RepoRoot).VaultKey
+                $entry = (Get-YurunaConfigSecretDescriptor -ID test-config -Key $key -RepoRoot $RepoRoot).VaultKey
             }
             $reference = "vault:$entry"
-            Use-YurunaConfigLock -Id vault -RepoRoot $RepoRoot -Action {
+            Use-YurunaConfigLock -ID vault -RepoRoot $RepoRoot -Action {
                 if ($stored -ceq $reference -and (& $vaultModule.ExportedCommands['Get-VaultSecret'] -VaultKey $entry)) {
                     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.syzygy_github_token_replaced' -Arguments @{ entry = $entry })
                 }
                 & $vaultModule.ExportedCommands['Set-Password'] -Username $entry -NewPassword $Token
             }
         }
-        $write = Set-YurunaConfigValue -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Key $key `
+        $write = Set-YurunaConfigValue -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -Key $key `
             -Value $reference -ExpectedRevision $document.Revision -Writer 'syzygy-github-token' -Confirm:$false
         if (-not $Token -and $entry) {
             $null = & $vaultModule.ExportedCommands['Remove-VaultEntry'] -VaultKey $entry -Confirm:$false
@@ -545,7 +554,7 @@ function Confirm-SyzygyGitHubToken {
     .DESCRIPTION
         Two tokens: the caching proxy's Git mirror PAT (vault user
         github-mirror-token) and the test repositories token referenced from
-        repositories.ghToken. Each is checked against GitHub and reported with
+        repositories.gitHubToken. Each is checked against GitHub and reported with
         its configuration location. A token GitHub refuses stops the start; an attended run may enter
         a new one or remove it and continue without one. A run that cannot
         ask stops and names the file. A check GitHub could not answer is a
@@ -567,7 +576,7 @@ function Confirm-SyzygyGitHubToken {
     $logical = 'github-mirror-token'
     :mirror while ($true) {
         $status = Get-CachingProxyGitMirrorTokenStatus
-        $vaultPath = if ($status.Path) { $status.Path } else { 'the authentication vault' }
+        $vaultPath = if ($status.Path) { $status.Path } else { 'the host vault' }
         $mappedKey = [string](Get-EffectiveUser -LogicalUser $logical).vaultKey
         $vaultKey = if ($mappedKey) { $mappedKey } else { $logical }
         $token = if (Test-VaultEntry -VaultKey $vaultKey) { [string](Get-Password -Username $logical) } else { '' }
@@ -603,14 +612,14 @@ function Confirm-SyzygyGitHubToken {
         }
     }
 
-    # --- REGION: repositories.ghToken
-    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
-    $secretDescriptor = Get-YurunaConfigSecretDescriptor -Id test-config -Key 'repositories.ghToken' -RepoRoot $RepoRoot
-    :ghToken while ($true) {
-        $secret = Get-YurunaConfigValue -Id test-config -Key $secretDescriptor.Key -RepoRoot $RepoRoot -Path $configPath -ResolveSecret
+    # --- REGION: repositories.gitHubToken
+    $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
+    $secretDescriptor = Get-YurunaConfigSecretDescriptor -ID test-config -Key 'repositories.gitHubToken' -RepoRoot $RepoRoot
+    :gitHubToken while ($true) {
+        $secret = Get-YurunaConfigValue -ID test-config -Key $secretDescriptor.Key -RepoRoot $RepoRoot -Path $configPath -ResolveSecret
         $entry = if ($secret.Entry) { $secret.Entry } else { $secretDescriptor.VaultKey }
         $setHelp = Format-YurunaOperatorMessage -Key 'runner.syzygy_github_token_set_help' -Arguments @{ entry = $entry; path = $configPath }
-        $ghToken = [string]$secret.Value
+        $gitHubToken = [string]$secret.Value
         if ($secret.State -eq 'dangling') {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.syzygy_github_token_dangling' -Arguments @{
                 entry = $entry; instructions = $setHelp
@@ -621,21 +630,21 @@ function Confirm-SyzygyGitHubToken {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.syzygy_github_token_invalid' -Arguments @{ instructions = $setHelp })
             break
         }
-        if ([string]::IsNullOrWhiteSpace($ghToken)) {
+        if ([string]::IsNullOrWhiteSpace($gitHubToken)) {
             Write-Information "GitHub token for the test repositories: none. $setHelp" -InformationAction Continue
             break
         }
-        $check = Test-SyzygyGitHubToken -Token $ghToken
-        $secret = $ghToken = $null
+        $check = Test-SyzygyGitHubToken -Token $gitHubToken
+        $secret = $gitHubToken = $null
         if ($check.State -eq 'valid') {
             Write-Information "GitHub token for the test repositories: valid for GitHub user '$($check.Login)'. To change it, $setHelp" -InformationAction Continue
             break
         }
         if ($check.State -eq 'unknown') {
-            Write-Warning "GitHub token in repositories.ghToken could not be checked: $($check.Detail). It is set in $configPath; the start continues with it."
+            Write-Warning "GitHub token in repositories.gitHubToken could not be checked: $($check.Detail). It is set in $configPath; the start continues with it."
             break
         }
-        $question = "GitHub refused the token in repositories.ghToken of $configPath ($($check.Detail))."
+        $question = "GitHub refused the token in repositories.gitHubToken of $configPath ($($check.Detail))."
         if (-not (Test-YurunaCanPrompt)) {
             throw "$question $setHelp Or clear the setting, then run Start-Syzygy.ps1 again. Nothing was started."
         }
@@ -647,10 +656,10 @@ function Confirm-SyzygyGitHubToken {
                 $newToken = $null
             }
             'remove' {
-                if ($PSCmdlet.ShouldProcess("repositories.ghToken in $configPath", 'Clear the GitHub token')) {
+                if ($PSCmdlet.ShouldProcess("repositories.gitHubToken in $configPath", 'Clear the GitHub token')) {
                     $null = Set-SyzygyGhToken -ConfigPath $configPath -RepoRoot $RepoRoot -Token '' -Confirm:$false
                 }
-                break ghToken
+                break gitHubToken
             }
             default { throw "$question Nothing was started." }
         }
@@ -658,6 +667,6 @@ function Confirm-SyzygyGitHubToken {
     return $mirrorChanged
 }
 
-Export-ModuleMember -Function Get-SyzygyServiceVmName, Get-SyzygyName, Get-SyzygyServiceVmStopTarget, Get-SyzygyActiveServiceVm, Invoke-SyzygyServiceVmStop, Stop-SyzygyLocalService, `
+Export-ModuleMember -Function Get-SyzygyServiceVMName, Get-SyzygyName, Get-SyzygyServiceVMStopTarget, Get-SyzygyActiveServiceVM, Invoke-SyzygyServiceVMStop, Stop-SyzygyLocalService, `
     Get-SyzygyStorageBinding, Save-SyzygyStorageBinding, Invoke-SyzygyGitHubUserRequest, Test-SyzygyGitHubToken, Confirm-SyzygyGitHubToken, `
     Set-SyzygyGhToken

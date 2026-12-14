@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4254370d-577a-4b3f-a8a8-77e38fafee0e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -146,7 +146,7 @@ function Invoke-Round {
     $privateThrottle = if ($runs.Count -gt 1 -and $Throttle -gt 1) { [Math]::Min(4, [Math]::Max(1, [int][Math]::Floor($Throttle / 4))) } else { 0 }
     $runs[0].Throttle = $Throttle - $privateThrottle
     if ($runs.Count -gt 1) { $runs[1].Throttle = [Math]::Max(1, $privateThrottle) }
-    $powerShell = (Get-Process -Id $PID).Path
+    $powerShell = (Get-Process -ID $PID).Path
     $results = @($runs | ForEach-Object -ThrottleLimit ([Math]::Min($runs.Count, $Throttle)) -Parallel {
         $run = $_
         $report = Join-Path $run.Results 'suite-results.json'

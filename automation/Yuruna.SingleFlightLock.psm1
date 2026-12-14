@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428b5547-be6d-4937-a9cb-b0194579ce90
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -102,7 +102,7 @@ function Get-YurunaSingleFlightProcessStart {
     [OutputType([long])]
     param()
     if ($null -eq $script:SingleFlightProcessStartUnixMs) {
-        $start = Get-YurunaProcessStartUtc -ProcessId $PID
+        $start = Get-YurunaProcessStartUtc -ProcessID $PID
         $script:SingleFlightProcessStartUnixMs = if ($null -eq $start) { [long]0 } else { [DateTimeOffset]::new($start).ToUnixTimeMilliseconds() }
     }
     return [long]$script:SingleFlightProcessStartUnixMs
@@ -521,7 +521,7 @@ function Clear-YurunaSingleFlightLock {
         itself, and never on age or heartbeat alone.
     .DESCRIPTION
         There is no forced-drain rule here at all, on purpose: no age or
-        heartbeat threshold of any length, including the caching-proxy
+        heartbeat threshold of any length, including the caching proxy
         lock's own 21600-second abandoned-age ceiling. Age and heartbeat are
         both advisory-only signals that never evict a live holder on their
         own.
@@ -642,7 +642,7 @@ function Get-YurunaSingleFlightLockQualification {
     .PARAMETER Platform
         linux, macos or windows; defaults to the current OS.
     .OUTPUTS
-        [pscustomobject] @{ Platform; FileSystem; DriveType; PlatformQualified;
+        [pscustomobject] @{ Platform; File system; DriveType; PlatformQualified;
         Qualified; Reason qualified|platform-unqualified|filesystem-unqualified|
         network-filesystem|unknown-filesystem }
     #>

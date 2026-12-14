@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42876abe-db94-7e68-a8e3-79694be0d37c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -920,7 +920,7 @@
         '）'
     )
     'exceptions.runner_1365372513779503' = @(
-        'Get-YurunaConfigCaDir：无法解析运行时目录（请设置$env:'
+        'Get-YurunaConfigCADir：无法解析运行时目录（请设置$env:'
         @{
             'arg' = 'setting'
             'type' = 'identifier'
@@ -1129,7 +1129,15 @@
             'trust' = 'internal'
         }
     )
-    'exceptions.runner_40552def8b1fec50' = '不再支持旧版''baseline:''，请将其重命名为''resource:''。请参阅docs/test-sequences.md（resource/component/workload）。'
+    'exceptions.runner_40552def8b1fec50' = @(
+        '不再支持旧版'''
+        @{
+            'arg' = 'field'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+        ':''，请将其重命名为''guestPrerequisites:''。请参阅docs/test-sequences.md（guestPrerequisites/component/workload）。'
+    )
     'exceptions.runner_44419ed3590574a4' = @(
         "序列操作`“"
         @{

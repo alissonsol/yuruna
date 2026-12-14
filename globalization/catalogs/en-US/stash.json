@@ -4,12 +4,12 @@
   "locale": "en-US",
   "messages": {
     "stash.stashes_yuruna_stash": {
-      "message": "Stashes — Yuruna Stash",
+      "message": "Stash entries — Yuruna stash",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/index.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
     "stash.yuruna_stash": {
-      "message": "Yuruna Stash",
+      "message": "Yuruna stash",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/index.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -24,12 +24,12 @@
       "lifecycle": "active"
     },
     "stash.stashes": {
-      "message": "Stashes",
+      "message": "Stash entries",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/index.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
     "stash.new_stash": {
-      "message": "New stash",
+      "message": "New stash entry",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/index.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -39,7 +39,7 @@
       "lifecycle": "active"
     },
     "stash.search_id_filename_user_path": {
-      "message": "Search id, filename, user, path...",
+      "message": "Search ID, filename, user, path...",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/index.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -104,7 +104,7 @@
       "lifecycle": "active"
     },
     "stash.rescan_the_stash_share_for_other_hosts_stashes": {
-      "message": "Rescan the stash share for other hosts' stashes",
+      "message": "Rescan stash storage for other hosts’ stash entries",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/index.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -189,7 +189,7 @@
       "lifecycle": "active"
     },
     "stash.new_stash_yuruna_stash": {
-      "message": "New stash — Yuruna Stash",
+      "message": "New stash entry — Yuruna stash",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/new.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -234,7 +234,7 @@
       "lifecycle": "active"
     },
     "stash.create_stash": {
-      "message": "Create stash",
+      "message": "Create stash entry",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/new.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -244,17 +244,17 @@
       "lifecycle": "active"
     },
     "stash.upload_stash": {
-      "message": "Upload stash",
+      "message": "Upload stash entry",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/new.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
     "stash.stash_yuruna_stash": {
-      "message": "Stash — Yuruna Stash",
+      "message": "Stash entry — Yuruna stash",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/stash.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
     "stash.stash": {
-      "message": "Stash",
+      "message": "Stash entry",
       "description": "Visible text in test/extension/stash-service/server/internal/httpsrv/web/stash.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
@@ -279,7 +279,7 @@
       "lifecycle": "active"
     },
     "stash.select_stash_value1": {
-      "message": "Select stash {value1}",
+      "message": "Select stash entry {value1}",
       "description": "Operator-facing browser message in test/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -291,7 +291,7 @@
       }
     },
     "stash.delete_stash_value1": {
-      "message": "Delete stash {value1}",
+      "message": "Delete stash entry {value1}",
       "description": "Operator-facing browser message in test/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -313,7 +313,7 @@
       "lifecycle": "active"
     },
     "stash.delete_stash_value1_this_cannot_be_undone": {
-      "message": "Delete stash {value1}? This cannot be undone.",
+      "message": "Delete stash entry {value1}? This cannot be undone.",
       "description": "Operator-facing browser message in test/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -364,7 +364,7 @@
       "lifecycle": "active"
     },
     "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": {
-      "message": "Delete stash {value1} ({value2}, {value3})? This cannot be undone.",
+      "message": "Delete stash entry {value1} ({value2}, {value3})? This cannot be undone.",
       "description": "Operator-facing browser message in test/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -440,7 +440,7 @@
       }
     },
     "stash.stash_text_preview": {
-      "message": "Stash text preview",
+      "message": "Stash entry text preview",
       "description": "Operator-facing browser message in test/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -491,7 +491,7 @@
       }
     },
     "stash.value1_yuruna_stash": {
-      "message": "{value1} -- Yuruna Stash",
+      "message": "{value1} -- Yuruna stash",
       "description": "Operator-facing browser message in test/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active",
       "placeholders": {
@@ -595,7 +595,7 @@
       }
     },
     "stash.stash_not_found": {
-      "message": "Stash not found.",
+      "message": "Stash entry not found.",
       "description": "Operator-facing browser message in test/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -711,8 +711,8 @@
       "plural": {
         "selector": "count",
         "variants": {
-          "one": "{count} stash (showing {shown})",
-          "other": "{count} stashes (showing {shown})"
+          "one": "{count} stash entry (showing {shown})",
+          "other": "{count} stash entries (showing {shown})"
         }
       }
     },
@@ -729,8 +729,8 @@
       "plural": {
         "selector": "count",
         "variants": {
-          "one": "{count} stash",
-          "other": "{count} stashes"
+          "one": "{count} stash entry",
+          "other": "{count} stash entries"
         }
       }
     },
@@ -807,7 +807,7 @@
       "lifecycle": "tombstone"
     },
     "stash.api_stash_not_found": {
-      "message": "stash not found",
+      "message": "stash entry not found",
       "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
       "lifecycle": "active"
     },
@@ -851,12 +851,12 @@
       "lifecycle": "active"
     },
     "stash.api_no_stashes_given": {
-      "message": "no stashes given",
+      "message": "no stash entries given",
       "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
       "lifecycle": "active"
     },
     "stash.api_too_many_stashes_in_one_request": {
-      "message": "too many stashes in one request",
+      "message": "too many stash entries in one request",
       "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
       "lifecycle": "active"
     },
@@ -924,7 +924,7 @@
       "lifecycle": "active"
     },
     "stash.api_resolve_failed": {
-      "message": "the stash could not be looked up; the service log has the cause",
+      "message": "the stash entry could not be looked up; the service log has the cause",
       "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
       "lifecycle": "active"
     },
@@ -934,12 +934,12 @@
       "lifecycle": "active"
     },
     "stash.api_create_failed": {
-      "message": "the stash could not be stored; the service log has the cause",
+      "message": "the stash entry could not be stored; the service log has the cause",
       "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
       "lifecycle": "active"
     },
     "stash.api_delete_failed": {
-      "message": "the stash could not be deleted; the service log has the cause",
+      "message": "the stash entry could not be deleted; the service log has the cause",
       "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
       "lifecycle": "active"
     }

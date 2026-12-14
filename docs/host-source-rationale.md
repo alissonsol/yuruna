@@ -108,7 +108,7 @@ identity in user-data. Its KVM builder generates the seed before replacing the
 guest disk, so a failed seed never costs the previous disk.
 
 All four KVM service builders validate their network during the build plan,
-before host-coordinate resolution and seed rendering. The caching-proxy builder
+before host-coordinate resolution and seed rendering. The caching proxy builder
 keeps a separate validation region with longer NAT-fallback warnings; the other
 three validate inside Select the guest network. Their Bridge-uplink preflight
 requires a physical uplink only for a bridge-mode network. These checks precede
@@ -168,7 +168,7 @@ on them afterwards and leave exactly the half-done rename this repairs.
 
 <a id="42f52e37-0005"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIp
+## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIP
 
 Related topic: https://yuruna.link/42e5cdfd-0015
 
@@ -333,7 +333,7 @@ Related topic: https://yuruna.link/42e5cdfd-0024
 The three Remove-OrphanedVMFiles.ps1 scripts share one phase vocabulary, but
 this one scans for VM artifacts before it checks its prerequisites, while the
 Hyper-V and UTM scripts check first. The order stays because the two blocks
-exit differently: the scan exits 0 when ~/yuruna/vms does not exist, and the
+exit differently: the scan exits 0 when ~/git/yuruna/host-data/vms does not exist, and the
 prerequisite check exits 1 when virsh is missing. On a host with neither, the
 scan-first order reports a clean sweep, and checking virsh first would report
 a failure. test/Remove-TestVMFiles.ps1 turns a non-zero exit from this script
@@ -346,7 +346,7 @@ which answers only once Hyper-V is confirmed. The UTM script keeps its own
 established order for the same exit-code reason.
 
 This script also has no List protected base images phase. Its base images
-live under ~/yuruna/image/<guest>/, outside the vms/ tree it scans, so no
+live under ~/git/yuruna/host-data/image/<guest>/, outside the vms/ tree it scans, so no
 file it could delete is a base image.
 
 A directory named after no domain is still kept when a defined domain uses
@@ -356,7 +356,7 @@ domain's disks cannot be read, no directory is deleted on that run.
 
 <a id="42f52e37-000c"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-CacheVmCandidateIp
+## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-CacheVMCandidateIP
 
 Related topic: https://yuruna.link/42e5cdfd-0028
 
@@ -386,7 +386,7 @@ it to the configured mode; click-by-OCR uses the separate window path.
 
 <a id="42f52e37-000e"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIp
+## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIP
 
 Related topic: https://yuruna.link/42e5cdfd-002e
 
@@ -401,21 +401,27 @@ whichever unrelated NAT adapter happened to sort first.
 
 <a id="42f52e37-001e"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Serial console capture
+## Serial console capture
 
 Related topic: https://yuruna.link/42dc5bb9-0004
 
-**`host/windows.hyper-v/modules/Yuruna.Host.psm1`.**
+Both `host/windows.hyper-v/modules/Yuruna.Host.Capture.ps1` and
+`host/macos.utm/modules/Yuruna.Host.Capture.ps1` run the reader as a job.
 
-`Start-VMSerialCapture` reads the COM1 pipe from a separate process, a
-PowerShell job, so a reader blocked in `Connect` or `Read` never holds the cycle
-while it reads. The pipe server is created by the VM worker when the VM is on
+On Hyper-V, `Start-VMSerialCapture` reads the COM1 pipe in a separate process
+so a blocked `Connect` or `Read` cannot stall the cycle. The pipe server is created by the VM worker when the VM is on
 and goes away with each restart, so the reader reconnects for as long as it
 runs. The job keeps its connection history in a sidecar beside the log,
 rewritten at each change of state, because an empty log alone cannot say whether
 the reader never reached the pipe or reached it and heard nothing. The job calls
 no module function: it outlives module reloads and must keep working with
 nothing but .NET and the shell.
+
+A forced driver import clears module variables while the reader job keeps
+the pipe or socket and its log open. Hyper-V and UTM find the reader by its
+VM-specific job name so a later start can stop the original reader before
+opening another one. Hyper-V also reconstructs the capture record from that
+name.
 
 Stopping the reader is bounded separately. PowerShell stops a job only between
 statements, and `Stop-Job`, like `Remove-Job -Force` on a running job, waits
@@ -433,6 +439,20 @@ only after PowerShell has ended it. For a killed reader that happens about a
 minute after the kill, when PowerShell's close timeout for the job's process
 runs out, so its job stays listed until a later stop by name removes it, and a
 PowerShell session that exits within that minute waits for it.
+
+UTM connects to QEMU's UART loopback server before the VM powers on and
+reconnects through subsequent restarts. The reader writes into the VM's cycle
+evidence directory. QEMU drops bytes while no client is connected, so attaching
+after launch can lose the earliest boot output.
+
+<a id="42f52e37-0022"></a>
+
+## Hyper-V worker recovery
+
+Hyper-V runs `vmwp.exe` under `NT VIRTUAL MACHINE\<VM GUID>`. Its command
+line can be unreadable even in an elevated shell. Identify the worker by a
+visible VM GUID or its owner before signaling it. Bound the WMI lookup and
+retry Hyper-V `TurnOff` when the lookup does not settle.
 
 <a id="42f52e37-001b"></a>
 
@@ -501,19 +521,22 @@ subsequent Test-CachingProxyService probe. Symmetric with Stop-CachingProxyServi
 
 <a id="42f52e37-0010"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Start the host config service
+<a id="testservicestart-cachingproxyservicevmps1-start-the-host-config-service"></a>
+
+## test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service
 
 Related topic: https://yuruna.link/42e5cdfd-0036
 
 **`test/service/Start-CachingProxyServiceVM.ps1`.**
 
-configService is enabled but the service did not come up -- REFUSE to build
-the cache VM. A VM built now bakes EMPTY mTLS materials into its seed (New-VM
-cannot mint a client cert against a down/unusable CA), so it could never fetch
-its ystash-nas/ypool-nas credentials: no password rotation, and an EMPTY
-"Extension hosts" panel (ystash-nas is never mounted). Failing here keeps the
-operator to ONE reliable step instead of silently shipping a broken VM to
-rediscover later. The opt-out is explicit: configService.enabled=false.
+When the configuration service is enabled, the builder checks the same mTLS
+handshake the guest uses. A listener left over from another CA can accept
+TCP connections but cannot serve the guest. Stop before building so the
+operator can repair the service. Pool replication needs the configuration service
+to retrieve and refresh the `ypool-nas` credential. The seed contains no NAS
+password. Extension discovery uses registration, without a stash mount.
+Setting `configurationService.enabled=false` skips this check and leaves the guest
+without access to that credential while the service is unavailable.
 
 <a id="42f52e37-0011"></a>
 
@@ -542,7 +565,7 @@ With bridged networking the cache VM is reachable directly at its
 LAN IP -- no host:port forwarder layer needed. Any leftover pwsh
 forwarders from a prior shared-NAT cycle would now bind ports that
 the operator expects to be free, and would tunnel to a stale IP.
-Remove-PortMap -Owner caching-proxy-service clears every forwarder the
+Remove-PortMap -Owner caching proxy clears every forwarder the
 cache owns, symmetrically with Stop-CachingProxyServiceVM.ps1, and leaves
 the forwarders other services own; on a fresh install this is a no-op.
 
@@ -550,9 +573,9 @@ KVM/libvirt: guest.caching-proxy-service/New-VM.ps1 already calls virt-install
 with --import and blocks until the VM has an IP AND squid is
 listening on :3128 (see host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1
 for the wait loop). No separate "register + start" phase like UTM,
-and no host-side discovery loop like Hyper-V -- by the time we
-reach here the cache is up and reachable, we just need to re-query
-the IP for the summary and persist it for downstream consumers.
+and no host-side discovery loop like Hyper-V. At this point the cache is
+reachable. Re-query its IP for the summary and persist it for downstream
+consumers.
 
 <a id="42f52e37-0013"></a>
 
@@ -570,7 +593,7 @@ hv_kvp_daemon wasn't warm, even though the inner New-VM.ps1's ARP
 path had already found the cache and the cache was serving :3128.
 
 Get-WorkingCachingProxyServiceUrl builds its host through
-Format-IpUrlHost, which brackets IPv6, while the pattern above
+Format-IPUrlHost, which brackets IPv6, while the pattern above
 reads IPv4 only -- so a cache reachable only at an IPv6 address
 answers the probe and still leaves no address to record. Naming
 the URL is what makes that five seconds to diagnose instead of a
@@ -601,7 +624,7 @@ Related topic: https://yuruna.link/42e5cdfd-003d
 
 $env:YURUNA_RUNTIME_DIR (runtime state) + $env:YURUNA_LOG_DIR (transcripts/
 debug artifacts). Default to status/ subdirs mapped at /runtime/* and /log/*.
-Runtime files pass an allow-list. The status root serves top-level
+Runtime files pass an allowlist. The status root serves top-level
 page files, perf/ and captures/; extension/, ssh/ and other folders are refused.
 HostService kind imports Test.YurunaDir, Test.VMUtility, Test.CachingProxyService,
 Test.PortOwner, and Test.HostContract -- one call replaces five inline imports
@@ -692,7 +715,7 @@ a translation problem visible, so they are refused unless the run asked for
 them. A reader who received expanded or mirrored text would read the page as
 broken rather than as translated.
 
-Render a perf-row timestamp as round-trip ISO-8601 UTC regardless of how it
+Render a perf-row timestamp as round trip ISO-8601 UTC regardless of how it
 arrived. ConvertFrom-Json silently materializes an ISO-8601 field as a
 [DateTime], and interpolating one of those renders it in the SERVER's culture
 ("07/28/2026 17:32:03" on an en-US host). Two things break on that form: the
@@ -763,7 +786,7 @@ across processes and under the status lock, the server resolves those same URLs
 against the mounted share when the local copy is gone.
 
 Only this host's OWN hostId is ever used, so a host can never serve another
-host's archives; the caller applies the same containment and deny-list checks to
+host's archives; the caller applies the same containment and denylist checks to
 the returned path that it applies to a local one.
 
 Maps a log-relative request path onto the flat share layout. Two shapes have
@@ -834,13 +857,13 @@ in-browser tree editor (config.html) does not need a YAML
 parser. POST/PUT accepts a JSON body, validates that
 ConvertFrom-Json parses it, converts to YAML, and atomically
 replaces the file (write .tmp + [IO.File]::Move). Bypasses the
-/yuruna-repo/ deny-list because the operator has explicitly
+/yuruna-repo/ denylist because the operator has explicitly
 opted into editing this file from the UI; the response is
 no-store. All errors come back as {"ok":false,"error":...}.
-The deny-list still applies to the read-only repo route, so
+The denylist still applies to the read-only repo route, so
 curl GET /yuruna-repo/config/current/test.config.yml continues to 403.
 
-Validate vmStart.cachingProxyIp at save time: must be
+Validate vmStart.cachingProxyIPAddress at save time: must be
 a valid IPv4/IPv6 address AND TCP-reachable on the
 squid HTTP port (3128). Empty/whitespace -> stored as
 empty (cycle-start treats empty as absent). Either
@@ -852,11 +875,11 @@ Re-merge the on-disk secrets node: the GET above serves
 it redacted (present-but-empty) and the UI round-trips
 the whole document, so without this splice a UI save
 would overwrite the stored secrets with the empty node.
-Per key: a posted non-empty value wins (the operator
+Per key: a posted nonempty value wins (the operator
 typed a new secret in the editor); a missing/empty key
 falls back to what is on disk. Clearing a stored secret
 therefore requires editing the file directly -- the
-trade accepted for making the redacted round-trip safe.
+trade accepted for making the redacted round trip safe.
 
 The legacy status save preserves the JSON body's key and element order.
 Reconciliation through Update-YurunaConfigDocument applies the template's
@@ -866,7 +889,7 @@ depend on mapping order.
 Read-only GET/HEAD endpoint. Emits YURUNA_CACHING_PROXY_SERVICE_IP and
 serverUserAccount, so the test-config editor can show
 the env value side-by-side with the persisted
-vmStart.cachingProxyIp. Value reflects the server process's
+vmStart.cachingProxyIPAddress. Value reflects the server process's
 env (snapshotted at server start when this pwsh inherited
 its parent's env block) -- separate from the value that a
 Start-TestRunner.ps1 inner runspace might see if it was
@@ -947,7 +970,7 @@ from the body, so nothing in the payload can traverse the path.
 
 Wraps Invoke-CachingProxyServiceProbe (Test.CachingProxyService.psm1, same
 function the startup probe uses) so the test-config UI can
-show a live connectivity verdict next to cachingProxyIp and
+show a live connectivity verdict next to cachingProxyIPAddress and
 the `$env:YURUNA_CACHING_PROXY_SERVICE_IP` mirror. UI debounces input;
 the probe is synchronous: four ports, up to three TCP attempts per port,
 3s connect timeouts and 200ms retry backoff, plus a 5s CA-cert HTTP fetch.
@@ -972,7 +995,7 @@ Folder names are safe ASCII so a hand-built [...]
 avoids the dance entirely.
 
 "A runner process exists" is NOT "the runner is progressing".
-runner.heartbeat is written by a threadpool timer that keeps
+runner.heartbeat is written by a thread pool timer that keeps
 ticking through a wedged runspace, so a host blocked on an
 unanswerable prompt would look healthy here and the dashboard
 would keep showing the previous cycle's green. runner.stepHeartbeat is
@@ -1107,15 +1130,15 @@ time} -- `service` lets a misdirected probe (e.g. someone
 else's HTTP server on the same port) be distinguished by
 value, not just by 200/non-200.
 
-A guest whose seed was baked CA-less (the caching-proxy service was
+A guest whose seed was baked CA-less (the caching proxy was
 unreachable when the host built the seed) fetches this over the
 RFC1918 plain-HTTP path and update-ca-certificates it, so bumped
-HTTPS validates. Resolve-CachingProxyServiceCaCertPem live-reads the
+HTTPS validates. Resolve-CachingProxyServiceCACertPem live-reads the
 CURRENT cache first (never a stale cached CA) and only falls back
 to the persisted last-good CA; 404 when neither resolves so the
 guest degrades to a diagnosed rc=60 rather than a silent pass.
 Serves the PUBLIC CA only -- never the state file, whose password
-stays deny-listed.
+stays on the denylist.
 
 Second-defense path for Test.Diagnostic. The host has just
 injected a one-liner into the guest console that:
@@ -1190,7 +1213,7 @@ something an operator can recognize months later. The share
 page builds the same name from the same folder for the mail
 attachment; both read it out of the folder, which already
 carries the UTC start (Format-CycleFolderBaseName) and the
-host id -- so neither has to be told.
+host ID -- so neither has to be told.
 
 A HEAD asks whether there is a cycle folder to pack, and the
 grammar match and the folder check above have already answered
@@ -1216,7 +1239,7 @@ Packed in-process (System.IO.Compression) rather than by
 shelling out, so the route needs no archiver on the host.
 
 One response carrying a whole folder is a bulk read,
-and the deny-list that guards the per-file reads runs
+and the denylist that guards the per-file reads runs
 further down this dispatch -- so it never sees these
 bytes. Pack under the same rule instead: a shape the
 server refuses to serve on its own is not one it may
@@ -1230,11 +1253,11 @@ own: GetFullPath already resolves it to the long name above.)
 Nothing this service serves has a colon in its name, so such a
 spelling is refused outright rather than resolved.
 
-Unified deny-list across non-yuruna-repo dispatches. The
+Unified denylist across non-yuruna-repo dispatches. The
 /runtime/ route maps to the runtime directory, which also holds
 yuruna-caching-proxy-service.yml (plaintext caching-proxy-service-admin
 password). The catch-all maps to status/, which also holds the
-authentication audit log and private SSH key. Allow-lists and the deny-list
+authentication audit log and private SSH key. Allowlists and the denylist
 block those paths. Repository file requests also refuse `config/current/`,
 `config/previous/`, `vault/current/`, and `vault/previous/`.
 
@@ -1243,7 +1266,7 @@ of its contents with relative links. Used by the failure-
 screens folder under /log/<id>.<ts>.failure-screens-<vm>/
 whose <a href=".../"> in the HTML transcript otherwise 404'd.
 Skipped for /yuruna-repo/* so a working-tree listing never
-exposes paths beyond the existing per-file deny-list.
+exposes paths beyond the existing per-file denylist.
 
 The /log/ ROOT index also lists archived cycles. Without this a
 move-mode host shows an almost empty log directory -- and the pool
@@ -1331,7 +1354,7 @@ moved -- and that record is what an operator reconstructs a
 failed cycle from. Warnings already reach the .err file; the
 changes are the part worth keeping.
 
-Non-fatal, but not silent. With the already-running case handled
+Nonfatal, but not silent. With the already-running case handled
 above, reaching here means this host has NO push path to the pool
 directory: guests that need to re-resolve a moved host wait on the
 aggregator's own log-tail discovery, which lags exactly when it
@@ -1376,7 +1399,7 @@ Related topic: https://yuruna.link/42e220c4-0008
 **`test/service/Start-CachingProxyServiceVM.ps1`, `Start-ExtensionService.ps1`,
 `Start-ExtensionService.stash.ps1` and `Start-PoolControlServiceVM.ps1`.**
 
-The three guest-service starts (download-agent, pool-control and stash) run
+The three guest-service starts (download agent, pool control service and stash) run
 one pipeline, `Start-ExtensionService.ps1`, in one pinned order: Confirm the
 service operation, Initialize service runtime, Storage preflight, Resolve the
 VM builder, Start the Syzygy service, Verify the framework source, Adopt
@@ -1387,27 +1410,27 @@ address, Evaluate service readiness, Report the deployed source, Decide the
 start outcome, Publish service readiness, Collect failure diagnostics. The
 phases around that skeleton differ on purpose.
 
-Runtime directory. Download-agent and pool-control initialize it in the shared
+Runtime directory. Download agent and pool control service initialize it in the shared
 pipeline after the elevation check, so a refusal changes nothing, and stop when
 it cannot be initialized: the withdrawal before a rebuild and the marker name
-it. Pool-control's -HostSideProof initializes it in its own script, which
+it. Pool control service's -HostSideProof initializes it in its own script, which
 checks no elevation. Stash initializes it in its part, right before the
-readiness probe, and treats a failure as non-fatal: the only loss is the
+readiness probe, and treats a failure as nonfatal: the only loss is the
 marker it would have published, so the bring-up does not depend on it.
 
 Address recovery. All three probe readiness, recover the guest address behind
 an inline verdict check when the probe failed, and evaluate readiness once.
 
 Success and failure branches. All three report the deployed source and decide
-the start outcome before they publish readiness. Download-agent and
-pool-control then take their exits for a stop request, a wrong build, a
+the start outcome before they publish readiness. Download agent and
+pool control service then take their exits for a stop request, a wrong build, a
 still-building guest and a ready daemon, and fall through to the failure
 diagnostics. Stash handles the failure first and exits, then takes the
 stop-request, still-building, wrong-build and complete exits. A wrong build
 needs a serving daemon, so it never coincides with a still-building guest. The
 messages on each path are the same.
 
-VM address. Download-agent and pool-control resolve the address by
+VM address. Download agent and pool control service resolve the address by
 dot-sourcing the shared address wait, which waits for the hypervisor to report
 one. Stash resolves it inline: an adopted guest's recorded address starts its
 readiness wait, and for a rebuilt guest it passes no address, so the wait
@@ -1429,6 +1452,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

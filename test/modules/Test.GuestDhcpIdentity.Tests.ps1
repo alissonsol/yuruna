@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4223adbe-1c67-4f91-9007-d00e25adf8ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -268,7 +268,7 @@ Describe 'the guests that are handed a DHCP identity' {
     }
 
     It 'writes it to the seed as network-config, the name cloud-init reads' {
-        # cloud-init's NoCloud datasource looks for exactly `network-config`
+        # cloud-init's NoCloud data source looks for exactly `network-config`
         # beside user-data and meta-data. A correct file under any other name
         # is inert, and inert in the silent direction: the guest boots, gets an
         # address, and simply gets a different one next time.
@@ -412,16 +412,7 @@ Describe 'the installer-driven guests' {
         }
     }
 
-    # systemd-networkd installs the DHCPv4 address in the kernel with a valid
-    # lifetime equal to the lease, and from then on two clocks run: the kernel
-    # expires the address on its own jiffies-based clock, networkd renews on
-    # CLOCK_BOOTTIME. A guest clock anomaly that advances jiffies deletes the
-    # address and its routes while networkd still holds a valid lease and asks
-    # for nothing -- a guest off the network with a healthy-looking lease.
-    # `critical: true` renders as KeepConfiguration=true, under which networkd
-    # installs the address with an infinite kernel lifetime, so only the lease
-    # can end it. Renewal, and the release on shutdown (networkctl down), still
-    # run on networkd's own timers and are unaffected.
+    # See https://yuruna.link/42e220c4-0014
     It 'keeps the installer''s DHCP address as critical beside every identity pin' {
         $overlays = @(Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot 'host/vmconfig') `
                                     -Filter 'ubuntu.server.*.overlay.yml' -File)

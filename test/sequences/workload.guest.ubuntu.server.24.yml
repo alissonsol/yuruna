@@ -9,8 +9,8 @@ sequenceRevision: 2
 description: "Ubuntu Server 24.04: log in, install VS Code via the guest.ubuntu.server.24 workload scripts."
 keystrokeMechanism: gui
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   ubuntu.server.24:
     - start.guest.ubuntu.server.24
 variables:
@@ -47,6 +47,6 @@ workload:
     waitPattern: "FETCHED AND EXECUTED:"
     timeoutSeconds: 1800
 
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: "clear; exit;"
     description: "Exit back to login"

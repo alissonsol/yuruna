@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425779d7-e711-456a-80b5-6b5e2f85b853
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     The durable record that bounds what the runner may repair on its own: an
-    append-only attempt ledger, the registry of repairs, and the protocol that
+    append-only recovery ledger, the repair action registry, and the protocol that
     runs one of them.
 .DESCRIPTION
     A repair that fails leaves the machine no worse than before only if the
@@ -37,7 +37,7 @@
         record, no repair.
       * Fail closed. A ledger that exists but cannot be read counts as an
         exhausted budget, never as an empty one.
-      * Nothing escapes. An exception in any registered scriptblock is a failed
+      * Nothing escapes. An exception in any registered script block is a failed
         step with a reason, not an unhandled error, so a faulty repair cannot
         take the outer loop down with it.
 
@@ -346,7 +346,7 @@ function Add-RecoveryLedgerRecord {
         starts with one, so a good record is never glued onto the fragment and
         lost with it.
     .PARAMETER Record
-        The record. It needs a non-empty 'kind'; the caller's object is not
+        The record. It needs a nonempty 'kind'; the caller's object is not
         modified.
     .PARAMETER Now
         For tests; defaults to the current time.
@@ -675,7 +675,7 @@ function Register-RecoveryAction {
         its place in the planning order.
 
         Applies receives the typed result and answers a boolean. The other four
-        scriptblocks receive the context as their first argument and return a
+        script blocks receive the context as their first argument and return a
         hashtable with Ok, Reason (a short kebab-case token) and Evidence (items
         from New-RecoveryEvidence). Only a boolean $true in Ok counts as success.
         The rollback also receives the action's own result as its second argument.
@@ -823,7 +823,7 @@ function New-RecoveryOutcome {
         [Parameter(Mandatory)][string]$Decision,
         [Parameter(Mandatory)][string]$RecoveryState,
         [int]$Attempt = 0,
-        [AllowEmptyString()][string]$AttemptId = '',
+        [AllowEmptyString()][string]$AttemptID = '',
         [AllowEmptyString()][string]$Reason = '',
         [object[]]$Evidence = @(),
         [bool]$SkipFailurePause = $false
@@ -833,7 +833,7 @@ function New-RecoveryOutcome {
         Decision         = $Decision
         RecoveryState    = $RecoveryState
         Attempt          = $Attempt
-        AttemptId        = $AttemptId
+        AttemptId        = $AttemptID
         Reason           = $Reason
         Evidence         = @($Evidence)
         SkipFailurePause = $SkipFailurePause
@@ -843,7 +843,7 @@ function New-RecoveryOutcome {
 function Invoke-RecoveryStep {
     <#
     .SYNOPSIS
-        Runs one registered scriptblock and reduces whatever it did to
+        Runs one registered script block and reduces whatever it did to
         Ok, Reason, Evidence and the raw result.
     .DESCRIPTION
         An exception becomes a failed step whose reason starts with the step name
@@ -1077,9 +1077,9 @@ function Invoke-RecoveryAction {
     $failureClass = Get-RecoveryFieldText -Source $Context -Key 'FailureClass'
     if (-not $failureClass) { $failureClass = Get-RecoveryFieldText -Source $result -Key 'failureClass' }
 
-    $attemptId = [guid]::NewGuid().ToString('N')
+    $attemptID = [guid]::NewGuid().ToString('N')
     $template = @{
-        RuntimeDir = $RuntimeDir; AttemptId = $attemptId; Attempt = 0; Action = $actionName
+        RuntimeDir = $RuntimeDir; AttemptId = $attemptID; Attempt = 0; Action = $actionName
         Fingerprint = $fingerprint; FailureClass = $failureClass; Generation = $generation
     }
     $refuse = {
@@ -1088,7 +1088,7 @@ function Invoke-RecoveryAction {
         if (Write-RecoveryAttemptLine -Template $template -Phase $Phase -At (& $clock) -Reason $Reason -Evidence $Evidence) {
             Set-RecoveryLedgerHealth -RuntimeDir $RuntimeDir -State 'ok' -Confirm:$false
         }
-        return (New-RecoveryOutcome -Action $actionName -Decision $Decision -RecoveryState $State -Attempt $Attempt -AttemptId $attemptId -Reason $Reason -Evidence $Evidence)
+        return (New-RecoveryOutcome -Action $actionName -Decision $Decision -RecoveryState $State -Attempt $Attempt -AttemptID $attemptID -Reason $Reason -Evidence $Evidence)
     }
 
     # An attempt whose process died stays "unfinished" forever unless somebody
@@ -1110,7 +1110,7 @@ function Invoke-RecoveryAction {
     if (-not $summary.LedgerReadable) {
         # No ledger line can say so, so the refusal is published beside it.
         Set-RecoveryLedgerHealth -RuntimeDir $RuntimeDir -State 'ledger-unreadable' -Confirm:$false
-        return (New-RecoveryOutcome -Action $actionName -Decision 'ledger-unavailable' -RecoveryState 'declined' -AttemptId $attemptId -Reason 'ledger-unavailable')
+        return (New-RecoveryOutcome -Action $actionName -Decision 'ledger-unavailable' -RecoveryState 'declined' -AttemptID $attemptID -Reason 'ledger-unavailable')
     }
     $used = [int]$summary.Used
     if ($summary.Exhausted) {
@@ -1124,7 +1124,7 @@ function Invoke-RecoveryAction {
     $template['Attempt'] = $attemptNumber
     $ctx = @{}
     foreach ($key in $Context.Keys) { $ctx[$key] = $Context[$key] }
-    $ctx['AttemptId'] = $attemptId
+    $ctx['AttemptId'] = $attemptID
     $ctx['Attempt'] = $attemptNumber
     $ctx['Generation'] = $generation
     $ctx['Fingerprint'] = $fingerprint
@@ -1140,7 +1140,7 @@ function Invoke-RecoveryAction {
     # changed: a crash from here on is an unfinished attempt, never an invisible one.
     if (-not (Write-RecoveryAttemptLine -Template $template -Phase 'started' -At (& $clock) -Reason $pre.Reason -Evidence $pre.Evidence)) {
         Set-RecoveryLedgerHealth -RuntimeDir $RuntimeDir -State 'ledger-unwritable' -Confirm:$false
-        return (New-RecoveryOutcome -Action $actionName -Decision 'ledger-unavailable' -RecoveryState 'declined' -Attempt $used -AttemptId $attemptId -Reason 'ledger-unavailable' -Evidence $pre.Evidence)
+        return (New-RecoveryOutcome -Action $actionName -Decision 'ledger-unavailable' -RecoveryState 'declined' -Attempt $used -AttemptID $attemptID -Reason 'ledger-unavailable' -Evidence $pre.Evidence)
     }
     Set-RecoveryLedgerHealth -RuntimeDir $RuntimeDir -State 'ok' -Confirm:$false
 
@@ -1166,7 +1166,7 @@ function Invoke-RecoveryAction {
     if ($null -eq $failure) {
         $reason = if ($post.Reason) { $post.Reason } else { 'ok' }
         $null = Write-RecoveryAttemptLine -Template $template -Phase 'succeeded' -At (& $clock) -Reason $reason -Evidence $evidence
-        return (New-RecoveryOutcome -Action $actionName -Decision 'applied' -RecoveryState 'applied' -Attempt $attemptNumber -AttemptId $attemptId -Reason $reason -Evidence $evidence -SkipFailurePause ([bool]$entry['SkipsFailurePause']))
+        return (New-RecoveryOutcome -Action $actionName -Decision 'applied' -RecoveryState 'applied' -Attempt $attemptNumber -AttemptID $attemptID -Reason $reason -Evidence $evidence -SkipFailurePause ([bool]$entry['SkipsFailurePause']))
     }
 
     if ($entry['Rollback'] -is [scriptblock]) {
@@ -1178,7 +1178,7 @@ function Invoke-RecoveryAction {
     }
     $null = Write-RecoveryAttemptLine -Template $template -Phase 'failed' -At (& $clock) -Reason $failure -Evidence $evidence
     $null = Write-RecoveryAttemptLine -Template $template -Phase 'escalated' -At (& $clock) -Reason $failure
-    return (New-RecoveryOutcome -Action $actionName -Decision 'failed' -RecoveryState 'failed' -Attempt $attemptNumber -AttemptId $attemptId -Reason $failure -Evidence $evidence)
+    return (New-RecoveryOutcome -Action $actionName -Decision 'failed' -RecoveryState 'failed' -Attempt $attemptNumber -AttemptID $attemptID -Reason $failure -Evidence $evidence)
 }
 
 function Invoke-RecoveryForResult {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a28f50-90bf-4aa0-a8f6-cda286b79d39
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,6 +76,7 @@ set -euo pipefail
 HTTP_ADDR=0.0.0.0:80
 STATE_DIR=/fixture/state
 POOL_DIR=/fixture/pool
+IMAGES_DIR=/fixture/images
 SHARE_FOLDER=/fixture/share
 METADATA_DIR=/fixture/metadata
 BUFFER_DIR=/fixture/buffer
@@ -95,6 +96,53 @@ yuruna_service_wait_active() {
         $result = Invoke-BoundedNativeCommand -FilePath (Get-Command bash).Source -ArgumentList @($entry) -TimeoutSeconds 10 `
             -Environment @{ YURUNA_SERVICE_CALLS=$calls; YURUNA_SERVICE_READY=$Ready.ToString().ToLowerInvariant() }
         [pscustomobject]@{ Process=$result; Calls=(Get-Content $calls -Raw) }
+    }
+    function Invoke-DownloadAgentMountFixture {
+        param([string]$Mode)
+        $source = Get-Content (Join-Path $script:RepoRoot 'guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh') -Raw
+        $start = $source.IndexOf('# --- REGION: configure_storage_mount', [StringComparison]::Ordinal)
+        $end = $source.IndexOf('# --- REGION: Caching proxy routing for byte downloads', $start)
+        $prefix = @'
+set -euo pipefail
+POOL_DIR="$FIXTURE_ROOT/pool"
+STATE_DIR="$POOL_DIR/download-agent-service"
+POOL_NAS_UNC=//nas/pool
+POOL_NAS_IP=
+IMAGES_DIR="$FIXTURE_ROOT/images"
+IMAGES_NAS_UNC='//nas/image share/yuruna.images'
+IMAGES_NAS_IP=
+IMAGES_MODE=nas
+SERVICE_USER="$(id -un)"
+grep() { return 1; }
+findmnt() {
+    case "$*" in
+        *"$POOL_DIR"*)
+            [ "$FIXTURE_MODE" != pool-offline ] || return 1
+            source="$POOL_NAS_UNC" ;;
+        *"$IMAGES_DIR"*)
+            [ -f "$FIXTURE_ROOT/image-mounted" ] || [ "$FIXTURE_MODE" != fresh ] || return 1
+            source="$IMAGES_NAS_UNC"
+            if [ "$FIXTURE_MODE" = wrong-images ]; then source=//nas/other/yuruna.images; fi ;;
+        *) return 1 ;;
+    esac
+    case "$*" in *FSTYPE) printf 'cifs\n' ;; *) printf '%s\n' "$source" ;; esac
+}
+sudo() {
+    printf '%s\n' "$*" >> "$FIXTURE_ROOT/calls"
+    if [ "$1" = tee ]; then cat >> "$FIXTURE_ROOT/fstab"; fi
+    if [ "$*" = "timeout 60 mount $IMAGES_DIR" ]; then touch "$FIXTURE_ROOT/image-mounted"; fi
+    [ "$*" != "timeout 60 mount $POOL_DIR" ] || return 1
+}
+timeout() { printf '%s\n' "$*" >> "$FIXTURE_ROOT/calls"; }
+'@
+        $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $fixture
+        $entry = Join-Path $fixture 'mount-fixture.sh'
+        $body = $source.Substring($start, $end - $start)
+        Set-Content -LiteralPath $entry -Value ($prefix + "`n" + $body + 'printf ''state=%s\n'' "$STATE_DIR"') -Encoding utf8NoBOM
+        $process = Invoke-BoundedNativeCommand -FilePath (Get-Command bash).Source -ArgumentList @($entry) -TimeoutSeconds 10 `
+            -Environment @{ FIXTURE_ROOT=$fixture; FIXTURE_MODE=$Mode }
+        [pscustomobject]@{ Process=$process; Calls=(Get-Content (Join-Path $fixture 'calls') -Raw); Fstab=(Get-Content (Join-Path $fixture 'fstab') -Raw) }
     }
     function Get-ServiceFrameworkFetch {
         param([string]$Service)
@@ -311,6 +359,33 @@ git() {
     }
 }
 
+Describe 'Download-agent guest keeps image storage separate from pool state' -Tag 'Host:linux,macos' -Skip:(-not $script:CanRunBash) {
+    It 'mounts shared images over a protected mountpoint with fresh SMB metadata' {
+        $result = Invoke-DownloadAgentMountFixture fresh
+        $result.Process.ExitCode | Should -Be 0 -Because $result.Process.StdErr
+        $result.Calls | Should -Match 'install -d -o root -g root -m 0755 .*[/]images'
+        $result.Fstab | Should -Match 'image\\040share/yuruna\.images .*[/]images cifs .*cache=none,actimeo=0'
+        $result.Process.StdOut | Should -Match 'state=.*[/]pool/download-agent-service'
+    }
+
+    It 'rejects the wrong images share without remounting or changing its permissions' {
+        $result = Invoke-DownloadAgentMountFixture wrong-images
+        $result.Process.ExitCode | Should -Be 0
+        $result.Process.StdErr | Should -Match 'is not mounted from the configured images share'
+        $result.Calls | Should -Not -Match '(?:install .*|mount ).*[/]images'
+        $result.Process.StdOut | Should -Match 'state=.*[/]pool/download-agent-service'
+    }
+
+    It 'keeps images usable if the pool is down and does not write state below its bare path' {
+        $result = Invoke-DownloadAgentMountFixture pool-offline
+        $result.Process.ExitCode | Should -Be 0
+        $result.Process.StdErr | Should -Match 'pool mount .* unavailable'
+        $result.Process.StdErr | Should -Not -Match 'images mount .* unavailable'
+        $result.Calls | Should -Not -Match 'mkdir .*download-agent-service'
+        $result.Process.StdOut.Trim() | Should -BeExactly 'state='
+    }
+}
+
 Describe 'Pool-control requires a functional YAML parser' {
     It 'reuses an installed module after a successful parse' {
         $result = Invoke-ServiceYamlFixture healthy
@@ -350,7 +425,7 @@ Describe 'macOS requires a functional YAML parser after installation' {
     }
 }
 
-Describe 'Service guest readiness output belongs to the service' {
+Describe 'Service guest readiness output belongs to the service' -Tag 'Host:linux,macos' {
     It '<Service> announces readiness only after the active and HTTP health gate' -ForEach @(
         @{ Service='download-agent' }, @{ Service='pool-control' }
     ) -Skip:(-not $script:CanRunBash) {
@@ -381,7 +456,7 @@ Describe 'Service guest readiness output belongs to the service' {
 }
 
 
-Describe 'The stash bring-up creates its share folder only on the mounted share' {
+Describe 'The stash bring-up creates its share folder only on the mounted share' -Tag 'Host:linux,macos' {
     It '<Action> the folder when the share is <State>' -ForEach @(
         @{ Action='creates'; State='mounted'; Mounted='true' }, @{ Action='does not create'; State='not mounted'; Mounted='false' }
     ) -Skip:(-not $script:CanRunBash) {
@@ -524,7 +599,7 @@ function Get-CimInstance {
     }
 }
 
-Describe 'macOS PowerShell package acceptance matches Linux checksum semantics' {
+Describe 'macOS PowerShell package acceptance matches Linux checksum semantics' -Tag 'Host:linux,macos' {
     BeforeAll {
         $source = Get-Content (Join-Path $script:RepoRoot 'guest/macos.26/macos.26.update.sh') -Raw
         $start = $source.IndexOf('# --- REGION: Ensure PowerShell is installed')
@@ -620,7 +695,7 @@ pwsh() { printf 'pwsh %s\n' "$*" >> "$FIXTURE_ROOT/calls"; }
     }
 }
 
-Describe 'Service seeds accept only complete framework sources' {
+Describe 'Service seeds accept only complete framework sources' -Tag 'Host:linux,macos' {
     It '<Service> obtains the trusted full pin from the LAN before the public clone' -ForEach @(
         @{ Service='stash' }, @{ Service='pool-control' }, @{ Service='download-agent' }
     ) -Skip:(-not $script:CanRunBash) {
@@ -708,7 +783,7 @@ Describe 'Service seeds accept only complete framework sources' {
     }
 }
 
-Describe 'Service seed rollback keeps recoverable source evidence' {
+Describe 'Service seed rollback keeps recoverable source evidence' -Tag 'Host:linux,macos' {
     It '<Service> retains its private backup when promotion and restoration both fail' -ForEach @(
         @{ Service='stash' }, @{ Service='pool-control' }, @{ Service='download-agent' }
     ) -Skip:(-not $script:CanRunBash) {
@@ -723,7 +798,7 @@ Describe 'Service seed rollback keeps recoverable source evidence' {
     }
 }
 
-Describe 'Guest update framework acceptance is consistent across archive paths' {
+Describe 'Guest update framework acceptance is consistent across archive paths' -Tag 'Host:linux,macos' {
     It '<Platform> accepts the complete host checkout and falls back for <Mode>' -ForEach @(
         foreach ($platform in 'Library', 'Ubuntu', 'Amazon', 'MacOS') {
             foreach ($mode in 'healthy', 'missing-version', 'empty-version', 'directory-version', 'transfer-error') {

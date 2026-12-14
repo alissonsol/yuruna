@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42363f75-1d59-4ac0-a62f-c6d723656b28
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,12 +45,12 @@ function Invoke-GuestWingetInstall {
         Install a prerequisite or accept its documented already-present outcome.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$PackageId)
+    param([Parameter(Mandatory)][string]$PackageID)
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $false
     $global:LASTEXITCODE = $null
     try {
-        & winget install --id $PackageId --accept-source-agreements --accept-package-agreements --silent
+        & winget install --id $PackageID --accept-source-agreements --accept-package-agreements --silent
         $wingetSucceeded = $?
         $wingetNativeExitCode = $global:LASTEXITCODE
     } catch {
@@ -58,11 +58,11 @@ function Invoke-GuestWingetInstall {
     }
     $wingetExitCode = 0L
     if ($null -eq $wingetNativeExitCode -or -not [long]::TryParse([string]$wingetNativeExitCode, [ref]$wingetExitCode) -or $wingetExitCode -lt -2147483648 -or $wingetExitCode -gt 4294967295) {
-        throw "Package installation failed for $PackageId without a valid native exit code."
+        throw "Package installation failed for $PackageID without a valid native exit code."
     }
     if ($wingetExitCode -ge 2147483648) { $wingetExitCode -= 4294967296 }
     if ($wingetExitCode -notin @(0, -1978335189, -1978335135) -or ($wingetExitCode -eq 0 -and -not $wingetSucceeded)) {
-        throw "Package installation failed for $PackageId (winget exit code $wingetExitCode)."
+        throw "Package installation failed for $PackageID (winget exit code $wingetExitCode)."
     }
 }
 
@@ -71,7 +71,7 @@ Write-Output "== Installing Kubernetes requirements for Windows 11 =="
 # --- REGION: Install basic tools
 Write-Output ""
 Write-Output ">>> Installing Basic Tools (Git, OpenSSH)..."
-Invoke-GuestWingetInstall -PackageId 'Git.Git'
+Invoke-GuestWingetInstall -PackageID 'Git.Git'
 # The OpenSSH server is a convenience no later step needs, so a guest that
 # cannot install it (no capability source: offline, WSUS-managed) goes on, but
 # says so instead of reporting a completed install.
@@ -91,13 +91,14 @@ if ($sshdProblem) {
 }
 
 # --- REGION: Ensure PowerShell is installed
+# See https://yuruna.link/42e220c4-0005
 Write-Output ""
 Write-Output ">>> Checking for PowerShell 7..."
 $pwshPath = Get-Command pwsh -ErrorAction SilentlyContinue
 if (-not $pwshPath) {
     Write-Output "PowerShell 7 not found. Installing..."
-    Invoke-GuestWingetInstall -PackageId 'Microsoft.PowerShell'
-    # Refresh PATH so the newly installed pwsh is discoverable
+    Invoke-GuestWingetInstall -PackageID 'Microsoft.PowerShell'
+    # Refresh PATH so the newly installed PowerShell is available in this session.
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     Write-Output "<<< PowerShell 7 installation complete."
 } else {
@@ -105,7 +106,7 @@ if (-not $pwshPath) {
 }
 
 # --- REGION: Install powershell-yaml module
-# See https://yuruna.link/42d69dfa-0038
+# See https://yuruna.link/42e220c4-000d
 Write-Output ""
 Write-Output ">>> Installing PowerShell module: powershell-yaml..."
 # 2.8.5.201 is Microsoft's documented TLS-1.2-capable NuGet provider
@@ -128,23 +129,23 @@ Write-Output "<<< PowerShell module: powershell-yaml installation complete."
 # See https://yuruna.link/42a76c30-0008
 Write-Output ""
 Write-Output ">>> Installing Azure CLI..."
-Invoke-GuestWingetInstall -PackageId 'Microsoft.AzureCLI'
+Invoke-GuestWingetInstall -PackageID 'Microsoft.AzureCLI'
 Write-Output "<<< Azure CLI installation complete."
 
 Write-Output ""
 Write-Output ">>> Installing AWS CLI..."
-Invoke-GuestWingetInstall -PackageId 'Amazon.AWSCLI'
+Invoke-GuestWingetInstall -PackageID 'Amazon.AWSCLI'
 Write-Output "<<< AWS CLI installation complete."
 
 Write-Output ""
 Write-Output ">>> Installing Google Cloud SDK..."
-Invoke-GuestWingetInstall -PackageId 'Google.CloudSDK'
+Invoke-GuestWingetInstall -PackageID 'Google.CloudSDK'
 Write-Output "<<< Google Cloud SDK installation complete."
 
 # --- REGION: Install Docker
 Write-Output ""
 Write-Output ">>> Installing Docker Desktop..."
-Invoke-GuestWingetInstall -PackageId 'Docker.DockerDesktop'
+Invoke-GuestWingetInstall -PackageID 'Docker.DockerDesktop'
 Write-Output "<<< Docker Desktop installation complete."
 
 Write-Output ""
@@ -154,39 +155,39 @@ Write-Output "After restart, enable Kubernetes in Docker Desktop Settings > Kube
 # --- REGION: Install kubectl
 Write-Output ""
 Write-Output ">>> Installing kubectl..."
-Invoke-GuestWingetInstall -PackageId 'Kubernetes.kubectl'
+Invoke-GuestWingetInstall -PackageID 'Kubernetes.kubectl'
 Write-Output "<<< kubectl installation complete."
 
 # --- REGION: Install Helm
 Write-Output ""
 Write-Output ">>> Installing Helm..."
-Invoke-GuestWingetInstall -PackageId 'Helm.Helm'
+Invoke-GuestWingetInstall -PackageID 'Helm.Helm'
 Write-Output "<<< Helm installation complete."
 
 # --- REGION: Install OpenTofu
 Write-Output ""
 Write-Output ">>> Installing OpenTofu..."
-Invoke-GuestWingetInstall -PackageId 'OpenTofu.Tofu'
+Invoke-GuestWingetInstall -PackageID 'OpenTofu.Tofu'
 Write-Output "<<< OpenTofu installation complete."
 
 # --- REGION: Install Graphviz
 # See https://yuruna.link/42a76c30-0008
 Write-Output ""
 Write-Output ">>> Installing Graphviz..."
-Invoke-GuestWingetInstall -PackageId 'Graphviz.Graphviz'
+Invoke-GuestWingetInstall -PackageID 'Graphviz.Graphviz'
 Write-Output "<<< Graphviz installation complete."
 
 # --- REGION: Install GitHub CLI
 Write-Output ""
 Write-Output ">>> Installing GitHub CLI..."
-Invoke-GuestWingetInstall -PackageId 'GitHub.cli'
+Invoke-GuestWingetInstall -PackageID 'GitHub.cli'
 Write-Output "<<< GitHub CLI installation complete."
 
 # --- REGION: Install mkcert
 # mkcert is installed last because its root CA installation may require user interaction.
 Write-Output ""
 Write-Output ">>> Installing mkcert..."
-Invoke-GuestWingetInstall -PackageId 'FiloSottile.mkcert'
+Invoke-GuestWingetInstall -PackageID 'FiloSottile.mkcert'
 
 # --- REGION: Refresh PATH
 # mkcert was just installed and must be discoverable for the certificate work below.

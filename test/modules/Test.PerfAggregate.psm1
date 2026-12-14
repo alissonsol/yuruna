@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b4d827-01c6-44d5-935b-fca352ec41b3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,8 +59,8 @@ function ConvertTo-PerfSequenceAggregate {
     param([AllowEmptyCollection()][object[]]$Row = @())
     $groups = @{}
     foreach ($item in $Row) {
-        if (-not $item.sequenceName -or -not $item.cycleStartUtc) { continue }
-        $cycle = ConvertTo-PerfUtc $item.cycleStartUtc
+        if (-not $item.sequenceName -or -not $item.cycleStartTimeUtc) { continue }
+        $cycle = ConvertTo-PerfUtc $item.cycleStartTimeUtc
         if (-not $cycle) { continue }
         $start = ConvertTo-PerfUtc $item.startedAtUtc
         $end = ConvertTo-PerfUtc $item.endedAtUtc
@@ -119,7 +119,7 @@ function ConvertTo-PerfSequenceAggregate {
             $runKey = "$source|$id"
             if (-not $runs.ContainsKey($runKey)) {
                 $runs[$runKey] = [ordered]@{
-                    cycleStartUtc = ([DateTimeOffset]::Parse($record.cycle, [Globalization.CultureInfo]::InvariantCulture).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture))
+                    cycleStartTimeUtc = ([DateTimeOffset]::Parse($record.cycle, [Globalization.CultureInfo]::InvariantCulture).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture))
                     cycleStartedAtUtc = (ConvertTo-PerfUtc $item.cycleStartedAtUtc)
                     hostUuid = [string]$item.hostUuid
                     hostPlatform = [string]$item.hostPlatform

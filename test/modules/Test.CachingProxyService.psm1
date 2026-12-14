@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422ef01b-468d-4c38-ab4c-8337b8a3ccd5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -D
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.ServiceCensus.psm1') -DisableNameChecking
 
-function Get-CachingProxyServiceVmName {
+function Get-CachingProxyServiceVMName {
     <#
     .SYNOPSIS
         Return the cache VM name recorded by its launcher, with the standard
@@ -190,7 +190,7 @@ function Save-CachingProxyServiceState {
         plaintext-typed parameters whose name contains 'password' -- the
         on-disk YAML key is still `password:`). Pass '' to clear; omit to
         leave unchanged.
-    .PARAMETER IpAddress
+    .PARAMETER IPAddress
         Current VM IP. Pass '' to clear; omit to leave unchanged.
     .OUTPUTS
         [string] The path of the file written.
@@ -208,33 +208,33 @@ function Save-CachingProxyServiceState {
         # The caching-proxy-service-admin user's password value to persist; on-disk YAML key is
         # `password:`. Pass '' to clear; omit to leave unchanged.
         [string]$Secret,
-        [string]$IpAddress,
+        [string]$IPAddress,
         # Last-good caching-proxy-service CA, base64 of the PEM text (same encoding the
         # guest seed's CA_CERT_BASE64 carries). Persisted so a later provision
         # whose live fetch flaps can fall back to it, and so the host service
         # can serve it. Pass '' to clear; omit to leave unchanged.
-        [string]$CaCert,
+        [string]$CACert,
         # The host string the persisted CA was fetched from (cache IP or the
         # host-forwarder the guest reaches it through). Guards reuse: a fallback
         # is only trusted when the current fetch host matches, so a CA saved for
         # one cache is never baked against a different one. Pass '' to clear.
-        [string]$CaCertSourceHost
+        [string]$CACertSourceHost
     )
     $path = Get-CachingProxyServiceStatePath
     $state = Read-CachingProxyServiceState
     # Merge: only update keys the caller actually passed.
     if ($PSBoundParameters.ContainsKey('Secret'))    { $state.password  = [string]$Secret }
-    if ($PSBoundParameters.ContainsKey('IpAddress')) { $state.ipAddress = [string]$IpAddress }
-    if ($PSBoundParameters.ContainsKey('CaCert')) {
-        $state.caCert = [string]$CaCert
-        # The fingerprint is what makes the cached CA a pin; see Resolve-YurunaPinnedProxyCa.
+    if ($PSBoundParameters.ContainsKey('IPAddress')) { $state.ipAddress = [string]$IPAddress }
+    if ($PSBoundParameters.ContainsKey('CACert')) {
+        $state.caCert = [string]$CACert
+        # The fingerprint is what makes the cached CA a pin; see Resolve-YurunaPinnedProxyCA.
         $state.caCertSha256 = ''
-        if ($CaCert) {
-            try { $state.caCertSha256 = Get-YurunaCertificateSha256 -Pem ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$CaCert))) }
+        if ($CACert) {
+            try { $state.caCertSha256 = Get-YurunaCertificateSha256 -Pem ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$CACert))) }
             catch { $state.caCertSha256 = '' }
         }
     }
-    if ($PSBoundParameters.ContainsKey('CaCertSourceHost')) { $state.caCertSourceHost = [string]$CaCertSourceHost }
+    if ($PSBoundParameters.ContainsKey('CACertSourceHost')) { $state.caCertSourceHost = [string]$CACertSourceHost }
     if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.operator_4fca99e95d9dedef'))) { return $path }
     if (-not (Get-Module powershell-yaml)) {
         Import-Module powershell-yaml -Global -Verbose:$false -ErrorAction Stop
@@ -262,7 +262,7 @@ function Save-CachingProxyServiceState {
         try {
             Copy-Item -LiteralPath $path -Destination $backupPath -Force -ErrorAction Stop
         } catch {
-            Write-Verbose "Save-CachingProxyServiceState: could not rotate prior main to $backupPath (non-fatal): $($_.Exception.Message)"
+            Write-Verbose "Save-CachingProxyServiceState: could not rotate prior main to $backupPath (nonfatal): $($_.Exception.Message)"
         }
     }
     Move-Item -LiteralPath $tmp -Destination $path -Force
@@ -345,15 +345,15 @@ function Test-TcpPortReachable {
     standalone script -- those are host-state-dependent, not cache-state-
     dependent. This function is the cache-side subset both callers need.
 
-    Requires Test.VMUtility.psm1 (Get-CachingProxyServicePort, Format-IpUrlHost)
+    Requires Test.VMUtility.psm1 (Get-CachingProxyServicePort, Format-IPUrlHost)
     to be imported by the caller.
-.PARAMETER CacheIp
+.PARAMETER CacheIP
     Resolved cache IP (IPv4 or IPv6). The caller is expected to have
-    validated the format with Test-IpAddress; this function does not
+    validated the format with Test-IPAddress; this function does not
     re-check.
 .PARAMETER CacheSource
     Free-form label rendered into the "Target:" diagnostic header (e.g.
-    "$Env:YURUNA_CACHING_PROXY_SERVICE_IP" or "vmStart.cachingProxyIp"). Empty
+    "$Env:YURUNA_CACHING_PROXY_SERVICE_IP" or "vmStart.cachingProxyIPAddress"). Empty
     omits the header line.
 .OUTPUTS
     [hashtable] with keys:
@@ -374,7 +374,7 @@ function Invoke-CachingProxyServiceProbe {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)] [string]$CacheIp,
+        [Parameter(Mandatory)] [string]$CacheIP,
         [string]$CacheSource = ''
     )
 
@@ -385,7 +385,7 @@ function Invoke-CachingProxyServiceProbe {
     $httpProxyReachable = $false
 
     if ($CacheSource) {
-        $lines.Add("  Target: $CacheIp  (source: $CacheSource)")
+        $lines.Add("  Target: $CacheIP  (source: $CacheSource)")
         $lines.Add('')
     }
 
@@ -403,7 +403,7 @@ function Invoke-CachingProxyServiceProbe {
     $connectBackoffMs   = 200
     foreach ($p in $ports) {
         $label = "{0,-5} ({1})" -f $p.Port, $p.Name
-        $ok = Test-TcpPortReachable -TargetHost $CacheIp -Port $p.Port `
+        $ok = Test-TcpPortReachable -TargetHost $CacheIP -Port $p.Port `
             -Attempts $connectAttempts -TimeoutMs $connectTimeoutMs -BackoffMs $connectBackoffMs
         if ($ok) {
             $lines.Add("  [PASS] TCP :$label")
@@ -422,10 +422,10 @@ function Invoke-CachingProxyServiceProbe {
     # because HTTP caching still works even without CA distribution.
     # -NoProxy: this request goes to the cache's own Apache on :80; an
     # existing host proxy (stale or fresh) would loop or fail the call.
-    $caUrl = "http://$(Format-IpUrlHost $CacheIp)/yuruna-squid-ca.crt"
+    $caUrl = "http://$(Format-IPUrlHost $CacheIP)/yuruna-squid-ca.crt"
     try {
         $resp = $null
-        $raw = Get-CachingProxyServiceCaPem -Url $caUrl -TimeoutSec 5 -Response ([ref]$resp)
+        $raw = Get-CachingProxyServiceCAPem -Url $caUrl -TimeoutSec 5 -Response ([ref]$resp)
         if ($resp.StatusCode -eq 200 -and $resp.RawContentLength -gt 0) {
             if ($raw -match '-----BEGIN CERTIFICATE-----' -and $raw -match '-----END CERTIFICATE-----') {
                 try {
@@ -454,7 +454,7 @@ function Invoke-CachingProxyServiceProbe {
 
     # A listening Apache port and a working landing page do not prove that its
     # NAS-backed Git alias is readable by www-data. Check actual Git metadata.
-    $poolUrl = "http://$(Format-IpUrlHost $CacheIp)/pool-configuration.git"
+    $poolUrl = "http://$(Format-IPUrlHost $CacheIP)/pool-configuration.git"
     try {
         foreach ($file in @('HEAD', 'info/refs')) {
             $reply = Invoke-WebRequest -Uri "$poolUrl/$file" -NoProxy -TimeoutSec 5 -SkipHttpErrorCheck -ErrorAction Stop
@@ -467,10 +467,10 @@ function Invoke-CachingProxyServiceProbe {
             }
             if (-not $valid) { throw "$file returned invalid Git metadata" }
         }
-        $lines.Add("  [PASS] Pool configuration $poolUrl -- HEAD and refs readable (VM full-clone check: http://$(Format-IpUrlHost $CacheIp)/pool-configuration-status)")
+        $lines.Add("  [PASS] Pool configuration $poolUrl -- HEAD and refs readable (VM full-clone check: http://$(Format-IPUrlHost $CacheIP)/pool-configuration-status)")
         $passCount++
     } catch {
-        $lines.Add("  [WARN] Pool configuration $poolUrl -- $($_.Exception.Message); see http://$(Format-IpUrlHost $CacheIp)/pool-configuration-status and /config-fetch-pool-status. Pool updates require this route; Squid availability is independent.")
+        $lines.Add("  [WARN] Pool configuration $poolUrl -- $($_.Exception.Message); see http://$(Format-IPUrlHost $CacheIP)/pool-configuration-status and /config-fetch-pool-status. Pool updates require this route; Squid availability is independent.")
         $warnCount++
     }
 
@@ -523,12 +523,12 @@ function Test-CachingProxyRegistryReady {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][string]$CacheIp,
+        [Parameter(Mandatory)][string]$CacheIP,
         [Parameter(Mandatory)][int]$Port,
         [int]$MetadataPort = 80,
         [ValidateRange(1, 30)][int]$TimeoutSeconds = 3
     )
-    $rootUri = [UriBuilder]::new('http', $CacheIp, $Port, '/v2/').Uri.AbsoluteUri
+    $rootUri = [UriBuilder]::new('http', $CacheIP, $Port, '/v2/').Uri.AbsoluteUri
     try {
         $response = Invoke-WebRequest -Uri $rootUri -Method Get -NoProxy -UseBasicParsing `
             -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck -ErrorAction Stop -Verbose:$false
@@ -540,7 +540,7 @@ function Test-CachingProxyRegistryReady {
         return @{ Ready = $false; Reason = $_.Exception.Message; StatusCode = 0; Uri = $rootUri }
     }
 
-    $metadataUri = [UriBuilder]::new('http', $CacheIp, $MetadataPort, '/zot-meta').Uri.AbsoluteUri
+    $metadataUri = [UriBuilder]::new('http', $CacheIP, $MetadataPort, '/zot-meta').Uri.AbsoluteUri
     try {
         $metadataResponse = Invoke-WebRequest -Uri $metadataUri -Method Get -NoProxy -UseBasicParsing `
             -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck -ErrorAction Stop -Verbose:$false
@@ -560,7 +560,7 @@ function Test-CachingProxyRegistryReady {
     # show the result, and no wait changes it -- so the wait ends here.
     $selfTest = ConvertFrom-ZotSelfTestMetric -Metadata $metadata
     if ($selfTest.Verdict -eq 'incompatible') {
-        $healthUri = [UriBuilder]::new('http', $CacheIp, $MetadataPort, '/cache-health').Uri.AbsoluteUri
+        $healthUri = [UriBuilder]::new('http', $CacheIP, $MetadataPort, '/cache-health').Uri.AbsoluteUri
         return @{ Ready = $false; Terminal = $true; Reason = (Format-ZotSelfTestSummary -SelfTest $selfTest -HealthUrl $healthUri)
             StatusCode = 200; Uri = $metadataUri }
     }
@@ -592,7 +592,7 @@ function Test-CachingProxyRegistryReady {
     if (-not $referenceMatch -or -not $referenceMatch.Success) {
         return @{ Ready = $false; Reason = 'warm-set metadata names no held Kubernetes manifest'; StatusCode = 200; Uri = $metadataUri }
     }
-    $manifest = [UriBuilder]::new('http', $CacheIp, $Port, "/v2/$($referenceMatch.Groups['repo'].Value)/manifests/$($referenceMatch.Groups['reference'].Value)")
+    $manifest = [UriBuilder]::new('http', $CacheIP, $Port, "/v2/$($referenceMatch.Groups['repo'].Value)/manifests/$($referenceMatch.Groups['reference'].Value)")
     $manifest.Query = 'ns=' + [Uri]::EscapeDataString($referenceMatch.Groups['upstream'].Value)
     $manifestUri = $manifest.Uri.AbsoluteUri
     $manifestHeaders = @{ Accept = 'application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' }
@@ -745,12 +745,12 @@ function Get-CachingProxyZotSelfTestReport {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][string]$CacheIp,
+        [Parameter(Mandatory)][string]$CacheIP,
         [int]$MetadataPort = 80,
         [ValidateRange(1, 60)][int]$TimeoutSeconds = 5
     )
-    $metaUri = [UriBuilder]::new('http', $CacheIp, $MetadataPort, '/zot-meta').Uri.AbsoluteUri
-    $healthUri = [UriBuilder]::new('http', $CacheIp, $MetadataPort, '/cache-health').Uri.AbsoluteUri
+    $metaUri = [UriBuilder]::new('http', $CacheIP, $MetadataPort, '/zot-meta').Uri.AbsoluteUri
+    $healthUri = [UriBuilder]::new('http', $CacheIP, $MetadataPort, '/cache-health').Uri.AbsoluteUri
     $selfTest = ConvertFrom-ZotSelfTestMetric -Metadata (Read-CachingProxyPage -Uri $metaUri -TimeoutSeconds $TimeoutSeconds)
     if (-not $selfTest.Available) {
         return @{ Level = 'PENDING'; SelfTest = $selfTest; Summary = ''
@@ -777,7 +777,7 @@ function Get-CachingProxyZotSelfTestReport {
         $lines.Add('    one of the fixes above is applied. test/Test-CachingProxyService.ps1 checks it again afterwards.')
     }
     if ($level -ne 'PASS') {
-        $lines.Add("    Commands marked sudo run on the cache VM: ssh caching-proxy-service-admin@$CacheIp")
+        $lines.Add("    Commands marked sudo run on the cache VM: ssh caching-proxy-service-admin@$CacheIP")
         $lines.Add('    (the harness key is test/status/ssh/yuruna_ed25519).')
     }
     $summary = if ($level -eq 'FAIL') { Format-ZotSelfTestSummary -SelfTest $selfTest -HealthUrl $healthUri } else { '' }
@@ -804,17 +804,17 @@ function Wait-CachingProxyZotSelfTest {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][string]$CacheIp,
+        [Parameter(Mandatory)][string]$CacheIP,
         [int]$TimeoutSeconds = 2400,
         [int]$IntervalSeconds = 20
     )
-    $healthUri = [UriBuilder]::new('http', $CacheIp, 80, '/cache-health').Uri.AbsoluteUri
+    $healthUri = [UriBuilder]::new('http', $CacheIP, 80, '/cache-health').Uri.AbsoluteUri
     Write-Information ("Waiting up to $([int]($TimeoutSeconds / 60)) minutes for the cache to install zot and sync its probe images " +
         "through it. Ctrl+C is safe: the VM keeps building, and $healthUri shows the verdict later.")
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $started = Get-Date
     while ($true) {
-        $report = Get-CachingProxyZotSelfTestReport -CacheIp $CacheIp
+        $report = Get-CachingProxyZotSelfTestReport -CacheIP $CacheIP
         if ($report.Level -ne 'PENDING') {
             return @{ ExitCode = $(if ($report.Level -eq 'FAIL') { 1 } else { 0 }); Level = $report.Level; Lines = $report.Lines }
         }
@@ -866,7 +866,7 @@ function Wait-PortConsecutiveSuccess {
             $ok = [bool]$probeResult.Ready
             if (-not $ok) { $reason = [string]$probeResult.Reason; $terminal = [bool]$probeResult.Terminal }
         } elseif ($Classify) {
-            $outcome = & $Classify -IpAddress $Address -Port $Port -TimeoutMs 3000
+            $outcome = & $Classify -IPAddress $Address -Port $Port -TimeoutMs 3000
             $ok = [bool]$outcome.Reachable
             if (-not $ok) { $reason = "$($outcome.Outcome) after $($outcome.ElapsedMs) ms" }
         } else {
@@ -931,7 +931,7 @@ function Wait-CachingProxyServiceSettled {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][string]$CacheIp,
+        [Parameter(Mandatory)][string]$CacheIP,
         [Parameter(Mandatory)][int]$Port,
         [int]$RequiredConsecutive = 3,
         [int]$IntervalSeconds = 2,
@@ -962,9 +962,9 @@ function Wait-CachingProxyServiceSettled {
     # latency on top of the interval.
     $deadline = (Get-Date).AddSeconds([Math]::Max(0, $TimeoutSeconds))
     $classify = Get-Command Test-TcpConnectOutcome -ErrorAction SilentlyContinue
-    $result = Wait-PortConsecutiveSuccess -Address $CacheIp -Port $Port -Deadline $deadline -Required $RequiredConsecutive -IntervalSeconds $IntervalSeconds -Classify $classify -OnFirstMiss {
+    $result = Wait-PortConsecutiveSuccess -Address $CacheIP -Port $Port -Deadline $deadline -Required $RequiredConsecutive -IntervalSeconds $IntervalSeconds -Classify $classify -OnFirstMiss {
         param($reason)
-        $lines.Add("  Cache at ${CacheIp}:${Port} is not settled yet ($reason) -- waiting up to ${TimeoutSeconds}s for it to stay up. A cache rebuilt just before this cycle restarts squid once while provisioning finishes.")
+        $lines.Add("  Cache at ${CacheIP}:${Port} is not settled yet ($reason) -- waiting up to ${TimeoutSeconds}s for it to stay up. A cache rebuilt just before this cycle restarts squid once while provisioning finishes.")
     }
     $settled = $result.Settled; $consecutive = $result.Consecutive; $probes = $result.Probes; $lastReason = $result.Reason; $announced = $result.Announced
     if ($settled -and $announced) {
@@ -975,7 +975,7 @@ function Wait-CachingProxyServiceSettled {
         } else {
             'Proceeding anyway because this sequence does not require the cache registry.'
         }
-        $lines.Add("  Cache at ${CacheIp}:${Port} never accepted $RequiredConsecutive probes in a row within ${TimeoutSeconds}s (last: $lastReason). $suffix")
+        $lines.Add("  Cache at ${CacheIP}:${Port} never accepted $RequiredConsecutive probes in a row within ${TimeoutSeconds}s (last: $lastReason). $suffix")
     }
 
     # Registry leg. Only attempted once the proxy itself is up: if squid never
@@ -984,9 +984,9 @@ function Wait-CachingProxyServiceSettled {
     $registrySettled = $null
     if ($settled -and $RegistryPort -gt 0 -and $RegistryTimeoutSeconds -gt 0) {
         $regDeadline = (Get-Date).AddSeconds($RegistryTimeoutSeconds)
-        $result = Wait-PortConsecutiveSuccess -Address $CacheIp -Port $RegistryPort -Deadline $regDeadline -Required $RequiredConsecutive -IntervalSeconds $IntervalSeconds -Probe {
+        $result = Wait-PortConsecutiveSuccess -Address $CacheIP -Port $RegistryPort -Deadline $regDeadline -Required $RequiredConsecutive -IntervalSeconds $IntervalSeconds -Probe {
             param($address, $port)
-            Test-CachingProxyRegistryReady -CacheIp $address -Port $port -TimeoutSeconds 3
+            Test-CachingProxyRegistryReady -CacheIP $address -Port $port -TimeoutSeconds 3
         } -OnFirstMiss {
             param($reason)
             $lines.Add("  Cache registry required-image path is not ready yet ($reason) -- waiting up to ${RegistryTimeoutSeconds}s. A guest that starts before it is ready spends its whole step budget discovering that and then fails the cycle.")
@@ -1024,13 +1024,13 @@ function Resolve-CachingProxyServiceEndpoint {
         sources by probing each, keeping the first whose HTTP proxy port
         is reachable, and clearing the choice when none answers.
     .DESCRIPTION
-        The runner accepts a caching-proxy service from two operator-controlled
+        The runner accepts a caching proxy from two operator-controlled
         sources, in priority order:
-          1. $Config.vmStart.cachingProxyIp -- persistent UI-edited key
+          1. $Config.vmStart.cachingProxyIPAddress -- persistent UI-edited key
           2. $env:YURUNA_CACHING_PROXY_SERVICE_IP   -- session-scope env var,
              probed only when the config candidate is absent or its
              HTTP proxy port does not answer
-        Each candidate is validated as an IP (Test-IpAddress) and then
+        Each candidate is validated as an IP (Test-IPAddress) and then
         probed with the full Invoke-CachingProxyServiceProbe suite. The first
         candidate whose HTTP proxy port (:3128) is reachable wins -- that
         port is the only requirement the runner actually depends on
@@ -1046,11 +1046,11 @@ function Resolve-CachingProxyServiceEndpoint {
         discovery fallback applies. This "probe and clear" is the policy
         the inner runner and Debug-TestSequence must share so a syntactically
         valid but dead IP can't survive into guest cidata.
-    .PARAMETER EnvIp
+    .PARAMETER EnvIP
         Value of $env:YURUNA_CACHING_PROXY_SERVICE_IP (or ''), second priority:
         probed only when ConfigIp is absent or fails its probe.
-    .PARAMETER ConfigIp
-        Value of $Config.vmStart.cachingProxyIp (or ''), highest priority.
+    .PARAMETER ConfigIP
+        Value of $Config.vmStart.cachingProxyIPAddress (or ''), highest priority.
     .OUTPUTS
         [hashtable] {
             EffectiveIp = the accepted IP, or '' when none answered / none set
@@ -1061,26 +1061,26 @@ function Resolve-CachingProxyServiceEndpoint {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [string]$EnvIp = '',
-        [string]$ConfigIp = ''
+        [string]$EnvIP = '',
+        [string]$ConfigIP = ''
     )
-    $envIpTrim    = if ($EnvIp)    { $EnvIp.Trim() }    else { '' }
-    $configIpTrim = if ($ConfigIp) { $ConfigIp.Trim() } else { '' }
+    $envIPTrim    = if ($EnvIP)    { $EnvIP.Trim() }    else { '' }
+    $configIPTrim = if ($ConfigIP) { $ConfigIP.Trim() } else { '' }
     $lines = [System.Collections.Generic.List[string]]::new()
     # HttpPort rides back so a caller that wants to re-probe the accepted cache
     # uses the port this resolution actually tested, instead of looking it up
     # again and risking a different answer.
     $result = @{ EffectiveIp = ''; Probed = $false; Lines = @(); HttpPort = (Get-CachingProxyServicePort -Scheme http) }
-    if (-not $envIpTrim -and -not $configIpTrim) { return $result }
+    if (-not $envIPTrim -and -not $configIPTrim) { return $result }
 
     $result.Probed = $true
-    $effectiveCacheIp = ''
+    $effectiveCacheIP = ''
     foreach ($cand in @(
-        @{ Ip = $configIpTrim; Source = 'vmStart.cachingProxyIp'        }
-        @{ Ip = $envIpTrim;    Source = '$env:YURUNA_CACHING_PROXY_SERVICE_IP' }
+        @{ Ip = $configIPTrim; Source = 'vmStart.cachingProxyIPAddress'        }
+        @{ Ip = $envIPTrim;    Source = '$env:YURUNA_CACHING_PROXY_SERVICE_IP' }
     )) {
         if (-not $cand.Ip) { continue }
-        if (-not (Test-IpAddress $cand.Ip)) {
+        if (-not (Test-IPAddress $cand.Ip)) {
             $lines.Add((Format-YurunaOperatorMessage -Key 'runner.cache_probe_invalid_address' -Arguments @{
                 address = $cand.Ip; source = $cand.Source
             }))
@@ -1088,11 +1088,11 @@ function Resolve-CachingProxyServiceEndpoint {
         }
         $lines.Add('')
         $lines.Add("== Probing caching-proxy service at $($cand.Ip) (source: $($cand.Source)) ==")
-        $probe = Invoke-CachingProxyServiceProbe -CacheIp $cand.Ip
+        $probe = Invoke-CachingProxyServiceProbe -CacheIP $cand.Ip
         foreach ($line in $probe.Lines) { $lines.Add($line) }
         $lines.Add("  Summary: $($probe.PassCount) PASS, $($probe.WarnCount) WARN, $($probe.FailCount) FAIL")
         if ($probe.HttpProxyReachable) {
-            $effectiveCacheIp = $cand.Ip
+            $effectiveCacheIP = $cand.Ip
             $result.HttpPort  = $probe.HttpPort
             if ($probe.Success) {
                 $lines.Add((Format-YurunaOperatorMessage -Key 'runner.cache_probe_accepted' -Arguments @{ address = $cand.Ip }))
@@ -1107,7 +1107,7 @@ function Resolve-CachingProxyServiceEndpoint {
             address = $cand.Ip; port = [string]$probe.HttpPort
         }))
     }
-    $result.EffectiveIp = $effectiveCacheIp
+    $result.EffectiveIp = $effectiveCacheIP
     $result.Lines = $lines.ToArray()
     return $result
 }
@@ -1115,7 +1115,7 @@ function Resolve-CachingProxyServiceEndpoint {
 function Get-PoolAggregatorServiceClaim {
 <#
 .SYNOPSIS
-    The deduped, ordered list of addresses that might be running the caching-proxy
+    The deduped, ordered list of addresses that might be running the caching proxy
     service, each with the source that claimed it. Never throws.
 .DESCRIPTION
     Split out so "is there any proxy to talk to at all?" can be answered without
@@ -1136,24 +1136,24 @@ function Get-PoolAggregatorServiceClaim {
     [OutputType([System.Collections.Generic.List[hashtable]])]
     param()
 
-    $stateIp = Get-CachingProxyServiceStateIp
+    $stateIP = Get-CachingProxyServiceStateIP
 
-    $configIp = ''
+    $configIP = ''
     try {
-        $cfg = Get-YurunaConfigContent -Id test-config
-        if ($cfg.vmStart -is [System.Collections.IDictionary] -and $cfg.vmStart.Contains('cachingProxyIp')) {
-            $configIp = "$($cfg.vmStart.cachingProxyIp)".Trim()
+        $cfg = Get-YurunaConfigContent -ID test-config
+        if ($cfg.vmStart -is [System.Collections.IDictionary] -and $cfg.vmStart.Contains('cachingProxyIPAddress')) {
+            $configIP = "$($cfg.vmStart.cachingProxyIPAddress)".Trim()
         }
-    } catch { Write-Verbose "Get-PoolAggregatorServiceClaim: reading vmStart.cachingProxyIp failed: $($_.Exception.Message)" }
+    } catch { Write-Verbose "Get-PoolAggregatorServiceClaim: reading vmStart.cachingProxyIPAddress failed: $($_.Exception.Message)" }
 
     # Deduped: the same address commonly appears in two claims at once, and
     # every distinct one costs a round trip to disprove.
     $claims = [System.Collections.Generic.List[hashtable]]::new()
     $seen   = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($claim in @(
-        @{ Address = $stateIp;                          Source = 'caching-proxy-service state'          }
+        @{ Address = $stateIP;                          Source = 'caching-proxy-service state'          }
         @{ Address = "$($env:YURUNA_CACHING_PROXY_SERVICE_IP)"; Source = '$env:YURUNA_CACHING_PROXY_SERVICE_IP' }
-        @{ Address = $configIp;                         Source = 'vmStart.cachingProxyIp'       }
+        @{ Address = $configIP;                         Source = 'vmStart.cachingProxyIPAddress'       }
     )) {
         $address = "$($claim.Address)".Trim()
         if ([string]::IsNullOrWhiteSpace($address)) { continue }
@@ -1173,13 +1173,13 @@ function Get-PoolAggregatorServiceSeedUrl {
     into a guest seed, e.g. the stash-service VM's presence-beacon destination.
 .DESCRIPTION
     The aggregator runs inside the caching-proxy-service VM, so its address is the
-    caching-proxy service's -- and one host can carry three separate claims about
+    caching proxy's -- and one host can carry three separate claims about
     where that proxy is:
 
       1. the persisted caching-proxy-service state (`ipAddress`), written only when
-         THIS host provisions, adopts, or stops a proxy VM of its own,
+         THIS host provisions, adopts, or stops a cache VM of its own,
       2. $env:YURUNA_CACHING_PROXY_SERVICE_IP, the session-scope override,
-      3. vmStart.cachingProxyIp, the persistent operator key naming a proxy
+      3. vmStart.cachingProxyIPAddress, the persistent operator key naming a proxy
          this host USES but did not provision -- the only claim a host whose
          services all live elsewhere ever has.
 
@@ -1201,7 +1201,7 @@ function Get-PoolAggregatorServiceSeedUrl {
 
     A stored claim that loses to a live one is repaired in place, so a stale
     address costs one probe rather than every future call. A claim this host
-    never stored is left unstored -- that key means "the proxy VM I run", and
+    never stored is left unstored -- that key means "the cache VM I run", and
     a host that merely uses someone else's must not begin claiming it.
 
     https because a provisioned proxy mints the aggregator's TLS leaf in
@@ -1287,22 +1287,22 @@ function Get-PoolAggregatorServiceSeedUrl {
     # what a repair turns on is the state key's own value. The read is off
     # the hot path -- a winner exists, so the probes above already ran, and
     # the resolution is memoized below.
-    $stateIp = Get-CachingProxyServiceStateIp
+    $stateIP = Get-CachingProxyServiceStateIP
 
     # See https://yuruna.link/4213a0b3-0029
-    if ($stateIp -and $stateIp -ne $winner.Address -and
-        $PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_78b4ffefb2c4b66c' -Arguments @{ stateIp = "$stateIp" }), (Format-YurunaOperatorMessage -Key 'runner.operator_f89c2e068682b179' -Arguments @{ address = "$($winner.Address)" }))) {
+    if ($stateIP -and $stateIP -ne $winner.Address -and
+        $PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_78b4ffefb2c4b66c' -Arguments @{ stateIp = "$stateIP" }), (Format-YurunaOperatorMessage -Key 'runner.operator_f89c2e068682b179' -Arguments @{ address = "$($winner.Address)" }))) {
         try {
-            [void](Save-CachingProxyServiceState -IpAddress $winner.Address -Confirm:$false)
-            Write-Verbose "Get-PoolAggregatorServiceSeedUrl: caching-proxy-service state ipAddress $stateIp -> $($winner.Address) (the stored address did not answer)."
+            [void](Save-CachingProxyServiceState -IPAddress $winner.Address -Confirm:$false)
+            Write-Verbose "Get-PoolAggregatorServiceSeedUrl: caching-proxy-service state ipAddress $stateIP -> $($winner.Address) (the stored address did not answer)."
         } catch {
             Write-Verbose "Get-PoolAggregatorServiceSeedUrl: could not update the caching-proxy-service state ($($_.Exception.Message)); the resolved address is unaffected."
         }
     }
 
-    # Format-IpUrlHost (Test.VMUtility) brackets an IPv6 literal; callers that
+    # Format-IPUrlHost (Test.VMUtility) brackets an IPv6 literal; callers that
     # haven't loaded that module still get a correct IPv4 URL from the raw IP.
-    $urlHost = if (Get-Command Format-IpUrlHost -ErrorAction SilentlyContinue) { Format-IpUrlHost $winner.Address } else { $winner.Address }
+    $urlHost = if (Get-Command Format-IPUrlHost -ErrorAction SilentlyContinue) { Format-IPUrlHost $winner.Address } else { $winner.Address }
     $url = "https://${urlHost}:${aggregatorPort}"
     $script:PoolAggregatorServiceUrlMemo = @{ Key = $claimKey; Url = $url; ExpiresUtc = [datetime]::UtcNow.AddSeconds(60) }
     return $url
@@ -1311,7 +1311,7 @@ function Get-PoolAggregatorServiceSeedUrl {
 function Wait-YurunaAggregatorReady {
 <#
 .SYNOPSIS
-    Blocks until the pool-aggregator service is serving AND its base URL resolves,
+    Blocks until the pool aggregator is serving AND its base URL resolves,
     or a timeout expires. Returns $true/$false; never throws.
 .DESCRIPTION
     Gates every caller that is about to BAKE the aggregator URL into a guest seed.
@@ -1319,7 +1319,7 @@ function Wait-YurunaAggregatorReady {
     Get-PoolAggregatorServiceSeedUrl is probe-and-discard by design: asked before
     :9400 answers, it returns '' -- correctly, since a dead address must never be
     baked in. But the seed then carries an empty URL, and both guests' presence
-    beacons refuse to start without one (Enabled() requires a non-empty
+    beacons refuse to start without one (Enabled() requires a nonempty
     AggregatorURL; Run() returns immediately). The beacons retry their FIRST hello
     forever, so a late-but-present aggregator self-heals -- an empty URL is never
     re-resolved. The failure is therefore permanent, and silent: the VM is healthy,
@@ -1338,7 +1338,7 @@ function Wait-YurunaAggregatorReady {
          needed. It is strictly stronger than a TCP connect: a hypervisor
          port-forward accepts the connection whether or not the guest is listening
          behind it, which would make a port probe pass minutes early.
-      2. Get-PoolAggregatorServiceSeedUrl returns non-empty -- the exact value the
+      2. Get-PoolAggregatorServiceSeedUrl returns nonempty -- the exact value the
          caller is about to bake, so the gate tests the real precondition rather
          than a proxy for it.
 
@@ -1385,7 +1385,7 @@ function Wait-YurunaAggregatorReady {
     # legitimately seeds an empty URL and leaves the beacon off -- from stalling
     # for the whole budget on every VM it creates.
     if (-not $ProxyAddress -and (Get-PoolAggregatorServiceClaim).Count -eq 0) {
-        Write-Verbose 'Wait-YurunaAggregatorReady: no caching-proxy service is configured on this host; not waiting.'
+        Write-Verbose 'Wait-YurunaAggregatorReady: no caching proxy is configured on this host; not waiting.'
         return $false
     }
 
@@ -1427,7 +1427,7 @@ function Wait-YurunaAggregatorReady {
         if ($baseUrl -and (& $healthzOk $baseUrl)) {
             # healthz answering is not sufficient when an explicit address was
             # given: the resolver picks from its OWN claims (service state, env,
-            # vmStart.cachingProxyIp), so it can still come back empty for an
+            # vmStart.cachingProxyIPAddress), so it can still come back empty for an
             # aggregator that is plainly serving. Report that precisely -- it is a
             # configuration gap, and no amount of further waiting fixes it.
             $seedUrl = Get-PoolAggregatorServiceSeedUrl
@@ -1468,10 +1468,10 @@ function Get-PoolConfigurationSeedUrl {
 .SYNOPSIS
     Resolves the pool-configuration git URL to bake into the pool-control-service VM seed.
 .DESCRIPTION
-    The pool-control-service daemon COMMITS to this store, so the resolution prefers a
+    The pool control service COMMITS to this store, so the resolution prefers a
     writable location:
 
-      1. An explicit networkStorage/pool `configurationGitUrl` in test.config.yml. The
+      1. An explicit networkStorage/pool `configurationRepositoryUrl` in test.config.yml. The
          operator said what they want; nothing overrides it -- with one
          exception. The read-only proxy route (`http://<host>/pool-configuration.git`)
          is what Set-LabToken seeds into that same key so RUNNERS can pull
@@ -1506,8 +1506,8 @@ function Get-PoolConfigurationSeedUrl {
         [string]$GuestPoolMount = '/mnt/yuruna-pool'
     )
     $configured = ''
-    if ($Config -and $Config.pool -and -not [string]::IsNullOrWhiteSpace([string]$Config.pool.configurationGitUrl)) {
-        $configured = ([string]$Config.pool.configurationGitUrl).Trim()
+    if ($Config -and $Config.pool -and -not [string]::IsNullOrWhiteSpace([string]$Config.pool.configurationRepositoryUrl)) {
+        $configured = ([string]$Config.pool.configurationRepositoryUrl).Trim()
     }
     # Pool storage configured => the guest will mount it and can host the store.
     $hasPoolStorage = $false
@@ -1523,7 +1523,7 @@ function Get-PoolConfigurationSeedUrl {
         # binding that happens to live in the same config key, not a choice to
         # make this service read-only.
         if ($hasPoolStorage -and $configured -match '^https?://[^/]+/pool-(configuration|intent)\.git$') {
-            Write-Verbose "Get-PoolConfigurationSeedUrl: pool.configurationGitUrl ($configured) is the read-only proxy route; the pool-control service needs a writable store, using the pool mount instead."
+            Write-Verbose "Get-PoolConfigurationSeedUrl: pool.configurationRepositoryUrl ($configured) is the read-only proxy route; the pool control service needs a writable store, using the pool mount instead."
         } else {
             return $configured
         }
@@ -1532,7 +1532,7 @@ function Get-PoolConfigurationSeedUrl {
         return ("{0}/pool-configuration.git" -f $GuestPoolMount.TrimEnd('/'))
     }
     # Last resort: the proxy's pull-only route, so the UI at least reads.
-    $ip = Get-CachingProxyServiceStateIp
+    $ip = Get-CachingProxyServiceStateIP
     if ([string]::IsNullOrWhiteSpace($ip) -and $env:YURUNA_CACHING_PROXY_SERVICE_IP) {
         $ip = $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
     }
@@ -1547,10 +1547,10 @@ function Get-PoolConfigurationSeedUrl {
 function Sync-PoolConfigurationAliasOnProxy {
 <#
 .SYNOPSIS
-    Points the caching-proxy service's read-only pool-configuration route at the pool NAS
-    store, so runners pull the same bytes the pool-control service UI writes.
+    Points the caching proxy's read-only pool-configuration route at the pool NAS
+    store, so runners pull the same bytes the pool control service UI writes.
 .DESCRIPTION
-    A proxy-LOCAL bare repo is not an option: the pool-control-service daemon
+    A proxy-LOCAL bare repo is not an option: the pool control service
     (on its own VM) cannot push to one. Both boxes mount the pool NAS
     read-write, so the store lives there and apache serves it -- one store, no
     mirroring, no divergence between what an operator writes and what a runner
@@ -1592,7 +1592,7 @@ function Sync-PoolConfigurationAliasOnProxy {
         [int]$TimeoutSeconds = 60
     )
     if ([string]::IsNullOrWhiteSpace($ProxyAddress)) {
-        $ProxyAddress = Get-CachingProxyServiceStateIp
+        $ProxyAddress = Get-CachingProxyServiceStateIP
         if ([string]::IsNullOrWhiteSpace($ProxyAddress) -and $env:YURUNA_CACHING_PROXY_SERVICE_IP) {
             $ProxyAddress = $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
         }
@@ -1670,7 +1670,7 @@ exit 1
 }
 
 # --- REGION: CA cert
-function Get-CachingProxyServiceCaPem {
+function Get-CachingProxyServiceCAPem {
     <#
     .SYNOPSIS
         Fetches the proxy CA directly and decodes UTF-8 response bytes consistently.
@@ -1691,7 +1691,7 @@ function Get-CachingProxyServiceCaPem {
     return [string]$reply.Content
 }
 
-function Get-CachingProxyServiceStateIp {
+function Get-CachingProxyServiceStateIP {
     <# .SYNOPSIS
         Reads and trims the persisted address without throwing on bad state.
     #>
@@ -1721,13 +1721,13 @@ function ConvertTo-CachingProxyUrlHost {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Address)
-    if (-not (Get-Command Format-IpUrlHost -ErrorAction SilentlyContinue)) {
+    if (-not (Get-Command Format-IPUrlHost -ErrorAction SilentlyContinue)) {
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -Force
     }
-    return Format-IpUrlHost $Address.Trim()
+    return Format-IPUrlHost $Address.Trim()
 }
 
-function Test-CachingProxyServiceCaPem {
+function Test-CachingProxyServiceCAPem {
     <#
     .SYNOPSIS
         True when $Pem is a well-formed X.509 certificate in PEM form.
@@ -1751,7 +1751,7 @@ function Test-CachingProxyServiceCaPem {
         $certificate.Dispose()
         return $true
     } catch {
-        Write-Verbose "Test-CachingProxyServiceCaPem: X509 parse failed: $($_.Exception.Message)"
+        Write-Verbose "Test-CachingProxyServiceCAPem: X509 parse failed: $($_.Exception.Message)"
         return $false
     }
 }
@@ -1769,16 +1769,16 @@ function Get-YurunaCertificateSha256 {
     [CmdletBinding()]
     [OutputType([string])]
     param([AllowNull()][AllowEmptyString()][string]$Pem)
-    if (-not (Test-CachingProxyServiceCaPem -Pem $Pem)) { return '' }
+    if (-not (Test-CachingProxyServiceCAPem -Pem $Pem)) { return '' }
     $m = [regex]::Match($Pem, '-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----', 'Singleline')
     $der = [Convert]::FromBase64String(($m.Groups[1].Value -replace '\s', ''))
     return [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($der)).ToLowerInvariant()
 }
 
-function Get-YurunaBumpCa {
+function Get-YurunaBumpCA {
     <#
     .SYNOPSIS
-        The ssl-bump CA this host seeds into the caching proxy it builds, as
+        The proxy CA this host seeds into the caching proxy it builds, as
         @{ CertPem; KeyPem; Sha256 }, or $null when there is none (and -Create
         was not given).
     .DESCRIPTION
@@ -1798,7 +1798,7 @@ function Get-YurunaBumpCa {
         # Test seam: the home directory, as for Get-YurunaPrivateStatePath.
         [string]$HomePath,
         # Called only on the first creation, before the builder removes its VM.
-        [scriptblock]$ReadExistingCa
+        [scriptblock]$ReadExistingCA
     )
     $stateArgs = @{ Subdirectory = 'caching-proxy'; NoCreate = (-not $Create) }
     if ($HomePath) { $stateArgs.HomePath = $HomePath }
@@ -1823,7 +1823,7 @@ function Get-YurunaBumpCa {
         throw 'bump-ca-incomplete: restore the existing certificate and private key before rebuilding'
     }
     if (-not $Create -or -not $PSCmdlet.ShouldProcess($certInfo.Path, (Format-YurunaOperatorMessage -Key 'runner.bump_ca_create_action'))) { return $null }
-    $existing = if ($ReadExistingCa) { & $ReadExistingCa } else { $null }
+    $existing = if ($ReadExistingCA) { & $ReadExistingCA } else { $null }
     if ($existing) {
         $certPem = [string]$existing.CertPem
         $keyPem = [string]$existing.KeyPem
@@ -1869,7 +1869,7 @@ function Get-YurunaBumpCa {
     return @{ CertPem = $certPem; KeyPem = $keyPem; Sha256 = (Get-YurunaCertificateSha256 -Pem $certPem) }
 }
 
-function Get-CachingProxyServiceLegacyCa {
+function Get-CachingProxyServiceLegacyCA {
     <# .SYNOPSIS
         Read the CA pair from this builder's existing VM before its disk is replaced.
     .DESCRIPTION
@@ -1897,7 +1897,7 @@ function Get-CachingProxyServiceLegacyCa {
     return @{ CertPem = $cert.Value + "`n"; KeyPem = $key.Value + "`n" }
 }
 
-function ConvertTo-YurunaProxyCaStatement {
+function ConvertTo-YurunaProxyCAStatement {
     <#
     .SYNOPSIS
         Sign a proxy CA's fingerprint with the lab's mirror signing key, as the
@@ -1916,29 +1916,29 @@ function ConvertTo-YurunaProxyCaStatement {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$SigningKeyBase64,
-        [Parameter(Mandatory)][string]$CaPem,
+        [Parameter(Mandatory)][string]$CAPem,
         [datetime]$IssuedAtUtc = [DateTime]::UtcNow
     )
-    $caSha = Get-YurunaCertificateSha256 -Pem $CaPem
+    $caSha = Get-YurunaCertificateSha256 -Pem $CAPem
     if (-not $SigningKeyBase64 -or -not $caSha) { return '' }
     $rsa = [Security.Cryptography.RSA]::Create()
     try {
         $rsa.ImportFromPem([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($SigningKeyBase64)))
-        $keyId = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($rsa.ExportSubjectPublicKeyInfo())).ToLowerInvariant()
+        $keyID = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($rsa.ExportSubjectPublicKeyInfo())).ToLowerInvariant()
         $payload = [ordered]@{
-            schemaVersion = 1; kind = 'proxy-ca'; keyId = $keyId; caSha256 = $caSha
+            schemaVersion = 1; kind = 'proxy-ca'; keyId = $keyID; caSha256 = $caSha
             issuedAt = $IssuedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
         }
         $payloadBytes = [Text.UTF8Encoding]::new($false).GetBytes(($payload | ConvertTo-Json -Compress))
         $signature = $rsa.SignData($payloadBytes, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
-        return ([ordered]@{ keyId = $keyId; payload = [Convert]::ToBase64String($payloadBytes); signature = [Convert]::ToBase64String($signature) } | ConvertTo-Json -Compress)
+        return ([ordered]@{ keyId = $keyID; payload = [Convert]::ToBase64String($payloadBytes); signature = [Convert]::ToBase64String($signature) } | ConvertTo-Json -Compress)
     } catch {
-        Write-Verbose "ConvertTo-YurunaProxyCaStatement: $($_.Exception.Message)"
+        Write-Verbose "ConvertTo-YurunaProxyCAStatement: $($_.Exception.Message)"
         return ''
     } finally { $rsa.Dispose() }
 }
 
-function Test-YurunaProxyCaStatement {
+function Test-YurunaProxyCAStatement {
     <#
     .SYNOPSIS
         Verify a proxy CA statement against the enrolled keys, as
@@ -1979,12 +1979,12 @@ function Test-YurunaProxyCaStatement {
             $payload['keyId'] -cne $envelope['keyId'] -or $payload['caSha256'] -isnot [string] -or $payload['caSha256'] -cnotmatch '^[0-9a-f]{64}$') { return $result }
         return @{ Valid = $true; Reason = 'valid'; CaSha256 = [string]$payload['caSha256'] }
     } catch {
-        Write-Verbose "Test-YurunaProxyCaStatement: $($_.Exception.Message)"
+        Write-Verbose "Test-YurunaProxyCAStatement: $($_.Exception.Message)"
         return $result
     }
 }
 
-function Get-YurunaProxyCaVerificationKey {
+function Get-YurunaProxyCAVerificationKey {
     <#
     .SYNOPSIS
         The mirror verification keys this host enrolls, by key ID, or an empty
@@ -1993,11 +1993,11 @@ function Get-YurunaProxyCaVerificationKey {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param()
-    $configPath = Get-YurunaConfigPath -Id test-config
+    $configPath = Get-YurunaConfigPath -ID test-config
     $stage = 'configuration-read'
     try {
         if (-not (Test-Path -LiteralPath $configPath)) { return @{} }
-        $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
+        $cfg = Get-YurunaConfigContent -ID test-config -Path $configPath -ThrowOnError
         $keys = $null
         if ($cfg -and $cfg.repositories -is [System.Collections.IDictionary] -and $cfg.repositories.mirror -is [System.Collections.IDictionary]) {
             $keys = $cfg.repositories.mirror['verificationPublicKeys']
@@ -2010,7 +2010,7 @@ function Get-YurunaProxyCaVerificationKey {
         $stage = 'key-validation'
         return Get-GitMirrorVerificationKey -PublicKeys @($keys)
     } catch {
-        Write-Verbose "Get-YurunaProxyCaVerificationKey: $($_.Exception.Message)"
+        Write-Verbose "Get-YurunaProxyCAVerificationKey: $($_.Exception.Message)"
         # Keep raw parser/validation exceptions out of the retained diagnostic:
         # they can include configuration values and enrolled key material.
         Write-Information ('YURUNA_PROXY_CA_KEY_LOAD_ERROR=' + (@{stage=$stage;configPath=$configPath} | ConvertTo-Json -Compress)) -InformationAction Continue
@@ -2018,7 +2018,7 @@ function Get-YurunaProxyCaVerificationKey {
     }
 }
 
-function Get-CachingProxyServiceCaStatement {
+function Get-CachingProxyServiceCAStatement {
     <#
     .SYNOPSIS
         The signed CA statement a proxy serves beside its CA, or '' when it
@@ -2034,12 +2034,12 @@ function Get-CachingProxyServiceCaStatement {
         if ($reply.Content -is [byte[]]) { return [Text.UTF8Encoding]::new($false, $true).GetString($reply.Content) }
         return [string]$reply.Content
     } catch {
-        Write-Verbose "Get-CachingProxyServiceCaStatement: $($_.Exception.Message)"
+        Write-Verbose "Get-CachingProxyServiceCAStatement: $($_.Exception.Message)"
         return ''
     }
 }
 
-function Resolve-YurunaPinnedProxyCa {
+function Resolve-YurunaPinnedProxyCA {
     <#
     .SYNOPSIS
         Decide whether a proxy CA fetched over HTTP may be trusted, as
@@ -2047,7 +2047,7 @@ function Resolve-YurunaPinnedProxyCa {
     .DESCRIPTION
         Four things make a fetched root trusted, in this order:
           owned      the CA this host seeds into every proxy it builds
-                     (Get-YurunaBumpCa), matched, never assumed: the recorded
+                     (Get-YurunaBumpCA), matched, never assumed: the recorded
                      proxy address can be a proxy another host built.
           pinned     the CA already accepted for that address and persisted in
                      the proxy state file with its fingerprint (caCertSha256).
@@ -2055,7 +2055,7 @@ function Resolve-YurunaPinnedProxyCa {
                      fingerprints were recorded. Such a copy is not a pin: it
                      refuses no other root.
           signed     a statement the proxy serves beside its CA
-                     (Test-YurunaProxyCaStatement), signed with a mirror
+                     (Test-YurunaProxyCAStatement), signed with a mirror
                      verification key this host enrolls, naming this CA. A
                      signed statement also accepts a rotation over a different
                      pin.
@@ -2070,7 +2070,7 @@ function Resolve-YurunaPinnedProxyCa {
         refused (pin-mismatch). On every refusal Pem carries the pinned CA, if
         any, so callers keep serving the root they trust.
     .PARAMETER Statement
-        The statement the proxy served (Get-CachingProxyServiceCaStatement), or
+        The statement the proxy served (Get-CachingProxyServiceCAStatement), or
         '' when it served none.
     .PARAMETER VerificationKeys
         The enrolled keys by key ID; read from the configuration when omitted.
@@ -2086,7 +2086,7 @@ function Resolve-YurunaPinnedProxyCa {
     $fetchedSha = Get-YurunaCertificateSha256 -Pem $Pem
     $state = Read-CachingProxyServiceState
     $owned = $null
-    try { $owned = Get-YurunaBumpCa } catch { $owned = $null }
+    try { $owned = Get-YurunaBumpCA } catch { $owned = $null }
     $ownedSha = if ($owned) { Get-YurunaCertificateSha256 -Pem ([string]$owned.CertPem) } else { '' }
     $cachedPem = ''
     if ($CacheHost -and $state.caCert -and [string]$state.caCertSourceHost -eq $CacheHost) {
@@ -2104,12 +2104,12 @@ function Resolve-YurunaPinnedProxyCa {
     if ($pinnedSha -and $fetchedSha -ceq $pinnedSha) { return @{ Accepted = $true; Pem = $Pem; Sha256 = $fetchedSha; Expected = $pinnedSha; Reason = 'pinned' } }
     # The same root as a copy cached before fingerprints were recorded is one
     # this host already seeded into guests, so trusting it again adds no trust;
-    # Get-CachingProxyServiceCaCertBase64 then records its fingerprint, which
+    # Get-CachingProxyServiceCACertBase64 then records its fingerprint, which
     # makes it the pin.
     if (-not $pinnedSha -and $cachedSha -and $fetchedSha -ceq $cachedSha) { return @{ Accepted = $true; Pem = $Pem; Sha256 = $fetchedSha; Expected = $cachedSha; Reason = 'last-good' } }
-    if (-not $PSBoundParameters.ContainsKey('VerificationKeys') -or $null -eq $VerificationKeys) { $VerificationKeys = Get-YurunaProxyCaVerificationKey }
+    if (-not $PSBoundParameters.ContainsKey('VerificationKeys') -or $null -eq $VerificationKeys) { $VerificationKeys = Get-YurunaProxyCAVerificationKey }
     if ($Statement -and $VerificationKeys.Count -gt 0) {
-        $verdict = Test-YurunaProxyCaStatement -Statement $Statement -VerificationKeys $VerificationKeys
+        $verdict = Test-YurunaProxyCAStatement -Statement $Statement -VerificationKeys $VerificationKeys
         if (-not $verdict.Valid) { return (& $refuse $verdict.Reason) }
         if ($verdict.CaSha256 -cne $fetchedSha) { return (& $refuse 'statement-ca-mismatch') }
         return @{ Accepted = $true; Pem = $Pem; Sha256 = $fetchedSha; Expected = $verdict.CaSha256; Reason = 'signed' }
@@ -2123,7 +2123,7 @@ function Get-YurunaSourceIntegrityExitCode {
     <#
     .SYNOPSIS
         The exit code a guest builder uses when it refuses an input whose origin
-        it cannot verify, such as a caching-proxy CA this host does not trust.
+        it cannot verify, such as a caching proxy CA this host does not trust.
     .DESCRIPTION
         65 is EX_DATAERR in sysexits.h, outside the codes the runner already
         gives meaning to (1 failure, 2 cannot run, 70 unrecorded, 78 config).
@@ -2134,7 +2134,7 @@ function Get-YurunaSourceIntegrityExitCode {
     return 65
 }
 
-function Write-YurunaProxyCaRefusal {
+function Write-YurunaProxyCARefusal {
     <#
     .SYNOPSIS
         Warn, once per refusal, why a fetched proxy CA is not trusted.
@@ -2153,7 +2153,7 @@ function Write-YurunaProxyCaRefusal {
     }
 }
 
-function Get-CachingProxyServiceCaCertBase64 {
+function Get-CachingProxyServiceCACertBase64 {
     <#
     .SYNOPSIS
         Resolves the caching-proxy-service CA (base64 of PEM) for a guest seed, with a
@@ -2171,7 +2171,7 @@ function Get-CachingProxyServiceCaCertBase64 {
         Exhausted=$true means neither source yielded a usable CA; the caller
         (New-VM) treats "proxy URL present => CA mandatory" as a hard-fail rather
         than booting a guest that would hit curl rc=60 on every HTTPS.
-        A fetched CA this host does not trust (Resolve-YurunaPinnedProxyCa) is
+        A fetched CA this host does not trust (Resolve-YurunaPinnedProxyCA) is
         not seeded at all: the guest would reach a proxy that bumps with a
         different root. The result then carries Refused=$true with the reason,
         and the builder stops with the source_integrity exit code.
@@ -2182,7 +2182,7 @@ function Get-CachingProxyServiceCaCertBase64 {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][string]$CacheCaUrl,
+        [Parameter(Mandatory)][string]$CacheCAUrl,
         [Parameter(Mandatory)][string]$CacheHost,
         [int]$MaxAttempts = 5
     )
@@ -2190,29 +2190,29 @@ function Get-CachingProxyServiceCaCertBase64 {
         $retryModule = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'automation/Yuruna.Retry.psm1'
         Import-Module -Name $retryModule -Global -Force -ErrorAction Stop
     }
-    # Capture into a local so the retry scriptblock closes over it explicitly.
-    $caUrl = $CacheCaUrl
+    # Capture into a local so the retry script block closes over it explicitly.
+    $caUrl = $CacheCAUrl
     $caFetch = Invoke-WithYurunaRetry -Label (Format-YurunaOperatorMessage -Key 'runner.operator_27791792c952ec05') -MaxAttempts $MaxAttempts -InitialDelaySeconds 3 -MaxDelaySeconds 20 -ScriptBlock {
         $caResp = $null
-        $caPem = Get-CachingProxyServiceCaPem -Url $caUrl -TimeoutSec 10 -Response ([ref]$caResp)
+        $caPem = Get-CachingProxyServiceCAPem -Url $caUrl -TimeoutSec 10 -Response ([ref]$caResp)
         if (-not $caPem) {
             throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_2b1a4abe77bcd371' -Arguments @{ statusCode = "$($caResp.StatusCode)"; rawContentLength = "$($caResp.RawContentLength)" })
         }
-        if (-not (Test-CachingProxyServiceCaPem -Pem $caPem)) { throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_6305b986d1a90039') }
+        if (-not (Test-CachingProxyServiceCAPem -Pem $caPem)) { throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_6305b986d1a90039') }
         [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($caPem))
     }
     if ($caFetch.Success) {
         $b64 = [string]($caFetch.LastOutput | Select-Object -Last 1)
         # A root fetched over HTTP is seeded only when it is the one trusted for
-        # this proxy; see Resolve-YurunaPinnedProxyCa.
-        $statement = Get-CachingProxyServiceCaStatement -CacheHost $CacheHost
-        $pin = Resolve-YurunaPinnedProxyCa -Pem ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))) -CacheHost $CacheHost -Statement $statement
+        # this proxy; see Resolve-YurunaPinnedProxyCA.
+        $statement = Get-CachingProxyServiceCAStatement -CacheHost $CacheHost
+        $pin = Resolve-YurunaPinnedProxyCA -Pem ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))) -CacheHost $CacheHost -Statement $statement
         if (-not $pin.Accepted) {
-            Write-YurunaProxyCaRefusal -CacheHost $CacheHost -Verdict $pin
+            Write-YurunaProxyCARefusal -CacheHost $CacheHost -Verdict $pin
             return @{ CaCertBase64 = ''; Source = 'refused'; Exhausted = $false; Refused = $true; Reason = [string]$pin.Reason; Fetched = [string]$pin.Sha256; Expected = [string]$pin.Expected }
         }
-        try { $null = Save-CachingProxyServiceState -CaCert $b64 -CaCertSourceHost $CacheHost -Confirm:$false }
-        catch { Write-Verbose "Get-CachingProxyServiceCaCertBase64: persist failed (non-fatal): $($_.Exception.Message)" }
+        try { $null = Save-CachingProxyServiceState -CACert $b64 -CACertSourceHost $CacheHost -Confirm:$false }
+        catch { Write-Verbose "Get-CachingProxyServiceCACertBase64: persist failed (nonfatal): $($_.Exception.Message)" }
         return @{ CaCertBase64 = $b64; Source = 'live'; Exhausted = $false; Refused = $false; Reason = [string]$pin.Reason; Fetched = [string]$pin.Sha256; Expected = [string]$pin.Expected }
     }
     # Live fetch exhausted -- try the last-good persisted CA, but only for the
@@ -2222,16 +2222,16 @@ function Get-CachingProxyServiceCaCertBase64 {
     if ($state.caCert -and $state.caCertSourceHost -eq $CacheHost) {
         try {
             $pem = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$state.caCert))
-            if (Test-CachingProxyServiceCaPem -Pem $pem) {
+            if (Test-CachingProxyServiceCAPem -Pem $pem) {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_fcf2add51fb533eb' -Arguments @{ cacheHost = "$CacheHost" })
                 return @{ CaCertBase64 = [string]$state.caCert; Source = 'persisted'; Exhausted = $false }
             }
-        } catch { Write-Verbose "Get-CachingProxyServiceCaCertBase64: persisted CA decode failed: $($_.Exception.Message)" }
+        } catch { Write-Verbose "Get-CachingProxyServiceCACertBase64: persisted CA decode failed: $($_.Exception.Message)" }
     }
     return @{ CaCertBase64 = ''; Source = 'none'; Exhausted = $true }
 }
 
-function Resolve-CachingProxyServiceCaCertPem {
+function Resolve-CachingProxyServiceCACertPem {
     <#
     .SYNOPSIS
         Resolves the caching-proxy-service CA as PEM text for the host service's
@@ -2256,24 +2256,24 @@ function Resolve-CachingProxyServiceCaCertPem {
     if ($cacheHost) {
         $urlHost = ConvertTo-CachingProxyUrlHost -Address $cacheHost
         try {
-            $pem = Get-CachingProxyServiceCaPem -Url "http://$urlHost/yuruna-squid-ca.crt" -TimeoutSec $LiveTimeoutSeconds
-            if ($pem -and (Test-CachingProxyServiceCaPem -Pem $pem)) {
+            $pem = Get-CachingProxyServiceCAPem -Url "http://$urlHost/yuruna-squid-ca.crt" -TimeoutSec $LiveTimeoutSeconds
+            if ($pem -and (Test-CachingProxyServiceCAPem -Pem $pem)) {
                 # Guests install what this route serves, so only the trusted root
                 # leaves it; a changed one is refused here as on every other path.
-                $pin = Resolve-YurunaPinnedProxyCa -Pem $pem -CacheHost $cacheHost -Statement (Get-CachingProxyServiceCaStatement -CacheHost $cacheHost -TimeoutSec $LiveTimeoutSeconds)
+                $pin = Resolve-YurunaPinnedProxyCA -Pem $pem -CacheHost $cacheHost -Statement (Get-CachingProxyServiceCAStatement -CacheHost $cacheHost -TimeoutSec $LiveTimeoutSeconds)
                 if ($pin.Accepted) { return @{ Pem = $pem; Source = 'live' } }
-                Write-Verbose "Resolve-CachingProxyServiceCaCertPem: $cacheHost serves CA $($pin.Sha256), pinned $($pin.Expected); serving the pinned CA."
+                Write-Verbose "Resolve-CachingProxyServiceCACertPem: $cacheHost serves CA $($pin.Sha256), pinned $($pin.Expected); serving the pinned CA."
                 if ($pin.Pem) { return @{ Pem = $pin.Pem; Source = 'pinned' } }
                 return @{ Pem = ''; Source = 'none' }
             }
-        } catch { Write-Verbose "Resolve-CachingProxyServiceCaCertPem: live read of $urlHost failed: $($_.Exception.Message)" }
+        } catch { Write-Verbose "Resolve-CachingProxyServiceCACertPem: live read of $urlHost failed: $($_.Exception.Message)" }
     }
     $persistedHost = [string]$state.caCertSourceHost
     if ($state.caCert -and $cacheHost -and $persistedHost -and $cacheHost -eq $persistedHost) {
         try {
             $pem = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$state.caCert))
-            if (Test-CachingProxyServiceCaPem -Pem $pem) { return @{ Pem = $pem; Source = 'persisted' } }
-        } catch { Write-Verbose "Resolve-CachingProxyServiceCaCertPem: persisted CA decode failed: $($_.Exception.Message)" }
+            if (Test-CachingProxyServiceCAPem -Pem $pem) { return @{ Pem = $pem; Source = 'persisted' } }
+        } catch { Write-Verbose "Resolve-CachingProxyServiceCACertPem: persisted CA decode failed: $($_.Exception.Message)" }
     }
     return @{ Pem = ''; Source = 'none' }
 }
@@ -2285,42 +2285,42 @@ function Set-CachingProxyGitMirrorEnrollment {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Read inside the block handed to Use-YurunaConfigLock, which the rule does not follow.')]
-    param([Parameter(Mandatory)][string]$ConfigPath, [Parameter(Mandatory)][string]$ProxyIp)
+    param([Parameter(Mandatory)][string]$ConfigPath, [Parameter(Mandatory)][string]$ProxyIP)
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -DisableNameChecking
-    $templatePath = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -Template
-    $template = Get-YurunaConfigContent -Id test-config -Path $templatePath -ThrowOnError
+    $templatePath = Get-YurunaConfigPath -ID test-config -Path $ConfigPath -Template
+    $template = Get-YurunaConfigContent -ID test-config -Path $templatePath -ThrowOnError
     if (-not $template.repositories.mirror) { throw 'mirror-template-not-installed' }
     # Read and write under the config's write lock, so another writer's change
     # cannot land between them and be lost.
-    return [bool](Use-YurunaConfigLock -Id test-config -Path $ConfigPath -Action {
-        $current = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache -ThrowOnError
+    return [bool](Use-YurunaConfigLock -ID test-config -Path $ConfigPath -Action {
+        $current = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache -ThrowOnError
         $config = ConvertTo-MergedHashtable -Template $template -Current $current
         if ($current.Contains('secrets')) { $config['secrets'] = $current.secrets }
-        $previousIp = [string]$config.vmStart.cachingProxyIp
-        if ($previousIp -and $previousIp -ne $ProxyIp) { return $false }
-        $config.vmStart.cachingProxyIp = $ProxyIp
+        $previousIP = [string]$config.vmStart.cachingProxyIPAddress
+        if ($previousIP -and $previousIP -ne $ProxyIP) { return $false }
+        $config.vmStart.cachingProxyIPAddress = $ProxyIP
         $runtime = Split-Path -Parent (Get-CachingProxyServiceStatePath)
         $publicPath = Join-Path $runtime 'git-mirror-public-key.json'
         $endpoint = [string]$config.repositories.mirror.url
-        $ownEndpoint = 'http://' + (ConvertTo-CachingProxyUrlHost -Address $ProxyIp)
+        $ownEndpoint = 'http://' + (ConvertTo-CachingProxyUrlHost -Address $ProxyIP)
         if ((-not $endpoint -or $endpoint.TrimEnd('/') -eq $ownEndpoint) -and (Test-Path -LiteralPath $publicPath)) {
             $export = Get-Content -LiteralPath $publicPath -Raw | ConvertFrom-Json
-            $id = [string](Get-ConfigMirrorKeyId -Value $export.publicKey)
+            $id = [string](Get-ConfigMirrorKeyID -Value $export.publicKey)
             if ($id -cne [string]$export.keyId) { throw 'mirror-public-key-export-invalid' }
             $keys = @($config.repositories.mirror.verificationPublicKeys)
             if ($keys -cnotcontains [string]$export.publicKey) { $config.repositories.mirror.verificationPublicKeys = @($keys) + @([string]$export.publicKey) }
         }
         $changes = @(Get-ConfigMirrorChange -Current $current -Proposed $config)
-        if ($previousIp -eq $ProxyIp -and $changes.Count -eq 0) { return $false }
+        if ($previousIP -eq $ProxyIP -and $changes.Count -eq 0) { return $false }
         if (-not $PSCmdlet.ShouldProcess($ConfigPath, 'Enroll own caching proxy')) { return $false }
-        $previousDirectory = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -Previous
-        if ($previousIp -cne $ProxyIp) {
-            Write-Information "vmStart.cachingProxyIp: $previousIp -> $ProxyIp (previous versions: $previousDirectory)" -InformationAction Continue
+        $previousDirectory = Get-YurunaConfigPath -ID test-config -Path $ConfigPath -Previous
+        if ($previousIP -cne $ProxyIP) {
+            Write-Information "vmStart.cachingProxyIPAddress: $previousIP -> $ProxyIP (previous versions: $previousDirectory)" -InformationAction Continue
         }
         foreach ($change in $changes) {
             Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (previous versions: $previousDirectory)" -InformationAction Continue
         }
-        $write = Set-YurunaConfigDocument -Id test-config -Path $ConfigPath -Content $config -Writer 'proxy-enrollment' -Confirm:$false
+        $write = Set-YurunaConfigDocument -ID test-config -Path $ConfigPath -Content $config -Writer 'proxy-enrollment' -Confirm:$false
         return $write.Wrote
     })
 }
@@ -2333,7 +2333,7 @@ function Get-CachingProxyEnrollmentConfig {
     return @{ Document = $document; ETag = @($responseHeaders['ETag'])[0] }
 }
 
-function Repair-CachingProxyPoolCaTrust {
+function Repair-CachingProxyPoolCATrust {
     <# .SYNOPSIS
         Enroll this proxy builder's public signing identity on its pool hosts.
     .DESCRIPTION
@@ -2347,6 +2347,9 @@ function Repair-CachingProxyPoolCaTrust {
         changed, the cause this builder could establish, and the next step
         when this builder can name one.
         Repeating the operation preserves enrolled keys and other settings.
+    .PARAMETER Syzygy
+        Report hosts with confirmed lab key mismatches together, with the
+        recovery command for this lab. Each host retains its own result.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
@@ -2354,18 +2357,19 @@ function Repair-CachingProxyPoolCaTrust {
         [Parameter(Mandatory)][string]$CacheHost,
         [string]$PublicKeyPath,
         [object[]]$HostRecord,
-        [string]$ControlToken
+        [string]$ControlToken,
+        [switch]$Syzygy
     )
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -DisableNameChecking
     if (-not $PublicKeyPath) { $PublicKeyPath = Join-Path (Split-Path -Parent (Get-CachingProxyServiceStatePath)) 'git-mirror-public-key.json' }
     $export = Get-Content -LiteralPath $PublicKeyPath -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-    $keyId = Get-ConfigMirrorKeyId -Value ([string]$export.publicKey)
-    if (-not $keyId -or $keyId -cne [string]$export.keyId) { throw 'proxy-ca-repair-public-export-invalid' }
-    $keys = @{ $keyId = [Convert]::FromBase64String([string]$export.publicKey) }
+    $keyID = Get-ConfigMirrorKeyID -Value ([string]$export.publicKey)
+    if (-not $keyID -or $keyID -cne [string]$export.keyId) { throw 'proxy-ca-repair-public-export-invalid' }
+    $keys = @{ $keyID = [Convert]::FromBase64String([string]$export.publicKey) }
     $proxyUrl = 'http://' + (ConvertTo-CachingProxyUrlHost -Address $CacheHost)
-    $pem = Get-CachingProxyServiceCaPem -Url "$proxyUrl/yuruna-squid-ca.crt"
-    $statement = Get-CachingProxyServiceCaStatement -CacheHost $CacheHost
-    $verdict = Test-YurunaProxyCaStatement -Statement $statement -VerificationKeys $keys
+    $pem = Get-CachingProxyServiceCAPem -Url "$proxyUrl/yuruna-squid-ca.crt"
+    $statement = Get-CachingProxyServiceCAStatement -CacheHost $CacheHost
+    $verdict = Test-YurunaProxyCAStatement -Statement $statement -VerificationKeys $keys
     $sha = Get-YurunaCertificateSha256 -Pem $pem
     if (-not $sha -or -not $verdict.Valid -or $verdict.CaSha256 -cne $sha) { throw 'proxy-ca-repair-statement-invalid: no hosts changed' }
     if (-not $ControlToken) {
@@ -2388,19 +2392,22 @@ function Repair-CachingProxyPoolCaTrust {
         # inventory comes from that aggregator.
         if (-not (Wait-YurunaAggregatorReady -ProxyAddress $CacheHost)) { throw 'proxy-ca-repair-aggregator-unavailable: no hosts changed' }
         $inventory = Invoke-RestMethod -Uri "${proxyUrl}:9400/api/v1/pool-status" -NoProxy -TimeoutSec 15 -MaximumRedirection 0 -ErrorAction Stop
-        $HostRecord = @($inventory.hosts)
+        # Before the first host registers the aggregator returns hosts: null.
+        # Wrapping that value in @() would report one invalid host.
+        $HostRecord = $inventory.hosts
     }
     # Get-CachingProxyControlRefusalCause judges a host's clock against this
     # same lifetime.
     $proofLifetimeSeconds = 120
     $results = [Collections.Generic.List[object]]::new()
+    $keyMismatches = [Collections.Generic.List[string]]::new()
     :hostRecord foreach ($hostRow in $HostRecord) {
-        $hostId = [string]$hostRow.hostId
+        $hostID = [string]$hostRow.hostId
         $baseUrl = ([string]$hostRow.baseUrl).TrimEnd('/')
         $stage = 'host-record'
         try {
             $uri = [uri]$baseUrl
-            if ($hostId -notmatch '^[a-fA-F0-9]{32}$' -or -not $uri.IsAbsoluteUri -or $uri.Scheme -notin @('http','https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne '/') { throw 'host-record-invalid' }
+            if ($hostID -notmatch '^[a-fA-F0-9]{32}$' -or -not $uri.IsAbsoluteUri -or $uri.Scheme -notin @('http','https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne '/') { throw 'host-record-invalid' }
             $configUrl = "$baseUrl/control/test-config"
             $priorExpiry = [long]::MaxValue
             for ($attempt = 1; $attempt -le 3; $attempt++) {
@@ -2411,33 +2418,33 @@ function Repair-CachingProxyPoolCaTrust {
                 # such as an enrolled key this builder cannot read.
                 $stage = 'host-config-check'
                 $doc = $doc | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
-                $configuredProxy = [string]$doc.vmStart.cachingProxyIp
+                $configuredProxy = [string]$doc.vmStart.cachingProxyIPAddress
                 if ($configuredProxy -and $configuredProxy -ne $CacheHost) {
-                    $results.Add(@{HostId=$hostId;Success=$true;Reason='other-proxy'})
+                    $results.Add(@{HostId=$hostID;Success=$true;Reason='other-proxy'})
                     continue hostRecord
                 }
                 if (-not $doc.repositories) { $doc.repositories = @{} }
                 if (-not $doc.repositories.mirror) { $doc.repositories.mirror = @{} }
                 $oldKeys = @($doc.repositories.mirror.verificationPublicKeys | Where-Object { $_ })
                 if ($oldKeys -ccontains [string]$export.publicKey) {
-                    $results.Add(@{HostId=$hostId;Success=$true;Reason='already-enrolled'})
+                    $results.Add(@{HostId=$hostID;Success=$true;Reason='already-enrolled'})
                     continue hostRecord
                 }
-                if ($attempt -eq 1 -and -not $PSCmdlet.ShouldProcess($baseUrl, "Enroll proxy CA signing key $keyId")) {
-                    $results.Add(@{HostId=$hostId;Success=$true;Reason='preview'})
+                if ($attempt -eq 1 -and -not $PSCmdlet.ShouldProcess($baseUrl, "Enroll proxy CA signing key $keyID")) {
+                    $results.Add(@{HostId=$hostID;Success=$true;Reason='preview'})
                     continue hostRecord
                 }
-                $previousIds = @($oldKeys | ForEach-Object { Get-ConfigMirrorKeyId -Value ([string]$_) })
+                $previousIds = @($oldKeys | ForEach-Object { Get-ConfigMirrorKeyID -Value ([string]$_) })
                 # Reported before the request, so the previous list stays on record
                 # here whatever that host answers.
                 Write-Information (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_requested' -Arguments @{
-                        hostId = $hostId; previous = ($previousIds -join ','); next = ((@($previousIds) + @($keyId)) -join ','); baseUrl = $baseUrl }) -InformationAction Continue
+                        hostId = $hostID; previous = ($previousIds -join ','); next = ((@($previousIds) + @($keyID)) -join ','); baseUrl = $baseUrl }) -InformationAction Continue
                 $doc.repositories.mirror.verificationPublicKeys = @($oldKeys) + @([string]$export.publicKey)
                 # The audience-bound proof has second-level expiry. Keep retries
                 # distinct even when the host returns a conflict in the same second.
                 $expiry = [Math]::Min($priorExpiry - 1, [DateTimeOffset]::UtcNow.AddSeconds($proofLifetimeSeconds).ToUnixTimeSeconds())
                 $priorExpiry = $expiry
-                $proof = Get-YurunaControlProof -Token $ControlToken -Audience $hostId -ExpiryUnixSeconds $expiry
+                $proof = Get-YurunaControlProof -Token $ControlToken -Audience $hostID -ExpiryUnixSeconds $expiry
                 $headers = @{ 'X-Yuruna' = '1'; 'X-Yuruna-Control' = $proof }
                 if ($read.ETag) { $headers['If-Match'] = $read.ETag }
                 $stage = 'host-config-write'
@@ -2457,8 +2464,8 @@ function Repair-CachingProxyPoolCaTrust {
             $stage = 'host-config-verification'
             $check = Invoke-RestMethod -Uri $configUrl -NoProxy -TimeoutSec 15 -MaximumRedirection 0 -ErrorAction Stop
             if (@($check.repositories.mirror.verificationPublicKeys) -cnotcontains [string]$export.publicKey) { throw 'host-enrollment-not-persisted' }
-            $results.Add(@{HostId=$hostId;Success=$true;Reason='enrolled'})
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_enrolled' -Arguments @{ hostId = $hostId; caSha256 = $sha; keyId = $keyId }) -InformationAction Continue
+            $results.Add(@{HostId=$hostID;Success=$true;Reason='enrolled'})
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_enrolled' -Arguments @{ hostId = $hostID; caSha256 = $sha; keyId = $keyID }) -InformationAction Continue
         } catch {
             # HTTP/provider exceptions can contain authentication headers. Keep
             # only the status and the protocol's allowlisted refusal reason.
@@ -2474,7 +2481,7 @@ function Repair-CachingProxyPoolCaTrust {
             } catch { $controlReason = '' }
             $diagnosis = @{ Cause = ''; ReportedHostId = ''; HostUtc = $null; BuilderUtc = $null }
             if ($stage -eq 'host-config-write' -and $controlReason) {
-                $diagnosis = Get-CachingProxyControlRefusalCause -BaseUrl $baseUrl -HostId $hostId -ControlToken $ControlToken -ControlReason $controlReason -ProofLifetimeSeconds $proofLifetimeSeconds
+                $diagnosis = Get-CachingProxyControlRefusalCause -BaseUrl $baseUrl -HostID $hostID -ControlToken $ControlToken -ControlReason $controlReason -ProofLifetimeSeconds $proofLifetimeSeconds
             }
             # Whether that host's file changed follows from how far the request
             # got: the write route changes nothing before it answers an error.
@@ -2489,13 +2496,20 @@ function Repair-CachingProxyPoolCaTrust {
                 elseif ($outcome -eq 'unconfirmed') { 'unconfirmed' }
                 elseif ($status -eq 0) { 'unreachable' }
                 else { 'service-error' }
-            $results.Add(@{HostId=$hostId;Success=$false;Reason=$stage;HttpStatus=$status;ControlReason=$controlReason;Cause=$cause})
-            $where = @{ hostId = $hostId; baseUrl = $baseUrl; detail = (@($stage; if ($status -gt 0) { "HTTP $status" }; if ($controlReason) { "control=$controlReason" }) -join '; ') }
+            $results.Add(@{HostId=$hostID;Success=$false;Reason=$stage;HttpStatus=$status;ControlReason=$controlReason;Cause=$cause})
+            $where = @{ hostId = $hostID; baseUrl = $baseUrl; detail = (@($stage; if ($status -gt 0) { "HTTP $status" }; if ($controlReason) { "control=$controlReason" }) -join '; ') }
             $sentences = @(switch ($outcome) {
                     'not-requested' { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_not_requested' -Arguments $where }
                     'declined' { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_refused' -Arguments $where }
                     default { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_unconfirmed' -Arguments $where }
                 })
+            # Retrying with the same lab key cannot resolve a confirmed mismatch.
+            # A rejected builder key needs a different remedy on the builder.
+            if ($Syzygy -and $status -eq 403 -and $cause -eq 'key-mismatch' -and -not $builderKeyRefused) {
+                $keyMismatches.Add($baseUrl)
+                Write-Verbose ($sentences -join ' ')
+                continue hostRecord
+            }
             # One next step per host when this builder can name one: what to
             # correct, on that host or on this builder, then the retry from
             # this builder.
@@ -2504,9 +2518,9 @@ function Repair-CachingProxyPoolCaTrust {
                     if ($builderKeyRefused) { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_builder_key_refused' }
                     else { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_key_mismatch' -Arguments @{ cacheHost = $CacheHost } }
                 }
-                'identity-mismatch' { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_identity_mismatch' -Arguments @{ hostId = $hostId; reportedHostId = $diagnosis.ReportedHostId } }
+                'identity-mismatch' { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_identity_mismatch' -Arguments @{ hostId = $hostID; reportedHostId = $diagnosis.ReportedHostId } }
                 'clock-skew' { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_clock_skew' -Arguments @{ hostTime = $diagnosis.HostUtc; builderTime = $diagnosis.BuilderUtc } }
-                'control-refused' { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_control_refused' -Arguments @{ hostId = $hostId } }
+                'control-refused' { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_control_refused' -Arguments @{ hostId = $hostID } }
                 'config-unreadable' { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_config_unreadable' }
                 'record-invalid' { '' }
                 default { Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_service_check' }
@@ -2514,6 +2528,10 @@ function Repair-CachingProxyPoolCaTrust {
             if ($fix) { $sentences += @($fix, (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_retry')) }
             Write-Warning ($sentences -join ' ')
         }
+    }
+    if ($keyMismatches.Count) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_syzygy_key_mismatch' -Arguments @{
+                hosts = $keyMismatches -join ', '; cacheHost = $CacheHost })
     }
     $tally = @{}
     foreach ($result in $results) { $tally[[string]$result.Reason] = 1 + [int]$tally[[string]$result.Reason] }
@@ -2540,7 +2558,7 @@ function Get-CachingProxyControlRefusalCause {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$BaseUrl,
-        [Parameter(Mandatory)][string]$HostId,
+        [Parameter(Mandatory)][string]$HostID,
         [Parameter(Mandatory)][string]$ControlToken,
         [Parameter(Mandatory)][string]$ControlReason,
         [Parameter(Mandatory)][int]$ProofLifetimeSeconds
@@ -2558,10 +2576,10 @@ function Get-CachingProxyControlRefusalCause {
     $reportedTag = [string]$reply.tokenTag
     if ($reportedTag -and $reportedTag -cne (Get-YurunaControlTag -Token $ControlToken)) { $diagnosis.Cause = 'key-mismatch'; return $diagnosis }
     # Only a well-formed id is ever printed.
-    $reportedHostId = [string]$reply.hostId
-    if ($reportedHostId -match '^[0-9a-fA-F]{32}\z' -and -not [string]::Equals($reportedHostId, $HostId, [StringComparison]::OrdinalIgnoreCase)) {
+    $reportedHostID = [string]$reply.hostId
+    if ($reportedHostID -match '^[0-9a-fA-F]{32}\z' -and -not [string]::Equals($reportedHostID, $HostID, [StringComparison]::OrdinalIgnoreCase)) {
         $diagnosis.Cause = 'identity-mismatch'
-        $diagnosis.ReportedHostId = $reportedHostId
+        $diagnosis.ReportedHostId = $reportedHostID
         return $diagnosis
     }
     # The route writes utcNow as UTC text, which Invoke-RestMethod turns into a
@@ -2669,7 +2687,7 @@ function Initialize-CachingProxyGitMirrorToken {
             if (-not $mappedKey) {
                 $null = Set-UserVaultKey -LogicalUser $logicalUser -VaultKey $vaultKey -Confirm:$false
                 if ([string](Get-EffectiveUser -LogicalUser $logicalUser).vaultKey -cne $vaultKey) {
-                    throw [InvalidOperationException]::new('GitHub token vault mapping was not retained.')
+                    throw [InvalidOperationException]::new('The vault did not retain the mapping for the Git mirror PAT.')
                 }
             }
         } catch {
@@ -2713,7 +2731,7 @@ function Get-CachingProxyGitMirrorSeedSetting {
 
     $signingKey = ''
     $publicKey = ''
-    $keyId = ''
+    $keyID = ''
     $logical = 'github-mirror-signing-key'
     $rsa = [Security.Cryptography.RSA]::Create()
     try {
@@ -2736,14 +2754,14 @@ function Get-CachingProxyGitMirrorSeedSetting {
             if (-not $user.vaultKey) { $null = Set-UserVaultKey -LogicalUser $logical -VaultKey $vaultKey -Confirm:$false }
         }
         $publicKey = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo())
-        $keyId = [string](Get-ConfigMirrorKeyId -Value $publicKey)
+        $keyID = [string](Get-ConfigMirrorKeyID -Value $publicKey)
     } catch {
         # A corrupt or unreadable entry must not change this lab's identity.
-        $signingKey = ''; $publicKey = ''; $keyId = ''
+        $signingKey = ''; $publicKey = ''; $keyID = ''
         Write-Warning 'github-mirror-signing-key: signing-key-unavailable; no-mint-on-read-failure'
     } finally { $rsa.Dispose() }
 
-    if ($keyId) {
+    if ($keyID) {
         $runtime = Split-Path -Parent (Get-CachingProxyServiceStatePath)
         $publicPath = Join-Path $runtime 'git-mirror-public-key.json'
         $previous = ''
@@ -2753,17 +2771,17 @@ function Get-CachingProxyGitMirrorSeedSetting {
         }
         # Replacing a fingerprint changes the key every pool host pins, so that
         # report is a warning, which a build that hides its narration still shows.
-        if ($previous -cne $keyId) {
-            $fingerprintReport = "signing key fingerprint: $previous -> $keyId"
+        if ($previous -cne $keyID) {
+            $fingerprintReport = "signing key fingerprint: $previous -> $keyID"
             if ($previous) { Write-Warning $fingerprintReport } else { Write-Information $fingerprintReport -InformationAction Continue }
         }
-        $json = @{ publicKey = $publicKey; keyId = $keyId } | ConvertTo-Json -Compress
+        $json = @{ publicKey = $publicKey; keyId = $keyID } | ConvertTo-Json -Compress
         $temp = "$publicPath.$([guid]::NewGuid().ToString('N')).tmp"
         try {
             [IO.File]::WriteAllText($temp, $json)
             [IO.File]::Move($temp, $publicPath, $true)
         } finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
-        Write-Information "repositories.mirror.verificationPublicKeys: $publicKey (keyId=$keyId)" -InformationAction Continue
+        Write-Information "repositories.mirror.verificationPublicKeys: $publicKey (keyId=$keyID)" -InformationAction Continue
     }
     # The public framework and project are always served, so a public-release
     # host can join a lab whose proxy a development checkout provisioned without
@@ -2776,7 +2794,7 @@ function Get-CachingProxyGitMirrorSeedSetting {
     $commit = [string](& git -C $RepoRoot rev-parse HEAD 2>$null)
     if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$') { throw 'mirror-build-commit-unavailable' }
     $buildRepository = ''
-    foreach ($url in @($remote, [string]$Config.repositories.frameworkUrl, [string]$Config.repositories.projectUrl, [string]$Config.pool.configurationGitUrl)) {
+    foreach ($url in @($remote, [string]$Config.repositories.frameworkUrl, [string]$Config.repositories.projectUrl, [string]$Config.pool.configurationRepositoryUrl)) {
         if ($url -match '^https://github\.com/(?<owner>[A-Za-z0-9][A-Za-z0-9-]*)/(?<repo>[A-Za-z0-9][A-Za-z0-9._-]*?)(?:\.git)?/?$') {
             $name = "$($Matches.owner)/$($Matches.repo)".ToLowerInvariant()
             $null = $repositories.Add($name)
@@ -2787,10 +2805,10 @@ function Get-CachingProxyGitMirrorSeedSetting {
     $json = @{ repositories = @($repositories | Sort-Object) } | ConvertTo-Json -Compress
     return @{
         SigningKeyBase64 = $signingKey; TokenBase64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($token))
-        PublicKey = $publicKey; KeyId = $keyId; RefreshSeconds = $refresh
+        PublicKey = $publicKey; KeyId = $keyID; RefreshSeconds = $refresh
         RepositoriesBase64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
         BuildRepository = $buildRepository; BuildCommit = $commit
     }
 }
 
-Export-ModuleMember -Function Repair-CachingProxyPoolCaTrust, Get-CachingProxyGitMirrorTokenStatus, Initialize-CachingProxyGitMirrorToken, Set-CachingProxyGitMirrorEnrollment, Get-CachingProxyGitMirrorSeedSetting, Get-CachingProxyServiceVmName, Get-CachingProxyServiceStateIp, Get-CachingProxyServiceStatePath, Read-CachingProxyServiceState, Save-CachingProxyServiceState, Test-TcpPortReachable, Invoke-CachingProxyServiceProbe, Test-SequenceRequiresCacheRegistry, Test-CachingProxyRegistryReady, Wait-CachingProxyServiceSettled, Resolve-CachingProxyZotOverride, Get-CachingProxyZotSelfTestReport, Wait-CachingProxyZotSelfTest, Resolve-CachingProxyServiceEndpoint, Get-PoolAggregatorServiceSeedUrl, Get-PoolAggregatorServiceClaim, Wait-YurunaAggregatorReady, Get-PoolConfigurationSeedUrl, Sync-PoolConfigurationAliasOnProxy, Test-CachingProxyServiceCaPem, Get-CachingProxyServiceCaCertBase64, Resolve-CachingProxyServiceCaCertPem, Get-YurunaCertificateSha256, Get-YurunaBumpCa, Get-CachingProxyServiceLegacyCa, Resolve-YurunaPinnedProxyCa, ConvertTo-YurunaProxyCaStatement, Test-YurunaProxyCaStatement, Get-YurunaProxyCaVerificationKey, Get-CachingProxyServiceCaStatement, Write-YurunaProxyCaRefusal, Get-YurunaSourceIntegrityExitCode
+Export-ModuleMember -Function Repair-CachingProxyPoolCATrust, Get-CachingProxyGitMirrorTokenStatus, Initialize-CachingProxyGitMirrorToken, Set-CachingProxyGitMirrorEnrollment, Get-CachingProxyGitMirrorSeedSetting, Get-CachingProxyServiceVMName, Get-CachingProxyServiceStateIP, Get-CachingProxyServiceStatePath, Read-CachingProxyServiceState, Save-CachingProxyServiceState, Test-TcpPortReachable, Invoke-CachingProxyServiceProbe, Test-SequenceRequiresCacheRegistry, Test-CachingProxyRegistryReady, Wait-CachingProxyServiceSettled, Resolve-CachingProxyZotOverride, Get-CachingProxyZotSelfTestReport, Wait-CachingProxyZotSelfTest, Resolve-CachingProxyServiceEndpoint, Get-PoolAggregatorServiceSeedUrl, Get-PoolAggregatorServiceClaim, Wait-YurunaAggregatorReady, Get-PoolConfigurationSeedUrl, Sync-PoolConfigurationAliasOnProxy, Test-CachingProxyServiceCAPem, Get-CachingProxyServiceCACertBase64, Resolve-CachingProxyServiceCACertPem, Get-YurunaCertificateSha256, Get-YurunaBumpCA, Get-CachingProxyServiceLegacyCA, Resolve-YurunaPinnedProxyCA, ConvertTo-YurunaProxyCAStatement, Test-YurunaProxyCAStatement, Get-YurunaProxyCAVerificationKey, Get-CachingProxyServiceCAStatement, Write-YurunaProxyCARefusal, Get-YurunaSourceIntegrityExitCode

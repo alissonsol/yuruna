@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4269e850-8f14-4f24-8d83-52240f2bc8e0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool-control service extension service
+.TAGS yuruna pool control service extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -47,6 +47,7 @@ param(
     [string]$VMName = 'yuruna-pool-control-service'
 )
 
+# --- REGION: Dispatch the service operation
 if (-not $PSCmdlet.ShouldProcess($VMName, 'Stop and remove the service VM and withdraw its advertisement')) { return }
 & (Join-Path $PSScriptRoot 'Stop-ExtensionService.ps1') -VMName $VMName -ServiceKey 'pool-control' -Area 'pool-control-service' -ServiceName 'PoolControl' -CallerScript $PSCommandPath -Confirm:$false
 exit $LASTEXITCODE

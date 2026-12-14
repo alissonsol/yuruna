@@ -27,7 +27,7 @@ shellInputPrime:
     seconds: 3
     description: "Let the login shell finish drawing before typing at it"
 
-  - action: inputTextAndEnter
+  - action: typeTextAndPressEnter
     text: " echo yuruna_$(seq -s '' 1 9)_ok"
     description: "Ask the shell to expand a token agetty cannot"
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428ee2d7-b078-4350-802e-6f235f2102bf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@ if ($startPart -ne $PSCommandPath) { throw "$PSCommandPath runs only inside Star
 # --- REGION: Resolve the VM address
 # An adopted guest's address is where the readiness wait starts; a rebuilt
 # guest is found by name.
-$stashVmIp = if ($adoption.Decision -ne 'rebuild') { [string]$adoption.Address } else { $null }
+$stashVMIP = if ($adoption.Decision -ne 'rebuild') { [string]$adoption.Address } else { $null }
 
 # --- REGION: Configure Shared NAT forwarding
 # See https://yuruna.link/42e220c4-0008
@@ -38,7 +38,7 @@ $mapStashSsh = {
     # already points to this address so active transfers can continue.
     if ($stashForward.Address -eq $Address) { return $true }
     $stashForward.Address = ''
-    $mapped = Add-PortMap -Owner 'stash-service' -VMIp $Address -Port @() -PortRemap @{ 2222 = 22 } -Confirm:$false
+    $mapped = Add-PortMap -Owner 'stash-service' -VMIP $Address -Port @() -PortRemap @{ 2222 = 22 } -Confirm:$false
     if ($mapped) { $stashForward.Address = $Address }
     return $mapped
 }
@@ -49,10 +49,10 @@ if ($HostType -eq 'host.macos.utm') {
         Write-Warning "'$VMName' was built for '$bundleMode' networking but this host's uplink now wants '$uplinkMode' (Wi-Fi and Ethernet differ). The VM's baked addresses are for the old topology; run Stop-StashServiceVM.ps1 and then this script again to rebuild it."
     }
     if ($bundleMode -eq 'Shared') {
-        $stashVmIp = Get-VMIp -VMName $VMName
-        if ($stashVmIp) {
-            if (& $mapStashSsh $stashVmIp) { Write-Output "  Shared NAT: peers reach this stash service at $(Get-BestHostIp):2222 (forwarded to ${stashVmIp}:22), not at the VM's address." }
-            else { Write-Warning "Shared NAT: could not forward host port 2222 to ${stashVmIp}:22; this stash service is reachable from this host only." }
+        $stashVMIP = Get-VMIP -VMName $VMName
+        if ($stashVMIP) {
+            if (& $mapStashSsh $stashVMIP) { Write-Output "  Shared NAT: peers reach this stash service at $(Get-BestHostIP):2222 (forwarded to ${stashVMIP}:22), not at the VM's address." }
+            else { Write-Warning "Shared NAT: could not forward host port 2222 to ${stashVMIP}:22; this stash service is reachable from this host only." }
         } else {
             Write-Warning "Shared NAT: '$VMName' has no address yet, so no host port was forwarded; re-run once it has booted to publish it to the LAN."
         }
@@ -76,14 +76,14 @@ try {
 $stashReadyTimeoutSeconds = Get-ExtensionServiceReadyTimeoutSeconds -Area 'stash-service'
 $stashReadyCapSeconds = $stashReadyTimeoutSeconds * 2
 Import-Module (Join-Path $ModulesDir 'Test.Ssh.psm1') -Global -Force
-Write-Verbose "Waiting up to $([int]($stashReadyTimeoutSeconds / 60)) min for the stash-service daemon to serve on :80 (first boot builds it in-guest)."
+Write-Verbose "Waiting up to $([int]($stashReadyTimeoutSeconds / 60)) min for the stash service to serve on :80 (first boot builds it in-guest)."
 Write-Verbose ("  The budget grows to at most $([int]($stashReadyCapSeconds / 60)) min, and only while the guest ITSELF answers over SSH that " +
               "cloud-init is still running -- nothing is assumed about the guest. Override with YURUNA_STASH_SERVICE_READY_TIMEOUT_SECONDS.")
-$stashEndpoint = Wait-YurunaServiceVmDaemon -VMName $VMName -Port 80 `
+$stashEndpoint = Wait-YurunaServiceVMDaemon -VMName $VMName -Port 80 `
     -TimeoutSeconds $stashReadyTimeoutSeconds -MaxTimeoutSeconds $stashReadyCapSeconds `
-    -Address ([string]$stashVmIp) `
+    -Address ([string]$stashVMIP) `
     -GuestKey 'guest.stash-service' -User 'stash-admin' `
-    -ServiceLabel 'stash-service daemon' `
+    -ServiceLabel 'stash service' `
     -OnAddressChanged {
         param($newAddress)
         if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
@@ -92,7 +92,7 @@ $stashEndpoint = Wait-YurunaServiceVmDaemon -VMName $VMName -Port 80 `
             }
         }
     }
-if ($stashEndpoint.Address) { $stashVmIp = $stashEndpoint.Address }
+if ($stashEndpoint.Address) { $stashVMIP = $stashEndpoint.Address }
 if ($stashEndpoint.ExtendedSeconds -gt 0) {
     Write-Verbose ("  Waited $([int]($stashEndpoint.WaitedSeconds / 60)) min in total -- extended by " +
                   "$([int]($stashEndpoint.ExtendedSeconds / 60)) min because the guest reported it was still building.")
@@ -101,22 +101,22 @@ if ($stashEndpoint.ExtendedSeconds -gt 0) {
 # --- REGION: Recover the VM address
 # See https://yuruna.link/4220a755-0046
 $stashRecovery = $null
-if ((Get-ServiceVmReadinessVerdict -Endpoint $stashEndpoint).IsFailure) {
+if ((Get-ServiceVMReadinessVerdict -Endpoint $stashEndpoint).IsFailure) {
     Write-Output "  The wait ended without the daemon answering -- looking for the guest by a route the wait could not use..."
-    $stashRecovery = Confirm-ServiceVmAtRecoveredAddress -VMName $VMName -Port 80 `
+    $stashRecovery = Confirm-ServiceVMAtRecoveredAddress -VMName $VMName -Port 80 `
         -KnownAddress ([string]$stashEndpoint.Address) -TimeoutSeconds 60
     Write-Verbose "  $($stashRecovery.Summary)."
     if ($stashRecovery.Ready) {
-        $stashVmIp = $stashRecovery.Address
+        $stashVMIP = $stashRecovery.Address
         # A NEW endpoint record rather than a mutated one: everything downstream
         # -- the verdict, the marker, the report -- reads this object, and a
         # half-updated copy that still carried the old address would advertise
         # the address the daemon is NOT on.
-        $stashEndpoint = New-ServiceVmRecoveredEndpoint -Endpoint $stashEndpoint -Address $stashRecovery.Address
+        $stashEndpoint = New-ServiceVMRecoveredEndpoint -Endpoint $stashEndpoint -Address $stashRecovery.Address
         if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
             try {
-                if (& $mapStashSsh $stashVmIp) {
-                    Write-Verbose "  Re-pointed host :2222 -> ${stashVmIp}:22."
+                if (& $mapStashSsh $stashVMIP) {
+                    Write-Verbose "  Re-pointed host :2222 -> ${stashVMIP}:22."
                 }
             } catch { Write-Verbose "stash forwarder re-point after recovery: $($_.Exception.Message)" }
         }
@@ -129,13 +129,13 @@ if ((Get-ServiceVmReadinessVerdict -Endpoint $stashEndpoint).IsFailure) {
 # itself. A readiness timeout is a FAILURE: a run that records PASS for a daemon
 # that never started sends the operator looking for the fault in whatever
 # breaks next.
-$verdict = Get-ServiceVmReadinessVerdict -Endpoint $stashEndpoint
+$verdict = Get-ServiceVMReadinessVerdict -Endpoint $stashEndpoint
 switch ($verdict.Outcome) {
     'Ready' {
-        Write-Verbose "  Stash daemon is serving on :80 -- the pool resolves it and the dashboard cell links to it."
+        Write-Verbose "  Stash service is serving on :80 -- the pool resolves it and the dashboard cell links to it."
     }
     'Unreachable' {
-        Write-Warning ("The stash daemon IS serving on :80 inside the guest, and this host cannot open a connection to it. " +
+        Write-Warning ("The stash service IS serving on :80 inside the guest, and this host cannot open a connection to it. " +
                        "The service is UP and reaches the pool through its own announce; only this host's direct path is missing.")
     }
     'StillBuilding' {
@@ -156,7 +156,7 @@ dashboard's Extension cell links to it. The bring-up is NOT failed over this.
 # read before anything is published, so a refused build is never advertised.
 $sourceAccepted = $true
 if ($verdict.Outcome -eq 'Ready') {
-    $sourceAccepted = Assert-ServiceVmFrameworkSource -Address ([string]$stashVmIp) -Port 80 `
+    $sourceAccepted = Assert-ServiceVMFrameworkSource -Address ([string]$stashVMIP) -Port 80 `
         -GuestKey 'guest.stash-service' -User 'stash-admin' `
         -Expected $frameworkExpected -ServiceLabel 'stash-service' `
         -AllowMirrorSource:$AllowMirrorSource
@@ -169,8 +169,8 @@ if ($verdict.Outcome -eq 'Ready') {
 # See https://yuruna.link/42fffc2c-0008
 if ($runtimeDir) {
     try {
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $runtimeDir `
-            -Active $startOutcome.Advertise -VMName $VMName -HostType $HostType -HostingMode 'vm')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $runtimeDir `
+            -Active $startOutcome.Advertise -VMName $VMName -HostPlatform $HostType -HostingMode 'vm')
     } catch { Write-Verbose "stash-service marker write: $($_.Exception.Message)" }
 }
 if ($startOutcome.Advertise -and $verdict.Outcome -eq 'Ready') {
@@ -188,7 +188,7 @@ if ($startOutcome.Advertise -and $verdict.Outcome -eq 'Ready') {
     if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared' -and $readyAddress -and $readyAddress -ne $stashForward.Address) {
         try {
             if (& $mapStashSsh $readyAddress) {
-                Write-Verbose "  Shared NAT: peers reach this stash service at $(Get-BestHostIp):2222 (forwarded to ${readyAddress}:22)."
+                Write-Verbose "  Shared NAT: peers reach this stash service at $(Get-BestHostIP):2222 (forwarded to ${readyAddress}:22)."
             } else {
                 Write-Warning "Could not forward host port 2222 to ${readyAddress}:22. Run Start-StashServiceVM.ps1 again to retry."
             }
@@ -197,11 +197,11 @@ if ($startOutcome.Advertise -and $verdict.Outcome -eq 'Ready') {
 }
 
 # Publish the marker NOW: regenerate host.registration.json so the aggregator sees
-# the active extension on its next poll, without waiting for a test cycle (the only
+# the active extension on its next poll, without waiting for a cycle (the only
 # other point Write-HostRegistrationRecord runs). It reads the runtime dir +
-# $global:__YurunaHostId; Set-Variable -Scope Global keeps PSAvoidGlobalVars quiet.
+# $global:__YurunaHostID; Set-Variable -Scope Global keeps PSAvoidGlobalVars quiet.
 try {
-    Set-Variable -Name '__YurunaHostId' -Scope Global -Value (Get-YurunaHostId)
+    Set-Variable -Name '__YurunaHostID' -Scope Global -Value (Get-YurunaHostID)
     Import-Module (Join-Path $ModulesDir 'Test.Capability.psm1') -Global -Force
     if (Write-HostRegistrationRecord -HostType $HostType -RepoRoot $RepoRoot) {
         Write-Verbose "  Refreshed host.registration.json (Extension hosts updates within one aggregator poll)."
@@ -214,16 +214,16 @@ try {
 if ($verdict.IsFailure) {
     $stashWaitedMinutes = if ($stashEndpoint) { [int]($stashEndpoint.WaitedSeconds / 60) } else { 0 }
     $stashObserved = if ($stashEndpoint -and $stashEndpoint.ObservedState) { [string]$stashEndpoint.ObservedState } else { 'nothing' }
-    Write-Warning ("The stash-service daemon did not come up on :80 after $stashWaitedMinutes min -- " +
+    Write-Warning ("The stash service did not come up on :80 after $stashWaitedMinutes min -- " +
                    "$($verdict.Summary). Observed: $stashObserved.")
 
     # The MAC-match sweep above already ran on this path; reusing its answer
     # keeps a second ICMP sweep out of a script that has already made the
     # operator wait.
-    $stashDiagIp = if ($stashEndpoint) { [string]$stashEndpoint.Address } else { '' }
-    if (-not $stashDiagIp -and $stashRecovery) { $stashDiagIp = [string]$stashRecovery.Address }
+    $stashDiagIP = if ($stashEndpoint) { [string]$stashEndpoint.Address } else { '' }
+    if (-not $stashDiagIP -and $stashRecovery) { $stashDiagIP = [string]$stashRecovery.Address }
 
-    Invoke-YurunaServiceVmFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName $VMName -Address $stashDiagIp -MountPath '/mnt/ystash-nas'
+    Invoke-YurunaServiceVMFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName $VMName -Address $stashDiagIP -MountPath '/mnt/ystash-nas'
     Write-Verbose ""
     Write-Output "Reading the capture above:"
     Write-Output "  * cloud-init status 'running'   -> the in-guest build is still going; re-run this script to"
@@ -241,12 +241,12 @@ if ($verdict.IsFailure) {
     # second, recovered address was tried at all.
     $stashFailureDetail = if ($stashRecovery -and $stashRecovery.Probed) {
         "the daemon answered on :80 at neither $($stashEndpoint.Address) nor $($stashRecovery.Address)"
-    } elseif ($stashDiagIp) {
-        "the daemon never served on :80 at $stashDiagIp"
+    } elseif ($stashDiagIP) {
+        "the daemon never served on :80 at $stashDiagIP"
     } else {
         'the daemon never served on :80, and no address for the guest was ever found'
     }
-    Write-Verbose "== stash-service start: FAILED ($stashFailureDetail) =="
+    Write-Verbose "== Stash service start: FAILED ($stashFailureDetail) =="
     Write-Verbose "  VM:       $VMName"
     Write-Verbose "  Host:     $HostType"
     Write-Verbose ""
@@ -262,7 +262,7 @@ if ($statusDecision -and $statusDecision.ShouldStart) {
     if ($accepting) {
         Write-Verbose "  Syzygy service accepting on :$hostServicePort -- the stash will appear under Extension hosts."
     } else {
-        Write-Warning "Syzygy service is not accepting on :$hostServicePort -- the pool-aggregator service cannot read host.registration.json over HTTP, so the Extension hosts row depends solely on the stash-service VM's own presence beacon. Run test/service/Start-SyzygyService.ps1 to diagnose."
+        Write-Warning "Syzygy service is not accepting on :$hostServicePort -- the pool aggregator cannot read host.registration.json over HTTP, so the Extension hosts row depends solely on the stash-service VM's own presence beacon. Run test/service/Start-SyzygyService.ps1 to diagnose."
     }
 }
 
@@ -281,12 +281,12 @@ Write-Verbose ""
 # successful bring-up whose service is not up, and saying so is what stops the
 # operator looking for a UI that does not answer.
 if ($verdict.Outcome -eq 'StillBuilding') {
-    Write-Output "== stash-service start: STILL BUILDING -- '$VMName' is up, daemon not serving yet =="
+    Write-Output "== Stash service start: STILL BUILDING -- '$VMName' is up, daemon not serving yet =="
     Write-Verbose "  VM:       $VMName"
     Write-Verbose "  Host:     $HostType"
     Write-Verbose ""
     Write-Verbose "Watch the build finish:"
-    foreach ($hintLine in ((Format-GuestSshDiagnosticHint -User 'stash-admin' -Address ([string]$stashVmIp) -VMName $VMName `
+    foreach ($hintLine in ((Format-GuestSshDiagnosticHint -User 'stash-admin' -Address ([string]$stashVMIP) -VMName $VMName `
                 -Command 'sudo tail -f /var/log/cloud-init-output.log') -split "`r?`n")) {
         Write-Verbose "  $hintLine"
     }
@@ -298,7 +298,7 @@ if ($verdict.Outcome -eq 'StillBuilding') {
 
 if ($startOutcome.State -eq 'wrong-build') {
     Write-Verbose ""
-    Write-Verbose "== stash-service start: FAILED (deployed an obsolete framework snapshot) =="
+    Write-Verbose "== Stash service start: FAILED (deployed an obsolete framework snapshot) =="
     Write-Verbose "  VM:       $VMName"
     Write-Verbose "  Host:     $HostType"
     Write-Verbose ""
@@ -307,10 +307,10 @@ if ($startOutcome.State -eq 'wrong-build') {
     exit $ExitFailure
 }
 
-Write-Output "== stash-service start: complete -- '$VMName' on $HostType =="
+Write-Output "== Stash service start: complete -- '$VMName' on $HostType =="
 Write-Verbose ""
 Write-Verbose "Cloud-init mounted the stash share, fetched the framework, and ran the"
-Write-Verbose "bring-up script that built + launched the stash daemon under systemd."
+Write-Verbose "bring-up script that built + launched the stash service under systemd."
 Write-Verbose "(See https://yuruna.link/42f5e921.)"
 Write-Verbose ""
 Write-Verbose "Stop with: test/service/Stop-StashServiceVM.ps1"

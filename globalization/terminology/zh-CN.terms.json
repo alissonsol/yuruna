@@ -41,7 +41,7 @@
       "sourceTerm": "cycle",
       "meaning": "One test-run lifecycle, identified by its start time and on-disk cycle folder, with ordered events and captured artifacts.",
       "sourceHeadings": [
-        "Defining the cycle folder identity",
+        "Defining the cycle directory base name",
         "Defining the cycle.events.ndjson event-name catalog"
       ],
       "decision": {
@@ -84,13 +84,35 @@
     },
     {
       "sourceTerm": "stash",
-      "meaning": "The storage service that receives artifacts as streams and writes them beside its SQLite metadata.",
+      "meaning": "The destination for artifacts sent by a guest or host.",
+      "sourceHeadings": [
+        "Defining the VM memory policy"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "暂存区"
+      }
+    },
+    {
+      "sourceTerm": "stash service",
+      "meaning": "The service that receives artifact streams and stores them alongside their SQLite metadata.",
       "sourceHeadings": [
         "Defining the VM memory policy"
       ],
       "decision": {
         "status": "translated",
         "targetTerm": "存储服务"
+      }
+    },
+    {
+      "sourceTerm": "stash entry",
+      "meaning": "One stored artifact and its metadata in the stash.",
+      "sourceHeadings": [
+        "Defining the VM memory policy"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "暂存条目"
       }
     },
     {
@@ -107,7 +129,7 @@
     },
     {
       "sourceTerm": "drain",
-      "meaning": "To let pending work run out before stopping or answering. A pool drain lets current cycles finish while no further cycle starts; the pool-storage drain copies a host's not-yet-archived cycle folders to pool storage; a host update's drain phase waits for the running cycle to end before the runner stops; a child process drains its standard input by consuming it completely before returning its response.",
+      "meaning": "To let pending work run out before stopping or answering. A pool drain lets current cycles finish while no further cycle starts; pool storage replication copies a host's not-yet-archived cycle folders to pool storage; a host update's drain phase waits for the running cycle to end before the runner stops; a child process drains its standard input by consuming it completely before returning its response.",
       "sourceHeadings": [
         "Defining the tofu external hook shell choice"
       ],

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42662cde-638a-419a-a7c9-d2c8c08c9b0d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -144,6 +144,20 @@ Describe 'Get-YurunaRootArtifact (contract)' {
         # bind-fails-but-no-PID signature is misfiring on an empty port.
         $r = @(Get-YurunaRootArtifact -RepoRoot (Split-Path -Parent (Split-Path -Parent $here)) -Port @(59997, 59998))
         Assert-Equal 0 @($r | Where-Object { $_.Kind -eq 'listener' }).Count -Because 'no listener finding for free ports'
+    }
+}
+
+Describe 'Get-YurunaRootHomeArtifact' {
+    It 'reports the runtime children rather than the whole private state directory' {
+        $fixtureHome = Join-Path $TestDrive 'root-home'
+        $state = Join-Path $fixtureHome '.yuruna'
+        $image = Join-Path $state 'image'
+        $bundle = Join-Path $state 'guest.nosync'
+        $null = New-Item -ItemType Directory -Force -Path $image, $bundle, (Join-Path $state 'host-repair')
+        Mock -ModuleName Test.RootArtifact Get-YurunaRootHomePath { $fixtureHome }
+        Mock -ModuleName Test.RootArtifact Get-Command { } -ParameterFilter { $Name -eq 'sudo' }
+        $items = @(Get-YurunaRootHomeArtifact | ForEach-Object Items)
+        $items | Should -Be @($image, $bundle)
     }
 }
 

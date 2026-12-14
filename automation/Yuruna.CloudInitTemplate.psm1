@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4234ea6a-ddae-4da7-be02-26d47d418045
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -457,7 +457,7 @@ function ConvertTo-CloudInitServiceSeed {
         [Parameter(Mandatory)][string]$TemplateContent,
         [Parameter(Mandatory)][string]$VMName
     )
-    if (-not (Test-YurunaSyzygyServiceVmName -VMName $VMName)) {
+    if (-not (Test-YurunaSyzygyServiceVMName -VMName $VMName)) {
         return $TemplateContent
     }
 
@@ -623,10 +623,10 @@ function New-CloudInitUserData {
             $caB64 = [string]$fullReplacement['YURUNA_BUMP_CA_CERT_BASE64_PLACEHOLDER']
             if (-not $caB64) { $caB64 = [string]$fullReplacement['CA_CERT_BASE64_PLACEHOLDER'] }
             if (-not $caB64) { $caB64 = [string]$fullReplacement['YURUNA_CACHE_CA_CERT_BASE64_PLACEHOLDER'] }
-            $cacheIp = [string]$fullReplacement['YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER']
-            if (-not $caB64 -and $cacheIp) {
-                $urlHost = if ($cacheIp.Contains(':')) { "[$cacheIp]" } else { $cacheIp }
-                $caB64 = (Get-CachingProxyServiceCaCertBase64 -CacheCaUrl "http://$urlHost/yuruna-squid-ca.crt" -CacheHost $cacheIp -MaxAttempts 2).CaCertBase64
+            $cacheIP = [string]$fullReplacement['YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER']
+            if (-not $caB64 -and $cacheIP) {
+                $urlHost = if ($cacheIP.Contains(':')) { "[$cacheIP]" } else { $cacheIP }
+                $caB64 = (Get-CachingProxyServiceCACertBase64 -CacheCAUrl "http://$urlHost/yuruna-squid-ca.crt" -CacheHost $cacheIP -MaxAttempts 2).CaCertBase64
             }
             if ($caB64) { $caSha = Get-YurunaCertificateSha256 -Pem ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($caB64))) }
         } catch { Write-Verbose "proxy CA fingerprint: $($_.Exception.Message)" }

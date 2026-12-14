@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42eb9613-e03b-4f67-8b89-1b1e1b198727
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -88,7 +88,7 @@ Describe 'Initialize-YurunaEntryPoint -- the bundle every entry point resolves t
             $env:YURUNA_CONFIG_PATH = $null
             $b = Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot
             Assert-Equal -Expected (Join-Path $script:RepoRoot 'config/current/test.config.yml') -Actual $b.ConfigPath
-            $template = Get-YurunaConfigPath -Id test-config -RepoRoot $b.RepoRoot -Template
+            $template = Get-YurunaConfigPath -ID test-config -RepoRoot $b.RepoRoot -Template
             Assert-Equal -Expected (Join-Path $script:RepoRoot 'config/template/test.config.yml.template') -Actual $template
             Assert-True (Test-Path -LiteralPath $template -PathType Leaf) 'a clean checkout carries the registered template'
 
@@ -112,7 +112,7 @@ Describe 'Initialize-YurunaEntryPoint -- the bundle every entry point resolves t
         # A caller that forgot to pass $PSScriptRoot must fail loudly; silently
         # defaulting would resolve paths against whatever the current directory
         # happened to be when the runner spawned it.
-        Assert-Throw -Script { Initialize-YurunaEntryPoint -ScriptRoot '' }
+        Assert-Throw -ScriptBlock { Initialize-YurunaEntryPoint -ScriptRoot '' }
     }
 }
 
@@ -120,7 +120,7 @@ Describe 'Get-EntryPointExitCode -- the mapping the operator scripts exit throug
 
     It 'maps a successful outcome to 0 and a failure to non-zero' {
         Assert-Equal -Expected 0 -Actual (Get-EntryPointExitCode -Outcome Ok) -Because 'success is 0 by convention'
-        Assert-NotEqual -NotExpected 0 -Actual (Get-EntryPointExitCode -Outcome Failure) -Because 'a failure must not look like success'
+        Assert-NotEqual -ExcludedValue 0 -Actual (Get-EntryPointExitCode -Outcome Failure) -Because 'a failure must not look like success'
     }
 
     It 'is stable across calls' {

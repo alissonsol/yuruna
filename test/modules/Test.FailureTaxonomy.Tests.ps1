@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e7a0f2-fce5-47f4-aa02-059ecae18abf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -113,7 +113,7 @@ Describe 'taxonomy single-source invariant (the three lists are identical)' {
     }
 }
 
-# The unattended-retry allow-list, the warm-resume list and the network check
+# The unattended-retry allowlist, the warm-resume list and the network check
 # each kept their own copy of the classes they admit, and the copies had
 # drifted apart with nothing to say which difference was meant.
 Describe 'The class routing table is the one place a class is routed' {

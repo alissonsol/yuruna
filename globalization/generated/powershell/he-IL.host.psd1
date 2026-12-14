@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4241a322-99ef-c7cf-96e0-a7d07ed683f0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1429,7 +1429,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_05f01e441da81178' = 'YURUNA_VIRTUAL_DISPLAY מופעל -- בכל מחזור בדיקה תחובר תצוגה וירטואלית, כך שלכידת מסך⁦/OCR⁩ יפעלו גם ללא צג מחובר. לכיבוי: [Environment]::SetEnvironmentVariable(''YURUNA_VIRTUAL_DISPLAY'', $null, ''Machine''); ⁦$env:YURUNA_VIRTUAL_DISPLAY⁩ = $null'
+    'host.operator_05f01e441da81178' = 'YURUNA_VIRTUAL_DISPLAY מופעל -- בכל מחזור תחובר תצוגה וירטואלית, כך שלכידת מסך⁦/OCR⁩ יפעלו גם ללא צג מחובר. לכיבוי: [Environment]::SetEnvironmentVariable(''YURUNA_VIRTUAL_DISPLAY'', $null, ''Machine''); ⁦$env:YURUNA_VIRTUAL_DISPLAY⁩ = $null'
     'host.operator_0618b9b886f5f3d1' = @(
         '  1. נפתח חלון Finder שבו '''
         @{
@@ -1960,7 +1960,7 @@
         ''' משחזר אותו).'
     )
     'host.operator_13283fba83b986c8' = '  להפעלת שימוש במטמון, הריצו: test⁦/service/Start-CachingProxyServiceVM.ps1⁩'
-    'host.operator_133c681126464a2b' = '⁦Get-GuestReachableHostIp⁩: הוגדר ⁦-NetworkMode⁩ Bridged אך למארח זה אין כתובת IPv4 בנתיב ברירת המחדל; לאורח מגושר אין כתובת שדרכה יוכל לגשת אליו.'
+    'host.operator_133c681126464a2b' = '⁦Get-GuestReachableHostIP⁩: הוגדר ⁦-NetworkMode⁩ Bridged אך למארח זה אין כתובת IPv4 בנתיב ברירת המחדל; לאורח מגושר אין כתובת שדרכה יוכל לגשת אליו.'
     'host.operator_135befd0132343f2' = @(
         'קובץ סכום הביקורת אינו מפורסם בכתובת '
         @{
@@ -2307,7 +2307,7 @@
         }
     )
     'host.operator_1db4026c87e87900' = @(
-        '⁦Resolve-UtmGuestIpByMac⁩: קובץ plist של החבילה לא נמצא ב-'
+        '⁦Resolve-UtmGuestIPByMac⁩: קובץ plist של החבילה לא נמצא ב-'
         @{
             'arg' = 'plistPath'
             'type' = 'detail'
@@ -2756,7 +2756,7 @@
     )
     'host.operator_29aa1547e4e4c25c' = 'להתקין אותם כעת באמצעות apt-get?'
     'host.operator_29c6b97f1b20760c' = 'שרת מתווך). ודאו שהפעולה הושלמה באמצעות ''squidclient mgr:storedir'''
-    'host.operator_29fdf0ffc1344091' = "YURUNA_VIRTUAL_DISPLAY אינו מופעל. השאירו אותו כבוי אם למארח זה תמיד יש`nצג מחובר בזמן הרצת בדיקות. אם הוא יפעל ללא תצוגה מחוברת`n(מחשב ללא צג, מחשב נייד עם מכסה סגור או מתג KVM שעלול לנתק את`nהצג באמצע הריצה), הפעילו אותו כדי שבכל מחזור בדיקה תחובר תצוגה וירטואלית`nולכידת המסך⁦/OCR⁩ לא יקבלו מסך שחור לחלוטין:`n`n  # שמירה בין הפעלות (סקריפט זה פועל בהרשאות מוגברות). מריץ הבדיקות קורא את`n  # הטווח הזה ישירות, כך שהשינוי יחול במחזור הבא גם בהפעלה`n  # ממעטפת זו -- אך 'dir env:' לא יציג אותו עד לפתיחת מסוף חדש:`n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n  # או רק במעטפת זו, להרצה חד-פעמית (ללא שמירה):`n  ⁦`$env:YURUNA_VIRTUAL_DISPLAY⁩ = 'true'`n`nעיינו ב-docs⁦/host-hyperv.md⁩ למידע על מה שמחובר (usbmmidd_v2 המקובע באמצעות סכום ביקורת) ועל החלופות הידניות."
+    'host.operator_29fdf0ffc1344091' = "YURUNA_VIRTUAL_DISPLAY אינו מופעל. השאירו אותו כבוי אם למארח זה תמיד יש`nצג מחובר בזמן הרצת בדיקות. אם הוא יפעל ללא תצוגה מחוברת`n(מחשב ללא צג, מחשב נייד עם מכסה סגור או מתג KVM שעלול לנתק את`nהצג באמצע הריצה), הפעילו אותו כדי שבכל מחזור תחובר תצוגה וירטואלית`nולכידת המסך⁦/OCR⁩ לא יקבלו מסך שחור לחלוטין:`n`n  # שמירה בין הפעלות (סקריפט זה פועל בהרשאות מוגברות). מריץ הבדיקות קורא את`n  # הטווח הזה ישירות, כך שהשינוי יחול במחזור הבא גם בהפעלה`n  # ממעטפת זו -- אך 'dir env:' לא יציג אותו עד לפתיחת מסוף חדש:`n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n  # או רק במעטפת זו, להרצה חד-פעמית (ללא שמירה):`n  ⁦`$env:YURUNA_VIRTUAL_DISPLAY⁩ = 'true'`n`nעיינו ב-docs⁦/host-hyperv.md⁩ למידע על מה שמחובר (usbmmidd_v2 המקובע באמצעות סכום ביקורת) ועל החלופות הידניות."
     'host.operator_2a896884b1a21323' = @(
         'מכונות וירטואליות הרשומות בתוך UTM: '
         @{
@@ -2809,7 +2809,7 @@
     )
     'host.operator_2c39a46858dd9e79' = 'כתובות הלקוח האמיתיות שלהם ביומן של squid -- אינו מגלה אף מארח, ואז'
     'host.operator_2c8ff2df499f232c' = 'ממתין לקבלת כתובת IP במכונה הווירטואלית...'
-    'host.operator_2c990e0b39de5483' = '  סקריפט זה מוחק חבילות של מכונות וירטואליות של UTM (.utm) מתוך ~⁦/yuruna/guest.nosync⁩'
+    'host.operator_2c990e0b39de5483' = '  סקריפט זה מוחק חבילות של מכונות וירטואליות של UTM (.utm) מתוך ~⁦/.yuruna/guest.nosync⁩'
     'host.operator_2d1ab313f776a956' = 'כלי העזר ⁦mount.cifs⁩ הדרוש לשיתוף המאגר האופציונלי networkStorage'
     'host.operator_2d2328e8a847d429' = @(
         '  המעביר מאזין: ⁦0.0.0.0⁩:'
@@ -3085,7 +3085,7 @@
     'host.operator_352ce8880d1aa08c' = 'Cloud-init מעגן את השיתוף של מאגר האחסון, מוריד את המסגרת ומפעיל את'
     'host.operator_3536af02f16ccf66' = 'host⁦/macos.utm/guest.ubuntu.server.26/Get-Image.ps1⁩ פועל רק ב-macOS UTM.'
     'host.operator_355f6d92ffafef75' = @(
-        '⁦Resolve-UtmGuestIpByMac⁩: הערך של MacAddress ‏'''
+        '⁦Resolve-UtmGuestIPByMac⁩: הערך של MacAddress ‏'''
         @{
             'arg' = 'ourMacRaw'
             'type' = 'detail'
@@ -3994,7 +3994,7 @@
         '''.'
     )
     'host.operator_4f80523f8f0b08bf' = 'סקריפט ההפעלה. לאחר סיומו, תהליך הרקע של מאגר האחסון שולט ב-:22 (מערכת ההפעלה'
-    'host.operator_4f836dfb9d84f4e5' = 'המאגר networkStorage: הערך networkPath⁦/networkUser⁩ מכיל גרש יחיד; מדלג על שכפול שירות caching-proxy.'
+    'host.operator_4f836dfb9d84f4e5' = 'המאגר networkStorage: הערך networkPath⁦/networkUser⁩ מכיל גרש יחיד; מדלג על שכפול שרת מתווך עם מטמון.'
     'host.operator_4fcc5a4693566633' = '  כדי למנוע הישנות: הריצו שוב עם YURUNA_EXTERNAL_BRIDGE_SKIP=1,'
     'host.operator_4ffbf7056dde8493' = '⁦Send-Key⁩ ⁦-Mechanism⁩ ssh: אין לכך משמעות עבור SSH (השתמשו בפקודה ⁦Send-Text⁩ עם הפקודה המוקלדת).'
     'host.operator_500559b43c00e9b5' = ' מכונה וירטואלית אחת או יותר של UTM פועלות כעת:'
@@ -4045,7 +4045,7 @@
     )
     'host.operator_5115fc3aa0fb34ef' = 'הפעילו את המכונה הווירטואלית'
     'host.operator_516e847dc1888e9f' = 'לא נמצאו קבצים יתומים. אין מה לנקות.'
-    'host.operator_51ad715d8bf6eabf' = 'מאגרי קוד משוכפלים, דמויות מכונות וירטואליות והיסטוריית הרצות תחת ~⁦/yuruna⁩'
+    'host.operator_51ad715d8bf6eabf' = 'עותקים מקומיים של מאגרי הקוד, קובצי הרצה בתוכם וקבצים תחת ⁦~/.yuruna⁩'
     'host.operator_51cfbd5426e42f8d' = '  אין קובץ מזהה תהליך של המעביר -- אין מה לעצור.'
     'host.operator_51d154571ef1e845' = @(
         'בוצע דילוג על ניקוי שאריות: '''
@@ -6599,7 +6599,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_a2099ea8e59df16f' = '    (לא נמצאה חבילה בנתיב ~⁦/yuruna/guest.nosync⁩)'
+    'host.operator_a2099ea8e59df16f' = '    (לא נמצאה חבילה בנתיב ~⁦/.yuruna/guest.nosync⁩)'
     'host.operator_a22129b198b9c117' = @(
         'גיבוב הסיסמה נכשל: '
         @{
@@ -6643,13 +6643,13 @@
         }
     )
     'host.operator_a2880f954215ada2' = @(
-        'לא נמצאה תיקיית yuruna⁦/guest.nosync⁩ בנתיב '''
+        'לא נמצאה תיקיית חבילות של מכונות וירטואליות בנתיב '''
         @{
             'arg' = 'scanPath'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '''. אין מה לסרוק.'
+        '''.'
     )
     'host.operator_a2981769678f97b3' = @(
         'נעשה שימוש ברשת libvirt: '
@@ -7026,7 +7026,7 @@
     )
     'host.operator_ac9a237901fc8f7d' = "המכונות הווירטואליות האורחות יזהו אוטומטית את squid ביציאה 3128 כאשר`n⁦New-VM.ps1⁩ שלהן יופעל. השאירו את המכונה הווירטואלית פועלת בין מחזורים."
     'host.operator_acad3d911acdf65d' = @(
-        '⁦Resolve-UtmGuestIpByMac⁩: אין MacAddress בתוך '
+        '⁦Resolve-UtmGuestIPByMac⁩: אין MacAddress בתוך '
         @{
             'arg' = 'plistPath'
             'type' = 'detail'
@@ -7657,7 +7657,7 @@
         }
         ''''
     )
-    'host.operator_c2034aca8b66df6c' = '⁦Assert-NoConcurrentUtmVm⁩: ‏utmctl אינו מגיב (כנראה ⁦UTM.app⁩ אינו מגיב עקב עומס על זיכרון המארח); לא ניתן לוודא שאין מכונה וירטואלית נוספת שפועלת -- המשך ללא הבטחה למכונה וירטואלית יחידה במחזור זה.'
+    'host.operator_c2034aca8b66df6c' = '⁦Assert-NoConcurrentUtmVM⁩: ‏utmctl אינו מגיב (כנראה ⁦UTM.app⁩ אינו מגיב עקב עומס על זיכרון המארח); לא ניתן לוודא שאין מכונה וירטואלית נוספת שפועלת -- המשך ללא הבטחה למכונה וירטואלית יחידה במחזור זה.'
     'host.operator_c209cdb5554afd71' = @(
         '  קובץ     : '
         @{
@@ -7946,7 +7946,7 @@
     'host.operator_ca6b567d25ee4169' = 'תצורת שרת מתווך ברמת המערכת:'
     'host.operator_cb83aca140e41904' = '  הוא שגרם להצגת תיבת הדו־שיח ''זוהתה בעיה במערכת'' של Ubuntu.'
     'host.operator_cba19cd860e44a28' = '(⁦192.168.122.1⁩), ולכן pool-aggregator-service -- שמגלה מארחים באמצעות'
-    'host.operator_cc667d1ef7c4306b' = '  סקריפט זה מוחק תיקיות של מכונות וירטואליות תחת ~⁦/yuruna/vms/⁩'
+    'host.operator_cc667d1ef7c4306b' = '  סקריפט זה מוחק תיקיות של מכונות וירטואליות תחת ⁦host-data/vms/⁩ בעותק המקומי של המאגר.'
     'host.operator_cca9aacb594e0955' = @(
         '  מקור   : '
         @{
@@ -8205,13 +8205,13 @@
     )
     'host.operator_d3fee16fb660d006' = '     לחצו עליו פעמיים כדי לייבא את המכונה הווירטואלית אל UTM.'
     'host.operator_d4180c81874e5196' = @(
-        'רשות האישורים של תצורת המארח: לא ניתן להנפיק אישור לקוח ('
+        'רשות האישורים של המארח לא הצליחה להנפיק אישור לקוח ('
         @{
             'arg' = 'message'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '); מכונת המטמון הווירטואלית חוזרת להשתמש בפרטי הגישה המוטמעים בה עבור NAS (החלפה דינמית מושבתת עבור מכונה זו).'
+        '). בלעדיו המכונה הווירטואלית לא תוכל לקבל את פרטי הגישה ל-NAS משירות התצורה.'
     )
     'host.operator_d44e12c7bd610d38' = @(
         '  החיבור המקורי של '''
@@ -8794,19 +8794,13 @@
     )
     'host.operator_e6346c74a10ae90e' = '   הפעולה עשויה להימשך 5-15 דקות בחיבור איטי -- המתינו בסבלנות)'
     'host.operator_e66e5fac2f0dcb7f' = @(
-        'setfacl נכשל עבור '
+        'לא ניתן להעניק ל-libvirt-qemu הרשאת מעבר ב-⁦'
         @{
             'arg' = 'hOME'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' -- ייתכן ש-libvirt-qemu לא יוכל לגשת לדיסקים של המכונה הווירטואלית. נסו את ''chmod o+x '
-        @{
-            'arg' = 'hOME'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' כחלופה.'
+        '⁩. ודאו שהתיקייה נמצאת בבעלות המשתמש הנוכחי וש-setfacl יכול לעדכן את ה-ACL שלה.'
     )
     'host.operator_e69fb2b8940dab5a' = @(
         '⁦Rename-VM⁩: השם ברישום שונה ל-'''
@@ -9796,6 +9790,20 @@
             'trust' = 'internal'
         }
         ' נאפה ריק. האורח מתחיל בלעדיו, וה-Start שלו מדווח שההפעלה פגומה.'
+    )
+    'host.shared_images_retry' = @(
+        'הדמות המשותפת '
+        @{
+            'arg' = 'imageKey'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' אינה זמינה. נסו שוב דרך סוכן ההורדות. '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'host.signature_could_not_be_checked' = '  לא ניתן היה לבדוק את חתימת GPG של SHA256SUMS'
     'host.signature_could_not_be_checked_detail' = '  ⁦gpg⁩ ומפתחות החתימה המוצמדים של Ubuntu קיימים, אבל לא ניתן היה להוריד או לאמת את החתימה; סכום הביקורת נדחה כלא מאומת.'

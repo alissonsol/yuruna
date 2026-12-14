@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c5f69b-6d9e-428a-b35d-8794342a81a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -222,7 +222,7 @@ function New-GuestQuarantineEvent {
         Justification = 'Pure in-memory builder: returns a fresh event hashtable; changes no externally observable state.')]
     param(
         [Parameter(Mandatory)][string]$GuestKey,
-        [AllowNull()][string]$VmName,
+        [AllowNull()][string]$VMName,
         [AllowNull()][string]$FailureClass,
         [int]$ConsecutiveFailures,
         [int]$SkipCycles,
@@ -240,7 +240,7 @@ function New-GuestQuarantineEvent {
         quarantinedUntilCommit = if ($null -eq $GitCommit) { '' } else { [string]$GitCommit }
     }
     if ($ProjectGitCommit) { $emit['quarantinedUntilProjectCommit'] = [string]$ProjectGitCommit }
-    if ($VmName)           { $emit['vmName']   = [string]$VmName }
+    if ($VMName)           { $emit['vmName']   = [string]$VMName }
     if ($HostType)         { $emit['hostType'] = [string]$HostType }
     return $emit
 }
@@ -394,7 +394,7 @@ function Register-GuestQuarantineOutcome {
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][ValidateSet('pass', 'fail')][string]$Outcome,
         [AllowNull()][string]$FailureClass,
-        [AllowNull()][string]$VmName,
+        [AllowNull()][string]$VMName,
         [AllowNull()][string]$GitCommit,
         [AllowNull()][string]$ProjectGitCommit,
         [AllowNull()][string]$HostType,
@@ -418,7 +418,7 @@ function Register-GuestQuarantineOutcome {
         [void](Save-GuestQuarantineState -Path $path -State $state)
     }
     if ($r.NewlyQuarantined -and (Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue)) {
-        $ev = New-GuestQuarantineEvent -GuestKey $GuestKey -VmName $VmName -FailureClass $r.FailureClass `
+        $ev = New-GuestQuarantineEvent -GuestKey $GuestKey -VMName $VMName -FailureClass $r.FailureClass `
             -ConsecutiveFailures $r.ConsecutiveFailures -SkipCycles $SkipCycles `
             -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit -HostType $HostType
         Send-CycleEventSafely -EventRecord ([hashtable]$ev)

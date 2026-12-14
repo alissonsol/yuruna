@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42be2c81-f6b4-2787-805c-6982c101641c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -115,6 +115,15 @@
     )
     'download.auto_seed' = 'אכלוס אוטומטי'
     'download.available' = 'זמין'
+    'download.backup_eligible_at' = @(
+        'אפשר להתחיל הורדת גיבוי בשעה '
+        @{
+            'arg' = 'time'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
     'download.best_effort' = 'כמיטב היכולת'
     'download.best_effort_identity' = @(
         @{
@@ -125,6 +134,38 @@
         ' - כמיטב האפשר'
     )
     'download.byte_downloads_go_direct' = 'הורדות הנתונים מתבצעות ישירות.'
+    'download.catalog_pending' = @(
+        'הסוכן קורא את קטלוג התמונות כבר '
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' שניות. אם העיכוב נמשך, בדקו את שיתוף התמונות.'
+    )
+    'download.catalog_refresh_pending' = @(
+        'קריאת אחסון התמונות נמשכת כבר '
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' שניות. מוצג הקטלוג האחרון מ־'
+        @{
+            'arg' = 'time'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'download.catalog_request_failed' = @(
+        'לא ניתן לטעון את קטלוג התמונות מ־/api/v1/images. '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'download.checksum' = 'סכום ביקורת'
     'download.command_line' = 'שורת פקודה'
     'download.configured' = 'מוגדר'
@@ -174,7 +215,7 @@
             'trust' = 'external'
         }
     )
-    'download.diagnostics_yuruna_download_agent' = 'אבחון — Yuruna Download Agent'
+    'download.diagnostics_yuruna_download_agent' = 'אבחון — סוכן ההורדות של Yuruna'
     'download.discard_the_previous_generations_of_value1_value2_value3_value4_t' = @(
         'למחוק את הדורות הקודמים של '
         @{
@@ -203,7 +244,7 @@
         ")?`n`nהדור הנוכחי נשמר. לא ניתן לשחזר את הדורות שיימחקו."
     )
     'download.download_pool' = 'מאגר הורדות'
-    'download.download_pool_yuruna_download_agent' = 'מאגר הורדות — Yuruna Download Agent'
+    'download.download_pool_yuruna_download_agent' = 'מאגר הורדות — סוכן ההורדות של Yuruna'
     'download.enter_the_dashboard_lab_token_to_enable_actions' = 'הזינו את אסימון המעבדה מלוח הבקרה כדי לאפשר פעולות'
     'download.entry' = 'רשומה'
     'download.entry_bytes' = @{
@@ -575,6 +616,7 @@
     'download.running_a_resolve_can_take_up_to_3_minutes' = 'מתבצע — פענוח כתובת עשוי להימשך עד 3 דקות…'
     'download.runs_the_vendored_fido_once_with_the_exact_parameters_a_resolve_u' = "מריץ את העותק המצורף של Fido פעם אחת עם אותם פרמטרים בדיוק המשמשים לפענוח כתובת.`n      הוא יוצר כתובת URL חתומה ואינו מוריד דבר, אך כל הרצה מנצלת`n      הפעלה מול Microsoft (השרתים שלהם חוסמים כתובות ששולחות בקשות בתדירות גבוהה), לכן השתמשו בו`n      לאבחון ולא לתשאול מחזורי. בדיקה מוצלחת מנקה מיד כשל שמור;`n      בדיקה שנכשלת מפעילה אותו מחדש."
     'download.scanner' = 'סורק'
+    'download.shared_images_manual_delete' = 'יש למחוק ידנית ב-NAS תמונות משותפות שהורדתן הושלמה.'
     'download.six_character_lab_token_from_the_dashboard' = 'אסימון מעבדה בן שישה תווים מלוח הבקרה'
     'download.size_current_previous' = 'גודל (נוכחי / קודם)'
     'download.skipped_value1' = @(
@@ -700,5 +742,5 @@
     'download.when' = 'מועד'
     'download.windows_11_family' = 'משפחת Windows 11'
     'download.writer' = 'כותב'
-    'download.yuruna_download_agent' = 'סוכן ההורדות Yuruna Download Agent'
+    'download.yuruna_download_agent' = 'סוכן ההורדות של Yuruna'
 }

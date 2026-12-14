@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4251f97d-1a31-47c3-8c4a-f3eb763b242b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@
     out the whole pause after it did. Each registered failure class names how
     often to ask and how long one question may take. The pause asks through
     test/modules/Invoke-RecoveryProbe.ps1 in a short-lived process, because the
-    resident runner does not load the host driver or the pool storage modules,
+    outer runner does not load the host driver or the pool storage modules,
     and a probe that hangs in a driver call must not hang the runner. A cleared
     probe ends the pause through the recovery ledger (end_failure_pause_on_probe
     in Test.RecoveryActions), whose budget bounds how often a condition that

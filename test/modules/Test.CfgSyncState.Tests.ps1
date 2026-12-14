@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4241d9f0-ad34-48bf-acbd-de2cff3f7bf7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,12 +18,12 @@
 
 <#
 .SYNOPSIS
-    Get-YurunaHostId persists the host UUID with create-exclusive atomicity (one id
+    Get-YurunaHostID persists the host UUID with create-exclusive atomicity (one id
     per host under concurrent first use, $null on a genuine persist failure), and
     Configuration reconciliation rewrites test.config.yml through the atomic
     Write-YurunaStateFile primitive.
 .DESCRIPTION
-    Behavioral tests for Get-YurunaHostId (Test.YurunaDir); AST guards for the
+    Behavioral tests for Get-YurunaHostID (Test.YurunaDir); AST guards for the
     create-exclusive Move and for the atomic config-rewrite routing in
     Test.ConfigSync and its configuration provider. The throw-free Should assertions run under Pester 6.x.
 #>
@@ -91,7 +91,7 @@ function Get-WriteAllTextTargetCount {
 # `return $id` reachable from a catch would hand back a non-persisted id after a
 # failed write; the write-failure path must return $null so the caller does not
 # key the host to an id that never reached disk.
-function Get-ReturnIdInCatchCount {
+function Get-ReturnIDInCatchCount {
     param($Ast)
     $count = 0
     foreach ($catch in @($Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CatchClauseAst] }, $true))) {
@@ -105,7 +105,7 @@ function Get-ReturnIdInCatchCount {
 
 }
 
-Describe 'Get-YurunaHostId persists a stable host UUID atomically' {
+Describe 'Get-YurunaHostID persists a stable host UUID atomically' {
     BeforeEach {
         $script:root  = New-YurunaTestTempDir -Prefix 'hostid'
         $script:saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
@@ -116,15 +116,15 @@ Describe 'Get-YurunaHostId persists a stable host UUID atomically' {
         Remove-YurunaTestTempDir $script:root
     }
     It 'generates a 42-prefixed id, persists it, and is idempotent' {
-        $first = Get-YurunaHostId
+        $first = Get-YurunaHostID
         $first | Should -Match '^42[0-9a-f]{30}$'
         (Test-Path -LiteralPath (Join-Path $script:root 'host.uuid')) | Should -Be $true
-        Get-YurunaHostId | Should -Be $first
+        Get-YurunaHostID | Should -Be $first
     }
     It 'adopts an existing host.uuid instead of regenerating' {
         $existing = '42deadbeefdeadbeefdeadbeefdeadb'
         [System.IO.File]::WriteAllText((Join-Path $script:root 'host.uuid'), $existing)
-        Get-YurunaHostId | Should -Be $existing
+        Get-YurunaHostID | Should -Be $existing
     }
     It 'concurrent callers agree on one id (cross-process smoke)' {
         # Start-Job processes usually stagger, so the first persists host.uuid and the
@@ -138,7 +138,7 @@ Describe 'Get-YurunaHostId persists a stable host UUID atomically' {
             Start-Job -ScriptBlock {
                 $env:YURUNA_RUNTIME_DIR = $using:r
                 Import-Module $using:mp -Force
-                Get-YurunaHostId
+                Get-YurunaHostID
             }
         }
         $results = @($jobs | Wait-Job -Timeout 90 | Receive-Job)
@@ -148,17 +148,17 @@ Describe 'Get-YurunaHostId persists a stable host UUID atomically' {
     }
     It 'returns $null when the runtime dir cannot be resolved' {
         Mock -ModuleName Test.YurunaDir Initialize-YurunaRuntimeDir { $null }
-        Get-YurunaHostId | Should -BeNullOrEmpty
+        Get-YurunaHostID | Should -BeNullOrEmpty
     }
     It 'returns $null (never a non-persisted id) from a write-failure catch' {
-        (Get-ReturnIdInCatchCount -Ast (Get-FileAst $yurunaDir)) | Should -Be 0
+        (Get-ReturnIDInCatchCount -Ast (Get-FileAst $yurunaDir)) | Should -Be 0
     }
     It 'claims host.uuid with a create-exclusive open, never a rename' {
-        $hostIdAst = Get-FileAst $yurunaDir
-        (Get-CreateExclusiveOpenCount -Ast $hostIdAst) | Should -BeGreaterOrEqual 1
+        $hostIDAst = Get-FileAst $yurunaDir
+        (Get-CreateExclusiveOpenCount -Ast $hostIDAst) | Should -BeGreaterOrEqual 1
         # A rename would silently re-admit the double-winner: on POSIX it tests for
         # the destination and then renames, so simultaneous racers all succeed.
-        (Get-StaticInvokeCount -Ast $hostIdAst -TypePattern 'System\.IO\.File' -Member 'Move') | Should -Be 0
+        (Get-StaticInvokeCount -Ast $hostIDAst -TypePattern 'System\.IO\.File' -Member 'Move') | Should -Be 0
     }
     It 'never writes the destination host.uuid directly (the claim carries the write)' {
         (Get-WriteAllTextTargetCount -Ast (Get-FileAst $yurunaDir) -TargetVar '$uuidFile') | Should -Be 0

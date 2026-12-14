@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b86905-6f08-4020-9f8c-68c7b31b76ef
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -166,7 +166,7 @@ Describe 'Get-ExtensionServiceManifest' {
         Assert-Equal 'yuruna-stash-service' $m.VMName
         Assert-Equal 80 $m.HealthPort
         Assert-Equal 'Start-StashServiceVM.ps1' $m.StartScript
-        Assert-Equal 'stashBaseUrl' $m.MarkerBaseUrlKey
+        Assert-Equal 'stashServiceBaseUrl' $m.MarkerBaseUrlKey
         Assert-Equal '/healthz' $m.HealthPath
     }
     It 'returns nothing for an area that is not a service' {
@@ -198,11 +198,11 @@ Describe 'Get-ExtensionServiceManifest' {
 Describe 'Get-ExtensionServiceManifestAll' {
     It 'excludes a service that runs inside another area''s VM' {
         # The pool aggregator has no VM of its own -- it lives in the
-        # caching-proxy VM -- so it must not appear in a roster of VMs to start.
-        $withVm = @(Get-ExtensionServiceManifestAll -WithVMOnly | ForEach-Object { $_.Area })
+        # cache VM -- so it must not appear in a roster of VMs to start.
+        $withVM = @(Get-ExtensionServiceManifestAll -WithVMOnly | ForEach-Object { $_.Area })
         $all    = @(Get-ExtensionServiceManifestAll | ForEach-Object { $_.Area })
         Assert-True ($all -contains 'pool-aggregator-service')
-        Assert-False ($withVm -contains 'pool-aggregator-service')
+        Assert-False ($withVM -contains 'pool-aggregator-service')
     }
     It 'covers the three service VMs' {
         $areas = @(Get-ExtensionServiceManifestAll -WithVMOnly | ForEach-Object { $_.Area })
@@ -212,9 +212,9 @@ Describe 'Get-ExtensionServiceManifestAll' {
     }
 }
 
-Describe 'Get-ExtensionServiceVmRoster' {
+Describe 'Get-ExtensionServiceVMRoster' {
     It 'keys each row by the area slug without its -service suffix' {
-        $keys = @(Get-ExtensionServiceVmRoster | ForEach-Object { $_.Key })
+        $keys = @(Get-ExtensionServiceVMRoster | ForEach-Object { $_.Key })
         foreach ($key in @('stash', 'pool-control', 'download-agent')) {
             Assert-True ($keys -contains $key) "roster carries '$key'"
         }
@@ -224,7 +224,7 @@ Describe 'Get-ExtensionServiceVmRoster' {
         # in test/service/, so supplying the folder is the caller's job -- the
         # same resolution Invoke-PoolWorkerServiceTeardown performs on StopScript.
         $serviceDir = Join-Path $TestRoot 'service'
-        foreach ($row in (Get-ExtensionServiceVmRoster)) {
+        foreach ($row in (Get-ExtensionServiceVMRoster)) {
             Assert-True (Test-Path -LiteralPath (Join-Path $serviceDir $row.StartScript)) "$($row.StartScript) exists"
         }
     }
@@ -234,35 +234,34 @@ Describe 'the runtime marker' {
     BeforeEach { $script:dir = New-YurunaTestTempDir -Prefix 'yuruna-ext' }
     AfterEach { Remove-YurunaTestTempDir $script:dir }
 
-    It 'writes the address under BOTH the uniform key and the area''s own' {
-        # A consumer built before the uniform key reads only the per-service one,
-        # and a host can run a framework newer than the aggregator it reports to.
-        $path = Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:dir `
-            -Active $true -HostType 'host.windows.hyper-v' -BaseUrl 'http://10.0.0.9'
+    It 'keeps the platform independent of the extension area and writes one address' {
+        $path = Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:dir `
+            -Active $true -HostPlatform 'host.windows.hyper-v' -BaseUrl 'http://10.0.0.9'
         Assert-True (Test-Path -LiteralPath $path)
         $m = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json
-        Assert-Equal 'http://10.0.0.9' $m.baseUrl
-        Assert-Equal 'http://10.0.0.9' $m.stashBaseUrl
+        Assert-False ($m.PSObject.Properties.Name -contains 'baseUrl')
+        Assert-Equal 'host.windows.hyper-v' $m.hostType
+        Assert-Equal 'http://10.0.0.9' $m.stashServiceBaseUrl
         Assert-Equal 'yuruna-stash-service' $m.vmName -Because 'the VM name defaults from the manifest'
         Assert-Equal 'stash-service' $m.area
     }
     It 'is byte-stable across a re-write that changes nothing' {
         $stamp  = '2026-08-03T12:00:00Z'
-        $params = @{ Area = 'stash-service'; RuntimeDir = $script:dir; Active = $true; BaseUrl = 'http://10.0.0.9'; StartedAtUtc = $stamp }
+        $params = @{ ExtensionArea = 'stash-service'; RuntimeDir = $script:dir; Active = $true; BaseUrl = 'http://10.0.0.9'; StartedAtUtc = $stamp }
         $first  = Get-Content -Raw -LiteralPath (Write-ExtensionServiceMarker @params)
         $second = Get-Content -Raw -LiteralPath (Write-ExtensionServiceMarker @params)
         Assert-Equal $first $second -Because 'a marker rewritten with reshuffled keys reads as a change to everything that diffs it'
     }
     It 'appends service-specific extras in order' {
-        $path = Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $script:dir `
+        $path = Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $script:dir `
             -Active $true -Extra ([ordered]@{ pid = 4242; port = 8081 })
         $m = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json
         Assert-Equal 4242 $m.pid
         Assert-Equal 8081 $m.port
     }
-    It 'resolves the address from a legacy marker that has only the per-service key' {
-        $legacy = [ordered]@{ active = $true; vmName = 'yuruna-stash-service'; stashBaseUrl = 'http://10.0.0.9' }
-        [System.IO.File]::WriteAllText((Join-Path $script:dir 'stash-service.json'), ($legacy | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
+    It 'resolves the declared address from the marker' {
+        $record = [ordered]@{ active = $true; vmName = 'yuruna-stash-service'; stashServiceBaseUrl = 'http://10.0.0.9' }
+        [System.IO.File]::WriteAllText((Join-Path $script:dir 'stash-service.json'), ($record | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
         $m = Read-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:dir
         Assert-Equal 'http://10.0.0.9' (Get-ExtensionServiceMarkerBaseUrl -Marker $m -Area 'stash-service')
     }
@@ -273,7 +272,7 @@ Describe 'the runtime marker' {
         Assert-Equal '' (Get-ExtensionServiceMarkerBaseUrl -Marker $null -Area 'stash-service')
     }
     It 'removes a marker and reports whether one was there' {
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:dir -Active $true)
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:dir -Active $true)
         Assert-True  (Remove-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:dir -Confirm:$false)
         Assert-False (Remove-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:dir -Confirm:$false)
     }
@@ -285,14 +284,14 @@ Describe 'the deployment identity a marker records' {
 
     It 'writes hostingMode only when a caller passes it, so existing markers stay byte-identical' {
         $stamp  = '2026-08-03T12:00:00Z'
-        $params = @{ Area = 'stash-service'; RuntimeDir = $script:dir; Active = $true; BaseUrl = 'http://10.0.0.9'; StartedAtUtc = $stamp }
+        $params = @{ ExtensionArea = 'stash-service'; RuntimeDir = $script:dir; Active = $true; BaseUrl = 'http://10.0.0.9'; StartedAtUtc = $stamp }
         $plain = Get-Content -Raw -LiteralPath (Write-ExtensionServiceMarker @params)
         Assert-False ($plain -match 'hostingMode') 'no key appears for a caller that did not ask for one'
         $withMode = Get-Content -Raw -LiteralPath (Write-ExtensionServiceMarker @params -HostingMode 'vm')
         $m = $withMode | ConvertFrom-Json
         Assert-Equal 'vm' $m.hostingMode
         $names = @($m.PSObject.Properties.Name)
-        Assert-Equal ([Array]::IndexOf($names, 'baseUrl') + 1) ([Array]::IndexOf($names, 'hostingMode')) -Because 'hostingMode follows baseUrl, ahead of the per-service key'
+        Assert-Equal ([Array]::IndexOf($names, 'stashServiceBaseUrl') + 1) ([Array]::IndexOf($names, 'hostingMode')) -Because 'hostingMode follows the URL declared by the service'
         $again = Get-Content -Raw -LiteralPath (Write-ExtensionServiceMarker @params)
         Assert-Equal $plain $again -Because 'dropping the parameter again restores the original bytes'
     }
@@ -305,7 +304,7 @@ Describe 'the deployment identity a marker records' {
     }
 
     It 'reads an explicit host-process marker with its pid, port and start time' {
-        [void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $script:dir -Active $true -BaseUrl 'http://10.0.0.5:8090/' `
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $script:dir -Active $true -BaseUrl 'http://10.0.0.5:8090/' `
                 -HostingMode 'host-process' -Extra ([ordered]@{ pid = 4242; port = 8090; processStartUnixMs = 1790000000000 }))
         $id = Get-ExtensionServiceDeploymentIdentity -Area 'pool-control-service' -RuntimeDir $script:dir
         Assert-True $id.MarkerPresent
@@ -318,7 +317,7 @@ Describe 'the deployment identity a marker records' {
     }
 
     It 'infers host-process from a legacy marker that only carries a pid' {
-        [void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $script:dir -Active $true -Extra ([ordered]@{ pid = 77; port = 8090 }))
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $script:dir -Active $true -Extra ([ordered]@{ pid = 77; port = 8090 }))
         $id = Get-ExtensionServiceDeploymentIdentity -Area 'pool-control-service' -RuntimeDir $script:dir
         Assert-Equal 'host-process' $id.HostingMode
         Assert-Equal 'inferred-pid' $id.HostingModeSource
@@ -326,7 +325,7 @@ Describe 'the deployment identity a marker records' {
     }
 
     It 'infers a VM from a marker without a pid, and keeps a custom VM name' {
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:dir -Active $true -VMName 'custom-stash')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:dir -Active $true -VMName 'custom-stash')
         $id = Get-ExtensionServiceDeploymentIdentity -Area 'stash-service' -RuntimeDir $script:dir
         Assert-Equal 'vm' $id.HostingMode
         Assert-Equal 'inferred-default' $id.HostingModeSource
@@ -347,33 +346,33 @@ Describe 'the deployment identity a marker records' {
 
 Describe 'Get-ExtensionServiceHostProcessState' {
     It 'verifies a live process by name and recorded start time' {
-        $lookup = { param($ProcessId) $null = $ProcessId; [pscustomobject]@{ Name = 'pool-control-service'; Path = '/x/pool-control-service'; StartUnixMs = [long]1790000000500 } }
-        $state = Get-ExtensionServiceHostProcessState -ProcessId 4242 -ProcessStartUnixMs 1790000000000 -ProcessLookup $lookup
+        $lookup = { param($ProcessID) $null = $ProcessID; [pscustomobject]@{ Name = 'pool-control-service'; Path = '/x/pool-control-service'; StartUnixMs = [long]1790000000500 } }
+        $state = Get-ExtensionServiceHostProcessState -ProcessID 4242 -ProcessStartUnixMs 1790000000000 -ProcessLookup $lookup
         Assert-True $state.IdentityVerified
         Assert-True $state.StartTimeMatches
         Assert-Equal 'ok' $state.Reason
     }
     It 'refuses a recycled pid whose start time moved' {
-        $lookup = { param($ProcessId) $null = $ProcessId; [pscustomobject]@{ Name = 'pool-control-service'; Path = ''; StartUnixMs = [long]1790000090000 } }
-        $state = Get-ExtensionServiceHostProcessState -ProcessId 4242 -ProcessStartUnixMs 1790000000000 -ProcessLookup $lookup
+        $lookup = { param($ProcessID) $null = $ProcessID; [pscustomobject]@{ Name = 'pool-control-service'; Path = ''; StartUnixMs = [long]1790000090000 } }
+        $state = Get-ExtensionServiceHostProcessState -ProcessID 4242 -ProcessStartUnixMs 1790000000000 -ProcessLookup $lookup
         Assert-False $state.IdentityVerified
         Assert-Equal 'start-time-mismatch' $state.Reason
     }
     It 'refuses a process with another name' {
-        $lookup = { param($ProcessId) $null = $ProcessId; [pscustomobject]@{ Name = 'bash'; Path = '/usr/bin/bash'; StartUnixMs = [long]1 } }
-        $state = Get-ExtensionServiceHostProcessState -ProcessId 4242 -ProcessLookup $lookup
+        $lookup = { param($ProcessID) $null = $ProcessID; [pscustomobject]@{ Name = 'bash'; Path = '/usr/bin/bash'; StartUnixMs = [long]1 } }
+        $state = Get-ExtensionServiceHostProcessState -ProcessID 4242 -ProcessLookup $lookup
         Assert-True $state.Alive
         Assert-False $state.IdentityVerified
         Assert-Equal 'name-mismatch' $state.Reason
     }
     It 'accepts the kernel''s fifteen-character truncation of the name when no start time was recorded' {
-        $lookup = { param($ProcessId) $null = $ProcessId; [pscustomobject]@{ Name = 'pool-control-se'; Path = ''; StartUnixMs = $null } }
-        $state = Get-ExtensionServiceHostProcessState -ProcessId 4242 -ProcessLookup $lookup
+        $lookup = { param($ProcessID) $null = $ProcessID; [pscustomobject]@{ Name = 'pool-control-se'; Path = ''; StartUnixMs = $null } }
+        $state = Get-ExtensionServiceHostProcessState -ProcessID 4242 -ProcessLookup $lookup
         Assert-True $state.IdentityVerified
         Assert-Null $state.StartTimeMatches
     }
     It 'reports a dead pid as not-running' {
-        $state = Get-ExtensionServiceHostProcessState -ProcessId 4242 -ProcessLookup { param($ProcessId) $null = $ProcessId; $null }
+        $state = Get-ExtensionServiceHostProcessState -ProcessID 4242 -ProcessLookup { param($ProcessID) $null = $ProcessID; $null }
         Assert-False $state.Alive
         Assert-Equal 'not-running' $state.Reason
     }
@@ -381,12 +380,12 @@ Describe 'Get-ExtensionServiceHostProcessState' {
         $child = Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 30') -PassThru
         try {
             $start = [DateTimeOffset]::new($child.StartTime).ToUnixTimeMilliseconds()
-            $state = Get-ExtensionServiceHostProcessState -ProcessId $child.Id -ProcessStartUnixMs $start -ExpectedName 'pwsh'
+            $state = Get-ExtensionServiceHostProcessState -ProcessID $child.Id -ProcessStartUnixMs $start -ExpectedName 'pwsh'
             Assert-True $state.IdentityVerified "a live pwsh is verified by name and start time ($($state.Reason))"
-            $wrong = Get-ExtensionServiceHostProcessState -ProcessId $child.Id -ExpectedName 'pool-control-service'
+            $wrong = Get-ExtensionServiceHostProcessState -ProcessID $child.Id -ExpectedName 'pool-control-service'
             Assert-Equal 'name-mismatch' $wrong.Reason
         } finally {
-            Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID $child.Id -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -396,15 +395,15 @@ Describe 'Get-ActiveExtensionService' {
     AfterEach { Remove-YurunaTestTempDir $script:dir }
 
     It 'reports every marked service and its advertised target' {
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:dir -Active $true -BaseUrl 'http://10.0.0.9')
-        [void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $script:dir -Active $true -BaseUrl 'http://10.0.0.11/')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:dir -Active $true -BaseUrl 'http://10.0.0.9')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $script:dir -Active $true -BaseUrl 'http://10.0.0.11/')
         $active = Get-ActiveExtensionService -RuntimeDir $script:dir
         Assert-Equal 2 @($active.Areas).Count
         Assert-Equal 'http://10.0.0.9'  $active.Targets['stash-service']
         Assert-Equal 'http://10.0.0.11/' $active.Targets['pool-control-service']
     }
     It 'treats an explicit active:false as not running' {
-        [void](Write-ExtensionServiceMarker -Area 'stash-service' -RuntimeDir $script:dir -Active $false -BaseUrl 'http://10.0.0.9')
+        [void](Write-ExtensionServiceMarker -ExtensionArea 'stash-service' -RuntimeDir $script:dir -Active $false -BaseUrl 'http://10.0.0.9')
         Assert-Equal 0 @((Get-ActiveExtensionService -RuntimeDir $script:dir).Areas).Count
     }
     It 'ignores a runtime file that is not an extension marker' {
@@ -725,15 +724,7 @@ Describe 'the caching-proxy management daemon ships runnable' {
     }
 
     It 'is told an aggregator it can actually announce to' {
-        # The caching-proxy VM has NO /etc/yuruna/pool.env -- that file is baked
-        # into the service VMs that must be told where the aggregator is, and
-        # this VM is where the aggregator runs. Reading it here yielded an empty
-        # URL, which disables the beacon, and the area then never appears in the
-        # pool at all while every endpoint still answers.
-        #
-        # Loopback is equally wrong and fails differently: the announce handler
-        # derives the advertised URL from the request's source address and
-        # refuses a loopback one, so the beacon would be sent and rejected.
+        # See https://yuruna.link/42e220c4-0014
         $seed = [IO.Path]::Combine($script:RepoRoot, 'host', 'vmconfig', 'caching-proxy-service.base.user-data')
         $text = Get-Content -Raw -LiteralPath $seed
         Assert-True ($text -match '(?m)^\s*CPS_AGG=.*$') 'the seed sets an aggregator URL for the daemon'
@@ -747,16 +738,16 @@ Describe 'the caching-proxy management daemon ships runnable' {
 Describe 'the names a service VM answers to' {
     It 'collects the names a service VM answers to besides its own' {
         $config = [ordered]@{
-            vmStart      = [ordered]@{ serviceHostNames = @('Stash.Lab', 'cache.lab.', ' '); cachingProxyIp = 'cache.lab' }
+            vmStart      = [ordered]@{ serviceHostNames = @('Stash.Lab', 'cache.lab.', ' '); cachingProxyIPAddress = 'cache.lab' }
             repositories = [ordered]@{ mirror = [ordered]@{ url = 'http://mirror.lab/' } }
-            pool         = [ordered]@{ configurationGitUrl = 'http://cache.lab/pool-configuration.git' }
+            pool         = [ordered]@{ configurationRepositoryUrl = 'http://cache.lab/pool-configuration.git' }
         }
         Assert-Equal 'cache.lab,mirror.lab,stash.lab' (Get-ExtensionServiceHostNameSeed -Config $config)
         # Every address is served without an entry, so an address adds nothing.
         $addresses = [ordered]@{
-            vmStart      = [ordered]@{ serviceHostNames = @('192.168.7.42'); cachingProxyIp = '192.168.7.42' }
+            vmStart      = [ordered]@{ serviceHostNames = @('192.168.7.42'); cachingProxyIPAddress = '192.168.7.42' }
             repositories = [ordered]@{ mirror = [ordered]@{ url = 'http://[fd00::1]/' } }
-            pool         = [ordered]@{ configurationGitUrl = 'http://192.168.7.42/pool-configuration.git' }
+            pool         = [ordered]@{ configurationRepositoryUrl = 'http://192.168.7.42/pool-configuration.git' }
         }
         Assert-Equal '' (Get-ExtensionServiceHostNameSeed -Config $addresses)
         Assert-Equal '' (Get-ExtensionServiceHostNameSeed -Config $null)

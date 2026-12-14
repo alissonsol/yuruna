@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42418995-a462-47f5-816a-8709623807f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -390,7 +390,7 @@ function Save-UbuntuServerImage {
         Consults a download agent first when one is reachable (see
         https://yuruna.link/42ec97cd-0004); with no
         agent, or on any agent failure, resolves stable/daily, applies the
-        skip-if-same-source guard, downloads (through Save-CachedHttpUri
+        image reuse check, downloads (through Save-CachedHttpUri
         when available) and verifies SHA256. Either way it preserves the
         prior ISO as <baseImageName>.previous.iso and writes the sentinel
         <baseImageName>.txt with @(filename, url, byteCount).

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a1c8e3-5b47-4f60-9d2a-7e83b415cc09
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -302,10 +302,10 @@ Describe 'the anchor gate says which of the three things happened' {
         # they live. This map publishes that document under the file id the
         # document itself carries.
         $sbom = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'docs/sbom/README.md'))
-        $fileId = [regex]::Match($sbom, '(?m)^<a id="(42[0-9a-f]{6})-[0-9a-f]{4}"></a>').Groups[1].Value
-        Assert-True ([bool]$fileId) 'the framework SBOM document carries no stable anchor for the fixture map to publish'
+        $fileID = [regex]::Match($sbom, '(?m)^<a id="(42[0-9a-f]{6})-[0-9a-f]{4}"></a>').Groups[1].Value
+        Assert-True ([bool]$fileID) 'the framework SBOM document carries no stable anchor for the fixture map to publish'
         $script:FrameworkMap = New-LinkMap -Name 'framework-only.json' -Entry @(
-            , @($fileId, 'Software bill of materials',
+            , @($fileID, 'Software bill of materials',
                 'https://github.com/alissonsol/yuruna/blob/main/docs/sbom/README.md'))
     }
 
@@ -351,15 +351,7 @@ Describe 'the anchor gate says which of the three things happened' {
     }
 
     It 'fails when an id is recorded but the document no longer carries it' {
-        # The manifest is generated FROM the documents, so checking a pointer
-        # against the manifest alone proves only that the generator ran. A
-        # heading deleted and its id later reissued to different text would
-        # still look valid, and every published link to it would land on
-        # unrelated prose without any error -- the exact silent failure the
-        # id scheme exists to remove. So the gate asks the document.
-        #
-        # This points a real id at a document that does not contain it, which
-        # is the same condition a deleted heading produces.
+        # See https://yuruna.link/42e220c4-0014
         $real = ConvertFrom-Json -InputObject (Get-Content -Raw -LiteralPath (
             Join-Path $script:RepoRoot 'globalization/manifests/doc-anchors.json'))
         $victim = @($real.files | Where-Object { @($_.anchors).Count -gt 0 })[0]

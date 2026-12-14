@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42859ca6-4a84-417f-b9e8-f2a3a4dd84a5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,9 +47,9 @@
          or renamed suite is silent test loss
       5. a suite's test count dropped below its baseline -- a Describe that
          stopped discovering half its cases is silent test loss too
-      6. a suite skipped more tests than its baseline budget -- a host that
-         lacks a tool a suite needs counts its tests as total and passes
-         conditions 2 to 5, so a skip is the remaining silent test loss.
+      6. a suite skipped more applicable tests than this host's budget.
+         Other-host fixtures remain in the raw discovery and skip counts.
+         A missing tool on a supported host still consumes its allowance.
          -AllowSkipGrowth reports it as a warning instead, for a developer host
          that knowingly lacks the tool; the run records that, and release
          evidence refuses such a run.
@@ -92,7 +92,8 @@
       platformSkipped { "linux": 1, "windows": 0 } -- reviewed skip budgets for
                       known platforms. Missing entries use `skipped`; refresh
                       preserves both this map and that fallback budget. Actual
-                      observed skips remain in suite-results.json.
+                      skips remain in suite-results.json. The otherHostSkipped
+                      subset does not consume the host's allowance.
       timeoutSeconds  a cap of its own for one suite, for a suite that takes
                       several times longer on a slow host than the recorded cost
                       plus the allowance covers. It only raises the cap.
@@ -109,13 +110,13 @@
     -All. Without strace or python3 nothing is recorded and every suite runs.
     Records live under the clone's Git directory (yuruna/test-impact).
 
-    The suites are NOT part of a test cycle and this script must never be
+    The suites are NOT part of a cycle and this script must never be
     called from one -- it runs beside the harness, on a developer or CI host.
 
 .PARAMETER Root
     Tree to discover suites in. Defaults to the repo this script lives in.
     Pointing it at a fixture tree is how the runner's own suite exercises it;
-    outside a git work tree discovery falls back to a filesystem walk.
+    outside a git work tree discovery falls back to a file system walk.
 .PARAMETER Path
     Root-relative directories to search. Default: test/modules, host/modules.
 .PARAMETER Filter
@@ -140,7 +141,7 @@
     suite-results.json. Default .test-results (gitignored). Only one runner
     may write to this directory at a time.
 .PARAMETER BaselinePath
-    Tracked baseline used by conditions 4 and 5. Default
+    Tracked baseline used by conditions 4 through 6. Default
     test/modules/suite-baseline.json.
 .PARAMETER ListOnly
     Print the discovered suite paths and exit, running nothing. Lets a caller
@@ -151,12 +152,12 @@
     discovery paths, or an explicit -Path together with its own -BaselinePath
     (a separately recorded suite set, such as the private suites under
     dev-only/test), and no Filter or ListOnly. The existing baseline still guards
-    against lost suites/tests, and new skips are rejected. Result JSON and all
+    against lost suites/tests and excess skips on this host. Result JSON and all
     NUnit files are revalidated before replacement. Deliberate test removal or
     new skip allowances require a separate reviewed baseline edit.
 .PARAMETER RegisterNewSuites
     Run every discovered suite absent from an existing baseline and atomically
-    add only those passing, unskipped rows. Existing rows and their historical
+    add passing rows with no applicable skips. Existing rows and their historical
     full-run timestamp stay unchanged. Registration records its own timestamp
     and source hashes; it is not a full-run success claim. Refuse removed suites,
     changed discovery/source/baseline files, filters, and UpdateBaseline.
@@ -296,19 +297,23 @@ function Get-SuiteSkipBudget {
     return [int]$Row.skipped
 }
 
-# --- REGION: Get-SkippedCaseName
-# The names of the first few skipped cases in a suite's NUnit file, so a skip
-# over budget names what stopped running. Pester records no reason there.
-function Get-SkippedCaseName {
-    param([Parameter(Mandatory)][string]$XmlPath)
-    if (-not (Test-Path -LiteralPath $XmlPath)) { return @() }
-    try {
-        $document = [xml](Get-Content -LiteralPath $XmlPath -Raw -ErrorAction Stop)
-        return @($document.SelectNodes('//test-case[@executed="False"]') | ForEach-Object { $_.GetAttribute('name') } |
-            Where-Object { $_ } | Select-Object -First 3)
-    } catch {
-        return @()
+# --- REGION: Get-SuiteSkipEvidence
+function Get-SuiteSkipEvidence {
+    param([xml]$Document, [string]$Platform, [int]$Skipped)
+    # Only a skipped case explicitly excluded on this host can be deducted.
+    # Incomplete evidence, NotRun and unclassified skips consume the allowance.
+    $cases = $Document.SelectNodes('//test-case[@executed="False"]')
+    $excluded = 0
+    $names = @()
+    foreach ($case in $cases) {
+        if ($cases.Count -eq $Skipped -and $case.GetAttribute('result') -cin 'Ignored', 'Skipped' -and
+            $case.SelectSingleNode('reason/message').InnerText -ceq "Fixture excludes host $Platform") {
+            $excluded++
+        } elseif ($names.Count -lt 3 -and $case.GetAttribute('name')) {
+            $names += $case.GetAttribute('name')
+        }
     }
+    [pscustomobject]@{ OtherHostSkipped = $excluded; Names = $names }
 }
 
 # --- REGION: Test-SuiteCrashExit
@@ -455,7 +460,6 @@ function Assert-SuiteBaselineRefresh {
             $counts.skipped -gt $counts.total) { throw "Suite '$($row.path)' did not pass." }
         $previous = if ($Baseline) { $Baseline.suites.PSObject.Properties[$row.path] } else { $null }
         $skipBudget = if ($previous) { Get-SuiteSkipBudget -Row $previous.Value -Platform $Platform } else { 0 }
-        if ($counts.skipped -gt $skipBudget) { throw "Suite '$($row.path)' increased its skip budget ($skipBudget -> $($counts.skipped))." }
         if ($previous -and $counts.total -lt (Get-SuiteFloor -Row $previous.Value -Platform $Platform)) { throw "Suite '$($row.path)' lost tests." }
 
         $xmlPath = Join-Path $ResultsPath ('nunit-' + ($row.path -replace '[\\/]', '_') + '.xml')
@@ -483,6 +487,9 @@ function Assert-SuiteBaselineRefresh {
             $cases.Count -ne $counts.total -or $unexecuted.Count -ne $xmlSkipped -or $unexpected.Count -ne 0) {
             throw "NUnit evidence does not corroborate passing suite '$($row.path)'."
         }
+        $evidence = Get-SuiteSkipEvidence -Document $document -Platform $Platform -Skipped $xmlSkipped
+        $applicable = $xmlSkipped - $evidence.OtherHostSkipped
+        if ($applicable -gt $skipBudget) { throw "Suite '$($row.path)' increased its skip budget ($skipBudget -> $applicable)." }
         $sums.suites++
         $sums.tests += $counts.total
         foreach ($field in @('failed', 'errors', 'skipped')) { $sums[$field] += $counts[$field] }
@@ -672,7 +679,7 @@ function Get-NUnitCount {
 # git ls-files is the same selector tools/Invoke-Lint.ps1 uses, so both gates
 # see one set of files: tracked plus new, minus everything .gitignore covers.
 # A working tree where the harness has run holds generated copies of suites
-# under project/ and test/status/runtime/; walking the filesystem would sweep
+# under project/ and test/status/runtime/; walking the file system would sweep
 # those in and run each suite twice.
 function Test-SuiteInScope {
     param([string]$RelativePath, [string[]]$Under, [string]$NameFilter)
@@ -700,7 +707,7 @@ function Get-SuiteFile {
     }
 
     if (-not $tracked) {
-        # No git, or not a work tree: fall back to a filesystem walk of the
+        # No git, or not a work tree: fall back to a file system walk of the
         # requested directories only, which keeps the fallback from sweeping in
         # the generated trees above.
         $tracked = @(foreach ($u in $Under) {
@@ -1028,7 +1035,7 @@ try {
             $tracedFailure = $null
             while ($true) {
                 $psi = [Diagnostics.ProcessStartInfo]::new()
-                $psi.FileName               = (Get-Process -Id $PID).Path
+                $psi.FileName               = (Get-Process -ID $PID).Path
                 $psi.RedirectStandardOutput = $true
                 $psi.RedirectStandardError  = $true
                 $psi.UseShellExecute        = $false
@@ -1284,12 +1291,21 @@ try {
     $results = @(@($reused) + @($results | Where-Object { $null -ne $_ }) | Sort-Object path)
     $problems = [Collections.Generic.List[string]]::new()
     $skipGrowth = [Collections.Generic.List[string]]::new()
+    $skipNames = @{}
     # An error a worker wrote without throwing is a defect in the runner, not in
     # a suite; it fails the run without having stopped it.
     foreach ($record in @($workerErrors)) { $problems.Add("suite worker error: $($record.Exception.Message)") }
 
     # Report the originating failure before its canceled siblings.
     foreach ($r in ($results | Sort-Object @{ Expression = { $_.rc -eq 125 } }, path)) {
+        $otherHostSkipped = 0
+        if ($r.haveXml -and $r.skipped -gt 0) {
+            $xmlPath = Join-Path $ResultsPath ('nunit-' + ($r.path -replace '[\\/]', '_') + '.xml')
+            $evidence = Get-SuiteSkipEvidence -Document ([xml][IO.File]::ReadAllText($xmlPath)) -Platform $Platform -Skipped $r.skipped
+            $otherHostSkipped = $evidence.OtherHostSkipped
+            $skipNames[$r.path] = $evidence.Names
+        }
+        $r | Add-Member -NotePropertyName otherHostSkipped -NotePropertyValue $otherHostSkipped
         $aloneNote = if (-not $r.PSObject.Properties['alone']) { '' } else {
             switch ($r.alone) {
                 'passed' { ' -- passed when run alone after the parallel run: load-sensitive' }
@@ -1330,9 +1346,9 @@ try {
                 $problems.Add("$($p.Name): $now tests, baseline had $was -- tests disappeared")
             }
             $skipBudget = Get-SuiteSkipBudget -Row $p.Value -Platform $Platform
-            $skippedNow = [int]$seen[$p.Name].skipped
+            $skippedNow = [int]$seen[$p.Name].skipped - $seen[$p.Name].otherHostSkipped
             if ($skippedNow -gt $skipBudget) {
-                $cases = @(Get-SkippedCaseName -XmlPath (Join-Path $ResultsPath ('nunit-' + ($p.Name -replace '[\\/]', '_') + '.xml')))
+                $cases = $skipNames[$p.Name]
                 $line = "$($p.Name): $skippedNow skipped, budget $skipBudget -- tests stopped running$(if ($cases) { "; first: $($cases -join ' | ')" })"
                 if ($AllowSkipGrowth) { $skipGrowth.Add($line) } else { $problems.Add($line) }
             }
@@ -1362,6 +1378,7 @@ try {
         failed  = [int]($results | Measure-Object failed  -Sum).Sum
         errors  = [int]($results | Measure-Object errors  -Sum).Sum
         skipped = [int]($results | Measure-Object skipped -Sum).Sum
+        otherHostSkipped = [int]($results | Measure-Object otherHostSkipped -Sum).Sum
         reused  = $reused.Count
         seconds = [math]::Round($sw.Elapsed.TotalSeconds, 1)
     }
@@ -1444,7 +1461,7 @@ try {
             foreach ($row in $baseline.suites.PSObject.Properties) { $map[$row.Name] = $row.Value }
         }
         foreach ($r in $results) {
-            $row = [ordered]@{ total = $r.total; skipped = $r.skipped; seconds = $r.seconds }
+            $row = [ordered]@{ total = $r.total; skipped = $r.skipped - $r.otherHostSkipped; seconds = $r.seconds }
             $previous = if ($baseline -and -not $RegisterNewSuites) { $baseline.suites.PSObject.Properties[$r.path] } else { $null }
             if ($previous) {
                 foreach ($field in @('platformTotal', 'platformSkipped', 'timeoutSeconds')) {

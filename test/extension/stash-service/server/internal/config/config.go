@@ -56,7 +56,7 @@ const (
 // Presence beacon (https://yuruna.link/429e934f-0006). The daemon self-announces to the pool-aggregator-service
 // so the dashboard's Extension hosts row exists without depending on the
 // owning host's host service being up; the area is the extension-area name
-// the pool dashboard groups rows by.
+// the Yuruna hosts dashboard groups rows by.
 //
 // The period is set by the aggregator's health grace, not by the announce TTL.
 // An announce carries no address -- the aggregator derives one from the

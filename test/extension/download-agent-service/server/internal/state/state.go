@@ -2,7 +2,7 @@
 // Copyright (c) 2019-2026 by Alisson Sol et al.
 // GUID: 42a0e51f-7f8a-4593-9b70-8c015e20084d
 
-// Package state persists the download-agent service's operational state. See
+// Package state persists the download agent's operational state. See
 // ../../../../../../docs/download-agent.md#the-download-pool for the on-share
 // layout and why it degrades to an inert no-op. -- state.go
 package state
@@ -99,7 +99,7 @@ func AuditFile(agent string) string { return "audit." + fileSafe(agent) + ".json
 func StatusFile(agent string) string { return "status." + fileSafe(agent) + ".json" }
 
 // fileSafe keeps an agent name to characters every share accepts in a file
-// name; a host id or a host name already is.
+// name; a host ID or a host name already is.
 func fileSafe(agent string) string {
 	if agent == "" {
 		return "agent"

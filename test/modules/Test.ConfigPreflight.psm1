@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426aeda1-aa39-4af4-ab2d-2e9d00f2ca45
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -81,7 +81,7 @@ function Invoke-ConfigGate {
         This is the one step whose whole job is to describe the machine, and a
         green verdict is not the same as nothing to say: the WARN lines naming an
         unreachable server, a missing vault credential or a skipped active
-        pre-flight are exactly what a reader needs when the next step fails. A
+        preflight are exactly what a reader needs when the next step fails. A
         caller that wants a silent green simply ignores the field; one that keeps
         a run log should file it there.
     #>

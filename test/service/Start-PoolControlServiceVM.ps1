@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421a21ac-638b-4121-a908-7c26df6a9e86
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool-control service extension service
+.TAGS yuruna pool control service extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -23,7 +23,7 @@
 .DESCRIPTION
     Like Start-CachingProxyServiceVM / Start-StashServiceVM, the default path brings the
     service up on a dedicated VM (guest.pool-control-service): it runs the pool-storage
-    pre-flight, then delegates to the per-host New-VM.ps1, whose cloud-init fetches
+    preflight, then delegates to the per-host New-VM.ps1, whose cloud-init fetches
     the framework and runs the bring-up script that builds the Go daemon, installs
     pwsh + the pool-admin CLIs, CIFS-mounts the pool NAS for its state dir, and
     launches the daemon under systemd (UI + API on :80) INSIDE the guest -- no Go
@@ -46,7 +46,7 @@
     UI/API port for -HostSideProof only (the VM serves on :80). Default 8090 (kept
     clear of the host service's 8080).
 .PARAMETER AggregatorUrl
-    Pool-aggregator service base URL for the beacon, -HostSideProof only (the VM reads its
+    Pool aggregator base URL for the beacon, -HostSideProof only (the VM reads its
     aggregator URL from config via the seed). Optional (empty disables the beacon;
     the marker path still works).
 .PARAMETER AllowMirrorSource
@@ -82,8 +82,8 @@ param(
 # See https://yuruna.link/42e220c4-0008
 if ((-not $HostSideProof -or $WhatIfPreference) -and -not $PSCmdlet.ShouldProcess($VMName, 'Start or rebuild the service VM and configure host services')) { return }
 
-# The VM bring-up is the shared Start-ExtensionService.ps1 pipeline; the
-# host-side proof below is this service's alone.
+# --- REGION: Dispatch the service operation
+# Host-side proof uses the dedicated path below.
 if (-not $HostSideProof) {
     & (Join-Path $PSScriptRoot 'Start-ExtensionService.ps1') -VMName $VMName -ServiceKey 'pool-control' -Area 'pool-control-service' -CallerScript $PSCommandPath `
         -AllowMirrorSource:$AllowMirrorSource -AllowPseudoLocale:$AllowPseudoLocale -ForceRebuild:$ForceRebuild -Confirm:$false
@@ -156,14 +156,14 @@ if ($PSCmdlet.ShouldProcess($binPath, 'go build pool-control-service')) {
     } finally { Pop-Location }
 }
 
-# The configuration URL + host id come from config / the runtime identity.
-$configurationGitUrl = ''
+# The configuration URL + host ID come from config / the runtime identity.
+$configurationRepositoryUrl = ''
 try {
-    $cfg = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $paths.ConfigPath
-    if ($cfg -and $cfg['pool'] -and $cfg['pool']['configurationGitUrl']) { $configurationGitUrl = [string]$cfg['pool']['configurationGitUrl'] }
-} catch { Write-Verbose "configurationGitUrl lookup: $($_.Exception.Message)" }
-$hostId = Get-YurunaHostId
-Set-Variable -Name '__YurunaHostId' -Scope Global -Value $hostId
+    $cfg = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -Path $paths.ConfigPath
+    if ($cfg -and $cfg['pool'] -and $cfg['pool']['configurationRepositoryUrl']) { $configurationRepositoryUrl = [string]$cfg['pool']['configurationRepositoryUrl'] }
+} catch { Write-Verbose "configurationRepositoryUrl lookup: $($_.Exception.Message)" }
+$hostID = Get-YurunaHostID
+Set-Variable -Name '__YurunaHostID' -Scope Global -Value $hostID
 Import-Module (Join-Path $ModulesDir 'Test.HostDetection.psm1') -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.Capability.psm1') -Global -Force
 
@@ -177,17 +177,17 @@ catch { Write-Error $_ -ErrorAction Continue; exit $ExitFailure }
 
 # The pool a joining host is added to when it has none, as the VM seed names it.
 Import-Module (Join-Path $ModulesDir 'Test.Syzygy.psm1') -DisableNameChecking -Verbose:$false
-$defaultPoolId = try { Get-SyzygyName -RepoRoot $repoRoot -HostType (Get-HostType) } catch {
+$defaultPoolID = try { Get-SyzygyName -RepoRoot $repoRoot -HostType (Get-HostType) } catch {
     Write-Verbose "Default pool name lookup failed: $($_.Exception.Message)"
     ''
 }
 
 $goArgs = @('--http-addr', "0.0.0.0:$Port", '--repo-dir', $repoRoot, '--pwsh', $pwshExe,
     '--language', $poolControlLanguage)
-if ($configurationGitUrl)  { $goArgs += @('--configuration-git-url', $configurationGitUrl) }
-if ($defaultPoolId) { $goArgs += @('--default-pool-id', $defaultPoolId) }
+if ($configurationRepositoryUrl)  { $goArgs += @('--configuration-git-url', $configurationRepositoryUrl) }
+if ($defaultPoolID) { $goArgs += @('--default-pool-id', $defaultPoolID) }
 if ($AggregatorUrl) { $goArgs += @('--aggregator-url', $AggregatorUrl) }
-if ($hostId)        { $goArgs += @('--host-id', $hostId) }
+if ($hostID)        { $goArgs += @('--host-id', $hostID) }
 if ($AllowPseudoLocale) { $goArgs += '--allow-pseudo-locale' }
 
 # A stop published while the daemon was building wins: nothing is launched for
@@ -218,21 +218,21 @@ if ($PSCmdlet.ShouldProcess($binPath, "launch pool-control-service on :$Port")) 
         Write-Error (Format-YurunaOperatorMessage -Key 'runner.service_hostproof_exited' -Arguments @{ code = [string]$proc.ExitCode; port = [string]$Port }) -ErrorAction Continue
         exit $ExitFailure
     }
-    $localIp = try { [string](Get-BestHostIp) } catch { $null }
-    if ([string]::IsNullOrWhiteSpace($localIp)) { $localIp = '127.0.0.1' }
-    $localUrlHost = if ($localIp.Contains(':')) { "[$localIp]" } else { $localIp }
+    $localIP = try { [string](Get-BestHostIP) } catch { $null }
+    if ([string]::IsNullOrWhiteSpace($localIP)) { $localIP = '127.0.0.1' }
+    $localUrlHost = if ($localIP.Contains(':')) { "[$localIP]" } else { $localIP }
     Import-Module (Join-Path $ModulesDir 'Test.ExtensionService.psm1') -Global -Force
     # The start time lets a later Stop tell this daemon from an unrelated
     # process that inherited its pid.
     $procStartUnixMs = try { [DateTimeOffset]::new($proc.StartTime).ToUnixTimeMilliseconds() } catch { [long]0 }
-    [void](Write-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $runtimeDir `
+    [void](Write-ExtensionServiceMarker -ExtensionArea 'pool-control-service' -RuntimeDir $runtimeDir `
         -Active $true -BaseUrl "http://${localUrlHost}:$Port" -HostingMode 'host-process' `
         -Extra ([ordered]@{ pid = $proc.Id; port = $Port; processStartUnixMs = $procStartUnixMs }))
     $serviceOpResult = 'confirmed'
     if (Get-Command Write-HostRegistrationRecord -ErrorAction SilentlyContinue) {
         try { Write-HostRegistrationRecord -HostType (Get-HostType) -RepoRoot $repoRoot | Out-Null } catch { Write-Verbose "registration refresh: $($_.Exception.Message)" }
     }
-    Write-Verbose "Pool-control service running (pid $($proc.Id)) at http://${localUrlHost}:$Port  (UI: /, /hosts, /pools)."
+    Write-Verbose "Pool control service running (pid $($proc.Id)) at http://${localUrlHost}:$Port  (UI: /, /hosts, /pools)."
 }
 exit $ExitOk
 } finally {

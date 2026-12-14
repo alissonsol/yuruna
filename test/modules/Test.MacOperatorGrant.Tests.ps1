@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d41f07-9c3b-4a15-8e62-5b0f3ca9d7e1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@
     application and cannot be granted by any script, root included. Two things
     then decide what an operator's morning looks like.
 
-    The first is WHERE they are checked. The pre-cycle config gate and the
+    The first is WHERE they are checked. The pre-cycle configuration check and the
     per-cycle assertion are different entry points, and a grant enforced only by
     the second is discovered after the gate has already said the host is ready --
     with a runner waiting, from a message the gate never showed. So the cases
@@ -103,11 +103,11 @@ Describe 'the operator-grant registry' {
 
     It 'reports the skip variable as an override rather than as a grant' {
         Mock Test-MacScreenRecordingGrant -ModuleName Test.HostCondition.Mac { 'denied' }
-        $sr = @(Get-MacOperatorGrant -Id 'ScreenRecording')[0]
+        $sr = @(Get-MacOperatorGrant -ID 'ScreenRecording')[0]
         $saved = Save-YurunaTestEnvironment -Name $sr.SkipEnvVar
         try {
             [Environment]::SetEnvironmentVariable($sr.SkipEnvVar, '1')
-            $state = @(Get-MacOperatorGrantState -Id 'ScreenRecording')[0]
+            $state = @(Get-MacOperatorGrantState -ID 'ScreenRecording')[0]
             Assert-StringEqual 'overridden' $state.State `
                 'a forced check has to stay distinguishable from a real grant, or the report claims a permission the host does not have'
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
@@ -144,10 +144,10 @@ Describe 'the instruction renderer' {
         $priorContext = & $adapter { $script:OperatorContext }
         try {
             & $adapter { $script:OperatorContext = [pscustomobject]@{ ResolvedTag = 'en-US' } }
-            $english = @(Get-MacOperatorGrant -Id AutomationUtm)[0]
+            $english = @(Get-MacOperatorGrant -ID AutomationUtm)[0]
             $english.Title | Should -BeExactly 'Automation -> UTM'
             & $adapter { $script:OperatorContext = [pscustomobject]@{ ResolvedTag = 'qps-Ploc' } }
-            $pseudo = @(Get-MacOperatorGrant -Id AutomationUtm)[0]
+            $pseudo = @(Get-MacOperatorGrant -ID AutomationUtm)[0]
             $pseudo.Title | Should -Not -BeExactly $english.Title
             $pseudo.Id | Should -BeExactly 'AutomationUtm'
             $pseudo.DeepLink | Should -BeExactly 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation'
@@ -236,7 +236,7 @@ Describe 'the pre-cycle gate and the per-cycle assertion' {
     It 'gates on Ids the registry actually declares' {
         $macText = Get-Content -LiteralPath $script:MacModulePath -Raw
         $ids = @(Get-MacOperatorGrant).Id
-        $asserted = @([regex]::Matches($macText, "Assert-MacOperatorGrant -Id '([^']+)'") |
+        $asserted = @([regex]::Matches($macText, "Assert-MacOperatorGrant -ID '([^']+)'") |
             ForEach-Object { $_.Groups[1].Value }) | Select-Object -Unique
         Assert-True ($asserted.Count -ge 2) 'expected the runner to gate on at least Accessibility and Screen Recording'
         foreach ($id in $asserted) {
@@ -247,7 +247,7 @@ Describe 'the pre-cycle gate and the per-cycle assertion' {
 
 Describe 'the host-settings sweep' {
     It 'requests the grants and counts what is still missing' {
-        $body = (Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Set-MacHostConditionSet').Extent.Text
+        $body = (Get-YurunaTestFunctionAst -Path $script:MacModulePath -FunctionName 'Set-MacHostConditionSet').Extent.Text
         Assert-Match 'Invoke-MacOperatorGrantAssist' $body `
             'Enable-TestAutomation is where an operator is present, so it is where the dialogs get raised'
         Assert-Match 'unmet\.Add' $body `
@@ -258,7 +258,7 @@ Describe 'the host-settings sweep' {
         # The grant cannot be read without raising the dialog, so it stays
         # unprobed; asking for it is the first Apple Event to UTM, which an
         # unanswered dialog or a wedged UTM would otherwise hold forever.
-        $grant = @(Get-MacOperatorGrant -Id 'AutomationUtm')[0]
+        $grant = @(Get-MacOperatorGrant -ID 'AutomationUtm')[0]
         Assert-True ($null -eq $grant.Probe) 'the Automation grant stays unprobed'
         $prompt = $grant.Prompt.Ast
         $commands = @($prompt.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true))
@@ -269,7 +269,7 @@ Describe 'the host-settings sweep' {
         Assert-Match 'Get-MacUtmctlBundlePath' $prompt.Extent.Text 'the bundle copy stands in when no link is on PATH'
     }
 
-    It 'raises no dialog, opens no pane and waits for nothing under -NoPrompt, yet still counts what is missing' {
+    It 'raises no dialog, opens no pane and waits for nothing under -NoPrompt, yet still counts what is missing' -Tag 'Host:linux,macos' {
         if ($IsWindows) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Import-Module (Join-Path $here 'Test.MacUtmFakeHost.psm1') -Force -Global -DisableNameChecking
         $fake = New-MacUtmFakeHost -Root (New-YurunaTestTempDir -Prefix 'yrn-macgrant')
@@ -300,7 +300,7 @@ Describe 'the host-settings sweep' {
         # A caller repairing a host while someone else's work owns the
         # desktop must not raise a password prompt, restart Dock or the screen
         # saver, or raise a consent dialog; every one of those sites is gated.
-        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Set-MacHostConditionSet'
+        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -FunctionName 'Set-MacHostConditionSet'
         Assert-True ($fn.Body.ParamBlock.Parameters.Name.VariablePath.UserPath -contains 'NoGuiDisruption') 'the switch exists'
         $gated = {
             param($Site)
@@ -352,7 +352,7 @@ Describe 'the host-settings sweep' {
         # The wait is what turns "run it again to see if it worked" into a
         # confirmed grant. Ungated, it would stall an unattended install for the
         # full timeout per grant on a host where nobody is going to answer.
-        $body = (Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Invoke-MacOperatorGrantAssist').Extent.Text
+        $body = (Get-YurunaTestFunctionAst -Path $script:MacModulePath -FunctionName 'Invoke-MacOperatorGrantAssist').Extent.Text
         Assert-Match 'Test-YurunaCanPrompt' $body 'the re-probe loop has to be gated on a reachable operator'
         Assert-Match 'Get-MacSessionKind' $body 'a remote session can neither hold the grant nor raise its dialog, and has to be told so'
     }

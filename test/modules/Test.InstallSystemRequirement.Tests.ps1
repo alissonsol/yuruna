@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42aa791a-a124-4a3c-98f2-d6d34623c3d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,7 +76,7 @@ function Get-InstallerFunctionText {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory, Position = 0)][string]$Name)
-    $fn = Get-YurunaTestFunctionAst -Path $installer -Name $Name
+    $fn = Get-YurunaTestFunctionAst -Path $installer -FunctionName $Name
     if (-not $fn) { throw "Function '$Name' not found in $installer." }
     return $fn.Extent.Text
 }
@@ -442,7 +442,7 @@ param([switch]$SkipPreflight, [string]$YurunaDir, [string]$YurunaRepo, [string]$
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '', Justification = 'Variables are the inputs read by the production materialization scriptblock.')]
                 param($Body, $Fixture, $Passing)
                 $PSNativeCommandArgumentPassing = $Passing
-                $currentShellExe = (Get-Process -Id $PID).Path
+                $currentShellExe = (Get-Process -ID $PID).Path
                 $matTmp = $Fixture
                 $YurunaDir = 'C:\lab checkout\yuruna'
                 $YurunaRepo = 'https://example.invalid/yuruna.git'

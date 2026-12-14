@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d93b11-69e5-4250-b84e-294562b68efd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,11 +17,11 @@
 #requires -version 7
 
 # Shared squid caching-proxy-service download stack for the host drivers. Why
-# Resolve-CacheHostIp is injected rather than called by name, and the per-driver
+# Resolve-CacheHostIP is injected rather than called by name, and the per-driver
 # import/re-export contract:
 # docs/guest-image-setup.md#cache-routed-downloads-yurunahostdownloadpsm1
 
-# Own the dependencies (Get-CachingProxyServicePort, Format-IpUrlHost) rather than
+# Own the dependencies (Get-CachingProxyServicePort, Format-IPUrlHost) rather than
 # assuming a caller imported Yuruna.Common into a visible scope.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -30,7 +30,7 @@ Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Disa
 function Test-CachingProxyServicePort {
     <#
     .SYNOPSIS
-        Async TCP port probe with a bounded wait. $true when $IpAddress:$Port
+        Async TCP port probe with a bounded wait. $true when $IPAddress:$Port
         accepts within $TimeoutMs. BeginConnect+WaitOne caps the wait
         predictably; a synchronous TcpClient.Connect() blocks ~20s on a
         filtered/dropped port.
@@ -38,16 +38,16 @@ function Test-CachingProxyServicePort {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$IpAddress,
+        [Parameter(Mandatory)][string]$IPAddress,
         [Parameter(Mandatory)][int]$Port,
         [int]$TimeoutMs = 500
     )
     $tcp = [System.Net.Sockets.TcpClient]::new()
     try {
-        $h = $tcp.BeginConnect($IpAddress, $Port, $null, $null)
+        $h = $tcp.BeginConnect($IPAddress, $Port, $null, $null)
         return ($h.AsyncWaitHandle.WaitOne($TimeoutMs) -and $tcp.Connected)
     } catch {
-        Write-Verbose "Test-CachingProxyServicePort ${IpAddress}:${Port} failed: $($_.Exception.Message)"
+        Write-Verbose "Test-CachingProxyServicePort ${IPAddress}:${Port} failed: $($_.Exception.Message)"
         return $false
     } finally {
         $tcp.Close()
@@ -174,7 +174,7 @@ function Write-ImageSentinel {
 function Invoke-DownloadWithRetry {
     <#
     .SYNOPSIS
-        Bounded retry around a download scriptblock, driven by a wall-clock deadline (not an
+        Bounded retry around a download script block, driven by a wall-clock deadline (not an
         attempt count), for transient network failures on CA / image / checksum fetches.
         Re-throws the last error once the deadline is exhausted so callers still fail closed.
     #>
@@ -205,14 +205,14 @@ function Get-CacheProxyForHostDownload {
     .SYNOPSIS
         Returns a proxy config hashtable @{ Proxy; CaPemPath } for routing $Uri
         through the squid cache, or $null to go direct. The platform-specific
-        cache-IP discovery is injected as -ResolveCacheHostIp (a scriptblock the
-        driver supplies as a closure over its own Resolve-CacheHostIp).
+        cache-IP discovery is injected as -ResolveCacheHostIP (a script block the
+        driver supplies as a closure over its own Resolve-CacheHostIP).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$Uri,
-        [Parameter(Mandatory)][scriptblock]$ResolveCacheHostIp
+        [Parameter(Mandatory)][scriptblock]$ResolveCacheHostIP
     )
 
     $httpPort  = Get-CachingProxyServicePort -Scheme http
@@ -224,25 +224,25 @@ function Get-CacheProxyForHostDownload {
         return $null
     }
 
-    $cacheIp = & $ResolveCacheHostIp
-    if (-not $cacheIp) {
+    $cacheIP = & $ResolveCacheHostIP
+    if (-not $cacheIP) {
         Write-Verbose "Get-CacheProxyForHostDownload: no squid cache reachable on :${httpPort}; going direct."
         return $null
     }
 
-    $cacheHost = Format-IpUrlHost $cacheIp
+    $cacheHost = Format-IPUrlHost $cacheIP
     if ($scheme -eq 'http') {
         return @{ Proxy = "http://${cacheHost}:${httpPort}"; CaPemPath = $null }
     }
 
     # HTTPS via SSL-bump on the HTTPS port -- needs the apache CA endpoint on
     # :80 AND the SSL-bump listener. Probe both before committing.
-    if (-not (Test-CachingProxyServicePort -IpAddress $cacheIp -Port $httpsPort -TimeoutMs 500)) {
-        Write-Verbose "Get-CacheProxyForHostDownload: squid :${httpsPort} not reachable on $cacheIp; HTTPS goes direct."
+    if (-not (Test-CachingProxyServicePort -IPAddress $cacheIP -Port $httpsPort -TimeoutMs 500)) {
+        Write-Verbose "Get-CacheProxyForHostDownload: squid :${httpsPort} not reachable on $cacheIP; HTTPS goes direct."
         return $null
     }
-    if (-not (Test-CachingProxyServicePort -IpAddress $cacheIp -Port 80 -TimeoutMs 500)) {
-        Write-Verbose "Get-CacheProxyForHostDownload: apache :80 not reachable on $cacheIp (cannot fetch CA); HTTPS goes direct."
+    if (-not (Test-CachingProxyServicePort -IPAddress $cacheIP -Port 80 -TimeoutMs 500)) {
+        Write-Verbose "Get-CacheProxyForHostDownload: apache :80 not reachable on $cacheIP (cannot fetch CA); HTTPS goes direct."
         return $null
     }
     $caUrl = "http://${cacheHost}/yuruna-squid-ca.crt"
@@ -266,13 +266,13 @@ function Get-CacheProxyForHostDownload {
     # is slower but cannot be intercepted through the proxy.
     $verdict = $null
     try {
-        if (-not (Get-Command Resolve-YurunaPinnedProxyCa -ErrorAction SilentlyContinue)) {
+        if (-not (Get-Command Resolve-YurunaPinnedProxyCA -ErrorAction SilentlyContinue)) {
             Import-Module (Join-Path $PSScriptRoot '../../test/modules/Test.CachingProxyService.psm1') -Global -DisableNameChecking -WarningAction SilentlyContinue
         }
-        $verdict = Resolve-YurunaPinnedProxyCa -Pem ([IO.File]::ReadAllText($caPem)) -CacheHost $cacheIp -Statement (Get-CachingProxyServiceCaStatement -CacheHost $cacheIp)
+        $verdict = Resolve-YurunaPinnedProxyCA -Pem ([IO.File]::ReadAllText($caPem)) -CacheHost $cacheIP -Statement (Get-CachingProxyServiceCAStatement -CacheHost $cacheIP)
     } catch { Write-Verbose "Get-CacheProxyForHostDownload: CA trust check failed: $($_.Exception.Message)" }
     if (-not $verdict -or -not $verdict.Accepted) {
-        if ($verdict) { Write-YurunaProxyCaRefusal -CacheHost $cacheIp -Verdict $verdict }
+        if ($verdict) { Write-YurunaProxyCARefusal -CacheHost $cacheIP -Verdict $verdict }
         Remove-Item -LiteralPath $caPem -Force -ErrorAction SilentlyContinue
         return $null
     }
@@ -284,7 +284,7 @@ function Save-CachedHttpUri {
     .SYNOPSIS
         Download $Uri to $OutFile, routing through the squid cache when one is
         reachable (HTTP proxy, or HTTPS via the SSL-bump path), else direct.
-        -ResolveCacheHostIp is the driver-supplied cache-IP discovery closure;
+        -ResolveCacheHostIP is the driver-supplied cache-IP discovery closure;
         omit it (or pass $null) to download direct with no cache lookup.
     #>
     [CmdletBinding()]
@@ -292,16 +292,16 @@ function Save-CachedHttpUri {
     param(
         [Parameter(Mandatory)][string]$Uri,
         [Parameter(Mandatory)][string]$OutFile,
-        [scriptblock]$ResolveCacheHostIp
+        [scriptblock]$ResolveCacheHostIP
     )
     # See https://yuruna.link/42e220c4-0003
     # Every path runs on the resumable engine, so a transfer cut short resumes
     # at its next attempt instead of starting over.
-    if (-not $ResolveCacheHostIp) {
+    if (-not $ResolveCacheHostIP) {
         $null = Invoke-YurunaResumableDownload -Uri $Uri -OutFile $OutFile
         return
     }
-    $cfg = Get-CacheProxyForHostDownload -Uri $Uri -ResolveCacheHostIp $ResolveCacheHostIp
+    $cfg = Get-CacheProxyForHostDownload -Uri $Uri -ResolveCacheHostIP $ResolveCacheHostIP
     if (-not $cfg) {
         $null = Invoke-YurunaResumableDownload -Uri $Uri -OutFile $OutFile
         return
@@ -313,7 +313,7 @@ function Save-CachedHttpUri {
     }
     Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_103c960e4cbdd8a2' -Arguments @{ proxy = "$($cfg.Proxy)"; caPemPath = "$($cfg.CaPemPath)" }) -InformationAction Continue
     try {
-        Invoke-HttpsViaSquidBump -Uri $Uri -OutFile $OutFile -ProxyUrl $cfg.Proxy -CaPemPath $cfg.CaPemPath
+        Invoke-HttpsViaSquidBump -Uri $Uri -OutFile $OutFile -ProxyUrl $cfg.Proxy -CAPemPath $cfg.CaPemPath
     } finally {
         Remove-Item -LiteralPath $cfg.CaPemPath -Force -ErrorAction SilentlyContinue
     }
@@ -323,18 +323,18 @@ function Get-SquidBumpCertValidator {
     <#
     .SYNOPSIS
         Compiled-delegate certificate validator for the squid SSL-bump leaf:
-        accept iff the chain (seeded with $ExtraCa) roots at $ExtraCa by
+        accept iff the chain (seeded with $ExtraCA) roots at $ExtraCA by
         thumbprint, mirroring the pinned-CA policy.
     .DESCRIPTION
-        Returned as a C# delegate rather than a scriptblock because HttpClient
+        Returned as a C# delegate rather than a script block because HttpClient
         invokes ServerCertificateCustomValidationCallback on a TLS worker
-        thread that has no PowerShell runspace: a scriptblock there throws
+        thread that has no PowerShell runspace: a script block there throws
         "There is no Runspace available to run scripts in this thread" and
         fails every handshake. The type compiles once per process (guarded)
         and is idempotent across -Force module re-imports.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.X509Certificate2]$ExtraCa)
+    param([Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.X509Certificate2]$ExtraCA)
     if (-not ('YurunaSquidCertValidator' -as [type])) {
         Add-Type -TypeDefinition @'
 using System;
@@ -366,14 +366,14 @@ public static class YurunaSquidCertValidator
 }
 '@
     }
-    return [YurunaSquidCertValidator]::Make($ExtraCa)
+    return [YurunaSquidCertValidator]::Make($ExtraCA)
 }
 
 function Invoke-HttpsViaSquidBump {
     <#
     .SYNOPSIS
         Stream $Uri to $OutFile through the squid SSL-bump proxy, trusting only
-        the cache's CA at $CaPemPath (per-process, via a compiled validator),
+        the cache's CA at $CAPemPath (per-process, via a compiled validator),
         on the resumable download engine.
     #>
     [CmdletBinding()]
@@ -382,11 +382,11 @@ function Invoke-HttpsViaSquidBump {
         [Parameter(Mandatory)][string]$Uri,
         [Parameter(Mandatory)][string]$OutFile,
         [Parameter(Mandatory)][string]$ProxyUrl,
-        [Parameter(Mandatory)][string]$CaPemPath,
+        [Parameter(Mandatory)][string]$CAPemPath,
         [datetime]$Deadline = [datetime]::UtcNow.AddHours(2),
         [ValidateRange(1, 3600)][int]$IdleTimeoutSeconds = 60
     )
-    $null = Invoke-YurunaResumableDownload -Uri $Uri -OutFile $OutFile -ProxyUrl $ProxyUrl -CaPemPath $CaPemPath `
+    $null = Invoke-YurunaResumableDownload -Uri $Uri -OutFile $OutFile -ProxyUrl $ProxyUrl -CAPemPath $CAPemPath `
         -Deadline $Deadline -IdleTimeoutSeconds $IdleTimeoutSeconds -Activity "Downloading $Uri (via squid SSL-bump)"
 }
 
@@ -434,12 +434,12 @@ function Invoke-YurunaResumableDownload {
         status in the message for the caller's classification.
     .PARAMETER ProxyUrl
         HTTP proxy for the request: the squid HTTP port, or its SSL-bump port.
-    .PARAMETER CaPemPath
+    .PARAMETER CAPemPath
         With -ProxyUrl: trust only this CA for the TLS the proxy re-signs.
     .PARAMETER ExpectedByteCount
         The full length when the caller already knows it, or 0.
     .PARAMETER AssumeImmutable
-        The URI names one immutable artifact (a content-named download-agent
+        The URI names one immutable artifact (a content-named download agent
         generation), so a transfer resumes without a validator.
     .PARAMETER Deadline
         UTC wall-clock deadline for this call.
@@ -456,7 +456,7 @@ function Invoke-YurunaResumableDownload {
         [Parameter(Mandatory)][string]$Uri,
         [Parameter(Mandatory)][string]$OutFile,
         [string]$ProxyUrl,
-        [string]$CaPemPath,
+        [string]$CAPemPath,
         [int64]$ExpectedByteCount = 0,
         [switch]$AssumeImmutable,
         [datetime]$Deadline = [datetime]::UtcNow.AddHours(2),
@@ -476,24 +476,24 @@ function Invoke-YurunaResumableDownload {
     }
 
     $handler = [System.Net.Http.HttpClientHandler]::new()
-    $extraCa = $null
+    $extraCA = $null
     if ($ProxyUrl) {
         $handler.UseProxy = $true
         $handler.Proxy = [System.Net.WebProxy]::new([System.Uri]$ProxyUrl, $true)
     }
-    if ($CaPemPath) {
+    if ($CAPemPath) {
         # yuruna-squid-ca.crt is a cert-only PEM, so CreateFromPemFile (which
         # expects cert+key in one file) is not an option. Load from the DER bytes
         # parsed out of the PEM rather than the X509Certificate2 file constructor:
         # its PEM auto-detection goes through the platform crypto backend, which
         # reads PEM on Windows but FAILS on macOS. DER bytes load identically on
         # every platform.
-        $caPemText = [System.IO.File]::ReadAllText($CaPemPath)
+        $caPemText = [System.IO.File]::ReadAllText($CAPemPath)
         $caDerB64  = (($caPemText -split "`r?`n") | Where-Object { $_ -and ($_ -notmatch 'CERTIFICATE') }) -join ''
-        $extraCa   = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String($caDerB64))
-        # A compiled C# delegate, not a scriptblock: the callback fires on
+        $extraCA   = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String($caDerB64))
+        # A compiled C# delegate, not a script block: the callback fires on
         # HttpClient's TLS worker thread, which has no PowerShell runspace.
-        $handler.ServerCertificateCustomValidationCallback = Get-SquidBumpCertValidator -ExtraCa $extraCa
+        $handler.ServerCertificateCustomValidationCallback = Get-SquidBumpCertValidator -ExtraCa $extraCA
     }
     $client = [System.Net.Http.HttpClient]::new($handler, $true)
     # No client-level timeout: a cold multi-GB image legitimately takes hours;
@@ -524,7 +524,7 @@ function Invoke-YurunaResumableDownload {
     } finally {
         Write-Progress -Activity $Activity -Completed
         $client.Dispose()
-        if ($extraCa) { $extraCa.Dispose() }
+        if ($extraCA) { $extraCA.Dispose() }
     }
     if (-not $complete) {
         $have = if (Test-Path -LiteralPath $partial) { (Get-Item -LiteralPath $partial).Length } else { 0L }

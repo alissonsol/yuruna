@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42424ce3-9435-4785-bfcc-3963c111d3a3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -160,7 +160,7 @@ function Confirm-ResourceList {
         }
     }
 
-    # Non-empty secrets are informational for resources -- creation proceeds.
+    # Nonempty secrets are informational for resources -- creation proceeds.
     $secrets_folder = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/secrets"
     $null = Invoke-SecretFolderValidation -SecretsFolder $secrets_folder
 
@@ -302,7 +302,7 @@ function Confirm-WorkloadList {
         }
     }
 
-    # Non-empty secrets are required -- missing content blocks workload execution.
+    # Nonempty secrets are required -- missing content blocks workload execution.
     $secrets_folder = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/secrets"
     $secretsResult = Invoke-SecretFolderValidation -SecretsFolder $secrets_folder -RequireNonEmpty
     if (-not ($secretsResult)) { return (New-YurunaValidationResult $false $secretsResult.Reason) }

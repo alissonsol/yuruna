@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c6e83b-159d-4f27-8a0e-6b7d2c4901fa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -73,7 +73,7 @@ $Root = [IO.Path]::GetFullPath($Root)
 if (-not $ProjectRoot) { $ProjectRoot = Join-Path (Split-Path -Parent $Root) 'yuruna-project' }
 $ProjectRoot = [IO.Path]::GetFullPath($ProjectRoot)
 
-$script:PowerShellPath = (Get-Process -Id $PID).Path
+$script:PowerShellPath = (Get-Process -ID $PID).Path
 
 function Write-Line {
     param([string]$Text = '')

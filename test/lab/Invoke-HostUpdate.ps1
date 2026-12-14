@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42744b5f-913d-4a41-bf5f-800b9670f2d0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,6 +61,7 @@ param(
     [Parameter(ParameterSetName = 'Release', Mandatory)][ValidatePattern('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', Options = 'None')][string]$Release
 )
 
+# --- REGION: Initialize environment
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 
 # Restored in finally, null-aware, so an in-process caller keeps its own
@@ -79,12 +80,14 @@ $terminalState = @('completed', 'refused', 'abandoned')
 $controllerLock = $null
 $lifetimeLock = $null
 
+# --- REGION: Write-HostUpdateLine
 function Write-HostUpdateLine {
     param([Parameter(Mandatory)][string]$Key, [hashtable]$Arguments = @{}, [switch]$Warning)
     $line = Format-YurunaOperatorMessage -Key $Key -Arguments $Arguments
     if ($Warning) { Write-Warning $line } else { Write-Information $line }
 }
 
+# --- REGION: Get-HostUpdateDebtText
 function Get-HostUpdateDebtText {
     param([AllowNull()]$Row)
     $debt = @()
@@ -96,11 +99,13 @@ function Get-HostUpdateDebtText {
 }
 
 try {
+    # --- REGION: Import operation modules
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.Prelude.psm1') -Global -Force -DisableNameChecking
     $paths = Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfolder
     Initialize-YurunaEntryPointModuleSet -For HostUpdate -ModulesDir $paths.ModulesDir
 
     if ($PSCmdlet.ParameterSetName -eq 'Request') {
+        # --- REGION: Admit the update request
         $phase = 'admission'
         $runtimeDir = Initialize-YurunaRuntimeDir
         $canonical = Resolve-YurunaCanonicalPath -Path $runtimeDir
@@ -119,10 +124,10 @@ try {
             Write-HostUpdateLine -Key 'runner.host_update_scope_unavailable' -Arguments @{ scopes = $scopes; scope = $Scope } -Warning
             exit (Get-EntryPointExitCode -Outcome Failure)
         }
-        $requestId = New-YurunaHostOperationRequestId
+        $requestID = New-YurunaHostOperationRequestID
         $drainValue = if ($Drain) { 'now' } else { 'after-cycle' }
         $admissionArguments = @{
-            RequestId = $requestId; Channel = 'local'; Scope = $Scope; Drain = $drainValue; DrainSeconds = $DrainSeconds
+            RequestId = $requestID; Channel = 'local'; Scope = $Scope; Drain = $drainValue; DrainSeconds = $DrainSeconds
             RuntimeDir = $runtimeDir; HostType = $hostType
         }
         if ($ExpectCommit) { $admissionArguments.ExpectCommit = $ExpectCommit.ToLowerInvariant() }
@@ -131,7 +136,7 @@ try {
             { $_ -cin @('queued', 'taken-over') } {
                 $attach = Get-HostUpdateConsoleHint
                 Write-HostUpdateLine -Key 'runner.host_update_queued' -Arguments @{
-                    requestId = $requestId; scope = $Scope; drain = $drainValue
+                    requestId = $requestID; scope = $Scope; drain = $drainValue
                     stateFile = [System.IO.Path]::Combine($runtimeDir, 'host-update.state.json'); attach = $attach
                 }
                 if ($admission.Decision -ceq 'taken-over') {
@@ -140,13 +145,13 @@ try {
                 $exitCode = Get-EntryPointExitCode -Outcome Ok
             }
             'busy' {
-                $activeId = if ($admission.ActiveRequestId) { [string]$admission.ActiveRequestId } else { '-' }
-                Write-HostUpdateLine -Key 'runner.host_update_busy' -Arguments @{ activeKind = [string]$admission.ActiveKind; activeRequestId = $activeId } -Warning
+                $activeID = if ($admission.ActiveRequestId) { [string]$admission.ActiveRequestId } else { '-' }
+                Write-HostUpdateLine -Key 'runner.host_update_busy' -Arguments @{ activeKind = [string]$admission.ActiveKind; activeRequestId = $activeID } -Warning
                 $exitCode = Get-EntryPointExitCode -Outcome Failure
             }
             default {
                 Write-HostUpdateLine -Key 'runner.host_update_refused' -Arguments @{
-                    requestId = $requestId; decision = [string]$admission.Decision; reason = $(if ($admission.Reason) { [string]$admission.Reason } else { '-' })
+                    requestId = $requestID; decision = [string]$admission.Decision; reason = $(if ($admission.Reason) { [string]$admission.Reason } else { '-' })
                 } -Warning
                 # A journal or lock this command could not use is not a
                 # refusal of the request.
@@ -155,8 +160,9 @@ try {
             }
         }
     } else {
+        # --- REGION: Release the update request
         $phase = 'release'
-        $row = Get-HostUpdateRequest -RequestId $Release
+        $row = Get-HostUpdateRequest -RequestID $Release
         $refuse = {
             param([string]$Reason)
             Write-HostUpdateLine -Key 'runner.host_update_release_refused' -Arguments @{ requestId = $Release; reason = $Reason } -Warning
@@ -181,7 +187,7 @@ try {
                 Write-HostUpdateLine -Key 'runner.host_update_release_controller_running' -Arguments @{ requestId = $Release; pid = "$controllerPid" } -Warning
                 exit (Get-EntryPointExitCode -Outcome Failure)
             }
-            $mark = Request-HostUpdateRelease -RequestId $Release -Actor 'host-command' -Confirm:$false
+            $mark = Request-HostUpdateRelease -RequestID $Release -Actor 'host-command' -Confirm:$false
             if ([string]$mark.Decision -cne 'marked') {
                 $exitCode = & $refuse ([string]$mark.Reason)
                 if ([string]$mark.Decision -ceq 'unavailable') { $exitCode = Get-EntryPointExitCode -Outcome CannotRun }
@@ -192,7 +198,7 @@ try {
             $wait = [System.Diagnostics.Stopwatch]::StartNew()
             $ended = $null
             while ($wait.Elapsed.TotalSeconds -lt 60) {
-                $current = Get-HostUpdateRequest -RequestId $Release
+                $current = Get-HostUpdateRequest -RequestID $Release
                 if (-not $current -or [string]$current['state'] -cin $terminalState) { $ended = $current; break }
                 Start-Sleep -Milliseconds 1000
             }
@@ -221,7 +227,7 @@ try {
                 if ([string]$lifetimeLock.Reason -cne 'held-elsewhere') { $exitCode = Get-EntryPointExitCode -Outcome CannotRun }
                 exit $exitCode
             }
-            $row = Get-HostUpdateRequest -RequestId $Release
+            $row = Get-HostUpdateRequest -RequestID $Release
             if (-not $row -or [string]$row['state'] -cnotin @('running', 'recovery-pending')) { exit (& $refuse 'not-claimed') }
             $privateRoot = Get-HostOperationPrivateRoot
             if (-not $privateRoot.Resolved) { $exitCode = & $refuse 'private-state-unavailable'; exit (Get-EntryPointExitCode -Outcome CannotRun) }
@@ -234,7 +240,7 @@ try {
             foreach ($name in @($phases.Keys)) {
                 $entry = $phases[$name]
                 if ($entry -isnot [System.Collections.IDictionary] -or [string]$entry['state'] -ne 'started' -or $entry['child'] -isnot [System.Collections.IDictionary]) { continue }
-                if ((Get-YurunaProcessIdentityLiveness -ProcessId $entry['child']['pid'] -StartTimeUnixMs $entry['child']['startTimeUnixMs']) -ne 'dead') { exit (& $refuse 'step-alive') }
+                if ((Get-YurunaProcessIdentityLiveness -ProcessID $entry['child']['pid'] -StartTimeUnixMs $entry['child']['startTimeUnixMs']) -ne 'dead') { exit (& $refuse 'step-alive') }
             }
             # The shim upgrades PowerShell holding no lock; its result file
             # says it ended, its bound that it cannot still run.
@@ -250,21 +256,15 @@ try {
                 } catch { $startedMs = 0 }
                 if (-not ($resultFile -and (Test-Path -LiteralPath $resultFile)) -and [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $startedMs -lt 1200000) { exit (& $refuse 'pwsh-upgrade-running') }
             }
+            # --- REGION: Release temporary elevation
+            # See https://yuruna.link/42f909ad-002b
             $elevationCleared = $false
             $armed = @($row['obligations'] | Where-Object { $_ -is [System.Collections.IDictionary] -and [string]$_['status'] -eq 'armed' } | ForEach-Object { [string]$_['id'] })
             # The host type the update was admitted under, which is this host's.
             $releaseHostType = [string]$row['hostType']
             if ($releaseHostType -cnotin @('host.ubuntu.kvm', 'host.windows.hyper-v', 'host.macos.utm')) { $releaseHostType = Get-HostUpdateHostType }
             if ($releaseHostType -ceq 'host.macos.utm' -and $armed -ccontains 'elevation') {
-                # macOS has no units: the installer or Enable-TestAutomation of
-                # this update is found by its arguments. Its root members can
-                # only be signaled through the temporary rule, so they are
-                # ended while the rule is in force, and the rule goes whether
-                # or not they all ended; one left keeps the obligation as debt.
-                # An Enable-TestAutomation is this update's only when it runs
-                # from the checkout the controller ran the update's steps
-                # from, or the runner's; this command's own checkout stands in
-                # only when neither is recorded.
+                # Identify the update's processes by their recorded checkout.
                 $checkouts = [System.Collections.Generic.List[string]]::new()
                 $controllerRoot = Get-HostUpdateControllerRoot -NoCreate
                 if ($controllerRoot) {
@@ -274,7 +274,7 @@ try {
                 $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir ([string]$row['runtimeDir']) -PrivateRoot ([string]$privateRoot.Path)
                 if ($launch.Valid -and [System.IO.Path]::IsPathRooted([string]$launch.Record['repoRoot'])) { $checkouts.Add([string]$launch.Record['repoRoot']) }
                 if ($checkouts.Count -eq 0) { $checkouts.Add([string]$paths.RepoRoot) }
-                $work = Get-HostUpdateMacElevatedWork -RequestId $Release -Checkout $checkouts.ToArray()
+                $work = Get-HostUpdateMacElevatedWork -RequestID $Release -Checkout $checkouts.ToArray()
                 $workEnded = ($null -ne $work) -and (Stop-HostUpdateMacElevatedWork -Work $work -Confirm:$false)
                 $ruleRemoved = Remove-HostUpdateSudoRule -HostType $releaseHostType -Confirm:$false
                 $elevationCleared = $workEnded -and $ruleRemoved
@@ -295,12 +295,12 @@ try {
                 $gate = Get-YurunaRunnerGateState -RuntimeDir ([string]$row['runtimeDir']) -PrivateRoot ([string]$privateRoot.Path)
                 if ($gate.State -ceq 'open') { $opened = $true; break }
                 if ($gate.State -cnotin @('closed', 'recovery-pending', 'handoff') -or $gateIds -cnotcontains [string]$gate.RequestId) { break }
-                $write = Set-YurunaRunnerGate -State released -RequestId ([string]$row['requestId']) -Attempt 1 -RuntimeDir ([string]$row['runtimeDir']) `
+                $write = Set-YurunaRunnerGate -State released -RequestID ([string]$row['requestId']) -Attempt 1 -RuntimeDir ([string]$row['runtimeDir']) `
                     -ExpectedGeneration ([string]$gate.Generation) -OwnerPid $PID -OwnerRole controller -PrivateRoot ([string]$privateRoot.Path) -Confirm:$false
                 $opened = [bool]$write.Written
             }
             if (-not $opened) { exit (& $refuse 'gate-not-opened') }
-            $released = Complete-HostUpdateRelease -RequestId $Release -Actor 'host-command' -LifetimeLock $lifetimeLock -ElevationCleared:$elevationCleared -Confirm:$false
+            $released = Complete-HostUpdateRelease -RequestID $Release -Actor 'host-command' -LifetimeLock $lifetimeLock -ElevationCleared:$elevationCleared -Confirm:$false
             if (-not $released.Released) { exit (& $refuse ([string]$released.Reason)) }
             $debtText = if (@($released.Debt).Count -gt 0) { @($released.Debt) -join ',' } else { 'none' }
             Write-HostUpdateLine -Key 'runner.host_update_released' -Arguments @{ requestId = $Release; verdict = 'released'; debt = $debtText }
@@ -317,6 +317,7 @@ try {
 } finally {
     if ($lifetimeLock -and $lifetimeLock.Held) { Exit-YurunaSingleFlightLock -Lock $lifetimeLock }
     if ($controllerLock -and $controllerLock.Held) { Exit-YurunaSingleFlightLock -Lock $controllerLock }
+    # --- REGION: Restore the caller environment
     foreach ($name in $savedEnvironment.Keys) {
         if ($savedEnvironment[$name].Present) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name].Value) }
         else { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue -Confirm:$false }
@@ -324,4 +325,6 @@ try {
     $ErrorActionPreference = $savedPreference.ErrorAction
     $InformationPreference = $savedPreference.Information
 }
+
+# --- REGION: Completion
 exit $exitCode

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42de6dd0-d68a-40b1-a0d0-b2d21c4caf3c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,8 +25,8 @@
     Set-HostAlias rewrites the hosts file so that exactly one of two end
     states holds for the supplied hostname:
 
-      Upsert  -- when -IPAddress carries a non-empty, valid address, the
-                 file ends with a single 'IPAddress<tab>ComputerName' line
+      Upsert  -- when -IPAddress carries a nonempty, valid address, the
+                 file ends with a single 'IPAddress<tab>Hostname' line
                  mapping the hostname. Any pre-existing mapping for the same
                  hostname is replaced (no duplicates accumulate).
 
@@ -51,9 +51,9 @@
     the case that needs this: without the flush the connection goes to the
     machine the name used to mean.
 
-.PARAMETER ComputerName
+.PARAMETER Hostname
     The hostname (or fully qualified domain name) to map. Mandatory.
-    Accepts the alias -HostName. Matching against the existing file is
+    Matching against the existing file is
     case-insensitive and bounded to a whole hostname token, so 'web1' never
     disturbs an unrelated 'web1.corp' entry.
 
@@ -63,22 +63,22 @@
     string the hostname's mapping is removed (delete semantics).
 
 .INPUTS
-    System.String. ComputerName and IPAddress bind from the pipeline by
+    System.String. Hostname and IPAddress bind from the pipeline by
     property name, so objects with those properties can be piped in.
 
 .OUTPUTS
     None. Progress is written to the verbose stream; honors -WhatIf/-Confirm.
 
 .EXAMPLE
-    PS> ./Set-HostAlias.ps1 -ComputerName registry.localtest -IPAddress 127.0.0.1
+    PS> ./Set-HostAlias.ps1 -Hostname registry.localtest -IPAddress 127.0.0.1
     Maps registry.localtest to 127.0.0.1 (creating or replacing the entry).
 
 .EXAMPLE
-    PS> ./Set-HostAlias.ps1 -HostName registry.localtest
+    PS> ./Set-HostAlias.ps1 -Hostname registry.localtest
     Removes any hosts-file mapping for registry.localtest.
 
 .EXAMPLE
-    PS> ./Set-HostAlias.ps1 -ComputerName cache.localtest -IPAddress ::1 -WhatIf
+    PS> ./Set-HostAlias.ps1 -Hostname cache.localtest -IPAddress ::1 -WhatIf
     Shows what would change without touching the file.
 
 .LINK
@@ -88,9 +88,8 @@
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
     [Parameter(Mandatory = $true, Position = 0, ValueFromPipelineByPropertyName = $true)]
-    [Alias('HostName')]
     [ValidateNotNullOrEmpty()]
-    [string]$ComputerName,
+    [string]$Hostname,
 
     [Parameter(Position = 1, ValueFromPipelineByPropertyName = $true)]
     [AllowEmptyString()]
@@ -181,9 +180,9 @@ begin {
 }
 
 process {
-    $name     = $ComputerName.Trim()
-    $targetIp = if ($null -ne $IPAddress) { $IPAddress.Trim() } else { '' }
-    $isUpsert = -not [string]::IsNullOrWhiteSpace($targetIp)
+    $name     = $Hostname.Trim()
+    $targetIP = if ($null -ne $IPAddress) { $IPAddress.Trim() } else { '' }
+    $isUpsert = -not [string]::IsNullOrWhiteSpace($targetIP)
 
     # Reject anything that is not a single hostname/FQDN token. Under an
     # elevated write an embedded newline would inject an extra hosts-file
@@ -193,7 +192,7 @@ process {
     # tolerated, dot-separated, 253 chars max).
     $hostnamePattern = '\A(?=.{1,253}\z)[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?(\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*\z'
     if ($name -notmatch $hostnamePattern) {
-        throw (Format-YurunaOperatorMessage -Key 'automation.operator_e87092c2e06d1183' -Arguments @{ computerName = "$ComputerName" })
+        throw (Format-YurunaOperatorMessage -Key 'automation.operator_e87092c2e06d1183' -Arguments @{ computerName = "$Hostname" })
     }
 
     # Validate the address before it can reach disk: a malformed value would
@@ -203,10 +202,10 @@ process {
     # text keeps the file unambiguous and repeat runs idempotent.
     if ($isUpsert) {
         $parsed = [System.Net.IPAddress]::Any
-        if (-not [System.Net.IPAddress]::TryParse($targetIp, [ref]$parsed)) {
-            throw (Format-YurunaOperatorMessage -Key 'automation.operator_c2498d8f40bd3b7e' -Arguments @{ targetIp = "$targetIp" })
+        if (-not [System.Net.IPAddress]::TryParse($targetIP, [ref]$parsed)) {
+            throw (Format-YurunaOperatorMessage -Key 'automation.operator_c2498d8f40bd3b7e' -Arguments @{ targetIp = "$targetIP" })
         }
-        $targetIp = $parsed.ToString()
+        $targetIP = $parsed.ToString()
     }
 
     # --- REGION: Read current content (a missing file is treated as empty)
@@ -251,7 +250,7 @@ process {
     # --- REGION: 5. Conditional upsert / delete
     $final = $kept
     if ($isUpsert) {
-        $final += ("{0}`t{1}" -f $targetIp, $name)
+        $final += ("{0}`t{1}" -f $targetIP, $name)
     }
 
     # Genuine idempotency: if the result equals what is already on disk, make
@@ -261,7 +260,7 @@ process {
         return
     }
 
-    $action = if ($isUpsert) { "Map '$name' -> '$targetIp'" } else { "Remove host alias '$name'" }
+    $action = if ($isUpsert) { "Map '$name' -> '$targetIP'" } else { "Remove host alias '$name'" }
     if ($PSCmdlet.ShouldProcess($script:HostsPath, $action)) {
         # --- REGION: 6. Cross-platform safe, atomic write
         # See https://yuruna.link/42d69dfa-0027

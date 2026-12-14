@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428fe362-c96d-4c08-9308-f0535686fefc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,12 +18,12 @@
 
 <#
 .SYNOPSIS
-    Behavioral coverage for Invoke-PerGuestNewVm: which optional arguments a
+    Behavioral coverage for Invoke-PerGuestNewVM: which optional arguments a
     guest's New-VM.ps1 is handed, in what order, and what the dispatcher says
     about the ones it withholds.
 .DESCRIPTION
     A sequence's cascaded values (user name, host name, memory, cores, nested
-    virtualization) and the caching-proxy URL reach a guest only through this
+    virtualization) and the caching proxy URL reach a guest only through this
     dispatcher, and it hands each one only to a script that declares the
     matching parameter. Nothing fails when a value is dropped by mistake: the
     VM is built, with the wrong user, name or size. The one trace is a Verbose
@@ -36,7 +36,7 @@
         declares its own parameters, whatever order the guest script declares
         them in. That order is visible in the "Running:" Verbose line and on
         the child's command line.
-      * The caching-proxy URL is the exception to "forward only a non-empty
+      * The caching proxy URL is the exception to "forward only a nonempty
         value". Every caller binds it, and an empty value is how a caller says
         "no cache", so a script that declares it must still receive the empty
         string. It is also the one value withheld without a Verbose line.
@@ -142,7 +142,7 @@ BeforeAll {
         if ($ErrorPreference) { $call['ErrorAction'] = $ErrorPreference }
         $relayed = $null
         $global:LASTEXITCODE = $script:UntouchedExitCode
-        $emitted = @(Invoke-PerGuestNewVm @call -Verbose -InformationVariable relayed 2>&1 4>&1)
+        $emitted = @(Invoke-PerGuestNewVM @call -Verbose -InformationVariable relayed 2>&1 4>&1)
         $exitCode = $global:LASTEXITCODE
         $lines = @($relayed | ForEach-Object { [string]$_.MessageData })
         $report = @{ 'RECEIVED:' = @(); 'UNDECLARED:' = @() }
@@ -252,7 +252,7 @@ Describe 'per-guest New-VM dispatch -- what a declaring script receives' {
     It 'forwards every optional parameter the dispatcher declares, in its declaration order' {
         # Read from the function itself, so a pass-through parameter added to
         # the dispatcher without the forwarding to go with it fails here.
-        $command = Get-Command -Name Invoke-PerGuestNewVm
+        $command = Get-Command -Name Invoke-PerGuestNewVM
         $common = @([System.Management.Automation.PSCmdlet]::CommonParameters) + @([System.Management.Automation.PSCmdlet]::OptionalCommonParameters)
         $optional = @($command.Parameters.Values | Where-Object {
                 $_.Name -notin $common -and
@@ -291,7 +291,7 @@ Describe 'per-guest New-VM dispatch -- what a declaring script receives' {
 
     It 'treats any non-empty string as a value, including 0 and False' {
         # The values are strings the guest script parses for itself; the
-        # dispatcher's only test is "non-empty".
+        # dispatcher's only test is "nonempty".
         $run = Invoke-Dispatch -GuestKey 'guest.all' -Bind @{ Cores = '0'; ExposeVirtualizationExtensions = 'False' }
         Confirm-Outcome -Run $run -Success $true
         $run.Received | Should -BeExactly "VMName=$($script:VMName)`nCores=0`nExposeVirtualizationExtensions=False"
@@ -491,7 +491,7 @@ Describe 'per-guest New-VM dispatch -- strict mode in the module scope' {
     # a host and nowhere else. This Describe runs last: the setting stays on the
     # module until AfterAll.
     BeforeAll {
-        $script:DispatcherModule = (Get-Command -Name Invoke-PerGuestNewVm).Module
+        $script:DispatcherModule = (Get-Command -Name Invoke-PerGuestNewVM).Module
         . $script:DispatcherModule { Set-StrictMode -Version Latest }
     }
     AfterAll {

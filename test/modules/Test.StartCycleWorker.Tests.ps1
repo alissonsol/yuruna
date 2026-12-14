@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42de8e40-1c77-40c0-96f2-3a5e144992e2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ Import-Module (Join-Path $here 'Test.SingleFlightLock.psm1') -Force -Global -Dis
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Worker = Join-Path $here 'Invoke-StartCycleWorker.ps1'
 $script:Runner = Join-Path $script:RepoRoot 'test/Start-TestRunner.ps1'
-$script:Pwsh = (Get-Process -Id $PID).Path
+$script:Pwsh = (Get-Process -ID $PID).Path
 
 $script:StubModule = @'
 $script:StubDir = $env:YURUNA_TEST_STUB_DIR
@@ -52,13 +52,13 @@ function Get-StubControl { param([string]$Name)
     if (Test-Path -LiteralPath $path) { return ([IO.File]::ReadAllText($path)).Trim() }
     return '' }
 function Get-YurunaHostOperationLockPath { param([switch]$NoCreate) $null = $NoCreate; Write-StubCall 'lockpath'; return (Join-Path $script:StubDir 'host-operation.lock') }
-function Confirm-StartCycleReservation { param($OperationId, $Generation, $LifetimeLock, $Worker)
-    Write-StubCall "confirm:$OperationId|$Generation|$([bool]$LifetimeLock.Held)|$($Worker.pid)"
+function Confirm-StartCycleReservation { param($OperationID, $Generation, $LifetimeLock, $Worker)
+    Write-StubCall "confirm:$OperationID|$Generation|$([bool]$LifetimeLock.Held)|$($Worker.pid)"
     $reservation = Get-StubControl 'reservation'
     if ($reservation -like 'reason:*') { return [pscustomobject]@{ Valid = $false; Reason = $reservation.Substring(7) } }
-    if ($reservation -eq "$OperationId|$Generation") { return [pscustomobject]@{ Valid = $true; Reason = 'valid' } }
+    if ($reservation -eq "$OperationID|$Generation") { return [pscustomobject]@{ Valid = $true; Reason = 'valid' } }
     return [pscustomobject]@{ Valid = $false; Reason = 'reservation-lost' } }
-function Complete-StartCycleReservation { param($OperationId, $Generation) Write-StubCall "complete:$OperationId|$Generation"; return [pscustomobject]@{ Cleared = $true } }
+function Complete-StartCycleReservation { param($OperationID, $Generation) Write-StubCall "complete:$OperationID|$Generation"; return [pscustomobject]@{ Cleared = $true } }
 function Start-YurunaDetachedProcess { param($FilePath, $ArgumentList, $WorkingDirectory, $StdOutPath, $StdErrPath, $StdInPath, $PrivateDirectory, $Environment, $Deadline, [switch]$Confirm)
     $null = $Deadline, $Confirm
     Write-StubCall ('launch:' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{

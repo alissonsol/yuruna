@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42133455-646c-4f1b-a9ea-06827d9e94e1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,8 +78,8 @@ BeforeAll {
     # Admission reads the runner gate by name; an open gate lets a scratch
     # host update be queued and claimed.
     ${function:global:Get-YurunaRunnerGateState} = {
-        param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-        $null = $RuntimeDir, $TokenId, $PrivateRoot
+        param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+        $null = $RuntimeDir, $TokenID, $PrivateRoot
         [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' }
     }
 
@@ -247,7 +247,7 @@ function Start-Sleep { param([int]$Milliseconds) $null = $Milliseconds }
         param([Parameter(Mandatory)][string]$HomePath, [Parameter(Mandatory)]$Stub, [Parameter(Mandatory)][string[]]$Text)
         $fixture = Join-Path $Stub.Base ([guid]::NewGuid().ToString('N') + '.ps1')
         [IO.File]::WriteAllText($fixture, ($Text -join "`n") + "`n")
-        $lines = @(& /usr/bin/env "HOME=$HomePath" "PATH=$($Stub.Bin):$env:PATH" 'NO_COLOR=1' (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $fixture 2>&1 | ForEach-Object {
+        $lines = @(& /usr/bin/env "HOME=$HomePath" "PATH=$($Stub.Bin):$env:PATH" 'NO_COLOR=1' (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $fixture 2>&1 | ForEach-Object {
                 [regex]::Replace([regex]::Replace("$_", '\x1b\[[0-9;?]*[ -/]*[@-~]', ''), '[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '')
             })
         return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Lines = $lines; Text = ($lines -join "`n") }
@@ -266,8 +266,8 @@ function Start-Sleep { param([int]$Milliseconds) $null = $Milliseconds }
             "`$canSudo = `$$CanSudo"
             "`$NoOperatorPrompt = `$$NoOperatorPrompt"
             '$Script:Unmet = [System.Collections.Generic.List[string]]::new()'
-            (Get-YurunaTestFunctionAst -Path $enable -Name 'Invoke-Step').Extent.Text
-            (Get-YurunaTestFunctionAst -Path $enable -Name 'Invoke-HostSudo').Extent.Text
+            (Get-YurunaTestFunctionAst -Path $enable -FunctionName 'Invoke-Step').Extent.Text
+            (Get-YurunaTestFunctionAst -Path $enable -FunctionName 'Invoke-HostSudo').Extent.Text
             (Add-StandIn -Slice $slice)
             '"UNMET|$($Script:Unmet -join ";")"'
         )
@@ -395,14 +395,14 @@ function Stop-HostUpdateControllerSession {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: queues, and optionally claims, a host update in the scratch journal.')]
         param([Parameter(Mandatory)][string]$HomePath, [switch]$Claim)
-        $id = New-YurunaHostOperationRequestId
-        $admission = Request-HostUpdateAdmission -RequestId $id -Channel 'local' -RuntimeDir (Join-Path $HomePath 'runtime') -HostType 'host.ubuntu.kvm' -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $admission = Request-HostUpdateAdmission -RequestID $id -Channel 'local' -RuntimeDir (Join-Path $HomePath 'runtime') -HostType 'host.ubuntu.kvm' -Confirm:$false
         if ($admission.Decision -ne 'queued') { throw "fixture sanity: admission answered $($admission.Decision) ($($admission.Reason))" }
         if ($Claim) {
-            $start = & (Get-Module Test.HostOperationJournal) { Get-HostOperationProcessStartTime -ProcessId $PID }
+            $start = & (Get-Module Test.HostOperationJournal) { Get-HostOperationProcessStartTime -ProcessID $PID }
             $lock = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
             try {
-                $claimed = Confirm-HostUpdateClaim -RequestId $id -LifetimeLock $lock -ControllerPid $PID -ControllerStartTimeUnixMs $start `
+                $claimed = Confirm-HostUpdateClaim -RequestID $id -LifetimeLock $lock -ControllerPid $PID -ControllerStartTimeUnixMs $start `
                     -Snapshot '0123456789abcdef' -RepoRoot $script:RepoRoot -Mode claim -Confirm:$false
             } finally { Exit-YurunaSingleFlightLock -Lock $lock }
             if (-not $claimed.Accepted) { throw "fixture sanity: claim refused ($($claimed.Reason))" }
@@ -700,8 +700,8 @@ Describe 'Enable registers the host controller unit' -Skip:$IsWindows {
         # Structurally too: the region names no sudo of its own, and the one
         # helper it elevates through passes -n on every path.
         $region = [System.Management.Automation.Language.Parser]::ParseInput((Get-RegionSlice -Script 'Enable-TestAutomation.ps1' -Region 'Host controller' -NextRegion 'Outcome'), [ref]$null, [ref]$null)
-        Get-YurunaTestCommandCallCount -Ast $region -Name 'sudo' | Should -Be 0
-        $helper = Get-YurunaTestFunctionAst -Path (Join-Path $script:KvmHostDir 'Enable-TestAutomation.ps1') -Name 'Invoke-HostSudo'
+        Get-YurunaTestCommandCallCount -Ast $region -CommandName 'sudo' | Should -Be 0
+        $helper = Get-YurunaTestFunctionAst -Path (Join-Path $script:KvmHostDir 'Enable-TestAutomation.ps1') -FunctionName 'Invoke-HostSudo'
         $sudo = @($helper.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'sudo' }, $true))
         $sudo.Count | Should -BeGreaterThan 0
         foreach ($call in $sudo) { $call.CommandElements[1].Extent.Text | Should -BeExactly '-n' }
@@ -717,7 +717,7 @@ Describe 'Disable removes the host controller' -Skip:$IsWindows {
 $queued = (Get-HostUpdateQueue).Queued
 $lifetime = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
 try {
-    $claim = Confirm-HostUpdateClaim -RequestId $queued['requestId'] -LifetimeLock $lifetime -ControllerPid $PID -ControllerStartTimeUnixMs 1 -Snapshot '0123456789abcdef' -RepoRoot $RepoRoot -Mode claim -Confirm:$false
+    $claim = Confirm-HostUpdateClaim -RequestID $queued['requestId'] -LifetimeLock $lifetime -ControllerPid $PID -ControllerStartTimeUnixMs 1 -Snapshot '0123456789abcdef' -RepoRoot $RepoRoot -Mode claim -Confirm:$false
     if (-not $claim.Accepted) { throw "fixture sanity: claim refused ($($claim.Reason))" }
 } finally { Exit-YurunaSingleFlightLock -Lock $lifetime }
 '@
@@ -1246,7 +1246,7 @@ Describe 'Disable removes the host controller on macOS' {
 $queued = (Get-HostUpdateQueue).Queued
 $lifetime = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
 try {
-    $claim = Confirm-HostUpdateClaim -RequestId $queued['requestId'] -LifetimeLock $lifetime -ControllerPid $PID -ControllerStartTimeUnixMs 1 -Snapshot '0123456789abcdef' -RepoRoot $RepoRoot -Mode claim -Confirm:$false
+    $claim = Confirm-HostUpdateClaim -RequestID $queued['requestId'] -LifetimeLock $lifetime -ControllerPid $PID -ControllerStartTimeUnixMs 1 -Snapshot '0123456789abcdef' -RepoRoot $RepoRoot -Mode claim -Confirm:$false
     if (-not $claim.Accepted) { throw "fixture sanity: claim refused ($($claim.Reason))" }
 } finally { Exit-YurunaSingleFlightLock -Lock $lifetime }
 '@

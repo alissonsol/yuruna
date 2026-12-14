@@ -1,8 +1,10 @@
 <a id="42d38664-0001"></a>
 
-# Test harness -- architecture
+<a id="test-harness----architecture"></a>
 
-How `test/` is put together. See [Yuruna Architecture](architecture.md) for project-wide
+# Test harness architecture
+
+How `test/` is put together. See [Yuruna architecture](architecture.md) for project-wide
 architecture and [Yuruna Test ...](../test/README.md) for operator usage.
 
 <a id="42d38664-0002"></a>
@@ -11,11 +13,11 @@ architecture and [Yuruna Test ...](../test/README.md) for operator usage.
 
 | Script | Purpose |
 |--------|---------|
-| `Start-TestRunner.ps1`                             | Continuous test loop (the daily driver) |
+| `Start-TestRunner.ps1`                             | Test loop |
 | `New-LocalTestUser.ps1`                            | Create a local OS user (Windows / macOS / Ubuntu), optionally with a password and machine-administrator rights, and register it in the default authentication `users.yml` |
 | `Remove-TestVMFiles.ps1`                           | Purge test VMs and per-VM artifacts |
-| `service/Repair-CachingProxyServiceForwarder.ps1`  | macOS/UTM: verify the caching-proxy-service VM is reachable on the LAN and refresh the `yuruna-caching-proxy-service` state file |
-| `service/Start-CachingProxyServiceVM.ps1` / `service/Stop-CachingProxyServiceVM.ps1` | Expose the Squid VM to remote clients |
+| `service/Repair-CachingProxyServiceForwarder.ps1`  | macOS/UTM: verify the cache VM is reachable on the LAN and refresh the `yuruna-caching-proxy-service` state file |
+| `service/Start-CachingProxyServiceVM.ps1` / `service/Stop-CachingProxyServiceVM.ps1` | Expose the Cache VM to remote clients |
 | `service/Start-HostService.ps1` / `service/Stop-HostService.ps1` | Detached HTTP status UI |
 | `Test-CachingProxyService.ps1`                            | Preflight a local or remote cache |
 | `Test-Config.ps1`                                  | Validate `test.config.yml` + optional notification send |
@@ -29,7 +31,7 @@ rest are grouped by what they act on: `test/lab/` (standing a lab up on this
 host -- the four host-neutral entry points, lab creation, local storage, token
 enrollment, host repair and its remote-repair credentials), `test/pool/` (the pool-admin CLI and the sample intent files),
 `test/service/` (service VM and local-service lifecycle, plus the
-caching-proxy-service operations), `test/check/` (standalone sanity checks), `test/modules/` (harness
+caching proxy operations), `test/check/` (standalone sanity checks), `test/modules/` (harness
 internals, not invoked directly). The repo-wide encoding gate lives at
 `tools/Test-AsciiNoBom.ps1`.
 
@@ -43,7 +45,7 @@ copy-paste the `$PSScriptRoot`/`Split-Path`/`Join-Path` boilerplate to
 compute it. With no `-ConfigPath`, `$ConfigPath` is the path the entry point
 that started this one published in `YURUNA_CONFIG_PATH`, else
 `<RepoRoot>/config/current/test.config.yml`, so a child (the host service, a service-VM
-start, the config gate) reads the file its parent was given.
+start, the pre-cycle configuration check) reads the file its parent was given.
 `Initialize-YurunaEntryPointModuleSet` refuses to start an entry point whose
 module set is incomplete (`runner.entry_point_module_missing`) and imports
 nothing in that case. **Exit-code contract:** `0` means success; preflight failures
@@ -72,17 +74,17 @@ Each iteration of `Start-TestRunner.ps1`:
    project repository (`guestSequence` is the fallback, read only when that
    file resolves no plan):
    - Verify `host/<short-host>/<guestKey>/` exists -- missing folder is a
-     per-guest failure; other guests still run unless `testCycle.stopOnFailure`.
+     per-guest failure; other guests still run unless `cycle.stopOnFailure`.
    - Clean the previous test VM.
    - `New-VM.ps1` -> `Start-VM` -> poll until running -> screenshot
      checkpoints -> YAML sequences dispatched via the cycle planner.
-4. On failure: clean up the test VM unless `testCycle.stopOnFailure` is set,
+4. On failure: clean up the test VM unless `cycle.stopOnFailure` is set,
    continue with other guests when allowed, and report the failed cycle.
    A guest whose start or workload stage ended on a wedged kernel
    (`guest_kernel_stalled`) is first removed and built again once in the same
-   cycle, unless `testCycle.stopOnFailure` is set or the cycle has already
+   cycle, unless `cycle.stopOnFailure` is set or the cycle has already
    failed; only a second failure is reported.
-   The resident outer runner sends a notification after the configured
+   The outer runner sends a notification after the configured
    `failuresBeforeAlert` streak and enters its failure pause.
 
 Ahead of each chain entry and each sequence step the
@@ -144,7 +146,7 @@ cycle runs:
 | `Test.SequenceVariable`| `${var}` and `${ext:area.Method(...)}` substitution in step text |
 | `Test.SequenceResolve` | Parses a sequence YAML and resolves a sequence name to a file across the flat search path |
 | `Test.StepPhrase`     | Reads `_phrases.yml` libraries and turns a step sentence into action steps |
-| `Test.SequencePlanner` | Builds the per-cycle plan from `test.runner.yml` plus each sequence's `resource` chain |
+| `Test.SequencePlanner` | Builds the per-cycle plan from `test.runner.yml` plus each sequence's `guestPrerequisites` chain |
 | `Test.SequenceRunner`  | Chain planning + chain execution helpers for `Debug-TestSequence.ps1` |
 | `Test.SequenceFailureState` | The single `$global:`-anchored failure-slot store that the engine and the handler catalog both read and write |
 | `Test.SequenceSecret`  | Values a run resolved as secrets and the text filter over them, on only when `YURUNA_SECRET_FILTER` is `1` |
@@ -153,9 +155,9 @@ cycle runs:
 | `Test.WorkloadRuntime` | Runtime ownership of a workload session: the lease, the owner cycle and the replay child |
 | `Test.WorkloadSequenceFile` | The text of a saved sequence and its publication without overwrite |
 | `Test.Orchestrator`    | Runs an orchestration sequence's inner sequences in-process under one `status.json` cycle |
-| `Test.Start-GuestOS` / `Test.Start-GuestWorkload` | The two runner tiles: the planner walks each top-level resource chain, sends `start.*` sequences to the first, and sends everything else to the second |
-| `Test.Capability`      | [Capability matrix](#capability-matrix-and-cycle-plan-gate) and cycle-plan gate (refuses cycles whose sequences need an unwired host I/O backend) |
-| `Test.WarmResume`      | Which failure classes an in-place resume is sound for, plus the checkpoint that says which step to resume at |
+| `Test.Start-GuestOS` / `Test.Start-GuestWorkload` | The two runner tiles: the planner walks each top-level dependency chain, sends `start.*` sequences to the first, and sends everything else to the second |
+| `Test.Capability`      | [Capability matrix](#42d38664-000f) and cycle-plan gate (refuses cycles whose sequences need an unwired host I/O backend) |
+| `Test.WarmResume`      | Which failure classes an warm resume is sound for, plus the checkpoint that says which step to resume at |
 | `Test.Backoff`         | Shared poll-delay math (exponential, jittered) for every filesystem-state wait loop |
 
 Dispatcher modules use the `Test.<exported-cmdlet>.psm1` filename convention so
@@ -175,7 +177,7 @@ source searches and status-UI click-throughs land on their exported entry point.
 | `Test.OcrMatch`        | OCR-tolerant normalization and matching (confusion groups) + the multi-engine combiner |
 | `Test.OcrPath`         | `Resolve-OcrImagePath` -- copies a capture to a short temporary path when the real one is past a native OCR engine's path ceiling; shared by the Tesseract and WinRT providers |
 | `Test.Ssh`             | Per-guest SSH keys, the mandatory host-key options, and the `ssh` / `scp` helpers, and the tunnel a web session keeps open (`Start-GuestSshTunnel`, `Stop-GuestSshTunnel`) |
-| `Test.WebSession`      | Web sessions: the launcher command for the browser in the guest, the session table (`Open-GuestWebSession`, `Close-GuestWebSession`) and where a session ends; the DevTools protocol client, the page reader and locator, and the page operations the page verbs call (Connect-WebCdp, Read-WebPageForest, Invoke-WebPageClick) |
+| `Test.WebSession`      | Web sessions: the launcher command for the browser in the guest, the session table (`Open-GuestWebSession`, `Close-GuestWebSession`) and where a session ends; the Chrome DevTools Protocol client, the page reader and locator, and the page operations the page verbs call (Connect-WebCdp, Read-WebPageForest, Invoke-WebPageClick) |
 
 **Host platform** -- what this machine is, and what it must be for a cycle to run:
 
@@ -190,20 +192,20 @@ source searches and status-UI click-throughs land on their exported entry point.
 | `Test.HostGit`         | Cycle-start framework update (`Invoke-GitPull`), HEAD short hashes, verified project clone replacement, Windows file-locker PID diagnosis after `Remove-Item` failures (Restart Manager / PEB current-directory scanner), repository-access answers for pool UIs (`Get-HostRepositoryAccess`), and on-demand PSGallery installs (`powershell-yaml`, `PSScriptAnalyzer`) PowerShell 7 does not ship |
 | `Test.HostAutomationState` | Records each host knob's prior value before `Enable-TestAutomation` writes it, so `Disable` can restore rather than guess |
 | `Test.HostFacts`       | The machine's own hardware facts in the shape `/control/host-facts` serves them, including the storage-counting rules |
-| `Test.HostSampling`    | Bounded host performance evidence retained independently of the inner runner: counter inventory, power status, VM snapshots and the VM livelock verdict (`Start-YurunaHostSampling`, `Get-YurunaVmLivelockVerdict`) |
+| `Test.HostSampling`    | Bounded host performance evidence retained independently of the inner runner: counter inventory, power status, VM snapshots and the VM livelock verdict (`Start-YurunaHostSampling`, `Get-YurunaVMLivelockVerdict`) |
 | `Test.HostMemoryMetrics` | Native Linux and macOS memory gauges the host service exports; an unreadable or incomplete sample is never reported as zero |
 | `Test.HostMetricsExporter` | Converges the Windows host-metrics exporter, the per-host Prometheus endpoint for memory commit, CPU, disk and Hyper-V VM state: package acquisition, service, firewall rule and probe (`Set-YurunaHostMetricsExporter`). Best-effort; never throws |
 | `Test.HostIdentity`    | Hardware fingerprint + the operator-confirmed uuid reclaim that keeps a reimaged host's pool history from forking |
-| `Test.HostIdentitySeed` | `Resolve-SeededHostId` -- the hardware-derived seed for a new `host.uuid`, derived only when needed, with a random fallback when hardware is unavailable or `YURUNA_HOST_ID_SEED` is `random` |
+| `Test.HostIdentitySeed` | `Resolve-SeededHostID` -- the hardware-derived seed for a new `host.uuid`, derived only when needed, with a random fallback when hardware is unavailable or `YURUNA_HOST_ID_SEED` is `random` |
 | `Test.HostAddressBeacon` | Push half of address discovery: re-announces this host when its address changes instead of waiting for the aggregator's pull |
 | `Test.VMUtility`       | Cross-host VM helpers shared by every Yuruna.Host driver |
-| `Test.ServiceVm`       | Service-VM roster and the reachability probe that brings them back after a host reboot; the Preserve/Repair policy that decides what an unknown state means (`Test-YurunaServiceVmRunning`), and restoration that carries each probe's reason, skips a service an operator stopped, and verifies the consumer endpoint within a shared deadline |
-| `Test.ServiceCensus`   | Passive service-VM census written by the address beacon without a single Apple Events call, the stop/start intents the service scripts publish, per-service-key operation locks, and the identity rows a host repair captures before it disrupts anything |
-| `Test.SingleFlightLock` | Cross-process exclusive lock backed by an OS file lock held open for a whole operation's lifetime, not just its metadata write: bounded waits, lock ranks (HostOperation, then ServiceKey, then one of Admission, CensusMerge or Gate), self-verified exclusion, and state, ownership and file-system qualification checks |
+| `Test.ServiceVm`       | Service-VM roster and the reachability probe that brings them back after a host reboot; the Preserve/Repair policy that decides what an unknown state means (`Test-YurunaServiceVMRunning`), and restoration that carries each probe's reason, skips a service an operator stopped, and verifies the consumer endpoint within a shared deadline |
+| `Test.ServiceCensus`   | Passive service-VM census written by the host address beacon without a single Apple Events call, the stop/start intents the service scripts publish, per-service-key operation locks, and the identity rows a host repair captures before it disrupts anything |
+| `Test.SingleFlightLock` | Cross-process exclusive lock backed by an OS file lock held open for a whole operation's lifetime, not just its metadata write: bounded waits, lock ranks (HostOperation, then ServiceKey, then one of Admission, CensusMerge or Gate), self-verified exclusion, and state, ownership and file system qualification checks |
 | `Test.HostRepair`     | Host-repair worker and its host-neutral pieces: the rung declaration (`Get-VirtualizationRepairRung`, available only where an executor exists and the platform is qualified), the 915-second budget and its phases, the verdict and exit-code table, the public `host-repair.state.json` projection and its heartbeat publisher, the capability summary, and the worker argument vector. Holds no driver import, so the host service can load it |
 | `Test.HostOperationJournal` | The host-operation request journal (a critical record under the private root): admission under its own lock, claim, retry and abandonment, recovery records and the obligations a repair must discharge, the start-cycle reservation, and the recorded automation-grant subjects |
-| `Test.HostRepairAuth` | Remote host-repair authorization: versioned proof mint and verify with an explicit clock and skew, per-host verifier-key storage and checks (owner-only, no links, host match), the listener's `Test-YurunaHostRepairAuthorization` layer, the remote-state summary and the provisioning primitives behind `test/lab/Set-HostRepairCredential.ps1`, including `ConvertTo-YurunaHostRepairHostKeyLine`, which formats a host verifier key as its one-line secret. Imports only `Yuruna.Globalization`; its suite pins the vectors shared with the Go verifier |
-| `Test.StatusFirewall`  | Per-OS allow rule that makes the host-service port reachable from the LAN |
+| `Test.HostRepairAuth` | Remote host-repair authorization: versioned proof mint and verify with an explicit clock and skew, per-host verifier-key storage and checks (owner-only, no links, host match), the listener's `Test-YurunaHostRepairAuthorization` layer, the remote-state summary and the provisioning primitives behind `test/lab/Set-HostRepairCredential.ps1`, including `ConvertTo-YurunaHostRepairHostKeyLine`, which formats a repair verification key as its one-line secret. Imports only `Yuruna.Globalization`; its suite pins the vectors shared with the Go verifier |
+| `Test.StatusFirewall`  | Per-OS allow rule that makes the host service port reachable from the LAN |
 | `Test.RootArtifact`    | Finds and clears the root-owned state a `sudo` run of an entry point leaves behind (Unix only) |
 
 **Runner lifecycle** -- starting, supervising and recovering the loop:
@@ -211,19 +213,19 @@ source searches and status-UI click-throughs land on their exported entry point.
 | Module | Purpose |
 |--------|---------|
 | `Test.Prelude`         | The canonical path bundle, module-set bootstrap and exit-code contract every entry point starts from |
-| `Test.RunnerOuterLoop` | The eternal loop -- see [Runner outer loop](runner-outer-loop.md) |
+| `Test.RunnerOuterLoop` | The test loop -- see [Test runner setup and outer loop](runner-outer-loop.md) |
 | `Test.RunnerInnerLoop` | Per-cycle helpers threaded through one cycle by the inner runner |
-| `Test.RunnerWatchdog`  | Out-of-process step-heartbeat watchdog; kills a wedged inner |
-| `Test.RunnerHeartbeat` | Threadpool-timer process heartbeat, which keeps ticking while the runspace blocks |
+| `Test.RunnerWatchdog`  | Out-of-process step watchdog; kills a wedged inner |
+| `Test.RunnerHeartbeat` | A timer in the thread pool keeps the process heartbeat current while the runspace blocks |
 | `Test.FaultInjection` | Named fault points chaos tests fire inside the composed loop, armed only by `YURUNA_FAULT_POINTS` plus a marker in the runtime folder |
 | `Test.RunnerState`     | Explicit outer-runner state machine with persisted state + NDJSON transition events |
 | `Test.RunnerAttemptHistory` | Per-attempt evidence directories under `runner-attempts/`, outer-loop fault artifacts, and the bounded history index rebuilt from retained evidence (`Update-RunnerAttemptHistory`) |
 | `Test.RunnerElevation` | Launch-time elevation contract: resolve it once while an operator is present, or refuse to start |
 | `Test.PrivateStateRepair` | `Repair-YurunaStartupPrivateState` -- recovers private-state permissions at runner or host-service startup; elevates only on an explicit interactive request and never prompts an unattended caller |
-| `Test.SingleInstance`  | Pidfile guard shared by the runner trio (`Get-RunnerInstanceState`, `Stop-StaleRunner`); the process-table builder and identity classifier that decide which runner processes a repair may stop, the runner gate that holds spawns during a repair, the handoff token and readiness acknowledgment that bring the runner back, and the persisted launch record a resumed runner starts from |
+| `Test.SingleInstance`  | Single-instance check shared by the runner trio (`Get-RunnerInstanceState`, `Stop-StaleRunner`); the process-table builder and identity classifier that decide which runner processes a repair may stop, the runner gate that holds spawns during a repair, the handoff token and readiness acknowledgment that bring the runner back, and the persisted launch record a resumed runner starts from |
 | `Test.InnerSpawn`      | `New-InnerRunnerArgList` -- type-preserving `pwsh -Command` argv builder for the outer->inner spawn; `Start-YurunaDetachedProcess`, which starts a worker that outlives its launcher and confirms it with a handshake |
-| `Test.Recovery`        | Boot-time sweep that detects and archives every stale state class a crashed cycle left behind; its handoff-preservation mode keeps operator controls and the reclaimed runner's records when a repair restarts the runner |
-| `Test.HostRepairTrigger` | Automatic host-repair policy: per-cycle hypervisor-timeout evidence, the persisted count, the UTC-day attempt budget and the resident runner's post-cycle repair decision -- see [testCycle.autoRepairAfterStalls](test-config.md) |
+| `Test.Recovery`        | Startup recovery that detects and archives every stale state class a crashed cycle left behind; its handoff-preservation mode keeps operator controls and the reclaimed runner's records when a repair restarts the runner |
+| `Test.HostRepairTrigger` | Automatic host-repair policy: per-cycle hypervisor-timeout evidence, the persisted count, the UTC-day attempt budget and the outer runner's post-cycle repair decision -- see [cycle.automaticHostRepairStallThreshold](test-config.md) |
 | `Test.OuterLog`        | Timestamped `outer.log` writer shared by the outer loop and the host-repair worker; never throws when the runtime directory is unset |
 
 **Configuration**:
@@ -236,7 +238,7 @@ source searches and status-UI click-throughs land on their exported entry point.
 | `Test.ConfigSync`      | Live `test.config.yml` <-> shipped-template reconciliation at cycle start |
 | `Test.ConfigNaming`    | The retired-key table: old dotted path -> new path + unit factor, shared by the validator and the rewriter |
 | `Test.ConfigServiceSync` | Copies a reference pool host's configuration onto this host, converting the host-type-specific values |
-| `Test.ConfigServiceCA` | Per-host Config CA (mTLS) backing the config service: one server leaf, one client leaf per VM |
+| `Test.ConfigServiceCA` | Per-host Config CA (mTLS) backing the configuration service: one server leaf, one client leaf per VM |
 | `Test.LogLevel`        | Canonical log-level cascade (`Resolve-LogLevel`, `Use-LogLevelFromEnv`) -- see [Log-level cascade](loglevels.md) |
 
 **Logging, status and telemetry**:
@@ -254,9 +256,9 @@ source searches and status-UI click-throughs land on their exported entry point.
 | `Test.Catalog`         | Renders a message key from the compiled catalogs in a resolved locale, with plural categories and locale number formatting (`Format-CatalogMessage`) |
 | `Test.Perf`            | One JSONL perf row per step execution, one file per cycle; phase rows (preamble phases, teardown, delays, failure pause, whole cycles) per UTC day, and the learned cycle-time budget |
 | `Test.PerfAggregate`   | Groups perf rows by sequence invocation, counting enclosing work once, and matches a checkpoint to its execution (`ConvertTo-PerfSequenceAggregate`, `Find-PerfCheckpoint`) |
-| `Test.Provenance`      | Reads the base-image provenance sidecar `Get-Image.ps1` writes |
+| `Test.Provenance`      | Reads the image metadata file `Get-Image.ps1` writes |
 | `Test.FrameworkSource` | Which framework snapshot a service VM was built from, and whether the guest fell back to the public mirror |
-| `Test.PortOwner`       | `Get-PortListenerPid` (Windows HTTP.sys + Unix lsof) + `Resolve-PortOrphan` for the host-service port |
+| `Test.PortOwner`       | `Get-PortListenerPid` (Windows HTTP.sys + Unix lsof) + `Resolve-PortOrphan` for the host service port |
 | `Test.Notify`          | Thin dispatcher to the active notification extension(s) (`Send-Notification -EventCode -EventMessage -EventNote`); the default extension delivers email via Resend |
 | `Test.StatusControlRoute` | Driver-free helpers behind the host service's host-repair, start-cycle and host-diagnostic routes: the bounded request-body reader, request validation, the admission replies and the `repair` summary in `/control/control-status` |
 | `Invoke-StartCycleWorker.ps1` / `Invoke-HostDiagnosticWorker.ps1` | Detached workers the host service launches for *Save and start cycle* and for the host diagnostic, so a slow cleanup or a hung probe never blocks the listener |
@@ -267,7 +269,7 @@ source searches and status-UI click-throughs land on their exported entry point.
 |--------|---------|
 | `Test.FailureTaxonomy` | Canonical `FailureClass` / `Severity` arrays; a leaf module every other consumer reads from |
 | `Test.Remediation`     | Failure-class -> recovery dispatcher (`Register-RecoveryHandler`) -- see [Failure schema](failure-schema.md) |
-| `Test.GuestQuarantine` | Per-guest circuit breaker: N same-class failures quarantine that guest, with host-scoped classes excluded |
+| `Test.GuestQuarantine` | Guest quarantine after N failures of the same class, excluding host failures |
 | `Test.Diagnostic`      | Post-failure guest capture and its strategy chain -- see [Per-cycle diagnostic capture](#per-cycle-diagnostic-capture) |
 | `Test.DiagnosticPreservation` | The durable failed-VM hold (`diagnostic-preserve.json`): recorded before capture can throw or hang, it parks the runner before recovery or VM cleanup until the operator releases the evidence |
 | `Test.GuestNetworkCrossCheck` | Host-side probe of the caching proxy and the guest after a failure, which tells a guest that lost its address from a proxy that stopped answering (`network-cross-check.json`); never throws |
@@ -285,7 +287,7 @@ source searches and status-UI click-throughs land on their exported entry point.
 | `Test.PoolSync`        | Pulls the pool configuration (membership + configuredState) and reconciles it into the outer loop |
 | `Test.PoolPlanner`     | Reads the pool manifest -- the pool's framework and project repositories -- for the runner |
 | `Test.PoolAdmin`       | Helpers behind the pool-admin CLI; every change is schema-validated before it is committed |
-| `Test.PoolStorage`     | Optional SMB3 share as the durable tier for cycle output, plus the drain that commits and reclaims |
+| `Test.PoolStorage`     | Optional SMB3 share as the durable tier for cycle output, with pool storage replication to commit cycles and reclaim space |
 | `Test.PoolPush`        | Pushes a cycle's NDJSON to the aggregator over CA-pinned HTTPS, closing the between-poll gap |
 | `Test.PoolNotifier`    | Delivers the aggregator's pool-degraded alerts through the notification extension, spooled on the share |
 | `Test.PoolWorker`      | Converting a standalone host into a pool worker, and retiring the local services that would otherwise win the lookup |
@@ -297,10 +299,10 @@ source searches and status-UI click-throughs land on their exported entry point.
 | Module | Purpose |
 |--------|---------|
 | `Test.Extension`       | Loader for the pluggable extension areas under `test/extension/<area>/`, plus `Get-ExtensionHostAddress` -- where a service area is reachable for this host -- see [Extensions API](extensions-api.md) |
-| `Test.ExtensionService`| The `service:` manifest an area declares about itself, and the runtime marker saying this host runs it |
-| `Test.DownloadAgentService` | Host-side download-agent lifecycle: the marker, the readiness probe, the published address |
-| `Test.CachingProxyService` | Cross-cycle state for the caching-proxy-service VM (admin password + IP) -- see [Caching](caching.md) |
-| `Test.CachingProxyServiceLock` | The serialization lock around caching-proxy-service rebuild / port-map writes, and the adopt-if-healthy decision |
+| `Test.ExtensionService`| The `service:` manifest an area declares about itself, and the service marker saying this host runs it |
+| `Test.DownloadAgentService` | Host-side download agent lifecycle: the marker, the readiness probe, the published address |
+| `Test.CachingProxyService` | Cross-cycle state for the cache VM (admin password + IP) -- see [Caching](caching.md) |
+| `Test.CachingProxyServiceLock` | The serialization lock around cache VM rebuild / port-map writes, and the adopt-if-healthy decision |
 
 **Shared primitives** -- leaf modules with no harness dependencies:
 
@@ -325,7 +327,7 @@ Three of the `Test.Config*` modules in the table split by role:
 `Test.Config` is the mtime-cached YAML reader (the data layer);
 `Test.ConfigValidator` holds the schema + freshness primitives (the
 rules layer), reusable across callers; `Test.ConfigPreflight` is the
-pre-cycle gate that spawns `Test-Config.ps1` and refuses the cycle on
+pre-cycle configuration check that spawns `Test-Config.ps1` and refuses the cycle on
 FAIL items (the policy layer).
 
 <a id="42d38664-0007"></a>
@@ -348,12 +350,12 @@ management (`Save-VMDiskSnapshot`, `Restore-VMDiskSnapshot`,
 `Test-VMDiskSnapshot`, `Get-VMDiskSnapshotState`), VM console (`Test-VMConsoleOpen`,
 `Restart-VMConsole`), image fetch (`Get-Image`, `Get-ImagePath`),
 VM I/O (`Send-Text`, `Send-Key`, `Send-Click`, `Get-VMScreenshot`,
-`Get-VMConsoleHandle`), discovery (`Wait-VMIp`, `Get-VMIp`, `Get-VMMac`,
+`Get-VMConsoleHandle`), discovery (`Wait-VMIP`, `Get-VMIP`, `Get-VMMac`,
 `Update-GuestNeighborCache`), networking (`Get-ExternalNetwork`,
 `New-ExternalNetwork`, `Test-CacheVMOnExternalNetwork`), port maps and
-host addresses (`Add-PortMap`, `Remove-PortMap`, `Get-BestHostIp`,
-`Get-GuestReachableHostIp`), caching-proxy-service
-(`Test-CachingProxyServiceAvailable`, `Get-CachingProxyServiceVmIp`),
+host addresses (`Add-PortMap`, `Remove-PortMap`, `Get-BestHostIP`,
+`Get-GuestReachableHostIP`), caching proxy
+(`Test-CachingProxyServiceAvailable`, `Get-CachingProxyServiceVMIP`),
 host-side proxy (`Set-HostProxy`, `Clear-HostProxy`, `Remove-HostProxy`,
 `Get-HostProxyBackupPath`), virtualization checks
 (`Assert-Virtualization`), and virtualization repair
@@ -373,13 +375,12 @@ I/O):
 
 Per-cycle dispatch is YAML-driven: each cycle reads
 `project/test/test.runner.yml` to get the top-level workload sequence
-names, walks each sequence's `resource` field (object keyed by guest
-OS; the legacy `baseline` spelling is rejected with a migration error)
-to derive a dependency-ordered chain, and dispatches each chain
+names, follows each sequence's `guestPrerequisites` map by guest OS
+to derive a dependency chain, and dispatches each chain
 entry through [`modules/Test.SequenceEngine.psm1`](../test/modules/Test.SequenceEngine.psm1).
 Sequences whose name starts with `start.` run during the runner's
 Start-GuestOS step; everything else runs during Start-GuestWorkload. The cycle
-planner collects them by walking each top-level resource chain; no per-OS
+planner collects them by walking each top-level dependency chain; no per-OS
 `.ps1` glue is required. Full architecture:
 [Test Modules](../test/modules/README.md).
 
@@ -435,7 +436,7 @@ put its `<name>.psm1` beside `default.psm1` and specify only `active:`
 in `config/current/<area>.config.yml`. Authentication loads exactly one
 provider, and notification iterates the list.
 
-- **authentication** -- credential vault simulating an external auth
+- **authentication** -- host vault simulating an external auth
   provider. The default extension's `vault/current/vault.yml` persists across cycles
   (Initialize-VaultConnection is a no-op when the file already
   exists); the "fake" behavior is the lazy-create branch in
@@ -499,7 +500,7 @@ install the newest release on that line. See [Pester install](install.md#pester-
 Suites use `BeforeAll`/`AfterAll` for execution setup and cleanup across the
 discovery/run boundary. Pester 5 and 4 are not supported runners.
 
-The suites are **not** part of a test cycle. They run beside the harness:
+The suites are **not** part of a cycle. They run beside the harness:
 
 ```
 pwsh -NoProfile -File tools/Invoke-TestSuite.ps1            # everything
@@ -522,7 +523,7 @@ is removed then; a folder that resists removal is named in a warning. The runner
 also sets `DOTNET_EnableDiagnostics=0`, so a killed suite process leaves no .NET
 debugger pipes or diagnostic socket behind. `tools/_InvokeOneSuite.ps1` does the
 same for itself when it runs directly. After the last suite, the runner applies
-the same temp housekeeping a test cycle does.
+the same temp housekeeping a cycle does.
 
 On macOS, the Linux guest and installer fixtures use GNU Bash, coreutils, and
 sed. The Python test programs in `tools/tests/` and `host/vmconfig/tests/`
@@ -553,7 +554,7 @@ operator's cache files and calling shell environment remain unchanged.
 `usr\bin` on `PATH`.** Elevation: some suites create symbolic links or rewrite the
 owner of a file, and a non-elevated token lacks the privileges for both (the
 symbolic-link privilege and `SeSecurityPrivilege`), so those cases fail there; a
-Windows test-cycle host runs elevated as well. Git tools: several suites run
+Windows cycle host runs elevated as well. Git tools: several suites run
 `bash`, `chmod` and `openssl`. In a plain PowerShell `bash` is the WSL launcher in
 `System32`, which does not read a Windows path such as `C:\x` as a file, and
 `chmod` and `openssl` are not found at all; Git for Windows ships all three under
@@ -627,9 +628,23 @@ below its baseline, or a suite that skipped more tests than its baseline
 budget. The last three are what catch SILENT test loss: a deleted suite, a
 `Describe` that quietly stopped discovering half its cases, and a host that
 lacks a tool a suite needs, whose skipped tests still count toward the total.
-A skip over budget names the first skipped cases. `-AllowSkipGrowth` reports it
-as a warning instead, for a developer host that knowingly lacks the tool; the
-run records `skipGrowthAllowed`, and release evidence refuses such a run.
+
+The runner reports every skip in `skipped`. Only skips on a supported host
+consume the suite's budget. The report gives the excluded subset in
+`otherHostSkipped`. A baseline refresh records the applicable count. Missing
+tools, insufficient privileges and unavailable services on a supported host
+still count, as does a skip with no evidence of a platform restriction.
+
+A direct platform guard such as `-Skip:$IsWindows` or `-Skip:(-not $IsLinux)`
+on an `It`, `Context` or `Describe` identifies an exclusion for that host.
+For a conditional fixture, put the supported hosts on the narrowest matching
+block, for example `-Tag 'Host:linux,macos'`. The tag describes applicability
+and does not skip the test. Use a comma-separated list of `windows`, `linux`
+and `macos`. The NUnit skip reason preserves the exclusion for later checks.
+
+An overrun names the first applicable cases. `-AllowSkipGrowth` reports it
+as a warning on a developer host that knowingly lacks a tool. The run records
+`skipGrowthAllowed`, and release evidence refuses such a run.
 
 Test programs written in other languages run only when a suite names them,
 because the runner discovers `*.Tests.ps1` files alone. `Test.TestPrograms`
@@ -762,7 +777,7 @@ repository's own config, with an optional seeded first commit (`-File`, or
 (`-Remote`) and git's failures thrown instead of discarded. Fixture git calls go
 through `Invoke-YurunaTestGit`, which throws with git's output on a failure and
 returns its lines; a suite may keep its own `Invoke-*Git` name as a wrapper. The
-`$global:__Yuruna*` channels the entry points publish (host id, run id, cycle
+`$global:__Yuruna*` channels the entry points publish (host ID, run id, cycle
 folder, log file, cycle start) change only through `Save-YurunaTestGlobal`,
 `Set-YurunaTestGlobal` and `Restore-YurunaTestGlobal`, which tell an absent
 channel from one holding `$null`. A process environment entry a test changes is
@@ -826,7 +841,7 @@ REJECTS two identical arrays. They are NOT separated by type strictness:
 
 The harness exposes five registries that the operator, a project,
 or a future recovery loop can extend without forking the framework.
-Each is enumerated at startup by the [capability matrix](#capability-matrix-and-cycle-plan-gate);
+Each is enumerated at startup by the [capability matrix](#42d38664-000f);
 four of the five share the
 [`New-YurunaRegistry`](../test/modules/Test.Registry.psm1) primitive
 and surface through `Get-YurunaRegistryDirectory`.
@@ -854,7 +869,7 @@ Plus the [remediation dispatcher](failure-schema.md#remediation-dispatcher) (`Re
 failure-class to recommendation), and the file-based
 [Extensions API](extensions-api.md) under
 `test/extension/<area>/` for authentication, notification transports,
-and caching-proxy-service log parsing.
+and caching proxy log parsing.
 
 Lab availability is its own extension point in practice, though it registers
 nothing: [`Test.LabHealth.psm1`](../test/modules/Test.LabHealth.psm1) derives what
@@ -898,7 +913,9 @@ Three modules share the sequence-engine surface:
 
 <a id="42d38664-000f"></a>
 
-## Capability matrix and cycle-plan gate
+<a id="capability-matrix-and-cycle-plan-gate"></a>
+
+## Capability matrix and cycle plan checks
 
 At every cycle start the inner runner publishes a single banner naming
 what the harness can do on the current host -- which OCR engines are
@@ -936,12 +953,14 @@ Yuruna capability matrix (host.windows.hyper-v)
 ```
 
 Printed once per cycle, right after `Resolve-CyclePlan` succeeds. Lands
-in the per-cycle HTML log via the Information stream, so post-mortem
+in the per-cycle HTML log via the Information stream, so postmortem
 readers see what was wired at cycle start without re-running.
 
 <a id="42d38664-0011"></a>
 
-### The cycle-plan gate
+<a id="the-cycle-plan-gate"></a>
+
+### Cycle plan checks
 
 After printing the banner the inner calls
 `Test-CyclePlanCapabilityFromPlan`, which:
@@ -1016,7 +1035,9 @@ missing OCR engine with the steps that need it.
 
 <a id="42d38664-0012"></a>
 
-### Unknown verbs are warnings, not failures
+<a id="unknown-verbs-are-warnings-not-failures"></a>
+
+### Unknown actions produce warnings
 
 When a sequence references a verb not registered in
 `Test.SequenceAction`, the gate emits a `Write-Warning` listing the
@@ -1038,7 +1059,7 @@ Today (see the `Register-SequenceAction` calls in
 |--------------------------|---------------------------|---------------------|--------------|
 | `pressKey`               | `Send-Key`                | _(none)_            | no           |
 | `inputText`              | `Send-Text`               | _(none)_            | no           |
-| `inputTextAndEnter`      | `Send-Text`, `Send-Key`   | _(none)_            | no           |
+| `typeTextAndPressEnter`      | `Send-Text`, `Send-Key`   | _(none)_            | no           |
 | `tapOn`                  | `Send-Click`              | _(none)_            | yes          |
 | `waitForText`            | _(none)_                  | _(none)_            | yes          |
 | `waitForTextWithNudge`   | `Send-Key`                | _(none)_            | yes          |
@@ -1048,7 +1069,7 @@ Today (see the `Register-SequenceAction` calls in
 | `networkRelease`         | `Send-Text`, `Send-Key`   | _(none)_            | no           |
 | `sshExec` / `sshFetchAndExecute` / `sshWaitReady` | _(none)_ | `ssh`, `ssh-keygen` | no |
 | `webOpen` / `webClick` / `webFill` / `webSelect` / `webPress` / `webExpect` / `webClose` | _(none)_ | `ssh`, `ssh-keygen` | no |
-| `startVm` / `stopVm` / `saveDiskSnapshot` / `loadDiskSnapshot` / `saveGuestClockSnapshot` / `saveSystemDiagnostic` / `takeScreenshot` / `break` / `callExtension` / `recoverFromSnapshot` / `retry` / `waitForSeconds` | _(none)_ | _(none)_ | no |
+| `startVm` / `stopVm` / `saveDiskSnapshot` / `loadDiskSnapshot` / `saveGuestClockSnapshot` / `saveSystemDiagnostic` / `takeScreenshot` / `breakpoint` / `callExtension` / `recoverFromSnapshot` / `retry` / `waitForSeconds` | _(none)_ | _(none)_ | no |
 
 The ssh verbs run `ssh-keygen` through the harness key check on the first
 ssh call of each runner process. `fetchAndExecute` and `saveSystemDiagnostic`
@@ -1104,7 +1125,7 @@ exposes the same three-method contract:
 - `Set-<Platform>HostConditionSet` -- apply settings the unattended
   runner needs (display timeout, screen lock, sudo cache, libvirt
   group membership, ...). Called by `Enable-TestAutomation.ps1`.
-- `Assert-<Platform>HostConditionSet` -- gate every test cycle on
+- `Assert-<Platform>HostConditionSet` -- gate every cycle on
   those settings still being in effect.
 - `Test-<Platform>HostMinimum` -- quick check for one-off operator
   helpers (`Remove-TestVMFiles.ps1`, `Remove-OrphanedVMFiles.ps1`,
@@ -1185,7 +1206,7 @@ cleanup helpers that legitimately run during interactive maintenance.
 |---|---|---|---|
 | `host.windows.hyper-v` | `$true` | Administrator elevation, vmms service, display timeout, lock screen | W32Time -> Automatic + started + `w32tm /resync /force` |
 | `host.macos.utm` | `$false` | Accessibility + Screen Recording TCC grants, display sleep, screen lock | `systemsetup -setusingnetworktime on` + `sntp -sS` |
-| `host.ubuntu.kvm` | `$false` | `/dev/kvm` present, libvirtd active, virsh round-trip, current shell's group set includes `libvirt` | `timedatectl set-ntp true` + step the active daemon |
+| `host.ubuntu.kvm` | `$false` | `/dev/kvm` present, libvirtd active, virsh round trip, current shell's group set includes `libvirt` | `timedatectl set-ntp true` + step the active daemon |
 
 Every `Assert` also reports the host clock, but never gates on it --
 see below.
@@ -1280,7 +1301,7 @@ dives: [macOS host](host-macos.md), [Hyper-V host](host-hyperv.md).
 
 ## State sidecars
 
-Every harness state sidecar (pidfile, JSON sidecar, runtime marker) goes
+Every harness state sidecar (pidfile, JSON sidecar, service marker) goes
 through the atomic writer in
 [`modules/Test.StateFile.psm1`](../test/modules/Test.StateFile.psm1)
 (`Write-YurunaStateFile`, `Write-YurunaStateFileJson`). The contract:
@@ -1295,7 +1316,7 @@ through the atomic writer in
    the specific reason at the call site if they need to.
 
 A concurrent reader sees either the prior file (if any) or the new
-file in full -- never a partial write, so the boot-recovery sweep can
+file in full -- never a partial write, so the startup recovery can
 trust every sidecar it finds on disk.
 
 **Per-writer unique temp name.** A fixed `$Path.tmp` lets two processes
@@ -1310,7 +1331,7 @@ cleanup/ignore rules still match.
 ## Single-instance locks
 
 Several harness processes must have at most one instance per runtime directory
--- the host-address beacon, the pool push forwarder, and the pool-storage drain.
+-- the host address beacon, the pool push forwarder, and the pool storage replication.
 Two lock shapes are in use, and every detail of both closes a failure that was
 otherwise silent.
 
@@ -1321,7 +1342,7 @@ dies -- including on a kill, where no cleanup code would have run. Nothing parse
 the file; its contents are diagnostics only.
 
 **A PID record, where a stale lock has to be reclaimable.** The forwarder and
-the drain create the file with `[System.IO.File]::Open` in `CreateNew` mode -- an
+the replication process create the file with `[System.IO.File]::Open` in `CreateNew` mode -- an
 OS create-if-not-exists -- and record the holder's PID together with its process
 start time. Acquisition being atomic is what makes concurrent starters safe: a
 check-then-write loses to a starter that reads the zero-byte file the winner has
@@ -1336,7 +1357,7 @@ without ever saying so.
 **Start time is recorded as ticks, never as a formatted timestamp.**
 `ConvertFrom-Json` materializes an ISO-8601 field as a `[datetime]`, and
 rendering that back to a string yields a culture-formatted value
-(`08/11/2026 19:07:24`) that can never equal the `'o'` round-trip form it was
+(`08/11/2026 19:07:24`) that can never equal the `'o'` round trip form it was
 written as. Every comparison mismatches, every start judges a LIVE lock stale
 and reclaims it, and the single-instance guarantee evaporates with nothing in
 the log. A number survives the round trip unchanged.
@@ -1349,7 +1370,7 @@ before either had written anything.
 **Where the lock lives is part of the design.** The pool-storage lock is held by
 the orchestrator rather than by the wrapper script, because the runner calls the
 function directly and in-process -- a lock held only by the script would leave a
-move at cycle end free to race a drain run by hand through the script, one
+move at cycle end free to race a manual replication run through the script, one
 deleting local folders the other is mid-copy from.
 
 <a id="42d38664-001f"></a>
@@ -1444,7 +1465,7 @@ the existing artifact.
 `Resolve-PortOrphan` (in `test/modules/Test.PortOwner.psm1`) probes
 with a throwaway `HttpListener`. If that succeeds the detached
 launch will too. If not, it resolves the real owner via OS tools
-(`netstat`/`Get-NetTCPConnection` on Windows HTTP.sys, `lsof` on
+(`netstat`/`Get-NetTcpConnection` on Windows HTTP.sys, `lsof` on
 Unix) and stops it -- **only** if it is a `pwsh` process plausibly
 ours. Unknown owners (dev server, another tool) get a clear error
 and the launch bails. Keeping the helper in `Test.PortOwner.psm1`
@@ -1459,8 +1480,8 @@ host service's full module.
 `Start-HostService` binds `http://*:<port>/` (every interface), but a
 host firewall silently DROPs inbound TCP on non-loopback interfaces
 unless an allow rule exists -- so localhost answers while a LAN client
-(the pool-aggregator service, an operator's browser) times out. One host with
-this gap disappears from the pool dashboard and drops its extension-host
+(the pool aggregator, an operator's browser) times out. One host with
+this gap disappears from the Yuruna hosts dashboard and drops its extension-host
 deep-link. `Test.StatusFirewall.psm1` centralizes the per-OS allow-rule
 logic used by BOTH the one-time elevated host setup
 (`Set-WindowsHostConditionSet` / `host/ubuntu.kvm/Enable-TestAutomation.ps1`)
@@ -1470,7 +1491,7 @@ Reported but never touched: nftables/iptables without ufw, and the macOS
 application firewall (application-scoped, not port-scoped -- the port is
 not blocked by default).
 
-The config service port (`configService.port`, 8443 by default) goes
+The configuration service port (`configurationService.port`, 8443 by default) goes
 through the same helper: service guests fetch their NAS credential from
 `test/service/Start-ConfigService.ps1` on it. On Ubuntu KVM,
 `host/ubuntu.kvm/Enable-TestAutomation.ps1` adds its ufw rule beside the
@@ -1479,7 +1500,7 @@ status port's, with the port the runner starts the service on, and
 the comment the helper adds them with; a rule added by hand, or by a version
 older than that comment, stays. The launcher
 also tries the rule at each launch, without a sudo prompt, and warns,
-naming the config service, whenever it cannot confirm the port is open:
+naming the configuration service, whenever it cannot confirm the port is open:
 ufw absent, ufw unreadable, the allow refused, or an error inside the
 helper.
 
@@ -1488,8 +1509,8 @@ helper.
 ## Per-cycle diagnostic capture
 
 `Save-GuestDiagnostic` (Test.Diagnostic.psm1) runs at end-of-cycle to
-pull a guest snapshot to the host. It uses a three-rung strategy
-chain: **keyed SSH -> password SSH -> console**. SSH is the default
+pull a guest diagnostics to the host. It uses a three-rung strategy
+chain: **SSH key authentication -> SSH password authentication -> console**. SSH is the default
 because it works the same on every host (Linux / macOS / Windows)
 without a per-host keyboard injector, a guest-reachable host
 service, or an interactive shell on `tty1`. The console rung is the
@@ -1610,7 +1631,7 @@ so a near-deadline call cannot push the cycle past the
 ## Watchdog and per-cycle resilience
 
 The outer runner's job is to keep the inner running forever. Stale
-heartbeat detection, single-instance guard, and the failure-pause
+heartbeat detection, single-instance check, and the failure-pause
 backoff protocol all live in
 [Watchdog](runner-outer-loop.md#watchdog-and-heartbeat-protocol). Per-step
 log-stream visibility is controlled by [Log levels](loglevels.md).
@@ -1628,17 +1649,17 @@ automatic attempt per UTC day, never while the pool is paused or
 draining, and never a forced stop of UTM or its helpers. It acts only on
 platforms that passed native qualification; elsewhere the runner records
 the evidence, logs why it does not act, and Test-Config warns. A pool's
-testCycle override wins, including 0.
+cycle override wins, including 0.
 
-Outer watchdog, not a second step budget: runner.stepHeartbeat is touched at
-the top of every step and the outer runner kills the whole inner process when
+Step watchdog, not a second step budget: runner.stepHeartbeat is touched at
+the top of every step and the outer runner kills the inner runner when
 one step goes staler than this. It therefore has to sit ABOVE the largest
 step budget any sequence asks for -- below it, a step that is merely slow is
 killed as a wedged runner, trading a failure that names the step for one that
 names nothing.
 
-3600 rather than a tighter number because the slowest step the tree ships,
-the Visual Studio Code workload, asks 3000 and has been measured at 2828 s on
+The 3600 s template gives the Visual Studio Code workload headroom.
+That step requests 3000 s and has been measured at 2828 s on
 an ARM64 Hyper-V host where a Linux guest runs at about a third of the speed
 the same work takes elsewhere (docs/host-hyperv.md). That run SUCCEEDED; a
 2700 s watchdog would have killed it a hundred seconds short. Hosts that
@@ -1652,7 +1673,7 @@ never legitimate.
 ### Fault points for chaos tests
 
 `Test.FaultInjection.psm1` names places where a test can fire a fault inside
-the composed loop: `cycle-import` (the per-cycle process, modules loaded),
+the composed loop: `cycle-import` (the cycle worker, modules loaded),
 `inner-import` and `before-inner-pid` (the inner), `step-heartbeat`,
 `capture` (before each screen capture of `Wait-ForText`), `ocr`,
 `ledger-read` and `status-write`. A point fires only when
@@ -1662,7 +1683,7 @@ separated) AND the runtime folder holds the test-only marker
 point appends to `fault-injection.log` first. Every call site tests the
 variable before anything else, so a cycle without it pays one environment
 read. The chaos cases in `Test.RunnerThreeProcess.Tests.ps1` fire points
-inside the real resident, cycle process and inner and assert the end state:
+inside the real resident, cycle worker and inner and assert the end state:
 a scored non-pass and a resident still running.
 
 <a id="42d38664-0024"></a>
@@ -1684,6 +1705,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

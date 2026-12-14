@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42054c1d-2eae-4f28-af47-af8c0c7fe98b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,7 +48,7 @@ BeforeAll {
     $serviceDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'service'
     $script:FrontEndPath = Join-Path $serviceDir 'Start-WorkloadMcpServer.ps1'
     $script:WorkerShellPath = Join-Path $serviceDir 'Invoke-WorkloadSession.ps1'
-    $script:PwshPath = (Get-Process -Id $PID).Path
+    $script:PwshPath = (Get-Process -ID $PID).Path
     . $script:FrontEndPath
     $script:Started = [Collections.Generic.List[object]]::new()
 
@@ -60,7 +60,7 @@ BeforeAll {
 param(
     [Parameter(Mandatory)][string]$RequestPipeHandle,
     [Parameter(Mandatory)][string]$ReplyPipeHandle,
-    [Parameter(Mandatory)][string]$SessionId,
+    [Parameter(Mandatory)][string]$SessionID,
     [Parameter(Mandatory)][string]$SessionDir,
     [long]$RefBase = 0,
     [string]$ConfigPath
@@ -80,11 +80,11 @@ function Send-StubFrame {
     $writer.Flush()
 }
 function Send-StubReply {
-    param($Id, $Result)
-    Send-StubFrame ([ordered]@{ type = 'reply'; id = $Id; result = $Result })
+    param($ID, $Result)
+    Send-StubFrame ([ordered]@{ type = 'reply'; id = $ID; result = $Result })
 }
 function Send-StubHello {
-    Send-StubFrame ([ordered]@{ type = 'hello'; protocol = [long](Get-WorkloadProtocolLimit).PipeProtocol; sessionId = $SessionId; pid = $PID; surfaces = @('screen') })
+    Send-StubFrame ([ordered]@{ type = 'hello'; protocol = [long](Get-WorkloadProtocolLimit).PipeProtocol; sessionId = $SessionID; pid = $PID; surfaces = @('screen') })
 }
 function Invoke-StubLoop {
     param([scriptblock]$Handle = { param($Frame) $false })
@@ -94,14 +94,14 @@ function Invoke-StubLoop {
         if ([string]$frame['type'] -cne 'request') { continue }
         switch -CaseSensitive ([string]$frame['method']) {
             'session.start' {
-                Send-StubReply -Id $frame['id'] -Result ([ordered]@{ ok = $true; vmName = 'vm-stub'; guestKey = 'guest.stub'; hostType = 'host.stub'
+                Send-StubReply -ID $frame['id'] -Result ([ordered]@{ ok = $true; vmName = 'vm-stub'; guestKey = 'guest.stub'; hostType = 'host.stub'
                         defaultSurface = 'screen'; variables = @(); otherRunningVms = @() })
             }
             'session.end' {
-                Send-StubReply -Id $frame['id'] -Result ([ordered]@{ ok = $true; released = $true; cycleFolder = '' })
+                Send-StubReply -ID $frame['id'] -Result ([ordered]@{ ok = $true; released = $true; cycleFolder = '' })
                 exit 0
             }
-            default { Send-StubReply -Id $frame['id'] -Result ([ordered]@{ ok = $true }) }
+            default { Send-StubReply -ID $frame['id'] -Result ([ordered]@{ ok = $true }) }
         }
     }
 }
@@ -175,10 +175,10 @@ function Invoke-StubLoop {
         [CmdletBinding()]
         [OutputType([void])]
         param(
-            [Parameter(Mandatory)][int]$ProcessId,
+            [Parameter(Mandatory)][int]$ProcessID,
             [Parameter(Mandatory)][long]$StartTicks
         )
-        $script:Started.Add(@{ Pid = $ProcessId; StartTicks = $StartTicks })
+        $script:Started.Add(@{ Pid = $ProcessID; StartTicks = $StartTicks })
     }
 
     function Add-ProcessTestWorker {
@@ -192,7 +192,7 @@ function Invoke-StubLoop {
         $worker = $State.Worker
         if ($null -eq $worker -or $null -eq $worker.Process) { return 0 }
         $id = [int]$worker.Process.Id
-        Add-ProcessTestStarted -ProcessId $id -StartTicks ([long]$worker.StartTicks)
+        Add-ProcessTestStarted -ProcessID $id -StartTicks ([long]$worker.StartTicks)
         return $id
     }
 
@@ -204,12 +204,12 @@ function Invoke-StubLoop {
         [CmdletBinding()]
         [OutputType([string])]
         param(
-            [Parameter(Mandatory)][string]$Id,
+            [Parameter(Mandatory)][string]$ID,
             [Parameter(Mandatory)][string]$Tool,
             [System.Collections.IDictionary]$Arguments = [ordered]@{}
         )
         return (ConvertTo-Json -Compress -Depth 20 -InputObject ([ordered]@{
-                    jsonrpc = '2.0'; id = $Id; method = 'tools/call'; params = [ordered]@{ name = $Tool; arguments = $Arguments }
+                    jsonrpc = '2.0'; id = $ID; method = 'tools/call'; params = [ordered]@{ name = $Tool; arguments = $Arguments }
                 }))
     }
 
@@ -222,12 +222,12 @@ function Invoke-StubLoop {
         [OutputType([hashtable])]
         param(
             [Parameter(Mandatory)][IO.StringWriter]$Writer,
-            [Parameter(Mandatory)][string]$Id
+            [Parameter(Mandatory)][string]$ID
         )
         foreach ($outLine in ($Writer.ToString() -split "`n")) {
             if (-not $outLine) { continue }
             $message = ConvertFrom-Json -InputObject $outLine -AsHashtable -DateKind String
-            if ($message['id'] -is [string] -and $message['id'] -ceq $Id) { return $message }
+            if ($message['id'] -is [string] -and $message['id'] -ceq $ID) { return $message }
         }
         return $null
     }
@@ -257,16 +257,16 @@ function Invoke-StubLoop {
         param(
             [Parameter(Mandatory)][hashtable]$State,
             [Parameter(Mandatory)][hashtable]$Client,
-            [Parameter(Mandatory)][string]$Id,
+            [Parameter(Mandatory)][string]$ID,
             [Parameter(Mandatory)][int]$Milliseconds
         )
         $outWriter = $Client.Writer
-        $marker = '"id":"' + $Id + '"'
+        $marker = '"id":"' + $ID + '"'
         $begin = [Environment]::TickCount64
         $bound = [long]$Milliseconds
         $until = { $outWriter.ToString().Contains($marker) -or ([Environment]::TickCount64 - $begin) -ge $bound }.GetNewClosure()
         Invoke-WorkloadMcpLoop -Reader $Client.Reader -Writer $outWriter -State $State -Until $until
-        return (Get-ProcessTestAnswer -Writer $outWriter -Id $Id)
+        return (Get-ProcessTestAnswer -Writer $outWriter -ID $ID)
     }
 
     function Send-ProcessTestCall {
@@ -279,16 +279,16 @@ function Invoke-StubLoop {
         param(
             [Parameter(Mandatory)][hashtable]$State,
             [Parameter(Mandatory)][hashtable]$Client,
-            [Parameter(Mandatory)][string]$Id,
+            [Parameter(Mandatory)][string]$ID,
             [Parameter(Mandatory)][string]$Tool,
             [System.Collections.IDictionary]$Arguments = [ordered]@{},
             [int]$Milliseconds = 0
         )
         $hadWorker = $null -ne $State.Worker
-        Invoke-WorkloadMcpClientLine -State $State -Line (Get-ProcessTestCallLine -Id $Id -Tool $Tool -Arguments $Arguments)
+        Invoke-WorkloadMcpClientLine -State $State -Line (Get-ProcessTestCallLine -ID $ID -Tool $Tool -Arguments $Arguments)
         if (-not $hadWorker) { $null = Add-ProcessTestWorker -State $State }
         if ($Milliseconds -le 0) { return $null }
-        return (Wait-ProcessTestAnswer -State $State -Client $Client -Id $Id -Milliseconds $Milliseconds)
+        return (Wait-ProcessTestAnswer -State $State -Client $Client -ID $ID -Milliseconds $Milliseconds)
     }
 
     function Stop-ProcessTestClient {
@@ -323,12 +323,12 @@ function Invoke-StubLoop {
         [CmdletBinding()]
         [OutputType([bool])]
         param(
-            [Parameter(Mandatory)][int]$ProcessId,
+            [Parameter(Mandatory)][int]$ProcessID,
             [Parameter(Mandatory)][int]$Milliseconds
         )
         $begin = [Environment]::TickCount64
         while ($true) {
-            if ($null -eq (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)) { return $true }
+            if ($null -eq (Get-Process -ID $ProcessID -ErrorAction SilentlyContinue)) { return $true }
             if (([Environment]::TickCount64 - $begin) -ge $Milliseconds) { return $false }
             Start-Sleep -Milliseconds 100
         }
@@ -355,7 +355,7 @@ function Invoke-StubLoop {
         $info = [Diagnostics.ProcessStartInfo]::new($script:PwshPath)
         foreach ($argument in @('-NoProfile', '-NonInteractive', '-File', $script:WorkerShellPath,
                 '-RequestPipeHandle', $requestPipe.GetClientHandleAsString(), '-ReplyPipeHandle', $replyPipe.GetClientHandleAsString(),
-                '-SessionId', 'process-test', '-SessionDir', $SessionDir)) { $info.ArgumentList.Add($argument) }
+                '-SessionID', 'process-test', '-SessionDir', $SessionDir)) { $info.ArgumentList.Add($argument) }
         $info.UseShellExecute = $false
         $info.RedirectStandardOutput = $true
         $info.RedirectStandardError = $true
@@ -368,7 +368,7 @@ function Invoke-StubLoop {
             $requestPipe.DisposeLocalCopyOfClientHandle()
             $replyPipe.DisposeLocalCopyOfClientHandle()
         }
-        Add-ProcessTestStarted -ProcessId $process.Id -StartTicks $process.StartTime.ToUniversalTime().Ticks
+        Add-ProcessTestStarted -ProcessID $process.Id -StartTicks $process.StartTime.ToUniversalTime().Ticks
         $requestWriter = [IO.StreamWriter]::new($requestPipe, $utf8)
         $requestWriter.NewLine = "`n"
         return @{
@@ -410,9 +410,9 @@ Describe 'the workload front end with real worker processes' {
 
     AfterEach {
         foreach ($entry in @($script:Started.ToArray())) {
-            if (Test-WorkloadProcessIdentity -ProcessId $entry.Pid -StartTicks $entry.StartTicks) {
-                Stop-Process -Id $entry.Pid -Force -ErrorAction SilentlyContinue
-                $null = Wait-ProcessTestGone -ProcessId $entry.Pid -Milliseconds 10000
+            if (Test-WorkloadProcessIdentity -ProcessID $entry.Pid -StartTicks $entry.StartTicks) {
+                Stop-Process -ID $entry.Pid -Force -ErrorAction SilentlyContinue
+                $null = Wait-ProcessTestGone -ProcessID $entry.Pid -Milliseconds 10000
             }
         }
         $script:Started.Clear()
@@ -431,19 +431,19 @@ Invoke-StubLoop -Handle {
     [Console]::Out.Flush()
     [Console]::Error.Write($flood)
     [Console]::Error.Flush()
-    Send-StubReply -Id $Frame['id'] -Result ([ordered]@{ ok = $true; state = 'succeeded'; echo = $Frame['params']['fields']['v'] })
+    Send-StubReply -ID $Frame['id'] -Result ([ordered]@{ ok = $true; state = 'succeeded'; echo = $Frame['params']['fields']['v'] })
     return $true
 }
 '@
         $client = New-ProcessTestClient
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
-        $start = Send-ProcessTestCall -State $state -Client $client -Id 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
+        $start = Send-ProcessTestCall -State $state -Client $client -ID 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
         Assert-NotNull $start 'the start was not answered within 30 s'
         Assert-True ((Get-ProcessTestToolResult -Answer $start)['ok'] -eq $true) 'the start was refused'
         $folder = $state.Worker.Folder
         $sent = ('ab' + "`u{e7}`u{65e5}") * 200000
         Assert-Equal 800000 $sent.Length 'the fixture value has the wrong length'
-        $answer = Send-ProcessTestCall -State $state -Client $client -Id 'c2' -Tool 'workload_action' -Arguments ([ordered]@{
+        $answer = Send-ProcessTestCall -State $state -Client $client -ID 'c2' -Tool 'workload_action' -Arguments ([ordered]@{
                 operationId = 'op-1'; action = 'typeText'; fields = [ordered]@{ v = $sent }; intent = 'type the long value' }) -Milliseconds 120000
         Assert-NotNull $answer 'the action was not answered within 120 s'
         $result = Get-ProcessTestToolResult -Answer $answer
@@ -467,17 +467,17 @@ Invoke-StubLoop -Handle {
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
         $script:WorkerHelloTimeoutSeconds = 3
         try {
-            Invoke-WorkloadMcpClientLine -State $state -Line (Get-ProcessTestCallLine -Id 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }))
+            Invoke-WorkloadMcpClientLine -State $state -Line (Get-ProcessTestCallLine -ID 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }))
             $workerPid = Add-ProcessTestWorker -State $state
             Assert-True ($workerPid -gt 0) 'no worker process was started'
-            $answer = Wait-ProcessTestAnswer -State $state -Client $client -Id 'c1' -Milliseconds 30000
+            $answer = Wait-ProcessTestAnswer -State $state -Client $client -ID 'c1' -Milliseconds 30000
         } finally {
             $script:WorkerHelloTimeoutSeconds = 30
         }
         Assert-NotNull $answer 'the start was not answered within 30 s'
         Assert-True ($answer['result']['isError'] -eq $true) 'the start was not a tool error'
         Assert-StringEqual 'workload_worker_start_failed' ([string](Get-ProcessTestToolResult -Answer $answer)['error']['code']) 'wrong code'
-        Assert-True (Wait-ProcessTestGone -ProcessId $workerPid -Milliseconds 10000) 'the worker process is still running'
+        Assert-True (Wait-ProcessTestGone -ProcessID $workerPid -Milliseconds 10000) 'the worker process is still running'
         Assert-True (Stop-ProcessTestClient -State $state -Client $client -Milliseconds 30000) 'the front end did not finish'
     }
 
@@ -489,7 +489,7 @@ exit 3
 '@
         $client = New-ProcessTestClient
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
-        $answer = Send-ProcessTestCall -State $state -Client $client -Id 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
+        $answer = Send-ProcessTestCall -State $state -Client $client -ID 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
         Assert-NotNull $answer 'the start was not answered within 30 s'
         $result = Get-ProcessTestToolResult -Answer $answer
         Assert-StringEqual 'workload_worker_start_failed' ([string]$result['error']['code']) 'wrong code'
@@ -511,15 +511,15 @@ Start-Sleep -Seconds 600
 '@
         $client = New-ProcessTestClient
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
-        $start = Send-ProcessTestCall -State $state -Client $client -Id 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
+        $start = Send-ProcessTestCall -State $state -Client $client -ID 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
         Assert-NotNull $start 'the start was not answered within 30 s'
         $workerPid = [int]$state.Worker.Process.Id
-        $answer = Send-ProcessTestCall -State $state -Client $client -Id 'c2' -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' }) -Milliseconds 30000
+        $answer = Send-ProcessTestCall -State $state -Client $client -ID 'c2' -Tool 'workload_snapshot' -Arguments ([ordered]@{ surface = 'screen' }) -Milliseconds 30000
         Assert-NotNull $answer 'the snapshot was not answered within 30 s'
         Assert-StringEqual 'workload_worker_lost' ([string](Get-ProcessTestToolResult -Answer $answer)['error']['code']) 'wrong code'
         Assert-Null $state.Worker 'the state still holds the worker'
         Assert-StringEqual 'ended' ([string]$state.Session.Phase) 'the session did not end'
-        Assert-True (Wait-ProcessTestGone -ProcessId $workerPid -Milliseconds 10000) 'the worker process is still running'
+        Assert-True (Wait-ProcessTestGone -ProcessID $workerPid -Milliseconds 10000) 'the worker process is still running'
         Assert-True (Stop-ProcessTestClient -State $state -Client $client -Milliseconds 30000) 'the front end did not finish'
     }
 
@@ -529,24 +529,24 @@ Send-StubHello
 Invoke-StubLoop -Handle {
     param($Frame)
     if ([string]$Frame['type'] -cne 'request' -or [string]$Frame['method'] -cne 'step.run') { return $false }
-    $sleeper = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 600' -PassThru
-    Register-WorkloadOwnedProcess -SessionDir $SessionDir -ProcessId $sleeper.Id -StartTicks $sleeper.StartTime.ToUniversalTime().Ticks -Role 'sleeper'
+    $sleeper = Start-Process -FilePath (Get-Process -ID $PID).Path -ArgumentList '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 600' -PassThru
+    Register-WorkloadOwnedProcess -SessionDir $SessionDir -ProcessID $sleeper.Id -StartTicks $sleeper.StartTime.ToUniversalTime().Ticks -Role 'sleeper'
     [IO.File]::WriteAllText((Join-Path $SessionDir 'sleeper.json'), ('{{"pid":{0},"startTicks":{1}}}' -f $sleeper.Id, $sleeper.StartTime.ToUniversalTime().Ticks))
     exit 0
 }
 '@
         $client = New-ProcessTestClient
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
-        $start = Send-ProcessTestCall -State $state -Client $client -Id 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
+        $start = Send-ProcessTestCall -State $state -Client $client -ID 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
         Assert-NotNull $start 'the start was not answered within 30 s'
         $folder = $state.Worker.Folder
         $begin = [Environment]::TickCount64
-        $answer = Send-ProcessTestCall -State $state -Client $client -Id 'c2' -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'wait for text Next'; intent = 'start the sleeper' }) -Milliseconds 30000
+        $answer = Send-ProcessTestCall -State $state -Client $client -ID 'c2' -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'wait for text Next'; intent = 'start the sleeper' }) -Milliseconds 30000
         $elapsed = [Environment]::TickCount64 - $begin
         $sleeperFile = Join-Path $folder 'sleeper.json'
         if (Test-Path -LiteralPath $sleeperFile -PathType Leaf) {
             $sleeper = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($sleeperFile)) -AsHashtable
-            Add-ProcessTestStarted -ProcessId ([int]$sleeper['pid']) -StartTicks ([long]$sleeper['startTicks'])
+            Add-ProcessTestStarted -ProcessID ([int]$sleeper['pid']) -StartTicks ([long]$sleeper['startTicks'])
         }
         Assert-NotNull $answer 'the lost-worker answer did not come within 30 s'
         Assert-True ($elapsed -lt 30000) "the lost-worker answer took $elapsed ms"
@@ -554,7 +554,7 @@ Invoke-StubLoop -Handle {
         Assert-StringEqual 'workload_worker_lost' ([string]$result['error']['code']) 'wrong code'
         Assert-StringEqual 'uncertain' ([string]$result['state']) 'wrong state'
         Assert-True (Test-Path -LiteralPath $sleeperFile -PathType Leaf) 'the stub did not start its sleeper'
-        Assert-True (Wait-ProcessTestGone -ProcessId ([int]$sleeper['pid']) -Milliseconds 10000) 'the sleeper the worker started is still running'
+        Assert-True (Wait-ProcessTestGone -ProcessID ([int]$sleeper['pid']) -Milliseconds 10000) 'the sleeper the worker started is still running'
         Assert-True (Stop-ProcessTestClient -State $state -Client $client -Milliseconds 30000) 'the front end did not finish'
     }
 
@@ -569,12 +569,12 @@ Start-Sleep -Seconds 600
 '@
         $client = New-ProcessTestClient
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
-        $start = Send-ProcessTestCall -State $state -Client $client -Id 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
+        $start = Send-ProcessTestCall -State $state -Client $client -ID 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
         Assert-NotNull $start 'the start was not answered within 30 s'
         $workerPid = [int]$state.Worker.Process.Id
         $script:ShutdownGraceSeconds = 3
         try {
-            $answer = Send-ProcessTestCall -State $state -Client $client -Id 'c2' -Tool 'workload_session_end' -Milliseconds 40000
+            $answer = Send-ProcessTestCall -State $state -Client $client -ID 'c2' -Tool 'workload_session_end' -Milliseconds 40000
         } finally {
             $script:ShutdownGraceSeconds = 20
         }
@@ -583,24 +583,24 @@ Start-Sleep -Seconds 600
         Assert-True ($result['ended'] -eq $true) 'ended is not true'
         Assert-True ($result['forced'] -eq $true) 'forced is not true'
         Assert-True ($result['killConfirmed'] -eq $true) 'killConfirmed is not true'
-        Assert-True (Wait-ProcessTestGone -ProcessId $workerPid -Milliseconds 10000) 'the worker process is still running'
+        Assert-True (Wait-ProcessTestGone -ProcessID $workerPid -Milliseconds 10000) 'the worker process is still running'
         Assert-True (Stop-ProcessTestClient -State $state -Client $client -Milliseconds 30000) 'the front end did not finish'
     }
 
     It 'cancels a running operation through the poll form' {
         $stub = Write-ProcessTestStub -Name 'cancel' -Body @'
-$script:HeldId = $null
+$script:HeldID = $null
 Send-StubHello
 Invoke-StubLoop -Handle {
     param($Frame)
     $type = [string]$Frame['type']
     if ($type -ceq 'request' -and [string]$Frame['method'] -ceq 'step.run') {
-        $script:HeldId = [string]$Frame['id']
+        $script:HeldID = [string]$Frame['id']
         return $true
     }
-    if ($type -ceq 'cancel' -and $null -ne $script:HeldId -and [string]$Frame['id'] -ceq $script:HeldId) {
-        Send-StubReply -Id $script:HeldId -Result ([ordered]@{ ok = $false; state = 'canceled' })
-        $script:HeldId = $null
+    if ($type -ceq 'cancel' -and $null -ne $script:HeldID -and [string]$Frame['id'] -ceq $script:HeldID) {
+        Send-StubReply -ID $script:HeldID -Result ([ordered]@{ ok = $false; state = 'canceled' })
+        $script:HeldID = $null
         return $true
     }
     return $false
@@ -608,11 +608,11 @@ Invoke-StubLoop -Handle {
 '@
         $client = New-ProcessTestClient
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
-        $start = Send-ProcessTestCall -State $state -Client $client -Id 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
+        $start = Send-ProcessTestCall -State $state -Client $client -ID 'c1' -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
         Assert-NotNull $start 'the start was not answered within 30 s'
-        $null = Send-ProcessTestCall -State $state -Client $client -Id 'c2' -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'wait for text Next'; intent = 'hold the step' })
+        $null = Send-ProcessTestCall -State $state -Client $client -ID 'c2' -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; step = 'wait for text Next'; intent = 'hold the step' })
         Assert-True ($null -ne $state.InFlight) 'the step was not sent to the worker'
-        $answer = Send-ProcessTestCall -State $state -Client $client -Id 'c3' -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true }) -Milliseconds 30000
+        $answer = Send-ProcessTestCall -State $state -Client $client -ID 'c3' -Tool 'workload_step' -Arguments ([ordered]@{ operationId = 'op-1'; cancel = $true }) -Milliseconds 30000
         Assert-NotNull $answer 'the poll with cancel was not answered within 30 s'
         $result = Get-ProcessTestToolResult -Answer $answer
         Assert-StringEqual 'canceled' ([string]$result['state']) 'the poll did not report the canceled result'
@@ -631,10 +631,10 @@ Invoke-StubLoop
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
         $folders = [Collections.Generic.List[string]]::new()
         foreach ($round in 1, 2) {
-            $start = Send-ProcessTestCall -State $state -Client $client -Id "start-$round" -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
+            $start = Send-ProcessTestCall -State $state -Client $client -ID "start-$round" -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
             Assert-NotNull $start "start $round was not answered within 30 s"
             $folders.Add([string]$state.Worker.Folder)
-            $end = Send-ProcessTestCall -State $state -Client $client -Id "end-$round" -Tool 'workload_session_end' -Milliseconds 30000
+            $end = Send-ProcessTestCall -State $state -Client $client -ID "end-$round" -Tool 'workload_session_end' -Milliseconds 30000
             Assert-NotNull $end "end $round was not answered within 30 s"
         }
         Assert-NotEqual $folders[0] $folders[1] 'the two workers share a folder'
@@ -655,17 +655,17 @@ Invoke-StubLoop
         $state = New-ProcessTestState -Client $client -WorkerScript $stub
         $workerPids = [Collections.Generic.List[int]]::new()
         foreach ($round in 1..5) {
-            $start = Send-ProcessTestCall -State $state -Client $client -Id "start-$round" -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
+            $start = Send-ProcessTestCall -State $state -Client $client -ID "start-$round" -Tool 'workload_session_start' -Arguments ([ordered]@{ guestKey = 'guest.stub'; vmName = 'vm-stub' }) -Milliseconds 30000
             Assert-NotNull $start "start $round was not answered within 30 s"
             $workerPids.Add([int]$state.Worker.Process.Id)
-            $end = Send-ProcessTestCall -State $state -Client $client -Id "end-$round" -Tool 'workload_session_end' -Milliseconds 30000
+            $end = Send-ProcessTestCall -State $state -Client $client -ID "end-$round" -Tool 'workload_session_end' -Milliseconds 30000
             Assert-NotNull $end "end $round was not answered within 30 s"
             Assert-True ((Get-ProcessTestToolResult -Answer $end)['ended'] -eq $true) "end $round did not end the session"
         }
         Assert-True (Stop-ProcessTestClient -State $state -Client $client -Milliseconds 30000) 'the front end did not finish'
         $client.Writer.Dispose()
         foreach ($workerPid in $workerPids) {
-            Assert-True (Wait-ProcessTestGone -ProcessId $workerPid -Milliseconds 10000) "worker $workerPid is still running"
+            Assert-True (Wait-ProcessTestGone -ProcessID $workerPid -Milliseconds 10000) "worker $workerPid is still running"
         }
         if ($IsLinux) {
             [GC]::Collect()
@@ -684,9 +684,9 @@ Describe 'the workload server and the worker shell as their own processes' {
 
     AfterEach {
         foreach ($entry in @($script:Started.ToArray())) {
-            if (Test-WorkloadProcessIdentity -ProcessId $entry.Pid -StartTicks $entry.StartTicks) {
-                Stop-Process -Id $entry.Pid -Force -ErrorAction SilentlyContinue
-                $null = Wait-ProcessTestGone -ProcessId $entry.Pid -Milliseconds 10000
+            if (Test-WorkloadProcessIdentity -ProcessID $entry.Pid -StartTicks $entry.StartTicks) {
+                Stop-Process -ID $entry.Pid -Force -ErrorAction SilentlyContinue
+                $null = Wait-ProcessTestGone -ProcessID $entry.Pid -Milliseconds 10000
             }
         }
         $script:Started.Clear()
@@ -698,7 +698,7 @@ Send-StubHello
 Invoke-StubLoop -Handle {
     param($Frame)
     if ([string]$Frame['type'] -cne 'request' -or [string]$Frame['method'] -cne 'phrases.list') { return $false }
-    Send-StubReply -Id $Frame['id'] -Result ([ordered]@{ ok = $true; search = $Frame['params']['search']; phrases = @() })
+    Send-StubReply -ID $Frame['id'] -Result ([ordered]@{ ok = $true; search = $Frame['params']['search']; phrases = @() })
     return $true
 }
 '@
@@ -717,11 +717,11 @@ Invoke-StubLoop -Handle {
         $info.Environment['NO_COLOR'] = '1'
         $null = $info.Environment.Remove('YURUNA_WORKLOAD_MCP_SERVER_NO_RUN')
         $server = [Diagnostics.Process]::Start($info)
-        Add-ProcessTestStarted -ProcessId $server.Id -StartTicks $server.StartTime.ToUniversalTime().Ticks
+        Add-ProcessTestStarted -ProcessID $server.Id -StartTicks $server.StartTime.ToUniversalTime().Ticks
         $errText = $server.StandardError.ReadToEndAsync()
         $search = "`u{e7}`u{e3}`u{65e5}"
         $server.StandardInput.NewLine = "`n"
-        $server.StandardInput.WriteLine((Get-ProcessTestCallLine -Id 'c1' -Tool 'workload_phrases' -Arguments ([ordered]@{ search = $search })))
+        $server.StandardInput.WriteLine((Get-ProcessTestCallLine -ID 'c1' -Tool 'workload_phrases' -Arguments ([ordered]@{ search = $search })))
         $server.StandardInput.Flush()
         $read = $server.StandardOutput.ReadLineAsync()
         Assert-True ($read.Wait(60000)) "the server wrote no line within 60 s; stderr so far is not shown until exit"
@@ -733,12 +733,12 @@ Invoke-StubLoop -Handle {
         $sessionFile = @(Get-ChildItem -LiteralPath $root -Directory | ForEach-Object { Join-Path $_.FullName 'session.json' } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
         Assert-Equal 1 $sessionFile.Count 'the server did not write one session.json'
         $worker = (ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($sessionFile[0])) -AsHashtable)['worker']
-        Add-ProcessTestStarted -ProcessId ([int]$worker['pid']) -StartTicks ([long]$worker['startTicks'])
+        Add-ProcessTestStarted -ProcessID ([int]$worker['pid']) -StartTicks ([long]$worker['startTicks'])
         $server.StandardInput.Close()
         Assert-True ($server.WaitForExit(30000)) 'the server did not exit within 30 s of the end of its input'
         $null = $errText.Wait(10000)
         Assert-Equal 0 $server.ExitCode "the server exited with $($server.ExitCode): $($errText.Result)"
-        Assert-True (Wait-ProcessTestGone -ProcessId ([int]$worker['pid']) -Milliseconds 10000) 'the worker process is still running'
+        Assert-True (Wait-ProcessTestGone -ProcessID ([int]$worker['pid']) -Milliseconds 10000) 'the worker process is still running'
         $server.Dispose()
     }
 

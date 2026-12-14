@@ -1,6 +1,8 @@
 <a id="42185285-0001"></a>
 
-# Per-step perf log
+<a id="per-step-perf-log"></a>
+
+# Per-step performance log
 
 Append-only structured log of every step execution, designed for
 cross-host / cross-cycle analytics -- "did this commit slow down step
@@ -63,7 +65,7 @@ regardless of history depth.
 
 | Entity        | Identity                                                    | Stability                                       |
 |---------------|-------------------------------------------------------------|-------------------------------------------------|
-| Sequence      | `sequenceName` (file stem) + `sequenceGuid` (`42`-prefixed) | Name is today's join key. GUID anchors history through renames. |
+| Sequence      | `sequenceName` (filename stem) + `sequenceGuid` (`42`-prefixed) | Name is today's join key. GUID anchors history through renames. |
 | Invocation | `sequenceInvocationId` (fresh GUID per sequence entry) | Distinguishes repeated executions even when a temporary VM name is reused. |
 | Step execution | `stepInvocationId` (fresh GUID per step/attempt) | Correlates a specific execution with guest checkpoints. |
 | Sequence body | `sequenceContentHash` (sha256 of the YAML body)             | Identifies the exact YAML body, so analytics can tell edits of a sequence apart between `sequenceRevision` bumps. |
@@ -115,7 +117,7 @@ sequenceGuid: 4224b44c-5e04-47e8-a61b-865d2a191b84
 sequenceRevision: 1
 
 description: "..."
-resource:
+guestPrerequisites:
   ...
 ```
 
@@ -187,7 +189,7 @@ Schema version: `2`, carried in every row's `schema:` field.
 ```
 {
   "schema": 2,
-  "cycleStartUtc": "2026-05-21T18:42:11Z",
+  "cycleStartTimeUtc": "2026-05-21T18:42:11Z",
   "cycleStartedAtUtc": "2026-05-21T18:42:11.003Z",
 
   "hostUuid": "428f1b6a2e7d4c80a14b9c2d3e4f0011",
@@ -231,15 +233,15 @@ Field reference:
 | Field | Type | Notes |
 |---|---|---|
 | `schema` | int | Wire-format version. Readers branch on this. |
-| `cycleStartUtc` | string | ISO-8601-Z UTC at cycle start. Same value as the `status.json` cycle id; joinable across logs. |
-| `cycleStartedAtUtc` | string | `Start-PerfCycle` invocation time. May differ from `cycleStartUtc` by ms. |
+| `cycleStartTimeUtc` | string | Cycle start time (UTC), in ISO 8601 format. Same timestamp as in `status.json`; joinable across logs. |
+| `cycleStartedAtUtc` | string | `Start-PerfCycle` invocation time. May differ from `cycleStartTimeUtc` by ms. |
 | `hostUuid` | string | `42`-prefixed 32-hex, persisted in `status/runtime/host.uuid`. Stable per machine. |
 | `hostname` | string | OS hostname. Can change; UUID is the durable id. |
 | `hostPlatform` | enum | `host.macos.utm`, `host.ubuntu.kvm`, `host.windows.hyper-v`. |
 | `hostInfoHash` | string\|null | sha256 of `host.diagnostic.txt` captured at cycle start. |
 | `harnessCommit` | string | yuruna repo SHA at cycle start. |
 | `projectCommit` | string\|null | yuruna-project repo SHA at cycle start. `null` for in-tree fallback. |
-| `sequenceName` | string | File stem (no path, no extension). Primary join key. |
+| `sequenceName` | string | Filename stem (no path or extension). Primary join key. |
 | `sequenceInvocationId` | string | Fresh GUID (32 hex digits) minted by `Set-PerfSequenceContext` for this invocation. Stable across its retry children; different on the next invocation, including child-process entries. Schema 1 rows omit it. |
 | `stepInvocationId` | string\|null | Fresh GUID for the executed step/attempt. Checkpoint sidecars carry this and `sequenceInvocationId` for exact joins. |
 | `sequenceGuid` | string\|null | `42`-prefixed GUID from sequence YAML frontmatter. |
@@ -248,10 +250,10 @@ Field reference:
 | `guestKey` | string\|null | e.g. `guest.amazon.linux.2023`. |
 | `vmName` | string\|null | VM name captured for the invocation. Names can be reused or renamed; this is not an invocation key. |
 | `guestInfoHash` | string\|null | sha256 of a small JSON fingerprint (base image, ...). |
-| `stepOrdinal` | int | 1-based position in the executing `steps:` array. Snapshot in time. |
+| `stepOrdinal` | int | Step number, starting at 1 in the executing `steps:` array. Snapshot in time. |
 | `stepOccurrence` | int | 1-based occurrence count of `stepName` in this sequence run. |
-| `stepName` | string | Raw (pre-expansion) `description:`, falls back to `step.action`. |
-| `stepKind` | string | The `step.action` verb (`waitForText`, `sshExec`, ...). Lets you slice by action type. |
+| `stepName` | string | Step label from the original `description:`, falls back to `step.action`. |
+| `stepKind` | string | Step action from `step.action`, such as `waitForText` or `sshExec`. Use it to group timings by action. |
 | `parentStepOrdinal` | int | Outer retry's ordinal when this row is inside a retry block; `0` otherwise. |
 | `parentAction` | string | `"retry"` when inside a retry block; `""` otherwise. |
 | `parentAttempt` | int | 1-based retry attempt this row ran in; `0` outside a retry, and on any row that does not carry the field. The only field that separates one attempt's rows from another's -- `stepOccurrence` counts names, not attempts. |
@@ -396,7 +398,7 @@ WITH baseline AS (
   FROM read_json_auto('perf/cycles/*.jsonl')
   WHERE outcome='pass' AND cycleStartedAtUtc > now() - INTERVAL 14 DAY
   GROUP BY 1,2,3,4,5)
-SELECT r.cycleStartUtc, r.sequenceName, r.stepName,
+SELECT r.cycleStartTimeUtc, r.sequenceName, r.stepName,
        (r.durationMs - b.mu) / NULLIF(b.sigma,0) AS z
 FROM   read_json_auto('perf/cycles/2026-05-21*.jsonl') r
 JOIN   baseline b USING (sequenceName, stepName, hostPlatform, guestKey, sequenceRevision)
@@ -485,6 +487,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

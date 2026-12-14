@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b8bc4c-f5b0-463b-9fd9-76f8a65ee16f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -163,7 +163,7 @@ Describe 'Select-SequenceStepWindow' {
 }
 
 Describe 'Invoke-GuestSequenceList warm-resume threading' {
-    # The skip-until-reach path runs without touching the filesystem: sequences
+    # The skip-until-reach path runs without touching the file system: sequences
     # before the resume target are skipped (Invoke-SequenceByName never called),
     # so a resume target that is not in the list leaves every entry skipped and
     # must refuse to report a (false) success -- the guard under test.

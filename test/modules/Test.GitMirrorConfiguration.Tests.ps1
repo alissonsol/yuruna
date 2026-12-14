@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b9a171-fd96-4867-9e82-432cf026c341
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,23 +18,23 @@ BeforeAll {
     $rsa = [Security.Cryptography.RSA]::Create(3072)
     try { $script:key = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) }
     finally { $rsa.Dispose() }
-    $script:template = Get-YurunaConfigPath -Id test-config -RepoRoot $script:root -Template
+    $script:template = Get-YurunaConfigPath -ID test-config -RepoRoot $script:root -Template
 
     function Invoke-MirrorConfigReconciliation {
         param([string]$ConfigPath, [string]$TemplatePath, [string]$Writer = 'template-overlay')
         $fixtureRoot = Split-Path -Parent $ConfigPath
-        $registered = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $fixtureRoot
+        $registered = Get-YurunaConfigPath -ID test-config -Template -RepoRoot $fixtureRoot
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $registered))
         [IO.File]::Copy($TemplatePath, $registered, $true)
-        Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $fixtureRoot -Writer $Writer -Confirm:$false
+        Update-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $fixtureRoot -Writer $Writer -Confirm:$false
     }
 }
 
 Describe 'Operator-named reference host enrollment' {
     BeforeEach {
         $script:syncRoot = Join-Path $TestDrive 'host'
-        $script:syncPath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:syncRoot
-        $localTemplate = Get-YurunaConfigPath -Id test-config -RepoRoot $script:syncRoot -Template
+        $script:syncPath = Get-YurunaConfigPath -ID test-config -RepoRoot $script:syncRoot
+        $localTemplate = Get-YurunaConfigPath -ID test-config -RepoRoot $script:syncRoot -Template
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:syncPath))
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $localTemplate))
         Copy-Item -LiteralPath $script:template -Destination $localTemplate
@@ -66,7 +66,7 @@ Describe 'Operator-named reference host enrollment' {
         [IO.File]::ReadAllText($result.BackupPath) | Should -BeExactly $before
         $report = @($script:syncReports | Where-Object text -Like 'repositories.mirror.verificationPublicKeys:*')
         $report.Count | Should -Be 1
-        $report[0].text | Should -Match (' -> ' + (Get-ConfigMirrorKeyId -Value @($script:key)))
+        $report[0].text | Should -Match (' -> ' + (Get-ConfigMirrorKeyID -Value @($script:key)))
         $report[0].text | Should -Not -Match ([regex]::Escape($script:key))
         $report[0].disk | Should -BeExactly $before
         $disk = Get-Content $script:syncPath -Raw | ConvertFrom-Yaml -Ordered
@@ -126,7 +126,7 @@ Describe 'Mirror configuration trust and preservation' {
 
     It 'uses a SHA256 fingerprint over the enrolled DER bytes' {
         $expected = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Convert]::FromBase64String($script:key))).ToLowerInvariant()
-        @(Get-ConfigMirrorKeyId -Value @($script:key)) | Should -BeExactly @($expected)
+        @(Get-ConfigMirrorKeyID -Value @($script:key)) | Should -BeExactly @($expected)
     }
 
     It 'keeps a parked public key list recoverable as a YAML list across repeated writes' {
@@ -198,7 +198,7 @@ Describe 'Mirror configuration trust and preservation' {
     It 'rejects undersized RSA keys' {
         $rsa = [Security.Cryptography.RSA]::Create(2048)
         try { $weak = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) } finally { $rsa.Dispose() }
-        { Get-ConfigMirrorKeyId -Value $weak } | Should -Throw '*mirror-key-invalid*'
+        { Get-ConfigMirrorKeyID -Value $weak } | Should -Throw '*mirror-key-invalid*'
     }
 
     It 'reports additions and replacements using fingerprints without key bytes' {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ad60ed-84b4-4a47-b987-ba4697aa06f2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,14 +52,14 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Config.psm1') -Force -DisableNameChecking
 
     $script:RepoRoot = $repoRoot
-    $script:NewVmScripts = @(
+    $script:NewVMScripts = @(
         Get-ChildItem -Path (Join-Path $repoRoot 'host') -Recurse -Filter 'New-VM.ps1' |
             Sort-Object FullName)
 
     $script:SavedConfigEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
     $env:YURUNA_CONFIG_PATH = $null
     $script:TempRoot = New-YurunaTestTempDir -Prefix 'yuruna-statusseed'
-    $script:TempConfig = Get-YurunaConfigPath -Id test-config -RepoRoot $script:TempRoot -Default
+    $script:TempConfig = Get-YurunaConfigPath -ID test-config -RepoRoot $script:TempRoot -Default
     $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:TempConfig) -Force
 }
 
@@ -70,19 +70,19 @@ AfterAll {
 
 Describe 'guest builders take the host-service port from one place' {
     It 'finds the guest New-VM.ps1 set' {
-        Assert-True ($script:NewVmScripts.Count -ge 20) `
-            "expected the full guest set, found $($script:NewVmScripts.Count)"
+        Assert-True ($script:NewVMScripts.Count -ge 20) `
+            "expected the full guest set, found $($script:NewVMScripts.Count)"
     }
 
     It 'reads test.config.yml from no guest directly' {
         $offenders = [Collections.Generic.List[string]]::new()
-        foreach ($s in $script:NewVmScripts) {
+        foreach ($s in $script:NewVMScripts) {
             $rel = $s.FullName.Substring($script:RepoRoot.Length + 1)
             $n = 0
             foreach ($line in (Get-Content -LiteralPath $s.FullName)) {
                 $n++
                 if ($line -match 'Get-YurunaHostServiceSeed') { continue }
-                # '.hostService' is the config-key read; the -HostServiceIp /
+                # '.hostService' is the config-key read; the -HostServiceIP /
                 # -HostServicePort parameter names that pass the resolved values
                 # on to the guest bootstrap are the point, not a second copy.
                 if ($line -match '(?:test|config[/\\]current)[/\\]test\.config\.yml' -or $line -match '\.hostService') {
@@ -100,7 +100,7 @@ $($offenders -join "`n")
 
     It 'imports Test.Config.psm1 in every guest that calls the seed helper' {
         $missing = [Collections.Generic.List[string]]::new()
-        foreach ($s in $script:NewVmScripts) {
+        foreach ($s in $script:NewVMScripts) {
             $errors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($s.FullName, [ref]$null, [ref]$errors)
             if ($errors) { throw "$($s.FullName) does not parse: $($errors[0].Message)" }

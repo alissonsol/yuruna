@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e90f6c-0b72-4240-a71f-926777e3e0da
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.HostOperationJournal.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.SingleInstance.psm1') -Global -DisableNameChecking
     $script:Entry = Join-Path $script:RepoRoot 'test/lab/Invoke-HostUpdate.ps1'
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     $script:UserName = [Environment]::UserName
     $script:Snapshot = '0123456789abcdef'
     $script:Created = [System.Collections.Generic.List[string]]::new()
@@ -61,8 +61,8 @@ BeforeAll {
     # keeps it open. The child processes read the real gate under their own
     # scratch HOME.
     ${function:global:Get-YurunaRunnerGateState} = {
-        param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-        $null = $RuntimeDir, $TokenId, $PrivateRoot
+        param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+        $null = $RuntimeDir, $TokenID, $PrivateRoot
         [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' }
     }
 
@@ -145,8 +145,8 @@ BeforeAll {
     function Add-TestUpdate {
         param([Parameter(Mandatory)]$Fixture, [string]$Channel = 'listener', [string]$Scope = 'restart',
             [string]$HostType = $(if ($IsWindows) { 'host.windows.hyper-v' } else { 'host.ubuntu.kvm' }))
-        $id = New-YurunaHostOperationRequestId
-        $admission = Request-HostUpdateAdmission -RequestId $id -Channel $Channel -Scope $Scope -RuntimeDir $Fixture.Runtime -HostType $HostType -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $admission = Request-HostUpdateAdmission -RequestID $id -Channel $Channel -Scope $Scope -RuntimeDir $Fixture.Runtime -HostType $HostType -Confirm:$false
         Assert-Equal 'queued' $admission.Decision $admission.Reason
         $id
     }
@@ -157,7 +157,7 @@ BeforeAll {
         $id = Add-TestUpdate -Fixture $Fixture -Scope $Scope -HostType $HostType
         $lifetime = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
         try {
-            $claim = Confirm-HostUpdateClaim -RequestId $id -LifetimeLock $lifetime -ControllerPid $ControllerPid -ControllerStartTimeUnixMs $StartTimeUnixMs `
+            $claim = Confirm-HostUpdateClaim -RequestID $id -LifetimeLock $lifetime -ControllerPid $ControllerPid -ControllerStartTimeUnixMs $StartTimeUnixMs `
                 -Snapshot $script:Snapshot -RepoRoot $script:RepoRoot -Mode claim -Confirm:$false
             Assert-True $claim.Accepted $claim.Reason
         } finally { Exit-YurunaSingleFlightLock -Lock $lifetime }
@@ -165,15 +165,15 @@ BeforeAll {
     }
 
     function Get-TestRow {
-        param([Parameter(Mandatory)][string]$RequestId)
+        param([Parameter(Mandatory)][string]$RequestID)
         $journal = (Read-HostOperationJournal).Journal
         if (-not $journal) { return $null }
-        @($journal.requests | Where-Object { $_['requestId'] -ceq $RequestId })[0]
+        @($journal.requests | Where-Object { $_['requestId'] -ceq $RequestID })[0]
     }
 
     function Get-OwnStart {
         param()
-        [DateTimeOffset]::new((Get-Process -Id $PID).StartTime).ToUnixTimeMilliseconds()
+        [DateTimeOffset]::new((Get-Process -ID $PID).StartTime).ToUnixTimeMilliseconds()
     }
 
     # Gate reads and writes in a child process: the gate module resolves the
@@ -196,10 +196,10 @@ $Body
     function Close-TestGate {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: closes the scratch runner gate as a stand-in controller.')]
-        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][string]$RequestId, [Parameter(Mandatory)][int]$OwnerPid)
+        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)][int]$OwnerPid)
         Invoke-GateCommand -Fixture $Fixture -Body @"
 `$gate = Get-YurunaRunnerGateState -RuntimeDir `$runtime
-`$write = Set-YurunaRunnerGate -State closed -RequestId '$RequestId' -Attempt 1 -RuntimeDir `$runtime -ExpectedGeneration ([string]`$gate.Generation) -OwnerPid $OwnerPid -OwnerRole controller -Confirm:`$false
+`$write = Set-YurunaRunnerGate -State closed -RequestID '$RequestID' -Attempt 1 -RuntimeDir `$runtime -ExpectedGeneration ([string]`$gate.Generation) -OwnerPid $OwnerPid -OwnerRole controller -Confirm:`$false
 'GATE:' + [bool]`$write.Written + '|' + (Get-YurunaRunnerGateState -RuntimeDir `$runtime).State
 "@
     }
@@ -257,7 +257,7 @@ exit 1
             [string]$HostType = $(if ($IsWindows) { 'host.windows.hyper-v' } else { 'host.ubuntu.kvm' }))
         $id = Add-TestClaim -Fixture $Fixture -ControllerPid $ControllerPid -Scope full -HostType $HostType
         foreach ($name in $Obligation) {
-            $armed = Set-HostUpdateObligation -RequestId $id -ControllerPid $ControllerPid -ObligationId $name -State armed -Confirm:$false
+            $armed = Set-HostUpdateObligation -RequestID $id -ControllerPid $ControllerPid -ObligationID $name -State armed -Confirm:$false
             Assert-True $armed.Written "$name armed: $($armed.Reason)"
         }
         $id
@@ -274,17 +274,17 @@ exit 1
     function New-TestMacProcessSeam {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: writes stand-in state into the scratch directory.')]
-        param([Parameter(Mandatory)]$Fixture, [string]$RequestId, [System.Collections.IDictionary]$Enable = @{})
+        param([Parameter(Mandatory)]$Fixture, [string]$RequestID, [System.Collections.IDictionary]$Enable = @{})
         $stopped = Join-Path $Fixture.Base 'stopped'
         $null = New-Item -ItemType Directory -Path $stopped -Force
         $log = Join-Path $Fixture.Base 'process.log'
         $installerPid = 2147470001
         $childPid = 2147470002
         $rows = '@()'
-        if ($RequestId) {
+        if ($RequestID) {
             [IO.File]::WriteAllText((Join-Path $Fixture.Base 'installer.pid'), "$installerPid")
             $rows = "@([pscustomobject]@{ Pid = $installerPid; ParentPid = 1; StartTimeUnixMs = 1700000000000; OwnerId = '501'; CommandLine = ''; " +
-                "Argv = @('/bin/sh', '/Users/test/git/yuruna/install/macos.utm.sh', '--unattended', '--request-id', '$RequestId', '--attempt', '1') }, " +
+                "Argv = @('/bin/sh', '/Users/test/git/yuruna/install/macos.utm.sh', '--unattended', '--request-id', '$RequestID', '--attempt', '1') }, " +
                 "[pscustomobject]@{ Pid = $childPid; ParentPid = $installerPid; StartTimeUnixMs = 1700000000100; OwnerId = '501'; CommandLine = ''; " +
                 "Argv = @('/opt/homebrew/bin/brew', 'upgrade') })"
         }
@@ -302,8 +302,8 @@ exit 1
     ProcessTable = { [IO.File]::AppendAllText('$log', "table``n"); [pscustomobject]@{ Complete = `$true; Rows = $rows } }
 }
 `$global:PSDefaultParameterValues['Stop-HostUpdateMacElevatedWork:Service'] = @{
-    Liveness    = { param(`$ProcessId, `$StartTimeUnixMs) if ([IO.File]::Exists([IO.Path]::Combine('$stopped', "`$ProcessId"))) { 'dead' } else { 'alive' } }
-    StopProcess = { param(`$ProcessId) [IO.File]::AppendAllText('$log', "stop `$ProcessId``n"); [IO.File]::WriteAllText([IO.Path]::Combine('$stopped', "`$ProcessId"), '') }
+    Liveness    = { param(`$ProcessID, `$StartTimeUnixMs) if ([IO.File]::Exists([IO.Path]::Combine('$stopped', "`$ProcessID"))) { 'dead' } else { 'alive' } }
+    StopProcess = { param(`$ProcessID) [IO.File]::AppendAllText('$log', "stop `$ProcessID``n"); [IO.File]::WriteAllText([IO.Path]::Combine('$stopped', "`$ProcessID"), '') }
     Sleep       = { param([int]`$Milliseconds) }
 }
 "@
@@ -319,8 +319,8 @@ exit 1
     # The release under the seam: the host command runs in a child whose
     # defaults hand the stand-ins to both functions.
     function Invoke-TestMacRelease {
-        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)]$Seam, [Parameter(Mandatory)][string]$RequestId)
-        Invoke-EntryProcess -Fixture $Fixture -Command ($Seam.Preamble + "`n& '$($script:Entry)' -Release '$RequestId'`nexit `$LASTEXITCODE`n")
+        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)]$Seam, [Parameter(Mandatory)][string]$RequestID)
+        Invoke-EntryProcess -Fixture $Fixture -Command ($Seam.Preamble + "`n& '$($script:Entry)' -Release '$RequestID'`nexit `$LASTEXITCODE`n")
     }
 
     # A real process of this suite with the shape of an unattended
@@ -353,7 +353,7 @@ exit 1
     function Test-TestEnableDecoyAlive {
         param([Parameter(Mandatory)]$Decoy)
         # The script path distinguishes the decoy from a recycled PID.
-        $table = Get-YurunaProcessTable -ProcessId $Decoy.Pid
+        $table = Get-YurunaProcessTable -ProcessID $Decoy.Pid
         $row = $table.Rows | Where-Object Pid -eq $Decoy.Pid | Select-Object -First 1
         return [bool]($table.Complete -and $row -and ([string]$row.CommandLine).Contains($Decoy.Script))
     }
@@ -365,7 +365,7 @@ exit 1
         # Only the decoy and its sleep, which nothing else parents.
         if (Test-TestEnableDecoyAlive -Decoy $Decoy) {
             & pkill -KILL -P $Decoy.Pid 2>$null
-            Stop-Process -Id $Decoy.Pid -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID $Decoy.Pid -Force -ErrorAction SilentlyContinue
         }
     }
 
@@ -549,39 +549,39 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         Assert-Equal 1 $run.ExitCode $run.Output
         Assert-Match ([regex]::Escape($id)) $run.Output
         Assert-Match '\b4242\b' $run.Output 'the controller pid comes from the row''s update.controller.pid'
-        Assert-Equal 'running' (Get-TestRow -RequestId $id)['state'] 'the claimed update is untouched'
-        Assert-Null (Get-TestRow -RequestId $id)['update']['release']
+        Assert-Equal 'running' (Get-TestRow -RequestID $id)['state'] 'the claimed update is untouched'
+        Assert-Null (Get-TestRow -RequestID $id)['update']['release']
     }
 
     It 'refuses release of an unknown, a queued and an ended update' {
         $fixture = New-EntryEnvironment
         $queued = Add-TestUpdate -Fixture $fixture
-        $unknown = Invoke-EntryProcess -Fixture $fixture -Argument @('-Release', (New-YurunaHostOperationRequestId))
+        $unknown = Invoke-EntryProcess -Fixture $fixture -Argument @('-Release', (New-YurunaHostOperationRequestID))
         Assert-Equal 1 $unknown.ExitCode $unknown.Output
         Assert-Match 'not-found' $unknown.Output
         $waiting = Invoke-EntryProcess -Fixture $fixture -Argument @('-Release', $queued)
         Assert-Equal 1 $waiting.ExitCode $waiting.Output
         Assert-Match 'not-claimed' $waiting.Output
-        Assert-Equal 'queued' (Get-TestRow -RequestId $queued)['state']
+        Assert-Equal 'queued' (Get-TestRow -RequestID $queued)['state']
     }
 
     It 'marks a recovering update for release when a controller runs, and reports the verdict the controller writes' {
         $fixture = New-EntryEnvironment
         $id = Add-TestClaim -Fixture $fixture -ControllerPid $PID -StartTimeUnixMs (Get-OwnStart)
-        $recovering = Set-HostUpdateRecovering -RequestId $id -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed `
+        $recovering = Set-HostUpdateRecovering -RequestID $id -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed `
             -NextUnixMs ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 600000) -Confirm:$false
         Assert-True $recovering.Written $recovering.Reason
         $lock = Enter-TestControllerLock
         try {
             $started = Start-EntryProcess -Fixture $fixture -Argument @('-Release', $id)
             $wait = [System.Diagnostics.Stopwatch]::StartNew()
-            while ($wait.Elapsed.TotalSeconds -lt 45 -and -not ((Get-TestRow -RequestId $id)['update']['release'] -is [System.Collections.IDictionary])) { Start-Sleep -Milliseconds 200 }
-            $mark = (Get-TestRow -RequestId $id)['update']['release']
+            while ($wait.Elapsed.TotalSeconds -lt 45 -and -not ((Get-TestRow -RequestID $id)['update']['release'] -is [System.Collections.IDictionary])) { Start-Sleep -Milliseconds 200 }
+            $mark = (Get-TestRow -RequestID $id)['update']['release']
             Assert-True ($mark -is [System.Collections.IDictionary]) 'the command wrote the release mark'
             Assert-Equal 'host-command' $mark['by']
-            Assert-Equal 'recovery-pending' (Get-TestRow -RequestId $id)['state'] 'the command leaves the verdict to the running controller'
+            Assert-Equal 'recovery-pending' (Get-TestRow -RequestID $id)['state'] 'the command leaves the verdict to the running controller'
             # The stand-in controller honors the mark, as the real one does at its next check.
-            $done = Complete-HostUpdate -RequestId $id -ControllerPid $PID -Verdict released -OperatorAction none -Confirm:$false
+            $done = Complete-HostUpdate -RequestID $id -ControllerPid $PID -Verdict released -OperatorAction none -Confirm:$false
             Assert-True $done.Written $done.Reason
             $run = Wait-EntryProcess -Started $started
         } finally { Exit-TestLock -Lock $lock }
@@ -595,12 +595,12 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $gone = 2147480000
         $id = Add-TestClaim -Fixture $fixture -ControllerPid $gone
         foreach ($obligation in @('gate', 'runner', 'listener')) {
-            $armed = Set-HostUpdateObligation -RequestId $id -ControllerPid $gone -ObligationId $obligation -State armed -Confirm:$false
+            $armed = Set-HostUpdateObligation -RequestID $id -ControllerPid $gone -ObligationID $obligation -State armed -Confirm:$false
             Assert-True $armed.Written "$obligation armed: $($armed.Reason)"
         }
         $closed = Invoke-GateCommand -Fixture $fixture -Body @"
 `$gate = Get-YurunaRunnerGateState -RuntimeDir `$runtime
-`$write = Set-YurunaRunnerGate -State closed -RequestId '$id' -Attempt 1 -RuntimeDir `$runtime -ExpectedGeneration ([string]`$gate.Generation) -OwnerPid $gone -OwnerRole controller -Confirm:`$false
+`$write = Set-YurunaRunnerGate -State closed -RequestID '$id' -Attempt 1 -RuntimeDir `$runtime -ExpectedGeneration ([string]`$gate.Generation) -OwnerPid $gone -OwnerRole controller -Confirm:`$false
 'GATE:' + [bool]`$write.Written + '|' + (Get-YurunaRunnerGateState -RuntimeDir `$runtime).State
 "@
         Assert-Equal 'True|closed' $closed 'the fixture gate is closed under the update'
@@ -608,7 +608,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         Assert-Equal 0 $run.ExitCode $run.Output
         Assert-Match ([regex]::Escape($id)) $run.Output
         Assert-Match '\blistener\b' $run.Output 'the debt is reported'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'completed' $row['state']
         Assert-Equal 'released' $row['update']['verdict']
         Assert-Equal 'listener' (@($row['update']['debt'] | ForEach-Object { $_['obligation'] }) -join ',')
@@ -628,23 +628,23 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -Obligation @('gate', 'runner')
         # This process stands in for the step child: alive, with the start
         # time the liveness check reads.
-        $started = Set-HostUpdatePhase -RequestId $id -ControllerPid $gone -Phase install -State started -Child @{ pid = $PID; startTimeUnixMs = (Get-OwnStart) } -Confirm:$false
+        $started = Set-HostUpdatePhase -RequestID $id -ControllerPid $gone -Phase install -State started -Child @{ pid = $PID; startTimeUnixMs = (Get-OwnStart) } -Confirm:$false
         Assert-True $started.Written $started.Reason
-        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestId $id -OwnerPid $gone) 'the fixture gate is closed under the update'
+        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone) 'the fixture gate is closed under the update'
         $run = Invoke-EntryProcess -Fixture $fixture -Argument @('-Release', $id)
         Assert-Equal 1 $run.ExitCode $run.Output
         Assert-Match 'step-alive' $run.Output
         Assert-Equal 'closed' (Get-TestGateState -Fixture $fixture) 'the gate stays closed while the step child runs'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'running' $row['state']
         Assert-Null $row['update']['verdict']
         Assert-Equal 'free' (Get-HostUpdateControllerLockState) 'the refusal released the controller lock it held'
         # The same phase whose child is gone no longer holds the release.
-        $dead = Set-HostUpdatePhase -RequestId $id -ControllerPid $gone -Phase install -State started -ChildOnly -Child @{ pid = 2147480001; startTimeUnixMs = 1 } -Confirm:$false
+        $dead = Set-HostUpdatePhase -RequestID $id -ControllerPid $gone -Phase install -State started -ChildOnly -Child @{ pid = 2147480001; startTimeUnixMs = 1 } -Confirm:$false
         Assert-True $dead.Written $dead.Reason
         $again = Invoke-EntryProcess -Fixture $fixture -Argument @('-Release', $id)
         Assert-Equal 0 $again.ExitCode $again.Output
-        Assert-Equal 'released' (Get-TestRow -RequestId $id)['update']['verdict']
+        Assert-Equal 'released' (Get-TestRow -RequestID $id)['update']['verdict']
         Assert-Equal 'open' (Get-TestGateState -Fixture $fixture)
         Assert-Equal 0 (Get-TestSudoCall -Stub $sudo).Count 'nothing is elevated while the elevation obligation is not armed'
     }
@@ -654,7 +654,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $sudo = New-TestSudoStub -Fixture $fixture
         $gone = 2147480000
         $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone
-        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestId $id -OwnerPid $gone) 'the fixture gate is closed under the update'
+        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone) 'the fixture gate is closed under the update'
         $run = Invoke-EntryProcess -Fixture $fixture -Argument @('-Release', $id)
         Assert-Equal 0 $run.ExitCode $run.Output
         $expected = @(
@@ -664,7 +664,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
             'closed|-n systemctl stop yuruna-host-update-expire.timer'
         )
         Assert-Equal ($expected -join "`n") ((Get-TestSudoCall -Stub $sudo) -join "`n") 'every elevated step ran, in order, while the gate was still closed'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'released' $row['update']['verdict']
         Assert-Equal 'discharged' @($row['obligations'] | Where-Object { $_['id'] -eq 'elevation' })[0]['status'] 'the rule and the units are gone'
         Assert-Equal '' (@($row['update']['debt'] | ForEach-Object { $_['obligation'] }) -join ',')
@@ -677,8 +677,8 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $gone = 2147480000
         $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone
         # A gate another update holds is never opened under this one.
-        $other = New-YurunaHostOperationRequestId
-        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestId $other -OwnerPid $gone)
+        $other = New-YurunaHostOperationRequestID
+        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $other -OwnerPid $gone)
         $run = Invoke-EntryProcess -Fixture $fixture -Argument @('-Release', $id)
         Assert-Equal 1 $run.ExitCode $run.Output
         Assert-Match 'gate-not-opened' $run.Output
@@ -686,7 +686,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         Assert-Equal 1 @($calls | Where-Object { $_ -ceq 'closed|-n systemctl stop yuruna-host-update-install-1.service' }).Count ($calls -join "`n")
         Assert-Equal 1 @($calls | Where-Object { $_ -ceq 'closed|-n rm -f /etc/sudoers.d/yuruna-host-update' }).Count ($calls -join "`n")
         Assert-Equal 'closed' (Get-TestGateState -Fixture $fixture)
-        Assert-Equal 'running' (Get-TestRow -RequestId $id)['state'] 'a refused release writes no verdict'
+        Assert-Equal 'running' (Get-TestRow -RequestID $id)['state'] 'a refused release writes no verdict'
     }
 
     It 'removes the sudo rule when a unit does not stop, and leaves the elevation as debt' {
@@ -694,14 +694,14 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $sudo = New-TestSudoStub -Fixture $fixture -UnitStopExit 1
         $gone = 2147480000
         $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone
-        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestId $id -OwnerPid $gone)
+        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone)
         $run = Invoke-EntryProcess -Fixture $fixture -Argument @('-Release', $id)
         Assert-Equal 0 $run.ExitCode $run.Output
         $calls = Get-TestSudoCall -Stub $sudo
         Assert-Equal 1 @($calls | Where-Object { $_ -ceq 'closed|-n systemctl stop yuruna-host-update-install-1.service' }).Count ($calls -join "`n")
         Assert-Equal 1 @($calls | Where-Object { $_ -ceq 'closed|-n rm -f /etc/sudoers.d/yuruna-host-update' }).Count 'the rule goes although the unit did not stop'
         Assert-Match '\belevation\b' $run.Output 'the debt is reported'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'released' $row['update']['verdict']
         Assert-Equal 'elevation' (@($row['update']['debt'] | ForEach-Object { $_['obligation'] }) -join ',')
         Assert-Equal 'open' (Get-TestGateState -Fixture $fixture)
@@ -715,19 +715,19 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $sudo = New-TestMacSudoStub -Fixture $fixture
         $gone = 2147480000
         $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostType 'host.macos.utm'
-        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestId $id -OwnerPid $gone) 'the fixture gate is closed under the update'
-        $seam = New-TestMacProcessSeam -Fixture $fixture -RequestId $id
+        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone) 'the fixture gate is closed under the update'
+        $seam = New-TestMacProcessSeam -Fixture $fixture -RequestID $id
         $decoy = Start-TestEnableDecoy -Fixture $fixture
         try {
             Assert-True (Test-TestEnableDecoyAlive -Decoy $decoy) 'fixture sanity: the decoy runs'
-            $run = Invoke-TestMacRelease -Fixture $fixture -Seam $seam -RequestId $id
+            $run = Invoke-TestMacRelease -Fixture $fixture -Seam $seam -RequestID $id
             Assert-Equal 0 $run.ExitCode $run.Output
             Assert-True (Test-TestEnableDecoyAlive -Decoy $decoy) 'a release in this suite never reaches a process outside its own table'
             Assert-Equal "table`nstop $($seam.InstallerPid)`nstop $($seam.ChildPid)" ((Get-TestMacProcessCall -Seam $seam) -join "`n") `
                 'the table is read once, then the installer of the update and its child are ended'
             Assert-Equal 'closed|-n /bin/rm -f /etc/sudoers.d/yuruna-host-update|installer=gone' ((Get-TestSudoCall -Stub $sudo) -join "`n") `
                 'one elevated call, the rm the entry allows, after the installer ended and while the gate was still closed; no systemctl'
-            $row = Get-TestRow -RequestId $id
+            $row = Get-TestRow -RequestID $id
             Assert-Equal 'released' $row['update']['verdict']
             Assert-Equal 'discharged' @($row['obligations'] | Where-Object { $_['id'] -eq 'elevation' })[0]['status'] 'the installer and the rule are gone'
             Assert-Equal '' (@($row['update']['debt'] | ForEach-Object { $_['obligation'] }) -join ',')
@@ -740,14 +740,14 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $sudo = New-TestMacSudoStub -Fixture $fixture -RuleExit 1
         $gone = 2147480000
         $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostType 'host.macos.utm'
-        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestId $id -OwnerPid $gone)
+        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone)
         $seam = New-TestMacProcessSeam -Fixture $fixture
-        $run = Invoke-TestMacRelease -Fixture $fixture -Seam $seam -RequestId $id
+        $run = Invoke-TestMacRelease -Fixture $fixture -Seam $seam -RequestID $id
         Assert-Equal 0 $run.ExitCode $run.Output
         Assert-Equal 'table' ((Get-TestMacProcessCall -Seam $seam) -join "`n") 'the stand-in table was read and nothing was ended'
         Assert-Equal 'closed|-n /bin/rm -f /etc/sudoers.d/yuruna-host-update|installer=none' ((Get-TestSudoCall -Stub $sudo) -join "`n") 'no installer ran, the rm was tried once'
         Assert-Match '\belevation\b' $run.Output 'the debt is reported'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'released' $row['update']['verdict']
         Assert-Equal 'elevation' (@($row['update']['debt'] | ForEach-Object { $_['obligation'] }) -join ',')
         Assert-Equal 'open' (Get-TestGateState -Fixture $fixture)
@@ -762,7 +762,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $null = New-TestMacSudoStub -Fixture $fixture
         $gone = 2147480000
         $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostType 'host.macos.utm'
-        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestId $id -OwnerPid $gone)
+        Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone)
         if ($Names -eq 'controller') {
             $controllerRoot = Get-HostUpdateControllerRoot
             [IO.File]::WriteAllText((Join-Path $controllerRoot 'current'), "current=$($script:Snapshot)`nprevious=`ncheckout=/Users/test/git/yuruna-a`n")
@@ -781,13 +781,13 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
             2147470013 = "$($script:RepoRoot)/test/lab/Enable-TestAutomation.ps1"
             2147470014 = '/Users/test/git/other/test/lab/Enable-TestAutomation.ps1'
         }
-        $seam = New-TestMacProcessSeam -Fixture $fixture -RequestId $id -Enable $enable
-        $run = Invoke-TestMacRelease -Fixture $fixture -Seam $seam -RequestId $id
+        $seam = New-TestMacProcessSeam -Fixture $fixture -RequestID $id -Enable $enable
+        $run = Invoke-TestMacRelease -Fixture $fixture -Seam $seam -RequestID $id
         Assert-Equal 0 $run.ExitCode $run.Output
         $stops = @(Get-TestMacProcessCall -Seam $seam | Where-Object { $_ -like 'stop *' } | Sort-Object)
         Assert-Equal ((@("stop $($seam.InstallerPid)", "stop $($seam.ChildPid)", "stop $Expected") | Sort-Object) -join ',') ($stops -join ',') `
             'the update''s installer and the one Enable of the checkout it names are ended; no other Enable is'
-        Assert-Equal 'discharged' @((Get-TestRow -RequestId $id)['obligations'] | Where-Object { $_['id'] -eq 'elevation' })[0]['status']
+        Assert-Equal 'discharged' @((Get-TestRow -RequestID $id)['obligations'] | Where-Object { $_['id'] -eq 'elevation' })[0]['status']
     }
 }
 
@@ -801,7 +801,7 @@ Describe 'the host command on Windows' -Skip:(-not $IsWindows) {
         $fixture = New-EntryEnvironment
         $gone = 2147480000
         $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -Obligation @('gate', 'runner', 'listener')
-        $started = Set-HostUpdatePhase -RequestId $id -ControllerPid $gone -Phase upgrade_pwsh -State started -Confirm:$false
+        $started = Set-HostUpdatePhase -RequestID $id -ControllerPid $gone -Phase upgrade_pwsh -State started -Confirm:$false
         Assert-True $started.Written $started.Reason
         $command = @"
 Set-Variable -Name HOME -Value '$($fixture.Home)' -Scope Global -Force
@@ -813,7 +813,7 @@ exit `$LASTEXITCODE
         $run = Invoke-EntryProcess -Fixture $fixture -Command $command
         Assert-Equal 1 $run.ExitCode $run.Output
         Assert-Match 'pwsh-upgrade-running' $run.Output
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal 'running' $row['state']
         Assert-Null $row['update']['verdict']
         Assert-False (Test-Path -LiteralPath (Join-Path $fixture.Root 'runner-gate.record')) 'the refusal comes before any gate write'
@@ -833,7 +833,7 @@ Describe 'the capability the listener and the command read' -Skip:$IsWindows {
         if ($Seed -in @('claimed', 'recovering')) {
             $id = Add-TestClaim -Fixture $fixture -ControllerPid $PID -StartTimeUnixMs (Get-OwnStart)
             if ($Seed -eq 'recovering') {
-                $null = Set-HostUpdateRecovering -RequestId $id -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed -NextUnixMs 1 -Confirm:$false
+                $null = Set-HostUpdateRecovering -RequestID $id -ControllerPid $PID -OperatorAction repair_checkout -Reason runner_start_failed -NextUnixMs 1 -Confirm:$false
             }
         }
         $capability = Get-HostUpdateCapability -RepoRoot $script:RepoRoot -RuntimeDir $fixture.Runtime

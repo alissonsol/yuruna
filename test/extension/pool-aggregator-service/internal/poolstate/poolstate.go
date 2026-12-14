@@ -49,7 +49,7 @@ type View struct {
 	// Syzygy is the lab's service-VM builder, never a member of Hosts; see
 	// SyzygyView.
 	Syzygy SyzygyView
-	// lab is the lab connection token (dashboard enrollment code) state, read
+	// lab is the lab token (dashboard enrollment code) state, read
 	// and changed through RotateLabCode, RedeemLabCode and their readers.
 	lab labCodes
 	// footprints is the latest host_address_footprint event seen per host: how

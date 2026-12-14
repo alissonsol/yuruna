@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c1c329-52af-4255-9e3b-0caf47235605
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,15 +38,15 @@ $script:SequenceActionRegistry = New-YurunaRegistry -Name 'SequenceAction' -Anch
 function Register-SequenceAction {
     <#
     .SYNOPSIS
-        Register metadata for a sequence action verb. Idempotent -- a second
+        Register metadata for a sequence action. Idempotent -- a second
         Register-SequenceAction with the same Name overwrites the prior
         entry (so a -Force re-import of the registering module re-asserts
         cleanly).
     .PARAMETER Name
-        Action verb as it appears in a sequence YAML step's `action:`
+        Action as it appears in a sequence YAML step's `action:`
         field (e.g. 'waitForText', 'pressKey'). Case-sensitive.
     .PARAMETER FailureLabel
-        Scriptblock that builds the human-readable failure label for a
+        Script block that builds the human-readable failure label for a
         failed step. Signature: `param([hashtable]$Context)`, where
         $Context carries Step (the parsed YAML step), Vars (the variable
         scope hashtable Expand-Variable consumes), ExpandVariable (the
@@ -76,7 +76,7 @@ function Register-SequenceAction {
         Free-form note for the matrix dump / future docs page.
     .PARAMETER Aliases
         Alternate YAML names that resolve to this entry (legacy renames,
-        e.g. 'typeAndEnter' -> 'inputTextAndEnter').
+        e.g. 'fixtureAlias' -> 'fixtureAction').
     .PARAMETER UsesWaitSignals
         $true when the verb sets $script:Fail.WaitForTextMatchedFailurePattern
         on an early anti-pattern abort. The engine reads this to decide
@@ -107,7 +107,7 @@ function Register-SequenceAction {
           composite       runs an inner step list and has no behavior of its
                           own; its safety is that of the steps it wraps.
     .PARAMETER Handler
-        Optional scriptblock that runs the action. Signature:
+        Optional script block that runs the action. Signature:
             param([hashtable]$Context)
             # Context fields: Step, StepNum, StepCount, Vars, VMName,
             # GuestKey, HostType, LogDir, RuntimeDir, ShowSensitive,
@@ -210,7 +210,7 @@ if (Get-Command Assert-FailureTaxonomyInSync -ErrorAction SilentlyContinue) {
 function Test-SequenceActionHasHandler {
     <#
     .SYNOPSIS
-        $true when (Name) is registered AND has a Handler scriptblock.
+        $true when (Name) is registered AND has a Handler script block.
         Used by the engine to decide between the registry dispatch and
         failing the step as an unknown verb.
     #>
@@ -224,7 +224,7 @@ function Test-SequenceActionHasHandler {
 function Invoke-SequenceActionHandler {
     <#
     .SYNOPSIS
-        Invoke the registered Handler scriptblock for an action. Returns
+        Invoke the registered Handler script block for an action. Returns
         the Handler's raw result for the engine's strict boolean validation. Throws when the action is not
         registered or has no Handler -- callers check with
         Test-SequenceActionHasHandler before calling so an unknown or
@@ -307,18 +307,18 @@ function Get-SequenceActionFailureLabel {
     <#
     .SYNOPSIS
         Build the human-readable failure label for a failed step. Returns
-        the verb name when no FailureLabel scriptblock is registered or
+        the verb name when no FailureLabel script block is registered or
         the action isn't in the registry.
     .PARAMETER Step
         The parsed YAML step (an IDictionary; access fields via dot
         notation or .Contains/.Item).
     .PARAMETER Vars
-        Variable scope for the FailureLabel scriptblock's Expand-Variable
+        Variable scope for the FailureLabel script block's Expand-Variable
         calls.
     .PARAMETER ExpandVariable
         Reference to the live Expand-Variable function (passed in
         because Test.SequenceAction does not import Invoke-Sequence --
-        the FailureLabel scriptblocks bind it via the Context hashtable
+        the FailureLabel script blocks bind it via the Context hashtable
         at call time).
     .PARAMETER VMName
         The guest's current VM name (post-rename, same value the step
@@ -351,7 +351,7 @@ function Get-SequenceActionFailureLabel {
     try {
         return [string](& $entry.FailureLabel $ctx)
     } catch {
-        Write-Verbose "Get-SequenceActionFailureLabel: '$name' label scriptblock threw: $($_.Exception.Message)"
+        Write-Verbose "Get-SequenceActionFailureLabel: '$name' label script block threw: $($_.Exception.Message)"
         return $name
     }
 }
@@ -378,7 +378,7 @@ function Get-SequenceActionRequirementMap {
             HostCommand = @($entry.HostCommandRequirement)
             OcrRequired = [bool]$entry.OcrRequired
             # Filtered: @($null) has one element, and an entry registered by
-            # older code in a resident runner lacks the key.
+            # older code in a outer runner lacks the key.
             OcrEngine   = @($entry['OcrEngineRequirement'] | Where-Object { $_ })
         }
     }

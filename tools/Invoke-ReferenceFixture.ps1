@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4213717a-c9d8-4963-a773-bbe6c4201235
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -43,7 +43,7 @@
     The framework repository root. Defaults to the parent of this script.
 .PARAMETER ProjectRoot
     The paired project checkout. Defaults to the sibling yuruna-project.
-.PARAMETER Id
+.PARAMETER ID
     Limit the run to these row identifiers. Every row runs by default.
 .PARAMETER Update
     Rewrite the recorded captures from the current producers instead of
@@ -67,7 +67,7 @@
     Justification = 'Quiet is read by the private Write-Line helper; ScriptAnalyzer does not follow that dynamic script scope.')]
 param(
     [string]$Root,
-    [string[]]$Id,
+    [string[]]$ID,
     [switch]$Update,
     [string]$FixtureRoot,
     [switch]$Quiet,
@@ -84,7 +84,7 @@ if (-not $FixtureRoot) { $FixtureRoot = Join-Path $Root 'globalization/fixtures/
 $FixtureRoot = [IO.Path]::GetFullPath($FixtureRoot)
 
 $script:ManifestPath = Join-Path $FixtureRoot 'manifest.json'
-$script:PowerShellPath = (Get-Process -Id $PID).Path
+$script:PowerShellPath = (Get-Process -ID $PID).Path
 $script:Problem = [Collections.Generic.List[string]]::new()
 
 function Write-Line {
@@ -195,7 +195,7 @@ function ConvertTo-NormalizedFixtureText {
         unchanged code replaced by a token.
     .DESCRIPTION
         The substitutions are value-shaped, never word-shaped: a clock reading,
-        an address, a generated identifier, a filesystem root. Prose is left
+        an address, a generated identifier, a file system root. Prose is left
         exactly as the producer emitted it, which is the whole point -- a
         normalizer that could absorb a reworded sentence would certify English
         nobody has read.
@@ -411,7 +411,7 @@ if (-not [IO.File]::Exists($script:ManifestPath)) {
 }
 $manifest = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($script:ManifestPath))
 $rows = @($manifest.rows)
-if ($Id) { $rows = @($rows | Where-Object { $Id -contains [string]$_.id }) }
+if ($ID) { $rows = @($rows | Where-Object { $ID -contains [string]$_.id }) }
 if ($rows.Count -eq 0) {
     Write-Error 'no reference-fixture row matched'
     exit 2
@@ -467,26 +467,26 @@ try {
     if ($Update) { $null = New-Item -ItemType Directory -Path $captureRoot -Force }
 
     foreach ($row in $rows) {
-        $rowId = [string]$row.id
+        $rowID = [string]$row.id
         $raw = Get-RowCapture -Row $row -Context $context
         $sort = (@($row.PSObject.Properties.Name) -contains 'sortLines') -and [bool]$row.sortLines
         $text = ConvertTo-NormalizedFixtureText -Text $raw -Root $rootToken -SortLines:$sort
-        $path = Join-Path $captureRoot ($rowId + '.txt')
+        $path = Join-Path $captureRoot ($rowID + '.txt')
 
         if ($Update) {
             [IO.File]::WriteAllText($path, $text, [Text.UTF8Encoding]::new($false))
             $written++
-            Write-Line ('recorded  {0,-40} {1} {2}' -f $rowId, $row.surface, $row.outcome)
+            Write-Line ('recorded  {0,-40} {1} {2}' -f $rowID, $row.surface, $row.outcome)
             continue
         }
         if (-not [IO.File]::Exists($path)) {
-            $drift.Add("${rowId}: no recorded capture; run -Update after reviewing the new surface")
+            $drift.Add("${rowID}: no recorded capture; run -Update after reviewing the new surface")
             continue
         }
         $recorded = [IO.File]::ReadAllText($path).Replace("`r`n", "`n")
         if ([string]::Equals($recorded, $text, [StringComparison]::Ordinal)) {
             $matched++
-            Write-Line ('ok        {0,-40} {1} {2}' -f $rowId, $row.surface, $row.outcome)
+            Write-Line ('ok        {0,-40} {1} {2}' -f $rowID, $row.surface, $row.outcome)
             continue
         }
         $recordedLine = @($recorded -split "`n")
@@ -501,7 +501,7 @@ try {
                 break
             }
         }
-        $drift.Add("${rowId}: $first")
+        $drift.Add("${rowID}: $first")
     }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

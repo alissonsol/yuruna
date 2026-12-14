@@ -1,10 +1,12 @@
-# Squid Cache VM (Ubuntu KVM)
+<a id="squid-cache-vm-ubuntu-kvm"></a>
+
+# Cache VM (Ubuntu KVM)
 
 Canonical documentation (setup, configuration, monitoring, credentials,
 management): **[Caching](../../../docs/caching.md)**.
 Test-harness wrappers (`Start-CachingProxyServiceVM.ps1`,
 `Test-CachingProxyService.ps1`, `YURUNA_CACHING_PROXY_SERVICE_IP`):
-**[Caching-proxy service -- test-harness operator reference](../../../docs/caching.md#caching-proxy-service--test-harness-operator-reference)**.
+**[Caching proxy operator guide](../../../docs/caching.md#42f6b05f-003c)**.
 
 Scripts and config in this folder:
 
@@ -15,8 +17,8 @@ Scripts and config in this folder:
   budgeted around Squid's 7 GB `cache_mem` (58 % of RAM).
 - [host/vmconfig/caching-proxy-service.base.user-data](../../vmconfig/caching-proxy-service.base.user-data) -- shared
   cloud-init base (+ per-host overlay, which adds qemu-guest-agent): Squid,
-  Prometheus + Grafana + squid-exporter, snapshot-cache tuning, `offline_mode`
-  flip after prewarm.
+  Prometheus + Grafana + Squid exporter, snapshot-cache tuning, `offline_mode`
+  enabled after cache warming through `yuruna-offline.conf`.
 - [host/vmconfig/caching-proxy-service.meta-data](../../vmconfig/caching-proxy-service.meta-data) -- shared
   cloud-init instance metadata.
 
@@ -128,7 +130,7 @@ libvirt IP without a host-side port forwarder (Start-CachingProxyServiceVM.ps1
 sets one up automatically for ports 80 / 3000 / 9302 / 9400 / 3128 /
 3129).
 
-**The multi-host pool dashboard requires the bridge.** On the NAT
+**The multi-host Yuruna hosts dashboard requires the bridge.** On the NAT
 fallback the forwarder is `systemd-socket-proxyd`, a userspace TCP proxy
 that re-originates every connection from the host -- so Squid records a
 single client IP (the NAT gateway `192.168.122.1`) for the whole LAN.
@@ -136,7 +138,7 @@ The pool-aggregator-service discovers hosts by their real client IP in
 Squid's log, so on NAT it discovers none and
 `.../d/yuruna-pool/yuruna-hosts` shows "No data" however many hosts point
 at the proxy. Bridging is the only reliable fix (the macOS UTM and
-Hyper-V cache VMs are bridged, which is why their pool dashboards
+Hyper-V cache VMs are bridged, which is why their Yuruna hosts dashboards
 populate); forwarding `:9400` exposes the aggregator API but cannot
 recover the client IPs the forwarder already erased.
 
@@ -154,6 +156,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

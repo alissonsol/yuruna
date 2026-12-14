@@ -5,197 +5,197 @@
   "messages": {
     "aggregator.no_live_host_for_that_extension_area": {
       "message": "no live host for that extension area",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.failed_to_encode_extension_hosts": {
       "message": "failed to encode extension hosts",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.forget_host_disabled_no_auth_token_configured": {
       "message": "forget-host disabled (no auth token configured)",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.method_not_allowed": {
       "message": "method not allowed",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.unauthorized": {
       "message": "unauthorized",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.hostid_must_be_a_42_prefixed_32_hex_id": {
       "message": "hostId must be a 42-prefixed 32-hex id",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.failed_to_encode_result": {
       "message": "failed to encode result",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.control_proof_verification_disabled_this_aggregator_holds_no_inte": {
       "message": "control-proof verification disabled: this aggregator holds no internal authentication key",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.payload_too_large_or_unreadable": {
       "message": "payload too large or unreadable",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.malformed_request": {
       "message": "malformed request",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.lab_token_exchange_disabled": {
       "message": "lab-token exchange disabled",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.no_source_address": {
       "message": "no source address",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.labtoken_must_be_6_lowercase_letters_digits": {
       "message": "labToken must be 6 lowercase letters/digits",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.too_many_failed_attempts_retry_later": {
       "message": "too many failed attempts; retry later",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.unknown_or_expired_lab_token": {
       "message": "unknown or expired lab token",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.failed_to_seal_the_token": {
       "message": "failed to seal the token",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.missing_host": {
       "message": "missing host",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.host_not_known_to_the_pool": {
       "message": "host not known to the pool",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.stash_target_not_known_to_the_pool": {
       "message": "stash target not known to the pool",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.the_pool_share_is_not_mounted_on_this_machine": {
       "message": "the pool share is not mounted on this machine",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.no_cycle_results_folder_for_that_host_at_that_time": {
       "message": "no cycle results folder for that host at that time",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.unusable_cycle_results_folder_for_that_host_at_that_time": {
       "message": "unusable cycle results folder for that host at that time",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.metrics_are_served_to_this_host_only": {
       "message": "metrics are served to this host only",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.ingest_disabled": {
       "message": "ingest disabled",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.too_many_lines": {
       "message": "too many lines",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.batch_mixes_multiple_hostids": {
       "message": "batch mixes multiple hostIds",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.sender_identity_could_not_be_bound_undiscovered_ip_hostid_not_own": {
       "message": "sender identity could not be bound (undiscovered IP, hostId not owned by this IP, or ambiguous)",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.announce_disabled": {
       "message": "announce disabled",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.malformed_announce": {
       "message": "malformed announce",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.invalid_hostid": {
       "message": "invalid hostId",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.invalid_hostserviceport": {
       "message": "invalid hostServicePort",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.announced_address_did_not_serve_status_json": {
       "message": "announced address did not serve status.json",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.announced_address_serves_a_different_hostid": {
       "message": "announced address serves a different hostId",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.announce_accepted_but_not_recorded": {
       "message": "announce accepted but not recorded",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.invalid_hostid_or_area": {
       "message": "invalid hostId or area",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.invalid_target_url": {
       "message": "invalid target URL",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.target_host_must_be_the_announcing_address": {
       "message": "target host must be the announcing address",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.too_many_announced_extensions": {
       "message": "too many announced extensions",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.announce_accepted_but_not_durably_recorded_retry": {
       "message": "announce accepted but not durably recorded; retry",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.unsupported_range_use_1h_24h_7d_or_30d": {
@@ -548,7 +548,7 @@
       }
     },
     "aggregator.log_internal_auth_key_read_from_value1_rebuild_this_proxy__c326800d": {
-      "message": "internal auth key read from {value1}; rebuild this proxy to move it to {value2}",
+      "message": "internal authentication key read from {value1}; rebuild this proxy to move it to {value2}",
       "description": "Aggregator operator diagnostic log. Machine tokens and argument formatting stay unchanged.",
       "lifecycle": "active",
       "placeholders": {
@@ -652,7 +652,7 @@
       "lifecycle": "active"
     },
     "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": {
-      "message": "the pool share's hosts/ directory on this machine (e.g. /mnt/ypool-nas/hosts); serves archived cycle results at /archive/<hostId>/test-cycles/... and lets /go/cycle resolve them. Empty disables both -- the route is not registered at all",
+      "message": "the pool share's hosts/ directory on this machine (e.g. /mnt/ypool-nas/hosts); serves archived cycle results at /archive/<hostId>/cycles/... and lets /go/cycle resolve them. Empty disables both -- the route is not registered at all",
       "description": "Aggregator operator command help.",
       "lifecycle": "active"
     },
@@ -728,7 +728,7 @@
       "lifecycle": "active"
     },
     "aggregator.log_tls_cert_tls_key_set_but_not_both_readable_non_empty_s_f5dfa9e3": {
-      "message": "tls-cert/tls-key set but not both readable+non-empty; serving plain HTTP",
+      "message": "tls-cert/tls-key set but not both readable+nonempty; serving plain HTTP",
       "description": "Aggregator operator diagnostic log. Machine tokens and argument formatting stay unchanged.",
       "lifecycle": "active"
     },
@@ -991,7 +991,7 @@
     },
     "aggregator.invalid_control_scope": {
       "message": "invalid control scope",
-      "description": "Operator-facing HTTP failure from pool-aggregator /go/host when the scope parameter is not a well-formed control scope. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator /go/host when the scope parameter is not a well-formed control scope. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.help_loki_outbox_dir": {
@@ -1088,22 +1088,22 @@
     },
     "aggregator.ingest_not_recorded": {
       "message": "the collector could not record these lines; retry",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.ingest_queue_full": {
       "message": "the collector cannot hold these lines now; try again later",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.framework_ring_canary_invalid": {
       "message": "canary must list 42-prefixed host IDs (at most 64), separated by commas",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.framework_ring_passes_invalid": {
       "message": "passes must be a whole number from 1 to 1000",
-      "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
+      "description": "Operator-facing HTTP failure from pool aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
     "aggregator.help_framework_ring_state_file": {

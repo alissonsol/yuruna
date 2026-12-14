@@ -75,7 +75,7 @@ func parseUTC(s string) (time.Time, bool) {
 	return t.UTC(), true
 }
 
-// formatUTC renders a time the way hosts write cycleStartUtc, startedAt and
+// formatUTC renders a time the way hosts write cycleStartTimeUtc, startedAt and
 // finishedAt: whole seconds, UTC, with a literal Z.
 func formatUTC(t time.Time) string {
 	return t.UTC().Format("2006-01-02T15:04:05Z")
@@ -109,7 +109,7 @@ func parsePoolStatus(body []byte) ([]activeHost, error) {
 			pool = fallbackPool
 		}
 		ah := activeHost{HostID: id, BaseURL: base, Pool: pool, HostType: h.Status.Host, CurrentStatus: h.Status.OverallStatus, History: h.Status.History}
-		if t, ok := parseUTC(h.Status.CycleStartUtc); ok {
+		if t, ok := parseUTC(h.Status.CycleStartTimeUTC); ok {
 			ah.CurrentStart = t
 		}
 		out = append(out, ah)
@@ -204,7 +204,7 @@ func mergeFolder(into map[string]cycleFolder, cf cycleFolder) {
 }
 
 // archiveFolders lists the committed copies of a host's cycles on the pool share:
-// <root>/<hostId>/test-cycles/<identity>/ with the .yuruna-complete sentinel the
+// <root>/<hostId>/cycles/<identity>/ with the .yuruna-complete sentinel the
 // archiver writes last. A folder without it may still be copying. The boolean
 // reports whether the archive directory and its completion markers could be
 // checked, so an I/O or permission failure preserves the host's merged listing.
@@ -213,7 +213,7 @@ func archiveFolders(root, hostID string) (map[string]string, bool) {
 	if root == "" || !hostIDRe.MatchString(hostID) {
 		return out, false
 	}
-	dir := filepath.Join(root, hostID, "test-cycles")
+	dir := filepath.Join(root, hostID, "cycles")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return out, false

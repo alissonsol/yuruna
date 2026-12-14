@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ee0946-820e-4d0f-9db6-e2edc4b0eea3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -87,15 +87,7 @@ Describe 'the generated artifacts match their sources' {
     }
 
     It 'globalization acceptance: all translated documents source current and reachable' {
-        # This gate had no automated caller: the project's own gate table listed
-        # it while nothing ran it, so a commit that edited an English source
-        # left every check green and the drift was caught only when a person
-        # remembered to type the command.
-        #
-        # Exit 2 is "could not run" -- the sibling checkout is absent -- which
-        # is not a drift finding and must not be reported as one. It is not a
-        # skip either: six of the documents live in that checkout, and
-        # documents nobody compared would count as current.
+        # See https://yuruna.link/42e220c4-0014
         Confirm-SiblingCheckout -Name 'yuruna-project'
         $result = Invoke-Gate -Script 'tools/Test-DocTranslation.ps1' -Arguments @('-Quiet')
         Assert-False ($result.Code -eq 2) "the document gate could not run:`n$($result.Output)"
@@ -104,15 +96,7 @@ Describe 'the generated artifacts match their sources' {
     }
 
     It 'runs the gates that reach the project repository' {
-        # Every gate in this tree stops at its own edge, and a lab runs a
-        # framework and a project from two repositories on two release
-        # cadences. Nothing checked the project except the documentation tools
-        # that already crossed the boundary.
-        #
-        # Exit 2 is "a gate could not run" -- no project checkout, or a missing
-        # tool -- which is not a pass and must not be reported as one. It is
-        # not a skip either: the gates are the subject here, and one that did
-        # not run has checked nothing.
+        # See https://yuruna.link/42e220c4-0014
         Confirm-SiblingCheckout -Name 'yuruna-project', 'yuruna.link'
         $result = Get-CrossRepoGateRun
         Assert-False ($result.Code -eq 2) `

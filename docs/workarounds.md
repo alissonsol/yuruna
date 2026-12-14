@@ -1,6 +1,8 @@
 <a id="42aaf735-0001"></a>
 
-# Yuruna Workarounds and FAQ
+<a id="yuruna-workarounds-and-faq"></a>
+
+# Workarounds and FAQ
 
 Notes, frequently asked questions, and workarounds from development,
 followed by per-guest-OS troubleshooting. Host-side issues live in the
@@ -59,7 +61,7 @@ one machine can be picked up on another. Import the cluster context and
 
 **`Error: can't find external program "pwsh"`** -- check for PowerShell 7.0+
 via `$PSVersionTable`. Setup: <https://aka.ms/powershell>. Versions used in
-testing: [Preflight dependencies](operator.md#b2-preflight-dependencies).
+testing: [Host prerequisites](operator.md#42ad660e-0014).
 
 **PowerShell installed for one user only** -- a per-user install (a per-user
 MSI, or the Microsoft Store package, both under `%LOCALAPPDATA%`) can only be
@@ -327,7 +329,7 @@ timedatectl                       # verify
 
 ### Windows 11
 
-**winget not available** -- after a fresh install, update **App
+**WinGet not available** -- after a fresh install, update **App
 Installer** in Microsoft Store and restart the terminal. Alternatively:
 
 ```powershell
@@ -374,6 +376,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

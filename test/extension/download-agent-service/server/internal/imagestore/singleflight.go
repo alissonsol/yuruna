@@ -185,6 +185,23 @@ func (g *Group) Cancel(key string) bool {
 	return true
 }
 
+// Stop waits for the flights matching the shutdown snapshot to close their
+// upstream body streams and finish any owner-side cleanup.
+func (g *Group) Stop() {
+	g.mu.Lock()
+	flights := make([]*Flight, 0, len(g.m))
+	for _, f := range g.m {
+		flights = append(flights, f)
+	}
+	g.mu.Unlock()
+	for _, f := range flights {
+		f.Cancel()
+	}
+	for _, f := range flights {
+		<-f.Done()
+	}
+}
+
 // Len is the number of live flights.
 func (g *Group) Len() int {
 	g.mu.Lock()

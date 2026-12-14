@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4287fe47-ee43-47e6-b67f-e2fb5baf90c5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -210,7 +210,8 @@ if ($after.Length -ne $before.Length -or $after.LastWriteTimeUtc -ne $before.Las
     exit 1
 }
 
-$result = Invoke-YurunaSudo -Argument @('tee', $LeasePath) -InputText $newText -TolerateBlocked
+$result = Invoke-YurunaSudo -Argument @('tee', $LeasePath) -InputText $newText -TolerateBlocked `
+    -Reason 'remove stale entries from the macOS DHCP lease file'
 if ($result.Blocked) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_5f275b9c5959dddd' -Arguments @{ leasePath = "$LeasePath"; trim = "$($result.Output.Trim())" })
     exit 1

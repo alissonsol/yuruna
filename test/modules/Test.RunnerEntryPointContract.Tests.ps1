@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fff0b4-1eb3-4eba-8efc-bcdaf457e9b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,11 +22,11 @@
     timing defaults, a module-set loader that refuses a missing module, the
     operator's -ConfigPath and -logLevel reaching the processes the runner
     starts, and the cycle-start host-network gate, service-VM restore, External
-    vSwitch repair and caching-proxy gate as functions.
+    vSwitch repair and caching proxy gate as functions.
 .DESCRIPTION
-    The resident runner and the per-cycle process each kept their own copy of
+    The outer runner and the cycle worker each kept their own copy of
     the timing defaults and the two disagreed; the copy an operator was told
-    to edit was not the one the per-cycle process, which arms the watchdog,
+    to edit was not the one the cycle worker, which arms the watchdog,
     used. The module-set loader skipped a missing module with a warning. A
     child entry point resolved the in-tree config path instead of the one
     its parent was given, and the outer processes never applied -logLevel to
@@ -91,7 +91,7 @@ Describe 'the runner timing defaults come from one table' {
 
     It '<Script> builds its state from the table and assigns none of the values itself' -TestCases @(
         @{ Script = 'Start-TestRunner.ps1' }
-        @{ Script = 'modules/Invoke-TestCycleRunner.ps1' }
+        @{ Script = 'modules/Invoke-CycleWorker.ps1' }
     ) {
         param([string]$Script)
         $ast = Get-YurunaTestFileAst -Path (Join-Path $script:TestRoot $Script)
@@ -154,7 +154,7 @@ Describe 'the operator''s -ConfigPath and -logLevel reach the processes the runn
 
     It 'publishes only a different configuration file from each production entry point' {
         $files = @('Start-TestRunner.ps1', 'Invoke-TestProject.ps1', 'Debug-TestSequence.ps1',
-            'modules/Invoke-TestCycleRunner.ps1', 'modules/Invoke-TestRunnerInnerLoop.ps1',
+            'modules/Invoke-CycleWorker.ps1', 'modules/Invoke-TestRunnerInnerLoop.ps1',
             'modules/Test.WorkloadRuntime.psm1', 'modules/Test.HostUpdateStep.psm1')
         $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
         $root = New-YurunaTestTempDir -Prefix 'runner-config-environment'
@@ -202,7 +202,7 @@ $config = $ConfigPath
 
     It '<Script> applies the level to itself before it captures the environment its children inherit' -TestCases @(
         @{ Script = 'Start-TestRunner.ps1'; Snapshot = 'ForwardEnvSnapshot' }
-        @{ Script = 'modules/Invoke-TestCycleRunner.ps1'; Snapshot = 'forwardEnvSnapshot' }
+        @{ Script = 'modules/Invoke-CycleWorker.ps1'; Snapshot = 'forwardEnvSnapshot' }
     ) {
         param([string]$Script, [string]$Snapshot)
         $ast = Get-YurunaTestFileAst -Path (Join-Path $script:TestRoot $Script)
@@ -324,7 +324,7 @@ Describe 'the cycle-start service-VM restore' {
         $script:SavedGeneration = Save-YurunaTestEnvironment -Name 'YURUNA_CYCLE_GENERATION'
         $script:Keys = [System.Collections.Generic.List[string]]::new()
         Mock -ModuleName Test.RunnerInnerLoop Format-YurunaOperatorMessage { $script:Keys.Add($Key); $Key }
-        Mock -ModuleName Test.RunnerInnerLoop Write-YurunaServiceVmRestoreReport { }
+        Mock -ModuleName Test.RunnerInnerLoop Write-YurunaServiceVMRestoreReport { }
         Mock -ModuleName Test.RunnerInnerLoop Write-HostRepairAutoEvidence { }
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedGeneration }
@@ -332,10 +332,10 @@ Describe 'the cycle-start service-VM restore' {
     It 'reports what the restore returned and leaves the evidence tagged with this cycle''s generation' {
         $env:YURUNA_CYCLE_GENERATION = '7'
         Mock -ModuleName Test.RunnerInnerLoop Restore-YurunaServiceVM { @([pscustomobject]@{ Key = 'stash'; Outcome = 'started' }) }
-        $restore = Invoke-CycleServiceVmRestore -HostType 'host.ubuntu.kvm' -RuntimeDir $script:Runtime 3>$null
+        $restore = Invoke-CycleServiceVMRestore -HostType 'host.ubuntu.kvm' -RuntimeDir $script:Runtime 3>$null
         Assert-True $restore.Attempted 'the restore ran'
         Assert-Equal -Expected 'stash' -Actual $restore.Results[0].Key
-        Should -Invoke -ModuleName Test.RunnerInnerLoop Write-YurunaServiceVmRestoreReport -Times 1 -Exactly -ParameterFilter { $Result[0].Key -eq 'stash' }
+        Should -Invoke -ModuleName Test.RunnerInnerLoop Write-YurunaServiceVMRestoreReport -Times 1 -Exactly -ParameterFilter { $Result[0].Key -eq 'stash' }
         Should -Invoke -ModuleName Test.RunnerInnerLoop Write-HostRepairAutoEvidence -Times 1 -Exactly -ParameterFilter {
             $Generation -eq '7' -and $Phase -eq 'service-vm-restore' -and $RuntimeDir -eq $script:Runtime -and $ServiceRestoreResult[0].Key -eq 'stash' }
         Assert-True $restore.EvidenceWritten 'the evidence was written'
@@ -344,7 +344,7 @@ Describe 'the cycle-start service-VM restore' {
     It 'never stops the cycle when the restore throws, and still leaves empty evidence' {
         $env:YURUNA_CYCLE_GENERATION = '8'
         Mock -ModuleName Test.RunnerInnerLoop Restore-YurunaServiceVM { throw 'hypervisor busy' }
-        $restore = Invoke-CycleServiceVmRestore -HostType 'host.ubuntu.kvm' -RuntimeDir $script:Runtime 3>$null
+        $restore = Invoke-CycleServiceVMRestore -HostType 'host.ubuntu.kvm' -RuntimeDir $script:Runtime 3>$null
         Assert-Equal -Expected 0 -Actual @($restore.Results).Count
         Assert-True ($script:Keys -contains 'runner.operator_96a9c1c4155d58e1') 'the failure is warned'
         Should -Invoke -ModuleName Test.RunnerInnerLoop Write-HostRepairAutoEvidence -Times 1 -Exactly -ParameterFilter { @($ServiceRestoreResult).Count -eq 0 }
@@ -353,7 +353,7 @@ Describe 'the cycle-start service-VM restore' {
     It 'writes no evidence without a generation from the outer loop' {
         $env:YURUNA_CYCLE_GENERATION = ''
         Mock -ModuleName Test.RunnerInnerLoop Restore-YurunaServiceVM { @() }
-        $restore = Invoke-CycleServiceVmRestore -HostType 'host.ubuntu.kvm' -RuntimeDir $script:Runtime 3>$null
+        $restore = Invoke-CycleServiceVMRestore -HostType 'host.ubuntu.kvm' -RuntimeDir $script:Runtime 3>$null
         Assert-False $restore.EvidenceWritten 'no generation, no evidence'
         Should -Invoke -ModuleName Test.RunnerInnerLoop Write-HostRepairAutoEvidence -Times 0 -Exactly
     }
@@ -362,7 +362,7 @@ Describe 'the cycle-start service-VM restore' {
         $env:YURUNA_CYCLE_GENERATION = '9'
         Mock -ModuleName Test.RunnerInnerLoop Restore-YurunaServiceVM { @() }
         Mock -ModuleName Test.RunnerInnerLoop Write-HostRepairAutoEvidence { throw 'sidecar unwritable' }
-        $restore = Invoke-CycleServiceVmRestore -HostType 'host.ubuntu.kvm' -RuntimeDir $script:Runtime 3>$null
+        $restore = Invoke-CycleServiceVMRestore -HostType 'host.ubuntu.kvm' -RuntimeDir $script:Runtime 3>$null
         Assert-False $restore.EvidenceWritten 'the write failed'
         Assert-True ($script:Keys -contains 'runner.host_repair_trigger_call_failed') 'the failure is warned'
     }
@@ -440,28 +440,28 @@ Describe 'the cycle-start caching-proxy gate' {
         $null = New-Item -ItemType Directory -Force -Path $script:Runtime
     }
     BeforeEach {
-        $script:SavedProxyIp = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
+        $script:SavedProxyIP = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = ''
         Mock -ModuleName Test.RunnerInnerLoop Format-YurunaOperatorMessage { $Key }
         Mock -ModuleName Test.RunnerInnerLoop Enter-CachingProxyServiceLock { @{ Acquired = $true; PidPath = 'held' } }
         Mock -ModuleName Test.RunnerInnerLoop Exit-CachingProxyServiceLock { $true }
         Mock -ModuleName Test.RunnerInnerLoop Test-CachingProxyServiceAvailable { 'http://192.0.2.50:3128' }
-        Mock -ModuleName Test.RunnerInnerLoop Get-CachingProxyServiceVmIp { '192.0.2.50' }
+        Mock -ModuleName Test.RunnerInnerLoop Get-CachingProxyServiceVMIP { '192.0.2.50' }
         Mock -ModuleName Test.RunnerInnerLoop Test-CacheVMOnExternalNetwork { $false }
-        Mock -ModuleName Test.RunnerInnerLoop Test-HostOwnIpAddress { $false }
-        Mock -ModuleName Test.RunnerInnerLoop Get-HostOwnIpVerdict { 'nonlocal' }
-        Mock -ModuleName Test.RunnerInnerLoop Get-BestHostIp { '192.0.2.10' }
+        Mock -ModuleName Test.RunnerInnerLoop Test-HostOwnIPAddress { $false }
+        Mock -ModuleName Test.RunnerInnerLoop Get-HostOwnIPVerdict { 'nonlocal' }
+        Mock -ModuleName Test.RunnerInnerLoop Get-BestHostIP { '192.0.2.10' }
         Mock -ModuleName Test.RunnerInnerLoop Add-PortMap { $true }
         Mock -ModuleName Test.RunnerInnerLoop Remove-PortMap { $true }
         function script:Invoke-ProxyGate { param($Config = @{}) Invoke-CycleCachingProxyGate -Config $Config -RuntimeDir $script:Runtime 3>$null 6>$null }
     }
-    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedProxyIp }
+    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedProxyIP }
 
     It 'forwards the exposed ports to a NAT''d local cache under the caching-proxy-service owner' {
         $gate = Invoke-ProxyGate
         Assert-Equal -Expected 'http://192.0.2.50:3128' -Actual $gate.CachingProxyUrl
         Should -Invoke -ModuleName Test.RunnerInnerLoop Add-PortMap -Times 1 -Exactly -ParameterFilter {
-            $Owner -eq 'caching-proxy-service' -and $VMIp -eq '192.0.2.50' -and $PortRemap[8022] -eq 22 -and @($Port) -contains 3000 }
+            $Owner -eq 'caching-proxy-service' -and $VMIP -eq '192.0.2.50' -and $PortRemap[8022] -eq 22 -and @($Port) -contains 3000 }
         Should -Invoke -ModuleName Test.RunnerInnerLoop Remove-PortMap -Times 0 -Exactly
         Assert-True ($gate.Output -contains 'runner.operator_39426f6aa7b04537') 'the proxy is reported detected'
         Should -Invoke -ModuleName Test.RunnerInnerLoop Exit-CachingProxyServiceLock -Times 1 -Exactly
@@ -487,7 +487,7 @@ Describe 'the cycle-start caching-proxy gate' {
     It 'treats an "external" endpoint this host may own as local and keeps its forwarders' {
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = '192.0.2.50'
         Mock -ModuleName Test.RunnerInnerLoop Resolve-CachingProxyServiceEndpoint { [pscustomobject]@{ Lines = @(); EffectiveIp = '192.0.2.50' } }
-        Mock -ModuleName Test.RunnerInnerLoop Get-HostOwnIpVerdict { 'unknown' }
+        Mock -ModuleName Test.RunnerInnerLoop Get-HostOwnIPVerdict { 'unknown' }
         $gate = Invoke-ProxyGate
         Assert-True ($gate.Output -contains 'runner.operator_76d8c741d7d223ad') 'the self-ownership is reported'
         Should -Invoke -ModuleName Test.RunnerInnerLoop Add-PortMap -Times 1 -Exactly
@@ -496,13 +496,13 @@ Describe 'the cycle-start caching-proxy gate' {
 
     It 'publishes the effective endpoint a reachable config address resolves to' {
         Mock -ModuleName Test.RunnerInnerLoop Resolve-CachingProxyServiceEndpoint { [pscustomobject]@{ Lines = @(); EffectiveIp = '192.0.2.77' } }
-        $null = Invoke-ProxyGate -Config @{ vmStart = @{ cachingProxyIp = ' 192.0.2.77 ' } }
-        Should -Invoke -ModuleName Test.RunnerInnerLoop Resolve-CachingProxyServiceEndpoint -Times 1 -Exactly -ParameterFilter { $ConfigIp -eq '192.0.2.77' -and $EnvIp -eq '' }
+        $null = Invoke-ProxyGate -Config @{ vmStart = @{ cachingProxyIPAddress = ' 192.0.2.77 ' } }
+        Should -Invoke -ModuleName Test.RunnerInnerLoop Resolve-CachingProxyServiceEndpoint -Times 1 -Exactly -ParameterFilter { $ConfigIP -eq '192.0.2.77' -and $EnvIP -eq '' }
         Assert-Equal -Expected '192.0.2.77' -Actual $env:YURUNA_CACHING_PROXY_SERVICE_IP
     }
 
     It 'keeps the serving port map when the target resolves to this host''s own address' {
-        Mock -ModuleName Test.RunnerInnerLoop Test-HostOwnIpAddress { $true }
+        Mock -ModuleName Test.RunnerInnerLoop Test-HostOwnIPAddress { $true }
         $gate = Invoke-ProxyGate
         Should -Invoke -ModuleName Test.RunnerInnerLoop Add-PortMap -Times 0 -Exactly
         Should -Invoke -ModuleName Test.RunnerInnerLoop Remove-PortMap -Times 0 -Exactly
@@ -522,7 +522,7 @@ Describe 'the cycle-start caching-proxy gate' {
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = '192.0.2.10'
         Mock -ModuleName Test.RunnerInnerLoop Resolve-CachingProxyServiceEndpoint { [pscustomobject]@{ Lines = @(); EffectiveIp = '192.0.2.10' } }
         Mock -ModuleName Test.RunnerInnerLoop Test-CachingProxyServiceAvailable { $null }
-        Mock -ModuleName Test.RunnerInnerLoop Get-HostOwnIpVerdict { 'local' }
+        Mock -ModuleName Test.RunnerInnerLoop Get-HostOwnIPVerdict { 'local' }
         $gate = Invoke-ProxyGate
         Assert-True ($gate.Output -contains 'runner.operator_32de3de6b68e1ac1') 'the kept forwarders are reported'
         Should -Invoke -ModuleName Test.RunnerInnerLoop Remove-PortMap -Times 0 -Exactly
@@ -550,7 +550,7 @@ Describe 'the inner runner calls the cycle-start gates instead of carrying them 
         foreach ($inline in 'Add-PortMap', 'Remove-PortMap', 'Restore-YurunaServiceVM', 'Repair-YurunaExternalSwitch', 'Enter-CachingProxyServiceLock') {
             Assert-False ($names -contains $inline) "$inline belongs to a cycle-start gate function"
         }
-        foreach ($gate in 'Invoke-CycleServiceVmRestore', 'Invoke-CycleExternalSwitchRepair', 'Invoke-CycleCachingProxyGate') {
+        foreach ($gate in 'Invoke-CycleServiceVMRestore', 'Invoke-CycleExternalSwitchRepair', 'Invoke-CycleCachingProxyGate') {
             Assert-True ($names -contains $gate) "the entry script calls $gate"
         }
     }

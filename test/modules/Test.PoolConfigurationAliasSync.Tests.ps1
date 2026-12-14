@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428a6a51-09a1-4515-99d2-2504e234cbcf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Guards on Sync-PoolConfigurationAliasOnProxy, which repoints the caching-proxy service's
+    Guards on Sync-PoolConfigurationAliasOnProxy, which repoints the caching proxy's
     read-only /pool-configuration.git route at the pool NAS store.
 .DESCRIPTION
     The function reconfigures a SHARED service every pooled runner pulls from,
@@ -69,10 +69,10 @@ function New-AliasShellFixture {
 
 Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
     BeforeEach {
-        $script:SavedCacheIp = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
+        $script:SavedCacheIP = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = ''
     }
-    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedCacheIp }
+    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedCacheIP }
 
     Context 'refuses to act without a target' {
         It 'skips when no proxy address can be resolved' {
@@ -80,7 +80,7 @@ Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
             $r = Sync-PoolConfigurationAliasOnProxy -Confirm:$false
             Assert-False $r.Ok 'unresolvable proxy is not a success'
             Assert-False $r.Changed 'nothing was changed'
-            Assert-True ($r.Message -match 'no caching-proxy-service address') $r.Message
+            Assert-True ($r.Message -match 'no caching proxy address') $r.Message
         }
     }
 
@@ -151,18 +151,18 @@ Describe 'Caching proxy diagnostics verify pool configuration HTTP access' {
     BeforeEach {
         Import-Module (Join-Path $PSScriptRoot 'Test.VMUtility.psm1') -Global -DisableNameChecking
         Mock Test-TcpPortReachable -ModuleName Test.CachingProxyService { $true }
-        Mock Get-CachingProxyServiceCaPem -ModuleName Test.CachingProxyService { throw 'no certificate in this fixture' }
+        Mock Get-CachingProxyServiceCAPem -ModuleName Test.CachingProxyService { throw 'no certificate in this fixture' }
     }
     It 'reports HTTP 403 even when every service port answers' {
         Mock Invoke-WebRequest -ModuleName Test.CachingProxyService { @{ StatusCode = 403; Content = 'Forbidden' } }
-        $result = Invoke-CachingProxyServiceProbe -CacheIp '192.0.2.10'
+        $result = Invoke-CachingProxyServiceProbe -CacheIP '192.0.2.10'
         $result.HttpProxyReachable | Should -BeTrue
         $result.Lines -join "`n" | Should -Match 'Pool configuration.*HTTP 403'
         $result.Lines -join "`n" | Should -Match 'pool-configuration-status'
     }
     It 'rejects an HTML landing page returned as Git metadata' {
         Mock Invoke-WebRequest -ModuleName Test.CachingProxyService { @{ StatusCode = 200; Content = '<html>Ready</html>' } }
-        $result = Invoke-CachingProxyServiceProbe -CacheIp '192.0.2.10'
+        $result = Invoke-CachingProxyServiceProbe -CacheIP '192.0.2.10'
         $result.Lines -join "`n" | Should -Match 'Pool configuration.*invalid Git'
     }
     It 'checks refs as well as HEAD before reporting successful access' {
@@ -170,7 +170,7 @@ Describe 'Caching proxy diagnostics verify pool configuration HTTP access' {
             if ($Uri -like '*/HEAD') { return @{ StatusCode = 200; Content = "ref: refs/heads/main`n" } }
             return @{ StatusCode = 200; Content = "$('a' * 40)`trefs/heads/main`n" }
         }
-        $result = Invoke-CachingProxyServiceProbe -CacheIp '192.0.2.10'
+        $result = Invoke-CachingProxyServiceProbe -CacheIP '192.0.2.10'
         $result.Lines -join "`n" | Should -Match '\[PASS\] Pool configuration'
         Should -Invoke Invoke-WebRequest -ModuleName Test.CachingProxyService -Times 1 -Exactly -ParameterFilter {
             $Uri -like '*/info/refs' -and $NoProxy -and $SkipHttpErrorCheck
@@ -178,12 +178,12 @@ Describe 'Caching proxy diagnostics verify pool configuration HTTP access' {
     }
 }
 
-Describe 'Sync-PoolConfigurationAliasOnProxy migrates Apache routes' -Skip:($IsWindows -or -not [bool](Get-Command bash -ErrorAction SilentlyContinue)) {
+Describe 'Sync-PoolConfigurationAliasOnProxy migrates Apache routes' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not [bool](Get-Command bash -ErrorAction SilentlyContinue)) {
     BeforeEach {
         Mock Invoke-GuestSsh -ModuleName Test.CachingProxyService {
             $store = [regex]::Match($Command, "(?m)^STORE='([^']+)'$").Groups[1].Value
             $apache = Join-Path (Split-Path -Parent $store) 'apache2'
-            # All filesystem paths and privileged commands stay inside this fixture.
+            # All file system paths and privileged commands stay inside this fixture.
             $stubs = @'
 sudo() { "$@"; }
 a2enconf() { ln -sfn "$APACHE_FIXTURE/conf-available/$1.conf" "$APACHE_FIXTURE/conf-enabled/$1.conf"; }

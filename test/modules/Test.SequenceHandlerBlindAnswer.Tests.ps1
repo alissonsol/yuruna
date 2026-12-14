@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d9a6c1-58b7-4f0e-9a2e-7c1f6b0d4e33
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,7 +78,7 @@ Import-Module (Join-Path $here 'Test.SequenceHandler.psm1') -Force -DisableNameC
         $script:BlindStub.WaitLivelockSince += @(,$GuestLivelockSinceUtc)
         if ($null -ne $script:BlindStub.WaitText) {
             foreach ($candidate in $Pattern) {
-                if (Test-OCRMatch -Text $script:BlindStub.WaitText -Pattern $candidate -NoSegmentMatch:$NoSegmentMatch) { return $true }
+                if (Test-OcrMatch -Text $script:BlindStub.WaitText -Pattern $candidate -NoSegmentMatch:$NoSegmentMatch) { return $true }
             }
             return $false
         }
@@ -300,15 +300,7 @@ Describe 'Invoke-BlindAnswer refuses to type at a console that is still moving' 
 
 Describe 'Invoke-BlindAnswer refuses a screen the step declares off limits' {
     BeforeAll {
-        # Ubuntu's language menu, as the failure capture actually OCR'd it --
-        # transcription errors included. It is static and it moves when typed
-        # at, so it passes both of the blind path's own tests while being the
-        # one screen the answer must never reach: the menu is what an installer
-        # shows when autoinstall did not engage, so the prompt is not live and
-        # no answer can be consumed. Built in BeforeAll, not in the Describe
-        # body: a Describe body runs at discovery, and a fixture left there is
-        # $null by the time an It reads it -- which reads as a pass on every
-        # assertion that expects a refusal.
+        # See https://yuruna.link/42e220c4-0014
         $script:LanguageMenu = @(
             'Use UP, DOMN and ENTER keys to select your language.'
             '[ Asturianu +]'

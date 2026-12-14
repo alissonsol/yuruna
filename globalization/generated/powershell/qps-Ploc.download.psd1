@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4231f5f2-4af1-2fae-7830-740a77b0940e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -127,6 +127,15 @@
     )
     'download.auto_seed' = '[Áúţó-šééď ~~~~]'
     'download.available' = '[áṽáíļáƀļé ~~~~]'
+    'download.backup_eligible_at' = @(
+        '[Á ƀáçķúƥ ďóŵñļóáď çáñ šţářţ áţ '
+        @{
+            'arg' = 'time'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '. ~~~~~~~~~~~~~~~~]'
+    )
     'download.best_effort' = '[Ƀéšţ éƒƒóřţ ~~~~~]'
     'download.best_effort_identity' = @(
         '['
@@ -138,6 +147,39 @@
         ' - ƀéšţ éƒƒóřţ ~~~~~~~~~~]'
     )
     'download.byte_downloads_go_direct' = '[Ƀýţé ďóŵñļóáďš ğó ďířéçţ. ~~~~~~~~~~]'
+    'download.catalog_pending' = @(
+        '[Ţħé áğéñţ ħáš ƀééñ řéáďíñğ ţħé íɱáğé çáţáļóğ ƒóř '
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' š. Íƒ ţħé ďéļáý çóñţíñúéš, çħéçķ ţħé Íɱáğéš šħářé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    )
+    'download.catalog_refresh_pending' = @(
+        '[Řéáďíñğ íɱáğé šţóřáğé ƒóř '
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' š. Šħóŵíñğ ţħé ļášţ çáţáļóğ ƒřóɱ '
+        @{
+            'arg' = 'time'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    )
+    'download.catalog_request_failed' = @(
+        '[Çóúļď ñóţ ļóáď ţħé íɱáğé çáţáļóğ ƒřóɱ /api/v1/images. '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' ~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    )
     'download.checksum' = '[Çħéçķšúɱ ~~~~]'
     'download.command_line' = '[Çóɱɱáñď ļíñé ~~~~~]'
     'download.configured' = '[çóñƒíğúřéď ~~~~]'
@@ -188,7 +230,7 @@
         }
         ' ~~~~~~~~~~~~~~]'
     )
-    'download.diagnostics_yuruna_download_agent' = '[Ďíáğñóšţíçš — Ýúřúñá Ďóŵñļóáď Áğéñţ ~~~~~~~~~~~~~~]'
+    'download.diagnostics_yuruna_download_agent' = '[Ďíáğñóšţíçš — Ýúřúñá ďóŵñļóáď áğéñţ ~~~~~~~~~~~~~~]'
     'download.discard_the_previous_generations_of_value1_value2_value3_value4_t' = @(
         '[Ďíšçářď ţħé ƥřéṽíóúš ğéñéřáţíóñš óƒ '
         @{
@@ -217,7 +259,7 @@
         ")?`n`nŢħé çúřřéñţ ğéñéřáţíóñ íš ķéƥţ. Ţħé ďíšçářďéď óñéš ářé ñóţ řéçóṽéřáƀļé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
     )
     'download.download_pool' = '[Ďóŵñļóáď ƥóóļ ~~~~~~]'
-    'download.download_pool_yuruna_download_agent' = '[Ďóŵñļóáď ƥóóļ — Ýúřúñá Ďóŵñļóáď Áğéñţ ~~~~~~~~~~~~~~~]'
+    'download.download_pool_yuruna_download_agent' = '[Ďóŵñļóáď ƥóóļ — Ýúřúñá ďóŵñļóáď áğéñţ ~~~~~~~~~~~~~~~]'
     'download.enter_the_dashboard_lab_token_to_enable_actions' = '[Éñţéř ţħé ďášħƀóářď Ļáƀ ţóķéñ ţó éñáƀļé áçţíóñš ~~~~~~~~~~~~~~~~~~~]'
     'download.entry' = '[Éñţřý ~~]'
     'download.entry_bytes' = @{
@@ -577,6 +619,7 @@
     'download.running_a_resolve_can_take_up_to_3_minutes' = '[Řúññíñğ — á řéšóļṽé çáñ ţáķé úƥ ţó 3 ɱíñúţéš… ~~~~~~~~~~~~~~~~~~]'
     'download.runs_the_vendored_fido_once_with_the_exact_parameters_a_resolve_u' = "[Řúñš ţħé ṽéñďóřéď Ƒíďó óñçé ŵíţħ ţħé éẋáçţ ƥářáɱéţéřš á řéšóļṽé úšéš.`n      Íţ ɱíñţš á šíğñéď ÚŘĻ áñď ďóŵñļóáďš ñóţħíñğ, ƀúţ éáçħ řúñ šƥéñďš á`n      Ɱíçřóšóƒţ šéššíóñ (ţħéíř šéřṽéřš řáţé-ƀáñ çħáţţý áďďřéššéš), šó úšé íţ ţó`n      ďíáğñóšé, ñóţ ţó ƥóļļ. Á šúççéššƒúļ ţéšţ çļéářš á řéɱéɱƀéřéď ƒáíļúřé óñ`n      ţħé šƥóţ; á ƒáíļéď óñé řé-ářɱš íţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
     'download.scanner' = '[Šçáññéř ~~~]'
+    'download.shared_images_manual_delete' = '[Ďéļéţé çóɱƥļéţéď šħářéď íɱáğéš ɱáñúáļļý óñ ţħé ÑÁŠ. ~~~~~~~~~~~~~~~~~~~~~]'
     'download.six_character_lab_token_from_the_dashboard' = '[Šíẋ-çħářáçţéř ļáƀ ţóķéñ ƒřóɱ ţħé ďášħƀóářď ~~~~~~~~~~~~~~~~~]'
     'download.size_current_previous' = '[Šížé (çúřřéñţ / ƥřéṽíóúš) ~~~~~~~~~~]'
     'download.skipped_value1' = @(
@@ -712,5 +755,5 @@
     'download.when' = '[Ŵħéñ ~~]'
     'download.windows_11_family' = '[Ŵíñďóŵš 11 ƒáɱíļý ~~~~~~~]'
     'download.writer' = '[ŵříţéř ~~~]'
-    'download.yuruna_download_agent' = '[Ýúřúñá Ďóŵñļóáď Áğéñţ ~~~~~~~~~]'
+    'download.yuruna_download_agent' = '[Ýúřúñá ďóŵñļóáď áğéñţ ~~~~~~~~~]'
 }

@@ -1,7 +1,7 @@
 # Windows Hyper-V Host Setup - Nerd-Level Details
 
 The one-line installer in [Windows Hyper-V ...](README.md) automates the steps
-below. This walk-through reproduces them by hand for audit / learning.
+below. This walkthrough reproduces them by hand for audit / learning.
 Every step needs an **elevated** PowerShell (Run as Administrator).
 
 ## 1) Install PowerShell 7
@@ -160,9 +160,11 @@ pwsh .\Enable-TestAutomation.ps1
 Start-Process virtmgmt.msc      # registers with the user profile
 ```
 
-## 12) Optional: Squid cache VM
+<a id="12-optional-squid-cache-vm"></a>
 
-See [Hosts -- ...](../README.md#optional-squid-cache-vm) and
+## 12) Optional: cache VM
+
+See [Hosts -- ...](../README.md#optional-cache-vm) and
 [Caching](../../docs/caching.md).
 
 ## 13) Run the Test Harness
@@ -177,6 +179,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

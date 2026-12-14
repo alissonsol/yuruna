@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4234ee0c-21ea-43ed-ad32-56a9835e71aa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,6 +53,7 @@ param(
     [string]$VMName = 'yuruna-stash-service'
 )
 
+# --- REGION: Dispatch the service operation
 if (-not $PSCmdlet.ShouldProcess($VMName, 'Stop and remove the service VM and withdraw its advertisement')) { return }
 & (Join-Path $PSScriptRoot 'Stop-ExtensionService.ps1') -VMName $VMName -ServiceKey 'stash' -Area 'stash-service' -ServiceName 'Stash' -CallerScript $PSCommandPath -Confirm:$false
 exit $LASTEXITCODE

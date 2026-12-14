@@ -116,7 +116,7 @@ same source so they never disagree: unreachable 0, running 1, pass 2, fail 3,
 idle 4 (reachable with no or another cycle status), paused 5, pausing-cycle 6,
 pausing-step 7, stopped 8, preflight-failed 9, lost 10.
 
-The ladder mirrors the host status page's banner state for state, so a host reads
+The ladder mirrors the status page's banner state for state, so a host reads
 the same on both surfaces. Two readings exist because `status.json` cannot supply
 them, and a host that looks fine without them is the one an operator most needs
 to see:
@@ -137,7 +137,7 @@ to see:
   produces. It resolves where `stopped` does. A host restart never reads `lost`:
   the runner starts the host service, so a restart takes both down and the
   host reads `unreachable` until its runner is started again (*Events the
-  collector observes* covers how both stretches are recorded).
+  pool aggregator observes* covers how both stretches are recorded).
 
 <a id="42c29d04-0006"></a>
 
@@ -180,11 +180,11 @@ presence-only entry above an address-bearing one would destroy that address.
 - 1, a registration: the owning host resolved an address and wrote it into a
   file the aggregator reads. Correct whenever nobody announces, but hearsay, and
   it lags: the runner writes `host.registration.json` before it refreshes the
-  stash marker (the refresh needs `Get-VMIp`, wired later in startup), so
+  stash marker (the refresh needs `Get-VMIP`, wired later in startup), so
   `extensionTargets` carries the previous refresh's value, and a service VM
   rebuilt onto a new DHCP address is advertised at its predecessor's address for
   a whole cycle.
-- 2, a rehydrated announce: restored from the Loki feed after a collector
+- 2, a rehydrated announce: restored from the Loki feed after a pool aggregator
   restart, a real but historical observation, worth less than the owning host's
   current word until a live beacon binds it again.
 
@@ -192,7 +192,7 @@ A live announce is bounded by its beacon period (minutes) and reaped at its TTL;
 a lagging registration is bounded by the cycle, which can be hours.
 
 `ResolveHosts` is the read side of the presence data: the pool's best address
-per area. A host that needs the stash service or the pool-control service but
+per area. A host that needs the stash service or the pool control service but
 does not run it has no other way to find it -- the address is not in its
 configuration, and the service may live on another host entirely, on another
 subnet -- so the alternative is a hard-coded literal that goes stale the first
@@ -218,7 +218,7 @@ already on the LAN those services listen on.
 Applies to: the `extRow` export in `Render`, `internal/metrics/metrics.go`
 
 The Extension hosts rows list hosts actively running an extension function
-(such as a stash service VM), learned from two sources in the pool table's
+(such as a stash VM), learned from two sources in the pool table's
 `hostId` namespace: each host's registration record (`activeExtensions`, read
 through its host service) and the service's own presence announce, so a row
 survives the owning host's host service being down. One row per
@@ -305,7 +305,7 @@ older clicks are answered from the backfill's cycle index, which has read every
 bucket. When the clicked time predates every folder the listing holds, the
 earliest one is returned, so the link still lands on a real cycle.
 
-The resolver writes its own refusals -- 400 without a host id, 404 for a host
+The resolver writes its own refusals -- 400 without a host ID, 404 for a host
 the pool does not know -- and treats a resolved host whose folder cannot be
 found as an answer with no folder. That is still an answer for `/go/cycle`,
 which then opens the host's status root. `/go/cycle-share` opens the host's own
@@ -330,7 +330,7 @@ attempt passed, so such a click does not open the failure's record.
 Applies to: `HandlePrometheusTargets` in `internal/routes/routes.go`
 
 `/api/v1/prometheus-targets` serves the pool's supported hosts as a Prometheus
-HTTP service-discovery document, so the collector scrapes machine metrics at the
+HTTP service-discovery document, so Prometheus scrapes machine metrics at the
 addresses the pool is on now. Discovery belongs here rather than in a targets
 file: this process already resolves `hostId` to the current address every poll
 on a DHCP-served lab, and a second copy of that mapping goes stale while still
@@ -365,7 +365,7 @@ Applies to: `Get` in `internal/hostpoll/hostpoll.go`
 
 Every host probe shares one bounded GET: one `ProbeTimeout`, one request, and a
 size-capped read, so a host serving an unbounded body cannot exhaust the
-collector.
+pool aggregator.
 
 It returns the HTTP status beside the body rather than deciding on it, because
 the callers genuinely disagree and must keep disagreeing: runner-status,
@@ -385,7 +385,7 @@ Applies to: `FetchRunnerStopped` in `internal/hostpoll/hostpoll.go`
 
 `/control/runner-status` is open and read-only like control-status, so reading
 it needs no credential. Only an explicit `running: false` counts as stopped,
-matching the host status page's own banner test (`yuruna.common.js` `applyBanner`
+matching the status page's own banner test (`yuruna.common.js` `applyBanner`
 reads `runnerStatus.running === false`). A route that is absent (404 on an older
 framework build) or that answers without the field has nothing to say, and
 inventing "stopped" out of silence would blank every host's real status the
@@ -453,7 +453,7 @@ disruptive action.
 
 Applies to: `EvaluateHosts` in `internal/incident/incident.go`
 
-A pool-wide incident opens when at least `CrossN` distinct hosts each failed
+A cross-host incident opens when at least `CrossN` distinct hosts each failed
 within the (shorter) cross window with the same failure class: a systemic shared
 cause (the proxy, the network, a bad commit hitting one class everywhere), not
 unrelated single-host churn that merely coincides in time. For each class the
@@ -598,7 +598,7 @@ from `internal/metrics`, inside the same `Do`.
 
 <a id="42c29d04-0012"></a>
 
-## Dashed host ids
+## Dashed host IDs
 
 Applies to: `DashedHostID` and `NormalizeHostID` in `internal/poolstate/hosts.go`,
 the `hostIdDashed` label in `internal/metrics/metrics.go`
@@ -630,7 +630,7 @@ Applies to: `SeedHostStub` and `RelocateHost` in `internal/poolstate/hosts.go`,
 `internal/feed/feed.go`, and `HandleHostAnnounce` in
 `internal/routes/ingest.go`
 
-A collector restart wipes the volatile host view, and squid-log discovery only
+A pool aggregator restart wipes the volatile host view, and squid-log discovery only
 finds a host that is generating fresh proxy traffic. A host that is up and
 reachable but quiet -- a paused runner, or a stash-only host that runs no test
 cycles -- would drop off the dashboard until it next pulled through the proxy.
@@ -647,7 +647,7 @@ The poll and the host-presence announce write the presence feed. In the poll,
 `{pool,hostId,src=presence}` when the host is first discovered or its address
 changes -- an on-change beacon, not a per-poll one, so a steady pool writes
 nothing there; the announce writes the address it confirmed to the same stream.
-The feed is what keeps a host that runs no test cycles, and so pushes no
+The feed is what keeps a host that runs no cycles, and so pushes no
 `src=cycle` transition, discoverable across a restart, while it is up,
 reachable and advertising its extension. A line carries only the `hostId`
 and the base URL, so the feed stays hostname-free like the rest of the pool
@@ -669,7 +669,7 @@ Applies to: the `yuruna_pool_host_info` export in `internal/metrics/metrics.go`
 
 `host_info` carries the pool table's label cells: name, type, framework version,
 the commit and its deep-link URLs, the other deep-link URLs, the current cycle
-and the derived status. The series churns whenever `cycleStartUtc`, the status
+and the derived status. The series churns whenever `cycleStartTimeUtc`, the status
 or the address changes, which is why status and cycle are not labels on the
 timeline series.
 
@@ -691,7 +691,7 @@ and repository URLs. `control` is the state name only (ready, none, mismatch,
 skew or unknown): the token tag it was derived from is compared inside the
 process and never exported, because `/metrics` is served without a credential,
 to loopback only. `hostIdDashed` is the same id rendered 8-4-4-4-12 (see
-*Dashed host ids*).
+*Dashed host IDs*).
 
 <a id="42c29d04-0015"></a>
 
@@ -719,7 +719,9 @@ predicts exhaustion, because every guest reaches the internet through the proxy.
 
 <a id="42c29d04-0016"></a>
 
-## The collector's HTTP client
+<a id="the-collectors-http-client"></a>
+
+## The pool aggregator's HTTP client
 
 Applies to: `NewInternalHTTPClient` and `NewPollHTTPClient` in
 `internal/hostpoll/hostpoll.go`
@@ -727,7 +729,7 @@ Applies to: `NewInternalHTTPClient` and `NewPollHTTPClient` in
 Every request the aggregator makes goes to a machine on the LAN or to loopback:
 a host's host service at `http://<lan-ip>:8080`, and Loki's push and query
 endpoints on 127.0.0.1. Its client therefore never uses a proxy. The process
-runs on the caching-proxy host itself, whose environment may export a
+runs on the caching proxy host itself, whose environment may export a
 system-wide `http_proxy`; `http.DefaultTransport` reads that through
 `ProxyFromEnvironment` and would route these LAN and loopback requests through
 squid, and a host squid is not actively serving at that moment would then read
@@ -779,10 +781,10 @@ sub-events become queryable across hosts.
 
 Each Loki entry is stamped with the event's own `timestamp`, not the time it was
 forwarded, so forwarding the same line twice is harmless: Loki drops an exact
-duplicate of a timestamp and line. That makes a collector restart that sends
+duplicate of a timestamp and line. That makes a pool aggregator restart that sends
 the in-flight cycle again idempotent, and it lets the copy a runner pushes to
 `/ingest` overlap the copy the poll pulls later (*Pushed events*). Within a
-running collector, a per-host byte cursor keeps what was shipped from being
+running pool aggregator, a per-host byte cursor keeps what was shipped from being
 sent again. It resets when the cycle changes, because a new cycle is a new
 file, and it moves past a batch only once the batch's lines are held for Loki,
 so a batch that could not be held is read and sent again by the next poll. Only
@@ -795,7 +797,7 @@ and `step.end` without one -- takes the timestamp of the line before it in the
 file, or the cycle's start when nothing precedes it (`EventStamps`), and the
 cursor carries the last stamp across polls. Stamping it with the clock of the
 poll that ships it is harmless while the tail keeps up, but a catch-up -- a
-collector restart, a rebuilt proxy whose Loki starts empty, a long Loki outage --
+pool aggregator restart, a rebuilt proxy whose Loki starts empty, a long Loki outage --
 ships a cycle's file hours late, and the first such line then moves the stream's
 newest entry to now. Loki refuses an entry more than about an hour older than the
 newest of its stream, so every older line after it in the file is refused, and
@@ -813,7 +815,9 @@ poll. It never blocks the poll.
 
 <a id="42c29d04-0025"></a>
 
-## Events the collector observes
+<a id="events-the-collector-observes"></a>
+
+## Events the pool aggregator observes
 
 Applies to: `runnerLostEvent`, `hostUnreachableEvent`, `hostDroppedEvent` and
 `Poller.queueObserved` in `internal/poll/events.go`, `ObservedEventPayload` in
@@ -823,7 +827,7 @@ Applies to: `runnerLostEvent`, `hostUnreachableEvent`, `hostDroppedEvent` and
 The events a host writes cannot report the two ways a host most often goes
 quiet. A runner killed with its terminal or its SSH session writes nothing after
 the signal, and a restarted host writes its `host_restart` only when someone
-starts the runner again, which can be days later. The collector reads every
+starts the runner again, which can be days later. The pool aggregator reads every
 host on every poll, so it writes three events of its own into the host's event
 stream: `runner_lost` when a poll first reads a host as lost mid-cycle,
 `host_unreachable` when a host it reached has not answered for
@@ -853,10 +857,10 @@ per stretch without an answer and re-armed by the next answer. A line that
 cannot be queued is taken back and built again by the next poll; `host_dropped`
 is not, because the record leaves with the drop.
 
-A collector restart forgets what it sent, so it writes `runner_lost` once more
+A pool aggregator restart forgets what it sent, so it writes `runner_lost` once more
 for each runner still lost, under the same `episodeKey`, and readers count
 episodes by distinct key. `host_unreachable` is not repeated: a host the restart
-seeded from Loki has no status until it answers, and nothing the collector holds
+seeded from Loki has no status until it answers, and nothing the pool aggregator holds
 says when it was last seen, so it writes none. `host_dropped` can be. The
 startup reads seed every host whose transition or presence line falls inside
 `-rehydrate-window` (*Seeding a host from Loki*), including one an earlier run
@@ -873,9 +877,9 @@ outage.
 serves it in `lastExit`: the signal and when it came, whether the host booted
 since, the terminal program and whether the runner ran under SSH.
 `FetchRunnerStopped` decodes the report on its own, after the stopped and lost
-verdicts, so a report this collector cannot read costs only its fields.
+verdicts, so a report this pool aggregator cannot read costs only its fields.
 
-`runner_lost` names the cycle the runner died in, `cycleStartUtc` and
+`runner_lost` names the cycle the runner died in, `cycleStartTimeUtc` and
 `cycleFolderUrl` from status.json, only while status.json shows a cycle in
 progress: `overallStatus` `running` with its folder recorded. The runner state
 reads `in-cycle` from before the next cycle rewrites status.json -- the pull,
@@ -894,11 +898,11 @@ Applies to: `Post`, `Sender.Queue`, `PushStream` and `PushAnnounce` in
 `internal/feed/feed.go`, and the announce push in `HandleAnnounce`,
 `internal/routes/ingest.go`
 
-Most of what the collector writes to Loki states something that will be stated
+Most of what the pool aggregator writes to Loki states something that will be stated
 again: the cycle transitions, the forwarded events, the incident and alert
 lifecycle lines, the presence beacons and the lab-token audit. Those lines are
 sent best-effort. `Sender.Queue` hands each one to the outbox when the
-collector has one (*Loki delivery* in the service's README) and posts it
+pool aggregator has one (*Loki delivery* in the service's README) and posts it
 directly otherwise, and a caller that keeps its own record of what it sent -- a
 transition's seen state, an event file's cursor -- advances that record only
 once the line is held. `Post`, the shared tail of every push, still reports
@@ -913,7 +917,7 @@ whole re-announce period later. Every accepted hello is pushed, not only a
 change, so the freshest line's age is the entry's age and a restart restores
 exactly the entries still inside the announce TTL; goodbyes are pushed too, so
 the latest line decides the state after a restart. The line is streamed under
-the collector's own pool label, the one the startup restore queries -- the same
+the pool aggregator's own pool label, the one the startup restore queries -- the same
 coupling the presence feed has.
 
 `HandleAnnounce` makes the push outcome its reply, because a 2xx is what stops
@@ -938,7 +942,7 @@ in `internal/rehydrate/rehydrate.go`
 
 The pool view lives in memory, and Loki holds the durable record of what it
 saw: one line per terminal cycle transition, and the incident lifecycle feed.
-At startup the collector reads both back over the last `-rehydrate-window`
+At startup the pool aggregator reads both back over the last `-rehydrate-window`
 (seven days by default), so a restart resumes rather than starts over.
 
 The cycle counters become a projection of Loki. `Cycles` replays the terminal
@@ -948,7 +952,7 @@ counts and the 24-hour `increase()` tile stay correct across a restart with no
 dashboard change. The same lines restore the dedup set for cycles already
 terminal, so a host still reporting a finished cycle is not pushed or counted
 twice, and they seed the fail windows and each host's last-known address
-(*Seeding a host from Loki*). On any Loki error the collector starts with empty
+(*Seeding a host from Loki*). On any Loki error the pool aggregator starts with empty
 counts and rebuilds them as cycles complete.
 
 Open incidents are not rebuilt from the fail windows. `Incidents` restores them
@@ -974,8 +978,7 @@ Applies to: `HandlePoolStats`, `countCyclesByHost` and `PoolStatsRanges` in
 `/api/v1/pool-stats` serves per-host terminal-cycle counts over a preset
 window, and only what Loki can answer. Pool membership lives in the intent
 store, which this service has never read and deliberately does not: its only
-notion of a pool is the `poolId` a host advertises for itself. The pool-control
-service owns the join -- it already reads `members[]` -- so the board can
+notion of a pool is the `poolId` a host advertises for itself. The pool control service owns the join -- it already reads `members[]` -- so the board can
 render a card for a pool whose hosts are all silent ("0 reporting") instead of
 that pool vanishing because no Loki stream mentioned it.
 
@@ -1009,9 +1012,9 @@ redirect and checks it against the internal authentication key it holds. An
 extension service's UI gets the same handoff from `/go/stash`: the redirect
 carries a short-lived proof bound to the audience `svc-<area>`, so a service UI
 reached from the dashboard can act on its gated routes without the operator
-going back to read the rotating lab code. A fragment never reaches a server or
+going back to read the rotating lab token. A fragment never reaches a server or
 an access log, and with no key configured there is no fragment, so the UI
-prompts for the Lab token. The redirect goes to the pool's answer for
+prompts for the lab token. The redirect goes to the pool's answer for
 that host's area -- the lookup behind pool-status's `stashBaseUrl` (*Extension
 host resolution*), which hands out only an address this aggregator has reached
 (*Extension address health*) -- and a host or target the pool does not know is
@@ -1022,7 +1025,7 @@ writes that file into its seed -- so it holds nothing to check an arriving
 proof against, and a service that cannot check one has no way to honor the
 dashboard's "open this UI with actions unlocked" hop. It asks the aggregator
 instead, at `POST /api/v1/control-proof`, exactly as it already asks
-`/api/v1/lab-token` to judge a 6-character code: validation stays with the
+`/api/v1/lab-token` to judge a six-character lab token: validation stays with the
 daemon that owns the key, and no service keeps a copy to go stale.
 
 The route is open, like the exchange beside it, and for a stronger reason: it
@@ -1033,13 +1036,15 @@ because "no token" is not "not valid".
 
 <a id="42c29d04-001d"></a>
 
-## The lab connection token
+<a id="the-lab-connection-token"></a>
+
+## The lab token
 
 Applies to: `HandleLabToken`, `NewLabCode`, `RotateLabToken`, `sealLabToken`
 and the lab constants in `internal/routes/labtoken.go`
 
 Enrolling a host means giving it the pool's internal authentication key. The
-lab connection token turns that into "read the 6-character code off the Yuruna
+lab token turns that into "read the 6-character code off the Yuruna
 hosts dashboard and run `test/lab/Set-LabToken.ps1`" instead of opening an SSH
 session into the proxy for the secret: `POST /api/v1/lab-token` exchanges a
 current code for the key.
@@ -1082,15 +1087,15 @@ one alphabet size only and silently skews the distribution for any other.
 Applies to: `HandleArchive`, `HostIDRe`, `ArchiveCycleRe` and
 `ArchiveCommitted` in `internal/routes/deeplinks.go`
 
-`GET /archive/<hostId>/test-cycles/<cycle>/...` serves archived cycle results
+`GET /archive/<hostId>/cycles/<cycle>/...` serves archived cycle results
 straight off the pool share, so a cycle committed there keeps answering when
 its host is switched off or reimaged -- the durable tier's whole promise. The
 route is read-only and answers only GET and HEAD.
 
 The shape check is the authorization. `HostIDRe` and `ArchiveCycleRe` validate
-a request before any filesystem call, exactly as the host's own
-`/archive/<cycle>.zip` route does: nothing that is not a 32-hex host id
-followed by the literal `test-cycles` and a well-formed cycle leaf reaches the
+a request before any file system call, exactly as the host's own
+`/archive/<cycle>.zip` route does: nothing that is not a 32-hex host ID
+followed by the literal `cycles` and a well-formed cycle leaf reaches the
 disk. The cycle grammar is deliberately stricter than the host-side ones. A
 leaf on the share is always the stable stripped identity, because the archiver
 keys its map, its destination and its ledger on `Get-PoolStorageCycleIdentity`,
@@ -1120,8 +1125,8 @@ Applies to: `HandleMetrics` in `internal/routes/routes.go`
 The Prometheus exposition includes `yuruna_pool_lab_token{token="..."}`, the
 current enrollment credential in plain text, so serving it to the LAN would
 hand the credential to anyone who asked. Prometheus scrapes this daemon at
-`localhost:9400` (the scrape configuration in the proxy VM's seed), so a
-loopback-only route is the whole of what the collector needs and none of what a
+`localhost:9400` (the scrape configuration in the cache VM's seed), so a
+loopback-only route is the whole of what the pool aggregator needs and none of what a
 LAN client would get. A remote caller is refused with 403 rather than served a
 redacted body: a partial exposition would look like a working scrape and hide
 the refusal from whoever set it up.
@@ -1237,7 +1242,7 @@ onsite-only.
 
 The provisioned unit names the default path, and only that path licenses the
 fallback to the file a proxy built under the older layout still carries, so
-such a VM keeps minting proofs, serving `/ingest` and displaying a Lab token
+such a VM keeps minting proofs, serving `/ingest` and displaying a lab token
 until it is rebuilt; an operator who named another path meant that path. The
 default and legacy paths are parameters rather than reads of the constants, so
 a test can exercise the fallback without writing under `/etc`.
@@ -1257,7 +1262,7 @@ operator's browser to a host's plain-HTTP status page, so TLS there would add a
 proxy-CA interstitial -- operator browsers do not trust the proxy's CA -- while
 protecting nothing the next hop does not already carry in clear: the
 minted control proof travels on to the host in a cleartext header either way.
-TLS starts only when both the certificate and the key name readable, non-empty
+TLS starts only when both the certificate and the key name readable, nonempty
 files; otherwise the service serves plain HTTP alone, so a proxy provisioned
 without the leaf still runs.
 

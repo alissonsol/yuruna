@@ -195,7 +195,7 @@ func TestMirrorInitialMetadataFailureCanRetryWithoutRestart(t *testing.T) {
 }
 
 // Each systemd ReadWritePaths entry is its own bind mount, and rename(2)
-// between two of them fails with EXDEV even on one filesystem, so the
+// between two of them fails with EXDEV even on one file system, so the
 // population must be staged inside the directory it is published into.
 func TestMirrorPopulationStagesBesideItsPublishedPath(t *testing.T) {
 	h := newMirrorHarness(t)

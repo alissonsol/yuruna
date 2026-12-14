@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c1aae0-6851-429a-a359-f13d409e76c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,7 +52,7 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 
 $script:DriverPath = Join-Path (Get-YurunaTestRepoRoot -SuiteDirectory (Split-Path -Parent $PSCommandPath)) 'host/macos.utm/modules/Yuruna.Host.psm1'
 Import-Module (Join-Path (Get-YurunaTestRepoRoot -SuiteDirectory (Split-Path -Parent $PSCommandPath)) 'automation/Yuruna.Globalization.psm1') -Global -DisableNameChecking
-$script:FnAst = Get-YurunaTestFunctionAst -Path $script:DriverPath -Name 'Get-VMConsoleSecondOpinion'
+$script:FnAst = Get-YurunaTestFunctionAst -Path $script:DriverPath -FunctionName 'Get-VMConsoleSecondOpinion'
 
 # Every host dependency is stubbed inside the invoking scope, so the lifted
 # function resolves the stubs the same way it resolves its real siblings and
@@ -69,8 +69,8 @@ function Invoke-SecondOpinionCase {
     $seq = [pscustomobject]@{ FrameIdx = 0; CpuIdx = 0 }
     function Start-Sleep { [CmdletBinding(SupportsShouldProcess)] param([int]$Seconds) $null = $PSCmdlet.ShouldProcess("$Seconds seconds", 'Fixture delay') }
     function Get-VMState { param($VMName) $State }
-    function Get-VncPortForVm { param($VMName) 5961 }
-    function Get-UtmVMProcessId { param($VMName) $QemuPid }
+    function Get-VncPortForVM { param($VMName) 5961 }
+    function Get-UtmVMProcessID { param($VMName) $QemuPid }
     function Get-VncScreenshot {
         param($OutputPath, $Port, $TimeoutMs)
         if (-not $VncOk) { return $false }
@@ -79,7 +79,7 @@ function Invoke-SecondOpinionCase {
         return $true
     }
     function Get-Process {
-        param([int]$Id, [switch]$ErrorAction)
+        param([int]$ID, [switch]$ErrorAction)
         if ($QemuPid -le 0) { return $null }
         $value = $Cpu[[math]::Min($seq.CpuIdx, $Cpu.Count - 1)]
         $seq.CpuIdx++

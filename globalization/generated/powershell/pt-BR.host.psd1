@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c40d2c-52f3-f14f-800e-6b343505b865
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1425,7 +1425,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_05f01e441da81178' = 'YURUNA_VIRTUAL_DISPLAY está habilitado -- cada ciclo de teste irá anexar uma tela virtual, então a captura de tela/OCR sobrevive rodando sem um monitor conectado. Para desligá-la: [Environment]::SetEnvironmentVariable(''YURUNA_VIRTUAL_DISPLAY'', $null, ''Machine''); $env:YURUNA_VIRTUAL_DISPLAY = $null'
+    'host.operator_05f01e441da81178' = 'YURUNA_VIRTUAL_DISPLAY está habilitado -- cada ciclo irá anexar uma tela virtual, então a captura de tela/OCR sobrevive rodando sem um monitor conectado. Para desligá-la: [Environment]::SetEnvironmentVariable(''YURUNA_VIRTUAL_DISPLAY'', $null, ''Machine''); $env:YURUNA_VIRTUAL_DISPLAY = $null'
     'host.operator_0618b9b886f5f3d1' = @(
         '1. Uma janela Finder abriu com '''
         @{
@@ -1956,7 +1956,7 @@
         ''' recupera).'
     )
     'host.operator_13283fba83b986c8' = 'Para ativar o cache, execute: test/service/Start-CachingProxyServiceVM.ps1'
-    'host.operator_133c681126464a2b' = 'Get-GuestReachableHostIp: -NetworkMode Bridged mas este host não tem IPv4 de rota padrão; um convidado ponte não tem endereço para contatá-lo.'
+    'host.operator_133c681126464a2b' = 'Get-GuestReachableHostIP: -NetworkMode Bridged mas este host não tem IPv4 de rota padrão; um convidado ponte não tem endereço para contatá-lo.'
     'host.operator_135befd0132343f2' = @(
         'Arquivo de checksum não publicado em '
         @{
@@ -2301,7 +2301,7 @@
         }
     )
     'host.operator_1db4026c87e87900' = @(
-        'Resolve-UtmGuestIpByMac: plist do pacote não encontrado no '
+        'Resolve-UtmGuestIPByMac: plist do pacote não encontrado no '
         @{
             'arg' = 'plistPath'
             'type' = 'detail'
@@ -2751,7 +2751,7 @@
     )
     'host.operator_29aa1547e4e4c25c' = 'Instalá-los agora com o apt-get?'
     'host.operator_29c6b97f1b20760c' = 'Confirmar a conclusão com ''squidclient mgr:storedir'''
-    'host.operator_29fdf0ffc1344091' = "O YURUNA_VIRTUAL_DISPLAY não está activo. Deixe-o desligado se esta máquina tiver sempre uma`nmonitor conectado enquanto os testes são executados. Se ele funcionar SEM uma conexão`ndisplay (caixa sem cabeça, tampa de laptop fechada, ou um interruptor KVM que pode soltar o`nmonitor do meio de execução), habilitá-lo para que cada ciclo de teste acoples um display virtual e`nCaptura de tela/OCR não é totalmente preto:`n`n# persistir nas sessões (este programa corre elevado). O corredor lê isto`n# escopo diretamente, então ele faz efeito no próximo ciclo mesmo quando lançado a partir`n# esta shell -- embora 'dir env:' não a mostre até abrir um novo terminal:`n[Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n# ou apenas nesta sessão, para uma execução única (não persistente):`n`$env:YURUNA_VIRTUAL_DISPLAY = 'true'`n`nVeja docs/host-hyperv.md para o que ele atribui (check-sum-pined usbmmidd_v2) e os retrocessos manuais."
+    'host.operator_29fdf0ffc1344091' = "O YURUNA_VIRTUAL_DISPLAY não está activo. Deixe-o desligado se esta máquina tiver sempre uma`nmonitor conectado enquanto os testes são executados. Se ele funcionar SEM uma conexão`ndisplay (caixa sem cabeça, tampa de laptop fechada, ou um interruptor KVM que pode soltar o`nmonitor do meio de execução), habilitá-lo para que cada ciclo acoples um display virtual e`nCaptura de tela/OCR não é totalmente preto:`n`n# persistir nas sessões (este programa corre elevado). O corredor lê isto`n# escopo diretamente, então ele faz efeito no próximo ciclo mesmo quando lançado a partir`n# esta shell -- embora 'dir env:' não a mostre até abrir um novo terminal:`n[Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n# ou apenas nesta sessão, para uma execução única (não persistente):`n`$env:YURUNA_VIRTUAL_DISPLAY = 'true'`n`nVeja docs/host-hyperv.md para o que ele atribui (check-sum-pined usbmmidd_v2) e os retrocessos manuais."
     'host.operator_2a896884b1a21323' = @(
         'VMs registadas UTM: '
         @{
@@ -2804,7 +2804,7 @@
     )
     'host.operator_2c39a46858dd9e79' = 'seu verdadeiro IP cliente no log da lula -- não descobre nenhum, e o'
     'host.operator_2c8ff2df499f232c' = 'À espera da VM para obter um endereço IP...'
-    'host.operator_2c990e0b39de5483' = 'Este script apaga pacotes de VM UTM (.utm) de ~/yuruna/guest.nosync'
+    'host.operator_2c990e0b39de5483' = 'Este script apaga pacotes de VM UTM (.utm) de ~/.yuruna/guest.nosync'
     'host.operator_2d1ab313f776a956' = 'o helper mount.cifs a rede opcionalStorage pool share needs'
     'host.operator_2d2328e8a847d429' = @(
         'Encaminhamento: 0.0.0.0:'
@@ -3079,7 +3079,7 @@
     'host.operator_352ce8880d1aa08c' = 'Cloud-init monta o stash share, busca o framework e executa o'
     'host.operator_3536af02f16ccf66' = 'host/macos.utm/guest.ubuntu.server.26/Get-Image.ps1 só é executado no macOS UTM.'
     'host.operator_355f6d92ffafef75' = @(
-        'Resolve-UtmGuestIpByMac: MacAddress '''
+        'Resolve-UtmGuestIPByMac: MacAddress '''
         @{
             'arg' = 'ourMacRaw'
             'type' = 'detail'
@@ -4038,7 +4038,7 @@
     )
     'host.operator_5115fc3aa0fb34ef' = 'Iniciar VM'
     'host.operator_516e847dc1888e9f' = 'Nenhum arquivo órfão encontrado, nada para limpar.'
-    'host.operator_51ad715d8bf6eabf' = 'Resgates clonados, imagens VM e histórico de execução em ~/yuruna'
+    'host.operator_51ad715d8bf6eabf' = 'Cópias locais dos repositórios, arquivos de execução nelas e arquivos em ~/.yuruna'
     'host.operator_51cfbd5426e42f8d' = 'Nenhum pidfile de encaminhamento -- nada para parar.'
     'host.operator_51d154571ef1e845' = @(
         'Varredura de resíduos ignorada: '''
@@ -6590,7 +6590,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_a2099ea8e59df16f' = '(nenhum pacote encontrado em ~/yuruna/guest.nosync)'
+    'host.operator_a2099ea8e59df16f' = '(nenhum pacote encontrado em ~/.yuruna/guest.nosync)'
     'host.operator_a22129b198b9c117' = @(
         'Falha no hashing da senha: '
         @{
@@ -6634,13 +6634,13 @@
         }
     )
     'host.operator_a2880f954215ada2' = @(
-        'Nenhuma pasta yuruna/guest.nosync encontrada em '''
+        'Nenhum diretório de bundles de VM encontrado em '''
         @{
             'arg' = 'scanPath'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '''. Nada para verificar.'
+        '''.'
     )
     'host.operator_a2981769678f97b3' = @(
         'Usando a rede libvirt: '
@@ -7017,7 +7017,7 @@
     )
     'host.operator_ac9a237901fc8f7d' = "VMs convidados irão detectar automaticamente lulas na porta 3128 quando`nNew-VM.ps1 roda. Mantenha a VM rodando em ciclos."
     'host.operator_acad3d911acdf65d' = @(
-        'Resolve-UtmGuestIpByMac: nenhum MacAddress no '
+        'Resolve-UtmGuestIPByMac: nenhum MacAddress no '
         @{
             'arg' = 'plistPath'
             'type' = 'detail'
@@ -7648,7 +7648,7 @@
         }
         ''''
     )
-    'host.operator_c2034aca8b66df6c' = 'Assert-NoConcurrentUtmVm: utmctl não está respondendo (UTM.app provavelmente não responde sob pressão de memória do host); não pode verificar que nenhuma outra VM está em execução -- continua sem a garantia de uma única VM para este ciclo.'
+    'host.operator_c2034aca8b66df6c' = 'Assert-NoConcurrentUtmVM: utmctl não está respondendo (UTM.app provavelmente não responde sob pressão de memória do host); não pode verificar que nenhuma outra VM está em execução -- continua sem a garantia de uma única VM para este ciclo.'
     'host.operator_c209cdb5554afd71' = @(
         'Arquivo : '
         @{
@@ -7937,7 +7937,7 @@
     'host.operator_ca6b567d25ee4169' = 'Configuração do ''proxy'' de nível do sistema:'
     'host.operator_cb83aca140e41904' = 'foi o que levantou a janela ''problema do sistema'' do Ubuntu.'
     'host.operator_cba19cd860e44a28' = '(192.168.122.1), assim o pool-agregator-service -- que descobre hosts por'
-    'host.operator_cc667d1ef7c4306b' = 'Este programa apaga pastas VM em ~/yuruna/vms/'
+    'host.operator_cc667d1ef7c4306b' = 'Este script apaga diretórios de VMs em host-data/vms/ nesta cópia do repositório.'
     'host.operator_cca9aacb594e0955' = @(
         'Fonte: '
         @{
@@ -8196,13 +8196,13 @@
     )
     'host.operator_d3fee16fb660d006' = 'Clique duas vezes para importar a VM para a UTM.'
     'host.operator_d4180c81874e5196' = @(
-        'Configuração da máquina CA: não foi possível criar um certificado de cliente ('
+        'A autoridade certificadora do hospedeiro não conseguiu emitir um certificado de cliente ('
         @{
             'arg' = 'message'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '); a cache VM retorna à sua credencial NAS cozida (rotação dinâmica desabilitada para esta VM).'
+        '). Sem ele, a VM não pode obter as credenciais do NAS pelo serviço de configuração.'
     )
     'host.operator_d44e12c7bd610d38' = @(
         'Re-ativando a conexão original do '''
@@ -8784,19 +8784,13 @@
     )
     'host.operator_e6346c74a10ae90e' = 'isto pode levar 5-15 minutos numa ligação lenta -- ser paciente)'
     'host.operator_e66e5fac2f0dcb7f' = @(
-        'O setfacl falhou no '
+        'Não foi possível conceder ao libvirt-qemu permissão de travessia em '
         @{
             'arg' = 'hOME'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' -- o libvirt-qemu pode não ser capaz de alcançar discos VM. Tente ''chmod o+x '
-        @{
-            'arg' = 'hOME'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' como um recuo.'
+        '. Verifique se o usuário atual é proprietário do diretório e se o setfacl consegue atualizar a ACL.'
     )
     'host.operator_e69fb2b8940dab5a' = @(
         'Rename-VM: o registro renomeado para '''
@@ -9785,6 +9779,20 @@
             'trust' = 'internal'
         }
         ' foi gravado vazio. O convidado inicia sem ele, e o Start dele relata a inicialização como degradada.'
+    )
+    'host.shared_images_retry' = @(
+        'A imagem compartilhada '
+        @{
+            'arg' = 'imageKey'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' está indisponível. Tente novamente pelo agente de download. '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'host.signature_could_not_be_checked' = '  A ASSINATURA GPG DO SHA256SUMS NÃO PÔDE SER VERIFICADA'
     'host.signature_could_not_be_checked_detail' = '  O gpg e as chaves de assinatura do Ubuntu fixadas estão presentes, mas a assinatura não pôde ser obtida nem verificada; a soma de verificação é recusada por não estar autenticada.'

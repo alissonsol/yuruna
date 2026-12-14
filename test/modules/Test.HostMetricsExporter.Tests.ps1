@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b0e5d4-7c31-4e9a-8f06-3ad2716be5c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,21 +65,21 @@ Describe 'the exporter contract the scrape side has to match' {
 
 Describe 'Get-YurunaHostMetricsScrapeSource' {
     It 'scopes to the configured monitoring address' {
-        Assert-Equal -Expected '192.0.2.42' -Actual ((Get-YurunaHostMetricsScrapeSource -ConfigIp '192.0.2.42' -EnvIp '') -join ',')
+        Assert-Equal -Expected '192.0.2.42' -Actual ((Get-YurunaHostMetricsScrapeSource -ConfigIP '192.0.2.42' -EnvIP '') -join ',')
     }
     It 'admits both the configured address and the session override' {
-        $scope = @(Get-YurunaHostMetricsScrapeSource -ConfigIp '192.0.2.42' -EnvIp '192.0.2.99')
+        $scope = @(Get-YurunaHostMetricsScrapeSource -ConfigIP '192.0.2.42' -EnvIP '192.0.2.99')
         Assert-Equal -Expected 2 -Actual $scope.Count
     }
     It 'does not repeat one address named twice' {
-        $scope = @(Get-YurunaHostMetricsScrapeSource -ConfigIp '192.0.2.42' -EnvIp ' 192.0.2.42 ')
+        $scope = @(Get-YurunaHostMetricsScrapeSource -ConfigIP '192.0.2.42' -EnvIP ' 192.0.2.42 ')
         Assert-Equal -Expected 1 -Actual $scope.Count
     }
     It 'discards a value that is not an address rather than widening the rule' {
-        Assert-Equal -Expected 'LocalSubnet' -Actual ((Get-YurunaHostMetricsScrapeSource -ConfigIp 'cache.example' -EnvIp '') -join ',')
+        Assert-Equal -Expected 'LocalSubnet' -Actual ((Get-YurunaHostMetricsScrapeSource -ConfigIP 'cache.example' -EnvIP '') -join ',')
     }
     It 'falls back to LocalSubnet, never to Any, when nothing is configured' {
-        Assert-Equal -Expected 'LocalSubnet' -Actual ((Get-YurunaHostMetricsScrapeSource -ConfigIp '' -EnvIp '') -join ',')
+        Assert-Equal -Expected 'LocalSubnet' -Actual ((Get-YurunaHostMetricsScrapeSource -ConfigIP '' -EnvIP '') -join ',')
     }
 }
 
@@ -260,17 +260,17 @@ if ($IsWindows) {
         }
         It 'passes the sub-collector list for exporter version 0.31.8' {
             Mock Get-YurunaHostMetricsExporterVersion -ModuleName Test.HostMetricsExporter { [version]'0.31.8' }
-            $null = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 3>$null 6>$null
+            $null = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 3>$null 6>$null
             Assert-Match 'collector.hyperv.enabled' $script:Written 'a 0.31.8 exporter must be given the sub-collector list'
         }
         It 'does not pass the sub-collector list for exporter version 0.29.2' {
             Mock Get-YurunaHostMetricsExporterVersion -ModuleName Test.HostMetricsExporter { [version]'0.29.2' }
-            $null = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 3>$null 6>$null
+            $null = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 3>$null 6>$null
             Assert-Null $script:Written 'an exporter that predates the flag must never be given it, and the line already agreed otherwise'
         }
         It 'does not pass the sub-collector list when the version cannot be read' {
             Mock Get-YurunaHostMetricsExporterVersion -ModuleName Test.HostMetricsExporter { $null }
-            $null = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 3>$null 6>$null
+            $null = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 3>$null 6>$null
             Assert-Null $script:Written 'an unreadable version is never evidence the flag is safe'
         }
     }
@@ -360,7 +360,7 @@ if ($IsWindows) {
             }
             Mock Set-YurunaHostMetricsServiceCommandLine -ModuleName Test.HostMetricsExporter { 0 }
             Mock Set-YurunaHostMetricsFirewallRule -ModuleName Test.HostMetricsExporter { [pscustomobject]@{ Ensured = $true; Changed = $true; Message = '' } }
-            $r = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 3>$null
+            $r = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 3>$null
             Assert-False $r.Installed 'no service -> nothing installed'
             Assert-False $r.Ensured 'and nothing ensured'
             Assert-Match 'winget install' $r.Message 'the warning carries the command that fixes it'
@@ -380,7 +380,7 @@ if ($IsWindows) {
             Mock Invoke-YurunaHostMetricsProbe -ModuleName Test.HostMetricsExporter {
                 "windows_memory_commit_limit 1`nwindows_memory_committed_bytes 1`nwindows_cpu_time_total 1`nwindows_logical_disk_free_bytes 1`nwindows_os_info 1`nwindows_hyperv_health_ok 1"
             }
-            $r = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 6>$null
+            $r = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 6>$null
             Assert-True  $r.Ensured 'the exposition carries every family'
             Assert-False $r.Changed 'a converged host is not restarted for nothing'
             Should -Invoke -CommandName Set-YurunaHostMetricsServiceCommandLine -ModuleName Test.HostMetricsExporter -Times 0 -Exactly -Scope It
@@ -397,7 +397,7 @@ if ($IsWindows) {
             Mock Test-YurunaHostMetricsAnswering -ModuleName Test.HostMetricsExporter { $false }
             Mock Set-YurunaHostMetricsFirewallRule -ModuleName Test.HostMetricsExporter { [pscustomobject]@{ Ensured = $true; Changed = $false; Message = '' } }
             Mock Invoke-YurunaHostMetricsProbe -ModuleName Test.HostMetricsExporter { '' }
-            $r = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 3>$null 6>$null
+            $r = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 3>$null 6>$null
             Assert-Equal -Expected 2 -Actual $script:Written.Count
             Assert-Equal -Expected '"C:\w\windows_exporter.exe" --collectors.enabled=cpu' -Actual $script:Written[1]
             Assert-False $r.Ensured 'an endpoint that does not answer is not ensured'
@@ -413,7 +413,7 @@ if ($IsWindows) {
             Mock Set-Service -ModuleName Test.HostMetricsExporter {}
             Mock Set-YurunaHostMetricsFirewallRule -ModuleName Test.HostMetricsExporter { [pscustomobject]@{ Ensured = $true; Changed = $false; Message = '' } }
             Mock Invoke-YurunaHostMetricsProbe -ModuleName Test.HostMetricsExporter { 'windows_cpu_time_total 1' }
-            $r = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 3>$null 6>$null
+            $r = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 3>$null 6>$null
             Assert-False $r.Ensured 'a partial exposition is not the instrumentation asked for'
             Assert-Match 'memory' $r.Message 'the message names what is missing'
         }
@@ -592,7 +592,7 @@ Describe 'existing Windows exporter recovery with portable operating-system boun
         }
         $script:MetricsForwardedInformation = @()
         Mock Write-Information -ModuleName Test.HostMetricsExporter { $script:MetricsForwardedInformation += [string]$MessageData }
-        $records = @(Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' -EnvIp '192.0.2.43' -SkipInstall -TimeoutSec 42 -Confirm:$false)
+        $records = @(Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' -EnvIP '192.0.2.43' -SkipInstall -TimeoutSec 42 -Confirm:$false)
         $records.Count | Should -Be 1
         $records[0].Ensured | Should -BeTrue
         $script:MetricsForwardedInformation | Should -Contain 'command line: previous -> desired'
@@ -636,7 +636,7 @@ Describe 'the argument list the package manager is handed' {
     # that nothing in it can stop and ask a question -- is asserted rather than
     # re-derived by a reader from a spawn call.
     BeforeAll {
-        $script:InstallArgument = @(Get-YurunaHostMetricsInstallArgument -PackageId (Get-YurunaHostMetricsPackageId) -LogPath 'C:\logs\winget.log')
+        $script:InstallArgument = @(Get-YurunaHostMetricsInstallArgument -PackageID (Get-YurunaHostMetricsPackageID) -LogPath 'C:\logs\winget.log')
     }
     It 'names the one package, exactly, from the one source' {
         Assert-Equal -Expected 'install' -Actual $script:InstallArgument[0]
@@ -663,7 +663,7 @@ Describe 'the argument list the package manager is handed' {
     }
     It 'asks for a log only when there is somewhere to write one' {
         Assert-True ($script:InstallArgument -contains '--log') 'the log is the only capture, since no stream is redirected'
-        $none = @(Get-YurunaHostMetricsInstallArgument -PackageId 'Prometheus.WindowsExporter' -LogPath '')
+        $none = @(Get-YurunaHostMetricsInstallArgument -PackageID 'Prometheus.WindowsExporter' -LogPath '')
         Assert-False ($none -contains '--log') 'a --log with no path is a command that fails for the wrong reason'
     }
 }
@@ -925,7 +925,7 @@ if ($IsWindows) {
             Mock Install-YurunaHostMetricsExporter -ModuleName Test.HostMetricsExporter {
                 [pscustomobject]@{ Installed = $false; Changed = $false; Outcome = 'unavailable'; Reason = 'winget is not available to this account'; ExitCode = $null }
             }
-            $r = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 3>$null
+            $r = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 3>$null
             Assert-False $r.Installed 'no service -> nothing installed'
             Assert-Match 'winget is not available to this account' $r.Message 'the warning carries why, not only what'
             Assert-Match 'winget install --id Prometheus.WindowsExporter' $r.Message 'and still the command that fixes it by hand'
@@ -940,7 +940,7 @@ if ($IsWindows) {
             Mock Install-YurunaHostMetricsExporter -ModuleName Test.HostMetricsExporter {
                 [pscustomobject]@{ Installed = $true; Changed = $true; Outcome = 'installed'; Reason = 'installed it'; ExitCode = 0 }
             }
-            $r = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' 6>$null
+            $r = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' 6>$null
             Assert-True $r.Installed 'the pass that installs also converges'
             Assert-True $r.Ensured 'and goes all the way to a scraped endpoint'
             Assert-True $r.Changed 'a fresh install is a change'
@@ -948,7 +948,7 @@ if ($IsWindows) {
         It 'never acquires anything under -SkipInstall' {
             Mock Get-Service -ModuleName Test.HostMetricsExporter { $null }
             Mock Install-YurunaHostMetricsExporter -ModuleName Test.HostMetricsExporter { throw 'MUST NOT RUN under -SkipInstall' }
-            $r = Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42' -SkipInstall 3>$null
+            $r = Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' -SkipInstall 3>$null
             Assert-False $r.Installed
             Assert-Match 'was not attempted' $r.Message 'a reading of the host says it did not change one'
         }

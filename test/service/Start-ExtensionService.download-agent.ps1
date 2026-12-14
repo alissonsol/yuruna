@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f891c9-8b81-4f84-a567-4c9eaa355537
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna download agent service extension service
+.TAGS yuruna download agent extension service
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,12 +18,14 @@
 
 # Runs in the shared launcher scope after the service VM is adopted or built.
 # See https://yuruna.link/42e220c4-0008
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'serviceOpResult',
+    Justification = 'The launcher reads this outcome when it closes the start operation.')]
 param()
 
 if ($startPart -ne $PSCommandPath) { throw "$PSCommandPath runs only inside Start-ExtensionService.ps1." }
 
 # --- REGION: Resolve the VM address
-. $resolveServiceVmAddress
+. $resolveServiceVMAddress
 
 # --- REGION: Configure Shared NAT forwarding
 # See https://yuruna.link/42e220c4-0008
@@ -35,16 +37,16 @@ if ($HostType -eq 'host.macos.utm') {
     if ($bundleMode -and $uplinkMode -and $bundleMode -ne $uplinkMode) {
         Write-Warning "'$VMName' was built for '$bundleMode' networking but this host's uplink now wants '$uplinkMode' (Wi-Fi and Ethernet differ). The VM's baked addresses are for the old topology; run Stop-DownloadAgentServiceVM.ps1 and then this script again to rebuild it."
     }
-    # Host port 8082, not 80: on a shared-services machine the caching-proxy
+    # Host port 8082, not 80: on a Syzygy host the caching proxy
     # already forwards host :80 (its CA-cert endpoint) and pool-control holds
     # 8091, so this UI takes a host port of its own.
     if ($bundleMode -eq 'Shared') {
-        if ($vmIp) {
-            $mapped = Add-PortMap -Owner 'download-agent-service' -VMIp $vmIp -Port @() -PortRemap @{ 8082 = 80 } -Confirm:$false
-            $hostAddress = [string](Get-BestHostIp)
-            if ($mapped) { Write-Information "  Shared NAT: peers reach the download-agent service UI at http://${hostAddress}:8082/ (forwarded to ${vmIp}:80), not at the VM's address." -InformationAction Continue }
+        if ($vmIP) {
+            $mapped = Add-PortMap -Owner 'download-agent-service' -VMIP $vmIP -Port @() -PortRemap @{ 8082 = 80 } -Confirm:$false
+            $hostAddress = [string](Get-BestHostIP)
+            if ($mapped) { Write-Information "  Shared NAT: peers reach the download agent UI at http://${hostAddress}:8082/ (forwarded to ${vmIP}:80), not at the VM's address." -InformationAction Continue }
             else {
-                Write-Warning "Shared NAT: could not forward host port 8082 to ${vmIp}:80; the download-agent service is reachable from this host only, and peers will keep downloading images for themselves."
+                Write-Warning "Shared NAT: could not forward host port 8082 to ${vmIP}:80; the download agent is reachable from this host only."
                 $hostAddress = ''
             }
         } else {
@@ -72,30 +74,30 @@ $endpoint = $null
 # wait below, and when the guest is found again at another address.
 $repointForwarder = {
     param($newAddress)
-    $script:vmIp = $newAddress
+    $script:vmIP = $newAddress
     if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
-        if (Add-PortMap -Owner 'download-agent-service' -VMIp $newAddress -Port @() -PortRemap @{ 8082 = 80 } -Confirm:$false) {
-            $script:hostAddress = [string](Get-BestHostIp)
+        if (Add-PortMap -Owner 'download-agent-service' -VMIP $newAddress -Port @() -PortRemap @{ 8082 = 80 } -Confirm:$false) {
+            $script:hostAddress = [string](Get-BestHostIP)
             Write-Verbose "  Re-pointed host :8082 -> ${newAddress}:80."
         }
     }
 }
-if ($vmIp) {
-    Write-Verbose "VM '$VMName' is at $vmIp. Waiting up to $readyTimeoutMinutes min for the download-agent-service daemon to serve on :80 (first boot builds it in-guest)."
+if ($vmIP) {
+    Write-Verbose "VM '$VMName' is at $vmIP. Waiting up to $readyTimeoutMinutes min for the download agent to serve on :80 (first boot builds it in-guest)."
     Write-Verbose "  The wait extends itself while the guest reports it is still building; progress is printed as it happens."
     Write-Verbose "  Override the budget with YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS."
-    $endpoint = Wait-YurunaServiceVmDaemon -VMName $VMName -Port 80 `
-        -TimeoutSeconds $readyTimeoutSeconds -Address $vmIp `
+    $endpoint = Wait-YurunaServiceVMDaemon -VMName $VMName -Port 80 `
+        -TimeoutSeconds $readyTimeoutSeconds -Address $vmIP `
         -GuestKey 'guest.download-agent-service' -User 'download-agent-service-admin' `
         -ServiceLabel 'download-agent-service daemon' `
         -OnAddressChanged $repointForwarder
-    if ($endpoint.Address) { $vmIp = $endpoint.Address }
+    if ($endpoint.Address) { $vmIP = $endpoint.Address }
     if ($endpoint.ExtendedSeconds -gt 0) {
         Write-Verbose ("  Waited $([int]($endpoint.WaitedSeconds / 60)) min in total -- the budget was extended by " +
                            "$([int]($endpoint.ExtendedSeconds / 60)) min because the guest reported it was still building.") -InformationAction Continue
     }
 } else {
-    Write-Warning ("Could not resolve the VM's IP after waiting ${ipWaitSeconds}s (Wait-VMIp); the VM IS running, so this is address " +
+    Write-Warning ("Could not resolve the VM's IP after waiting ${ipWaitSeconds}s (Wait-VMIP); the VM IS running, so this is address " +
                    "discovery, not a boot failure. Asking the guest itself whether the daemon is up.")
     if (Get-Command Invoke-GuestSsh -ErrorAction SilentlyContinue) {
         $inGuest = $null
@@ -118,11 +120,11 @@ if ($vmIp) {
 }
 
 # --- REGION: Recover the VM address
-. $recoverServiceVmAddress
+. $recoverServiceVMAddress
 
 # --- REGION: Evaluate service readiness
 # See https://yuruna.link/42e220c4-0008
-$verdict = Get-ServiceVmReadinessVerdict -Endpoint $endpoint
+$verdict = Get-ServiceVMReadinessVerdict -Endpoint $endpoint
 # Every downstream branch reads these, and all three come from the one verdict:
 # a bring-up cannot be "ready" in the banner and "not ready" in the marker.
 $daemonReady             = ($verdict.Outcome -eq 'Ready' -or $verdict.Outcome -eq 'Unreachable')
@@ -131,7 +133,7 @@ $stillBuilding           = ($verdict.Outcome -eq 'StillBuilding')
 
 switch ($verdict.Outcome) {
     'Ready' {
-        Write-Information "  The download-agent-service daemon is serving on :80." -InformationAction Continue
+        Write-Information "  The download agent is serving on :80." -InformationAction Continue
     }
     'Unreachable' {
         # Address-safe: this outcome is reached both with and without a resolved
@@ -143,11 +145,9 @@ switch ($verdict.Outcome) {
 The download-agent-service daemon IS serving on :80 inside the guest (the guest was
 asked directly), and this host cannot open a connection to $unreachableAt.
 
-The service is UP -- this is a host-to-guest path problem, not a bring-up failure,
-so the bring-up is reported as a success. What it costs: this host cannot use the
-agent locally, so its own Get-Image calls fall back to fetching from the origin.
-Peers are unaffected -- the daemon registers itself with the pool through its own
-announce, whose address the aggregator confirms by probing.
+The daemon is listening. This host cannot reach the agent for image requests.
+The daemon can still register itself with the pool through its own announce,
+whose address the aggregator confirms by probing.
 
 Worth checking if you want the local path back:
   * The guest firewall may be dropping :80 from outside (ufw).
@@ -176,19 +176,28 @@ To hold this script longer next time:
 }
 
 # --- REGION: Report the deployed source
-. $reportServiceVmSource
+. $reportServiceVMSource
 
 # --- REGION: Decide the start outcome
 . $decideServiceStartOutcome
 
 # --- REGION: Publish service readiness
 # See https://yuruna.link/42fffc2c-0008
-$downloadAgentServiceBaseUrl = if ($startOutcome.Advertise -and -not $listeningButUnreachable) {
-    Resolve-DownloadAgentServiceBaseUrl -VMIp ([string]$vmIp) -NetworkMode $bundleMode -HostAddress $hostAddress
+$downloadAgentBaseUrl = if ($startOutcome.Advertise -and -not $listeningButUnreachable) {
+    Resolve-DownloadAgentServiceBaseUrl -VMIP ([string]$vmIP) -NetworkMode $bundleMode -HostAddress $hostAddress
 } else { '' }
-[void](Write-DownloadAgentServiceMarker -RuntimeDir $runtimeDir -Active $startOutcome.Advertise -VMName $VMName -HostType $HostType -BaseUrl $downloadAgentServiceBaseUrl)
+$imagesUnavailable = $false
+if ($downloadAgentBaseUrl) {
+    try {
+        $agentStatus = Invoke-RestMethod -Method Get -Uri "$downloadAgentBaseUrl/api/v1/status" -TimeoutSec 5 -NoProxy -ErrorAction Stop
+        $imagesUnavailable = $agentStatus.agent.imagesAvailable -eq $false
+    } catch {
+        Write-Verbose "Could not read download agent storage readiness: $($_.Exception.Message)"
+    }
+}
+[void](Write-DownloadAgentServiceMarker -RuntimeDir $runtimeDir -Active $startOutcome.Advertise -VMName $VMName -HostType $HostType -BaseUrl $downloadAgentBaseUrl)
 try {
-    Set-Variable -Name '__YurunaHostId' -Scope Global -Value (Get-YurunaHostId)
+    Set-Variable -Name '__YurunaHostID' -Scope Global -Value (Get-YurunaHostID)
     Import-Module (Join-Path $ModulesDir 'Test.Capability.psm1') -Global -Force
     [void](Write-HostRegistrationRecord -HostType $HostType -RepoRoot $repoRoot)
 } catch { Write-Verbose "registration refresh: $($_.Exception.Message)" }
@@ -202,22 +211,27 @@ if ($startOutcome.State -eq 'stop-requested') {
 }
 if ($startOutcome.State -eq 'wrong-build') {
     Write-Verbose ""
-    Write-Verbose "== download-agent-service start: FAILED (deployed an obsolete framework snapshot) =="
+    Write-Verbose "== Download agent start: FAILED (deployed an obsolete framework snapshot) =="
     Write-Verbose "  VM:   $VMName ($HostType)"
     Write-Information "  The VM is up and the daemon is serving -- it is running the WRONG BUILD, not nothing." -InformationAction Continue
     Write-Verbose "  Stop: test/service/Stop-DownloadAgentServiceVM.ps1"
     exit $ExitFailure
 }
+if ($imagesUnavailable) {
+    $serviceOpResult = 'failed'
+    Write-Warning "The download agent is serving diagnostics, but /mnt/yuruna-images is unavailable. Check the images share '$($imagesCfg.NetworkPath)' and the guest's NAS credential refresh log."
+    exit $ExitFailure
+}
 
 if ($stillBuilding) {
     Write-Verbose ""
-    Write-Information "== download-agent-service is STILL BUILDING (VM up, daemon not serving yet) ==" -InformationAction Continue
+    Write-Information "== Download agent is STILL BUILDING (VM up, daemon not serving yet) ==" -InformationAction Continue
     Write-Verbose "  VM:   $VMName ($HostType)"
     Write-Verbose "  Watch the build finish:"
     # Never an ssh line with a hole where the host should be: an address this
     # host never learned makes the command unrunnable AND hides the fact that is
     # actually blocking the reader.
-    foreach ($hintLine in ((Format-GuestSshDiagnosticHint -User 'download-agent-service-admin' -Address ([string]$vmIp) -VMName $VMName `
+    foreach ($hintLine in ((Format-GuestSshDiagnosticHint -User 'download-agent-service-admin' -Address ([string]$vmIP) -VMName $VMName `
                 -Command 'sudo tail -f /var/log/cloud-init-output.log') -split "`r?`n")) {
         Write-Verbose "  $hintLine"
     }
@@ -228,18 +242,18 @@ if ($stillBuilding) {
 if ($daemonReady) {
     Write-Verbose ""
     if ($listeningButUnreachable) {
-        Write-Verbose "== download-agent-service is RUNNING (daemon serving on :80 in-guest; not reachable from this host) =="
+        Write-Verbose "== Download agent is RUNNING (daemon serving on :80 in-guest; not reachable from this host) =="
     } else {
-        Write-Verbose "== download-agent-service is READY (daemon serving on :80) =="
+        Write-Verbose "== Download agent is READY (daemon serving on :80) =="
     }
     Write-Verbose "  VM:   $VMName ($HostType)"
-    if ($downloadAgentServiceBaseUrl) {
-        Write-Verbose "  UI:   $downloadAgentServiceBaseUrl  (pool inspection, Force refresh / Delete / Prune previous)"
+    if ($downloadAgentBaseUrl) {
+        Write-Verbose "  UI:   $downloadAgentBaseUrl"
     } else {
         Write-Verbose "  UI:   not published -- this host cannot reach the daemon, so no URL is advertised. The pool still"
         Write-Verbose "        resolves the service from its own announce; the Yuruna hosts dashboard links it there."
     }
-    if ($vmIp) { Write-Verbose "  SSH:  ssh download-agent-service-admin@$vmIp  (harness key authorized)" }
+    if ($vmIP) { Write-Verbose "  SSH:  ssh download-agent-service-admin@$vmIP  (harness key authorized)" }
     Write-Verbose "  Stop: test/service/Stop-DownloadAgentServiceVM.ps1"
     Write-Verbose "  Unlock the UI's actions with the 6-character Lab token from the Yuruna hosts dashboard (docs/download-agent.md)."
     exit $ExitOk
@@ -247,36 +261,36 @@ if ($daemonReady) {
 
 # --- REGION: Collect failure diagnostics
 # See https://yuruna.link/42fffc2c-000c
-$failureDetail = if ($vmIp -and $recoveredIp -and $recoveredIp -ne [string]$vmIp) {
-    "is NOT serving on :80 at $vmIp after $readyTimeoutMinutes min, nor at $recoveredIp, the other address this host could find for the guest"
-} elseif ($vmIp) {
-    "is NOT serving on :80 (VM $vmIp) after $readyTimeoutMinutes min"
-} elseif ($recoveredIp) {
-    "did not answer on :80 at $recoveredIp, the only address this host could find for the guest"
+$failureDetail = if ($vmIP -and $recoveredIP -and $recoveredIP -ne [string]$vmIP) {
+    "is NOT serving on :80 at $vmIP after $readyTimeoutMinutes min, nor at $recoveredIP, the other address this host could find for the guest"
+} elseif ($vmIP) {
+    "is NOT serving on :80 (VM $vmIP) after $readyTimeoutMinutes min"
+} elseif ($recoveredIP) {
+    "did not answer on :80 at $recoveredIP, the only address this host could find for the guest"
 } else {
     "never got an address (no IP after ${ipWaitSeconds}s), so :80 was never probed"
 }
-Write-Warning "download-agent-service daemon $failureDetail -- $($verdict.Summary). Collecting in-guest diagnostics over the harness SSH key..."
+Write-Warning "download agent $failureDetail -- $($verdict.Summary). Collecting in-guest diagnostics over the harness SSH key..."
 
 # The MAC-match sweep above already ran on this path; reusing its answer keeps a
 # second ICMP sweep out of a script that has already made the operator wait.
-$diagIp = if ($vmIp) { [string]$vmIp } else { [string]$recoveredIp }
-if (-not $diagIp) { Write-Information "  '$VMName' could not be located by any discovery route this host has." -InformationAction Continue }
+$diagIP = if ($vmIP) { [string]$vmIP } else { [string]$recoveredIP }
+if (-not $diagIP) { Write-Information "  '$VMName' could not be located by any discovery route this host has." -InformationAction Continue }
 
-Invoke-YurunaServiceVmFailureDiagnostic -ServiceName 'download-agent-service' -GuestKey 'guest.download-agent-service' -User 'download-agent-service-admin' -VMName $VMName -Address $diagIp
+Invoke-YurunaServiceVMFailureDiagnostic -ServiceName 'download-agent-service' -GuestKey 'guest.download-agent-service' -User 'download-agent-service-admin' -VMName $VMName -Address $diagIP
 Write-Verbose ""
-Write-Information "The download-agent-service daemon did not come up on :80. Reading the capture above:" -InformationAction Continue
+Write-Information "The download agent did not come up on :80. Reading the capture above:" -InformationAction Continue
 Write-Information "  * cloud-init status 'running'  -> the in-guest build (golang) is still going; wait, then" -InformationAction Continue
 Write-Verbose "                                    re-run to re-check (or raise YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS)."
-Write-Information "  * 'cifs_mount failed' / -111   -> the pool share did not mount, so cloud-init stopped before the daemon" -InformationAction Continue
-Write-Verbose "                                    was ever built. The console capture above shows this when SSH cannot."
+Write-Information "  * 'cifs_mount failed' / -111   -> check the configured share and the mount named in the guest log." -InformationAction Continue
 Write-Information "  * a 'go build' / apt error     -> a package or source problem; the log tail shows the line." -InformationAction Continue
 Write-Information "  * '/mnt/yuruna-pool' unmounted -> the pool share is unreachable; re-check the pool storage credential." -InformationAction Continue
-Write-Verbose "                                    The daemon still serves, so this is a pool fault, not a build fault."
+Write-Verbose "                                    This affects audit persistence."
+Write-Information "  * '/mnt/yuruna-images' unmounted -> verify the images share and its credential." -InformationAction Continue
 Write-Information "  * nothing at all over SSH      -> the console capture above is the remaining evidence." -InformationAction Continue
 Write-Verbose "See docs/download-agent.md."
 Write-Verbose ""
-Write-Verbose "== download-agent-service start: FAILED (the daemon never served on :80) =="
+Write-Verbose "== Download agent start: FAILED (the daemon never served on :80) =="
 Write-Verbose "  VM:   $VMName"
 Write-Verbose "  Host: $HostType"
 Write-Verbose "  Stop: test/service/Stop-DownloadAgentServiceVM.ps1"

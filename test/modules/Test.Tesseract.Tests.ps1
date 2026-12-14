@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f2943e-7155-4ed8-aedb-db7d6166f795
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test tesseract ocr pester
+.TAGS yuruna test Tesseract OCR pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -35,7 +35,7 @@ function Get-FunctionAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.FunctionDefinitionAst])]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$FunctionName)
-    $func = Get-YurunaTestFunctionAst -Path $Path -Name $FunctionName
+    $func = Get-YurunaTestFunctionAst -Path $Path -FunctionName $FunctionName
     if (-not $func) { throw "Function '$FunctionName' not found in $Path" }
     return $func
 }
@@ -286,7 +286,7 @@ if ($args.Count -eq 4) {
     [Console]::Out.Write("Caf`u{e9}`t`u{6771}`u{4eac}`r`nsecond line`r`n`r`n")
 }
 '@ | Set-Content -LiteralPath $script:NativeFixture -Encoding utf8
-        $script:NativePwsh = (Get-Process -Id $PID).Path
+        $script:NativePwsh = (Get-Process -ID $PID).Path
         Mock Find-Tesseract -ModuleName Test.Tesseract { $script:NativePwsh }
     }
     BeforeEach {

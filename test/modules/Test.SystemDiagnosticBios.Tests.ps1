@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42696ce9-89fb-43d5-ab5b-3d4eda2725cd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,7 +56,7 @@ BeforeAll {
     # bodies from the shipped AST, in dependency order.
     foreach ($name in 'Get-BiosPropertyOrder', 'Format-BiosDiagnosticValue', 'Get-BiosDiagnosticLine', 'Invoke-Tool',
             'Read-DiagnosticAttribute', 'Get-LinuxBiosDiagnosticLine') {
-        $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -Name $name
+        $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -FunctionName $name
         if (-not $definition) {
             throw "Test.SystemDiagnosticBios.Tests.ps1: helper '$name' was not found in $($script:DiagPath)."
         }

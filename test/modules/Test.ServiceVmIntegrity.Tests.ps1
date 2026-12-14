@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4229d039-c021-419e-a736-76c0a2f58264
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,7 +46,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.CachingProxyService.psm1') -Force -Global -DisableNameChecking -WarningAction SilentlyContinue
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force -Global -DisableNameChecking
 
-    function New-TestCaPem {
+    function New-TestCAPem {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Builds an in-memory fixture certificate.')]
         param([string]$Name)
@@ -59,8 +59,8 @@ BeforeAll {
             try { return $cert.ExportCertificatePem() + "`n" } finally { $cert.Dispose() }
         } finally { $rsa.Dispose() }
     }
-    $script:CaA = New-TestCaPem -Name 'fixture-ca-a'
-    $script:CaB = New-TestCaPem -Name 'fixture-ca-b'
+    $script:CAA = New-TestCAPem -Name 'fixture-ca-a'
+    $script:CAB = New-TestCAPem -Name 'fixture-ca-b'
     $script:Bash = (Get-Command bash -ErrorAction SilentlyContinue).Source
 }
 
@@ -197,60 +197,60 @@ Describe 'the proxy CA is trusted by fingerprint' {
     BeforeEach {
         # These cases are about a host that enrolls no mirror verification key,
         # whatever this machine's own configuration enrolls.
-        Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCaVerificationKey { @{} }
+        Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCAVerificationKey { @{} }
     }
     It 'computes the fingerprint guests compute with openssl' -Skip:(-not (Get-Command openssl -ErrorAction SilentlyContinue)) {
         $file = Join-Path $TestDrive 'ca-a.pem'
-        Set-Content -LiteralPath $file -Value $script:CaA -NoNewline
+        Set-Content -LiteralPath $file -Value $script:CAA -NoNewline
         $openssl = ((& openssl x509 -in $file -outform DER | & sha256sum) -split ' ')[0]
-        Get-YurunaCertificateSha256 -Pem $script:CaA | Should -Be $openssl
+        Get-YurunaCertificateSha256 -Pem $script:CAA | Should -Be $openssl
         Get-YurunaCertificateSha256 -Pem 'not a certificate' | Should -Be ''
     }
     It 'keeps one owned CA, with an owner-only key, across reads' {
         $homeDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $homeDir
-        Get-YurunaBumpCa -HomePath $homeDir | Should -BeNullOrEmpty
-        $created = Get-YurunaBumpCa -Create -HomePath $homeDir -Confirm:$false
+        Get-YurunaBumpCA -HomePath $homeDir | Should -BeNullOrEmpty
+        $created = Get-YurunaBumpCA -Create -HomePath $homeDir -Confirm:$false
         $created.Sha256 | Should -Match '^[0-9a-f]{64}$'
-        (Get-YurunaBumpCa -HomePath $homeDir).Sha256 | Should -Be $created.Sha256
+        (Get-YurunaBumpCA -HomePath $homeDir).Sha256 | Should -Be $created.Sha256
         if (-not $IsWindows) {
             $key = Get-ChildItem -LiteralPath $homeDir -Recurse -Filter 'bump-ca.key' -File -Force | Select-Object -First 1
             ($key.UnixFileMode.value__ -band 0x3F) | Should -Be 0
         }
     }
     It 'adopts an existing proxy CA and key instead of rotating the pool root' {
-        $old = Get-YurunaBumpCa -Create -HomePath (Join-Path $TestDrive 'old-builder') -Confirm:$false
+        $old = Get-YurunaBumpCA -Create -HomePath (Join-Path $TestDrive 'old-builder') -Confirm:$false
         $provider = { $old }.GetNewClosure()
-        $adopted = Get-YurunaBumpCa -Create -HomePath (Join-Path $TestDrive 'new-builder') -ReadExistingCa $provider -Confirm:$false
+        $adopted = Get-YurunaBumpCA -Create -HomePath (Join-Path $TestDrive 'new-builder') -ReadExistingCA $provider -Confirm:$false
         $adopted.Sha256 | Should -BeExactly $old.Sha256
         $adopted.KeyPem | Should -BeExactly $old.KeyPem
-        (Get-YurunaBumpCa -HomePath (Join-Path $TestDrive 'new-builder')).Sha256 | Should -BeExactly $old.Sha256
+        (Get-YurunaBumpCA -HomePath (Join-Path $TestDrive 'new-builder')).Sha256 | Should -BeExactly $old.Sha256
     }
     It 'does not read a guest or replace an already owned identity' {
         $dir = Join-Path $TestDrive 'owned-builder'
-        $owned = Get-YurunaBumpCa -Create -HomePath $dir -Confirm:$false
-        $read = Get-YurunaBumpCa -Create -HomePath $dir -ReadExistingCa { throw 'must not read guest' } -Confirm:$false
+        $owned = Get-YurunaBumpCA -Create -HomePath $dir -Confirm:$false
+        $read = Get-YurunaBumpCA -Create -HomePath $dir -ReadExistingCA { throw 'must not read guest' } -Confirm:$false
         $read.Sha256 | Should -BeExactly $owned.Sha256
     }
     It 'leaves storage empty when migration yields a mismatched key' {
-        $a = Get-YurunaBumpCa -Create -HomePath (Join-Path $TestDrive 'pair-a') -Confirm:$false
-        $b = Get-YurunaBumpCa -Create -HomePath (Join-Path $TestDrive 'pair-b') -Confirm:$false
+        $a = Get-YurunaBumpCA -Create -HomePath (Join-Path $TestDrive 'pair-a') -Confirm:$false
+        $b = Get-YurunaBumpCA -Create -HomePath (Join-Path $TestDrive 'pair-b') -Confirm:$false
         $provider = { @{CertPem=$a.CertPem;KeyPem=$b.KeyPem} }.GetNewClosure()
         $dir = Join-Path $TestDrive 'bad-pair'
-        { Get-YurunaBumpCa -Create -HomePath $dir -ReadExistingCa $provider -Confirm:$false } | Should -Throw
-        Get-YurunaBumpCa -HomePath $dir | Should -BeNullOrEmpty
+        { Get-YurunaBumpCA -Create -HomePath $dir -ReadExistingCA $provider -Confirm:$false } | Should -Throw
+        Get-YurunaBumpCA -HomePath $dir | Should -BeNullOrEmpty
     }
     It 'does not mint a new identity when migration fails' {
         $dir = Join-Path $TestDrive 'failed-read'
-        { Get-YurunaBumpCa -Create -HomePath $dir -ReadExistingCa { throw 'guest unavailable' } -Confirm:$false } | Should -Throw
-        Get-YurunaBumpCa -HomePath $dir | Should -BeNullOrEmpty
+        { Get-YurunaBumpCA -Create -HomePath $dir -ReadExistingCA { throw 'guest unavailable' } -Confirm:$false } | Should -Throw
+        Get-YurunaBumpCA -HomePath $dir | Should -BeNullOrEmpty
     }
     It 'does not overwrite a partially persisted identity' {
         $dir = Join-Path $TestDrive 'partial-pair'
-        $owned = Get-YurunaBumpCa -Create -HomePath $dir -Confirm:$false
+        $owned = Get-YurunaBumpCA -Create -HomePath $dir -Confirm:$false
         $key = Get-ChildItem $dir -Recurse -Force -Filter bump-ca.key | Select-Object -First 1
         Remove-Item $key.FullName
-        { Get-YurunaBumpCa -Create -HomePath $dir -Confirm:$false } | Should -Throw
+        { Get-YurunaBumpCA -Create -HomePath $dir -Confirm:$false } | Should -Throw
         (Get-ChildItem $dir -Recurse -Force -Filter bump-ca.pem | Get-Content -Raw) | Should -BeExactly $owned.CertPem
     }
     It '<Platform> prepares the persistent CA before removing the proxy VM' -ForEach @(
@@ -259,37 +259,37 @@ Describe 'the proxy CA is trusted by fingerprint' {
         @{Platform='windows.hyper-v';Remove='Remove-HyperVGuestDefinition'}
     ) {
         $source = Get-Content -Raw (Join-Path $script:RepoRoot "host/$Platform/guest.caching-proxy-service/New-VM.ps1")
-        $prepare = $source.IndexOf('$bumpCa = Get-YurunaBumpCa -Create')
+        $prepare = $source.IndexOf('$bumpCA = Get-YurunaBumpCA -Create')
         $prepare | Should -BeGreaterOrEqual 0
         $source.IndexOf($Remove) | Should -BeGreaterThan $prepare
-        $source | Should -Match 'Get-CachingProxyServiceLegacyCa -VMName \$VMName -Address'
+        $source | Should -Match 'Get-CachingProxyServiceLegacyCA -VMName \$VMName -Address'
     }
     It 'accepts a first use, keeps a pinned CA, and refuses a different one' {
-        Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCa { $null }
+        Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCA { $null }
         Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{} }
-        (Resolve-YurunaPinnedProxyCa -Pem $script:CaA -CacheHost '192.0.2.42').Reason | Should -Be 'first-use'
-        $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CaA))
+        (Resolve-YurunaPinnedProxyCA -Pem $script:CAA -CacheHost '192.0.2.42').Reason | Should -Be 'first-use'
+        $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CAA))
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'PIN_FIXTURE', 'PIN_SHA'
         $env:PIN_FIXTURE = $b64
-        $env:PIN_SHA = Get-YurunaCertificateSha256 -Pem $script:CaA
+        $env:PIN_SHA = Get-YurunaCertificateSha256 -Pem $script:CAA
         try {
             Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{ caCert = $env:PIN_FIXTURE; caCertSha256 = $env:PIN_SHA; caCertSourceHost = '192.0.2.42' } }
-            (Resolve-YurunaPinnedProxyCa -Pem $script:CaA -CacheHost '192.0.2.42').Accepted | Should -BeTrue
-            $refused = Resolve-YurunaPinnedProxyCa -Pem $script:CaB -CacheHost '192.0.2.42'
+            (Resolve-YurunaPinnedProxyCA -Pem $script:CAA -CacheHost '192.0.2.42').Accepted | Should -BeTrue
+            $refused = Resolve-YurunaPinnedProxyCA -Pem $script:CAB -CacheHost '192.0.2.42'
             $refused.Accepted | Should -BeFalse
             $refused.Reason | Should -Be 'pin-mismatch'
-            $refused.Pem | Should -Be $script:CaA -Because 'the trusted CA is what callers keep using'
+            $refused.Pem | Should -Be $script:CAA -Because 'the trusted CA is what callers keep using'
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
     }
     It 'treats a cached CA without a fingerprint as a last-good copy, not a pin' {
         # A proxy that generated a new CA on every build left a cached copy that
         # a later rebuild made stale; only a CA recorded with its fingerprint pins.
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'PIN_OLD'
-        $env:PIN_OLD = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CaB))
+        $env:PIN_OLD = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CAB))
         try {
-            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCa { $null }
+            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCA { $null }
             Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{ ipAddress = '192.0.2.42'; caCert = $env:PIN_OLD; caCertSourceHost = '192.0.2.42' } }
-            $current = Resolve-YurunaPinnedProxyCa -Pem $script:CaA -CacheHost '192.0.2.42'
+            $current = Resolve-YurunaPinnedProxyCA -Pem $script:CAA -CacheHost '192.0.2.42'
             $current.Accepted | Should -BeTrue
             $current.Reason | Should -Be 'first-use'
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
@@ -299,57 +299,57 @@ Describe 'the proxy CA is trusted by fingerprint' {
         $previous = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = $runtime
         try {
-            $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CaA))
-            $null = Save-CachingProxyServiceState -CaCert $b64 -CaCertSourceHost '192.0.2.42' -Confirm:$false
-            (Read-CachingProxyServiceState).caCertSha256 | Should -Be (Get-YurunaCertificateSha256 -Pem $script:CaA)
-            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCa { $null }
-            (Resolve-YurunaPinnedProxyCa -Pem $script:CaB -CacheHost '192.0.2.42').Reason | Should -Be 'pin-mismatch'
+            $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CAA))
+            $null = Save-CachingProxyServiceState -CACert $b64 -CACertSourceHost '192.0.2.42' -Confirm:$false
+            (Read-CachingProxyServiceState).caCertSha256 | Should -Be (Get-YurunaCertificateSha256 -Pem $script:CAA)
+            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCA { $null }
+            (Resolve-YurunaPinnedProxyCA -Pem $script:CAB -CacheHost '192.0.2.42').Reason | Should -Be 'pin-mismatch'
         } finally { Restore-YurunaTestEnvironment -Saved $previous }
     }
     It 'trusts a discovered proxy on first use although this host owns another CA' {
         # The recorded proxy address can be a proxy another host built, found by
         # discovery; owning a CA says nothing about the root that proxy serves.
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'PIN_FIXTURE', 'PIN_SERVED'
-        $env:PIN_FIXTURE = $script:CaA
-        $env:PIN_SERVED = $script:CaB
+        $env:PIN_FIXTURE = $script:CAA
+        $env:PIN_SERVED = $script:CAB
         try {
             Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{ ipAddress = '192.0.2.42' } }
-            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCa { @{ CertPem = $env:PIN_FIXTURE; KeyPem = 'k'; Sha256 = 'x' } }
-            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaPem { $env:PIN_SERVED }
+            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCA { @{ CertPem = $env:PIN_FIXTURE; KeyPem = 'k'; Sha256 = 'x' } }
+            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAPem { $env:PIN_SERVED }
             Mock -ModuleName Test.CachingProxyService Save-CachingProxyServiceState { 'saved' }
-            $r = Get-CachingProxyServiceCaCertBase64 -CacheCaUrl 'http://192.0.2.42/yuruna-squid-ca.crt' -CacheHost '192.0.2.42' -MaxAttempts 1
+            $r = Get-CachingProxyServiceCACertBase64 -CacheCAUrl 'http://192.0.2.42/yuruna-squid-ca.crt' -CacheHost '192.0.2.42' -MaxAttempts 1
             $r.Source | Should -Be 'live'
-            [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($r.CaCertBase64)) | Should -Be $script:CaB
-            $served = Resolve-CachingProxyServiceCaCertPem -LiveTimeoutSeconds 1
+            [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($r.CaCertBase64)) | Should -Be $script:CAB
+            $served = Resolve-CachingProxyServiceCACertPem -LiveTimeoutSeconds 1
             $served.Source | Should -Be 'live'
-            $served.Pem | Should -Be $script:CaB -Because 'guests are served the root the proxy bumps with'
+            $served.Pem | Should -Be $script:CAB -Because 'guests are served the root the proxy bumps with'
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
     }
     It 'accepts the owned CA from its proxy over a root pinned before the rebuild' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'PIN_FIXTURE', 'PIN_OLD', 'PIN_SHA'
-        $env:PIN_FIXTURE = $script:CaA
-        $env:PIN_OLD = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CaB))
-        $env:PIN_SHA = Get-YurunaCertificateSha256 -Pem $script:CaB
+        $env:PIN_FIXTURE = $script:CAA
+        $env:PIN_OLD = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CAB))
+        $env:PIN_SHA = Get-YurunaCertificateSha256 -Pem $script:CAB
         try {
-            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCa { @{ CertPem = $env:PIN_FIXTURE; KeyPem = 'k'; Sha256 = 'x' } }
+            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCA { @{ CertPem = $env:PIN_FIXTURE; KeyPem = 'k'; Sha256 = 'x' } }
             Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{ ipAddress = '192.0.2.42'; caCert = $env:PIN_OLD; caCertSha256 = $env:PIN_SHA; caCertSourceHost = '192.0.2.42' } }
-            $owned = Resolve-YurunaPinnedProxyCa -Pem $script:CaA -CacheHost '192.0.2.42'
+            $owned = Resolve-YurunaPinnedProxyCA -Pem $script:CAA -CacheHost '192.0.2.42'
             $owned.Accepted | Should -BeTrue
             $owned.Reason | Should -Be 'owned'
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
     }
     It 'refuses a different root from a proxy pinned to the owned CA' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'PIN_FIXTURE', 'PIN_OLD', 'PIN_SHA'
-        $env:PIN_FIXTURE = $script:CaA
-        $env:PIN_OLD = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CaA))
-        $env:PIN_SHA = Get-YurunaCertificateSha256 -Pem $script:CaA
+        $env:PIN_FIXTURE = $script:CAA
+        $env:PIN_OLD = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CAA))
+        $env:PIN_SHA = Get-YurunaCertificateSha256 -Pem $script:CAA
         try {
-            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCa { @{ CertPem = $env:PIN_FIXTURE; KeyPem = 'k'; Sha256 = 'x' } }
+            Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCA { @{ CertPem = $env:PIN_FIXTURE; KeyPem = 'k'; Sha256 = 'x' } }
             Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{ ipAddress = '192.0.2.42'; caCert = $env:PIN_OLD; caCertSha256 = $env:PIN_SHA; caCertSourceHost = '192.0.2.42' } }
-            $refused = Resolve-YurunaPinnedProxyCa -Pem $script:CaB -CacheHost '192.0.2.42'
+            $refused = Resolve-YurunaPinnedProxyCA -Pem $script:CAB -CacheHost '192.0.2.42'
             $refused.Accepted | Should -BeFalse
             $refused.Reason | Should -Be 'pin-mismatch'
-            $refused.Pem | Should -Be $script:CaA
+            $refused.Pem | Should -Be $script:CAA
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
     }
     It 'installs the seeded CA on the proxy before it would generate one' {
@@ -368,10 +368,10 @@ Describe 'the proxy CA is trusted by fingerprint' {
         $overlay = Join-Path $TestDrive 'ca-overlay.yml'
         Set-Content -LiteralPath $base -Value "#cloud-config`nwrite_files:`n  - path: /etc/yuruna/host.env`n    content: |`n      YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER`n" -NoNewline
         Set-Content -LiteralPath $overlay -Value '' -NoNewline
-        $b64 = [Convert]::ToBase64String([Text.UTF8Encoding]::new($false).GetBytes($script:CaA))
+        $b64 = [Convert]::ToBase64String([Text.UTF8Encoding]::new($false).GetBytes($script:CAA))
         $rendered = New-CloudInitUserData -BasePath $base -OverlayPath $overlay -RepoRoot $script:RepoRoot `
             -Replacement @{ $Placeholder = $b64 } -Confirm:$false
-        $rendered | Should -Match ('YURUNA_CA_SHA256=' + (Get-YurunaCertificateSha256 -Pem $script:CaA))
+        $rendered | Should -Match ('YURUNA_CA_SHA256=' + (Get-YurunaCertificateSha256 -Pem $script:CAA))
     }
     It 'pins the CA in host.env on every service guest' -ForEach @(
         @{ Seed = 'stash-service' }, @{ Seed = 'pool-control-service' }, @{ Seed = 'download-agent-service' }, @{ Seed = 'caching-proxy-service' }
@@ -396,42 +396,42 @@ Describe 'a host that did not build the proxy trusts its CA through a signed sta
             $script:SigningKey = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($rsa.ExportPkcs8PrivateKeyPem()))
             $spki = $rsa.ExportSubjectPublicKeyInfo()
         } finally { $rsa.Dispose() }
-        $script:KeyId = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($spki)).ToLowerInvariant()
-        $script:Keys = @{ $script:KeyId = $spki }
+        $script:KeyID = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($spki)).ToLowerInvariant()
+        $script:Keys = @{ $script:KeyID = $spki }
         $other = [Security.Cryptography.RSA]::Create(3072)
         try { $script:OtherKey = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($other.ExportPkcs8PrivateKeyPem())) } finally { $other.Dispose() }
-        $script:StatementA = ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 $script:SigningKey -CaPem $script:CaA
-        $script:StatementB = ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 $script:SigningKey -CaPem $script:CaB
-        $script:PinA = @{ ipAddress = '192.0.2.42'; caCert = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CaA)); caCertSha256 = (Get-YurunaCertificateSha256 -Pem $script:CaA); caCertSourceHost = '192.0.2.42' }
+        $script:StatementA = ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 $script:SigningKey -CAPem $script:CAA
+        $script:StatementB = ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 $script:SigningKey -CAPem $script:CAB
+        $script:PinA = @{ ipAddress = '192.0.2.42'; caCert = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CAA)); caCertSha256 = (Get-YurunaCertificateSha256 -Pem $script:CAA); caCertSourceHost = '192.0.2.42' }
     }
     BeforeEach {
-        Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCa { $null }
+        Mock -ModuleName Test.CachingProxyService Get-YurunaBumpCA { $null }
         Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{} }
     }
 
     It 'signs the CA fingerprint so an enrolled key verifies it' {
-        $verdict = Test-YurunaProxyCaStatement -Statement $script:StatementA -VerificationKeys $script:Keys
+        $verdict = Test-YurunaProxyCAStatement -Statement $script:StatementA -VerificationKeys $script:Keys
         $verdict.Valid | Should -BeTrue
-        $verdict.CaSha256 | Should -Be (Get-YurunaCertificateSha256 -Pem $script:CaA)
-        (ConvertFrom-Json $script:StatementA).keyId | Should -Be $script:KeyId
-        ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 '' -CaPem $script:CaA | Should -Be '' -Because 'no signing key means no statement'
+        $verdict.CaSha256 | Should -Be (Get-YurunaCertificateSha256 -Pem $script:CAA)
+        (ConvertFrom-Json $script:StatementA).keyId | Should -Be $script:KeyID
+        ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 '' -CAPem $script:CAA | Should -Be '' -Because 'no signing key means no statement'
     }
     It 'refuses a statement that is tampered with, signed by another key or not about a proxy CA' {
         $envelope = ConvertFrom-Json $script:StatementA -AsHashtable
-        $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($envelope.payload)) -replace '"caSha256":"[0-9a-f]+"', ('"caSha256":"' + (Get-YurunaCertificateSha256 -Pem $script:CaB) + '"')
+        $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($envelope.payload)) -replace '"caSha256":"[0-9a-f]+"', ('"caSha256":"' + (Get-YurunaCertificateSha256 -Pem $script:CAB) + '"')
         $envelope.payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($payload))
-        (Test-YurunaProxyCaStatement -Statement ($envelope | ConvertTo-Json -Compress) -VerificationKeys $script:Keys).Reason | Should -Be 'statement-invalid'
-        $foreign = ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 $script:OtherKey -CaPem $script:CaA
-        (Test-YurunaProxyCaStatement -Statement $foreign -VerificationKeys $script:Keys).Reason | Should -Be 'statement-key-not-enrolled'
-        (Test-YurunaProxyCaStatement -Statement 'not json' -VerificationKeys $script:Keys).Reason | Should -Be 'statement-invalid'
+        (Test-YurunaProxyCAStatement -Statement ($envelope | ConvertTo-Json -Compress) -VerificationKeys $script:Keys).Reason | Should -Be 'statement-invalid'
+        $foreign = ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 $script:OtherKey -CAPem $script:CAA
+        (Test-YurunaProxyCAStatement -Statement $foreign -VerificationKeys $script:Keys).Reason | Should -Be 'statement-key-not-enrolled'
+        (Test-YurunaProxyCAStatement -Statement 'not json' -VerificationKeys $script:Keys).Reason | Should -Be 'statement-invalid'
         $rsa = [Security.Cryptography.RSA]::Create()
         try {
             $rsa.ImportFromPem([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($script:SigningKey)))
-            $body = [Text.Encoding]::UTF8.GetBytes(('{"schemaVersion":1,"kind":"mirror-receipt","keyId":"' + $script:KeyId + '","caSha256":"' + (Get-YurunaCertificateSha256 -Pem $script:CaA) + '"}'))
+            $body = [Text.Encoding]::UTF8.GetBytes(('{"schemaVersion":1,"kind":"mirror-receipt","keyId":"' + $script:KeyID + '","caSha256":"' + (Get-YurunaCertificateSha256 -Pem $script:CAA) + '"}'))
             $sig = $rsa.SignData($body, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
         } finally { $rsa.Dispose() }
-        $wrongKind = @{ keyId = $script:KeyId; payload = [Convert]::ToBase64String($body); signature = [Convert]::ToBase64String($sig) } | ConvertTo-Json -Compress
-        (Test-YurunaProxyCaStatement -Statement $wrongKind -VerificationKeys $script:Keys).Reason | Should -Be 'statement-invalid'
+        $wrongKind = @{ keyId = $script:KeyID; payload = [Convert]::ToBase64String($body); signature = [Convert]::ToBase64String($sig) } | ConvertTo-Json -Compress
+        (Test-YurunaProxyCAStatement -Statement $wrongKind -VerificationKeys $script:Keys).Reason | Should -Be 'statement-invalid'
     }
     It 'decides <Case>' -TestCases @(
         @{ Case = 'no first use without a statement once a key is enrolled'; Pinned = $false; Fetched = 'A'; Statement = ''; Keys = $true; Accepted = $false; Reason = 'statement-absent' }
@@ -452,33 +452,33 @@ Describe 'a host that did not build the proxy trusts its CA through a signed sta
             Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { $env:PIN_STATE | ConvertFrom-Json -AsHashtable }
         }
         try {
-            $pem = if ($Fetched -eq 'A') { $script:CaA } else { $script:CaB }
-            $text = switch ($Statement) { 'A' { $script:StatementA } 'B' { $script:StatementB } 'foreign' { ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 $script:OtherKey -CaPem $pem } default { '' } }
-            $verdict = Resolve-YurunaPinnedProxyCa -Pem $pem -CacheHost '192.0.2.42' -Statement $text -VerificationKeys $(if ($Keys) { $script:Keys } else { @{} })
+            $pem = if ($Fetched -eq 'A') { $script:CAA } else { $script:CAB }
+            $text = switch ($Statement) { 'A' { $script:StatementA } 'B' { $script:StatementB } 'foreign' { ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 $script:OtherKey -CAPem $pem } default { '' } }
+            $verdict = Resolve-YurunaPinnedProxyCA -Pem $pem -CacheHost '192.0.2.42' -Statement $text -VerificationKeys $(if ($Keys) { $script:Keys } else { @{} })
             $verdict.Reason | Should -Be $Reason
             $verdict.Accepted | Should -Be $Accepted
-            if (-not $Accepted -and $Pinned) { $verdict.Pem | Should -Be $script:CaA -Because 'callers keep the root they trust' }
+            if (-not $Accepted -and $Pinned) { $verdict.Pem | Should -Be $script:CAA -Because 'callers keep the root they trust' }
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
     }
     # A host that cached a root before fingerprints were recorded keeps the
     # proxy it already used until that proxy's builder publishes a statement.
     It 'trusts again, without a statement, only the root it cached for that proxy before fingerprints' {
-        $legacy = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CaA))
+        $legacy = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:CAA))
         Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{ ipAddress = '192.0.2.42'; caCert = $legacy; caCertSourceHost = '192.0.2.42' } }.GetNewClosure()
-        $same = Resolve-YurunaPinnedProxyCa -Pem $script:CaA -CacheHost '192.0.2.42' -Statement '' -VerificationKeys $script:Keys
+        $same = Resolve-YurunaPinnedProxyCA -Pem $script:CAA -CacheHost '192.0.2.42' -Statement '' -VerificationKeys $script:Keys
         $same.Accepted | Should -BeTrue
         $same.Reason | Should -Be 'last-good'
-        $other = Resolve-YurunaPinnedProxyCa -Pem $script:CaB -CacheHost '192.0.2.42' -Statement '' -VerificationKeys $script:Keys
+        $other = Resolve-YurunaPinnedProxyCA -Pem $script:CAB -CacheHost '192.0.2.42' -Statement '' -VerificationKeys $script:Keys
         $other.Reason | Should -Be 'statement-absent' -Because 'a last-good copy vouches for no other root'
         $other.Pem | Should -BeNullOrEmpty -Because 'a last-good copy is not a pin callers keep serving'
-        $signed = Resolve-YurunaPinnedProxyCa -Pem $script:CaB -CacheHost '192.0.2.42' -Statement $script:StatementB -VerificationKeys $script:Keys
+        $signed = Resolve-YurunaPinnedProxyCA -Pem $script:CAB -CacheHost '192.0.2.42' -Statement $script:StatementB -VerificationKeys $script:Keys
         $signed.Reason | Should -Be 'signed'
-        (Resolve-YurunaPinnedProxyCa -Pem $script:CaA -CacheHost '192.0.2.43' -Statement '' -VerificationKeys $script:Keys).Reason | Should -Be 'statement-absent' -Because 'a copy cached for another proxy vouches for nothing here'
+        (Resolve-YurunaPinnedProxyCA -Pem $script:CAA -CacheHost '192.0.2.43' -Statement '' -VerificationKeys $script:Keys).Reason | Should -Be 'statement-absent' -Because 'a copy cached for another proxy vouches for nothing here'
     }
     It 'reads the enrolled keys from the configuration when the caller passes none' {
-        $keys = $script:Keys; Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCaVerificationKey { $keys }.GetNewClosure()
-        (Resolve-YurunaPinnedProxyCa -Pem $script:CaA -CacheHost '192.0.2.42').Reason | Should -Be 'statement-absent'
-        Should -Invoke -ModuleName Test.CachingProxyService Get-YurunaProxyCaVerificationKey -Times 1 -Exactly
+        $keys = $script:Keys; Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCAVerificationKey { $keys }.GetNewClosure()
+        (Resolve-YurunaPinnedProxyCA -Pem $script:CAA -CacheHost '192.0.2.42').Reason | Should -Be 'statement-absent'
+        Should -Invoke -ModuleName Test.CachingProxyService Get-YurunaProxyCAVerificationKey -Times 1 -Exactly
     }
     It 'loads real enrolled keys in a fresh guest-builder process: <Case>' -ForEach @(
         @{ Case = 'signed rotation'; StatementName = 'StatementB'; Accepted = $true; Reason = 'signed' }
@@ -489,15 +489,15 @@ Describe 'a host that did not build the proxy trusts its CA through a signed sta
         $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $fixture
         $configPath = Join-Path $fixture 'test.config.yml'
-        $publicKey = [Convert]::ToBase64String([byte[]]$script:Keys[$script:KeyId])
+        $publicKey = [Convert]::ToBase64String([byte[]]$script:Keys[$script:KeyID])
         if ($InvalidKey) { $publicKey = 'invalid-key-fixture-secret' }
         $configText = @{repositories=@{projectUrl='file:///operator/project.git';mirror=@{verificationPublicKeys=@($publicKey)}}} | ConvertTo-Json -Depth 8
         Set-Content -LiteralPath $configPath -Value $configText -NoNewline
         $script:PinA | ConvertTo-Json | Set-Content (Join-Path $fixture 'yuruna-caching-proxy-service.yml')
-        Set-Content (Join-Path $fixture 'served.pem') $script:CaB -NoNewline
+        Set-Content (Join-Path $fixture 'served.pem') $script:CAB -NoNewline
         $statement = switch ($StatementName) {
             'StatementB' { $script:StatementB }
-            'Foreign' { ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 $script:OtherKey -CaPem $script:CaB }
+            'Foreign' { ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 $script:OtherKey -CAPem $script:CAB }
             default { '' }
         }
         Set-Content (Join-Path $fixture 'statement.json') $statement -NoNewline
@@ -509,11 +509,11 @@ Import-Module (Join-Path $RepoRoot 'test/modules/Test.CachingProxyService.psm1')
 $pem = Get-Content -Raw (Join-Path $env:YURUNA_RUNTIME_DIR 'served.pem')
 $statement = [IO.File]::ReadAllText((Join-Path $env:YURUNA_RUNTIME_DIR 'statement.json'))
 $diagnosticPath = Join-Path $env:YURUNA_RUNTIME_DIR 'key-load.log'
-$verdict = Resolve-YurunaPinnedProxyCa -Pem $pem -CacheHost '192.0.2.42' -Statement $statement 6> $diagnosticPath
-$keys = Get-YurunaProxyCaVerificationKey 6>> $diagnosticPath
+$verdict = Resolve-YurunaPinnedProxyCA -Pem $pem -CacheHost '192.0.2.42' -Statement $statement 6> $diagnosticPath
+$keys = Get-YurunaProxyCAVerificationKey 6>> $diagnosticPath
 @{keyCount=$keys.Count;verdict=$verdict;diagnostic=[IO.File]::ReadAllText($diagnosticPath)} | ConvertTo-Json -Depth 6 -Compress
 '@ | Set-Content -LiteralPath $childScript
-        $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+        $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
         foreach ($arg in @('-NoProfile', '-File', $childScript, $script:RepoRoot)) { $start.ArgumentList.Add($arg) }
         $start.UseShellExecute = $false
         $start.RedirectStandardOutput = $true
@@ -530,7 +530,7 @@ $keys = Get-YurunaProxyCaVerificationKey 6>> $diagnosticPath
             $result.keyCount | Should -Be $(if ($InvalidKey) { 0 } else { 1 })
             $result.verdict.Accepted | Should -Be $Accepted
             $result.verdict.Reason | Should -Be $Reason
-            if (-not $Accepted) { $result.verdict.Pem | Should -Be $script:CaA }
+            if (-not $Accepted) { $result.verdict.Pem | Should -Be $script:CAA }
             if ($InvalidKey) {
                 $result.diagnostic | Should -Match 'YURUNA_PROXY_CA_KEY_LOAD_ERROR='
                 $result.diagnostic | Should -Match '"stage":"key-validation"'
@@ -544,14 +544,14 @@ $keys = Get-YurunaProxyCaVerificationKey 6>> $diagnosticPath
     }
     It 'seeds no CA it refused, persists none, and says why' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'PIN_SERVED'
-        $env:PIN_SERVED = $script:CaB
+        $env:PIN_SERVED = $script:CAB
         try {
-            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaPem { $env:PIN_SERVED }
-            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaStatement { '' }
-            $keys = $script:Keys; Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCaVerificationKey { $keys }.GetNewClosure()
+            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAPem { $env:PIN_SERVED }
+            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAStatement { '' }
+            $keys = $script:Keys; Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCAVerificationKey { $keys }.GetNewClosure()
             Mock -ModuleName Test.CachingProxyService Save-CachingProxyServiceState { 'saved' }
             Mock -ModuleName Test.CachingProxyService Write-Warning { }
-            $r = Get-CachingProxyServiceCaCertBase64 -CacheCaUrl 'http://192.0.2.42/yuruna-squid-ca.crt' -CacheHost '192.0.2.42' -MaxAttempts 1
+            $r = Get-CachingProxyServiceCACertBase64 -CacheCAUrl 'http://192.0.2.42/yuruna-squid-ca.crt' -CacheHost '192.0.2.42' -MaxAttempts 1
             $r.Refused | Should -BeTrue
             $r.Reason | Should -Be 'statement-absent'
             $r.CaCertBase64 | Should -Be ''
@@ -562,36 +562,36 @@ $keys = Get-YurunaProxyCaVerificationKey 6>> $diagnosticPath
     }
     It 'seeds and pins a CA the proxy''s builder signed' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'PIN_SERVED', 'PIN_STATEMENT'
-        $env:PIN_SERVED = $script:CaB
+        $env:PIN_SERVED = $script:CAB
         $env:PIN_STATEMENT = $script:StatementB
         try {
-            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaPem { $env:PIN_SERVED }
-            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaStatement { $env:PIN_STATEMENT }
-            $keys = $script:Keys; Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCaVerificationKey { $keys }.GetNewClosure()
+            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAPem { $env:PIN_SERVED }
+            Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAStatement { $env:PIN_STATEMENT }
+            $keys = $script:Keys; Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCAVerificationKey { $keys }.GetNewClosure()
             Mock -ModuleName Test.CachingProxyService Save-CachingProxyServiceState { 'saved' }
-            $r = Get-CachingProxyServiceCaCertBase64 -CacheCaUrl 'http://192.0.2.42/yuruna-squid-ca.crt' -CacheHost '192.0.2.42' -MaxAttempts 1
+            $r = Get-CachingProxyServiceCACertBase64 -CacheCAUrl 'http://192.0.2.42/yuruna-squid-ca.crt' -CacheHost '192.0.2.42' -MaxAttempts 1
             $r.Refused | Should -BeFalse
             $r.Reason | Should -Be 'signed'
-            [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($r.CaCertBase64)) | Should -Be $script:CaB
+            [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($r.CaCertBase64)) | Should -Be $script:CAB
             Should -Invoke -ModuleName Test.CachingProxyService Save-CachingProxyServiceState -Times 1 -Exactly
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
     }
     It 'sends a host download direct when the proxy''s CA is not trusted' {
         Import-Module (Join-Path $script:RepoRoot 'host/modules/Yuruna.HostDownload.psm1') -Force -DisableNameChecking
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'PIN_SERVED'
-        $env:PIN_SERVED = $script:CaB
+        $env:PIN_SERVED = $script:CAB
         try {
             Mock -ModuleName Yuruna.HostDownload Test-CachingProxyServicePort { $true }
             Mock -ModuleName Yuruna.HostDownload Invoke-WebRequest { Set-Content -LiteralPath $OutFile -Value $env:PIN_SERVED -NoNewline }
-            Mock -ModuleName Yuruna.HostDownload Get-CachingProxyServiceCaStatement { '' }
-            Mock -ModuleName Yuruna.HostDownload Write-YurunaProxyCaRefusal { }
-            $keys = $script:Keys; Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCaVerificationKey { $keys }.GetNewClosure()
+            Mock -ModuleName Yuruna.HostDownload Get-CachingProxyServiceCAStatement { '' }
+            Mock -ModuleName Yuruna.HostDownload Write-YurunaProxyCARefusal { }
+            $keys = $script:Keys; Mock -ModuleName Test.CachingProxyService Get-YurunaProxyCAVerificationKey { $keys }.GetNewClosure()
             $before = @(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Filter 'yuruna-squid-ca-*.pem' -ErrorAction SilentlyContinue).Count
-            Get-CacheProxyForHostDownload -Uri 'https://example.invalid/image.iso' -ResolveCacheHostIp { '192.0.2.42' } | Should -BeNullOrEmpty
-            Should -Invoke -ModuleName Yuruna.HostDownload Write-YurunaProxyCaRefusal -Times 1 -Exactly
+            Get-CacheProxyForHostDownload -Uri 'https://example.invalid/image.iso' -ResolveCacheHostIP { '192.0.2.42' } | Should -BeNullOrEmpty
+            Should -Invoke -ModuleName Yuruna.HostDownload Write-YurunaProxyCARefusal -Times 1 -Exactly
             @(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Filter 'yuruna-squid-ca-*.pem' -ErrorAction SilentlyContinue).Count | Should -Be $before -Because 'the refused CA file is removed'
-            $signingKey = $script:SigningKey; Mock -ModuleName Yuruna.HostDownload Get-CachingProxyServiceCaStatement { ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 $signingKey -CaPem $env:PIN_SERVED }.GetNewClosure()
-            $cfg = Get-CacheProxyForHostDownload -Uri 'https://example.invalid/image.iso' -ResolveCacheHostIp { '192.0.2.42' }
+            $signingKey = $script:SigningKey; Mock -ModuleName Yuruna.HostDownload Get-CachingProxyServiceCAStatement { ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 $signingKey -CAPem $env:PIN_SERVED }.GetNewClosure()
+            $cfg = Get-CacheProxyForHostDownload -Uri 'https://example.invalid/image.iso' -ResolveCacheHostIP { '192.0.2.42' }
             $cfg.CaPemPath | Should -Not -BeNullOrEmpty -Because 'a signed CA is trusted for the download'
             Remove-Item -LiteralPath $cfg.CaPemPath -Force -ErrorAction SilentlyContinue
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
@@ -605,7 +605,7 @@ $keys = Get-YurunaProxyCaVerificationKey 6>> $diagnosticPath
         @{ Builder = 'host/windows.hyper-v/guest.download-agent-service/New-VM.ps1'; Result = 'cacheCa' }
     ) {
         $text = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot $Builder)
-        $text | Should -Match ('(?s)\$' + $Result + ' = Get-CachingProxyServiceCaCertBase64 .*?if \(\$' + $Result + '\.Refused\) \{.*?-ErrorAction Continue\s+exit \(Get-YurunaSourceIntegrityExitCode\)')
+        $text | Should -Match ('(?s)\$' + $Result + ' = Get-CachingProxyServiceCACertBase64 .*?if \(\$' + $Result + '\.Refused\) \{.*?-ErrorAction Continue\s+exit \(Get-YurunaSourceIntegrityExitCode\)')
     }
     It 'publishes the statement a proxy builder signed, only beside the CA it names' {
         $seed = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'host/vmconfig/caching-proxy-service.base.user-data')
@@ -613,8 +613,8 @@ $keys = Get-YurunaProxyCaVerificationKey 6>> $diagnosticPath
         $seed | Should -Match ([regex]::Escape('cmp -s /etc/squid/ssl_cert/ca.pem /etc/yuruna/bump-ca/ca.pem; then install -m 0644 /etc/yuruna/bump-ca/ca.sig.json /var/www/html/yuruna-squid-ca.sig.json'))
         foreach ($platform in 'ubuntu.kvm', 'macos.utm', 'windows.hyper-v') {
             $builder = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot "host/$platform/guest.caching-proxy-service/New-VM.ps1")
-            $builder | Should -Match 'ConvertTo-YurunaProxyCaStatement -SigningKeyBase64 \(\[string\]\$gitMirrorSeed\.SigningKeyBase64\) -CaPem \$bumpCa\.CertPem'
-            $builder | Should -Match 'YURUNA_PROXY_CA_STATEMENT_BASE64_PLACEHOLDER = \$proxyCaStatementB64'
+            $builder | Should -Match 'ConvertTo-YurunaProxyCAStatement -SigningKeyBase64 \(\[string\]\$gitMirrorSeed\.SigningKeyBase64\) -CAPem \$bumpCA\.CertPem'
+            $builder | Should -Match 'YURUNA_PROXY_CA_STATEMENT_BASE64_PLACEHOLDER = \$proxyCAStatementB64'
         }
     }
 }
@@ -622,7 +622,7 @@ $keys = Get-YurunaProxyCaVerificationKey 6>> $diagnosticPath
 Describe 'legacy proxy CA retrieval keeps the VM key private and checks its pin' {
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.Ssh.psm1') -Global -DisableNameChecking
-        $script:LegacyPair = Get-YurunaBumpCa -Create -HomePath (Join-Path $TestDrive 'legacy-ssh') -Confirm:$false
+        $script:LegacyPair = Get-YurunaBumpCA -Create -HomePath (Join-Path $TestDrive 'legacy-ssh') -Confirm:$false
     }
     BeforeEach {
         $script:SavedLegacyEnvironment = Save-YurunaTestEnvironment -Name 'LEGACY_CA_OUTPUT'
@@ -632,7 +632,7 @@ Describe 'legacy proxy CA retrieval keeps the VM key private and checks its pin'
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedLegacyEnvironment }
     It 'retrieves the pair through a bounded explicit local-VM address without logging the key' {
-        $pair = Get-CachingProxyServiceLegacyCa -VMName owned-proxy -Address '192.0.2.42' -InformationVariable info
+        $pair = Get-CachingProxyServiceLegacyCA -VMName owned-proxy -Address '192.0.2.42' -InformationVariable info
         Get-YurunaCertificateSha256 $pair.CertPem | Should -BeExactly $script:LegacyPair.Sha256
         $pair.KeyPem | Should -BeExactly $script:LegacyPair.KeyPem
         ($info -join "`n") | Should -Not -Match 'PRIVATE KEY'
@@ -643,27 +643,27 @@ Describe 'legacy proxy CA retrieval keeps the VM key private and checks its pin'
     }
     It 'rejects a pair whose certificate differs from the recorded pin' {
         Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{caCertSourceHost='192.0.2.42';caCertSha256=('0'*64)} }
-        { Get-CachingProxyServiceLegacyCa -VMName owned-proxy -Address '192.0.2.42' } | Should -Throw '*migration-pin-mismatch*'
+        { Get-CachingProxyServiceLegacyCA -VMName owned-proxy -Address '192.0.2.42' } | Should -Throw '*migration-pin-mismatch*'
     }
     It 'accepts the recorded certificate pin for this VM' {
         $sha = $script:LegacyPair.Sha256
         Mock -ModuleName Test.CachingProxyService Read-CachingProxyServiceState { @{caCertSourceHost='192.0.2.42';caCertSha256=$sha} }.GetNewClosure()
-        (Get-CachingProxyServiceLegacyCa -VMName owned-proxy -Address '192.0.2.42').CertPem | Should -BeExactly $script:LegacyPair.CertPem
+        (Get-CachingProxyServiceLegacyCA -VMName owned-proxy -Address '192.0.2.42').CertPem | Should -BeExactly $script:LegacyPair.CertPem
     }
     It 'does not expose SSH output when retrieval fails' {
         Mock -ModuleName Test.CachingProxyService Invoke-GuestSsh { @{success=$false;output='PRIVATE KEY sentinel'} }
-        { Get-CachingProxyServiceLegacyCa -VMName owned-proxy -Address '192.0.2.42' } | Should -Throw '*migration-read-failed*'
+        { Get-CachingProxyServiceLegacyCA -VMName owned-proxy -Address '192.0.2.42' } | Should -Throw '*migration-read-failed*'
     }
     It 'rejects incomplete SSH output: <Missing>' -ForEach @(@{Missing='certificate'},@{Missing='key'}) {
         $env:LEGACY_CA_OUTPUT = if ($Missing -eq 'certificate') { $script:LegacyPair.KeyPem } else { $script:LegacyPair.CertPem }
-        { Get-CachingProxyServiceLegacyCa -VMName owned-proxy -Address '192.0.2.42' } | Should -Throw '*migration-pair-missing*'
+        { Get-CachingProxyServiceLegacyCA -VMName owned-proxy -Address '192.0.2.42' } | Should -Throw '*migration-pair-missing*'
     }
 }
 
 Describe 'rebuild recovery enrolls verified CA signing trust through host control' {
     BeforeAll {
         $script:RepairKeyPath = Join-Path $TestDrive 'public-key.json'
-        @{keyId=$script:KeyId;publicKey=[Convert]::ToBase64String($script:Keys[$script:KeyId])} | ConvertTo-Json | Set-Content $script:RepairKeyPath
+        @{keyId=$script:KeyID;publicKey=[Convert]::ToBase64String($script:Keys[$script:KeyID])} | ConvertTo-Json | Set-Content $script:RepairKeyPath
         $script:RepairHost = @{hostId=('a'*32);baseUrl='http://192.0.2.7:8080'}
         Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Global -DisableNameChecking
         $script:BuilderTag = Get-YurunaControlTag -Token 'fixture'
@@ -692,9 +692,9 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $script:SavedRepairEnvironment = Save-YurunaTestEnvironment -Name 'CA_REPAIR_DOC'
         $env:CA_REPAIR_DOC = Join-Path $TestDrive 'remote-config.json'
         Mock -ModuleName Test.CachingProxyService Save-CachingProxyServiceState { throw 'pins must not be removed' }
-        @{repositories=@{projectUrl='file:///operator/project.git';mirror=@{mode='off';url='http://other-mirror';verificationPublicKeys=@()}};vmStart=@{cachingProxyIp='192.0.2.42'};custom='keep'} | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
-        $pem = $script:CaB; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaPem { $pem }.GetNewClosure()
-        $stmt = $script:StatementB; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaStatement { $stmt }.GetNewClosure()
+        @{repositories=@{projectUrl='file:///operator/project.git';mirror=@{mode='off';url='http://other-mirror';verificationPublicKeys=@()}};vmStart=@{cachingProxyIPAddress='192.0.2.42'};custom='keep'} | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
+        $pem = $script:CAB; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAPem { $pem }.GetNewClosure()
+        $stmt = $script:StatementB; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAStatement { $stmt }.GetNewClosure()
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod {
             if ($Method -eq 'POST') {
                 Copy-Item $env:CA_REPAIR_DOC ($env:CA_REPAIR_DOC+'.backup')
@@ -707,7 +707,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedRepairEnvironment }
     It 'keeps operator settings and existing pins, reports the replacement before writing, and verifies enrollment' {
         $before = Get-Content -Raw $env:CA_REPAIR_DOC
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -InformationVariable reports
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -InformationVariable reports
         $result.Success | Should -BeTrue
         $disk = Get-Content -Raw $env:CA_REPAIR_DOC | ConvertFrom-Json -AsHashtable
         $disk.repositories.projectUrl | Should -BeExactly 'file:///operator/project.git'
@@ -742,7 +742,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
             Set-Content $env:CA_REPAIR_DOC $Body
             @{ ok = $true }
         } -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Hosts[0].Reason | Should -BeExactly 'enrolled'
         $script:RepairPostHeaders.Count | Should -Be 2
         $script:RepairPostHeaders[0]['If-Match'] | Should -BeExactly '"revision-1"'
@@ -757,7 +757,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $script:RepairConflict = New-ControlRefusal -Reason 'config_revision_conflict' -Status 409
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $script:RepairConflict } -ParameterFilter { $Method -eq 'POST' }
         $before = Get-Content -Raw $env:CA_REPAIR_DOC
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeFalse
         $result.Hosts[0].Reason | Should -BeExactly 'config_revision_conflict'
         $result.Hosts[0].HttpStatus | Should -Be 409
@@ -767,27 +767,27 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     }
 
     It 'is idempotent after successful recovery' {
-        $null = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $null = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $before = Get-Content -Raw $env:CA_REPAIR_DOC
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeTrue
         Get-Content -Raw $env:CA_REPAIR_DOC | Should -BeExactly $before
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 1 -ParameterFilter { $Method -eq 'POST' }
     }
     It 'writes nothing for a statement naming another CA' {
-        $stmt = $script:StatementA; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaStatement { $stmt }.GetNewClosure()
-        { Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false } | Should -Throw
+        $stmt = $script:StatementA; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAStatement { $stmt }.GetNewClosure()
+        { Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false } | Should -Throw
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0
     }
     It 'writes nothing for an invalid public export' {
         $path = Join-Path $TestDrive 'wrong-key.json'
-        @{keyId=('0'*64);publicKey=[Convert]::ToBase64String($script:Keys[$script:KeyId])} | ConvertTo-Json | Set-Content $path
-        { Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $path -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false } | Should -Throw
+        @{keyId=('0'*64);publicKey=[Convert]::ToBase64String($script:Keys[$script:KeyID])} | ConvertTo-Json | Set-Content $path
+        { Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $path -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false } | Should -Throw
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0
     }
     It 'reports an unreachable host and still repairs another host' {
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw 'connection refused' } -ParameterFilter { $Uri -like '*192.0.2.8*' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @(@{hostId=('b'*32);baseUrl='http://192.0.2.8:8080'},$script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @(@{hostId=('b'*32);baseUrl='http://192.0.2.8:8080'},$script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeFalse
         @($result.Hosts | Where-Object Success).Count | Should -Be 1
         @($result.Hosts | Where-Object { -not $_.Success }).Count | Should -Be 1
@@ -803,7 +803,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
             $record.ErrorDetails = [Management.Automation.ErrorDetails]::new((@{reason=$Refusal;error='fixture-secret-response'} | ConvertTo-Json -Compress))
             throw $record
         } -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Success | Should -BeFalse
         $result.Hosts[0].HttpStatus | Should -Be 403
         $result.Hosts[0].ControlReason | Should -BeExactly $Expected
@@ -813,30 +813,30 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
 
     It 'does not enroll hosts configured to use another proxy' {
         $doc = Get-Content -Raw $env:CA_REPAIR_DOC | ConvertFrom-Json -AsHashtable
-        $doc.vmStart.cachingProxyIp = '192.0.2.99'
+        $doc.vmStart.cachingProxyIPAddress = '192.0.2.99'
         $doc | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Hosts[0].Reason | Should -BeExactly 'other-proxy'
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -ParameterFilter { $Method -eq 'POST' }
     }
     It 'previews enrollment without writing' {
-        $null = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -WhatIf
+        $null = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -WhatIf
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -ParameterFilter { $Method -eq 'POST' }
     }
     It 'detects a host that acknowledged a write without persisting enrollment' {
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{ok=$true} } -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeFalse
         $result.Hosts[0].Reason | Should -BeExactly 'host-config-verification'
     }
     It 'detects a host that refused the configuration update' {
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{ok=$false} } -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeFalse
         $result.Hosts[0].Reason | Should -BeExactly 'host-config-write'
     }
     It 'does not claim recovery for an empty inventory' {
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @() -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @() -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeFalse
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0
     }
@@ -846,7 +846,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         try { $oldKey = [Convert]::ToBase64String($other.ExportSubjectPublicKeyInfo()) } finally { $other.Dispose() }
         $doc.repositories.mirror.verificationPublicKeys = @($oldKey)
         $doc | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeTrue
         $disk = Get-Content -Raw $env:CA_REPAIR_DOC | ConvertFrom-Json -AsHashtable
         $disk.repositories.mirror.verificationPublicKeys | Should -Contain $oldKey
@@ -854,9 +854,9 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     }
 
     It 'reports an empty enrolled list as [] and the new list as the builder key alone' {
-        $null = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -InformationVariable reports
+        $null = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -InformationVariable reports
         $lines = @($reports | ForEach-Object { "$_" })
-        @($lines | Where-Object { $_ -match "^a{32} repositories\.mirror\.verificationPublicKeys: \[\] -> \[$($script:KeyId)\] \(requested at http://192\.0\.2\.7:8080;" }) | Should -HaveCount 1
+        @($lines | Where-Object { $_ -match "^a{32} repositories\.mirror\.verificationPublicKeys: \[\] -> \[$($script:KeyID)\] \(requested at http://192\.0\.2\.7:8080;" }) | Should -HaveCount 1
         ($lines -join "`n") | Should -Not -Match '\[,|,\]|,,'
     }
     It 'lists <Count> enrolled key ids and then the builder key id' -ForEach @(@{ Count = 1 }, @{ Count = 2 }) {
@@ -865,8 +865,8 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $doc.repositories.mirror.verificationPublicKeys = $enrolled
         $doc | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
         $ids = @($enrolled | ForEach-Object { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Convert]::FromBase64String($_))).ToLowerInvariant() })
-        $null = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -InformationVariable reports
-        ($reports -join "`n") | Should -Match ([regex]::Escape("[$($ids -join ',')] -> [$($ids -join ','),$($script:KeyId)] (requested at http://192.0.2.7:8080;"))
+        $null = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -InformationVariable reports
+        ($reports -join "`n") | Should -Match ([regex]::Escape("[$($ids -join ',')] -> [$($ids -join ','),$($script:KeyID)] (requested at http://192.0.2.7:8080;"))
         ($reports -join "`n") | Should -Not -Match '\[,|,\]|,,'
     }
     It 'reports the requested change before the write and the retained version after it' {
@@ -875,7 +875,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
             if ($Method -eq 'POST') { $script:RepairOrder.Add('write'); Set-Content $env:CA_REPAIR_DOC $Body; return @{ok=$true} }
             return (Get-Content -Raw $env:CA_REPAIR_DOC | ConvertFrom-Json -AsHashtable)
         }
-        Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false 6>&1 |
+        Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false 6>&1 |
             Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { $script:RepairOrder.Add("$_") }
         $requested = @($script:RepairOrder).IndexOf(@($script:RepairOrder | Where-Object { $_ -match 'verificationPublicKeys: \[\] -> ' })[0])
         $enrolled = @($script:RepairOrder | Where-Object { $_ -match 'enrolled proxy CA trust' })
@@ -888,7 +888,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $before = Get-Content -Raw $env:CA_REPAIR_DOC
         $refusal = New-ControlRefusal -Reason 'proof-invalid'
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings -InformationVariable reports
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings -InformationVariable reports
         $result.Hosts[0].Cause | Should -BeExactly 'control-refused'
         @($warnings) | Should -HaveCount 1
         "$($warnings[0])" | Should -Match ([regex]::Escape(('a'*32) + ' refused the proxy CA trust change at http://192.0.2.7:8080 (host-config-write; HTTP 403; control=proof-invalid); its test.config.yml is unchanged.'))
@@ -897,7 +897,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     }
     It 'says no change was requested from a host that did not answer the read' {
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw 'connection refused' } -ParameterFilter { $Uri -like '*192.0.2.8*' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @(@{hostId=('b'*32);baseUrl='http://192.0.2.8:8080'}) -ControlToken fixture -Confirm:$false -WarningVariable warnings -InformationVariable reports
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @(@{hostId=('b'*32);baseUrl='http://192.0.2.8:8080'}) -ControlToken fixture -Confirm:$false -WarningVariable warnings -InformationVariable reports
         $result.Hosts[0].Cause | Should -BeExactly 'unreachable'
         "$($warnings[0])" | Should -Match ('^b{32}: no proxy CA trust change was requested at http://192\.0\.2\.8:8080 \(host-config-read\); that host''s test\.config\.yml is unchanged\.')
         "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/service/Start-HostService.ps1'))
@@ -910,7 +910,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     ) {
         $ok = $Ok
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{ok=$ok} }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Reason | Should -BeExactly $Stage
         $result.Hosts[0].Cause | Should -BeExactly 'unconfirmed'
         "$($warnings[0])" | Should -Match ([regex]::Escape("is unconfirmed ($Stage); that host's test.config.yml may not hold the new key."))
@@ -921,7 +921,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     ) {
         $refusal = New-ControlRefusal -Reason '' -Status $Status
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'service-error'
         "$($warnings[0])" | Should -Match ([regex]::Escape("(host-config-write; HTTP $Status); its test.config.yml is unchanged."))
         "$($warnings[0])" | Should -Match ([regex]::Escape('test/status/runtime/server.err'))
@@ -932,7 +932,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         $otherTag = Get-YurunaControlTag -Token 'fixture-other-key'
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{ok=$true;hostId=('a'*32);tokenConfigured=$true;tokenTag=$otherTag;utcNow=[datetime]::UtcNow} }.GetNewClosure() -ParameterFilter { "$Uri" -like '*/control/control-status' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'key-mismatch'
         $text = "$($warnings[0])"
         $text | Should -Match ([regex]::Escape('pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService 192.0.2.42 -BounceHostService'))
@@ -959,7 +959,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         $hostTag = Get-YurunaControlTag -Token 'fixture'
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{ok=$true;hostId=('a'*32);tokenConfigured=$true;tokenTag=$hostTag;utcNow=[datetime]::UtcNow} }.GetNewClosure() -ParameterFilter { "$Uri" -like '*/control/control-status' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken $Token -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken $Token -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly $Cause
         @($warnings) | Should -HaveCount 1
         $text = "$($warnings[0])"
@@ -971,7 +971,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     It 'maps a host without a key to the same Set-LabToken step without reading its control status' {
         $refusal = New-ControlRefusal -Reason 'host-token-missing'
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'key-missing'
         "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService 192.0.2.42 -BounceHostService'))
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -Exactly -ParameterFilter { "$Uri" -like '*/control/control-status' }
@@ -981,7 +981,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         $tag = $script:BuilderTag
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{hostId=('b'*32);tokenConfigured=$true;tokenTag=$tag;utcNow=[datetime]::UtcNow} }.GetNewClosure() -ParameterFilter { "$Uri" -like '*/control/control-status' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'identity-mismatch'
         "$($warnings[0])" | Should -Match ('host id b{32}, not a{32}')
         "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/service/Start-HostService.ps1 -Restart'))
@@ -991,7 +991,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         $tag = $script:BuilderTag
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{hostId="fixture-secret-id$([char]27)[31m";tokenConfigured=$true;tokenTag=$tag;utcNow=[datetime]::UtcNow} }.GetNewClosure() -ParameterFilter { "$Uri" -like '*/control/control-status' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'control-refused'
         ($warnings -join ' ') | Should -Not -Match 'fixture-secret'
         ($warnings -join ' ') | Should -Not -Match ([regex]::Escape([string][char]27))
@@ -1009,7 +1009,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $clock = [datetime]::UtcNow.AddMinutes($Minutes)
         $reported = if ($AsText) { $clock.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture) } else { $clock }
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{hostId=('a'*32);tokenConfigured=$true;tokenTag=$tag;utcNow=$reported} }.GetNewClosure() -ParameterFilter { "$Uri" -like '*/control/control-status' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly $Expected
         if ($Expected -eq 'clock-skew') {
             "$($warnings[0])" | Should -Match ([regex]::Escape("That host's clock reads $($clock.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture))"))
@@ -1024,13 +1024,13 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $refusal = New-ControlRefusal -Reason 'proof-invalid'
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         if ($Throws) { Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw 'fixture: route not served' } -ParameterFilter { "$Uri" -like '*/control/control-status' } }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'control-refused'
         "$($warnings[0])" | Should -Match ([regex]::Escape('/control/control-status reply shows hostId ' + ('a'*32)))
         "$($warnings[0])" | Should -Not -Match 'fixture: route'
     }
     It 'reads no control status for a host that accepted the write' {
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeTrue
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -Exactly -ParameterFilter { "$Uri" -like '*/control/control-status' }
     }
@@ -1043,7 +1043,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         if ($Short) { $rsa = [Security.Cryptography.RSA]::Create(2048); try { $value = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) } finally { $rsa.Dispose() } }
         $doc.repositories.mirror.verificationPublicKeys = @($value)
         $doc | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Reason | Should -BeExactly 'host-config-check'
         $result.Hosts[0].Cause | Should -BeExactly 'config-unreadable'
         "$($warnings[0])" | Should -Match 'no proxy CA trust change was requested at http://192\.0\.2\.7:8080 \(host-config-check\)'
@@ -1051,17 +1051,17 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -ParameterFilter { $Method -eq 'POST' }
     }
     It 'reports an invalid inventory row with no next step and asks it nothing' {
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @(@{hostId='not-a-host-id';baseUrl='http://192.0.2.9:8080'}) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @(@{hostId='not-a-host-id';baseUrl='http://192.0.2.9:8080'}) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'record-invalid'
         "$($warnings[0])" | Should -Match 'no proxy CA trust change was requested at http://192\.0\.2\.9:8080 \(host-record\); that host''s test\.config\.yml is unchanged\.$'
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0
     }
     It 'counts the hosts by outcome in its closing line' {
-        $base = @{repositories=@{mirror=@{verificationPublicKeys=@()}};vmStart=@{cachingProxyIp=''}}
+        $base = @{repositories=@{mirror=@{verificationPublicKeys=@()}};vmStart=@{cachingProxyIPAddress=''}}
         $script:CountDocs = @{
             '192.0.2.11' = ($base | ConvertTo-Json -Depth 8)
-            '192.0.2.12' = (@{repositories=@{mirror=@{verificationPublicKeys=@([Convert]::ToBase64String($script:Keys[$script:KeyId]))}}} | ConvertTo-Json -Depth 8)
-            '192.0.2.13' = (@{vmStart=@{cachingProxyIp='192.0.2.99'}} | ConvertTo-Json -Depth 8)
+            '192.0.2.12' = (@{repositories=@{mirror=@{verificationPublicKeys=@([Convert]::ToBase64String($script:Keys[$script:KeyID]))}}} | ConvertTo-Json -Depth 8)
+            '192.0.2.13' = (@{vmStart=@{cachingProxyIPAddress='192.0.2.99'}} | ConvertTo-Json -Depth 8)
             '192.0.2.14' = ($base | ConvertTo-Json -Depth 8)
         }
         $script:CountRefusal = New-ControlRefusal -Reason 'proof-invalid'
@@ -1076,17 +1076,17 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
             return ($script:CountDocs[$address] | ConvertFrom-Json -AsHashtable)
         }
         $rows = @('11', '12', '13', '14' | ForEach-Object { @{hostId=($_ * 16);baseUrl="http://192.0.2.$($_):8080"} })
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord $rows -ControlToken fixture -Confirm:$false -InformationVariable reports -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord $rows -ControlToken fixture -Confirm:$false -InformationVariable reports -WarningVariable warnings
         @($result.Hosts.Reason) | Should -Be @('enrolled', 'already-enrolled', 'other-proxy', 'host-config-write')
         "$($reports[-1])" | Should -BeExactly 'proxy CA recovery: 4 checked, 1 enrolled, 1 already enrolled, 1 using another proxy, 0 previewed, 1 failed.'
         @($warnings) | Should -HaveCount 1
     }
     It 'counts a previewed host as previewed' {
-        $null = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -WhatIf -InformationVariable reports
+        $null = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -WhatIf -InformationVariable reports
         "$($reports[-1])" | Should -BeExactly 'proxy CA recovery: 1 checked, 0 enrolled, 0 already enrolled, 0 using another proxy, 1 previewed, 0 failed.'
     }
     It 'gives each of two refusing hosts one warning with one next step, and counts them once' {
-        $base = @{repositories=@{mirror=@{verificationPublicKeys=@()}};vmStart=@{cachingProxyIp=''}}
+        $base = @{repositories=@{mirror=@{verificationPublicKeys=@()}};vmStart=@{cachingProxyIPAddress=''}}
         $script:CountDocs = @{ '192.0.2.21' = ($base | ConvertTo-Json -Depth 8); '192.0.2.22' = ($base | ConvertTo-Json -Depth 8); '192.0.2.23' = ($base | ConvertTo-Json -Depth 8) }
         $script:CountRefusal = New-ControlRefusal -Reason 'proof-invalid'
         $script:CountOtherTag = Get-YurunaControlTag -Token 'fixture-other-key'
@@ -1101,7 +1101,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
             return ($script:CountDocs[$address] | ConvertFrom-Json -AsHashtable)
         }
         $rows = @('1', '2', '3' | ForEach-Object { @{hostId=('2' * 31) + $_;baseUrl="http://192.0.2.2$($_):8080"} })
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord $rows -ControlToken fixture -Confirm:$false -InformationVariable reports -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord $rows -ControlToken fixture -Confirm:$false -InformationVariable reports -WarningVariable warnings
         $result.Success | Should -BeFalse
         @($result.Hosts) | Should -HaveCount 3
         @($result.Hosts | Where-Object { $_.Cause -eq 'key-mismatch' }) | Should -HaveCount 2
@@ -1109,10 +1109,35 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         foreach ($warning in $warnings) { ([regex]::Matches("$warning", 'Set-LabToken\.ps1')).Count | Should -Be 1 }
         "$($reports[-1])" | Should -BeExactly 'proxy CA recovery: 3 checked, 1 enrolled, 0 already enrolled, 0 using another proxy, 0 previewed, 2 failed.'
     }
+    It 'groups confirmed Syzygy key mismatches without retrying the same key or hiding other failures' {
+        $script:Denied = New-ControlRefusal -Reason 'proof-invalid'
+        $script:OtherTag = Get-YurunaControlTag -Token 'fixture-other-key'
+        Mock -ModuleName Test.CachingProxyService Invoke-RestMethod {
+            if (([uri]$Uri).Host -eq '192.0.2.21') { throw 'fixture offline' }
+            if ("$Uri" -like '*/control/control-status') { return @{tokenTag=$script:OtherTag} }
+            if ($Method -eq 'POST') { throw $script:Denied }
+            return @{repositories=@{mirror=@{verificationPublicKeys=@()}}}
+        }
+        $rows = @('1', '2', '3' | ForEach-Object { @{hostId=('2' * 31) + $_;baseUrl="http://192.0.2.2$($_):8080"} })
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord $rows -ControlToken fixture -Syzygy -Confirm:$false -InformationVariable reports -WarningVariable warnings
+        $result.Success | Should -BeFalse
+        @($result.Hosts | Where-Object { $_.Cause -eq 'key-mismatch' }) | Should -HaveCount 2
+        @($warnings) | Should -HaveCount 2
+        "$($warnings[0])" | Should -Match '192\.0\.2\.21:8080.*host-config-read'
+        $message = "$($warnings[1])"
+        $message | Should -Match '192\.0\.2\.22:8080, http://192\.0\.2\.23:8080 \(HTTP 403\)'
+        $message | Should -Match 'lab keys differ.*unchanged'
+        $message | Should -Match 'Set-LabToken\.ps1 -LabToken <code> -CachingProxyService 192\.0\.2\.42 -BounceHostService'
+        $message | Should -Match 'pwsh test/lab/Start-Syzygy\.ps1'
+        $message | Should -Not -Match '192\.0\.2\.21|fixture|Start-CachingProxyServiceVM'
+        ([regex]::Matches($message, 'Set-LabToken\.ps1')).Count | Should -Be 1
+        "$($reports[-1])" | Should -Match '3 checked, .*3 failed'
+        Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 2 -Exactly -ParameterFilter { $Method -eq 'POST' }
+    }
     It 'says no change was requested from a host that answered the read with HTTP <Status>, and points at its log' -ForEach @(@{ Status = 404 }, @{ Status = 503 }) {
         $refusal = New-ControlRefusal -Reason '' -Status $Status
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { "$Uri" -like '*/control/test-config' -and $Method -ne 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings -InformationVariable reports
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings -InformationVariable reports
         $result.Hosts[0].Reason | Should -BeExactly 'host-config-read'
         $result.Hosts[0].Cause | Should -BeExactly 'service-error'
         @($warnings) | Should -HaveCount 1
@@ -1123,7 +1148,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     }
     It 'calls the change unconfirmed when the write got no answer' {
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw 'fixture: the connection was reset' } -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Reason | Should -BeExactly 'host-config-write'
         $result.Hosts[0].HttpStatus | Should -Be 0
         $result.Hosts[0].Cause | Should -BeExactly 'unconfirmed'
@@ -1135,21 +1160,21 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
     It 'reads no control status for a <Reason> refusal and asks for the comparison by hand' -ForEach @(@{ Reason = 'proof-missing' }, @{ Reason = 'verifier-unavailable' }) {
         $refusal = New-ControlRefusal -Reason $Reason
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].ControlReason | Should -BeExactly $Reason
         $result.Hosts[0].Cause | Should -BeExactly 'control-refused'
         "$($warnings[0])" | Should -Match ([regex]::Escape("(host-config-write; HTTP 403; control=$Reason); its test.config.yml is unchanged."))
         "$($warnings[0])" | Should -Match 'could not tell why'
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -Exactly -ParameterFilter { "$Uri" -like '*/control/control-status' }
     }
-    # The gate compares a proof's audience with its host id ignoring case, so
+    # The gate compares a proof's audience with its host ID ignoring case, so
     # an id that differs only in case names the same host.
     It 'names no other host for a host id the status reply gives in other letter case' {
         $refusal = New-ControlRefusal -Reason 'proof-invalid'
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         $tag = $script:BuilderTag
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{hostId=('A'*32);tokenConfigured=$true;tokenTag=$tag;utcNow=[datetime]::UtcNow} }.GetNewClosure() -ParameterFilter { "$Uri" -like '*/control/control-status' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'control-refused'
         "$($warnings[0])" | Should -Not -Match 'answers with host id'
     }
@@ -1157,7 +1182,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $refusal = New-ControlRefusal -Reason 'proof-invalid'
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{hostId=('a'*32);tokenConfigured=$false;tokenTag='';utcNow=[datetime]::UtcNow} } -ParameterFilter { "$Uri" -like '*/control/control-status' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'control-refused'
         "$($warnings[0])" | Should -Not -Match 'Set-LabToken'
     }
@@ -1177,7 +1202,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $offset = $Seconds
         # The host's clock is read when it answers, as the route reads its own.
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { @{hostId=('a'*32);tokenConfigured=$true;tokenTag=$tag;utcNow=[datetime]::UtcNow.AddSeconds($offset)} }.GetNewClosure() -ParameterFilter { "$Uri" -like '*/control/control-status' }
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly $Expected
         if ($Expected -eq 'clock-skew') {
             "$($warnings[0])" | Should -Match "That host's clock reads \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC while this builder's reads \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC"
@@ -1190,7 +1215,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
 Describe 'rebuild recovery on a builder whose proxy build just minted the internal authentication key' {
     BeforeAll {
         $script:MintKeyPath = Join-Path $TestDrive 'mint-public-key.json'
-        @{keyId=$script:KeyId;publicKey=[Convert]::ToBase64String($script:Keys[$script:KeyId])} | ConvertTo-Json | Set-Content $script:MintKeyPath
+        @{keyId=$script:KeyID;publicKey=[Convert]::ToBase64String($script:Keys[$script:KeyID])} | ConvertTo-Json | Set-Content $script:MintKeyPath
         $script:MintHost = @{hostId=('a'*32);baseUrl='http://192.0.2.7:8080'}
         $script:MintAuthModule = Join-Path -Path $PSScriptRoot -ChildPath '..' -AdditionalChildPath 'extension', 'authentication', 'default.psm1'
         # Several extension areas ship a module named 'default'; keep only the
@@ -1229,9 +1254,9 @@ $null = Set-Password -Username 'internal-auth-key' -NewPassword $Token
         $env:CA_REPAIR_PROOF = Join-Path $TestDrive 'mint-proof.txt'
         $env:CA_REPAIR_ORDER = Join-Path $TestDrive 'mint-order.txt'
         Remove-Item -LiteralPath $env:CA_REPAIR_PROOF, $env:CA_REPAIR_ORDER -Force -ErrorAction SilentlyContinue
-        @{repositories=@{mirror=@{verificationPublicKeys=@()}};vmStart=@{cachingProxyIp='192.0.2.42'}} | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
-        $pem = $script:CaB; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaPem { $pem }.GetNewClosure()
-        $stmt = $script:StatementB; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCaStatement { $stmt }.GetNewClosure()
+        @{repositories=@{mirror=@{verificationPublicKeys=@()}};vmStart=@{cachingProxyIPAddress='192.0.2.42'}} | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
+        $pem = $script:CAB; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAPem { $pem }.GetNewClosure()
+        $stmt = $script:StatementB; Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceCAStatement { $stmt }.GetNewClosure()
         Mock -ModuleName Test.CachingProxyService Wait-YurunaAggregatorReady { Add-Content -LiteralPath $env:CA_REPAIR_ORDER 'wait'; $true }
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod {
             if ($Uri -like '*:9400/api/v1/pool-status') { Add-Content -LiteralPath $env:CA_REPAIR_ORDER 'inventory'; return @{hosts=@($script:MintHost)} }
@@ -1253,31 +1278,44 @@ $null = Set-Password -Username 'internal-auth-key' -NewPassword $Token
         $token = 'fixture-minted-' + [guid]::NewGuid().ToString('N')
         & ([Environment]::ProcessPath) -NoProfile -NonInteractive -File $script:MintChild -Module $script:MintAuthModule -Directory $script:MintVaultDir -Token $token
         $LASTEXITCODE | Should -Be 0
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:MintKeyPath -HostRecord @($script:MintHost) -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:MintKeyPath -HostRecord @($script:MintHost) -Confirm:$false
         $result.Success | Should -BeTrue
         $proof = Get-Content -Raw -LiteralPath $env:CA_REPAIR_PROOF
         Test-YurunaControlProof -Token $token -Wire $proof -Audience ('a'*32) | Should -BeTrue -Because 'the host write is signed with the stored key'
     }
     It 'reads the pool inventory only after the rebuilt aggregator answers' {
-        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:MintKeyPath -ControlToken fixture -Confirm:$false
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:MintKeyPath -ControlToken fixture -Confirm:$false
         $result.Success | Should -BeTrue
         Get-Content -LiteralPath $env:CA_REPAIR_ORDER | Should -Be @('wait', 'inventory')
         Should -Invoke -ModuleName Test.CachingProxyService Wait-YurunaAggregatorReady -Times 1 -Exactly -ParameterFilter { $ProxyAddress -eq '192.0.2.42' }
     }
+    It 'reports zero hosts without a warning when the aggregator returns <Body>' -ForEach @(
+        @{ Body = '{"hosts":null}' }
+        @{ Body = '{"hosts":[]}' }
+    ) {
+        $inventory = $Body | ConvertFrom-Json
+        Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { $inventory }.GetNewClosure() -ParameterFilter { $Uri -like '*:9400/api/v1/pool-status' }
+        $result = Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:MintKeyPath -ControlToken fixture -Syzygy -Confirm:$false -WarningVariable warnings -InformationVariable reports
+        $result.Success | Should -BeFalse -Because 'explicit recovery still requires a nonempty inventory'
+        $result.Hosts | Should -HaveCount 0
+        @($warnings) | Should -HaveCount 0
+        "$($reports[-1])" | Should -Match '0 checked, .*0 failed'
+        Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -Exactly -ParameterFilter { $Uri -like '*/control/*' }
+    }
     It 'changes no host when the rebuilt aggregator never answers' {
         Mock -ModuleName Test.CachingProxyService Wait-YurunaAggregatorReady { $false }
-        { Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:MintKeyPath -ControlToken fixture -Confirm:$false } |
+        { Repair-CachingProxyPoolCATrust -CacheHost '192.0.2.42' -PublicKeyPath $script:MintKeyPath -ControlToken fixture -Confirm:$false } |
             Should -Throw -ExpectedMessage 'proxy-ca-repair-aggregator-unavailable*'
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0
     }
 }
 
-Describe 'the guest CA self-heal installs only the seeded CA' -Skip:($IsWindows -or -not (Get-Command bash -ErrorAction SilentlyContinue) -or -not (Get-Command openssl -ErrorAction SilentlyContinue)) {
+Describe 'the guest CA self-heal installs only the seeded CA' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not (Get-Command bash -ErrorAction SilentlyContinue) -or -not (Get-Command openssl -ErrorAction SilentlyContinue)) {
     BeforeEach {
         $script:Dir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $script:BinDir = Join-Path $script:Dir 'bin'
         $null = New-Item -ItemType Directory -Path $script:BinDir -Force
-        Set-Content -LiteralPath (Join-Path $script:Dir 'served.pem') -Value $script:CaA -NoNewline
+        Set-Content -LiteralPath (Join-Path $script:Dir 'served.pem') -Value $script:CAA -NoNewline
         $script:Anchor = Join-Path $script:Dir 'anchors/yuruna-squid-ca.crt'
         # wget: --spider is the bump probe, trusted once the anchor holds CA A when
         # PROBE_AFTER_INSTALL=1; -O <file> <url> is the CA fetch.
@@ -1292,7 +1330,7 @@ cp '$($script:Dir)/served.pem' "`$dest"
         [IO.File]::WriteAllText((Join-Path $script:BinDir 'sudo'), "#!/bin/sh`nexec `"`$@`"`n")
         [IO.File]::WriteAllText((Join-Path $script:BinDir 'update-ca-certificates'), "#!/bin/sh`necho refreshed >> '$($script:Dir)/refresh.log'`n")
         foreach ($f in 'wget', 'sudo', 'update-ca-certificates') { & chmod +x (Join-Path $script:BinDir $f) }
-        $script:Sha = Get-YurunaCertificateSha256 -Pem $script:CaA
+        $script:Sha = Get-YurunaCertificateSha256 -Pem $script:CAA
     }
     BeforeAll {
         function Invoke-SelfHeal {
@@ -1311,7 +1349,7 @@ cp '$($script:Dir)/served.pem' "`$dest"
         Test-Path -LiteralPath $script:Anchor | Should -BeFalse
     }
     It 'refuses a CA that is not the seeded one' {
-        $out = Invoke-SelfHeal -Pin (Get-YurunaCertificateSha256 -Pem $script:CaB)
+        $out = Invoke-SelfHeal -Pin (Get-YurunaCertificateSha256 -Pem $script:CAB)
         $out | Should -Match 'rc=2'
         $out | Should -Match 'not the CA this guest was seeded to trust'
         Test-Path -LiteralPath $script:Anchor | Should -BeFalse
@@ -1319,7 +1357,7 @@ cp '$($script:Dir)/served.pem' "`$dest"
     It 'installs the seeded CA when it makes the bump trusted' {
         $out = Invoke-SelfHeal -Pin $script:Sha -ProbeAfterInstall '1'
         $out | Should -Match 'rc=0'
-        Get-Content -Raw -LiteralPath $script:Anchor | Should -Be $script:CaA
+        Get-Content -Raw -LiteralPath $script:Anchor | Should -Be $script:CAA
     }
     It 'takes the CA out again when it does not help' {
         $out = Invoke-SelfHeal -Pin $script:Sha -ProbeAfterInstall '0'
@@ -1346,10 +1384,10 @@ cp '$($script:Dir)/served.pem' "`$dest"
     }
     It 'leaves an already trusted seeded CA in place when the bump fails for another reason' {
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:Anchor) -Force
-        Set-Content -LiteralPath $script:Anchor -Value $script:CaA -NoNewline
+        Set-Content -LiteralPath $script:Anchor -Value $script:CAA -NoNewline
         $out = Invoke-SelfHeal -Pin $script:Sha -ProbeAfterInstall '0'
         $out | Should -Match 'already trusted'
-        Get-Content -Raw -LiteralPath $script:Anchor | Should -Be $script:CaA
+        Get-Content -Raw -LiteralPath $script:Anchor | Should -Be $script:CAA
     }
 }
 

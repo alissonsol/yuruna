@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42da4d2b-cbcd-4c6d-b4e8-973686da3b1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -271,9 +271,9 @@ Describe 'the guest kernel''s own reports in the failure record' {
         function New-KernelReading {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test helper: builds an in-memory fixture; changes no state.')]
-            param([string]$StepInvocationId)
+            param([string]$StepInvocationID)
             [ordered]@{
-                stepInvocationId = $StepInvocationId
+                stepInvocationId = $StepInvocationID
                 serial = [ordered]@{ source = 'serial'; boots = 1; records = 120; kernelRecords = 9; faultRecords = 3
                     kinds = [string[]]@('rcu-stall', 'soft-lockup'); largestStallJiffies = 263625318; bytesRead = 4000; truncated = $false }
                 recorder = $null
@@ -283,7 +283,7 @@ Describe 'the guest kernel''s own reports in the failure record' {
     It 'carries the failing step''s reading into the record and onto the event' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
-        $f.StepGuestKernelFault = New-KernelReading -StepInvocationId 'leaf'
+        $f.StepGuestKernelFault = New-KernelReading -StepInvocationID 'leaf'
         $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $reading = $r.File.context.causeDetail.guestKernelFault
         $reading.serial.faultRecords | Should -Be 3
@@ -300,7 +300,7 @@ Describe 'the guest kernel''s own reports in the failure record' {
         $f.LastFailedStepInvocationId = 'wrapper'
         $f.OriginatingStepInvocationId = 'leaf'
         $f.OriginatingSequenceInvocationId = 'nested'
-        $f.StepGuestKernelFault = New-KernelReading -StepInvocationId 'leaf'
+        $f.StepGuestKernelFault = New-KernelReading -StepInvocationID 'leaf'
         $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.guestKernelFault.serial.faultRecords | Should -Be 3
         $r.Event.causeGuestKernelFault | Should -Be 'rcu-stall,soft-lockup'
@@ -308,7 +308,7 @@ Describe 'the guest kernel''s own reports in the failure record' {
     It 'keeps a recorder stall that may predate the step in the reading but out of what the step showed' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
-        $reading = New-KernelReading -StepInvocationId 'leaf'
+        $reading = New-KernelReading -StepInvocationID 'leaf'
         $reading.serial.kinds = [string[]]@()
         $reading.recorder = [ordered]@{ source = 'recorder'; faultRecords = 2; kinds = [string[]]@('hung-task', 'rcu-stall'); firstStallSampleIndex = 0; mayPredateStep = $true }
         $f.StepGuestKernelFault = $reading
@@ -322,7 +322,7 @@ Describe 'the guest kernel''s own reports in the failure record' {
     It 'drops a reading another step left behind' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
-        $f.StepGuestKernelFault = New-KernelReading -StepInvocationId 'earlier'
+        $f.StepGuestKernelFault = New-KernelReading -StepInvocationID 'earlier'
         $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.guestKernelFault | Should -BeNullOrEmpty
         $r.Event.causeGuestKernelFault | Should -Be ''
@@ -613,8 +613,8 @@ Describe 'the host''s own address moves in the failure record' {
     It 'opens the window at the cycle start when no step start was recorded, and an empty list is a host that held its address' {
         Add-MoveRow -AtUtc ([datetime]::UtcNow.AddMinutes(-30)) -From '192.168.7.89' -To '192.168.7.136'
         [void](Reset-FailState)
-        $savedGlobal = Save-YurunaTestGlobal -Name '__YurunaCycleStartUtc'
-        Set-YurunaTestGlobal -Value @{ __YurunaCycleStartUtc = [datetime]::UtcNow.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture) }
+        $savedGlobal = Save-YurunaTestGlobal -Name '__YurunaCycleStartTimeUtc'
+        Set-YurunaTestGlobal -Value @{ __YurunaCycleStartTimeUtc = [datetime]::UtcNow.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture) }
         try {
             $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
             $null -eq $r.File.context.causeDetail.hostAddressChanges | Should -BeFalse -Because 'the beacon record was read over the cycle window'
@@ -1446,8 +1446,8 @@ Describe 'Orchestration dependency record integration' {
             $child.File | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path
             $entryStartUtc = [datetime]::UtcNow.AddSeconds(-5)
             $ok = $false; $reason = 'Host action exited 1'; $inheritedClass = 'unknown'; $inheritedDependencies = @()
-            $entryVmName = ''; $HostType = 'host.windows.hyper-v'; $e = @{ name = 'initialize-lab' }
-            $null = @($entryStartUtc, $ok, $reason, $inheritedClass, $inheritedDependencies, $entryVmName, $HostType, $e)
+            $entryVMName = ''; $HostType = 'host.windows.hyper-v'; $e = @{ name = 'initialize-lab' }
+            $null = @($entryStartUtc, $ok, $reason, $inheritedClass, $inheritedDependencies, $entryVMName, $HostType, $e)
             . $script:InheritDependency
             . $script:PublishDependency
             $disk = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json -AsHashtable
@@ -2055,7 +2055,7 @@ Describe 'A page step that named how it ended' {
     It 'answers nothing for an empty step id' {
         $null = Reset-FailState
         Set-StepWebFailure -Context @{ StepInvocationId = ''; Step = [ordered]@{ action = 'webClick' } } -Kind not_found
-        Assert-Null (Get-StepWebFailureClass -StepInvocationId '')
+        Assert-Null (Get-StepWebFailureClass -StepInvocationID '')
         (Get-SequenceFailureState).StepWebFailure = $null
     }
     It 'gives way to a matched failure pattern' {

@@ -6,12 +6,12 @@
     "configsync.config_shared_secret_unavailable": {
       "message": "{path}：参考主机未提供经过验证的密钥。保留本地值。",
       "origin": "machine",
-      "sourceHash": "1b033232dc198afd40fb2c9d801d667ec5b08e28238f68a4b7a26adb795ca236"
+      "sourceHash": "1a0d5996af6f1f44a8833d6896f740009c026e7ab0eaea561b8c4d04d3b0c3cc"
     },
     "configsync.config_shared_secret_replaced": {
       "message": "{path}：{previous} -> <set>",
       "origin": "machine",
-      "sourceHash": "c7c7f2c1f36e5dae02052ec23860687de7dffd8fc41322adbfd5c7b595f9b72b"
+      "sourceHash": "380e208df25230013957dcf1def1c5d4cac37cb3b19aa03f562dd985d53a2012"
     },
     "configsync.operator_69ca94406cbb5c1f": {
       "sourceHash": "0cb4cd9cc816ef2cacd2048d4c05096cb0b242fc84c8da6e836acf3629af5215",
@@ -134,8 +134,9 @@
       "message": "{aggregatorUrl}已响应交换，但无法使用此实验室令牌解封回复。回复可能并非来自实验室的聚合器，或该代码已在其他代理上使用；请从Yuruna宿主机仪表板读取当前代码并重新运行。"
     },
     "configsync.operator_c593d83f1f3260d0": {
-      "sourceHash": "09f8b7c2a38a1bf2fbbc86b46f0ccf2e2b16741c8abf7fc09492dad65751c493",
-      "message": "{aggregatorUrl}已禁用lab-token交换（轮换已关闭，或代理没有内部身份验证密钥）。请在持有令牌的宿主机上重新构建caching-proxy服务，或检查pool-aggregator服务的标志。"
+      "sourceHash": "cb1090caa0965454e4fdbf2d7634d34917af1a15eb4be3383542638b3403fade",
+      "message": "{aggregatorUrl}已禁用lab-token交换（轮换已关闭，或代理没有内部身份验证密钥）。请在持有令牌的宿主机上重新构建caching-proxy服务，或检查pool-aggregator服务的标志。",
+      "origin": "machine"
     },
     "configsync.operator_cb757afbb07cffde": {
       "sourceHash": "7983853d28981ba9c3b060ed8b167c13c53176ad77783cfa5e1d1ac0da68bba8",
@@ -233,17 +234,18 @@
       "message": "参考宿主机{referenceHost}尚未与此宿主机的test.config.yml.template保持同步：\n{detail}\n  请从源头修复：在{referenceHost}上先运行“pwsh tools/Update-TestConfigNaming.ps1”，再运行“pwsh test/Test-Config.ps1”，然后重新运行此次同步。"
     },
     "configsync.operator_21a32e8df2354bc6": {
-      "sourceHash": "a56c33415396d0c2a14cce33371250923bdb40cc826507f92f3ff249540626d2",
+      "sourceHash": "4eb3863a4756c8b8f60bd869de7ac6c18525d46888b7599b3fa10aa63d73505a",
       "origin": "machine",
-      "message": "已输入实验室令牌，但此宿主机指定的缓存代理服务均未在:9400上响应，因此无法在此兑换令牌。请单独注册后重新运行此次同步：pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceHostService"
+      "message": "已输入实验室令牌，但此宿主机指定的缓存代理均未在:9400上响应，因此无法在此兑换令牌。请单独注册后重新运行此次同步：pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceHostService"
     },
     "configsync.operator_21d662e284475037": {
       "sourceHash": "deb792ee47a182ea9cfc45029bcb4747256a053c89ed82068c6c607eda51ba10",
       "message": "针对“{name}”的sudo Set-HostAlias以退出码{lASTEXITCODE}退出；请手动将“{iPAddress}  {name}”添加到/etc/hosts。"
     },
     "configsync.operator_2273c132a7fe499b": {
-      "sourceHash": "d22fc43a9bd9a3cf5e3b24f1b61d4f1f97c4f2c3c691d7c6fcc96d3c68dadbc6",
-      "message": "{aggregatorUrl}未响应（{why}）。请检查caching-proxy-service地址，并确认pool-aggregator服务正在该地址上运行。"
+      "sourceHash": "d5db0d753b0c1c03048414ed1d6f51392b2b014c1a933476e862ab9a9aee5e73",
+      "message": "{aggregatorUrl}未响应（{why}）。请检查caching-proxy-service地址，并确认pool-aggregator服务正在该地址上运行。",
+      "origin": "machine"
     },
     "configsync.operator_259ae96e9169d2f6": {
       "sourceHash": "8f87c8c692f3cfa959e22deee6bb924757dca81bb1a0e14122125ee2bfe39945",

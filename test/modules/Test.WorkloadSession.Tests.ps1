@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42faa836-16da-4910-b038-e5e248e152f1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@ BeforeAll {
     foreach ($folder in @('status/runtime', 'status/log', 'sequences', 'session')) {
         $null = New-Item -ItemType Directory -Path (Join-Path $script:Root $folder) -Force
     }
-    Set-Content -LiteralPath (Join-Path $script:Root 'test.config.yml') -Value 'testCycle: {}' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $script:Root 'test.config.yml') -Value 'cycle: {}' -Encoding ascii
     $env:YURUNA_RUNTIME_DIR = Join-Path $script:Root 'status/runtime'
     $env:YURUNA_LOG_DIR = Join-Path $script:Root 'status/log'
 
@@ -227,13 +227,13 @@ $instructions = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path
 $modulesDir = [string]$instructions['modulesDir']
 $context = $null
 if ($env:YURUNA_CYCLE_CONTEXT) { $context = ConvertFrom-Json -InputObject $env:YURUNA_CYCLE_CONTEXT -AsHashtable -DateKind String }
-$nodeId = $SequenceName
+$nodeID = $SequenceName
 if ($null -ne $context) {
     Import-Module (Join-Path $modulesDir 'Test.Status.psm1') -DisableNameChecking
-    $parentId = [string]$context['parentId']
-    $nodeId = "$parentId/$SequenceName"
-    Register-NestedRunNode -StatusPath ([string]$context['statusPath']) -NodeId $nodeId -ParentId $parentId -Name $SequenceName `
-        -Kind guest -CycleStartUtc ([string]$context['cycleStartUtc']) -Confirm:$false
+    $parentID = [string]$context['parentId']
+    $nodeID = "$parentID/$SequenceName"
+    Register-NestedRunNode -StatusPath ([string]$context['statusPath']) -NodeID $nodeID -ParentID $parentID -Name $SequenceName `
+        -Kind guest -CycleStartTimeUtc ([string]$context['cycleStartTimeUtc']) -Confirm:$false
 }
 Import-Module (Join-Path $modulesDir 'Test.SingleInstance.psm1') -DisableNameChecking
 $bound = [ordered]@{}
@@ -256,7 +256,7 @@ if ($instructions['failureOcrTail'] -and $null -ne $context) {
         $flipped = if ($rootFolder -match '\.incomplete$') { $rootFolder -replace '\.incomplete$', '' } else { "$rootFolder.incomplete" }
         if (Test-Path -LiteralPath $flipped) { $rootFolder = $flipped }
     }
-    $nestedFolder = Join-Path (Join-Path $rootFolder 'nested') ($nodeId -replace '[^A-Za-z0-9._-]', '_')
+    $nestedFolder = Join-Path (Join-Path $rootFolder 'nested') ($nodeID -replace '[^A-Za-z0-9._-]', '_')
     $null = New-Item -ItemType Directory -Path $nestedFolder -Force
     $failure = [ordered]@{ reason = 'step-failed'; failureClass = 'wait_timeout'; actionVerb = 'waitForText'; stepNumber = 1; totalSteps = 1
         context = [ordered]@{ causeDetail = [ordered]@{ ocrTail = [string]$instructions['failureOcrTail'] } } }
@@ -264,7 +264,7 @@ if ($instructions['failureOcrTail'] -and $null -ne $context) {
 }
 
 if ($instructions['startSleeper']) {
-    $info = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+    $info = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
     foreach ($argument in @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 60')) { $info.ArgumentList.Add($argument) }
     $info.UseShellExecute = $false
     $info.Environment['NO_COLOR'] = '1'
@@ -284,8 +284,8 @@ if ($sidecar -and $recordKind -ne 'missing') {
     if ($recordKind -eq 'unreadable') {
         [IO.File]::WriteAllText($sidecar, 'this is not JSON')
     } else {
-        $invocationId = if ($recordKind -eq 'mismatch') { [guid]::NewGuid().ToString('N') } else { [string]$env:YURUNA_SEQUENCE_INVOCATION_ID }
-        $completion = [ordered]@{ schema = 'yuruna.sequence-completion/v1'; invocationId = $invocationId
+        $invocationID = if ($recordKind -eq 'mismatch') { [guid]::NewGuid().ToString('N') } else { [string]$env:YURUNA_SEQUENCE_INVOCATION_ID }
+        $completion = [ordered]@{ schema = 'yuruna.sequence-completion/v1'; invocationId = $invocationID
             outcome = [string]$instructions['recordOutcome']; finishedVmName = [string]$instructions['finishedVmName'] }
         [IO.File]::WriteAllText($sidecar, (ConvertTo-Json -InputObject $completion))
     }
@@ -320,7 +320,7 @@ exit ([int]$instructions['exitCode'])
             Copy-Item -LiteralPath (Join-Path $frameworkSequences $fileName) -Destination (Join-Path $sequencesDir $fileName)
         }
         $configPath = Join-Path $testRoot 'test.config.yml'
-        Set-Content -LiteralPath $configPath -Value 'testCycle: {}' -Encoding ascii
+        Set-Content -LiteralPath $configPath -Value 'cycle: {}' -Encoding ascii
         Copy-Item -LiteralPath $script:StandInPath -Destination (Join-Path $testRoot 'Debug-TestSequence.ps1')
         return [ordered]@{ TestRoot = $testRoot; RepoRoot = $testRoot; ModulesDir = $PSScriptRoot; SequencesDir = $sequencesDir
             StatusDir = $statusDir; ConfigPath = $configPath }
@@ -330,23 +330,23 @@ exit ([int]$instructions['exitCode'])
     # global scope; a global function defined after it wins over them, also for
     # a call made inside a module, so no block of the file reaches a
     # hypervisor through these two names. A block that reads a VM state or a
-    # VM list sets $script:VmState in its own BeforeEach.
-    $script:VmState = @{}
+    # VM list sets $script:VMState in its own BeforeEach.
+    $script:VMState = @{}
     function global:Get-VMState {
         <#
         .SYNOPSIS
-            Fixture VM state: the entry of $script:VmState, absent otherwise.
+            Fixture VM state: the entry of $script:VMState, absent otherwise.
         #>
         param([string]$VMName)
-        if ($script:VmState.ContainsKey($VMName)) { return [string]$script:VmState[$VMName] }
+        if ($script:VMState.ContainsKey($VMName)) { return [string]$script:VMState[$VMName] }
         return 'absent'
     }
     function global:Get-VMName {
         <#
         .SYNOPSIS
-            Fixture VM list: the names $script:VmState holds, sorted.
+            Fixture VM list: the names $script:VMState holds, sorted.
         #>
-        return @($script:VmState.Keys | Sort-Object)
+        return @($script:VMState.Keys | Sort-Object)
     }
 
     function Use-WorkloadTestScreen {
@@ -413,7 +413,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
                 into the given primitives (a fresh copy of each per call).
             #>
             param(
-                [Parameter(Mandatory)][string]$OperationId,
+                [Parameter(Mandatory)][string]$OperationID,
                 [Parameter(Mandatory)][object[]]$Primitive,
                 [string]$Sentence = 'look around',
                 [string]$Intent = 'Run the fixture step',
@@ -427,7 +427,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
                     $copy
                 }
             }
-            $params = [ordered]@{ operationId = $OperationId; step = $Sentence; intent = $Intent }
+            $params = [ordered]@{ operationId = $OperationID; step = $Sentence; intent = $Intent }
             return (Invoke-WorkloadStepRequest -Call (Get-WorkloadTestCall -Params $params -ShouldStop $ShouldStop))
         }
 
@@ -437,12 +437,12 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
                 Runs one action.run operation of a registered verb.
             #>
             param(
-                [Parameter(Mandatory)][string]$OperationId,
+                [Parameter(Mandatory)][string]$OperationID,
                 [Parameter(Mandatory)][string]$Verb,
                 [System.Collections.IDictionary]$Field = ([ordered]@{}),
                 [string]$Intent = 'Run the fixture action'
             )
-            $params = [ordered]@{ operationId = $OperationId; action = $Verb; fields = $Field; intent = $Intent }
+            $params = [ordered]@{ operationId = $OperationID; action = $Verb; fields = $Field; intent = $Intent }
             return (Invoke-WorkloadActionRequest -Call (Get-WorkloadTestCall -Params $params))
         }
 
@@ -500,7 +500,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'runs a passing list with the step events a replayed sequence produces' {
             $make = { @((Get-WorkloadTestPrimitive -Verb workloadObserve), (Get-WorkloadTestPrimitive -Verb workloadInput)) }
             $script:Events.Clear()
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive (& $make)
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive (& $make)
             $operation = @{ Events = @($script:Events); Record = (Read-WorkloadTestFailureRecord) }
             Assert-Equal 'succeeded' $result.state
             $replayRun = & $script:Replay (& $make)
@@ -513,7 +513,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'fails a throwing handler as replay does' {
             $make = { @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ throwNow = $true }) }
             $script:Events.Clear()
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive (& $make)
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive (& $make)
             $operation = @{ Events = @($script:Events); Record = (Read-WorkloadTestFailureRecord) }
             Assert-Equal 'failed' $result.state
             Assert-NotNull $operation.Record 'the operation wrote a failure record'
@@ -527,7 +527,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'fails a handler that returns a string as replay does' {
             $make = { @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ returnText = $true }) }
             $script:Events.Clear()
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive (& $make)
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive (& $make)
             $operation = @{ Events = @($script:Events); Record = (Read-WorkloadTestFailureRecord) }
             Assert-Equal 'failed' $result.state
             Assert-NotNull $operation.Record 'the operation wrote a failure record'
@@ -558,7 +558,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'stops at the first failing primitive and counts the completed ones' {
             $primitives = @((Get-WorkloadTestPrimitive -Verb workloadInput), (Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true }),
                 (Get-WorkloadTestPrimitive -Verb workloadInput))
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive $primitives
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive $primitives
             Assert-Equal 'failed' $result.state
             Assert-Equal 1 $result.progress.completed
             Assert-Equal 3 $result.progress.total
@@ -581,7 +581,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
                     foreach ($key in @($caseStep.Keys)) { if ($key -ne 'verb') { $fields[$key] = $caseStep[$key] } }
                     Get-WorkloadTestPrimitive -Verb $caseStep.verb -Field $fields
                 })
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive $primitives
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive $primitives
             Assert-True ([string]$result.effect -ceq $Effect) "effect was $($result.effect), expected $Effect"
         }
 
@@ -607,7 +607,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             Mock Invoke-GuestSshPasswordRotation -ModuleName Test.SequenceHandler { @{ Ok = $true; Code = ''; Detail = ''; Answered = 3 } }
             $stepFields = [ordered]@{ timeoutSeconds = 30 }
             if ($Fields) { $stepFields.currentPassword = '${pass}'; $stepFields.newPassword = '${pass}' }
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'sshWaitReady' -Field $stepFields 3>$null 6>$null
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'sshWaitReady' -Field $stepFields 3>$null 6>$null
             Assert-True ([string]$result.state -ceq $State) "state was $($result.state), expected $State; $(ConvertTo-Json -InputObject $result.error -Depth 4 -Compress)"
             Assert-True ([string]$result.effect -ceq $Effect) "effect was $($result.effect), expected $Effect"
             $expectedSets = if ($null -ne $Set) { 1 } else { 0 }
@@ -615,14 +615,14 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'does not restart the console viewer for an operation' {
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-Equal 'succeeded' $result.state
             Should -Invoke Restart-VMConsole -ModuleName Test.SequenceEngine -Times 0 -Exactly
         }
 
         It 'keeps the engine module instance across the first operation' {
             $before = Get-Module -Name Test.SequenceEngine
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
             $after = Get-Module -Name Test.SequenceEngine
             Assert-Equal 'succeeded' $result.state
             Assert-Equal 1 @($before).Count
@@ -630,14 +630,14 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It "cannot inherit the previous operation's failure label on a crash" {
-            $first = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadObserve -Field @{ fail = $true }) -Intent 'Fail the first fixture step'
+            $first = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadObserve -Field @{ fail = $true }) -Intent 'Fail the first fixture step'
             Assert-Equal 'failed' $first.state
             $firstRecord = Read-WorkloadTestFailureRecord
             Assert-NotNull $firstRecord 'the first operation wrote a failure record'
             $earlierLabel = [string]$firstRecord['action']
             Assert-True ($earlierLabel.Length -gt 0) 'the first record names its action'
             Mock Resolve-YurunaOperatorProjectLabel -ModuleName Test.SequenceEngine { throw 'the label resolver crashed' }
-            $second = Invoke-WorkloadTestStep -OperationId 'op-2' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true }) -Intent 'Fail the second fixture step'
+            $second = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true }) -Intent 'Fail the second fixture step'
             Assert-Equal 'failed' $second.state
             $secondRecord = Read-WorkloadTestFailureRecord
             Assert-NotNull $secondRecord 'the crash wrote no failure record'
@@ -651,8 +651,8 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             $script:ExtensionCount = 0
             Mock Invoke-ExtensionExpression -ModuleName Test.SequenceVariable { $script:ExtensionCount++; "fixture-next-$($script:ExtensionCount)" }
             Initialize-WorkloadTestSession -Variables ([ordered]@{ username = 'u1'; loginUser = 'u1'; nonce = '${ext:fixture.Next()}' })
-            $null = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
-            $null = Invoke-WorkloadTestStep -OperationId 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
+            $null = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $null = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-Equal 2 $script:Contexts.Count
             Assert-True ([string]$script:Contexts[0].Vars['nonce'] -ceq 'fixture-next-1') "first operation saw $($script:Contexts[0].Vars['nonce'])"
             Assert-True ([string]$script:Contexts[1].Vars['nonce'] -ceq 'fixture-next-1') "second operation saw $($script:Contexts[1].Vars['nonce'])"
@@ -676,8 +676,8 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             Mock Resolve-TestSequencePlan -ModuleName Test.WorkloadSession { throw 'the planner must not run' }
             Mock Resolve-NamedSequenceChain -ModuleName Test.WorkloadSession { @{ effectiveVariables = [ordered]@{ a = '1'; b = '2' } } }
             Initialize-WorkloadTestSession -Sequence $script:ChainPath
-            $first = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
-            $second = Invoke-WorkloadTestStep -OperationId 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
+            $first = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $second = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-Equal 'succeeded' $first.state
             Assert-Equal 'succeeded' $second.state
             Should -Invoke Resolve-NamedSequenceChain -ModuleName Test.WorkloadSession -Times 1 -Exactly
@@ -697,7 +697,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'rebuilds the variables from RawVariables when called again' {
-            $null = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $null = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
             $journal = $script:Session.Journal
             Assert-Equal 1 $journal.Count
             Assert-Equal 1 $script:Session.OperationSeq
@@ -719,17 +719,17 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'follows a rename into the next operation' {
-            $renamed = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Field @{ rename = 'renamed-vm' })
+            $renamed = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Field @{ rename = 'renamed-vm' })
             Assert-True $renamed.renamed 'the first operation reports the rename'
-            $null = Invoke-WorkloadTestStep -OperationId 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
+            $null = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-True ([string]$script:Session.VMName -ceq 'renamed-vm') "the session names $($script:Session.VMName)"
             Assert-True ([string]$script:Session.Vars['vmName'] -ceq 'renamed-vm') "vmName is $($script:Session.Vars['vmName'])"
             Assert-True ([string]$script:Contexts[1].VMName -ceq 'renamed-vm') "the next handler saw $($script:Contexts[1].VMName)"
         }
 
         It 'gives two operations different detached-run tokens' {
-            $null = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
-            $null = Invoke-WorkloadTestStep -OperationId 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
+            $null = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $null = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
             $tokens = @(foreach ($seen in $script:Contexts) {
                     Get-GuestRunToken -SequencePath ([string]$seen.SequencePath) -StepNumber ([int]$seen.StepNum) -VMName ([string]$seen.VMName)
                 })
@@ -743,7 +743,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             $flag = Join-Path $env:YURUNA_RUNTIME_DIR 'control.cycle-restart'
             Set-Content -LiteralPath $flag -Value 'another writer' -Encoding ascii
             try {
-                $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput)
+                $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput)
                 Assert-Equal 'canceled' $result.state
                 Assert-Equal 0 $result.progress.completed
                 Assert-True ([string]$result.effect -ceq 'none-proven') "effect was $($result.effect)"
@@ -763,7 +763,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             $order = $script:Order
             $stop = { $order.Contains('handler') }.GetNewClosure()
             $primitives = @((Get-WorkloadTestPrimitive -Verb workloadInput), (Get-WorkloadTestPrimitive -Verb workloadInput), (Get-WorkloadTestPrimitive -Verb workloadInput))
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive $primitives -ShouldStop $stop
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive $primitives -ShouldStop $stop
             Assert-Equal 'canceled' $result.state
             Assert-Equal 'canceled' $result.outcome
             Assert-Equal 1 $result.progress.completed
@@ -779,7 +779,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             try {
                 $primitives = @((Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ run = { [IO.File]::WriteAllText($script:RestartFlag, 'other-writer') } }),
                     (Get-WorkloadTestPrimitive -Verb workloadInput), (Get-WorkloadTestPrimitive -Verb workloadInput))
-                $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive $primitives -ShouldStop $stop
+                $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive $primitives -ShouldStop $stop
                 Assert-Equal 'canceled' $result.state
                 Assert-Equal 1 @($script:Order | Where-Object { $_ -ceq 'handler' }).Count 'the second handler ran'
                 Assert-True (Test-Path -LiteralPath $script:RestartFlag -PathType Leaf) 'the flag of the other writer was removed'
@@ -803,7 +803,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
                 Remove-Item -LiteralPath $script:PauseFlag -Force -ErrorAction SilentlyContinue
             }
             try {
-                $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+                $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
                 Assert-True ($script:SleepSeen.Count -ge 1) 'the gate never slept'
                 Assert-Equal 0 $script:SleepSeen[0].Handlers 'the handler ran before the pause was released'
                 Assert-True ([string]$script:SleepSeen[0].Code -ceq 'sequence_paused_waiting_resume') "current-action.json held $($script:SleepSeen[0].Code)"
@@ -820,14 +820,14 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
                 if (-not $script:RefusalCode) { return $null }
                 return [ordered]@{ ok = $false; error = [ordered]@{ code = $script:RefusalCode; message = 'fixture refusal' } }
             }
-            $known = Invoke-WorkloadTestStep -OperationId 'op-known' -Primitive @(Get-WorkloadTestPrimitive)
+            $known = Invoke-WorkloadTestStep -OperationID 'op-known' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-Equal 'succeeded' $known.state
             $handlersBefore = $script:Order.Count
             $seqBefore = [int]$script:Session.OperationSeq
             $journalBefore = $script:Session.Journal.Count
             foreach ($code in @('workload_session_detached', 'workload_ownership_lost')) {
                 $script:RefusalCode = $code
-                $result = Invoke-WorkloadTestStep -OperationId "op-$code" -Primitive @(Get-WorkloadTestPrimitive)
+                $result = Invoke-WorkloadTestStep -OperationID "op-$code" -Primitive @(Get-WorkloadTestPrimitive)
                 Assert-False $result.ok
                 Assert-Equal 'failed' $result.state
                 Assert-False $result.dispatched
@@ -838,9 +838,9 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             Assert-Equal $seqBefore $script:Session.OperationSeq
             Assert-Equal $journalBefore $script:Session.Journal.Count
             Should -Invoke Get-WorkloadSessionRefusal -ModuleName Test.WorkloadSession -Times 3 -Exactly -ParameterFilter {
-                $Tool -ceq 'workload_step' -and $NeedsVm -and $NeedsOwnership
+                $Tool -ceq 'workload_step' -and $NeedsVM -and $NeedsOwnership
             }
-            $again = Invoke-WorkloadTestStep -OperationId 'op-known' -Primitive @(Get-WorkloadTestPrimitive)
+            $again = Invoke-WorkloadTestStep -OperationID 'op-known' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-True ([object]::ReferenceEquals($known, $again)) 'a known operation id was not answered from Results'
             Should -Invoke Get-WorkloadSessionRefusal -ModuleName Test.WorkloadSession -Times 3 -Exactly
         }
@@ -850,8 +850,8 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'the verbs a session may run are exactly these' {
             Clear-SequenceAction -Confirm:$false
             Import-Module (Join-Path $PSScriptRoot 'Test.SequenceHandler.psm1') -Force -Global -DisableNameChecking
-            $expected = @('callExtension', 'fetchAndExecute', 'inputText', 'inputTextAndEnter', 'networkRelease', 'passwdPrompt', 'pressKey',
-                'saveGuestClockSnapshot', 'saveSystemDiagnostic', 'sshExec', 'sshFetchAndExecute', 'sshWaitReady', 'takeScreenshot', 'tapOn',
+            $expected = @('callExtension', 'fetchAndExecute', 'inputText', 'networkRelease', 'passwdPrompt', 'pressKey',
+                'saveGuestClockSnapshot', 'saveSystemDiagnostic', 'sshExec', 'sshFetchAndExecute', 'sshWaitReady', 'takeScreenshot', 'tapOn', 'typeTextAndPressEnter',
                 'waitForAndEnter', 'waitForSeconds', 'waitForText', 'waitForTextWithNudge', 'webClick', 'webClose', 'webExpect', 'webFill',
                 'webOpen', 'webPress', 'webSelect')
             $allowed = Get-WorkloadAllowedVerb
@@ -864,16 +864,18 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             @{ Verb = 'saveDiskSnapshot'; Code = 'workload_verb_denied_vm_state' }
             @{ Verb = 'loadDiskSnapshot'; Code = 'workload_verb_denied_vm_state' }
             @{ Verb = 'recoverFromSnapshot'; Code = 'workload_verb_denied_vm_state' }
-            @{ Verb = 'break'; Code = 'workload_verb_denied_operator_hold' }
+            @{ Verb = 'breakpoint'; Code = 'workload_verb_denied_operator_hold' }
             @{ Verb = 'retry'; Code = 'workload_verb_denied_composite' }
             @{ Verb = 'workloadUnclassified'; Code = 'workload_verb_denied_unclassified' }
-            @{ Verb = 'typeAndEnter'; Code = 'workload_verb_alias' }
+            @{ Verb = 'typeAndEnter'; Code = 'workload_verb_unregistered' }
+            @{ Verb = 'inputTextAndEnter'; Code = 'workload_verb_unregistered' }
+            @{ Verb = 'TypeTextAndPressEnter'; Code = 'workload_verb_alias' }
             @{ Verb = 'WAITFORTEXT'; Code = 'workload_verb_alias' }
             @{ Verb = 'noSuchVerb'; Code = 'workload_verb_unregistered' }
         ) {
             $order = $script:Order
             Register-SequenceAction -Name 'workloadUnclassified' -CapturesOwnFailureScreenshot $true -Handler ({ param([hashtable]$Context) $null = $Context; $order.Add('unclassified handler'); $true }.GetNewClosure())
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb $Verb
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb $Verb
             Assert-False $result.ok
             Assert-False $result.dispatched
             Assert-True ([string]$result.error.code -ceq $Code) "code was $($result.error.code)"
@@ -883,14 +885,14 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'refuses a missing required field and names it' {
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'waitForText' -Field ([ordered]@{ timeoutSeconds = 5 })
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'waitForText' -Field ([ordered]@{ timeoutSeconds = 5 })
             Assert-True ([string]$result.error.code -ceq 'workload_field_missing') "code was $($result.error.code)"
             Assert-Match 'pattern' ([string]$result.error.message)
             Assert-Equal 0 $script:Session.OperationSeq
         }
 
         It 'refuses a field of the wrong type and names it' {
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'waitForText' -Field ([ordered]@{ pattern = 'x'; timeoutSeconds = 'ten' })
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'waitForText' -Field ([ordered]@{ pattern = 'x'; timeoutSeconds = 'ten' })
             Assert-True ([string]$result.error.code -ceq 'workload_field_invalid') "code was $($result.error.code)"
             Assert-Match 'timeoutSeconds' ([string]$result.error.message)
             Assert-Match 'integer' ([string]$result.error.message)
@@ -898,8 +900,8 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
 
         It 'validates the optional <Field> for <Action>' -ForEach @(
             @{ Action = 'startVm'; Field = 'frameIntervalSeconds'; BaseFields = @{} }
-            @{ Action = 'inputTextAndEnter'; Field = 'acknowledgeWithinSeconds'; BaseFields = @{ text = 'fixture' } }
-            @{ Action = 'typeAndEnter'; Field = 'acknowledgeWithinSeconds'; BaseFields = @{ text = 'fixture' } }
+            @{ Action = 'typeTextAndPressEnter'; Field = 'acknowledgeWithinSeconds'; BaseFields = @{ text = 'fixture' } }
+            @{ Action = 'typeTextAndPressEnter'; Field = 'charDelayMs'; BaseFields = @{ text = 'fixture' } }
         ) {
             $fields = $BaseFields.Clone()
             $result = Test-WorkloadActionField -Action $Action -Fields $fields
@@ -922,7 +924,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             foreach ($field in @('description', 'steps')) {
                 $fields = [ordered]@{ seconds = 0 }
                 $fields[$field] = 'reserved'
-                $result = Invoke-WorkloadTestAction -OperationId "op-$field" -Verb 'waitForSeconds' -Field $fields
+                $result = Invoke-WorkloadTestAction -OperationID "op-$field" -Verb 'waitForSeconds' -Field $fields
                 Assert-True ([string]$result.error.code -ceq 'workload_field_reserved') "code for $field was $($result.error.code)"
                 Assert-Match $field ([string]$result.error.message)
             }
@@ -930,7 +932,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'runs with an undeclared field and warns' {
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'waitForSeconds' -Field ([ordered]@{ seconds = 0; timeoutSecond = 5 }) -Intent 'Wait a moment'
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'waitForSeconds' -Field ([ordered]@{ seconds = 0; timeoutSecond = 5 }) -Intent 'Wait a moment'
             Assert-Equal 'succeeded' $result.state
             Assert-Equal 1 @($result.warnings).Count
             Assert-True ([string]$result.warnings[0].code -ceq 'workload_field_undeclared') "warning was $($result.warnings[0].code)"
@@ -939,14 +941,14 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
 
     Context 'secret input of a session' {
         It 'refuses a literal in a secret field' {
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = 'xxxx'; sensitive = $true })
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = 'xxxx'; sensitive = $true })
             Assert-True ([string]$result.error.code -ceq 'workload_secret_reference_required') "code was $($result.error.code)"
             Assert-Equal 0 $script:Order.Count 'a handler ran'
         }
 
         It 'refuses passwdPrompt text that is more than one reference' {
             Initialize-WorkloadTestSession -Variables $script:SecretVariables
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'passwdPrompt' -Field ([ordered]@{ pattern = 'Password:'; text = 'a${pass}' })
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'passwdPrompt' -Field ([ordered]@{ pattern = 'Password:'; text = 'a${pass}' })
             Assert-True ([string]$result.error.code -ceq 'workload_secret_reference_required') "code was $($result.error.code)"
         }
 
@@ -957,7 +959,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             Initialize-WorkloadTestSession -Variables $script:SecretVariables
             $fields = [ordered]@{ currentPassword = '${pass}'; newPassword = '${pass}' }
             $fields[$Field] = 'Literal-fixture-1'
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'sshWaitReady' -Field $fields
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'sshWaitReady' -Field $fields
             Assert-True ([string]$result.error.code -ceq 'workload_secret_reference_required') "code was $($result.error.code)"
             Assert-Match $Field ([string]$result.error.message) 'the refusal names the field'
             Assert-False (ConvertTo-Json -InputObject $result -Depth 6).Contains('Literal-fixture-1') 'the refusal holds the value'
@@ -983,20 +985,20 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'refuses a secret field naming an unknown variable' {
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = '${nope}'; sensitive = $true })
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = '${nope}'; sensitive = $true })
             Assert-True ([string]$result.error.code -ceq 'workload_secret_variable_unknown') "code was $($result.error.code)"
             Assert-Match 'nope' ([string]$result.error.message)
         }
 
         It 'treats an escaped token as a literal' {
             Initialize-WorkloadTestSession -Variables $script:SecretVariables
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = '$${pass}'; sensitive = $true })
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = '$${pass}'; sensitive = $true })
             Assert-True ([string]$result.error.code -ceq 'workload_secret_reference_required') "code was $($result.error.code)"
         }
 
         It 'refuses an intent with a variable token' {
             Initialize-WorkloadTestSession -Variables $script:SecretVariables
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = 'a' }) -Intent 'Type ${pass}'
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = 'a' }) -Intent 'Type ${pass}'
             Assert-True ([string]$result.error.code -ceq 'workload_intent_invalid') "code was $($result.error.code)"
             Assert-False (ConvertTo-Json -InputObject $result -Depth 6).Contains('S3cr3t-fixture') 'the refusal holds the value'
         }
@@ -1004,7 +1006,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'refuses a request that repeats a registered value without echoing it' {
             Initialize-WorkloadTestSession -Variables $script:SecretVariables
             $null = Register-SequenceSecret -Value 'S3cr3t-fixture' -Source 'fixture'
-            $result = Invoke-WorkloadTestAction -OperationId 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = 'S3cr3t-fixture' })
+            $result = Invoke-WorkloadTestAction -OperationID 'op-1' -Verb 'inputText' -Field ([ordered]@{ text = 'S3cr3t-fixture' })
             Assert-True ([string]$result.error.code -ceq 'workload_secret_literal') "code was $($result.error.code)"
             Assert-False (ConvertTo-Json -InputObject $result -Depth 6).Contains('S3cr3t-fixture') 'the refusal holds the value'
             Assert-Equal 0 $script:Order.Where({ $_ -ceq 'handler' }).Count 'a handler ran'
@@ -1015,7 +1017,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             $script:SeenSecret = $null
             $primitive = Get-WorkloadTestPrimitive -Verb workloadInput -Field ([ordered]@{ sensitive = $true; text = '${pass}'
                     run = { $script:SeenSecret = Test-SequenceSecretText -Text 'S3cr3t-fixture' } })
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
             Assert-Equal 'succeeded' $result.state
             $maskAt = $script:Order.IndexOf('mask:S3cr3t-fixture')
             $handlerAt = $script:Order.IndexOf('handler')
@@ -1028,7 +1030,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             Initialize-WorkloadTestSession -Variables $script:SecretVariables
             $script:MaskAnswer = $false
             $primitive = Get-WorkloadTestPrimitive -Verb workloadInput -Field ([ordered]@{ sensitive = $true; text = '${pass}' })
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
             Assert-True ([string]$result.error.code -ceq 'workload_mask_failed') "code was $($result.error.code)"
             Assert-False ($script:Order -contains 'handler') 'a handler ran'
             Assert-Equal 0 $script:Session.OperationSeq
@@ -1037,7 +1039,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'warns when a value registered during the run was not confirmed' {
             $primitive = Get-WorkloadTestPrimitive -Verb workloadObserve -Field ([ordered]@{
                     run = { $script:MaskAnswer = $false; $null = Register-SequenceSecret -Value 'late-value-1' } })
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @($primitive)
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @($primitive)
             Assert-Equal 'succeeded' $result.state
             $unconfirmed = @($result.warnings | Where-Object { [string]$_.code -ceq 'workload_mask_unconfirmed' })
             Assert-Equal 1 $unconfirmed.Count "warnings: $(ConvertTo-Json -InputObject $result.warnings -Depth 4 -Compress)"
@@ -1048,10 +1050,10 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             $script:SeenSensitive = $null
             $primitive = Get-WorkloadTestPrimitive -Verb workloadInput -Field ([ordered]@{ sensitive = $true; text = '${pass}'
                     run = { $script:SeenSensitive = [bool]$script:Session.SensitiveState } })
-            $first = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
+            $first = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
             Assert-True $script:SeenSensitive 'the handler ran before the session was sensitive'
             Assert-True $first.sensitiveState
-            $later = Invoke-WorkloadTestStep -OperationId 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
+            $later = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-False $later.secretInput 'the later operation had no secret input'
             Assert-True $later.sensitiveState 'the later operation left the sensitive state'
         }
@@ -1060,7 +1062,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             Initialize-WorkloadTestSession -Variables $script:SecretVariables
             $primitive = Get-WorkloadTestPrimitive -Verb workloadInput -FromStep 'type secret *** and press Enter' -Field ([ordered]@{
                     sensitive = $true; text = '${pass}'; say = 'said S3cr3t-fixture'; ocrTail = 'u1 login: S3cr3t-fixture'; fail = $true })
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
             Assert-Equal 'failed' $result.state
             Assert-True ($script:Order -contains 'mask:S3cr3t-fixture') 'the value was never registered'
             Assert-False (ConvertTo-Json -InputObject $result -Depth 12).Contains('S3cr3t-fixture') 'the result holds the value'
@@ -1079,12 +1081,12 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             $screenshot = Join-Path $env:YURUNA_LOG_DIR 'failure_screenshot_never-a-real-vm.png'
             try {
                 [IO.File]::WriteAllBytes($screenshot, [byte[]](1, 2, 3))
-                $before = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true })
+                $before = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true })
                 Assert-Equal 'failed' $before.state
                 Assert-True ([string](Get-WorkloadFailureResult -Session $script:Session).failure.evidence.screenshot -ceq $screenshot) 'the screenshot was not listed before secret input'
                 [IO.File]::WriteAllBytes($screenshot, [byte[]](1, 2, 3))
                 $primitive = Get-WorkloadTestPrimitive -Verb workloadInput -Field ([ordered]@{ sensitive = $true; text = '${pass}'; fail = $true })
-                $after = Invoke-WorkloadTestStep -OperationId 'op-2' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
+                $after = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @($primitive) -Sentence 'type secret ${pass} and press Enter'
                 Assert-Equal 'failed' $after.state
                 Assert-True (Test-Path -LiteralPath $screenshot -PathType Leaf) 'the screenshot is gone, so its absence proves nothing'
                 Assert-Null (Get-WorkloadFailureResult -Session $script:Session).failure.evidence.screenshot 'the screenshot was listed after secret input'
@@ -1099,14 +1101,14 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             Mock Invoke-ExtensionExpression -ModuleName Test.SequenceVariable { 'fixture-pass-1' }
             $sentence = 'login u1 with password ${ext:authentication.GetPassword(${username})}'
             $primitive = Get-WorkloadTestPrimitive -Verb workloadInput -Field ([ordered]@{ sensitive = $true; text = '${ext:authentication.GetPassword(${username})}' })
-            $first = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @($primitive) -Sentence $sentence
+            $first = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @($primitive) -Sentence $sentence
             Assert-Equal 'succeeded' $first.state
             Assert-Equal 1 $script:Session.Journal.Count
             Assert-True ([string]$script:Session.Journal[0]['yaml']).Contains('${ext:authentication.GetPassword(${username})}') "yaml was $($script:Session.Journal[0]['yaml'])"
             $journalFile = Join-Path $script:Session.Folder 'journal.ndjson'
             Assert-Equal 1 @(Get-Content -LiteralPath $journalFile).Count
             $handlers = @($script:Order | Where-Object { $_ -ceq 'handler' }).Count
-            $again = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @($primitive) -Sentence $sentence
+            $again = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @($primitive) -Sentence $sentence
             Assert-True ([object]::ReferenceEquals($first, $again)) 'the repeated id was not answered from the stored result'
             Assert-Equal $handlers @($script:Order | Where-Object { $_ -ceq 'handler' }).Count 'the repeated id invoked a handler'
             Assert-Equal 1 @(Get-Content -LiteralPath $journalFile).Count 'the repeated id added a line'
@@ -1114,14 +1116,14 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'journals a failed operation with its progress and effect and leaves it out of the runnable list' {
-            $failed = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @((Get-WorkloadTestPrimitive -Verb workloadInput), (Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true }))
+            $failed = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @((Get-WorkloadTestPrimitive -Verb workloadInput), (Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true }))
             Assert-Equal 'failed' $failed.state
             $entry = $script:Session.Journal[0]
             Assert-Equal 'failed' $entry['outcome']
             Assert-Equal 1 $entry['completedPrimitives']
             Assert-Equal 2 $entry['failedPrimitive']
             Assert-True ([string]$entry['effect'] -ceq 'applied') "effect was $($entry['effect'])"
-            $observed = Invoke-WorkloadTestStep -OperationId 'op-2' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadObserve -Field @{ fail = $true })
+            $observed = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadObserve -Field @{ fail = $true })
             Assert-True ([string]$observed.effect -ceq 'none-proven') "effect was $($observed.effect)"
             Assert-Equal 0 @(Get-WorkloadJournalEntry -Session $script:Session -RunnableOnly).Count
             $journal = Get-WorkloadJournalResult -Session $script:Session
@@ -1133,7 +1135,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'serves the last failure through Get-WorkloadFailureResult' {
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true })
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true })
             Assert-Equal 'failed' $result.state
             $record = Read-WorkloadTestFailureRecord
             Assert-NotNull $record
@@ -1145,7 +1147,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
 
         It 'keeps the outcome when the snapshot after the action fails' {
             Mock Save-WorkloadScreenSnapshot -ModuleName Test.WorkloadSession { throw 'the capture failed' }
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-Equal 'succeeded' $result.state
             Assert-True ([string]$result.snapshotError -ceq 'workload_capture_failed') "snapshotError was $($result.snapshotError)"
             Assert-True $result.journaled
@@ -1153,8 +1155,8 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
 
         It 'answers through the handler names the shell maps' {
             $expected = 'ok,state,outcome,dispatched,operationId,seq,tool,ran,surface,snapshot,events,progress,primitives,effect,journaled,secretInput,sensitiveState,vmName,renamed,warnings,startedAtUtc,endedAtUtc'
-            $step = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
-            $action = Invoke-WorkloadTestAction -OperationId 'op-2' -Verb 'waitForSeconds' -Field ([ordered]@{ seconds = 0 })
+            $step = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $action = Invoke-WorkloadTestAction -OperationID 'op-2' -Verb 'waitForSeconds' -Field ([ordered]@{ seconds = 0 })
             foreach ($answer in @($step, $action)) {
                 Assert-True ([string]::Equals($expected, (@($answer.Keys) -join ','), [StringComparison]::Ordinal)) "keys were $(@($answer.Keys) -join ',')"
                 Assert-True $answer.ok
@@ -1200,7 +1202,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
 
         It 'does not dispatch when the YAML does not read back equal' {
             Mock ConvertFrom-Yaml -ModuleName Test.WorkloadSession { , ([object[]]@([ordered]@{ step = 'a changed step'; on = 'screen'; description = 'Run the fixture step' })) }
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-True ([string]$result.error.code -ceq 'workload_yaml_mismatch') "code was $($result.error.code)"
             Assert-False ($script:Order -contains 'handler') 'a handler ran'
             Assert-Equal 0 $script:Session.OperationSeq
@@ -1222,7 +1224,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'journals an operation whose handler threw after dispatch and lets the exception out' {
             Mock ConvertTo-WorkloadFailureView -ModuleName Test.WorkloadSession { throw 'view' }
             $seqBefore = [int]$script:Session.OperationSeq
-            Assert-Throw { $null = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true }) }
+            Assert-Throw { $null = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Verb workloadInput -Field @{ fail = $true }) }
             Assert-Equal ($seqBefore + 1) $script:Session.OperationSeq
             $entries = @($script:Session.Journal | Where-Object { [string]$_['operationId'] -ceq 'op-1' })
             Assert-Equal 1 $entries.Count
@@ -1238,7 +1240,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             $logPath = Join-Path $script:Session.Folder 'engine.log'
             if (Test-Path -LiteralPath $logPath) { Remove-Item -LiteralPath $logPath -Recurse -Force }
             $null = New-Item -ItemType Directory -Path $logPath
-            $result = Invoke-WorkloadTestStep -OperationId 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Field @{ say = 'hello from the fixture' })
+            $result = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive -Field @{ say = 'hello from the fixture' })
             Assert-Equal 'succeeded' $result.state
             Assert-Equal 1 @($script:Order | Where-Object { $_ -ceq 'handler' }).Count
         }
@@ -1313,11 +1315,11 @@ Describe 'the runtime, the replays and the saving of a session' {
 
         # The VM verbs a session must never call; the driver's functions are
         # put back in AfterAll.
-        $script:VmVerbCalls = [System.Collections.Generic.List[string]]::new()
-        $script:SavedVmVerb = @{}
+        $script:VMVerbCalls = [System.Collections.Generic.List[string]]::new()
+        $script:SavedVMVerb = @{}
         foreach ($verbName in @('Stop-VMForce', 'Start-VM')) {
             $existing = Get-Item -LiteralPath "function:\$verbName" -ErrorAction SilentlyContinue
-            $script:SavedVmVerb[$verbName] = if ($existing) { $existing.ScriptBlock } else { $null }
+            $script:SavedVMVerb[$verbName] = if ($existing) { $existing.ScriptBlock } else { $null }
         }
         function global:Stop-VMForce {
             <#
@@ -1325,7 +1327,7 @@ Describe 'the runtime, the replays and the saving of a session' {
                 Fixture: records a call that would stop a VM.
             #>
             param([Parameter(ValueFromRemainingArguments)][object[]]$Rest)
-            $script:VmVerbCalls.Add("Stop-VMForce $($Rest -join ' ')")
+            $script:VMVerbCalls.Add("Stop-VMForce $($Rest -join ' ')")
         }
         function global:Start-VM {
             <#
@@ -1333,7 +1335,7 @@ Describe 'the runtime, the replays and the saving of a session' {
                 Fixture: records a call that would start a VM.
             #>
             param([Parameter(ValueFromRemainingArguments)][object[]]$Rest)
-            $script:VmVerbCalls.Add("Start-VM $($Rest -join ' ')")
+            $script:VMVerbCalls.Add("Start-VM $($Rest -join ' ')")
         }
 
         # A child that claims the runtime the way a session does, once the go
@@ -1384,7 +1386,7 @@ Write-Output ([string]$claimed)
             $script:FolderCount++
             $folder = Join-Path $script:Paths.TestRoot ('session-{0:D2}' -f $script:FolderCount)
             $null = New-Item -ItemType Directory -Path $folder -Force
-            $r = Start-WorkloadSessionRuntime -Paths $script:Paths -SessionId 'test' -Folder $folder -GuestKey $GuestKey -VMName $VMName `
+            $r = Start-WorkloadSessionRuntime -Paths $script:Paths -SessionID 'test' -Folder $folder -GuestKey $GuestKey -VMName $VMName `
                 -Sequence $Sequence -Variables $Variables
             if ($r['ok'] -eq $true) {
                 $script:OpenSessions.Add($r['Session'])
@@ -1458,10 +1460,10 @@ Write-Output ([string]$claimed)
             #>
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: ends a child process the case started.')]
-            param([int]$ProcessId, [long]$StartTicks)
-            if ($ProcessId -le 0) { return }
-            if (Test-WorkloadProcessIdentity -ProcessId $ProcessId -StartTicks $StartTicks) {
-                Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue
+            param([int]$ProcessID, [long]$StartTicks)
+            if ($ProcessID -le 0) { return }
+            if (Test-WorkloadProcessIdentity -ProcessID $ProcessID -StartTicks $StartTicks) {
+                Stop-Process -ID $ProcessID -Force -ErrorAction SilentlyContinue
             }
         }
 
@@ -1476,7 +1478,7 @@ Write-Output ([string]$claimed)
             param()
             if ($null -eq $script:Paths) { return }
             $sleeper = Read-WorkloadTestStandIn -Name 'sleeper.json'
-            if ($null -ne $sleeper) { Stop-WorkloadTestProcess -ProcessId ([int]$sleeper['pid']) -StartTicks ([long]$sleeper['startTicks']) }
+            if ($null -ne $sleeper) { Stop-WorkloadTestProcess -ProcessID ([int]$sleeper['pid']) -StartTicks ([long]$sleeper['startTicks']) }
         }
 
         function Start-WorkloadTestClaimChild {
@@ -1491,7 +1493,7 @@ Write-Output ([string]$claimed)
             $scriptPath = Join-Path $script:Paths.TestRoot 'claim.ps1'
             if (-not (Test-Path -LiteralPath $scriptPath)) { Set-Content -LiteralPath $scriptPath -Value $script:ClaimScriptText -Encoding ascii }
             $resultFile = Join-Path $script:Paths.TestRoot "claim-$Tag.txt"
-            $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+            $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
             foreach ($argument in @('-NoProfile', '-NonInteractive', '-File', $scriptPath, '-ModulesDir', $PSScriptRoot, '-GoFile', $GoFile,
                     '-ResultFile', $resultFile, '-DoneFile', $DoneFile)) {
                 $info.ArgumentList.Add($argument)
@@ -1514,7 +1516,7 @@ Write-Output ([string]$claimed)
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: starts a child process the case ends itself.')]
             param()
-            $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+            $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
             foreach ($argument in @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 60')) { $info.ArgumentList.Add($argument) }
             $info.UseShellExecute = $false
             $info.Environment['NO_COLOR'] = '1'
@@ -1551,29 +1553,29 @@ Write-Output ([string]$claimed)
             .SYNOPSIS
                 A sequence.run call for the case's session.
             #>
-            param([Parameter(Mandatory)][string]$OperationId, [Parameter(Mandatory)][string]$Sequence, [scriptblock]$ShouldStop = { $false })
-            return (Get-WorkloadTestCall -Params ([ordered]@{ operationId = $OperationId; sequence = $Sequence }) -ShouldStop $ShouldStop)
+            param([Parameter(Mandatory)][string]$OperationID, [Parameter(Mandatory)][string]$Sequence, [scriptblock]$ShouldStop = { $false })
+            return (Get-WorkloadTestCall -Params ([ordered]@{ operationId = $OperationID; sequence = $Sequence }) -ShouldStop $ShouldStop)
         }
     }
 
     AfterAll {
         foreach ($verbName in @('Stop-VMForce', 'Start-VM')) {
             Remove-Item -LiteralPath "function:\$verbName" -ErrorAction SilentlyContinue
-            if ($null -ne $script:SavedVmVerb[$verbName]) { Set-Item -LiteralPath "function:global:$verbName" -Value $script:SavedVmVerb[$verbName] }
+            if ($null -ne $script:SavedVMVerb[$verbName]) { Set-Item -LiteralPath "function:global:$verbName" -Value $script:SavedVMVerb[$verbName] }
         }
     }
 
     BeforeEach {
         $script:CaseEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_LOG_DIR', 'YURUNA_CYCLE_CONTEXT', 'YURUNA_CYCLE_GENERATION'
-        $script:CaseGlobal = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleStartUtc', '__YurunaCycleIdentity'
+        $script:CaseGlobal = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaLogFile', '__YurunaCycleStartTimeUtc', '__YurunaCycleIdentity'
         $script:Paths = Get-WorkloadTestHostPath
         $env:YURUNA_RUNTIME_DIR = Join-Path $script:Paths.StatusDir 'runtime'
         $env:YURUNA_LOG_DIR = Join-Path $script:Paths.StatusDir 'log'
-        $script:VmState = @{ 'test-guest.ubuntu.server.24-01' = 'running' }
+        $script:VMState = @{ 'test-guest.ubuntu.server.24-01' = 'running' }
         $script:FolderCount = 0
         $script:OpenSessions = [System.Collections.Generic.List[object]]::new()
         $script:Children = [System.Collections.Generic.List[object]]::new()
-        $script:VmVerbCalls.Clear()
+        $script:VMVerbCalls.Clear()
         $script:ScopeCalls = [System.Collections.Generic.List[object]]::new()
         $script:OwnedCalls = [System.Collections.Generic.List[object]]::new()
         $script:SurfaceResets = [System.Collections.Generic.List[string]]::new()
@@ -1585,16 +1587,16 @@ Write-Output ([string]$claimed)
         Mock Get-HostConditionVerdict -ModuleName Test.WorkloadRuntime { [pscustomobject]@{ Passed = $true; Condition = ''; Detail = '' } }
         Mock Test-ElevationRequired -ModuleName Test.WorkloadRuntime { $false }
         Mock Test-LibvirtGroupReExecNeeded -ModuleName Test.WorkloadRuntime { [pscustomobject]@{ Needed = $false } }
-        Mock Get-VmAdmission -ModuleName Test.WorkloadRuntime {
-            $occupants = @($script:VmState.Keys | Where-Object { $_ -ne $ExceptVmName -and $script:VmState[$_] -eq 'running' } | Sort-Object)
+        Mock Get-VMAdmission -ModuleName Test.WorkloadRuntime {
+            $occupants = @($script:VMState.Keys | Where-Object { $_ -ne $ExceptVMName -and $script:VMState[$_] -eq 'running' } | Sort-Object)
             [pscustomobject]@{ State = $(if ($occupants.Count) { 'occupied' } else { 'clear' }); Occupants = $occupants }
         }
         Mock Reset-WorkloadSurface -ModuleName Test.WorkloadRuntime { $script:SurfaceResets.Add([string]$Reason) }
         Mock Register-WorkloadOwnedProcess -ModuleName Test.WorkloadRuntime {
-            $script:OwnedCalls.Add([ordered]@{ Verb = 'register'; ProcessId = $ProcessId; StartTicks = $StartTicks; Role = $Role })
+            $script:OwnedCalls.Add([ordered]@{ Verb = 'register'; ProcessId = $ProcessID; StartTicks = $StartTicks; Role = $Role })
         }
         Mock Unregister-WorkloadOwnedProcess -ModuleName Test.WorkloadRuntime {
-            $script:OwnedCalls.Add([ordered]@{ Verb = 'unregister'; ProcessId = $ProcessId })
+            $script:OwnedCalls.Add([ordered]@{ Verb = 'unregister'; ProcessId = $ProcessID })
         }
         # The real function would resolve the authentication extension of the
         # copied sequences; this one gives a new session the keys the executor
@@ -1633,7 +1635,7 @@ Write-Output ([string]$claimed)
             }
         }
         Stop-WorkloadTestSleeper
-        foreach ($child in @($script:Children)) { Stop-WorkloadTestProcess -ProcessId $child.Process.Id -StartTicks $child.StartTicks }
+        foreach ($child in @($script:Children)) { Stop-WorkloadTestProcess -ProcessID $child.Process.Id -StartTicks $child.StartTicks }
         $null = Exit-YurunaOneShotLease -RuntimeDir (Join-Path $script:Paths.StatusDir 'runtime') -Confirm:$false
         Restore-YurunaTestEnvironment -Saved $script:CaseEnvironment
         Restore-YurunaTestGlobal -Saved $script:CaseGlobal
@@ -1686,7 +1688,7 @@ Write-Output ([string]$claimed)
                 Assert-True ([System.Linq.Enumerable]::SequenceEqual([byte[]]$before[$name], [byte[]][IO.File]::ReadAllBytes($path))) "the other owner's file '$name' changed"
             }
             $lease = Get-YurunaOneShotLeaseState -RuntimeDir $runtimeDir
-            Assert-NotEqual -Expected 'Self' -Actual $lease.State -Because 'a refused start holds nothing'
+            Assert-NotEqual -ExcludedValue 'Self' -Actual $lease.State -Because 'a refused start holds nothing'
             if ($Kind -in @('runner', 'gate')) { Assert-Equal -Expected 'Missing' -Actual $lease.State -Because 'the claim was given back' }
             Assert-Equal -Expected 0 -Actual $script:OpenSessions.Count -Because 'no session exists'
         }
@@ -1723,7 +1725,7 @@ Write-Output ([string]$claimed)
             $pauseBytes = [IO.File]::ReadAllBytes($pausePath)
             $listing = { @(Get-ChildItem -LiteralPath $script:Paths.StatusDir -Recurse -Force | ForEach-Object { $_.FullName } | Sort-Object) -join "`n" }
             $runtimeBefore = & $listing
-            $script:VmState['test-guest.ubuntu.server.24-01'] = 'stopped'
+            $script:VMState['test-guest.ubuntu.server.24-01'] = 'stopped'
 
             $r = Open-WorkloadTestRuntime
             Assert-Equal -Expected 'workload_vm_stopped' -Actual $r['error']['code']
@@ -1741,7 +1743,7 @@ Write-Output ([string]$claimed)
         }
 
         It 'closes the cycle and releases the lease when a step after registration throws' {
-            Mock Get-VmAdmission -ModuleName Test.WorkloadRuntime { throw 'admission fixture failure' }
+            Mock Get-VMAdmission -ModuleName Test.WorkloadRuntime { throw 'admission fixture failure' }
             $r = Open-WorkloadTestRuntime
             Assert-Equal -Expected 'workload_start_failed' -Actual $r['error']['code']
             $folders = @(Get-ChildItem -LiteralPath $env:YURUNA_LOG_DIR -Directory | ForEach-Object { $_.Name })
@@ -1790,7 +1792,7 @@ Write-Output ([string]$claimed)
             Assert-True ($s -is [hashtable]) "the session is a $($s.GetType().FullName)"
             Assert-False ($s -is [System.Collections.Specialized.OrderedDictionary]) 'the session is not an ordered dictionary'
             foreach ($key in @('SessionId', 'Folder', 'HostType', 'GuestKey', 'OsKey', 'VMName', 'RepoRoot', 'TestRoot', 'SequencesDir', 'ConfigPath',
-                    'Config', 'RuntimeDir', 'StatusPath', 'CycleStartUtc', 'CycleNumber', 'CycleFolder', 'SourceSequence', 'SourceSequencePath',
+                    'Config', 'RuntimeDir', 'StatusPath', 'CycleStartTimeUtc', 'CycleNumber', 'CycleFolder', 'SourceSequence', 'SourceSequencePath',
                     'SourceVariables', 'OverrideVariables', 'State', 'DetachReason', 'ReplayCounter', 'ActiveReplay')) {
                 Assert-True $s.ContainsKey($key) "the session has no key '$key'"
             }
@@ -1800,7 +1802,7 @@ Write-Output ([string]$claimed)
             Assert-Equal -Expected 'host.ubuntu.kvm' -Actual $s.HostType
             Assert-Equal -Expected (Join-Path $env:YURUNA_RUNTIME_DIR 'status.json') -Actual $s.StatusPath
             Assert-True ([string]$s.CycleFolder -and (Test-Path -LiteralPath $s.CycleFolder -PathType Container)) "the cycle folder '$($s.CycleFolder)' exists"
-            Assert-NotNull $s.CycleStartUtc 'the cycle start is stored'
+            Assert-NotNull $s.CycleStartTimeUtc 'the cycle start is stored'
             $status = Get-WorkloadTestStatus
             $rows = @($status['guests'] | Where-Object { $_['guestKey'] -eq 'guest.ubuntu.server.24' })
             Assert-Equal -Expected 1 -Actual $rows.Count -Because 'one guest row'
@@ -1819,14 +1821,14 @@ Write-Output ([string]$claimed)
             $folder = Join-Path $script:Paths.TestRoot 'session-handler'
             $null = New-Item -ItemType Directory -Path $folder -Force
             $refusedWorker = New-WorkloadTestWorker
-            $script:VmState['test-guest.ubuntu.server.24-01'] = 'stopped'
+            $script:VMState['test-guest.ubuntu.server.24-01'] = 'stopped'
             $refused = Invoke-WorkloadSessionStartRequest -Call @{ Id = 'r1'; Method = 'session.start'; SessionId = 'test'; SessionDir = $folder; RefBase = 0
                 ConfigPath = $script:Paths.ConfigPath; Worker = $refusedWorker; ShouldStop = { $false }; Progress = { }
                 Params = [ordered]@{ guestKey = 'guest.ubuntu.server.24'; vmName = 'test-guest.ubuntu.server.24-01' } }
             Assert-Equal -Expected 'workload_vm_stopped' -Actual $refused['error']['code']
             Assert-Null $refusedWorker.Session 'a refused start leaves no session'
 
-            $script:VmState['test-guest.ubuntu.server.24-01'] = 'running'
+            $script:VMState['test-guest.ubuntu.server.24-01'] = 'running'
             $worker = New-WorkloadTestWorker
             $reply = Invoke-WorkloadSessionStartRequest -Call @{ Id = 'r2'; Method = 'session.start'; SessionId = 'test'; SessionDir = $folder; RefBase = 0
                 ConfigPath = $script:Paths.ConfigPath; Worker = $worker; ShouldStop = { $false }; Progress = { }
@@ -1847,24 +1849,24 @@ Write-Output ([string]$claimed)
             @{ State = 'stopped'; Code = 'workload_vm_stopped' }
             @{ State = 'unknown'; Code = 'workload_vm_unknown' }
         ) {
-            if ($State -eq 'absent') { $script:VmState.Remove('test-guest.ubuntu.server.24-01') } else { $script:VmState['test-guest.ubuntu.server.24-01'] = $State }
+            if ($State -eq 'absent') { $script:VMState.Remove('test-guest.ubuntu.server.24-01') } else { $script:VMState['test-guest.ubuntu.server.24-01'] = $State }
             $r = Open-WorkloadTestRuntime
             Assert-Equal -Expected $Code -Actual $r['error']['code']
-            Assert-Equal -Expected 0 -Actual $script:VmVerbCalls.Count -Because "no VM verb ran: $($script:VmVerbCalls -join '; ')"
+            Assert-Equal -Expected 0 -Actual $script:VMVerbCalls.Count -Because "no VM verb ran: $($script:VMVerbCalls -join '; ')"
             Assert-Equal -Expected 'Missing' -Actual (Get-YurunaOneShotLeaseState -RuntimeDir $env:YURUNA_RUNTIME_DIR).State
         }
 
         It 'stops no other VM at session start and lists the ones that run' {
-            $script:VmState['other-vm-a'] = 'running'
-            $script:VmState['other-vm-b'] = 'stopped'
-            $script:VmState['other-vm-c'] = 'running'
+            $script:VMState['other-vm-a'] = 'running'
+            $script:VMState['other-vm-b'] = 'stopped'
+            $script:VMState['other-vm-c'] = 'running'
             $r = Open-WorkloadTestRuntime
             Assert-True ($r['ok'] -eq $true) "the start was refused: $(ConvertTo-Json -InputObject $r -Depth 6 -Compress)"
             Assert-StringEqual -Expected 'other-vm-a,other-vm-c' -Actual (@($r['OtherRunningVms']) -join ',')
-            Should -Invoke Get-VmAdmission -ModuleName Test.WorkloadRuntime -Times 1 -Exactly -ParameterFilter { $ExceptVmName -eq 'test-guest.ubuntu.server.24-01' }
-            Assert-Equal -Expected 0 -Actual $script:VmVerbCalls.Count -Because "no VM verb ran: $($script:VmVerbCalls -join '; ')"
-            Assert-Equal -Expected 'running' -Actual $script:VmState['other-vm-a']
-            Assert-Equal -Expected 'running' -Actual $script:VmState['other-vm-c']
+            Should -Invoke Get-VMAdmission -ModuleName Test.WorkloadRuntime -Times 1 -Exactly -ParameterFilter { $ExceptVMName -eq 'test-guest.ubuntu.server.24-01' }
+            Assert-Equal -Expected 0 -Actual $script:VMVerbCalls.Count -Because "no VM verb ran: $($script:VMVerbCalls -join '; ')"
+            Assert-Equal -Expected 'running' -Actual $script:VMState['other-vm-a']
+            Assert-Equal -Expected 'running' -Actual $script:VMState['other-vm-c']
         }
 
         It "keeps the source file's own variables apart from its prerequisites'" {
@@ -1917,7 +1919,7 @@ Write-Output ([string]$claimed)
             Assert-True ($r['ok'] -eq $true) "the start was refused: $(ConvertTo-Json -InputObject $r -Depth 6 -Compress)"
             $s = $r['Session']
             Assert-True (Test-WorkloadSessionOwnership -Session $s).Owned 'a new session owns its runtime'
-            Assert-Null (Get-WorkloadSessionRefusal -Session $s -Tool 'workload_step' -NeedsVm -NeedsOwnership) 'no refusal while owned'
+            Assert-Null (Get-WorkloadSessionRefusal -Session $s -Tool 'workload_step' -NeedsVM -NeedsOwnership) 'no refusal while owned'
             $pidFile = Join-Path $s.RuntimeDir 'oneshot.pid'
             $own = [IO.File]::ReadAllText($pidFile)
             $holder = Start-WorkloadTestSleeper
@@ -1976,8 +1978,8 @@ Write-Output ([string]$claimed)
             if ($openFolder -ne [string]$end.CycleFolder) { Assert-False (Test-Path -LiteralPath $openFolder) 'the open name is gone' }
             Assert-Equal -Expected 'ended' -Actual $s.State
             Assert-Equal -Expected 'Missing' -Actual (Get-YurunaOneShotLeaseState -RuntimeDir $env:YURUNA_RUNTIME_DIR).State
-            Assert-Equal -Expected 'running' -Actual $script:VmState['test-guest.ubuntu.server.24-01']
-            Assert-Equal -Expected 0 -Actual $script:VmVerbCalls.Count -Because "no VM verb ran: $($script:VmVerbCalls -join '; ')"
+            Assert-Equal -Expected 'running' -Actual $script:VMState['test-guest.ubuntu.server.24-01']
+            Assert-Equal -Expected 0 -Actual $script:VMVerbCalls.Count -Because "no VM verb ran: $($script:VMVerbCalls -join '; ')"
             $ends = @(Get-Content -LiteralPath (Join-Path $end.CycleFolder 'cycle.events.ndjson') | ForEach-Object { ConvertFrom-Json -InputObject $_ -AsHashtable } |
                     Where-Object { $_['event'] -eq 'cycle_end' })
             $statusBytes = [IO.File]::ReadAllBytes((Join-Path $env:YURUNA_RUNTIME_DIR 'status.json'))
@@ -1991,7 +1993,7 @@ Write-Output ([string]$claimed)
         }
 
         It 'is safe to call twice and after a failed start' {
-            $script:VmState['test-guest.ubuntu.server.24-01'] = 'stopped'
+            $script:VMState['test-guest.ubuntu.server.24-01'] = 'stopped'
             $refused = Open-WorkloadTestRuntime
             Assert-Equal -Expected 'workload_vm_stopped' -Actual $refused['error']['code']
             $worker = New-WorkloadTestWorker
@@ -2053,7 +2055,7 @@ Write-Output ([string]$claimed)
 
         It 'starts the replay with the session VM, the guest key, -NoProjectClone and the start step' {
             Write-WorkloadTestStandIn
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             Assert-Equal -Expected 'passed' -Actual $result['verdict']
             $recorded = Read-WorkloadTestStandIn
             $arguments = [string[]]@($recorded['commandLine'])
@@ -2070,7 +2072,7 @@ Write-Output ([string]$claimed)
 
         It 'starts at the first step of the named sequence' {
             Write-WorkloadTestStandIn
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence 'workload.guest.ubuntu.server.24')
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence 'workload.guest.ubuntu.server.24')
             Assert-Equal -Expected 'passed' -Actual $result['verdict']
             $prerequisiteSteps = @((Read-SequenceFile -Path (Join-Path $script:Paths.SequencesDir 'start.guest.ubuntu.server.24.yml'))['steps']).Count
             Assert-True ($prerequisiteSteps -gt 0) 'the prerequisite has steps'
@@ -2080,7 +2082,7 @@ Write-Output ([string]$claimed)
 
         It 'passes a name, never a path, to the child' {
             Write-WorkloadTestStandIn
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence 'start.guest.ubuntu.server.24.yml')
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence 'start.guest.ubuntu.server.24.yml')
             Assert-Equal -Expected 'passed' -Actual $result['verdict']
             Assert-True ([string]::Equals('start.guest.ubuntu.server.24', [string](Read-WorkloadTestStandIn)['bound']['SequenceName'], [StringComparison]::Ordinal)) 'the child got the stripped name'
             $configPath = $script:Paths.ConfigPath
@@ -2089,7 +2091,7 @@ Write-Output ([string]$claimed)
 
         It 'publishes the cycle context to the child and removes it from its own environment' {
             Write-WorkloadTestStandIn
-            $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             $contextText = [string](Read-WorkloadTestStandIn)['environment']['YURUNA_CYCLE_CONTEXT']
             Assert-True ([bool]$contextText) 'the child received a cycle context'
             $context = ConvertFrom-Json -InputObject $contextText -AsHashtable -DateKind String
@@ -2100,14 +2102,14 @@ Write-Output ([string]$claimed)
 
         It 'the child sees the lease held by its parent and the parent holds it afterwards' {
             Write-WorkloadTestStandIn
-            $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             Assert-Equal -Expected 'Held' -Actual (Read-WorkloadTestStandIn)['leaseState']
             Assert-Equal -Expected 'Self' -Actual (Get-YurunaOneShotLeaseState -RuntimeDir $env:YURUNA_RUNTIME_DIR).State
         }
 
         It 'registers the child as an owned process and removes it when the replay completes' {
             Write-WorkloadTestStandIn
-            $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             $childPid = [int](Read-WorkloadTestStandIn)['pid']
             $registered = @($script:OwnedCalls | Where-Object { $_.Verb -eq 'register' })
             $unregistered = @($script:OwnedCalls | Where-Object { $_.Verb -eq 'unregister' })
@@ -2121,7 +2123,7 @@ Write-Output ([string]$claimed)
 
         It 'writes the replay files under the owner cycle folder' {
             Write-WorkloadTestStandIn
-            $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             $names = @('r0001.out.log', 'r0001.err.log', 'r0001.completion.json')
             foreach ($name in $names) {
                 Assert-True (Test-Path -LiteralPath (Join-Path (Join-Path $script:Session.CycleFolder 'workload-replay') $name) -PathType Leaf) "the cycle folder holds $name"
@@ -2137,9 +2139,9 @@ Write-Output ([string]$claimed)
 
         It 'gives every replay its own parent node and nested folder' {
             Write-WorkloadTestStandIn -Setting @{ exitCode = 1; recordOutcome = 'fail'; failureOcrTail = 'first replay failed here' }
-            $first = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $first = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             Write-WorkloadTestStandIn
-            $second = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-2' -Sequence $script:ReplaySequence)
+            $second = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-2' -Sequence $script:ReplaySequence)
             Assert-Equal -Expected 'r0001' -Actual $first['replayId']
             Assert-Equal -Expected 'r0002' -Actual $second['replayId']
             Assert-Equal -Expected 'failed' -Actual $first['verdict']
@@ -2175,7 +2177,7 @@ Write-Output ([string]$claimed)
         ) {
             $sleep = if ($Stop) { 60 } else { 0 }
             Write-WorkloadTestStandIn -Setting @{ exitCode = $Exit; record = $Record; recordOutcome = $Outcome; sleepSeconds = $sleep }
-            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationId 'op-1'
+            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationID 'op-1'
             Assert-True ($start['ok'] -eq $true) 'the replay started'
             $handle = $script:Session.ActiveReplay
             $result = switch ($Stop) {
@@ -2207,7 +2209,7 @@ Write-Output ([string]$claimed)
             [IO.File]::WriteAllText((Join-Path $env:YURUNA_LOG_DIR 'last_failure.json'),
                 '{"reason":"stale","failureClass":"wait_timeout","context":{"causeDetail":{"ocrTail":"a stale tail"}}}')
             Write-WorkloadTestStandIn
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             Assert-Equal -Expected 'passed' -Actual $result['verdict']
             Assert-Equal -Expected 'matched' -Actual $result['recordState']
             Assert-Null $result['failure'] 'no failure is reported'
@@ -2216,7 +2218,7 @@ Write-Output ([string]$claimed)
 
         It 'returns the replay result without a path of an unfiltered artifact' {
             Write-WorkloadTestStandIn
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             Assert-StringEqual -Expected ('ok,state,verdict,effect,exitCode,sequence,sequencePath,startStep,replayId,invocationId,operationId,recordState,' +
                 'completionRecord,reason,vmName,vmRenamed,vmState,sessionState,failure,outputTruncated,durationSeconds,childStopped') -Actual (@($result.Keys) -join ',')
             foreach ($key in @('failureRecordPath', 'transcriptPath', 'outputLogPath', 'errorLogPath')) { Assert-False $result.Contains($key) "the result has $key" }
@@ -2229,7 +2231,7 @@ Write-Output ([string]$claimed)
                 Enable-SequenceSecretFilter
                 $null = Register-SequenceSecret -Value 'S3cr3t-replay-1'
                 Write-WorkloadTestStandIn -Setting @{ exitCode = 1; recordOutcome = 'fail'; failureOcrTail = 'u1 login: S3cr3t-replay-1' }
-                $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+                $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
                 Assert-Equal -Expected 'failed' -Actual $result['verdict']
                 $viewPath = Join-Path $script:Session.Folder 'failure-0001.json'
                 Assert-True (Test-Path -LiteralPath $viewPath) 'the failure view was written'
@@ -2247,10 +2249,10 @@ Write-Output ([string]$claimed)
             $s = $script:Session
             $s.OperationSeq = 3
             $s.SensitiveState = $false
-            $unknown = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence 'no.such.sequence')
+            $unknown = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence 'no.such.sequence')
             $s.State = 'detached'
             $s.DetachReason = 'fixture'
-            $detached = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-2' -Sequence $script:ReplaySequence)
+            $detached = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-2' -Sequence $script:ReplaySequence)
             foreach ($case in @(@{ Result = $unknown; Code = 'workload_sequence_not_found' }, @{ Result = $detached; Code = 'workload_session_detached' })) {
                 $r = $case.Result
                 Assert-False $r['ok'] 'refused'
@@ -2268,7 +2270,7 @@ Write-Output ([string]$claimed)
             $s.State = 'attached'
             $s.DetachReason = ''
             Write-WorkloadTestStandIn
-            $ran = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-3' -Sequence $script:ReplaySequence)
+            $ran = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-3' -Sequence $script:ReplaySequence)
             Assert-Equal -Expected 'passed' -Actual $ran['verdict']
             Assert-Equal -Expected 4 -Actual $s.OperationSeq
             Assert-True $s.SensitiveState 'a replay that started makes the session sensitive'
@@ -2290,9 +2292,9 @@ Write-Output ([string]$claimed)
 
         It 'follows a VM rename reported by the child and forgets the proven address' {
             Mock Clear-ProvenGuestAddress -ModuleName Test.WorkloadRuntime { }
-            $script:VmState['renamed-guest-01'] = 'running'
+            $script:VMState['renamed-guest-01'] = 'running'
             Write-WorkloadTestStandIn -Setting @{ finishedVmName = 'renamed-guest-01' }
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             Assert-Equal -Expected 'passed' -Actual $result['verdict']
             Assert-Equal -Expected 'renamed-guest-01' -Actual $result['vmName']
             Assert-True $result['vmRenamed'] 'the rename is reported'
@@ -2304,15 +2306,15 @@ Write-Output ([string]$claimed)
 
         It 'detaches the session when no VM is running after the replay' {
             Write-WorkloadTestStandIn
-            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationId 'op-1'
+            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationID 'op-1'
             Assert-True ($start['ok'] -eq $true) 'the replay started'
-            $script:VmState['test-guest.ubuntu.server.24-01'] = 'stopped'
+            $script:VMState['test-guest.ubuntu.server.24-01'] = 'stopped'
             $result = Wait-WorkloadTestReplayResult -Session $script:Session
             Assert-Equal -Expected 'detached' -Actual $result['sessionState']
             Assert-Equal -Expected 'stopped' -Actual $result['vmState']
             Assert-Equal -Expected 'detached' -Actual $script:Session.State
             Assert-Equal -Expected 'vm-stopped' -Actual $script:Session.DetachReason
-            Assert-Equal -Expected 'workload_session_detached' -Actual (Get-WorkloadSessionRefusal -Session $script:Session -Tool 'workload_step' -NeedsVm)['error']['code']
+            Assert-Equal -Expected 'workload_session_detached' -Actual (Get-WorkloadSessionRefusal -Session $script:Session -Tool 'workload_step' -NeedsVM)['error']['code']
         }
 
         It "refuses an orchestration, a host action, an unknown name and another guest's sequence before it starts a process" {
@@ -2327,7 +2329,7 @@ Write-Output ([string]$claimed)
                     @{ Sequence = 'lab.host.action'; Code = 'workload_sequence_not_guest' }
                     @{ Sequence = 'no.such.sequence'; Code = 'workload_sequence_not_found' }
                     @{ Sequence = 'start.other.fixture'; Code = 'workload_sequence_not_guest' })) {
-                $r = Start-WorkloadReplay -Session $script:Session -Sequence $case.Sequence -OperationId 'op-1'
+                $r = Start-WorkloadReplay -Session $script:Session -Sequence $case.Sequence -OperationID 'op-1'
                 Assert-Equal -Expected $case.Code -Actual $r['error']['code'] -Because "the sequence '$($case.Sequence)'"
             }
             Assert-Equal -Expected 0 -Actual $script:OwnedCalls.Count -Because 'no process was started'
@@ -2339,16 +2341,16 @@ Write-Output ([string]$claimed)
             $s = $script:Session
             $s.State = 'detached'
             $s.DetachReason = 'fixture'
-            Assert-Equal -Expected 'workload_session_detached' -Actual (Get-WorkloadSessionRefusal -Session $s -Tool 'workload_run_sequence' -NeedsVm -NeedsOwnership)['error']['code']
-            Assert-Equal -Expected 'workload_session_detached' -Actual (Start-WorkloadReplay -Session $s -Sequence $script:ReplaySequence -OperationId 'op-1')['error']['code']
+            Assert-Equal -Expected 'workload_session_detached' -Actual (Get-WorkloadSessionRefusal -Session $s -Tool 'workload_run_sequence' -NeedsVM -NeedsOwnership)['error']['code']
+            Assert-Equal -Expected 'workload_session_detached' -Actual (Start-WorkloadReplay -Session $s -Sequence $script:ReplaySequence -OperationID 'op-1')['error']['code']
             $s.State = 'attached'
             $s.DetachReason = ''
             $pidFile = Join-Path $s.RuntimeDir 'oneshot.pid'
             $own = [IO.File]::ReadAllText($pidFile)
             try {
                 Remove-Item -LiteralPath $pidFile -Force
-                Assert-Equal -Expected 'workload_ownership_lost' -Actual (Get-WorkloadSessionRefusal -Session $s -Tool 'workload_run_sequence' -NeedsVm -NeedsOwnership)['error']['code']
-                Assert-Equal -Expected 'workload_ownership_lost' -Actual (Start-WorkloadReplay -Session $s -Sequence $script:ReplaySequence -OperationId 'op-2')['error']['code']
+                Assert-Equal -Expected 'workload_ownership_lost' -Actual (Get-WorkloadSessionRefusal -Session $s -Tool 'workload_run_sequence' -NeedsVM -NeedsOwnership)['error']['code']
+                Assert-Equal -Expected 'workload_ownership_lost' -Actual (Start-WorkloadReplay -Session $s -Sequence $script:ReplaySequence -OperationID 'op-2')['error']['code']
             } finally {
                 [IO.File]::WriteAllText($pidFile, $own)
             }
@@ -2361,7 +2363,7 @@ Write-Output ([string]$claimed)
                     @{ Expected = 'searched /x'; Body = { Write-Information 'searched /x' -InformationAction Continue; @{ resolveFailed = $true } } }
                     @{ Expected = 'boom'; Body = { throw 'boom' } })) {
                 Mock Resolve-TestSequencePlan -ModuleName Test.WorkloadRuntime -MockWith $case.Body
-                $r = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationId 'op-1' 3>$null 6>$null
+                $r = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationID 'op-1' 3>$null 6>$null
                 Assert-Equal -Expected 'workload_plan_invalid' -Actual $r['error']['code']
                 Assert-Match -Pattern ([regex]::Escape($case.Expected)) -Actual $r['error']['message'] -Because 'the refusal says why'
             }
@@ -2371,7 +2373,7 @@ Write-Output ([string]$claimed)
 
         It 'stops the child tree at the deadline and reports an uncertain effect' {
             Write-WorkloadTestStandIn -Setting @{ sleepSeconds = 60; startSleeper = $true }
-            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationId 'op-1'
+            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationID 'op-1'
             Assert-True ($start['ok'] -eq $true) 'the replay started'
             $handle = $script:Session.ActiveReplay
             $childPid = $handle.ChildPid
@@ -2381,8 +2383,8 @@ Write-Output ([string]$claimed)
             $result = Get-WorkloadReplayResult -Session $script:Session -NowUtc $handle.DeadlineUtc.AddSeconds(1)
             Assert-Equal -Expected 'timed-out' -Actual $result['verdict']
             Assert-Equal -Expected 'uncertain' -Actual $result['effect']
-            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { -not (Test-WorkloadProcessIdentity -ProcessId $childPid -StartTicks $childTicks) }.GetNewClosure()) 'the stand-in is gone'
-            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { -not (Test-WorkloadProcessIdentity -ProcessId ([int]$sleeper['pid']) -StartTicks ([long]$sleeper['startTicks'])) }.GetNewClosure()) 'the sleeper is gone'
+            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { -not (Test-WorkloadProcessIdentity -ProcessID $childPid -StartTicks $childTicks) }.GetNewClosure()) 'the stand-in is gone'
+            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { -not (Test-WorkloadProcessIdentity -ProcessID ([int]$sleeper['pid']) -StartTicks ([long]$sleeper['startTicks'])) }.GetNewClosure()) 'the sleeper is gone'
         }
 
         It 'cancel stops the child tree and marks both nested nodes failed' {
@@ -2390,7 +2392,7 @@ Write-Output ([string]$claimed)
             $outPath = Join-Path $script:Paths.TestRoot 'standin.out.json'
             $giveUpAt = [Environment]::TickCount64 + 30000
             $shouldStop = { (Test-Path -LiteralPath $outPath) -or [Environment]::TickCount64 -ge $giveUpAt }.GetNewClosure()
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence -ShouldStop $shouldStop)
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence -ShouldStop $shouldStop)
             Assert-Equal -Expected 'canceled' -Actual $result['state']
             Assert-Equal -Expected 'canceled' -Actual $result['verdict']
             $entries = @(Get-WorkloadJournalEntry -Session $script:Session)
@@ -2404,7 +2406,7 @@ Write-Output ([string]$claimed)
 
         It 'answers workload_no_session for a replay and a save without a session' {
             $script:Worker = New-WorkloadTestWorker
-            $run = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $run = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             $save = Invoke-WorkloadSequenceSaveRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ name = 'x'; description = 'x'; resource = @('start.guest.ubuntu.server.24') }))
             Assert-Equal -Expected 'workload_no_session' -Actual $run['error']['code']
             Assert-Equal -Expected 'workload_no_session' -Actual $save['error']['code']
@@ -2414,7 +2416,7 @@ Write-Output ([string]$claimed)
         It 'reports spawn-failed for a script that cannot start and leaves the session attached' {
             Mock Get-PwshExePath -ModuleName Test.WorkloadRuntime { Join-Path $script:Root 'no-such-pwsh' }
             Write-WorkloadTestStandIn
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             Assert-False $result['ok'] 'the replay failed'
             Assert-Equal -Expected 'failed' -Actual $result['state']
             Assert-False $result['dispatched'] 'not dispatched'
@@ -2431,7 +2433,7 @@ Write-Output ([string]$claimed)
         It "does not wait for a process that kept the child's output open" {
             Write-WorkloadTestStandIn -Setting @{ exitCode = 3; sleepSeconds = 0; record = 'missing'; startSleeper = $true }
             try {
-                $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationId 'op-1'
+                $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationID 'op-1'
                 Assert-True ($start['ok'] -eq $true) 'the replay started'
                 $handle = $script:Session.ActiveReplay
                 Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { Test-Path -LiteralPath (Join-Path $script:Paths.TestRoot 'sleeper.json') }) 'the sleeper started'
@@ -2443,7 +2445,7 @@ Write-Output ([string]$claimed)
                 Assert-NotNull $result 'the replay completed'
                 Assert-True $result['outputTruncated'] 'the output is reported truncated'
                 Assert-True ($watch.Elapsed.TotalSeconds -lt 30) "the result took $($watch.Elapsed.TotalSeconds) s"
-                Assert-True (Test-WorkloadProcessIdentity -ProcessId ([int]$sleeper['pid']) -StartTicks ([long]$sleeper['startTicks'])) 'the sleeper still runs'
+                Assert-True (Test-WorkloadProcessIdentity -ProcessID ([int]$sleeper['pid']) -StartTicks ([long]$sleeper['startTicks'])) 'the sleeper still runs'
             } finally {
                 Stop-WorkloadTestSleeper
             }
@@ -2451,7 +2453,7 @@ Write-Output ([string]$claimed)
 
         It 'the handlers keep the engine out of the worker until a session starts and never start the host service, refresh the project or sweep VMs' {
             $forbidden = @('Start-YurunaHostServiceIfEnabled', 'Invoke-CycleCheckoutStep', 'Update-ProjectClone', 'Invoke-CycleAdmissionStep',
-                'Invoke-HostVmAdmission', 'Start-PerfCycle', 'Save-RecoveryResult')
+                'Invoke-HostVMAdmission', 'Start-PerfCycle', 'Save-RecoveryResult')
             $moduleSetCalls = 0
             foreach ($path in @((Join-Path $PSScriptRoot 'Test.WorkloadSession.psm1'), (Join-Path $PSScriptRoot 'Test.WorkloadRuntime.psm1'),
                     (Join-Path (Split-Path -Parent $PSScriptRoot) 'service/Invoke-WorkloadSession.ps1'))) {
@@ -2473,14 +2475,14 @@ Write-Output ([string]$claimed)
 
         It 'ending the session stops a running replay and closes its logs before the cycle folder is renamed' {
             Write-WorkloadTestStandIn -Setting @{ sleepSeconds = 60 }
-            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationId 'op-1'
+            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationID 'op-1'
             Assert-True ($start['ok'] -eq $true) 'the replay started'
             $handle = $script:Session.ActiveReplay
             $childPid = $handle.ChildPid
             $childTicks = $handle.Process.StartTime.ToUniversalTime().Ticks
             $null = Wait-WorkloadTestCondition -Seconds 30 -Condition { Test-Path -LiteralPath (Join-Path $script:Paths.TestRoot 'standin.out.json') }
             $end = Stop-WorkloadSessionRuntime -Session $script:Session
-            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { -not (Test-WorkloadProcessIdentity -ProcessId $childPid -StartTicks $childTicks) }.GetNewClosure()) 'the child is gone'
+            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { -not (Test-WorkloadProcessIdentity -ProcessID $childPid -StartTicks $childTicks) }.GetNewClosure()) 'the child is gone'
             Assert-Null $script:Session.ActiveReplay 'no replay is active'
             Assert-Equal -Expected 'fail' -Actual (Get-WorkloadTestStatus)['nested'][$script:ParentNode]['status']
             Assert-False ([string]$end.CycleFolder).EndsWith('.incomplete') 'the cycle folder has its bare name'
@@ -2494,7 +2496,7 @@ Write-Output ([string]$claimed)
             Write-WorkloadTestStandIn -Setting @{ sleepSeconds = 60 }
             $outPath = Join-Path $script:Paths.TestRoot 'standin.out.json'
             $shouldStop = { if (Test-Path -LiteralPath $outPath) { throw 'the poll fixture threw' }; $false }.GetNewClosure()
-            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence -ShouldStop $shouldStop)
+            $result = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence -ShouldStop $shouldStop)
             Assert-Equal -Expected 'canceled' -Actual $result['state']
             Assert-Equal -Expected 'canceled' -Actual $result['verdict']
             Assert-Equal -Expected 'uncertain' -Actual $result['effect']
@@ -2503,13 +2505,13 @@ Write-Output ([string]$claimed)
             Assert-Equal -Expected 'workload_run_sequence' -Actual $entries[0]['tool']
             Assert-Equal -Expected 'canceled' -Actual $entries[0]['outcome']
             $childPid = [int](Read-WorkloadTestStandIn)['pid']
-            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { $null -eq (Get-Process -Id $childPid -ErrorAction SilentlyContinue) }.GetNewClosure()) 'the child is gone'
+            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { $null -eq (Get-Process -ID $childPid -ErrorAction SilentlyContinue) }.GetNewClosure()) 'the child is gone'
             Assert-Null $script:Session.ActiveReplay 'no replay is active'
         }
 
         It 'answers a repeated sequence.run from the stored result and starts no second child' {
             Write-WorkloadTestStandIn
-            $call = Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence
+            $call = Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence
             $first = Invoke-WorkloadSequenceRunRequest -Call $call
             Assert-Equal -Expected 'passed' -Actual $first['verdict']
             Remove-Item -LiteralPath (Join-Path $script:Paths.TestRoot 'standin.out.json') -Force
@@ -2523,21 +2525,21 @@ Write-Output ([string]$claimed)
         }
 
         It 'stops the child when it cannot be recorded as an owned process' {
-            Mock Stop-YurunaProcessTree -ModuleName Test.WorkloadRuntime { $script:Stopped = $ProcessId; & $script:RealStop @PesterBoundParameters }
+            Mock Stop-YurunaProcessTree -ModuleName Test.WorkloadRuntime { $script:Stopped = $ProcessID; & $script:RealStop @PesterBoundParameters }
             Mock Register-WorkloadOwnedProcess -ModuleName Test.WorkloadRuntime { throw 'disk' }
             Write-WorkloadTestStandIn -Setting @{ sleepSeconds = 60 }
             $s = $script:Session
-            Assert-Throw { Start-WorkloadReplay -Session $s -Sequence $script:ReplaySequence -OperationId 'op-1' } -Match 'disk'
+            Assert-Throw { Start-WorkloadReplay -Session $s -Sequence $script:ReplaySequence -OperationID 'op-1' } -Match 'disk'
             Assert-True ($script:Stopped -gt 0) 'the child was stopped'
             $stoppedPid = [int]$script:Stopped
-            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { $null -eq (Get-Process -Id $stoppedPid -ErrorAction SilentlyContinue) }.GetNewClosure()) 'the child is gone'
+            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { $null -eq (Get-Process -ID $stoppedPid -ErrorAction SilentlyContinue) }.GetNewClosure()) 'the child is gone'
             Assert-Null $s.ActiveReplay 'no replay is active'
             Assert-Equal -Expected 'fail' -Actual (Get-WorkloadTestStatus)['nested'][$script:ParentNode]['status']
         }
 
         It 'completes a replay whose output copy faulted' {
             Write-WorkloadTestStandIn
-            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationId 'op-1'
+            $start = Start-WorkloadReplay -Session $script:Session -Sequence $script:ReplaySequence -OperationID 'op-1'
             Assert-True ($start['ok'] -eq $true) 'the replay started'
             $handle = $script:Session.ActiveReplay
             Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { $handle.Process.HasExited }.GetNewClosure()) 'the stand-in exited'
@@ -2550,10 +2552,10 @@ Write-Output ([string]$claimed)
 
         It 'counts and journals a replay whose child was stopped at its start' {
             $script:FailOwnedRegister = $true
-            Mock Stop-YurunaProcessTree -ModuleName Test.WorkloadRuntime { $script:Stopped = $ProcessId; & $script:RealStop @PesterBoundParameters }
+            Mock Stop-YurunaProcessTree -ModuleName Test.WorkloadRuntime { $script:Stopped = $ProcessID; & $script:RealStop @PesterBoundParameters }
             Mock Register-WorkloadOwnedProcess -ModuleName Test.WorkloadRuntime {
                 if ($script:FailOwnedRegister) { throw 'disk' }
-                $script:OwnedCalls.Add([ordered]@{ Verb = 'register'; ProcessId = $ProcessId; StartTicks = $StartTicks; Role = $Role })
+                $script:OwnedCalls.Add([ordered]@{ Verb = 'register'; ProcessId = $ProcessID; StartTicks = $StartTicks; Role = $Role })
             }
             Write-WorkloadTestStandIn -Setting @{ sleepSeconds = 60 }
             $s = $script:Session
@@ -2561,7 +2563,7 @@ Write-Output ([string]$claimed)
             $s.SensitiveState = $false
             $caught = $null
             try {
-                $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence)
+                $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence)
             } catch {
                 $caught = $_
             }
@@ -2577,7 +2579,7 @@ Write-Output ([string]$claimed)
             Assert-Equal -Expected 'uncertain' -Actual $entries[0]['effect']
             $stoppedPid = [int]$script:Stopped
             Assert-True ($stoppedPid -gt 0) 'the child was stopped'
-            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { $null -eq (Get-Process -Id $stoppedPid -ErrorAction SilentlyContinue) }.GetNewClosure()) 'the child is gone'
+            Assert-True (Wait-WorkloadTestCondition -Seconds 30 -Condition { $null -eq (Get-Process -ID $stoppedPid -ErrorAction SilentlyContinue) }.GetNewClosure()) 'the child is gone'
             Assert-Null $s.ActiveReplay 'no replay is active'
 
             $null = Stop-WorkloadSessionRuntime -Session $s
@@ -2590,7 +2592,7 @@ Write-Output ([string]$claimed)
             Write-WorkloadTestStandIn -Setting @{ sleepSeconds = 60 }
             $caught = $null
             try {
-                $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationId 'op-2' -Sequence $script:ReplaySequence)
+                $null = Invoke-WorkloadSequenceRunRequest -Call (Get-WorkloadTestReplayCall -OperationID 'op-2' -Sequence $script:ReplaySequence)
             } catch {
                 $caught = $_
             }
@@ -2604,7 +2606,7 @@ Write-Output ([string]$claimed)
         It 'journals a replay whose failure view could not be built and lets the exception out' {
             Mock ConvertTo-WorkloadFailureView -ModuleName Test.WorkloadSession { throw 'view' }
             Write-WorkloadTestStandIn -Setting @{ exitCode = 1; recordOutcome = 'fail'; failureOcrTail = 'the view fixture tail' }
-            $call = Get-WorkloadTestReplayCall -OperationId 'op-1' -Sequence $script:ReplaySequence
+            $call = Get-WorkloadTestReplayCall -OperationID 'op-1' -Sequence $script:ReplaySequence
             Assert-Throw { Invoke-WorkloadSequenceRunRequest -Call $call } -Match 'view'
             Assert-Equal -Expected 1 -Actual $script:Session.OperationSeq
             $entries = @(Get-WorkloadJournalEntry -Session $script:Session | Where-Object { $_['operationId'] -ceq 'op-1' })
@@ -2673,11 +2675,11 @@ Describe 'the screen surface of a session' {
     It 'makes the references of the screen stale when a step ran' {
         Use-WorkloadTestScreen -Line 'Next', 'Cancel'
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'screen' }))
-        $earlierId = @($script:Worker.Screen.Table.Keys)[0]
+        $earlierID = @($script:Worker.Screen.Table.Keys)[0]
         Mock Resolve-StepPhrase -ModuleName Test.WorkloadSession { [ordered]@{ action = 'workloadObserve'; description = 'Look at the screen'; fromStep = 'wait for text Next' } }
         $ran = Invoke-WorkloadStepRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ operationId = 'op-1'; step = 'wait for text Next'; intent = 'Look at the screen' }))
         Assert-StringEqual 'succeeded' $ran.state
-        $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $earlierId }))
+        $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $earlierID }))
         Assert-StringEqual 'workload_stale_reference' $stale.error.code
         $stepIds = @([regex]::Matches([IO.File]::ReadAllText($ran.snapshot), '\[ref=(s[0-9]+)\]') | ForEach-Object { $_.Groups[1].Value })
         Assert-Equal 2 $stepIds.Count
@@ -2708,9 +2710,9 @@ Describe 'the screen surface of a session' {
     It 'answers a reference of a dropped table with workload_stale_reference' {
         Use-WorkloadTestScreen -Line 'Next', 'Cancel'
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'screen' }))
-        $droppedId = @($script:Worker.Screen.Table.Keys)[0]
+        $droppedID = @($script:Worker.Screen.Table.Keys)[0]
         Reset-WorkloadSurface -Session $script:Session -Reason 'replay'
-        foreach ($reference in @($droppedId, 'p1')) {
+        foreach ($reference in @($droppedID, 'p1')) {
             $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $reference }))
             Assert-False $stale.ok
             Assert-StringEqual 'workload_stale_reference' $stale.error.code
@@ -2720,24 +2722,24 @@ Describe 'the screen surface of a session' {
     It 'suggests the sentences that find the one line' {
         Use-WorkloadTestScreen -Line 'Next', 'Cancel'
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'screen' }))
-        $nextId = @($script:Worker.Screen.Table.Keys | Where-Object { $script:Worker.Screen.Table[$_].Text -ceq 'Next' })[0]
-        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $nextId }))
+        $nextID = @($script:Worker.Screen.Table.Keys | Where-Object { $script:Worker.Screen.Table[$_].Text -ceq 'Next' })[0]
+        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $nextID }))
         Assert-True ($answer.ok -eq $true) "the suggestion failed: $(ConvertTo-Json -InputObject $answer -Depth 6 -Compress)"
         Assert-Equal 'wait for text Next|expect text Next|click Next|click button Next' (@($answer.suggestions | ForEach-Object { $_.step }) -join '|')
         foreach ($suggestion in @($answer.suggestions)) { Assert-StringEqual 'screen' $suggestion.on }
 
         Use-WorkloadTestScreen -Line "Don't save", 'Cancel'
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'screen' }))
-        $saveId = @($script:Worker.Screen.Table.Keys | Where-Object { $script:Worker.Screen.Table[$_].Text -ceq "Don't save" })[0]
-        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $saveId }))
+        $saveID = @($script:Worker.Screen.Table.Keys | Where-Object { $script:Worker.Screen.Table[$_].Text -ceq "Don't save" })[0]
+        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $saveID }))
         $library = Get-SequencePhraseLibrary
-        $byId = @{}
-        foreach ($phrase in @($library.Phrases)) { $byId[[string]$phrase.Id] = $phrase }
+        $byID = @{}
+        foreach ($phrase in @($library.Phrases)) { $byID[[string]$phrase.Id] = $phrase }
         $expected = @(
-            Format-StepPhraseSentence -Phrase $byId['wait-for-text'] -Value @{ text = "Don't save" }
-            Format-StepPhraseSentence -Phrase $byId['expect-text'] -Value @{ text = "Don't save" }
-            Format-StepPhraseSentence -Phrase $byId['click'] -Value @{ label = "Don't save" }
-            Format-StepPhraseSentence -Phrase $byId['click-button'] -Value @{ label = "Don't save" }
+            Format-StepPhraseSentence -Phrase $byID['wait-for-text'] -Value @{ text = "Don't save" }
+            Format-StepPhraseSentence -Phrase $byID['expect-text'] -Value @{ text = "Don't save" }
+            Format-StepPhraseSentence -Phrase $byID['click'] -Value @{ label = "Don't save" }
+            Format-StepPhraseSentence -Phrase $byID['click-button'] -Value @{ label = "Don't save" }
         )
         $sentences = @($answer.suggestions | ForEach-Object { $_.step })
         Assert-Equal ($expected -join '|') ($sentences -join '|')
@@ -2760,10 +2762,10 @@ Describe 'the screen surface of a session' {
                 Assert-Equal 1 $inlineEntries.Count
                 Assert-True ($inlineEntries[0].StartsWith('- line "Save all"', [StringComparison]::Ordinal)) "the filtered view shows '$($inlineEntries[0])'"
             }
-            $saveId = @($table.Keys | Where-Object { $table[$_].Text -ceq 'Save' })[0]
-            $saveAllId = @($table.Keys | Where-Object { $table[$_].Text -ceq 'Save all' })[0]
+            $saveID = @($table.Keys | Where-Object { $table[$_].Text -ceq 'Save' })[0]
+            $saveAllID = @($table.Keys | Where-Object { $table[$_].Text -ceq 'Save all' })[0]
 
-            $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $saveId }))
+            $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $saveID }))
             $sentences = @($answer.suggestions | Where-Object { $_.Contains('step') } | ForEach-Object { [string]$_.step })
             Assert-Equal 0 @($sentences | Where-Object { $_.StartsWith('click ', [StringComparison]::Ordinal) }).Count
             $primitive = [ordered]@{ action = 'tapOn'; fields = [ordered]@{ label = 'Save'; match = 'word'; nth = 1 } }
@@ -2771,7 +2773,7 @@ Describe 'the screen surface of a session' {
             $found = @($answer.suggestions | Where-Object { (ConvertTo-Json -InputObject $_ -Depth 4 -Compress) -ceq $expectedJson })
             Assert-Equal 1 $found.Count
 
-            $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $saveAllId }))
+            $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $saveAllID }))
             $sentences = @($answer.suggestions | ForEach-Object { [string]$_.step })
             Assert-True ($sentences -ccontains "click 'Save all'") "no click sentence for Save all: $($sentences -join '|')"
             Assert-True ($sentences -ccontains "click button 'Save all'") "no click button sentence for Save all: $($sentences -join '|')"
@@ -2897,7 +2899,7 @@ Describe 'the reply line of the worker shell' {
         $shellAst = Get-YurunaTestFileAst -Path $shellPath
         $liftedText = foreach ($functionName in @('ConvertTo-WorkloadReplyLine', 'ConvertTo-WorkloadResultFileText', 'ConvertTo-WorkloadProgressLine',
                 'Read-WorkloadControlFrame', 'Get-WorkloadOperationMember', 'Write-WorkloadResultFile')) {
-            (Get-YurunaTestFunctionAst -Ast $shellAst -Name $functionName).Extent.Text
+            (Get-YurunaTestFunctionAst -Ast $shellAst -FunctionName $functionName).Extent.Text
         }
         . ([scriptblock]::Create($liftedText -join "`n"))
     }
@@ -2915,7 +2917,7 @@ Describe 'the reply line of the worker shell' {
         foreach ($check in $checks) {
             Clear-SequenceSecret
             $null = Register-SequenceSecret -Value $check.Secret
-            $line = ConvertTo-WorkloadReplyLine -Id $check.ReplyId -Result $check.Answer
+            $line = ConvertTo-WorkloadReplyLine -ID $check.ReplyId -Result $check.Answer
             $frame = ConvertFrom-WorkloadFrameLine -Line $line
             Assert-StringEqual 'reply' $frame['type']
             Assert-StringEqual $check.ReplyId $frame['id']
@@ -2926,7 +2928,7 @@ Describe 'the reply line of the worker shell' {
 
     It 'sends a reply the secret filter leaves readable, with the value hidden' {
         $null = Register-SequenceSecret -Value 'S3cr3t-reply'
-        $line = ConvertTo-WorkloadReplyLine -Id 'r10' -Result ([ordered]@{ ok = $true; note = 'x S3cr3t-reply y' })
+        $line = ConvertTo-WorkloadReplyLine -ID 'r10' -Result ([ordered]@{ ok = $true; note = 'x S3cr3t-reply y' })
         $frame = ConvertFrom-WorkloadFrameLine -Line $line
         Assert-StringEqual 'r10' $frame['id']
         Assert-True ($frame['result']['ok'] -eq $true) "the reply is $line"
@@ -2935,7 +2937,7 @@ Describe 'the reply line of the worker shell' {
 
         Clear-SequenceSecret
         $null = Register-SequenceSecret -Value 'text'
-        $line = ConvertTo-WorkloadReplyLine -Id 'r11' -Result ([ordered]@{ ok = $true; text = 'abc' })
+        $line = ConvertTo-WorkloadReplyLine -ID 'r11' -Result ([ordered]@{ ok = $true; text = 'abc' })
         $frame = ConvertFrom-WorkloadFrameLine -Line $line
         Assert-StringEqual 'r11' $frame['id']
         Assert-True ($frame['result']['ok'] -eq $true) "the reply is $line"
@@ -2961,11 +2963,11 @@ Describe 'the reply line of the worker shell' {
 
     It 'sends no progress frame the secret filter broke' {
         $null = Register-SequenceSecret -Value 'progress'
-        Assert-Null (ConvertTo-WorkloadProgressLine -Id 'r3' -Completed 0 -Total 2 -Label 'a')
+        Assert-Null (ConvertTo-WorkloadProgressLine -ID 'r3' -Completed 0 -Total 2 -Label 'a')
 
         Clear-SequenceSecret
         $null = Register-SequenceSecret -Value 'S3cr3t-label'
-        $line = ConvertTo-WorkloadProgressLine -Id 'r3' -Completed 0 -Total 2 -Label 'x S3cr3t-label'
+        $line = ConvertTo-WorkloadProgressLine -ID 'r3' -Completed 0 -Total 2 -Label 'x S3cr3t-label'
         $frame = ConvertFrom-WorkloadFrameLine -Line $line
         Assert-StringEqual 'progress' $frame['type']
         Assert-StringEqual 'r3' $frame['id']
@@ -2975,7 +2977,7 @@ Describe 'the reply line of the worker shell' {
 
         Clear-SequenceSecret
         $null = Register-SequenceSecret -Value 'type'
-        Assert-Null (ConvertTo-WorkloadProgressLine -Id 'r3' -Completed 0 -Total 2 -Label 'a')
+        Assert-Null (ConvertTo-WorkloadProgressLine -ID 'r3' -Completed 0 -Total 2 -Label 'a')
     }
 
     It 'stops reading the request pipe at its end and says stop' {
@@ -3046,7 +3048,7 @@ Describe 'the reply line of the worker shell' {
 
         $null = Register-SequenceSecret -Value '1234'
         $members = [ordered]@{ state = 'succeeded'; dispatched = $true; effect = 'applied' }
-        $line = ConvertTo-WorkloadReplyLine -Id 'r12' -Result ([ordered]@{ ok = $true; seq = 1234 }) -Operation $members
+        $line = ConvertTo-WorkloadReplyLine -ID 'r12' -Result ([ordered]@{ ok = $true; seq = 1234 }) -Operation $members
         $frame = ConvertFrom-WorkloadFrameLine -Line $line
         Assert-StringEqual 'r12' $frame['id']
         Assert-False $frame['result']['ok']
@@ -3054,7 +3056,7 @@ Describe 'the reply line of the worker shell' {
         Assert-StringEqual 'succeeded' $frame['result']['state']
         Assert-True ($frame['result']['dispatched'] -eq $true) "the reply is $line"
         Assert-StringEqual 'applied' $frame['result']['effect']
-        $line = ConvertTo-WorkloadReplyLine -Id 'r12' -Result ([ordered]@{ ok = $true; seq = 1234 })
+        $line = ConvertTo-WorkloadReplyLine -ID 'r12' -Result ([ordered]@{ ok = $true; seq = 1234 })
         $frame = ConvertFrom-WorkloadFrameLine -Line $line
         Assert-Equal 'ok,error' (@($frame['result'].Keys) -join ',')
     }
@@ -3209,37 +3211,37 @@ Describe 'the page surface of a session' {
 
     It 'answers a reference of an earlier page snapshot with workload_stale_reference' {
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'page' }))
-        $firstId = @($script:Worker.Page.Table.Keys)[0]
+        $firstID = @($script:Worker.Page.Table.Keys)[0]
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'page' }))
-        $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $firstId }))
+        $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $firstID }))
         Assert-False $stale.ok
         Assert-StringEqual 'workload_stale_reference' $stale.error.code
-        Assert-True ($stale.error.message.Contains($firstId, [StringComparison]::Ordinal)) "the message does not name ${firstId}: $($stale.error.message)"
+        Assert-True ($stale.error.message.Contains($firstID, [StringComparison]::Ordinal)) "the message does not name ${firstID}: $($stale.error.message)"
     }
 
     It 'answers a page reference that a navigation made stale with workload_stale_reference' {
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'page' }))
-        $buttonId = @(Get-PageTestReference -Role 'button' -Label 'Sign in')[0]
+        $buttonID = @(Get-PageTestReference -Role 'button' -Label 'Sign in')[0]
         $script:PageEntry.Cdp.Page.Generation = 4
-        $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $buttonId }))
+        $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $buttonID }))
         Assert-False $stale.ok
         Assert-StringEqual 'workload_stale_reference' $stale.error.code
     }
 
     It 'answers a reference whose element is gone with workload_stale_reference' {
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'page' }))
-        $buttonId = @(Get-PageTestReference -Role 'button' -Label 'Sign in')[0]
+        $buttonID = @(Get-PageTestReference -Role 'button' -Label 'Sign in')[0]
         $script:ForestEntries = { @(Get-PageTestLoginForm | Where-Object { $_.Role -cne 'button' }) }
-        $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $buttonId }))
+        $stale = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $buttonID }))
         Assert-False $stale.ok
         Assert-StringEqual 'workload_stale_reference' $stale.error.code
     }
 
     It 'answers workload_no_page for a reference when the page has closed' {
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'page' }))
-        $buttonId = @(Get-PageTestReference -Role 'button' -Label 'Sign in')[0]
+        $buttonID = @(Get-PageTestReference -Role 'button' -Label 'Sign in')[0]
         Mock Test-WebCdpOpen -ModuleName Test.WorkloadSession { $false }
-        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $buttonId }))
+        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $buttonID }))
         Assert-False $answer.ok
         Assert-StringEqual 'workload_no_page' $answer.error.code
     }
@@ -3259,8 +3261,8 @@ Describe 'the page surface of a session' {
 
     It 'suggests a sentence for a unique element and a primitive with nth for a duplicate' {
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'page' }))
-        $buttonId = @(Get-PageTestReference -Role 'button' -Label 'Sign in')[0]
-        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $buttonId }))
+        $buttonID = @(Get-PageTestReference -Role 'button' -Label 'Sign in')[0]
+        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $buttonID }))
         Assert-True ($answer.ok -eq $true) "the suggestion failed: $(ConvertTo-Json -InputObject $answer -Depth 6 -Compress)"
         Assert-StringEqual 'button' $answer.target.role
         Assert-StringEqual 'Sign in' $answer.target.name
@@ -3305,8 +3307,8 @@ Describe 'the page surface of a session' {
             )
         }
         $null = Invoke-WorkloadSnapshotRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ surface = 'page' }))
-        $elementId = @(Get-PageTestReference -Role $Role -Label $Label)[0]
-        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $elementId }))
+        $elementID = @(Get-PageTestReference -Role $Role -Label $Label)[0]
+        $answer = Invoke-WorkloadSuggestRequest -Call (Get-WorkloadTestCall -Params ([ordered]@{ ref = $elementID }))
         Assert-True ($answer.ok -eq $true) "the suggestion failed: $(ConvertTo-Json -InputObject $answer -Depth 6 -Compress)"
         $sentences = @($answer.suggestions | Where-Object { $_.Contains('step') } | ForEach-Object { [string]$_.step })
         Assert-StringEqual $Sentence ($sentences -join '|')

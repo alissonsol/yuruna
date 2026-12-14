@@ -12,7 +12,7 @@ Prerequisites: `brew install --cask utm`, `brew install powershell`,
 `brew install qemu` (`qemu-img` for disk resize).
 
 [`Get-Image.ps1`](./Get-Image.ps1) fetches the Amazon Linux 2023 KVM
-ARM64 qcow2 image into `~/yuruna/image/amazon.linux.2023/`.
+ARM64 qcow2 image into `~/.yuruna/image/amazon.linux.2023/`.
 
 ```
 pwsh ./Get-Image.ps1
@@ -21,7 +21,7 @@ pwsh ./Get-Image.ps1
 ## 2) Create the VM
 
 [`New-VM.ps1`](./New-VM.ps1) assembles a UTM bundle under
-`~/yuruna/guest.nosync/`. Copies the qcow2 directly (the QEMU backend
+`~/.yuruna/guest.nosync/`. Copies the qcow2 directly (the QEMU backend
 reads it natively; no raw conversion), resizes to 128 GB (thin),
 generates a cloud-init `seed.iso`, and writes `config.plist` from
 [`config.plist.template`](./config.plist.template) -- QEMU (HVF)
@@ -35,7 +35,7 @@ pwsh ./New-VM.ps1 -VMName myhost
 
 Double-click `<hostname>.utm` to import and start. Cloud-init applies
 config on first boot. Default credentials: `yauser1` / vault-managed
-(per-cycle authentication vault; expired on first login).
+(per-cycle host vault; expired on first login).
 Install the GUI with `sudo dnf groupinstall -y "Desktop"`.
 
 ## Key differences from the Hyper-V version
@@ -51,6 +51,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

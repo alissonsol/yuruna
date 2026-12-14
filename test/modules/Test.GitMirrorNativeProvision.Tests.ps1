@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427590e3-65ad-4212-b7b6-6765e23d2c4d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,7 +78,7 @@ Describe 'Native provisioning preserves operator control before any mutation' {
 }
 
 Describe 'Linux service fixture controls retain independent recovery state' {
-    # These controls run inside the Linux proxy VM. Windows hosts execute the
+    # These controls run inside the Linux cache VM. Windows hosts execute the
     # PowerShell SSH controller; they never import Linux pwd, grp or fcntl.
     It 'preserves real key files and safely bounds origin archive imports' -Skip:$IsWindows {
         $python=Get-Command python3 -CommandType Application -ErrorAction Stop | Select-Object -First 1

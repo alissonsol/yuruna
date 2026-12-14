@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ab6d19-74c3-4f80-9e25-3d0c81af57b6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -151,7 +151,7 @@ function Get-SourceDocument {
         $list.Add(@{ Repo = 'yuruna'; Source = "docs/$($f.Name)" })
     }
     foreach ($extra in @('README.md', 'install/README.md', 'docs/design/README.md', 'docs/ontology/README.md',
-                         'docs/ontology/2026/10/README.md', 'docs/ontology/2026/11/README.md')) {
+                         'docs/ontology/2026/12/README.md')) {
         $list.Add(@{ Repo = 'yuruna'; Source = $extra })
     }
     foreach ($extra in @('README.md', 'template/README.md', 'example/README.md',

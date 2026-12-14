@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42aeab54-8f84-4752-b632-c84283524072
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,11 +57,14 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
     exit 1
 }
 
+# --- REGION: Validate the guest hostname
+# Use the durable name for DHCP even when the VM slot has a temporary name.
 if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_cd82e39650ead9bb' -Arguments @{ hostname = "$Hostname" })
     exit 1
@@ -91,9 +94,8 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
     exit 1
 }
 
-# Assert-HyperVEnabled calls dism.exe directly instead of
-# Get-WindowsOptionalFeature -- avoids the "Class not registered" COM
-# failure on first post-install runs on fresh Windows 11.
+# --- REGION: Hyper-V feature
+# See https://yuruna.link/429fb30b-001d and https://yuruna.link/429fb30b-001e
 if (-not (Assert-HyperVEnabled -InformationAction Continue)) { exit 1 }
 
 $downloadDir = (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VMHost').VirtualHardDiskPath
@@ -102,6 +104,7 @@ if (!(Test-Path -Path $downloadDir)) {
     exit 1
 }
 
+# --- REGION: Nested virtualization
 # See https://yuruna.link/42e220c4-0004
 $exposeVirt = $false
 if ($ExposeVirtualizationExtensions) {
@@ -115,6 +118,20 @@ if ($exposeVirt -and [System.Runtime.InteropServices.RuntimeInformation]::OSArch
     exit 1
 }
 
+# --- REGION: Locate cloud-init templates
+# See https://yuruna.link/42e220c4-0004
+$repoRoot         = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GuestScriptRoot))
+$hostVMConfigDir  = Join-Path $repoRoot 'host/vmconfig'
+$baseUserData     = Join-Path $hostVMConfigDir 'ubuntu.server.base.user-data'
+$overlayUserData  = Join-Path $hostVMConfigDir 'ubuntu.server.hyperv.overlay.yml'
+$metaDataTemplate = Join-Path $hostVMConfigDir 'ubuntu.server.meta-data'
+foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
+    if (-not (Test-Path -LiteralPath $f)) {
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
+        exit 1
+    }
+}
+
 # --- REGION: Seek the base image
 # See https://yuruna.link/42e220c4-0003
 # Fetch missing media once; fail if manual-download requirements remain unmet.
@@ -125,7 +142,7 @@ if (-not (Assert-YurunaBaseImage -BaseImageFile $baseImageFile -GuestFolder $Gue
 
 # --- REGION: Vault user password
 # See https://yuruna.link/42e220c4-0004
-# Read the persistent authentication vault; a new cycle must not reset credentials.
+# Read the persistent host vault; a new cycle must not reset credentials.
 $_repoRootForExt = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
@@ -153,8 +170,7 @@ Write-BaseImageProvenance -BaseImagePath $baseImageFile
 
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
+# Check the seed templates and base image before removing the working VM.
 Remove-HyperVGuestDefinition -VMName $VMName -Confirm:$false
 
 # --- REGION: Create copies and files for VM
@@ -191,20 +207,6 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $SeedDir = $seedWorkspace.Source
 
-    # user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
-    # byte-identical across the three host platforms; ubuntu.server.24 and .26
-    # share one file). Anchor contract: automation/Yuruna.CloudInitTemplate.psm1.
-    $RepoRoot        = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
-    $HostVmConfigDir = Join-Path $RepoRoot 'host/vmconfig'
-    $BaseUserData    = Join-Path $HostVmConfigDir 'ubuntu.server.base.user-data'
-    $OverlayUserData = Join-Path $HostVmConfigDir 'ubuntu.server.hyperv.overlay.yml'
-    $MetaDataTemplate = Join-Path $HostVmConfigDir 'ubuntu.server.meta-data'
-    foreach ($p in @($BaseUserData, $OverlayUserData)) {
-        if (-not (Test-Path -LiteralPath $p)) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fcf4372c1612b691' -Arguments @{ p = "$p" }) -ErrorAction Continue; exit 1 }
-    }
-    Import-Module (Join-Path $RepoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
-    Import-Module (Join-Path $RepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force
-
     # --- REGION: Yuruna harness SSH key
     # See https://yuruna.link/42e220c4-0004
     # Seed the shared harness key so guest provisioning and failure diagnostics agree.
@@ -213,7 +215,7 @@ try {
     $SshAuthorizedKey = Get-YurunaSshPublicKey
     if (-not $SshAuthorizedKey) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
-    # --- REGION: Detect the caching-proxy service
+    # --- REGION: Detect the caching proxy
     # See https://yuruna.link/42e220c4-0004
     # A bound URL, including empty for direct fetching, overrides discovery. A missing
     # or stopped cache permits direct fetching; a running but unresponsive cache fails.
@@ -223,13 +225,13 @@ try {
         # narrower than UTM (MAC-scoped neighbor lookup, not subnet scan),
         # but one source of truth still simplifies debugging.
         if ($CachingProxyServiceUrl) {
-            Write-Verbose "  caching-proxy service URL forwarded by caller: $CachingProxyServiceUrl -- skipping local discovery."
+            Write-Verbose "  caching proxy URL forwarded by caller: $CachingProxyServiceUrl -- skipping local discovery."
         } else {
             Write-Verbose "  No proxy forwarded by caller -- guest will download directly."
         }
     } else {
     $CachingProxyServiceUrl = ""
-    $cacheVMName = Get-CachingProxyServiceVmName
+    $cacheVMName = Get-CachingProxyServiceVMName
     $cacheVM = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $cacheVMName } -Optional
     if (-not $cacheVM) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_ebeb445282eb5c15')
@@ -247,7 +249,7 @@ try {
         if ($CachingProxyServiceUrl) {
             Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_21498b86b803ec5f' -Arguments @{ cachingProxyServiceUrl = "$CachingProxyServiceUrl" })
         } else {
-            $cacheIps = Get-CacheVmCandidateIp -VM $cacheVM
+            $cacheIps = Get-CacheVMCandidateIP -VM $cacheVM
             $ipList = if ($cacheIps) { $cacheIps -join ', ' } else { '(none discovered)' }
             # $Host.UI.WriteLine keeps Write-Host-style color without the
             # PSScriptAnalyzer complaint.
@@ -292,6 +294,7 @@ To intentionally skip the cache:
             exit 1
         }
     }
+    Import-Module (Join-Path $RepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force
     $AptProxyBlock = New-AptProxyBlock -PrimaryUri $primaryUri -CachingProxyServiceUrl $CachingProxyServiceUrl
 
     # --- REGION: Select the guest network
@@ -302,23 +305,23 @@ To intentionally skip the cache:
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
     # Bake the host-service address reachable through the selected guest network.
-    $YurunaHostIp = Get-GuestReachableHostIp -SwitchName $switchName
-    if (-not $YurunaHostIp) { $YurunaHostIp = '' }
+    $YurunaHostIP = Get-GuestReachableHostIP -SwitchName $switchName
+    if (-not $YurunaHostIP) { $YurunaHostIP = '' }
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GuestScriptRoot))) 'test/modules/Test.Config.psm1') -Global -Force
     $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GuestScriptRoot)))
     $YurunaHostPort = $_statusSeed.Port
 
-    # --- REGION: Fetch caching-proxy-service CA cert
+    # --- REGION: Fetch the proxy CA cert
     # Embedded in the seed as base64.
     # See https://yuruna.link/4220a755-0015
-    # An empty $CaCertBase64 is NOT a harmless no-op (curl rc=60 SSL-bump gate).
-    $CaCertBase64 = ""
+    # An empty $CACertBase64 is NOT a harmless no-op (curl rc=60 SSL-bump gate).
+    $CACertBase64 = ""
     if ($CachingProxyServiceUrl) {
         Import-Module -Name (Join-Path $GuestScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Force -DisableNameChecking
         $uri = [System.Uri]$CachingProxyServiceUrl
-        $cacheHost = Format-IpUrlHost $uri.IdnHost
-        $ca = Get-CachingProxyServiceCaCertBase64 -CacheCaUrl "http://$cacheHost/yuruna-squid-ca.crt" -CacheHost $uri.IdnHost
-        $CaCertBase64 = $ca.CaCertBase64
+        $cacheHost = Format-IPUrlHost $uri.IdnHost
+        $ca = Get-CachingProxyServiceCACertBase64 -CacheCAUrl "http://$cacheHost/yuruna-squid-ca.crt" -CacheHost $uri.IdnHost
+        $CACertBase64 = $ca.CaCertBase64
         if ($ca.Exhausted) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_f2bb24df290cd0c1')
         }
@@ -333,6 +336,7 @@ To intentionally skip the cache:
     # --- REGION: Render user-data / meta-data
     # See https://yuruna.link/4220a755-0003
     # Embed the guest libraries as base64 write_files entries so bootstrap needs no download.
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
     $null = New-CloudInitUserData `
         -BasePath    $BaseUserData `
         -OverlayPath $OverlayUserData `
@@ -345,24 +349,24 @@ To intentionally skip the cache:
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
             APT_PROXY_BLOCK_PLACEHOLDER    = $AptProxyBlock
             CACHING_PROXY_URL_PLACEHOLDER  = $CachingProxyServiceUrl
-            CA_CERT_BASE64_PLACEHOLDER     = $CaCertBase64
-            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+            CA_CERT_BASE64_PLACEHOLDER     = $CACertBase64
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIP
             YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         } -Confirm:$false
 
-    $MetaData = (Get-Content -Raw $MetaDataTemplate) `
+    $MetaData = (Get-Content -Raw -LiteralPath $MetaDataTemplate) `
         -replace 'INSTANCE_ID_PLACEHOLDER', $VMName `
         -replace 'HOSTNAME_PLACEHOLDER', $GuestHostname
     Set-Content -Path "$SeedDir/meta-data" -Value $MetaData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
     # The shared network-config pins DHCP identity during installation and after reboot.
-    Copy-Item -LiteralPath (Join-Path $HostVmConfigDir 'guest-dhcp.network-config') `
+    Copy-Item -LiteralPath (Join-Path $HostVMConfigDir 'guest-dhcp.network-config') `
         -Destination "$SeedDir/network-config" -Force
 
     # --- REGION: Generate cloud-init seed ISO
     $SeedIso = Join-Path $vmDir "seed.iso"
     Write-Verbose "Generating seed.iso with autoinstall configuration..."
-    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeId "cidata"
+    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeID "cidata"
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
 
     # --- REGION: Create and configure the Hyper-V VM
@@ -417,7 +421,7 @@ To intentionally skip the cache:
     if ($prunedAce -gt 0) { Write-Verbose "Pruned $prunedAce stale per-VM ACE(s) from base image before attach." }
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Add-VMDvdDrive' -Parameter @{ VMName = $VMName; Path = $baseImageFile }
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Add-VMDvdDrive' -Parameter @{ VMName = $VMName; Path = $SeedIso }
-    Grant-SeedMediaVmRead -Path $SeedIso -VMId (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName }).Id -Confirm:$false
+    Grant-SeedMediaVMRead -Path $SeedIso -VMID (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName }).Id -Confirm:$false
 
     # The DVD drive is named by the image it holds; the call finds the drive.
     $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Set-VMFirmware' -Parameter @{ VMName = $VMName; FirstBootDevice = $baseImageFile }

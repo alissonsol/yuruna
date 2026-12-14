@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4250f9af-bcc6-41b0-85fb-2c2f4e968e7d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -50,7 +50,7 @@ $script:ConfigSyncRepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..
 # Remove a framework setting that no current consumer reads.
 $script:DeprecatedTopConfigKey = @('hostSshServer')
 
-function Get-ConfigMirrorKeyId {
+function Get-ConfigMirrorKeyID {
     <# .SYNOPSIS
         Validate enrolled SPKI values and return their stable public fingerprints.
     #>
@@ -109,7 +109,7 @@ function Test-ConfigMirrorSetting {
             try {
                 if ($mirror.verificationPublicKeys -is [string] -or
                     $mirror.verificationPublicKeys -isnot [System.Collections.IEnumerable]) { throw 'expected list' }
-                $null = @(Get-ConfigMirrorKeyId -Value $mirror.verificationPublicKeys)
+                $null = @(Get-ConfigMirrorKeyID -Value $mirror.verificationPublicKeys)
             } catch { [pscustomobject]@{ Path = 'repositories.mirror.verificationPublicKeys'; Cause = 'mirror-key-invalid' } }
         }
     }
@@ -135,8 +135,8 @@ function Get-ConfigMirrorChange {
         $new = Get-ConfigValueAtPath -Config $Proposed -Path $path
         if (-not $new.Found) { continue }
         if ($path.EndsWith('.verificationPublicKeys')) {
-            $previous = (@(Get-ConfigMirrorKeyId -Value $old.Value) | Sort-Object) -join ','
-            $next = (@(Get-ConfigMirrorKeyId -Value $new.Value) | Sort-Object) -join ','
+            $previous = (@(Get-ConfigMirrorKeyID -Value $old.Value) | Sort-Object) -join ','
+            $next = (@(Get-ConfigMirrorKeyID -Value $new.Value) | Sort-Object) -join ','
         } else { $previous = [string]$old.Value; $next = [string]$new.Value }
         if ($previous -cne $next) { [pscustomobject]@{ Path = $path; Previous = $previous; Current = $next } }
     }
@@ -309,7 +309,7 @@ function Get-ConfigLeafValue {
 
 <#
 .SYNOPSIS
-    Return the leaf paths in $Current whose meaningful, non-empty value did not survive into $Merged.
+    Return the leaf paths in $Current whose meaningful, nonempty value did not survive into $Merged.
 .DESCRIPTION
     These are the fields the new schema dropped (top-level orphans, or values
     under a node whose shape changed) -- the only fields a schema migration cannot
@@ -390,7 +390,7 @@ function Use-TestConfigLock {
         Run an operation under the test configuration's reentrant write lock.
     #>
     param([string]$Path, [scriptblock]$Action, [int]$WaitMilliseconds = 30000)
-    return Use-YurunaConfigLock -Id test-config -RepoRoot $script:ConfigSyncRepoRoot -Path $Path `
+    return Use-YurunaConfigLock -ID test-config -RepoRoot $script:ConfigSyncRepoRoot -Path $Path `
         -Action $Action -WaitMilliseconds $WaitMilliseconds
 }
 
@@ -401,7 +401,7 @@ function Get-TestConfigJournalPath {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$ConfigPath)
-    return (Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot -Previous)
+    return (Get-YurunaConfigPath -ID test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot -Previous)
 }
 
 function Save-TestConfigJournalEntry {
@@ -427,7 +427,7 @@ function Get-TestConfigJournal {
     [CmdletBinding()]
     [OutputType([pscustomobject[]], [object[]])]
     param([Parameter(Mandatory)][string]$ConfigPath)
-    Get-YurunaConfigHistory -Id test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot |
+    Get-YurunaConfigHistory -ID test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot |
         Select-Object Path, TimeUtc, Writer, Parses
 }
 
@@ -457,7 +457,7 @@ function Restore-TestConfigFromJournal {
         $source = if ($EntryPath) { $entry.FullName } else { $entry.Path }
         if (-not $cmdlet.ShouldProcess($ConfigPath, "Restore $source")) { return $result }
         try {
-            $restored = Restore-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot `
+            $restored = Restore-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot `
                 -LegacyEntryPath $source -Writer 'before-restore' -Confirm:$false
             $result.Saved = $restored.PreviousPath
             $result.Wrote = $restored.Wrote
@@ -473,7 +473,7 @@ function Restore-TestConfigFromJournal {
 function Get-TestConfigReconciliation {
     <#
     .SYNOPSIS
-        The one template reconciliation behind both the cycle-start overlay
+        The one template reconciliation behind both the template reconciliation
         and the validator: what the file becomes, and what that changes.
     .OUTPUTS
         [pscustomobject] Migration, Config (merged, canonical, secrets kept),
@@ -539,7 +539,7 @@ function Format-YamlScalarValue {
     if ($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal]) {
         return [string]$Value
     }
-    # Parked entries occupy one comment line; JSON flow sequences are also YAML
+    # Parked keys occupy one comment line; JSON flow sequences are also YAML
     # and keep a removed list recoverable without folding its values into text.
     if ($Value -is [System.Collections.IEnumerable] -and $Value -isnot [string] -and
         $Value -isnot [System.Collections.IDictionary]) {
@@ -853,7 +853,7 @@ function Write-DocumentedTestConfig {
     if ($mirrorFailures.Count -gt 0) { throw "$($mirrorFailures[0].Cause): $($mirrorFailures[0].Path)" }
     if (-not $PSCmdlet.ShouldProcess($ConfigPath, 'Write documented configuration')) { return $false }
     if (-not $TemplatePath -or -not (Test-Path -LiteralPath $TemplatePath)) {
-        $TemplatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:ConfigSyncRepoRoot -Template
+        $TemplatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $script:ConfigSyncRepoRoot -Template
     }
     return [bool](Use-TestConfigLock -Path $ConfigPath -Action {
         $existing = if (Test-Path -LiteralPath $ConfigPath) { [string](Get-Content -Raw -LiteralPath $ConfigPath) } else { '' }
@@ -862,7 +862,7 @@ function Write-DocumentedTestConfig {
             ConvertTo-DocumentedConfigYaml -TemplateText ([string](Get-Content -Raw -LiteralPath $TemplatePath)) -Config (ConvertTo-SortedConfig $Config) -ObsoleteEntry $obsolete
         } else { ConvertTo-Yaml $Config }
         try {
-            $null = Set-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot `
+            $null = Set-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot `
                 -Text $yaml -Writer $Writer -Confirm:$false
             return $true
         } catch {
@@ -908,7 +908,7 @@ Register-YurunaConfigPolicy -Name 'allow-list' -Merge {
     $configured = $current.Content
     $legacyNotification = (Get-ConfigValueAtPath -Config $configured -Path 'secrets.resend.apiKey').Value -or
         (Get-ConfigValueAtPath -Config $configured -Path 'notification.toEmailAddress').Value
-    if ($legacyNotification -and -not (Test-Path -LiteralPath (Get-YurunaConfigPath -Id transports -RepoRoot $location.RepoRoot))) {
+    if ($legacyNotification -and -not (Test-Path -LiteralPath (Get-YurunaConfigPath -ID transports -RepoRoot $location.RepoRoot))) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_9a76ef7358172f67')
     }
     $result = Get-TestConfigReconciliation -Template $template.Content -Current $current.Content `
@@ -928,7 +928,7 @@ Register-YurunaConfigPolicy -Name 'allow-list' -Merge {
 }
 
 Export-ModuleMember -Function `
-    Get-ConfigMirrorKeyId, Test-ConfigMirrorSetting, Get-ConfigMirrorChange, Merge-ConfigMirrorSetting, `
+    Get-ConfigMirrorKeyID, Test-ConfigMirrorSetting, Get-ConfigMirrorChange, Merge-ConfigMirrorSetting, `
     ConvertTo-MergedHashtable, ConvertTo-SortedConfig, `
     Copy-HashtableWithoutSecretNode, `
     Test-ConfigMatchesTemplateShape, Get-ConfigLeafValue, Get-DroppedConfigField, Get-ConfigLeafChange, `

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d61230-055b-4de0-972a-cf11ab30a187
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,8 +32,8 @@
     (kustomize, flux, oc, ...) is a single Register-YurunaDeploymentKind
     line below and ZERO edits in the validator or publisher.
 
-    Catalog entries are PLAIN DATA descriptors, never scriptblocks. A
-    scriptblock registered here but invoked from the Workload/Validation
+    Catalog entries are PLAIN DATA descriptors, never script blocks. A
+    script block registered here but invoked from the Workload/Validation
     module scope would lose name-resolution of those modules' private
     commands (the closure-invoked-in-a-foreign-module class). So the heavy
     apply bodies (the chart helm-upgrade pipeline; the chart-specific
@@ -57,7 +57,7 @@
                     this kind's command; $false fails fast.
 
     Detection is "a deployment IS kind K when K's Field is present and
-    non-empty". When more than one is present, Resolve picks chart if
+    nonempty". When more than one is present, Resolve picks chart if
     present, else the LAST present non-chart kind in registration order
     -- the publisher's sequential (non-elseif) if-chain has last-write
     semantics, and registration order here is the catalog's source of
@@ -214,7 +214,7 @@ function Resolve-YurunaDeploymentKind {
         Pick the effective deployment-kind descriptor for a deployment
         hashtable, or $null when none apply.
     .DESCRIPTION
-        A kind applies when its Field is present and non-empty on the
+        A kind applies when its Field is present and nonempty on the
         deployment. Reproduces the publisher's branch precedence exactly:
         chart wins if present; otherwise the LAST present non-chart kind
         in registration order wins (the publisher's sequential, non-elseif

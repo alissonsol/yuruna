@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fd45e3-d490-4fe2-a3d8-49d6577c6a35
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,8 +22,8 @@
     helpers in Test.CachingProxyService.psm1, the guest CA self-heal in the shared
     retry lib and the callers that invoke it, and the /ca.crt host-service endpoint.
 .DESCRIPTION
-    Behavioral tests exercise Test-CachingProxyServiceCaPem / the caCert state
-    round-trip / Resolve-CachingProxyServiceCaCertPem / Get-CachingProxyServiceCaCertBase64
+    Behavioral tests exercise Test-CachingProxyServiceCAPem / the caCert state
+    round-trip / Resolve-CachingProxyServiceCACertPem / Get-CachingProxyServiceCACertBase64
     against a temp YURUNA_RUNTIME_DIR (never the live runtime file). Structural
     guards assert the self-heal SHAPE in the bash update scripts (bump-port
     boundary, --no-proxy fetch, non-lying re-probe) and the /ca.crt HEAD-body
@@ -53,7 +53,7 @@ $script:module  = Join-Path $here 'Test.CachingProxyService.psm1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
-function Get-TestCaPem {
+function Get-TestCAPem {
     $req = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
         "CN=yuruna-test-ca",
         [System.Security.Cryptography.RSA]::Create(2048),
@@ -80,7 +80,7 @@ $script:hostServiceBody = Get-Content -Raw -LiteralPath $hostServicePath
 Describe 'Test.CachingProxyService CA-source helpers' {
     BeforeEach {
         $script:PreviousRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
-        $script:PreviousProxyIp = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
+        $script:PreviousProxyIP = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
         $script:sandbox = New-YurunaTestTempDir -Prefix 'cpca'
         $env:YURUNA_RUNTIME_DIR = $script:sandbox
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = ''
@@ -90,71 +90,71 @@ Describe 'Test.CachingProxyService CA-source helpers' {
 
     AfterEach {
         Restore-YurunaTestEnvironment -Saved $script:PreviousRuntimeDir
-        Restore-YurunaTestEnvironment -Saved $script:PreviousProxyIp
+        Restore-YurunaTestEnvironment -Saved $script:PreviousProxyIP
         Remove-YurunaTestTempDir $script:sandbox
     }
 
-    Context 'Test-CachingProxyServiceCaPem' {
+    Context 'Test-CachingProxyServiceCAPem' {
         It 'accepts a valid PEM certificate' {
-            Assert-True (Test-CachingProxyServiceCaPem -Pem (Get-TestCaPem)) 'valid self-signed PEM'
+            Assert-True (Test-CachingProxyServiceCAPem -Pem (Get-TestCAPem)) 'valid self-signed PEM'
         }
         It 'rejects a non-certificate string' {
-            Assert-False (Test-CachingProxyServiceCaPem -Pem 'not a certificate') 'garbage'
+            Assert-False (Test-CachingProxyServiceCAPem -Pem 'not a certificate') 'garbage'
         }
         It 'rejects an empty string' {
-            Assert-False (Test-CachingProxyServiceCaPem -Pem '') 'empty'
+            Assert-False (Test-CachingProxyServiceCAPem -Pem '') 'empty'
         }
         It 'rejects PEM markers wrapping non-base64 junk' {
-            Assert-False (Test-CachingProxyServiceCaPem -Pem "-----BEGIN CERTIFICATE-----`n!!!!`n-----END CERTIFICATE-----") 'bad body'
+            Assert-False (Test-CachingProxyServiceCAPem -Pem "-----BEGIN CERTIFICATE-----`n!!!!`n-----END CERTIFICATE-----") 'bad body'
         }
     }
 
     Context 'caCert state round-trip' {
         It 'persists and reads back caCert + caCertSourceHost' {
-            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCaPem)))
-            $null = Save-CachingProxyServiceState -CaCert $b64 -CaCertSourceHost '10.1.2.3' -Confirm:$false
+            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCAPem)))
+            $null = Save-CachingProxyServiceState -CACert $b64 -CACertSourceHost '10.1.2.3' -Confirm:$false
             $s = Read-CachingProxyServiceState
             Assert-Equal -Expected $b64 -Actual $s.caCert -Because 'caCert round-trips'
             Assert-Equal -Expected '10.1.2.3' -Actual $s.caCertSourceHost -Because 'sourceHost round-trips'
         }
         It 'merge-writes: saving password does not wipe caCert' {
-            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCaPem)))
-            $null = Save-CachingProxyServiceState -CaCert $b64 -CaCertSourceHost '10.1.2.3' -Confirm:$false
+            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCAPem)))
+            $null = Save-CachingProxyServiceState -CACert $b64 -CACertSourceHost '10.1.2.3' -Confirm:$false
             $null = Save-CachingProxyServiceState -Secret 'pw' -Confirm:$false
             $s = Read-CachingProxyServiceState
             Assert-Equal -Expected $b64 -Actual $s.caCert -Because 'caCert preserved across an unrelated save'
         }
     }
 
-    Context 'Resolve-CachingProxyServiceCaCertPem' {
+    Context 'Resolve-CachingProxyServiceCACertPem' {
         It 'returns none when no host and no persisted CA' {
-            $r = Resolve-CachingProxyServiceCaCertPem -LiveTimeoutSeconds 1
+            $r = Resolve-CachingProxyServiceCACertPem -LiveTimeoutSeconds 1
             Assert-Equal -Expected 'none' -Actual $r.Source -Because 'nothing to serve'
             Assert-True ([string]::IsNullOrEmpty($r.Pem)) 'empty PEM'
         }
         It 'falls back to a persisted CA when its configured host is unreachable' {
             $env:YURUNA_CACHING_PROXY_SERVICE_IP = '10.9.9.9'
-            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCaPem)))
-            $null = Save-CachingProxyServiceState -CaCert $b64 -CaCertSourceHost '10.9.9.9' -Confirm:$false
-            $r = Resolve-CachingProxyServiceCaCertPem -LiveTimeoutSeconds 1
+            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCAPem)))
+            $null = Save-CachingProxyServiceState -CACert $b64 -CACertSourceHost '10.9.9.9' -Confirm:$false
+            $r = Resolve-CachingProxyServiceCACertPem -LiveTimeoutSeconds 1
             Assert-Equal -Expected 'persisted' -Actual $r.Source -Because 'served persisted fallback'
-            Assert-True (Test-CachingProxyServiceCaPem -Pem $r.Pem) 'fallback PEM is valid'
+            Assert-True (Test-CachingProxyServiceCAPem -Pem $r.Pem) 'fallback PEM is valid'
         }
     }
 
-    Context 'Get-CachingProxyServiceCaCertBase64 fallback keying' {
+    Context 'Get-CachingProxyServiceCACertBase64 fallback keying' {
         It 'reuses a persisted CA when the cache host matches' {
-            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCaPem)))
-            $null = Save-CachingProxyServiceState -CaCert $b64 -CaCertSourceHost '127.0.0.1' -Confirm:$false
-            $r = Get-CachingProxyServiceCaCertBase64 -CacheCaUrl 'http://127.0.0.1:9/yuruna-squid-ca.crt' -CacheHost '127.0.0.1' -MaxAttempts 1
+            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCAPem)))
+            $null = Save-CachingProxyServiceState -CACert $b64 -CACertSourceHost '127.0.0.1' -Confirm:$false
+            $r = Get-CachingProxyServiceCACertBase64 -CacheCAUrl 'http://127.0.0.1:9/yuruna-squid-ca.crt' -CacheHost '127.0.0.1' -MaxAttempts 1
             Assert-Equal -Expected 'persisted' -Actual $r.Source -Because 'matched host reuses persisted CA'
             Assert-False $r.Exhausted 'not exhausted'
             Assert-Equal -Expected $b64 -Actual $r.CaCertBase64 -Because 'returns the persisted b64'
         }
         It 'refuses a persisted CA saved for a different cache host' {
-            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCaPem)))
-            $null = Save-CachingProxyServiceState -CaCert $b64 -CaCertSourceHost '10.0.0.1' -Confirm:$false
-            $r = Get-CachingProxyServiceCaCertBase64 -CacheCaUrl 'http://127.0.0.1:9/yuruna-squid-ca.crt' -CacheHost '127.0.0.1' -MaxAttempts 1
+            $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((Get-TestCAPem)))
+            $null = Save-CachingProxyServiceState -CACert $b64 -CACertSourceHost '10.0.0.1' -Confirm:$false
+            $r = Get-CachingProxyServiceCACertBase64 -CacheCAUrl 'http://127.0.0.1:9/yuruna-squid-ca.crt' -CacheHost '127.0.0.1' -MaxAttempts 1
             Assert-Equal -Expected 'none' -Actual $r.Source -Because 'mismatched host refuses the fallback'
             Assert-True $r.Exhausted 'exhausted -> caller decides'
             Assert-True ([string]::IsNullOrEmpty($r.CaCertBase64)) 'no CA baked'
@@ -223,7 +223,7 @@ Describe '/ca.crt host-service endpoint shape' {
         Assert-True ($script:hostServiceBody -match "path -eq 'ca\.crt'") 'route present'
     }
     It 'resolves the CA via the live-read-first resolver' {
-        Assert-True ($script:hostServiceBody -match 'Resolve-CachingProxyServiceCaCertPem') 'uses the shared resolver'
+        Assert-True ($script:hostServiceBody -match 'Resolve-CachingProxyServiceCACertPem') 'uses the shared resolver'
     }
     It 'guards HEAD so no body is written (HTTP.sys RST trap)' {
         Assert-True ($script:hostServiceBody -match "ca\.crt[\s\S]*?HttpMethod -ne 'HEAD'[\s\S]*?OutputStream\.Write") 'HEAD body guard'

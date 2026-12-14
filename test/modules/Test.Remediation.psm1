@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bd6583-4d45-42df-b3b7-3411df4c5af9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -134,7 +134,7 @@ function Test-AutoRemediationAllowed {
 function Register-RecoveryHandler {
     <#
     .SYNOPSIS
-        Bind a handler scriptblock to a failureClass.
+        Bind a handler script block to a failureClass.
     .DESCRIPTION
         The handler receives a single hashtable argument with two keys:
           Failure  - the parsed last_failure.json payload
@@ -157,7 +157,7 @@ function Register-RecoveryHandler {
         emit, not at registration -- but a streaming consumer that
         doesn't know about the new class will fall back to 'unknown'.
     .PARAMETER Handler
-        Scriptblock signature: `param([hashtable]$ctx) ...` returning
+        Script block signature: `param([hashtable]$ctx) ...` returning
         the recommendation hashtable.
     #>
     [CmdletBinding()]
@@ -175,7 +175,7 @@ function Register-RecoveryHandler {
 function Get-RecoveryHandler {
     <#
     .SYNOPSIS
-        Returns the scriptblock registered for a failureClass, or $null.
+        Returns the script block registered for a failureClass, or $null.
     #>
     [CmdletBinding()]
     [OutputType([scriptblock])]
@@ -252,7 +252,7 @@ function Invoke-Remediation {
     [CmdletBinding()]
     [OutputType([hashtable])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'Reads the $global:__YurunaRunId cycle-identity channel to stamp the persisted record; never assigns it.')]
+        Justification = 'Reads the $global:__YurunaRunID cycle-identity channel to stamp the persisted record; never assigns it.')]
     param(
         [string]$LastFailurePath,
         [hashtable]$FailureRecord
@@ -504,7 +504,7 @@ function Invoke-Remediation {
     # last_failure.json. The NDJSON event above is a transient breadcrumb and
     # the verb's suggestedRecoveries is only a HINT; this file is the
     # dispatcher's authoritative DECISION on disk, so a filesystem-polling
-    # consumer (dashboard, pool-aggregator service, a later autonomous loop) reads it
+    # consumer (dashboard, pool aggregator, a later autonomous loop) reads it
     # without tailing the stream. It lands in the runtime log dir; Stop-LogFile
     # archives it into the per-cycle folder and the pool copy carries it along.
     if (Get-Command Write-YurunaStateFileJson -ErrorAction SilentlyContinue) {
@@ -523,7 +523,7 @@ function Invoke-Remediation {
                 # behind -- and presence alone reads as "this cycle was
                 # diagnosed". Stamp the producing run so the archive matches on
                 # identity; a record with no stamp is treated as inherited.
-                runId          = if ($global:__YurunaRunId) { [string]$global:__YurunaRunId } else { '' }
+                runId          = if ($global:__YurunaRunID) { [string]$global:__YurunaRunID } else { '' }
                 failureClass   = $failureClass
                 severity       = $severity
                 recommendation = [string]$result['Recommendation']

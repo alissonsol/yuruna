@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42475b3f-e79e-40ac-8114-ff6104d9b316
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -300,8 +300,8 @@ function Install-YurunaVirtualDisplay {
         $downloaded = $false
         if (Get-Command Invoke-WithYurunaRetry -ErrorAction SilentlyContinue) {
             # GetNewClosure so $url/$zipPath survive when the retry helper
-            # invokes the scriptblock inside its own module scope -- a bare
-            # scriptblock would resolve them to $null there.
+            # invokes the script block inside its own module scope -- a bare
+            # script block would resolve them to $null there.
             $fetch = { Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing -TimeoutSec 120 }.GetNewClosure()
             $downloaded = (Invoke-WithYurunaRetry -Label (Format-YurunaOperatorMessage -Key 'runner.operator_b2a8299782dbc6dc') -LogPath $logPath -ScriptBlock $fetch).Success
         } else {
@@ -1098,7 +1098,7 @@ function Set-YurunaDisplayScale100 {
 
     # --- REGION: Per-monitor DPI
     # foreach statement (not ForEach-Object) so $scaleChanged writes
-    # reach function scope -- ForEach-Object's scriptblock runs in a
+    # reach function scope -- ForEach-Object's script block runs in a
     # child scope where the assignment would be silently local.
     $perMonPath = 'HKCU:\Control Panel\Desktop\PerMonitorSettings'
     if (Test-Path -LiteralPath $perMonPath) {
@@ -1598,10 +1598,10 @@ function Set-WindowsHostConditionSet {
     # Port is read from test.config.yml (same source as Start-HostService),
     # default 8080 when missing/unset.
     $hostServicePort = 8080
-    $configPath = Get-YurunaConfigPath -Id test-config
+    $configPath = Get-YurunaConfigPath -ID test-config
     if (Test-Path -LiteralPath $configPath) {
         try {
-            $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
+            $cfg = Get-YurunaConfigContent -ID test-config -Path $configPath -ThrowOnError
             if ($cfg.hostService -and $cfg.hostService.port) { $hostServicePort = [int]$cfg.hostService.port }
         } catch {
             Write-Verbose "test.config.yml parse failed: $($_.Exception.Message)"
@@ -1645,18 +1645,18 @@ function Set-WindowsHostConditionSet {
     if (-not (Get-Command Set-YurunaHostMetricsExporter -ErrorAction SilentlyContinue)) {
         Import-Module (Join-Path $PSScriptRoot 'Test.HostMetricsExporter.psm1') -DisableNameChecking
     }
-    $metricsScrapeIp = ''
+    $metricsScrapeIP = ''
     if (Test-Path -LiteralPath $configPath) {
         try {
-            $metricsConfig = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
-            if ($metricsConfig.vmStart -and $metricsConfig.vmStart.cachingProxyIp) {
-                $metricsScrapeIp = "$($metricsConfig.vmStart.cachingProxyIp)".Trim()
+            $metricsConfig = Get-YurunaConfigContent -ID test-config -Path $configPath -ThrowOnError
+            if ($metricsConfig.vmStart -and $metricsConfig.vmStart.cachingProxyIPAddress) {
+                $metricsScrapeIP = "$($metricsConfig.vmStart.cachingProxyIPAddress)".Trim()
             }
         } catch {
             Write-Verbose "test.config.yml parse failed: $($_.Exception.Message)"
         }
     }
-    if ((Set-YurunaHostMetricsExporter -ConfigIp $metricsScrapeIp -EnvIp $env:YURUNA_CACHING_PROXY_SERVICE_IP).Changed) { $changed = $true }
+    if ((Set-YurunaHostMetricsExporter -ConfigIP $metricsScrapeIP -EnvIP $env:YURUNA_CACHING_PROXY_SERVICE_IP).Changed) { $changed = $true }
 
     # --- REGION: Host clock
     # Guests inherit this clock from their virtual RTC at power-on; see
@@ -2024,7 +2024,7 @@ function Test-WindowsGuestNetworkHealth {
         }
         $record.Verdicts = $verdicts
 
-        $defaultSwitchIp = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        $defaultSwitchIP = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
             Where-Object { $_.InterfaceAlias -like '*Default Switch*' } |
             Select-Object -First 1
 
@@ -2035,12 +2035,12 @@ function Test-WindowsGuestNetworkHealth {
             } else {
                 (Format-YurunaOperatorMessage -Key 'runner.operator_8df0c05badd86279')
             }
-        } elseif ($defaultSwitchIp) {
+        } elseif ($defaultSwitchIP) {
             $record.Path = 'default-switch'
             $record.Reason = if ($notBridgeable) {
-                (Format-YurunaOperatorMessage -Key 'runner.operator_3ab94b401b1ddd7f' -Arguments @{ iPAddress = "$($defaultSwitchIp.IPAddress)" })
+                (Format-YurunaOperatorMessage -Key 'runner.operator_3ab94b401b1ddd7f' -Arguments @{ iPAddress = "$($defaultSwitchIP.IPAddress)" })
             } else {
-                (Format-YurunaOperatorMessage -Key 'runner.operator_12b817c88dcdf727' -Arguments @{ iPAddress = "$($defaultSwitchIp.IPAddress)" })
+                (Format-YurunaOperatorMessage -Key 'runner.operator_12b817c88dcdf727' -Arguments @{ iPAddress = "$($defaultSwitchIP.IPAddress)" })
             }
         } else {
             $record.Path     = 'none'
@@ -2103,7 +2103,7 @@ function Get-WindowsVhdxFilterProfile {
     <#
     .SYNOPSIS
     Raw reading of what sits between a guest's VHDX writes and the disk:
-    filesystem filters on the volume, the registered anti-virus products, and
+    file system filters on the volume, the registered anti-virus products, and
     the shadow-copy area competing for the same writes.
     .DESCRIPTION
     Reads only; every decision is left to Get-WindowsVhdxFilterIssue so the
@@ -2187,14 +2187,14 @@ function Get-WindowsVhdxFilterProfile {
     try {
         $volume = Get-CimInstance Win32_Volume -Filter "DriveLetter='$($prof.VhdxVolume)'" -ErrorAction Stop
         if ($volume -and $volume.DeviceID) {
-            $volumeId = [string]$volume.DeviceID
+            $volumeID = [string]$volume.DeviceID
             $prof.ShadowCount = @(Get-CimInstance Win32_ShadowCopy -ErrorAction Stop |
-                Where-Object { $_.VolumeName -eq $volumeId }).Count
+                Where-Object { $_.VolumeName -eq $volumeID }).Count
             $prof.ShadowUsedBytes = [int64]0
             $prof.ShadowMaxBytes = [int64]0
             foreach ($storage in @(Get-CimInstance Win32_ShadowStorage -ErrorAction Stop)) {
                 $storageVolume = if ($storage.Volume -is [string]) { [string]$storage.Volume } else { [string]$storage.Volume.DeviceID }
-                if ($storageVolume -eq $volumeId -or $storageVolume.Replace('\\', '\').Contains($volumeId)) {
+                if ($storageVolume -eq $volumeID -or $storageVolume.Replace('\\', '\').Contains($volumeID)) {
                     $prof.ShadowUsedBytes += [int64]$storage.UsedSpace
                     $prof.ShadowMaxBytes += [int64]$storage.MaxSpace
                 }
@@ -2331,7 +2331,7 @@ function Initialize-WindowsHostMetricsExporter {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [string]$ConfigPath = (Get-YurunaConfigPath -Id test-config)
+        [string]$ConfigPath = (Get-YurunaConfigPath -ID test-config)
     )
     if (-not $IsWindows) {
         return [pscustomobject]@{ Status = 'Skipped'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_7da85baa92a16593') }
@@ -2354,18 +2354,18 @@ function Initialize-WindowsHostMetricsExporter {
 
         # Acquisition is decided above. Drift repair must also reach existing
         # services without starting another install or blocking the runner.
-        $scrapeIp = ''
+        $scrapeIP = ''
         if ($ConfigPath -and (Test-Path -LiteralPath $ConfigPath)) {
             try {
-                $metricsConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
-                if ($metricsConfig.vmStart -and $metricsConfig.vmStart.cachingProxyIp) {
-                    $scrapeIp = "$($metricsConfig.vmStart.cachingProxyIp)".Trim()
+                $metricsConfig = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -ThrowOnError
+                if ($metricsConfig.vmStart -and $metricsConfig.vmStart.cachingProxyIPAddress) {
+                    $scrapeIP = "$($metricsConfig.vmStart.cachingProxyIPAddress)".Trim()
                 }
             } catch {
                 Write-Verbose "test.config.yml parse failed: $($_.Exception.Message)"
             }
         }
-        $converged = Set-YurunaHostMetricsExporter -ConfigIp $scrapeIp -EnvIp $env:YURUNA_CACHING_PROXY_SERVICE_IP -SkipInstall -TimeoutSec 60 -Confirm:$false
+        $converged = Set-YurunaHostMetricsExporter -ConfigIP $scrapeIP -EnvIP $env:YURUNA_CACHING_PROXY_SERVICE_IP -SkipInstall -TimeoutSec 60 -Confirm:$false
         if (-not $converged.Ensured) { return [pscustomobject]@{ Status = 'Failed'; Reason = [string]$converged.Message } }
         $status = if ($install.Outcome -eq 'already-present') { 'Present' } else { 'Installed' }
         return [pscustomobject]@{ Status = $status; Reason = $reason }

@@ -11,15 +11,15 @@ package catalog
 const DataqpsPlocmcache = `{
   "cache.assign_hosts_to_pools_and_pools_to_test_sequences": "[!‮Áššíğñ ħóšţš ţó ƥóóļš áñď ƥóóļš ţó ţéšţ šéʠúéñçéš‬ ~~~~~~~~~~~~~~~~~~~~]",
   "cache.cache_size_kb": "[!‮çáçħé šížé (ĶɃ)‬ ~~~~~~]",
-  "cache.caching_proxy_service": "[!‮Çáçħíñğ ƥřóẋý šéřṽíçé‬ ~~~~~~~~~]",
+  "cache.caching_proxy_service": "[!‮Çáçħíñğ ƥřóẋý‬ ~~~~~~]",
   "cache.caching_proxy_service_value1": [
-    "[!‮Çáçħíñğ ƥřóẋý šéřṽíçé - ",
+    "[!‮Çáçħíñğ ƥřóẋý - ",
     {
       "arg": "value1",
       "type": "detail",
       "trust": "external"
     },
-    "‬ ~~~~~~~~~~~~~]"
+    "‬ ~~~~~~~~~~]"
   ],
   "cache.caching_proxy_statistics": "[!‮Çáçħíñğ ƥřóẋý šţáţíšţíçš‬ ~~~~~~~~~~]",
   "cache.canary": "[!‮çáñářý‬ ~~~]",
@@ -27,7 +27,7 @@ const DataqpsPlocmcache = `{
   "cache.community_zot_statistics": "[!‮Çóɱɱúñíţý Žóţ šţáţíšţíçš‬ ~~~~~~~~~~]",
   "cache.dashboards_may_demand_a_compatible_browser": "[!‮Ďášħƀóářďš (ɱáý ďéɱáñď á çóɱƥáţíƀļé ƀřóŵšéř)‬ ~~~~~~~~~~~~~~~~~~]",
   "cache.download_agent_control": "[!‮Ďóŵñļóáď áğéñţ çóñţřóļ‬ ~~~~~~~~~]",
-  "cache.download_agent_service": "[!‮Ďóŵñļóáď-áğéñţ šéřṽíçé‬ ~~~~~~~~~]",
+  "cache.download_agent_service": "[!‮Ďóŵñļóáď áğéñţ‬ ~~~~~~]",
   "cache.error": "[!‮éřřóř‬ ~~]",
   "cache.everything_this_lab_serves_and_whether_it_is_reachable_right_now": "[!‮Éṽéřýţħíñğ ţħíš ļáƀ šéřṽéš, áñď ŵħéţħéř íţ íš řéáçħáƀļé říğħţ ñóŵ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "cache.extension_hosts": "[!‮Éẋţéñšíóñ ħóšţš‬ ~~~~~~]",
@@ -35,7 +35,9 @@ const DataqpsPlocmcache = `{
   "cache.flip_a_switch_post_api_switches_offline_on_true_with_the_internal": "[!‮Ƒļíƥ á šŵíţçħ: ƤÓŠŢ /api/switches/offline {\"óñ\":ţřúé} ŵíţħ ţħé íñţéřñáļ áúţħéñţíçáţíóñ ķéý áš á ƀéářéř.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "cache.hit_ratio_5min": "[!‮ħíţ řáţíó (5ɱíñ %)‬ ~~~~~~~~]",
   "cache.hosts_and_test_execution_progress": "[!‮Ħóšţš áñď ţéšţ éẋéçúţíóñ ƥřóğřéšš‬ ~~~~~~~~~~~~~~]",
-  "cache.landing_caching_proxy_service": "[!‮Çáçħíñğ-ƥřóẋý šéřṽíçé‬ ~~~~~~~~~]",
+  "cache.images_account": "[!‮Íɱáğéš ÑÁŠ áççóúñţ:‬ ~~~~~~~~]",
+  "cache.images_parent_directory": "[!‮ÑÁŠ ƥářéñţ ďířéçţóřý ƒóř íɱáğéš:‬ ~~~~~~~~~~~~~]",
+  "cache.landing_caching_proxy_service": "[!‮Çáçħíñğ ƥřóẋý‬ ~~~~~~]",
   "cache.landing_unavailable": [
     "[!‮",
     {
@@ -55,7 +57,7 @@ const DataqpsPlocmcache = `{
       "type": "text",
       "trust": "internal"
     },
-    " óñ ţħé çáçħíñğ-ƥřóẋý ṼⱮ, řé-řúñ ţħé ƒéţçħ, ţħéñ ţúřñ íţ ƀáçķ óñ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " óñ ţħé çáçħé ṼⱮ, řé-řúñ ţħé ƒéţçħ, ţħéñ ţúřñ íţ ƀáçķ óñ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "cache.not_ok": "[!‮ñóţ óķ‬ ~~~]",
   "cache.note": "[!‮ñóţé‬ ~~]",
@@ -64,7 +66,9 @@ const DataqpsPlocmcache = `{
   "cache.ok": "[!‮óķ‬ ~]",
   "cache.on": "[!‮óñ‬ ~]",
   "cache.pause_auto_refresh": "[!‮Ƥáúšé áúţó-řéƒřéšħ‬ ~~~~~~~~]",
-  "cache.pool_control_service": "[!‮Ƥóóļ-çóñţřóļ šéřṽíçé‬ ~~~~~~~~]",
+  "cache.pool_account": "[!‮Ƥóóļ ÑÁŠ áççóúñţ:‬ ~~~~~~~]",
+  "cache.pool_control_service": "[!‮Ƥóóļ çóñţřóļ šéřṽíçé‬ ~~~~~~~~]",
+  "cache.pool_parent_directory": "[!‮ÑÁŠ ƥářéñţ ďířéçţóřý ƒóř ţħé ƥóóļ:‬ ~~~~~~~~~~~~~~]",
   "cache.prewarm_held": "[!‮ƥřéŵářɱ ħéļď‬ ~~~~~]",
   "cache.prewarm_last_run": "[!‮ƥřéŵářɱ ļášţ řúñ‬ ~~~~~~~]",
   "cache.reachable": "[!‮řéáçħáƀļé‬ ~~~~]",
@@ -92,13 +96,17 @@ const DataqpsPlocmcache = `{
     "‬ ~~~~~~~~~~~~~~~~]"
   ],
   "cache.registry_unconfigured": "[!‮ñó řéğíšţřý ÚŘĻ çóñƒíğúřéď‬ ~~~~~~~~~~~]",
-  "cache.remote_mode_the_switches_are_readable_here_but_can_only_be_applie": "[!‮Řéɱóţé ɱóďé: ţħé šŵíţçħéš ářé řéáďáƀļé ħéřé ƀúţ çáñ óñļý ƀé áƥƥļíéď ƀý ţħé ďáéɱóñ óñ ţħé ƥřóẋý ṼⱮ íţšéļƒ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "cache.remote_mode_the_switches_are_readable_here_but_can_only_be_applie": "[!‮Řéɱóţé ɱóďé: ţħé šŵíţçħéš ářé řéáďáƀļé ħéřé ƀúţ çáñ óñļý ƀé áƥƥļíéď ƀý ţħé ďáéɱóñ óñ ţħé çáçħé ṼⱮ íţšéļƒ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "cache.repositories": "[!‮řéƥóšíţóříéš‬ ~~~~~]",
   "cache.requests": "[!‮řéʠúéšţš‬ ~~~~]",
   "cache.resume_auto_refresh": "[!‮Řéšúɱé áúţó-řéƒřéšħ‬ ~~~~~~~~]",
+  "cache.stash_account": "[!‮Šţášħ ÑÁŠ áççóúñţ:‬ ~~~~~~~~]",
   "cache.stash_inspection_and_creating": "[!‮Šţášħ íñšƥéçţíóñ áñď çřéáţíñğ‬ ~~~~~~~~~~~~]",
+  "cache.stash_parent_directory": "[!‮ÑÁŠ ƥářéñţ ďířéçţóřý ƒóř ţħé šţášħ:‬ ~~~~~~~~~~~~~~]",
   "cache.stash_service": "[!‮Šţášħ šéřṽíçé‬ ~~~~~~]",
   "cache.statistics_summary": "[!‮Šţáţíšţíçš šúɱɱářý‬ ~~~~~~~~]",
+  "cache.storage": "[!‮Šţóřáğé‬ ~~~]",
+  "cache.storage_unavailable": "[!‮Úñáṽáíļáƀļé‬ ~~~~~]",
   "cache.switches": "[!‮Šŵíţçħéš‬ ~~~~]",
   "cache.upstream_fetch_refused": "[!‮Úƥšţřéáɱ ƒéţçħ řéƒúšéď‬ ~~~~~~~~~]",
   "cache.uptime_s": "[!‮úƥţíɱé (š)‬ ~~~~]",
@@ -125,8 +133,8 @@ const DataqpsPlocmcache = `{
   ],
   "cache.version": "[!‮ṽéřšíóñ‬ ~~~]",
   "cache.yes": "[!‮ýéš‬ ~~]",
-  "cache.yuruna_caching_proxy_service": "[!‮Ýúřúñá çáçħíñğ-ƥřóẋý šéřṽíçé‬ ~~~~~~~~~~~~]",
-  "cache.yuruna_hosts": "[!‮Ýúřúñá ħóšţš‬ ~~~~~]",
+  "cache.yuruna_caching_proxy_service": "[!‮Çáçħíñğ ƥřóẋý ďášħƀóářď‬ ~~~~~~~~~~]",
+  "cache.yuruna_hosts": "[!‮Ýúřúñá ħóšţš ďášħƀóářď‬ ~~~~~~~~~]",
   "cache.zot_official_grafana_id_20501": "[!‮Žóţ (óƒƒíçíáļ, Ğřáƒáñá ÍĎ 20501)‬ ~~~~~~~~~~~~~]"
 }
 `

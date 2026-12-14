@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424fcb83-70f8-4a61-899b-5252d0c26fea
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -81,9 +81,9 @@
     Discarding a git failure lets a half-built fixture reach an assertion.
 
     The sixth rule covers the $global:__Yuruna* channels the entry points
-    publish to the modules (host id, run id, cycle folder, log file, cycle
+    publish to the modules (host ID, run id, cycle folder, log file, cycle
     start). A hand-made set that does not put the previous value back makes
-    a later block run with an earlier test's cycle folder or host id.
+    a later block run with an earlier test's cycle folder or host ID.
     Save-YurunaTestGlobal, Set-YurunaTestGlobal and
     Restore-YurunaTestGlobal are the one way a suite changes them; a script
     block handed to a runspace of its own (AddScript, Start-Job,
@@ -326,17 +326,8 @@ BeforeAll {
         }
     }
 
-    # A hand-made restore of the process environment: inside a finally,
-    # AfterEach or AfterAll block, or inside a suite-local function such a
-    # block calls, a write to an entry, whether the entry is named or computed.
-    # Teardown is where a test puts the process back; Restore-YurunaTestEnvironment
-    # does that from what Save-YurunaTestEnvironment recorded, including that
-    # an entry was absent. Teardown must preserve the caller's environment.
-    # A restore moved into a function of its own is the same copy, one
-    # call away, so a function a teardown calls (directly or through another)
-    # is read as part of it. Setting an entry in setup or in a test is the
-    # test's own work and is not counted, and neither is a block another
-    # runspace runs.
+    # Follow teardown calls in the current runspace only.
+    # See https://yuruna.link/42e220c4-0014
     function Get-LocalEnvironmentRestoreCopy {
         param([Parameter(Mandatory)][System.Management.Automation.Language.Ast]$Ast)
         $private = Get-PrivateRunspaceBlock -Ast $Ast
@@ -405,16 +396,8 @@ BeforeAll {
         @($found | Sort-Object Line, Name -Unique | ForEach-Object { '{0} {1}' -f $_.Line, $_.Name })
     }
 
-    # A temp path built by hand with a unique name: a temp-folder expression
-    # ([IO.Path]::GetTempPath(), $env:TEMP, $env:TMP or $env:TMPDIR) in the same
-    # statement as a unique-name token ([guid]::NewGuid(), New-Guid,
-    # GetRandomFileName, Get-Random), or GetTempFileName, which is both. A part
-    # in parentheses or in $() counts as the statement around it. That is the
-    # shape of a fixture folder, which New-YurunaTestTempDir makes and
-    # Remove-YurunaTestTempDir removes. The helpers give the fixture one naming,
-    # creation, and cleanup contract. A fixed name under the temp folder (an absent path,
-    # the folder a module is asserted to use, a listing of it) is not a fixture
-    # and is not counted.
+    # Count unique fixture paths and exclude fixed paths used by assertions.
+    # See https://yuruna.link/42e220c4-0014
     function Get-LocalTempPathCopy {
         param([Parameter(Mandatory)][System.Management.Automation.Language.Ast]$Ast)
         $isUnique = {
@@ -665,7 +648,7 @@ BeforeAll {
     function Get-ScriptAst { param([string]$Path) return Get-YurunaTestFileAst -Path $Path }
     function Get-FunctionAst {
         param($RootAst, [string]$FunctionName)
-        $found = Get-YurunaTestFunctionAst -Ast $RootAst -Name $FunctionName
+        $found = Get-YurunaTestFunctionAst -Ast $RootAst -FunctionName $FunctionName
         if (-not $found) { throw "Function $FunctionName not found" }
         return $found
     }
@@ -858,7 +841,7 @@ Describe 'a block' {
     It 'reads a channel and sets one in a runspace of its own' {
         $folder = $global:__YurunaCycleFolder
         $shell = [PowerShell]::Create()
-        $null = $shell.AddScript({ Set-Variable -Name __YurunaHostId -Scope Global -Value 'x'; $global:__YurunaRunId = 'r' }).Invoke()
+        $null = $shell.AddScript({ Set-Variable -Name __YurunaHostId -Scope Global -Value 'x'; $global:__YurunaRunID = 'r' }).Invoke()
         $job = Start-ThreadJob -ScriptBlock { $global:__YurunaCycleFolder = 'y' }
         $other = 'Set-Variable -Name __YurunaHostId is how it was done'
     }
@@ -1064,7 +1047,7 @@ Describe 'a block' {
         $shared = @'
 BeforeAll {
     $script:Root = New-YurunaTestTempDir -Prefix 'x'
-    $script:Id = [guid]::NewGuid().ToString('N')
+    $script:ID = [guid]::NewGuid().ToString('N')
 }
 AfterAll { Remove-YurunaTestTempDir $script:Root }
 Describe 'a block' {

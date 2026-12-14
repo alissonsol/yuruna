@@ -5,14 +5,13 @@
 # Anchor sections in base-file order. An empty section emits nothing at that anchor.
 # See https://yuruna.link/42e220c4-0006
 # === YURUNA_OVERLAY_HOST_AGENT_PKG ===
-  # The persistent KVM guest exposes this agent to bridged-host discovery.
+  # --- REGION: Install the QEMU guest agent
   - qemu-guest-agent
 # === YURUNA_OVERLAY_NIC_OFFLOAD ===
 # === YURUNA_OVERLAY_RUNCMD_NET ===
 # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
   # --- REGION: Start the QEMU guest agent
-  # Belt-and-braces: the postinst usually enables the agent already, but an
-  # explicit enable keeps the IP-discovery path deterministic.
+  # Enable the agent explicitly so address discovery works across package defaults.
   - systemctl enable qemu-guest-agent.service || true
   - systemctl start qemu-guest-agent.service || true
 # === YURUNA_OVERLAY_FIRMWARE_PKGS ===

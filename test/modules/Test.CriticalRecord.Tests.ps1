@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42334199-853f-4548-a2c0-8f411e948509
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@ BeforeDiscovery {
     $script:SkipPermissionCase = $IsWindows
     if (-not $IsWindows) {
         Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSCommandPath))) 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
-        $identity = Get-YurunaCurrentOwnerId
+        $identity = Get-YurunaCurrentOwnerID
         if (-not $identity.Resolved -or $identity.IsRoot) { $script:SkipPermissionCase = $true }
     }
     $script:SkipDateString = -not (Get-Command -Name ConvertFrom-Json).Parameters.ContainsKey('DateKind')
@@ -46,7 +46,7 @@ BeforeAll {
     # filter does not match, and this suite relies on the real command there.
     $script:RealWaitIoTask = & (Get-Module Test.CriticalRecord) { Get-Command Wait-YurunaCriticalIoTask }
     $script:ModulePath = Join-Path $here 'Test.CriticalRecord.psm1'
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     if (-not $script:Pwsh) { $script:Pwsh = 'pwsh' }
     $script:TempDirs = [System.Collections.Generic.List[string]]::new()
     $script:Kind = 'test.record'
@@ -459,7 +459,7 @@ Describe 'Write-YurunaCriticalRecord -- refusals write nothing' {
         [IO.File]::Exists("$path.prev") | Should -Be $true
     }
 
-    It 'reports access-denied for an unwritable directory and leaves the record unchanged' -Skip:$script:SkipPermissionCase {
+    It 'reports access-denied for an unwritable directory and leaves the record unchanged' -Tag 'Host:linux,macos' -Skip:$script:SkipPermissionCase {
         $dir = New-RecordDir
         $path = Join-Path $dir 'a.record'
         $null = Write-TestRecord -Path $path -Payload @{ n = 1 } -Expected 0

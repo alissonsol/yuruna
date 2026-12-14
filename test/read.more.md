@@ -1,42 +1,42 @@
 # Test Runner -- Nerd-Level Details
 
 The crisp version lives in [Yuruna Test ...](README.md); this file holds the
-full configuration table, the authentication vault, sequence development,
+full configuration table, the host vault, sequence development,
 logging knobs, and host-service details.
 
 ## Configuration keys
 
 `test.config.yml` uses a nested layout -- related settings are grouped
 under `vmStart`, `vmImage`, `vmCommunication`, `repositories`, and
-`testCycle` nodes. The dotted paths below are the YAML node + key.
+`cycle` nodes. The dotted paths below are the YAML node + key.
 
 | Key | Default | Description |
 |-----|---------|-------------|
 | `guestSequence` | _fallback_ | Guest keys, read only when no cycle plan resolves from `test/test.runner.yml` in the project repository; each must correspond to `host/<short-host>/<guestKey>/` |
-| `testCycle.cycleDelaySeconds` | `300` | Pause between cycles |
-| `testCycle.stopOnFailure` | `false` | `true` = stop on first failure and preserve VM; `false` = clean up and continue. Failure artifacts always copied to `status/log/` |
-| `testCycle.recentDisplayCount` | `30` | Runs kept in status history |
-| `testCycle.stepTimeoutSeconds` | `3600` (template), `2700` (fallback) | Watchdog bound: kill the inner runner when a single step's heartbeat is older than this |
-| `testCycle.autoRemediation.enabled` | `false` | Let the runner apply bounded repairs after a failed cycle (stale git lock, project re-clone, early end of the failure pause) before the next spawn |
-| `testCycle.autoRemediation.maxAttemptsPerCycle` | `2` | Repair attempts per failure fingerprint and repair, counted in the recovery ledger across runner restarts; a passing cycle or 24 hours re-arms it |
+| `cycle.cycleDelaySeconds` | `300` | Pause between cycles |
+| `cycle.stopOnFailure` | `false` | `true` = stop on first failure and preserve VM; `false` = clean up and continue. Failure artifacts always copied to `status/log/` |
+| `cycle.recentDisplayCount` | `30` | Runs kept in status history |
+| `cycle.stepTimeoutSeconds` | `3600` (template), `2700` (fallback) | Watchdog bound: kill the inner runner when a single step's heartbeat is older than this |
+| `cycle.automaticRepair.enabled` | `false` | Let the runner apply bounded repairs after a failed cycle (stale git lock, project re-clone, early end of the failure pause) before the next spawn |
+| `cycle.automaticRepair.repairAttemptLimit` | `2` | Repair attempts per failure fingerprint and repair, counted in the recovery ledger across runner restarts; a passing cycle or 24 hours re-arms it |
 | `vmStart.startTimeoutSeconds` | `120` | Wait for VM to reach running state |
 | `vmStart.bootDelaySeconds` | `15` | Extra wait after running, before tests |
 | `vmStart.testVmNamePrefix` | `"test-"` | Prefix for test VM names |
-| `vmImage.refreshSeconds` | `604800` | Seconds between automatic re-downloads |
+| `vmImage.refreshIntervalSeconds` | `604800` | Seconds between automatic re-downloads |
 | `vmImage.alwaysRedownload` | `false` | Force re-download even if image exists |
-| `vmCommunication.charDelayMs` | `10` | ms between keystrokes in `inputText`/`inputTextAndEnter` (per-step `charDelayMs` in sequences overrides this default) |
+| `vmCommunication.delayBetweenCharactersMs` | `10` | ms between keystrokes in `inputText`/`typeTextAndPressEnter` (per-step `charDelayMs` in sequences overrides this default) |
 | `vmCommunication.pollSeconds` | `5` | Default poll interval (seconds) for wait-style actions (`waitForText`, `passwdPrompt`, `waitForAndEnter`, `sshWaitReady`, ...). A step's own `pollSeconds` overrides this default |
 | `vmCommunication.screenHistorySize` | `20` | Raw console frames kept per VM by the wait loop. Deleted when the guest passes; kept (and copied next to the failure log) when it fails, so this sets how much of the run-up to a failure a reader gets. A frame costs a screenshot plus an OCR pass on top of `pollSeconds` -- around 8 s each -- so 20 is about two and a half minutes of history, at a PNG plus its OCR text (order 100 KB) per frame. Values outside `1..240` are clamped |
 | `vmCommunication.timeoutSeconds` | `180` | Default timeout (seconds) for wait-style actions (`waitForText`, `passwdPrompt`, `fetchAndExecute`, `sshExec`, `sshWaitReady`, ...). A step's own `timeoutSeconds` overrides this default |
-| `vmCommunication.vncPort` | `5900` | Fallback VNC port when no VM name is given. Per-VM ports (5910..5989) are derived from the VM name by `Get-VncDisplayForVm` (`host/macos.utm/modules/Yuruna.Host.psm1`); each QEMU-backed UTM guest gets a unique port so concurrent VMs can't poach each other's framebuffer |
+| `vmCommunication.vncPort` | `5900` | Fallback VNC port when no VM name is given. Per-VM ports (5910..5989) are derived from the VM name by `Get-VncDisplayForVM` (`host/macos.utm/modules/Yuruna.Host.psm1`); each QEMU-backed UTM guest gets a unique port so concurrent VMs can't poach each other's framebuffer |
 | `repositories.frameworkUrl` | `https://github.com/alissonsol/yurunadev` | URL of the framework repo. Used by status page for commit links AND polled by the outer runner during a failure-pause to break out early when a new commit lands upstream. |
 | `repositories.projectUrl` | `https://github.com/alissonsol/yurunadev-project` | URL of the project-under-test repo. Polled alongside `repositories.frameworkUrl` during a failure-pause, so a fix pushed to the project also breaks out of the 1-hour wait. Empty value disables the project clone (in-tree `project/` is used instead). |
-| `repositories.ghToken` | `""` | Fine-grained read-only GitHub token for private framework/project repos |
+| `repositories.gitHubToken` | `""` | Fine-grained read-only GitHub token for private framework/project repos |
 | `hostService.enabled` | `true` | Start built-in HTTP host service |
 | `hostService.port` | `8080` | Port for host service |
-| `syzygyService.port` | `8081` | Port for the Syzygy service that joining hosts and service VMs read |
-| `configService.enabled` | `true` | Start the mTLS config service that serves NAS credentials to this host's VMs |
-| `configService.port` | `8443` | Port for the config service |
+| `syzygyService.port` | `8081` | Port for the Syzygy service that pool workers and service VMs read |
+| `configurationService.enabled` | `true` | Start the mTLS configuration service that serves NAS credentials to this host's VMs |
+| `configurationService.port` | `8443` | Port for the configuration service |
 
 ### Format enforcement and auto-reset
 
@@ -60,7 +60,7 @@ decided the run, in the guest-set block right after the config echo.
 
 When the fallback is in use: omit a guest from `guestSequence` to skip it.
 Listing one with no folder marks a per-guest failure; others still run unless
-`testCycle.stopOnFailure`.
+`cycle.stopOnFailure`.
 
 ### Notifications (Resend) — full setup
 
@@ -89,7 +89,9 @@ Legacy `secrets.resend` and `notification.toEmailAddress` keys in
 `test.config.yml` are no longer read; the runner warns at cycle start
 when it sees populated legacy values that need a manual move.
 
-### Authentication vault (external-provider simulation)
+<a id="authentication-vault-external-provider-simulation"></a>
+
+### Host vault (external-provider simulation)
 
 VM passwords come from the active extension under
 [`test/extension/authentication/`](extension/authentication/). The
@@ -115,7 +117,7 @@ The `caching-proxy-service-admin` user persists across cycles via
 `test/status/runtime/yuruna-caching-proxy-service.yml`
 (host-agnostic, gitignored, managed by
 [`test/modules/Test.CachingProxyService.psm1`](modules/Test.CachingProxyService.psm1)),
-which the caching-proxy-service `New-VM.ps1` writes back to the vault on each
+which the cache VM's `New-VM.ps1` writes back to the vault on each
 cycle start. The same file also carries the cache VM's IP; the
 per-platform `cache-ip.txt` breadcrumb near the VHD/raw image is no
 longer read.
@@ -170,7 +172,7 @@ entire dependency chain. Hypothetical example:
     workload context).
 
 The cascade applies to **any** key declared under `variables:` (not
-just `username`). For each key, the first non-empty value encountered
+just `username`). For each key, the first nonempty value encountered
 walking the chain top-down wins, so a sequence lower in the chain
 declares a default that any sequence above it can redefine.
 
@@ -188,7 +190,7 @@ passwords).
 # Example users.yml entry that maps the logical user 'webuser' to a
 # corporate AD identity (DOMAIN\sam form). Sequence-login steps render
 # ${loginUser} as "CORP\alisson.sol"; ${ext:authentication.GetPassword(${username})}
-# returns vault[corp.alisson.sol].password (must be pre-populated --
+# returns vault[corp.alisson.sol].password (must be prepopulated --
 # the vault NEVER auto-generates for an operator-supplied vaultKey).
 # The LOCAL OS account on the transient test VM is decoupled: it
 # receives a fresh auto-gen password from vault[webuser] so the
@@ -221,10 +223,10 @@ sets it false. Every logical username referenced by an active sequence
 MUST be declared, and every populated `vaultKey` MUST exist in
 `vault.yml` -- `Test-Config.ps1`
 blocks the cycle on the first violation, and `Start-TestRunner.ps1`
-runs `Test-Config.ps1` automatically as a pre-cycle gate (bypass with
+runs `Test-Config.ps1` automatically as a pre-cycle configuration check (bypass with
 `-NoConfigGate` for ad-hoc / in-progress edit runs).
 Side-effecting commits (e.g. `authentication.SetPassword`) use the
-`callExtension` action verb.
+`callExtension` action.
 
 ## Developing test sequences
 
@@ -245,7 +247,7 @@ existing `.yml` file -- the path form is shell-tab-completion friendly
 and supplies the top-level file directly (useful when `yuruna-project`
 is mounted as a sibling working tree, not cloned under
 `<RepoRoot>/project/`), skipping host-variant resolution. Both forms
-still walk the prerequisite chain. Sequences are flat and
+still walk the dependency chain. Sequences are flat and
 self-describing: each declares its own `keystrokeMechanism`, and an SSH
 variant is a distinct `<name>.ssh` sequence -- no gui/ssh fallback.
 Missing sequence -> listing from `test/sequences/` and the project test
@@ -263,15 +265,15 @@ auto-resolve to the existing `guest.ubuntu.server.24` folder. Pass
 So that a sequence behaves the same once wired into the runner,
 Debug-TestSequence mirrors the runner-side resolutions:
 
-* **Resource chain walk** -- the same `Resolve-CyclePlan` logic the runner
-  uses. When a sequence's `resource:` field declares prereqs, every
+* **Dependency chain walk** -- the same `Resolve-CyclePlan` logic the runner
+  uses. When a sequence's `guestPrerequisites:` field declares prereqs, every
   prereq is run in dependency order (deepest first, top-level last)
   before the named sequence. `-StartStep`/`-StopStep` index into the
   CONCATENATED step list across the whole chain, so step 1 is always
   the first step of the deepest prereq -- not the named sequence's
   step 1. Prereqs resolve via the standard search (framework
   `test/sequences/` and project `<RepoRoot>/project/...`).
-* `Test-Config.ps1` runs as a pre-cycle gate (same as Start-TestRunner).
+* `Test-Config.ps1` runs as a pre-cycle configuration check (same as Start-TestRunner).
   Pass `-NoConfigGate` to skip while iterating on test.config.yml,
   vault.yml, or users.yml edits.
 * The chain's `effectiveUsername` (cascaded top-down from the named
@@ -282,7 +284,7 @@ Debug-TestSequence mirrors the runner-side resolutions:
   propagates into the baseline's `${username}` substitutions.
 * `Test-CachingProxyServiceAvailable` is consulted and the resolved URL is
   forwarded as `-CachingProxyServiceUrl` to `New-VM`. Before that, the shared
-  `Resolve-CachingProxyServiceEndpoint` probes `vmStart.cachingProxyIp` from
+  `Resolve-CachingProxyServiceEndpoint` probes `vmStart.cachingProxyIPAddress` from
   test.config.yml first and `$Env:YURUNA_CACHING_PROXY_SERVICE_IP` only on its
   failure, publishing the winner into the env var (same precedence the
   runner uses).
@@ -327,7 +329,7 @@ the detached server with `pwsh test/service/Stop-HostService.ps1`.
 
 Drop a YAML sequence under `test/sequences/` (framework
 generic) or `project/<...>/test/` (project-specific), wire
-its `resource` to declare prerequisites, then reference the top-level
+its `guestPrerequisites` to declare prerequisites, then reference the top-level
 sequence from the `project/test/test.runner.yml` `sequences` list. Full
 architecture: [Test Modules ...](modules/README.md).
 
@@ -337,6 +339,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

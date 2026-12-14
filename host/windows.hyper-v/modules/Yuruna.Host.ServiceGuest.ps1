@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bfb844-2da5-4372-8912-d611d68edee6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,15 +38,15 @@ function Remove-HyperVGuestDefinition {
         Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_96658c0e8ad547f3' -Arguments @{ vMName = "$VMName" }) -InformationAction Continue
         # The resolved VM, found again by its Id inside each call, not the
         # name: a name with wildcard characters would match others.
-        $vmId = [guid]$existing.VM.Id
-        $null = Invoke-HyperVBoundedCall -ArgumentList @($vmId) -ScriptBlock {
-            param($Id)
-            Hyper-V\Stop-VM -VM (Hyper-V\Get-VM -Id $Id -ErrorAction SilentlyContinue) -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+        $vmID = [guid]$existing.VM.Id
+        $null = Invoke-HyperVBoundedCall -ArgumentList @($vmID) -ScriptBlock {
+            param($ID)
+            Hyper-V\Stop-VM -VM (Hyper-V\Get-VM -ID $ID -ErrorAction SilentlyContinue) -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         }
         try {
-            $null = Invoke-HyperVLifecycleCmdlet -Verb 'Remove-VM' -VMName $VMName -ArgumentList @($vmId) -ScriptBlock {
-                param($Id)
-                Hyper-V\Remove-VM -VM (Hyper-V\Get-VM -Id $Id -ErrorAction Stop) -Force -ErrorAction Stop
+            $null = Invoke-HyperVLifecycleCmdlet -Verb 'Remove-VM' -VMName $VMName -ArgumentList @($vmID) -ScriptBlock {
+                param($ID)
+                Hyper-V\Remove-VM -VM (Hyper-V\Get-VM -ID $ID -ErrorAction Stop) -Force -ErrorAction Stop
             }
         } catch {
             $diag = $existing.VM | Format-List Name, State, Status, Generation, Path | Out-String
@@ -173,7 +173,7 @@ function Wait-HyperVServiceGuestAddress {
                     }
                     Invoke-YurunaExternalArpProbe -SwitchName $SwitchName
                 }
-                $addresses = @(Get-CacheVmCandidateIp -VM $vm)
+                $addresses = @(Get-CacheVMCandidateIP -VM $vm)
                 if ($addresses.Count -gt 0) {
                     $mac = [string]$adapter.MacAddress
                     $mac = if ($mac -match '^[0-9A-Fa-f]{12}$') { ($mac -replace '(..)(?!$)', '$1-').ToUpperInvariant() } else { '(unknown)' }

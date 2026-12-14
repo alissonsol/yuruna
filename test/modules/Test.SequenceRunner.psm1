@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42876323-908f-424a-bc58-2069b325aa64
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -134,15 +134,15 @@ function Resolve-TestSequencePlan {
 
     # --- REGION: requiresSnapshot warm-path probe
     # See https://yuruna.link/4213a0b3-0167
-    $requiredSnapshotId = $null
+    $requiredSnapshotID = $null
     $warmPath           = $false
     $topLevelEntry      = $ChainEntries[$ChainEntries.Count - 1]
     if ($topLevelEntry.sequence.requiresSnapshot -is [System.Collections.IDictionary] -and
         $topLevelEntry.sequence.requiresSnapshot.Contains('id') -and
         $topLevelEntry.sequence.requiresSnapshot.id) {
-        $requiredSnapshotId = [string]$topLevelEntry.sequence.requiresSnapshot.id
+        $requiredSnapshotID = [string]$topLevelEntry.sequence.requiresSnapshot.id
     }
-    if ($requiredSnapshotId) {
+    if ($requiredSnapshotID) {
         # Distinguish "snapshot absent" (a normal cold-path build) from "could
         # not determine" (a probe error). Treating a query failure as absent
         # would trigger a full cold rebuild whose saveDiskSnapshot renames a
@@ -155,7 +155,7 @@ function Resolve-TestSequencePlan {
         $probeError      = $null
         for ($probeAttempt = 1; $probeAttempt -le 3 -and -not $probeDetermined; $probeAttempt++) {
             try {
-                $snapPresent     = [bool](Test-VMDiskSnapshot -VMName $requiredSnapshotId -Id $requiredSnapshotId)
+                $snapPresent     = [bool](Test-VMDiskSnapshot -VMName $requiredSnapshotID -ID $requiredSnapshotID)
                 $probeDetermined = $true
             } catch {
                 $probeError = $_.Exception.Message
@@ -163,7 +163,7 @@ function Resolve-TestSequencePlan {
             }
         }
         if (-not $probeDetermined) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_cd765839a3cbe235' -Arguments @{ requiredSnapshotId = "$requiredSnapshotId"; probeError = "$probeError" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_cd765839a3cbe235' -Arguments @{ requiredSnapshotId = "$requiredSnapshotID"; probeError = "$probeError" })
             return @{
                 chainEntries       = $null
                 chainPlan          = $ChainPlan
@@ -173,7 +173,7 @@ function Resolve-TestSequencePlan {
                 effectiveCores     = $effectiveCores
                 effectiveExposeVirtualizationExtensions = $effectiveExposeVirt
                 chainTotalSteps    = 0
-                requiredSnapshotId = $requiredSnapshotId
+                requiredSnapshotId = $requiredSnapshotID
                 warmPath           = $false
                 resolveFailed      = $true
             }
@@ -183,32 +183,32 @@ function Resolve-TestSequencePlan {
             try {
                 $identity = Get-SnapshotSourceIdentity -RepoRoot $RepoRoot -GuestKey "guest.$OsKey" `
                     -Policy $policy -Variables $ChainPlan.effectiveVariables
-                $reuse = Test-SnapshotReusePolicy -VMName $requiredSnapshotId -SnapshotId $requiredSnapshotId `
+                $reuse = Test-SnapshotReusePolicy -VMName $requiredSnapshotID -SnapshotID $requiredSnapshotID `
                     -HostType $HostType -Policy $policy -SourceIdentity $identity
                 if ($reuse.Status -eq 'stale' -and $policy.rebuildOnMismatch -eq $true) {
-                    if (-not (Remove-StaleManagedSnapshot -SnapshotId $requiredSnapshotId -HostType $HostType `
+                    if (-not (Remove-StaleManagedSnapshot -SnapshotID $requiredSnapshotID -HostType $HostType `
                         -Policy $policy -SourceIdentity $identity -Confirm:$false)) {
                         throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_2751aa86523ed820')
                     }
-                    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_975dbdbeee0d6269' -Arguments @{ reason = "$($reuse.Reason)"; requiredSnapshotId = "$requiredSnapshotId" }) -InformationAction Continue
+                    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_975dbdbeee0d6269' -Arguments @{ reason = "$($reuse.Reason)"; requiredSnapshotId = "$requiredSnapshotID" }) -InformationAction Continue
                     $snapPresent = $false
                 } elseif ($reuse.Status -ne 'reusable') {
                     throw $reuse.Reason
                 }
             } catch {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_4b69403b63858415' -Arguments @{ requiredSnapshotId = "$requiredSnapshotId"; message = "$($_.Exception.Message)" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_4b69403b63858415' -Arguments @{ requiredSnapshotId = "$requiredSnapshotID"; message = "$($_.Exception.Message)" })
                 return @{
                     chainEntries = $null; chainPlan = $ChainPlan
                     effectiveUser = $effectiveUser; effectiveHost = $effectiveHost
                     effectiveMemoryStartupBytes = $effectiveMemory; effectiveCores = $effectiveCores
                     effectiveExposeVirtualizationExtensions = $effectiveExposeVirt
-                    chainTotalSteps = 0; requiredSnapshotId = $requiredSnapshotId
+                    chainTotalSteps = 0; requiredSnapshotId = $requiredSnapshotID
                     warmPath = $false; resolveFailed = $true
                 }
             }
         }
         if ($snapPresent) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f89ff497e73a195c' -Arguments @{ requiredSnapshotId = "$requiredSnapshotId" }) -InformationAction Continue
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f89ff497e73a195c' -Arguments @{ requiredSnapshotId = "$requiredSnapshotID" }) -InformationAction Continue
             $warmPath = $true
             # Drop every prereq; keep only the top-level entry and rebase its
             # globalStart to 1 so -StartStep / -StopStep index into the
@@ -218,7 +218,7 @@ function Resolve-TestSequencePlan {
             [void]$ChainEntries.Add($topLevelEntry)
             $ChainTotalSteps = $topLevelEntry.stepCount
         } else {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_173d23fb320278cc' -Arguments @{ requiredSnapshotId = "$requiredSnapshotId" }) -InformationAction Continue
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_173d23fb320278cc' -Arguments @{ requiredSnapshotId = "$requiredSnapshotID" }) -InformationAction Continue
         }
     }
 
@@ -231,7 +231,7 @@ function Resolve-TestSequencePlan {
         effectiveCores     = $effectiveCores
         effectiveExposeVirtualizationExtensions = $effectiveExposeVirt
         chainTotalSteps    = $ChainTotalSteps
-        requiredSnapshotId = $requiredSnapshotId
+        requiredSnapshotId = $requiredSnapshotID
         warmPath           = $warmPath
         resolveFailed      = $false
     }
@@ -275,7 +275,7 @@ function Get-FirstExecutedStepAction {
 function Save-ChainFailureArtifact {
     <#
     .SYNOPSIS
-        Gather a failed chain's post-mortem into the cycle's per-guest folder.
+        Gather a failed chain's postmortem into the cycle's per-guest folder.
     .DESCRIPTION
         A failing step leaves a frozen-moment screenshot, which says what was on
         the screen and nothing about the guest. The evidence an operator actually
@@ -430,10 +430,10 @@ function Invoke-TestSequenceChain {
         # surfaces the final name via Get-SequenceFinishedVMName. Reading it here
         # -- the same mechanism the inner runner's Start-Guest* loops use -- keeps
         # subsequent entries on the renamed VM instead of the now-absent original.
-        $finishedVmName = Get-SequenceFinishedVMName
-        if ($finishedVmName -and $finishedVmName -ne $VMName) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_4c506c1c34e3d41a' -Arguments @{ vMName = "$VMName"; finishedVmName = "$finishedVmName" }) -InformationAction Continue
-            $VMName = $finishedVmName
+        $finishedVMName = Get-SequenceFinishedVMName
+        if ($finishedVMName -and $finishedVMName -ne $VMName) {
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_4c506c1c34e3d41a' -Arguments @{ vMName = "$VMName"; finishedVmName = "$finishedVMName" }) -InformationAction Continue
+            $VMName = $finishedVMName
         }
     }
 
@@ -461,22 +461,22 @@ function Write-SequenceCompletionSidecar {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$InvocationId,
+        [Parameter(Mandatory)][string]$InvocationID,
         [AllowEmptyString()][string]$SequenceName = '',
         [Parameter(Mandatory)][ValidateSet('pass', 'fail', 'not-run')][string]$Outcome,
         [AllowEmptyString()][string]$Reason = '',
-        [AllowEmptyString()][string]$FinishedVmName = ''
+        [AllowEmptyString()][string]$FinishedVMName = ''
     )
     try {
         $parent = Split-Path -Parent $Path
         if ([string]::IsNullOrEmpty($parent) -or -not (Test-Path -LiteralPath $parent -PathType Container)) { return $false }
         $record = [ordered]@{
             schema         = 'yuruna.sequence-completion/v1'
-            invocationId   = $InvocationId
+            invocationId   = $InvocationID
             sequenceName   = $SequenceName
             outcome        = $Outcome
             reason         = $Reason
-            finishedVmName = $FinishedVmName
+            finishedVmName = $FinishedVMName
             completedAtUtc = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
         }
         return (Write-YurunaStateFileJson -Path $Path -InputObject $record -Confirm:$false)

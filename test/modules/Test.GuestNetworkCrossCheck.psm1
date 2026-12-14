@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4267ee73-f58a-4dfa-94f2-3b782d20040d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,22 +16,16 @@
 
 #requires -version 7
 
-# Host-side cross-check of the two ends a failed cycle gets blamed on: the
-# caching proxy and the guest. A guest that loses its address mid-cycle and a
-# proxy that stops answering can leave the same console behind; recording
-# which endpoints the HOST can still reach narrows the investigation without
-# claiming that the guest's egress path was tested. Leaf module:
-# it imports nothing. The proven-address memo, the host driver and the event
-# writer are resolved at call time and Get-Command-guarded, so the check runs
-# on every host type and inside a session that loaded none of them, and it
-# never throws: a failed probe is a reading, not a fault of its own.
+# Probe from the host only. Resolve optional commands at call time so a
+# missing driver or failed probe cannot interrupt failure cleanup.
+# See https://yuruna.link/42820e91-0025
 
 $script:GuestNetworkCrossCheckCachePort = 5000
 
 function Resolve-GuestNetworkCrossCheckCacheHost {
     <#
     .SYNOPSIS
-        The caching-proxy host to probe: the parameter, else the address the
+        The caching proxy host to probe: the parameter, else the address the
         runner resolved for this cycle in $env:YURUNA_CACHING_PROXY_SERVICE_IP.
     #>
     [CmdletBinding()]
@@ -82,9 +76,9 @@ function Resolve-GuestNetworkCrossCheckGuestAddress {
             if (-not [string]::IsNullOrWhiteSpace($proven)) { return @{ address = $proven.Trim(); source = 'proven-ssh' } }
         } catch { Write-Verbose "proven guest address unavailable: $($_.Exception.Message)" }
     }
-    if (Get-Command Get-VMIp -ErrorAction SilentlyContinue) {
+    if (Get-Command Get-VMIP -ErrorAction SilentlyContinue) {
         try {
-            $reported = [string](Get-VMIp -VMName $VMName)
+            $reported = [string](Get-VMIP -VMName $VMName)
             if (-not [string]::IsNullOrWhiteSpace($reported)) { return @{ address = $reported.Trim(); source = 'host-driver' } }
         } catch { Write-Verbose "host driver guest address unavailable: $($_.Exception.Message)" }
     }
@@ -309,7 +303,7 @@ function Invoke-GuestNetworkCrossCheck {
         These use the configured proxy ports (defaults 3128/3129) and do not
         alter the existing host-reachability verdict or test guest egress.
     .PARAMETER TcpProbe
-        Test seam: a scriptblock taking (address, port) that returns the TCP
+        Test seam: a script block taking (address, port) that returns the TCP
         probe record, in place of the built-in connect.
     .OUTPUTS
         [ordered] the reading; `verdict` is one of the values

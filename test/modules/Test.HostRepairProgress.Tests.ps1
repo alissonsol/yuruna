@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421beeef-5850-4f6c-9d34-483ec197d700
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,7 +41,7 @@ BeforeAll {
     # path limit inside the coordinator's nested temp folders.
     $script:ScratchBase = New-YurunaTestTempDir -Prefix 'hr-progress'
     $script:Created.Add($script:ScratchBase)
-    $script:RequestId = '4242aaaa-0000-4000-8000-000000000001'
+    $script:RequestID = '4242aaaa-0000-4000-8000-000000000001'
     $script:Generation = 'a' * 32
 
     function New-ScratchDir {
@@ -57,7 +57,7 @@ BeforeAll {
     function Get-InitialSnapshot {
         param()
         @{
-            requestId = $script:RequestId; generation = $script:Generation; attempt = 1; channel = 'local'; phase = 'claimed'; state = 'running'
+            requestId = $script:RequestID; generation = $script:Generation; attempt = 1; channel = 'local'; phase = 'claimed'; state = 'running'
             step = @{ index = 0; count = 8; name = ''; boundMs = 1000 }; reasonCodes = @(); reportDegraded = $false; mutated = $false
             verdict = ''; operatorAction = ''; terminalUtc = ''
         }
@@ -210,7 +210,7 @@ Describe 'degraded reporting' {
 Describe 'ConvertTo-HostRepairPublicState' {
     It 'copies only allowlisted fields, in wire spelling, and drops everything private' {
         $projection = ConvertTo-HostRepairPublicState -Snapshot @{
-            requestId = $script:RequestId; generation = $script:Generation; attempt = 2; channel = 'automatic'; phase = 'converging'; state = 'recovery-pending'
+            requestId = $script:RequestID; generation = $script:Generation; attempt = 2; channel = 'automatic'; phase = 'converging'; state = 'recovery-pending'
             verdict = 'still-unresponsive'; operatorAction = 'resume-request'; mutated = $true; reportDegraded = $false
             reasonCodes = @('deadline-exhausted', 'Service-Unverified', 'bad code!', $null)
             step = @{ index = 3; count = 8; name = 'restart-if-hung'; boundMs = 12000; command = 'sudo x' }
@@ -246,8 +246,8 @@ Describe 'Publish-HostRepairQueuedState' {
         # Admission resolves the runner gate by name; the stand-in answers
         # open so a fresh request is admitted as queued.
         ${function:global:Get-YurunaRunnerGateState} = {
-            param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-            $null = $RuntimeDir, $TokenId, $PrivateRoot
+            param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+            $null = $RuntimeDir, $TokenID, $PrivateRoot
             [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' }
         }
 
@@ -265,8 +265,8 @@ Describe 'Publish-HostRepairQueuedState' {
         function Add-QueuedRequest {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: admits a request into the scratch journal.')]
-            param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][string]$RequestId)
-            $admitted = Request-HostRepairAdmission -RequestId $RequestId -Channel listener -Tier restart -RuntimeDir $Fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+            param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][string]$RequestID)
+            $admitted = Request-HostRepairAdmission -RequestID $RequestID -Channel listener -Tier restart -RuntimeDir $Fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
             Assert-Equal 'spawn' $admitted.Decision
         }
     }
@@ -277,8 +277,8 @@ Describe 'Publish-HostRepairQueuedState' {
 
     It 'writes a queued projection with no generation and no byte-order mark' {
         $fixture = New-QueuedHome
-        Add-QueuedRequest -Fixture $fixture -RequestId $script:RequestId
-        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestId $script:RequestId -Channel listener -Confirm:$false)
+        Add-QueuedRequest -Fixture $fixture -RequestID $script:RequestID
+        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestID $script:RequestID -Channel listener -Confirm:$false)
         $bytes = [IO.File]::ReadAllBytes($fixture.Path)
         Assert-False ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
         $projection = Read-Projection -Path $fixture.Path
@@ -291,45 +291,45 @@ Describe 'Publish-HostRepairQueuedState' {
 
     It 'never replaces a projection the worker already published for the same request' {
         $fixture = New-QueuedHome
-        Add-QueuedRequest -Fixture $fixture -RequestId $script:RequestId
+        Add-QueuedRequest -Fixture $fixture -RequestID $script:RequestID
         $publisher = Start-HostRepairProgressPublisher -Path $fixture.Path -Initial (Get-InitialSnapshot) -ExpiryTick ([Environment]::TickCount64 + 900000) -Confirm:$false
         $null = Stop-HostRepairProgressPublisher -Publisher $publisher -Terminal @{ verdict = 'repaired'; state = 'completed' } -Confirm:$false
-        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestId $script:RequestId -Channel listener -Confirm:$false)
+        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestID $script:RequestID -Channel listener -Confirm:$false)
         Assert-Equal 'terminal' (Read-Projection -Path $fixture.Path)['phase']
-        $null = Stop-HostRepairQueuedRequest -RequestId $script:RequestId -Reason operator-canceled -Confirm:$false
+        $null = Stop-HostRepairQueuedRequest -RequestID $script:RequestID -Reason operator-canceled -Confirm:$false
         $next = '4242bbbb-0000-4000-8000-000000000002'
-        Add-QueuedRequest -Fixture $fixture -RequestId $next
-        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestId $next -Channel remote -Confirm:$false)
+        Add-QueuedRequest -Fixture $fixture -RequestID $next
+        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestID $next -Channel remote -Confirm:$false)
         Assert-Equal 'queued' (Read-Projection -Path $fixture.Path)['phase'] 'a new request replaces an old terminal projection'
     }
 
     It 'publishes nothing once the journal no longer holds the request as queued, even with no projection on disk' {
         $fixture = New-QueuedHome
-        Add-QueuedRequest -Fixture $fixture -RequestId $script:RequestId
+        Add-QueuedRequest -Fixture $fixture -RequestID $script:RequestID
         $lock = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
         try {
-            $worker = @{ pid = $PID; startTimeUnixMs = [DateTimeOffset]::new((Get-Process -Id $PID).StartTime).ToUnixTimeMilliseconds(); ownerId = '1001'; parent = $null }
-            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestId $script:RequestId -Worker $worker -RuntimeDir $fixture.Runtime `
+            $worker = @{ pid = $PID; startTimeUnixMs = [DateTimeOffset]::new((Get-Process -ID $PID).StartTime).ToUnixTimeMilliseconds(); ownerId = '1001'; parent = $null }
+            $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $script:RequestID -Worker $worker -RuntimeDir $fixture.Runtime `
                 -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
             Assert-True $claim.Accepted $claim.Reason
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
         # The worker claimed under the admission lock and publishes after its
         # claim, so a queued write arriving now could only land on top of the
         # worker's own projection.
-        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestId $script:RequestId -Channel listener -Confirm:$false) 'the worker owns the projection'
+        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestID $script:RequestID -Channel listener -Confirm:$false) 'the worker owns the projection'
         Assert-False ([IO.File]::Exists($fixture.Path)) 'nothing was written for a claimed request'
     }
 
     It 'publishes nothing for an unknown request or while the admission lock is held' {
         $fixture = New-QueuedHome
-        Add-QueuedRequest -Fixture $fixture -RequestId $script:RequestId
-        Assert-False (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestId '4242cccc-0000-4000-8000-000000000003' -Channel listener -Confirm:$false)
+        Add-QueuedRequest -Fixture $fixture -RequestID $script:RequestID
+        Assert-False (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestID '4242cccc-0000-4000-8000-000000000003' -Channel listener -Confirm:$false)
         $held = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationAdmissionLockPath) -Rank (Get-YurunaLockRank -Name Admission) -WaitMilliseconds 1000
         try {
             Assert-True $held.Held
-            Assert-False (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestId $script:RequestId -Channel listener -AdmissionWaitMilliseconds 0 -Confirm:$false)
+            Assert-False (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestID $script:RequestID -Channel listener -AdmissionLockTimeoutMs 0 -Confirm:$false)
         } finally { Exit-YurunaSingleFlightLock -Lock $held }
         Assert-False ([IO.File]::Exists($fixture.Path))
-        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestId $script:RequestId -Channel listener -Confirm:$false) 'published once the lock is free'
+        Assert-True (Publish-HostRepairQueuedState -RuntimeDir $fixture.Runtime -RequestID $script:RequestID -Channel listener -Confirm:$false) 'published once the lock is free'
     }
 }

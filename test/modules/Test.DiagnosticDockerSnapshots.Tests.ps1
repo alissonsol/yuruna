@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f7097c-d2c6-4913-bdac-ef76cfaa6580
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,7 @@
 BeforeAll {
     $script:DiagnosticPath = Join-Path $PSScriptRoot '../../automation/Get-SystemDiagnostic.ps1'
     $script:Ast = [Management.Automation.Language.Parser]::ParseFile($script:DiagnosticPath, [ref]$null, [ref]$null)
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     foreach ($name in @('Get-DiagnosticDockerInfoProbe', 'Get-DiagnosticDockerContainerSnapshot',
             'Invoke-DiagnosticBoundedCommand', 'Invoke-WithDeadline', 'Invoke-Tool', 'Test-ExecutableFile')) {
         $definition = $script:Ast.Find({ param($node)

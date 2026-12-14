@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420effcb-c2e1-4c95-b3b0-ddb550aecce4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,19 +31,14 @@
     Needs Administrator: Get-VMHost, Get-VM and Get-VMHardDiskDrive all do.
 
 .PARAMETER Force
-    Skip the YES confirmation. Used by test/Remove-TestVMFiles.ps1.
+    Skip the cleanup confirmation. Used by test/Remove-TestVMFiles.ps1.
 
 .PARAMETER Quiet
-    Suppress the per-file cleanup log; warnings and errors still print.
+    Suppress cleanup progress messages. Warnings and errors still print.
 #>
 
 param(
     [switch]$Force,
-    # Suppress every Write-CleanupMessage so the automated cycle-start sweep
-    # (Remove-TestVMFiles.ps1 -Quiet) emits nothing from this script. Warnings
-    # and errors still print: they always mean something the operator needs.
-    # The routing contract is Set-VMCleanupQuiet in
-    # host/modules/Yuruna.VMCleanup.psm1.
     [switch]$Quiet
 )
 
@@ -55,10 +50,8 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
     exit 1
 }
 
-# Write-CleanupMessage + base-image discovery live in
-# host/modules/Yuruna.VMCleanup.psm1 so a future tweak to the routing
-# contract (or a new piece of cleanup state) lands in one place rather
-# than three.
+# --- REGION: Configure cleanup output
+# See https://yuruna.link/42f52e37-001c
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Import-Module -Name (Join-Path (Split-Path -Parent $ScriptDir) 'modules/Yuruna.VMCleanup.psm1') -Force
 Set-VMCleanupQuiet -Quiet $Quiet.IsPresent
@@ -107,7 +100,7 @@ Write-CleanupMessage ""
 
 # --- REGION: https://yuruna.link/42d69dfa-001c
 $vmPathNormalized = $vmPath.TrimEnd('\', '/')
-$hyperVVmDataPath = (Join-Path $vmPathNormalized 'Virtual Machines').TrimEnd('\', '/')
+$hyperVVMDataPath = (Join-Path $vmPathNormalized 'Virtual Machines').TrimEnd('\', '/')
 function Test-IsHyperVSystemPath {
     param([string]$Path)
     $p = $Path.TrimEnd('\', '/')
@@ -125,8 +118,8 @@ function Test-IsHyperVSystemPath {
     # *Cache / Planned / Snapshots / UndoLog / Persistent Tasks / Groups
     # placeholders) is vmms-owned state.
     if ($p -eq $vmPathNormalized) { return $false }  # dir itself isn't deletable anyway
-    if ($p.StartsWith($hyperVVmDataPath, [System.StringComparison]::OrdinalIgnoreCase) -and
-        ($p.Length -eq $hyperVVmDataPath.Length -or $p[$hyperVVmDataPath.Length] -eq '\')) {
+    if ($p.StartsWith($hyperVVMDataPath, [System.StringComparison]::OrdinalIgnoreCase) -and
+        ($p.Length -eq $hyperVVMDataPath.Length -or $p[$hyperVVMDataPath.Length] -eq '\')) {
         return $false
     }
     return $true
@@ -307,7 +300,7 @@ foreach ($filePath in $protectedFiles) {
     }
 }
 
-# --- REGION: Delete orphaned VM artifacts
+# --- REGION: Report cleanup candidates
 if ($orphanedFiles.Count -eq 0) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_516e847dc1888e9f')
     exit ([int]($errors -gt 0))
@@ -330,6 +323,7 @@ Write-CleanupMessage ""
 Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_d4cd1463d5f4d184')
 Write-CleanupMessage ""
 
+# --- REGION: Confirm cleanup
 if ($Force) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_7fe1c2acfba18375')
 } else {
@@ -339,6 +333,7 @@ if ($Force) {
     }
 }
 
+# --- REGION: Delete orphaned VM artifacts
 foreach ($filePath in $orphanedFiles) {
     try {
         Remove-Item -LiteralPath $filePath -Force -ErrorAction Stop

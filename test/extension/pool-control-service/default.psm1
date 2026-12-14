@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ef1927-b8ef-4eaa-b7e6-2dd5a5a5af5f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@ function Get-PoolControlServiceInfo {
 function Test-PoolControlServiceHost {
     <#
     .SYNOPSIS
-        Reachability probe for a pool-control service: GET http://<address>/healthz.
+        Reachability probe for a pool control service: GET http://<address>/healthz.
     .DESCRIPTION
         /healthz is served unconditionally -- neither the lab-token unlock nor
         the internal authentication key gates it -- and answers even when the configuration store is
@@ -63,10 +63,10 @@ function Test-PoolControlServiceHost {
         is genuinely down misses every attempt.
 
         -NoProxy is deliberate: the board sits on the lab LAN and the host may
-        have a caching-proxy service in its environment that would neither reach
+        have a caching proxy in its environment that would neither reach
         it nor be meant to.
     .PARAMETER Address
-        Host name, IP literal, or host:port authority of the pool-control
+        Host name, IP literal, or host:port authority of the pool control
         service. A bare address is probed on the daemon's default port (80); an
         authority that already carries a port -- the UTM Shared-NAT forward, for
         instance -- is used verbatim.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a11720-948f-47cf-8739-5beedf5f7176
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,15 +51,8 @@ $script:FailureClassEnum = @(
 $script:SeverityEnum = @('hard', 'soft', 'unknown')
 
 # --- REGION: Class routing
-# How each class is routed, kept beside the enum so every consumer asks one
-# table rather than keeping its own list: UnattendedRetry -- the outer loop may
-# end a failure pause early and retry without an operator (Test.Remediation
-# keeps the reason for each); WarmResume -- a step that failed with it may be
-# resumed in place (Test.WarmResume); TransientNetwork -- a transport-only
-# refusal the network gates treat as recoverable; GuestRebuild -- a guest whose
-# start or workload stage failed with it is removed and built again once in
-# the same cycle (Test.RunnerInnerLoop). A class the table does not name has
-# none of them. The reasons per class are in the doc.
+# A missing route disables all four recovery options for that class.
+# See https://yuruna.link/42f909ad-000d
 # See https://yuruna.link/42820e91-0015
 $script:FailureClassRoute = [ordered]@{
     # The transient three: the condition is external and usually gone by the
@@ -93,15 +86,8 @@ $script:FailureClassRoute = [ordered]@{
     'host_network_degraded'   = @{ TransientNetwork = $true }
 }
 
-# Runner-minutes the unattended retries of one class may spend in a rolling
-# 24 h: the cycles that failed with the class add their duration, and once the
-# sum reaches the budget the failure pause runs to its end for that class until
-# older failures leave the window. A hang that the watchdog kills is filed as a
-# wait_timeout, the class whose repair is the retry, so without this bound the
-# same hang would repeat at every early end of the pause; a wait that ended on a
-# wedged guest kernel is filed as guest_kernel_stalled and spends that class's
-# budget instead. A route entry may carry its own RetryMinutesPerDay; every
-# other class has the default.
+# Each class has a rolling 24-hour budget. A route may override the default.
+# See https://yuruna.link/42f909ad-000d
 $script:DefaultRetryMinutesPerDay = 180
 
 function Get-FailureClassEnum {
@@ -190,7 +176,7 @@ function Resolve-RoutingClass {
 
 # The failure schema's short link; each class has an anchor there
 # (failure-class-<class>) giving its meaning and first check, the same
-# destination the pool dashboard links a class to.
+# destination the Yuruna hosts dashboard links a class to.
 $script:FailureClassDocBase = 'https://yuruna.link/42820e91'
 
 function Get-FailureClassDocUrl {

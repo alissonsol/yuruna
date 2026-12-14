@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42cba348-5965-4459-9ee1-5e87817e17e2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,7 +63,7 @@ Describe 'the execution profile names a dead transport' {
             return @{ success=$false; exitCode=255; output="ssh: connect to host 192.0.2.10 port 22: Connection timed out`r`n" }
         }
         $capture = Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive `
-            -StepInvocationId lost-step -SequenceInvocationId lost-sequence -ScriptPath guest/ubuntu.server.26/ubuntu.server.26.k8s.sh
+            -StepInvocationID lost-step -SequenceInvocationID lost-sequence -ScriptPath guest/ubuntu.server.26/ubuntu.server.26.k8s.sh
         $capture.timedOut | Should -BeTrue
         $capture.transport | Should -Be 'timed-out'
         $capture.transportFailed | Should -BeTrue
@@ -80,7 +80,7 @@ Describe 'the execution profile names a dead transport' {
             $script:transportLine = $line
             Mock Invoke-GuestEvidenceSsh -ModuleName Test.Diagnostic { return @{ success=$false; exitCode=255; output=$script:transportLine } }
             $capture = Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive `
-                -StepInvocationId lost-step -SequenceInvocationId lost-sequence -ScriptPath guest/x.sh
+                -StepInvocationID lost-step -SequenceInvocationID lost-sequence -ScriptPath guest/x.sh
             $capture.timedOut | Should -BeFalse
             $capture.transport | Should -Be 'unreachable'
             $capture.transportFailed | Should -BeTrue
@@ -92,7 +92,7 @@ Describe 'the execution profile names a dead transport' {
         Mock Invoke-GuestEvidenceSsh -ModuleName Test.Diagnostic {
             return @{ success=$false; exitCode=255; output='kex_exchange_identification: read: Connection reset by peer' }
         }
-        $capture = Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationId lost-step
+        $capture = Test.Diagnostic\Save-GuestExecutionProfile -VMName vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -StepInvocationID lost-step
         $capture.transport | Should -Be 'unknown'
         $capture.transportFailed | Should -BeFalse
         $capture.reasonCode | Should -Be 'profile-ssh-unavailable'
@@ -158,7 +158,7 @@ Describe 'the readiness wait keeps its verdict for the diagnostic' {
     It 'marks the advisory readiness failure with its phase and invocation identities' {
         Mock Send-CycleEventSafely -ModuleName Test.Ssh { $script:readinessEvent = $EventRecord }
         Test.Ssh\Wait-SshReady -VMName fixture-vm -GuestKey guest.ubuntu.server.26 -TimeoutSeconds 0 `
-            -AdvisoryOnly -Phase after-cpu-restart -StepInvocationId step-fixture -SequenceInvocationId sequence-fixture | Should -BeFalse
+            -AdvisoryOnly -Phase after-cpu-restart -StepInvocationID step-fixture -SequenceInvocationID sequence-fixture | Should -BeFalse
         $script:readinessEvent.event | Should -Be 'ssh_handshake_failed'
         $script:readinessEvent.vmName | Should -Be 'fixture-vm'
         $script:readinessEvent.guestKey | Should -Be 'guest.ubuntu.server.26'
@@ -255,7 +255,7 @@ c.close()
             $probe.banner | Should -Match 'SSH-2\.0-fixture'
             $probe.error | Should -BeNullOrEmpty
         } finally {
-            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+            if ($process -and -not $process.HasExited) { Stop-Process -ID $process.Id -Force -ErrorAction SilentlyContinue }
         }
     }
 }

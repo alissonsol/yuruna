@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4290efe6-0b47-4573-a67c-44f74ba35a69
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -240,9 +240,9 @@ dispatcher. Recorded, not cleared.
 '@
     }
     @{
-        File = 'test/modules/Test.Transport.psm1'; Function = 'Connect-VNC'; Max = 1
+        File = 'test/modules/Test.Transport.psm1'; Function = 'Connect-Vnc'; Max = 1
         Reason = @'
-Guarded: reached only when Get-VncPortForVm does not already resolve, which is
+Guarded: reached only when Get-VncPortForVM does not already resolve, which is
 the case where the macOS host module was never loaded in the first place.
 '@
     }
@@ -356,10 +356,10 @@ function Test-ImportPublishedGlobally {
 function Get-ImportScopeLabel {
     <#
     .SYNOPSIS
-        The body an import sits in: a function name, a script-block literal, or
+        The body an import sits in: a function name, a script block literal, or
         '' for module top level.
     .DESCRIPTION
-        Walking only for a function definition is wrong here. A script-block
+        Walking only for a function definition is wrong here. A script block
         literal passed to a command runs when that command dispatches it, not at
         module load, so reporting one of those as module top level names a moment
         that never happens. The walk stops at whichever construct is innermost.
@@ -642,7 +642,7 @@ function Invoke-FreshRunspace {
     [OutputType([string])]
     param([Parameter(Mandatory, Position = 0)][string]$Source)
 
-    $exe = (Get-Process -Id $PID).Path
+    $exe = (Get-Process -ID $PID).Path
     if (-not $exe) { $exe = 'pwsh' }
     if (-not (Get-Command -Name $exe -ErrorAction SilentlyContinue)) {
         throw "no pwsh executable resolves here to open a fresh runspace with (tried '$exe')"

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426b2ade-32fc-41ee-bab9-d00d395635bd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 Import-Module (Join-Path $here 'Test.SingleFlightLock.psm1') -Force -Global -DisableNameChecking
 
 $script:Worker = Join-Path $here 'Invoke-HostDiagnosticWorker.ps1'
-$script:Pwsh = (Get-Process -Id $PID).Path
+$script:Pwsh = (Get-Process -ID $PID).Path
 
 function New-DiagnosticScratch {
     <#
@@ -68,7 +68,7 @@ function Invoke-DiagnosticWorker {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)]$Scratch,
-        [string]$RunId = [Guid]::NewGuid().ToString('D'),
+        [string]$RunID = [Guid]::NewGuid().ToString('D'),
         [string]$WorkDirectory,
         [string]$DiagnosticScriptPath,
         [int]$TimeoutSeconds = 30,
@@ -89,7 +89,7 @@ function Invoke-DiagnosticWorker {
             $workerPath = Join-Path $Scratch.Root 'Invoke-Utf8DiagnosticWorker.ps1'
             $wrapper = @'
 param(
-    [string]$RunId,
+    [string]$RunID,
     [string]$DiagnosticScriptPath,
     [string]$WorkDirectory,
     [string]$WorkingDirectory,
@@ -104,7 +104,7 @@ exit $LASTEXITCODE
             [IO.File]::WriteAllText($workerPath, $wrapper, [Text.UTF8Encoding]::new($false))
             $env:YURUNA_DIAGNOSTIC_WORKER_PATH = $script:Worker
         }
-        $output = & $script:Pwsh -NoProfile -NonInteractive -File $workerPath -RunId $RunId -DiagnosticScriptPath $script `
+        $output = & $script:Pwsh -NoProfile -NonInteractive -File $workerPath -RunID $RunID -DiagnosticScriptPath $script `
             -WorkDirectory $workDir -WorkingDirectory $Scratch.Root -TimeoutSeconds $TimeoutSeconds -MaxReportChars 65536 -MaxReportBytes $MaxReportBytes 2>&1 | Out-String
         $code = $LASTEXITCODE
     } finally {
@@ -115,7 +115,7 @@ exit $LASTEXITCODE
     if (Test-Path -LiteralPath $statePath) { $state = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($statePath)) }
     $resultPath = Join-Path $Scratch.WorkDirectory 'result.txt'
     $result = if (Test-Path -LiteralPath $resultPath) { [IO.File]::ReadAllText($resultPath) } else { $null }
-    return [pscustomobject]@{ ExitCode = $code; State = $state; Result = $result; Output = ($output -replace "`e\[[0-9;]*[A-Za-z]", ''); RunId = $RunId }
+    return [pscustomobject]@{ ExitCode = $code; State = $state; Result = $result; Output = ($output -replace "`e\[[0-9;]*[A-Za-z]", ''); RunId = $RunID }
 }
 
 function Get-ServedWrite {
@@ -223,7 +223,7 @@ Describe 'the host diagnostic runs detached, bounded and single flight' {
     It 'records implicit successful completion as zero after a last native child exits seven' {
         $body = @'
 Write-Output 'native child follows'
-& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -Command 'exit 7'
+& (Get-Process -ID $PID).Path -NoProfile -NonInteractive -Command 'exit 7'
 '@
         $scratch = New-DiagnosticScratch -DiagnosticBody $body
         try {
@@ -313,9 +313,9 @@ Write-Output 'should not continue'
     It 'refuses a run id that is not canonical and a directory that is not the private one' {
         $scratch = New-DiagnosticScratch -DiagnosticBody "Write-Output 'should not run'"
         try {
-            $badId = Invoke-DiagnosticWorker -Scratch $scratch -RunId '../../etc/passwd'
-            Assert-Equal 1 $badId.ExitCode
-            Assert-Null $badId.State
+            $badID = Invoke-DiagnosticWorker -Scratch $scratch -RunID '../../etc/passwd'
+            Assert-Equal 1 $badID.ExitCode
+            Assert-Null $badID.State
             $elsewhere = Join-Path $scratch.Runtime 'diag'
             $null = New-Item -ItemType Directory -Path $elsewhere
             $moved = Invoke-DiagnosticWorker -Scratch $scratch -WorkDirectory $elsewhere

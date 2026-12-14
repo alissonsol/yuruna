@@ -59,7 +59,7 @@ definition an orchestration sequence shares, so the two owners cannot drift
 apart. status.json is served without authentication, so the framework URL is
 published only after the rules the project link already followed: userinfo
 stripped, ssh and local clone sources walked back to their web origin.
-$nestedNodeId is the id of this run's node in the owner's `nested` map; it
+$nestedNodeID is the id of this run's node in the owner's `nested` map; it
 stays $null for an owner run and is read again in the finally{} to finalize
 the node, so it must live in the script scope BEFORE the branch.
 
@@ -108,7 +108,9 @@ on host.ubuntu.kvm and host.macos.utm.
 
 <a id="42010605-0309"></a>
 
-### Resolve caching-proxy service URL
+<a id="resolve-caching-proxy-service-url"></a>
+
+### Resolve caching proxy URL
 
 `yuruna/test/Debug-TestSequence.ps1`
 
@@ -121,11 +123,13 @@ warns "no cache" even when the operator has a healthy remote cache.
 
 <a id="42010605-000a"></a>
 
-### Resolve the caching-proxy-service endpoint from config + env
+<a id="resolve-the-caching-proxy-service-endpoint-from-config--env"></a>
+
+### Resolve the caching proxy endpoint from config + env
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Invoke-TestRunnerInnerLoop reads BOTH $Config.vmStart.cachingProxyIp (the
+Invoke-TestRunnerInnerLoop reads BOTH $Config.vmStart.cachingProxyIPAddress (the
 persistent UI-edited key, probed first) and $env:YURUNA_CACHING_PROXY_SERVICE_IP
 (session-scope fallback, probed only when the config candidate is
 absent or fails), keeps the first whose HTTP proxy port is reachable,
@@ -147,7 +151,7 @@ Get-GuestSshUser is the lookup point for Save-GuestDiagnostic +
 host-driver SSH-mode Send-Text / fetchAndExecute SSH. Standalone
 Debug-TestSequence runs the same chain as a one-off, so register the
 same override here. Empty $effectiveUser falls through to the
-hardcoded per-guest default via Get-GuestSshUser unchanged.
+hard-coded per-guest default via Get-GuestSshUser unchanged.
 
 <a id="42010605-000c"></a>
 
@@ -184,13 +188,15 @@ known BEFORE New-VM below, matching the runner's same forward.
 
 <a id="42010605-000e"></a>
 
-### Derive GuestKey from the sequence's resource map
+<a id="derive-guestkey-from-the-sequences-resource-map"></a>
+
+### Derive GuestKey from the guest prerequisites
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Source of truth is the sequence's `resource:` field (normalized internally
+Source of truth is the sequence's `guestPrerequisites:` field (normalized internally
 to `baseline`) -- whichever OS
-key(s) it lists tell us which guest VM the sequence targets. The
+key(s) it lists tell us which guest the sequence targets. The
 filename is NOT authoritative: a typo or rename would otherwise
 silently derail the whole chain (and a project sequence like
 `ch01.website.example.yml` has no guest token in its name at all).
@@ -211,7 +217,7 @@ breaking the cloud-init host-proxy URL baked into seed.iso). This path
 returns before ever reaching that guard, and Test.Orchestrator has none of
 its own, so the admission has to run here too. It stops first and refuses
 second, so a leftover guest is stopped rather than left to strand the host.
-No -ExceptVmName: an orchestration run creates a VM per inner sequence
+No -ExceptVMName: an orchestration run creates a VM per inner sequence
 instead of targeting one named guest, so there is nothing to exempt.
 
 <a id="42010605-0010"></a>
@@ -220,9 +226,9 @@ instead of targeting one named guest, so there is nothing to exempt.
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-An orchestration sequence has no `resource:` and its steps invoke inner
+An orchestration sequence has no `guestPrerequisites:` and its steps invoke inner
 sequences (guest or host-action) in order. Detected here -- after the
-host driver, runtime dirs, single-instance guard and OCR setup are up,
+host driver, runtime dirs, single-instance check and OCR setup are up,
 but before the guest-only GuestKey + VM path -- and handed to
 Test.Orchestrator, which owns its own status cycle + log and returns an
 exit code.
@@ -256,11 +262,13 @@ instead of letting Ctrl+C tear the runspace down mid-step. The finally{}
 block below polls the flag and stops the VM so a half-baked guest
 (interrupted during New-VM / Start-VM / a long sequence step) doesn't
 linger consuming host CPU + memory. The disk is intentionally kept so
-the operator can inspect post-mortem via virsh / vmconnect / utmctl.
+the operator can inspect postmortem via virsh / VMConnect / utmctl.
 
 <a id="42010605-0013"></a>
 
-### Single-instance guard
+<a id="single-instance-guard"></a>
+
+### Single-instance check
 
 `yuruna/test/Debug-TestSequence.ps1`
 
@@ -269,7 +277,7 @@ owns it. Debug-TestSequence is a dev entry point: it does not coordinate the
 runner state machine, so a concurrent run would race the runner's pidfile,
 status.json registrations, and VM operations. The claim sits right after the
 config gate, ahead of the checkout refresh that replaces `<RepoRoot>/project`
-and the host-service restart, both of which a live cycle depends on.
+and the host service restart, both of which a live cycle depends on.
 
 Initialize-YurunaOneShotEntryPoint (Test.Prelude) publishes the runtime and
 log directories, takes the one-shot lease (`oneshot.pid` + `oneshot.start`,
@@ -317,13 +325,15 @@ nothing matches, list everything available across both trees.
 Convenience: when $SequenceName is a path to an existing .yml file (shell
 tab-completion produces this naturally), use it verbatim and reduce the
 name to its basename for downstream planning. GuestKey comes from the
-sequence's baseline map unless explicitly supplied. The operator
+sequence's guest prerequisites unless explicitly supplied. The operator
 pointed at a specific file -- honor it, don't second-guess into a
 host-variant from the tier search.
 
 <a id="42010605-0016"></a>
 
-### Pre-cycle config gate
+<a id="pre-cycle-config-gate"></a>
+
+### Pre-cycle configuration check
 
 `yuruna/test/Debug-TestSequence.ps1`
 
@@ -402,7 +412,7 @@ just-imported engine.
 
 Invoke-TestProject runs its one cycle through `Invoke-OuterCycleDispatch`, the
 dispatcher of Start-TestRunner's loop, with a cycle state that names the
-per-cycle script (`Invoke-TestCycleRunner.ps1`), the configuration path, the
+per-cycle script (`Invoke-CycleWorker.ps1`), the configuration path, the
 shared Ctrl+C flag and a fresh cycle generation. `-NoGitPull` is always set:
 Invoke-TestProject tests the project against the framework as installed, and
 a mid-test framework update would conflate signals. `-NoHostService` and
@@ -420,14 +430,14 @@ does not gate a second time.
 
 `yuruna/test/Invoke-TestProject.ps1`
 
-The dispatcher starts the per-cycle process and waits on it under the runner's
+The dispatcher starts the cycle worker and waits on it under the runner's
 absolute cycle ceiling, polling the Ctrl+C flag so a requested stop kills the
-whole cycle tree. The per-cycle process runs `Invoke-RunnerOuterCycle`: it syncs
+whole cycle tree. The cycle worker runs `Invoke-RunnerOuterCycle`: it syncs
 the pool configuration (a drained or paused pool returns without a cycle),
 clears the last cycle's runtime files, arms the step watchdog, starts the inner
 with YURUNA_RUNNER_RELAUNCH=1 and runs the cycle-end hooks (pool storage
 archiving, the event forwarder, the pool notifier). The dispatcher scores the
-cycle from the outcome record the per-cycle process leaves, never from a bare
+cycle from the outcome record the cycle worker leaves, never from a bare
 exit code, so a cycle that recorded nothing reads as `outcome-unrecorded`. The
 result is the one a Start-TestRunner cycle produces, so a regression in any of
 these parts surfaces here first.
@@ -524,14 +534,16 @@ the preflight steps reads the Stop-WithReason banner ("STOP (exit 1) at
 
 <a id="one-shot-project-test-prepare-the-project-clone-and-invoke-the-inner-runner"></a>
 
-### One-shot project test: one runner cycle against a fresh project clone
+<a id="one-shot-project-test-one-runner-cycle-against-a-fresh-project-clone"></a>
+
+### Project run: one runner cycle against a fresh project clone
 
 `yuruna/test/Invoke-TestProject.ps1`
 
 Each step is gated and reports its own reason on failure:
 
-  Pre-flight  elevation, the repository layout, test.config.yml,
-              powershell-yaml and a non-empty repositories.projectUrl, then
+  Preflight   elevation, the repository layout, test.config.yml,
+              powershell-yaml and a nonempty repositories.projectUrl, then
               the runtime lease. A failure stops with a clear "what + why"
               line before anything is changed.
 
@@ -546,7 +558,7 @@ Each step is gated and reports its own reason on failure:
               resumed; the operator (or CI) re-invokes Invoke-TestProject
               explicitly if they want another pass.
 
-Because the cycle runs through the dispatcher, per-cycle process and inner of
+Because the cycle runs through the dispatcher, cycle worker and inner of
 a Start-TestRunner cycle, Invoke-TestProject exercises the code paths
 Start-TestRunner does -- the watchdog, the cycle ceiling, the checkout
 replacement and the cycle-end hooks included -- and a regression in any of
@@ -629,11 +641,13 @@ which is what makes an unattended recreate possible.
 
 <a id="42010605-0027"></a>
 
-### A path at or beside the filesystem root is a damaged account record rather than a home directory --
+<a id="a-path-at-or-beside-the-filesystem-root-is-a-damaged-account-record-rather-than-a-home-directory---"></a>
+
+### A path at or beside the file system root is a damaged account record rather than a home directory --
 
 `yuruna/test/New-LocalTestUser.ps1`
 
-A path at or beside the filesystem root is a damaged account record
+A path at or beside the file system root is a damaged account record
 rather than a home directory -- '/', '/home' and C:\Users hold every
 other account's files, and a recursive delete of one of those is not
 recoverable. DirectoryInfo rather than Split-Path: Split-Path errors
@@ -731,7 +745,7 @@ rotation standing in the way. Three shapes:
     password. It exists but cannot log in until the operator sets one
     out-of-band.
 
-When the authentication vault already holds a local-OS password for
+When the host vault already holds a local-OS password for
 this account name, that password is reused instead of asking, so a
 re-created account still matches the credential Yuruna hands out for
 it. -Password overrides the stored one; -PromptForPassword asks
@@ -844,7 +858,7 @@ miss VMs whenever the operator had customized the prefixes.
 `yuruna/test/Start-TestRunner.ps1`
 
 Cycle body lives in Test.RunnerOuterLoop.psm1 so it can be unit-tested
-without spawning a real inner pwsh. The State hashtable threads
+without spawning a separate inner runner. The State hashtable threads
 everything the loop needs (paths, tunables, ShutdownState reference,
 the call-op argv) so the function reads no caller-scope variables
 implicitly. ShutdownState is reference-shared with the Ctrl+C handler
@@ -904,10 +918,10 @@ inner, whose strict binding would refuse them.
 Shared registration lives in Test.Prelude (Register-EntryPointCancelHandler): a
 Register-ObjectEvent CancelKeyPress subscription that flips the returned hashtable's
 'Requested' flag on the pipeline thread (a raw .NET delegate would fire on a
-Runspace-less thread-pool thread). During a spawned cycle, the outer runner polls
+Runspace-less thread pool thread). During a spawned cycle, the outer runner polls
 $script:ShutdownState['Requested'] between one-second child-process waits and
-stops the whole cycle process tree when cancellation is requested. The eternal
-loop and the failure-pause loop also poll the flag before continuing.
+stops the whole cycle worker tree when cancellation is requested. The eternal
+loop and the failure pause also poll the flag before continuing.
 
 <a id="42010605-0036"></a>
 
@@ -970,7 +984,7 @@ to vmCommunication.* never take effect.
 `yuruna/test/Start-TestRunner.ps1`
 
 The normal path uses a resident outer (this file), a fresh per-cycle worker
-(modules/Invoke-TestCycleRunner.ps1), and the inner runner
+(modules/Invoke-CycleWorker.ps1), and the inner runner
 (modules/Invoke-TestRunnerInnerLoop.ps1). The worker runs the cycle orchestration
 and invokes the inner; the outer retains cross-cycle state. If the cycle-worker
 script is absent, the outer falls back to running the cycle orchestration in-process.
@@ -1080,8 +1094,8 @@ elevation. A run without -SetHostProxy is a read-only probe and never prompts.
 `yuruna/test/Test-CachingProxyService.ps1`
 
 Priority mirrors Start-TestRunner's cycle-start resolution:
-  -CacheIp parameter            (explicit override, this script only)
-  vmStart.cachingProxyIp        (config/current/test.config.yml, probed first)
+  -CacheIP parameter            (explicit override, this script only)
+  vmStart.cachingProxyIPAddress        (config/current/test.config.yml, probed first)
   $Env:YURUNA_CACHING_PROXY_SERVICE_IP  (probed when config absent/unreachable)
   local discovery via Test-CachingProxyServiceAvailable
 The config/env legs run through Resolve-CachingProxyServiceEndpoint -- the SAME
@@ -1103,9 +1117,9 @@ the runner would.
 
 Canonical path bundle + CachingProxyService module kind. Loads the trio
 (Test.VMUtility, Test.CachingProxyService, Test.HostContract) shared by the four
-caching-proxy-service scripts:
-  * Test.VMUtility -- Get-CachingProxyServicePort / Test-IpAddress, used by the
-    port-probe block below and the env-var / -CacheIp branches that
+caching proxy scripts:
+  * Test.VMUtility -- Get-CachingProxyServicePort / Test-IPAddress, used by the
+    port-probe block below and the env-var / -CacheIP branches that
     bypass Test-CachingProxyServiceAvailable's transitive imports.
   * Test.CachingProxyService -- Invoke-CachingProxyServiceProbe (shared with the cycle-
     start gate in Invoke-TestRunnerInnerLoop.ps1).
@@ -1147,7 +1161,7 @@ runner in the pool, a blast radius the defect does not warrant.
 The PS 5.1 `irm | iex` installer and the guest/windows.11 scripts the fresh
 Windows guest runs the same way are parsed byte-for-byte before any
 BOM-tolerant shell exists, so a UTF-8 BOM or non-ASCII byte aborts them at
-line 1. Fold the shared Test-AsciiNoBom guard into this pre-cycle gate so an
+line 1. Fold the shared Test-AsciiNoBom guard into this pre-cycle configuration check so an
 accidental re-encode blocks the cycle here instead of breaking first-install
 on the guest.
 
@@ -1158,7 +1172,7 @@ on the guest.
 `yuruna/test/Test-Config.ps1`
 
 Validate the optional pool-configuration PULL when configured: enabled implies a
-non-empty configurationGitUrl, and the LAN configuration store answers a bounded git
+nonempty configurationRepositoryUrl, and the LAN configuration store answers a bounded git
 ls-remote. Reachability is a WARN (the runner degrades to single-host when the
 store is down), so a momentarily-offline proxy never blocks a healthy cycle.
 The configuration-store CONTENT (pools.yml shape) is validated by Test-PoolConfiguration.ps1;
@@ -1205,7 +1219,7 @@ reads this before a cycle spends its budget discovering the same thing.
 
 `yuruna/test/Test-Config.ps1`
 
-The stash share is checked here and never mounted: only the stash service VM
+The stash share is checked here and never mounted: only the stash VM
 mounts it, inside the VM. A host that kept the share mounted would hold the
 lab's folders open on the server, and a server cannot finish deleting a folder
 that a client holds open, so removing the lab would fail. The checks above, a
@@ -1215,20 +1229,24 @@ is misconfigured.
 
 <a id="42010605-0049"></a>
 
-### Free space, checked ONLY behind a succeeded pre-flight. On Linux/macOS `df` against an existing-but-
+<a id="free-space-checked-only-behind-a-succeeded-pre-flight-on-linuxmacos-df-against-an-existing-but-"></a>
+
+### Free space, checked ONLY behind a succeeded preflight. On Linux/macOS `df` against an existing-but-
 
 `yuruna/test/Test-Config.ps1`
 
 Free space, checked ONLY behind a succeeded preflight. On
 Linux/macOS `df` against an existing-but-unmounted localPath
-succeeds and reports the PARENT filesystem, so running this
+succeeds and reports the PARENT file system, so running this
 on any path where the mount was skipped or failed would
 measure the local disk and pass or fail the gate on the
 wrong number entirely.
 
 <a id="42010605-004a"></a>
 
-### ACTIVE write-path pre-flight: actually mount localPath and create the per-host folder '<localPath>/<
+<a id="active-write-path-pre-flight-actually-mount-localpath-and-create-the-per-host-folder-localpath"></a>
+
+### ACTIVE write-path preflight: actually mount localPath and create the per-host folder '<localPath>/<
 
 `yuruna/test/Test-Config.ps1`
 
@@ -1292,7 +1310,7 @@ merely-offline NAS -- which the loop retries each cycle -- never blocks a health
 run.
 
 The space check runs ONLY behind a succeeded mount: on Linux/macOS `df` against an
-existing-but-unmounted localPath succeeds and reports the PARENT filesystem, so
+existing-but-unmounted localPath succeeds and reports the PARENT file system, so
 checking it on any other path would judge the share by the local disk's free space.
 
 <a id="42010605-004e"></a>
@@ -1321,7 +1339,7 @@ command. The password is the one value the harness must never invent -- the SMB
 account already exists on the NAS, so an auto-generated one is always junk it
 rejects (cifs mount error(13)). Returns $true ONLY when a credential was
 stored; the caller then re-runs the read-only pre-check rather than trusting
-the write. Where nobody can be asked -- the pre-cycle config gate, the
+the write. Where nobody can be asked -- the pre-cycle configuration check, the
 unattended runner -- it returns $false at once and keeps the printed
 instructions, which name the manual equivalent.
 
@@ -1410,7 +1428,7 @@ sequence engine module.
 github.com answered, and it rejected the credential -- so the URL
 is very likely fine and the generic causes below are a wrong
 trail. Say so, and carry the remedy INSIDE the FAIL: the
-pre-cycle gate re-emits only the FAILURES block to the console,
+pre-cycle configuration check re-emits only the FAILURES block to the console,
 so anything written outside it never reaches the operator who
 is looking at a refused cycle.
 
@@ -1450,7 +1468,7 @@ volume is a legitimate configuration rather than a defect -- but it has to
 be a known one, because it silently rescales every duration the harness
 records and every budget derived from them.
 
-Windows-only by nature: filesystem minifilters and volume shadow copies
+Windows-only by nature: file system minifilters and volume shadow copies
 are Windows constructs, and a KVM or UTM host's qcow2 has nothing
 equivalent in the path.
 
@@ -1534,7 +1552,7 @@ FAIL, like 5a2: every line it returns is one the gate refuses to start on.
 `yuruna/test/Test-Config.ps1`
 
 Checked here for the same reason the operator grants above are: this script IS
-the pre-cycle gate, and the per-cycle assertion refuses a cycle on exactly
+the pre-cycle configuration check, and the per-cycle assertion refuses a cycle on exactly
 these settings. A host this report passes and the runner then stops teaches
 the operator nothing -- they meet the refusal one entry point later, with a
 runner already waiting, in a warning this report never showed them.
@@ -1550,7 +1568,7 @@ gate refuses to start a cycle on.
 
 `yuruna/test/Test-Config.ps1`
 
-Checked HERE and not only inside the cycle. This script IS the pre-cycle gate,
+Checked HERE and not only inside the cycle. This script IS the pre-cycle configuration check,
 so a host it passes and Assert-HostConditionSet then refuses has learned
 nothing from the gate: the operator finds out one entry point later, with a
 runner already waiting, from a message the gate never showed them.
@@ -1685,7 +1703,7 @@ from pwsh (no powershell.exe shim), runs on Windows/macOS/Linux, and does
 not depend on any Windows Runtime API.
 
 Install Tesseract via any of:
-  winget install --id tesseract-ocr.tesseract --exact --source winget
+  WinGet install --id tesseract-ocr.tesseract --exact --source WinGet
   choco install tesseract
   scoop install tesseract
   brew install tesseract          (macOS)
@@ -1760,7 +1778,7 @@ Get-LocalLabStorageServedPath exists: the config a machine carries for a NAS is
 identical in every key to the config for shares served here, so only the share
 table can tell them apart -- and after a conversion the config names the NAS,
 which would make a config-driven answer say "nothing local" on a machine still
-serving both shares.
+serving local shares.
 
 <a id="42010605-006b"></a>
 
@@ -1774,7 +1792,7 @@ this machine a storage SERVER comes down; nothing that it stored does.
 
 That split is deliberate and is the whole design of this script. The folders
 under the storage root hold finished cycle archives, stash artifacts, the lab
-vault, and the pool-configuration repository -- content whose only copy may be here,
+vault, and the pool configuration repository -- content whose only copy may be here,
 and which no automated rule can judge. So the bytes are reported, never
 deleted: sizes per folder, what each one holds, and the exact command for
 the operator to run once they have decided. Everything else -- the share
@@ -1890,7 +1908,7 @@ waited for](network.md#4220a755-0048).
 
 One bounded repair attempt, the same implementation every channel uses:
 an operator's shell, the macOS bootstrap's repair dispatch, the status
-listener, a pool-control request and the outer runner's automatic
+listener, a pool control service request and the outer runner's automatic
 trigger. It climbs a ladder of rungs (probe, reclaim, start-if-stopped,
 restart-if-hung, ...) up to the requested ceiling, running only rungs
 this checkout can execute on this platform, re-probing after each, and
@@ -1921,7 +1939,7 @@ hand.
 
 <a id="42010605-0071"></a>
 
-### Show, step by step, where a Lab token exchange stops
+### Show, step by step, where a lab token exchange stops
 
 `yuruna/test/lab/Lab-Diag.ps1`
 
@@ -1957,13 +1975,13 @@ to perform.
 
 <a id="42010605-0072"></a>
 
-### Pool-configuration repository
+### Pool configuration repository
 
 `yuruna/test/lab/New-Lab.ps1`
 
 'pool-configuration.git' is the name every consumer already resolves to and cannot
 discover: the apache Alias the caching proxy publishes, the guest mount path
-the pool-control service commits to, and the writable path setup.ps1 hands
+the pool control service commits to, and the writable path setup.ps1 hands
 New-Pool. A lab-name-derived name would be reachable by none of them, so the
 store would exist and nothing would ever open it. The lab name does not need
 to be in the name -- each lab owns its own -Root, so the pool folder is
@@ -1971,7 +1989,7 @@ already lab-scoped.
 
 <a id="42010605-0073"></a>
 
-### Create a lab: its storage folders, its credential vault, and its pool-configuration repository
+### Create a lab: its storage folders, its credential vault, and its pool configuration repository
 
 `yuruna/test/lab/New-Lab.ps1`
 
@@ -1985,11 +2003,11 @@ What it creates under -Root:
   <Root>/yuruna.pool          cycle-output replication + the configuration repository
   <Root>/yuruna.stash         the stash service's own durable store
   <Root>/yuruna.pool/pool-configuration.git
-                              bare pool-configuration repository, seeded schema-valid.
-                              caching-proxy-service VM serves this over HTTP and that URL
-                              becomes the lab's configurationGitUrl.
+                              bare pool configuration repository, seeded schema-valid.
+                              cache VM serves this over HTTP and that URL
+                              becomes the lab's configurationRepositoryUrl.
 
-The vault it writes is plain YAML protected by filesystem permissions. That is
+The vault it writes is plain YAML protected by file system permissions. That is
 deliberate and is the reason this script exists rather than reusing
 Export-Clixml: a lab vault has to be COPYABLE to the other hosts in the lab, and
 DPAPI-bound files do not decrypt on the machine they are copied to. See
@@ -2089,7 +2107,7 @@ a credential that was never accepted.
 
 Almost every second this script spends is inside a native tool that prints
 nothing until it is finished: `sysadminctl -addUser`, `pwpolicy`, `apt-get
-install`, a nested `sudo pwsh` for the hosts file, and two SMB mounts each
+install`, a nested `sudo pwsh` for the hosts file, and the selected SMB mounts each
 bounded by a multi-second timeout. Announcing the work BEFORE it starts, and
 timing it, is what separates a slow step from a hung one for the operator
 watching it -- the same reason the module's own OS calls narrate themselves.
@@ -2109,16 +2127,18 @@ it for the rest of this file. See docs/loglevels.md.
 
 <a id="42010605-007a"></a>
 
-### Turn THIS machine into its own pool and stash storage server: create the folders, the two storage ac
+<a id="turn-this-machine-into-its-own-pool-and-stash-storage-server-create-the-folders-the-two-storage-ac"></a>
+
+### Set up local SMB shares for the pool, stash, and images
 
 `yuruna/test/lab/New-LocalLabStorage.ps1`
 
-A lab with no NAS still needs the pool and stash tiers. Standing them up by
-hand is a dozen elevated, per-platform steps -- create two folders, create
-two accounts, enable a file server, publish two shares, set ACLs, add host
-aliases, store two passwords in a vault, mount two shares, edit six config
-keys -- with nothing to check the result. This does all of it, on Windows,
-macOS, and Ubuntu, and is safe to re-run.
+The local provisioner sets up the pool, stash, and images tiers. Doing this
+by hand requires platform-specific steps to create three folders and accounts,
+enable a file server, publish three shares, set ACLs, add host aliases, store
+three passwords in the vault, mount the shares, and set their nine binding
+fields. The script performs and checks these steps on Windows, macOS, and
+Ubuntu. It is safe to re-run.
 
 FOR LOCAL MACHINES ONLY. The accounts and permissions it creates are local
 to this machine. A real NAS or a separate file server owns its own accounts
@@ -2128,21 +2148,20 @@ DEVICE, then point networkStorage.* at it (docs/test-config.md). The script
 says this and asks for confirmation before it changes anything.
 
 The shares are LOCAL but are consumed as if they were REMOTE. Each tier gets
-a host alias (ypool-nas, ystash-nas) resolving to the loopback address, and
+a host alias (ypool-nas, ystash-nas, yimages-nas) resolving to the loopback address, and
 the share is mounted over SMB through that name by the same
 Connect-YurunaPoolStorage the unattended cycle uses. The benefit is
-uniformity: the runner, the config gate, the replication drain, and the
+uniformity: the runner, the pre-cycle configuration check, the replication drain, and the
 guest seeds all take the one network path, so a single-machine lab exercises
-the same code as a lab with a NAS -- and moving to real hardware later
-changes the alias and nothing else.
+the same mount code as a NAS-backed lab. Switching to a NAS updates the
+storage bindings to point to the remote shares.
 
-The storage root is resolved first (prompted, with the platform's convention
-offered as the default: /srv/yuruna on Ubuntu, /Users/Shared/yuruna on macOS,
-<drive>\Shares\yuruna on Windows -- the first fixed drive that is not the
-system drive). The eight numbered steps then run in this order:
+The storage root is resolved first. The prompt suggests
+host-data/lab-storage inside the checkout. The eight numbered
+steps then run in this order:
 
-  1. Folders, lab vault, and pool-configuration repository, by calling New-Lab.ps1.
-     The two share passwords are the ones it generates; a lab that already
+  1. Folders, lab vault, and pool configuration repository, by calling New-Lab.ps1.
+     It generates passwords for the three tiers. A lab that already
      exists keeps the passwords it has, so a re-run does not rotate the
      credentials the lab's other machines are using.
   2. SMB server. Started (Windows), enabled (macOS File Sharing), or
@@ -2155,20 +2174,19 @@ system drive). The eight numbered steps then run in this order:
      is the only thing that makes the account usable over SMB at all.
   4. Shares. One per tier, each granting only that tier's account; on macOS
      each credential is then proved against the running SMB server.
-  5. Loopback. Host aliases for both server names, plus, on Windows, the
+  5. Loopback. Host aliases for all three server names, plus, on Windows, the
      NTLM loopback exemption and EnableLinkedConnections.
   6. Vault. Each password is mapped to a vaultKey in users.yml and stored,
      so the harness never auto-generates a password the share would reject.
-  7. Config. The six networkStorage keys in config/current/test.config.yml.
-  8. Mount. Both shares, at the platform's conventional mount points --
+  7. Config. The network path, account, and local path for each tier under
+     networkStorage in config/current/test.config.yml.
+  8. Mount. All three shares, at their configured local paths --
      after the config, so what mounts is what the runner will later read.
      A share already standing at one of those points is unmounted first,
      so what is mounted is what step 5's alias now resolves to.
 
-Account names are deliberately NOT parameters -- they are the two script
-variables below. They have to agree with the accounts on a NAS if this lab
-ever moves to one, so they are a lab-wide constant to be edited once, not a
-per-run choice that could differ between machines.
+The local account names are fixed in the script. Set the NAS account names
+when defining NAS storage.
 
 <a id="42010605-007b"></a>
 
@@ -2212,7 +2230,7 @@ moves them, and prompts for nothing:
      authority directory. Copy both to pool-control's
      /etc/yuruna/host-repair/ with owner-only permissions; never copy them
      to a pool host.
-  2. -ExportHostKey -HostId <id> -OutputPath <file>, on the same machine:
+  2. -ExportHostKey -HostID <id> -OutputPath <file>, on the same machine:
      derives one host's verifier key and writes it for transport.
   3. -InstallHostKey -KeyPath <file>, on that host: installs the key into
      the host's private root. A host that is also the authority machine
@@ -2235,9 +2253,9 @@ Remote host update needs a key of its own, never a secret on a host:
      -PublicKey. -RemovePoolControlRecord withdraws the host.
 
 Without a switch, the script reports the host's key state and the
-authority state, then the pool-control record's state and whether an
+authority state, then the pool control service record's state and whether an
 update signing key is present. Secrets never reach the output: only tags (non-secret
-names) and paths do. The host id is read from runtime/host.uuid and is
+names) and paths do. The host ID is read from runtime/host.uuid and is
 never minted here. Exit code 0 on success, 1 on a refusal.
 
 <a id="42010605-007d"></a>
@@ -2252,13 +2270,15 @@ proxy is addressed by a DHCP lease, so its address moves, and a
 url pinned to the address it held last time points at nothing --
 or worse, at whatever guest now holds that lease. That is not an
 operator decision to preserve, and left alone it never self-heals:
-every later run sees a non-empty value and skips. Recognize only
+every later run sees a nonempty value and skips. Recognize only
 the exact shape this block emits (scheme, host, repo name), so
 anything the operator actually chose still wins.
 
 <a id="42010605-007e"></a>
 
-### Seed the pool configuration store binding
+<a id="seed-the-pool-configuration-store-binding"></a>
+
+### Seed the pool configuration repository binding
 
 `yuruna/test/lab/Set-LabToken.ps1`
 
@@ -2268,10 +2288,10 @@ proxy they just named, so bind it now: enrollment is the one moment an operator
 is present, authenticated, and has already supplied the address.
 
 Runs for EVERY resolved address, not only an operator-supplied one -- a host
-whose cachingProxyIp was already in config still needs the pool binding, and
+whose cachingProxyIPAddress was already in config still needs the pool binding, and
 that is the common case on a re-enrollment.
 
-An existing non-empty configurationGitUrl is retained unless it matches the auto-seeded
+An existing nonempty configurationRepositoryUrl is retained unless it matches the auto-seeded
 http://<host>/pool-configuration.git shape and differs from the resolved proxy URL. That
 shape is refreshed to the current proxy address; other operator-selected URLs
 remain unchanged. Best-effort throughout -- the token is already stored, and
@@ -2301,11 +2321,11 @@ dashboard for a fresh code.
 
 `yuruna/test/lab/Set-LabToken.ps1`
 
-The Yuruna hosts dashboard (Grafana on the caching-proxy service) shows a "Lab
-token" tile with a 6-character code that rotates about once a minute.
-This script redeems that code at the pool-aggregator service's
+The Yuruna hosts dashboard (Grafana on the caching proxy) shows a "Lab
+token" tile with a six-character lab token that rotates about once a minute.
+This script redeems that code at the pool aggregator's
 POST /api/v1/lab-token, receives the internal authentication key, and stores it
-in this host's vault -- enabling the host-service control routes (the
+in this host's vault -- enabling the host service control routes (the
 Grafana deep-link control proofs) and cross-host config-sync. The secret
 itself never has to be read off the proxy or typed by the operator.
 
@@ -2314,16 +2334,16 @@ open it: a host being enrolled cannot yet verify the aggregator's TLS
 leaf (the proxy's own CA signs it), and the seal is what keeps anything
 else on the network from answering the exchange and planting a token.
 
-The caching-proxy service is found from this host's configuration (the persisted
-caching-proxy-service state, $env:YURUNA_CACHING_PROXY_SERVICE_IP, or
-vmStart.cachingProxyIp in test.config.yml). Each is probed on the
+The caching proxy is found from this host's configuration (the persisted
+caching proxy state, $env:YURUNA_CACHING_PROXY_SERVICE_IP, or
+vmStart.cachingProxyIPAddress in test.config.yml). Each is probed on the
 aggregator port and the first that answers is used, so an address left
 behind by a proxy that has since moved is passed over instead of
 swallowing the enrollment; when none answers, the probing continues for
 up to two minutes before giving up, so a momentary outage does not cost
 the operator a code. When no address answers at all, pass -CachingProxyService
 or answer the prompt. That address is written to
-vmStart.cachingProxyIp when test.config.yml exists, binding the host to
+vmStart.cachingProxyIPAddress when test.config.yml exists, binding the host to
 this lab's proxy for later runs; on a machine with no config file yet it
 serves this enrollment only, and Sync-HostConfiguration.ps1 brings over
 the config that binds it.
@@ -2338,7 +2358,7 @@ dashboard and running this again.
 
 `yuruna/test/lab/Sync-HostConfiguration.ps1`
 
--PersistInternalAuthKey is host-neutral: storing the internal authentication key in
+-SaveInternalAuthenticationKey is host-neutral: storing the internal authentication key in
 this host's vault is the identical vault operation on every platform (unlike
 the config conversion the per-host script owns), so it runs here in the
 redirector -- before the per-host config-sync, which can then also read the
@@ -2349,7 +2369,7 @@ arguments (the per-host script has no such parameter).
 Persisting is the DEFAULT once a token is supplied and the host is joining the
 pool: a host that syncs a pool config but stores no token accepts control only
 from loopback, so the dashboard's own deep link into it fails with a 403 that
-looks like a bug rather than an unfinished setup. -NoPersistInternalAuthKey keeps
+looks like a bug rather than an unfinished setup. -UseInternalAuthenticationKeyForThisRunOnly keeps
 the token transient for a host that should stay locally-driven, and -NoPool
 already means "not joining", so it does not persist either.
 
@@ -2507,7 +2527,7 @@ Through the documented redirector rather than the module function, so this
 conversion gets the per-host conversion, the elevation checks, and the
 freshness gate exactly as an operator running the sync by hand would.
 
--InternalAuthKey is passed explicitly even when it came from this host's own vault:
+-InternalAuthenticationKey is passed explicitly even when it came from this host's own vault:
 the sync would find it again, but passing it makes the value this script
 preflighted the value the sync uses, so the two cannot disagree about which
 token the run is built on. Supplying it also makes the sync store it in this
@@ -2610,13 +2630,13 @@ service comes back on the next cycle.
 
 Hence this script, in order:
 
-  1. Pre-flight   -- reference host reachable, internal authentication key available.
+  1. Preflight    -- reference host reachable, internal authentication key available.
   2. Sync         -- test/lab/Sync-HostConfiguration.ps1, with the credential
                      convergence made mandatory.
   3. Teardown     -- every local service VM retired through its own
                      Stop-*ServiceVM.ps1, which clears that service's own
                      marker and deletes the VM's files.
-  4. Advertise    -- every runtime marker STILL claimed after step 3
+  4. Advertise    -- every service marker STILL claimed after step 3
                      withdrawn, and host.registration.json regenerated so
                      this host drops off the dashboard. Driven by the
                      markers rather than by the teardown, because a marker
@@ -2635,7 +2655,7 @@ from the reference, and the vault entries this machine minted for the shares
 it used to serve itself would survive the conversion -- a password the lab's
 NAS has never seen, on a host whose configuration now points at that NAS.
 That failure surfaces later as a mount error nobody connects to this step.
-Enroll first with test/lab/Set-LabToken.ps1, or pass -InternalAuthKey.
+Enroll first with test/lab/Set-LabToken.ps1, or pass -InternalAuthenticationKey.
 
 Step 5 is the one whose necessity is least visible. A standalone machine
 mounts its own shares at exactly the mount points the synced configuration
@@ -2661,12 +2681,14 @@ changes nothing.
 
 <a id="42010605-0092"></a>
 
-### autoEnrollment is projected alongside pools because this CLI is the ONLY read path the pool-control
+<a id="autoenrollment-is-projected-alongside-pools-because-this-cli-is-the-only-read-path-the-pool-control"></a>
+
+### autoEnrollment is projected alongside pools because this CLI is the ONLY read path the pool control service
 
 `yuruna/test/pool/Get-PoolConfiguration.ps1`
 
 autoEnrollment is projected alongside pools because this CLI is
-the ONLY read path the pool-control service has into configuration. Without it
+the ONLY read path the pool control service has into configuration. Without it
 the sweep cannot see `excluded[]` -- the list that stops it re-adding a
 host an operator deliberately removed -- and the operator and a 60-second
 timer would fight forever. Emitted as an empty object when absent so a
@@ -2678,10 +2700,10 @@ consumer never has to distinguish "missing" from "unset".
 
 `yuruna/test/pool/Remove-PoolHost.ps1`
 
-The "Yuruna hosts" panel is the pool-aggregator-service's in-memory view (Prometheus
+The "Yuruna hosts dashboard" is the pool aggregator's in-memory view (Prometheus
 yuruna_pool_host_info), NOT the NAS records above -- a host it discovered by
 POLLING host services lingers there for the aggregator's host TTL (-host-ttl, default 24h) after last contact, so the
-deletions so far do not clear it. When an internal authentication key + caching-proxy-service are
+deletions so far do not clear it. When an internal authentication key + caching proxy are
 configured, ask the aggregator to forget the host NOW. Opt-in + best-effort: a
 missing token, unknown proxy, or unreachable aggregator is a silent skip (pull +
 TTL still converge) and never fails the purge or throws.
@@ -2693,14 +2715,14 @@ TTL still converge) and never fails the purge or throws.
 `yuruna/test/pool/Remove-PoolHost.ps1`
 
 Pool garbage-collection CLI. Given a stable hostId, removes the host's entire
-footprint so it stops showing up in the "Yuruna hosts" / Extension-hosts set:
+footprint so it stops showing up in the "Yuruna hosts dashboard" / Extension hosts set:
 
-  1. STORAGE. Deletes, under networkStorage.poolStorageLocalPath (read from
+  1. STORAGE. Deletes, under networkStorage.poolStorageMountPoint (read from
      test.config.yml):
-       * <poolStorageLocalPath>/hosts/info.<hostId>.yml  -- the identity record the
+       * <poolStorageMountPoint>/hosts/info.<hostId>.yml  -- the identity record the
          aggregator lists a host from.
-       * <poolStorageLocalPath>/hosts/<hostId>/          -- the host's current
-         cycle archives, plus the legacy <poolStorageLocalPath>/<hostId>/
+       * <poolStorageMountPoint>/hosts/<hostId>/          -- the host's current
+         cycle archives, plus the legacy <poolStorageMountPoint>/<hostId>/
          root when present (reclaims NAS disk).
   2. MEMBERSHIP. Strips the hostId from EVERY pool's members[] in the configuration
      store (pools.yml), then commits + pushes.
@@ -2728,7 +2750,7 @@ Bound to autoEnrollment.targetPoolId rather than the literal 'default', so
 renaming the target carries the protection with it. This lives in code
 because it is a cross-field constraint that JSON Schema cannot express;
 Test-PoolConfiguration.ps1 re-checks it as the authoritative validator. The id
-compared is the one stored on the pool found above, not -PoolId as typed:
+compared is the one stored on the pool found above, not -PoolID as typed:
 the lookup ignores case, so a differently cased id must not slip past.
 
 <a id="42010605-0096"></a>
@@ -2737,7 +2759,7 @@ the lookup ignores case, so a differently cased id must not slip past.
 
 `yuruna/test/pool/Set-PoolRepository.ps1`
 
-Pool admin CLI. With -FrameworkUrl and -ProjectUrl it sets the pool's
+Pool administrator CLI. With -FrameworkUrl and -ProjectUrl it sets the pool's
 `repositories` in pools.yml, replacing any previous pair; with -Clear it
 removes them. A pooled runner overrides its own repositories.frameworkUrl /
 repositories.projectUrl with the pool's pair for the cycle and runs that
@@ -2745,7 +2767,7 @@ project's own test.runner.yml. A pool without repositories leaves each host
 on its own configured repositories. GH_TOKEN is never part of pool configuration --
 it stays host-local.
 
-Both URLs are trimmed and must be non-empty, free of whitespace and control
+Both URLs are trimmed and must be nonempty, free of whitespace and control
 characters, and must not start with '-'. The auto-enrollment target pool
 (autoEnrollment.targetPoolId) can never carry repositories, so setting them
 there is refused; clearing them there is allowed, because that is how an
@@ -2753,12 +2775,14 @@ configuration store that breaks the rule gets repaired.
 
 <a id="42010605-0097"></a>
 
-### Push the repo's canonical Yuruna hosts dashboard onto a RUNNING caching-proxy service VM, so a dashb
+<a id="push-the-repos-canonical-yuruna-hosts-dashboard-onto-a-running-caching-proxy-service-vm-so-a-dashb"></a>
+
+### Push the repo's canonical Yuruna hosts dashboard onto a RUNNING cache VM, so a dashb
 
 `yuruna/test/pool/Sync-PoolDashboardOnProxy.ps1`
 
 test/extension/pool-aggregator-service/grafana-pool-dashboard.json is the
-canonical dashboard. The proxy VM does not read it: cloud-init carries a
+canonical dashboard. The cache VM does not read it: cloud-init carries a
 byte-identical inline copy and writes it once, at build time, to
 /var/lib/grafana/dashboards/pool.json. A correction to the canonical file
 therefore reaches a running proxy only by rebuilding the VM -- which costs
@@ -2816,11 +2840,13 @@ would change what a lab is running without anyone deciding to.
 
 <a id="42010605-0099"></a>
 
-### Validate every file in the pool configuration store against its schema
+<a id="validate-every-file-in-the-pool-configuration-store-against-its-schema"></a>
+
+### Validate every file in the pool configuration repository against its schema
 
 `yuruna/test/pool/Test-PoolConfiguration.ps1`
 
-Pool admin CLI / CI gate. Clones/pulls the configuration store and validates
+Pool administrator CLI / CI gate. Clones/pulls the configuration store and validates
 pools.yml (schema v4) and guests.compatibility.yml (when present) against
 test/schemas/*, enforces the cross-pool invariant that a host belongs to at
 most one pool, and checks that the auto-enrollment target pool carries no
@@ -2832,7 +2858,9 @@ malformed file would silently misconfigure the whole pool).
 
 <a id="42010605-009a"></a>
 
-### Migrate the pool configuration store to pools
+<a id="migrate-the-pool-configuration-store-to-pools"></a>
+
+### Migrate the pool configuration repository to pools
 
 `yuruna/test/pool/Update-PoolConfigurationSchema.ps1`
 
@@ -2842,7 +2870,7 @@ accepts only the new field. Upgrade every runner as well as every writer before
 migrating the shared store.
 
 
-Pool admin CLI. Clones/pulls the WRITABLE configuration repository and reads pools.yml as
+Pool administrator CLI. Clones/pulls the WRITABLE configuration repository and reads pools.yml as
 stored. Below schemaVersion 4 it upgrades the document with
 ConvertTo-PoolConfigurationSchemaV4: each pool's testSet framework and project URLs
 become its `repositories`, and the testSet name and sequences are dropped. It
@@ -2862,7 +2890,7 @@ with Set-PoolRepository.ps1 -Clear.
 Every other admin CLI performs the same upgrade in memory and persists it on
 its next write; this script makes the migration an explicit, reviewable
 commit of its own. Run it after every checkout that writes the store (the
-pool-control-service VM included) runs the schemaVersion 4 code: a checkout
+pool control VM included) runs the schemaVersion 4 code: a checkout
 that still validates against schemaVersion 2 refuses to write a v4 store.
 
 <a id="42010605-009b"></a>
@@ -2872,8 +2900,8 @@ that still validates against schemaVersion 2 refuses to write a v4 store.
 `yuruna/test/pool/examples/pools.yml`
 
 Example pool configuration (schema v4). Validates against test/schemas/pools.schema.yml.
-This is the file the pool admin CLI authors and each runner pulls from the
-bare git repo on the caching-proxy-service. `members[]` is the single source of truth
+This is the file the pool administrator CLI authors and each runner pulls from the
+bare git repo on the caching proxy. `members[]` is the single source of truth
 for membership (a host belongs to at most one pool): replace the example
 hostIds with your hosts' real runtime/host.uuid values (42-prefixed 32-hex).
 `poolGuid` is the stable pool GUID. `repositories` holds the
@@ -3174,7 +3202,7 @@ A pin (-Pin, or $env:YURUNA_STASH_SERVICE_HOST for the address a pool handed
 this host) is the ONLY candidate when present -- a pass told to use a
 particular stash must fail rather than quietly exercise a different one.
 Otherwise every address the framework can find for the area
-(Get-ExtensionHostAddress -HostType 'stash-service') is tried in order
+(Get-ExtensionHostAddress -ExtensionArea 'stash-service') is tried in order
 and the first that answers /healthz wins: an operator pin for the area,
 a stash VM on THIS host at its current address, and the address the pool
 reports for a stash running on another host entirely. The pool answer is
@@ -3203,7 +3231,9 @@ when the preflight is what stopped the pass.
 
 <a id="42010605-00ae"></a>
 
-### Stash-service pre-flight shared by the AmisAd entry points that build the topology (test/Initialize-
+<a id="stash-service-pre-flight-shared-by-the-amisad-entry-points-that-build-the-topology-testinitialize-"></a>
+
+### Stash service preflight shared by the AmisAd entry points that build the topology (test/Initialize-
 
 `amisad.dev/test/AmisAd.StashService.psm1`
 

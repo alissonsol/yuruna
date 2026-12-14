@@ -684,7 +684,7 @@ const DataenUSexceptions = `{
     "; export a key for this host instead."
   ],
   "exceptions.host_repair_auth_host_id_unavailable": [
-    "This host has no host id yet (",
+    "This host has no host ID yet (",
     {
       "arg": "path",
       "type": "detail",
@@ -794,7 +794,7 @@ const DataenUSexceptions = `{
       "trust": "external"
     }
   ],
-  "exceptions.host_update_auth_public_key_invalid": "The pool-control public key must be the one yupk1 line -NewUpdateSigningKey printed, holding an RSA key of at least 3072 bits.",
+  "exceptions.host_update_auth_public_key_invalid": "The pool control service public key must be the one yupk1 line -NewUpdateSigningKey printed, holding an RSA key of at least 3072 bits.",
   "exceptions.host_update_auth_signing_key_unusable": [
     "The host update signing key ",
     {
@@ -816,7 +816,7 @@ const DataenUSexceptions = `{
       "type": "detail",
       "trust": "external"
     },
-    " is not a pool-control address: give an absolute http or https URL of at most 256 bytes with no user name, query or fragment."
+    " is not a pool control service address: give an absolute http or https URL of at most 256 bytes with no user name, query or fragment."
   ],
   "exceptions.host_utm_sudo_requires_noninteractive": "Invoke-UtmHostTool: sudo must be called with -n as its first argument so it can never wait on a password prompt.",
   "exceptions.host_utmctl_kill_requires_stop": [
@@ -909,7 +909,7 @@ const DataenUSexceptions = `{
     ")"
   ],
   "exceptions.runner_1365372513779503": [
-    "Get-YurunaConfigCaDir: cannot resolve the runtime directory (set $env:",
+    "Get-YurunaConfigCADir: cannot resolve the runtime directory (set $env:",
     {
       "arg": "setting",
       "type": "identifier",
@@ -1044,7 +1044,7 @@ const DataenUSexceptions = `{
     }
   ],
   "exceptions.runner_2b1a4abe77bcd371": [
-    "caching-proxy-service returned status=",
+    "caching proxy returned status=",
     {
       "arg": "statusCode",
       "type": "detail",
@@ -1110,14 +1110,22 @@ const DataenUSexceptions = `{
   "exceptions.runner_31cfbd18727596c9": "The GUI command verification line exceeds the typed-character budget.",
   "exceptions.runner_3f7582b4c254198f": "Unsupported operating system. New-LocalLabStorage supports Windows, macOS, and Ubuntu.",
   "exceptions.runner_3f7ce7bf346e3755": [
-    "the mount.cifs helper is not installed, so 'mount -t cifs' cannot work on this host (it fails with \"unknown filesystem type 'cifs'\"). Install it: ",
+    "the mount.cifs helper is not installed, so 'mount -t cifs' cannot work on this host (it fails with \"unknown file system type 'cifs'\"). Install it: ",
     {
       "arg": "command",
       "type": "identifier",
       "trust": "internal"
     }
   ],
-  "exceptions.runner_40552def8b1fec50": "Legacy 'baseline:' is no longer supported -- rename it to 'resource:'. See docs/test-sequences.md (resource/component/workload).",
+  "exceptions.runner_40552def8b1fec50": [
+    "Legacy '",
+    {
+      "arg": "field",
+      "type": "token",
+      "trust": "internal"
+    },
+    ":' is no longer supported -- rename it to 'guestPrerequisites:'. See docs/test-sequences.md (guestPrerequisites/component/workload)."
+  ],
   "exceptions.runner_44419ed3590574a4": [
     "Sequence action '",
     {
@@ -1125,7 +1133,7 @@ const DataenUSexceptions = `{
       "type": "detail",
       "trust": "external"
     },
-    "' has no Handler scriptblock registered."
+    "' has no Handler script block registered."
   ],
   "exceptions.runner_4600bf42e8f5c6cb": [
     "Extension module not loaded for area '",
@@ -1197,7 +1205,7 @@ const DataenUSexceptions = `{
     },
     "). Cannot dispatch host operations."
   ],
-  "exceptions.runner_6305b986d1a90039": "caching-proxy-service CA is not a valid X509 PEM",
+  "exceptions.runner_6305b986d1a90039": "caching proxy CA is not a valid X509 PEM",
   "exceptions.runner_636858bd74711c9e": [
     "Newly generated key is not loadable with empty passphrase. ssh-keygen output: ",
     {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d7e0b4-3a91-4c6f-8b25-1e9d6f4a7c80
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -246,7 +246,7 @@ Describe 'Hyper-V probe child scripts' {
         $script:StartScript | Should -Match 'Start-Service -Name vmms'
     }
 
-    It 'speaks the yuruna-probe line protocol in a real child pwsh' {
+    It 'speaks the yuruna-probe line protocol in a real child pwsh' -Tag 'Host:linux,macos' {
         if ($IsWindows) { Set-ItResult -Skipped -Because 'on Windows the child would query the real service'; return }
         # Off Windows, Get-Service does not exist, which the child reports
         # through the same ObjectNotFound path a missing vmms takes.
@@ -428,7 +428,7 @@ Describe 'Assert-HyperVEnabled over the bounded DISM read' {
     }
 
     It 'has no direct dism.exe invocation and reads the feature through Get-HyperVFeatureState' {
-        $fn = Get-YurunaTestFunctionAst -Path $script:DriverPath -Name 'Assert-HyperVEnabled'
+        $fn = Get-YurunaTestFunctionAst -Path $script:DriverPath -FunctionName 'Assert-HyperVEnabled'
         $commands = @($fn.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))
         @($commands | Where-Object { $_.InvocationOperator -ne [System.Management.Automation.Language.TokenKind]::Unknown }).Count | Should -Be 0
         @($commands | Where-Object { "$($_.GetCommandName())" -match 'dism' }).Count | Should -Be 0
@@ -863,15 +863,15 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
         BeforeEach {
             $ledger = Get-Variable -Name 'YurunaRenameMacLedger' -Scope Global -ValueOnly -ErrorAction SilentlyContinue
             if ($ledger) { $ledger.Clear() }
-            $script:VmName = 'test-guest.ubuntu.server.24-01'
+            $script:VMName = 'test-guest.ubuntu.server.24-01'
             $script:MacWrites = 0
             Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VM' {
                 $named = $PesterBoundParameters.ContainsKey('Name')
-                if ($named -and $Name[0] -eq $script:VmName) { return [pscustomobject]@{ Name = $script:VmName; State = 'Off' } }
+                if ($named -and $Name[0] -eq $script:VMName) { return [pscustomobject]@{ Name = $script:VMName; State = 'Off' } }
                 if ($named) { throw [System.Management.Automation.ItemNotFoundException]::new('not found') }
-                return @([pscustomobject]@{ Name = $script:VmName; State = 'Off' })
+                return @([pscustomobject]@{ Name = $script:VMName; State = 'Off' })
             }
-            Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' { $script:VmName = $NewName }
+            Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' { $script:VMName = $NewName }
             Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VMHost' { [pscustomobject]@{ VirtualHardDiskPath = $null } }
             Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VMNetworkAdapter' { [pscustomobject]@{ Name = 'Network Adapter'; MacAddress = $script:Mac } }
             Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Set-VMNetworkAdapter' { $script:Mac = $StaticMacAddress; $script:MacWrites++ }
@@ -937,19 +937,19 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
     }
 
     It 'confirms graceful shutdown before replacing a saved checkpoint' {
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'vm-a' -Confirm:$false | Should -BeTrue
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'vm-a' -Confirm:$false | Should -BeTrue
         ($script:SnapshotCalls -join '|') | Should -Be 'state:present:Running|graceful|state:present:Off|lookup|delete|create|lookup|probe'
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
     }
 
     It 'confirms the force-stop fallback before saving when graceful shutdown fails' {
         $script:SnapshotGraceful = $false
-        Save-VMDiskSnapshot -VMName 'vm-a' -Id 'vm-a' -Confirm:$false -WarningAction SilentlyContinue | Should -BeTrue
+        Save-VMDiskSnapshot -VMName 'vm-a' -ID 'vm-a' -Confirm:$false -WarningAction SilentlyContinue | Should -BeTrue
         ($script:SnapshotCalls -join '|') | Should -Be 'state:present:Running|graceful|force|state:present:Off|lookup|delete|create|lookup|probe'
     }
 
     It 'validates the checkpoint and force-stops before restoring without requesting a flush' {
-        Restore-VMDiskSnapshot -VMName 'vm-a' -Id 'vm-a' -Confirm:$false | Should -BeTrue
+        Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'vm-a' -Confirm:$false | Should -BeTrue
         ($script:SnapshotCalls -join '|') | Should -Be 'probe|state:present:Running|force|state:present:Off|restore'
         Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
     }
@@ -961,7 +961,7 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
         @{ Operation = 'Restore'; Raw = 'OffCritical' }
     ) {
         $script:SnapshotStates = @([pscustomobject]@{ Presence = 'present'; VM = [pscustomobject]@{ State = $Raw } })
-        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -Id 'vm-a' -Confirm:$false | Should -BeTrue
+        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -ID 'vm-a' -Confirm:$false | Should -BeTrue
         Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
         Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
     }
@@ -973,7 +973,7 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
         @{ Operation = 'Restore'; Presence = 'absent' }
     ) {
         $script:SnapshotStates = @([pscustomobject]@{ Presence = $Presence; VM = $null })
-        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -Id 'vm-a' -Confirm:$false | Should -BeFalse
+        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -ID 'vm-a' -Confirm:$false | Should -BeFalse
         @($script:SnapshotCalls | Where-Object { $_ -in @('graceful', 'force', 'delete', 'create', 'restore') }).Count | Should -Be 0
     }
 
@@ -983,7 +983,7 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
     ) {
         $script:SnapshotGraceful = $false
         $script:SnapshotForce = $false
-        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -Id 'vm-a' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -ID 'vm-a' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         $script:SnapshotReads | Should -Be 1
         @($script:SnapshotCalls | Where-Object { $_ -in @('delete', 'create', 'restore') }).Count | Should -Be 0
     }
@@ -1001,7 +1001,7 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
         @{ Operation = 'Restore'; Presence = 'absent'; Raw = '' }
     ) {
         $script:SnapshotStates[1] = [pscustomobject]@{ Presence = $Presence; VM = [pscustomobject]@{ State = $Raw } }
-        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -Id 'vm-a' -Confirm:$false | Should -BeFalse
+        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -ID 'vm-a' -Confirm:$false | Should -BeFalse
         $script:SnapshotReads | Should -Be 2
         @($script:SnapshotCalls | Where-Object { $_ -in @('delete', 'create', 'restore') }).Count | Should -Be 0
     }
@@ -1014,7 +1014,7 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
             if ($script:SnapshotReads++ -gt 0) { throw 'Provider disconnected.' }
             $script:SnapshotStates[0]
         }
-        { & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -Id 'vm-a' -Confirm:$false } | Should -Throw 'Provider disconnected.'
+        { & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -ID 'vm-a' -Confirm:$false } | Should -Throw 'Provider disconnected.'
         @($script:SnapshotCalls | Where-Object { $_ -in @('delete', 'create', 'restore') }).Count | Should -Be 0
     }
 
@@ -1022,7 +1022,7 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
         @{ Operation = 'Save' }
         @{ Operation = 'Restore' }
     ) {
-        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -Id 'vm-a' -WhatIf | Should -BeFalse
+        & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -ID 'vm-a' -WhatIf | Should -BeFalse
         $script:SnapshotCalls.Count | Should -Be 0
     }
 }
@@ -1037,7 +1037,7 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
         # driver has no Get-HyperVCheckpointRecord, and that driver never calls it.
         & (Get-Module Yuruna.Host) {
             if (-not (Get-Command -Name 'Get-HyperVCheckpointRecord' -CommandType Function -ErrorAction SilentlyContinue)) {
-                function script:Get-HyperVCheckpointRecord { param([guid]$VMId, [int]$TimeoutSeconds) $null = $VMId, $TimeoutSeconds }
+                function script:Get-HyperVCheckpointRecord { param([guid]$VMID, [int]$TimeoutSeconds) $null = $VMID, $TimeoutSeconds }
             }
         }
     }
@@ -1052,7 +1052,7 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
         $script:Misses = 0
         $script:RecordUnreadable = $false
         $script:Sleeps = 0
-        $script:VmId = [guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b'
+        $script:VMID = [guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b'
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VMCheckpoint' {
             if ($script:Misses -gt 0) { $script:Misses--; return }
             foreach ($name in $script:Created) {
@@ -1071,25 +1071,25 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
             if ($script:RecordUnreadable) { return $null }
             return , @($script:Created | ForEach-Object { [pscustomobject]@{ Name = $_; Type = 'Microsoft:Hyper-V:Snapshot:Realized'; Created = '' } })
         }
-        Mock -ModuleName Yuruna.Host Resolve-HyperVVM { [pscustomobject]@{ Presence = 'present'; VM = [pscustomobject]@{ State = 'Off'; Id = $script:VmId } } }
+        Mock -ModuleName Yuruna.Host Resolve-HyperVVM { [pscustomobject]@{ Presence = 'present'; VM = [pscustomobject]@{ State = 'Off'; Id = $script:VMID } } }
         Mock -ModuleName Yuruna.Host Start-Sleep { $script:Sleeps++ }
         Mock -ModuleName Yuruna.Host Get-VMState { 'stopped' }
     }
 
     It 'Get-VMDiskSnapshotState lists through a bounded call and matches by name' {
         $script:Created.Add('amisad-build')
-        Get-VMDiskSnapshotState -VMName 'amisad-build' -Id 'amisad-build' | Should -Be 'present'
-        Get-VMDiskSnapshotState -VMName 'amisad-build' -Id 'other' | Should -Be 'absent'
+        Get-VMDiskSnapshotState -VMName 'amisad-build' -ID 'amisad-build' | Should -Be 'present'
+        Get-VMDiskSnapshotState -VMName 'amisad-build' -ID 'other' | Should -Be 'absent'
         Should -Invoke -ModuleName Yuruna.Host Invoke-HyperVBoundedCall -Times 2 -Exactly
     }
 
     It 'Get-VMDiskSnapshotState reads a listing that does not answer within the cap as unknown' {
         Mock -ModuleName Yuruna.Host Invoke-HyperVBoundedCall { @{ TimedOut = $true; Error = $null; Output = @() } }
-        Get-VMDiskSnapshotState -VMName 'amisad-build' -Id 'amisad-build' | Should -Be 'unknown'
+        Get-VMDiskSnapshotState -VMName 'amisad-build' -ID 'amisad-build' | Should -Be 'unknown'
     }
 
     It 'New-HyperVDiskSnapshot confirms a checkpoint the creating call lists, without reading Hyper-V''s record' {
-        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -Id 'amisad-build' } | Should -BeTrue
+        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -ID 'amisad-build' } | Should -BeTrue
         $script:Keys | Should -Not -Contain 'host.hyperv_checkpoint_not_listed'
         Should -Invoke -ModuleName Yuruna.Host Get-HyperVCheckpointRecord -Times 0 -Exactly
         Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Checkpoint-VM' -Times 1 -Exactly -ParameterFilter { $Passthru }
@@ -1097,16 +1097,16 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
 
     It 'New-HyperVDiskSnapshot keeps a checkpoint that Hyper-V holds while the module listing trails it' {
         $script:LagListings = 2
-        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -Id 'amisad-build' } | Should -BeTrue
+        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -ID 'amisad-build' } | Should -BeTrue
         $script:Keys | Should -Not -Contain 'host.hyperv_checkpoint_not_listed'
         $script:Keys | Should -Not -Contain 'host.hyperv_checkpoint_listing_lagged'
-        Should -Invoke -ModuleName Yuruna.Host Get-HyperVCheckpointRecord -Times 1 -Exactly -ParameterFilter { $VMId -eq $script:VmId }
+        Should -Invoke -ModuleName Yuruna.Host Get-HyperVCheckpointRecord -Times 1 -Exactly -ParameterFilter { $VMID -eq $script:VMID }
         $script:Sleeps | Should -Be 2 -Because 'the creating call and the first poll miss; the second poll lists it'
     }
 
     It 'New-HyperVDiskSnapshot gives up after the settle bound when the module never lists what Hyper-V holds' {
         $script:LagListings = 1000
-        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -Id 'amisad-build' -WarningAction SilentlyContinue } | Should -BeFalse
+        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -ID 'amisad-build' -WarningAction SilentlyContinue } | Should -BeFalse
         $script:Keys | Should -Contain 'host.hyperv_checkpoint_listing_lagged'
         $script:MessageArgs['host.hyperv_checkpoint_listing_lagged'].seconds | Should -Match '^\d+$' -Because 'the warning names the measured wait'
         $script:Sleeps | Should -Be 15 -Because '30 s polled every 2 s'
@@ -1121,7 +1121,7 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
             if ($script:RecordReads++ -lt 1) { return , @() }
             return , @($script:Created | ForEach-Object { [pscustomobject]@{ Name = $_; Type = 'Microsoft:Hyper-V:Snapshot:Realized'; Created = '' } })
         }
-        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -Id 'amisad-build' -WarningAction SilentlyContinue } | Should -BeFalse
+        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -ID 'amisad-build' -WarningAction SilentlyContinue } | Should -BeFalse
         $script:Keys | Should -Contain 'host.hyperv_checkpoint_listing_lagged'
         $script:Keys | Should -Not -Contain 'host.hyperv_checkpoint_not_listed'
         Should -Invoke -ModuleName Yuruna.Host Get-HyperVCheckpointRecord -Times 2 -Exactly -Because 'the record is read again only until it holds the checkpoint'
@@ -1130,7 +1130,7 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
     It 'New-HyperVDiskSnapshot stops waiting, and says so, when the listing stops answering' {
         $script:LagListings = 1
         Mock -ModuleName Yuruna.Host Get-VMDiskSnapshotState { 'unknown' }
-        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -Id 'amisad-build' -WarningAction SilentlyContinue } | Should -BeFalse
+        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -ID 'amisad-build' -WarningAction SilentlyContinue } | Should -BeFalse
         $script:Keys | Should -Contain 'host.hyperv_checkpoint_listing_unanswered'
         $script:Keys | Should -Not -Contain 'host.hyperv_checkpoint_listing_lagged' -Because 'a listing that failed is not a listing that is late'
         $answer = $script:MessageArgs['host.hyperv_checkpoint_listing_unanswered']
@@ -1148,7 +1148,7 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
         $script:DefaultName = $DefaultName
         $script:CheckpointLands = $Lands
         $script:RecordUnreadable = $Unreadable
-        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -Id 'amisad-build' -WarningAction SilentlyContinue } | Should -BeFalse
+        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -ID 'amisad-build' -WarningAction SilentlyContinue } | Should -BeFalse
         $script:Keys | Should -Contain 'host.hyperv_checkpoint_not_listed'
         $named = $script:MessageArgs['host.hyperv_checkpoint_not_listed']
         $named.held | Should -BeExactly $Held
@@ -1168,14 +1168,14 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
             if ($script:RecordReads++ -lt 2) { return , @() }
             return , @($script:Created | ForEach-Object { [pscustomobject]@{ Name = $_; Type = 'Microsoft:Hyper-V:Snapshot:Realized'; Created = '' } })
         }
-        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -Id 'amisad-build' } | Should -BeTrue
+        & (Get-Module Yuruna.Host) { New-HyperVDiskSnapshot -VMName 'amisad-build' -ID 'amisad-build' } | Should -BeTrue
         $script:Keys | Should -Not -Contain 'host.hyperv_checkpoint_not_listed'
     }
 
     It 'Restore-VMDiskSnapshot finds a checkpoint through the bounded listing' {
         $script:Created.Add('amisad-build')
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Restore-VMCheckpoint' { }
-        Restore-VMDiskSnapshot -VMName 'amisad-build' -Id 'amisad-build' -Confirm:$false | Should -BeTrue
+        Restore-VMDiskSnapshot -VMName 'amisad-build' -ID 'amisad-build' -Confirm:$false | Should -BeTrue
         Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Restore-VMCheckpoint' -Times 1 -Exactly
     }
 
@@ -1189,7 +1189,7 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
             return 'stopped'
         }
         Mock -ModuleName Yuruna.Host Rename-VM { $script:Renames.Add("$VMName>$NewName"); $script:Renamed = ($NewName -eq 'amisad-build'); $true }
-        Save-VMDiskSnapshot -VMName 'test-guest.ubuntu.server.24-01' -Id 'amisad-build' -Confirm:$false | Should -BeTrue
+        Save-VMDiskSnapshot -VMName 'test-guest.ubuntu.server.24-01' -ID 'amisad-build' -Confirm:$false | Should -BeTrue
         @($script:Renames) | Should -Be @('test-guest.ubuntu.server.24-01>amisad-build')
         $script:Keys | Should -Not -Contain 'host.snapshot_save_rollback_incomplete'
         $script:Keys | Should -Not -Contain 'host.snapshot_save_rolled_back'
@@ -1204,7 +1204,7 @@ Describe 'Get-HyperVCheckpointRecord reads Hyper-V''s own record by VM Id' {
             $script:CimCalls.Add(@{ Namespace = $Namespace; ClassName = $ClassName; Filter = $Filter })
             $script:CimRows
         }
-        $rows = & (Get-Module Yuruna.Host) { Get-HyperVCheckpointRecord -VMId ([guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b') }
+        $rows = & (Get-Module Yuruna.Host) { Get-HyperVCheckpointRecord -VMID ([guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b') }
         $script:CimCalls.Count | Should -Be 1
         $script:CimCalls[0].Namespace | Should -BeExactly 'root/virtualization/v2'
         $script:CimCalls[0].ClassName | Should -BeExactly 'Msvm_VirtualSystemSettingData'
@@ -1214,14 +1214,14 @@ Describe 'Get-HyperVCheckpointRecord reads Hyper-V''s own record by VM Id' {
         $rows[0].Type | Should -BeExactly 'Microsoft:Hyper-V:Snapshot:Realized'
         Should -Invoke -ModuleName Yuruna.Host Invoke-HyperVBoundedCall -Times 1 -Exactly
         $script:CimRows = @()
-        $none = & (Get-Module Yuruna.Host) { Get-HyperVCheckpointRecord -VMId ([guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b') }
+        $none = & (Get-Module Yuruna.Host) { Get-HyperVCheckpointRecord -VMID ([guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b') }
         ($null -eq $none) | Should -BeFalse -Because 'no checkpoint is an answer, not a failed read'
         @($none).Count | Should -Be 0
         Mock -ModuleName Yuruna.Host Get-CimInstance { throw 'Invalid namespace' }
-        $failed = & (Get-Module Yuruna.Host) { Get-HyperVCheckpointRecord -VMId ([guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b') }
+        $failed = & (Get-Module Yuruna.Host) { Get-HyperVCheckpointRecord -VMID ([guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b') }
         ($null -eq $failed) | Should -BeTrue -Because 'a failed read must not read as holding nothing'
         Mock -ModuleName Yuruna.Host Invoke-HyperVBoundedCall { @{ TimedOut = $true; Error = $null; Output = @() } }
-        $hung = & (Get-Module Yuruna.Host) { Get-HyperVCheckpointRecord -VMId ([guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b') }
+        $hung = & (Get-Module Yuruna.Host) { Get-HyperVCheckpointRecord -VMID ([guid]'1be1d34c-5633-449f-aaa9-c4e7190cb91b') }
         ($null -eq $hung) | Should -BeTrue
     }
 }

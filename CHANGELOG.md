@@ -4,6 +4,13 @@ Yuruna uses [Calendar Versioning](https://calver.org/): `YYYY.MM.DD`.
 Tags are cut from the `main` branch; entries below summarize each
 tagged release.
 
+## 2026.12.13
+
+- **Reuse guest images across labs.** Point multiple labs at the same
+  `yuruna.images` folder on a NAS to reuse verified downloads. The images
+  survive lab shutdown, and `Remove-Syzygy.ps1` leaves the shared folder
+  intact. [Set up shared image storage](docs/download-agent.md#4268e4cb-0003)
+
 ## 2026.12.11
 
 - **Configuration moves to dedicated checkout directories.** Active settings
@@ -742,6 +749,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](README.md)

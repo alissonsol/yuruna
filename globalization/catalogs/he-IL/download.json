@@ -3,6 +3,21 @@
   "domain": "download",
   "locale": "he-IL",
   "messages": {
+    "download.catalog_pending": {
+      "sourceHash": "b0615db39c220074b4ea334a9a70a8b72f084ad6b3e5791006640d778bbce7d5",
+      "origin": "machine",
+      "message": "הסוכן קורא את קטלוג התמונות כבר {seconds} שניות. אם העיכוב נמשך, בדקו את שיתוף התמונות."
+    },
+    "download.catalog_refresh_pending": {
+      "sourceHash": "8d451710f493a0ba9c53cab439444b764ce7b3a90ea5ad208e1721e350e95495",
+      "origin": "machine",
+      "message": "קריאת אחסון התמונות נמשכת כבר {seconds} שניות. מוצג הקטלוג האחרון מ־{time}."
+    },
+    "download.catalog_request_failed": {
+      "sourceHash": "0924df5db4737481dbb0833e572da27edb8aae79644aa942150eeaaad91b7c11",
+      "origin": "machine",
+      "message": "לא ניתן לטעון את קטלוג התמונות מ־/api/v1/images. {detail}"
+    },
     "download.actions_need_the_internal_authentication_key_as_a_bearer": {
       "sourceHash": "614f1341898cac23ed2249740b3421ecb7b2a47e2266db20115d704716d3f7c6",
       "message": "פעולות דורשות את מפתח האימות הפנימי כאסימון bearer"
@@ -188,6 +203,14 @@
     "download.missing": {
       "sourceHash": "262149b6123369bb5d82cc7d6c30d1f9928321064e691dd8c84cf854a1793344",
       "message": "חסר"
+    },
+    "download.backup_eligible_at": {
+      "sourceHash": "5d746409b1a23c7fb9e3d636763838b364f4ab3fac7f60f1bef1ac4699c5cbb1",
+      "message": "אפשר להתחיל הורדת גיבוי בשעה {time}."
+    },
+    "download.shared_images_manual_delete": {
+      "sourceHash": "6176bc580ff830cc38c348500d9e1d4afcafcd8f26cd51b6af9cdaf8b7a39876",
+      "message": "יש למחוק ידנית ב-NAS תמונות משותפות שהורדתן הושלמה."
     },
     "download.next_scan": {
       "sourceHash": "d0d4712170c95b132cddf9ae32bf9b34299b742c8f97df1f1b64171076c0405c",
@@ -438,16 +461,18 @@
       "message": "אבחון"
     },
     "download.diagnostics_yuruna_download_agent": {
-      "sourceHash": "daed9f129173c94e4b1f27b3c4022615367440cf76b39c88d11d804b5b8ddb4a",
-      "message": "אבחון — Yuruna Download Agent"
+      "sourceHash": "cb9f2134a3fbb08d0178bff1c6804b2a55fbc9259361ddf26674ea533d931448",
+      "message": "אבחון — סוכן ההורדות של Yuruna",
+      "origin": "machine"
     },
     "download.download_pool": {
       "sourceHash": "cbb64b1589faaca949216a4aa4e1089241cb1a9f9d1e4a4ec3a031a67e896656",
       "message": "מאגר הורדות"
     },
     "download.download_pool_yuruna_download_agent": {
-      "sourceHash": "cff6a00c30cf3ab7923718ff342378593d5eeed69fd70ff148e83219c5ba1532",
-      "message": "מאגר הורדות — Yuruna Download Agent"
+      "sourceHash": "284e6971fd286888e4bdfdaa93d0f872ea8aa4c0e4c6e6d4efac6b9ccbe4cd28",
+      "message": "מאגר הורדות — סוכן ההורדות של Yuruna",
+      "origin": "machine"
     },
     "download.entry": {
       "sourceHash": "21f8e7148c3979ed799c5117dd485ac781008b621f2b04e290a77f2184afacd2",
@@ -630,8 +655,9 @@
       "message": "פלט תקני (stdout)"
     },
     "download.yuruna_download_agent": {
-      "sourceHash": "98e0474b9772f49ad6944c9576ccbd80ad60a557205f1dd8d3d84e24b9546735",
-      "message": "סוכן ההורדות Yuruna Download Agent"
+      "sourceHash": "8a761546653c3a278a81d18d2ad400a2e832a4d9c107b59ac8c676d8ab9bece6",
+      "message": "סוכן ההורדות של Yuruna",
+      "origin": "machine"
     },
     "download.api_delete_refused_reason": {
       "sourceHash": "8706af375b2d0292207518baf53448a081a82fa05e99ff478f15d55abf47a05c",

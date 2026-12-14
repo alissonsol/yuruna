@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42961225-d68b-4663-995b-dff524fe4af1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -261,7 +261,7 @@ function Get-OrphanCycleSpan {
         When an orphaned cycle started and when it last wrote into its folder,
         as @{ StartUtc; LastWriteUtc }, or $null when either is unknown.
     .DESCRIPTION
-        The start is the earlier of the marker's cycleStartUtc and startedAtUtc.
+        The start is the earlier of the marker's cycleStartTimeUtc and startedAtUtc.
         A folder without a marker was closed by Stop-LogFile before its rename
         failed, so no runner died inside it and it has no span.
     #>
@@ -271,7 +271,7 @@ function Get-OrphanCycleSpan {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Marker,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Restart
     )
-    $start = @((ConvertFrom-RecoveryUtcText -Value $Marker['cycleStartUtc']), (ConvertFrom-RecoveryUtcText -Value $Marker['startedAtUtc'])) |
+    $start = @((ConvertFrom-RecoveryUtcText -Value $Marker['cycleStartTimeUtc']), (ConvertFrom-RecoveryUtcText -Value $Marker['startedAtUtc'])) |
         Where-Object { $null -ne $_ } | Sort-Object | Select-Object -First 1
     $lastWrite = ConvertFrom-RecoveryUtcText -Value $Restart['lastWriteUtc']
     if ($null -eq $start -or $null -eq $lastWrite) { return $null }
@@ -397,7 +397,7 @@ function Test-RunnerSessionOwnRecord {
     if ([int]$Report['pid'] -ne $PID) { return $false }
     $recorded = ConvertFrom-RecoveryUtcText -Value $Report['startedUtc']
     if ($null -eq $recorded) { return $false }
-    try { $own = (Get-Process -Id $PID -ErrorAction Stop).StartTime.ToUniversalTime() }
+    try { $own = (Get-Process -ID $PID -ErrorAction Stop).StartTime.ToUniversalTime() }
     catch {
         Write-Verbose "Test-RunnerSessionOwnRecord: this process's start time is unreadable: $($_.Exception.Message)"
         return $false
@@ -844,7 +844,7 @@ function Find-OrphanIncompleteCycle {
                                              $_.Name -match $script:CycleFolderIncompletePattern })) {
         $marker = Join-Path $cycleFolder.FullName '.incomplete'
         if (Test-Path -LiteralPath $marker) {
-            # -Force is load-bearing: the FileSystem provider treats a
+            # -Force is load-bearing: the File system provider treats a
             # dot-prefixed name as HIDDEN on macOS/Linux, and the marker is
             # `.incomplete`. Without it Test-Path still says the file is there
             # but Get-Item fails with "Could not find item ...", so every
@@ -1037,7 +1037,7 @@ function Resolve-OrphanIncompleteCycle {
         $lossEvent = @{
             timestamp            = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
             abortedCycleFolder   = Split-Path -Leaf $finalCycleDir
-            abortedCycleStartUtc = ConvertTo-RecoveryUtcText -Value $markerObj['cycleStartUtc']
+            abortedCycleStartTimeUtc = ConvertTo-RecoveryUtcText -Value $markerObj['cycleStartTimeUtc']
             abortedCycleNumber   = $abortedNumber
             lastWriteUtc         = [string]$restart.lastWriteUtc
             evidenceFiles        = @($evidence.evidenceFiles)
@@ -1065,7 +1065,7 @@ function Resolve-OrphanIncompleteCycle {
         cycleFolder        = Split-Path -Leaf $finalCycleDir
         archivedAs         = if ($archivedPath) { Split-Path -Leaf $archivedPath } else { $null }
         signal             = $markerObj['recoverySignal']
-        markerCycleStartUtc      = if ($markerObj.Contains('cycleStartUtc'))      { [string]$markerObj['cycleStartUtc'] }      else { $null }
+        markerCycleStartTimeUtc      = if ($markerObj.Contains('cycleStartTimeUtc'))      { [string]$markerObj['cycleStartTimeUtc'] }      else { $null }
         markerStartedAtUtc = if ($markerObj.Contains('startedAtUtc')) { [string]$markerObj['startedAtUtc'] } else { $null }
         markerPid          = if ($markerObj.Contains('pid'))          { [int]$markerObj['pid'] }            else { 0 }
         hostRestarted      = [bool]$restart.hostRestarted
@@ -1131,7 +1131,7 @@ function Clear-StalePidFile {
         return @{ pidFile = (Split-Path -Leaf $PidFile); stalePid = 0; reason = 'unparseable' }
     }
     if ($filePid -eq $PID) { return $null }
-    $proc = Get-Process -Id $filePid -ErrorAction SilentlyContinue
+    $proc = Get-Process -ID $filePid -ErrorAction SilentlyContinue
     $recycled = $false
     if ($proc) {
         # See https://yuruna.link/4213a0b3-00d8
@@ -1185,7 +1185,7 @@ function Resolve-StaleBreakActive {
     .SYNOPSIS
         Archive a break-active.json left over from a crashed cycle.
     .DESCRIPTION
-        A `break` action writes break-active.json while paused; the
+        A `breakpoint` action writes break-active.json while paused; the
         action's resume path deletes it. If the runner crashed while
         paused, the file survives and the next cycle's first step
         sees a parked breakpoint that nobody is waiting on. This

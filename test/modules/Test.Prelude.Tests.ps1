@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423c8376-a989-4f09-aa00-2e5a728ffa76
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -105,7 +105,7 @@ Describe 'Start-YurunaSyzygyService' {
 
 Describe 'Resolve-ConfigServiceStart' {
     It 'defaults to ENABLED on port 8443 when the node/flag is absent' {
-        # Backward-compatible: existing configs without configService still serve
+        # Backward-compatible: existing configs without configurationService still serve
         # NAS creds (matches Start-ConfigService.ps1's in-code defaults).
         $d = Resolve-ConfigServiceStart -Config @{}
         Assert-True $d.ShouldStart 'absent node -> enabled by default'
@@ -115,12 +115,12 @@ Describe 'Resolve-ConfigServiceStart' {
         Assert-Equal -Expected 8443 -Actual $dn.Port -Because 'null config -> default port'
     }
     It 'honors enabled and the configured port' {
-        $d = Resolve-ConfigServiceStart -Config @{ configService = @{ enabled = $true; port = 9443 } }
+        $d = Resolve-ConfigServiceStart -Config @{ configurationService = @{ enabled = $true; port = 9443 } }
         Assert-True $d.ShouldStart 'enabled'
         Assert-Equal -Expected 9443 -Actual $d.Port -Because 'configured port honored'
     }
     It 'does not start when explicitly disabled' {
-        Assert-True (-not (Resolve-ConfigServiceStart -Config @{ configService = @{ enabled = $false } }).ShouldStart) 'enabled false -> off'
+        Assert-True (-not (Resolve-ConfigServiceStart -Config @{ configurationService = @{ enabled = $false } }).ShouldStart) 'enabled false -> off'
     }
 }
 
@@ -281,7 +281,7 @@ Describe 'Assert-NoOtherRunner returns exactly one boolean' {
         try {
             Start-Sleep -Milliseconds 300
             Set-Content -LiteralPath (Join-Path $script:NoOtherDir 'runner.pid') -Value "$($runner.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath (Join-Path $script:NoOtherDir 'runner.start') -Value ((Get-Process -Id $runner.Id).StartTime.ToUniversalTime().ToString('o')) -Encoding utf8NoBOM
+            Set-Content -LiteralPath (Join-Path $script:NoOtherDir 'runner.start') -Value ((Get-Process -ID $runner.Id).StartTime.ToUniversalTime().ToString('o')) -Encoding utf8NoBOM
             $info = $null
             $out = @(Assert-NoOtherRunner -RuntimeDir $script:NoOtherDir -CallerName 'unit' -InformationVariable info 6>$null)
             Assert-Equal -Expected 1 -Actual $out.Count
@@ -302,7 +302,7 @@ Describe 'Assert-NoOtherRunner returns exactly one boolean' {
         try {
             Start-Sleep -Milliseconds 300
             Set-Content -LiteralPath (Join-Path $script:NoOtherDir 'oneshot.pid') -Value "$($oneShot.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath (Join-Path $script:NoOtherDir 'oneshot.start') -Value ((Get-Process -Id $oneShot.Id).StartTime.ToUniversalTime().ToString('o')) -Encoding utf8NoBOM
+            Set-Content -LiteralPath (Join-Path $script:NoOtherDir 'oneshot.start') -Value ((Get-Process -ID $oneShot.Id).StartTime.ToUniversalTime().ToString('o')) -Encoding utf8NoBOM
             $info = $null
             $out = @(Assert-NoOtherRunner -RuntimeDir $script:NoOtherDir -CallerName 'unit' -InformationVariable info 6>$null)
             Assert-Equal -Expected 1 -Actual $out.Count
@@ -347,7 +347,7 @@ Describe 'Initialize-YurunaOneShotEntryPoint' {
             Start-Sleep -Milliseconds 300
             $null = New-Item -ItemType Directory -Path $env:YURUNA_RUNTIME_DIR -Force
             Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.pid') -Value "$($runner.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.start') -Value ((Get-Process -Id $runner.Id).StartTime.ToUniversalTime().ToString('o')) -Encoding utf8NoBOM
+            Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.start') -Value ((Get-Process -ID $runner.Id).StartTime.ToUniversalTime().ToString('o')) -Encoding utf8NoBOM
             Assert-False (Initialize-YurunaOneShotEntryPoint -CallerName 'unit' -Confirm:$false 6>$null) 'a live runner owns the runtime'
             Assert-Equal -Expected 'Missing' -Actual (Get-YurunaOneShotLeaseState -RuntimeDir $env:YURUNA_RUNTIME_DIR).State -Because 'a refused run holds nothing'
         } finally {
@@ -360,7 +360,7 @@ Describe 'Initialize-YurunaOneShotEntryPoint' {
             Start-Sleep -Milliseconds 300
             $null = New-Item -ItemType Directory -Path $env:YURUNA_RUNTIME_DIR -Force
             Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'oneshot.pid') -Value "$($oneShot.Id)" -Encoding utf8NoBOM
-            Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'oneshot.start') -Value ((Get-Process -Id $oneShot.Id).StartTime.ToUniversalTime().ToString('o')) -Encoding utf8NoBOM
+            Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'oneshot.start') -Value ((Get-Process -ID $oneShot.Id).StartTime.ToUniversalTime().ToString('o')) -Encoding utf8NoBOM
             $info = $null
             Assert-False (Initialize-YurunaOneShotEntryPoint -CallerName 'unit' -Confirm:$false -InformationVariable info 6>$null) 'the other run keeps the runtime'
             Assert-Match -Pattern ([regex]::Escape("$($oneShot.Id)")) -Actual (@($info) -join ' ') -Because 'the refusal names the holder'
@@ -421,7 +421,7 @@ Describe 'Initialize-YurunaOneShotEntryPoint' {
 
 Describe 'Initialize-YurunaEntryPointModuleSet -- the Repair set' {
     BeforeAll {
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.Prelude.psm1') -Name 'Initialize-YurunaEntryPointModuleSet'
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.Prelude.psm1') -FunctionName 'Initialize-YurunaEntryPointModuleSet'
         $table = @($fn.Body.FindAll({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $true) |
             Where-Object { @($_.KeyValuePairs | ForEach-Object { $_.Item1.Extent.Text }) -contains 'Repair' })[0]
         $script:Sets = @{}

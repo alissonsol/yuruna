@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42507b72-36d6-40f8-9a02-4a16e5a058b9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@
       in-cycle       inner runner is executing steps
       cycle-end      inner exited 0; outer is in post-cycle cleanup
       fault          inner exited non-zero or crashed before exit
-      paused         failure-pause loop waiting for new commit / cap
+      paused         failure pause waiting for new commit / cap
 
     Valid transitions:
 
@@ -51,7 +51,7 @@
 
     Each transition writes runner.state.json atomically (via the
     state-file helper) and emits a `runner_state_transition` NDJSON
-    event that an off-host consumer joins on `(runId, cycleStartUtc)`.
+    event that an off-host consumer joins on `(runId, cycleStartTimeUtc)`.
 
     Pairs with boot recovery: on outer startup, Initialize-Runner-
     State reads the prior state file. If it shows a different runId
@@ -192,15 +192,15 @@ function Initialize-RunnerState {
         Justification = 'Reads global:__YurunaRunId set by Test.Log at module load.')]
     param()
     if (-not $PSCmdlet.ShouldProcess('runner.state.json', 'Initialize-RunnerState')) { return $null }
-    $myRunId = if ($global:__YurunaRunId) { [string]$global:__YurunaRunId } else { '(unknown)' }
+    $myRunID = if ($global:__YurunaRunID) { [string]$global:__YurunaRunID } else { '(unknown)' }
     $prior = Get-RunnerState
-    if ($prior -and $prior.Contains('runId') -and ([string]$prior['runId'] -eq $myRunId)) {
+    if ($prior -and $prior.Contains('runId') -and ([string]$prior['runId'] -eq $myRunID)) {
         return $prior
     }
     if ($prior -and $prior.Contains('current') -and ([string]$prior['current'] -ne 'idle')) {
         $staleState = [string]$prior['current']
         $stalePid   = if ($prior.Contains('writerPid')) { [int]$prior['writerPid'] } else { 0 }
-        $staleRunId = if ($prior.Contains('runId'))     { [string]$prior['runId'] } else { '(unknown)' }
+        $staleRunID = if ($prior.Contains('runId'))     { [string]$prior['runId'] } else { '(unknown)' }
         # Synthetic transitions: the crash itself is unobservable
         # post-hoc, so we emit two events that frame it cleanly:
         # 1) <stale> -> fault  (the crash boundary)
@@ -213,7 +213,7 @@ function Initialize-RunnerState {
                 toState       = 'fault'
                 reason        = 'boot_recovery_detected_stale_state'
                 priorWriterPid = $stalePid
-                priorRunId    = $staleRunId
+                priorRunId    = $staleRunID
                 synthetic     = $true
             }
         }
@@ -224,7 +224,7 @@ function Initialize-RunnerState {
     $fresh = @{
         current    = 'idle'
         since      = (Get-Date).ToUniversalTime().ToString('o')
-        runId      = $myRunId
+        runId      = $myRunID
         writerPid  = $PID
         history    = @()
     }
@@ -275,7 +275,7 @@ function Set-RunnerState {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'Reads global:__YurunaRunId / __YurunaCycleStartUtc for the emitted event.')]
+        Justification = 'Reads global:__YurunaRunId / __YurunaCycleStartTimeUtc for the emitted event.')]
     param(
         [Parameter(Mandatory)][string]$To,
         [string]$Reason = ''
@@ -305,29 +305,29 @@ function Set-RunnerState {
     if ($history.Count -gt $script:HistoryDepth) {
         $history = $history[(-1 * $script:HistoryDepth)..-1]
     }
-    $myRunId = if ($global:__YurunaRunId) { [string]$global:__YurunaRunId } else { '(unknown)' }
+    $myRunID = if ($global:__YurunaRunID) { [string]$global:__YurunaRunID } else { '(unknown)' }
     $newState = @{
         current   = $To
         since     = $now
-        runId     = $myRunId
+        runId     = $myRunID
         writerPid = $PID
         history   = $history
     }
     # Preserve cycle-context fields a prior write left on the file
-    # (lastCycleStartUtc, lastCycleNumber) so a quick read of runner.state.json
+    # (lastCycleStartTimeUtc, lastCycleNumber) so a quick read of runner.state.json
     # carries the most-recent cycle metadata without needing to join
     # to the manifest.
-    foreach ($carry in @('lastCycleStartUtc', 'lastCycleNumber')) {
+    foreach ($carry in @('lastCycleStartTimeUtc', 'lastCycleNumber')) {
         if ($cur.Contains($carry)) { $newState[$carry] = $cur[$carry] }
     }
-    # Cycle-context update: cycle-start writes lastCycleStartUtc from the
-    # global __YurunaCycleStartUtc set by Start-LogFile. The state machine
+    # Cycle-context update: cycle-start writes lastCycleStartTimeUtc from the
+    # global __YurunaCycleStartTimeUtc set by Start-LogFile. The state machine
     # is upstream of Start-LogFile inside a cycle, so this is only
     # populated when the caller already set the global beforehand
     # (Debug-TestSequence / Project paths that drive Start-LogFile
     # themselves).
-    if (($To -eq 'cycle-start') -and $global:__YurunaCycleStartUtc) {
-        $newState['lastCycleStartUtc'] = [string]$global:__YurunaCycleStartUtc
+    if (($To -eq 'cycle-start') -and $global:__YurunaCycleStartTimeUtc) {
+        $newState['lastCycleStartTimeUtc'] = [string]$global:__YurunaCycleStartTimeUtc
     }
     $null = Write-YurunaStateFileJson -Path (Get-RunnerStatePath) -InputObject $newState -Confirm:$false
     if (Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) {

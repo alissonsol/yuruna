@@ -52,7 +52,7 @@ func assertRefusalContract(t *testing.T, body refusalBody, code, legacyReason st
 	}
 }
 
-// fakeAggregator stands in for the pool-aggregator's two verification routes --
+// fakeAggregator stands in for the pool aggregator's two verification routes --
 // /api/v1/lab-token for a dashboard code and /api/v1/control-proof for a proof
 // carried in from its redirect -- with the same statuses, the same opaque sealed
 // body, and no live network.

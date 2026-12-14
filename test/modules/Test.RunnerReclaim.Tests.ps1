@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fec9c0-cd2a-40fb-b30b-bf873044d79b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,27 +56,27 @@ BeforeAll {
         }
         $tail = @(0..20 | ForEach-Object { '0' }) -join ' '
         function Add-FixtureProcess {
-            param([int]$ProcessId, [string]$Comm, [string]$State, [int]$ParentPid, [int]$Group, [long]$StartTicks, [string[]]$Argv, [int]$Uid = 1001)
-            $dir = Join-Path $root "$ProcessId"
+            param([int]$ProcessID, [string]$Comm, [string]$State, [int]$ParentPid, [int]$Group, [long]$StartTicks, [string[]]$Argv, [int]$Uid = 1001)
+            $dir = Join-Path $root "$ProcessID"
             $null = New-Item -ItemType Directory -Path $dir -Force
             # Fields after the comm: state ppid pgrp session tty tpgid flags minflt
             # cminflt majflt cmajflt utime stime cutime cstime priority nice
             # num_threads itrealvalue starttime ...
             $fields = @($State, $ParentPid, $Group, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 1, 0, $StartTicks) -join ' '
-            [System.IO.File]::WriteAllText((Join-Path $dir 'stat'), "$ProcessId ($Comm) $fields $tail")
+            [System.IO.File]::WriteAllText((Join-Path $dir 'stat'), "$ProcessID ($Comm) $fields $tail")
             [System.IO.File]::WriteAllText((Join-Path $dir 'status'), "Name:`t$Comm`nUid:`t$Uid`t$Uid`t$Uid`t$Uid`n")
             # An if-expression would unroll an empty byte array to $null.
             $bytes = [byte[]]::new(0)
             if ($Argv.Count -gt 0) { $bytes = [System.Text.Encoding]::UTF8.GetBytes(($Argv -join [char]0) + [char]0) }
             [System.IO.File]::WriteAllBytes((Join-Path $dir 'cmdline'), $bytes)
         }
-        Add-FixtureProcess -ProcessId 100 -Comm 'odd) (name here' -State 'S' -ParentPid 1 -Group 100 -StartTicks 12345 -Argv @('/usr/bin/pwsh', '-File', '/repo/test/Start-TestRunner.ps1')
+        Add-FixtureProcess -ProcessID 100 -Comm 'odd) (name here' -State 'S' -ParentPid 1 -Group 100 -StartTicks 12345 -Argv @('/usr/bin/pwsh', '-File', '/repo/test/Start-TestRunner.ps1')
         # A dangling target: only the link text is read, and a cleanup that
         # followed the link could never reach anything through it.
         if (-not $IsWindows) { [System.IO.File]::CreateSymbolicLink((Join-Path $root '100/cwd'), '/fixture/checkout/of/100') | Out-Null }
-        Add-FixtureProcess -ProcessId 101 -Comm 'sleep' -State 'S' -ParentPid 100 -Group 100 -StartTicks 20000 -Argv @('sleep')
-        Add-FixtureProcess -ProcessId 102 -Comm 'zombie' -State 'Z' -ParentPid 100 -Group 100 -StartTicks 20001 -Argv @()
-        Add-FixtureProcess -ProcessId 103 -Comm 'kthread' -State 'S' -ParentPid 2 -Group 0 -StartTicks 1 -Argv @() -Uid 0
+        Add-FixtureProcess -ProcessID 101 -Comm 'sleep' -State 'S' -ParentPid 100 -Group 100 -StartTicks 20000 -Argv @('sleep')
+        Add-FixtureProcess -ProcessID 102 -Comm 'zombie' -State 'Z' -ParentPid 100 -Group 100 -StartTicks 20001 -Argv @()
+        Add-FixtureProcess -ProcessID 103 -Comm 'kthread' -State 'S' -ParentPid 2 -Group 0 -StartTicks 1 -Argv @() -Uid 0
         # A pid that vanished between the directory listing and the read.
         $null = New-Item -ItemType Directory -Path (Join-Path $root '104') -Force
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'self-not-a-pid') -Force
@@ -190,7 +190,7 @@ Describe 'Get-YurunaProcessTable -- Linux /proc parser (fixture tree)' {
 
     It 'restricts to selected pids, and a selected pid that is absent is proven absent' {
         $root = New-FixtureProcRoot
-        $t = Get-YurunaProcessTable -Platform Linux -ProcRoot $root -ProcessId @(101, 999)
+        $t = Get-YurunaProcessTable -Platform Linux -ProcRoot $root -ProcessID @(101, 999)
         Assert-True $t.Complete 'the selection was read completely'
         Assert-Equal -Expected 1 -Actual @($t.Rows).Count
         Assert-Equal -Expected 101 -Actual @($t.Rows)[0].Pid
@@ -211,14 +211,14 @@ Describe 'Get-YurunaProcessTable -- live table on this host' -Skip:$IsWindows {
         $me = @($t.Rows | Where-Object Pid -eq $PID)[0]
         Assert-NotNull $me
         Assert-Equal -Expected $(if ($IsMacOS) { 'ps' } else { 'proc' }) -Actual $t.Source
-        Assert-Equal -Expected ([string](Get-YurunaCurrentOwnerId).OwnerId) -Actual ([string]$me.OwnerId)
-        $net = ([DateTimeOffset](Get-Process -Id $PID).StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
+        Assert-Equal -Expected ([string](Get-YurunaCurrentOwnerID).OwnerId) -Actual ([string]$me.OwnerId)
+        $net = ([DateTimeOffset](Get-Process -ID $PID).StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
         Assert-True ([Math]::Abs($me.StartTimeUnixMs - $net) -le 2000) "start times differ by $($me.StartTimeUnixMs - $net) ms"
     }
     It 'reports a spawned child with this process as its parent' {
         $child = Start-StandIn -Script 'sleep 60'
         try {
-            $row = @((Get-YurunaProcessTable -ProcessId @($child.Id)).Rows)[0]
+            $row = @((Get-YurunaProcessTable -ProcessID @($child.Id)).Rows)[0]
             Assert-Equal -Expected $PID -Actual $row.ParentPid
         } finally {
             $child.Kill($true)
@@ -258,7 +258,7 @@ Describe 'Get-YurunaRunnerSnapshot -- a runner started by a relative path (real 
             $process = [System.Diagnostics.Process]::Start($psi)
             $script:Spawned.Add($process)
             $until = [DateTime]::UtcNow.AddSeconds(10)
-            while (-not (Get-Process -Id $process.Id -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $until) { Start-Sleep -Milliseconds 50 }
+            while (-not (Get-Process -ID $process.Id -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $until) { Start-Sleep -Milliseconds 50 }
             Set-Content -LiteralPath (Join-Path $F.Runtime 'runner.pid') -Value "$($process.Id)" -Encoding utf8NoBOM
             Set-Content -LiteralPath (Join-Path $F.Runtime 'runner.start') -Value $process.StartTime.ToUniversalTime().ToString('o') -Encoding utf8NoBOM
             return $process
@@ -294,7 +294,7 @@ Describe 'Get-YurunaRunnerSnapshot -- a runner started by a relative path (real 
             $record = [ordered]@{
                 schemaVersion = 1; runnerProtocolVersion = 1; scriptPath = (Join-Path $f.Mine 'test/Start-TestRunner.ps1'); repoRoot = $f.Mine
                 runtimeDir = (Resolve-YurunaCanonicalPath -Path $f.Runtime).Path; workingDirectory = $f.Other
-                runner = @{ pid = $runner.Id; startTimeUnixMs = (Get-YurunaProcessStartUnixMs -ProcessId $runner.Id) }
+                runner = @{ pid = $runner.Id; startTimeUnixMs = (Get-YurunaProcessStartUnixMs -ProcessID $runner.Id) }
                 parameters = @{ ConfigPath = 'x' }; explicitlyBound = @(); environment = @{}; writtenUtc = 'x'; endedUtc = $null; cleanExit = $false
             }
             $path = Join-Path $f.Private "runner-launch.$(Get-YurunaRuntimeKey -RuntimeDir $f.Runtime).record"
@@ -382,7 +382,7 @@ Describe 'Get-YurunaProcessTable -- Windows CIM parser (injected rows)' {
     }
     It 'passes a PID filter to the query when PIDs are selected' {
         $seen = @{}
-        $null = Get-YurunaProcessTable -Platform Windows -ProcessId @(7, 9) -CimQuery { param($Filter, $TimeoutSec) $null = $TimeoutSec; $seen.Filter = $Filter }.GetNewClosure()
+        $null = Get-YurunaProcessTable -Platform Windows -ProcessID @(7, 9) -CimQuery { param($Filter, $TimeoutSec) $null = $TimeoutSec; $seen.Filter = $Filter }.GetNewClosure()
         Assert-Equal -Expected 'ProcessId=7 OR ProcessId=9' -Actual $seen.Filter
     }
     It 'is incomplete when the query throws' {
@@ -399,20 +399,20 @@ Describe 'Get-YurunaRunnerExclusionSet' {
         function New-Row {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: builds an in-memory process row; no system state.')]
-            param([int]$ProcessId, [int]$ParentPid, [string]$CommandLine = 'pwsh', [string]$Owner = '1001')
-            [pscustomobject]@{ Pid = $ProcessId; ParentPid = $ParentPid; StartTimeUnixMs = [long]1000; Executable = 'pwsh'; CommandLine = $CommandLine; Argv = $null; OwnerId = $Owner; ProcessGroupId = $null }
+            param([int]$ProcessID, [int]$ParentPid, [string]$CommandLine = 'pwsh', [string]$Owner = '1001')
+            [pscustomobject]@{ Pid = $ProcessID; ParentPid = $ParentPid; StartTimeUnixMs = [long]1000; Executable = 'pwsh'; CommandLine = $CommandLine; Argv = $null; OwnerId = $Owner; ProcessGroupId = $null }
         }
         $script:Rows = @(
-            (New-Row -ProcessId 30 -ParentPid 1 -CommandLine 'tmux')
-            (New-Row -ProcessId 40 -ParentPid 30 -CommandLine 'sg libvirt')
-            (New-Row -ProcessId 50 -ParentPid 40 -CommandLine 'pwsh -File /repo/test/lab/Invoke-HostRepair.ps1')
-            (New-Row -ProcessId 60 -ParentPid 20 -CommandLine 'pwsh -File /rt/runtime/.host-service.ps1')
-            (New-Row -ProcessId 61 -ParentPid 20 -CommandLine 'pwsh -File /repo/test/modules/Invoke-HostAddressBeacon.ps1')
-            (New-Row -ProcessId 62 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/service/Start-StashServiceVM.ps1')
-            (New-Row -ProcessId 63 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/Start-TestRunner.ps1' -Owner '999')
-            (New-Row -ProcessId 64 -ParentPid 1 -CommandLine 'pwsh -File /other/test/Start-TestRunner.ps1')
-            (New-Row -ProcessId 20 -ParentPid 10 -CommandLine "pwsh -Command & '/repo/test/modules/Invoke-TestRunnerInnerLoop.ps1'")
-            (New-Row -ProcessId 10 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/modules/Invoke-TestCycleRunner.ps1')
+            (New-Row -ProcessID 30 -ParentPid 1 -CommandLine 'tmux')
+            (New-Row -ProcessID 40 -ParentPid 30 -CommandLine 'sg libvirt')
+            (New-Row -ProcessID 50 -ParentPid 40 -CommandLine 'pwsh -File /repo/test/lab/Invoke-HostRepair.ps1')
+            (New-Row -ProcessID 60 -ParentPid 20 -CommandLine 'pwsh -File /rt/runtime/.host-service.ps1')
+            (New-Row -ProcessID 61 -ParentPid 20 -CommandLine 'pwsh -File /repo/test/modules/Invoke-HostAddressBeacon.ps1')
+            (New-Row -ProcessID 62 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/service/Start-StashServiceVM.ps1')
+            (New-Row -ProcessID 63 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/Start-TestRunner.ps1' -Owner '999')
+            (New-Row -ProcessID 64 -ParentPid 1 -CommandLine 'pwsh -File /other/test/Start-TestRunner.ps1')
+            (New-Row -ProcessID 20 -ParentPid 10 -CommandLine "pwsh -Command & '/repo/test/modules/Invoke-TestRunnerInnerLoop.ps1'")
+            (New-Row -ProcessID 10 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/modules/Invoke-CycleWorker.ps1')
         )
         $script:Table = [pscustomobject]@{ Complete = $true; Platform = 'Linux'; Rows = $script:Rows }
     }
@@ -542,9 +542,9 @@ Describe 'Stop-YurunaRunnerProcessTarget against disposable stand-ins' -Skip:$Is
         $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -GraceMilliseconds 3000 -Confirm:$false
         Assert-True $r.Converged 'every planned target is gone'
         Assert-False (@($r.Targets | ForEach-Object Pid) -contains $excluded) 'the excluded process was never a target'
-        $survivor = Get-Process -Id $excluded -ErrorAction SilentlyContinue
+        $survivor = Get-Process -ID $excluded -ErrorAction SilentlyContinue
         Assert-NotNull $survivor
-        Stop-Process -Id $excluded -Force -ErrorAction SilentlyContinue
+        Stop-Process -ID $excluded -Force -ErrorAction SilentlyContinue
     }
     It 'skips everything once the deadline is spent' {
         $root = Start-StandIn -Script 'exec sleep 300'
@@ -655,7 +655,7 @@ Describe 'Windows local single-PID identity safety' {
             $process = [Diagnostics.Process]::GetProcessById($PID)
             try { $expected = ([DateTimeOffset]$process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() }
             finally { $process.Dispose() }
-            $record = Get-YurunaSinglePidRecord -ProcessId $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 5000)
+            $record = Get-YurunaSinglePidRecord -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 5000)
             Assert-True $record.Table.Complete 'a live local handle supplies the exact generation'
             Assert-Equal 'kernel' $record.Table.Source
             Assert-Equal $PID $record.Row.Pid
@@ -665,14 +665,14 @@ Describe 'Windows local single-PID identity safety' {
 
     It 'proves absence only for the opening operation missing-PID exception' {
         InModuleScope Test.SingleInstance {
-            $record = Get-YurunaWindowsKernelPidRecord -ProcessId 1234 -ProcessProvider {
+            $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -ProcessProvider {
                 param([int]$TargetPid)
                 throw [ArgumentException]::new("No process occupies PID $TargetPid")
             }
             Assert-True $record.Table.Complete 'the documented no-PID exception proves absence'
             Assert-Null $record.Row
             Assert-Equal 0 @($record.Table.Rows).Count
-            $state = Get-YurunaProcessIdentityState -ProcessId 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs 1 -SelfPid -1
+            $state = Get-YurunaProcessIdentityState -ProcessID 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs 1 -SelfPid -1
             Assert-Equal 'DeadOrRecycled' $state.State
         }
     }
@@ -688,18 +688,18 @@ Describe 'Windows local single-PID identity safety' {
             param($Failure)
             $null = $Failure
             $provider = { param([int]$TargetPid) $null = $TargetPid; throw $Failure }.GetNewClosure()
-            $record = Get-YurunaWindowsKernelPidRecord -ProcessId 1234 -ProcessProvider $provider
+            $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -ProcessProvider $provider
             Assert-False $record.Table.Complete 'an opening error is not absence evidence'
             Assert-Null $record.Row
             Assert-Match '^kernel-failed:' $record.Table.Error
-            Assert-Equal 'Unknown' (Get-YurunaProcessIdentityState -ProcessId 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs 1 -SelfPid -1).State
+            Assert-Equal 'Unknown' (Get-YurunaProcessIdentityState -ProcessID 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs 1 -SelfPid -1).State
         }
     }
 
     It 'rejects invalid PIDs before calling the opening operation' {
         InModuleScope Test.SingleInstance {
             foreach ($processNumber in @(0, -1)) {
-                $record = Get-YurunaWindowsKernelPidRecord -ProcessId $processNumber -ProcessProvider {
+                $record = Get-YurunaWindowsKernelPidRecord -ProcessID $processNumber -ProcessProvider {
                     param([int]$TargetPid)
                     throw "Invalid PID $TargetPid reached the opening operation"
                 }
@@ -716,13 +716,13 @@ Describe 'Windows local single-PID identity safety' {
             InModuleScope Test.SingleInstance -Parameters @{ F = $fixture } {
                 param($F)
                 $provider = { param([int]$TargetPid) $null = $TargetPid; $F.Handle }.GetNewClosure()
-                $record = Get-YurunaWindowsKernelPidRecord -ProcessId 1234 -ProcessProvider $provider
+                $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -ProcessProvider $provider
                 Assert-False $record.Table.Complete 'a read failure never proves the PID absent'
                 Assert-NotNull $record.Row 'the opening operation proved presence'
                 Assert-Null $record.Row.StartTimeUnixMs
                 Assert-Equal 'start-unreadable' $record.Table.Error
                 Assert-True $F.State.Disposed 'the failed read releases its handle'
-                Assert-Equal 'Unknown' (Get-YurunaProcessIdentityState -ProcessId 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs 1 -SelfPid -1).State
+                Assert-Equal 'Unknown' (Get-YurunaProcessIdentityState -ProcessID 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs 1 -SelfPid -1).State
             }
         }
     }
@@ -732,15 +732,15 @@ Describe 'Windows local single-PID identity safety' {
         InModuleScope Test.SingleInstance -Parameters @{ F = $fixture } {
             param($F)
             $provider = { param([int]$TargetPid) $null = $TargetPid; $F.Handle }.GetNewClosure()
-            $record = Get-YurunaWindowsKernelPidRecord -ProcessId 1234 -ProcessProvider $provider
+            $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -ProcessProvider $provider
             Assert-True $record.Table.Complete
             Assert-True $F.State.Disposed
             Assert-Null $record.Row.ParentPid
             Assert-Null $record.Row.OwnerId
             Assert-Equal '' $record.Row.CommandLine
             $start = [long]$record.Row.StartTimeUnixMs
-            Assert-Equal 'AliveOwned' (Get-YurunaProcessIdentityState -ProcessId 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs ($start - 2000) -SelfPid -1).State
-            Assert-Equal 'DeadOrRecycled' (Get-YurunaProcessIdentityState -ProcessId 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs ($start - 2001) -SelfPid -1).State
+            Assert-Equal 'AliveOwned' (Get-YurunaProcessIdentityState -ProcessID 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs ($start - 2000) -SelfPid -1).State
+            Assert-Equal 'DeadOrRecycled' (Get-YurunaProcessIdentityState -ProcessID 1234 -ProcessTable $record.Table -RecordedStartTimeUnixMs ($start - 2001) -SelfPid -1).State
         }
     }
 
@@ -749,7 +749,7 @@ Describe 'Windows local single-PID identity safety' {
         InModuleScope Test.SingleInstance -Parameters @{ F = $fixture } {
             param($F)
             $provider = { param([int]$TargetPid) $null = $TargetPid; $F.State.Opened = $true; $F.Handle }.GetNewClosure()
-            $record = Get-YurunaWindowsKernelPidRecord -ProcessId 1234 -Deadline (New-YurunaDeadline -TotalMilliseconds 0) -ProcessProvider $provider
+            $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -Deadline (New-YurunaDeadline -TotalMilliseconds 0) -ProcessProvider $provider
             Assert-False $F.State.Opened
             Assert-False $record.Table.Complete
             Assert-Null $record.Row
@@ -764,7 +764,7 @@ Describe 'Windows local single-PID identity safety' {
             $clock = { [long]$F.State.Tick }.GetNewClosure()
             $parent = New-YurunaDeadline -TotalMilliseconds 10000 -ClockTicks $clock
             $provider = { param([int]$TargetPid) $null = $TargetPid; $F.State.Tick = [long]5001; $F.Handle }.GetNewClosure()
-            $record = Get-YurunaWindowsKernelPidRecord -ProcessId 1234 -Deadline $parent -ProcessProvider $provider
+            $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -Deadline $parent -ProcessProvider $provider
             Assert-False $record.Table.Complete 'the child budget is not expanded to its parent'
             Assert-Null $record.Row
             Assert-Equal 'deadline-exhausted' $record.Table.Error
@@ -778,7 +778,7 @@ Describe 'Windows local single-PID identity safety' {
             $clock = { [long]$state.Tick }.GetNewClosure()
             $parent = New-YurunaDeadline -TotalMilliseconds 1000 -ClockTicks $clock
             $provider = { param([int]$TargetPid) $state.Tick = [long]1001; throw [ArgumentException]::new("Late absence for PID $TargetPid") }.GetNewClosure()
-            $record = Get-YurunaWindowsKernelPidRecord -ProcessId 1234 -Deadline $parent -ProcessProvider $provider
+            $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -Deadline $parent -ProcessProvider $provider
             Assert-False $record.Table.Complete 'late evidence remains unknown'
             Assert-Null $record.Row
             Assert-Equal 'deadline-exhausted' $record.Table.Error

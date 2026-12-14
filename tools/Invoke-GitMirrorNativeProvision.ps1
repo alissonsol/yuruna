@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ea130d-a763-42f7-bb26-62f0af898bb7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -version 7
+
 <#
 .SYNOPSIS
     Exercise real proxy provisioning and host enrollment on a disposable host.
@@ -88,8 +89,8 @@ $null = New-Item -ItemType Directory -Path $runtime
 if (-not $IsWindows) { [IO.File]::SetUnixFileMode($runtime, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite -bor [IO.UnixFileMode]::UserExecute) }
 $oldCheckout = $Scenario -ceq 'GM-PROXY-OLD-CHECKOUT'
 $configPath = if ($oldCheckout) { Join-Path $TargetRoot 'test/test.config.yml' }
-    else { Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Default }
-$templatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Template
+    else { Get-YurunaConfigPath -ID test-config -RepoRoot $TargetRoot -Default }
+$templatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $TargetRoot -Template
 $result = [ordered]@{
     schema = 'yuruna.git-mirror.native-provision-observation/v1'; scenario = $Scenario
     passed = $false; failure = ''; startedAt = [DateTimeOffset]::UtcNow.ToString('o')
@@ -102,7 +103,7 @@ $savedRoot = $env:YURUNA_ROOT
 $statusStopped = $false
 $rotationActive = $false
 $originsActive = $false
-$originsId = [guid]::NewGuid().ToString('N')
+$originsID = [guid]::NewGuid().ToString('N')
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $handler = [Net.Http.HttpClientHandler]::new()
 $handler.UseProxy = $false; $handler.AllowAutoRedirect = $false
@@ -110,7 +111,7 @@ $client = [Net.Http.HttpClient]::new($handler)
 $client.Timeout = [TimeSpan]::FromSeconds(10)
 
 function Get-ProvisionConfig {
-    $document = Get-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath -NoCache
+    $document = Get-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $configPath -NoCache
     if (-not $document.Exists) { throw "The provisioned configuration is missing at $($document.Path)." }
     return $document
 }
@@ -170,7 +171,7 @@ function Invoke-ProvisionCycle {
 }
 function Invoke-ProvisionRotation {
     param([ValidateSet('Prepare', 'Switch', 'Restore')][string]$Action)
-    $request = @{action=$Action;runId=$rotationId}
+    $request = @{action=$Action;runId=$rotationID}
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($request | ConvertTo-Json -Compress)))
     $start = [Diagnostics.ProcessStartInfo]::new((Get-Command ssh -CommandType Application).Source)
     foreach ($argument in @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=10',
@@ -202,7 +203,7 @@ try {
         Copy-Item -LiteralPath $provisionProfile.configSourcePath -Destination $configPath
         if (-not $IsWindows) { [IO.File]::SetUnixFileMode($configPath, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
     } else {
-        $null = New-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath `
+        $null = New-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $configPath `
             -Text ([IO.File]::ReadAllText($provisionProfile.configSourcePath)) -Writer 'git-mirror-provision' -Confirm:$false
     }
     if ($Scenario -in @('GM-PROXY-OWNER-FIRST','GM-PROXY-OLD-CHECKOUT','GM-PROXY-NO-HOST-SERVICE')) {
@@ -211,13 +212,13 @@ try {
             # the service first would let it start it again before seeding.
             # Each read-modify-write of the configuration holds its write lock, so a
             # write another process makes between the read and the write survives.
-            Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
+            Use-YurunaConfigLock -ID test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
                 $snapshot = Get-ProvisionConfig
                 $disabled = $snapshot.Content
                 if (-not $disabled.hostService.enabled) { throw 'The profile must begin with an enabled host service.' }
                 Write-Information "hostService.enabled: True -> False (backup: $($provisionProfile.configSourcePath))" -InformationAction Continue
                 $disabled.hostService.enabled=$false
-                $null = Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath -Content $disabled `
+                $null = Set-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $configPath -Content $disabled `
                     -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-provision' -Confirm:$false
             }
             $statusStopped = $true
@@ -231,7 +232,7 @@ try {
         $package = $client.GetAsync($proxyUri.AbsoluteUri).GetAwaiter().GetResult()
         try { $null=$package.EnsureSuccessStatusCode() } finally { $package.Dispose() }
         Import-Module (Join-Path $root test/modules/Test.CachingProxyService.psm1) -Force -DisableNameChecking
-        $packageHealth = Invoke-CachingProxyServiceProbe -CacheIp $proxyUri.Host -CacheSource qualification
+        $packageHealth = Invoke-CachingProxyServiceProbe -CacheIP $proxyUri.Host -CacheSource qualification
         if (-not $packageHealth.Success -or -not $packageHealth.HttpProxyReachable) { throw 'The rebuilt package proxy failed its production health probe.' }
         $result.status = Get-ProvisionStatus -AllowMissing:($Scenario -ceq 'GM-PROXY-OLD-CHECKOUT')
         if ($Scenario -ceq 'GM-PROXY-OLD-CHECKOUT') {
@@ -255,11 +256,11 @@ try {
             }
             $originsActive = $true
             & (Join-Path $PSScriptRoot Invoke-GitMirrorNativeOrigins.ps1) -Action Prepare -ProxyHost $provisionProfile.proxyHost `
-                -SshKeyPath $provisionProfile.sshKeyPath -RunId $originsId -UpstreamsPath $UpstreamsPath `
+                -SshKeyPath $provisionProfile.sshKeyPath -RunID $originsID -UpstreamsPath $UpstreamsPath `
                 -OutputPath ($output+'.origins.json') -DisposableTarget
             $result.origins = Get-Content ($output+'.origins.json') -Raw | ConvertFrom-Json -AsHashtable
             Import-Module (Join-Path $root test/modules/Test.CachingProxyService.psm1) -Force -DisableNameChecking
-            $null = Set-CachingProxyGitMirrorEnrollment -ConfigPath $configPath -ProxyIp $proxyUri.Host -Confirm:$false
+            $null = Set-CachingProxyGitMirrorEnrollment -ConfigPath $configPath -ProxyIP $proxyUri.Host -Confirm:$false
             $deadline = [DateTimeOffset]::UtcNow.AddMinutes(30)
             do {
                 $selected = Get-ProvisionSelection
@@ -267,7 +268,7 @@ try {
                 Start-Sleep -Seconds 5
             } while ([DateTimeOffset]::UtcNow -lt $deadline)
             Assert-ProvisionMirror $selected
-            $result.keyIds = @(((Get-ProvisionConfig).Content).repositories.mirror.verificationPublicKeys | ForEach-Object { Get-ConfigMirrorKeyId -Value $_ })
+            $result.keyIds = @(((Get-ProvisionConfig).Content).repositories.mirror.verificationPublicKeys | ForEach-Object { Get-ConfigMirrorKeyID -Value $_ })
             Invoke-ProvisionCycle
         }
     } elseif ($Scenario -ceq 'GM-FRESH-LAB-JOIN') {
@@ -312,20 +313,20 @@ try {
         if ($provisionProfile.proxyHost -cnotmatch '^[A-Za-z0-9_.@:-]+$') { throw 'Invalid disposable proxy SSH host.' }
         $beforeContext = (Get-GitSourceConfiguration -ConfigPath $configPath).context
         Assert-ProvisionMirror (Get-ProvisionSelection $beforeContext)
-        $rotationId = [guid]::NewGuid().ToString('N')
+        $rotationID = [guid]::NewGuid().ToString('N')
         $rotationActive = $true
         $prepared = Invoke-ProvisionRotation Prepare
-        $keyId = Get-ConfigMirrorKeyId -Value $prepared.publicKey
-        if ($keyId -cne $prepared.keyId) { throw 'Prepared rotation public identity is invalid.' }
-        Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
+        $keyID = Get-ConfigMirrorKeyID -Value $prepared.publicKey
+        if ($keyID -cne $prepared.keyId) { throw 'Prepared rotation public identity is invalid.' }
+        Use-YurunaConfigLock -ID test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
             $snapshot = Get-ProvisionConfig
             $overlap = (Get-ProvisionConfig).Content
             $overlap.repositories.mirror.verificationPublicKeys = @($overlap.repositories.mirror.verificationPublicKeys) + @($prepared.publicKey)
-            $previous = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Path $configPath -Previous
+            $previous = Get-YurunaConfigPath -ID test-config -RepoRoot $TargetRoot -Path $configPath -Previous
             foreach ($change in @(Get-ConfigMirrorChange -Current $snapshot.Content -Proposed $overlap)) {
                 Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (previous versions: $previous)" -InformationAction Continue
             }
-            $write = Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath -Content $overlap `
+            $write = Set-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $configPath -Content $overlap `
                 -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-provision' -Confirm:$false
             $result.configBackupVerified = $write.PreviousPath -and
                 (Get-FileHash -LiteralPath $write.PreviousPath -Algorithm SHA256).Hash -ieq $snapshot.Revision
@@ -338,7 +339,7 @@ try {
         $missed = Get-ProvisionSelection $beforeContext
         if (-not $missed.success -or $missed.verification -cne 'origin-direct' -or
             $missed.fallbackReason -cne 'mirror-key-not-enrolled') { throw 'A host missing the rotation did not report mirror-key-not-enrolled.' }
-        $result.keyIds = @($beforeContext.verificationPublicKeys | ForEach-Object { Get-ConfigMirrorKeyId -Value $_ }) + @($keyId)
+        $result.keyIds = @($beforeContext.verificationPublicKeys | ForEach-Object { Get-ConfigMirrorKeyID -Value $_ }) + @($keyID)
     }
     $result.passed = $true
 } catch { $result.failure = $_.Exception.Message }
@@ -349,12 +350,12 @@ finally {
     }
     if ($statusStopped) {
         try {
-            Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
+            Use-YurunaConfigLock -ID test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
                 $snapshot = Get-ProvisionConfig
                 $enabled = $snapshot.Content
                 Write-Information "hostService.enabled: False -> True (backup: $($provisionProfile.configSourcePath))" -InformationAction Continue
                 $enabled.hostService.enabled=$true
-                $null = Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath -Content $enabled `
+                $null = Set-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $configPath -Content $enabled `
                     -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-provision' -Confirm:$false
             }
             Invoke-ProvisionEntryPoint (Join-Path $TargetRoot test/service/Start-HostService.ps1) @()
@@ -365,7 +366,7 @@ finally {
     if ($originsActive) {
         try {
             & (Join-Path $PSScriptRoot Invoke-GitMirrorNativeOrigins.ps1) -Action Restore -ProxyHost $provisionProfile.proxyHost `
-                -SshKeyPath $provisionProfile.sshKeyPath -RunId $originsId -OutputPath ($output+'.origins-restored.json') -DisposableTarget
+                -SshKeyPath $provisionProfile.sshKeyPath -RunID $originsID -OutputPath ($output+'.origins-restored.json') -DisposableTarget
         } catch { $result.passed=$false; $result.failure=($result.failure+' Origin restore: '+$_.Exception.Message).Trim() }
     }
     $client.Dispose(); $env:YURUNA_RUNTIME_DIR=$savedRuntime; $env:YURUNA_ROOT=$savedRoot; $clock.Stop()

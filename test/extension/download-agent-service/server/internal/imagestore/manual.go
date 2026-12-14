@@ -77,6 +77,9 @@ func (s *Store) ManualDir(id ImageID) string {
 // anything that is not a plain artifact name, is left alone -- a drop folder is
 // written by hand, so it must tolerate a copy in progress and a stray dot-file.
 func (s *Store) ManualCandidate(id ImageID, now time.Time) (path string, info os.FileInfo, ok bool) {
+	if err := s.checkMount(); err != nil {
+		return "", nil, false
+	}
 	dir := s.ManualDir(id)
 	ents, err := os.ReadDir(dir)
 	if err != nil {
@@ -193,6 +196,18 @@ func folderURL(folder string) string {
 // manualFallback describes the hand-download path for one row, or nil when the
 // family has none.
 func (a *Agent) manualFallback(id ImageID) *ManualFallback {
+	if a.store.mountCheck != nil {
+		dir := a.store.ManualDir(id)
+		mf := ManualFallbackFor(id, dir, a.store.ImagesDir(), "")
+		if mf != nil && a.opts.ImagesNetworkPath != "" {
+			rel, err := filepath.Rel(a.store.ImagesDir(), dir)
+			if err == nil {
+				mf.Folder = strings.TrimRight(strings.ReplaceAll(a.opts.ImagesNetworkPath, "\\", "/"), "/") + "/" + filepath.ToSlash(rel)
+				mf.FolderURL = folderURL(mf.Folder)
+			}
+		}
+		return mf
+	}
 	return ManualFallbackFor(id, a.store.ManualDir(id), a.store.ImagesDir(), a.opts.PoolNetworkPath)
 }
 
@@ -236,9 +251,6 @@ func (a *Agent) adoptManual(ctx context.Context, id ImageID, p *Progress) (bool,
 	name := filepath.Base(path)
 	generation := GenerationName(name, sha)
 	p.SetPhase(PhasePromoting)
-	if err := a.store.PromoteStaging(id, path, generation); err != nil {
-		return false, fmt.Errorf("manual drop %s: %w", path, err)
-	}
 	nowStr := a.now().UTC().Format(time.RFC3339)
 	sc := Sidecar{
 		ImageKey: id.ImageKey, HostType: id.HostType, Arch: id.Arch, Variant: id.Variant,
@@ -257,6 +269,27 @@ func (a *Agent) adoptManual(ctx context.Context, id ImageID, p *Progress) (bool,
 		DownloadedAt:   nowStr,
 		LastVerifiedAt: nowStr,
 		AgentVersion:   a.opts.AgentVersion,
+	}
+	if a.shared != nil {
+		if err := a.publishSharedManual(ctx, id, path, sc); err != nil {
+			return false, err
+		}
+		// Preserve the drop if another attempt published different bytes or
+		// the operator replaced the file while we were copying it.
+		e, _, _, err := a.shared.entry(id, false)
+		if err == nil && e.Sidecar != nil && e.Sidecar.SHA256 == sha {
+			if unchanged, err := os.Stat(path); err == nil && os.SameFile(info, unchanged) &&
+				info.Size() == unchanged.Size() && info.ModTime().Equal(unchanged.ModTime()) {
+				if err := a.store.checkMount(); err == nil {
+					dropStaging(path, "manual image promoted")
+				}
+			}
+			a.audit("adopt", id, "ok", name)
+		}
+		return true, nil
+	}
+	if err := a.store.PromoteStaging(id, path, generation); err != nil {
+		return false, fmt.Errorf("manual drop %s: %w", path, err)
 	}
 	if err := a.store.Commit(id, generation, sc); err != nil {
 		return false, err
@@ -408,6 +441,9 @@ func (a *Agent) manualPass(hostTypes []string) int {
 		}
 		if a.familyUnavailable(id) == "" {
 			continue
+		}
+		if err := a.store.checkMount(); err != nil {
+			break
 		}
 		if err := os.MkdirAll(a.store.ManualDir(id), 0o755); err != nil {
 			a.logf("could not create the manual drop folder %s: %v", a.store.ManualDir(id), err)

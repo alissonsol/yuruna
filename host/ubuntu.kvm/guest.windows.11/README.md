@@ -1,6 +1,6 @@
 # Windows 11 guest on Ubuntu KVM host
 
-> Common setup pattern: see [Guest Image Setup](../../../docs/guest-image-setup.md).
+> Common setup pattern: see [Guest image setup](../../../docs/guest-image-setup.md).
 > This file documents only what's HOST/GUEST-specific.
 
 Boots Windows 11 Pro (multi-edition x64) unattended on KVM/QEMU with
@@ -17,13 +17,14 @@ From `yuruna/host/ubuntu.kvm/guest.windows.11`:
 pwsh ./Get-Image.ps1                        # stage Win11 ISO + virtio-win ISO
 ```
 
-`Get-Image.ps1` cannot auto-fetch the Windows 11 ISO -- Microsoft serves
-it through a JavaScript-driven download page that issues short-lived
-signed URLs. The script prints download instructions; drop the ISO at
-`~/yuruna/image/windows.11/host.ubuntu.kvm.guest.windows.11.iso` (or any
-`Win11*.iso` in that directory -- the script renames it on the next
-run). The virtio-win driver ISO IS auto-fetched from Fedora's hosted
-bundle (signed).
+`Get-Image.ps1` uses a staged x64 Windows 11 ISO first, then requests it
+from the lab's download agent when available. When manual download is
+needed, the script provides Microsoft's download page. Save the ISO at
+`~/git/yuruna/host-data/image/windows.11/host.ubuntu.kvm.guest.windows.11.iso`
+or use a `Win11*.iso` filename without an ARM marker in that directory.
+The script adopts it on the next run. It also obtains the virtio-win driver
+ISO through the agent or from the pinned Fedora download and verifies its
+SHA-256 before publishing it.
 
 ## For each VM
 
@@ -34,7 +35,7 @@ pwsh ./New-VM.ps1 -VMName myhost            # custom name
 
 `New-VM.ps1`:
 
-1. Creates a fresh 64 G qcow2 disk under `~/yuruna/vms/<vmname>/`.
+1. Creates a fresh 64 G qcow2 disk under `~/git/yuruna/host-data/vms/<vmname>/`.
 2. Renders `vmconfig/autounattend.xml` (substitutes the hostname) and
    wraps it in an autounattend.iso (Setup auto-detects this on any
    attached CD).
@@ -53,7 +54,7 @@ see the qcow2 disk.
 |--------|---------|
 | Name   | `windows-11-01` |
 | RAM    | 8 GiB |
-| vCPU   | min(host threads - 1, max(2, host threads / 2)) |
+| vCPU   | min(host threads - 1, max(2, floor(host threads / 2))) on hosts with at least four threads |
 | Disk   | 64 G qcow2 |
 | User   | `ywuser1` / `password` (auto-logon on first boot) |
 | Net    | libvirt `default` (NAT 192.168.122.0/24) |
@@ -91,6 +92,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

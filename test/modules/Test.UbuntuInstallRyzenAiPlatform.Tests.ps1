@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421942f3-d52f-4211-83d4-3fe55a882f99
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test install ubuntu debian amd ryzen backports version floor pester
+.TAGS yuruna test install ubuntu debian amd ryzen backports minimum version pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -29,7 +29,7 @@
     python3 cannot move: virt-install, virt-manager and the platform's own tools
     run `#!/usr/bin/env python3` and need /usr/bin/python3's modules, so any
     other interpreter on PATH breaks every VM build. The choices turn on things
-    no install log shows:
+    no installation log shows:
 
       * the version banner differs per tool, and three of the four print more
         than one dotted number on their first line.

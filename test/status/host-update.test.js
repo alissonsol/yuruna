@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 424c712c-0915-4223-b5a1-d7e83e12002e
-  Version: 2026.12.11
+  Version: 2026.12.13
 
   Framework-free checks for the Diagnostics page's host update (Update host) in
   test/status/yuruna.common.js, and for how the repair (Repair host) and
@@ -25,6 +25,7 @@ var src = fs.readFileSync(path.join(__dirname, 'yuruna.common.js'), 'utf8');
 var ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var STORE_KEY = 'yurunaHostUpdate';
 
+// --- REGION: makeEl
 function makeEl(id, hidden) {
   var el = {
     id: id, textContent: '', className: '', hidden: !!hidden, disabled: false, value: '', style: {},
@@ -45,8 +46,8 @@ function makeEl(id, hidden) {
   return el;
 }
 
-// One page environment. route(url, init, call) answers each fetch with
-// {status, body, headers}, {reject: message} or {pending: true}.
+// --- REGION: createEnv
+// Each route returns a response, a rejection or a pending call for release().
 function createEnv(opts) {
   var clock = { now: opts.startMs || 1790000000000 };
   var timers = [];
@@ -59,6 +60,7 @@ function createEnv(opts) {
   var elements = {};
   (opts.ids || []).forEach(function (id) { elements[id] = makeEl(id, id === 'host-update' || id === 'host-repair' || id === 'host-repair-retry'); });
 
+  // --- REGION: FakeDate
   function FakeDate() {
     var args = Array.prototype.slice.call(arguments);
     if (args.length === 0) { return new Date(clock.now); }
@@ -69,6 +71,7 @@ function createEnv(opts) {
   FakeDate.UTC = Date.UTC;
   FakeDate.prototype = Date.prototype;
 
+  // --- REGION: respond
   function respond(spec) {
     var status = spec.status || 200;
     var headers = spec.headers || {};
@@ -80,6 +83,8 @@ function createEnv(opts) {
       json: function () { return Promise.resolve().then(function () { return typeof body === 'string' ? JSON.parse(body) : body; }); }
     };
   }
+
+  // --- REGION: fetchShim
   function fetchShim(url, init) {
     var call = { url: String(url), init: init || {}, storedAtCall: store[STORE_KEY] };
     calls.push(call);
@@ -134,14 +139,18 @@ function createEnv(opts) {
   Object.keys(windowShim).forEach(function (k) { sandbox[k] = windowShim[k]; });
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox, { filename: 'yuruna.common.js' });
+  // Compare message keys and arguments across locales.
   sandbox.YurunaI18n.t = function (key, args) { return key + (args ? ' ' + JSON.stringify(args) : ''); };
   if (opts.stored) { store[STORE_KEY] = JSON.stringify(opts.stored); }
 
+  // --- REGION: settle
   function settle() {
     var chain = Promise.resolve();
     for (var i = 0; i < 30; i++) { chain = chain.then(function () { return new Promise(function (r) { setImmediate(r); }); }); }
     return chain;
   }
+
+  // --- REGION: advance
   function advance(ms) {
     var target = clock.now + ms;
     function step() {
@@ -176,6 +185,8 @@ function available(extra) {
   return u;
 }
 var KVM = { status: 200, body: { host: 'host.ubuntu.kvm', history: [] } };
+
+// --- REGION: isoAt
 function isoAt(ms) { return new Date(ms).toISOString(); }
 function phaseState(id, nowMs, index, name, bound, extra) {
   var s = { schemaVersion: 1, requestId: id, scope: 'restart', channel: 'listener', state: 'running', phase: { index: index, count: 6, name: name, bound: bound },
@@ -211,6 +222,8 @@ function page(opts) {
 function queuedReply(sent) { return { status: 202, body: { ok: true, requestId: sent.requestId, action: 'queued', scope: sent.scope, stateUrl: STATE_URL } }; }
 
 var checks = [];
+
+// --- REGION: check
 function check(name, fn) { checks.push({ name: name, fn: fn }); }
 
 // --- REGION: Availability
@@ -431,11 +444,12 @@ check('disables it for a remote viewer', function () {
   });
 });
 
-// --- REGION: From another machine
+// --- REGION: remoteReady
 function remoteReady(extra) {
   return available(Object.assign({ caller: 'remote', remote: 'provisioned', poolControl: 'http://pool.example:8080/', scopes: 'restart,full' }, extra || {}));
 }
 
+// --- REGION: Remote host updates
 check('sends a remote press to pool-control at the address the host record names', function () {
   var env = page({ update: remoteReady() });
   env.Y.bootHostUpdate();
@@ -526,7 +540,7 @@ check('offers the full scope only when the capability lists it', function () {
 check('posts exactly requestId and scope', function () {
   var started = 1790000000000;
   var env = page({ update: available(), reply: queuedReply,
-    host: { status: 200, body: { host: 'host.ubuntu.kvm', cycleStartUtc: isoAt(started - 1800000), finishedAt: null,
+    host: { status: 200, body: { host: 'host.ubuntu.kvm', cycleStartTimeUtc: isoAt(started - 1800000), finishedAt: null,
       history: [{ totalDurationSeconds: 3000 }, { totalDurationSeconds: 6000 }, { totalDurationSeconds: 5400 }] } } });
   env.Y.bootHostUpdate();
   return env.settle().then(function () {

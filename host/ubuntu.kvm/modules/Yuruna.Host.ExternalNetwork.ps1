@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422408a8-20aa-41db-8fbb-13e90b2c0264
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -484,13 +484,19 @@ function Repair-YurunaExternalBridgeSlave {
 
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_a9b466db2e20d135' -Arguments @{ bridgeName = "$bridgeName" })
 
+    # Reuse can reach a repair before the bridge build primes sudo. Let sudo
+    # show the reason only if it actually needs a password for the repair.
+    [string[]]$sudoOptions = if (Test-YurunaCanPrompt) {
+        '-p', (Get-YurunaSudoPrompt -Reason "restore the uplink on bridge $bridgeName" -IncludeNotice)
+    } else { '-n' }
+
     # Heal 1: the bridge is netplan-declared. The usual reason the uplink
     # is missing here is that NetworkManager never released the NIC to
     # systemd-networkd, so release it explicitly, then re-apply. The
     # netplan file is root-owned 600 -- read it via sudo.
     $netplanPath = '/etc/netplan/99-yuruna-external.yaml'
     if ((Test-Path -LiteralPath $netplanPath) -and (Get-Command netplan -ErrorAction SilentlyContinue)) {
-        $netplanText = (& sudo cat $netplanPath 2>$null) -join "`n"
+        $netplanText = (& sudo @sudoOptions cat $netplanPath 2>$null) -join "`n"
         if ($netplanText -match [regex]::Escape($bridgeName)) {
             $nic = $null
             if ($netplanText -match 'interfaces:\s*\[\s*([^\]\s,]+)') { $nic = $matches[1] }
@@ -506,22 +512,22 @@ function Repair-YurunaExternalBridgeSlave {
             $released = $false
             if ($nic -and (Test-YurunaNicManagedByNetworkManager -Nic $nic)) {
                 Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_f303b03da5066386' -Arguments @{ nic = "$nic" })
-                & sudo nmcli device set $nic managed no 2>&1 | ForEach-Object { Write-Verbose "$_" }
+                & sudo @sudoOptions nmcli device set $nic managed no 2>&1 | ForEach-Object { Write-Verbose "$_" }
                 $released = $true
             }
             Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_dd5116399fa7eb32' -Arguments @{ netplanPath = "$netplanPath" })
-            & sudo netplan apply 2>&1 | ForEach-Object { Write-Verbose "$_" }
+            & sudo @sudoOptions netplan apply 2>&1 | ForEach-Object { Write-Verbose "$_" }
             if (Wait-YurunaBridgeUplink -BridgeName $bridgeName -Nic $nic) {
                 Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_99d1b419322487c4' -Arguments @{ bridgeName = "$bridgeName"; networkName = "$NetworkName" })
                 return 'healed'
             }
             # See https://yuruna.link/42e220c4-0004
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_4496ea1417ee8739')
-            & sudo mv -f $netplanPath "$netplanPath.bak" 2>&1 | ForEach-Object { Write-Verbose "$_" }
-            & sudo netplan apply 2>&1 | ForEach-Object { Write-Verbose "$_" }
+            & sudo @sudoOptions mv -f $netplanPath "$netplanPath.bak" 2>&1 | ForEach-Object { Write-Verbose "$_" }
+            & sudo @sudoOptions netplan apply 2>&1 | ForEach-Object { Write-Verbose "$_" }
             if ($released) {
-                & sudo nmcli device set $nic managed yes 2>&1 | ForEach-Object { Write-Verbose "$_" }
-                & sudo nmcli device connect $nic 2>&1 | ForEach-Object { Write-Verbose "$_" }
+                & sudo @sudoOptions nmcli device set $nic managed yes 2>&1 | ForEach-Object { Write-Verbose "$_" }
+                & sudo @sudoOptions nmcli device connect $nic 2>&1 | ForEach-Object { Write-Verbose "$_" }
             }
             # Give the restored config a moment to bring the default
             # route back, so the rebuild path can resolve the NIC.
@@ -547,7 +553,7 @@ function Repair-YurunaExternalBridgeSlave {
             }
         }
         foreach ($slave in $slaveConns) {
-            & sudo nmcli connection up $slave 2>&1 | ForEach-Object { Write-Verbose "$_" }
+            & sudo @sudoOptions nmcli connection up $slave 2>&1 | ForEach-Object { Write-Verbose "$_" }
             if (($LASTEXITCODE -eq 0) -and (Wait-YurunaBridgeUplink -BridgeName $bridgeName)) {
                 Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_57d04989b79f71fc' -Arguments @{ slave = "$slave"; bridgeName = "$bridgeName"; networkName = "$NetworkName" })
                 return 'healed'
@@ -1097,9 +1103,9 @@ function New-YurunaBridgeViaNmcli {
     # See https://yuruna.link/42e5cdfd-001b
     $deadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $deadline) {
-        $brIp = & ip -4 -o addr show dev $BridgeName 2>$null | Select-String -Pattern 'inet '
-        if ($brIp) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_1fcd66a663cf4d86' -Arguments @{ bridgeName = "$BridgeName"; value = "$($brIp -replace '^\s+|\s+$','')" })
+        $brIP = & ip -4 -o addr show dev $BridgeName 2>$null | Select-String -Pattern 'inet '
+        if ($brIP) {
+            Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_1fcd66a663cf4d86' -Arguments @{ bridgeName = "$BridgeName"; value = "$($brIP -replace '^\s+|\s+$','')" })
             return $true
         }
         Start-Sleep -Seconds 1
@@ -1246,9 +1252,9 @@ function New-YurunaBridgeViaNetplan {
     # budget because the per-iteration `ip` probe has its own latency.
     $deadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $deadline) {
-        $brIp = & ip -4 -o addr show dev $BridgeName 2>$null | Select-String -Pattern 'inet '
-        if ($brIp) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_1fcd66a663cf4d86' -Arguments @{ bridgeName = "$BridgeName"; value = "$($brIp -replace '^\s+|\s+$','')" })
+        $brIP = & ip -4 -o addr show dev $BridgeName 2>$null | Select-String -Pattern 'inet '
+        if ($brIP) {
+            Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_1fcd66a663cf4d86' -Arguments @{ bridgeName = "$BridgeName"; value = "$($brIP -replace '^\s+|\s+$','')" })
             return $true
         }
         Start-Sleep -Seconds 1

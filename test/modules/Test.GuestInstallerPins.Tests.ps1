@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428b3db5-3681-402e-9563-08441a6397e3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -143,7 +143,7 @@ Describe 'Helm installs only the pinned, verified release tarball' {
         $script:HelmRegion = Get-TextBetween -Source $script:K8s -Start '# --- REGION: Install Helm' -End '# --- REGION: Install OpenTofu'
         $script:HelmPayload = New-TarPayload -Member 'linux-amd64/helm'
     }
-    It 'installs the binary after the digest matches' {
+    It 'installs the binary after the digest matches' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $result = Invoke-InstallRegion -Region $script:HelmRegion -Payload $script:HelmPayload -Environment @{
             YURUNA_HELM_VERSION = '4.3.1'; YURUNA_HELM_SHA256_AMD64 = (Get-Sha256Hex $script:HelmPayload) }
@@ -151,7 +151,7 @@ Describe 'Helm installs only the pinned, verified release tarball' {
         $result.Log | Should -Match 'SUDO install -m 0755 \S+/linux-amd64/helm /usr/local/bin/helm'
         $result.Log | Should -Match 'PROBE helm version --short'
     }
-    It 'installs nothing and stops when the digest does not match' {
+    It 'installs nothing and stops when the digest does not match' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $result = Invoke-InstallRegion -Region $script:HelmRegion -Payload $script:HelmPayload -Environment @{
             YURUNA_HELM_VERSION = '4.3.1'; YURUNA_HELM_SHA256_AMD64 = $script:WrongDigest }
@@ -160,7 +160,7 @@ Describe 'Helm installs only the pinned, verified release tarball' {
         $result.Output | Should -Match 'Helm 4\.3\.1 could not be downloaded, verified or installed'
         $result.Log | Should -Not -Match 'SUDO|PROBE'
     }
-    It 'stops when the manifest has no digest for this architecture' {
+    It 'stops when the manifest has no digest for this architecture' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $result = Invoke-InstallRegion -Region $script:HelmRegion -Payload $script:HelmPayload -Environment @{ YURUNA_HELM_VERSION = '4.3.1' }
         $result.Code | Should -Be 1
@@ -191,7 +191,7 @@ command() {
 }
 '@
     }
-    It 'unpacks into /opt/opentofu and links it after the digest matches' {
+    It 'unpacks into /opt/opentofu and links it after the digest matches' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $result = Invoke-InstallRegion -Region $script:TofuRegion -Payload $script:TofuPayload -ExtraStubs $script:TofuStubs -Environment @{
             YURUNA_OPENTOFU_VERSION = '1.13.1'; YURUNA_OPENTOFU_SHA256_AMD64 = (Get-Sha256Hex $script:TofuPayload) }
@@ -200,7 +200,7 @@ command() {
         $result.Log | Should -Match 'SUDO ln -sf /opt/opentofu/tofu /usr/local/bin/tofu'
         $result.Output | Should -Match 'REGION-COMPLETE'
     }
-    It 'unpacks nothing and stops when the digest does not match' {
+    It 'unpacks nothing and stops when the digest does not match' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $result = Invoke-InstallRegion -Region $script:TofuRegion -Payload $script:TofuPayload -ExtraStubs $script:TofuStubs -Environment @{
             YURUNA_OPENTOFU_VERSION = '1.13.1'; YURUNA_OPENTOFU_SHA256_AMD64 = $script:WrongDigest }
@@ -217,7 +217,7 @@ Describe 'mkcert installs only the pinned, verified release binary' {
     BeforeAll {
         $script:MkcertPayload = New-TextPayload -Content "#!/bin/sh`necho mkcert`n"
     }
-    It 'installs the release binary after the digest matches' {
+    It 'installs the release binary after the digest matches' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $region = Get-TextBetween -Source $script:K8s -Start '# --- REGION: Install mkcert' -End '# --- REGION: Create the HTTPS development certificate'
         $staged = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
@@ -228,7 +228,7 @@ Describe 'mkcert installs only the pinned, verified release binary' {
         $result.Log | Should -Not -Match 'APT'
         Test-Path -LiteralPath $staged | Should -BeFalse
     }
-    It 'falls back to the apt package, never the unverified download, on a mismatch' {
+    It 'falls back to the apt package, never the unverified download, on a mismatch' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $region = Get-TextBetween -Source $script:K8s -Start '# --- REGION: Install mkcert' -End '# --- REGION: Create the HTTPS development certificate'
         $staged = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
@@ -246,7 +246,7 @@ Describe 'mkcert installs only the pinned, verified release binary' {
 }
 
 Describe 'The flannel manifest is the pinned release, verified before it is applied' {
-    It 'applies nothing when the manifest does not match its digest' {
+    It 'applies nothing when the manifest does not match its digest' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $region = Get-TextBetween -Source $script:K8s -Start 'FLANNEL_MANIFEST=/tmp/kube-flannel.yml' -End '# --- REGION: https://yuruna.link/42f6b05f-0020'
         $manifest = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
@@ -267,7 +267,7 @@ Describe 'The flannel manifest is the pinned release, verified before it is appl
     }
 }
 
-Describe 'The nvm installer runs only after it matches its digest on <Script>' -ForEach @(
+Describe 'The nvm installer runs only after it matches its digest on <Script>' -Tag 'Host:linux,macos' -ForEach @(
     @{ Script = 'guest/shared/ubuntu.n8n.sh' }, @{ Script = 'guest/shared/ubuntu.openclaw.sh' }
 ) {
     BeforeAll {
@@ -297,7 +297,7 @@ Describe 'The nvm installer runs only after it matches its digest on <Script>' -
     }
 }
 
-Describe 'The .NET installer runs only after it matches its digest on <Script>' -ForEach @(
+Describe 'The .NET installer runs only after it matches its digest on <Script>' -Tag 'Host:linux,macos' -ForEach @(
     @{ Script = 'guest/shared/ubuntu.code.sh' }, @{ Script = 'guest/amazon.linux.2023/amazon.linux.2023.code.sh' }
 ) {
     BeforeAll {
@@ -400,7 +400,7 @@ Describe 'The caching proxy warms the images of the pinned flannel release' {
     BeforeAll {
         $script:WarmRegion = Get-TextBetween -Source $script:ProxySeed -Start '      FLANNEL_TAG=""' -End '      CNI_REFS=""'
     }
-    It 'takes the tag from the versions file and asks GitHub only without a pin' {
+    It 'takes the tag from the versions file and asks GitHub only without a pin' -Tag 'Host:linux,macos' {
         if (-not $script:Bash -or $IsWindows) { Set-ItResult -Skipped -Because 'Linux guest Bash fixture requires a Unix Bash path.'; return }
         $driver = @'
 set -u

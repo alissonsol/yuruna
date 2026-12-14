@@ -425,6 +425,9 @@ project.previous/
 # status.json.template) and the .gitkeep stay tracked.
 test/status/*/
 
+# Local VM artifacts and SMB data have their own ownership and cleanup rules.
+/host-data/
+
 # Legacy paths from before the status reorg. The umbrella rule above
 # catches the new locations; these explicit rules cover the OLD paths so
 # an upgrade with leftover files does not surface them as untracked.

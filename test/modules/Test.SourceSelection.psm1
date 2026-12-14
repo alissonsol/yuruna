@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a7229d-27c5-49c9-b988-b09c540defad
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,9 +33,9 @@ function Get-GitSourceConfiguration {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][string]$ConfigPath, [string]$RepoRoot)
-    $resolvedPath = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot
+    $resolvedPath = Get-YurunaConfigPath -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot
     $config = if (Test-Path -LiteralPath $resolvedPath) {
-        Get-YurunaConfigContent -Id test-config -Path $resolvedPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
+        Get-YurunaConfigContent -ID test-config -Path $resolvedPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
     } else { [ordered]@{} }
     $failures = @(Test-ConfigMirrorSetting -Config $config)
     if ($failures.Count -gt 0) { throw "$($failures[0].Cause): $($failures[0].Path)" }
@@ -47,9 +47,9 @@ function Get-GitSourceConfiguration {
         mirrorOnlyMaxAgeSeconds = if ($mirror.Contains('mirrorOnlyMaxAgeSeconds')) { [int]$mirror.mirrorOnlyMaxAgeSeconds } else { 604800 }
     }
     if (-not $context.url) {
-        $address = [string]$config.vmStart.cachingProxyIp
+        $address = [string]$config.vmStart.cachingProxyIPAddress
         if (-not $address) { $address = $env:YURUNA_CACHING_PROXY_SERVICE_IP }
-        if (-not $address) { $address = Get-CachingProxyServiceStateIp -ReadOnly }
+        if (-not $address) { $address = Get-CachingProxyServiceStateIP -ReadOnly }
         if ($address) {
             $parsed = $null
             if ([Net.IPAddress]::TryParse($address.Trim(), [ref]$parsed)) {
@@ -286,8 +286,8 @@ function Read-GitSourceHandoff {
     $record = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable -Depth 20 @jsonOption
     if ($record.schemaVersion -ne 1 -or $record.cycleGeneration -cne $CycleGeneration -or
         $record.repoRoot -cne [IO.Path]::GetFullPath($RepoRoot) -or -not $record.configPath) { throw 'source-handoff-identity-mismatch' }
-    $recordedPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $record.configPath
-    $currentPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
+    $recordedPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Path $record.configPath
+    $currentPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Path $ConfigPath
     if ($recordedPath -cne $currentPath) { throw 'source-handoff-identity-mismatch' }
     $head = [string](& git -C $RepoRoot rev-parse HEAD 2>$null)
     if ($LASTEXITCODE -ne 0 -or $record.framework.selectedSha -cne $head.Trim()) { throw 'source-handoff-head-mismatch' }

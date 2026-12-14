@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4220bbab-79ca-404d-a1ce-4cb14b7a89c7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,10 +16,10 @@
 
 #requires -version 7
 
-# --- REGION: Caching-proxy service IP discovery
+# --- REGION: Caching proxy IP discovery
 # See https://yuruna.link/42e5cdfd-0028
 
-function Get-CacheVmCandidateIp {
+function Get-CacheVMCandidateIP {
     <#
     .SYNOPSIS
         Candidate IPv4 addresses for a running Hyper-V VM.
@@ -55,7 +55,7 @@ function Get-CacheVmCandidateIp {
     # See https://yuruna.link/42e5cdfd-0028
     $kvpIps = @(Get-VMNetworkAdapter -VMName ([string]$VM.Name) |
         ForEach-Object { $_.IPAddresses } |
-        Where-Object { Test-IpAddress $_ } |
+        Where-Object { Test-IPAddress $_ } |
         Where-Object { $_ -notmatch '^(127\.|169\.254\.)' -and $_ -inotmatch '^(::1$|fe80:)' })
 
     $arpIps = @()
@@ -314,7 +314,7 @@ function Test-YurunaExternalSwitchUplink {
         or simply carries no InterfaceDescription, so injecting an adapter
         with neither shape reads as "management OS present".
 
-    .PARAMETER HostIpRecord
+    .PARAMETER HostIPRecord
         Test seam. Host IPv4 records in the Get-NetIPAddress shape
         (IPAddress, InterfaceAlias, InterfaceIndex).
 
@@ -327,7 +327,7 @@ function Test-YurunaExternalSwitchUplink {
         [Parameter(Mandatory)][string]$SwitchName,
         [Parameter()][AllowNull()][object]$SwitchRecord,
         [Parameter()][AllowNull()][object[]]$AdapterRecord,
-        [Parameter()][AllowNull()][object[]]$HostIpRecord
+        [Parameter()][AllowNull()][object[]]$HostIPRecord
     )
 
     if (-not $PSBoundParameters.ContainsKey('SwitchRecord')) {
@@ -339,7 +339,7 @@ function Test-YurunaExternalSwitchUplink {
             $SwitchRecord  = Get-VMSwitch -Name $SwitchName -ErrorAction SilentlyContinue | Select-Object -First 1
             $AdapterRecord = @(Get-NetAdapter -ErrorAction SilentlyContinue) +
                              @(Get-VMNetworkAdapter -ManagementOS -SwitchName $SwitchName -ErrorAction SilentlyContinue)
-            $HostIpRecord  = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue)
+            $HostIPRecord  = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue)
         } catch {
             Write-Verbose "Uplink classification of '$SwitchName' could not run ($($_.Exception.Message)) -- reporting 'unknown'."
             return 'unknown'
@@ -395,7 +395,7 @@ function Test-YurunaExternalSwitchUplink {
     if (-not $hostNic) { return 'unknown' }
 
     $isUsable = { param($Address) $Address -and ($Address -notmatch '^(127\.|169\.254\.)') }
-    $address = @($HostIpRecord | Where-Object {
+    $address = @($HostIPRecord | Where-Object {
         $null -ne $_ -and (& $isUsable $_.IPAddress) -and (
             (($null -ne $_.InterfaceIndex) -and ($null -ne $hostNic.InterfaceIndex) -and
                 ("$($_.InterfaceIndex)" -eq "$($hostNic.InterfaceIndex)")) -or
@@ -494,10 +494,10 @@ function Wait-ExternalSwitchHostIpv4 {
     while ($true) {
         $pass++
         if ($SwitchName) {
-            $switchIp = Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias "vEthernet ($SwitchName)" -ErrorAction SilentlyContinue |
+            $switchIP = Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias "vEthernet ($SwitchName)" -ErrorAction SilentlyContinue |
                 Where-Object { & $isUsable $_.IPAddress } |
                 Select-Object -First 1
-            if ($switchIp) { return [string]$switchIp.IPAddress }
+            if ($switchIP) { return [string]$switchIP.IPAddress }
         }
 
         $offSegment = $null
@@ -510,10 +510,10 @@ function Wait-ExternalSwitchHostIpv4 {
             $qualified = (-not $SwitchName) -or (-not $routeAdapter) -or
                 (Test-YurunaAdapterOnSwitchSegment -SwitchRecord $switchRecord -Adapter $routeAdapter -SwitchName $SwitchName)
             if ($qualified) {
-                $routeIp = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $route.InterfaceIndex -ErrorAction SilentlyContinue |
+                $routeIP = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $route.InterfaceIndex -ErrorAction SilentlyContinue |
                     Where-Object { & $isUsable $_.IPAddress } |
                     Select-Object -First 1
-                if ($routeIp) { return [string]$routeIp.IPAddress }
+                if ($routeIP) { return [string]$routeIP.IPAddress }
             } else {
                 $offSegment = " (default route rides '$($routeAdapter.InterfaceAlias)', which is neither 'vEthernet ($SwitchName)' nor a NIC '$SwitchName' bridges, so its address is on a segment the guest cannot route to)"
             }
@@ -1204,20 +1204,20 @@ function Invoke-YurunaExternalArpProbe {
 
     if (-not $IsWindows) { return }
 
-    $hostIp = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    $hostIP = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
         Where-Object { $_.InterfaceAlias -like "*$SwitchName*" } |
         Select-Object -First 1
-    if (-not $hostIp) { return }
-    if ($hostIp.PrefixLength -ne 24) {
+    if (-not $hostIP) { return }
+    if ($hostIP.PrefixLength -ne 24) {
         # Sweeping a /16 (65k hosts) or larger is impractical in this
         # loop. Most home/office LANs are /24; if the host is on a
         # different prefix the operator can fall back to KVP-only
         # discovery (slower but works once hv_kvp_daemon is up).
-        Write-Verbose "Invoke-YurunaExternalArpProbe: host /$($hostIp.PrefixLength) -- skipping sweep (only /24 supported)."
+        Write-Verbose "Invoke-YurunaExternalArpProbe: host /$($hostIP.PrefixLength) -- skipping sweep (only /24 supported)."
         return
     }
 
-    $ipBytes = ([System.Net.IPAddress]::Parse($hostIp.IPAddress)).GetAddressBytes()
+    $ipBytes = ([System.Net.IPAddress]::Parse($hostIP.IPAddress)).GetAddressBytes()
     $base    = "$($ipBytes[0]).$($ipBytes[1]).$($ipBytes[2])"
     $hostLast = [int]$ipBytes[3]
 
@@ -1233,7 +1233,7 @@ function Invoke-YurunaExternalArpProbe {
         } | Out-Null
 }
 
-function Test-CacheVmOnYurunaExternalSwitch {
+function Test-CacheVMOnYurunaExternalSwitch {
     <#
     .SYNOPSIS
         $true if the caching-proxy-service VM is attached to an External-type
@@ -1271,7 +1271,7 @@ function Test-CacheVmOnYurunaExternalSwitch {
     [OutputType([bool])]
     param([string]$VMName)
 
-    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVMName }
     if (-not $IsWindows) { return $false }
     $vm = Get-VM -Name $VMName -ErrorAction SilentlyContinue
     if (-not $vm) { return $false }
@@ -1297,7 +1297,7 @@ function Get-WorkingCachingProxyServiceUrl {
         Start-CachingProxyServiceVM.ps1's summary. Does NOT wait for the cache VM
         to boot or for squid to come up -- callers expect the VM already
         running and squid listening. The producer
-        (guest.caching-proxy-service/New-VM.ps1) uses Get-CacheVmCandidateIp
+        (guest.caching-proxy-service/New-VM.ps1) uses Get-CacheVMCandidateIP
         directly because it provisions the cache and must poll while
         cloud-init runs.
     .OUTPUTS
@@ -1310,21 +1310,21 @@ function Get-WorkingCachingProxyServiceUrl {
         [int]$ProbeTimeoutMs = 500
     )
 
-    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVMName }
     $cacheVM = Get-VM -Name $VMName -ErrorAction SilentlyContinue
     if (-not $cacheVM -or $cacheVM.State -ne 'Running') { return $null }
 
     $httpPort = Get-CachingProxyServicePort -Scheme http
-    foreach ($ip in (Get-CacheVmCandidateIp -VM $cacheVM)) {
-        if (Test-CachingProxyServicePort -IpAddress $ip -Port $httpPort -TimeoutMs $ProbeTimeoutMs) {
-            return "http://$(Format-IpUrlHost $ip):${httpPort}"
+    foreach ($ip in (Get-CacheVMCandidateIP -VM $cacheVM)) {
+        if (Test-CachingProxyServicePort -IPAddress $ip -Port $httpPort -TimeoutMs $ProbeTimeoutMs) {
+            return "http://$(Format-IPUrlHost $ip):${httpPort}"
         }
     }
     return $null
 }
 
-# --- REGION: Resolve-CacheHostIp
-function Resolve-CacheHostIp {
+# --- REGION: Resolve-CacheHostIP
+function Resolve-CacheHostIP {
     <#
     .SYNOPSIS
         Returns a reachable caching-proxy-service IP, or $null when unavailable.
@@ -1341,17 +1341,17 @@ function Resolve-CacheHostIp {
     param([string]$VMName)
     $httpPort = Get-CachingProxyServicePort -Scheme http
     if ($Env:YURUNA_CACHING_PROXY_SERVICE_IP) {
-        $externIp = $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
-        if ((Test-IpAddress $externIp) -and (Test-CachingProxyServicePort -IpAddress $externIp -Port $httpPort -TimeoutMs 500)) {
-            return $externIp
+        $externIP = $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
+        if ((Test-IPAddress $externIP) -and (Test-CachingProxyServicePort -IPAddress $externIP -Port $httpPort -TimeoutMs 500)) {
+            return $externIP
         }
         return $null
     }
-    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVMName }
     $vm = Get-VM -Name $VMName -ErrorAction SilentlyContinue
     if (-not $vm -or $vm.State -ne 'Running') { return $null }
-    foreach ($ip in (Get-CacheVmCandidateIp -VM $vm)) {
-        if (Test-CachingProxyServicePort -IpAddress $ip -Port $httpPort -TimeoutMs 500) {
+    foreach ($ip in (Get-CacheVMCandidateIP -VM $vm)) {
+        if (Test-CachingProxyServicePort -IPAddress $ip -Port $httpPort -TimeoutMs 500) {
             return $ip
         }
     }
@@ -1373,7 +1373,7 @@ function Save-CachedHttpUri {
         [Parameter(Mandatory)][string]$Uri,
         [Parameter(Mandatory)][string]$OutFile
     )
-    Yuruna.HostDownload\Save-CachedHttpUri -Uri $Uri -OutFile $OutFile -ResolveCacheHostIp { Resolve-CacheHostIp }
+    Yuruna.HostDownload\Save-CachedHttpUri -Uri $Uri -OutFile $OutFile -ResolveCacheHostIP { Resolve-CacheHostIP }
 }
 
 function Assert-HyperVEnabled {

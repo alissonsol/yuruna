@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 422c5625-91a1-43b2-91dd-a1303b05e3a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Pester coverage for Test.PortOwner.psm1's status-port pre-flight: the
+    Pester coverage for Test.PortOwner.psm1's status-port preflight: the
     HttpListener bind-probe (Test-PortListenerFree) and the classifier
     (Resolve-PortOrphan) that decides Free / Recovered / Conflict.
 .DESCRIPTION
@@ -176,7 +176,7 @@ Describe 'Resolve-PortOrphan names a program that holds the port with a socket o
         $script:HiddenOwnerText = (Format-YurunaOperatorMessage -Key 'remediation.operator_17b1fce158581db3').Trim()
         $script:NoWindowsTakeoverText = Format-YurunaOperatorMessage -Key 'remediation.operator_fa9d85ead9be0ad7'
         $script:NotOursText = (Format-YurunaOperatorMessage -Key 'remediation.operator_88121b1e52c84006').Trim()
-        $script:SelfName = (Get-Process -Id $PID).ProcessName
+        $script:SelfName = (Get-Process -ID $PID).ProcessName
         $script:NoVisiblePidLine = Format-YurunaOperatorMessage -Key 'remediation.operator_e12111b50564c2b8' -Arguments @{ port = "$($script:SocketPort)" }
     }
     BeforeEach {
@@ -209,14 +209,14 @@ Describe 'Resolve-PortOrphan names a program that holds the port with a socket o
     }
 
     It 'names every program that listens on the port, each once' {
-        Mock -ModuleName Test.PortOwner Get-Process { [pscustomobject]@{ Id = $Id[0]; ProcessName = "fixture-$($Id[0])" } }
+        Mock -ModuleName Test.PortOwner Get-Process { [pscustomobject]@{ Id = $ID[0]; ProcessName = "fixture-$($ID[0])" } }
         Mock -ModuleName Test.PortOwner Get-PortSocketOwnerPid { 4242, 4, 4343 }
         $r = Resolve-PortOrphan -Port $script:SocketPort -Confirm:$false
         foreach ($holderPid in 4242, 4343) {
             $expected = Format-YurunaOperatorMessage -Key 'remediation.port_holder' -Arguments @{ port = $script:SocketPort; pid = $holderPid; process = "fixture-$holderPid" }
             Assert-Equal 1 @($r.Message -split "`r?`n" | Where-Object { $_ -ceq $expected }).Count "the banner names PID $($holderPid): $($r.Message)"
         }
-        Should -Invoke -CommandName Get-Process -ModuleName Test.PortOwner -Times 0 -Exactly -Scope It -ParameterFilter { $Id -contains 4 }
+        Should -Invoke -CommandName Get-Process -ModuleName Test.PortOwner -Times 0 -Exactly -Scope It -ParameterFilter { $ID -contains 4 }
     }
 
     It 'names the account that runs the program when it is known' {
@@ -333,13 +333,13 @@ Describe 'Resolve-PortOrphan documents the holders it refuses without a takeover
     # a caller reads must not promise them an elevated attempt.
     It 'names them in the help of -Elevate, of a Conflict and of the takeover' {
         $file = Join-Path $here 'Test.PortOwner.psm1'
-        $orphan = (Get-YurunaTestFunctionAst -Path $file -Name 'Resolve-PortOrphan').GetHelpContent()
+        $orphan = (Get-YurunaTestFunctionAst -Path $file -FunctionName 'Resolve-PortOrphan').GetHelpContent()
         foreach ($help in @($orphan.Parameters['ELEVATE'], ($orphan.Outputs -join ' '))) {
             $text = $help -replace '\s+', ' '
             Assert-Match 'TCP table' $text "a program named from the TCP table is reported without a takeover: $text"
             Assert-Match 'label this module cannot read' $text "a listing whose queue label cannot be read is reported without a takeover: $text"
         }
-        $takeover = (Get-YurunaTestFunctionAst -Path $file -Name 'Invoke-PortTakeover').GetHelpContent().Description -replace '\s+', ' '
+        $takeover = (Get-YurunaTestFunctionAst -Path $file -FunctionName 'Invoke-PortTakeover').GetHelpContent().Description -replace '\s+', ' '
         Assert-Match 'TCP table' $takeover "a program named only by the TCP table is never handed to the takeover: $takeover"
     }
 }
@@ -534,7 +534,7 @@ Describe 'ConvertFrom-HttpServiceState ties process IDs to a port only through a
 }
 
 Describe 'Resolve-YurunaConfigPortHolder' {
-    # A config service whose PID file is gone keeps its port with the CA of a
+    # A configuration service whose PID file is gone keeps its port with the CA of a
     # removed runtime tree. The holders here are real pwsh children, because
     # the classification reads the process name, owner and command line.
     BeforeAll {
@@ -581,7 +581,7 @@ Start-Sleep -Seconds 120
         (Resolve-YurunaConfigPortHolder -Port (Get-YurunaTestFreePort) -ScriptPath (Join-Path $TestDrive 'tree/test/service/Start-ConfigService.ps1') -Confirm:$false).Status | Should -Be 'Free'
     }
 
-    It 'stops a config service this user left running from this tree, and frees its port' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
+    It 'stops a configuration service this user left running from this tree, and frees its port' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
         $port = Get-YurunaTestFreePort
         $path = Join-Path $TestDrive 'old tree/test/service/Start-ConfigService.ps1'
         $holder = Start-PortHolder -Path $path -Port $port
@@ -594,13 +594,13 @@ Start-Sleep -Seconds 120
         } finally { Stop-PortHolder $holder }
     }
 
-    It 'leaves the config service of another tree running and names its path' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
+    It 'leaves the configuration service of another tree running and names its path' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
         $port = Get-YurunaTestFreePort
         $holder = Start-PortHolder -Path (Join-Path $TestDrive 'worktree/test/service/Start-ConfigService.ps1') -Port $port
         try {
             $result = Resolve-YurunaConfigPortHolder -Port $port -ScriptPath (Join-Path $TestDrive 'main/test/service/Start-ConfigService.ps1') -Confirm:$false
             $result.Status | Should -Be 'Conflict'
-            $result.Detail | Should -Match "^PID $($holder.Id), the config service of another checkout or worktree: .*worktree"
+            $result.Detail | Should -Match "^PID $($holder.Id), Start-ConfigService\.ps1 -Serve from another checkout or worktree: .*worktree"
             Start-Sleep -Milliseconds 500
             $holder.HasExited | Should -BeFalse -Because 'another tree''s service serves that tree''s guests'
         } finally { Stop-PortHolder $holder }
@@ -614,7 +614,7 @@ Start-Sleep -Seconds 120
             $result.Status | Should -Be 'Conflict'
             $result.Detail | Should -Match "^PID $($holder.Id) \("
             $result.Detail | Should -Not -Match 'Other-Listener' -Because 'another program''s arguments can hold a secret'
-            $holder.HasExited | Should -BeFalse -Because 'a process that is not a config service is never stopped'
+            $holder.HasExited | Should -BeFalse -Because 'a process that is not a configuration service is never stopped'
         } finally { Stop-PortHolder $holder }
     }
 

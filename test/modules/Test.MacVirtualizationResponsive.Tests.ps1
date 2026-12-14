@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426638a9-3c83-4796-8371-fa8298592238
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -121,9 +121,9 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         if ($script:CanShim) { Exit-MacUtmFakeHost -FakeHost $script:Fake }
     }
 
-    It 'returns the v1 record with every field typed' {
+    It 'returns the v1 record with every field typed' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $r = Test-VirtualizationResponsive
         Assert-StringEqual 'Yuruna.VirtualizationProbe' $r.PSObject.TypeNames[0]
         Assert-Equal 1 $r.schemaVersion
@@ -148,9 +148,9 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-Null $r.inventory 'no inventory unless asked'
     }
 
-    It 'attaches a typed inventory for zero, one and many VMs' {
+    It 'attaches a typed inventory for zero, one and many VMs' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $zero = Test-VirtualizationResponsive -IncludeInventory
         Assert-True $zero.inventory.Listed 'an empty listing with a header is a listing'
         Assert-True ($zero.inventory.Row -is [object[]] -and $zero.inventory.Row.Count -eq 0) 'zero rows stay an array'
@@ -166,10 +166,10 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-True ($many.inventory.Name -contains 'test vm with spaces') 'a name with spaces is kept whole'
     }
 
-    It 'resolves utmctl from the UTM bundle when no link is on PATH' {
+    It 'resolves utmctl from the UTM bundle when no link is on PATH' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Use-FakeHost -Utmctl 'bundle'
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $resolved = Resolve-UtmctlExecutable
         Assert-StringEqual 'bundle' $resolved.Source
         Assert-False $resolved.LinkOnPath 'the link is reported missing'
@@ -180,7 +180,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-Equal 0 (Get-Call 'sudo').Count -Because 'resolving never repairs the link'
     }
 
-    It 'reports missing-client without launching anything when utmctl is nowhere' {
+    It 'reports missing-client without launching anything when utmctl is nowhere' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Use-FakeHost -Utmctl 'missing'
         $r = Test-VirtualizationResponsive
@@ -190,21 +190,21 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-StringEqual 'missing' $r.evidence.utmctlSource
     }
 
-    It 'refuses a <Kind> session without invoking utmctl' -TestCases @(@{ Kind = 'Remote' }, @{ Kind = 'Unknown' }) {
+    It 'refuses a <Kind> session without invoking utmctl' -Tag 'Host:linux,macos' -TestCases @(@{ Kind = 'Remote' }, @{ Kind = 'Unknown' }) {
         param($Kind)
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Use-FakeHost -SessionKind $Kind
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $r = Test-VirtualizationResponsive
         Assert-StringEqual 'Undetermined' $r.state
         Assert-StringEqual 'no-session' $r.reason
         Assert-Equal 0 (Get-Call 'utmctl').Count -Because 'no Apple Event from a session that cannot answer a dialog'
     }
 
-    It 'reports app-stopped from a same-user census with neither UTM nor helpers' {
+    It 'reports app-stopped from a same-user census with neither UTM nor helpers' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         # Another user's UTM is not this user's.
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 700 -Name 'UTM' -Uid '502'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 700 -Name 'UTM' -Uid '502'
         $r = Test-VirtualizationResponsive
         Assert-StringEqual 'Unresponsive' $r.state
         Assert-StringEqual 'app-stopped' $r.reason
@@ -215,7 +215,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         foreach ($line in $census) { Assert-Match ' -U 501 ' $line 'every census read is scoped to this user' }
     }
 
-    It 'still probes when the census cannot be read' {
+    It 'still probes when the census cannot be read' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'pgrep.mode' -Value 'fail'
         $r = Test-VirtualizationResponsive
@@ -224,7 +224,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-Equal 1 (Get-Call 'utmctl').Count
     }
 
-    It 'classifies <Mode> as <State>/<Reason>' -TestCases @(
+    It 'classifies <Mode> as <State>/<Reason>' -Tag 'Host:linux,macos' -TestCases @(
         @{ Mode = 'deny';         State = 'Undetermined'; Reason = 'permission-denied' }
         @{ Mode = 'deny-text';    State = 'Undetermined'; Reason = 'permission-denied' }
         @{ Mode = 'ssh';          State = 'Undetermined'; Reason = 'no-session' }
@@ -238,7 +238,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
     ) {
         param($Mode, $State, $Reason)
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value $Mode
         $r = Test-VirtualizationResponsive
         Assert-StringEqual $State $r.state "mode $Mode"
@@ -247,9 +247,9 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         if ($Mode -eq 'timeout-text') { Assert-True $r.timedOut '-1712 is a timeout' }
     }
 
-    It 'reports an uncorroborated timeout as Undetermined within its bound' {
+    It 'reports an uncorroborated timeout as Undetermined within its bound' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $r = Test-VirtualizationResponsive -TimeoutSeconds 2
@@ -260,9 +260,9 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-False $r.corroborated
     }
 
-    It 'corroborates a timeout only with a recorded Automation subject' {
+    It 'corroborates a timeout only with a recorded Automation subject' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
         $unrecorded = Test-VirtualizationResponsive -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0
         Assert-StringEqual 'Undetermined' $unrecorded.state
@@ -277,9 +277,9 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-StringEqual 'recorded' $recorded.evidence.automationGrant
     }
 
-    It 'never counts a subject built without a uid as a recorded grant' {
+    It 'never counts a subject built without a uid as a recorded grant' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
         # The uid read behind the subject fails; the census reads after it answer.
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'id.queue' -Value 'fail'
@@ -307,7 +307,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         }
     }
 
-    It 'lets the second probe overrule the first: <Second> -> <State>/<Reason>' -TestCases @(
+    It 'lets the second probe overrule the first: <Second> -> <State>/<Reason>' -Tag 'Host:linux,macos' -TestCases @(
         @{ Second = 'ok';           State = 'Responsive';   Reason = 'responsive' }
         @{ Second = 'deny';         State = 'Undetermined'; Reason = 'permission-denied' }
         @{ Second = 'garbage';      State = 'Undetermined'; Reason = 'invalid-response' }
@@ -315,7 +315,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
     ) {
         param($Second, $State, $Reason)
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.queue' -Value "timeout-text`n$Second"
         $subject = Invoke-InDriver { Get-UtmAutomationSubject }
         $r = Test-VirtualizationResponsive -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject $subject
@@ -324,9 +324,9 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-Equal ($State -eq 'Unresponsive') $r.corroborated
     }
 
-    It 'reports app-stopped when UTM is gone by the second look' {
+    It 'reports app-stopped when UTM is gone by the second look' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'pgrep.queue' -Value "normal`nnormal`nnone`nnone"
         $subject = Invoke-InDriver { Get-UtmAutomationSubject }
@@ -336,9 +336,9 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-Equal 1 (Get-Call 'utmctl').Count -Because 'no second Apple Event once UTM is gone'
     }
 
-    It 'leaves the timeout uncorroborated when the deadline cannot fit the dialog window' {
+    It 'leaves the timeout uncorroborated when the deadline cannot fit the dialog window' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
         $deadline = New-YurunaDeadline -TotalMilliseconds 6000
         $subject = Invoke-InDriver { Get-UtmAutomationSubject }
@@ -350,9 +350,9 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-Equal 1 (Get-Call 'utmctl').Count
     }
 
-    It 'exercises no lifecycle verb unless asked' {
+    It 'exercises no lifecycle verb unless asked' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
         $r = Test-VirtualizationResponsive
         Assert-StringEqual 'Responsive' $r.state
@@ -361,7 +361,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-Equal 0 @(Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl stop*' }).Count -Because 'a plain probe only lists'
     }
 
-    It 'launches nothing with under one second left' {
+    It 'launches nothing with under one second left' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         $r = Test-VirtualizationResponsive -Deadline (New-YurunaDeadline -TotalMilliseconds 500)
         Assert-StringEqual 'Undetermined' $r.state
@@ -371,12 +371,12 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
     }
 }
 
-Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' {
+Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) {
             Reset-MacUtmFakeHost -FakeHost $script:Fake
             Enter-MacUtmFakeHost -FakeHost $script:Fake
-            Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+            Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         }
     }
     AfterEach {
@@ -562,13 +562,13 @@ Describe 'GUI-session classification' {
     }
 
     It 'asks launchctl through the bounded tool runner' {
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.HostCondition.Mac.psm1') -Name 'Get-MacSessionKind'
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.HostCondition.Mac.psm1') -FunctionName 'Get-MacSessionKind'
         $commands = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
         Assert-True ($commands -notcontains 'launchctl') 'no bare launchctl call'
         Assert-True ($commands -contains 'Invoke-MacBoundedTool') 'the call is bounded'
     }
 
-    It 'answers <Expected> from a launchctl that <Case>, within its bound' -TestCases @(
+    It 'answers <Expected> from a launchctl that <Case>, within its bound' -Tag 'Host:linux,macos' -TestCases @(
         @{ Case = 'names the GUI manager';   Mode = '';     Manager = 'Aqua';       Expected = 'Aqua' }
         @{ Case = 'names another manager';   Mode = '';     Manager = 'Background'; Expected = 'Remote' }
         @{ Case = 'never answers';           Mode = 'hang'; Manager = 'Aqua';       Expected = 'Unknown' }
@@ -602,7 +602,7 @@ Describe 'GUI-session classification' {
     }
 }
 
-Describe 'Start-VirtualizationServiceIfStopped (host.macos.utm)' {
+Describe 'Start-VirtualizationServiceIfStopped (host.macos.utm)' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) { Reset-MacUtmFakeHost -FakeHost $script:Fake; Enter-MacUtmFakeHost -FakeHost $script:Fake }
     }
@@ -626,7 +626,7 @@ Describe 'Start-VirtualizationServiceIfStopped (host.macos.utm)' {
 
     It 'leaves a running UTM alone' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 600 -Name 'UTM'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         $r = Start-VirtualizationServiceIfStopped -TimeoutSeconds 10 -Confirm:$false
         Assert-StringEqual 'already-running' $r.outcome
         Assert-Equal 0 (Get-Call 'open').Count
@@ -643,7 +643,7 @@ Describe 'Start-VirtualizationServiceIfStopped (host.macos.utm)' {
         Use-FakeHost -SessionKind $Session
         Set-MacUtmFakeUid -FakeHost $script:Fake -Uid $Uid
         if ($Pgrep) { Set-MacUtmFakeState -FakeHost $script:Fake -Key 'pgrep.mode' -Value $Pgrep }
-        if ($Helpers) { Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 610 -Name 'QEMUHelper' }
+        if ($Helpers) { Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper' }
         $r = Start-VirtualizationServiceIfStopped -TimeoutSeconds 10 -Confirm:$false
         Assert-StringEqual 'refused' $r.outcome $Case
         Assert-StringEqual $Reason $r.reason $Case

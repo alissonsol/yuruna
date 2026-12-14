@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4233bb36-0ed5-4529-acff-23258b23fec0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.LocalizationExchange.psm1') -Disabl
 function Test-IsSet {
     <#
     .SYNOPSIS
-        $true when $Value is a non-empty string (after trim). Used as a
+        $true when $Value is a nonempty string (after trim). Used as a
         guard before -match / Test-Path calls so a $null or '' field does
         not silently pass the check.
     #>
@@ -63,7 +63,7 @@ function Test-AgainstSchema {
         Display label for the section (e.g. 'vault.yml', 'users.yml').
     .PARAMETER YamlPath
         Path to the YAML document under test.
-    .PARAMETER ConfigId
+    .PARAMETER ConfigID
         Registered configuration document ID, when validating a checkout document.
     .PARAMETER SchemaPath
         Path to the JSON-Schema-compatible YAML schema.
@@ -75,14 +75,14 @@ function Test-AgainstSchema {
         [Parameter(Mandatory)][string]$Label,
         [Parameter(Mandatory)][string]$YamlPath,
         [Parameter(Mandatory)][string]$SchemaPath,
-        [string]$ConfigId
+        [string]$ConfigID
     )
     $YamlFull = try { [System.IO.Path]::GetFullPath($YamlPath) } catch { $YamlPath }
     if (-not (Test-Path $YamlPath))   { Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_8e99318e4c9efaea' -Arguments @{ label = "${Label}"; yamlFull = "$YamlFull" }) -FullPath $YamlFull; return }
     if (-not (Test-Path $SchemaPath)) { Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_a355b1e1a1867c72' -Arguments @{ label = "${Label}"; schemaPath = "$SchemaPath" }); return }
     try {
-        $doc = if ($ConfigId) {
-            Get-YurunaConfigContent -Id $ConfigId -Path $YamlPath -RepoRoot (Join-Path $PSScriptRoot '../..') -ThrowOnError
+        $doc = if ($ConfigID) {
+            Get-YurunaConfigContent -ID $ConfigID -Path $YamlPath -RepoRoot (Join-Path $PSScriptRoot '../..') -ThrowOnError
         } else {
             Read-TestConfig -Path $YamlPath -ThrowOnError
         }

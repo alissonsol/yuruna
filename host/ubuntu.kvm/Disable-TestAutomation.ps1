@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427d85b1-fda1-4ae0-9a2f-5a950d4da265
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,14 +22,14 @@
 .DESCRIPTION
     Restores values captured in status/runtime/host.pre-automation.json and
     removes Yuruna-owned additions. Missing captured values are reported and
-    left unchanged. Refuses to restore settings during an active test cycle.
+    left unchanged. Refuses to restore settings during an active cycle.
     Service shutdown is opt-in. Removes the system unit
     yuruna-host-controller.service, the controller files and a temporary sudo
     rule a host update left, and refuses while a host update is in progress.
     See https://yuruna.link/42e220c4-0004.
 
 .PARAMETER StopServices
-    Also stop the caching-proxy, stash, pool-control and download-agent VMs
+    Also stop the caching proxy, stash, pool control and download agent VMs
     this host runs.
 .EXAMPLE
     pwsh host/ubuntu.kvm/Disable-TestAutomation.ps1 -WhatIf
@@ -58,7 +58,7 @@ Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostAutomationState.psm1')
 # keeps a Linux script off a macOS-named one.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostCondition.psm1')       -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Config.psm1')              -Force -DisableNameChecking
-# Resolve-ConfigServiceStart: the config service port, as the runner starts it.
+# Resolve-ConfigServiceStart: the configuration service port, as the runner starts it.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Prelude.psm1')             -Force -DisableNameChecking
 # Get-YurunaStatusFirewallRuleComment: the comment on every ufw rule Yuruna adds.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.StatusFirewall.psm1')      -Force -DisableNameChecking
@@ -259,37 +259,45 @@ foreach ($grp in @('libvirt', 'kvm', 'systemd-journal')) {
     }
 }
 
-# --- REGION: libvirt-qemu search ACL on $HOME
-$aclKnob = Get-HostAutomationKnob -State $state -Name 'acl/home'
-if (-not $aclKnob -or -not $aclKnob.present) {
-    $skipped.Add("libvirt-qemu search ACL on $HOME (not captured; left as it is)")
-} elseif ("$($aclKnob.value)".Trim() -ne 'absent') {
-    $skipped.Add("libvirt-qemu search ACL on $HOME (it was already there before automation)")
-} elseif (-not (Get-Command -Name 'setfacl' -ErrorAction SilentlyContinue)) {
-    $skipped.Add("libvirt-qemu search ACL on $HOME (setfacl is not installed)")
-} elseif ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_410c0c308f73c958' -Arguments @{ hOME = "$HOME" }), (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
-    & setfacl -x 'u:libvirt-qemu' $HOME
-    if ($LASTEXITCODE -eq 0) { $restored.Add("Removed the libvirt-qemu search ACL on $HOME") }
-    else { $skipped.Add("libvirt-qemu search ACL on $HOME (setfacl -x failed, exit $LASTEXITCODE)") }
+# --- REGION: KVM storage search ACL
+Import-Module (Join-Path $PSScriptRoot 'modules/Yuruna.KvmStorage.psm1') -DisableNameChecking
+$aclKnob = Get-HostAutomationKnob -State $state -Name 'acl/kvm-storage'
+$homeAclKnob = Get-HostAutomationKnob -State $state -Name 'acl/home'
+$absentBefore = @(
+    if ($aclKnob -and $aclKnob.present) { $aclKnob.value }
+    if (-not $aclKnob -and $homeAclKnob -and $homeAclKnob.present -and "$($homeAclKnob.value)".Trim() -eq 'absent') {
+        $homePath = Resolve-YurunaCanonicalPath -Path $HOME
+        if ($homePath.Resolved) { $homePath.Path }
+    }
+)
+if (-not $absentBefore -or -not (Get-Command -Name 'setfacl' -ErrorAction SilentlyContinue)) {
+    $skipped.Add('libvirt-qemu storage search ACLs (no captured additions or setfacl unavailable)')
+} else {
+    $storageRoot = Get-YurunaHostDataRoot -RepoRoot $RepoRoot
+    $directories = @((Join-Path $storageRoot 'image'), (Join-Path $storageRoot 'vms'), $HOME)
+    foreach ($path in (Get-KvmStorageSearchDirectory -Directory $directories)) {
+        if ($path -cnotin $absentBefore) { continue }
+        $acl = Get-KvmStorageSearchAcl -Directory $path
+        if (-not $acl -or $acl.Entry -cne '--x') { continue }
+        if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_410c0c308f73c958' -Arguments @{ hOME = "$path" }), (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
+            & setfacl -n -x 'u:libvirt-qemu' -- $path
+            if ($LASTEXITCODE -eq 0) { $restored.Add("Removed the libvirt-qemu search ACL on $path") }
+            else { $skipped.Add("libvirt-qemu search ACL on $path (setfacl -x failed, exit $LASTEXITCODE)") }
+        }
+    }
 }
 
 # --- REGION: Host-service LAN reachability (host firewall)
-# Removed with or without a capture, because a rule says itself whether it is
-# ours: every ufw rule Yuruna adds -- Enable's, for the status and config
-# service ports, and the one either service's launcher adds for its own port --
-# carries the comment Get-YurunaStatusFirewallRuleComment returns. A rule with
-# it goes whatever its port, so one added before the configured port changed
-# goes too. An allow rule on either configured port without it was added by
-# someone else, or by an older version before rules were marked; it stays, and
-# the report gives the command that removes it.
+# See https://yuruna.link/42e5cdfd-0021
+# Remove framework-marked rules, including rules for former ports.
 $hostServicePort = 8080
 $tc = $null
-$configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+$configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
 if (Test-Path -LiteralPath $configPath) {
     try {
-        $tc = Get-YurunaConfigContent -Id test-config -Path $configPath
+        $tc = Get-YurunaConfigContent -ID test-config -Path $configPath
         if ($tc -and $tc.hostService -and $tc.hostService.port) { $hostServicePort = [int]$tc.hostService.port }
-    } catch { Write-Verbose "status port read: $($_.Exception.Message)" }
+    } catch { Write-Verbose "host service port read: $($_.Exception.Message)" }
 }
 $configPort = (Resolve-ConfigServiceStart -Config $tc).Port
 $servicePorts = @($hostServicePort, $configPort | Select-Object -Unique)

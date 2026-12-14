@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42888b3c-4df7-4b33-bf5a-50441fbf3725
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Refuses a caching-proxy seed whose zot pin, zot configuration or probe
+    Refuses a caching proxy seed whose zot pin, zot configuration or probe
     list has no passing live sync on record.
 .DESCRIPTION
     A zot release can accept the seed's configuration and still refuse every

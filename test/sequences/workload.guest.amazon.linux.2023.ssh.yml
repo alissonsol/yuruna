@@ -9,8 +9,8 @@ sequenceRevision: 1
 description: "Amazon Linux 2023 (SSH): install the Desktop package group and verify."
 keystrokeMechanism: ssh
 
-# --- REGION: resource
-resource:
+# --- REGION: guestPrerequisites
+guestPrerequisites:
   amazon.linux.2023:
     - start.guest.amazon.linux.2023.ssh
 variables:

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427a68b2-7a5f-432f-b773-6b5bb75b5a2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@
     state was unknown, or the cleanup failed and the decision was still
     made), 1 failed or refused.
 
-.PARAMETER OperationId
+.PARAMETER OperationID
     The operation's id, a canonical lowercase UUID the listener minted.
 
 .PARAMETER Generation
@@ -82,7 +82,7 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$OperationId,
+    [Parameter(Mandatory)][string]$OperationID,
     [Parameter(Mandatory)][string]$Generation,
     [Parameter(Mandatory)][string]$RuntimeDir,
     [Parameter(Mandatory)][string]$CleanupScriptPath,
@@ -121,7 +121,7 @@ foreach ($moduleRelativePath in @('../../automation/Yuruna.Common.psm1', 'Test.S
 
 $script:StartCycleState = [ordered]@{
     schemaVersion   = 1
-    operationId     = $OperationId
+    operationId     = $OperationID
     generation      = $Generation
     phase           = 'waiting_for_lock'
     heartbeatUtc    = ''
@@ -186,7 +186,7 @@ function Get-StartCycleRunnerObservation {
     $alive = $null
     $recordedPid = 0
     if ($legacy -and [int]::TryParse([string]$legacy.pid, [ref]$recordedPid) -and $recordedPid -gt 0) {
-        $alive = [bool](Get-Process -Id $recordedPid -ErrorAction SilentlyContinue)
+        $alive = [bool](Get-Process -ID $recordedPid -ErrorAction SilentlyContinue)
     }
     return [pscustomobject]@{ State = $legacy; ProcessAlive = $alive }
 }
@@ -281,7 +281,7 @@ $result = 'failed'
 $action = $null
 $reason = $null
 try {
-    if ($OperationId -cnotmatch '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z' -or
+    if ($OperationID -cnotmatch '\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z' -or
         $Generation -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\z' -or
         -not [System.IO.Directory]::Exists($RuntimeDir)) {
         # Nothing trustworthy to publish under: the state file is keyed by
@@ -312,32 +312,32 @@ try {
     if ($absent.Count -gt 0) {
         $reason = 'internal_error'
         $missingDetail = @($absent) + @($script:StartCycleImportFailure)
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_refused' -Arguments @{ operationId = $OperationId; reason = "dependency_missing:$($missingDetail -join ',')" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_refused' -Arguments @{ operationId = $OperationID; reason = "dependency_missing:$($missingDetail -join ',')" })
         throw $refusal
     }
 
     $lockPath = Get-YurunaHostOperationLockPath
     if (-not $lockPath) {
         $reason = 'internal_error'
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_refused' -Arguments @{ operationId = $OperationId; reason = 'lock_path_unavailable' })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_refused' -Arguments @{ operationId = $OperationID; reason = 'lock_path_unavailable' })
         throw $refusal
     }
     $lock = Enter-YurunaSingleFlightLock -Path ([string]$lockPath) -WaitMilliseconds ($LockWaitSeconds * 1000) `
-        -Rank (Get-YurunaLockRank -Name 'HostOperation') -Metadata @{ purpose = 'start-cycle'; operationId = $OperationId }
+        -Rank (Get-YurunaLockRank -Name 'HostOperation') -Metadata @{ purpose = 'start-cycle'; operationId = $OperationID }
     if (-not $lock.Held) {
         $reason = if ($lock.Reason -in @('held-elsewhere', 'held-by-this-process')) { 'lock_busy' } else { 'internal_error' }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_refused' -Arguments @{ operationId = $OperationId; reason = ([string]$lock.Reason).Replace('-', '_') })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_refused' -Arguments @{ operationId = $OperationID; reason = ([string]$lock.Reason).Replace('-', '_') })
         throw $refusal
     }
     $selfStart = [long]0
-    try { $selfStart = [DateTimeOffset]::new((Get-Process -Id $PID).StartTime).ToUnixTimeMilliseconds() } catch { $selfStart = [long]0 }
-    $confirmation = Confirm-StartCycleReservation -OperationId $OperationId -Generation $Generation -LifetimeLock $lock `
+    try { $selfStart = [DateTimeOffset]::new((Get-Process -ID $PID).StartTime).ToUnixTimeMilliseconds() } catch { $selfStart = [long]0 }
+    $confirmation = Confirm-StartCycleReservation -OperationID $OperationID -Generation $Generation -LifetimeLock $lock `
         -Worker @{ pid = $PID; startTimeUnixMs = $selfStart }
     if (-not $confirmation -or -not $confirmation.Valid) {
         $why = [string]$(if ($confirmation) { $confirmation.Reason } else { '' })
         $reason = Get-StartCycleRefusalReason -ConfirmReason $why
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_refused' -Arguments @{
-                operationId = $OperationId; reason = $(if ($why) { '{0}:{1}' -f $reason, $why.Replace('-', '_') } else { $reason }) })
+                operationId = $OperationID; reason = $(if ($why) { '{0}:{1}' -f $reason, $why.Replace('-', '_') } else { $reason }) })
         throw $refusal
     }
 
@@ -353,7 +353,7 @@ try {
     $cleanupReason = $null
     if (-not [System.IO.File]::Exists($CleanupScriptPath)) {
         $cleanupReason = 'cleanup_failed'
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_cleanup_failed' -Arguments @{ operationId = $OperationId; exitCode = -1; timedOut = 'false' })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_cleanup_failed' -Arguments @{ operationId = $OperationID; exitCode = -1; timedOut = 'false' })
     } else {
         $pwsh = Get-PwshExePath
         if (-not $pwsh) { $pwsh = 'pwsh' }
@@ -370,7 +370,7 @@ try {
         }
         if ($cleanupReason) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_cleanup_failed' -Arguments @{
-                    operationId = $OperationId; exitCode = [int]$cleanup.ExitCode; timedOut = ([string][bool]$cleanup.TimedOut).ToLowerInvariant() })
+                    operationId = $OperationID; exitCode = [int]$cleanup.ExitCode; timedOut = ([string][bool]$cleanup.TimedOut).ToLowerInvariant() })
         }
     }
 
@@ -389,13 +389,13 @@ try {
             $directory = Get-StatusWorkerDirectory -Name 'start-cycle' -Confirm:$false
             if (-not $directory.Resolved) {
                 $action = 'not_spawned'; $result = 'failed'; $reason = 'spawn_failed'
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_spawn_failed' -Arguments @{ operationId = $OperationId; reason = "private_state_$(([string]$directory.Reason).Replace('-', '_'))" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_spawn_failed' -Arguments @{ operationId = $OperationID; reason = "private_state_$(([string]$directory.Reason).Replace('-', '_'))" })
             } else {
                 $runnerArguments = @(Get-StartCycleRunnerArgumentList)
                 $launch = Start-YurunaDetachedProcess -FilePath $RunnerScriptPath -ArgumentList $runnerArguments `
                     -WorkingDirectory $WorkingDirectory -PrivateDirectory $directory.Path -StdInPath $directory.StdInPath `
-                    -StdOutPath (Join-Path $directory.Path "runner.$OperationId.out") `
-                    -StdErrPath (Join-Path $directory.Path "runner.$OperationId.err") `
+                    -StdOutPath (Join-Path $directory.Path "runner.$OperationID.out") `
+                    -StdErrPath (Join-Path $directory.Path "runner.$OperationID.err") `
                     -Environment @{ YURUNA_RUNTIME_DIR = $RuntimeDir } `
                     -Deadline (New-YurunaDeadline -TotalMilliseconds 15000) -Confirm:$false
                 if ($launch -and $launch.Launched) {
@@ -405,13 +405,13 @@ try {
                 } else {
                     $action = 'not_spawned'; $result = 'failed'; $reason = 'spawn_failed'
                     $launchReason = [string]$(if ($launch) { $launch.Reason } else { 'no_result' })
-                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_spawn_failed' -Arguments @{ operationId = $OperationId; reason = $launchReason.Replace('-', '_') })
+                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_spawn_failed' -Arguments @{ operationId = $OperationID; reason = $launchReason.Replace('-', '_') })
                 }
             }
         }
         default {
             $action = 'not_spawned'; $result = 'incomplete'; $reason = 'runner_unknown'
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_runner_unknown' -Arguments @{ operationId = $OperationId })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_runner_unknown' -Arguments @{ operationId = $OperationID })
         }
     }
 } catch [System.OperationCanceledException] {
@@ -424,7 +424,7 @@ try {
 } finally {
     if ($reservationTouched -and (Get-Command -Name 'Complete-StartCycleReservation' -ErrorAction SilentlyContinue)) {
         try {
-            $null = Complete-StartCycleReservation -OperationId $OperationId -Generation $Generation
+            $null = Complete-StartCycleReservation -OperationID $OperationID -Generation $Generation
         } catch {
             Write-Verbose "Invoke-StartCycleWorker: the reservation could not be cleared: $($_.Exception.Message)"
         }
@@ -442,5 +442,5 @@ try {
 }
 $exitCode = switch ($result) { 'succeeded' { 0 } 'incomplete' { 2 } default { 1 } }
 Write-Information (Format-YurunaOperatorMessage -Key 'runner.start_cycle_worker_completed' -Arguments @{
-        operationId = $OperationId; result = [string]$result; action = $(if ($action) { [string]$action } else { 'none' }) }) -InformationAction Continue
+        operationId = $OperationID; result = [string]$result; action = $(if ($action) { [string]$action } else { 'none' }) }) -InformationAction Continue
 exit $exitCode

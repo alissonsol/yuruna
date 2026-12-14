@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429b56f1-0d8f-43a6-a6dc-445eb58c952f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Delete per-VM artifact directories under ~/yuruna/vms/ that are no
+    Delete per-VM artifact directories under <YurunaRoot>/host-data/vms/ that are no
     longer associated with a registered libvirt domain.
 
 .DESCRIPTION
@@ -26,11 +26,11 @@
     host/windows.hyper-v/Remove-OrphanedVMFiles.ps1. On KVM each VM's
     on-disk state is a single directory:
 
-      ~/yuruna/vms/<vmname>/<vmname>.qcow2
-      ~/yuruna/vms/<vmname>/seed.iso
-      ~/yuruna/vms/<vmname>/.yuruna-seed-<id>/   (only while New-VM runs)
+      <YurunaRoot>/host-data/vms/<vmname>/<vmname>.qcow2
+      <YurunaRoot>/host-data/vms/<vmname>/seed.iso
+      <YurunaRoot>/host-data/vms/<vmname>/.yuruna-seed-<id>/   (only while New-VM runs)
 
-    Base images live under ~/yuruna/image/<guest>/, so this scan never
+    Base images live under <YurunaRoot>/host-data/image/<guest>/, so this scan never
     needs a protected-image list -- only the vms/ tree is touched.
 
     A directory is orphaned iff `virsh list --all --name` does not list
@@ -38,27 +38,21 @@
     Registered VMs (running, stopped, paused) are left strictly alone.
 
 .PARAMETER Force
-    Skip the YES confirmation. Used by test/Remove-TestVMFiles.ps1.
+    Skip the cleanup confirmation. Used by test/Remove-TestVMFiles.ps1.
 
 .PARAMETER Quiet
-    Suppress the per-directory cleanup log; warnings and errors still print.
+    Suppress cleanup progress messages. Warnings and errors still print.
 #>
 
 param(
     [switch]$Force,
-    # Suppress every Write-CleanupMessage so the automated cycle-start sweep
-    # (Remove-TestVMFiles.ps1 -Quiet) emits nothing from this script. Warnings
-    # and errors still print: they always mean something the operator needs.
-    # The routing contract is Set-VMCleanupQuiet in
-    # host/modules/Yuruna.VMCleanup.psm1.
     [switch]$Quiet
 )
 
-# Write-CleanupMessage lives in host/modules/Yuruna.VMCleanup.psm1 so
-# all three Remove-OrphanedVMFiles.ps1 scripts share one routing path
-# and one quiet-flag contract (Set-VMCleanupQuiet) -- a change to how
-# -Quiet is honored lands in one place rather than three.
+# --- REGION: Configure cleanup output
+# See https://yuruna.link/42f52e37-001c
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 $_repoRoot      = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $_vmCleanupMod  = Join-Path $_repoRoot 'host/modules/Yuruna.VMCleanup.psm1'
 Import-Module -Name $_vmCleanupMod -Force
@@ -88,7 +82,7 @@ Write-CleanupMessage ""
 
 # --- REGION: Scan for VM artifacts
 # See https://yuruna.link/42f52e37-001a
-$vmRoot = Join-Path $HOME 'yuruna/vms'
+$vmRoot = Join-Path (Get-YurunaHostDataRoot) 'vms'
 if (-not (Test-Path -LiteralPath $vmRoot)) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_20ed766361c51090' -Arguments @{ vmRoot = "$vmRoot" })
     exit 0
@@ -175,7 +169,7 @@ foreach ($d in $dirs) {
     $orphanedItems.Add(@{ Name = $d.Name; Path = $d.FullName; Size = $size })
 }
 
-# --- REGION: Delete orphaned VM artifacts
+# --- REGION: Report cleanup candidates
 if ($orphanedItems.Count -eq 0) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_0b8ee65b79a09973')
     exit 0
@@ -198,6 +192,7 @@ Write-CleanupMessage ""
 Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_3e2337ab67132732' -FormatValues (($totalSize / 1GB)) -FormatBindings @{ gB = '0:N2' })
 Write-CleanupMessage ""
 
+# --- REGION: Confirm cleanup
 if ($Force) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_7fe1c2acfba18375')
 } else {
@@ -207,6 +202,7 @@ if ($Force) {
     }
 }
 
+# --- REGION: Delete orphaned VM artifacts
 $errors = 0
 foreach ($item in $orphanedItems) {
     try {

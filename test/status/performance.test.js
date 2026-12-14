@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 423b04da-3c01-4ade-bcdb-003a0a239f01
-  Version: 2026.12.11
+  Version: 2026.12.13
   Exercise the performance page's actual rendering functions with a minimal DOM.
   Optional argument: aggregate JSON produced by the generated status handler.
 */
@@ -15,6 +15,8 @@ const source = fs.readFileSync(path.join(__dirname, 'yuruna.common.js'), 'utf8')
 const start = source.indexOf('  function bootPerf() {') + '  function bootPerf() {'.length;
 const end = source.indexOf('    function buildCycleLinks(', start);
 assert.ok(start > 30 && end > start, 'performance rendering functions must be available');
+
+// --- REGION: element
 function element(name) {
   const el = {
     name, attributes: {}, children: [], textContent: '', className: '', style: {}, clientWidth: 760, scrollLeft: 0,
@@ -71,7 +73,7 @@ function chartRows(card) { return card._perfData.plot.children.find(child => chi
 const payload = process.argv[2] ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8')) : {
   sequences: { startup: Array.from({ length: 4 }, (_, i) => ({
     sequenceInvocationId: 'legacy-' + (i + 1), invocationIdentitySource: 'legacy-inferred',
-    cycleStartUtc: '2026-09-11T00:00:00Z', cycleStartedAtUtc: '2026-09-11T00:00:00Z',
+    cycleStartTimeUtc: '2026-09-11T00:00:00Z', cycleStartedAtUtc: '2026-09-11T00:00:00Z',
     invocationStartedAtUtc: '2026-09-11T00:0' + i + ':00Z', vmName: 'temporary-vm',
     durationMs: 2000, stepCount: 1, failCount: 0, retryFailureCount: 1,
     steps: [
@@ -161,7 +163,7 @@ scope.YurunaI18n.setLocale('pt-BR');
 scope.redraw();
 const localizedAxis = fast._perfData.plot.children[1].children[0].children.filter(child => child.name === 'text');
 assert.equal(localizedAxis[1].textContent, '50,0s', 'axis decimals follow the selected locale');
-// Bar and duration details reach a keyboard and a touch screen, not only a
+// Bar and duration details reach a keyboard and a touchscreen, not only a
 // hovering mouse: one region per card, one roving tab stop across the cells.
 scope.YurunaI18n.setLocale('en-US');
 const detailCard = renderedCard('details', [diagnostic]);

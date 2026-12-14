@@ -84,7 +84,7 @@ func TestPollOnceSlowLokiLeavesPoolReadableAndSnapshotsTransitions(t *testing.T)
 				if r.URL.Hostname() == "192.0.2.11" {
 					hid = secondID
 				}
-				body = fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":"2026-09-27T12:00:00Z","overallStatus":"fail","lastFailure":{"failureClass":"network"}}`, hid)
+				body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-09-27T12:00:00Z","overallStatus":"fail","lastFailure":{"failureClass":"network"}}`, hid)
 			case "/runtime/host.registration.json":
 				body = `{"poolId":"original-pool"}`
 			default:
@@ -187,9 +187,9 @@ func TestPollRunnerFaultPreservesCompletedCycle(t *testing.T) {
 					} else {
 						switch r.URL.Path {
 						case "/runtime/status.json":
-							body = fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":%q,"overallStatus":"fail","runnerState":%q,"lastFailure":{"failureClass":"preamble_stall"},"history":[{"cycleStartUtc":%q,"overallStatus":"pass","finishedAt":"2026-10-01T12:30:00Z","hostname":"private-host","lastFailure":null}]}`, hid, start, runnerState, start)
+							body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":"fail","runnerState":%q,"lastFailure":{"failureClass":"preamble_stall"},"history":[{"cycleStartTimeUtc":%q,"overallStatus":"pass","finishedAt":"2026-10-01T12:30:00Z","hostname":"private-host","lastFailure":null}]}`, hid, start, runnerState, start)
 							if separateFault {
-								body = fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":%q,"overallStatus":"pass","finishedAt":"2026-10-01T12:30:00Z","runnerState":%q,"runnerFault":{"failureClass":%q,"stage":%q,"severity":"fatal","errorMessage":"private-host","transcriptPath":"private-host"}}`, hid, start, runnerState, failureClass, stage)
+								body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":"pass","finishedAt":"2026-10-01T12:30:00Z","runnerState":%q,"runnerFault":{"failureClass":%q,"stage":%q,"severity":"fatal","errorMessage":"private-host","transcriptPath":"private-host"}}`, hid, start, runnerState, failureClass, stage)
 							}
 						case "/runtime/host.registration.json":
 							body = `{"poolId":"test-pool"}`
@@ -266,7 +266,7 @@ func TestPollTellsARunnerLostMidCycleFromAStoppedOne(t *testing.T) {
 					switch r.URL.Path {
 					case "/runtime/status.json":
 						code = http.StatusOK
-						body = fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":"2026-11-07T15:31:53Z","overallStatus":"running","runnerState":"in-cycle"}`, hid)
+						body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-07T15:31:53Z","overallStatus":"running","runnerState":"in-cycle"}`, hid)
 					case "/control/runner-status":
 						if !routeUp {
 							return nil, fmt.Errorf("connection reset")
@@ -359,9 +359,9 @@ func TestCycleStatusRequiresMatchingTerminalHistory(t *testing.T) {
 		{"unfinished history", "cycle", "running", "fail"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			st := &hostStatus{CycleStartUtc: "cycle", OverallStatus: "fail"}
+			st := &hostStatus{CycleStartTimeUTC: "cycle", OverallStatus: "fail"}
 			st.LastFailure.FailureClass = "preamble_stall"
-			row := cycleVerdict{CycleStartUtc: tc.historyStart, OverallStatus: tc.historyStatus}
+			row := cycleVerdict{CycleStartTimeUTC: tc.historyStart, OverallStatus: tc.historyStatus}
 			row.LastFailure.FailureClass = "script_error"
 			st.History = []cycleVerdict{row}
 			got := st.CycleStatus()
@@ -495,7 +495,7 @@ func TestEventTailCatchUpLeavesNoLineBehindTheHead(t *testing.T) {
 	const start = "2026-11-08T15:06:04Z"
 	first := []string{
 		`{"event":"step.start","index":0,"name":"preamble"}`,
-		`{"event":"cycle_start","timestamp":"2026-11-08T15:06:05Z","cycleStartUtc":"2026-11-08T15:06:04Z"}`,
+		`{"event":"cycle_start","timestamp":"2026-11-08T15:06:05Z","cycleStartTimeUtc":"2026-11-08T15:06:04Z"}`,
 		`{"event":"step.start","index":1,"name":"provision"}`,
 		`{"event":"step_end","timestamp":"2026-11-08T15:42:41Z","stepNumber":1}`,
 		`{"event":"step.end","index":1,"outcome":"pass"}`,
@@ -532,7 +532,7 @@ func TestEventTailCatchUpLeavesNoLineBehindTheHead(t *testing.T) {
 			code = http.StatusNoContent
 		case r.URL.Path == "/runtime/status.json":
 			code = http.StatusOK
-			body = fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":%q,"overallStatus":"pass","cycleFolderUrl":"status/log/001401.2026-11-08.15-06-04.%s/"}`, hid, start, hid)
+			body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":"pass","cycleFolderUrl":"status/log/001401.2026-11-08.15-06-04.%s/"}`, hid, start, hid)
 		case strings.HasSuffix(r.URL.Path, "/"+eventsFile):
 			mu.Lock()
 			code, body = http.StatusOK, file
@@ -616,7 +616,7 @@ func TestPollRecordsALostRunnerOncePerEpisode(t *testing.T) {
 			}
 		case r.URL.Path == "/runtime/status.json":
 			code = http.StatusOK
-			body = fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":%q,"overallStatus":"running","cycleFolderUrl":"status/log/005171.2026-11-11.23-01-26.%s/"}`, hid, cycleStart, hid)
+			body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":"running","cycleFolderUrl":"status/log/005171.2026-11-11.23-01-26.%s/"}`, hid, cycleStart, hid)
 		case r.URL.Path == "/runtime/host.registration.json":
 			code, body = http.StatusOK, `{"poolId":"test-pool"}`
 		case r.URL.Path == "/control/runner-status":
@@ -650,7 +650,7 @@ func TestPollRecordsALostRunnerOncePerEpisode(t *testing.T) {
 		"episodeKey": hid + "/4242/2026-11-09T02:23:25.1234567Z", "pid": float64(4242),
 		"runnerStartedUtc": "2026-11-09T02:23:25.1234567Z", "signal": "SIGHUP", "signalAtUtc": "2026-11-11T23:18:46.8000000Z",
 		"hostRestarted": false, "terminalProgram": "Apple_Terminal", "sshSession": false,
-		"cycleStartUtc": cycleStart, "cycleFolderUrl": "status/log/005171.2026-11-11.23-01-26." + hid + "/",
+		"cycleStartTimeUtc": cycleStart, "cycleFolderUrl": "status/log/005171.2026-11-11.23-01-26." + hid + "/",
 	}
 	if !reflect.DeepEqual(lines[0], want) {
 		t.Fatalf("runner_lost line = %v, want %v", lines[0], want)
@@ -732,15 +732,15 @@ func TestPollNamesTheCycleOfALostRunnerOnlyWhileOneIsInProgress(t *testing.T) {
 		}
 		return lines[0]
 	}
-	finished := fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":"2026-11-11T22:47:10Z","overallStatus":"pass","finishedAt":"2026-11-11T23:01:20Z","cycleFolderUrl":%q}`, hid, folder)
+	finished := fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-11T22:47:10Z","overallStatus":"pass","finishedAt":"2026-11-11T23:01:20Z","cycleFolderUrl":%q}`, hid, folder)
 	for name, status := range map[string]string{
 		"a finished cycle": finished,
 		// The runner gate ends a cycle before its first VM change.
-		"a skipped cycle":      fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":"2026-11-11T22:47:10Z","overallStatus":"skipped","finishedAt":"2026-11-11T22:48:00Z","cycleFolderUrl":%q}`, hid, folder),
-		"the interim document": fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":"2026-11-11T23:01:35Z","startedAt":"2026-11-11T23:01:35Z","finishedAt":null,"overallStatus":"running"}`, hid),
+		"a skipped cycle":      fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-11T22:47:10Z","overallStatus":"skipped","finishedAt":"2026-11-11T22:48:00Z","cycleFolderUrl":%q}`, hid, folder),
+		"the interim document": fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-11T23:01:35Z","startedAt":"2026-11-11T23:01:35Z","finishedAt":null,"overallStatus":"running"}`, hid),
 	} {
 		line := lostLine(status, withExit)
-		for _, k := range []string{"cycleStartUtc", "cycleFolderUrl"} {
+		for _, k := range []string{"cycleStartTimeUtc", "cycleFolderUrl"} {
 			if v, present := line[k]; !present || v != nil {
 				t.Errorf("%s: %s = %v (present %v), want null", name, k, v, present)
 			}
@@ -752,7 +752,7 @@ func TestPollNamesTheCycleOfALostRunnerOnlyWhileOneIsInProgress(t *testing.T) {
 	// Without an exit record the key falls back to the cycle start in the
 	// host's status, which nothing rewrites while the runner stays dead.
 	line := lostLine(finished, `{"running":false,"pid":4242,"liveness":"idle","runnerState":"in-cycle","lastExit":null}`)
-	if line["episodeKey"] != hid+"/4242/2026-11-11T22:47:10Z" || line["cycleStartUtc"] != nil || line["cycleFolderUrl"] != nil {
+	if line["episodeKey"] != hid+"/4242/2026-11-11T22:47:10Z" || line["cycleStartTimeUtc"] != nil || line["cycleFolderUrl"] != nil {
 		t.Fatalf("a runner without an exit record after a finished cycle = %v", line)
 	}
 }
@@ -786,7 +786,7 @@ func TestPollRecordsAHostThatStopsAnsweringAndItsDrop(t *testing.T) {
 			return nil, fmt.Errorf("connect: connection refused")
 		case r.URL.Path == "/runtime/status.json":
 			code = http.StatusOK
-			body = fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":"2026-11-10T20:16:37Z","overallStatus":"running"}`, hid)
+			body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-10T20:16:37Z","overallStatus":"running"}`, hid)
 		}
 		return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})}
@@ -891,7 +891,7 @@ func TestPollDropsASilentHostAgainAfterARestartReseedsIt(t *testing.T) {
 			return nil, fmt.Errorf("connect: connection refused")
 		case r.URL.Path == "/runtime/status.json":
 			code = http.StatusOK
-			body = fmt.Sprintf(`{"hostId":%q,"cycleStartUtc":"2026-11-01T09:00:00Z","overallStatus":"pass","finishedAt":"2026-11-01T09:55:00Z"}`, hid)
+			body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-01T09:00:00Z","overallStatus":"pass","finishedAt":"2026-11-01T09:55:00Z"}`, hid)
 		}
 		return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})}

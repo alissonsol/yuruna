@@ -2,7 +2,7 @@
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 427e2337-8a33-448d-8d0e-80c94d0106d8
-# Seeded fetch context launcher. Values in the context are data, never shell code.
+# Seeded guest fetch launcher. Values in the context are data, never shell code.
 # --- REGION: Initialize environment
 set -euo pipefail
 caller_umask=$(umask)

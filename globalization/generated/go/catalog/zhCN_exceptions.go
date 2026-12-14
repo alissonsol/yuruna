@@ -910,7 +910,7 @@ const DatazhCNexceptions = `{
     "）"
   ],
   "exceptions.runner_1365372513779503": [
-    "Get-YurunaConfigCaDir：无法解析运行时目录（请设置$env:",
+    "Get-YurunaConfigCADir：无法解析运行时目录（请设置$env:",
     {
       "arg": "setting",
       "type": "identifier",
@@ -1119,7 +1119,15 @@ const DatazhCNexceptions = `{
       "trust": "internal"
     }
   ],
-  "exceptions.runner_40552def8b1fec50": "不再支持旧版'baseline:'，请将其重命名为'resource:'。请参阅docs/test-sequences.md（resource/component/workload）。",
+  "exceptions.runner_40552def8b1fec50": [
+    "不再支持旧版'",
+    {
+      "arg": "field",
+      "type": "token",
+      "trust": "internal"
+    },
+    ":'，请将其重命名为'guestPrerequisites:'。请参阅docs/test-sequences.md（guestPrerequisites/component/workload）。"
+  ],
   "exceptions.runner_44419ed3590574a4": [
     "序列操作“",
     {

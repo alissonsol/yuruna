@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42154628-5182-4e24-a0c2-c2fc54dcc1d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,7 @@ $script:YurunaConfigRegistry = [ordered]@{
         Template = 'config/template/test.config.yml.template'; Seed = 'copy'; Merge = 'allow-list'
         Renderer = 'documented'; Policy = 'test/modules/Test.ConfigSync.psm1'; Lock = 'document'
         SecretPaths = @(
-            @{ Segments = @('repositories', 'ghToken'); Shareable = $true; VaultKey = 'github-token' }
+            @{ Segments = @('repositories', 'gitHubToken'); Shareable = $true; VaultKey = 'github-token' }
             @{ Segments = @('secrets'); Shareable = $false }
         )
     }
@@ -78,7 +78,7 @@ $script:YurunaConfigRegistry = [ordered]@{
     }
 }
 
-$script:YurunaConfigIdPattern = '^(test-config|users|transports|vault|gcp-access-key|(extension|lab|lab-vault|setup-answers):[A-Za-z0-9][A-Za-z0-9._-]{0,63})\z'
+$script:YurunaConfigIDPattern = '^(test-config|users|transports|vault|gcp-access-key|(extension|lab|lab-vault|setup-answers):[A-Za-z0-9][A-Za-z0-9._-]{0,63})\z'
 
 function Resolve-YurunaConfigFilePath {
     [OutputType([string])]
@@ -117,17 +117,17 @@ function Set-YurunaConfigRoot {
 function Resolve-YurunaConfigLocation {
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [switch]$IgnoreOverride
     )
 
-    if ($Id -cnotmatch $script:YurunaConfigIdPattern) {
+    if ($ID -cnotmatch $script:YurunaConfigIDPattern) {
         throw 'config-id-invalid: expected a registered configuration document id.'
     }
     $RepoRoot = Get-YurunaConfigRoot -RepoRoot $RepoRoot
-    $family, $member = $Id.Split(':', 2)
+    $family, $member = $ID.Split(':', 2)
     $definition = $script:YurunaConfigRegistry[$family]
     $defaultPath = Join-Path $RepoRoot ($definition.Current -f $member)
     $templatePath = if ($definition.Template) { Join-Path $RepoRoot ($definition.Template -f $member) }
@@ -136,11 +136,11 @@ function Resolve-YurunaConfigLocation {
         throw 'config-id-invalid: the extension area does not have a manifest template.'
     }
     if (-not $Path) {
-        $Path = if ($Id -eq 'test-config' -and -not $IgnoreOverride -and $env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } else { $defaultPath }
+        $Path = if ($ID -eq 'test-config' -and -not $IgnoreOverride -and $env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } else { $defaultPath }
     }
     $Path = Resolve-YurunaConfigFilePath -Path $Path
     $comparison = if ([OperatingSystem]::IsLinux()) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
-    if ($Id -eq 'test-config' -and -not [string]::Equals($Path, $defaultPath, $comparison)) {
+    if ($ID -eq 'test-config' -and -not [string]::Equals($Path, $defaultPath, $comparison)) {
         $legacy = Resolve-YurunaCanonicalPath -Path (Join-Path $RepoRoot 'test/test.config.yml')
         $selected = Resolve-YurunaCanonicalPath -Path $Path
         if ($legacy.Resolved -and $selected.Resolved -and [string]::Equals($legacy.Path, $selected.Path, $comparison)) {
@@ -151,7 +151,7 @@ function Resolve-YurunaConfigLocation {
     $managed = [string]::Equals($Path, $defaultPath, $comparison)
     $previousRoot = if ($managed) { Join-Path $RepoRoot "$($definition.Store)/previous" }
     return @{
-        Id = $Id
+        Id = $ID
         KeepHistory = $true
         Family = $family
         Store = $definition.Store
@@ -190,7 +190,7 @@ function Get-YurunaConfigPath {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [switch]$Template,
         [switch]$Previous,
         [switch]$Default,
@@ -199,7 +199,7 @@ function Get-YurunaConfigPath {
         [string]$Path
     )
 
-    $location = Resolve-YurunaConfigLocation -Id $Id -RepoRoot $RepoRoot -Path $Path -IgnoreOverride:$Default
+    $location = Resolve-YurunaConfigLocation -ID $ID -RepoRoot $RepoRoot -Path $Path -IgnoreOverride:$Default
     if ($Default) { return $location.DefaultPath }
     if ($Template) { return $location.TemplatePath }
     if ($Previous) { return $location.PreviousPath }
@@ -318,7 +318,7 @@ function Read-YurunaConfigFile {
     )
 
     # An absent current copy is normal. Test-Path with Stop also distinguishes
-    # a missing path from an access error raised by the filesystem provider.
+    # a missing path from an access error raised by the file system provider.
     if (-not (Test-Path -LiteralPath $FilePath -ErrorAction Stop)) {
         return @{ Exists = $false; Content = $null; Text = $null; Revision = 'absent'; Bytes = $null }
     }
@@ -471,7 +471,7 @@ function Get-YurunaConfigFamilyMember {
             foreach ($area in (Get-ChildItem -LiteralPath $dir -Directory)) {
                 $id = "extension:$($area.Name)"
                 $manifest = Join-Path $RepoRoot ($definition.Template -f $area.Name)
-                if ($id -cmatch $script:YurunaConfigIdPattern -and [IO.File]::Exists($manifest)) { $id }
+                if ($id -cmatch $script:YurunaConfigIDPattern -and [IO.File]::Exists($manifest)) { $id }
             }
         }
     } elseif ($definition.Directory) {
@@ -480,7 +480,7 @@ function Get-YurunaConfigFamilyMember {
             foreach ($file in (Get-ChildItem -LiteralPath $dir -File)) {
                 if ($file.Name -cmatch $definition.FilePattern) {
                     $id = "${Family}:$($Matches.member)"
-                    if ($id -cmatch $script:YurunaConfigIdPattern) { $id }
+                    if ($id -cmatch $script:YurunaConfigIDPattern) { $id }
                 }
             }
         }
@@ -494,7 +494,7 @@ function Get-YurunaConfigProviderFileList {
     param([hashtable]$Location, [hashtable]$Arguments)
 
     foreach ($id in (Get-YurunaConfigFamilyMember -RepoRoot $Location.RepoRoot -Family $Arguments.Family)) {
-        $candidate = Resolve-YurunaConfigLocation -Id $id -RepoRoot $Location.RepoRoot
+        $candidate = Resolve-YurunaConfigLocation -ID $id -RepoRoot $Location.RepoRoot
         if ([IO.File]::Exists($candidate.Path)) { $id }
     }
 }
@@ -565,8 +565,8 @@ function Get-YurunaConfigDocumentInfo {
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([string]$Id, [string]$RepoRoot)
-    $location = Resolve-YurunaConfigLocation -Id $Id -RepoRoot $RepoRoot
+    param([string]$ID, [string]$RepoRoot)
+    $location = Resolve-YurunaConfigLocation -ID $ID -RepoRoot $RepoRoot
     $hostOnlyPaths = @(foreach ($row in $location.HostOnlyPaths) { ,([string[]]$row.Segments.Clone()) })
     return [pscustomobject]@{
         Id = $location.Id
@@ -598,14 +598,14 @@ function Get-YurunaConfigDocumentList {
         $ids = switch ($name) {
             'extension' { Get-YurunaConfigFamilyMember -RepoRoot $RepoRoot -Family $name }
             { $_ -in 'lab', 'lab-vault', 'setup-answers' } {
-                $familyLocation = Resolve-YurunaConfigLocation -Id "${name}:listing" -RepoRoot $RepoRoot
+                $familyLocation = Resolve-YurunaConfigLocation -ID "${name}:listing" -RepoRoot $RepoRoot
                 Invoke-YurunaConfigProvider -Location $familyLocation -Operation List -Arguments @{ Family = $name }
             }
             default { $name }
         }
         foreach ($id in ($ids | Sort-Object)) {
             $path = if ($id -eq 'test-config') { $TestConfigPath }
-            $location = Resolve-YurunaConfigLocation -Id $id -RepoRoot $RepoRoot -Path $path
+            $location = Resolve-YurunaConfigLocation -ID $id -RepoRoot $RepoRoot -Path $path
             [pscustomobject]@{
                 Id = $id
                 FileName = [IO.Path]::GetFileName($location.Path)
@@ -663,7 +663,7 @@ function Use-YurunaConfigLock {
         Run an operation while holding the configured lock for a document.
     #>
     param(
-        [string]$Id = 'test-config',
+        [string]$ID = 'test-config',
         [string]$Path,
         [string]$RepoRoot,
         [scriptblock]$Action,
@@ -671,7 +671,7 @@ function Use-YurunaConfigLock {
         [switch]$RequireLock
     )
     if (-not $Action) { throw 'Use-YurunaConfigLock requires an action.' }
-    $lockLocation = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $lockLocation = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     # Non-file providers serialize writes through their revision contract.
     if ($lockLocation.Provider -notin 'yaml-file', 'json-file') { return (& $Action) }
     switch ($lockLocation.Lock) {
@@ -720,13 +720,13 @@ function Get-YurunaConfigDocument {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [switch]$NoCache,
         [switch]$SkipParse
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     $document = Invoke-YurunaConfigProvider -Location $location -Operation Read -Arguments @{ NoCache = $NoCache; SkipParse = $SkipParse }
     $content = $document.Content
     $text = $document.Text
@@ -761,17 +761,17 @@ function Get-YurunaConfigContent {
     [CmdletBinding()]
     [OutputType([Collections.IDictionary])]
     param(
-        [string]$Id = 'test-config',
+        [string]$ID = 'test-config',
         [string]$Path,
         [string]$RepoRoot,
         [switch]$NoCache,
         [switch]$ThrowOnError,
         [switch]$LastGoodOnError
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     try {
         if ($location.Merge -eq 'operator-keys') {
-            return (Get-YurunaConfigDocument -Id $Id -Path $Path -RepoRoot $RepoRoot -NoCache:$NoCache).Content
+            return (Get-YurunaConfigDocument -ID $ID -Path $Path -RepoRoot $RepoRoot -NoCache:$NoCache).Content
         }
         $document = Invoke-YurunaConfigProvider -Location $location -Operation Read -Arguments @{
             NoCache = $NoCache
@@ -812,12 +812,12 @@ function Get-YurunaConfigSecretDescriptor {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [object]$Key,
         [string]$RepoRoot,
         [switch]$Shareable
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -RepoRoot $RepoRoot
     $segments = @(if ($PSBoundParameters.ContainsKey('Key')) { Get-YurunaConfigKeySegment $Key })
     foreach ($descriptor in $location.SecretPaths) {
         if ($Shareable -and -not $descriptor.Shareable) { continue }
@@ -854,11 +854,11 @@ function Resolve-YurunaConfigSecretValue {
     $entry = $Matches[1]
     $result.Entry = $entry
 
-    $authentication = Get-YurunaConfigContent -Id 'extension:authentication' -RepoRoot $Location.RepoRoot -ThrowOnError
+    $authentication = Get-YurunaConfigContent -ID 'extension:authentication' -RepoRoot $Location.RepoRoot -ThrowOnError
     if ($authentication.active -ne 'default') {
         throw "config-secret-resolver-unavailable: $($Descriptor.Id) requires the file-backed authentication provider."
     }
-    $owner = Resolve-YurunaConfigLocation -Id users -RepoRoot $Location.RepoRoot
+    $owner = Resolve-YurunaConfigLocation -ID users -RepoRoot $Location.RepoRoot
     $resolve = Get-YurunaConfigPolicy -Location $owner -Operation SecretResolver
     $result.Value = & $resolve $entry $Location.RepoRoot
     $result.State = if ([string]::IsNullOrEmpty([string]$result.Value)) { 'dangling' } else { 'set' }
@@ -872,19 +872,19 @@ function Get-YurunaConfigSecretState {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [Parameter(Mandatory)][object]$Key,
         [string]$Path,
         [string]$RepoRoot,
         [AllowNull()]$StoredValue
     )
     if ($PSBoundParameters.ContainsKey('StoredValue')) {
-        $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
-        $descriptor = Get-YurunaConfigSecretDescriptor -Id $Id -Key $Key -RepoRoot $location.RepoRoot
+        $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
+        $descriptor = Get-YurunaConfigSecretDescriptor -ID $ID -Key $Key -RepoRoot $location.RepoRoot
         if (-not $descriptor -or -not $descriptor.VaultKey) { return [pscustomobject]@{ State = $null; Entry = $null } }
         $result = Resolve-YurunaConfigSecretValue -Location $location -Descriptor $descriptor -StoredValue $StoredValue
     } else {
-        $result = Get-YurunaConfigValue -Id $Id -Key $Key -Path $Path -RepoRoot $RepoRoot -ResolveSecret
+        $result = Get-YurunaConfigValue -ID $ID -Key $Key -Path $Path -RepoRoot $RepoRoot -ResolveSecret
     }
     return [pscustomobject]@{ State = $result.State; Entry = $result.Entry }
 }
@@ -896,13 +896,13 @@ function Get-YurunaConfigValue {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [Parameter(Mandatory)][object]$Key,
         [string]$Path,
         [string]$RepoRoot,
         [switch]$ResolveSecret
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     $snapshot = Invoke-YurunaConfigProvider -Location $location -Operation Read
     $segments = @(Get-YurunaConfigKeySegment $Key)
     $leaf = if ($location.Merge -eq 'operator-keys' -and $segments[0] -ne 'active') {
@@ -919,7 +919,7 @@ function Get-YurunaConfigValue {
     if (-not $leaf.Exists) { $source = 'absent' }
     $result = [pscustomobject]@{ Exists = $leaf.Exists; Value = $leaf.Value; Source = $source; State = $null; Entry = $null }
     if ($ResolveSecret) {
-        $descriptor = Get-YurunaConfigSecretDescriptor -Id $Id -Key $segments -RepoRoot $location.RepoRoot
+        $descriptor = Get-YurunaConfigSecretDescriptor -ID $ID -Key $segments -RepoRoot $location.RepoRoot
         if ($descriptor -and $descriptor.VaultKey) {
             $secret = Resolve-YurunaConfigSecretValue -Location $location -Descriptor $descriptor -StoredValue $leaf.Value
             $result.Value = $secret.Value
@@ -1067,6 +1067,10 @@ function Invoke-YurunaConfigChange {
                 $report = @([pscustomobject]@{ Path = $Location.Id; Previous = '<set>'; Current = $next })
             }
             foreach ($change in $report) {
+                # Proxy enrollment already reports the old and new fingerprints
+                # and the history directory before it submits the document.
+                if ($Writer -ceq 'proxy-enrollment' -and $Location.Id -eq 'test-config' -and
+                    $change.Path -ceq 'repositories.mirror.verificationPublicKeys') { continue }
                 $messageKey = 'runner.config_document_value_replaced_no_history'
                 $parameters = @{
                     document = $Location.FileName; path = $change.Path; previous = $change.Previous; current = $change.Current
@@ -1119,8 +1123,8 @@ function Write-YurunaConfigReconciliationReport {
         Report changed values in a reconciliation with credential values masked.
     #>
     [CmdletBinding()]
-    param([string]$Id = 'test-config', [object[]]$Change)
-    $document = if ($Id -eq 'test-config') { 'test.config.yml' } else { $Id }
+    param([string]$ID = 'test-config', [object[]]$Change)
+    $document = if ($ID -eq 'test-config') { 'test.config.yml' } else { $ID }
     foreach ($item in $Change) {
         $previous = $item.Previous
         $current = $item.Current
@@ -1164,7 +1168,7 @@ function Set-YurunaConfigDocument {
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Content')]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [Parameter(Mandatory, ParameterSetName = 'Content')][Collections.IDictionary]$Content,
@@ -1174,12 +1178,12 @@ function Set-YurunaConfigDocument {
         [Parameter(ParameterSetName = 'Content')][scriptblock]$Merge,
         [Parameter(DontShow)][object[]]$ReportMigration
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     if (-not $PSCmdlet.ShouldProcess($location.Path, 'Write configuration')) { return }
     Initialize-YurunaConfigWriteDirectory -Location $location
     $textInput = $PSCmdlet.ParameterSetName -eq 'Text'
     $requireLock = $PSBoundParameters.ContainsKey('ExpectedRevision')
-    return Use-YurunaConfigLock -Id $Id -Path $Path -RepoRoot $RepoRoot -RequireLock:$requireLock -Action {
+    return Use-YurunaConfigLock -ID $ID -Path $Path -RepoRoot $RepoRoot -RequireLock:$requireLock -Action {
         $skipParse = $textInput -and -not (Test-YurunaConfigParser -Location $location)
         $snapshot = Invoke-YurunaConfigProvider -Location $location -Operation Read -Arguments @{ SkipParse = $true }
         Test-YurunaConfigRevision -Location $location -Snapshot $snapshot -ExpectedRevision $ExpectedRevision
@@ -1191,13 +1195,13 @@ function Set-YurunaConfigDocument {
             $rendered = $Text
         } else {
             $proposed = if ($Merge) { & $Merge (Copy-YurunaConfigContent -Content $snapshot.Content) $Content } else { $Content }
-            if ($proposed -isnot [Collections.IDictionary]) { throw "config-corrupt: $Id requires a configuration mapping." }
+            if ($proposed -isnot [Collections.IDictionary]) { throw "config-corrupt: $ID requires a configuration mapping." }
             $rendered = ConvertTo-YurunaConfigDocumentText -Location $location -Current $snapshot -Content $proposed
         }
         if ($location.Merge -eq 'operator-keys') {
-            if ($skipParse) { throw "config-parser-unavailable: $Id requires parsed operator keys." }
+            if ($skipParse) { throw "config-parser-unavailable: $ID requires parsed operator keys." }
             foreach ($key in $proposed.Keys) {
-                if ($key -cne 'active') { throw "config-key-readonly: $Id cannot write $key." }
+                if ($key -cne 'active') { throw "config-key-readonly: $ID cannot write $key." }
             }
             if (-not $snapshot.Exists -and -not $proposed.Contains('active')) {
                 return [pscustomobject]@{ Wrote = $false; Revision = 'absent'; Content = $proposed; PreviousPath = $null; Replaced = @() }
@@ -1215,22 +1219,22 @@ function New-YurunaConfigDocument {
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Template')]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [Parameter(Mandatory, ParameterSetName = 'Content')][Collections.IDictionary]$Content,
         [Parameter(Mandatory, ParameterSetName = 'Text')][AllowEmptyString()][string]$Text,
         [Parameter(Mandatory)][string]$Writer
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     if (-not $PSCmdlet.ShouldProcess($location.Path, 'Create configuration')) { return }
-    $arguments = @{ Id = $Id; Path = $Path; RepoRoot = $RepoRoot; Writer = $Writer; ExpectedRevision = 'absent'; Confirm = $false }
+    $arguments = @{ Id = $ID; Path = $Path; RepoRoot = $RepoRoot; Writer = $Writer; ExpectedRevision = 'absent'; Confirm = $false }
     switch ($PSCmdlet.ParameterSetName) {
         'Content' { $arguments.Content = $Content }
         'Text' { $arguments.Text = $Text }
         'Template' {
             if ($location.Seed -ne 'copy' -or -not $location.TemplatePath -or -not [IO.File]::Exists($location.TemplatePath)) {
-                throw "config-template-unavailable: $Id cannot be seeded."
+                throw "config-template-unavailable: $ID cannot be seeded."
             }
             $arguments.Text = [IO.File]::ReadAllText($location.TemplatePath)
         }
@@ -1245,16 +1249,16 @@ function Remove-YurunaConfigDocument {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [Parameter(Mandatory)][string]$Writer,
         [ValidateNotNullOrEmpty()][string]$ExpectedRevision
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     if (-not $PSCmdlet.ShouldProcess($location.Path, 'Remove configuration')) { return }
     $requireLock = $PSBoundParameters.ContainsKey('ExpectedRevision')
-    return Use-YurunaConfigLock -Id $Id -Path $Path -RepoRoot $RepoRoot -RequireLock:$requireLock -Action {
+    return Use-YurunaConfigLock -ID $ID -Path $Path -RepoRoot $RepoRoot -RequireLock:$requireLock -Action {
         # A repair must be able to recover a document that cannot parse.
         $snapshot = Invoke-YurunaConfigProvider -Location $location -Operation Read -Arguments @{ SkipParse = $true }
         Test-YurunaConfigRevision -Location $location -Snapshot $snapshot -ExpectedRevision $ExpectedRevision
@@ -1269,7 +1273,7 @@ function Set-YurunaConfigValue {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [Parameter(Mandatory)][object]$Key,
@@ -1277,10 +1281,10 @@ function Set-YurunaConfigValue {
         [Parameter(Mandatory)][string]$Writer,
         [ValidateNotNullOrEmpty()][string]$ExpectedRevision
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     if (-not $PSCmdlet.ShouldProcess($location.Path, 'Set configuration value')) { return }
     $segments = @(Get-YurunaConfigKeySegment $Key)
-    if ($segments.Count -eq 0 -or '' -in $segments) { throw 'config-key-invalid: expected a non-empty key path.' }
+    if ($segments.Count -eq 0 -or '' -in $segments) { throw 'config-key-invalid: expected a nonempty key path.' }
     $leafValue = $Value
     $mergeValue = {
         param($existing, $unused)
@@ -1298,7 +1302,7 @@ function Set-YurunaConfigValue {
         $parent[$segments[-1]] = $leafValue
         return $existing
     }.GetNewClosure()
-    $arguments = @{ Id = $Id; Path = $Path; RepoRoot = $RepoRoot; Writer = $Writer; Confirm = $false }
+    $arguments = @{ Id = $ID; Path = $Path; RepoRoot = $RepoRoot; Writer = $Writer; Confirm = $false }
     if ($PSBoundParameters.ContainsKey('ExpectedRevision')) { $arguments.ExpectedRevision = $ExpectedRevision }
     return (Set-YurunaConfigDocument @arguments -Content ([ordered]@{}) -Merge $mergeValue)
 }
@@ -1310,17 +1314,17 @@ function Save-YurunaConfigVersion {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [Parameter(Mandatory)][string]$Writer,
         [AllowNull()][AllowEmptyString()][string]$NewText
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     if (-not $PSCmdlet.ShouldProcess($location.Path, 'Retain configuration version')) { return }
     $versionWriter = $Writer
     $compareText = $PSBoundParameters.ContainsKey('NewText') -and $null -ne $NewText
-    return Use-YurunaConfigLock -Id $Id -Path $Path -RepoRoot $RepoRoot -Action {
+    return Use-YurunaConfigLock -ID $ID -Path $Path -RepoRoot $RepoRoot -Action {
         $snapshot = Invoke-YurunaConfigProvider -Location $location -Operation Read -Arguments @{ SkipParse = $true }
         if (-not $snapshot.Exists -or ($compareText -and $snapshot.Text -ceq $NewText)) { return }
         $version = Get-YurunaConfigVersionName -Location $location -Writer $versionWriter
@@ -1335,11 +1339,11 @@ function Get-YurunaConfigHistory {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     foreach ($entry in @(Invoke-YurunaConfigProvider -Location $location -Operation ListPrevious)) {
         $parses = $false
         try {
@@ -1369,30 +1373,30 @@ function Restore-YurunaConfigDocument {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [Parameter(Mandatory, ParameterSetName = 'Version')][string]$Version,
         [Parameter(Mandatory, ParameterSetName = 'LegacyPath')][string]$LegacyEntryPath,
         [Parameter(Mandatory)][string]$Writer
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     $source = if ($LegacyEntryPath) { $LegacyEntryPath } else { $Version }
     $restoreWriter = $Writer
     if (-not $PSCmdlet.ShouldProcess($location.Path, "Restore configuration version $source")) { return }
-    return Use-YurunaConfigLock -Id $Id -Path $Path -RepoRoot $RepoRoot -Action {
+    return Use-YurunaConfigLock -ID $ID -Path $Path -RepoRoot $RepoRoot -Action {
         $previous = if ($LegacyEntryPath) {
             Read-YurunaConfigFile -Location $location -FilePath $LegacyEntryPath -NoCache
         } else {
             Invoke-YurunaConfigProvider -Location $location -Operation ReadPrevious -Arguments @{ Version = $Version }
         }
-        if ($previous.Content -isnot [Collections.IDictionary]) { throw "config-corrupt: $Id version does not contain a mapping." }
+        if ($previous.Content -isnot [Collections.IDictionary]) { throw "config-corrupt: $ID version does not contain a mapping." }
         $snapshot = Invoke-YurunaConfigProvider -Location $location -Operation Read -Arguments @{ SkipParse = $true }
         if ($snapshot.Exists) {
             try {
                 $snapshot.Content = ConvertFrom-YurunaConfigText -Location $location -Text $snapshot.Text
             } catch {
-                Write-Verbose "Recovering $Id from a previous version."
+                Write-Verbose "Recovering $ID from a previous version."
             }
         }
         Invoke-YurunaConfigChange -Location $location -Snapshot $snapshot -Text $previous.Text -Content $previous.Content `
@@ -1407,19 +1411,19 @@ function Update-YurunaConfigDocument {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$ID,
         [string]$Path,
         [string]$RepoRoot,
         [Parameter(Mandatory)][string]$Writer
     )
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     $cmdlet = $PSCmdlet
     $reconcileWriter = $Writer
     if (-not $WhatIfPreference -and $location.Seed -eq 'copy' -and [IO.File]::Exists($location.TemplatePath) -and
         -not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($location.Path))) {
         Initialize-YurunaConfigWriteDirectory -Location $location
     }
-    return Use-YurunaConfigLock -Id $Id -Path $Path -RepoRoot $RepoRoot -Action {
+    return Use-YurunaConfigLock -ID $ID -Path $Path -RepoRoot $RepoRoot -Action {
         $snapshot = Invoke-YurunaConfigProvider -Location $location -Operation Read -Arguments @{ NoCache = $true }
         $result = [pscustomobject]@{
             Content = $snapshot.Content; Revision = $snapshot.Revision; Wrote = $false; Seeded = $false
@@ -1429,7 +1433,7 @@ function Update-YurunaConfigDocument {
             return $result
         }
         if (-not $location.TemplatePath -or -not [IO.File]::Exists($location.TemplatePath)) {
-            throw "config-template-unavailable: $Id requires a template."
+            throw "config-template-unavailable: $ID requires a template."
         }
         $templateText = [IO.File]::ReadAllText($location.TemplatePath)
         $template = [pscustomobject]@{
@@ -1449,7 +1453,7 @@ function Update-YurunaConfigDocument {
         }
         if ($rendered -cne $snapshot.Text -and $cmdlet.ShouldProcess($location.Path, 'Reconcile configuration')) {
             Initialize-YurunaConfigWriteDirectory -Location $location
-            Write-YurunaConfigReconciliationReport -Id $Id -Change $result.Replaced
+            Write-YurunaConfigReconciliationReport -ID $ID -Change $result.Replaced
             $write = Invoke-YurunaConfigChange -Location $location -Snapshot $snapshot -Text $rendered -Content $result.Content -Writer $reconcileWriter `
                 -SuppressReport -ReportRemoved $result.Removed -ReportMigration $result.Migrated
             $result.Wrote = $write.Wrote
@@ -1526,14 +1530,14 @@ function Get-YurunaConfigOverride {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
-        [string]$Id = 'test-config',
+        [string]$ID = 'test-config',
         [string]$Path,
         [string]$RepoRoot,
         [string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
         [string]$PrivateRoot
     )
 
-    $location = Resolve-YurunaConfigLocation -Id $Id -Path $Path -RepoRoot $RepoRoot
+    $location = Resolve-YurunaConfigLocation -ID $ID -Path $Path -RepoRoot $RepoRoot
     $overrides = [ordered]@{}
     if ($location.Id -ne 'test-config') { return $overrides }
     if (-not $RuntimeDir) { $RuntimeDir = Join-Path $location.RepoRoot 'test/status/runtime' }
@@ -1550,7 +1554,7 @@ function Get-YurunaConfigOverride {
             if (-not [IO.Path]::IsPathRooted($recordedPath) -and [IO.Path]::IsPathFullyQualified($workingDirectory)) {
                 $recordedPath = [IO.Path]::GetFullPath($recordedPath, $workingDirectory)
             }
-            $recordedPath = Get-YurunaConfigPath -Id $Id -Path $recordedPath -RepoRoot $location.RepoRoot
+            $recordedPath = Get-YurunaConfigPath -ID $ID -Path $recordedPath -RepoRoot $location.RepoRoot
             $recordedConfig = Resolve-YurunaCanonicalPath -Path $recordedPath
             $currentConfig = Resolve-YurunaCanonicalPath -Path $location.Path
             $comparison = if ([OperatingSystem]::IsLinux()) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }

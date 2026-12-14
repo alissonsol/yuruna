@@ -1,65 +1,62 @@
 <a id="4268e4cb-0001"></a>
 
-# Yuruna download-agent service -- one download for the whole lab
+<a id="yuruna-download-agent-service----one-download-for-the-whole-lab"></a>
 
-> **Who this is for.** An operator running Yuruna test hosts against a shared
-> pool NAS who is tired of every host pulling the same multi-gigabyte ISO from
-> the internet. It is not a guide to writing test sequences. It assumes the
-> **pool storage tier is already configured** (`networkStorage.pool*` in
-> `config/current/test.config.yml`); without a share there is nowhere for the image pool to
-> live and the service is skipped.
+# Download agent
+
+> **Who this is for.** Operators configuring guest media reuse in a Syzygy lab.
+> The download agent uses the image storage tier and keeps its audit and
+> status on the pool tier.
 
 <a id="4268e4cb-0002"></a>
 
 ## What it is
 
-The **download-agent service** is an extension service VM
-(`yuruna-download-agent-service`) that owns a **Download pool** on the pool
-share. It resolves each guest image the way the host scripts do, downloads it
+The **download agent** runs on a service VM
+(`yuruna-download-agent-service`) that serves guest media from `yuruna.images`.
+It resolves each guest image the way the host scripts do, downloads it
 once, verifies the publisher checksum, stores it under a content-addressed
 generation name, and serves the bytes over HTTP with `Range` support. A host
 does not take the agent's word for an Ubuntu image: it checks the bytes against
 the publisher's checksum list itself, and deletes and refuses an image no list
 names. A background scanner re-checks each image against its origin on a schedule so the
 pool never drifts silently out of date, and an embedded web UI shows what the
-pool holds and what it costs in disk, and can force a refresh, a delete, or a
-prune.
+pool holds and what it costs in disk. Operators can force a refresh and can
+delete or prune completed images in local mode.
 
-Three properties shape everything else:
-
-- **Degrade, never fail.** The agent is an optimization. A host that cannot
-  reach it, an agent whose pool share is unmounted, an origin that is down: each
-  falls back to the behavior of a lab with no agent. Nothing about the agent can
-  fail a test cycle.
+- **Reuse across labs.** Shared image storage coordinates downloads by artifact.
+  A managed request retries through the download agent when the agent or share
+  is unavailable. Standalone hosts and labs with confirmed local storage keep
+  their existing origin fallback.
 - **Reads are open, writes are gated.** The UI, the catalog, the metadata, the
   bytes, and `/healthz` answer any client on the trusted LAN. Refresh, delete,
-  and prune require the dashboard's rotating Lab token or the internal authentication key.
+  and prune require the dashboard's rotating lab token or the internal authentication key.
   Every request must name the agent in its `Host` header by an address, its
   host name, `localhost`, or a name the building host lists in
   [`vmStart.serviceHostNames`](test-config.md#42b11c32-0015); any other name is
   refused (`421`), so a page whose own name was made to resolve to the agent
   cannot start downloads through it.
-- **The pool is the durable part.** The VM is disposable -- stopping the service
-  destroys it, and starting it rebuilds from the base image. Everything
-  downloaded lives on the pool share and is adopted again by the rebuilt agent.
+- **The shares are durable.** Stopping the service destroys the VM. A rebuilt
+  agent reads verified artifacts from image storage and writes per-lab
+  service state to pool storage.
 
 Every host-side `Get-Image.ps1` asks the agent before it contacts a publisher --
 the Ubuntu Server ISOs, the shared extension cloud image, Amazon Linux 2023,
 virtio-win, and (best effort) the Windows 11 media. What each script does with
 the answer is in
 [guest-image-setup.md](guest-image-setup.md#agent-first-image-downloads): a host
-holding the current artifact stops immediately, a host that needs bytes takes
-them from the LAN, and anything else falls back to the publisher path with the
-same output and exit codes as a lab that runs no agent.
+holding the current artifact stops immediately, and a host that needs bytes
+takes them from the LAN. The caching proxy and download agent may fetch the
+base cloud image during first-start bootstrap.
 
-The Go daemon (image pool over the pool share, freshness scanner,
+The Go daemon (image store over image storage, freshness scanner,
 single-flight downloads, embedded web UI) lives under
 [`server/`](../test/extension/download-agent-service/server/) inside the
 extension. The extension's own `default.psm1` exposes the host-side cmdlet
 vocabulary shared across extension areas: `Get-DownloadAgentServiceInfo`
 returns the uniform status hashtable, currently a stub whose flags stay
-`$false` until host-side status probing against a running agent VM is wired
-up; `Test-DownloadAgentServiceHost` is the reachability pre-flight a caller
+`$false` until host-side status probing against a running download agent VM is wired
+up; `Test-DownloadAgentServiceHost` is the reachability preflight a caller
 runs *before* committing to an agent address, so an unreachable agent
 surfaces up front rather than in the middle of a multi-gigabyte fetch.
 
@@ -67,10 +64,11 @@ surfaces up front rather than in the middle of a multi-gigabyte fetch.
 
 ## Activating it
 
-With pool storage configured, `install/setup.ps1` runs the agent's stop/start
-pair by default in **Lab** mode. A **Standalone** host can start it by hand or
-set `downloadAgentService.enabled: true`.
-The step is non-critical -- a failed agent build never fails setup.
+In local mode, `New-LocalLabStorage.ps1` creates `yuruna.images` beside
+`yuruna.pool` and `yuruna.stash` under the lab folder. In NAS mode,
+`Start-Syzygy.ps1` verifies a separate images account and creates
+`yuruna.images` directly within the selected SMB share. Point multiple labs
+at that same location to reuse the downloaded media.
 
 To bring it up or rebuild it by hand:
 
@@ -81,12 +79,9 @@ pwsh test/service/Stop-DownloadAgentServiceVM.ps1   # tears the VM down; the poo
 
 `Start-DownloadAgentServiceVM.ps1`, in order:
 
-1. **Gates on the pool credential.** A NAS user with no *stored* password is a
-   hard stop before anything is built: a mapped-but-unstored vault key would
-   make the guest seed bake an auto-generated value the NAS rejects
-   (`cifs mount error(13)`), and the VM would come up serving an empty pool. A
-   credential that is stored but does not authenticate is a warning only -- the
-   daemon runs fine against an offline share, reporting `poolAvailable:false`.
+1. **Checks the pool and images bindings.** Each share uses its own scoped
+   credential from the configuration service. A missing image mount leaves the
+   daemon available for diagnostics and unable to serve image media.
 2. **Starts the Syzygy service first.** The guest fetches the framework
    archive from `http://<host>:<port>/yuruna-archive.tar.gz` minutes into its
    first boot.
@@ -106,27 +101,20 @@ so before it changes anything.
 
 If `:80` never comes up, the script SSHes into the guest with the harness key and
 prints `cloud-init status`, the unit's journal, the listener table, the pool
-mount state, and the tail of `/var/log/cloud-init-output.log` -- so a failed build
+and images mount state, and the tail of `/var/log/cloud-init-output.log` -- so a failed build
 shows the reason instead of a dead URL.
 
 <a id="4268e4cb-0004"></a>
 
 ## The Download pool
 
-Everything lives under the pool share:
+Artifacts and service state have separate roots.
 
 ```
-<pool root>/
-  images/
-    .agent-lease.json                      single-writer lease
-    <hostType>/<imageKey>/
-      current.<arch>.<variant>.json        pointer -- written LAST
-      <upstreamFilename>.<sha256[:12]>            generation artifact
-      <upstreamFilename>.<sha256[:12]>.meta.json  its sidecar
-      <older generation> + sidecar                one previous, retained
-      .staging/                            agent-private, swept on every scan
-      manual/<arch>.<variant>/             drop a hand-downloaded artifact here
-  download-agent-service/
+yuruna.images/
+    <hostType>/<imageKey>/                 local generations and manual drops
+    .downloads/                           shared NAS reservations and generations
+yuruna.pool/download-agent-service/
     audit.<agent>.jsonl                    one line per unlock and mutation
     status.<agent>.json                    last snapshot
 ```
@@ -145,30 +133,29 @@ Everything lives under the pool share:
 **Why generation names instead of plain upstream filenames.** Several families
 publish a fixed filename whose content changes (the cloud image, daily ISOs).
 With plain names, promoting a new download would rename over the previous
-generation -- destroying retention -- and over a file the daemon may be
-streaming to a host, which SMB does not do atomically. With
-generations, a refresh writes into `.staging/`, verifies, renames into place,
-writes the sidecar, and only then replaces the tiny pointer file. A reader
-already streaming keeps its handle on the old generation. Content addressing
-also gives free dedup: a re-download whose hash matches an existing generation
-just re-stamps freshness and rewrites the pointer. A file already under that
-name with a different byte count is not the generation its name claims (a copy
-cut short), so the verified bytes replace it; a reader already streaming it keeps
-its handle.
+generation and could disrupt a host streaming it over SMB. In local mode, a
+refresh writes into `.staging/`, verifies the bytes, moves them into place,
+writes a sidecar, and updates the pointer last. A host already streaming the
+old generation keeps its file handle. When the new hash matches an existing
+generation, the agent can update its freshness and pointer. When an existing
+file has the right name and wrong byte count, verified bytes replace it while
+an existing reader keeps its handle. In shared NAS mode, each attempt stages
+under `.downloads/` and publishes a result record after verifying and moving
+its payload into place.
 
-**Retention** is the pointer's generation plus one previous, per identity. The
-`manual/` folders are outside it: they hold nothing the agent put there, and a
-file waiting in one is adopted rather than swept.
+**Retention.** Local mode retains the current and previous generation per
+identity. A NAS store retains completed generations until manual deletion.
+Stop image writers in every lab using the share and verify all transfers
+are closed before deleting the shared folder on the NAS or through SMB.
 
-**The lease.** Nothing stops two machines sharing one NAS from each running an
-agent, so the agents keep a lease at `images/.agent-lease.json`,
-renewed every scan and considered expired after three scan intervals. An agent
-that finds a live lease held by someone else enters **read-only mode**: it still
-serves committed generations and answers metadata, but defers downloads,
-deletes and prunes to the holder (`503` with reason `lease-read-only`) and
-reports `leaseHolder` in its status. Correctness never depends on the
-lease -- generation-addressed storage makes concurrent writers safe on its own;
-the lease only makes duplicate work rare.
+**NAS admission.** One Syzygy downloads an artifact initially. Another Syzygy
+may start after `networkStorage.single-download-limit` seconds, which defaults
+to 10,800. The first verified result becomes available to all labs. The other
+Syzygy verifies that result before canceling its own transfer. An interrupted
+attempt can keep its reservation when its stream closure cannot be confirmed.
+To clear an abandoned reservation, identify the image and claim path from
+the diagnostics, stop all agents using the share, confirm their transfers
+closed, and clear the abandoned record before restarting the agents.
 
 **Operational state** -- `audit.<agent>.jsonl` (one line per unlock and pool
 mutation) and `status.<agent>.json` (last action, counters, health, heartbeat)
@@ -207,12 +194,12 @@ acts on anything whose freshness expires within `prefetchLeadSeconds`:
 - **Origin unreachable** -> nothing is stamped. The pool serves stale rather than
   certifying staleness as freshness.
 
-Two caching-proxy-service rules are load-bearing and easy to get backward:
+Two caching proxy rules are load-bearing and easy to get backward:
 
 | Traffic | Path | Why |
 |---|---|---|
 | Byte downloads | Squid first (`:3128` / ssl-bump `:3129`), direct on any proxy failure including the offline-mode `504` | The bytes are exactly what a cache is for |
-| Freshness probes and resolver fetches | **always direct** | The proxy pins `.iso`/`.zip` with `override-expire override-lastmod` and runs `offline_mode` after prewarm. A proxied `HEAD` returns frozen prewarm-era headers as a success, which would certify staleness as freshness forever |
+| Freshness probes and resolver fetches | **always direct** | The proxy pins `.iso`/`.zip` with `override-expire override-lastmod` and runs `offline_mode` after cache warming. A proxied `HEAD` returns headers frozen during cache warming as a success, which would certify staleness as freshness forever |
 
 **Seeding.** Content enters the pool three ways. With `autoSeed` on (the
 default), each scan reads the pool aggregator's host roster, derives the host
@@ -299,27 +286,28 @@ so whichever surface sent you there you fetch the artifact the pool would have
 held anyway. The raw resolver error stays available: it is the line's tooltip,
 and the [Diagnostics page](#diagnostics) keeps the whole capture.
 
-The folder is `images/<hostType>/guest.windows.11/manual/<arch>.<variant>/` on
-the pool share -- one per architecture that host type can run, so an ARM64
-Hyper-V host has somewhere to be handed its media even though the amd64 row is
-the one an x86-64 host reads. The agent creates it as soon as the family goes
-unavailable, and
-the UI names it as the share path -- `//nas/share/...`, what your file manager
-opens -- when the daemon was given `--pool-network-path`, which the guest seed
-fills in from the pool config; otherwise it names its own mount point.
+The drop folder is `<hostType>/guest.windows.11/manual/<arch>.<variant>/`
+under image storage. Each supported architecture has its own folder, so
+ARM64 and x86-64 Hyper-V hosts get the corresponding media. The agent creates
+the folder when the family becomes unavailable. The UI shows the SMB path
+(`//nas/share/...`) when the guest supplies `--images-network-path` from the
+images binding. Otherwise it shows the path under the guest mount point.
 
 What happens next needs no button. Within one scan the agent notices the file,
 waits until it has stopped growing (a copy in progress must not be published as
 a whole ISO), checks that the image is whole, hashes it, moves it in under the
-usual generation name, writes the sidecar and flips the pointer. A copy that
+usual generation name, and publishes it through the local pointer or the
+shared NAS result record. A copy that
 paused for longer than the wait is caught by the image itself: the file must
 reach the size its ISO 9660 volume descriptor declares, and its UDF volume must
 end with its closing anchor descriptor, which a copy that set the full length
 before writing the bytes has not reached. Until then the row shows why the drop
-was not adopted, and the file stays in the folder for the copy to finish. From that moment it is an ordinary pool entry:
-served to every host over the LAN, counted in the totals, deletable and
-prunable. Its `checksumVerdict` is `none` and its `sourceUrl` is the page it came
-from -- the agent proves nothing about bytes it did not download, and says so.
+was not adopted, and the file stays in the folder for the copy to finish.
+After adoption, the agent serves the image over the LAN and counts it in the
+totals. Operators can delete or prune it in local mode. Shared NAS generations
+require manual cleanup. Its `checksumVerdict` is `none` and its `sourceUrl` is
+the publisher's download page. The agent can check file integrity, but only
+the operator knows where these bytes came from.
 
 Only a family with a hand-download path adopts this way, which today is
 Windows 11. Every other family has a resolver of its own -- virtio-win too,
@@ -350,6 +338,18 @@ table's deep-link or directly at the base URL the marker publishes. Reads are
 open on the LAN; the page polls the same `GET /api/v1/images` that automation
 uses, so the UI has no private endpoints.
 
+The catalog and status requests share one storage scan. The agent reads
+each distinct shared image recipe once per scan, with at most four
+metadata reads in parallel. After three seconds the agent can return the
+last complete catalog with its original `asOfUtc` and the time spent on
+the current read in `catalogPendingSeconds`. The page marks the delay and
+polls again every five seconds while visible.
+
+Before the first catalog is ready, a slow read returns HTTP `503` with
+`reason: catalog-pending` and a `Retry-After` header. If the agent has
+already checked the mount, `/api/v1/status` can report storage availability
+while the catalog is pending. It omits totals until a scan completes.
+
 <a id="4268e4cb-0009"></a>
 
 ### The per-image API
@@ -359,13 +359,13 @@ its own by the `{hostType}/{imageKey}` pair the pool catalog names it with:
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/api/v1/status` | none | agent-level state: pool availability, lease holder, scanner cadence, last and next scan |
+| GET | `/api/v1/status` | none | agent-level state, including image storage mode, availability, and scan cadence |
 | GET | `/api/v1/images/{hostType}/{imageKey}` | none | one image's catalog entry -- its generations, freshness and current verdict |
 | GET | `/api/v1/images/{hostType}/{imageKey}/file/{generation}` | none | the artifact bytes for one generation, which is how a host fetches an image rather than downloading it from upstream |
 | POST | `/api/v1/images/{hostType}/{imageKey}/ensure` | none | make sure this generation is present, downloading it if it is not. **Deliberately ungated**: it is the call a host makes for itself on the read path, and gating it would mean a host could not fetch an image without an operator credential. It creates no new artifact an unauthenticated caller could not already request. An identity the host type cannot use -- an arch it does not run, or a best-effort family it does not take -- answers `404` `unsupported`, and a request a browser marks cross-site answers `403`, so a page elsewhere cannot start downloads through an operator's browser |
 | POST | `/api/v1/images/{hostType}/{imageKey}/refresh` | lab-token | re-check this one image upstream now |
-| POST | `/api/v1/images/{hostType}/{imageKey}/delete` | lab-token | delete a generation |
-| POST | `/api/v1/images/{hostType}/{imageKey}/prune` | lab-token | drop the superseded generations of this image |
+| POST | `/api/v1/images/{hostType}/{imageKey}/delete` | lab-token | delete a generation in local mode |
+| POST | `/api/v1/images/{hostType}/{imageKey}/prune` | lab-token | drop the superseded generations of this image in local mode |
 
 `POST /api/v1/refresh` (below) is the pool-wide counterpart to the per-image
 `refresh`, and is the one route gated by the shared **bearer** token rather
@@ -375,9 +375,9 @@ than a UI session -- it is meant for automation, not a button.
 
 ### What you can see
 
-**Agent header** -- daemon version; pool availability; lease state (holder, or
-read-only when another agent holds it); scanner cadence with last and next scan
-time; auto-seed status and the last seed outcome.
+**Agent header** shows the daemon version, images availability, scanner
+cadence, and the most recent auto-seed outcome. A pending NAS download shows
+the time when a second Syzygy can begin.
 
 **One row per `(hostType, imageKey, arch, variant)`:**
 
@@ -429,7 +429,7 @@ All three are per-row and gated (an unlocked session or a bearer). Each appends
 `<pool root>/download-agent-service/audit.<agent>.jsonl` and is also available as an API
 route for automation. Unlock attempts land in the same file as `unlock` lines
 (outcome `ok`, `refused`, `throttled`, or `unavailable`, with the caller's
-address), so the trail shows who opened the board as well as what they changed.
+address), so the trail shows who opened the board and what they changed.
 
 | Action | What it does | Reach for it when |
 |---|---|---|
@@ -484,7 +484,7 @@ without waiting out the TTL or rebuilding.
 ## Unlocking the actions
 
 **Usually there is nothing to unlock.** Open the Download pool from the *Yuruna
-hosts* dashboard -- the *Extension hosts* table, `Download-agent service` -- and it
+hosts* dashboard -- the *Extension hosts* table, `Download agent` -- and it
 arrives already unlocked. That link goes through the aggregator's `/go/stash`
 redirect, which hands the page a short-lived control proof in the URL fragment
 (never sent to a server, never in an access log); the page exchanges it for a
@@ -535,19 +535,19 @@ passcode, a code that walks out of the lab expires by itself.
 ## Discovery, ports, and the Extension hosts row
 
 The daemon listens on `0.0.0.0:80` in the guest, plain HTTP on the trusted LAN,
-the same posture as the stash and pool-control services.
+the same posture as the stash and pool control services.
 
 The host advertises the agent two independent ways, and either alone paints the
 dashboard row:
 
 - **The marker.** `runtime/download-agent-service.json` --
-  `{active, vmName, hostType, startedAtUtc, downloadAgentServiceBaseUrl}` --
+  `{active, area, vmName, hostType, startedAtUtc, downloadAgentBaseUrl}` --
   written by the start script and folded into `host.registration.json`, which the
   aggregator already polls. `active` carries the **readiness verdict**, not "the
   script ran": a bring-up that never saw `:80` publishes `active:false` rather
   than deep-linking operators to a dead UI.
 - **The beacon.** The daemon posts to the aggregator's `/announce` at boot, every
-  15 minutes, and once more as a goodbye on shutdown.
+  two minutes by default, and once more as a goodbye on shutdown.
 
 <a id="4268e4cb-0010"></a>
 
@@ -555,13 +555,12 @@ dashboard row:
 
 A standalone UTM service start defaults to Shared NAT on Wi-Fi. In that mode
 the start script forwards **host `:8082` to guest `:80`** and writes the marker's
-`downloadAgentServiceBaseUrl` as `http://<mac-lan-ip>:8082/`. With a bridged
+`downloadAgentBaseUrl` as `http://<mac-lan-ip>:8082/`. With a bridged
 bundle, the marker carries the VM's own LAN address. For the macOS lab's
 Bridged default and the Shared NAT option, see the [Syzygy network mode instructions](lab-operator.md#b4-start-the-stash-service).
 
-The port is fixed, not picked at runtime: `:80` is the caching-proxy-service's
-CA-cert endpoint, `:2222` is the stash service, and `:8091` is the pool-control
-service.
+The port is fixed, not picked at runtime: `:80` is the caching proxy's
+CA-cert endpoint, `:2222` is the stash service, and `:8091` is the pool control service.
 Asking for a port already forwarded would attach to that forwarder and publish
 the wrong service at the advertised URL.
 
@@ -585,7 +584,7 @@ somewhere discovery cannot see.
 
 Five keys under `downloadAgentService` in `config/current/test.config.yml`; the reference
 table is in
-[test-config.md](test-config.md#downloadagentservice--the-pool-wide-image-downloader).
+[test-config.md](test-config.md#42b11c32-0006).
 
 ```yaml
 downloadAgentService:
@@ -601,8 +600,9 @@ line in the guest seed, so a change takes effect on the next stop/start of the
 agent VM, not on the next cycle. The same defaults are compiled into the daemon,
 so a bare daemon and one with no config block behave identically.
 
-Joining lab hosts need **no** new config key -- discovery rides the aggregator,
-with the environment pin above as the manual override.
+Enrollment records the lab's images mode on pool workers. Workers need no
+manual image storage settings. Discovery uses the aggregator, with the
+environment pin above as the manual override.
 
 <a id="4268e4cb-0013"></a>
 
@@ -632,19 +632,20 @@ held only live credentials.
 |---|---|---|
 | Start script times out waiting on `:80` | First boot is still installing the toolchain and building the daemon | Re-run to re-check, or raise `YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS`. The printed `cloud-init status` says whether it is still running |
 | Start script prints a `go build` or `apt` error | Package or source problem in the guest | The log tail names the line; fix and rebuild with Stop then Start |
-| Daemon serves, UI says `poolAvailable:false` | The pool share did not mount in the guest | Check the NAS credential (`Set-Password` the `poolStorageNetworkUser`) and that the share is reachable, then rebuild. The daemon deliberately keeps serving; every `ensure` answers `pool-unavailable` and hosts fall back |
+| Daemon serves, UI reports images unavailable | Image storage did not mount in the guest | Verify the configured images path and account from the Syzygy host. Run `Start-Syzygy.ps1` to review the binding. |
+| Catalog is still loading or showing an older timestamp | Reading image metadata is slow | Compare the Images parent directory and account under **Storage** on the [lab dashboard](caching.md#42f6b05f-0044). Check `agent.imagesAvailable` on `/api/v1/status`. If it is true and the delay keeps growing, check SMB latency from the agent VM. |
 | "the daemon IS serving in-guest but this host cannot connect" | The address is not reachable from here | A stale DHCP lease (compare the guest console's own `eth0` line), a guest firewall dropping `:80`, or a bridged-mode address being probed on a Shared NAT host. Waiting cannot help -- the daemon is already up |
 | No Extension hosts row | The Syzygy service is not serving `host.registration.json`, or the marker says `active:false` | Run `test/service/Start-SyzygyService.ps1` and check `runtime/download-agent-service.json`. The beacon alone still paints a row, minus the status baseUrl link |
 | Row appears but the deep-link is dead from other machines | Shared NAT Mac whose `:8082` forward did not install | Re-run the start script once the VM has an address; prefer a bridged host for the agent |
-| Unlock says `503 lab-token-unavailable` | The daemon could not reach the aggregator to check the code, so it refused rather than guessing | Check the caching-proxy-service VM and the aggregator (`journalctl -u pool-aggregator-service`). Until it answers, drive the agent with the `Authorization: Bearer <internal-auth-key>` API routes |
-| Unlock refuses a code you just read | The code rotated more than about three minutes ago, or the tile is stale | Re-read the tile and retry. If the tile itself reads "collector down", fix the aggregator first |
+| Unlock says `503 lab-token-unavailable` | The daemon could not reach the aggregator to check the code, so it refused rather than guessing | Check the cache VM and the aggregator (`journalctl -u pool-aggregator-service`). Until it answers, drive the agent with the `Authorization: Bearer <internal-auth-key>` API routes |
+| Unlock refuses a code you just read | The code rotated more than about three minutes ago, or the tile is stale | Re-read the tile and retry. If the tile itself reads "Collector down", fix the pool aggregator first |
 | UI actions return `503 auth-unconfigured` | The VM was built with no aggregator URL and no internal authentication key, so neither gate exists | Enroll the host with `test/lab/Set-LabToken.ps1` so it stores the internal authentication key, then rebuild the agent VM so the seed carries the aggregator URL |
-| UI actions return "read-only" / show a `leaseHolder` | Another agent on the same NAS holds the lease | Expected. Use that agent's UI, or stop it -- the lease expires after three scan intervals |
+| A NAS image stays pending | Another Syzygy holds its download reservation | Wait for the verified result or the eligibility time for a second attempt. Examine abandoned reservations when an interrupted agent cannot record closure. |
 | An entry is stale and refuses to refresh | The origin is unreachable directly | The pool keeps serving the previous verified generation. Nothing to do but restore origin reachability; the next scan retries |
 | `guest.windows.11` never appears in the pool, or stays `absent` after a Force refresh | Best-effort family: no PowerShell, no Fido, or Fido could not mint a URL under Linux pwsh | Open the **Diagnostics** page: the family card carries the exact failure, the last resolver run shows both output streams, and the gated Resolver test re-runs the resolve on demand. A VM built before this family (or before the platform-gate patch) needs a Stop/Start rebuild. Hosts are unaffected either way: Hyper-V and UTM run Fido themselves, KVM stays manual |
 | `Fido failed: exit status 3 (Error: Sentinel marked this request as rejected.)` | Microsoft refused the session; their front end, not the agent or the network | Follow the instructions on the row: fetch the ISO from the page it links and copy it into the folder it links. The agent adopts it within one scan and serves it to every host. Retrying sooner mostly spends more sessions from the same address, which is what earns the refusal -- the agent already spaces its own attempts out |
-| Host warns that the agent "holds"/"offers" an artifact "this host stages" cannot use | The agent VM runs an older resolver that maps that guest key to the x86-64 publisher platform for every Hyper-V host, whatever its architecture | Harmless in the moment -- the host falls back to the publisher and the cycle continues. Rebuild the agent VM (Stop then Start) so its resolver is current, then Force-refresh that row; the stale generation is replaced on the next scan either way |
-| Pool is eating the share | Retention is current + previous per identity | Prune previous on the fat rows, or Delete entries for host types this lab no longer runs |
+| Host refuses an image because the architecture does not match | The agent serves media for a different architecture | Check the agent's resolver and the architecture on the catalog entry. Retry through the agent after correcting the selection. |
+| Completed images are filling the share | NAS generations are retained until manual deletion | In local mode use Prune or Delete. For shared NAS images, stop all writers before manual cleanup. |
 
 The manual smoke test for the daemon build itself is
 `test/sequences/workload.guest.ubuntu.server.26.download-agent-service.yml`. It
@@ -655,14 +656,14 @@ run it by hand to verify the daemon compiles and starts on a vanilla guest.
 
 ## See also
 
-- [pool-admin.md](pool-admin.md#download-agent-service) -- the service in the
+- [pool-admin.md](pool-admin.md#4207d71a-0016) -- the service in the
   context of the rest of the pool tooling.
 - [pool-storage.md](pool-storage.md) -- the pool share itself: paths,
   credentials, and the on-share layout.
-- [caching.md](caching.md) -- the Squid caching-proxy-service the agent's byte
+- [caching.md](caching.md) -- the Squid caching proxy the agent's byte
   downloads ride through, and its offline-mode behavior.
 - [network.md](network.md) -- the Shared NAT host-port allocation table.
-- [test-config.md](test-config.md#downloadagentservice--the-pool-wide-image-downloader) --
+- [test-config.md](test-config.md#42b11c32-0006) --
   the config-key reference.
 - [guest-image-setup.md](guest-image-setup.md) -- how hosts obtain guest images.
 
@@ -672,6 +673,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

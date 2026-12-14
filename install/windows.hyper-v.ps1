@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425b1941-f370-4155-9842-47cbe6837b47
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,7 +46,7 @@ param(
     # With -Unattended, only upgrade PowerShell 7 and exit; the host
     # controller's shim runs this under Windows PowerShell.
     [switch]$UpgradePowerShell,
-    [ValidatePattern('^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestId = '',
+    [ValidatePattern('^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestID = '',
     [ValidateRange(0, 9999)][int]$Attempt = 0,
     # Set by the UAC relaunch, never by an operator: what the unelevated first
     # stage could not install for its own account (base64 UTF-8, one line per
@@ -100,18 +100,18 @@ try {
 # -Unattended is the host update's install phase on a host that already runs the
 # framework: no prompt, no git command, nothing stopped, no status folder or
 # recovery capsule touched, no baseline reset, no window, editor, -NoExit shell
-# or hold, and no deferred PowerShell upgrade (the result records pwshUpgrade and
+# or hold, and no deferred PowerShell upgrade (the installation result records pwshUpgrade and
 # the host controller runs it). The step that runs it reads the marker below
 # before it starts this file, because an older copy fails on the parameter.
 $script:YurunaUnattendedProtocolVersion = 1
-# Every relaunch passes -Unattended, -RequestId and -Attempt on, so a relaunched
+# Every relaunch passes -Unattended, -RequestID and -Attempt on, so a relaunched
 # stage is still the same unattended run and records the same request.
 # An unattended run ignores -AllUsers, as the macOS and Ubuntu installers do: it
 # is cleared before any relaunch or step reads it.
 if ($Unattended) { $AllUsers = $false }
 $script:InstallStep = ''
 $script:InstallReason = ''
-# A failure whose cause the result record names with a token of its own.
+# A failure whose cause the installation result names with a token of its own.
 function Stop-InstallRefused {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Records a reason token and ends the run; it changes nothing on the host.')]
@@ -152,7 +152,7 @@ if ($UpgradePowerShell) {
 }
 
 # --- REGION: Deferred issues
-# Every non-fatal problem is recorded here as well as printed where it happens:
+# Every nonfatal problem is recorded here as well as printed where it happens:
 # hundreds of lines scroll past, and the closing summary is what survives.
 # Nothing here stops the run, but a problem must not pass unmentioned either.
 $script:YurunaIssue = [System.Collections.Generic.List[string]]::new()
@@ -162,26 +162,15 @@ function Add-InstallIssue {
     Write-Warn $Message
 }
 
-# --- REGION: https://yuruna.link/429fb30b-0003
+# --- REGION: Installation log
+# See https://yuruna.link/429fb30b-0003
 $script:InstallLogActive = $false
 
 function Resolve-InstallLogPath {
     [OutputType([string])]
     param([string]$Provided)
     if ($Provided) { return $Provided }
-    $baseDir = $null
-    foreach ($candidate in @((Join-Path $env:ProgramData 'Yuruna\logs'),
-                             (Join-Path $env:TEMP 'yuruna-install-logs'))) {
-        if (-not $candidate) { continue }
-        try {
-            if (-not (Test-Path -LiteralPath $candidate)) {
-                New-Item -ItemType Directory -Path $candidate -Force -ErrorAction Stop | Out-Null
-            }
-            $baseDir = $candidate
-            break
-        } catch { continue }
-    }
-    if (-not $baseDir) { $baseDir = $env:TEMP }
+    $baseDir = Join-Path $HOME '.yuruna/logs'
     return (Join-Path $baseDir ('windows.hyper-v.install.{0}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss')))
 }
 
@@ -211,16 +200,11 @@ function Stop-InstallLog {
     $script:InstallLogActive = $false
 }
 
-# --- REGION: Machine-readable outcome
-# One JSON record of how the elevated run ended, at a fixed path and beside the
-# log, so a caller reads the outcome instead of parsing the closing text: outcome
-# succeeded | succeeded-with-issues | restart-required (succeeded, a restart of
-# Windows pending) | failed, the exit code, every deferred issue, the installed
-# VERSION and the log path. restartRequired carries the restart on its own, so a
-# run that failed and also needs a restart is failed. Best-effort.
-function Write-InstallResult {
+# --- REGION: Machine-readable installation result
+# See https://yuruna.link/429fb30b-001f
+function Write-InstallationResult {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Best-effort outcome record of this run; it must be written even under a failed install.')]
+        Justification = 'Best-effort installation result of this run; it must be written even under a failed install.')]
     param([string]$Outcome = '')
     if ($UpgradePowerShell) { return }
     try {
@@ -242,7 +226,7 @@ function Write-InstallResult {
             issues      = @($script:YurunaIssue | ForEach-Object { [string]$_ })
             log         = [string]$LogPath
             finishedUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
-            requestId   = $(if ($RequestId) { $RequestId } else { $null })
+            requestId   = $(if ($RequestID) { $RequestID } else { $null })
             attempt     = $(if ($Attempt -gt 0) { $Attempt } else { $null })
             unattended  = [bool]$Unattended
             reason      = $null
@@ -257,7 +241,7 @@ function Write-InstallResult {
             $record.pwshUpgrade = [ordered]@{ from = [string]$script:PwshUpgrade.From; to = [string]$script:PwshUpgrade.To; pending = $true }
         }
         $json = ConvertTo-Json -InputObject $record -Depth 3 -Compress
-        $dir = Join-Path $env:LOCALAPPDATA 'yuruna'
+        $dir = Join-Path $HOME '.yuruna'
         New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop | Out-Null
         $file = Join-Path $dir 'install-result.json'
         [IO.File]::WriteAllText($file, $json + "`n", (New-Object System.Text.UTF8Encoding $false))
@@ -554,7 +538,7 @@ if (-not $PSCommandPath) {
     # the relaunched -File at the param block.
     [System.IO.File]::WriteAllText($matTmp, $src, (New-Object System.Text.UTF8Encoding $false))
     $currentShellExe = $null
-    try { $currentShellExe = (Get-Process -Id $PID).Path } catch { $currentShellExe = $null }
+    try { $currentShellExe = (Get-Process -ID $PID).Path } catch { $currentShellExe = $null }
     if (-not $currentShellExe) { $currentShellExe = 'powershell.exe' }
     # Preflight already ran in this iex process, so the -File child skips it.
     $matArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-File', $matTmp, '-SkipPreflight')
@@ -564,7 +548,7 @@ if (-not $PSCommandPath) {
     if ($PinVersion) { $matArgs += '-PinVersion' }
     if ($AllUsers) { $matArgs += '-AllUsers' }
     if ($Unattended) { $matArgs += '-Unattended' }
-    if ($RequestId) { $matArgs += @('-RequestId', $RequestId) }
+    if ($RequestID) { $matArgs += @('-RequestID', $RequestID) }
     if ($Attempt) { $matArgs += @('-Attempt', $Attempt) }
     $matArgs += @('-LogPath', $LogPath)   # forward the one log file to every stage
     & $currentShellExe $matArgs
@@ -620,7 +604,7 @@ function Test-YurunaPidFileOwner {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][int]$ProcessId,
+        [Parameter(Mandatory)][int]$ProcessID,
         [AllowEmptyString()][string]$CommandLine,
         [Parameter(Mandatory)][string[]]$Pattern,
         [string]$StartFile
@@ -632,7 +616,7 @@ function Test-YurunaPidFileOwner {
     try {
         $recorded = [datetime]::Parse((Get-Content -LiteralPath $StartFile -Raw -ErrorAction Stop).Trim(),
             [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()
-        $live = (Get-Process -Id $ProcessId -ErrorAction Stop).StartTime.ToUniversalTime()
+        $live = (Get-Process -ID $ProcessID -ErrorAction Stop).StartTime.ToUniversalTime()
         return ([Math]::Abs(($live - $recorded).TotalSeconds) -le 2)
     } catch {
         return $false
@@ -659,9 +643,9 @@ function Test-YurunaRunnerAlive {
         if (-not (Test-Path -LiteralPath $pidFile)) { continue }
         $n = 0
         try { if (-not [int]::TryParse((Get-Content -LiteralPath $pidFile -Raw -ErrorAction Stop).Trim(), [ref]$n)) { continue } } catch { continue }
-        if (-not (Get-Process -Id $n -ErrorAction SilentlyContinue)) { continue }
+        if (-not (Get-Process -ID $n -ErrorAction SilentlyContinue)) { continue }
         $startFile = Join-Path $runtimeDir ($pidName -replace '\.pid$', '.start')
-        if (Test-YurunaPidFileOwner -ProcessId $n -CommandLine ([string]$commandLines[$n]) -Pattern $patterns -StartFile $startFile) { return $true }
+        if (Test-YurunaPidFileOwner -ProcessID $n -CommandLine ([string]$commandLines[$n]) -Pattern $patterns -StartFile $startFile) { return $true }
     }
     return $false
 }
@@ -845,7 +829,7 @@ if (-not $isAdmin -and -not $script:RunUnelevated) {
         Write-Step 'Relaunching elevated (UAC prompt)'
     }
     $currentShellExe = $null
-    try { $currentShellExe = (Get-Process -Id $PID).Path } catch { $currentShellExe = $null }
+    try { $currentShellExe = (Get-Process -ID $PID).Path } catch { $currentShellExe = $null }
     if (-not $currentShellExe) { $currentShellExe = 'powershell.exe' }
     # $PSCommandPath is always set here (the materialization gate above relaunches
     # the irm|iex case via -File), so the elevated child runs from a file and
@@ -858,7 +842,7 @@ if (-not $isAdmin -and -not $script:RunUnelevated) {
     if ($PinVersion) { $elevatedParameter['PinVersion'] = $true }
     if ($AllUsers) { $elevatedParameter['AllUsers'] = $true }
     if ($Unattended) { $elevatedParameter['Unattended'] = $true }
-    if ($RequestId) { $elevatedParameter['RequestId'] = $RequestId }
+    if ($RequestID) { $elevatedParameter['RequestID'] = $RequestID }
     if ($Attempt) { $elevatedParameter['Attempt'] = $Attempt }
     $elevatedParameter['FirstStageSid'] = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     if ($script:FirstStageNotes.Count -gt 0) {
@@ -869,7 +853,7 @@ if (-not $isAdmin -and -not $script:RunUnelevated) {
     # The elevated window closes the moment it finishes or fails, so name the
     # log file here -- in THIS window, which stays open -- before launching it.
     Write-Step ''
-    Write-Step 'The elevated window will write a full install log to:'
+    Write-Step 'The elevated window will write a full installation log to:'
     Write-Step "    $LogPath"
     Write-Step 'If that window closes before finishing, open that file to see where it stopped.'
     Write-Step ''
@@ -897,9 +881,9 @@ if (-not $isAdmin -and -not $script:RunUnelevated) {
 # Begin the on-disk transcript so a failure in this window (which closes on
 # exit) is recoverable afterward, and echo the path.
 # A terminating error outside the main try (a preflight refusal) still leaves
-# an outcome record; the error then still ends the run.
+# an installation result; the error then still ends the run.
 trap {
-    Write-InstallResult -Outcome 'failed'
+    Write-InstallationResult -Outcome 'failed'
     break
 }
 Start-InstallLog -Path $LogPath
@@ -926,7 +910,7 @@ if ($FirstStageSid -and $FirstStageSid -ne [Security.Principal.WindowsIdentity]:
 }
 Write-Step "  repo   : $YurunaRepo ($YurunaBranch)"
 Write-Step "  target : $YurunaDir"
-Write-Step "  shell  : $((Get-Process -Id $PID).ProcessName) (PowerShell $($PSVersionTable.PSVersion))"
+Write-Step "  shell  : $((Get-Process -ID $PID).ProcessName) (PowerShell $($PSVersionTable.PSVersion))"
 
 # --- REGION: PowerShell 7 bootstrap
 # Windows PowerShell 5.x installs pwsh and re-executes this file under it.
@@ -989,7 +973,7 @@ re-run this installer.
     if ($PinVersion) { $argList += '-PinVersion' }
     if ($AllUsers) { $argList += '-AllUsers' }
     if ($Unattended) { $argList += '-Unattended' }
-    if ($RequestId) { $argList += @('-RequestId', $RequestId) }
+    if ($RequestID) { $argList += @('-RequestID', $RequestID) }
     if ($Attempt) { $argList += @('-Attempt', $Attempt) }
     if ($FirstStageSid) { $argList += @('-FirstStageSid', $FirstStageSid) }
     if ($FirstStageNote) { $argList += @('-FirstStageNote', $FirstStageNote) }
@@ -1401,7 +1385,7 @@ function Get-YurunaInstallerConfigPath {
     return $env:YURUNA_CONFIG_PATH
 }
 
-# --- REGION: Status-port lookup
+# --- REGION: Host service port lookup
 # Read hostService.port from test.config.yml WITHOUT powershell-yaml: the
 # module may not be installed yet at this point in the bootstrap. Returns 0
 # when the file/key is absent so the caller falls back to the 8080 default.
@@ -1412,7 +1396,7 @@ function Get-HostServicePort {
     try {
         $lines = Get-Content -LiteralPath $ConfigPath -ErrorAction Stop
     } catch {
-        Write-Verbose "Could not read $ConfigPath for status port: $($_.Exception.Message)"
+        Write-Verbose "Could not read $ConfigPath for the host service port: $($_.Exception.Message)"
         return 0
     }
     $inBlock = $false
@@ -1460,7 +1444,7 @@ function Stop-YurunaProcess {
                 $n = 0
                 if (-not [int]::TryParse($raw, [ref]$n)) { continue }
                 $startFile = Join-Path $runtimeDir ($pidName -replace '\.pid$', '.start')
-                if (Test-YurunaPidFileOwner -ProcessId $n -CommandLine ([string]$commandLines[$n]) -Pattern $patterns -StartFile $startFile) {
+                if (Test-YurunaPidFileOwner -ProcessID $n -CommandLine ([string]$commandLines[$n]) -Pattern $patterns -StartFile $startFile) {
                     $candidatePids.Add($n)
                 } else {
                     Write-Verbose "  skipping pid $n from ${pidName}: it runs no Yuruna script and its start time does not match (stale/recycled PID file?)"
@@ -1508,7 +1492,7 @@ function Stop-YurunaProcess {
     $stoppedPids = New-Object System.Collections.Generic.List[int]
 
     foreach ($targetPid in $targetPids) {
-        $proc  = Get-Process -Id $targetPid -ErrorAction SilentlyContinue
+        $proc  = Get-Process -ID $targetPid -ErrorAction SilentlyContinue
         if (-not $proc) { continue }   # already gone (e.g. killed as a child of an earlier target's tree)
         # Identity-validate: only stop actual PowerShell processes (the runner /
         # inner / host service are all pwsh). A PID read from a stale PID file
@@ -1531,7 +1515,7 @@ function Stop-YurunaProcess {
             & taskkill.exe /PID $targetPid /T /F *>$null
         } catch {
             Write-Verbose "taskkill /PID $targetPid failed ($($_.Exception.Message)); falling back to Stop-Process."
-            Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID $targetPid -Force -ErrorAction SilentlyContinue
         }
         $stoppedPids.Add($targetPid)
     }
@@ -1544,7 +1528,7 @@ function Stop-YurunaProcess {
     $deadline = (Get-Date).AddSeconds(20)
     $alive = @()
     do {
-        $alive = @($stoppedPids | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
+        $alive = @($stoppedPids | Where-Object { Get-Process -ID $_ -ErrorAction SilentlyContinue })
         if ($alive.Count -eq 0) { break }
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
@@ -1796,8 +1780,8 @@ Microsoft Store (or update Windows) and re-run this script.
 
 function Install-WingetPackage {
     param(
-        [Parameter(Mandatory)][string]$Id,
-        [string]$FriendlyName = $Id,
+        [Parameter(Mandatory)][string]$ID,
+        [string]$FriendlyName = $ID,
         # 'machine' for anything a second account on this host has to run;
         # winget's default otherwise, which some packages only ship per-user.
         [ValidateSet('', 'machine', 'user')][string]$Scope = '',
@@ -1807,26 +1791,26 @@ function Install-WingetPackage {
     # asking for a different one there fails the upgrade instead of moving it.
     $scopeArg = if ($Scope) { @('--scope', $Scope) } else { @() }
     $versionArg = if ($Version) { @('--version', $Version) } else { @() }
-    $installed = winget list --id $Id --exact --source winget --accept-source-agreements 2>$null |
-        Select-String -SimpleMatch $Id
+    $installed = winget list --id $ID --exact --source winget --accept-source-agreements 2>$null |
+        Select-String -SimpleMatch $ID
     # Unelevated, only a copy installed for this account is upgraded: winget
     # would raise a UAC prompt of its own for a machine-wide one. An absent
     # package is installed for this account alone.
     $userCopy = $null
     if ($installed -and $script:RunUnelevated) {
-        $userCopy = winget list --id $Id --exact --source winget --scope user --accept-source-agreements 2>$null |
-            Select-String -SimpleMatch $Id
+        $userCopy = winget list --id $ID --exact --source winget --scope user --accept-source-agreements 2>$null |
+            Select-String -SimpleMatch $ID
     }
     if (-not $installed -and $script:RunUnelevated -and -not $Scope) { $scopeArg = @('--scope', 'user') }
     if ($installed -and $script:RunUnelevated -and -not $userCopy) {
-        $script:LeftForElevation[$Id] = $true
+        $script:LeftForElevation[$ID] = $true
         Write-Step "  $FriendlyName is installed for the machine -- left at its version (this run is not elevated)"
     } elseif ($installed) {
         # Unelevated, the upgrade is held to this account's copy: a machine-wide
         # copy of the same id would be ambiguous or raise a UAC prompt.
         $upgradeScopeArg = if ($script:RunUnelevated) { @('--scope', 'user') } else { @() }
         Write-Step "  upgrading $FriendlyName (if outdated)"
-        winget upgrade --id $Id --exact --silent --source winget @upgradeScopeArg @versionArg `
+        winget upgrade --id $ID --exact --silent --source winget @upgradeScopeArg @versionArg `
             --accept-package-agreements --accept-source-agreements `
             --disable-interactivity 2>&1 |
             Where-Object { $_ -notmatch 'No applicable upgrade|No installed package' } |
@@ -1839,7 +1823,7 @@ function Install-WingetPackage {
         }
     } else {
         Write-Step "  installing $FriendlyName"
-        winget install --id $Id --exact --silent --source winget @scopeArg @versionArg `
+        winget install --id $ID --exact --silent --source winget @scopeArg @versionArg `
             --accept-package-agreements --accept-source-agreements `
             --disable-interactivity
         if ($LASTEXITCODE -ne 0) {
@@ -1859,13 +1843,13 @@ function ConvertFrom-WingetListRow {
     [OutputType([pscustomobject])]
     param(
         [AllowNull()][AllowEmptyCollection()][string[]]$Line,
-        [Parameter(Mandatory)][string]$Id
+        [Parameter(Mandatory)][string]$ID
     )
     foreach ($text in @($Line)) {
         $tokens = @(([string]$text).Trim() -split '\s+' | Where-Object { $_ })
         $at = -1
         for ($i = 0; $i -lt $tokens.Count; $i++) {
-            if ($tokens[$i] -ieq $Id) { $at = $i; break }
+            if ($tokens[$i] -ieq $ID) { $at = $i; break }
         }
         if ($at -lt 0) { continue }
         $rest = New-Object System.Collections.Generic.List[string]
@@ -1892,9 +1876,9 @@ function ConvertFrom-WingetListRow {
 function Get-WingetPackageVersion {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][string]$Id)
-    $listed = @(winget list --id $Id --exact --source winget --accept-source-agreements 2>$null | ForEach-Object { "$_" })
-    return (ConvertFrom-WingetListRow -Line $listed -Id $Id)
+    param([Parameter(Mandatory)][string]$ID)
+    $listed = @(winget list --id $ID --exact --source winget --accept-source-agreements 2>$null | ForEach-Object { "$_" })
+    return (ConvertFrom-WingetListRow -Line $listed -ID $ID)
 }
 
 # --- REGION: Get-WindowsAdkTargetVersion
@@ -1992,7 +1976,7 @@ function New-PwshUpgradeHelperScript {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][int]$InstallerProcessId,
+        [Parameter(Mandatory)][int]$InstallerProcessID,
         [Parameter(Mandatory)][string]$UpgradeLogPath,
         [Parameter(Mandatory)][string]$From,
         [Parameter(Mandatory)][string]$To,
@@ -2007,7 +1991,7 @@ function New-PwshUpgradeHelperScript {
         "`$log = $(& $quote $UpgradeLogPath)"
         "`$from = $(& $quote $From)"
         "`$to = $(& $quote $To)"
-        "`$installer = $InstallerProcessId"
+        "`$installer = $InstallerProcessID"
         "`$waitMs = $([int64]$WaitSeconds * 1000)"
         "`$handoff = $(& $quote $HandoffCommand)"
         "`$helperDir = $(& $quote $HelperDirectory)"
@@ -2021,7 +2005,7 @@ function Write-UpgradeLog {
     Add-Content -LiteralPath $log -Value ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') + ' ' + $Message) -ErrorAction SilentlyContinue
 }
 Write-UpgradeLog ('PowerShell ' + $from + ' -> ' + $to + ': waiting for the installer (process ' + $installer + ') to exit')
-$process = Get-Process -Id $installer -ErrorAction SilentlyContinue
+$process = Get-Process -ID $installer -ErrorAction SilentlyContinue
 if ($process -and -not $process.WaitForExit($waitMs)) {
     Write-UpgradeLog ('RESULT: not run -- the installer was still running after ' + ($waitMs / 60000) + ' minutes; upgrade from Windows PowerShell with: winget upgrade --id Microsoft.PowerShell')
     exit 1
@@ -2097,7 +2081,7 @@ function Start-PwshUpgradeAfterExit {
     }
     [void][System.IO.FileSystemAclExtensions]::CreateDirectory($security, $dir)
     $helper = Join-Path $dir 'upgrade-powershell.ps1'
-    $text = New-PwshUpgradeHelperScript -InstallerProcessId $PID -UpgradeLogPath $UpgradeLogPath -From $Plan.From -To $Plan.To `
+    $text = New-PwshUpgradeHelperScript -InstallerProcessID $PID -UpgradeLogPath $UpgradeLogPath -From $Plan.From -To $Plan.To `
         -HandoffCommand $HandoffCommand -HelperDirectory $dir
     [IO.File]::WriteAllText($helper, $text, [Text.Encoding]::ASCII)
     $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -2132,7 +2116,7 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
         Write-Step "  the PowerShell upgrade an earlier run left: $($earlierUpgrade.Result) (log: $($earlierUpgrade.Path))"
     }
     $pwshListed = $null
-    try { $pwshListed = Get-WingetPackageVersion -Id 'Microsoft.PowerShell' } catch { $pwshListed = $null }
+    try { $pwshListed = Get-WingetPackageVersion -ID 'Microsoft.PowerShell' } catch { $pwshListed = $null }
     $pwshPlan = Get-PwshUpgradePlan -Edition $PSVersionTable.PSEdition -Listed $pwshListed -RunningVersion ([string]$PSVersionTable.PSVersion)
     if ($pwshPlan -and -not $pwshPlan.ActivationPending) { $script:PwshUpgrade = $pwshPlan }
     if ($script:PwshUpgrade -and $script:RunUnelevated) {
@@ -2154,23 +2138,23 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
         Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)); winget did not report its package, so no upgrade is scheduled. Update it from Windows PowerShell: winget upgrade --id Microsoft.PowerShell"
     }
 } else {
-    Install-WingetPackage -Id 'Microsoft.PowerShell'          -FriendlyName 'PowerShell 7' -Scope machine
+    Install-WingetPackage -ID 'Microsoft.PowerShell'          -FriendlyName 'PowerShell 7' -Scope machine
 }
 # With -AllUsers, Git and the GitHub CLI are installed for the machine by name:
 # without a scope winget picks one, and both publish a user-scope installer.
 $machineScopeForAllUsers = if ($AllUsers) { 'machine' } else { '' }
-Install-WingetPackage -Id 'Git.Git'                           -FriendlyName 'Git (brings openssl.exe used by Ubuntu guest New-VM.ps1 password hashing)' -Scope $machineScopeForAllUsers
-$adkInstalled = Get-WingetPackageVersion -Id 'Microsoft.WindowsADK'
+Install-WingetPackage -ID 'Git.Git'                           -FriendlyName 'Git (brings openssl.exe used by Ubuntu guest New-VM.ps1 password hashing)' -Scope $machineScopeForAllUsers
+$adkInstalled = Get-WingetPackageVersion -ID 'Microsoft.WindowsADK'
 $adkTarget = Get-WindowsAdkTargetVersion -Installed ([string]$adkInstalled.Installed)
 if ([string]$adkTarget -eq $adkInstalled.Installed) {
     Write-Step "  Windows ADK $adkTarget already installed"
 } else {
-    Install-WingetPackage -Id 'Microsoft.WindowsADK' -FriendlyName 'Windows ADK (Deployment Tools / oscdimg)' -Version ([string]$adkTarget)
+    Install-WingetPackage -ID 'Microsoft.WindowsADK' -FriendlyName 'Windows ADK (Deployment Tools / oscdimg)' -Version ([string]$adkTarget)
 }
-Install-WingetPackage -Id 'SoftwareFreedomConservancy.QEMU'   -FriendlyName 'QEMU tools (qemu-img converts the qcow2 cloud images every extension-service guest boots from to VHDX)'
+Install-WingetPackage -ID 'SoftwareFreedomConservancy.QEMU'   -FriendlyName 'QEMU tools (qemu-img converts the qcow2 cloud images every extension-service guest boots from to VHDX)'
 
 # --- REGION: Tesseract package selection
-$tesseractManaged = Get-WingetPackageVersion -Id 'tesseract-ocr.tesseract'
+$tesseractManaged = Get-WingetPackageVersion -ID 'tesseract-ocr.tesseract'
 $tesseractPath = Find-YurunaTesseract
 $tesseractMachinePath = Find-YurunaTesseract -MachineOnly
 $tesseractKnownMachine = [bool]($tesseractManaged -and $tesseractPath -and $tesseractPath -ieq $tesseractMachinePath)
@@ -2178,12 +2162,12 @@ $tesseractActive = Get-YurunaTesseractVersion -Path $tesseractPath -ManagedMachi
 $tesseractRegistered = $null
 $tesseractMeasuredManaged = [version]::TryParse([string]$tesseractManaged.Installed, [ref]$tesseractRegistered) -and
     $tesseractActive -and $tesseractActive -le $tesseractRegistered
-if (-not $tesseractManaged -and (Get-WingetPackageVersion -Id 'UB-Mannheim.TesseractOCR')) {
+if (-not $tesseractManaged -and (Get-WingetPackageVersion -ID 'UB-Mannheim.TesseractOCR')) {
     Write-Warn 'WinGet could not match the existing Tesseract installation to tesseract-ocr.tesseract. The legacy installation was kept. Review its installation and language data before migrating.'
 } elseif ($tesseractPath -and -not ($tesseractKnownMachine -and $tesseractMeasuredManaged)) {
     Write-Step "  keeping Tesseract at '$tesseractPath'; WinGet did not identify it as the managed machine version"
 } else {
-    Install-WingetPackage -Id 'tesseract-ocr.tesseract' -FriendlyName 'Tesseract OCR'
+    Install-WingetPackage -ID 'tesseract-ocr.tesseract' -FriendlyName 'Tesseract OCR'
 }
 
 # --- REGION: Host metrics exporter
@@ -2197,14 +2181,14 @@ if (-not $tesseractManaged -and (Get-WingetPackageVersion -Id 'UB-Mannheim.Tesse
 # See https://yuruna.link/429fb30b-001b
 $exporterListed = $null
 if (-not ($Unattended -or $AllUsers)) {
-    try { $exporterListed = Get-WingetPackageVersion -Id 'Prometheus.WindowsExporter' } catch { $exporterListed = $null; Write-Verbose "winget did not list windows_exporter: $($_.Exception.Message)" }
+    try { $exporterListed = Get-WingetPackageVersion -ID 'Prometheus.WindowsExporter' } catch { $exporterListed = $null; Write-Verbose "winget did not list windows_exporter: $($_.Exception.Message)" }
 }
 if ($Unattended -or $AllUsers -or $exporterListed) {
-    Install-WingetPackage -Id 'Prometheus.WindowsExporter'        -FriendlyName 'windows_exporter (publishes this host memory commit, CPU, disk and Hyper-V VM state on :9182)' -Scope machine
+    Install-WingetPackage -ID 'Prometheus.WindowsExporter'        -FriendlyName 'windows_exporter (publishes this host memory commit, CPU, disk and Hyper-V VM state on :9182)' -Scope machine
 } else {
     Write-Step '  leaving windows_exporter to the test runner, which installs it at its first cycle (-AllUsers installs it now)'
 }
-Install-WingetPackage -Id 'GitHub.cli'                        -FriendlyName 'GitHub CLI (gh) -- run `gh auth login` after install to authenticate' -Scope $machineScopeForAllUsers
+Install-WingetPackage -ID 'GitHub.cli'                        -FriendlyName 'GitHub CLI (gh) -- run `gh auth login` after install to authenticate' -Scope $machineScopeForAllUsers
 
 Write-Step 'Refreshing PATH in current session'
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' +
@@ -2218,7 +2202,7 @@ foreach ($cmd in 'git','pwsh') {
 
 $tesseractPath = Find-YurunaTesseract
 if ($tesseractPath) {
-    $tesseractManaged = Get-WingetPackageVersion -Id 'tesseract-ocr.tesseract'
+    $tesseractManaged = Get-WingetPackageVersion -ID 'tesseract-ocr.tesseract'
     $tesseractKnownMachine = [bool]($tesseractManaged -and $tesseractPath -ieq (Find-YurunaTesseract -MachineOnly))
     $tesseractActive = Get-YurunaTesseractVersion -Path $tesseractPath -ManagedMachine:$tesseractKnownMachine
     if (-not $tesseractActive -or $tesseractActive -lt [version]'5.5.5') {
@@ -2424,23 +2408,19 @@ reached here only because preflight was skipped or the edition was unrecognized.
     }
 }
 
-# --- REGION: Preserve test/status runtime state
+# --- REGION: Preserve checkout state
 # See https://yuruna.link/429fb30b-0012
-# The test/status subfolders hold this host's runtime state: cycle history, logs,
-# perf, extension state, captures and SSH keys. config/current and vault/current
-# hold its settings and credentials, and config/previous and vault/previous
-# their earlier versions. git ignores all of these folders, so an update in
-# place leaves them where they are; only a re-clone starts without them, and
-# Move-YurunaStatusFromCheckout moves them in from the checkout moved aside.
 $TestStatusSubdirs = @('runtime', 'perf', 'log', 'extension', 'captures', 'ssh')
 $ConfigStoreSubdirs = @('config/current', 'config/previous', 'vault/current', 'vault/previous')
+# --- REGION: Move-YurunaStatusFromCheckout
+# See https://yuruna.link/429fb30b-0012
 function Move-YurunaStatusFromCheckout {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$From,
         [Parameter(Mandatory)][string]$To
     )
-    $paths = @($TestStatusSubdirs | ForEach-Object { "test/status/$_" }) + $ConfigStoreSubdirs
+    $paths = @('host-data') + @($TestStatusSubdirs | ForEach-Object { "test/status/$_" }) + $ConfigStoreSubdirs
     if ([IO.Directory]::Exists((Join-Path $From 'test/status'))) { Write-Step "Moving test/status runtime state from $From" }
     foreach ($sub in $paths) {
         $bsub = Join-Path $From $sub
@@ -2645,7 +2625,7 @@ if (Test-Path (Join-Path $YurunaDir '.git')) {
                     }
                 }
             } catch {
-                Write-Warn "  backup-dir prune skipped (non-fatal): $($_.Exception.Message)"
+                Write-Warn "  backup-dir prune skipped (nonfatal): $($_.Exception.Message)"
             }
 
             $recloneRemote = if ($actualRemote) { $actualRemote } else { $YurunaRepo }
@@ -2829,9 +2809,9 @@ $script:InstallSucceeded = $true
     Write-Output ''
     Write-Output '========'
     if ($script:InstallSucceeded) {
-        Write-Output '   INSTALL RESULT: SUCCESS'
+        Write-Output '   INSTALLATION RESULT: SUCCESS'
     } else {
-        Write-Output '   INSTALL RESULT: FAILED'
+        Write-Output '   INSTALLATION RESULT: FAILED'
     }
     Write-Output '========'
     Write-Output ''
@@ -3195,7 +3175,7 @@ if ($script:InstallSucceeded) {
     foreach ($package in $script:YurunaWingetReportPackage) {
         $row = $null
         $plan = $null
-        try { $row = Get-WingetPackageVersion -Id $package.Id } catch { $row = $null }
+        try { $row = Get-WingetPackageVersion -ID $package.Id } catch { $row = $null }
         if ($package.Id -eq 'tesseract-ocr.tesseract' -and $tesseractActive) {
             if (-not $row) {
                 $newer.Add([pscustomobject]@{ Name = $package.Name; Unknown = $true; Note = "active version $tesseractActive has no current WinGet registration" })
@@ -3335,7 +3315,7 @@ if (-not $Unattended -and ($script:RestartNeeded -or -not $script:InstallSucceed
     Start-Sleep -Seconds 60
 }
 
-Write-InstallResult
+Write-InstallationResult
 # Close the transcript (best-effort). A hard failure earlier already flushed
 # its content to disk even if this footer line is never reached.
 Stop-InstallLog

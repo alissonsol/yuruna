@@ -189,11 +189,14 @@ type Entry struct {
 	Generations   []GenerationInfo
 	CurrentBytes  int64
 	PreviousBytes int64
+	Verifying     bool
 }
 
 // Store is the shared pool layout plus the identity owning local staging files.
 type Store struct {
 	poolDir      string
+	imagesDir    string
+	mountCheck   func() bool
 	stagingOwner string
 }
 
@@ -210,7 +213,12 @@ func stagingOwner(identity string) string {
 func (s *Store) PoolDir() string { return s.poolDir }
 
 // ImagesDir returns the Download pool root.
-func (s *Store) ImagesDir() string { return config.ImagesDirFor(s.poolDir) }
+func (s *Store) ImagesDir() string {
+	if s.mountCheck != nil {
+		return s.imagesDir
+	}
+	return config.ImagesDirFor(s.poolDir)
+}
 
 // Available reports whether the images root is reachable. A pool share that is
 // not mounted answers false, which is what turns every ensure into a 503 rather
@@ -219,15 +227,22 @@ func (s *Store) ImagesDir() string { return config.ImagesDirFor(s.poolDir) }
 // It is deliberately stat-only. Creating the images root here would create it on
 // the guest's local disk whenever the CIFS mount had failed: the empty mount
 // point would be masked, the agent would report itself healthy, and seeding
-// would write multi-gigabyte artifacts to the root filesystem where they become
+// would write multi-gigabyte artifacts to the root file system where they become
 // invisible the moment the share does come up. Every writer does its own
 // MkdirAll, so nothing needs this one.
 func (s *Store) Available() bool {
-	if s.poolDir == "" {
+	if s.ImagesDir() == "" || (s.mountCheck != nil && !s.mountCheck()) {
 		return false
 	}
 	fi, err := os.Stat(s.ImagesDir())
 	return err == nil && fi.IsDir()
+}
+
+func (s *Store) checkMount() error {
+	if s.mountCheck != nil && !s.Available() {
+		return errors.New(ReasonImagesUnavailable)
+	}
+	return nil
 }
 
 // Dir is the directory holding every generation for one (hostType, imageKey).
@@ -282,6 +297,9 @@ func ValidGenerationName(name string) bool {
 
 // ReadPointer loads the servable pointer; found=false when there is none.
 func (s *Store) ReadPointer(id ImageID) (*Pointer, bool, error) {
+	if err := s.checkMount(); err != nil {
+		return nil, false, err
+	}
 	b, err := os.ReadFile(s.PointerPath(id))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
@@ -314,12 +332,18 @@ func (s *Store) ReadSidecar(id ImageID, generation string) (*Sidecar, error) {
 
 // WriteSidecar replaces one generation's metadata atomically.
 func (s *Store) WriteSidecar(id ImageID, generation string, sc Sidecar) error {
+	if err := s.checkMount(); err != nil {
+		return err
+	}
 	sc.SchemaVersion = SchemaVersion
 	return writeJSONAtomic(filepath.Join(s.Dir(id), SidecarName(generation)), sc)
 }
 
 // WritePointer replaces the servable pointer atomically.
 func (s *Store) WritePointer(id ImageID, p Pointer) error {
+	if err := s.checkMount(); err != nil {
+		return err
+	}
 	p.SchemaVersion = SchemaVersion
 	return writeJSONAtomic(s.PointerPath(id), p)
 }
@@ -355,6 +379,9 @@ func (s *Store) Commit(id ImageID, generation string, sc Sidecar) error {
 // removed and the verified bytes land in its place; a reader already streaming
 // the old file keeps its handle.
 func (s *Store) PromoteStaging(id ImageID, stagedPath, generation string) error {
+	if err := s.checkMount(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(s.Dir(id), 0o755); err != nil {
 		return err
 	}
@@ -428,6 +455,9 @@ func dropStaging(stagedPath, what string) {
 // Generations lists the artifacts in an image directory (dot-prefixed entries,
 // pointers and sidecars excluded), newest first.
 func (s *Store) Generations(id ImageID) ([]GenerationInfo, error) {
+	if err := s.checkMount(); err != nil {
+		return nil, err
+	}
 	ents, err := os.ReadDir(s.Dir(id))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -464,6 +494,9 @@ func generationsFromEntries(ents []os.DirEntry) []GenerationInfo {
 // current generation. The sidecar's arch/variant then attributes the generations
 // no pointer names, which is how the retained previous copy is found.
 func (s *Store) Entry(id ImageID) (Entry, error) {
+	if err := s.checkMount(); err != nil {
+		return Entry{ID: id}, err
+	}
 	files, err := os.ReadDir(s.Dir(id))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Entry{ID: id}, err
@@ -515,6 +548,9 @@ func (s *Store) entryFromEntries(id ImageID, files []os.DirEntry) (Entry, error)
 
 // List walks the pool and returns every identity that has a pointer on disk.
 func (s *Store) List() ([]Entry, error) {
+	if err := s.checkMount(); err != nil {
+		return nil, err
+	}
 	root := s.ImagesDir()
 	if root == "" {
 		return nil, nil
@@ -582,6 +618,9 @@ func parsePointerName(name string) (arch, variant string, ok bool) {
 // share cannot hand out a file from outside that folder, and only a regular file
 // is a generation: the byte route is open to every client on the LAN.
 func (s *Store) Open(id ImageID, generation string) (*os.File, os.FileInfo, error) {
+	if err := s.checkMount(); err != nil {
+		return nil, nil, err
+	}
 	if !ValidGenerationName(generation) {
 		return nil, nil, fmt.Errorf("invalid generation name %q", generation)
 	}
@@ -611,6 +650,9 @@ func (s *Store) Open(id ImageID, generation string) (*os.File, os.FileInfo, erro
 // a surviving pointer of another arch/variant in the same directory, then this
 // identity's staging entries.
 func (s *Store) Delete(id ImageID) ([]string, error) {
+	if err := s.checkMount(); err != nil {
+		return nil, err
+	}
 	var removed []string
 	if err := removeWithDeadline(s.PointerPath(id)); err != nil {
 		return removed, err
@@ -754,6 +796,9 @@ func stagingPrefix(id ImageID) string { return id.Arch + "." + id.Variant + "." 
 // NewStagingPath reserves an owner/PID-suffixed path. PID liveness is only
 // meaningful on the owner machine; foreign and legacy entries expire by age.
 func (s *Store) NewStagingPath(id ImageID, upstreamFilename string) (string, error) {
+	if err := s.checkMount(); err != nil {
+		return "", err
+	}
 	dir := s.StagingDir(id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -781,6 +826,9 @@ func (s *Store) clearStaging(id ImageID) error {
 // belonging to a dead local PID. Agent restarts are routine and a single abandoned
 // attempt can be multiple gigabytes, so this runs at startup and on every scan.
 func (s *Store) SweepStaging(now time.Time, alive func(pid int) bool) (int, error) {
+	if err := s.checkMount(); err != nil {
+		return 0, err
+	}
 	root := s.ImagesDir()
 	if root == "" {
 		return 0, nil

@@ -1416,7 +1416,7 @@ const DatazhCNhost = `{
       "trust": "external"
     }
   ],
-  "host.operator_05f01e441da81178": "YURUNA_VIRTUAL_DISPLAY已启用，每个测试周期都会连接一个虚拟显示器，以便在未连接显示器的情况下仍可进行屏幕捕获/OCR。要关闭，请执行：[Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', $null, 'Machine'); $env:YURUNA_VIRTUAL_DISPLAY = $null",
+  "host.operator_05f01e441da81178": "YURUNA_VIRTUAL_DISPLAY已启用，每个周期都会连接一个虚拟显示器，以便在未连接显示器的情况下仍可进行屏幕捕获/OCR。要关闭，请执行：[Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', $null, 'Machine'); $env:YURUNA_VIRTUAL_DISPLAY = $null",
   "host.operator_0618b9b886f5f3d1": [
     "  1. Finder窗口已打开，并选中“",
     {
@@ -1949,7 +1949,7 @@ const DatazhCNhost = `{
     "”可恢复）。"
   ],
   "host.operator_13283fba83b986c8": "  要启用缓存，请运行：test/service/Start-CachingProxyServiceVM.ps1",
-  "host.operator_133c681126464a2b": "Get-GuestReachableHostIp：已指定-NetworkMode Bridged，但此宿主机没有默认路由IPv4地址；桥接客户机没有可用于访问宿主机的地址。",
+  "host.operator_133c681126464a2b": "Get-GuestReachableHostIP：已指定-NetworkMode Bridged，但此宿主机没有默认路由IPv4地址；桥接客户机没有可用于访问宿主机的地址。",
   "host.operator_135befd0132343f2": [
     {
       "arg": "checksumUrl",
@@ -2295,7 +2295,7 @@ const DatazhCNhost = `{
     }
   ],
   "host.operator_1db4026c87e87900": [
-    "Resolve-UtmGuestIpByMac：在",
+    "Resolve-UtmGuestIPByMac：在",
     {
       "arg": "plistPath",
       "type": "detail",
@@ -2745,7 +2745,7 @@ const DatazhCNhost = `{
   ],
   "host.operator_29aa1547e4e4c25c": "现在使用apt-get安装它们吗？",
   "host.operator_29c6b97f1b20760c": "代理）。请使用“squidclient mgr:storedir”确认完成",
-  "host.operator_29fdf0ffc1344091": "YURUNA_VIRTUAL_DISPLAY未启用。如果此宿主机在测试运行期间始终\n连接显示器，请保持关闭。如果运行时不会连接显示器\n（无显示器设备、合上笔记本电脑屏幕，或KVM切换器可能在运行中\n断开显示器），请启用此设置，让每个测试周期连接虚拟显示器，\n避免屏幕捕获/OCR得到全黑画面：\n\n  # 跨会话保留（此脚本以提升权限运行）。运行器直接读取此\n  # 作用域，因此即使从当前shell启动，也会在下一个周期生效\n  # 但“dir env:”要在打开新终端后才会显示它：\n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')\n\n  # 或仅用于当前shell的一次性运行（不持久保存）：\n  $env:YURUNA_VIRTUAL_DISPLAY = 'true'\n\n有关所连接的显示器（通过校验和锁定版本的usbmmidd_v2）及手动回退方案，请参见docs/host-hyperv.md。",
+  "host.operator_29fdf0ffc1344091": "YURUNA_VIRTUAL_DISPLAY未启用。如果此宿主机在测试运行期间始终\n连接显示器，请保持关闭。如果运行时不会连接显示器\n（无显示器设备、合上笔记本电脑屏幕，或KVM切换器可能在运行中\n断开显示器），请启用此设置，让每个周期连接虚拟显示器，\n避免屏幕捕获/OCR得到全黑画面：\n\n  # 跨会话保留（此脚本以提升权限运行）。运行器直接读取此\n  # 作用域，因此即使从当前shell启动，也会在下一个周期生效\n  # 但“dir env:”要在打开新终端后才会显示它：\n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')\n\n  # 或仅用于当前shell的一次性运行（不持久保存）：\n  $env:YURUNA_VIRTUAL_DISPLAY = 'true'\n\n有关所连接的显示器（通过校验和锁定版本的usbmmidd_v2）及手动回退方案，请参见docs/host-hyperv.md。",
   "host.operator_2a896884b1a21323": [
     "UTM已注册的虚拟机：",
     {
@@ -2797,7 +2797,7 @@ const DatazhCNhost = `{
   ],
   "host.operator_2c39a46858dd9e79": "在squid日志中记录的真实客户端IP来发现宿主机——无法发现任何宿主机，且",
   "host.operator_2c8ff2df499f232c": "正在等待虚拟机获取IP地址……",
-  "host.operator_2c990e0b39de5483": "  此脚本会从~/yuruna/guest.nosync中删除UTM虚拟机包（.utm）",
+  "host.operator_2c990e0b39de5483": "  此脚本会从~/.yuruna/guest.nosync中删除UTM虚拟机包（.utm）",
   "host.operator_2d1ab313f776a956": "可选的networkStorage池共享所需的mount.cifs辅助程序",
   "host.operator_2d2328e8a847d429": [
     "  转发器正在监听：0.0.0.0:",
@@ -2942,7 +2942,7 @@ const DatazhCNhost = `{
   ],
   "host.operator_30f614d6e42fae94": "请使用以下命令安装：xcode-select --install",
   "host.operator_3116a0bcc76026cb": [
-    "  已设置缓存代理服务“",
+    "  已设置缓存代理“",
     {
       "arg": "cachingProxyServiceUrl",
       "type": "detail",
@@ -3073,7 +3073,7 @@ const DatazhCNhost = `{
   "host.operator_352ce8880d1aa08c": "Cloud-init会挂载存储服务共享，获取框架，并运行",
   "host.operator_3536af02f16ccf66": "host/macos.utm/guest.ubuntu.server.26/Get-Image.ps1仅可在macOS UTM上运行。",
   "host.operator_355f6d92ffafef75": [
-    "Resolve-UtmGuestIpByMac：",
+    "Resolve-UtmGuestIPByMac：",
     {
       "arg": "plistPath",
       "type": "detail",
@@ -4035,7 +4035,7 @@ const DatazhCNhost = `{
   ],
   "host.operator_5115fc3aa0fb34ef": "启动虚拟机",
   "host.operator_516e847dc1888e9f": "未找到孤立文件。无需清理。",
-  "host.operator_51ad715d8bf6eabf": "~/yuruna下克隆的仓库、虚拟机镜像和运行历史记录",
+  "host.operator_51ad715d8bf6eabf": "本地仓库副本、仓库中的运行文件，以及 ~/.yuruna 下的文件",
   "host.operator_51cfbd5426e42f8d": "  没有转发器PID文件，无需停止。",
   "host.operator_51d154571ef1e845": [
     "已跳过残留清理：“",
@@ -6587,7 +6587,7 @@ const DatazhCNhost = `{
       "trust": "external"
     }
   ],
-  "host.operator_a2099ea8e59df16f": "    （在~/yuruna/guest.nosync中未找到包）",
+  "host.operator_a2099ea8e59df16f": "    （在~/.yuruna/guest.nosync中未找到包）",
   "host.operator_a22129b198b9c117": [
     "密码哈希计算失败：",
     {
@@ -6633,13 +6633,13 @@ const DatazhCNhost = `{
     }
   ],
   "host.operator_a2880f954215ada2": [
-    "在“",
+    "在 '",
     {
       "arg": "scanPath",
       "type": "detail",
       "trust": "external"
     },
-    "”未找到yuruna/guest.nosync文件夹。没有可扫描的内容。"
+    "' 找不到虚拟机包目录。"
   ],
   "host.operator_a2981769678f97b3": [
     "使用libvirt网络：",
@@ -7016,7 +7016,7 @@ const DatazhCNhost = `{
   ],
   "host.operator_ac9a237901fc8f7d": "客户机运行其New-VM.ps1时，\n会自动检测端口3128上的squid。请在各周期之间保持此虚拟机运行。",
   "host.operator_acad3d911acdf65d": [
-    "Resolve-UtmGuestIpByMac：",
+    "Resolve-UtmGuestIPByMac：",
     {
       "arg": "plistPath",
       "type": "detail",
@@ -7647,7 +7647,7 @@ const DatazhCNhost = `{
     },
     "”按钮"
   ],
-  "host.operator_c2034aca8b66df6c": "Assert-NoConcurrentUtmVm：utmctl无响应（UTM.app可能因宿主机内存压力而无响应）；无法确认没有其他虚拟机正在运行，本周期将继续执行，但不保证仅运行一台虚拟机。",
+  "host.operator_c2034aca8b66df6c": "Assert-NoConcurrentUtmVM：utmctl无响应（UTM.app可能因宿主机内存压力而无响应）；无法确认没有其他虚拟机正在运行，本周期将继续执行，但不保证仅运行一台虚拟机。",
   "host.operator_c209cdb5554afd71": [
     "  文件     ：",
     {
@@ -7936,7 +7936,7 @@ const DatazhCNhost = `{
   "host.operator_ca6b567d25ee4169": "系统级代理配置：",
   "host.operator_cb83aca140e41904": "  正是它触发了Ubuntu的“检测到系统问题”对话框。",
   "host.operator_cba19cd860e44a28": "（192.168.122.1），因此pool-aggregator-service发现宿主机所依据的是",
-  "host.operator_cc667d1ef7c4306b": "  此脚本会删除~/yuruna/vms/下的虚拟机目录",
+  "host.operator_cc667d1ef7c4306b": "  此脚本会删除当前仓库 host-data/vms/ 下的虚拟机目录。",
   "host.operator_cca9aacb594e0955": [
     "  来源   ：",
     {
@@ -8196,13 +8196,13 @@ const DatazhCNhost = `{
   ],
   "host.operator_d3fee16fb660d006": "     双击它，将虚拟机导入UTM。",
   "host.operator_d4180c81874e5196": [
-    "宿主机配置CA：无法签发客户端证书（",
+    "宿主机 CA 无法签发客户端证书（",
     {
       "arg": "message",
       "type": "detail",
       "trust": "external"
     },
-    "）；缓存虚拟机将回退到其预置的NAS凭据（此虚拟机的动态轮换已禁用）。"
+    "）。没有此证书，虚拟机无法从配置服务获取 NAS 凭据。"
   ],
   "host.operator_d44e12c7bd610d38": [
     "  正在重新激活'",
@@ -8787,19 +8787,13 @@ const DatazhCNhost = `{
   ],
   "host.operator_e6346c74a10ae90e": "   连接较慢时，这可能需要5-15分钟，请耐心等待）",
   "host.operator_e66e5fac2f0dcb7f": [
-    "对",
+    "无法授予 libvirt-qemu 对 ",
     {
       "arg": "hOME",
       "type": "detail",
       "trust": "external"
     },
-    "执行setfacl失败——libvirt-qemu可能无法访问虚拟机磁盘。请尝试使用'chmod o+x ",
-    {
-      "arg": "hOME",
-      "type": "detail",
-      "trust": "external"
-    },
-    "'作为备用方案。"
+    " 的目录搜索权限。请确认当前用户拥有该目录，并且 setfacl 可以更新其 ACL。"
   ],
   "host.operator_e69fb2b8940dab5a": [
     "Rename-VM：注册项已重命名为'",
@@ -9789,6 +9783,20 @@ const DatazhCNhost = `{
       "trust": "internal"
     },
     " 被写入为空。来宾在缺少它的情况下启动，其 Start 会将启动报告为降级。"
+  ],
+  "host.shared_images_retry": [
+    "共享镜像 ",
+    {
+      "arg": "imageKey",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " 不可用。请通过下载代理重试。",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
   ],
   "host.signature_could_not_be_checked": "  无法检查SHA256SUMS的GPG签名",
   "host.signature_could_not_be_checked_detail": "  gpg和固定的Ubuntu签名密钥都存在，但无法获取或验证签名；该校验和因未经认证而被拒绝。",

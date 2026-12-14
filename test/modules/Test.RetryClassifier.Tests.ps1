@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ec2071-1f84-4394-921b-5ee9b08141b3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -143,15 +143,7 @@ Describe 'Transient classifier: deterministic failures still fail fast' {
 }
 
 Describe 'Transient classifier: the deployment predicate acts on the verdict' {
-    # The classifier is only useful through the predicate the deployment loop
-    # builds from it, so the wiring is pinned end to end rather than the regex
-    # alone: a kubectl refusal must spend the ladder, a NotFound must not.
-    #
-    # The failing tool reports through $LASTEXITCODE rather than by throwing,
-    # which is how the deployment loop's native kubectl/helm calls fail. The
-    # distinction is load-bearing: a scriptblock that throws leaves the helper
-    # with no captured output, so the predicate would match nothing and fail
-    # fast regardless of what the classifier says.
+    # See https://yuruna.link/42e220c4-0014
     BeforeEach {
         Mock -ModuleName 'Yuruna.Retry' Start-Sleep { }
     }

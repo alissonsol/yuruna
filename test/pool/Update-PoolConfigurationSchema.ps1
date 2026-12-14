@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ea6545-e599-4ca8-a31d-79584a62e9e0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin migration
+.TAGS yuruna pool administrator migration
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,11 +18,11 @@
 
 <#
 .SYNOPSIS
-    Migrate the pool configuration store to pools.yml schemaVersion 4, once.
+    Migrate the pool configuration repository to pools.yml schemaVersion 4, once.
 .DESCRIPTION
     See https://yuruna.link/42010605-009a.
 .PARAMETER ConfigurationGitUrl
-    Writable URL/path of the bare configuration repo. Defaults to pool.configurationGitUrl from
+    Writable URL/path of the bare configuration repo. Defaults to pool.configurationRepositoryUrl from
     test.config.yml.
 .PARAMETER ConfigurationDir
     Local working clone. Defaults to <runtime>/pool-configuration-admin.

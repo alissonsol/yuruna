@@ -1,18 +1,20 @@
 <a id="42ad660e-0001"></a>
 
-# Yuruna operator guide
+<a id="yuruna-operator-guide"></a>
 
-Bring-up runbook for a single Yuruna test machine: OS baseline to a
-passing test cycle, plus the two service VMs a standalone machine
-benefits from (caching-proxy, stash).
+# Single-host operator guide
+
+Bring-up runbook for a single Yuruna test host: OS baseline to a
+passing cycle, plus the two service VMs a standalone machine
+benefits from (caching proxy, stash).
 
 [Section A: Quickstart](#section-a-quickstart) is the complete command
 sequence -- run it top to bottom, or let
 [A.0](#a0-shortcut-the-standalone-setup-script) run its middle
 (A.3-A.7). [Section B: Deep dive](#section-b-deep-dive) explains each
 step; read it when a step needs judgment or fails.
-For a lab -- several machines sharing one caching-proxy-service,
-NAS-backed storage, and pool-control service -- complete A.1-A.2 on
+For a lab -- several machines sharing one caching proxy,
+NAS-backed storage, and pool control service -- complete A.1-A.2 on
 each machine, then continue with the
 [Lab operator guide](lab-operator.md).
 
@@ -26,7 +28,7 @@ Start from a freshly installed Windows 11 Pro/Enterprise/Education (or
 Windows Server), macOS 26+, or Ubuntu 26+ host: 32 GB RAM, 512 GB free
 disk, 16+ physical cores, virtualization enabled in firmware, OS
 activated and updated, network access to github.com
-([B.1](#b1-operating-system-baseline-assumed)-[B.2](#b2-preflight-dependencies)).
+([B.1](#b1-operating-system-baseline-assumed)-[B.2](#42ad660e-0014)).
 "Elevated" means an Administrator PowerShell on Windows, `sudo` on
 macOS / Ubuntu. Follow each step's platform instructions: on macOS and
 Ubuntu, run `install/setup.ps1` without `sudo`; it requests elevation
@@ -50,9 +52,9 @@ storage lives), then runs
 [A.3](#a3-enable-test-automation)-[A.7](#a7-start-the-stash-service) in
 order, ending on the `Test-Config` gate. On Windows it relaunches
 itself elevated once. It runs no cycles --
-[A.8](#a8-run-one-test-cycle)-[A.9](#a9-run-continuous-cycles) are
+[A.8](#42ad660e-000b)-[A.9](#a9-run-continuous-cycles) are
 still yours. Re-running is safe and adopts healthy service VMs;
-`-Rebuild` forces their replacement (~15 minutes for the caching-proxy).
+`-Rebuild` forces their replacement (~15 minutes for the caching proxy).
 Parameters, `-WhatIf`, unattended runs, coverage, and failure behavior:
 [B.0](#b0-the-guided-setup-script).
 
@@ -163,16 +165,16 @@ accounts, shares, mounts, and config
 pwsh test/lab/New-LocalLabStorage.ps1
 ```
 
-It asks only where storage should live (suggesting a per-OS default),
-writes `networkStorage.*` and both vault entries, and calls `New-Lab`
-for you. Add `-EnableReplication` to archive finished cycles to the
+It asks where to store the shares and suggests `host-data/lab-storage` in
+the checkout. It calls `New-Lab` and writes the settings and vault entries for
+pool, stash, and images. Add `-MoveLogs` to archive finished cycles to the
 pool share. A later lab on the same machine needs only
 `pwsh test/lab/New-Lab.ps1 -Name <lab-name>` -- it reuses the folders and
 accounts already here.
 
 *[A.0](#a0-shortcut-the-standalone-setup-script) runs this when you
-answer `local`. `nas` only mounts what `networkStorage.*` already
-names; `none` skips shared storage and, with it, the stash service.*
+answer `local`. The `nas` option configures and mounts existing pool and
+stash shares. The `none` option skips shared storage and the stash service.*
 
 **Storage on a NAS or a separate file server** -- this machine cannot
 create accounts there. Create the folders and the lab vault here, then
@@ -203,16 +205,18 @@ passwords in the host vault
 
 <a id="42ad660e-0009"></a>
 
-### A.6 Start the caching-proxy service
+<a id="a6-start-the-caching-proxy-service"></a>
+
+### A.6 Start the caching proxy
 
 Elevated on Windows, unelevated on macOS
-([B.8](#b8-start-the-caching-proxy-service--dashboards)):
+([B.8](#42ad660e-001d)):
 
 ```
 pwsh test/service/Start-CachingProxyServiceVM.ps1
 ```
 
-Set `vmStart.cachingProxyIp` in `test.config.yml` to the proxy VM's
+Set `vmStart.cachingProxyIPAddress` in `test.config.yml` to the cache VM's
 IP, then re-run `pwsh test/Test-Config.ps1`.
 
 *[A.0](#a0-shortcut-the-standalone-setup-script) does all of that,
@@ -233,9 +237,11 @@ unless storage was skipped.*
 
 <a id="42ad660e-000b"></a>
 
-### A.8 Run one test cycle
+<a id="a8-run-one-test-cycle"></a>
 
-Debug here until green ([B.10](#b10-run-one-test-cycle)):
+### A.8 Run one cycle
+
+Debug here until green ([B.10](#42ad660e-001f)):
 
 ```
 pwsh test/Invoke-TestProject.ps1
@@ -251,7 +257,7 @@ pwsh test/Invoke-TestProject.ps1
 pwsh test/Start-TestRunner.ps1
 ```
 
-Watch progress on the status dashboard it starts at
+Watch progress on the status page it starts at
 `http://<host>:8080/`.
 
 ---
@@ -262,7 +268,7 @@ Watch progress on the status dashboard it starts at
 
 The quickstart order is deliberate: each step validates the one before
 it, and cheap checks run before expensive ones (config validation
-before the caching-proxy-service VM build). Every step below names its
+before the cache VM build). Every step below names its
 script and links the reference doc owning the details.
 
 <a id="42ad660e-000e"></a>
@@ -284,18 +290,19 @@ place. It needs pwsh 7; its preflight fails the run if
 | [A.2](#a2-create-the-test-user) create the test user | No -- `New-LocalTestUser.ps1`, by hand, first |
 | [A.3](#a3-enable-test-automation) enable test automation | Yes -- runs `Enable-TestAutomation -SkipPoolStorage`, unless `runTests: false` |
 | [A.4](#a4-configure-and-validate) configure and validate | Partly -- creates or refreshes `config/current/test.config.yml` from the template and ends on the `Test-Config` gate; the edits in between are still yours |
-| [A.5](#a5-create-pool-and-stash-storage) pool and stash storage | Yes for `kind: local` -- runs `New-LocalLabStorage`. For `kind: nas` it only **mounts** what `networkStorage.*` already names |
-| [A.6](#a6-start-the-caching-proxy-service) caching-proxy-service | Yes -- adopts a healthy VM; otherwise replaces it, waits up to 15 minutes for the pool-aggregator service, then writes `vmStart.cachingProxyIp`. `-Rebuild` forces replacement |
+| [A.5](#a5-create-pool-and-stash-storage) pool and stash storage | Yes for `kind: local` -- runs `New-LocalLabStorage`. For `kind: nas` it configures and mounts existing pool and stash shares |
+| [A.6](#42ad660e-0009) caching proxy | Yes -- adopts a healthy VM; otherwise replaces it, waits up to 15 minutes for the pool aggregator, then fills `vmStart.cachingProxyIPAddress` if blank. `-Rebuild` forces replacement |
 | [A.7](#a7-start-the-stash-service) stash service | Yes -- adopts a healthy VM or replaces an unhealthy one, unless storage was skipped. `-Rebuild` forces replacement |
-| [A.8](#a8-run-one-test-cycle) one test cycle | No |
+| [A.8](#42ad660e-000b) one cycle | No |
 | [A.9](#a9-run-continuous-cycles) continuous cycles | No -- the closing message points you at `pwsh test/Start-TestRunner.ps1` |
 
-It also creates the image, VM, log and runtime folders. `setup.ps1`
-*itself* edits exactly two keys in `test.config.yml`, by
-comment-preserving line replacement: `projectUrl` (when you supply one)
-and `vmStart.cachingProxyIp`. The scripts it runs write more --
-answering `local` runs `New-LocalLabStorage.ps1`, which writes the six
-`networkStorage.*` keys and both vault entries
+It also creates the image, VM, log and runtime folders. In `test.config.yml`,
+`setup.ps1` writes `projectUrl` when supplied. It fills a blank
+`vmStart.cachingProxyIPAddress` and preserves a different configured address.
+It can also enroll the local Git mirror verification key.
+NAS setup also saves the selected pool and stash bindings. Answering
+`local` runs `New-LocalLabStorage.ps1`, which writes nine
+`networkStorage.*` binding fields and three vault entries
 ([A.5](#a5-create-pool-and-stash-storage)). Nothing touches
 `guestSequence` or `GH_TOKEN`.
 
@@ -305,14 +312,14 @@ answering `local` runs `New-LocalLabStorage.ps1`, which writes the six
 
 Every step runs in a child `pwsh`, and a step that can tell it is
 already done -- config file present, pool storage mounted,
-`cachingProxyIp` matching -- is skipped, so re-running is safe.
+`cachingProxyIPAddress` matching -- is skipped, so re-running is safe.
 
 **The service VMs are the exception:** their bring-up scripts make the
 reuse decision. A healthy VM is adopted in seconds; an unhealthy,
 half-removed, or missing VM is replaced. Use `-Rebuild` to force the
 replacement that applies changed seed-time configuration. Budget roughly
 15 minutes for rebuilding the proxy. A run only removes a service it will
-rebuild, so a standalone re-run leaves a former lab's pool-control service
+rebuild, so a standalone re-run leaves a former lab's pool control service
 running.
 
 <a id="42ad660e-0010"></a>
@@ -320,8 +327,7 @@ running.
 #### What ends a run
 
 These failures end the run: preflight, the config file, storage
-(whenever `storage.kind` is `local` or `nas`), the caching-proxy
-service, the aggregator wait, and an unmountable NAS when
+(whenever `storage.kind` is `local` or `nas`), the caching proxy, the aggregator wait, and an unmountable NAS when
 `storage.onFailure` is `stop`.
 
 Storage stops the run because everything after it either needs the
@@ -333,7 +339,7 @@ or not. The default is `stop`; set it to `local` (with
 `storage.localRoot`) to stand up real local shares instead.
 
 Anything else that fails is warned about, recorded in the closing
-Failed list, and the run continues. **A non-empty Failed list exits
+Failed list, and the run continues. **A nonempty Failed list exits
 non-zero** -- including a failed `Test-Config` gate -- so the exit code
 never calls a broken host ready. Fix what the list names and re-run.
 
@@ -386,11 +392,9 @@ An unattended `storage.kind: local` run must include
 `storage.localRoot`. `New-LocalLabStorage.ps1` runs as a child with
 its stdin closed, so a question it asks reaches nobody -- the run stops
 in its first second and names the key rather than guessing a path and
-creating OS accounts and shares there. An interactive run does
-not ask either: it takes the platform's convention (`/srv/yuruna` on
-Ubuntu, `/Users/Shared/yuruna` on macOS, `<data drive>\Shares\yuruna`
-on Windows) and records in the run log that it did. Set the key to put
-storage anywhere else.
+creating OS accounts and shares there. An interactive run uses
+`host-data/lab-storage` in the checkout and records that path
+in the run log. Set the key to choose a different storage location.
 
 The whole answer set is checked before anything on the machine
 changes: an unusable file is refused in the first second, with one
@@ -408,14 +412,18 @@ setup:
                          # omit the key for the script's built-in default
 storage:
   kind: local            # local | nas | none ('none' is standalone-only)
-  localRoot: '/srv/yuruna'   # kind: local -- required unattended (see above)
+  localRoot: '/home/operator/git/yuruna/host-data/lab-storage' # required when unattended
   networkPath: '//ypool-nas/work/yuruna.pool'   # kind: nas only; required
   networkUser: 'yuruna-pool'                    # kind: nas only
   onFailure: stop        # stop | local -- if a NAS mount fails
 ```
 
-`storage.localRoot` is where the local shares are created (the per-OS
-conventions above). It is also what
+For `nas`, the pool needs a resolved share path and account. Use
+`storage.stashStorageNetworkPath` and `storage.stashStorageSmbAccount`
+for the stash. Existing settings can supply omitted paths and accounts.
+Before an unattended NAS run, store each account password in the host vault.
+
+`storage.localRoot` is where the local shares are created. It is also what
 `storage.onFailure: local` needs: a NAS that mounts never uses the
 key, so a file without it is accepted, and the run warns that the
 fallback it declares cannot actually run.
@@ -433,11 +441,13 @@ letting the next machine discover it.
 A freshly installed Windows 11 Pro/Enterprise/Education (or Windows
 Server), macOS 26+, or Ubuntu 26+ host. Tested baseline: 32 GB RAM,
 512 GB free disk, 16+ physical cores. The tool stack the framework
-expects is listed in [B.2](#b2-preflight-dependencies).
+expects is listed in [B.2](#42ad660e-0014).
 
 <a id="42ad660e-0014"></a>
 
-### B.2 Preflight dependencies
+<a id="b2-preflight-dependencies"></a>
+
+### B.2 Host prerequisites
 
 Before running the installer, confirm:
 
@@ -466,7 +476,7 @@ repair a partial install. Run
 used in testing
 ([`automation/Yuruna.Requirement.yml`](../automation/Yuruna.Requirement.yml)).
 
-- Install [PowerShell Core](https://github.com/powershell/powershell) 7.7.0+ -- the floor in [`Yuruna.Requirement.yml`](../automation/Yuruna.Requirement.yml); anything older fails `Test-Requirement.ps1`.
+- Install [PowerShell Core](https://github.com/powershell/powershell) 7.7.1+ -- the floor in [`Yuruna.Requirement.yml`](../automation/Yuruna.Requirement.yml); anything older fails `Test-Requirement.ps1`.
   On Windows, from an Administrator PowerShell:
   - Install it for all users: `winget install --id Microsoft.PowerShell --scope machine`. A per-user copy sits under `%LOCALAPPDATA%`, where no other account can execute it, so the test user from [B.4](#b4-create-the-yuruna-test-user) cannot run `pwsh` at all.
   - `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned` (see [execution policies](https://go.microsoft.com/fwlink/?LinkID=135170))
@@ -563,7 +573,7 @@ in one call. That is the destructive path -- preview what it removes
 with `-Force -WhatIf` first, and note it refuses to delete the account
 you are running as, a system account, or an account with an open
 login session. The password is asked interactively (twice) and
-is immediately usable, unless the authentication vault already holds
+is immediately usable, unless the host vault already holds
 one for the account: that one is reused, so a re-created account still
 matches the credential Yuruna hands out (`-PromptForPassword` opts
 out). Add `-ForcePasswordChange` for a one-shot initial credential
@@ -591,7 +601,7 @@ pwsh test/lab/Enable-TestAutomation.ps1
 ```
 
 Explicit opt-in that turns this machine into a test host: display
-sleep, screen saver, screen lock, display scaling (Windows), TCC
+sleep, screensaver, screen lock, display scaling (Windows), TCC
 grants (macOS). Administrator on Windows; unelevated on macOS and
 Ubuntu -- the script requests `sudo` when needed. Idempotent; supports
 `-WhatIf`. On Windows, sign out and back in if it reports display-scaling
@@ -622,17 +632,16 @@ and the next step takes many minutes.
 
 ### B.7 Local shares for pool and stash storage
 
-Durable storage ([pool-storage.md](pool-storage.md),
-[stash-guide.md](stash-guide.md)) is backed by two SMB3 shares. On a
-single machine both live here, and **`test/lab/New-LocalLabStorage.ps1`
-sets up the whole tier in one idempotent, `-WhatIf`-able command**;
-commands: [A.5](#a5-create-pool-and-stash-storage). It suggests a
-storage root of `/srv/yuruna` (Ubuntu), `/Users/Shared/yuruna`
-(macOS), or `<drive>\Shares\yuruna` (Windows, first non-system drive).
+The local provisioner creates three SMB3 shares for pool, stash, and images
+([pool-storage.md](pool-storage.md), [stash-guide.md](stash-guide.md)).
+**`test/lab/New-LocalLabStorage.ps1` sets up all three in one idempotent command
+with `-WhatIf` support.** See [A.5](#a5-create-pool-and-stash-storage).
+The command suggests
+`host-data/lab-storage` in the checkout on each host.
 It calls `New-Lab` for the folders, the lab vault, and the configuration
 repository, then does what `New-Lab` deliberately leaves alone:
 
-- **One local account per tier** -- `yuruna-pool` and `yuruna-stash`,
+- **One local account per tier** -- `yuruna-pool`, `yuruna-stash`, and `yuruna-images`,
   each scoped to its own share and nothing else: not an administrator,
   no interactive shell, hidden from the macOS login window, and on
   Ubuntu no OS password at all (the SMB credential lives in Samba's
@@ -641,20 +650,20 @@ repository, then does what `New-Lab` deliberately leaves alone:
   macOS, `samba` + `cifs-utils` installed on Ubuntu.
 - **One share per tier**, granting only that tier's account, so a
   leaked pool credential cannot reach the stash share.
-- **The vault** -- each password stored under a non-empty `vaultKey`,
+- **The vault** -- each password stored under a nonempty `vaultKey`,
   which keeps `Get-Password` off the auto-generate path (a random
   password the share never had).
-- **The mount and the config** -- both shares mounted, the six
-  `networkStorage.*` keys written; `-EnableReplication` also sets
-  `networkStorage.moveLogsToPoolStorage`.
+- **The mount and the config.** The script mounts all three shares and writes
+  each tier's network path, account, and local path under `networkStorage`.
+  `-MoveLogs` also sets `networkStorage.moveLogsToPoolStorage`.
 
 The shares are local but consumed **as if remote**: each tier gets a
-hosts-file alias (`ypool-nas`, `ystash-nas`) resolving to loopback,
+hosts-file alias (`ypool-nas`, `ystash-nas`, `yimages-nas`) resolving to loopback,
 and the mount runs over SMB through that name via the same
 `Connect-YurunaPoolStorage` the unattended cycle uses. A
 single-machine lab therefore exercises the same replication, gating,
 and mount code as a NAS-backed one; moving to real hardware later only
-changes what the alias resolves to. On Windows the two names are also
+changes the storage binding. On Windows the three names are also
 registered as NTLM loopback exemptions (`BackConnectionHostNames`) and
 `EnableLinkedConnections` is set -- without them the machine refuses
 its own SMB connection or shows the mapped drives only to elevated
@@ -695,7 +704,9 @@ copy is verified).
 
 <a id="42ad660e-001d"></a>
 
-### B.8 Start the caching-proxy service + dashboards
+<a id="b8-start-the-caching-proxy-service--dashboards"></a>
+
+### B.8 Start the caching proxy + dashboards
 
 ```
 pwsh test/service/Start-CachingProxyServiceVM.ps1
@@ -703,9 +714,9 @@ pwsh test/service/Start-CachingProxyServiceVM.ps1
 
 Builds the `yuruna-caching-proxy-service` VM and exposes ports 80 (CA cert),
 3128/3129 (Squid), 3000 (Grafana), 9302 (parser live tail). Elevated on Windows;
-unelevated on macOS. Set `vmStart.cachingProxyIp` in
+unelevated on macOS. Set `vmStart.cachingProxyIPAddress` in
 `test.config.yml` to the proxy's IP so cycles find it. The cache VM
-survives framework reinstalls. Details: [caching.md](caching.md#caching-proxy-service--test-harness-operator-reference).
+survives framework reinstalls. Details: [caching.md](caching.md#42f6b05f-003c).
 
 <a id="42ad660e-001e"></a>
 
@@ -722,7 +733,7 @@ and snippets (web UI + scp). Elevated on Windows. It mounts the
 first. No login; trusted networks only. User guide:
 [stash-guide.md](stash-guide.md).
 
-Re-running it, or the pool-control and download-agent scripts, keeps a VM
+Re-running it, or the pool control service and download agent scripts, keeps a VM
 that serves the current build or is still building it, judged at the
 address the host driver resolves now; `-ForceRebuild` rebuilds anyway, and a
 serving VM built from another framework snapshot is rebuilt. A rebuild first
@@ -734,7 +745,9 @@ to bake empty is reported as a degraded bring-up instead of a clean one.
 
 <a id="42ad660e-001f"></a>
 
-### B.10 Run one test cycle
+<a id="b10-run-one-test-cycle"></a>
+
+### B.10 Run one cycle
 
 ```
 pwsh test/Invoke-TestProject.ps1
@@ -757,9 +770,9 @@ pwsh test/Start-TestRunner.ps1
 ```
 
 The resilient outer loop: pulls the framework, runs a cycle in a fresh
-inner process, repeats; on failure it pauses until new commits land or
+inner runner, repeats; on failure it pauses until new commits land or
 a timeout passes ([runner-outer-loop.md](runner-outer-loop.md)). It auto-starts the
-status dashboard at `http://<host>:8080/` -- no separate
+status page at `http://<host>:8080/` -- no separate
 `Start-HostService.ps1` step.
 
 ---
@@ -772,7 +785,7 @@ A host reboot damages nothing: it leaves every service VM registered with
 the hypervisor and powered off. Nothing then turns them back on, and the
 two consequences are not alike --
 
-- the **caching-proxy-service** merely degrades: guests download direct,
+- the **caching proxy** merely degrades: guests download direct,
   slowly;
 - the **stash service** is fatal to a cycle: the warm-up resolves it,
   finds nothing, and every workload stage is skipped.
@@ -799,7 +812,7 @@ first response to one that is merely off.
 
 On a host with no cycle running to do it for you -- a workstation used
 interactively, or a machine just rebooted before a manual run -- bring them
-up with the ordinary scripts from [A.6](#a6-start-the-caching-proxy-service)
+up with the ordinary scripts from [A.6](#42ad660e-0009)
 and [A.7](#a7-start-the-stash-service), which adopt a healthy VM rather
 than rebuilding it.
 
@@ -836,16 +849,16 @@ Its closing report distinguishes three things:
 - **Removed outright.** What the framework adds: on Windows, by name,
   the status-port firewall rule and the rule
   `Yuruna: Allow ICMPv4 Echo Request`; on Ubuntu the `ufw` allow rules
-  it added for the status port and the config service port
-  (`configService.port`, 8443 by default), which carry the comment
+  it added for the status port and the configuration service port
+  (`configurationService.port`, 8443 by default), which carry the comment
   `Yuruna test automation` -- a rule with that comment is removed
   whatever its port, and a rule for either port without it stays,
   including one an older version added before the framework began
   marking its rules; a plain allow rule among them is also listed with
   the command that removes it -- plus `libvirt` / `kvm` / `systemd-journal` group membership
-  and the `libvirt-qemu` ACL on `$HOME`, those last two only when the
+  and `libvirt-qemu` search ACLs on storage ancestors, when the
   capture proves `Enable-TestAutomation` added them. macOS
-  removes nothing. On Windows the config service rule is not in this
+  removes nothing. On Windows the configuration service rule is not in this
   list: `test/service/Start-ConfigService.ps1` opens it itself when it
   launches, so remove the `Yuruna config service` rules yourself if you
   no longer want them; a launch adds a rule for its port beside any
@@ -853,7 +866,7 @@ Its closing report distinguishes three things:
 - **Only reported.** The closing `NOT reversed (deliberately)` list
   names what it will not touch, most with the command to do it
   yourself: packages and PSGallery modules, the credential vault
-  (never removed automatically), everything under `~/yuruna`, and the
+  (never removed automatically), the checkout and `~/.yuruna`, and the
   `networkStorage.*` configuration with its credential and mounts.
   Windows adds Hyper-V, `vmms` and W32Time (the bootstrapper enabled
   those); macOS the TCC grants and UTM Dock assignment; Ubuntu the
@@ -867,6 +880,11 @@ host settings and tearing down services are different intentions.
 It refuses to run while a test runner owns this host's runtime
 directory, naming the live PID -- restoring screen lock under a running
 cycle would blank capture mid-run. Stop the runner first.
+
+For a clean reinstall, remove the Yuruna VMs and local SMB shares through
+their normal teardown commands before deleting the checkout and `~/.yuruna`.
+Hypervisors and SMB servers record registrations independently of those
+directories. A stale registration can still claim a VM or share name.
 
 ---
 
@@ -892,7 +910,7 @@ vault entry: building any VM would overwrite the password the others
 were provisioned with, and their console logins would silently stop
 working.
 
-The download-agent service's board gates its mutating actions with the
+The download agent's board gates its mutating actions with the
 rotating 6-character **Lab token** from the Yuruna hosts dashboard --
 checked with the pool aggregator, never stored in the vault; nothing
 to mint or rotate by hand
@@ -920,6 +938,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d98439-243f-4c94-a7cc-22b4d65803d8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,7 +16,7 @@
 
 #requires -version 7
 
-function Resolve-SeededHostId {
+function Resolve-SeededHostID {
     <#
     .SYNOPSIS
         Resolve the hardware-derived host identity lazily, or allow a random fallback.
@@ -34,15 +34,15 @@ function Resolve-SeededHostId {
         if (-not (Test-Path -LiteralPath $module)) { return '' }
         # A forced reload would evict the module from callers that already hold it.
         try { Import-Module $module -ErrorAction Stop } catch {
-            Write-Verbose "Resolve-SeededHostId: Test.HostIdentity unavailable: $($_.Exception.Message)"
+            Write-Verbose "Resolve-SeededHostID: Test.HostIdentity unavailable: $($_.Exception.Message)"
             return ''
         }
     }
     # Hardware keys may require the primed sudo cache; sudo -n never prompts.
     try { return [string](Get-HostIdentitySeedUuid -AllowSudo) } catch {
-        Write-Verbose "Resolve-SeededHostId: derivation failed: $($_.Exception.Message)"
+        Write-Verbose "Resolve-SeededHostID: derivation failed: $($_.Exception.Message)"
         return ''
     }
 }
 
-Export-ModuleMember -Function Resolve-SeededHostId
+Export-ModuleMember -Function Resolve-SeededHostID

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42064213-0b2d-4567-9d5d-580219d8c1fb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,11 +61,11 @@ Describe 'Own proxy enrollment during setup' {
         $script:config = Get-Content ($script:configPath+'.template') -Raw | ConvertFrom-Yaml -Ordered
         $script:config.repositories.projectUrl = 'file:///operator/project.git'
         $script:config.repositories.mirror.mode = 'fallback'
-        $script:config.vmStart.cachingProxyIp = '192.0.2.8'
+        $script:config.vmStart.cachingProxyIPAddress = '192.0.2.8'
         $script:config | ConvertTo-Yaml | Set-Content $script:configPath
         $script:statePath = Join-Path $TestDrive 'proxy.yml'
         Mock Get-CachingProxyServiceStatePath -ModuleName Test.CachingProxyService { $script:statePath }
-        @{publicKey=$script:publicKey;keyId=(Get-ConfigMirrorKeyId -Value @($script:publicKey))} |
+        @{publicKey=$script:publicKey;keyId=(Get-ConfigMirrorKeyID -Value @($script:publicKey))} |
             ConvertTo-Json | Set-Content (Join-Path $TestDrive 'git-mirror-public-key.json')
         $script:enrollmentReports = [Collections.Generic.List[object]]::new()
         Mock Write-Information -ModuleName Test.CachingProxyService {
@@ -76,19 +76,20 @@ Describe 'Own proxy enrollment during setup' {
 
     It 'enrolls an already bound proxy once without replacing operator configuration' {
         $before = [IO.File]::ReadAllText($script:configPath)
-        Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIp '192.0.2.8' -Confirm:$false | Should -BeTrue
+        Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIP '192.0.2.8' -Confirm:$false -WarningVariable warnings | Should -BeTrue
         $previous = @(Get-ChildItem -LiteralPath "$script:configPath.previous" -Filter '*.yml' -File)
         $previous.Count | Should -Be 1
         [IO.File]::ReadAllText($previous[0].FullName) | Should -BeExactly $before
         $report = @($script:enrollmentReports | Where-Object text -Like 'repositories.mirror.verificationPublicKeys:*')
         $report.Count | Should -Be 1
-        $report[0].text | Should -Match (' -> ' + (Get-ConfigMirrorKeyId -Value @($script:publicKey)))
+        $report[0].text | Should -Match (' -> ' + (Get-ConfigMirrorKeyID -Value @($script:publicKey)))
         $report[0].disk | Should -BeExactly $before
+        ($warnings -join "`n") | Should -Not -Match 'repositories\.mirror\.verificationPublicKeys'
         $disk = Get-Content $script:configPath -Raw | ConvertFrom-Yaml -Ordered
         @($disk.repositories.mirror.verificationPublicKeys) | Should -BeExactly @($script:publicKey)
         $disk.repositories.mirror.mode | Should -BeExactly 'fallback'
         $disk.repositories.projectUrl | Should -BeExactly 'file:///operator/project.git'
-        Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIp '192.0.2.8' -Confirm:$false | Should -BeFalse
+        Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIP '192.0.2.8' -Confirm:$false | Should -BeFalse
     }
 
     It 'retains the previous key during an explicit own proxy key rotation' {
@@ -96,7 +97,15 @@ Describe 'Own proxy enrollment during setup' {
         try { $old = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) } finally { $rsa.Dispose() }
         $script:config.repositories.mirror.verificationPublicKeys = @($old)
         $script:config | ConvertTo-Yaml | Set-Content $script:configPath
-        Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIp '192.0.2.8' -Confirm:$false | Should -BeTrue
+        $before = [IO.File]::ReadAllText($script:configPath)
+        $oldID = Get-ConfigMirrorKeyID -Value $old
+        $bothIds = (Get-ConfigMirrorKeyID -Value @($old, $script:publicKey) | Sort-Object) -join ','
+        Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIP '192.0.2.8' -Confirm:$false -WarningVariable warnings | Should -BeTrue
+        $report = @($script:enrollmentReports | Where-Object text -Like 'repositories.mirror.verificationPublicKeys:*')
+        $report.Count | Should -Be 1
+        $report[0].text | Should -BeLike "repositories.mirror.verificationPublicKeys: $oldID -> $bothIds *"
+        $report[0].disk | Should -BeExactly $before
+        ($warnings -join "`n") | Should -Not -Match 'repositories\.mirror\.verificationPublicKeys'
         $disk = Get-Content $script:configPath -Raw | ConvertFrom-Yaml -Ordered
         @($disk.repositories.mirror.verificationPublicKeys).Count | Should -Be 2
         $disk.repositories.mirror.verificationPublicKeys | Should -Contain $old
@@ -107,14 +116,14 @@ Describe 'Own proxy enrollment during setup' {
         $script:config.repositories.mirror.url = 'http://192.0.2.9'
         $script:config | ConvertTo-Yaml | Set-Content $script:configPath
         $before = [IO.File]::ReadAllBytes($script:configPath)
-        Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIp '192.0.2.8' -Confirm:$false | Should -BeFalse
+        Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIP '192.0.2.8' -Confirm:$false | Should -BeFalse
         [IO.File]::ReadAllBytes($script:configPath) | Should -BeExactly $before
     }
 
     It 'refuses a public export whose key fingerprint does not match' {
         @{publicKey=$script:publicKey;keyId=('0'*64)} | ConvertTo-Json | Set-Content (Join-Path $TestDrive 'git-mirror-public-key.json')
         $before = [IO.File]::ReadAllBytes($script:configPath)
-        { Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIp '192.0.2.8' -Confirm:$false } | Should -Throw '*mirror-public-key-export-invalid*'
+        { Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIP '192.0.2.8' -Confirm:$false } | Should -Throw '*mirror-public-key-export-invalid*'
         [IO.File]::ReadAllBytes($script:configPath) | Should -BeExactly $before
     }
 }
@@ -128,7 +137,7 @@ Describe 'Read-only persisted mirror endpoint discovery' {
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:savedDiscoveryRuntime }
 
     It 'does not create a runtime directory when state is absent' {
-        Get-CachingProxyServiceStateIp -ReadOnly | Should -BeExactly ''
+        Get-CachingProxyServiceStateIP -ReadOnly | Should -BeExactly ''
         Test-Path $env:YURUNA_RUNTIME_DIR | Should -BeFalse
         Should -Invoke Read-CachingProxyServiceState -ModuleName Test.CachingProxyService -Times 0
     }
@@ -138,7 +147,7 @@ Describe 'Read-only persisted mirror endpoint discovery' {
         $path = Join-Path $env:YURUNA_RUNTIME_DIR 'yuruna-caching-proxy-service.yml'
         [IO.File]::WriteAllText($path, 'ipAddress: [invalid')
         $before = [IO.File]::ReadAllBytes($path)
-        Get-CachingProxyServiceStateIp -ReadOnly | Should -BeExactly ''
+        Get-CachingProxyServiceStateIP -ReadOnly | Should -BeExactly ''
         [IO.File]::ReadAllBytes($path) | Should -BeExactly $before
         @(Get-ChildItem $env:YURUNA_RUNTIME_DIR -Force).Count | Should -Be 1
         Should -Invoke Read-CachingProxyServiceState -ModuleName Test.CachingProxyService -Times 0

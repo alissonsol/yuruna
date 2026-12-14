@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428a3b66-dbc3-5faf-a80e-e2c881bca489
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -115,6 +115,15 @@
     )
     'download.auto_seed' = 'Semente automática'
     'download.available' = 'disponível'
+    'download.backup_eligible_at' = @(
+        'Um download de reserva pode começar às '
+        @{
+            'arg' = 'time'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
     'download.best_effort' = 'Melhor esforço'
     'download.best_effort_identity' = @(
         @{
@@ -125,6 +134,38 @@
         ' - melhor esforço'
     )
     'download.byte_downloads_go_direct' = 'Os downloads do Byte são diretos.'
+    'download.catalog_pending' = @(
+        'O agente está lendo o catálogo de imagens há '
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' s. Se a demora continuar, verifique o compartilhamento de imagens.'
+    )
+    'download.catalog_refresh_pending' = @(
+        'Lendo o armazenamento de imagens há '
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' s. Exibindo o último catálogo de '
+        @{
+            'arg' = 'time'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'download.catalog_request_failed' = @(
+        'Não foi possível carregar o catálogo de imagens de /api/v1/images. '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'download.checksum' = 'Soma de verificação'
     'download.command_line' = 'Linha de comando'
     'download.configured' = 'configurado'
@@ -174,7 +215,7 @@
             'trust' = 'external'
         }
     )
-    'download.diagnostics_yuruna_download_agent' = 'Diagnósticos — Yuruna Download Agent'
+    'download.diagnostics_yuruna_download_agent' = 'Diagnósticos — Agente de download do Yuruna'
     'download.discard_the_previous_generations_of_value1_value2_value3_value4_t' = @(
         'Rejeitar as gerações anteriores de '
         @{
@@ -203,7 +244,7 @@
         ")?`n`nA geração atual é mantida. Os descartados não são recuperáveis."
     )
     'download.download_pool' = 'Obter o pool'
-    'download.download_pool_yuruna_download_agent' = 'Download pool — Yuruna Download Agent'
+    'download.download_pool_yuruna_download_agent' = 'Download pool — Agente de download do Yuruna'
     'download.enter_the_dashboard_lab_token_to_enable_actions' = 'Digite o token do laboratório do painel para habilitar ações'
     'download.entry' = 'Entrada'
     'download.entry_bytes' = @{
@@ -577,6 +618,7 @@
     'download.running_a_resolve_can_take_up_to_3_minutes' = 'Correr — uma resolução pode levar até 3 minutos...'
     'download.runs_the_vendored_fido_once_with_the_exact_parameters_a_resolve_u' = "Executa o Fido vendido uma vez com os parâmetros exatos que uma solução usa.`nEle menta um URL assinado e não baixa nada, mas cada execução gasta um`nSessão Microsoft (seus servidores rate-ban chatty endereços), então use-o para`ndiagnosticar, não pesquisar. Um teste bem sucedido limpa uma falha lembrada em`no local; um falhou o rearma."
     'download.scanner' = 'Scanner'
+    'download.shared_images_manual_delete' = 'Exclua manualmente no NAS as imagens compartilhadas cujo download foi concluído.'
     'download.six_character_lab_token_from_the_dashboard' = 'Token do laboratório de seis caracteres do painel'
     'download.size_current_previous' = 'Tamanho (atual / anterior)'
     'download.skipped_value1' = @(
@@ -704,5 +746,5 @@
     'download.when' = 'Quando'
     'download.windows_11_family' = 'Família Windows 11'
     'download.writer' = 'escritor'
-    'download.yuruna_download_agent' = 'Yuruna Download Agent'
+    'download.yuruna_download_agent' = 'Agente de download do Yuruna'
 }

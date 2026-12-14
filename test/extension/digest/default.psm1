@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428d03de-5680-40f0-8f54-b0a9cc822c77
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -115,11 +115,11 @@ function Get-HostServiceLoopbackUrl {
     $port = 8080
     try {
         $repoRoot = Get-DigestRepoRoot
-        $config = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot
+        $config = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot
         $configured = $config.hostService.port
         if ($configured -and [int]::TryParse([string]$configured, [ref]$null)) { $port = [int]$configured }
     } catch {
-        Write-Verbose "digest: the configured status port is unreadable, using $port ($($_.Exception.Message))."
+        Write-Verbose "digest: the configured host service port is unreadable, using $port ($($_.Exception.Message))."
     }
     return "http://127.0.0.1:$port"
 }

@@ -2,7 +2,7 @@
 // Copyright (c) 2019-2026 by Alisson Sol et al.
 // GUID: 42c38683-662f-4aa2-a5ee-f57155f40235
 
-// Package store owns the filesystem side of the stash service: path
+// Package store owns the file system side of the stash service: path
 // resolution under the StashFolder (https://yuruna.link/429e934f-000a), per-day file directories,
 // extension extraction (https://yuruna.link/429e934f-000b), and the staging-to-final move/zip step
 // invoked by sshsrv after the SCP wire protocol completes.
@@ -23,7 +23,7 @@ import (
 	"stash-service/internal/fsutil"
 )
 
-// Store roots the share-side Stash filesystem layout (hostkey/ + files/)
+// Store roots the share-side Stash file system layout (hostkey/ + files/)
 // on the mounted stash share. All share paths the daemon writes are
 // derived from Folder; callers never compose paths by hand. The metadata
 // index and the offline buffer are VM-local and owned elsewhere (main).
@@ -306,7 +306,7 @@ func IsNetworkMount(shareFolder string) bool {
 // networkMountFromMountinfo is the pure core of IsNetworkMount: given the
 // mountinfo text and a target path, it finds the most specific mount whose
 // mount point is an ancestor of (or equal to) target and reports whether
-// that mount's filesystem type is a network share.
+// that mount's file system type is a network share.
 func networkMountFromMountinfo(content, target string) bool {
 	best, bestIsNet := -1, false
 	for _, line := range strings.Split(content, "\n") {

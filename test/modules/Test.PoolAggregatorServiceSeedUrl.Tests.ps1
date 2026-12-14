@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4278d388-a2bd-4339-8e7c-b8dad60dc368
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test pool-aggregator service seed url probe pester
+.TAGS yuruna test pool aggregator seed url probe pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -21,7 +21,7 @@
     Pins the probe-and-discard contract of Get-PoolAggregatorServiceSeedUrl, the
     aggregator address every pool consumer resolves and guest seeds carry.
 .DESCRIPTION
-    A host can hold three claims about where its caching-proxy service is, and each
+    A host can hold three claims about where its caching proxy is, and each
     outlives the thing it describes: the stored one keeps its last value on a
     host that stopped running a proxy of its own, and an exported override
     keeps naming a proxy that has since moved. Believing the highest-ranked
@@ -58,7 +58,7 @@ function Use-ConfigProxyAddress {
     param([string]$Address)
     if (-not $Address) { $env:YURUNA_CONFIG_PATH = (Join-Path $configDir 'absent.yml'); return }
     $path = Join-Path $configDir "config-$Address.yml"
-    [System.IO.File]::WriteAllText($path, "vmStart:`n  cachingProxyIp: $Address`n", [System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($path, "vmStart:`n  cachingProxyIPAddress: $Address`n", [System.Text.UTF8Encoding]::new($false))
     $env:YURUNA_CONFIG_PATH = $path
 }
 
@@ -89,7 +89,7 @@ Describe 'Get-PoolAggregatorServiceSeedUrl believes a claim only once it answers
             Use-ConfigProxyAddress '192.0.2.14'
             [void](Get-PoolAggregatorServiceSeedUrl)
             Should -Invoke Save-CachingProxyServiceState -ModuleName Test.CachingProxyService -Scope It -Times 1 -Exactly `
-                -ParameterFilter { $IpAddress -eq '192.0.2.14' }
+                -ParameterFilter { $IPAddress -eq '192.0.2.14' }
         }
         It 'skips a claim carrying a quote and lets the next one resolve' {
             Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { @{ ipAddress = "192.0.2.15'" } }

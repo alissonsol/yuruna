@@ -1,6 +1,8 @@
 <a id="429fb30b-0001"></a>
 
-# Yuruna install scripts -- rationale
+<a id="yuruna-install-scripts----rationale"></a>
+
+# Installer design rationale
 
 This file collects the load-bearing rationale for the three bootstrap
 installers:
@@ -52,7 +54,9 @@ See the [Ubuntu floor policy](https://yuruna.link/429fb30b-0035) and
 
 <a id="429fb30b-0003"></a>
 
-### Install log
+<a id="install-log"></a>
+
+### Installation log
 
 Each installer mirrors stdout+stderr to a log file and the
 terminal so a mid-install failure can be inspected afterward. The shell
@@ -60,16 +64,13 @@ installers use a FIFO and a backgrounded `tee` (rather than
 `exec > >(tee ...)`) so the EXIT path can wait for tee to flush, keeping
 the file complete even on an abrupt exit -- a process-substitution tee is
 orphaned and may be killed before flushing its block-buffered write. The
-log lands in the standard per-user location -- `~/Library/Logs/Yuruna` on
-macOS, the state dir `$XDG_STATE_HOME/yuruna/logs`
-(default `~/.local/state/yuruna/logs`) on
-Ubuntu -- falling back to `${TMPDIR:-/tmp}`.
+log defaults to `~/.yuruna/logs`. Set `YURUNA_INSTALL_LOG` to choose a
+different installation log path.
 
 On Windows the failure mode differs: the elevated relaunch runs in a
 SEPARATE console window that vanishes the instant the script ends or
-dies, leaving nothing on screen to read. The installer transcripts every
-elevated stage to a file under a standard, discoverable location
-(`%ProgramData%\Yuruna\logs`, falling back to `%TEMP%`). The path is generated ONCE
+dies, leaving nothing on screen to read. By default, the installer records every elevated
+stage in the installation log under `~/.yuruna/logs`. The path is generated once
 and forwarded through every relaunch via `-LogPath`, so the line printed
 before the UAC relaunch names the exact file the elevated window writes,
 and every stage appends to that one file.
@@ -127,7 +128,7 @@ would stall waiting for GitHub credentials this run doesn't have.
 At release time `tools/Update-YurunaReleasePins.ps1` regenerates
 `install/install.sha256`, signs it (`install/install.sha256.sig`, RSA-4096),
 runs the ASCII/no-BOM gate as a hard precondition, and bumps the one tag still
-hard-coded in a URL -- the README verified-download path -- so the per-release
+hard-coded in a URL -- the README verified installation -- so the per-release
 work is just: bump `VERSION`, run the script, cut the tag. The installers carry
 no baked version; they read `VERSION` at install time.
 
@@ -150,7 +151,7 @@ is validated before replacing the previous project checkout. This also accepts
 replacement Git histories and `file:///` sources. `-NoGitPull` disables framework
 updates; `-NoProjectClone` independently disables project replacement.
 
-The convenience one-liners stay on `refs/heads/main` (latest, UNVERIFIED). The
+The commands for an unverified installation stay on `refs/heads/main` (latest, UNVERIFIED). The
 **verified** install path -- download the installer + `install.sha256` + `.sig`
 + the bundled public key, verify the signature (`openssl` on macOS/Linux, .NET
 on Windows PowerShell), then the hash, then run -- is documented in
@@ -212,7 +213,7 @@ Tested baselines:
 
 Anything below is permitted but UNTESTED -- the script prompts the
 operator before proceeding so an under-spec'd host does not burn an hour
-of installs only to fail in the first test cycle. Physical core count is
+of installs only to fail in the first cycle. Physical core count is
 the exception on Windows: it is reported as a recommendation and never
 prompts, because a host below 16 runs the harness correctly, only slower,
 and no ARM64 Windows machine reaches 16. The check is otherwise silent
@@ -227,7 +228,7 @@ Re-runs of the installer must be able to upgrade installed packages and
 the repository in place. An active Yuruna test run or service can hold open
 files in the working tree or occupy a service port. The installer force-stops
 the outer runner, its per-cycle inner `pwsh`, the detached status HTTP server
-with its host-address beacon, the Syzygy service, and the configuration service.
+with its host address beacon, the Syzygy service, and the configuration service.
 It waits for them to exit before the repository update renames the checkout.
 The rename fails while any of them still holds a handle inside the tree.
 
@@ -251,8 +252,8 @@ caught even when one channel misses it:
    `.syzygy-service.ps1` scripts have their own patterns so the installer catches
    detached instances. The beacon and configuration service write no pidfile
    the installer reads.
-3. The processes listening on the configured host-service port, the default
-   host-service port `8080`, and the default Syzygy service port `8081`. Checking
+3. The processes listening on the configured host service port, the default
+   host service port `8080`, and the default Syzygy service port `8081`. Checking
    the listeners also finds services started outside the runner.
 
 The wait covers only the PIDs actually stopped, not every candidate.
@@ -373,7 +374,7 @@ The non-ff rescue below has to rename the checkout aside, and on Windows
 a directory cannot be renamed while any process holds a handle inside
 it -- most often a shell sitting inside the tree (its working directory
 pins it), or an editor or Explorer window with the folder open. That
-failure would otherwise surface only after the winget installs, the
+failure would otherwise surface only after the WinGet installs, the
 Hyper-V enable and the `test/status` backup -- minutes of waiting for a
 surprising "item is in use" abort. The Windows installer probes up front
 with the same operation the rescue uses -- a rename to the
@@ -411,7 +412,7 @@ whose copy succeeded and whose delete did not, and those are
 byte-identical. This repair runs BEFORE the "no `.git`, nothing to move"
 early return, because either shape can leave `.git` itself on the probe
 side -- and a checkout without `.git` reads as never-cloned, which sends
-the update path into a `git clone` onto a non-empty directory.
+the update path into a `git clone` onto a nonempty directory.
 
 <a id="429fb30b-000f"></a>
 
@@ -482,7 +483,7 @@ clobber local edits. Otherwise the index is emptied and `git reset
 
 ### Preserve test/status runtime state across clone-update
 
-Re-running the installer on a host that has been executing test cycles
+Re-running the installer on a host that has been executing cycles
 must not lose the dashboard's history, per-cycle log transcripts, or
 the runtime-dir state (`status.json` with `history[]`,
 `runner.gating.json`, `runner.quarantine.json`, `runner.pid`, control
@@ -504,7 +505,9 @@ move is reported as an install issue and is still in the backup. A clone
 that cannot finish puts the moved checkout back, with its state inside.
 
 A re-clone carries the runtime subdirectories under `test/status/`, including
-cycle history, performance logs, captures, and generated SSH keys. It also
+cycle history, performance logs, captures, and generated SSH keys. It carries
+`host-data/` at the checkout root, including KVM disks and local SMB contents.
+A Git cleanup that removes ignored files also removes this data. A re-clone also
 carries `config/current/`, `config/previous/`, `vault/current/`, and
 `vault/previous/`. These directories hold the host's active settings,
 credentials, and previous versions. See [configuration and vault files](../config/README.md).
@@ -518,7 +521,7 @@ processes are killed earlier (`stop_yuruna_processes` / `Stop-YurunaProcess`);
 their VMs are not. `test/Remove-TestVMFiles.ps1` enumerates VMs matching
 the `test-` prefix and stops + removes each. The `yuruna-caching-proxy-service`
 VM does NOT match this prefix and is preserved. Failure here is
-non-fatal -- a wedged hypervisor helper or locked image file on one VM
+nonfatal -- a wedged hypervisor helper or locked image file on one VM
 must not block the rest of the install. The step runs AFTER the repo
 update so we use the just-pulled version of the script and its host
 driver modules.
@@ -544,7 +547,7 @@ bug. `install/setup.ps1` therefore sweeps for it through
 | Artifact | How it misleads |
 |---|---|
 | Files under `test/status` owned by root | The directories stay operator-writable, so creating a NEW file still works and only an overwrite of an existing one fails -- surfacing as a permission error from whatever code happened to touch it first, naming a runtime json file rather than the sudo run that made it. |
-| A status or config service still listening as root | Its socket is invisible to an unprivileged `lsof`, so the port reads as "free but unreservable" and every later bring-up refuses on a port nothing appears to hold. |
+| A status or configuration service still listening as root | Its socket is invisible to an unprivileged `lsof`, so the port reads as "free but unreservable" and every later bring-up refuses on a port nothing appears to hold. |
 | Base images and VM bundles under root's home | The hypervisor runs as the operator and cannot reach them, so they are pure waste -- tens of GB of it. |
 | SMB mounts of the pool/stash shares under root's home | On macOS a second mount of a share the kernel already holds is refused with "File exists", which the mount path reports as a credential failure. |
 
@@ -552,7 +555,7 @@ Detection never prompts and never elevates: everything is either readable
 unprivileged or probed with `sudo -n`, which fails rather than asking. Only
 `Clear-YurunaRootArtifact` elevates, and only per class, after consent.
 
-Unix-only by construction. Windows setup runs elevated on purpose, and an
+Unix-only by construction. Windows Setup runs elevated on purpose, and an
 elevated Windows run writes files the operator's account can still modify,
 so there is no equivalent trap to sweep.
 
@@ -675,7 +678,7 @@ the installer fetches the source ONCE to a BOM-less temp file and
 relaunches via `-File`, so every child runs from that one file with a
 real `$PSCommandPath` and never re-fetches. The temp file is written
 byte-true from the IRM response (not `ScriptBlock.ToString()`, whose
-PS 5.1 round-trip fidelity is unverified), so the materialized bytes
+PS 5.1 round trip fidelity is unverified), so the materialized bytes
 match the canonical installer. The fetch always carries a cache-buster
 (`YurunaCacheContent` when set, otherwise a timestamp and a random
 suffix), so a CDN copy older than the one the console is running is
@@ -712,7 +715,7 @@ differs, and runs the copy with the explicitly bound parameters and
 re-prompts the requirements check. The folder is removed when the run ends.
 
 If the elevated shell is still PS 5.x, the PS7 bootstrap block installs
-`Microsoft.PowerShell` via winget, refreshes PATH so `pwsh.exe`
+`Microsoft.PowerShell` via WinGet, refreshes PATH so `pwsh.exe`
 resolves in this same session, and re-executes the script under pwsh.
 The child inherits the elevated token, so no second UAC prompt. The
 PS7-bootstrap block must stay PS 5.1-compatible (no `?.` / `??` /
@@ -726,7 +729,7 @@ process waits up to two hours for the installer to exit, runs `winget upgrade
 --id Microsoft.PowerShell`, and checks the version `pwsh` actually runs. Its
 script lives in a new folder under `%ProgramData%\yuruna` writable only by
 Administrators and SYSTEM. It writes a final `RESULT:` line to
-`<install log>.pwsh-upgrade.log`, which the next run reads. The handoff window
+`<installation log>.pwsh-upgrade.log`, which the next run reads. The handoff window
 opens after the upgrade attempt.
 
 WinGet delivers PowerShell 7.7 and later as MSIX. If provisioning fails or an
@@ -760,7 +763,7 @@ see the first account's packages, and says so. Tesseract stays
 machine-wide until a host shows that its installer runs unelevated and
 where it puts the files. With `-AllUsers`,
 Git and the GitHub CLI are installed with `--scope machine`; without a
-scope winget picks one, and both publish a user-scope installer.
+scope WinGet picks one, and both publish a user-scope installer.
 
 WinGet serves current Tesseract packages under `tesseract-ocr.tesseract`.
 The installer preserves older installations that WinGet cannot match to
@@ -769,7 +772,7 @@ fixes in the [5.5.5 release](https://github.com/tesseract-ocr/tesseract/releases
 WinGet's available version can lag that security release.
 
 An attended run without `-AllUsers` first asks whether anything it does
-needs an Administrator token: winget lists PowerShell 7, the ADK, QEMU and
+needs an Administrator token: WinGet lists PowerShell 7, the ADK, QEMU and
 Tesseract; the `vmms` service and Hyper-V Manager are present; and the
 checkout has no `test\status` folder a test runner writes (`runtime`,
 `perf`, `log`, `extension`, `captures`, `ssh`) and `~\.yuruna` no
@@ -790,9 +793,9 @@ window. Otherwise it relaunches elevated and names what needs the token.
 
 <a id="429fb30b-001c"></a>
 
-### winget --source winget pinning
+### WinGet --source WinGet pinning
 
-Without `--source winget` on every call, winget searches every
+Without `--source winget` on every call, WinGet searches every
 registered source (including msstore) and fails hard when one of them
 has a stale or untrusted server cert, even if the package was found in
 the trusted `winget` source. Seen in the wild as:
@@ -803,7 +806,7 @@ Failed when searching source: msstore
              expected values.
 ```
 
-When that happens winget refuses to pick a source automatically and
+When that happens WinGet refuses to pick a source automatically and
 aborts with "Please specify one of them using the `--source` option to
 proceed." Pinning sidesteps the disambiguation.
 
@@ -840,24 +843,24 @@ message.
 
 ### try/catch/finally with summary banner
 
-Every install path (success, failure, reboot-pending) is wrapped in a
+Every install path (success, failure, pending restart) is wrapped in a
 single `try/catch/finally`. The admin window spawned by
 `Start-Process -Verb RunAs` closes the instant the script exits, and
-without the wrap any failure (DISM exit code, winget non-zero, throw
+without the wrap any failure (DISM exit code, WinGet non-zero, throw
 from a called module) would close the window before the user could
 read the message. The finally block prints a clear SUCCESS / FAILED /
 RESTART REQUIRED summary and -- on the success path -- automates the
 handoff to a fresh pwsh window with NEXT STEPS guidance.
 
-After the summary and bounded closing hold, the installer stops its transcript
+After the summary and bounded closing hold, the installer closes the installation log
 and returns exit 1 when installation did not complete. Automated callers can
 therefore detect failure while the operator has time to read its explanation.
 
-**Outcome record.** Every installer (all three hosts) ends by writing one JSON
+**Installation result.** Every installer (all three hosts) ends by writing one JSON
 record of how the run went, so automation (a nested host, a provisioning
 script) reads the outcome instead of parsing the closing summary: `outcome`
 (`succeeded`, `succeeded-with-issues`, `restart-required` on Windows for a run
-that succeeded with a restart pending, or `failed`), `exitCode`, the last `step`,
+that succeeded with a pending restart, or `failed`), `exitCode`, the last `step`,
 every deferred issue in `issues`, the installed `version` and the `log` path. It
 also names the host update's `requestId` and `attempt`, whether the run was
 `unattended`, the `reason` token of an unattended failure (on macOS also `clt_missing` for
@@ -866,13 +869,14 @@ on macOS and Ubuntu, `remarks`: tokens a host update reports as its own remarks,
 empty on Ubuntu and on macOS `brew_update_failed` and `utm_upgrade_deferred`, each beside
 its issue. An
 unattended run writes it on every path, including a refusal before the first change. It is
-written to
-`~/.local/state/yuruna/install-result.json` on macOS and Ubuntu
-(`$XDG_STATE_HOME` when set) or `%LOCALAPPDATA%\yuruna\install-result.json`
-on Windows (the elevated account), with a copy beside the run's log as
+written to `~/.yuruna/install-result.json` for the account running the
+installer, with a copy beside the run's log as
 `<log name>.result.json`. Writing it is best-effort and never changes the
 installer's exit code; on Windows a terminating error outside the main
 `try` (a preflight refusal) still writes a `failed` record.
+
+On Windows, `restartRequired` reports a pending restart independently of
+the outcome. A failed installation with a pending restart remains `failed`.
 
 <a id="429fb30b-0020"></a>
 
@@ -894,7 +898,7 @@ admin console with a 60-second `Start-Sleep` to keep the window readable
 Failed installations and newly enabled Hyper-V installations have no handoff
 window. After the complete summary, those paths also hold the elevated console
 for 60 seconds so the failure or restart instruction remains readable. This is
-a bounded delay; the transcript remains available if the operator is absent.
+a bounded delay; the installation log remains available if the operator is absent.
 
 <a id="429fb30b-0021"></a>
 
@@ -910,7 +914,7 @@ an operator on a tested box gets no extra noise. It uses
 ### Display scaling check
 
 Tesseract OCR on VM screenshots degrades when the host display scales
-above 100%. vmconnect renders the guest framebuffer through the
+above 100%. VMConnect renders the guest framebuffer through the
 DPI-scaled compositor; the upscaled bitmap defeats Tesseract
 segmentation -- `waitForText` silently times out on text a human reads
 fine. Fresh Windows 11 (HiDPI, 4K) ships at 125-150% by default, so
@@ -1012,7 +1016,7 @@ install/upgrade write targets directly.
 
 `brew upgrade --cask utm` requires UTM closed. The installer
 gracefully quits UTM via AppleScript (`tell application "UTM" to quit`)
-and falls back to `pkill` if it refuses. If the caching-proxy-service VM is
+and falls back to `pkill` if it refuses. If the cache VM is
 running (see [Preserve the yuruna-caching-proxy-service VM](#preserve-the-yuruna-caching-proxy-service-vm)),
 the UTM cask upgrade is skipped this run; it upgrades on the next re-run
 when the cache is stopped (or when the operator quits UTM manually).
@@ -1026,7 +1030,7 @@ powershell` upgrades it when it is installed and installs it when it is
 not, also on a Mac that already carries Microsoft's `.pkg` or an older
 PowerShell cask; Homebrew no longer publishes a PowerShell cask, so the
 formula is the one build the installer adds. A copy from the `.pkg` stays
-installed, and the version floor region below makes the newest copy the
+installed, and the minimum version region below makes the newest copy the
 one `pwsh` runs.
 
 The installer also keeps Homebrew's current `python` formula and the
@@ -1503,6 +1507,11 @@ run that holds no credential reads the access list of `$HOME` instead
 (or its world-execute bit), which shows the grant without proving it, and
 says so in a warning.
 
+KVM images and disks live under `host-data` in the checkout.
+Ubuntu’s libvirt AppArmor profile blocks hidden home paths for those files.
+The KVM builders add the required search-only ACLs on the actual storage
+directories as they prepare them.
+
 <a id="429fb30b-0037"></a>
 
 ### Default libvirt network -- start + autostart
@@ -1574,6 +1583,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

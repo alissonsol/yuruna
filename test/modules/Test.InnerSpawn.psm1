@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a27240-9228-4384-9324-f2bcf259469f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -104,7 +104,7 @@ function Get-PwshExePath {
              on PS 7.0/7.1 (.NET below 6); the try/catch keeps it null there
              (even under Set-StrictMode) instead of throwing, so resolution
              falls through.
-          2. (Get-Process -Id $PID).Path - it equals MainModule.FileName,
+          2. (Get-Process -ID $PID).Path - it equals MainModule.FileName,
              which is null/empty on macOS (no /proc; libproc only best-effort
              populates MainModule) and can throw on protected processes, so it
              is wrapped too. This is the value the rest of the chain exists to
@@ -120,7 +120,7 @@ function Get-PwshExePath {
     $exe = $null
     try { $exe = [Environment]::ProcessPath } catch { $exe = $null }
     if ([string]::IsNullOrWhiteSpace($exe)) {
-        try { $exe = (Get-Process -Id $PID).Path } catch { $exe = $null }
+        try { $exe = (Get-Process -ID $PID).Path } catch { $exe = $null }
     }
     if ([string]::IsNullOrWhiteSpace($exe)) {
         $leaf      = $IsWindows ? 'pwsh.exe' : 'pwsh'
@@ -180,29 +180,29 @@ function Get-YurunaDetachProcessIdentity {
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([int]$ProcessId = $PID, [psobject]$Deadline)
-    $out = [ordered]@{ Pid = $ProcessId; StartTimeUnixMs = $null; ParentPid = $null; ProcessGroupId = $null; OwnerId = $null }
+    param([int]$ProcessID = $PID, [psobject]$Deadline)
+    $out = [ordered]@{ Pid = $ProcessID; StartTimeUnixMs = $null; ParentPid = $null; ProcessGroupId = $null; OwnerId = $null }
     $seconds = if ($Deadline) { Get-YurunaDeadlineBoundedSeconds -Deadline $Deadline -Ceiling 5 } else { 5 }
-    try { $out.StartTimeUnixMs = ConvertTo-YurunaUnixMs -Value ([System.Diagnostics.Process]::GetProcessById($ProcessId).StartTime) } catch {
-        Write-Verbose "Start time of pid $ProcessId unreadable: $($_.Exception.Message)"
+    try { $out.StartTimeUnixMs = ConvertTo-YurunaUnixMs -Value ([System.Diagnostics.Process]::GetProcessById($ProcessID).StartTime) } catch {
+        Write-Verbose "Start time of pid $ProcessID unreadable: $($_.Exception.Message)"
     }
     switch (Get-YurunaIdentityPlatform) {
         'Linux' {
             try {
-                $stat = [System.IO.File]::ReadAllText("/proc/$ProcessId/stat")
+                $stat = [System.IO.File]::ReadAllText("/proc/$ProcessID/stat")
                 $rest = $stat.Substring($stat.LastIndexOf(')') + 1).Trim() -split '\s+'
                 $out.ParentPid = [int]$rest[1]
                 $out.ProcessGroupId = [int]$rest[2]
-                foreach ($line in [System.IO.File]::ReadAllLines("/proc/$ProcessId/status")) {
+                foreach ($line in [System.IO.File]::ReadAllLines("/proc/$ProcessID/status")) {
                     if ($line -match '^Uid:\s+(\d+)') { $out.OwnerId = $Matches[1]; break }
                 }
             } catch {
-                Write-Verbose "/proc identity of pid $ProcessId unreadable: $($_.Exception.Message)"
+                Write-Verbose "/proc identity of pid $ProcessID unreadable: $($_.Exception.Message)"
             }
         }
         'MacOS' {
             if (-not $seconds) { break }
-            $call = @{ FilePath = '/bin/ps'; ArgumentList = @('-o', 'ppid=,pgid=,uid=', '-p', "$ProcessId"); TimeoutSeconds = $seconds; Environment = @{ LC_ALL = 'C' } }
+            $call = @{ FilePath = '/bin/ps'; ArgumentList = @('-o', 'ppid=,pgid=,uid=', '-p', "$ProcessID"); TimeoutSeconds = $seconds; Environment = @{ LC_ALL = 'C' } }
             if ($Deadline) { $call.Deadline = $Deadline }
             $r = Invoke-BoundedNativeCommand @call
             if ((Test-BoundedNativeResultComplete -Result $r) -and $r.ExitCode -eq 0) {
@@ -215,10 +215,10 @@ function Get-YurunaDetachProcessIdentity {
         'Windows' {
             if (-not $seconds) { break }
             try {
-                $cim = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$ProcessId" -Property ParentProcessId, SessionId -OperationTimeoutSec $seconds -ErrorAction Stop
+                $cim = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$ProcessID" -Property ParentProcessId, SessionId -OperationTimeoutSec $seconds -ErrorAction Stop
                 if ($cim) { $out.ParentPid = [int]$cim.ParentProcessId; $out.OwnerId = [string]$cim.SessionId }
             } catch {
-                Write-Verbose "CIM identity of pid $ProcessId unreadable: $($_.Exception.Message)"
+                Write-Verbose "CIM identity of pid $ProcessID unreadable: $($_.Exception.Message)"
             }
         }
     }
@@ -899,7 +899,7 @@ function Invoke-YurunaDetachedHop {
     [OutputType([int])]
     param([Parameter(Mandatory)][string]$SpecPath)
     $ackPath = "$SpecPath.ack.json"
-    $self = Get-YurunaDetachProcessIdentity -ProcessId $PID
+    $self = Get-YurunaDetachProcessIdentity -ProcessID $PID
     $ack = [ordered]@{
         schemaVersion = 1; hopPid = $PID; hopStartTimeUnixMs = $self.StartTimeUnixMs
         finalPid = $null; finalStartTimeUnixMs = $null; launched = $false; error = $null
@@ -971,7 +971,7 @@ function Write-YurunaDetachedHandshake {
         loose pidfile-mtime rule.
     .PARAMETER Path
         The handshake file; defaults to YURUNA_DETACH_HANDSHAKE.
-    .PARAMETER RequestId
+    .PARAMETER RequestID
         The request this worker serves.
     .PARAMETER Attempt
         The attempt number.
@@ -986,7 +986,7 @@ function Write-YurunaDetachedHandshake {
     [OutputType([bool])]
     param(
         [AllowEmptyString()][string]$Path = $env:YURUNA_DETACH_HANDSHAKE,
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$RequestId,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$RequestID,
         [ValidateRange(0, [int]::MaxValue)][int]$Attempt = 0,
         [psobject]$Parent,
         [psobject]$Deadline
@@ -1007,7 +1007,7 @@ function Write-YurunaDetachedHandshake {
         pgid            = $self.ProcessGroupId
         ppid            = $self.ParentPid
         ownerId         = $self.OwnerId
-        requestId       = $RequestId
+        requestId       = $RequestID
         attempt         = $Attempt
         parent          = $parentBlock
         writtenUtc      = [DateTime]::UtcNow.ToString('o')
@@ -1022,7 +1022,7 @@ function Read-YurunaDetachedHandshake {
         start time, request and attempt.
     .PARAMETER Path
         The handshake file.
-    .PARAMETER ExpectedRequestId
+    .PARAMETER ExpectedRequestID
         The request the worker must serve.
     .PARAMETER ExpectedAttempt
         The attempt it must serve.
@@ -1037,7 +1037,7 @@ function Read-YurunaDetachedHandshake {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$ExpectedRequestId,
+        [Parameter(Mandatory)][string]$ExpectedRequestID,
         [Nullable[int]]$ExpectedAttempt,
         [psobject]$ProcessTable
     )
@@ -1046,7 +1046,7 @@ function Read-YurunaDetachedHandshake {
     $doc = $null
     try { $doc = [System.IO.File]::ReadAllText($Path) | ConvertFrom-Json -ErrorAction Stop } catch { return (& $fail 'unreadable' $null) }
     if (-not $doc -or [int]$doc.schemaVersion -ne 1 -or [int]$doc.pid -le 0) { return (& $fail 'unreadable' $doc) }
-    if ([string]$doc.requestId -ne $ExpectedRequestId) { return (& $fail 'request-mismatch' $doc) }
+    if ([string]$doc.requestId -ne $ExpectedRequestID) { return (& $fail 'request-mismatch' $doc) }
     if ($null -ne $ExpectedAttempt -and [int]$doc.attempt -ne [int]$ExpectedAttempt) { return (& $fail 'attempt-mismatch' $doc) }
     if ($null -eq $doc.startTimeUnixMs) { return (& $fail 'identity-unknown' $doc) }
     $liveStart = $null

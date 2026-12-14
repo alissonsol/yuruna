@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c43b4f-9392-49b0-a0ce-755a0560f4cd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,8 +26,9 @@ BeforeAll {
 Describe 'machine timestamps are independent of host culture' {
     BeforeAll {
         $script:TimestampCalls = [Collections.Generic.List[object]]::new()
-        $files = @(& git -C $script:RepoRoot ls-files -- '*.ps1' '*.psm1' | Where-Object {
-            $_ -notlike '*.Tests.ps1' -and $_ -notlike 'globalization/*' -and $_ -notlike 'dev-only/review.history/*'
+        $files = @(& git -C $script:RepoRoot ls-files --cached --others --exclude-standard -- '*.ps1' '*.psm1' | Where-Object {
+            $_ -notlike '*.Tests.ps1' -and $_ -notlike 'globalization/*' -and $_ -notlike 'dev-only/review.history/*' -and
+                (Test-Path -LiteralPath (Join-Path $script:RepoRoot $_) -PathType Leaf)
         })
         foreach ($file in $files) {
             $ast = Get-ToolingAst (Join-Path $script:RepoRoot $file)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42871662-c8fc-4b5a-9380-fa9ff5c48ae5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -165,7 +165,7 @@ Describe 'Invoke-ConfigGate' {
             Assert-Equal -Expected $true -Actual $o.Result.passed  -Because 'a harness without the gate script must not be blocked from cycling'
             Assert-Equal -Expected $true -Actual $o.Result.skipped
             Assert-Equal -Expected 0     -Actual $o.Result.exitCode
-            Assert-True  ($o.Text -match 'config gate skipped') 'the operator is told the gate did not run'
+            Assert-True  ($o.Text -match 'configuration check skipped') 'the operator is told the gate did not run'
             Assert-True  (-not (Test-Path -LiteralPath $plan.RecordPath)) 'nothing can be spawned when the gate script is missing'
         }
 
@@ -233,7 +233,7 @@ Describe 'Invoke-ConfigGate' {
             Assert-Equal -Expected 7      -Actual $o.Result.exitCode -Because 'the caller reports the child exit code, not a generic 1'
             Assert-Equal -Expected $false -Actual $o.Result.skipped
 
-            Assert-True ($o.Text -match 'Start-TestRunner\] Pre-cycle config gate FAILED') 'the banner names the entry point that owned the failure'
+            Assert-True ($o.Text -match 'Start-TestRunner\] Pre-cycle configuration check FAILED') 'the banner names the entry point that owned the failure'
             Assert-True ($o.Text -match 'Test-Config\.ps1 exit 7')
             Assert-True ($o.Text -match 'poolStorageNetworkPath is not reachable') 'the FAILURES detail is repeated under the banner'
             Assert-True ($o.Text -match 'projectUrl is empty')
@@ -332,7 +332,7 @@ Describe 'Invoke-ConfigGate' {
             $o    = Get-GateOutcome -TestRoot $script:gateRoot -ConfigPath $plan.ConfigPath
             Assert-Equal -Expected $false -Actual $o.Result.passed
             Assert-Equal -Expected 4      -Actual $o.Result.exitCode
-            Assert-True  ($o.Text -match 'Pre-cycle config gate FAILED') 'an opaque child failure still stops the cycle with a banner'
+            Assert-True  ($o.Text -match 'Pre-cycle configuration check FAILED') 'an opaque child failure still stops the cycle with a banner'
             Assert-True  ($o.Text -notmatch 'Last \d+ lines') 'there is no tail to print, and printing an empty one would be noise'
         }
     }
@@ -395,7 +395,7 @@ Describe 'One gate per cycle, at the front of it' {
     It 'a fresh start refuses before it stops another runner or clears runtime state' {
         $refuseAt = $script:outerText.IndexOf('if (-not $HandoffResume) { . $refuseStart }')
         $recoverAt = $script:outerText.IndexOf('if (-not $HandoffResume) { & $runStartupRecovery }')
-        $stopAt = $script:outerText.IndexOf('Stop-StaleRunner -ProcessId')
+        $stopAt = $script:outerText.IndexOf('Stop-StaleRunner -ProcessID')
         $launchAt = $script:outerText.IndexOf('$launchRecord = & $writeLaunchRecord')
         Assert-True ($refuseAt -gt 0) 'the refusals must run on a fresh start'
         Assert-True ($recoverAt -gt $refuseAt) 'boot recovery clears runtime state, so it follows the refusals'

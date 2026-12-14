@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4276263e-b3ef-4219-b17d-1c87a3cfa238
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
 .DESCRIPTION
     The Windows peer of automation/yuruna-host-locate.sh, and the same
     contract: probe the coordinate this guest already holds, and only when
-    it has gone dead ask the pool aggregator on the caching-proxy machine
+    it has gone dead ask the pool aggregator on the caching proxy machine
     where this hostId lives now. Identity is the constant -- the host's
     hostId and the caching proxy's pinned address -- so a host that
     renumbers under DHCP stays reachable without re-provisioning the guest.
@@ -33,7 +33,7 @@
     under Windows PowerShell 5.1, so this file holds to the 5.1 language and
     cmdlet surface throughout.
 
-    That version floor is also why the hosts-file write is implemented here
+    That minimum version is also why the hosts-file write is implemented here
     rather than delegated to Set-HostAlias.ps1, which does the same job on
     the host side: that script declares `#requires -version 7` and cannot
     load in this context. The removal semantics are kept deliberately
@@ -144,10 +144,10 @@ function Get-YhlChannelProof {
 #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([string]$Key, [string]$HostId, [string]$Nonce)
+    param([string]$Key, [string]$HostID, [string]$Nonce)
     $hmac = New-Object System.Security.Cryptography.HMACSHA256 (, [System.Text.Encoding]::ASCII.GetBytes($Key))
     try {
-        $hash = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("yuruna-livecheck/1`n$HostId`n$Nonce"))
+        $hash = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("yuruna-livecheck/1`n$HostID`n$Nonce"))
         return (($hash | ForEach-Object { $_.ToString('x2') }) -join '')
     } finally { $hmac.Dispose() }
 }
@@ -168,7 +168,7 @@ function Test-YhlLivecheck {
     param(
         [Parameter(Mandatory)][string]$BaseUrl,
         [string]$KeyPath = '',
-        [string]$HostId = ''
+        [string]$HostID = ''
     )
     $key = ''
     if ($KeyPath -and (Test-Path -LiteralPath $KeyPath -PathType Leaf)) {
@@ -187,16 +187,16 @@ function Test-YhlLivecheck {
     if ($null -eq $body) { return $false }
     try { $answer = $body | ConvertFrom-Json } catch { return $false }
     $proof = [string]$answer.proof
-    $answerHostId = [string]$answer.hostId
+    $answerHostID = [string]$answer.hostId
     if ($proof -cnotmatch '^[0-9a-f]{64}$') {
         Write-Verbose "yuruna-host-locate: $BaseUrl answered without proving this host's guest-channel key; not accepted"
         return $false
     }
-    if ($HostId -and $answerHostId -ne $HostId) {
-        Write-Verbose "yuruna-host-locate: $BaseUrl speaks for host '$answerHostId', not this guest's host '$HostId'; not accepted"
+    if ($HostID -and $answerHostID -ne $HostID) {
+        Write-Verbose "yuruna-host-locate: $BaseUrl speaks for host '$answerHostID', not this guest's host '$HostID'; not accepted"
         return $false
     }
-    if ($proof -cne (Get-YhlChannelProof -Key $key -HostId $answerHostId -Nonce $nonce)) {
+    if ($proof -cne (Get-YhlChannelProof -Key $key -HostID $answerHostID -Nonce $nonce)) {
         Write-Verbose "yuruna-host-locate: $BaseUrl did not prove this host's guest-channel key; not accepted"
         return $false
     }
@@ -256,11 +256,11 @@ function Get-YhlDirectoryAnswer {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$CacheAddress,
-        [Parameter(Mandatory)][string]$HostId
+        [Parameter(Mandatory)][string]$HostID
     )
     $base = "http://${CacheAddress}:$($script:DirectoryPort)"
 
-    $body = Get-YhlHttpString -Uri "$base/api/v1/host-address?hostId=$HostId" -TimeoutSec $script:QueryTimeoutSec
+    $body = Get-YhlHttpString -Uri "$base/api/v1/host-address?hostId=$HostID" -TimeoutSec $script:QueryTimeoutSec
     if ($body) {
         try {
             $one = $body | ConvertFrom-Json
@@ -280,7 +280,7 @@ function Get-YhlDirectoryAnswer {
     if (-not $pool -or -not $pool.hosts) { return $null }
     # Match on hostId, never on position: the pool view is a set, and a
     # single-member lab today is a multi-member lab tomorrow.
-    $match = @($pool.hosts | Where-Object { $_.hostId -eq $HostId }) | Select-Object -First 1
+    $match = @($pool.hosts | Where-Object { $_.hostId -eq $HostID }) | Select-Object -First 1
     if ($match -and $match.baseUrl) { return [string]$match.baseUrl }
     return $null
 }
@@ -380,34 +380,34 @@ function Invoke-YurunaHostLocate {
         }
     }
 
-    $currentIp   = $env:YURUNA_HOST_SERVICE_IP
+    $currentIP   = $env:YURUNA_HOST_SERVICE_IP
     $currentPort = $env:YURUNA_HOST_SERVICE_PORT
     $keyPath = Join-Path (Split-Path -Parent $HostEnvPath) 'guest-channel.key'
-    $seededHostId = [string]$coords['YURUNA_HOST_ID']
-    if ($currentIp -and $currentPort) {
-        if (Test-YhlLivecheck -BaseUrl "http://${currentIp}:$currentPort" -KeyPath $keyPath -HostId $seededHostId) { return $true }
+    $seededHostID = [string]$coords['YURUNA_HOST_ID']
+    if ($currentIP -and $currentPort) {
+        if (Test-YhlLivecheck -BaseUrl "http://${currentIP}:$currentPort" -KeyPath $keyPath -HostID $seededHostID) { return $true }
     }
 
     # Both coordinates of the indirection are required. A guest imaged
     # before this script existed carries neither, and a lab with no
-    # caching-proxy machine has no directory to ask -- in both cases the
+    # caching proxy machine has no directory to ask -- in both cases the
     # honest answer is that this guest cannot re-resolve.
-    $hostId = $coords['YURUNA_HOST_ID']
+    $hostID = $coords['YURUNA_HOST_ID']
     $cache  = $coords['YURUNA_CACHING_PROXY_SERVICE_IP']
-    if ([string]::IsNullOrWhiteSpace($hostId) -or [string]::IsNullOrWhiteSpace($cache)) { return $false }
+    if ([string]::IsNullOrWhiteSpace($hostID) -or [string]::IsNullOrWhiteSpace($cache)) { return $false }
 
     # See https://yuruna.link/4213a0b3-0006
     $answer = $null
     for ($attempt = 1; $attempt -le $script:RetryAttempts; $attempt++) {
         if ($attempt -gt 1) { Start-Sleep -Seconds $script:RetryDelaySec }
-        $candidate = Get-YhlDirectoryAnswer -CacheAddress $cache -HostId $hostId
+        $candidate = Get-YhlDirectoryAnswer -CacheAddress $cache -HostID $hostID
         if (-not (Test-YhlPlausibleBaseUrl -BaseUrl $candidate)) { continue }
         # The directory reports where IT reached the host. This guest may sit on
         # a different segment, so the answer is confirmed from here before it is
         # adopted -- an address that does not serve this guest is not an
         # improvement on the stale one it would replace. A stale answer fails
         # this check too, which is what makes re-asking worthwhile.
-        if (Test-YhlLivecheck -BaseUrl $candidate -KeyPath $keyPath -HostId $hostId) { $answer = $candidate; break }
+        if (Test-YhlLivecheck -BaseUrl $candidate -KeyPath $keyPath -HostID $hostID) { $answer = $candidate; break }
     }
     if ([string]::IsNullOrWhiteSpace($answer)) { return $false }
 
@@ -415,7 +415,7 @@ function Invoke-YurunaHostLocate {
     $ip   = $uri.Host
     $port = if ($uri.IsDefaultPort) { '80' } else { [string]$uri.Port }
 
-    Write-Verbose "yuruna-host-locate: host moved to ${ip}:$port (was ${currentIp}:$currentPort), resolved via $cache"
+    Write-Verbose "yuruna-host-locate: host moved to ${ip}:$port (was ${currentIP}:$currentPort), resolved via $cache"
     Set-YhlHostEnvAddress -Path $HostEnvPath -IPAddress $ip -Port $port
     Set-YhlHostsAlias -Path $HostsFilePath -IPAddress $ip
 

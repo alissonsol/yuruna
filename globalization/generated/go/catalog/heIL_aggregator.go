@@ -195,7 +195,7 @@ const DataheILaggregator = `{
   "aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce": "הסירו הרחבה שהכריזה על עצמה (POST ⁦/announce⁩) ולא רועננה בתוך חלון זמן זה; 0 משבית את נתיב ההכרזה",
   "aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959": "החליפו את אסימון החיבור למעבדה של לוח הבקרה בתדירות זו; 0 משבית את אריח אסימון המעבדה ואת ההחלפה דרך POST ⁦/api/v1/lab-token⁩",
   "aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba": "יומן הגישה של squid שממנו יתגלו כתובות IP של לקוחות המאגר",
-  "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": "הספרייה hosts/ בשיתוף המאגר במחשב זה (⁦e.g⁩. ⁦/mnt/ypool-nas/hosts⁩); מגישה תוצאות מחזורים מהארכיון בנתיב ⁦/archive/⁩⁦<hostId>⁩⁦/test-cycles/...⁩ ומאפשרת לנתיב ⁦/go/cycle⁩ לאתר אותן. ערך ריק משבית את שניהם -- הנתיב אינו נרשם כלל",
+  "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": "הספרייה hosts/ בשיתוף המאגר במחשב זה (⁦e.g⁩. ⁦/mnt/ypool-nas/hosts⁩); מגישה תוצאות מחזורים מהארכיון בנתיב ⁦/archive/⁩⁦<hostId>⁩⁦/cycles/...⁩ ומאפשרת לנתיב ⁦/go/cycle⁩ לאתר אותן. ערך ריק משבית את שניהם -- הנתיב אינו נרשם כלל",
   "aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e": "קובץ אישור TLS (PEM); כאשר גם -tls-cert וגם -tls-key מציינים קבצים קריאים, המאזין משתמש בפרוטוקול HTTPS, אחרת בפרוטוקול HTTP רגיל",
   "aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018": "קובץ מפתח פרטי של TLS (PEM); ראו -tls-cert",
   "aggregator.help_trailing_window_for_the_n_failures_in_m_minutes_incide_60aa9aa2": "חלון זמן לאחור לכלל אירוע התקלה של N כישלונות בתוך M דקות",

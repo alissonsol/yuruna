@@ -1,21 +1,24 @@
 <a id="4227a895-0001"></a>
 
-# Yuruna caching-proxy VM dashboards -- what each panel means
+<a id="yuruna-caching-proxy-vm-dashboards----what-each-panel-means"></a>
 
-> **Who this is for.** An operator reading either Grafana dashboard on the
-> caching-proxy VM: **Yuruna cache health (registry path)** (the zot
-> pull-through registry) or **Yuruna caching-proxy service** (the Squid web
-> path every guest routes HTTP(S) through). Each panel's (i) tooltip gives
-> the short reading and links here.
+# Cache VM dashboards
 
-Jump to: [Cache health dashboard (registry path)](#cache-health-dashboard-registry-path) |
-[Caching-proxy dashboard (web path)](#caching-proxy-dashboard-web-path)
+> The cache VM hosts two Grafana dashboards. Use the **cache health dashboard**
+> to monitor the zot OCI registry and the **caching proxy dashboard** to
+> monitor HTTP(S) traffic through Squid. Each panel's (i) tooltip gives
+> a short explanation and links here.
+
+[Cache health dashboard](#4227a895-0002) |
+[Caching proxy dashboard](#4227a895-000e)
 
 <a id="4227a895-0002"></a>
 
-## Cache health dashboard (registry path)
+<a id="cache-health-dashboard-registry-path"></a>
 
-This dashboard watches the zot pull-through registry: whether a manifest
+## Cache health dashboard
+
+This dashboard watches the zot OCI registry: whether a manifest
 answers fast enough for a real client, whether the upstream pull budget is
 the reason it does not, and whether the VM itself is the bottleneck.
 
@@ -170,7 +173,9 @@ means no guest asked in that window, not that GitHub answered.
 
 <a id="4227a895-000e"></a>
 
-## Caching-proxy dashboard (web path)
+<a id="caching-proxy-dashboard-web-path"></a>
+
+## Caching proxy dashboard
 
 This dashboard watches the web path -- the Squid cache every guest routes HTTP(S)
 through: how much traffic is served, how much of it came from cache, and whether the
@@ -249,6 +254,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

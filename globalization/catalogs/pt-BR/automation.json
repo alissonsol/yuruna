@@ -271,8 +271,8 @@
       "message": "buildCommand não pode ser nulo ou vazio no arquivo (tanto globalVariables e nível de componente): {componentsFile}"
     },
     "automation.operator_12ce8eb88f3b2110": {
-      "sourceHash": "832db82c902d9e89cfa3cd1c57f8e1bb5e8f7f6ee6ca41a282a2dc29fba7298d",
-      "message": "NOTA: esta máquina tem apenas a unidade do sistema ({systemDrive}), assim que o laboratório"
+      "sourceHash": "1ba3e2bae4fbeaba3f32a8c87b519714c297c9de678767875806a322c673736b",
+      "message": "A raiz de armazenamento sugerida para o laboratório fica na unidade do sistema ({systemDrive}). Os arquivos do pool podem ocupar toda a unidade. Use um NAS se a capacidade da unidade do sistema for limitada."
     },
     "automation.operator_13047337e502a109": {
       "sourceHash": "e882400a2ce67cdd3f86354120ea7611d6b9d293aae97a14a14a8ef02aced365",
@@ -776,10 +776,6 @@
       "sourceHash": "18c6d4474f0b80106355689e4e095ac1087e9073e3a1abc35f2857f43ec2a75e",
       "message": "Carga : {load}"
     },
-    "automation.operator_43fd2598d28c6a0d": {
-      "sourceHash": "b188b07e72c6f962ccba62556c8d2f97fb447cdd5c4ae97583b0ea3052eb55a7",
-      "message": "armazenamento vai sobre ele. Uma quota de grupo cresce sem limite (pruning aposentado"
-    },
     "automation.operator_44307ca3abfeb77b": {
       "sourceHash": "76ea0822339d50762f774aef1363d2f0bdeb1d4849a0bf267c2af0a99e1e9d07",
       "message": "O contexto de origem não pode estar em branco"
@@ -1053,8 +1049,9 @@
       "message": "LINUX: dmesg mostra {count} OOM-killer event(s) -- a pressão da memória matou um processo."
     },
     "automation.operator_5fda31960d8c149a": {
-      "sourceHash": "54aa74d04193fca07fc26ae6733d49db57450cf9c62fb761ffce5207cac9e2fa",
-      "message": "df -P (sistemas de arquivos locais, formato POSIX 1K-block)"
+      "sourceHash": "9e9abba2d122985925860be1a20404638e006efab4cd9c034065f11d52d48411",
+      "message": "df -P (sistemas de arquivos locais, formato POSIX 1K-block)",
+      "origin": "machine"
     },
     "automation.operator_60108482ffac31eb": {
       "sourceHash": "10c838e9307482feff5b681f218842d18b7957c59e3fb5c2cfded521b9b4605a",
@@ -1345,10 +1342,6 @@
     "automation.operator_79fc4de78443f4b1": {
       "sourceHash": "c483e577190e418b9a75f5e363bd380afb8eb1efd93e9c6ab39f4500c192f7ac",
       "message": "Veredito: {verdict}"
-    },
-    "automation.operator_7a6f4736fc5e969c": {
-      "sourceHash": "84a8e7eb2fc4cba462cc9f723c295e678e0d376024065c6bb7fe94d52ce050e7",
-      "message": "Outra viagem."
     },
     "automation.operator_7a8a2cc13729acb4": {
       "sourceHash": "ececc10e4ccba3b211bd7f2400f56da568dc46e691dfb03ebbb81cc4929d371d",
@@ -1701,8 +1694,9 @@
       "message": "gerenciamento do sistema operacional vNIC: presente ({join}) ipv4={ipText}"
     },
     "automation.operator_9aae0dfbbf78d36e": {
-      "sourceHash": "e8153699b9566a9e4b72ac1bb1ae4b806bf38b8c088c59383acdb2fbea212463",
-      "message": "2. inicie o servidor de controle de grupo com --auto-enroll"
+      "sourceHash": "dfc830a8ea9a921ab9f6e30680a054223b2b3a238948e0b19eb934d437fed27a",
+      "message": "2. inicie o servidor de controle de grupo com --auto-enroll",
+      "origin": "machine"
     },
     "automation.operator_9afc6dc3fd49c033": {
       "sourceHash": "03aa7501140417322cd76d28b6113905a9e0c4fb5f0dcf48d3dbb313873d7f80",
@@ -1751,10 +1745,6 @@
     "automation.operator_9ee6bb00d3a4a86f": {
       "sourceHash": "a5ca0f376a103cc19832cc3d9f51be9b728634571aa831a3bd59b3959894b4b6",
       "message": "{answerFile} carrega seção(s) este script não lê: {join}. Esperado: {join2}."
-    },
-    "automation.operator_9f3473ece2877e46": {
-      "sourceHash": "3a664b00f9c92c8ea00d7bdec9501bae20d8049099cbd47380ebb43c3db77f42",
-      "message": "hosts é manual), e uma unidade de sistema completo derruba toda a máquina,"
     },
     "automation.operator_a0085d33a3129918": {
       "sourceHash": "638e4fbc7c95e2b42b7e7e54ed059ccf3637896b9e6942608cec68fcfd74b037",
@@ -1939,8 +1929,9 @@
       "message": "-> A troca está ligada. O Kubernetes requer que a troca seja desactivada:"
     },
     "automation.operator_acfdc6c69e5739b9": {
-      "sourceHash": "ecdc3ea1c828401838fb204a7c810930cb568f14e20d29b2d0c9073989d0798c",
-      "message": "O pré-voo em tempo de execução falhou; não foi enviada nenhuma carga de trabalho."
+      "sourceHash": "bdfe444aad70bf631856961a177a2bd6ca4064280ad8412ce815784bba46685f",
+      "message": "O pré-voo em tempo de execução falhou; não foi enviada nenhuma carga de trabalho.",
+      "origin": "machine"
     },
     "automation.operator_ad4c01d36493a583": {
       "sourceHash": "2fc12c3417e70893a5ed3e74b52a7ae6d8db8bbb87735e356feca5359379c5ac",
@@ -2589,10 +2580,6 @@
       "sourceHash": "5c4710e87d6ed02e42003469f6d1bc559a7b1aa73559d8af860327b110ac924a",
       "message": "Culpa (top 20):"
     },
-    "automation.operator_e3409ddcbcaf5655": {
-      "sourceHash": "de9d2c7fc5d987dce2fa2f8a16c69f14ad77fd9bac59dfa0cb5251d6190e95fd",
-      "message": "não apenas o laboratório. Definir storage.localRoot em um arquivo de resposta para colocá-lo"
-    },
     "automation.operator_e342099ae5f2fc9f": {
       "sourceHash": "9f2c82d1bdd8e42cdd6bbfeef262c501bad379b1918f060068841e4956fcfc20",
       "message": "NIC ligado: (o adaptador nomeado não está presente nesta máquina)"
@@ -2954,12 +2941,14 @@
       "message": "  utmctl list não retornou uma resposta completa em {seconds} segundos; a listagem acima pode estar incompleta (o UTM pode não estar respondendo a Apple Events)."
     },
     "automation.system_diagnostic_registry_images_refused": {
-      "sourceHash": "e88f678654789eace45ac8d42b67667a8be121d0be4246bcab1116422ce93b6c",
-      "message": "REGISTRY: o cache recusou {refused} de {total} imagens do conjunto {set} que um convidado baixa (HTTP {statuses}). Uma recusa é uma resposta, não uma cópia em andamento: todo convidado que pedir essas imagens recebe a mesma resposta até que a causa seja corrigida. O log de sincronização do zot informa a causa no painel \"Sync / upstream lines\" do dashboard de saúde do cache."
+      "sourceHash": "503266271d8a8efcd64233187591fdc19359e895cb30f4e125d0164802ce61dc",
+      "message": "REGISTRY: o cache recusou {refused} de {total} imagens do conjunto {set} que um convidado baixa (HTTP {statuses}). Uma recusa é uma resposta, não uma cópia em andamento: todo convidado que pedir essas imagens recebe a mesma resposta até que a causa seja corrigida. O log de sincronização do zot informa a causa no painel \"Sync / upstream lines\" do dashboard de saúde do cache.",
+      "origin": "machine"
     },
     "automation.system_diagnostic_registry_images_refused_status_unknown": {
-      "sourceHash": "507f812c9edd94b8771a86180ef34d3e0cfd9ad95191b57724a260a081728ee9",
-      "message": "REGISTRY: o cache recusou {refused} de {total} imagens do conjunto {set} que um convidado baixa. Uma recusa é uma resposta, não uma cópia em andamento: todo convidado que pedir essas imagens recebe a mesma resposta até que a causa seja corrigida. O log de sincronização do zot informa a causa no painel \"Sync / upstream lines\" do dashboard de saúde do cache."
+      "sourceHash": "afeabcc718c0537004821a9735991db9803688913ebafe2b87204ce0e190dd28",
+      "message": "REGISTRY: o cache recusou {refused} de {total} imagens do conjunto {set} que um convidado baixa. Uma recusa é uma resposta, não uma cópia em andamento: todo convidado que pedir essas imagens recebe a mesma resposta até que a causa seja corrigida. O log de sincronização do zot informa a causa no painel \"Sync / upstream lines\" do dashboard de saúde do cache.",
+      "origin": "machine"
     },
     "automation.runtime_ipc_remove_action": {
       "sourceHash": "b9d07ee417d0de3137636d7e87e607f8c92421dbdd515a5d5a3c71691153b643",

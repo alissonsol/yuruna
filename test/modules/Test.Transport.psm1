@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426cd98f-b5bd-4102-91d1-1cc3b6887155
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,16 +77,16 @@ function Update-TransportDefault {
     # YURUNA_CONFIG_PATH wins over the in-tree template guess so an
     # operator running with `-ConfigPath <elsewhere>` sees their edits
     # to vmCommunication.* take effect mid-cycle (matches the contract
-    # Sync-RunnerCycleConfig honors for testCycle.stopOnFailure).
-    $cfgPath = Get-YurunaConfigPath -Id test-config
-    $cfg = Get-YurunaConfigContent -Id test-config -Path $cfgPath
+    # Sync-RunnerCycleConfig honors for cycle.stopOnFailure).
+    $cfgPath = Get-YurunaConfigPath -ID test-config
+    $cfg = Get-YurunaConfigContent -ID test-config -Path $cfgPath
     if (-not $cfg) {
         Start-Sleep -Milliseconds 250
-        $cfg = Get-YurunaConfigContent -Id test-config -Path $cfgPath -NoCache
+        $cfg = Get-YurunaConfigContent -ID test-config -Path $cfgPath -NoCache
     }
     if ($cfg) {
         $comm = $cfg.vmCommunication
-        if ($null -ne $comm.charDelayMs) { $script:DefaultCharDelayMs = [int]$comm.charDelayMs }
+        if ($null -ne $comm.delayBetweenCharactersMs) { $script:DefaultCharDelayMs = [int]$comm.delayBetweenCharactersMs }
         if ($comm.vncPort)          { $script:DefaultVncPort     = [int]$comm.vncPort }
         if ($null -ne $comm.settleMs) { $script:DefaultSettleMs   = [int]$comm.settleMs }
         if ($null -ne $comm.batchedTextSend) { $script:DefaultBatchedTextSend = [bool]$comm.batchedTextSend }
@@ -372,15 +372,15 @@ function Test-VncConnectionOpen {
     }
 }
 
-function Connect-VNC {
+function Connect-Vnc {
     <#
     .SYNOPSIS
         Open (or reuse a cached) RFB 3.8 connection to the VM's VNC server.
     .DESCRIPTION
-        Resolves the per-VM VNC port (via Get-VncPortForVm so multiple
+        Resolves the per-VM VNC port (via Get-VncPortForVM so multiple
         VMs do not collide on 5900), runs the RFB handshake with
         security type 1 (None), and caches the TcpClient so subsequent
-        Send-KeyVNC / Send-TextVNC calls within the sequence reuse the
+        Send-KeyVnc / Send-TextVnc calls within the sequence reuse the
         connection. A cached connection its server has closed is replaced
         rather than reused. Returns $null on handshake failure.
     #>
@@ -394,26 +394,26 @@ function Connect-VNC {
     # capture path silently grab whichever QEMU bound it first, so the
     # producer (config.plist.template) and consumers (this module +
     # Test.ScreenshotProvider.psm1) all derive the port from the VM name via
-    # Get-VncPortForVm. $script:DefaultVncPort is kept as a last-resort
+    # Get-VncPortForVM. $script:DefaultVncPort is kept as a last-resort
     # fallback for callers that don't pass a VMName.
     if ($Port -le 0) {
         if ($VMName) {
-            # Get-VncPortForVm lives in host/macos.utm/modules/Yuruna.Host.psm1.
+            # Get-VncPortForVM lives in host/macos.utm/modules/Yuruna.Host.psm1.
             # Yuruna.Host imports VM.common, so callers that ran
             # Initialize-YurunaHost have it; otherwise import directly.
-            if (-not (Get-Command Get-VncPortForVm -ErrorAction SilentlyContinue)) {
+            if (-not (Get-Command Get-VncPortForVM -ErrorAction SilentlyContinue)) {
                 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
                 $vmCommon = Join-Path $repoRoot 'host/macos.utm/modules/Yuruna.Host.psm1'
                 if (Test-Path $vmCommon) {
                     Import-Module $vmCommon -Force -ErrorAction SilentlyContinue -Verbose:$false
                 }
             }
-            $Port = Get-VncPortForVm -VMName $VMName
+            $Port = Get-VncPortForVM -VMName $VMName
         } else {
             $Port = $script:DefaultVncPort
         }
     }
-    Disconnect-VNC
+    Disconnect-Vnc
     try {
         $tcp = [System.Net.Sockets.TcpClient]::new()
         $tcp.ReceiveTimeout = 5000
@@ -501,12 +501,12 @@ function Connect-VNC {
     }
 }
 
-function Disconnect-VNC {
+function Disconnect-Vnc {
     <#
     .SYNOPSIS
         Close and discard the cached VNC connection (if any).
     .DESCRIPTION
-        Called from Connect-VNC before opening a new handle and from
+        Called from Connect-Vnc before opening a new handle and from
         Repair-VncConnection to force the next Send-Key/Send-Text VNC
         call to re-handshake. Errors are swallowed -- the cache is
         cleared either way.
@@ -562,7 +562,7 @@ function Send-VncKeyTap {
     $Client.GetStream().Write($msg, 0, 16)
 }
 
-function Send-KeyVNC {
+function Send-KeyVnc {
     <#
     .SYNOPSIS
         Press + release one named key over the VNC transport.
@@ -583,9 +583,9 @@ function Send-KeyVNC {
         Set-HostInputFault -Kind deterministic -Reason 'unknown-key' -Transport 'VNC' -Detail $KeyName
         return $false
     }
-    $tcp = Connect-VNC -VMName $VMName -Port $Port
+    $tcp = Connect-Vnc -VMName $VMName -Port $Port
     if (-not $tcp) { Set-HostInputFault -Kind transient -Reason 'connection-unavailable' -Transport 'VNC' -Detail $KeyName; return $false }
-    # Same held-key bookkeeping as Send-TextVNC: an unmatched press leaves
+    # Same held-key bookkeeping as Send-TextVnc: an unmatched press leaves
     # the key auto-repeating in the guest. It matters just as much here --
     # this is the path that sends the Enter after every typed command.
     $heldSym    = $null
@@ -595,7 +595,7 @@ function Send-KeyVNC {
         if ($chord) {
             $modSym  = [int]$chord[0]
             $baseSym = [int]$chord[1]
-            # Same 20ms-down / 10ms-up modifier settle Send-TextVNC uses for
+            # Same 20ms-down / 10ms-up modifier settle Send-TextVnc uses for
             # Shift: UTM's QEMU VNC needs the modifier to land before the
             # base key, and needs it released after.
             Send-VncKeyEvent -Client $tcp -KeySym $modSym -Down $true
@@ -636,11 +636,11 @@ function Send-KeyVNC {
             }
         }
         # Ordered after the release so the cached handle is still open for it.
-        if ($sendFailed) { Disconnect-VNC }
+        if ($sendFailed) { Disconnect-Vnc }
     }
 }
 
-function Send-TextVNC {
+function Send-TextVnc {
     <#
     .SYNOPSIS
         Type $Text into $VMName one char at a time over VNC.
@@ -665,7 +665,7 @@ function Send-TextVNC {
     param([string]$VMName, [string]$Text, [int]$CharDelayMs = $script:DefaultCharDelayMs,
           [int]$Port = 0)
     if (-not (Test-TextKeyMapCoverage -Text $Text -KeyMap $script:X11CharKeySyms -Transport 'VNC')) { return $false }
-    $tcp = Connect-VNC -VMName $VMName -Port $Port
+    $tcp = Connect-Vnc -VMName $VMName -Port $Port
     if (-not $tcp) {
         Set-HostInputFault -Kind transient -Reason 'connection-unavailable' -Transport 'VNC' -Delivered 0 -Total $Text.Length
         return $false
@@ -726,7 +726,7 @@ function Send-TextVNC {
             }
         }
         # Ordered after the release so the cached handle is still open for it.
-        if ($sendFailed) { Disconnect-VNC }
+        if ($sendFailed) { Disconnect-Vnc }
     }
 }
 
@@ -1947,7 +1947,7 @@ public class HyperVMouse {
         IntPtr prevDpiCtx = EnterPerMonitorV2();
         try {
             POINT origin; GetCursorPos(out origin);
-            // Non-fatal: foreground may be refused if another window holds focus
+            // Nonfatal: foreground may be refused if another window holds focus
             // lock (e.g. another input-receiving app just got activated). The
             // click still lands if vmconnect accepts mouse events while inactive.
             SetForegroundWindow(hWnd);
@@ -2109,9 +2109,9 @@ var up = `$.CGEventCreateMouseEvent(null, `$.kCGEventLeftMouseUp,   pt, `$.kCGMo
 # transport. Kept as private functions (their docstrings record the finding)
 # rather than deleted, so the knowledge survives without shipping a dead
 # public entry point.
-Export-ModuleMember -Function Get-HyperVKeyboard, Clear-HyperVKeyboard, Read-VncBuffer, Connect-VNC, Disconnect-VNC, `
+Export-ModuleMember -Function Get-HyperVKeyboard, Clear-HyperVKeyboard, Read-VncBuffer, Connect-Vnc, Disconnect-Vnc, `
     Test-VncConnectionOpen, Get-VncConnectionEvent, `
-    Send-VncKeyEvent, Send-KeyVNC, Send-TextVNC, `
+    Send-VncKeyEvent, Send-KeyVnc, Send-TextVnc, `
     Send-ScanCode, Send-KeyHyperV, Send-KeyUTM, Send-ChordUTM, Send-KeyKvm, `
     Send-TextKvm, Send-TextHyperV, Test-HardCharsInText, ConvertTo-ShellEscapedText, `
     Send-TextUTM, Initialize-HyperVMouseType, Send-ClickHyperV, Send-ClickUtm, Send-ClickKvm, `

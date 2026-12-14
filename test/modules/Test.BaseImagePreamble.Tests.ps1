@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421ce51f-cd50-4db0-a15a-54de5b80a7ab
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,11 +49,11 @@ BeforeAll {
     Import-Module (Join-Path $repoRoot 'host/modules/Yuruna.Image.psm1') -Force
 
     $script:RepoRoot = $repoRoot
-    $script:NewVmScripts = @(
+    $script:NewVMScripts = @(
         Get-ChildItem -Path (Join-Path $repoRoot 'host') -Recurse -Filter 'New-VM.ps1' |
             Sort-Object FullName)
 
-    function Get-NewVmAst {
+    function Get-NewVMAst {
         param([string]$Path)
         $errors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$null, [ref]$errors)
@@ -72,13 +72,13 @@ AfterAll {
 
 Describe 'the base-image gate is the only fetch path' {
     It 'finds the guest New-VM.ps1 set' {
-        Assert-True ($script:NewVmScripts.Count -ge 20)             "expected the full guest set, found $($script:NewVmScripts.Count)"
+        Assert-True ($script:NewVMScripts.Count -ge 20)             "expected the full guest set, found $($script:NewVMScripts.Count)"
     }
 
     It 'runs Get-Image.ps1 from no guest directly' {
         $offenders = [Collections.Generic.List[string]]::new()
-        foreach ($s in $script:NewVmScripts) {
-            $ast = Get-NewVmAst -Path $s.FullName
+        foreach ($s in $script:NewVMScripts) {
+            $ast = Get-NewVMAst -Path $s.FullName
             foreach ($a in $ast.FindAll({
                         param($n)
                         $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
@@ -98,8 +98,8 @@ $($offenders -join "`n")
 
     It 'imports Yuruna.Image.psm1 in every guest that calls the gate' {
         $missing = [Collections.Generic.List[string]]::new()
-        foreach ($s in $script:NewVmScripts) {
-            $ast = Get-NewVmAst -Path $s.FullName
+        foreach ($s in $script:NewVMScripts) {
+            $ast = Get-NewVMAst -Path $s.FullName
             $calls = @($ast.FindAll({
                         param($n)
                         $n -is [System.Management.Automation.Language.CommandAst] -and

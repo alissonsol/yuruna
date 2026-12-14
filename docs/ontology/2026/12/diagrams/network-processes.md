@@ -1,11 +1,11 @@
 # Network processes and situations diagram
 
-The `network:` namespace, `https://yuruna.com/ontology/2026/11/network#`, holds
+The `network:` namespace, `https://yuruna.com/ontology/2026/12/network#`, holds
 the networking vocabulary: protocols, interfaces, links, addressing, name
 resolution, routing, proxies and caches, and the network conditions, failures,
 and checks. This page draws the processes and situations of the network
 namespace: these classes, the object properties of the namespace drawn here, and
-the existential restrictions on these classes, from version 2026/11 of the
+the existential restrictions on these classes, from version 2026/12 of the
 [Yuruna ontology](../yuruna.owl).
 
 The namespace's other pages: [Network system elements](network-elements.md),
@@ -83,6 +83,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna ontology diagrams](../../../README.md#425aed30-0005)

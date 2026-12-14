@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42281767-d625-4032-8afb-cbb95e2cfc40
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -377,7 +377,7 @@ Describe 'The shared predicate the rule points at' {
         $pwshExe = if (Get-Command -Name 'Get-PwshExePath' -ErrorAction SilentlyContinue) {
             Get-PwshExePath
         } else {
-            (Get-Process -Id $PID).Path
+            (Get-Process -ID $PID).Path
         }
         $commonPath = Join-Path -Path $repoRoot -ChildPath 'automation' -AdditionalChildPath 'Yuruna.Common.psm1'
         $probe = "Import-Module '$commonPath' -Force -DisableNameChecking; if (Test-YurunaCanPrompt) { 'yes' } else { 'no' }"

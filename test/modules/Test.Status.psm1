@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42994da6-e051-4570-a609-afe6e87fdcf8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -88,7 +88,7 @@ function Save-StatusCycleCounter {
 function Get-StatusRunnerResident {
 <#
 .SYNOPSIS
-    The resident runner's report in a status document -- the framework commit
+    The outer runner's report in a status document -- the framework commit
     it loaded and when it started -- as { commitSha, startedAtUtc }, or $null
     when the document carries none.
 .DESCRIPTION
@@ -118,11 +118,11 @@ function Get-StatusRunnerResident {
 function Set-StatusRunnerResident {
 <#
 .SYNOPSIS
-    Publish the resident runner's framework commit and start time in
+    Publish the outer runner's framework commit and start time in
     status.json as runnerResident; $true when written.
 .DESCRIPTION
     A runner keeps the modules it imported when it started until it exits, and
-    a host pull changes only what each later cycle process loads, so this is
+    a host pull changes only what each later cycle worker loads, so this is
     the record of which code the runner itself runs. A report, not a gate.
 
     A whole-document read-modify-write under the shared status-file lock, read
@@ -173,7 +173,7 @@ function Set-StatusRunnerResident {
 .SYNOPSIS
     Publish the stable host ID the pool reads from status.json.
 .DESCRIPTION
-    A service-only Syzygy host may never have run a test cycle. Seed an idle
+    A service-only Syzygy host may never have run a cycle. Seed an idle
     document for that host, or update only its identity in an existing one.
 #>
 function Initialize-StatusHostIdentity {
@@ -181,7 +181,7 @@ function Initialize-StatusHostIdentity {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$StatusPath,
-        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$HostId,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$HostID,
         [Parameter(Mandatory)][string]$HostType
     )
     if (-not $PSCmdlet.ShouldProcess($StatusPath)) { return $false }
@@ -194,7 +194,7 @@ function Initialize-StatusHostIdentity {
             try { $doc = [IO.File]::ReadAllText($StatusPath) | ConvertFrom-Json -AsHashtable @jsonOption -ErrorAction Stop }
             catch { return $false }
             if ($doc -isnot [System.Collections.IDictionary]) { return $false }
-            if ($doc['hostId'] -ceq $HostId) { return $true }
+            if ($doc['hostId'] -ceq $HostID) { return $true }
         } else {
             $doc = [ordered]@{
                 schemaVersion = 1
@@ -206,7 +206,7 @@ function Initialize-StatusHostIdentity {
                 lastFailure   = $null
             }
         }
-        $doc['hostId'] = $HostId
+        $doc['hostId'] = $HostID
         return [bool](Write-YurunaStateFileJson -Path $StatusPath -InputObject $doc -Depth 100 -Compress:$false -Confirm:$false)
     } finally { Exit-StatusLock -Lock $lock }
 }
@@ -221,9 +221,9 @@ function Initialize-StatusHostIdentity {
     Preserves only the fields that genuinely span cycles -- history,
     lastGetImageAt, cycle counter, repoUrl, host, hostname, and the resident
     runner's report (runnerResident). Everything else
-    (overallStatus, guests[], cycleStartUtc, startedAt, finishedAt, gitCommit,
+    (overallStatus, guests[], cycleStartTimeUtc, startedAt, finishedAt, gitCommit,
     pause flags) is cycle-specific and would otherwise leak forward. Sets
-    overallStatus="running" and an interim cycleStartUtc/startedAt so the banner
+    overallStatus="running" and an interim cycleStartTimeUtc/startedAt so the banner
     flips immediately; Initialize-StatusDocument overwrites both later with
     the real values once the cycle plan has resolved.
 #>
@@ -261,7 +261,7 @@ function Reset-StatusDocumentForCycleStart {
                 # Test.Status does not import the cycle-event logger, so gate the
                 # emit on command existence: in a degraded context where the
                 # logger is absent, the Write-Warning above is the documented
-                # fallback and this must not throw (mirrors the Get-YurunaHostId
+                # fallback and this must not throw (mirrors the Get-YurunaHostID
                 # guard pattern).
                 if (Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) {
                     Send-CycleEventSafely -EventRecord @{
@@ -287,22 +287,22 @@ function Reset-StatusDocumentForCycleStart {
     # Publish-CycleContext flips it back on when this cycle actually spawns one.
     $script:PreserveNested = $false
     # hostId: the stable per-host pool identity (runtime/host.uuid; distinct from
-    # hostname). Resolved via Get-YurunaHostId (reads the same file the entry
+    # hostname). Resolved via Get-YurunaHostID (reads the same file the entry
     # point seeds) so this never touches the $global directly; '' when
     # Test.YurunaDir is not loaded (standalone status init).
-    $hostIdValue = if (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue) {
-        [string](Get-YurunaHostId)
+    $hostIDValue = if (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue) {
+        [string](Get-YurunaHostID)
     } else { '' }
     $script:Doc  = [ordered]@{
         schemaVersion  = 1
         cycleGeneration = [string]$env:YURUNA_CYCLE_GENERATION
         host           = $hostType
         hostname       = $hostnameValue
-        hostId         = $hostIdValue
-        # The resident runner's own report (Set-StatusRunnerResident), which
+        hostId         = $hostIDValue
+        # The outer runner's own report (Set-StatusRunnerResident), which
         # only a runner start writes; every cycle carries it forward.
         runnerResident = $runnerResident
-        cycleStartUtc        = $now
+        cycleStartTimeUtc        = $now
         startedAt      = $now
         finishedAt     = $null
         overallStatus  = "running"
@@ -352,8 +352,8 @@ function Reset-StatusDocumentForCycleStart {
     Creates a new status document with the provided parameters. StepNames controls
     which steps are tracked per guest (allows the caller to add Start-GuestWorkload
     when extension scripts are present). Preserves history, cycle count,
-    lastGetImageAt and the resident runner's report from the previous status
-    file if present. Returns the cycleStartUtc string.
+    lastGetImageAt and the outer runner's report from the previous status
+    file if present. Returns the cycleStartTimeUtc string.
 
 .PARAMETER GitCommits
     Array of @{ sha = '...'; repoUrl = '...' } hashtables, one per repo
@@ -425,7 +425,7 @@ function Initialize-StatusDocument {
         }
     }
 
-    $cycleStartUtc = (Get-UtcTimestamp)
+    $cycleStartTimeUtc = (Get-UtcTimestamp)
 
     $guests = foreach ($key in $GuestList) {
         $steps = foreach ($sn in $StepNames) {
@@ -473,19 +473,19 @@ function Initialize-StatusDocument {
     # Reset-StatusDocumentForCycleStart) so the empty nested map below is clean
     # even for a caller that Initializes without a preceding Reset.
     $script:PreserveNested = $false
-    $hostIdValue = if (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue) {
-        [string](Get-YurunaHostId)
+    $hostIDValue = if (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue) {
+        [string](Get-YurunaHostID)
     } else { '' }
     $script:Doc = [ordered]@{
         schemaVersion  = 1
         cycleGeneration = [string]$env:YURUNA_CYCLE_GENERATION
         host           = $HostType
         hostname       = $Hostname
-        hostId         = $hostIdValue
+        hostId         = $hostIDValue
         # Carried forward like history: only a runner start writes it.
         runnerResident = $runnerResident
-        cycleStartUtc        = $cycleStartUtc
-        startedAt      = $cycleStartUtc
+        cycleStartTimeUtc        = $cycleStartTimeUtc
+        startedAt      = $cycleStartTimeUtc
         finishedAt     = $null
         overallStatus  = "running"
         stepPaused     = $false
@@ -537,7 +537,7 @@ function Initialize-StatusDocument {
     }
 
     Write-StatusJson
-    return $cycleStartUtc
+    return $cycleStartTimeUtc
 }
 
 <#
@@ -645,7 +645,7 @@ function Set-LastFailureSummary {
         [string]$GuestKey     = '',
         [string]$StepName     = '',
         [string]$ErrorMessage = '',
-        [string]$VmName       = '',
+        [string]$VMName       = '',
         # The cause a wrapper class hides, how the class was derived and the
         # record's reason (step, crash, infra), so the summary and the history
         # rows it feeds say what failed, not only that a retry gave up.
@@ -669,7 +669,7 @@ function Set-LastFailureSummary {
         errorMessage = $ErrorMessage
         reproCommand = $ReproCommand
         relPath      = $RelPath
-        vmName       = $VmName
+        vmName       = $VMName
         recordedAt   = (Get-UtcTimestamp)
     }
     Write-StatusJson
@@ -811,7 +811,7 @@ function New-CycleHistoryEntry {
 
     # See https://yuruna.link/4213a0b3-017e
     return [ordered]@{
-        cycleStartUtc          = $Document.cycleStartUtc
+        cycleStartTimeUtc          = $Document.cycleStartTimeUtc
         startedAt        = $Document.startedAt
         finishedAt       = $finished
         totalDurationSeconds = (Get-StepDurationSeconds $Document.startedAt $finished)
@@ -932,7 +932,7 @@ function Write-StatusJson {
     $script:Doc.stepPausedSinceUtc  = Get-PauseFlagStamp -Path $stepPauseFlag
     $script:Doc.cyclePausedSinceUtc = Get-PauseFlagStamp -Path $cyclePauseFlag
     # The lab hold mirrors the same way and for the same reason: the gate writes
-    # the flag from the cycle process while this document is flushed from both
+    # the flag from the cycle worker while this document is flushed from both
     # the runner and the host service, so re-reading the file here is what
     # stops one writer's periodic flush from clobbering the other's value. The
     # area list comes off the flag itself (a comma-joined list the gate writes),
@@ -1016,7 +1016,7 @@ Returns the monotonic cycle counter (1, 2, 3, ...) for the current cycle.
 .DESCRIPTION
 Read-after-write of $script:Doc.cycle, which Initialize-StatusDocument
 incremented from the previous status.json. Used by Start-LogFile to
-build the zero-padded cycleStartUtc portion of the cycle-folder name
+build the zero-padded cycleStartTimeUtc portion of the cycle-folder name
 ("000001.YYYY-MM-DD.HH-mm-ss.HOSTNAME"). Returns 0 when no document is
 loaded (emergency-cleanup callers that reach the log helpers before
 Initialize-StatusDocument has run); Start-LogFile treats 0 as the
@@ -1114,7 +1114,7 @@ function Set-GuestProvenance {
     guest's live status entry.
 .DESCRIPTION
     The dashboard swaps the guest-card title from "guest.<key>" to the
-    actual base-image filename when provenanceFilename is non-empty;
+    actual base-image filename when provenanceFilename is nonempty;
     blank values fall back to the guest key. provenanceUrl is kept in
     the document for operator inspection only (not rendered today).
     Both values are read once per cycle from the Get-Image sidecar and
@@ -1176,10 +1176,10 @@ function Get-CycleContext {
         Returns $null when no ancestor established a cycle -- the ABSENCE is
         the "I am the owner" signal, so entry points branch on $null.
     .OUTPUTS
-        [hashtable] { cycleStartUtc; ownerPid; statusPath; rootCycleFolder;
+        [hashtable] { cycleStartTimeUtc; ownerPid; statusPath; rootCycleFolder;
                       cycleNumber; parentId } or $null. `parentId` is the FULL
         node id of the parent under which this run must attach (empty at the
-        top). A nested run's own node id is "$parentId/$name", so the id encodes
+        top). A nested run's own node id is "$parentID/$name", so the id encodes
         the whole path from the cycle root and a child's node.parentId always
         equals its parent's node.id -- that's what links the dashboard tree.
     #>
@@ -1191,14 +1191,14 @@ function Get-CycleContext {
     try { $ctx = $raw | ConvertFrom-Json -AsHashtable } catch { return $null }
     if ($null -eq $ctx) { return $null }
     # See https://yuruna.link/4213a0b3-0181
-    if ($ctx.Contains('cycleStartUtc') -and $ctx['cycleStartUtc'] -is [DateTime]) {
-        $dt = [DateTime]$ctx['cycleStartUtc']
+    if ($ctx.Contains('cycleStartTimeUtc') -and $ctx['cycleStartTimeUtc'] -is [DateTime]) {
+        $dt = [DateTime]$ctx['cycleStartTimeUtc']
         # An Unspecified kind is already the UTC instant that was written;
         # only a Local/Utc value carries an offset worth converting.
         $utc = if ($dt.Kind -eq [DateTimeKind]::Unspecified) {
             [DateTime]::SpecifyKind($dt, [DateTimeKind]::Utc)
         } else { $dt.ToUniversalTime() }
-        $ctx['cycleStartUtc'] = $utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+        $ctx['cycleStartTimeUtc'] = $utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
     }
     return $ctx
 }
@@ -1207,31 +1207,31 @@ function Publish-CycleContext {
     <#
     .SYNOPSIS
         Publish the cycle-context handle so THIS process's child pwsh attach as
-        nested nodes under $ParentId.
+        nested nodes under $ParentID.
     .DESCRIPTION
-        Called by the owner before running a host-action step (with $ParentId =
+        Called by the owner before running a host-action step (with $ParentID =
         that step's node id), and by a nested run before it spawns its own
-        descendants (with $ParentId = its OWN node id). Because the child's node
-        id is "$ParentId/$childName", the chain grows one segment per level and
+        descendants (with $ParentID = its OWN node id). Because the child's node
+        id is "$ParentID/$childName", the chain grows one segment per level and
         nesting works to any depth. Flips $script:PreserveNested so the owner's
         subsequent flushes start preserving the `nested` section children write.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
-        [Parameter(Mandatory)][string]$CycleStartUtc,
+        [Parameter(Mandatory)][string]$CycleStartTimeUtc,
         [Parameter(Mandatory)][string]$StatusPath,
         [Parameter(Mandatory)][string]$RootCycleFolder,
-        [Parameter(Mandatory)][string]$ParentId,
+        [Parameter(Mandatory)][string]$ParentID,
         [int]$CycleNumber = 0
     )
-    if (-not $PSCmdlet.ShouldProcess('YURUNA_CYCLE_CONTEXT', (Format-YurunaOperatorMessage -Key 'runner.operator_6f6c7a543250fa4b' -Arguments @{ parentId = "$ParentId" }))) { return }
+    if (-not $PSCmdlet.ShouldProcess('YURUNA_CYCLE_CONTEXT', (Format-YurunaOperatorMessage -Key 'runner.operator_6f6c7a543250fa4b' -Arguments @{ parentId = "$ParentID" }))) { return }
     $ctx = [ordered]@{
-        cycleStartUtc         = $CycleStartUtc
+        cycleStartTimeUtc         = $CycleStartTimeUtc
         ownerPid        = $PID
         statusPath      = $StatusPath
         rootCycleFolder = $RootCycleFolder
         cycleNumber     = [int]$CycleNumber
-        parentId        = $ParentId
+        parentId        = $ParentID
     }
     $env:YURUNA_CYCLE_CONTEXT = ($ctx | ConvertTo-Json -Compress -Depth 5)
     $script:PreserveNested = $true
@@ -1360,7 +1360,7 @@ function Register-NestedRunNode {
         Attach (or refresh) this nested run's node in the shared doc's `nested`
         map. Whole-doc read-modify-write under the lock: owner fields and
         sibling nested nodes are read and rewritten untouched. Idempotent on
-        $NodeId (a re-run overwrites its own prior node). No-op when status.json
+        $NodeID (a re-run overwrites its own prior node). No-op when status.json
         is absent (the owner hasn't initialized the cycle yet).
     .PARAMETER LogRel
         This node's HTML transcript path RELATIVE to the cycle folder (e.g.
@@ -1370,15 +1370,15 @@ function Register-NestedRunNode {
     [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory)][string]$StatusPath,
-        [Parameter(Mandatory)][string]$NodeId,
-        [string]$ParentId = '',
+        [Parameter(Mandatory)][string]$NodeID,
+        [string]$ParentID = '',
         [Parameter(Mandatory)][string]$Name,
         [string]$Kind = 'sequence',
         [string[]]$Steps = @(),
         [string]$LogRel = '',
-        [string]$CycleStartUtc = ''
+        [string]$CycleStartTimeUtc = ''
     )
-    if (-not $PSCmdlet.ShouldProcess($NodeId, (Format-YurunaOperatorMessage -Key 'runner.operator_4e6db46ed2d2007d'))) { return }
+    if (-not $PSCmdlet.ShouldProcess($NodeID, (Format-YurunaOperatorMessage -Key 'runner.operator_4e6db46ed2d2007d'))) { return }
     $lock = Enter-StatusLock -Path $StatusPath
     try {
         $doc = Read-StatusDocFromDisk -StatusPath $StatusPath
@@ -1387,15 +1387,15 @@ function Register-NestedRunNode {
         $stepList = @(foreach ($sn in $Steps) {
             @{ name = [string]$sn; status = 'pending'; skipped = $false; startedAt = $null; finishedAt = $null; errorMessage = $null }
         })
-        $doc.nested[$NodeId] = @{
-            id           = $NodeId
-            parentId     = $ParentId
+        $doc.nested[$NodeID] = @{
+            id           = $NodeID
+            parentId     = $ParentID
             name         = $Name
             kind         = $Kind
             status       = 'running'
             steps        = $stepList
             logRel       = $LogRel
-            cycleStartUtc      = $CycleStartUtc
+            cycleStartTimeUtc      = $CycleStartTimeUtc
             startedAt    = (Get-UtcTimestamp)
             finishedAt   = $null
             errorMessage = $null
@@ -1414,18 +1414,18 @@ function Set-NestedRunStep {
     [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory)][string]$StatusPath,
-        [Parameter(Mandatory)][string]$NodeId,
+        [Parameter(Mandatory)][string]$NodeID,
         [Parameter(Mandatory)][string]$StepName,
         [Parameter(Mandatory)][string]$Status,
         [bool]$Skipped = $false,
         [string]$ErrorMessage = $null
     )
-    if (-not $PSCmdlet.ShouldProcess("$NodeId/$StepName", (Format-YurunaOperatorMessage -Key 'runner.operator_7f2be7f628b6661b' -Arguments @{ status = "$Status" }))) { return }
+    if (-not $PSCmdlet.ShouldProcess("$NodeID/$StepName", (Format-YurunaOperatorMessage -Key 'runner.operator_7f2be7f628b6661b' -Arguments @{ status = "$Status" }))) { return }
     $lock = Enter-StatusLock -Path $StatusPath
     try {
         $doc = Read-StatusDocFromDisk -StatusPath $StatusPath
-        if (-not $doc -or -not $doc.Contains('nested') -or -not $doc.nested.Contains($NodeId)) { return }
-        $node = $doc.nested[$NodeId]
+        if (-not $doc -or -not $doc.Contains('nested') -or -not $doc.nested.Contains($NodeID)) { return }
+        $node = $doc.nested[$NodeID]
         $step = @($node.steps) | Where-Object { $_.name -eq $StepName } | Select-Object -First 1
         if (-not $step) { return }
         $now = (Get-UtcTimestamp)
@@ -1451,16 +1451,16 @@ function Set-NestedRunStatus {
     [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory)][string]$StatusPath,
-        [Parameter(Mandatory)][string]$NodeId,
+        [Parameter(Mandatory)][string]$NodeID,
         [Parameter(Mandatory)][string]$Status,
         [string]$ErrorMessage = ''
     )
-    if (-not $PSCmdlet.ShouldProcess($NodeId, (Format-YurunaOperatorMessage -Key 'runner.operator_2421d934c8fe2461' -Arguments @{ status = "$Status" }))) { return }
+    if (-not $PSCmdlet.ShouldProcess($NodeID, (Format-YurunaOperatorMessage -Key 'runner.operator_2421d934c8fe2461' -Arguments @{ status = "$Status" }))) { return }
     $lock = Enter-StatusLock -Path $StatusPath
     try {
         $doc = Read-StatusDocFromDisk -StatusPath $StatusPath
-        if (-not $doc -or -not $doc.Contains('nested') -or -not $doc.nested.Contains($NodeId)) { return }
-        $node = $doc.nested[$NodeId]
+        if (-not $doc -or -not $doc.Contains('nested') -or -not $doc.nested.Contains($NodeID)) { return }
+        $node = $doc.nested[$NodeID]
         $node.status = $Status
         if ($Status -ne 'running') { $node.finishedAt = (Get-UtcTimestamp) }
         if ($ErrorMessage) { $node.errorMessage = $ErrorMessage }

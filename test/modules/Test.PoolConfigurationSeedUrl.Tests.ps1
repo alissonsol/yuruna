@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42657c1d-d334-49f4-8ac3-79b2e8df3f52
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 Import-Module $cachingProxyModule -Force -DisableNameChecking
 
 $script:nasConfig = @{
-    pool           = @{ configurationGitUrl = '' }
+    pool           = @{ configurationRepositoryUrl = '' }
     networkStorage = @{ poolStorageNetworkPath = '\\ypool-nas\work\yuruna.pool' }
 }
 
@@ -53,22 +53,22 @@ $script:nasConfig = @{
 
 Describe 'Get-PoolConfigurationSeedUrl resolution order' {
     BeforeEach {
-        $script:SavedCacheIp = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
+        $script:SavedCacheIP = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = ''
     }
-    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedCacheIp }
+    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedCacheIP }
 
-    Context 'an explicit configurationGitUrl wins' {
+    Context 'an explicit configurationRepositoryUrl wins' {
         It 'returns the configured value even when pool storage could supply one' {
             $cfg = @{
-                pool           = @{ configurationGitUrl = 'ssh://git@example/pool-configuration.git' }
+                pool           = @{ configurationRepositoryUrl = 'ssh://git@example/pool-configuration.git' }
                 networkStorage = @{ poolStorageNetworkPath = '\\ypool-nas\work\yuruna.pool' }
             }
             Assert-Equal -Expected 'ssh://git@example/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config $cfg) `
                 -Because 'the operator override outranks every derived value'
         }
         It 'trims surrounding whitespace so the seed env line stays parseable' {
-            $cfg = @{ pool = @{ configurationGitUrl = '  http://proxy/pool-configuration.git  ' } }
+            $cfg = @{ pool = @{ configurationRepositoryUrl = '  http://proxy/pool-configuration.git  ' } }
             Assert-Equal -Expected 'http://proxy/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config $cfg)
         }
     }
@@ -78,17 +78,17 @@ Describe 'Get-PoolConfigurationSeedUrl resolution order' {
         # RUNNERS can pull. The daemon COMMITS, and apache serves that route
         # through a plain Alias, so honoring it here hands the service a store
         # every push fails against -- and it stays wrong after the proxy's DHCP
-        # address moves, because nothing re-resolves a non-empty value.
+        # address moves, because nothing re-resolves a nonempty value.
         It 'prefers the pool mount over a seeded http route' {
             $cfg = @{
-                pool           = @{ configurationGitUrl = 'http://192.168.64.4/pool-configuration.git' }
+                pool           = @{ configurationRepositoryUrl = 'http://192.168.64.4/pool-configuration.git' }
                 networkStorage = @{ poolStorageNetworkPath = '\\ypool-nas\work\yuruna.pool' }
             }
             Assert-Equal -Expected '/mnt/yuruna-pool/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config $cfg) `
                 -Because 'a read-only route cannot serve a daemon that pushes'
         }
         It 'keeps the http route when there is no pool storage to prefer' {
-            $cfg = @{ pool = @{ configurationGitUrl = 'http://192.168.64.4/pool-configuration.git' } }
+            $cfg = @{ pool = @{ configurationRepositoryUrl = 'http://192.168.64.4/pool-configuration.git' } }
             Assert-Equal -Expected 'http://192.168.64.4/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config $cfg) `
                 -Because 'a read-only store still beats no store at all'
         }
@@ -97,25 +97,25 @@ Describe 'Get-PoolConfigurationSeedUrl resolution order' {
             @{ Scheme = 'https' }
         ) {
             $cfg = @{
-                pool           = @{ configurationGitUrl = "${Scheme}://192.0.2.10/pool-intent.git" }
+                pool           = @{ configurationRepositoryUrl = "${Scheme}://192.0.2.10/pool-intent.git" }
                 networkStorage = @{ poolStorageNetworkPath = '\\ypool-nas\work\yuruna.pool' }
             }
             Get-PoolConfigurationSeedUrl -Config $cfg | Should -BeExactly '/mnt/yuruna-pool/pool-configuration.git'
         }
         It 'retains a legacy managed route when no writable pool storage is configured' {
-            $cfg = @{ pool = @{ configurationGitUrl = 'http://192.0.2.10/pool-intent.git' } }
+            $cfg = @{ pool = @{ configurationRepositoryUrl = 'http://192.0.2.10/pool-intent.git' } }
             Get-PoolConfigurationSeedUrl -Config $cfg | Should -BeExactly 'http://192.0.2.10/pool-intent.git'
         }
         It 'retains an operator URL whose path only ends with the legacy store name' {
             $cfg = @{
-                pool           = @{ configurationGitUrl = 'https://git.example.test/team/pool-intent.git' }
+                pool           = @{ configurationRepositoryUrl = 'https://git.example.test/team/pool-intent.git' }
                 networkStorage = @{ poolStorageNetworkPath = '\\ypool-nas\work\yuruna.pool' }
             }
             Get-PoolConfigurationSeedUrl -Config $cfg | Should -BeExactly 'https://git.example.test/team/pool-intent.git'
         }
         It 'does not touch an operator url that merely uses http' {
             $cfg = @{
-                pool           = @{ configurationGitUrl = 'http://git.example.com/team/configuration.git' }
+                pool           = @{ configurationRepositoryUrl = 'http://git.example.com/team/configuration.git' }
                 networkStorage = @{ poolStorageNetworkPath = '\\ypool-nas\work\yuruna.pool' }
             }
             Assert-Equal -Expected 'http://git.example.com/team/configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config $cfg) `
@@ -142,7 +142,7 @@ Describe 'Get-PoolConfigurationSeedUrl resolution order' {
     Context 'the proxy url is the last resort' {
         It 'falls back to the read-only http route when no pool storage is configured' {
             Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { @{ ipAddress = '192.0.2.10' } }
-            Assert-Equal -Expected 'http://192.0.2.10/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config @{ pool = @{ configurationGitUrl = '' } })
+            Assert-Equal -Expected 'http://192.0.2.10/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config @{ pool = @{ configurationRepositoryUrl = '' } })
         }
         It 'accepts the environment override when no state file names a proxy' {
             Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { $null }
@@ -161,9 +161,9 @@ Describe 'Get-PoolConfigurationSeedUrl resolution order' {
             Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { $null }
             Assert-Equal -Expected '' -Actual (Get-PoolConfigurationSeedUrl -Config $null)
         }
-        It 'treats a whitespace-only configurationGitUrl as unset' {
+        It 'treats a whitespace-only configurationRepositoryUrl as unset' {
             Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { $null }
-            Assert-Equal -Expected '' -Actual (Get-PoolConfigurationSeedUrl -Config @{ pool = @{ configurationGitUrl = '   ' } })
+            Assert-Equal -Expected '' -Actual (Get-PoolConfigurationSeedUrl -Config @{ pool = @{ configurationRepositoryUrl = '   ' } })
         }
     }
 }

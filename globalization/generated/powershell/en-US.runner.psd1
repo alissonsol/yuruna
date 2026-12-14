@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42aee21f-6c39-49b6-e04d-daf28d2639f1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -97,10 +97,10 @@
         }
         ' runner records it could not prove stale.'
     )
-    'runner.bump_ca_create_action' = 'Create the caching-proxy ssl-bump CA this host keeps across proxy rebuilds'
-    'runner.bump_ca_unavailable' = 'No caching-proxy ssl-bump CA could be read or created in this host''s private state; the proxy is not built without one.'
+    'runner.bump_ca_create_action' = 'Create the proxy CA this host keeps across proxy rebuilds'
+    'runner.bump_ca_unavailable' = 'This host could not read or create the proxy CA in its private storage. The caching proxy requires this CA to build.'
     'runner.bump_ca_unreadable' = @(
-        'The caching-proxy CA kept at '
+        'The caching proxy CA kept at '
         @{
             'arg' = 'path'
             'type' = 'detail'
@@ -109,7 +109,7 @@
         ' cannot be read; no CA is seeded until it is repaired or removed.'
     )
     'runner.cache_probe_accepted' = @(
-        'Caching-proxy service at '
+        'Caching proxy at '
         @{
             'arg' = 'address'
             'type' = 'detail'
@@ -118,7 +118,7 @@
         ' ACCEPTED (full probe suite passed).'
     )
     'runner.cache_probe_accepted_http' = @(
-        'Caching-proxy service at '
+        'Caching proxy at '
         @{
             'arg' = 'address'
             'type' = 'detail'
@@ -133,7 +133,7 @@
         ' reachable; see WARN/FAIL above for the non-essential checks that did not pass).'
     )
     'runner.cache_probe_invalid_address' = @(
-        'Caching-proxy service '''
+        'Caching proxy '''
         @{
             'arg' = 'address'
             'type' = 'detail'
@@ -148,7 +148,7 @@
         '): rejected -- not a valid IPv4 or IPv6 address.'
     )
     'runner.cache_probe_unreachable' = @(
-        'Caching-proxy service at '
+        'Caching proxy at '
         @{
             'arg' = 'address'
             'type' = 'detail'
@@ -176,6 +176,24 @@
             'trust' = 'internal'
         }
         " shows the verdict once zot is installed, and test/Test-CachingProxyService.ps1`n    checks it from this host."
+    )
+    'runner.caching_proxy_config_disabled' = 'The configuration service is disabled in test.config.yml. The cache VM has no stored NAS password and cannot retrieve the ypool-nas credential for pool replication.'
+    'runner.caching_proxy_config_unavailable' = 'The cache VM needs the configuration service to retrieve the ypool-nas credential for pool replication. Check the warnings above and config-server.err under the runtime dir. Repair the service and rerun Start-CachingProxyServiceVM.ps1. To build without the service, set configurationService.enabled=false.'
+    'runner.caching_proxy_syzygy_port' = 'stop any remaining root-owned listener on the Syzygy service port'
+    'runner.caching_proxy_vm_build_started' = @(
+        'Building cache VM '''
+        @{
+            'arg' = 'vmName'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ''' on '
+        @{
+            'arg' = 'hostType'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '. The dashboard check follows the build and guest startup.'
     )
     'runner.capability_gate_host_command_missing' = '  Sequences run host commands this host does not have:'
     'runner.capability_gate_host_command_remedy' = '  Install the missing commands on this host, or drop the steps that run them from the cycle''s sequence YAMLs.'
@@ -345,7 +363,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        ' because configuration validation failed. No new test cycle started. Correct the configuration before retrying.'
+        ' because configuration validation failed. No new cycle started. Correct the configuration before retrying.'
     )
     'runner.config_invalid_secret_warning' = @(
         @{
@@ -466,7 +484,7 @@
         '.'
     )
     'runner.config_port_firewall_unconfirmed' = @(
-        'The config service could not confirm that inbound TCP :'
+        'The configuration service could not confirm that inbound TCP :'
         @{
             'arg' = 'port'
             'type' = 'identifier'
@@ -546,13 +564,13 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        '] cycle process '
+        '] cycle worker '
         @{
             'arg' = 'id'
             'type' = 'integer'
             'trust' = 'internal'
         }
-        ' reached testCycle.maxCycleSeconds ('
+        ' reached cycle.maxCycleSeconds ('
         @{
             'arg' = 'ceilingSeconds'
             'type' = 'integer'
@@ -573,7 +591,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        ' run(s); its ceiling rises from testCycle.maxCycleSeconds ('
+        ' run(s); its ceiling rises from cycle.maxCycleSeconds ('
         @{
             'arg' = 'configuredSeconds'
             'type' = 'integer'
@@ -636,7 +654,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        '] the cycle process exited '
+        '] the cycle worker exited '
         @{
             'arg' = 'childExit'
             'type' = 'integer'
@@ -896,9 +914,9 @@
         ' characters after wrapping; Windows cannot start it. Guest execution was not started.'
     )
     'runner.framework_health_write_action' = 'Record whether the framework produced a cycle outcome'
-    'runner.framework_rescue_action' = 'Pull the framework from the resident runner'
+    'runner.framework_rescue_action' = 'Pull the framework from the outer runner'
     'runner.framework_rescue_due' = @(
-        'The cycle process ended without an outcome '
+        'The cycle worker ended without an outcome '
         @{
             'arg' = 'streak'
             'type' = 'integer'
@@ -922,7 +940,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '. The resident runner pulls the framework itself.'
+        '. The outer runner pulls the framework itself.'
     )
     'runner.framework_rescue_result' = @(
         'Resident framework pull: '
@@ -1066,11 +1084,11 @@
             'trust' = 'external'
         }
     )
-    'runner.git_mirror_token_invalid' = 'The GitHub token contains unsupported characters. Nothing was stored. Run again and paste only the token, or press Enter to keep the current authentication.'
-    'runner.git_mirror_token_notice' = 'A GitHub token is optional. Press Enter to keep the current authentication. Supplying a token rebuilds the caching proxy to apply it, even if this host already stores the same token. Rebuilding takes about 15 minutes and discards the warm cache. Input is hidden.'
-    'runner.git_mirror_token_prepare' = 'Ask for an optional GitHub token and store an explicitly supplied value'
-    'runner.git_mirror_token_prompt' = 'Optional GitHub token (Enter keeps current authentication)'
-    'runner.git_mirror_token_provider_failed' = 'Could not configure the optional GitHub token. Check the authentication provider and vault permissions, then run again. The proxy must not be rebuilt until token configuration succeeds.'
+    'runner.git_mirror_token_invalid' = 'The Git mirror PAT contains unsupported characters. Nothing was stored. Run again and paste only the token, or press Enter to keep the current authentication.'
+    'runner.git_mirror_token_notice' = 'A Git mirror PAT is optional. Press Enter to keep the current authentication. Supplying a token rebuilds the caching proxy to apply it, even if this host already stores the same token. Rebuilding takes about 15 minutes and discards the warm cache. Input is hidden.'
+    'runner.git_mirror_token_prepare' = 'Ask for an optional Git mirror PAT and store an explicitly supplied value'
+    'runner.git_mirror_token_prompt' = 'Optional Git mirror PAT (Enter keeps current authentication)'
+    'runner.git_mirror_token_provider_failed' = 'Could not configure the optional Git mirror PAT. Check the authentication provider and vault permissions, then run again. The proxy must not be rebuilt until token configuration succeeds.'
     'runner.git_mirror_token_replace_stored' = @(
         'github-mirror-token ('
         @{
@@ -1706,13 +1724,13 @@
         '.'
     )
     'runner.host_repair_auto_knob_invalid' = @(
-        'testCycle.autoRepairAfterStalls is '''
+        'cycle.automaticHostRepairStallThreshold is '''
         @{
             'arg' = 'value'
             'type' = 'text'
             'trust' = 'external'
         }
-        ''', which is not a non-negative whole number; automatic host repair stays off.'
+        ''', which is not a nonnegative whole number; automatic host repair stays off.'
     )
     'runner.host_repair_auto_operator_action' = @(
         '[outer cycle '
@@ -1751,13 +1769,13 @@
         '] automatic host repair fixed the host; the next cycle starts without the failure pause.'
     )
     'runner.host_repair_auto_pool_key_retired' = @(
-        'The pool configuration sets the retired key config.testCycle.autoRefreshAfterStalls ('
+        'The pool configuration sets the retired key config.cycle.autoRefreshAfterStalls ('
         @{
             'arg' = 'value'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '); it is no longer read. Set config.testCycle.autoRepairAfterStalls in the pool repository instead.'
+        '); it is no longer read. Set config.cycle.automaticHostRepairStallThreshold in the pool repository instead.'
     )
     'runner.host_repair_auto_queued_revoked' = @(
         '[outer cycle '
@@ -1817,7 +1835,7 @@
             'type' = 'token'
             'trust' = 'internal'
         }
-        ' is not resumed while autoRepairAfterStalls is 0. An unclaimed request expires on its own; finish a started one with test/lab/Invoke-HostRepair.ps1 -Resume.'
+        ' is not resumed while automaticHostRepairStallThreshold is 0. An unclaimed request expires on its own; finish a started one with test/lab/Invoke-HostRepair.ps1 -Resume.'
     )
     'runner.host_repair_auto_resuming' = @(
         '[outer cycle '
@@ -1873,7 +1891,7 @@
         }
         '); the hypervisor may be restarted, and the services it disrupts are restored afterwards.'
     )
-    'runner.host_repair_auto_threshold_raised' = '''testCycle.autoRepairAfterStalls'' is 1; the runner needs the timeout in at least two cycles and treats it as 2.'
+    'runner.host_repair_auto_threshold_raised' = '''cycle.automaticHostRepairStallThreshold'' is 1; the runner needs the timeout in at least two cycles and treats it as 2.'
     'runner.host_repair_auto_unavailable' = @(
         '[outer cycle '
         @{
@@ -1890,7 +1908,7 @@
         '); the runner records the evidence and does not act on it. Run test/lab/Invoke-HostRepair.ps1 locally if the hypervisor needs repair.'
     )
     'runner.host_repair_auto_unavailable_on_host' = @(
-        '''testCycle.autoRepairAfterStalls'' is '
+        '''cycle.automaticHostRepairStallThreshold'' is '
         @{
             'arg' = 'value'
             'type' = 'integer'
@@ -1905,7 +1923,7 @@
         '); the runner records the evidence and does not act on it.'
     )
     'runner.host_repair_auto_value_not_integer' = @(
-        '''testCycle.autoRepairAfterStalls'' is '''
+        '''cycle.automaticHostRepairStallThreshold'' is '''
         @{
             'arg' = 'value'
             'type' = 'text'
@@ -2099,7 +2117,7 @@
             'type' = 'detail'
             'trust' = 'internal'
         }
-        '. Copy authority.key and operator.credential to the pool-control service''s /etc/yuruna/host-repair/ with owner-only permissions; never copy them to a pool host.'
+        '. Copy authority.key and operator.credential to the pool control service''s /etc/yuruna/host-repair/ with owner-only permissions; never copy them to a pool host.'
     )
     'runner.host_repair_credential_authority_exists' = @(
         'Set-HostRepairCredential: a repair authority already exists under '
@@ -2825,14 +2843,14 @@
     'runner.host_update_access_entry_action' = 'Install or remove the sudoers entry that lets the host controller write its temporary sudo rule'
     'runner.host_update_auth_action_create_signing_key' = 'Create the host update signing key'
     'runner.host_update_auth_action_install_record' = @(
-        'Install the pool-control record for '
+        'Install the pool control service record for '
         @{
             'arg' = 'poolControl'
             'type' = 'token'
             'trust' = 'internal'
         }
     )
-    'runner.host_update_auth_action_remove_record' = 'Remove the pool-control record'
+    'runner.host_update_auth_action_remove_record' = 'Remove the pool control service record'
     'runner.host_update_busy' = @(
         'Invoke-HostUpdate: nothing was queued; a '
         @{
@@ -2859,7 +2877,7 @@
         '); nothing was queued.'
     )
     'runner.host_update_credential_record_installed' = @(
-        'Set-HostRepairCredential: installed this host''s pool-control record (pool-control '
+        'Set-HostRepairCredential: installed this host''s pool control service record (pool control service '
         @{
             'arg' = 'poolControl'
             'type' = 'token'
@@ -2873,9 +2891,9 @@
         }
         '); host updates signed by that key are now verifiable here, and this host''s Diagnostics page sends a remote press there.'
     )
-    'runner.host_update_credential_record_removed' = 'Set-HostRepairCredential: removed this host''s pool-control record; this host now refuses every host update from another machine.'
+    'runner.host_update_credential_record_removed' = 'Set-HostRepairCredential: removed this host''s pool control service record; this host now refuses every host update from another machine.'
     'runner.host_update_credential_record_value_replaced' = @(
-        'Set-HostRepairCredential: pool-control record '
+        'Set-HostRepairCredential: pool control service record '
         @{
             'arg' = 'key'
             'type' = 'identifier'
@@ -2908,7 +2926,7 @@
             'type' = 'detail'
             'trust' = 'internal'
         }
-        '. Copy it to the pool-control service''s /etc/yuruna/host-repair/update-signing.key with owner-only permissions; never copy it to a pool host. On each pool host run: pwsh test/lab/Set-HostRepairCredential.ps1 -InstallPoolControlRecord -PoolControlUrl <pool-control URL> -PublicKey '
+        '. Copy it to the pool control service''s /etc/yuruna/host-repair/update-signing.key with owner-only permissions; never copy it to a pool host. On each pool host run: pwsh test/lab/Set-HostRepairCredential.ps1 -InstallPoolControlRecord -PoolControlUrl <pool-control URL> -PublicKey '
         @{
             'arg' = 'publicKey'
             'type' = 'token'
@@ -2922,10 +2940,10 @@
             'type' = 'detail'
             'trust' = 'internal'
         }
-        '; pass -Rotate to replace it, after which every host''s pool-control record must be installed again.'
+        '; pass -Rotate to replace it, after which every host''s pool control service record must be installed again.'
     )
     'runner.host_update_credential_status' = @(
-        'Set-HostRepairCredential: pool-control record '
+        'Set-HostRepairCredential: pool control service record '
         @{
             'arg' = 'state'
             'type' = 'identifier'
@@ -2937,7 +2955,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '; pool-control '
+        '; pool control service '
         @{
             'arg' = 'poolControl'
             'type' = 'token'
@@ -3244,7 +3262,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' has no ''resource:'' OS key; not a runnable guest sequence.'
+        ''' has no ''guestPrerequisites:'' OS key; not a runnable guest sequence.'
     )
     'runner.kvm_pointer_button_held' = @(
         'KVM pointer on '''
@@ -3450,7 +3468,7 @@
         }
     )
     'runner.max_cycle_seconds_invalid' = @(
-        'testCycle.maxCycleSeconds is '''
+        'cycle.maxCycleSeconds is '''
         @{
             'arg' = 'v'
             'type' = 'detail'
@@ -3588,7 +3606,7 @@
     'runner.mcp_workload_run_sequence' = 'Replay the named sequence''s own steps on the attached VM through Debug-TestSequence.ps1 in a child process. Run with operationId and the run field sequence, optionally timeoutSeconds (60 to 43200). Poll with operationId alone; cancel with operationId and cancel true. A call answers within the response budget, and a longer operation keeps running. The same id and input never run twice. A client that abandons a request does not cancel the operation. Before its first step the replay stops every other running VM on the host except the service VMs, as any Debug-TestSequence.ps1 run does; the result of workload_session_start lists them in otherRunningVms.'
     'runner.mcp_workload_save_sequence' = 'Save the journal as a new sequence file. The file is written to the framework''s test/sequences folder, and an existing file is never replaced. Required: name, description and resource, the list of sequences it runs after. Optional: componentSteps, how many leading steps become component steps.'
     'runner.mcp_workload_session_end' = 'End the session: stop a running operation, close the owner cycle, release the runtime lease and end the worker. The VM is left running. Without a session it answers ended false.'
-    'runner.mcp_workload_session_start' = 'Attach a workload session to a running VM. Required: guestKey and vmName. Optional: sequence, a guest sequence whose resource chain supplies the variables and whose phrase libraries are in force, and variables, at most 64 values laid over them. A start that outlives the response budget keeps running and answers workload_session_starting; call again with the same input to read its result. The result lists the other running VMs in otherRunningVms.'
+    'runner.mcp_workload_session_start' = 'Attach a workload session to a running VM. Required: guestKey and vmName. Optional: sequence, a guest sequence whose dependency chain supplies the variables and whose phrase libraries are in force, and variables, at most 64 values laid over them. A start that outlives the response budget keeps running and answers workload_session_starting; call again with the same input to read its result. The result lists the other running VMs in otherRunningVms.'
     'runner.mcp_workload_snapshot' = 'Read what a surface shows now. Required: surface (screen or page). Optional: find, which filters the returned view, and image, which also returns the screen frame. Each entry carries a reference such as s14, good only until the next snapshot or step on that surface.'
     'runner.mcp_workload_step' = 'Run one sentence as a step. Run with operationId and the run fields step and intent, optionally on and timeoutSeconds (1 to 7200). Poll with operationId alone; cancel with operationId and cancel true. A call answers within the response budget, and a longer operation keeps running. The same id and input never run twice. A client that abandons a request does not cancel the operation. A cancel takes effect before the next primitive and does not interrupt one that is running.'
     'runner.mcp_workload_suggest_step' = 'Suggest a step for one entry of the current snapshot. Required: ref, a reference such as s14. Returns the sentences that target exactly that entry, or a tapOn primitive with nth when no sentence singles it out.'
@@ -3891,7 +3909,7 @@
     'runner.operator_00b29d459cc0c2c0' = '(no text recognized)'
     'runner.operator_00c73542efa24411' = 'start the host service and confirm runtime/hostaddress.changes.ndjson appears; see docs/network.md, ''Host address stability''.'
     'runner.operator_00d3aca89d9237fa' = @(
-        'Caching-proxy service: '
+        'Caching proxy: '
         @{
             'arg' = 'newVmProxy'
             'type' = 'detail'
@@ -3941,7 +3959,7 @@
         }
     )
     'runner.operator_017062b3512faede' = @(
-        '  Caching-proxy service still unreachable at '
+        '  Caching proxy still unreachable at '
         @{
             'arg' = 'guestKey'
             'type' = 'detail'
@@ -3967,7 +3985,7 @@
         }
         ' ms).'
     )
-    'runner.operator_018abd0c53f4a963' = 'Screen saver idle activation is already disabled.'
+    'runner.operator_018abd0c53f4a963' = 'Screensaver idle activation is already disabled.'
     'runner.operator_019df28e2a34d19e' = @(
         '--- '
         @{
@@ -4133,10 +4151,10 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' has NO stored vault credential -- the stash-service VM would bake a junk SMB password the NAS rejects. Set-Password it before Start-StashServiceVM. See docs/test-config.md.'
+        ''' has NO stored vault credential -- the stash VM would bake a junk SMB password the NAS rejects. Set-Password it before Start-StashServiceVM. See docs/test-config.md.'
     )
     'runner.operator_04e4f7a2a65ad054' = 'the shared sudo wrapper is unavailable in this session.'
-    'runner.operator_051583e964e5ccb5' = 'pool-configuration repository under the storage root are left exactly as they are;'
+    'runner.operator_051583e964e5ccb5' = 'pool configuration repository under the storage root are left exactly as they are;'
     'runner.operator_051a02c281a0d2b2' = @(
         'Starting VM '''
         @{
@@ -4188,7 +4206,7 @@
         }
     )
     'runner.operator_05564109830bf14c' = @(
-        'Caching-proxy service: detected, port map deferred -- written to '
+        'Caching proxy: detected, port map deferred -- written to '
         @{
             'arg' = 'cachingProxyServiceFile'
             'type' = 'detail'
@@ -4233,7 +4251,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_05ce2f4407c33af4' = '    status or config service left running by an earlier sudo run.'
+    'runner.operator_05ce2f4407c33af4' = '    status or configuration service left running by an earlier sudo run.'
     'runner.operator_05d9260581fa8254' = @(
         '  Commit poll:  '
         @{
@@ -4270,7 +4288,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_0718f6c9a5b48f4e' = '   2. Lock Screen > Start Screen Saver when inactive -> Never'
+    'runner.operator_0718f6c9a5b48f4e' = '   2. Lock Screen > Start Screensaver when inactive -> Never'
     'runner.operator_0727e0f3d5181249' = @(
         'Running orphaned VM file cleanup: '
         @{
@@ -4281,7 +4299,7 @@
     )
     'runner.operator_0750f56fb6389370' = '      the display is off  -> ON'
     'runner.operator_0755a0db79e510eb' = @(
-        'Caching-proxy address '''
+        'Caching proxy address '''
         @{
             'arg' = 'proxyAddress'
             'type' = 'detail'
@@ -4438,7 +4456,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] auto-remediation: transient '''
+        '] automatic repair: transient '''
         @{
             'arg' = 'failClass'
             'type' = 'detail'
@@ -4578,7 +4596,7 @@
         ').'
     )
     'runner.operator_0c010045ce278885' = 'UTM.app installed.'
-    'runner.operator_0c04aa1d42c0413b' = '''testCycle.stopOnFailure'' not set -- defaults to false (continues on failure).'
+    'runner.operator_0c04aa1d42c0413b' = '''cycle.stopOnFailure'' not set -- defaults to false (continues on failure).'
     'runner.operator_0c0632bc212704dc' = 'already pinned.'
     'runner.operator_0c2563432acd6897' = @(
         '  Local lab storage created, but '
@@ -4863,7 +4881,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' s (testCycle.stepTimeoutSeconds; default '
+        ' s (cycle.stepTimeoutSeconds; default '
         @{
             'arg' = 'stepTimeoutSecondsDefault2'
             'type' = 'detail'
@@ -5052,7 +5070,7 @@
     )
     'runner.operator_10d9063db101622b' = ' from stdin without turning terminal echo off -- so it is piped in'
     'runner.operator_10efec7f4ca6c612' = @(
-        '    [break/continue] Start-VM threw: '
+        '    [breakpoint/continue] Start-VM threw: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -5276,7 +5294,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ".`nWithout them the conversion would leave the passwords this machine minted for the shares it served ITSELF -- which the lab's`nstorage has never seen -- and the mount would fail later with a credential error.`nEnroll first:  pwsh test/lab/Set-LabToken.ps1 -LabToken <code from the Yuruna hosts dashboard>`nor pass the raw key:  -InternalAuthKey '<value>'"
+        ".`nWithout them the conversion would leave the passwords this machine minted for the shares it served ITSELF -- which the lab's`nstorage has never seen -- and the mount would fail later with a credential error.`nEnroll first:  pwsh test/lab/Set-LabToken.ps1 -LabToken <code from the Yuruna hosts dashboard>`nor pass the raw key:  -InternalAuthenticationKey '<value>'"
     )
     'runner.operator_12e2dd1dd8779580' = @(
         '[FAIL] -SetHostProxy threw: '
@@ -5372,9 +5390,9 @@
         'h, at no fixed interval -- consistent with reboots or link events. The discovery path absorbs this.'
     )
     'runner.operator_13c098483d4f4c49' = 'powershell-yaml is not installed: users.yml will be checked by text scan'
-    'runner.operator_13eefd852d733d69' = '    The hypervisor runs as you and cannot reach them, so they are dead weight.'
+    'runner.operator_13eefd852d733d69' = '    The normal run uses the operator''s own home directory.'
     'runner.operator_13f62b2ffa686ec3' = @(
-        '    [break/continue] Restore-VMDiskSnapshot threw: '
+        '    [breakpoint/continue] Restore-VMDiskSnapshot threw: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -5399,7 +5417,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''': a home directory does not sit at, or one level below, the filesystem root. Whatever the account left there needs a pair of eyes.'
+        ''': a home directory does not sit at, or one level below, the file system root. Whatever the account left there needs a pair of eyes.'
     )
     'runner.operator_1415f98ef24fe2ae' = @(
         '  Failure screenshot saved: ./status/log/'
@@ -5496,7 +5514,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] pool push spawn error (non-fatal): '
+        '] pool push spawn error (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -5619,7 +5637,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' not on host -- running the full resource chain (cold path; VM will be renamed to '''
+        ''' not on host -- running the full dependency chain (cold path; VM will be renamed to '''
         @{
             'arg' = 'requiredSnapshotId'
             'type' = 'detail'
@@ -5872,7 +5890,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' now serves the canonical dashboard, and the Extension column will render ''Download-agent service'' with the ''Open extension service UI'' hover link.'
+        ' now serves the canonical dashboard, and the Extension column will render ''Download agent'' with the ''Open extension service UI'' hover link.'
     )
     'runner.operator_1b08502e12a6b3b1' = 'Disable all virtual displays (enableidd 0)'
     'runner.operator_1b2d45fc84aa493b' = @(
@@ -5884,7 +5902,7 @@
         }
     )
     'runner.operator_1b4678701df4b2f4' = 'test.config.yml matches the template''s nested schema.'
-    'runner.operator_1b62f363a67c071e' = 'Screen saver idleTime is unset (user domain) -- macOS default applies (~20 min).'
+    'runner.operator_1b62f363a67c071e' = 'Screensaver idleTime is unset (user domain) -- macOS default applies (~20 min).'
     'runner.operator_1b782afe8f41a112' = '   defaults write com.utmapp.UTM NSAppSleepDisabled -bool YES'
     'runner.operator_1b7841e3289bf783' = 'Falling back to a text scan of users.yml.'
     'runner.operator_1ba851d822cab45b' = 'then re-run; if it still reports denied, quit and relaunch the terminal'
@@ -5946,7 +5964,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' on their OWN Linux filesystem and fail. Use an HTTPS/SSH URL guests can reach if you rely on the guest fallback.'
+        ''' on their OWN Linux file system and fail. Use an HTTPS/SSH URL guests can reach if you rely on the guest fallback.'
     )
     'runner.operator_1c5a3042a31dae5a' = @(
         'Display sleep (currently '
@@ -5979,7 +5997,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] poolStorage move error (non-fatal): '
+        '] poolStorage move error (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -6031,7 +6049,7 @@
         }
         '.'
     )
-    'runner.operator_1d66dd0d87cb6777' = 'Caching-proxy service: detected (port map failed)'
+    'runner.operator_1d66dd0d87cb6777' = 'Caching proxy: detected (port map failed)'
     'runner.operator_1da81121991fa2bf' = '  A new host.uuid will be minted on the first cycle.'
     'runner.operator_1dafa4accdcc7f53' = @(
         'Moved '
@@ -6249,7 +6267,6 @@
         '); not published by a local storage bring-up'
     )
     'runner.operator_21045e9951574fe7' = '  Not reclaimed. A new host.uuid will be minted on the first cycle.'
-    'runner.operator_212e789fdf43dbc6' = '      suggestion below is on it. A pool share grows without bound'
     'runner.operator_213409dfa7d92529' = 'Launching an elevated PowerShell window (UAC will prompt for consent).'
     'runner.operator_21416a6b53e4ffb2' = ' Screen lock / display sleep settings will blank the VM display.'
     'runner.operator_214ed60f2015cca4' = @(
@@ -6600,7 +6617,7 @@
         }
     )
     'runner.operator_256dd2d9eb1d3160' = @(
-        'No filesystem filters could be listed for '
+        'No file system filters could be listed for '
         @{
             'arg' = 'vhdxVolume'
             'type' = 'detail'
@@ -6838,7 +6855,7 @@
         ' -- starting it (a reboot leaves service VMs registered and powered off).'
     )
     'runner.operator_2769ae139e782dd3' = 'the install was not run'
-    'runner.operator_27791792c952ec05' = 'caching-proxy-service CA cert'
+    'runner.operator_27791792c952ec05' = 'caching proxy CA cert'
     'runner.operator_27c75a0e1cc7f8d9' = @(
         '      loadDiskSnapshot: snapshot '''
         @{
@@ -7204,7 +7221,7 @@
         }
         ''' but could not verify the password with ''dscl . -authonly''.'
     )
-    'runner.operator_2c4a16c1859a7c76' = 'networkStorage.moveLogsToPoolStorage is true but poolStorageNetworkPath/poolStorageNetworkUser/poolStorageLocalPath are not all set; archiving disabled.'
+    'runner.operator_2c4a16c1859a7c76' = 'networkStorage.moveLogsToPoolStorage is true but poolStorageNetworkPath/poolStorageSmbAccount/poolStorageMountPoint are not all set; archiving disabled.'
     'runner.operator_2c61a83be908ec75' = @(
         'Clone enforcement: displays are still EXTENDED, not duplicated ('
         @{
@@ -7244,7 +7261,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] shutdown requested -- stopping the cycle process tree (PID '
+        '] shutdown requested -- stopping the cycle worker tree (PID '
         @{
             'arg' = 'id'
             'type' = 'detail'
@@ -7473,7 +7490,7 @@
     'runner.operator_2ec80e33b40cafb3' = @(
         'Nested run: attaching to cycle '
         @{
-            'arg' = 'cycleStartUtc'
+            'arg' = 'cycleStartTimeUtc'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -7552,13 +7569,13 @@
     'runner.operator_2fb31966478fca46' = 'Invoke-HostRepair: could not resolve/secure the private host-repair state root ($HOME/.yuruna/host-repair). Refusing to proceed without a durable, owner-only private root.'
     'runner.operator_2fce8fc42e5b8f1f' = 'Running on macOS but UTM not found at /Applications/UTM.app.'
     'runner.operator_300e4e9499987ed4' = @(
-        'Wait-YurunaAggregatorReady: the pool-aggregator service did not become ready within '
+        'Wait-YurunaAggregatorReady: the pool aggregator did not become ready within '
         @{
             'arg' = 'timeoutSeconds'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' s. Creating a dependent VM now bakes an EMPTY aggregator URL into its seed, which never re-resolves -- the service would run but never appear on the dashboard. Check it inside the caching-proxy VM with ''journalctl -u pool-aggregator-service -n 50'', then retry.'
+        ' s. Creating a dependent VM now bakes an EMPTY aggregator URL into its seed, which never re-resolves -- the service would run but never appear on the dashboard. Check it inside the cache VM with ''journalctl -u pool-aggregator-service -n 50'', then retry.'
     )
     'runner.operator_301546e08663bcbb' = 'Accessibility TextScaleFactor is already 100.'
     'runner.operator_303857a13937ce8d' = '  Verdict: the guest will be served this enlistment.'
@@ -7594,7 +7611,7 @@
     )
     'runner.operator_316bf9d86a026e18' = 'Lab token accepted; storing the internal authentication key in this host''s vault.'
     'runner.operator_3172f88b4ea9f8eb' = @(
-        '  Could not fetch CA cert from caching-proxy-service after '
+        '  Could not fetch CA cert from caching proxy after '
         @{
             'arg' = 'attempts'
             'type' = 'detail'
@@ -7689,7 +7706,7 @@
     'runner.operator_3263486b5384197b' = 'UTM.app quits with its last window (com.utmapp.UTM KeepRunningAfterLastWindowClosed not set to 1); closing a VM window would suspend every running VM.'
     'runner.operator_3282d26b2446f352' = 'sshpass not on PATH'
     'runner.operator_32de3de6b68e1ac1' = @(
-        'Caching-proxy service: keeping existing port maps (YURUNA_CACHING_PROXY_SERVICE_IP '''
+        'Caching proxy: keeping existing port maps (YURUNA_CACHING_PROXY_SERVICE_IP '''
         @{
             'arg' = 'envCacheIp'
             'type' = 'detail'
@@ -7840,7 +7857,7 @@
     )
     'runner.operator_351815477959e7b4' = 'Ensure cycleGuestDataFolder exists'
     'runner.operator_353411c243b6e1c7' = @(
-        'testCycle.stepTimeoutSeconds is '''
+        'cycle.stepTimeoutSeconds is '''
         @{
             'arg' = 'v'
             'type' = 'detail'
@@ -8142,7 +8159,7 @@
         }
         '). The key is not usable for control proofs on this host.'
     )
-    'runner.operator_37c6d3d1e44ac68b' = 'Seed the pool-configuration store'
+    'runner.operator_37c6d3d1e44ac68b' = 'Seed the pool configuration repository'
     'runner.operator_37ec87c9e9d924bd' = @(
         'networkStorage pool: could not map the vaultKey in users.yml ('
         @{
@@ -8213,7 +8230,7 @@
         ' base64 chars, gzip-compressed),'
     )
     'runner.operator_39426f6aa7b04537' = @(
-        'Caching-proxy service: '
+        'Caching proxy: '
         @{
             'arg' = 'linkedDetected'
             'type' = 'detail'
@@ -8251,7 +8268,7 @@
         ').'
     )
     'runner.operator_39a7f1d5a0a2a2b7' = @(
-        '    [break/continue] Restore-VMDiskSnapshot not loaded; cannot restore snapshot '''
+        '    [breakpoint/continue] Restore-VMDiskSnapshot not loaded; cannot restore snapshot '''
         @{
             'arg' = 'breakSnapshotId'
             'type' = 'detail'
@@ -8455,7 +8472,7 @@
         ' for the per-cycle log.'
     )
     'runner.operator_3d35ece66aa84b79' = @(
-        'Guest key (from resource chain): '
+        'Guest key (from dependency chain): '
         @{
             'arg' = 'guestKey'
             'type' = 'detail'
@@ -8618,7 +8635,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_3ee74fe8c9b60225' = 'pool.enabled is true but pool.configurationGitUrl is empty; pool configuration sync disabled.'
+    'runner.operator_3ee74fe8c9b60225' = 'pool.enabled is true but pool.configurationRepositoryUrl is empty; pool configuration sync disabled.'
     'runner.operator_3ef003e468ca0535' = @(
         '[3/3] lab vault already exists at '
         @{
@@ -8711,7 +8728,7 @@
         }
         ') ...'
     )
-    'runner.operator_3f91d27857293eb6' = '  3. Stand up pool-control service; it serves the configuration repo and that URL becomes pool.configurationGitUrl.'
+    'runner.operator_3f91d27857293eb6' = '  3. Stand up pool control service; it serves the configuration repo and that URL becomes pool.configurationRepositoryUrl.'
     'runner.operator_3f965b8f770b8f1a' = '     already carries still applies -- this run changed none of it.'
     'runner.operator_3fa87fe4f05bcb17' = @(
         '[outer cycle '
@@ -8814,16 +8831,16 @@
     'runner.operator_40eeaa317b25e65f' = 'Atomic JSON state-file write'
     'runner.operator_411c032a04bd8374' = 'pool storage full'
     'runner.operator_413f257dbbf2120b' = @(
-        'Could not seed pool.configurationGitUrl ('
+        'Could not seed pool.configurationRepositoryUrl ('
         @{
             'arg' = 'message'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '); the token is stored. Set pool.enabled/pool.configurationGitUrl by hand to join the pool.'
+        '); the token is stored. Set pool.enabled/pool.configurationRepositoryUrl by hand to join the pool.'
     )
     'runner.operator_4154b8f8b4c44fe5' = @(
-        '[2/3] adopted the existing pool-configuration store: '
+        '[2/3] adopted the existing pool configuration repository: '
         @{
             'arg' = 'legacyIntentPath'
             'type' = 'detail'
@@ -8837,7 +8854,7 @@
         }
     )
     'runner.operator_416973ff9c4b82f2' = @(
-        'pool.configurationGitUrl already set ('
+        'pool.configurationRepositoryUrl already set ('
         @{
             'arg' = 'existingUrl'
             'type' = 'detail'
@@ -8997,7 +9014,7 @@
         }
         '''.'
     )
-    'runner.operator_43e526c4ec3b14eb' = 'Enable-TestAutomation reaches operations section 1 forbids (grant-assist consent dialogs and PSGallery installs not gated on non-interactive mode); not yet safe unattended'
+    'runner.operator_43e526c4ec3b14eb' = 'Enable-TestAutomation reaches operations section 1 forbids (grant-assist consent dialogs and PSGallery installs not gated on noninteractive mode); not yet safe unattended'
     'runner.operator_43e66f1b323df1ce' = '/dev/kvm character device missing -- kvm.ko not loaded. Try: ''sudo modprobe kvm_intel'' (Intel) or ''sudo modprobe kvm_amd'' (AMD).'
     'runner.operator_440852a11f738607' = @(
         'The policy is set, but the older task '''
@@ -9098,7 +9115,7 @@
         }
     )
     'runner.operator_458625e945938fdf' = @(
-        'poolStorage drain error (non-fatal): '
+        'poolStorage drain error (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -9120,7 +9137,7 @@
         '.'
     )
     'runner.operator_45a07fd31e96a1d6' = @(
-        'Top-level sequence has no resource prerequisites (no supported guest OS declared): '
+        'Top-level sequence has no guest prerequisites (no supported guest OS declared): '
         @{
             'arg' = 'topName'
             'type' = 'detail'
@@ -9194,7 +9211,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_46425a2572cc73ee' = '== pool dashboard push =='
+    'runner.operator_46425a2572cc73ee' = '== Yuruna hosts dashboard push =='
     'runner.operator_46640d933a23cb0d' = '      saveDiskSnapshot: managed baseline requires a durable provenance manifest.'
     'runner.operator_46842aebe8c0924c' = ' with its pods Running but never Ready and every NodePort'
     'runner.operator_468e93d8ebdb6930' = 'Create or reclaim directory'
@@ -9363,7 +9380,7 @@
         }
         '''.'
     )
-    'runner.operator_488c8abbe599cfff' = '  and the pool-configuration repository all live under it. When you are satisfied:'
+    'runner.operator_488c8abbe599cfff' = '  and the pool configuration repository all live under it. When you are satisfied:'
     'runner.operator_489224a7c60c2a6e' = @(
         '  Could not copy failure artifacts to status/log: '
         @{
@@ -9477,7 +9494,7 @@
         ''' found.'
     )
     'runner.operator_4a0a1391ff35b7ce' = @(
-        'pool-aggregator service is ready at '
+        'pool aggregator is ready at '
         @{
             'arg' = 'seedUrl'
             'type' = 'detail'
@@ -9492,7 +9509,7 @@
         's).'
     )
     'runner.operator_4a1078b8b01b3640' = @(
-        'No caching-proxy service answered on :'
+        'No caching proxy answered on :'
         @{
             'arg' = 'aggregatorPort'
             'type' = 'detail'
@@ -9802,7 +9819,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' attempts (non-fatal; further failures logged at Verbose only): '
+        ' attempts (nonfatal; further failures logged at Verbose only): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -9870,7 +9887,7 @@
         ' to bind.'
     )
     'runner.operator_4e4329f6b3a6f23d' = @(
-        'Caching-proxy service: not detected -- written to '
+        'Caching proxy: not detected -- written to '
         @{
             'arg' = 'cachingProxyServiceFile'
             'type' = 'detail'
@@ -9966,7 +9983,7 @@
         }
     )
     'runner.operator_4f719f0639145301' = 'Write pool configuration file'
-    'runner.operator_4f741864aba4d1fd' = 'Create bare pool-configuration repository'
+    'runner.operator_4f741864aba4d1fd' = 'Create bare pool configuration repository'
     'runner.operator_4f7e838f26c3bf54' = @(
         '[5/'
         @{
@@ -9998,7 +10015,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_4fca99e95d9dedef' = 'Save caching-proxy-service state'
+    'runner.operator_4fca99e95d9dedef' = 'Save caching proxy state'
     'runner.operator_4fe10480f33d691d' = @(
         '  WARM-RESUME declined: '''
         @{
@@ -10058,7 +10075,7 @@
     'runner.operator_5080fa98b3c9b51c' = @(
         'Could not open the configuration store ('
         @{
-            'arg' = 'configurationGitUrl'
+            'arg' = 'configurationRepositoryUrl'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -10385,7 +10402,7 @@
         ' Fix with: pwsh test/lab/Enable-TestAutomation.ps1 (neither knob needs sudo), then quit and reopen UTM -- it reads both at launch, so a UTM that was running keeps its old behavior until restarted.'
     )
     'runner.operator_5485e11b651f9377' = 'VM state could not be confirmed (probe denied, timed out, or unrecognized); refusing to start from an unconfirmed state'
-    'runner.operator_549959e2a2a1d0ef' = 'Screen lock (password after screen saver) is enabled (user domain).'
+    'runner.operator_549959e2a2a1d0ef' = 'Screen lock (password after screensaver) is enabled (user domain).'
     'runner.operator_54a435c1056986c3' = 'Hyper-V Virtual Machine Management service (vmms) is not running. Start it from an elevated PowerShell: Start-Service vmms'
     'runner.operator_54bea8b27e7f0676' = @(
         'Reclaim host uuid '
@@ -10421,7 +10438,7 @@
     )
     'runner.operator_55110b53e7e30cf1' = 'not built on this host'
     'runner.operator_55420bdecd564874' = 'Disable (sysadminctl -screenLock off)'
-    'runner.operator_554a120b73560a96' = '[Invoke-TestProject] Step 3: running one runner cycle through Invoke-TestCycleRunner.'
+    'runner.operator_554a120b73560a96' = '[Invoke-TestProject] Step 3: running one runner cycle through Invoke-CycleWorker.'
     'runner.operator_55583f4e86287622' = @(
         'Text '''
         @{
@@ -10439,7 +10456,7 @@
     )
     'runner.operator_557ad99d1ffd4409' = 'Create Accessibility key'
     'runner.operator_558d2963492788bb' = @(
-        'Window-reposition sweep failed (non-fatal): '
+        'Window-reposition sweep failed (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -10544,7 +10561,7 @@
         ''' before the cycle starts.'
     )
     'runner.operator_56cf123c3865f686' = @(
-        'Screen saver activates after '
+        'Screensaver activates after '
         @{
             'arg' = 'trim'
             'type' = 'detail'
@@ -10649,7 +10666,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (no resource prerequisites declared)'
+        ' (no guest prerequisites declared)'
     )
     'runner.operator_57f365ecb6da1349' = @(
         'Bridge DHCP identity pinned automatically: '
@@ -10874,7 +10891,7 @@
     )
     'runner.operator_5a198f884eed15db' = 'Resynchronize against the configured time source'
     'runner.operator_5a1fbbd3e27b9097' = 'On those paths a step burns its whole timeoutSeconds and reports ''pattern not found'' while the saved frame still looks readable.'
-    'runner.operator_5a205d60747de8fa' = 'Note: if this cycle refreshes the caching-proxy port map it writes systemd forwarder units with sudo and may prompt for your password.'
+    'runner.operator_5a205d60747de8fa' = 'Note: if this cycle refreshes the caching proxy port map it writes systemd forwarder units with sudo and may prompt for your password.'
     'runner.operator_5a2ea87a76336133' = @(
         'Set '
         @{
@@ -10905,9 +10922,9 @@
         }
     )
     'runner.operator_5a576784a1b51113' = 'The Hyper-V virtual hard disk path could not be read, so nothing can be said about what filters it.'
-    'runner.operator_5a5cc38a18508944' = 'and pool-configuration repository under the storage root are left exactly as they are;'
+    'runner.operator_5a5cc38a18508944' = 'and pool configuration repository under the storage root are left exactly as they are;'
     'runner.operator_5acc85b3d32caa00' = @(
-        '    [break] auto-resumed after '
+        '    [breakpoint] auto-resumed after '
         @{
             'arg' = 'breakMaxSeconds'
             'type' = 'detail'
@@ -10949,7 +10966,7 @@
     'runner.operator_5b2ab60cf43c713c' = 'Enable NTP and resynchronize'
     'runner.operator_5b4220329251da21' = 'Hyper-V / Net* cmdlets are not available -- guest-network state left unchecked.'
     'runner.operator_5b49762d5e7714cc' = 'Cycle pause armed during inter-cycle delay. Pausing before next cycle; waiting for resume...'
-    'runner.operator_5b5842bc02378c5f' = 'Caching-proxy service: none -- guest will download directly.'
+    'runner.operator_5b5842bc02378c5f' = 'Caching proxy: none -- guest will download directly.'
     'runner.operator_5b83be1d49000cd4' = @(
         '  Host network degraded ('
         @{
@@ -11081,7 +11098,7 @@
         }
     )
     'runner.operator_5c7b9da45b618812' = 'Capture a host-side screenshot and persist it.'
-    'runner.operator_5c7f305d982ab7e1' = '  | You will be prompted for your password ONCE, below.           |'
+    'runner.operator_5c7f305d982ab7e1' = 'You will be prompted for your password ONCE, below.'
     'runner.operator_5ca81891b9af15c2' = @(
         'Registered the loopback exemption but could not restart the Server service ('
         @{
@@ -11117,7 +11134,7 @@
         ''' not applied (WhatIf).'
     )
     'runner.operator_5cc65763e73334c7' = @(
-        'Start-PerfCycle failed (non-fatal): '
+        'Start-PerfCycle failed (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -11341,9 +11358,9 @@
         ').'
     )
     'runner.operator_5e931217fd513630' = @(
-        'The pool-configuration store ('
+        'The pool configuration repository ('
         @{
-            'arg' = 'configurationGitUrl'
+            'arg' = 'configurationRepositoryUrl'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -11355,7 +11372,7 @@
         }
     )
     'runner.operator_5ea26e2a1f29b25e' = 'the finding carries no target directory to take ownership of.'
-    'runner.operator_5ec100a74f28c9e9' = 'Hot corners: no dangerous bindings (screen-saver / sleep / lock) detected.'
+    'runner.operator_5ec100a74f28c9e9' = 'Hot corners: no dangerous bindings (screensaver / sleep / lock) detected.'
     'runner.operator_5ee21a55ab02bc48' = @(
         'w32tm /resync failed: '
         @{
@@ -11402,7 +11419,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] auto-remediation: Test.Remediation unavailable; '''
+        '] automatic repair: Test.Remediation unavailable; '''
         @{
             'arg' = 'failClass'
             'type' = 'detail'
@@ -11706,7 +11723,7 @@
         's)'
     )
     'runner.operator_62b042de6133ae7f' = @(
-        '    [break/continue] Restoring snapshot '''
+        '    [breakpoint/continue] Restoring snapshot '''
         @{
             'arg' = 'breakSnapshotId'
             'type' = 'detail'
@@ -11722,7 +11739,7 @@
     )
     'runner.operator_62bdb0bb034f5e01' = 'the service publishes collectors this host does not ask for'
     'runner.operator_62f77591834076f9' = @(
-        'The test cycle process exited '
+        'The cycle worker exited '
         @{
             'arg' = 'exitCode'
             'type' = 'detail'
@@ -11818,7 +11835,7 @@
     )
     'runner.operator_64ba07eb293bfdb0' = 'This host records no per-monitor display scale, so each display is running at whatever scale Windows recommends for it, which is 125% or 150% on a HiDPI panel. Read Settings > System > Display > Scale to confirm it is 100%.'
     'runner.operator_64c3f8a2035c9363' = 'fetchAndExecute: step has no waitPattern (completion marker); failing the step.'
-    'runner.operator_64d18932f8504050' = 'waitForText then typeAndEnter.'
+    'runner.operator_64d18932f8504050' = 'waitForText then typeTextAndPressEnter.'
     'runner.operator_64f9ab857a412559' = @(
         'Invoke-Remediation: handler for '''
         @{
@@ -11888,7 +11905,7 @@
     )
     'runner.operator_654a4ccaaaba493e' = 'Built into Windows                  Separate install required'
     'runner.operator_65723f23878cc607' = @(
-        '    [break/continue] Start-VM returned failure: '
+        '    [breakpoint/continue] Start-VM returned failure: '
         @{
             'arg' = 'errorMessage'
             'type' = 'detail'
@@ -11918,7 +11935,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '. A real run would reuse the password the authentication vault'
+        '. A real run would reuse the password the host vault'
     )
     'runner.operator_65f8d9dea572a6b6' = 'This host has no address history even though its host service has been started before (runtime/hostaddress.changes.ndjson was never written), so whether it keeps or changes its network address over time cannot be checked.'
     'runner.operator_6603f9463ffd92bc' = @(
@@ -12006,7 +12023,7 @@
         }
         ' Look at the link and the renewal path, not at the DHCP identity.'
     )
-    'runner.operator_677303e3823afe8d' = '''testCycle.autoRepairAfterStalls'' not set -- defaults to 0 (automatic host repair disabled).'
+    'runner.operator_677303e3823afe8d' = '''cycle.automaticHostRepairStallThreshold'' not set -- defaults to 0 (automatic host repair disabled).'
     'runner.operator_67a649b2f9792d49' = @(
         'Failed to install '
         @{
@@ -12103,7 +12120,7 @@
     'runner.operator_68256ad6a8f47d12' = '     for a new password.'
     'runner.operator_6829a064da0c5779' = 'TCP connection to github.com:443 timed out -- check firewall / VPN / captive portal.'
     'runner.operator_68341a9ddbe34650' = @(
-        '    [break/continue] Starting '
+        '    [breakpoint/continue] Starting '
         @{
             'arg' = 'vMName'
             'type' = 'detail'
@@ -12282,7 +12299,7 @@
     'runner.operator_6a59b18694397dbf' = @(
         'pool sync: could not reach the configuration store ('
         @{
-            'arg' = 'configurationGitUrl'
+            'arg' = 'configurationRepositoryUrl'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -12403,7 +12420,7 @@
     'runner.operator_6bd2246f82ada32b' = 'no url'
     'runner.operator_6bddfaac24f64c25' = 'Top-level windows'
     'runner.operator_6c35bcc6c529958c' = @(
-        'Perf-context setup failed (non-fatal): '
+        'Perf-context setup failed (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -12418,7 +12435,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] Pre-cycle config gate SKIPPED ('
+        '] Pre-cycle configuration check SKIPPED ('
         @{
             'arg' = 'skipReason'
             'type' = 'detail'
@@ -12426,7 +12443,7 @@
         }
         ').'
     )
-    'runner.operator_6c83f353523e76b4' = 'Screen saver idle activation (currentHost) is already disabled.'
+    'runner.operator_6c83f353523e76b4' = 'Screensaver idle activation (currentHost) is already disabled.'
     'runner.operator_6c8b0e098ab8cc27' = 'Dispatching ''config.smoke'' to the active notification extensions...'
     'runner.operator_6ca71048f9914bc3' = @(
         @{
@@ -12448,7 +12465,7 @@
         }
         ' behind). Rebase or merge manually.'
     )
-    'runner.operator_6cc6790657c7d400' = 'The aggregator did not answer. Check the address and that pool-aggregator-service is running on it.'
+    'runner.operator_6cc6790657c7d400' = 'The aggregator did not answer. Check the address and that the pool aggregator is running on it.'
     'runner.operator_6ce1157be9fb6a1c' = 'the per-host VM contract is not loaded (Initialize-YurunaHost has not run), so service VMs were not checked'
     'runner.operator_6cfe344f4847aefc' = @(
         'Override, last resort and only after confirming the grant really is in place: $Env:'
@@ -12511,7 +12528,7 @@
         ''' no longer resolves to a path; its variables are dropped from the cascade.'
     )
     'runner.operator_6d7d25b104033455' = @(
-        'Caching-proxy service: '
+        'Caching proxy: '
         @{
             'arg' = 'cachingProxyUrl'
             'type' = 'detail'
@@ -12531,7 +12548,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''') is not a non-negative integer; using '
+        ''') is not a nonnegative integer; using '
         @{
             'arg' = 'timeoutSeconds'
             'type' = 'detail'
@@ -12539,7 +12556,7 @@
         }
         ' s.'
     )
-    'runner.operator_6e9385fec86f1e3d' = 'Caching-proxy service: a caching-proxy-service bring-up holds the lock -- leaving the port map to it.'
+    'runner.operator_6e9385fec86f1e3d' = 'Caching proxy: caching proxy startup holds the lock -- leaving the port map to it.'
     'runner.operator_6ec6add9e9a298c1' = '    Common cause: the cache VM is up but squid is restarting -- a freshly rebuilt cache does this once while provisioning applies its ssl-bump config.'
     'runner.operator_6eca51811f4cfdd3' = @(
         'Invoke-HostRepair: another host operation already holds the lifetime lock ('
@@ -12560,7 +12577,7 @@
         ' matches this host''s schema.'
     )
     'runner.operator_6f46fd6a0c39a170' = 'Conflicting SMB mount'
-    'runner.operator_6f4b582f73d5b9a7' = 'Screen saver, screen lock and sleep settings will not blank the VM display.'
+    'runner.operator_6f4b582f73d5b9a7' = 'Screensaver, screen lock and sleep settings will not blank the VM display.'
     'runner.operator_6f5475cfe0463b76' = '  Extension advertisements: none; this host claims no service.'
     'runner.operator_6f57742886048a0c' = 'Sequence files (parse + snippets)'
     'runner.operator_6f6c7a543250fa4b' = @(
@@ -12764,7 +12781,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ': filesystem minifilters and volume shadow copies are Windows constructs, and this host''s guest disks are not filtered by either.'
+        ': file system minifilters and volume shadow copies are Windows constructs, and this host''s guest disks are not filtered by either.'
     )
     'runner.operator_72d9ea5574f8cb54' = @(
         '[3/'
@@ -12984,13 +13001,13 @@
         }
     )
     'runner.operator_74909a37781500c7' = @(
-        'NOTE: this machine has only the system drive ('
+        'The suggested lab storage root is on the system drive ('
         @{
             'arg' = 'systemDrive'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '), so the'
+        '). Pool archives can fill this drive. Use NAS storage if system drive capacity is limited.'
     )
     'runner.operator_74ab27201629f72c' = 'Counter not found in this host inventory.'
     'runner.operator_74af72f98d8ae98f' = @(
@@ -13024,7 +13041,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '. The password is the one the authentication vault already held'
+        '. The password is the one the host vault already held'
     )
     'runner.operator_74b65c310d357e43' = @(
         'no deliverable '
@@ -13129,7 +13146,7 @@
     'runner.operator_76a1965f795c7fff' = 'see docs/network.md, ''Pinning the host address''.'
     'runner.operator_76a64f58ea384d2f' = 'The exchange works from this host. If Set-LabToken still fails here, the difference is in what it does AFTER the exchange -- run it with -Verbose and compare.'
     'runner.operator_76d8c741d7d223ad' = @(
-        'Caching-proxy service: YURUNA_CACHING_PROXY_SERVICE_IP ('
+        'Caching proxy: YURUNA_CACHING_PROXY_SERVICE_IP ('
         @{
             'arg' = 'vmIp'
             'type' = 'detail'
@@ -13150,7 +13167,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] failed to invoke inner pwsh: '
+        '] failed to invoke inner runner: '
         @{
             'arg' = 'value'
             'type' = 'detail'
@@ -13190,7 +13207,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_773fe3cd9e3d3c34' = '== Framework source pre-flight =='
+    'runner.operator_773fe3cd9e3d3c34' = '== Framework source preflight =='
     'runner.operator_7747dc14e2089beb' = 'settings recipe does not yet obey section 1''s boundaries'
     'runner.operator_775ac9694d358236' = @(
         'pool seed: '''
@@ -13205,7 +13222,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ', which no guest can dial, and no guest-reachable host address was supplied. The pool-control VM will try to resolve '''
+        ', which no guest can dial, and no guest-reachable host address was supplied. The pool control VM will try to resolve '''
         @{
             'arg' = 'server'
             'type' = 'detail'
@@ -13296,7 +13313,7 @@
     'runner.operator_7883b802e36302a6' = '  - Captive portal not re-authenticated (hotel/conference Wi-Fi)'
     'runner.operator_78b1b85cec599efd' = '''notification'' block is present.'
     'runner.operator_78b4ffefb2c4b66c' = @(
-        'caching-proxy-service state ipAddress ('
+        'caching proxy state ipAddress ('
         @{
             'arg' = 'stateIp'
             'type' = 'detail'
@@ -13509,7 +13526,7 @@
         }
     )
     'runner.operator_7ae10c2dbfdfdadd' = 'lab-health verdict cache'
-    'runner.operator_7b1819b1b69bac30' = "Pool alerting is NOT configured on this host.`nIf this is the host that runs the caching-proxy-service + dashboards, it self-elects as the pool`nalert notifier -- but only once the transport is set up. Add a pool.alert subscriber to`nconfig/current/transports.yml, for example:`n`n  subscribers:`n    pool.alert:`n      - transport: email`n        address: you@example.com`n`nUntil then, pool DEGRADED alerts stay visible on the dashboard but are not delivered."
+    'runner.operator_7b1819b1b69bac30' = "Pool alerting is NOT configured on this host.`nIf this is the host that runs the caching proxy and dashboards, it self-elects as the pool`nalert notifier -- but only once the transport is set up. Add a pool.alert subscriber to`nconfig/current/transports.yml, for example:`n`n  subscribers:`n    pool.alert:`n      - transport: email`n        address: you@example.com`n`nUntil then, pool DEGRADED alerts stay visible on the dashboard but are not delivered."
     'runner.operator_7b20400706381dc6' = @(
         'Set it manually with:  sudo pwpolicy -u '
         @{
@@ -13529,7 +13546,7 @@
         ', so there is no utmctl to link. Install it: brew install --cask utm (or https://mac.getutm.app).'
     )
     'runner.operator_7b24fa88b4b5c43b' = @(
-        'Caching-proxy service: detected, port map failed -- written to '
+        'Caching proxy: detected, port map failed -- written to '
         @{
             'arg' = 'cachingProxyServiceFile'
             'type' = 'detail'
@@ -13562,7 +13579,7 @@
         '). Refusing to push a file the proxy could not load.'
     )
     'runner.operator_7b67c3902dc07998' = @(
-        'Screen saver activates after '
+        'Screensaver activates after '
         @{
             'arg' = 'trim'
             'type' = 'detail'
@@ -13616,7 +13633,7 @@
         }
         ''' ...'
     )
-    'runner.operator_7baf67dc0d2b3c7e' = 'No caching-proxy service address is known, so there is no pool aggregator to ask -- this host resolves extension services locally (or by pin) only.'
+    'runner.operator_7baf67dc0d2b3c7e' = 'No caching proxy address is known, so there is no pool aggregator to ask -- this host resolves extension services locally (or by pin) only.'
     'runner.operator_7bb3da38a5d7e7db' = @(
         'networkStorage pool: could not measure free space on '''
         @{
@@ -13641,7 +13658,7 @@
         }
     )
     'runner.operator_7be731c96153c9cd' = @(
-        '    [break] Resumed (via '
+        '    [breakpoint] Resumed (via '
         @{
             'arg' = 'resumedVia'
             'type' = 'detail'
@@ -13713,7 +13730,7 @@
     'runner.operator_7d60c40c2ee69f28' = @(
         'membership: could not open the configuration store ('
         @{
-            'arg' = 'configurationGitUrl'
+            'arg' = 'configurationRepositoryUrl'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -13799,9 +13816,9 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] about to invoke inner pwsh'
+        '] about to invoke inner runner'
     )
-    'runner.operator_7dd0aa845d3a93ea' = 'No configuration store URL. Pass -ConfigurationGitUrl or set pool.configurationGitUrl in test.config.yml.'
+    'runner.operator_7dd0aa845d3a93ea' = 'No configuration store URL. Pass -ConfigurationGitUrl or set pool.configurationRepositoryUrl in test.config.yml.'
     'runner.operator_7dd6240c15d45471' = 'requires signed/self-contained bootstrap compatibility and package recovery gates from section 9; not yet built'
     'runner.operator_7def89dc77aaa4db' = @(
         'Could not write the pre-automation capture to '
@@ -14069,7 +14086,7 @@
     'runner.operator_811a9975fa1a2df7' = @(
         'Open pool configuration clone of '
         @{
-            'arg' = 'configurationGitUrl'
+            'arg' = 'configurationRepositoryUrl'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -14108,7 +14125,7 @@
         '.'
     )
     'runner.operator_81ca660efffe92cc' = @(
-        'config service ensure failed: '
+        'configuration service ensure failed: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -14357,7 +14374,7 @@
         }
         ' during single-instance takeover; orphan VMs may remain -- the next cycle could fight them.'
     )
-    'runner.operator_83d80b6c49723386' = '  |     (host configuration commands)                             |'
+    'runner.operator_83d80b6c49723386' = '(host configuration commands)'
     'runner.operator_8412fad70c1a7049' = 'Boot recovery sweep'
     'runner.operator_8417703f46733c00' = @(
         'Host '
@@ -14377,7 +14394,7 @@
         }
         '.'
     )
-    'runner.operator_84438f498d1117e7' = '_snippets.yml is not a non-empty map of snippet name -> steps.'
+    'runner.operator_84438f498d1117e7' = '_snippets.yml is not a nonempty map of snippet name -> steps.'
     'runner.operator_84795985ec3433c6' = @(
         'Chain: '
         @{
@@ -14509,7 +14526,7 @@
         }
         ''' is running.'
     )
-    'runner.operator_874c18fbb1148415' = 'no caching-proxy-service address known; skipped'
+    'runner.operator_874c18fbb1148415' = 'no caching proxy address known; skipped'
     'runner.operator_8757c94f54a9c89f' = 'auto-logout delay'
     'runner.operator_876516faaf16bac3' = 'ConvertFrom-Yaml unavailable'
     'runner.operator_87723d817eb7fefc' = '     to have the whole file re-validated as YAML on future runs.'
@@ -14553,7 +14570,7 @@
         }
     )
     'runner.operator_87e7326472d5d6bd' = @(
-        '    [break] ignoring non-numeric break timeout '''
+        '    [breakpoint] ignoring non-numeric breakpoint timeout '''
         @{
             'arg' = 'breakMaxRaw'
             'type' = 'detail'
@@ -14582,7 +14599,7 @@
     'runner.operator_883feeb4c5f702cc' = @(
         '  Cycle start: '
         @{
-            'arg' = 'cycleStartUtc'
+            'arg' = 'cycleStartTimeUtc'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -14713,7 +14730,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] pool sync error (non-fatal): '
+        '] pool sync error (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -14739,7 +14756,7 @@
         ''' to set RemoteSigned at first sign-in'
     )
     'runner.operator_8ad9793072ea0223' = @(
-        '    [break] Paused at step '
+        '    [breakpoint] Paused at step '
         @{
             'arg' = 'stepNum'
             'type' = 'detail'
@@ -14823,7 +14840,7 @@
     )
     'runner.operator_8b6dfab5319382eb' = '  Then restart the terminal and re-run the test.'
     'runner.operator_8b6ee3aa9ee2accc' = @(
-        'Caching-proxy service: detected, port map OK, dashboard='
+        'Caching proxy: detected, port map OK, dashboard='
         @{
             'arg' = 'dashboardUrl'
             'type' = 'detail'
@@ -15054,7 +15071,7 @@
     'runner.operator_8e1fecaef8f3a24e' = @(
         'Cycle start: '
         @{
-            'arg' = 'cycleStartUtc'
+            'arg' = 'cycleStartTimeUtc'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -15083,7 +15100,7 @@
         }
         '...'
     )
-    'runner.operator_8e8fecb6ffc7d3d6' = 'test.config.yml not found; pool.configurationGitUrl was not seeded. Re-run after Sync-HostConfiguration.ps1 to join the lab pool.'
+    'runner.operator_8e8fecb6ffc7d3d6' = 'test.config.yml not found; pool.configurationRepositoryUrl was not seeded. Re-run after Sync-HostConfiguration.ps1 to join the lab pool.'
     'runner.operator_8e99318e4c9efaea' = @(
         @{
             'arg' = 'label'
@@ -15246,7 +15263,7 @@
         ''' -- treating as failure.'
     )
     'runner.operator_8fcfdcefeec6d978' = @(
-        '[2/3] pool-configuration store seeded at '
+        '[2/3] pool configuration repository seeded at '
         @{
             'arg' = 'configurationPath'
             'type' = 'detail'
@@ -15353,7 +15370,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] the cycle process exited '
+        '] the cycle worker exited '
         @{
             'arg' = 'childExit'
             'type' = 'detail'
@@ -15520,7 +15537,7 @@
         ' -> none)...'
     )
     'runner.operator_92f1247570b3216b' = @(
-        '    [break/continue] restoreOnContinue set but no snapshot '''
+        '    [breakpoint/continue] restoreOnContinue set but no snapshot '''
         @{
             'arg' = 'breakSnapshotId'
             'type' = 'detail'
@@ -15611,7 +15628,7 @@
     )
     'runner.operator_93d8c93707d2b133' = 'OCR-locate a pattern then click its on-screen rectangle.'
     'runner.operator_93d9eec8ac1ddbb1' = 'the command that reclaims that disk is printed at the end for you to run.'
-    'runner.operator_93ef9f12e66f06e9' = 'pool.enabled = false and pool.configurationGitUrl is empty -- pool configuration sync is off (optional). Populate configurationGitUrl to pre-validate the store before enabling.'
+    'runner.operator_93ef9f12e66f06e9' = 'pool.enabled = false and pool.configurationRepositoryUrl is empty -- pool configuration sync is off (optional). Populate configurationRepositoryUrl to pre-validate the store before enabling.'
     'runner.operator_94158729db31acff' = 'could not enumerate both trees'
     'runner.operator_941d097378241f81' = @(
         'Could not write '
@@ -15749,10 +15766,10 @@
     )
     'runner.operator_953126aa8e69c6f1' = 'Pin the DHCP client identity to the NIC MAC'
     'runner.operator_9535dff9173f8582' = 'find what re-requests the lease on this clock (a renewal timer would fire at half the lease, so a much shorter period is something restarting the connection); a DHCP reservation for the bridge MAC, or a static address, makes the address stable regardless -- see docs/network.md, ''Pinning the host address''.'
-    'runner.operator_9557327232acf7b4' = 'SSH-driven post-mortem capture (logs, processes, network state).'
+    'runner.operator_9557327232acf7b4' = 'SSH-driven postmortem capture (logs, processes, network state).'
     'runner.operator_956e740d9733d35f' = 'Define the yuruna shares and reload smbd'
     'runner.operator_9597c2fd2b52e11e' = @(
-        'pool push error (non-fatal): '
+        'pool push error (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -15852,7 +15869,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '. The cycle continues; the caching-proxy and stash gates below report what is reachable.'
+        '. The cycle continues; the caching proxy and stash gates below report what is reachable.'
     )
     'runner.operator_96c44416adfc3cc0' = 'Install it later with:  Install-Module powershell-yaml -Scope CurrentUser'
     'runner.operator_973f6ff9d38d0fc8' = @(
@@ -15910,7 +15927,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '. Set vmStart.cachingProxyIp / $Env:YURUNA_CACHING_PROXY_SERVICE_IP or pass -CacheIp to probe remotely.'
+        '. Set vmStart.cachingProxyIPAddress / $Env:YURUNA_CACHING_PROXY_SERVICE_IP or pass -CacheIp to probe remotely.'
     )
     'runner.operator_978de504882c7705' = @(
         '  Stored the SMB credential in the vault under '''
@@ -16015,7 +16032,7 @@
     )
     'runner.operator_99afc5f5196cb53c' = 'Project clone refreshed.'
     'runner.operator_99ba6b1738ddcff9' = @(
-        'Start-PerfCycle failed (non-fatal): '
+        'Start-PerfCycle failed (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -16174,7 +16191,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (referenced through resource in '
+        ' (referenced through guestPrerequisites in '
         @{
             'arg' = 'sequenceName'
             'type' = 'detail'
@@ -16299,7 +16316,7 @@
         }
         '). Stopping.'
     )
-    'runner.operator_9bdb15f7589987dd' = 'Mint config service server leaf'
+    'runner.operator_9bdb15f7589987dd' = 'Mint configuration service server leaf'
     'runner.operator_9bf3c592a7c65740' = @(
         'The lab-token reply carries no '''
         @{
@@ -16403,7 +16420,6 @@
     'runner.operator_9d268a451a73a838' = '  Pass the variant path explicitly to match runner behavior.'
     'runner.operator_9d3a2ae3fb5cec6d' = 'Project clone: skipped (-NoProjectClone); reusing existing <RepoRoot>/project.'
     'runner.operator_9d62f276492b34f0' = 'Host-specific feature state'
-    'runner.operator_9d6fc2cc7c948ae2' = '      (pruning retired hosts is manual), and a full system drive takes'
     'runner.operator_9d70cd3adcc52aa8' = 'test.config.yml already carries every current-schema field in canonical order; nothing to change.'
     'runner.operator_9d7be750017c3720' = @(
         '  VM renamed mid-chain: '''
@@ -16429,7 +16445,7 @@
         }
         ''' not found (already absent).'
     )
-    'runner.operator_9dbd3892b869c8bd' = 'Replace stale managed baseline through its resource chain'
+    'runner.operator_9dbd3892b869c8bd' = 'Replace stale managed baseline through its dependency chain'
     'runner.operator_9dd1cd480bd67b50' = @(
         'Invoke-GuestSsh: no host-side probe discovered an address for '''
         @{
@@ -16517,7 +16533,7 @@
         '. The account IS a local machine administrator:'
     )
     'runner.operator_9f9c9f6b7eefac8d' = @(
-        '  Caching-proxy service reachable again at '
+        '  Caching proxy reachable again at '
         @{
             'arg' = 'guestKey'
             'type' = 'detail'
@@ -16959,7 +16975,7 @@
     )
     'runner.operator_a551655b57821d09' = 'Send-YurunaNotification dispatch completed without error.'
     'runner.operator_a565ade81af18324' = @(
-        '''testCycle.recentDisplayCount'' is '
+        '''cycle.recentDisplayCount'' is '
         @{
             'arg' = 'rdc'
             'type' = 'detail'
@@ -16968,7 +16984,7 @@
         ' -- should be a positive integer.'
     )
     'runner.operator_a57aeed80b0cf28a' = @(
-        '[2/3] pool-configuration store already present at '
+        '[2/3] pool configuration repository already present at '
         @{
             'arg' = 'configurationPath'
             'type' = 'detail'
@@ -17051,7 +17067,7 @@
         }
         ''' already exists. Reusing.'
     )
-    'runner.operator_a6463045311dbeb6' = '    [break/continue] Start-VM not loaded; VM remains stopped after restore.'
+    'runner.operator_a6463045311dbeb6' = '    [breakpoint/continue] Start-VM not loaded; VM remains stopped after restore.'
     'runner.operator_a662b8bf3cc3c5ba' = @(
         'Cycle '
         @{
@@ -17125,7 +17141,7 @@
     'runner.operator_a6e937a984ef59bc' = '     opened before the grant keeps the list it started with.'
     'runner.operator_a700f6f3be44e1c2' = 'Sync-MacHostClock is only supported on macOS.'
     'runner.operator_a7167078df8a485b' = @(
-        'Bound this host to the lab proxy: vmStart.cachingProxyIp = '
+        'Bound this host to the lab proxy: vmStart.cachingProxyIPAddress = '
         @{
             'arg' = 'proxyAddress'
             'type' = 'detail'
@@ -17233,13 +17249,13 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' has no ''resource:'' OS key in '
+        ''' has no ''guestPrerequisites:'' OS key in '
         @{
             'arg' = 'sequencePath'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '. Add a ''resource:'' block (e.g. ''resource: { amazon.linux.2023: [start.guest.amazon.linux.2023] }'') or pass -GuestKey explicitly.'
+        '. Add a ''guestPrerequisites:'' block (e.g. ''guestPrerequisites: { amazon.linux.2023: [start.guest.amazon.linux.2023] }'') or pass -GuestKey explicitly.'
     )
     'runner.operator_a8bdd8fe43f4954f' = '  test.config.yml (or empty it to use the in-tree project).'
     'runner.operator_a8da3c2cf2b9b4d2' = @(
@@ -17285,7 +17301,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' has an empty vaultKey and no stored credential, so mounting would auto-generate a junk SMB password. Map a non-empty vaultKey and Set-Password it (docs/test-config.md). Skipping replication.'
+        ''' has an empty vaultKey and no stored credential, so mounting would auto-generate a junk SMB password. Map a nonempty vaultKey and Set-Password it (docs/test-config.md). Skipping replication.'
     )
     'runner.operator_a985eecf3e05691f' = ' (sudo refused the mount, so the NAS was never contacted: passwordless sudo for mount is NOT in effect -- see docs/pool-storage.md)'
     'runner.operator_a9a23fce8657fc58' = @(
@@ -17422,7 +17438,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] synthesized last_failure.json (failureClass=wait_timeout) for the watchdog kill so auto-remediation can retry.'
+        '] synthesized last_failure.json (failureClass=wait_timeout) for the watchdog kill so automatic repair can retry.'
     )
     'runner.operator_ac5925b7ec6e9ced' = @(
         'Sync-HostConfiguration exited '
@@ -17464,7 +17480,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (testCycle.preambleTimeoutSeconds; default '
+        ' (cycle.preambleTimeoutSeconds; default '
         @{
             'arg' = 'preambleTimeoutSecondsDefault'
             'type' = 'detail'
@@ -17532,7 +17548,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' declares multiple resource OS keys ('
+        ''' declares multiple guestPrerequisites OS keys ('
         @{
             'arg' = 'join'
             'type' = 'detail'
@@ -17566,7 +17582,7 @@
     )
     'runner.operator_ad8f5b4a429b9d82' = 'nudge squid access log'
     'runner.operator_adcbeaf50ba5d167' = @(
-        'The authentication vault already holds a local-OS password for '''
+        'The host vault already holds a local-OS password for '''
         @{
             'arg' = 'accountName'
             'type' = 'detail'
@@ -17611,7 +17627,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' is not a non-empty list of steps.'
+        ''' is not a nonempty list of steps.'
     )
     'runner.operator_ae9514864e3cfad4' = 'Host capacity'
     'runner.operator_ae9917047647fc4d' = @(
@@ -17660,7 +17676,7 @@
         }
         '.'
     )
-    'runner.operator_aeb2c450546713d2' = 'projectUrl is a local path -- guests cannot resolve it on their own filesystem. Use an HTTPS/SSH URL if guests need the fallback clone path.'
+    'runner.operator_aeb2c450546713d2' = 'projectUrl is a local path -- guests cannot resolve it on their own file system. Use an HTTPS/SSH URL if guests need the fallback clone path.'
     'runner.operator_aedd181e3f9cf9c0' = 'OCR-poll under one deadline and periodically press a key to redraw a one-shot prompt.'
     'runner.operator_aee3b804c4bced6a' = ' capture list while the VM itself keeps running. A UTM that quits'
     'runner.operator_aef2f9a13448261f' = @(
@@ -17673,8 +17689,8 @@
         '. Get your API key at https://resend.com/api-keys'
     )
     'runner.operator_af02ae2f4290672d' = 'The hosts entries were not written, so the networkStorage names still resolve to their previous addresses and the lab''s shares will not mount. Re-run this sync once the elevation succeeds, or add the entries by hand.'
-    'runner.operator_af08cdf0a2ea5eb0' = 'pool registry: this aggregator predates the per-service listing; only the areas it resolves are reported. Rebuild the caching-proxy service VM to see refused registrations here.'
-    'runner.operator_af0aca34836ac8bb' = 'pool.enabled is true but pool.configurationGitUrl is empty -- the runner cannot pull configuration. Set the LAN bare-repo URL. See docs/pool-storage.md.'
+    'runner.operator_af08cdf0a2ea5eb0' = 'pool registry: this aggregator predates the per-service listing; only the areas it resolves are reported. Rebuild the caching proxy VM to see refused registrations here.'
+    'runner.operator_af0aca34836ac8bb' = 'pool.enabled is true but pool.configurationRepositoryUrl is empty -- the runner cannot pull configuration. Set the LAN bare-repo URL. See docs/pool-storage.md.'
     'runner.operator_af33f0960f92ab46' = @(
         @{
             'arg' = 'phaseLabel'
@@ -17724,7 +17740,7 @@
         ''' then log out / back in.'
     )
     'runner.operator_af99c7ba81671188' = @(
-        'pool-aggregator-service extension not found at '
+        'Pool aggregator extension not found at '
         @{
             'arg' = 'aggregatorMod'
             'type' = 'detail'
@@ -18054,7 +18070,7 @@
         }
     )
     'runner.operator_b489eb84ebf27ffb' = @(
-        '    [break] Paused at step '
+        '    [breakpoint] Paused at step '
         @{
             'arg' = 'stepNum'
             'type' = 'detail'
@@ -18192,7 +18208,7 @@
         ' Start-GuestOS: PASS'
     )
     'runner.operator_b5e4a53c200e2211' = @(
-        'pool.configurationGitUrl pointed at a previous caching-proxy address ('
+        'pool.configurationRepositoryUrl pointed at a previous caching proxy address ('
         @{
             'arg' = 'existingUrl'
             'type' = 'detail'
@@ -18245,7 +18261,7 @@
         }
     )
     'runner.operator_b669f9fbb9413001' = @(
-        'Live display-scale enforcement failed (non-fatal): '
+        'Live display-scale enforcement failed (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -18273,7 +18289,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_b718a7ce08dcb47b' = 'No caching-proxy-service address given; cannot reach the lab.'
+    'runner.operator_b718a7ce08dcb47b' = 'No caching proxy address given; cannot reach the lab.'
     'runner.operator_b72b045131679bb8' = @(
         'Could not delete the local account '''
         @{
@@ -18283,7 +18299,7 @@
         }
         '''; remove it from System Settings > Users & Groups.'
     )
-    'runner.operator_b752ee38cb8d2c81' = 'membership: no pool.configurationGitUrl (and no -ConfigurationGitUrl) -- removed the NAS records only; pool memberships were not touched.'
+    'runner.operator_b752ee38cb8d2c81' = 'membership: no pool.configurationRepositoryUrl (and no -ConfigurationGitUrl) -- removed the NAS records only; pool memberships were not touched.'
     'runner.operator_b767a43bc1c25bbd' = @(
         '[outer cycle '
         @{
@@ -18291,7 +18307,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] auto-remediation: transient '''
+        '] automatic repair: transient '''
         @{
             'arg' = 'failClass'
             'type' = 'detail'
@@ -18382,7 +18398,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_b89f268b331febff' = '''testCycle.recentDisplayCount'' not set -- defaults to 30.'
+    'runner.operator_b89f268b331febff' = '''cycle.recentDisplayCount'' not set -- defaults to 30.'
     'runner.operator_b8c9d8a96559ab86' = @(
         '  * the SMB share(s) '
         @{
@@ -18402,9 +18418,9 @@
         ''''
     )
     'runner.operator_b8e126357db609a2' = @(
-        'Seeded a new pool-configuration store at '
+        'Seeded a new pool configuration repository at '
         @{
-            'arg' = 'configurationGitUrl'
+            'arg' = 'configurationRepositoryUrl'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -18461,7 +18477,7 @@
         }
         ' -- LAN clients will time out. Run host\windows.hyper-v\Enable-TestAutomation.ps1 (elevated).'
     )
-    'runner.operator_b972004ea843b4d2' = '    Base images and VM bundles a previous sudo run wrote into root''s home.'
+    'runner.operator_b972004ea843b4d2' = "    These files were written into the root account`’s home by a run under sudo."
     'runner.operator_b97592c6253dde56' = 'this host no longer runs the service the marker advertises'
     'runner.operator_b995254a51c06d12' = @(
         '      Wait-ForText: '
@@ -18558,7 +18574,7 @@
         }
         ' (Advisory: copy mode keeps the local folder, so this won''t block the cycle -- fix before enabling move mode.)'
     )
-    'runner.operator_ba423d49315a4ad5' = 'Cooperative breakpoint; waits for operator Continue or marker-file deletion.'
+    'runner.operator_ba423d49315a4ad5' = 'Breakpoint; waits for operator Continue or marker-file deletion.'
     'runner.operator_ba76b397e425c192' = 'Remove snapshot manifest'
     'runner.operator_bab0474eb5290161' = '   4. Energy > Turn display off -> Never  (or run:'
     'runner.operator_bad2e0cc6cbf2536' = @(
@@ -18599,10 +18615,10 @@
         }
         '; proceeding (legacy snapshot).'
     )
-    'runner.operator_bb0ea5e83baa8154' = '      break: YURUNA_BREAK_DISABLED=1 -- skipping breakpoint.'
+    'runner.operator_bb0ea5e83baa8154' = '      breakpoint: YURUNA_BREAK_DISABLED=1 -- skipping breakpoint.'
     'runner.operator_bb4af2f3a3025c74' = '     A scheduled task sets the CurrentUser execution policy to'
     'runner.operator_bb588d717338d3d3' = 'Host display or text scaling is not at 100%.'
-    'runner.operator_bb6100d2550c6776' = 'Remove the download-agent-service marker'
+    'runner.operator_bb6100d2550c6776' = 'Remove the download agent service marker'
     'runner.operator_bb64a99aeac164e1' = @(
         '  '
         @{
@@ -18864,7 +18880,7 @@
         }
         '] move mode: this host has no resolvable id (runtime/host.uuid); nothing was archived or deleted.'
     )
-    'runner.operator_bf9d6d4e7f4db662' = 'Screen lock (password after screen saver) is enabled (currentHost).'
+    'runner.operator_bf9d6d4e7f4db662' = 'Screen lock (password after screensaver) is enabled (currentHost).'
     'runner.operator_bf9f079318a27ce2' = @(
         '['
         @{
@@ -18919,7 +18935,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] Pre-cycle config gate skipped: '
+        '] Pre-cycle configuration check skipped: '
         @{
             'arg' = 'gateScript'
             'type' = 'detail'
@@ -18993,7 +19009,7 @@
         '; networkStorage check skipped.'
     )
     'runner.operator_c1879a78e88f9d94' = '== Tesseract OCR test =='
-    'runner.operator_c194a20f14fba4b7' = 'The caching-proxy / stash / pool-control / download-agent VMs (re-run with -StopServices to stop them)'
+    'runner.operator_c194a20f14fba4b7' = 'The cache, stash, pool control and download agent VMs (re-run with -StopServices to stop them)'
     'runner.operator_c19cd351b2c3776c' = @(
         'Could not fully remove the virtual display for '''
         @{
@@ -19116,7 +19132,7 @@
         }
         '] new framework upstream commits detected -- ending pause.'
     )
-    'runner.operator_c369c06124066bbe' = '  Root-owned caching-proxy forwarder detected -- the port-map refresh below must stop it, which needs sudo (you may be prompted for your password)...'
+    'runner.operator_c369c06124066bbe' = '  Root-owned caching proxy forwarder detected -- the port-map refresh below must stop it, which needs sudo (you may be prompted for your password)...'
     'runner.operator_c36d98127664db55' = @(
         'Creating firewall rule: '
         @{
@@ -19206,7 +19222,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' but the caching-proxy service under test is '
+        ' but the caching proxy under test is '
         @{
             'arg' = 'resolvedIp'
             'type' = 'detail'
@@ -19317,7 +19333,7 @@
         '. Enable from elevated PowerShell: Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All  (then reboot).'
     )
     'runner.operator_c5c26de7d212a326' = @(
-        'Screen saver idle time [currentHost] (currently '
+        'Screensaver idle time [currentHost] (currently '
         @{
             'arg' = 'label'
             'type' = 'detail'
@@ -19523,7 +19539,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_c785c19a8a938b31' = '  Invoke-TestProject (single test cycle)'
+    'runner.operator_c785c19a8a938b31' = '  Invoke-TestProject (single cycle)'
     'runner.operator_c7ba05194a3bd438' = @(
         'networkStorage pool: localPath mounted and per-host folder ready ('''
         @{
@@ -19597,7 +19613,7 @@
         }
         '''.'
     )
-    'runner.operator_c88e562e75b59971' = '  | This script needs sudo for:                                   |'
+    'runner.operator_c88e562e75b59971' = 'This script needs sudo for:'
     'runner.operator_c8a1299ffd87dc6f' = @(
         'networkStorage server '''
         @{
@@ -19621,7 +19637,7 @@
     )
     'runner.operator_c8aeb93b7e2037f2' = 'Hyper-V service (vmms) is already running.'
     'runner.operator_c8d5e682839053d0' = @(
-        'testCycle.preambleTimeoutSeconds is '''
+        'cycle.preambleTimeoutSeconds is '''
         @{
             'arg' = 'v'
             'type' = 'detail'
@@ -19636,7 +19652,7 @@
         ' s.'
     )
     'runner.operator_c8d9262bf2ef85c0' = @(
-        'Disabling screen saver idle activation (was '
+        'Disabling screensaver idle activation (was '
         @{
             'arg' = 'label'
             'type' = 'detail'
@@ -19753,14 +19769,14 @@
         ' seconds, then this cycle continues either way.'
     )
     'runner.operator_c9ff158c02757ab8' = @(
-        'Display clone/resolution enforcement failed (non-fatal): '
+        'Display clone/resolution enforcement failed (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
             'trust' = 'external'
         }
     )
-    'runner.operator_ca0c975d4a14592a' = "No caching-proxy service address is known on this host, so there is nothing to push to.`nAny one of these gives the script a target:`n  * pass it directly:  pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>`n  * set vmStart.cachingProxyIp in config/current/test.config.yml (persistent), or`n  * export YURUNA_CACHING_PROXY_SERVICE_IP=<ip> for this session, or`n  * build a proxy here with test/service/Start-CachingProxyServiceVM.ps1."
+    'runner.operator_ca0c975d4a14592a' = "No caching proxy address is known on this host, so there is nothing to push to.`nAny one of these gives the script a target:`n  * pass it directly:  pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>`n  * set vmStart.cachingProxyIPAddress in config/current/test.config.yml (persistent), or`n  * export YURUNA_CACHING_PROXY_SERVICE_IP=<ip> for this session, or`n  * build a proxy here with test/service/Start-CachingProxyServiceVM.ps1."
     'runner.operator_ca23e4cc60d56e37' = @(
         '  Host type: '
         @{
@@ -19803,7 +19819,7 @@
         }
     )
     'runner.operator_cb7ed2ca1a47c653' = '  2a. stamp the brand banner into the candidate from the proxy''s own /etc/yuruna/brand.env, exactly as the brander does,'
-    'runner.operator_cb9b171ea807c530' = 'Caching-proxy service address (the machine whose dashboard shows the Lab token)'
+    'runner.operator_cb9b171ea807c530' = 'Caching proxy address (the machine whose dashboard shows the Lab token)'
     'runner.operator_cbacfa5c4ab203be' = ' answer for Administrator / sudo -- run from the repo root:'
     'runner.operator_cbeb78ddd2cd7816' = @(
         'No pool storage in '
@@ -19812,7 +19828,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' -- networkStorage.poolStorageNetworkPath / poolStorageNetworkUser / poolStorageLocalPath must all be set to locate the host''s NAS records.'
+        ' -- networkStorage.poolStorageNetworkPath / poolStorageSmbAccount / poolStorageMountPoint must all be set to locate the host''s NAS records.'
     )
     'runner.operator_cc161913a057897a' = @(
         'Could not parse '
@@ -19911,7 +19927,7 @@
         }
         ' in the hosts file...'
     )
-    'runner.operator_cd8ce1605493d871' = '== Yuruna caching-proxy service probe =='
+    'runner.operator_cd8ce1605493d871' = '== caching proxy dashboard probe =='
     'runner.operator_cdaca8b5f8db383b' = @(
         'Host guest-network: degraded but usable -- guests take the '''
         @{
@@ -19927,7 +19943,7 @@
         }
     )
     'runner.operator_cdde6c87572b7ecf' = @(
-        'Screen saver idle time (currently '
+        'Screensaver idle time (currently '
         @{
             'arg' = 'label'
             'type' = 'detail'
@@ -20121,7 +20137,7 @@
         }
         ' sequence(s)).'
     )
-    'runner.operator_cf2d092ebde4891f' = '    [break/continue] restoreOnContinue is set but the step has no ''id''; nothing to restore -- resuming in place.'
+    'runner.operator_cf2d092ebde4891f' = '    [breakpoint/continue] restoreOnContinue is set but the step has no ''id''; nothing to restore -- resuming in place.'
     'runner.operator_cf973fdec9d6f1dd' = 'Could not detect host type (unsupported platform).'
     'runner.operator_cf99c5c769abe3b5' = 'Amyuni usbmmidd virtual display'
     'runner.operator_cf9f4d7cb9117fd1' = @(
@@ -20317,7 +20333,7 @@
         '); proceeding with restore attempt.'
     )
     'runner.operator_d1a8b606d415b200' = @(
-        'Caching-proxy service: configured at '
+        'Caching proxy: configured at '
         @{
             'arg' = 'configuredCacheIp'
             'type' = 'detail'
@@ -20331,7 +20347,7 @@
         }
     )
     'runner.operator_d1c18cc7ccfc3eb0' = @(
-        'Disabling screen saver idle activation, currentHost (was '
+        'Disabling screensaver idle activation, currentHost (was '
         @{
             'arg' = 'label'
             'type' = 'detail'
@@ -20361,7 +20377,7 @@
         '/api/v1/lab-token ...'
     )
     'runner.operator_d24bb1160e14f86a' = @(
-        'vmStart.cachingProxyIp already names '
+        'vmStart.cachingProxyIPAddress already names '
         @{
             'arg' = 'proxyAddress'
             'type' = 'detail'
@@ -20380,7 +20396,7 @@
     )
     'runner.operator_d2c6af70339c9e86' = '  Sequences reference host I/O actions this host has no backend for:'
     'runner.operator_d2c7267220080f85' = @(
-        'Could not persist vmStart.cachingProxyIp ('
+        'Could not persist vmStart.cachingProxyIPAddress ('
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -20415,7 +20431,6 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_d326284fec834a78' = '      the whole machine down, not just the lab. Prefer another drive.'
     'runner.operator_d3562959a11587fe' = 'UTM is sandboxed, so the settings that keep it awake and alive past its last window live in its container rather than in ~/Library/Preferences, and macOS gates one app''s access to another''s container data. Without it `defaults` can neither read nor write com.utmapp.UTM -- both calls fail with "Could not write domain ...; exiting" -- so the App Nap and last-window knobs cannot be applied at all, and Rename-VM cannot edit UTM''s Registry plist.'
     'runner.operator_d36520d366e5684b' = @(
         'Bridge DHCP identity: '
@@ -20502,7 +20517,7 @@
     'runner.operator_d3e602c92cee0b04' = 'Accessibility permission not granted for this terminal -- CGEventPost clicks will be silently dropped.'
     'runner.operator_d43ef9ad8699ec93' = 'Screen lock password is already disabled.'
     'runner.operator_d44064f7e7fd1609' = '  Move logs to pool storage (delete the local folder after archiving)?'
-    'runner.operator_d451371262f4e3e2' = 'No caching-proxy service this host names answered on :9400; pass -CachingProxyService <address>.'
+    'runner.operator_d451371262f4e3e2' = 'No caching proxy this host names answered on :9400; pass -CachingProxyService <address>.'
     'runner.operator_d45436b6c49fe8e7' = @(
         'Virtual display '
         @{
@@ -20962,7 +20977,7 @@
     'runner.operator_d9c25172b9533b74' = @(
         'Initialize perf cycle '
         @{
-            'arg' = 'cycleStartUtc'
+            'arg' = 'cycleStartTimeUtc'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -21106,7 +21121,7 @@
     )
     'runner.operator_db8440ec21476df1' = '      saveSystemDiagnostic: no cycle folder established; skipping.'
     'runner.operator_dbbaafd4998deae3' = ' The lock screen will activate during long test runs.'
-    'runner.operator_dbcd555c3728cb0c' = 'networkStorage pool: could not resolve this host''s id (runtime/host.uuid) -- skipping the mount + per-host-folder pre-flight. Replication still runs at cycle end; check it has not silently failed.'
+    'runner.operator_dbcd555c3728cb0c' = 'networkStorage pool: could not resolve this host''s id (runtime/host.uuid) -- skipping the mount + per-host-folder preflight. Replication still runs at cycle end; check it has not silently failed.'
     'runner.operator_dc03517321a5e5f6' = @(
         'Remove the '''
         @{
@@ -21123,7 +21138,7 @@
         ')'
     )
     'runner.operator_dc0ae585e86ec0a2' = @(
-        'caching-proxy-service lock: reclaiming this process''s own leftover lock (PID '
+        'caching proxy lock: reclaiming this process''s own leftover lock (PID '
         @{
             'arg' = 'pID'
             'type' = 'detail'
@@ -21322,7 +21337,7 @@
     'runner.operator_deb5472371b9e101' = '[2] Trying Add-Type with WinRT reference from pwsh...'
     'runner.operator_debb68d8c02481c1' = 'No address history to check yet: it is recorded by this host''s host service, which has never started here. The first cycle starts it automatically when hostService.enabled keeps its default -- nothing to do now. A host deliberately run with the host service disabled stays unmeasured by that choice.'
     'runner.operator_decd1af5026954d6' = @(
-        'Waiting for the pool-aggregator service on '
+        'Waiting for the pool aggregator on '
         @{
             'arg' = 'where'
             'type' = 'detail'
@@ -21340,7 +21355,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' s; it is compiled inside the proxy guest, so a first build is slow) ...'
+        ' s; it is compiled inside the cache VM, so a first build is slow) ...'
     )
     'runner.operator_ded33b7598df336a' = @(
         '  ['
@@ -21349,7 +21364,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] Pre-cycle config gate FAILED (Test-Config.ps1 exit '
+        '] Pre-cycle configuration check FAILED (Test-Config.ps1 exit '
         @{
             'arg' = 'gateExit'
             'type' = 'detail'
@@ -21640,7 +21655,7 @@
         ''' to the console and watching for it to be consumed.'
     )
     'runner.operator_e178d69f96491585' = @(
-        'Joined the lab pool: pool.enabled = true, pool.configurationGitUrl = '
+        'Joined the lab pool: pool.enabled = true, pool.configurationRepositoryUrl = '
         @{
             'arg' = 'configurationUrl'
             'type' = 'detail'
@@ -21655,7 +21670,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] spawning inner pwsh... (local time: '
+        '] spawning inner runner... (local time: '
         @{
             'arg' = 'zzz'
             'type' = 'detail'
@@ -21738,7 +21753,7 @@
     )
     'runner.operator_e23879fc293cffdb' = 'Disabling lock screen on resume from sleep...'
     'runner.operator_e23d469e44d81f4b' = @(
-        'Cycle-log rotation failed (non-fatal; cycle continues): '
+        'Cycle-log rotation failed (nonfatal; cycle continues): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -21829,7 +21844,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' answered /healthz, but no configured claim resolves to it, so the seed URL is still empty. Set vmStart.cachingProxyIp (or $env:YURUNA_CACHING_PROXY_SERVICE_IP) to '
+        ' answered /healthz, but no configured claim resolves to it, so the seed URL is still empty. Set vmStart.cachingProxyIPAddress (or $env:YURUNA_CACHING_PROXY_SERVICE_IP) to '
         @{
             'arg' = 'proxyAddress'
             'type' = 'detail'
@@ -21859,9 +21874,9 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' is neither a guest sequence (resource prerequisites and steps) nor a host action (host:).'
+        ''' is neither a guest sequence (guest prerequisites and steps) nor a host action (host:).'
     )
-    'runner.operator_e2e9e0a96208388d' = 'Screen saver idleTime is unset (currentHost) -- macOS default applies (~20 min).'
+    'runner.operator_e2e9e0a96208388d' = 'Screensaver idleTime is unset (currentHost) -- macOS default applies (~20 min).'
     'runner.operator_e2f867223580bc4d' = 'Storage filter stack (guest throughput)'
     'runner.operator_e314b5fed409feed' = 'remote url -- not ours to create'
     'runner.operator_e3274d8030cf75c8' = 'Set startup type to Automatic'
@@ -22039,7 +22054,7 @@
         ')'
     )
     'runner.operator_e570e17e3efedc2a' = 'Clear all actions'
-    'runner.operator_e5743a075034e8df' = 'No caching-proxy service this host names answered on :9400 (and prompting is disabled); pass -CachingProxyService <address>.'
+    'runner.operator_e5743a075034e8df' = 'No caching proxy this host names answered on :9400 (and prompting is disabled); pass -CachingProxyService <address>.'
     'runner.operator_e597192263582942' = 'test.runner.yml mixes an orchestration sequence with per-guest sequences; that is not supported in one cycle. Split them into separate runner configs.'
     'runner.operator_e5e2b6cb5e0446ce' = @(
         'DISM Hyper-V feature query failed: '
@@ -22441,7 +22456,7 @@
         ''' path restored. Cleared the degraded banner and re-advertised the host.'
     )
     'runner.operator_ec3512ec6f251482' = @(
-        'could not check whether root has its own yuruna tree at '
+        'Could not check for root-owned Yuruna runtime directories under '
         @{
             'arg' = 'target'
             'type' = 'detail'
@@ -22476,7 +22491,7 @@
     'runner.operator_ecac3a199ab9afa5' = 'Clear perf sequence context'
     'runner.operator_ecb81e2285fcca0e' = 'Clear nested context'
     'runner.operator_ecbacd3a0678ffc7' = @(
-        'Using the caching-proxy address this host persisted when it provisioned one: '
+        'Using the caching proxy address this host persisted when it provisioned one: '
         @{
             'arg' = 'proxyAddress'
             'type' = 'detail'
@@ -22585,10 +22600,10 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' credential but this host has no internal authentication key to unlock it; pass -InternalAuthKey, or enroll this host with the dashboard''s Lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>).'
+        ''' credential but this host has no internal authentication key to unlock it; pass -InternalAuthenticationKey, or enroll this host with the dashboard''s Lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>).'
     )
     'runner.operator_edce2aba41f4ffee' = @(
-        '  Caching-proxy service LOST at '
+        '  Caching proxy LOST at '
         @{
             'arg' = 'guestKey'
             'type' = 'detail'
@@ -22736,7 +22751,7 @@
     'runner.operator_eeb6776b5bd64d89' = 'Host type unknown -- the storage filter stack was not checked.'
     'runner.operator_eec555746509c9a5' = 'poolStorage setup skipped (no interactive console). Run Enable-TestAutomation in a terminal to configure NAS replication + reclaim this host''s pool identity.'
     'runner.operator_eed973f8cf3a5ccb' = 'guest address footprint tally'
-    'runner.operator_eef349268384cc8a' = '    [break/continue] Restore-VMDiskSnapshot returned $false; continuing anyway.'
+    'runner.operator_eef349268384cc8a' = '    [breakpoint/continue] Restore-VMDiskSnapshot returned $false; continuing anyway.'
     'runner.operator_ef115e3df621bb89' = @(
         '  Could not stop '''
         @{
@@ -22764,7 +22779,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '. Enroll this host (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>) or pass -InternalAuthKey.'
+        '. Enroll this host (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>) or pass -InternalAuthenticationKey.'
     )
     'runner.operator_ef4dd40477e237ea' = @(
         'file count differs: source '
@@ -22791,7 +22806,7 @@
         ' to Never (all power sources)...'
     )
     'runner.operator_ef9804a60837bfd2' = @(
-        'caching-proxy-service lock: draining an abandoned lock -- PID '
+        'caching proxy lock: draining an abandoned lock -- PID '
         @{
             'arg' = 'pid'
             'type' = 'detail'
@@ -23311,7 +23326,7 @@
     'runner.operator_f5be34e2fa47f964' = ' Hyper-V Virtual Machine Management service (vmms) is not running.'
     'runner.operator_f5bedf160134ef94' = 'Reset to zero'
     'runner.operator_f5c0e102b6efe224' = 'hosts file'
-    'runner.operator_f5d13a74fd026605' = 'Caching-proxy service: a caching-proxy-service bring-up holds the lock -- deferring this cycle''s port-map refresh to it.'
+    'runner.operator_f5d13a74fd026605' = 'Caching proxy: caching proxy startup holds the lock -- deferring this cycle''s port-map refresh to it.'
     'runner.operator_f604a60885fe8ac0' = @(
         'Installed '
         @{
@@ -23319,7 +23334,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '. Retrying the mount pre-flight...'
+        '. Retrying the mount preflight...'
     )
     'runner.operator_f62563beddeea65d' = @(
         'Config not found or unparseable: '
@@ -23359,7 +23374,7 @@
     )
     'runner.operator_f65d44a26e9ca81d' = 'Disabling machine inactivity lock...'
     'runner.operator_f669f22210b44d93' = 'unavailable by default; requires a verified OS-version-specific label/domain/owner recipe with collateral tests'
-    'runner.operator_f67e91959f7d5ea3' = 'no caching-proxy-service IP (cannot reach aggregator)'
+    'runner.operator_f67e91959f7d5ea3' = 'no caching proxy IP (cannot reach aggregator)'
     'runner.operator_f6a1e5218fec9db1' = @(
         'Cycle plan: '
         @{
@@ -23538,7 +23553,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' -- skipping the resource chain (warm path).'
+        ''' -- skipping the dependency chain (warm path).'
     )
     'runner.operator_f8a43d6f86299328' = @(
         'Check the server error log: '
@@ -23648,7 +23663,7 @@
         }
         ''' -- screen-capture is decoupled from the physical monitor.'
     )
-    'runner.operator_f9c8c814665f1484' = '   3. Lock Screen > Require password after screen saver -> OFF'
+    'runner.operator_f9c8c814665f1484' = '   3. Lock Screen > Require password after screensaver -> OFF'
     'runner.operator_f9fad05d7af1ebdb' = '  - Wi-Fi disabled / SSID dropped / Wi-Fi card disabled in Device Manager'
     'runner.operator_fa10410dc0050ce8' = @(
         'aggregator metrics unreachable ('
@@ -23660,7 +23675,7 @@
         ')'
     )
     'runner.operator_fa266442ac782dfe' = @(
-        '  ... still waiting for the pool-aggregator service ('
+        '  ... still waiting for the pool aggregator ('
         @{
             'arg' = 'mins'
             'type' = 'detail'
@@ -23898,7 +23913,7 @@
         }
         ''' (a host belongs to at most one pool).'
     )
-    'runner.operator_fe40f9dec8593d1a' = 'Caching-proxy service: not detected (guests will download directly from Ubuntu mirrors)'
+    'runner.operator_fe40f9dec8593d1a' = 'Caching proxy: not detected (guests will download directly from Ubuntu mirrors)'
     'runner.operator_fe5a00f1761237fd' = @(
         'Host metrics: exporter installed on '''
         @{
@@ -24084,7 +24099,7 @@
     )
     'runner.operator_ffc71b673ec1b46f' = '     above keeps the home directory.'
     'runner.operator_ffcbfaedf4c6f6c3' = @(
-        'root''s own yuruna tree exists at '
+        'Root-owned Yuruna runtime directory at '
         @{
             'arg' = 'target'
             'type' = 'detail'
@@ -24092,7 +24107,7 @@
         }
     )
     'runner.operator_ffda3e4cb15ba9b3' = 'No usable VM-name prefix: -Prefix resolved to nothing. Pass an explicit prefix (an empty prefix would match every VM on the host).'
-    'runner.operator_ffdf0ec57b7c1018' = 'networkStorage stash* not fully set -- the stash service is off (optional). Set stashStorageNetworkPath / stashStorageNetworkUser / stashStorageLocalPath to enable it.'
+    'runner.operator_ffdf0ec57b7c1018' = 'networkStorage stash* not fully set -- the stash service is off (optional). Set stashStorageNetworkPath / stashStorageSmbAccount / stashStorageMountPoint to enable it.'
     'runner.operator_fff1ea06a82dafb8' = @(
         '  netsh winhttp show proxy failed: '
         @{
@@ -24103,7 +24118,7 @@
     )
     'runner.operator_fff495323f51f508' = 'Windows.Media.Ocr is installed on every Windows machine, but:'
     'runner.operator_fffaa1debcc46863' = @(
-        '''testCycle.autoRepairAfterStalls'' is '
+        '''cycle.automaticHostRepairStallThreshold'' is '
         @{
             'arg' = 'arasVal'
             'type' = 'detail'
@@ -24135,7 +24150,7 @@
         }
     )
     'runner.outer_loop_exception' = @(
-        'The resident runner loop stopped on an unexpected '
+        'The outer runner loop stopped on an unexpected '
         @{
             'arg' = 'type'
             'type' = 'identifier'
@@ -24168,7 +24183,7 @@
         ' s.'
     )
     'runner.outer_loop_orphan_stopped' = @(
-        'Stopped cycle process '
+        'Stopped cycle worker '
         @{
             'arg' = 'id'
             'type' = 'integer'
@@ -24183,7 +24198,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ' poll by the resident runner failed and was treated as no answer: '
+        ' poll by the outer runner failed and was treated as no answer: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -24278,7 +24293,7 @@
         ' seconds and was stopped; the share may be unresponsive.'
     )
     'runner.pool_configuration_store_step_failed' = @(
-        'Could not prepare the pool-configuration store '''
+        'Could not prepare the pool configuration repository '''
         @{
             'arg' = 'path'
             'type' = 'detail'
@@ -24304,9 +24319,9 @@
         }
     )
     'runner.pool_configuration_store_unusable' = @(
-        'The pool-configuration store ('
+        'The pool configuration repository ('
         @{
-            'arg' = 'configurationGitUrl'
+            'arg' = 'configurationRepositoryUrl'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -24369,7 +24384,7 @@
             'type' = 'token'
             'trust' = 'internal'
         }
-        ' must be a non-empty URL with no whitespace or control characters, and it must not start with ''-''.'
+        ' must be a nonempty URL with no whitespace or control characters, and it must not start with ''-''.'
     )
     'runner.pool_status_repositories_none' = '  repositories: (none)'
     'runner.pool_storage_copy_budget_reached' = @(
@@ -24400,7 +24415,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] poolStorage copy error (non-fatal): '
+        '] poolStorage copy error (nonfatal): '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -24627,7 +24642,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ', then run one test cycle'
+        ', then run one cycle'
     )
     'runner.project_cycle_degraded' = @(
         '  Cycle DEGRADED: it failed nothing but skipped a planned guest. See '
@@ -24718,7 +24733,7 @@
         '). The host kept the previous version in its configuration history.'
     )
     'runner.proxy_ca_enrollment_identity_mismatch' = @(
-        'That host''s host service answers with host id '
+        'That host''s host service answers with host ID '
         @{
             'arg' = 'reportedHostId'
             'type' = 'identifier'
@@ -24967,6 +24982,21 @@
         }
         '), so that CA is not trusted.'
     )
+    'runner.proxy_ca_syzygy_key_mismatch' = @(
+        'The proxy is ready. CA enrollment failed on '
+        @{
+            'arg' = 'hosts'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' (HTTP 403) because the lab keys differ. Host settings are unchanged. On each affected host that belongs to this lab, run pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService '
+        @{
+            'arg' = 'cacheHost'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' -BounceHostService with the dashboard''s current Lab token. Then rerun pwsh test/lab/Start-Syzygy.ps1 on this builder.'
+    )
     'runner.readiness_ack_remove_action' = 'Remove a stale handoff readiness acknowledgment'
     'runner.readiness_ack_write_action' = 'Write the handoff readiness acknowledgment'
     'runner.recovery_applied' = @(
@@ -25084,7 +25114,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        ' s); the resident runner stopped cycle process '
+        ' s); the outer runner stopped cycle worker '
         @{
             'arg' = 'id'
             'type' = 'integer'
@@ -25111,7 +25141,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        ' s); the resident runner stopped cycle process '
+        ' s); the outer runner stopped cycle worker '
         @{
             'arg' = 'id'
             'type' = 'integer'
@@ -25535,7 +25565,7 @@
     )
     'runner.service_census_update_should_process' = 'Merge service observations into the service census'
     'runner.service_hostproof_exited' = @(
-        'The host-side pool-control daemon exited at once (exit '
+        'The host-side pool control service exited at once (exit '
         @{
             'arg' = 'code'
             'type' = 'token'
@@ -25550,7 +25580,7 @@
         ' may be held by another process. Nothing was advertised.'
     )
     'runner.service_hostproof_previous_running' = @(
-        'The previous host-side pool-control daemon (pid '
+        'The previous host-side pool control service (pid '
         @{
             'arg' = 'pid'
             'type' = 'token'
@@ -25727,13 +25757,13 @@
         ' was in progress; the newer request stands.'
     )
     'runner.service_poolcontrol_pid_unverified' = @(
-        'The pool-control marker names pid '
+        'The pool control service marker names pid '
         @{
             'arg' = 'pid'
             'type' = 'integer'
             'trust' = 'internal'
         }
-        ', but that process could not be verified as the host-side pool-control service ('
+        ', but that process could not be verified as the host-side pool control service ('
         @{
             'arg' = 'reason'
             'type' = 'token'
@@ -25748,7 +25778,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        ' was left running, so the pool-control marker was kept and the stop request stays open. Stop that process by hand, then re-run.'
+        ' was left running, so the pool control service marker was kept and the stop request stays open. Stop that process by hand, then re-run.'
     )
     'runner.service_restore_deadline_exhausted' = 'the shared deadline ran out before this service was checked'
     'runner.service_restore_endpoint_stale' = @(
@@ -26278,7 +26308,7 @@
             'trust' = 'external'
         }
     )
-    'runner.status_forwarder_sudo_unavailable' = '  Root-owned caching-proxy forwarder detected and this run is non-interactive, so it cannot be stopped: sudo has no live authorization. Run ''sudo -v'' and re-run, or stop it by hand. Continuing without it.'
+    'runner.status_forwarder_sudo_unavailable' = '  Root-owned caching proxy forwarder detected and this run is noninteractive, so it cannot be stopped: sudo has no live authorization. Run ''sudo -v'' and re-run, or stop it by hand. Continuing without it.'
     'runner.status_lan_clients_time_out' = @(
         'http://localhost:'
         @{
@@ -26899,7 +26929,7 @@
         ', and none of its steps takes a timeout. Remove it.'
     )
     'runner.step_sentence_invalid' = @(
-        'The sentence step at '
+        'The step sentence at '
         @{
             'arg' = 'location'
             'type' = 'detail'
@@ -26917,7 +26947,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '. A sentence step takes ''step'' as text and, optionally, ''on'' (screen or page), ''timeoutSeconds'' (a whole number of 1 or more), ''description'' and, with it, ''descriptionLocalized''.'
+        '. A step sentence takes ''step'' as text and, optionally, ''on'' (screen or page), ''timeoutSeconds'' (a whole number of 1 or more), ''description'' and, with it, ''descriptionLocalized''.'
     )
     'runner.syzygy_github_token_dangling' = @(
         'GitHub token for the test repositories: dangling vault entry '''
@@ -26942,7 +26972,7 @@
         }
     )
     'runner.syzygy_github_token_replaced' = @(
-        'repositories.ghToken: <set> -> <set> (previous value retained in the vault entry '''
+        'repositories.gitHubToken: <set> -> <set> (previous value retained in the vault entry '''
         @{
             'arg' = 'entry'
             'type' = 'identifier'
@@ -26957,7 +26987,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ' on the host, then set repositories.ghToken to vault:'
+        ' on the host, then set repositories.gitHubToken to vault:'
         @{
             'arg' = 'entry'
             'type' = 'identifier'
@@ -26970,6 +27000,56 @@
             'trust' = 'external'
         }
         '.'
+    )
+    'runner.syzygy_pool_mount_reconnecting' = @(
+        'The Linux pool mount '''
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' for '''
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' returned a stale file handle. Reconnecting before one retry.'
+    )
+    'runner.syzygy_pool_mount_refresh_failed' = @(
+        'Could not reconnect '''
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' at '''
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''': '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.syzygy_pool_mount_retry_failed' = @(
+        'Pool creation still failed after reconnecting '''
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' at '''
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' and retrying once.'
     )
     'runner.syzygy_service_not_ready' = @(
         'Syzygy service process started but port '
@@ -27002,6 +27082,27 @@
         ').'
     )
     'runner.syzygy_service_stop_hint' = 'Stop with: .\service\Stop-SyzygyService.ps1'
+    'runner.syzygy.images_account' = 'Images NAS account'
+    'runner.syzygy.images_manual_delete' = 'Delete it manually on the NAS server or through its network share.'
+    'runner.syzygy.images_password' = @(
+        'NAS password for '''
+        @{
+            'arg' = 'account'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ''''
+    )
+    'runner.syzygy.images_retained' = @(
+        'The image storage at '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        ' will remain.'
+    )
+    'runner.syzygy.images_share' = 'NAS parent directory for images'
     'runner.tapon_argument_invalid' = @(
         'tapOn cannot run: '
         @{
@@ -27155,7 +27256,7 @@
             'trust' = 'external'
         }
     )
-    'runner.verb_web_click' = 'Click the page element found by role and name, or set a check box.'
+    'runner.verb_web_click' = 'Click the page element found by role and name, or set a checkbox.'
     'runner.verb_web_close' = 'Close the guest''s browser page and its connection.'
     'runner.verb_web_expect' = 'Wait until an element or a text is on the page, or gone from it.'
     'runner.verb_web_fill' = 'Replace the content of a text field on the page.'
@@ -27364,7 +27465,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        '] the step watchdog stood down; the resident runner now stops this cycle when its step heartbeat is older than '
+        '] the step watchdog stood down; the outer runner now stops this cycle when its step heartbeat is older than '
         @{
             'arg' = 'stepSeconds'
             'type' = 'integer'
@@ -27376,7 +27477,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        ' s before the first step), and testCycle.maxCycleSeconds still bounds it ('
+        ' s before the first step), and cycle.maxCycleSeconds still bounds it ('
         @{
             'arg' = 'ceilingSeconds'
             'type' = 'integer'
@@ -28002,7 +28103,7 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        ''' is not a guest sequence with a resource chain for '
+        ''' is not a guest sequence with a dependency chain for '
         @{
             'arg' = 'osKey'
             'type' = 'identifier'

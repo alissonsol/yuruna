@@ -38,9 +38,9 @@ func (s *poolState) countCycles(hostID string, passes, fails int) {
 
 // seedCycle records a cycle as observed with status at at, and counts it as a
 // pass when counted is set.
-func (s *poolState) seedCycle(hostID, cycleStartUtc, status string, at time.Time, counted bool) {
+func (s *poolState) seedCycle(hostID, cycleStartTimeUtc, status string, at time.Time, counted bool) {
 	v := s.view()
-	key := poolstate.CycleKey(hostID, cycleStartUtc)
+	key := poolstate.CycleKey(hostID, cycleStartTimeUtc)
 	v.ObserveCycle(key, status, at)
 	if counted {
 		v.CountTerminal(key, hostID, true)

@@ -1,12 +1,14 @@
 <a id="42ffbeba-0001"></a>
 
-# Yuruna Contributor Opportunities
+<a id="yuruna-contributor-opportunities"></a>
+
+# Contributor opportunities
 
 Prioritized work the project would welcome help on, ranked by **return on
 investment** (value delivered vs. effort to build). New contributors: pick
 a level that matches the time you have, and read
 [Contributing](../CONTRIBUTING.md) for the workflow. Architecture context
-is in [Yuruna Architecture](architecture.md).
+is in [Yuruna architecture](architecture.md).
 
 This page consolidates the former `opportunities-hostpool.md`,
 `opportunities-installer.md`, and `opportunities-resilience.md` design
@@ -63,15 +65,15 @@ Highest value for the least effort -- mostly things already built that need
 validation, or small changes against real recurring pain.
 
 - **Live-validate the pool MVP end-to-end.** [WIP] The read-only pool view
-  (pull-collector, Grafana dashboard, Loki/Prometheus wiring) is built and
-  statically verified but has never run against live hosts. Bring up the host
-  host service, boot the caching-proxy-service VM, run a cycle or two so hosts
+  (pool aggregator, Grafana dashboard, Loki/Prometheus wiring) is built and
+  statically verified but has never run against live hosts. Bring up the
+  host service, boot the cache VM, run a cycle or two so hosts
   pull through the Squid proxy, then confirm `:9400/healthz`, that
   `/api/v1/pool-status` lists discovered hosts, the Prometheus target is
   UP, Loki streams flow, the dashboard renders across >=2 hosts, and killing
-  the collector leaves every runner still testing. The only part of the
+  the pool aggregator leaves every runner still testing. The only part of the
   pool MVP not statically checkable; it validates the
-  `(hostId, runId, cycleStartUtc)` join keys on real data.
+  `(hostId, runId, cycleStartTimeUtc)` join keys on real data.
 - **Archive `last_failure.json` per-cycle.** Copy it into each cycle folder
   so matched-pattern / label / OCR-tail detail survives history. Today only
   the flattened `step_failure` event persists -- the one corpus blind spot
@@ -131,7 +133,7 @@ Solid value, moderate effort -- the bulk of the everyday backlog.
 
 **Pool harness**
 - **Persistent volume for pool telemetry.** Retention tiering is done, but
-  `/var/lib/{loki,prometheus}` sit on the caching-proxy-service VM root, so a
+  `/var/lib/{loki,prometheus}` sit on the cache VM root, so a
   rebuild wipes all pool history -- move them onto a persistent volume.
 - **Enrich incident objects.** Attach the failure-class histogram to the
   incident object itself, and require the *same* failure class across hosts
@@ -140,7 +142,7 @@ Solid value, moderate effort -- the bulk of the everyday backlog.
   exist.
 - **Solve SSH-key distribution to pool nodes.** Provisioning pool members
   needs key distribution. **Constraint:** any route must replicate the
-  `/yuruna-repo` secret deny-list (vault.yml, transports.yml, ssh keys,
+  `/yuruna-repo` secret denylist (vault.yml, transports.yml, ssh keys,
   password files, caching-proxy-service config, `.git`, test.config.yml)
   byte-for-byte -- one missed pattern leaks secrets pool-wide; do not change
   security posture without explicit authorization.
@@ -182,7 +184,7 @@ Solid value, moderate effort -- the bulk of the everyday backlog.
 Low current value, very high effort, or deliberately deferred. Worth doing
 only when the enabling condition arrives.
 
-- **Horizon B resilience gates -- IP/capacity admission, caching-proxy-service
+- **Horizon B resilience gates -- IP/capacity admission, caching proxy
   circuit breaker, disk-headroom.** [PARKED] Each hooks into fields the host
   registration and pool planner already reserve, so they are data-population
   exercises, not re-architecture. Deferred because the failure classes they
@@ -190,7 +192,7 @@ only when the enabling condition arrives.
   occurrences on a single host. Gate on the pool harness.
 - **Quorum-gated failure-pause break (consensus control).** [PARKED] Making a
   pool's advisory `degraded` flag actually pause/break a host's
-  failure-pause loop needs cross-host consensus, which the atomic
+  failure pause needs cross-host consensus, which the atomic
   single-instance runner model deliberately avoids. Hardest item here;
   tackle only with a clear consensus design.
 - **Write-side control beyond polled configuration.** [PARKED] The git configuration store,
@@ -253,8 +255,8 @@ docs / code):
   paths stay per-platform by design; the KVM IPv6-bracketing proxy probe is
   intentionally not folded in.)
 - **Multi-host pool harness, Phases 0-6** -- DHCP-resilient `hostId` +
-  capability record; the self-discovering stdlib-Go pull-collector and
-  Grafana pool dashboard; per-step NDJSON tail + incident correlation;
+  capability record; the self-discovering Go pool aggregator and
+  Grafana Yuruna hosts dashboard; per-step NDJSON tail + incident correlation;
   pool configuration schemas, git configuration store, pull-sync shim, and admin CLI
   ([pool-admin.md](pool-admin.md)); pooled-project execution; advisory
   pool gating, alerting, and first-engage remediation;
@@ -279,6 +281,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

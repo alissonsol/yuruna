@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42eeeb9d-fb5a-4c19-9424-9b112f3e3721
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -139,7 +139,7 @@ function Read-ExtensionServiceBlock {
 .OUTPUTS
     pscustomobject[] -- Key, VMName, DisplayName, StartScript, HealthPort.
 #>
-function Get-ExtensionServiceVmRoster {
+function Get-ExtensionServiceVMRoster {
     [CmdletBinding()]
     [OutputType([pscustomobject[]], [object[]])]
     param()
@@ -167,7 +167,7 @@ function Get-ExtensionServiceVmRoster {
 .PARAMETER WithVMOnly
     Return only services this host builds a VM for -- what a roster of
     startable, stoppable VMs means. A service hosted inside another area's VM
-    (the pool aggregator, inside the caching-proxy VM) declares no vmName and is
+    (the pool aggregator, inside the cache VM) declares no vmName and is
     excluded.
 .OUTPUTS
     [hashtable[]] manifests, possibly empty.
@@ -221,14 +221,12 @@ function Get-ExtensionServiceMarkerPath {
     publishing $true for a daemon that never bound its port sends operators to a
     dead URL and hides the actual failure.
 
-    The base URL is written under the uniform `baseUrl` AND under the area's own
-    `markerBaseUrlKey` when it declares one. Both, because a consumer built
-    before the uniform key exists reads only the per-service one, and a host can
-    be running a framework newer than the aggregator it reports to.
+    The manifest defines the single URL key for the area. Services without
+    a declared key use `baseUrl`.
 
     Written whole with WriteAllText (UTF-8, no BOM) because the aggregator polls
     the file: a partial write would be parsed as corrupt rather than retried.
-.PARAMETER Area
+.PARAMETER ExtensionArea
     Extension area name.
 .PARAMETER RuntimeDir
     Runtime directory to write into. Defaults to $env:YURUNA_RUNTIME_DIR.
@@ -236,7 +234,7 @@ function Get-ExtensionServiceMarkerPath {
     The readiness verdict.
 .PARAMETER VMName
     Name of the VM running the daemon. Defaults to the manifest's vmName.
-.PARAMETER HostType
+.PARAMETER HostPlatform
     Host type that built the VM (host.windows.hyper-v, host.ubuntu.kvm,
     host.macos.utm).
 .PARAMETER BaseUrl
@@ -249,7 +247,7 @@ function Get-ExtensionServiceMarkerPath {
     facts only one service has -- a host-side launcher's pid and port -- rather
     than a union of every service's fields in the common shape.
 .PARAMETER HostingMode
-    'vm' or 'host-process': where the service runs. Written after baseUrl only
+    'vm' or 'host-process': where the service runs. Written after the address only
     when given, so a marker from a caller that does not pass it stays
     byte-identical. Recovery reads it to tell a guest it may restore from a
     host process it must leave alone; a marker without it is inferred from
@@ -261,35 +259,33 @@ function Write-ExtensionServiceMarker {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$Area,
+        [Parameter(Mandatory)][string]$ExtensionArea,
         [string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
         [bool]$Active = $false,
         [AllowEmptyString()][string]$VMName = '',
-        [AllowEmptyString()][string]$HostType = '',
+        [AllowEmptyString()][string]$HostPlatform = '',
         [AllowEmptyString()][string]$BaseUrl = '',
         [AllowEmptyString()][string]$StartedAtUtc = '',
         [System.Collections.IDictionary]$Extra,
         [ValidateSet('', 'vm', 'host-process')][string]$HostingMode = ''
     )
-    $path = Get-ExtensionServiceMarkerPath -Area $Area -RuntimeDir $RuntimeDir
+    $path = Get-ExtensionServiceMarkerPath -Area $ExtensionArea -RuntimeDir $RuntimeDir
     if (-not $path) { return '' }
-    $manifest = Get-ExtensionServiceManifest -Area $Area
+    $manifest = Get-ExtensionServiceManifest -Area $ExtensionArea
     if ([string]::IsNullOrWhiteSpace($VMName) -and $manifest) { $VMName = [string]$manifest.VMName }
     if ([string]::IsNullOrWhiteSpace($StartedAtUtc)) {
         $StartedAtUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
     }
     $marker = [ordered]@{
         active       = $Active
-        area         = $Area
+        area         = $ExtensionArea
         vmName       = $VMName
-        hostType     = $HostType
+        hostType     = $HostPlatform
         startedAtUtc = $StartedAtUtc
-        baseUrl      = $BaseUrl
     }
+    $urlKey = if ($manifest -and $manifest.MarkerBaseUrlKey) { $manifest.MarkerBaseUrlKey } else { 'baseUrl' }
+    $marker[$urlKey] = $BaseUrl
     if ($HostingMode) { $marker['hostingMode'] = $HostingMode }
-    if ($manifest -and -not [string]::IsNullOrWhiteSpace($manifest.MarkerBaseUrlKey)) {
-        $marker[$manifest.MarkerBaseUrlKey] = $BaseUrl
-    }
     if ($Extra) {
         foreach ($key in $Extra.Keys) { $marker[[string]$key] = $Extra[$key] }
     }
@@ -325,7 +321,7 @@ function Read-ExtensionServiceMarker {
     }
 }
 
-function Get-ExtensionServiceLocalVmName {
+function Get-ExtensionServiceLocalVMName {
     <#
     .SYNOPSIS
         Resolve the local VM name for an extension's address lookup.
@@ -343,21 +339,15 @@ function Get-ExtensionServiceLocalVmName {
         $name = [string]$marker.vmName
         $stem = $Area -replace '-service$', ''
         if ($marker.active -ne $false -and $marker.hostingMode -ne 'host-process' -and $name -clike "yuruna-$stem-*" -and
-            (Test-YurunaSyzygyServiceVmName -VMName $name)) { return $name }
+            (Test-YurunaSyzygyServiceVMName -VMName $name)) { return $name }
     }
     return "yuruna-$Area"
 }
 
 <#
 .SYNOPSIS
-    The base URL a marker advertises, honoring both the uniform key and the
-    area's own.
-.DESCRIPTION
-    A marker written by an older framework carries only the per-service key
-    (stashBaseUrl, poolControlServiceBaseUrl, downloadAgentServiceBaseUrl); one
-    written now carries `baseUrl` as well. Readers ask here rather than each
-    picking a key, which is what let three services drift apart in the first
-    place.
+    Read the URL declared by the service manifest, or the generic URL for
+    areas without their own key.
 .OUTPUTS
     [string] the advertised base URL, or ''.
 #>
@@ -369,23 +359,9 @@ function Get-ExtensionServiceMarkerBaseUrl {
         [Parameter(Mandatory)][string]$Area
     )
     if (-not $Marker) { return '' }
-    $uniform = [string]$Marker.baseUrl
-    if (-not [string]::IsNullOrWhiteSpace($uniform)) { return $uniform.Trim() }
-
     $manifest = Get-ExtensionServiceManifest -Area $Area
-    if ($manifest -and -not [string]::IsNullOrWhiteSpace($manifest.MarkerBaseUrlKey)) {
-        $declared = [string]$Marker.($manifest.MarkerBaseUrlKey)
-        if (-not [string]::IsNullOrWhiteSpace($declared)) { return $declared.Trim() }
-    }
-    # Last resort, for a marker written before the uniform key on a host with no
-    # YAML parser loaded to read the manifest: the per-service keys all end in
-    # BaseUrl, and a marker carries exactly one of them.
-    foreach ($property in $Marker.PSObject.Properties) {
-        if ($property.Name -notlike '*BaseUrl') { continue }
-        $value = [string]$property.Value
-        if (-not [string]::IsNullOrWhiteSpace($value)) { return $value.Trim() }
-    }
-    return ''
+    $urlKey = if ($manifest -and $manifest.MarkerBaseUrlKey) { $manifest.MarkerBaseUrlKey } else { 'baseUrl' }
+    return ([string]$Marker.$urlKey).Trim()
 }
 
 <#
@@ -450,8 +426,8 @@ function Get-ExtensionServiceDeploymentIdentity {
         if ($null -ne $Value -and [long]::TryParse([string]$Value, [ref]$parsed) -and $parsed -gt 0) { return $parsed }
         return $null
     }
-    $processId = & $toInteger (& $readProperty 'pid')
-    if ($null -ne $processId -and $processId -le [int]::MaxValue) { $identity.Pid = [int]$processId }
+    $processID = & $toInteger (& $readProperty 'pid')
+    if ($null -ne $processID -and $processID -le [int]::MaxValue) { $identity.Pid = [int]$processID }
     $port = & $toInteger (& $readProperty 'port')
     if ($null -ne $port -and $port -le 65535) { $identity.Port = [int]$port }
     $identity.ProcessStartUnixMs = & $toInteger (& $readProperty 'processStartUnixMs')
@@ -480,14 +456,14 @@ function Get-ExtensionServiceDeploymentIdentity {
     recorded one -- have started within two seconds of the recorded start
     time. Linux truncates the kernel's command name to fifteen characters,
     so a truncated prefix of the expected name also matches.
-.PARAMETER ProcessId
+.PARAMETER ProcessID
     The pid the marker records.
 .PARAMETER ProcessStartUnixMs
     The start time the marker records, when it has one.
 .PARAMETER ExpectedName
     The service executable's name without extension.
 .PARAMETER ProcessLookup
-    Test seam: a scriptblock taking the pid and returning $null (no such
+    Test seam: a script block taking the pid and returning $null (no such
     process) or an object with Name, Path and StartUnixMs.
 .OUTPUTS
     [pscustomobject] ProcessId; Alive; Name; NameMatches; StartUnixMs;
@@ -499,22 +475,22 @@ function Get-ExtensionServiceHostProcessState {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][ValidateRange(1, [int]::MaxValue)][int]$ProcessId,
+        [Parameter(Mandatory)][ValidateRange(1, [int]::MaxValue)][int]$ProcessID,
         [long]$ProcessStartUnixMs = 0,
         [ValidateNotNullOrEmpty()][string]$ExpectedName = 'pool-control-service',
         [scriptblock]$ProcessLookup
     )
     $state = [ordered]@{
         PSTypeName = 'Yuruna.ExtensionServiceHostProcessState'
-        ProcessId = $ProcessId; Alive = $false; Name = ''; NameMatches = $false; StartUnixMs = $null
+        ProcessId = $ProcessID; Alive = $false; Name = ''; NameMatches = $false; StartUnixMs = $null
         StartTimeMatches = $null; IdentityVerified = $false; Reason = 'lookup-failed'
     }
     $found = $null
     try {
         if ($ProcessLookup) {
-            $found = & $ProcessLookup $ProcessId
+            $found = & $ProcessLookup $ProcessID
         } else {
-            $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+            $process = Get-Process -ID $ProcessID -ErrorAction SilentlyContinue
             if ($process) {
                 $startUnixMs = $null
                 try { $startUnixMs = [DateTimeOffset]::new($process.StartTime).ToUnixTimeMilliseconds() } catch { $startUnixMs = $null }
@@ -524,7 +500,7 @@ function Get-ExtensionServiceHostProcessState {
             }
         }
     } catch {
-        Write-Verbose "Get-ExtensionServiceHostProcessState($ProcessId): $($_.Exception.Message)"
+        Write-Verbose "Get-ExtensionServiceHostProcessState($ProcessID): $($_.Exception.Message)"
         return [pscustomobject]$state
     }
     if ($null -eq $found) {
@@ -587,7 +563,7 @@ function Stop-ExtensionServiceHostProcess {
     $result = [ordered]@{ ProcessId = 0; Stopped = $false; LeftRunning = $false; Reason = 'no-process'; IdentityVerified = $false; StopError = '' }
     if ($null -eq $Deployment -or -not $Deployment.Pid) { return [pscustomobject]$result }
     $result.ProcessId = [int]$Deployment.Pid
-    $state = Get-ExtensionServiceHostProcessState -ProcessId ([int]$Deployment.Pid) `
+    $state = Get-ExtensionServiceHostProcessState -ProcessID ([int]$Deployment.Pid) `
         -ProcessStartUnixMs ([long]$Deployment.ProcessStartUnixMs) -ExpectedName $Area
     if (-not $state.IdentityVerified) {
         $result.Reason = [string]$state.Reason
@@ -602,7 +578,7 @@ function Stop-ExtensionServiceHostProcess {
     }
     $target = $null
     try {
-        $target = Get-Process -Id ([int]$Deployment.Pid) -ErrorAction Stop
+        $target = Get-Process -ID ([int]$Deployment.Pid) -ErrorAction Stop
         $null = $target.SafeHandle
         $startMs = [DateTimeOffset]::new($target.StartTime).ToUnixTimeMilliseconds()
         if ([long]$Deployment.ProcessStartUnixMs -le 0 -or
@@ -733,7 +709,7 @@ function Get-ExtensionServiceReadyTimeoutSeconds {
 function Get-ExtensionServiceHostNameSeed {
     <#
     .SYNOPSIS
-        The names the stash, download-agent and caching-proxy VMs answer to
+        The names the stash, download agent and cache VMs answer to
         besides their addresses, host name and localhost, as the comma list
         their seeds carry.
     .DESCRIPTION
@@ -741,8 +717,8 @@ function Get-ExtensionServiceHostNameSeed {
         which is what keeps a page whose own name was made to resolve to a
         service (DNS rebinding) from using it. The list is every
         vmStart.serviceHostNames entry plus the host, when it is a name, of
-        vmStart.cachingProxyIp, repositories.mirror.url and
-        pool.configurationGitUrl: the names this host's configuration reaches
+        vmStart.cachingProxyIPAddress, repositories.mirror.url and
+        pool.configurationRepositoryUrl: the names this host's configuration reaches
         the proxy by. Addresses are left out, because every address is served.
         Names are lower-cased, stripped of one trailing dot, sorted and unique.
 
@@ -767,7 +743,7 @@ function Get-ExtensionServiceHostNameSeed {
     )
     if ($PSCmdlet.ParameterSetName -eq 'RepoRoot') {
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
-        $Config = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot
+        $Config = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot
     }
     if ($null -eq $Config) { return '' }
     $dnsName = '^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$'
@@ -792,7 +768,7 @@ function Get-ExtensionServiceHostNameSeed {
         if ($vmStart.Contains('serviceHostNames') -and $null -ne $vmStart['serviceHostNames']) {
             foreach ($entry in @($vmStart['serviceHostNames'])) { & $add ([string]$entry) $true }
         }
-        if ($vmStart.Contains('cachingProxyIp') -and $vmStart['cachingProxyIp']) { & $add ([string]$vmStart['cachingProxyIp']) $false }
+        if ($vmStart.Contains('cachingProxyIPAddress') -and $vmStart['cachingProxyIPAddress']) { & $add ([string]$vmStart['cachingProxyIPAddress']) $false }
     }
     $urls = @()
     $repositories = $Config['repositories']
@@ -800,7 +776,7 @@ function Get-ExtensionServiceHostNameSeed {
         $urls += [string]$repositories['mirror']['url']
     }
     $pool = $Config['pool']
-    if ($pool -is [System.Collections.IDictionary]) { $urls += [string]$pool['configurationGitUrl'] }
+    if ($pool -is [System.Collections.IDictionary]) { $urls += [string]$pool['configurationRepositoryUrl'] }
     foreach ($url in $urls) {
         $uri = $null
         if ($url -and [uri]::TryCreate($url, [UriKind]::Absolute, [ref]$uri) -and $uri.HostNameType -eq [UriHostNameType]::Dns) {
@@ -811,7 +787,7 @@ function Get-ExtensionServiceHostNameSeed {
 }
 
 Export-ModuleMember -Function Get-ExtensionServiceManifest, Get-ExtensionServiceManifestAll, `
-    Get-ExtensionServiceVmRoster, Get-ExtensionServiceMarkerPath, Write-ExtensionServiceMarker, `
-    Read-ExtensionServiceMarker, Get-ExtensionServiceLocalVmName, Get-ExtensionServiceMarkerBaseUrl, Remove-ExtensionServiceMarker, Stop-ExtensionServiceHostProcess, `
+    Get-ExtensionServiceVMRoster, Get-ExtensionServiceMarkerPath, Write-ExtensionServiceMarker, `
+    Read-ExtensionServiceMarker, Get-ExtensionServiceLocalVMName, Get-ExtensionServiceMarkerBaseUrl, Remove-ExtensionServiceMarker, Stop-ExtensionServiceHostProcess, `
     Get-ActiveExtensionService, Get-ExtensionServiceReadyTimeoutSeconds, `
     Get-ExtensionServiceDeploymentIdentity, Get-ExtensionServiceHostProcessState, Get-ExtensionServiceHostNameSeed

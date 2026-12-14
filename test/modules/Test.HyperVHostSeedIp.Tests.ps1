@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4250adff-0991-409e-81bf-56dfdf1149db
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,7 +59,7 @@ $ast = Get-YurunaTestFileAst -Path $hostFile
 
 function Get-FunctionAst {
     param([string]$Name)
-    return Get-YurunaTestFunctionAst -Ast $ast -Name $Name
+    return Get-YurunaTestFunctionAst -Ast $ast -FunctionName $Name
 }
 
 function Get-CallLine {
@@ -77,7 +77,7 @@ function Get-CallLine {
 
 # A function rather than a file-scope array: only the code above the first
 # Describe is guaranteed to have run by the time an It body executes.
-function Get-GuestNewVmScriptName {
+function Get-GuestNewVMScriptName {
     return @(
         'guest.amazon.linux.2023', 'guest.ubuntu.server.24', 'guest.ubuntu.server.26',
         'guest.windows.11', 'guest.caching-proxy-service', 'guest.stash-service',
@@ -85,7 +85,7 @@ function Get-GuestNewVmScriptName {
     )
 }
 
-function Get-GuestNewVmScriptPath {
+function Get-GuestNewVMScriptPath {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
         Justification = 'GuestName IS used -- in the Join-Path -AdditionalChildPath list below.')]
     param([string]$GuestName)
@@ -127,8 +127,8 @@ Describe 'hyper-v-guest-seed-host-ip' {
         Assert-True ($waitLine -gt $bindLine) 'the settle wait must come after the bind, not before it'
     }
 
-    It 'Get-GuestReachableHostIp never answers an External switch with the Default Switch address' {
-        $fn = Get-FunctionAst -Name 'Get-GuestReachableHostIp'
+    It 'Get-GuestReachableHostIP never answers an External switch with the Default Switch address' {
+        $fn = Get-FunctionAst -Name 'Get-GuestReachableHostIP'
         $waitLine = Get-CallLine -FunctionAst $fn -CommandName 'Wait-ExternalSwitchHostIpv4'
         Assert-True ($null -ne $waitLine) 'the External branch must resolve through the settle wait'
 
@@ -138,7 +138,7 @@ Describe 'hyper-v-guest-seed-host-ip' {
         $defaultLookup = @($fn.FindAll({
             param($n)
             $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-            $n.Left.Extent.Text -eq '$defaultSwitchIp'
+            $n.Left.Extent.Text -eq '$defaultSwitchIP'
         }, $true))
         Assert-True ($defaultLookup.Count -ge 1) 'the Default-Switch path must still exist for NAT-attached guests'
         $defaultLine = $defaultLookup[0].Extent.StartLineNumber
@@ -220,11 +220,11 @@ Describe 'hyper-v-guest-seed-host-ip' {
 Describe 'hyper-v-guest-new-vm-switch-fallback' {
 
     It 'every guest New-VM script substitutes the Default Switch when no External switch is offered' {
-        $guestScript = @(Get-GuestNewVmScriptName)
+        $guestScript = @(Get-GuestNewVMScriptName)
         Assert-True ($guestScript.Count -eq 8) "expected eight Hyper-V guest drivers, found $($guestScript.Count)"
         $missing = @()
         foreach ($guest in $guestScript) {
-            $path = Get-GuestNewVmScriptPath -GuestName $guest
+            $path = Get-GuestNewVMScriptPath -GuestName $guest
             if (-not (Test-Path -LiteralPath $path)) { $missing += "$guest (script not found)"; continue }
             $src = Get-Content -Raw -LiteralPath $path
             # Every guest script asks the shared resolver; the resolver owns the substitution.
@@ -242,10 +242,10 @@ Describe 'hyper-v-guest-new-vm-switch-fallback' {
         # can delete it. New-VM throws on a name that resolves to nothing, so
         # an unchecked substitution turns a degraded network into a failed
         # provision for every guest in the cycle.
-        $guestScript = @(Get-GuestNewVmScriptName)
+        $guestScript = @(Get-GuestNewVMScriptName)
         $missing = @()
         foreach ($guest in $guestScript) {
-            $src = Get-Content -Raw -LiteralPath (Get-GuestNewVmScriptPath -GuestName $guest)
+            $src = Get-Content -Raw -LiteralPath (Get-GuestNewVMScriptPath -GuestName $guest)
             if ($src -notmatch '\$switchName\s*=\s*Resolve-HyperVGuestSwitch\b') { $missing += $guest }
         }
         $resolver = Get-FunctionAst -Name 'Resolve-HyperVGuestSwitch'
@@ -261,11 +261,11 @@ Describe 'hyper-v-guest-new-vm-switch-fallback' {
         # a throw here would red a guest that only lost its host shortcut.
         $seedBuilder = @()
         $fatal       = @()
-        foreach ($guest in @(Get-GuestNewVmScriptName)) {
-            $src = Get-Content -Raw -LiteralPath (Get-GuestNewVmScriptPath -GuestName $guest)
-            if ($src -match '\$YurunaHostIp\s*=\s*Get-GuestReachableHostIp') {
+        foreach ($guest in @(Get-GuestNewVMScriptName)) {
+            $src = Get-Content -Raw -LiteralPath (Get-GuestNewVMScriptPath -GuestName $guest)
+            if ($src -match '\$YurunaHostIP\s*=\s*Get-GuestReachableHostIP') {
                 $seedBuilder += $guest
-                if ($src -notmatch '(?s)if\s*\(\s*-not\s+\$YurunaHostIp\s*\)\s*\{\s*\$YurunaHostIp\s*=\s*''''\s*\}') { $fatal += $guest }
+                if ($src -notmatch '(?s)if\s*\(\s*-not\s+\$YurunaHostIP\s*\)\s*\{\s*\$YurunaHostIP\s*=\s*''''\s*\}') { $fatal += $guest }
             }
         }
         Assert-True ($seedBuilder.Count -ge 6) "expected the six network-seeded guests to resolve a host IP, found $($seedBuilder.Count)"
@@ -277,7 +277,7 @@ Describe 'hyper-v-guest-new-vm-switch-fallback' {
         # when the seeded address has moved -- the seed alone would bake in an
         # address a 30-minute lease can invalidate before Setup finishes.
         Assert-True ('guest.windows.11' -in $seedBuilder) 'the Windows guest resolves the host-service address like the others'
-        $windowsGuest = Get-Content -Raw -LiteralPath (Get-GuestNewVmScriptPath -GuestName 'guest.windows.11')
+        $windowsGuest = Get-Content -Raw -LiteralPath (Get-GuestNewVMScriptPath -GuestName 'guest.windows.11')
         Assert-True ($windowsGuest -match 'New-WindowsGuestBootstrap') 'and hands it to the bootstrap builder that embeds the resolver'
     }
 }
@@ -290,7 +290,7 @@ Describe 'hyper-v-host-own-address' {
         # address sits on the External switch's management vNIC, two internal
         # vNICs and two foreign NAT adapters sit alongside it, and only the
         # first is an address anything off this machine can reach.
-        $script:BestIpHarness = @'
+        $script:BestIPHarness = @'
 param([bool]$HyperVReadable, [bool]$HasDefaultRoute)
 $addresses = @(
     [pscustomobject]@{ IPAddress = '192.168.7.105'; InterfaceAlias = 'vEthernet (Yuruna-External)';   InterfaceIndex = 25; PrefixOrigin = 'Dhcp' }
@@ -318,7 +318,7 @@ function Get-VMSwitch {
     )
 }
 __FUNCTION__
-Get-BestHostIp
+Get-BestHostIP
 '@
 
         # Defined here rather than beside the It blocks: a bare function in a
@@ -326,12 +326,12 @@ Get-BestHostIp
         # can see.
         #
         # Stubs shadow cmdlets only inside the scope that defines them, so the
-        # harness and the lifted function have to be one scriptblock.
-        function Invoke-BestHostIpProbe {
+        # harness and the lifted function have to be one script block.
+        function Invoke-BestHostIPProbe {
             param([bool]$HyperVReadable = $true, [bool]$HasDefaultRoute = $true)
-            $fn = Get-FunctionAst -Name 'Get-BestHostIp'
+            $fn = Get-FunctionAst -Name 'Get-BestHostIP'
             Assert-True ($null -ne $fn) 'the host must be able to answer what address it is on'
-            $sb = [scriptblock]::Create($script:BestIpHarness.Replace('__FUNCTION__', $fn.Extent.Text))
+            $sb = [scriptblock]::Create($script:BestIPHarness.Replace('__FUNCTION__', $fn.Extent.Text))
             return [string](& $sb -HyperVReadable $HyperVReadable -HasDefaultRoute $HasDefaultRoute)
         }
     }
@@ -341,11 +341,11 @@ Get-BestHostIp
         # vNICs, and on this topology it excludes the only correct answer --
         # leaving an address that is local to this machine, permanent, and
         # therefore silently untrue.
-        Invoke-BestHostIpProbe | Should -Be '192.168.7.105'
+        Invoke-BestHostIPProbe | Should -Be '192.168.7.105'
     }
 
     It 'keeps the internal and NAT vNICs out' {
-        $answer = Invoke-BestHostIpProbe
+        $answer = Invoke-BestHostIPProbe
         $answer | Should -Not -Be '192.168.128.1' -Because 'the Default Switch is an internal NAT segment no LAN peer routes to'
         $answer | Should -Not -Be '172.24.144.1'  -Because 'the WSL vNIC is the same kind of segment'
     }
@@ -354,14 +354,14 @@ Get-BestHostIp
         # Get-VMSwitch needs Hyper-V administrator rights and the address
         # beacon does not always have them; the default route is readable by
         # anyone and rides the LAN-facing adapter whatever it is called.
-        Invoke-BestHostIpProbe -HyperVReadable $false | Should -Be '192.168.7.105'
+        Invoke-BestHostIPProbe -HyperVReadable $false | Should -Be '192.168.7.105'
     }
 
     It 'prefers the External switch vNIC when there is no default route to rank by' {
         # A host between DHCP leases has no default route at all -- the moment
         # a renumber is happening, which is exactly when the beacon must not
         # answer with something else.
-        Invoke-BestHostIpProbe -HasDefaultRoute $false | Should -Be '192.168.7.105'
+        Invoke-BestHostIPProbe -HasDefaultRoute $false | Should -Be '192.168.7.105'
     }
 }
 
@@ -369,8 +369,8 @@ Describe 'Windows first-logon bootstrap transport on every host family' {
     BeforeAll {
         $script:SeedRepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
         Import-Module (Join-Path $script:SeedRepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force -DisableNameChecking
-        $script:SeedBundle = New-WindowsGuestBootstrap -RepoRoot $script:SeedRepoRoot -HostServiceIp '192.0.2.10' `
-            -HostServicePort '8080' -HostId '00000000-0000-0000-0000-000000000001' -CachingProxyIp '192.0.2.20' `
+        $script:SeedBundle = New-WindowsGuestBootstrap -RepoRoot $script:SeedRepoRoot -HostServiceIP '192.0.2.10' `
+            -HostServicePort '8080' -HostID '00000000-0000-0000-0000-000000000001' -CachingProxyIP '192.0.2.20' `
             -FrameworkUrl 'https://github.com/example/framework' -ProjectUrl 'https://github.com/example/project' -GhToken 'fixture-token'
         $script:SeedLauncher = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:SeedBundle.EncodedCommand))
     }
@@ -457,10 +457,10 @@ Describe 'Windows first-logon bootstrap transport on every host family' {
                 $AnswerFileTemplate = Join-Path $BuilderRoot "host/$Family/guest.windows.11/vmconfig/autounattend.xml"
                 $autoTemplate = $AnswerFileTemplate
                 $VMName = 'fixture-windows'
-                $YurunaHostIp = '192.0.2.10'; $YurunaHostPort = '8080'
+                $YurunaHostIP = '192.0.2.10'; $YurunaHostPort = '8080'
                 $ghSource = @{ Token = 'fixture-token'; FrameworkUrl = 'https://github.com/example/framework'; ProjectUrl = 'https://github.com/example/project' }
                 function Get-YurunaGitHubSource { param($RepoRoot) $null = $RepoRoot; @{ Token = 'fixture-token'; FrameworkUrl = 'https://github.com/example/framework'; ProjectUrl = 'https://github.com/example/project' } }
-                $null = $_utmRepoRoot, $_kvmRepoRoot, $autoTemplate, $VMName, $YurunaHostIp, $YurunaHostPort, $ghSource, $autoSrc
+                $null = $_utmRepoRoot, $_kvmRepoRoot, $autoTemplate, $VMName, $YurunaHostIP, $YurunaHostPort, $ghSource, $autoSrc
                 . $Code
                 if ($Family -eq 'ubuntu.kvm') { $autoSrc } else { $SeedDir }
             } $seedCode $TestDrive $script:SeedRepoRoot $family

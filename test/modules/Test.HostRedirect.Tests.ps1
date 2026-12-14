@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42059317-b175-4928-938e-8776d088f5e7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -231,7 +231,7 @@ Describe 'ConvertTo-HostScriptArgument' {
     }
 
     It 'keeps a value carrying spaces and quotes as ONE element' {
-        $bound = @{ InternalAuthKey = 'tok en "with" spaces' }
+        $bound = @{ InternalAuthenticationKey = 'tok en "with" spaces' }
         $argv  = @(ConvertTo-HostScriptArgument -BoundParameters $bound)
         Assert-Equal -Expected 2 -Actual $argv.Count
         Assert-Equal -Expected 'tok en "with" spaces' -Actual $argv[1] -Because 'the value must not be split on whitespace'
@@ -250,6 +250,77 @@ Describe 'ConvertTo-HostScriptArgument' {
     It 'returns an empty array when there is nothing to forward' {
         $argv = @(ConvertTo-HostScriptArgument -BoundParameters @{})
         Assert-Equal -Expected 0 -Actual $argv.Count
+    }
+}
+
+Describe 'Sync-HostConfiguration key persistence and forwarding' {
+    BeforeAll {
+        function Invoke-SyncFixture {
+            param([hashtable]$Options)
+            # Keep the real wrapper and argument conversion. All imports, vault
+            # operations and the per-host process are confined to this fixture.
+            $record = @{ Saved = @(); Forwarded = @() }
+            function Import-Module {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
+                    Justification = 'Local test stub prevents the wrapper from loading the real vault and host modules.')]
+                param()
+            }
+            function Use-LogLevelFromEnv {}
+            function Resolve-YurunaHostScript { @{ RequiresElevation = $false } }
+            function Set-InternalAuthKey {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                    Justification = 'Records a dummy key in a local fixture.')]
+                param([string]$Token, [switch]$BounceHostService)
+                $record.Saved += $Token
+                return @{ ok = $BounceHostService.IsPresent }
+            }
+            function Invoke-YurunaHostScript {
+                param([string]$ScriptName, [string[]]$ArgumentList)
+                $record.Target = $ScriptName
+                $record.Forwarded = $ArgumentList
+            }
+            & (Join-Path $repoRoot 'test/lab/Sync-HostConfiguration.ps1') -ReferenceHost 'reference.test' @Options
+            return $record
+        }
+    }
+
+    It 'preserves the per-host default when no key is supplied' {
+        $record = Invoke-SyncFixture @{}
+        Assert-Equal 0 $record.Saved.Count
+        Assert-Equal 'Sync-HostConfiguration.ps1' $record.Target
+        Assert-False ($record.Forwarded -contains '-InternalAuthenticationKey')
+    }
+
+    It 'handles <Case> without forwarding the local persistence switches' -ForEach @(
+        @{ Case = 'default save'; Options = @{}; Save = $true }
+        @{ Case = 'explicit save'; Options = @{ SaveInternalAuthenticationKey = $true }; Save = $true }
+        @{ Case = 'run only'; Options = @{ UseInternalAuthenticationKeyForThisRunOnly = $true }; Save = $false }
+        @{ Case = 'run only overriding save'; Options = @{ UseInternalAuthenticationKeyForThisRunOnly = $true; SaveInternalAuthenticationKey = $true }; Save = $false }
+        @{ Case = 'no pool overriding save'; Options = @{ NoPool = $true; SaveInternalAuthenticationKey = $true }; Save = $false }
+    ) {
+        $record = Invoke-SyncFixture ($Options + @{ InternalAuthenticationKey = 'fixture key' })
+        Assert-Equal ([int]$Save) $record.Saved.Count
+        if ($Save) { Assert-Equal 'fixture key' $record.Saved[0] }
+        $index = [array]::IndexOf($record.Forwarded, '-InternalAuthenticationKey')
+        Assert-True ($index -ge 0)
+        Assert-Equal 'fixture key' $record.Forwarded[$index + 1]
+        Assert-Equal ($Options.ContainsKey('NoPool')) ($record.Forwarded -contains '-NoPool')
+        Assert-False ($record.Forwarded -contains '-SaveInternalAuthenticationKey')
+        Assert-False ($record.Forwarded -contains '-UseInternalAuthenticationKeyForThisRunOnly')
+    }
+
+    It 'refuses an explicit save without a key' {
+        Assert-Throw { Invoke-SyncFixture @{ SaveInternalAuthenticationKey = $true } } '-SaveInternalAuthenticationKey requires -InternalAuthenticationKey'
+    }
+
+    It 'declares the same key parameter on each host and the pool worker' {
+        foreach ($relative in 'host/macos.utm/Sync-HostConfiguration.ps1', 'host/ubuntu.kvm/Sync-HostConfiguration.ps1',
+            'host/windows.hyper-v/Sync-HostConfiguration.ps1', 'test/pool/Convert-ToPoolWorker.ps1') {
+            $parameters = (Get-YurunaTestFileAst -Path (Join-Path $repoRoot $relative)).ParamBlock.Parameters
+            $key = @($parameters | Where-Object { $_.Name.VariablePath.UserPath -ceq 'InternalAuthenticationKey' })
+            Assert-Equal 1 $key.Count $relative
+            Assert-False ($key[0].Attributes.TypeName.Name -contains 'Alias') $relative
+        }
     }
 }
 
@@ -311,7 +382,7 @@ Describe 'Invoke-YurunaHostScript' {
         } finally { Remove-RedirectFixture -Fixture $fx }
     }
 
-    It 'refuses an Administrator-only target instead of letting the child die on its #requires' {
+    It 'refuses an Administrator-only target instead of letting the child die on its #requires' -Tag 'Host:windows' {
         if (-not $IsWindows) {
             Set-ItResult -Skipped -Because 'the refusal exists on Windows only; elsewhere the per-host scripts ask for sudo themselves'
             return

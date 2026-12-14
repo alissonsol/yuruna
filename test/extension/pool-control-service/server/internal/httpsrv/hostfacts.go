@@ -49,7 +49,7 @@ type hostFactsRow struct {
 	// the name as plain text, so an older host build stays readable.
 	FrameworkURL string `json:"frameworkUrl,omitempty"`
 	ProjectURL   string `json:"projectUrl,omitempty"`
-	// The framework commit the host's resident runner loaded and when it
+	// The framework commit the host's outer runner loaded and when it
 	// started, as the runner reported them: a runner keeps the code it loaded
 	// until it restarts, whatever the host's checkout holds since. Empty when
 	// the host has not reported them.
@@ -62,7 +62,7 @@ type hostFactsRow struct {
 // aggregator reports AND the ones this daemon found by scanning -- and relays
 // each one's hardware and repository facts.
 //
-// Keyed the way the page keys its rows: the host id when there is one, the
+// Keyed the way the page keys its rows: the host ID when there is one, the
 // address otherwise. A discovered host that would not name itself has only the
 // address to be known by, and a row the answer cannot be matched to renders as
 // if the host never replied.
@@ -99,10 +99,10 @@ func (s *Server) handleHostFacts(w http.ResponseWriter, r *http.Request) {
 	keys := make([]string, 0, len(status.Hosts))
 	base := map[string]string{}
 	seenBase := map[string]bool{}
-	// shares maps a host id onto the id whose reply it takes.
+	// shares maps a host ID onto the id whose reply it takes.
 	shares := map[string]string{}
 	for _, h := range status.Hosts {
-		b := hostBase(h.BaseURL)
+		b := hostBase(h.HostBaseURL)
 		if owner := current[b]; b != "" && owner != "" && owner != h.HostID {
 			shares[h.HostID] = owner
 			continue

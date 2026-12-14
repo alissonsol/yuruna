@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ab6606-a979-4194-9acd-a8d1c653dace
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,7 +46,7 @@ $script:YurunaHostContract = @(
     'Send-Text', 'Send-Key', 'Send-Click',
     'Get-VMScreenshot', 'Get-VMConsoleHandle',
     # --- REGION: Discovery
-    'Wait-VMIp', 'Get-VMIp', 'Get-VMMac',
+    'Wait-VMIP', 'Get-VMIP', 'Get-VMMac',
     # --- REGION: Neighbor cache refresh
     # Each driver provides an active refresh alongside passive address discovery.
     'Update-GuestNeighborCache',
@@ -54,9 +54,9 @@ $script:YurunaHostContract = @(
     'Get-ExternalNetwork', 'New-ExternalNetwork', 'Test-CacheVMOnExternalNetwork',
     # --- REGION: Port mapping
     'Add-PortMap', 'Remove-PortMap',
-    'Get-BestHostIp', 'Get-GuestReachableHostIp',
-    # --- REGION: Caching-proxy service
-    'Test-CachingProxyServiceAvailable', 'Get-CachingProxyServiceVmIp',
+    'Get-BestHostIP', 'Get-GuestReachableHostIP',
+    # --- REGION: Caching proxy
+    'Test-CachingProxyServiceAvailable', 'Get-CachingProxyServiceVMIP',
     # --- REGION: Host configuration
     'Set-HostProxy', 'Clear-HostProxy', 'Remove-HostProxy',
     'Get-HostProxyBackupPath', 'Assert-Virtualization',

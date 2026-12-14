@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ca1491-7225-47ce-8075-fbf605f70a50
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna lab syzygy service vm
+.TAGS yuruna lab Syzygy service VM
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -24,21 +24,24 @@
     their absolute paths from this script's directory, independent of the
     caller's working directory. Each service script owns its confirmation and
     failure behavior; explicit common parameters are forwarded unchanged.
-    The caching proxy's default rebuild and authenticated pool CA recovery
+    The caching proxy's default rebuild and authenticated proxy CA recovery
     complete before the remaining services start.
 
     Service VM and guest hostnames use the final part of this host's LAN
     address. A previous Syzygy deployment is retired if the suffix changes.
 
     On Windows, run from an elevated PowerShell session, including for -WhatIf.
-    On macOS and Linux, an attended start requests sudo authorization before
-    reviewing settings. A preview does not request it.
+    On macOS and Linux, an attended start explains why it needs sudo before
+    reviewing settings. It requests a password only when authorization is
+    missing. A preview skips both steps.
 
-    Before any of them, it checks the pool and stash storage the stash,
-    pool-control and download-agent services require and asks for what is
-    missing, as install/setup.ps1 does: local shares on this machine or an
-    existing NAS. A run that cannot ask (YURUNA_NONINTERACTIVE=1, as
-    Update-Syzygy.ps1 starts it) stops there, naming every missing value.
+    Before starting the VMs, it checks storage and asks for missing settings.
+    When defining NAS storage it collects pool, stash, and images credentials
+    in that order before mounting the shares. NAS images are shared across
+    labs at the selected share root. A run
+    that cannot ask stops if pool or stash settings are missing. A missing or
+    unreachable images share leaves the download agent unready and the other
+    services can still start.
     With complete settings, it shows the shares, accounts and GitHub PAT
     status and gives the operator 30 seconds to choose redefinition. When a
     kept NAS LabFolder no longer exists, as after Remove-Syzygy.ps1, its
@@ -47,10 +50,10 @@
     as for new storage, and a run that cannot ask stops.
 
     Next it checks the GitHub tokens against GitHub: the Git mirror PAT in
-    the authentication vault and the test repositories token referenced by
-    repositories.ghToken in config/current/test.config.yml. Use Set-Password
+    the host vault and the test repositories token referenced by
+    repositories.gitHubToken in config/current/test.config.yml. Use Set-Password
     -Username github-token on the host to set the token manually and set
-    repositories.ghToken to vault:github-token. A token GitHub refuses stops
+    repositories.gitHubToken to vault:github-token. A token GitHub refuses stops
     the start: an attended run may enter a new one
     or remove it and continue without one, and a run that cannot ask stops
     and names the file. A check GitHub cannot answer only warns.
@@ -66,14 +69,16 @@
     syzygy-<host type>-<suffix>, as in syzygy-macos-159, with the suffix the
     service VM names carry. Pool-control reports it as the pool a joining
     host is added to. A 'default' pool from an older lab is left as it is.
-    An explicit pool.configurationGitUrl keeps precedence; a value outside the
+    An explicit pool.configurationRepositoryUrl keeps precedence; a value outside the
     LabFolder storage produces a warning. The pool is written through an admin
-    clone made for this run and removed after it. A pool that cannot be
-    created produces one warning that names it and the reason, and the service
-    VMs still start.
+    clone made for each attempt and removed afterward. On Linux, a stale
+    file handle while creating the store can trigger one retry after a safe
+    reconnect of the configured pool mount. A pool that cannot be created
+    produces one warning that names it and the reason, and the service VMs
+    still start.
 
     The caching proxy starts first, and its failure stops the run. A stash,
-    pool-control or download-agent start that fails is reported, and the
+    pool control or download agent start that fails is reported, and the
     remaining starts and the share check still run.
 
     After them, it checks inside each service VM that its share is mounted: a
@@ -93,13 +98,13 @@
     lab: Start-Syzygy waits, up to 5 minutes, until the discovery that
     install/setup.ps1 runs on a joining host succeeds here. The pool
     aggregator must confirm this Syzygy service, its service registry must list
-    the pool-control service and each stash or download-agent service that
+    the pool control service and each stash or download agent that
     started, and the dashboard must serve the lab code. The final line then
     shows the address in green, or in yellow if the run reports a warning or
     error. A lab that does not become discoverable fails the run with the
     reason instead of the address.
 .PARAMETER MacAddress
-    Override the MAC address for the caching proxy VM. The default
+    Override the MAC address for the cache VM. The default
     depends on the host type (Ubuntu KVM 42:42:42:42:42:42, Windows Hyper-V
     42:42:42:42:42:43, macOS UTM 42:42:42:42:42:44).
 .PARAMETER UtmNetworkMode
@@ -131,7 +136,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# --- REGION: Resolve paths
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+# --- REGION: Elevation check
 if ($IsWindows) {
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking -Verbose:$false
     if (-not (Yuruna.Common\Test-IsAdministrator)) {
@@ -170,7 +177,7 @@ $dashboardLine = [ref]''
 $run = @{ HasProblems = $false; Started = [Collections.Generic.List[string]]::new(); Discoverable = $false }
 $startServices = {
     # --- REGION: Lab storage
-    # The stash, pool-control and download-agent starts each refuse without their
+    # The stash, pool control and download agent starts each refuse without their
     # storage, after the caching proxy's build; a new lab is asked for it first.
     $modulesDirectory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../modules'))
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking -Verbose:$false
@@ -185,17 +192,19 @@ $startServices = {
         # The individual VM builders also run in child PowerShell processes.
         $env:YURUNA_UTM_SERVICE_NETWORK_MODE = $UtmNetworkMode
     }
-    # Storage setup can mount a temporary NAS share while collecting answers.
+    # Storage setup can mount temporary NAS shares to verify the answers.
     # Take any needed sudo authorization before the interactive settings review.
     if (-not $WhatIfPreference -and ($IsLinux -or $IsMacOS) -and (Test-YurunaCanPrompt)) {
-        [void](Initialize-SudoCache -Reasons @('mount lab storage and start the Syzygy service VMs'))
+        [void](Initialize-SudoCache -ShowWhenAuthorized -Reasons @('mount lab storage and start the Syzygy service VMs'))
     }
-    $keepSettings = Initialize-SyzygyConfiguration -RepoRoot $repoRoot -HostType $hostType @storageParameters
-    # A changed mirror token needs no rebuild request of its own: the caching
+    $imagesReady = $true
+    $keepSettings = Initialize-SyzygyConfiguration -RepoRoot $repoRoot -HostType $hostType -ImagesReady ([ref]$imagesReady) @storageParameters
+    # A changed Git mirror PAT needs no rebuild request of its own: the caching
     # proxy start below keeps RepairPoolCaTrust on, so it always rebuilds.
     if (-not $WhatIfPreference) { [void](Confirm-SyzygyGitHubToken -RepoRoot $repoRoot) }
     $storageBinding = if (-not $WhatIfPreference) { Get-SyzygyStorageBinding -RepoRoot $repoRoot }
-    $vmNames = Get-SyzygyServiceVmName -RepoRoot $repoRoot -HostType $hostType
+    $imagesBinding = if (-not $WhatIfPreference) { Get-SyzygyStorageBinding -RepoRoot $repoRoot -Images }
+    $vmNames = Get-SyzygyServiceVMName -RepoRoot $repoRoot -HostType $hostType
 
     # --- REGION: Start the Syzygy service
     if (-not $WhatIfPreference) {
@@ -206,7 +215,7 @@ $startServices = {
     # --- REGION: Retire VMs named for a previous host address
     $retireParameters = @{} + $serviceParameters
     $retireParameters.Confirm = $false
-    foreach ($deployment in (Get-SyzygyServiceVmStopTarget -RepoRoot $repoRoot)) {
+    foreach ($deployment in (Get-SyzygyServiceVMStopTarget -RepoRoot $repoRoot)) {
         if (-not $deployment.VMName -or $deployment.VMName -ceq $vmNames[$deployment.Key]) { continue }
         if (-not $PSCmdlet.ShouldProcess($deployment.VMName, 'Retire the Syzygy VM for the previous host address')) {
             if ($WhatIfPreference) { continue }
@@ -232,50 +241,69 @@ $startServices = {
     # it exists before pool-control starts. -IfMissing leaves a pool an
     # operator paused or drained as it is, and a 'default' pool from an older
     # lab stays beside it. The store is the one on the pool storage, which the
-    # pool-control VM mounts too. Its path is built from the local mount point,
+    # pool control VM mounts too. Its path is built from the local mount point,
     # so the point must be proven to hold the configured share first: a point
     # still mapping the NAS root or an older LabFolder would put the store
     # outside this Syzygy's LabFolder.
     if (-not $WhatIfPreference) {
         Import-Module (Join-Path $modulesDirectory 'Test.PoolStorage.psm1') -Global -DisableNameChecking -Verbose:$false
         $syzygyName = Get-SyzygyName -RepoRoot $repoRoot -HostType $hostType
-        $testConfig = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -NoCache
+        $testConfig = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -NoCache
         $poolStorage = Get-YurunaPoolStorageConfig -Config $testConfig -WarningAction SilentlyContinue
         # An explicit store keeps precedence over the LabFolder one, so a store
         # elsewhere is reported, not replaced. The read-only proxy route that the
         # lab token and host sync write serves the LabFolder store and passes the
         # check. URL credentials are left out of the message.
-        $configuredStore = "$($testConfig.pool.configurationGitUrl)".Trim()
+        $configuredStore = "$($testConfig.pool.configurationRepositoryUrl)".Trim()
         if ($poolStorage -and $configuredStore -and -not (Test-PoolStorageLabFolderLocation -Location $configuredStore -Config $testConfig)) {
             $shownStore = $configuredStore -replace '^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]+@', '$1'
-            Write-Warning "pool.configurationGitUrl in test.config.yml names '$shownStore', outside this Syzygy's LabFolder storage $($poolStorage.NetworkPath). The pool-control service and pool commands use that store, so they do not see the pool this run creates in the LabFolder. The caching proxy's /pool-configuration.git route serves the LabFolder store."
+            Write-Warning "pool.configurationRepositoryUrl in test.config.yml names '$shownStore', outside this Syzygy's LabFolder storage $($poolStorage.NetworkPath). The pool control service and pool commands use that store, so they do not see the pool this run creates in the LabFolder. The caching proxy's /pool-configuration.git route serves the LabFolder store."
         }
         if (-not $poolStorage -or -not $poolStorage.LocalPath) {
             Write-Warning "The pool '$syzygyName' was not created because the pool storage has no local path. Hosts that join this lab stay unassigned until it exists."
         } elseif (-not (Connect-YurunaPoolStorage -Config $poolStorage -Confirm:$false)) {
             Write-Warning "The pool '$syzygyName' was not created because $($poolStorage.LocalPath) does not hold the pool storage $($poolStorage.NetworkPath). Hosts that join this lab stay unassigned until it exists."
         } else {
-            # An admin clone of its own: the shared one outlives the store it was cloned
-            # from, and once the LabFolder's store is recreated it holds history the new
-            # store lacks, which every later pool step refuses to reset.
-            $poolClone = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-syzygy-pool-' + [guid]::NewGuid().ToString('N'))
+            $poolStorePath = Join-Path $poolStorage.LocalPath 'pool-configuration.git'
             $poolFailures = [Collections.Generic.List[string]]::new()
-            $global:LASTEXITCODE = 0
-            try {
-                # Errors are collected, not shown, so the operator reads one warning that
-                # names the pool and the reason; a terminating error inside the pool
-                # command must not end the start before any service VM.
-                & (Join-Path $repoRoot 'test/pool/New-Pool.ps1') -PoolId $syzygyName -IfMissing -ConfigurationGitUrl (Join-Path $poolStorage.LocalPath 'pool-configuration.git') -ConfigurationDir $poolClone 2>&1 | ForEach-Object {
-                    if ($_ -is [Management.Automation.ErrorRecord]) { $poolFailures.Add("$($_.Exception.Message)".Trim()) } else { $_ }
+            $createPool = {
+                # The shared admin clone can retain history from a previous store.
+                # A fresh clone ties each attempt to the current store.
+                $poolClone = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-syzygy-pool-' + [guid]::NewGuid().ToString('N'))
+                $global:LASTEXITCODE = 0
+                try {
+                    & (Join-Path $repoRoot 'test/pool/New-Pool.ps1') -PoolID $syzygyName -IfMissing -ConfigurationGitUrl $poolStorePath -ConfigurationDir $poolClone 2>&1 | ForEach-Object {
+                        if ($_ -is [Management.Automation.ErrorRecord]) { $poolFailures.Add("$($_.Exception.Message)".Trim()) } else { $_ }
+                    }
+                    if ($LASTEXITCODE -and -not $poolFailures.Count) { $poolFailures.Add("New-Pool.ps1 exited with code $LASTEXITCODE.") }
+                } catch {
+                    $poolFailures.Add("$($_.Exception.Message)".Trim())
+                } finally {
+                    # Release the admin clone before attempting to reconnect storage.
+                    if (Get-Command Unlock-YurunaPoolConfigurationClone -ErrorAction SilentlyContinue) { Unlock-YurunaPoolConfigurationClone -All }
+                    Remove-Item -LiteralPath $poolClone, "$poolClone.lock" -Recurse -Force -ErrorAction SilentlyContinue -Confirm:$false
                 }
-                if ($LASTEXITCODE -and -not $poolFailures.Count) { $poolFailures.Add("New-Pool.ps1 exited with code $LASTEXITCODE.") }
-            } catch {
-                $poolFailures.Add("$($_.Exception.Message)".Trim())
-            } finally {
-                # New-Pool keeps its clone locked for the life of the process, and this
-                # session outlives the start.
-                if (Get-Command Unlock-YurunaPoolConfigurationClone -ErrorAction SilentlyContinue) { Unlock-YurunaPoolConfigurationClone -All }
-                Remove-Item -LiteralPath $poolClone, "$poolClone.lock" -Recurse -Force -ErrorAction SilentlyContinue -Confirm:$false
+            }
+            & $createPool
+            # Git emits this detail in the C locale. Match the mkdir of this
+            # store so unrelated Git errors cannot cause a mount change.
+            $staleStoreMkdir = "cannot mkdir ['""]?$([regex]::Escape($poolStorePath))['""]?: Stale file handle\b"
+            if ($hostType -eq 'host.ubuntu.kvm' -and ($poolFailures -match $staleStoreMkdir)) {
+                $mountArguments = @{
+                    localPath = $poolStorage.LocalPath
+                    networkPath = $poolStorage.NetworkPath -replace '^([/\\]{2})[^/\\@]+@', '$1'
+                }
+                Write-Information (Format-YurunaOperatorMessage -Key 'runner.syzygy_pool_mount_reconnecting' -Arguments $mountArguments) -InformationAction Continue
+                $repair = Repair-YurunaPoolStorageMount -Config $poolStorage -Confirm:$false
+                if ($repair.Ok) {
+                    $poolFailures.Clear()
+                    & $createPool
+                    if ($poolFailures.Count) {
+                        $poolFailures.Insert(0, (Format-YurunaOperatorMessage -Key 'runner.syzygy_pool_mount_retry_failed' -Arguments $mountArguments))
+                    }
+                } else {
+                    $poolFailures.Add((Format-YurunaOperatorMessage -Key 'runner.syzygy_pool_mount_refresh_failed' -Arguments ($mountArguments + @{ detail = $repair.Detail })))
+                }
             }
             if ($poolFailures.Count) {
                 Write-Warning "The pool '$syzygyName' could not be created. $($poolFailures -join ' ') Hosts that join this lab stay unassigned until it exists."
@@ -293,25 +321,32 @@ $startServices = {
     }
     if ($storageBinding -and $storageBinding.Rebuild) { $serviceParameters.ForceRebuild = $true }
     $startFailed = $false
-    & (Join-Path $serviceDirectory 'Start-CachingProxyServiceVM.ps1') -VMName $vmNames['caching-proxy'] -MacAddress $MacAddress -AllowPseudoLocale -SkipGitMirrorTokenPrompt -DashboardLine $dashboardLine @serviceParameters
-    if (-not $?) { throw 'Caching proxy startup or pool CA recovery failed; other service starts were not attempted.' }
+    $proxyName = $vmNames['caching-proxy']
+    $proxyFailure = "Caching proxy startup or proxy CA recovery failed for '$proxyName'. Other service starts were not attempted."
+    try {
+        & (Join-Path $serviceDirectory 'Start-CachingProxyServiceVM.ps1') -VMName $proxyName -MacAddress $MacAddress -AllowPseudoLocale -SkipGitMirrorTokenPrompt -DashboardLine $dashboardLine @serviceParameters
+        $proxyStarted = $?
+    } catch {
+        throw [InvalidOperationException]::new("$proxyFailure $($_.Exception.Message)", $_.Exception)
+    }
+    if (-not $proxyStarted) { throw $proxyFailure }
 
     # --- REGION: Enroll this Syzygy's Git mirror key
     # Joining hosts copy the mirror verification keys from this Syzygy's
     # test.config.yml; without its own proxy's key there, they join without one.
     if (-not $WhatIfPreference) {
         Import-Module (Join-Path $modulesDirectory 'Test.CachingProxyService.psm1') -Global -DisableNameChecking -Verbose:$false
-        $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot
-        $proxyIp = Get-CachingProxyServiceStateIp
-        $enrollConfig = Get-YurunaConfigContent -Id test-config -Path $configPath -RepoRoot $repoRoot -NoCache
-        $namedProxy = if ($enrollConfig -and $enrollConfig['vmStart'] -is [Collections.IDictionary]) { [string]$enrollConfig['vmStart']['cachingProxyIp'] } else { '' }
-        if (-not $proxyIp) {
+        $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot
+        $proxyIP = Get-CachingProxyServiceStateIP
+        $enrollConfig = Get-YurunaConfigContent -ID test-config -Path $configPath -RepoRoot $repoRoot -NoCache
+        $namedProxy = if ($enrollConfig -and $enrollConfig['vmStart'] -is [Collections.IDictionary]) { [string]$enrollConfig['vmStart']['cachingProxyIPAddress'] } else { '' }
+        if (-not $proxyIP) {
             Write-Warning "The caching proxy reported no address, so its Git mirror key was not enrolled in $configPath. Hosts that join this lab continue without it."
-        } elseif ($namedProxy -and $namedProxy -ne $proxyIp) {
-            Write-Warning "vmStart.cachingProxyIp in $configPath names $namedProxy, not this Syzygy's caching proxy $proxyIp, so its Git mirror key was not enrolled. Hosts that join this lab continue without it."
+        } elseif ($namedProxy -and $namedProxy -ne $proxyIP) {
+            Write-Warning "vmStart.cachingProxyIPAddress in $configPath names $namedProxy, not this Syzygy's caching proxy $proxyIP, so its Git mirror key was not enrolled. Hosts that join this lab continue without it."
         } else {
             try {
-                [void](Set-CachingProxyGitMirrorEnrollment -ConfigPath $configPath -ProxyIp $proxyIp -Confirm:$false)
+                [void](Set-CachingProxyGitMirrorEnrollment -ConfigPath $configPath -ProxyIP $proxyIP -Confirm:$false)
             } catch {
                 Write-Warning "The caching proxy's Git mirror key was not enrolled in ${configPath}: $($_.Exception.Message). Hosts that join this lab continue without it."
             }
@@ -333,14 +368,17 @@ $startServices = {
         if (-not $?) { $startFailed = $true } else { $run.Started.Add('pool-control-service') }
     } catch {
         $startFailed = $true
-        Write-Warning "The pool-control service did not start: $($_.Exception.Message)"
+        Write-Warning "The pool control service did not start: $($_.Exception.Message)"
     }
     try {
-        & (Join-Path $serviceDirectory 'Start-DownloadAgentServiceVM.ps1') -VMName $vmNames['download-agent'] -AllowPseudoLocale @serviceParameters
+        if (-not $imagesReady) { throw 'Image storage is unready.' }
+        $imageParameters = @{} + $serviceParameters
+        if ($imagesBinding -and $imagesBinding.Rebuild) { $imageParameters.ForceRebuild = $true }
+        & (Join-Path $serviceDirectory 'Start-DownloadAgentServiceVM.ps1') -VMName $vmNames['download-agent'] -AllowPseudoLocale @imageParameters
         if (-not $?) { $startFailed = $true } else { $run.Started.Add('download-agent-service') }
     } catch {
         $startFailed = $true
-        Write-Warning "The download-agent service did not start: $($_.Exception.Message)"
+        Write-Warning "The download agent did not start: $($_.Exception.Message)"
     }
     if ($startFailed) { $run.HasProblems = $true }
 
@@ -351,6 +389,9 @@ $startServices = {
     }
     if ($storageBinding -and $storageBinding.Rebuild -and -not $startFailed) {
         Save-SyzygyStorageBinding -RepoRoot $repoRoot -Binding $storageBinding -Confirm:$false
+    }
+    if ($imagesBinding -and $imagesBinding.Rebuild -and $run.Started.Contains('download-agent-service')) {
+        Save-SyzygyStorageBinding -RepoRoot $repoRoot -Binding $imagesBinding -Confirm:$false
     }
 }
 # --- REGION: Wait until joining hosts can discover the lab

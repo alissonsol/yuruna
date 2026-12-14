@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bab3ac-38fb-4688-a3a4-990903db1a23
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -69,12 +69,12 @@ Describe 'Seed media secrets remain protected throughout construction' {
         Test-Path $workspace.Root | Should -BeFalse
     }
 
-    It 'refuses publication outside the staging filesystem directory' {
+    It 'refuses publication outside the staging file system directory' {
         $workspace = New-SeedMediaWorkspace $script:Parent
         try {
             [IO.File]::WriteAllText($workspace.Image, 'secret')
             { Publish-SeedMediaImage $workspace (Join-Path $TestDrive outside.iso) -Confirm:$false } |
-                Should -Throw '*staging filesystem*'
+                Should -Throw '*staging file system*'
             Test-Path (Join-Path $TestDrive outside.iso) | Should -BeFalse
         } finally { Remove-SeedMediaWorkspace $workspace -Confirm:$false }
     }
@@ -114,7 +114,7 @@ Describe 'Seed media secrets remain protected throughout construction' {
                 $call.Value | Should -Match '(\$\()?\$seedWorkspace\.Image\b' -Because "$($builder.FullName) writes the image into the workspace: $($call.Value.Trim())"
             }
             if ($builder.FullName -match 'windows\.hyper-v') {
-                $body | Should -Match 'Grant-SeedMediaVmRead -Path \$SeedIso' -Because "$($builder.FullName) lets the new VM read its protected image"
+                $body | Should -Match 'Grant-SeedMediaVMRead -Path \$SeedIso' -Because "$($builder.FullName) lets the new VM read its protected image"
             }
         }
     }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4224a01c-42f9-40b1-9d8a-f42012e52f84
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Stop the config service started by Start-ConfigService.ps1.
+    Stop the configuration service started by Start-ConfigService.ps1.
 .DESCRIPTION
     Reads the PID from $env:YURUNA_RUNTIME_DIR/config-server.pid and terminates
     the detached serve process.
@@ -30,7 +30,7 @@ param()
 # --- REGION: Confirm the service operation
 # See https://yuruna.link/42e220c4-0008
 # Nothing below changes anything unless the stop is confirmed.
-if (-not $PSCmdlet.ShouldProcess('config service', 'Stop the config service')) { return }
+if (-not $PSCmdlet.ShouldProcess('configuration service', 'Stop the configuration service')) { return }
 
 # --- REGION: Initialize service runtime
 # See https://yuruna.link/42fffc2c-000b
@@ -41,4 +41,5 @@ Import-Module (Join-Path -Path (Split-Path -Parent $PSScriptRoot) -ChildPath "mo
 $null = Initialize-YurunaRuntimeDir
 $PidFile = Join-Path $env:YURUNA_RUNTIME_DIR "config-server.pid"
 
-Stop-YurunaPidFileService -PidFile $PidFile -ServiceName 'config service' -Confirm:$false
+# --- REGION: Stop the service process
+Stop-YurunaPidFileService -PidFile $PidFile -ServiceName 'configuration service' -Confirm:$false

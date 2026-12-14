@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42078042-0ea1-4de8-bb69-d88309b26736
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test pool-aggregator service extension stash discovery pester
+.TAGS yuruna test pool aggregator extension stash discovery pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -54,7 +54,7 @@ Import-Module (Join-Path $here 'Test.Extension.psm1') -Force -Global -DisableNam
 
 function Get-FunctionAst {
     param([string]$Path, [string]$Name)
-    return Get-YurunaTestFunctionAst -Path $Path -Name $Name
+    return Get-YurunaTestFunctionAst -Path $Path -FunctionName $Name
 }
 
 # One loopback responder answering a single request with this status and a
@@ -143,7 +143,7 @@ Describe 'extension-host address list' {
     It 'prefers the active Syzygy guest locally and preserves an explicit VM name' {
         Mock Get-PoolExtensionHost -ModuleName Test.Extension { '' }
         $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_EXTENSION_HOST_STASH_SERVICE'
-        function global:Get-VMIp {
+        function global:Get-VMIP {
             param([string]$VMName)
             if ($VMName -eq 'yuruna-stash-42') { return '192.0.2.42' }
             if ($VMName -eq 'operator-stash') { return '192.0.2.77' }
@@ -153,11 +153,11 @@ Describe 'extension-host address list' {
             $env:YURUNA_RUNTIME_DIR = $TestDrive
             $env:YURUNA_EXTENSION_HOST_STASH_SERVICE = ''
             Set-Content -LiteralPath (Join-Path $TestDrive 'stash-service.json') -Value '{"active":true,"vmName":"yuruna-stash-42"}'
-            @(Get-ExtensionHostAddress -HostType 'stash-service') | Should -Be @('192.0.2.42')
-            @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName 'operator-stash') | Should -Be @('192.0.2.77')
-            @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '') | Should -HaveCount 0
+            @(Get-ExtensionHostAddress -ExtensionArea 'stash-service') | Should -Be @('192.0.2.42')
+            @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName 'operator-stash') | Should -Be @('192.0.2.77')
+            @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName '') | Should -HaveCount 0
         } finally {
-            Remove-Item -LiteralPath Function:\Get-VMIp
+            Remove-Item -LiteralPath Function:\Get-VMIP
             Restore-YurunaTestEnvironment -Saved $saved
         }
     }
@@ -169,7 +169,7 @@ Describe 'extension-host address list' {
         $null = Get-PoolExtensionHostFrom -BaseUrl 'http://pool.example' -Area 'download-agent-service'
         (Get-PoolExtensionHostLastOutcome).Uri | Should -Match 'download-agent-service'
         Mock Get-PoolExtensionHost -ModuleName Test.Extension { throw 'pool URL resolution failed' }
-        $addresses = @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '' -AggregatorBaseUrl 'http://pool.example')
+        $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName '' -AggregatorBaseUrl 'http://pool.example')
         $addresses.Count | Should -Be 0
         $outcome = Get-ExtensionHostLastOutcome
         $outcome.Area | Should -Be 'stash-service'
@@ -184,8 +184,8 @@ Describe 'extension-host address list' {
             -Body '{"area":"stash-service","host":"192.168.7.227","target":"http://192.168.7.227","source":"announce"}'
         try {
             # -VMName '': no host driver is loaded here, and pinning it off keeps
-            # the test about the list rather than about Get-VMIp's absence.
-            $addresses = @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '' `
+            # the test about the list rather than about Get-VMIP's absence.
+            $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName '' `
                 -AggregatorBaseUrl $bound.BaseUrl -TimeoutSeconds 5)
             Assert-True ($addresses.Count -eq 1) "expected one address, got $($addresses.Count)"
             Assert-True ($addresses[0] -eq '192.168.7.227') "expected 192.168.7.227, got '$($addresses[0])'"
@@ -197,7 +197,7 @@ Describe 'extension-host address list' {
         # and moves on to its own last resort. A $null here would make .Count
         # throw under Set-StrictMode in exactly the client scripts that call this.
         $dead  = "http://127.0.0.1:$(Get-YurunaTestFreePort)"
-        $addresses = @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '' `
+        $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName '' `
             -AggregatorBaseUrl $dead -TimeoutSeconds 3)
         Assert-True ($null -ne $addresses) 'the lookup must never answer $null'
         Assert-True ($addresses.Count -eq 0) "expected an empty list, got $($addresses.Count) entry/entries"
@@ -209,7 +209,7 @@ Describe 'extension-host address list' {
         $pin = Save-YurunaTestEnvironment -Name 'YURUNA_EXTENSION_HOST_STASH_SERVICE'
         $env:YURUNA_EXTENSION_HOST_STASH_SERVICE = '192.168.7.138'
         try {
-            $addresses = @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '' `
+            $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName '' `
                 -AggregatorBaseUrl $bound.BaseUrl -TimeoutSeconds 5)
             Assert-True ($addresses.Count -eq 2) "expected pin + pool, got $($addresses -join ', ')"
             Assert-True ($addresses[0] -eq '192.168.7.138') "the pin must come first, got '$($addresses[0])'"
@@ -226,7 +226,7 @@ Describe 'extension-host address list' {
         $pin = Save-YurunaTestEnvironment -Name 'YURUNA_EXTENSION_HOST_STASH_SERVICE'
         $env:YURUNA_EXTENSION_HOST_STASH_SERVICE = '192.168.7.227'
         try {
-            $addresses = @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '' `
+            $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName '' `
                 -AggregatorBaseUrl $bound.BaseUrl -TimeoutSeconds 5)
             # A caller probes every entry it is given; a duplicate spends the
             # probe budget twice on one service.
@@ -241,7 +241,7 @@ Describe 'extension-host address list' {
         $pin = Save-YurunaTestEnvironment -Name 'YURUNA_EXTENSION_HOST_STASH_SERVICE'
         $env:YURUNA_EXTENSION_HOST_STASH_SERVICE = "192.168.7.138' rm -rf /"
         try {
-            $addresses = @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '' `
+            $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service' -VMName '' `
                 -AggregatorBaseUrl 'http://127.0.0.1:1' -TimeoutSeconds 2)
             Assert-True ($addresses.Count -eq 0) "expected the quoted value dropped, got $($addresses -join ', ')"
         } finally { Restore-YurunaTestEnvironment -Saved $pin }
@@ -262,23 +262,23 @@ Describe 'pool-extension-lookup wiring' {
 
         # Order matters: a stash-service VM on THIS host, and the address this cycle
         # already proved answers /healthz, are both nearer than the pool's view.
-        $vmIp = @($fn.FindAll({
+        $vmIP = @($fn.FindAll({
             param($n)
             $n -is [System.Management.Automation.Language.CommandAst] -and
-            $n.GetCommandName() -eq 'Get-VMIp'
+            $n.GetCommandName() -eq 'Get-VMIP'
         }, $true))
         $published = @($fn.FindAll({
             param($n)
             $n -is [System.Management.Automation.Language.CommandAst] -and
             $n.GetCommandName() -eq 'Get-PublishedStashServiceHost'
         }, $true))
-        Assert-True ($vmIp.Count -ge 1 -and $published.Count -ge 1) 'the two nearer sources must remain'
+        Assert-True ($vmIP.Count -ge 1 -and $published.Count -ge 1) 'the two nearer sources must remain'
         Assert-True ($calls[0].Extent.StartLineNumber -gt $published[0].Extent.StartLineNumber) `
             'the discovery lookup must come after the published address, not replace it'
     }
 
     It 're-probes the published address instead of trusting it for the whole cycle' {
-        # The pre-flight proves the address once; a cycle then runs for tens of
+        # The preflight proves the address once; a cycle then runs for tens of
         # minutes. On a lab whose service addresses come from DHCP the stash can
         # renumber inside that window, and a published address returned unprobed
         # sends a guest at an address nothing is listening on -- tens of minutes
@@ -322,7 +322,7 @@ Describe 'pool-extension-lookup wiring' {
     }
 
     It 'resolves the stash by discovery and carries no hard-coded stash address' {
-        # Every consumer that needs the stash, the pre-flight checks included,
+        # Every consumer that needs the stash, the preflight checks included,
         # goes through Resolve-Host. A resolver holding an address literal is
         # correct only until the stash moves, and then fails every pass on a
         # lab whose stash has simply moved.
@@ -338,13 +338,13 @@ Describe 'pool-extension-lookup wiring' {
         Assert-True ($literals.Count -eq 0) "no hard-coded IPv4 stash address may remain (found: $(($literals | ForEach-Object { $_.Value }) -join ', '))"
     }
     It 'can address the aggregator on a host that only configured a proxy IP' {
-        # A host that USES a caching-proxy service it did not provision has no proxy
+        # A host that USES a caching proxy it did not provision has no proxy
         # state file and only carries the env var mid-cycle; without the config
         # key it could never find the aggregator -- and those are exactly the
         # hosts whose services live elsewhere.
         $fn = Get-FunctionAst -Path (Join-Path $here 'Test.CachingProxyService.psm1') -Name 'Get-PoolAggregatorServiceSeedUrl'
         Assert-True ($null -ne $fn) 'the aggregator URL resolver must exist'
         Assert-True ($fn.Extent.Text -match 'YURUNA_CACHING_PROXY_SERVICE_IP') 'must still honor the env override'
-        Assert-True ($fn.Extent.Text -match 'cachingProxyIp')          'must fall back to the persistent config key'
+        Assert-True ($fn.Extent.Text -match 'cachingProxyIPAddress')          'must fall back to the persistent config key'
     }
 }

@@ -378,7 +378,7 @@ the outer shell -- the inner inherited the cleared state but then ran
 profile and re-wrote it. That produced a cycle pointing at an external
 (stale) cache while `Test-CachingProxyService` reported the local
 cache correctly. (With config-first resolution, a profile-injected env
-value decides a cycle only when `vmStart.cachingProxyIp` is empty or
+value decides a cycle only when `vmStart.cachingProxyIPAddress` is empty or
 fails its probe, but the `-NoProfile` snapshot guard still protects
 every other forwarded knob.)
 
@@ -664,7 +664,7 @@ Source:
 
 ### Why the guest SSH-user overrides are anchored in the global scope?
 
-`$GuestSshUserOverrides` holds per-cycle overrides for `Get-GuestSshUser`, populated by the runner (`Invoke-TestRunnerInnerLoop` / `Debug-TestSequence`) from the cycle plan's `effectiveUsername`. That is how a workload's `variables.username:` cascade reaches every SSH callsite routed through `Get-GuestSshUser`: `Wait-SshReady`, `Invoke-GuestSsh`, `Save-GuestDiagnostic`, the host driver `Send-Text` / `Send-Key` SSH-mode dispatchers, and the inner runner's fetchAndExecute SSH path. The alternative -- a `-Username` parameter threaded through every public signature -- would touch every callsite and the host contract for the same outcome.
+`$GuestSshUserOverrides` holds per-cycle overrides for `Get-GuestSshUser`, populated by the runner (`Invoke-TestRunnerInnerLoop` / `Debug-TestSequence`) from the cycle plan's `effectiveUsername`. That is how a workload's `variables.username:` cascade reaches every SSH call site routed through `Get-GuestSshUser`: `Wait-SshReady`, `Invoke-GuestSsh`, `Save-GuestDiagnostic`, the host driver `Send-Text` / `Send-Key` SSH-mode dispatchers, and the inner runner's fetchAndExecute SSH path. The alternative -- a `-Username` parameter threaded through every public signature -- would touch every call site and the host contract for the same outcome.
 
 The table is anchored in the GLOBAL scope because `Save-GuestDiagnostic` and several host drivers `-Force` re-import `Test.Ssh` defensively. A module-scoped `$script:GuestSshUserOverrides = @{}` would be re-initialized on every re-import, wiping the cascade value registered at plan-resolution time and falling SSH auth back to the per-guest default (e.g. `yauser1`) -- breaking exactly the workloads `variables.username:` was meant to serve. This is the same eviction-safe pattern `Test.Output` and the `Test.Registry`-based registries already use. `Set-Variable` / `Get-Variable -Scope Global` is used instead of `$global:` so PSSA's `PSAvoidGlobalVars` stays quiet for the rest of that large module.
 
@@ -674,13 +674,18 @@ Source: [`test/modules/Test.Ssh.psm1`](../test/modules/Test.Ssh.psm1).
 
 ### Why the test.config.yml cache key includes a content hash?
 
-`Test.Config` is the single source of truth for reading `test.config.yml`. Centralizing the `Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered` flow keeps error handling uniform across callsites -- parse failures, `$null` on miss, and `-is [IDictionary]` validation all happen in one place, so a new rule (a schema check, say) reaches every caller automatically.
+`Yuruna.Configuration` reads managed `test.config.yml`. It caches the parsed
+document by provider and absolute path, reusing it only when the SHA-256 of
+the file's complete bytes matches. The hash distinguishes edits that preserve
+both size and modification time, such as a checkout or a restored backup.
 
-The cache key is absolute path + `LastWriteTimeUtc` + a SHA-256 of the first 64 KB of file content. The content hash defends against an editor restoring a file to its original size AND mtime -- a `git checkout` of a same-size revision, a `touch -d` to an exact prior timestamp, or a CI step that copies a backup over. mtime alone would return stale cached YAML, and downstream callers would silently see an old config for the rest of the process.
+`Test.Config` reads unregistered YAML, including sequences and snippet
+libraries. Its cache uses the absolute path, `LastWriteTimeUtc`, and the
+SHA-256 of the first 64 KB. Both readers accept `-NoCache` to force a fresh
+parse. The runner uses it when re-reading cycle timeouts.
 
-64 KB covers the entire repo's YAML files (the current largest is about 22 KB); reading more on every cache check would negate the benefit of caching for big files. Callers that need a guaranteed fresh read -- the outer loop's failure-pause config-mtime trigger, for instance -- pass `-NoCache`.
-
-Source: [`test/modules/Test.Config.psm1`](../test/modules/Test.Config.psm1).
+See [`automation/Yuruna.Configuration.psm1`](../automation/Yuruna.Configuration.psm1)
+and [`test/modules/Test.Config.psm1`](../test/modules/Test.Config.psm1).
 
 <a id="42d69dfa-0018"></a>
 
@@ -818,20 +823,20 @@ Source:
 
 `libvirt` walks every `<disk>` entry in the domain XML and deletes
 the file at each path. For KVM guests in this repo that includes
-ATTACHED INSTALL ISOs that live in the SHARED `~/yuruna/image/<guest>/`
+ATTACHED INSTALL ISOs that live in the SHARED `~/git/yuruna/host-data/image/<guest>/`
 tree:
 
 - **Windows 11:** `--cdrom $winIso`
-  (`~/yuruna/image/windows.11/host.ubuntu.kvm.guest.windows.11.iso`)
+  (`~/git/yuruna/host-data/image/windows.11/host.ubuntu.kvm.guest.windows.11.iso`)
   plus `virtio-win.iso` (same dir).
 - **Ubuntu Server 24.04:** `--cdrom $baseImageFile`
-  (`~/yuruna/image/ubuntu.env/...iso`).
+  (`~/git/yuruna/host-data/image/ubuntu.env/...iso`).
 
-So `--remove-all-storage` silently nukes the upstream artifact every
-cycle. Symptom on the next cycle: `Get-Image` fails, and on Windows 11
-the operator must re-download the ISO from microsoft.com by hand
-(no `wget`-able URL). The per-VM `Remove-Item` call cleans up
-everything we created under `~/yuruna/vms/<vmname>/`, so
+So `--remove-all-storage` silently deletes the shared install image on each
+cycle. For Windows 11, `Get-Image` can adopt an existing local ISO or restore
+it from the download agent. If neither supplies the ISO, download it from
+Microsoft and place it in the image directory. The per-VM `Remove-Item` call
+cleans up everything we created under `~/git/yuruna/host-data/vms/<vmname>/`, so
 `undefine --nvram` plus `--managed-save`, `--snapshots-metadata` and
 `--checkpoints-metadata` is sufficient and safe.
 
@@ -847,7 +852,7 @@ activate the matching `bridge-slave`, leaving the bridge interface up
 with only tap ports (`vnetN`) attached and no LAN uplink. In that
 state DHCP loops forever on the bridge,
 any guest on this libvirt network stays stranded with no IP, and
-`Start-CachingProxyServiceVM.ps1` times out at `Get-VMIp`.
+`Start-CachingProxyServiceVM.ps1` times out at `Get-VMIP`.
 
 - **Detection:** the bridge's `/sys/class/net/<br>/brif` directory
   lists only `vnet*` / `tap*` ports.
@@ -1230,7 +1235,7 @@ denylisted identifier AND an unrelated trigger word still surface
 stripping `ErrorAction` leaves "real error here").
 
 Pattern: `(?i)\b(?:term1|term2|...)\w*\b` -- `(?i)` makes the deny
-match case-insensitive whether or not the caller passes
+match case-insensitive even if the caller passes
 `-CaseSensitive`; leading `\b` anchors to a word boundary; trailing
 `\w*` eats any camelCase / PascalCase suffix, so `ErrorAction` also
 covers `ErrorActionPreference`, and `failureThreshold` covers
@@ -1304,7 +1309,7 @@ sees whether it's a 5xx, a checksum mismatch, or something else. When
 the last attempt's output names the download that failed, the message
 names it too -- its URL without the query, and the status or client
 error tofu printed for it -- because a provider is fetched from GitHub's
-release hosts as well as from the registry, and a fixed hint naming the
+release hosts and the registry, and a fixed hint naming the
 registry sends the reader to the wrong host. The
 retry sits **inside** the per-resource helper so the captured
 `tofu.stderr.log` records each attempt's exit code separately.
@@ -1792,6 +1797,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

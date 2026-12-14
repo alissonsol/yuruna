@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4283b84a-0c5e-4ccf-8c92-c06369c4060f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -274,7 +274,7 @@ Write-Output ('REMAINING=' + (Get-YurunaDeadlineRemainingMs -Deadline `$d))
             $budget = 3000000000L
             $expiry = [Environment]::TickCount64 + $budget
             $expiry | Should -BeGreaterThan ([long][int]::MaxValue)
-            $pwsh = (Get-Process -Id $PID).Path
+            $pwsh = (Get-Process -ID $PID).Path
             $r = Invoke-BoundedNativeCommand -FilePath $pwsh -TimeoutSeconds 60 `
                 -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $child, '-DeadlineTickMs', "$expiry")
             $r.ExitCode | Should -Be 0

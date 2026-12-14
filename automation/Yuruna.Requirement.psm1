@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425681a0-b84a-453d-9df2-fb0f85f547f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -106,7 +106,7 @@ function Confirm-RequirementList {
     # --- REGION: Runtime capabilities
     # A tool version says what is installed; this says what the runtime can DO.
     # The two are not the same question, and the gap between them is where the
-    # expensive failures live: a host can satisfy every version floor above and
+    # expensive failures live: a host can satisfy every minimum version above and
     # still lack an algorithm the framework needs, and it then fails at the
     # moment of use with an error that describes the symptom rather than the
     # cause. Checking here costs nothing and turns that into one line, before

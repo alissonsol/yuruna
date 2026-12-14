@@ -1,30 +1,16 @@
 #!/bin/sh
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42f6780f-6201-4bb8-94a5-7862ef198dac
 #
-# Write one NAS credential (stash or pool) as a cifs credentials file, read
-# from the building host's config service over mutual TLS. cloud-init deploys
-# this file at /usr/local/bin/yuruna-nas-credential.sh, and a service guest
-# runs it before its first share mount, so the NAS password is never part of
-# the seed media and is never written anywhere but the 0600 file the mount
-# reads.
-#
-# Usage: yuruna-nas-credential.sh <stash|pool> <credentials-file> [<mount-point> [<bring-up>]]
-# Exit 0 when the file was written (or, with a mount point, is current); 1
-# otherwise, with the reason on stderr. The caller's mount then fails the way an
-# absent share already does, so a host without a running config service
-# degrades instead of blocking boot.
-#
-# With a mount point the script is the periodic refresh: it replaces a changed
-# credential, remounts a mounted share in place, mounts a share the first boot
-# could not and reruns the bring-up under its lock. It never mounts over a
-# mount point that holds files. A share the configuration no longer names is
-# unmounted, or detached when busy, its fstab entry is kept from mounting at
-# boot, and the refresh fails naming it, since only a rebuild applies a changed
-# share; the entry mounts at boot again once the configuration names it.
-# See https://yuruna.link/428405a0-0013
+# Fetch a NAS credential over mutual TLS. Keep the password off seed media
+# and restrict the mount's credentials file to mode 0600.
+# Usage: yuruna-nas-credential.sh <stash|pool|images> <credentials-file> [<mount-point> [<bring-up>]]
+# With a mount point, refresh the credential and reconcile the existing mount.
+# Exit 0 on success or 1 with the reason on stderr. See https://yuruna.link/428405a0-0013
+
+# --- REGION: Initialize environment
 set -u
 NAME="${1:-}"
 CRED="${2:-}"
@@ -37,12 +23,14 @@ LOCK="${YURUNA_SERVICE_BRINGUP_LOCK:-/run/lock/yuruna-service-bringup.lock}"
 ATTEMPTS="${YURUNA_NAS_CREDENTIAL_ATTEMPTS:-5}"
 PAUSE="${YURUNA_NAS_CREDENTIAL_PAUSE_SECONDS:-10}"
 fail() { echo "yuruna-nas-credential: $NAME: $1" >&2; exit 1; }
-case "$NAME" in stash|pool) ;; *) fail "usage: $0 <stash|pool> <credentials-file>" ;; esac
+case "$NAME" in stash|pool|images) ;; *) fail "usage: $0 <stash|pool|images> <credentials-file>" ;; esac
 [ -n "$CRED" ] || fail "no credentials file named"
+
+# --- REGION: Read the host configuration
 # Read, never sourced: the values are written by the host but this script
 # runs as root, and sourcing would execute anything a value carried.
 # Only service VMs run this: their seed names the Syzygy that built them,
-# where the config service runs.
+# where the configuration service runs.
 HOST_IP=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_IP=([0-9A-Za-z.:-]+)$/\1/p' "$HOST_ENV" 2>/dev/null | head -n1)
 PORT=$(sed -nE 's/^YURUNA_CONFIG_SERVICE_PORT=([0-9]+)$/\1/p' "$CDIR/config.env" 2>/dev/null | head -n1)
 PORT="${PORT:-8443}"
@@ -53,7 +41,9 @@ for f in ca.crt client.crt client.key; do
 done
 command -v curl >/dev/null 2>&1 || fail "curl is not installed"
 command -v python3 >/dev/null 2>&1 || fail "python3 is not installed"
-# The host config service may still be starting while the guest boots.
+
+# --- REGION: Fetch the NAS credential
+# The configuration service may still be starting while the guest boots.
 JSON=''
 i=1
 while [ "$i" -le "$ATTEMPTS" ]; do
@@ -63,7 +53,7 @@ while [ "$i" -le "$ATTEMPTS" ]; do
   i=$((i + 1))
   [ "$i" -le "$ATTEMPTS" ] && sleep "$PAUSE"
 done
-[ -n "$JSON" ] || fail "the config service at $HOST_IP:$PORT did not answer"
+[ -n "$JSON" ] || fail "the configuration service at $HOST_IP:$PORT did not answer"
 # One field per line; a value holding a newline is refused rather than split.
 # The address is kept only when it is made of address characters, since it
 # becomes a mount option.
@@ -79,17 +69,19 @@ print(u)
 print(p)
 print(ip if re.fullmatch(r"[0-9A-Fa-f:.]+", ip) else "")
 print(np)
-' 2>/dev/null) || fail "the config service returned no usable credential"
+' 2>/dev/null) || fail "the configuration service returned no usable credential"
 NAS_USER=$(printf '%s\n' "$FIELDS" | sed -n 1p)
 NAS_PASS=$(printf '%s\n' "$FIELDS" | sed -n 2p)
 NAS_IP=$(printf '%s\n' "$FIELDS" | sed -n 3p)
-# Empty from a config service that does not send the share, which skips the
+# Empty from a configuration service that does not send the share, which skips the
 # moved-share check.
 NAS_PATH=$(printf '%s\n' "$FIELDS" | sed -n 4p)
 # A share on the building host itself resolves to loopback there; the guest
 # reaches that host at its seeded address.
 case "$NAS_IP" in 127.*|::1) NAS_IP="$HOST_IP" ;; esac
-# A disconnected CIFS mount can make mountpoint's filesystem probe fail.
+
+# --- REGION: share_is_mounted
+# A disconnected CIFS mount can make mountpoint's file system probe fail.
 # Read the mount table without resolving the target; keep the original probe
 # as a fallback where findmnt is absent or cannot answer.
 share_is_mounted() {
@@ -99,6 +91,8 @@ share_is_mounted() {
   fi
   mountpoint -q "$MOUNT" 2>/dev/null
 }
+
+# --- REGION: remount_alternate_password
 # Linux refuses a changed primary password while its session is active. A
 # password2-only reconfigure leaves that primary alone across successive
 # rotations. Both source and target are named so mount does not merge the
@@ -126,7 +120,7 @@ try:
     subprocess.run(["mount", "-t", "cifs", "-o", "remount," + ",".join(options) + ",credentials=" + str(path),
                     entry["source"], mount], timeout=60, check=True)
     # Updating the alternate password need not finish the kernel's reconnect.
-    # Wait for a bounded filesystem read instead of reporting the mount call alone.
+    # Wait for a bounded file system read instead of reporting the mount call alone.
     while time.monotonic() < deadline:
         remaining = deadline - time.monotonic()
         try:
@@ -145,7 +139,8 @@ finally:
 sys.exit(1)
 PY_REMOUNT
 }
-# remount_share: in place, with the credentials file the share's fstab entry names.
+
+# --- REGION: remount_share
 remount_share() {
   if timeout 60 mount -o remount "$MOUNT" || remount_alternate_password; then
     echo "yuruna-nas-credential: $NAME: $MOUNT remounted with the current credentials"
@@ -153,8 +148,9 @@ remount_share() {
     fail "$MOUNT could not be remounted; it keeps its previous session until the guest is rebuilt or the share is remounted by hand"
   fi
 }
-# mount_late: mount a share the bring-up configured but left unmounted, then
-# run the bring-up again so the services use it.
+
+# --- REGION: mount_late
+# Retry a missed first-boot mount under the same lock as service bring-up.
 mount_late() {
   if ! awk -v m="$MOUNT" '$1 !~ /^#/ && $2 == m && $3 == "cifs" { found = 1 } END { exit !found }' "$FSTAB" 2>/dev/null; then
     echo "yuruna-nas-credential: $NAME: $MOUNT has no cifs entry in $FSTAB; the bring-up has not configured the share"
@@ -193,14 +189,16 @@ mount_late() {
     fail "$BRINGUP failed after $MOUNT was mounted; run it again by hand"
   fi
 }
+
+# --- REGION: same_share
 # SMB paths are case-insensitive; one trailing slash is not significant.
 same_share() {
   [ -n "$1" ] && [ "$(printf '%s' "${1%/}" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "${2%/}" | tr '[:upper:]' '[:lower:]')" ]
 }
-# set_entry_options: replace the options of the share's fstab entry through a
-# temporary file, so a failed write never leaves a partial table behind. The
-# previous options are reported before the write, so they stay recoverable from
-# the journal whatever the write does.
+
+# --- REGION: set_entry_options
+# Report the previous options before the atomic replacement so the journal
+# preserves them even when a write fails.
 set_entry_options() {
   TABLE="$FSTAB.yuruna.$$"
   echo "yuruna-nas-credential: $NAME: $MOUNT entry in $FSTAB for $TABLE_SHARE: $OPTIONS -> $1"
@@ -210,19 +208,16 @@ set_entry_options() {
     echo "yuruna-nas-credential: $NAME: could not change the $MOUNT entry in $FSTAB from $OPTIONS to $1" >&2
   fi
 }
-# release_moved_share: the fstab entry and the seed name the share this guest
-# was built for, so a configured share that differs is applied only by a
-# rebuild. The previous share takes no new writes: it is unmounted, or detached
-# when busy so new path lookups no longer reach it, and its entry gets noauto
-# with a marker so it does not mount at boot. Once the configuration names the
-# entry's share again, the marker and the noauto added with it are removed. A
-# process that already holds files open on a detached share finishes that work
-# there.
+# --- REGION: release_moved_share
+# A different share requires a rebuild. Detach the old share before any
+# refresh can write to it, even when existing users still hold files open.
+# See https://yuruna.link/428405a0-0013
 MOVED=x-yuruna-share-moved
 release_moved_share() {
   [ -n "$MOUNT" ] && [ -n "$NAS_PATH" ] || return 0
   TABLE_SHARE=$(awk -v m="$MOUNT" '$1 !~ /^#/ && $2 == m && $3 == "cifs" { print $1; exit }' "$FSTAB" 2>/dev/null)
   [ -n "$TABLE_SHARE" ] || return 0
+  TABLE_SHARE=$(printf '%s' "$TABLE_SHARE" | sed 's/\\040/ /g')
   OPTIONS=$(awk -v m="$MOUNT" '$1 !~ /^#/ && $2 == m && $3 == "cifs" { print $4; exit }' "$FSTAB" 2>/dev/null)
   if same_share "$TABLE_SHARE" "$NAS_PATH"; then
     case ",$OPTIONS," in
@@ -251,6 +246,8 @@ release_moved_share() {
   fi
   fail "the configured $NAME share is $NAS_PATH, but $MOUNT is set up for $TABLE_SHARE, which $STATE; rebuild this VM to use the configured share"
 }
+
+# --- REGION: Refresh the NAS credential
 release_moved_share
 if [ -n "$MOUNT" ] && [ -f "$CRED" ] && \
    [ "$(cat "$CRED" 2>/dev/null)" = "$(printf 'username=%s\npassword=%s' "$NAS_USER" "$NAS_PASS")" ]; then

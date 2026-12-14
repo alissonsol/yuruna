@@ -12,12 +12,12 @@ Source files reference an entry with a single line of the form:
 # --- REGION: https://yuruna.link/4220a755-0003
 ```
 
-The semi-GUID resolves to a `### Defining <topic>` heading in this file and
+The heading ID resolves to a `### Defining <topic>` heading in this file and
 stays stable when the heading is reworded or translated.
 
-This file is the network-specific sibling of [Yuruna definitions](definition.md),
+This file is the network-specific sibling of [Glossary](definition.md),
 [Yuruna memory](memory.md) (historical / incident rationale), and
-[vmconfig topic reference](vmconfig.md). The same `# --- REGION:`
+[VM configuration](vmconfig.md). The same `# --- REGION:`
 convention is used in all four.
 
 ---
@@ -104,7 +104,7 @@ a failed attempt and the resulting retry or final exit code.
 2. Sleeps with **exponential backoff + equal jitter**: a random point
    in `[delay/2, delay]` rather than exactly `delay` (base 10 s, 20 s,
    40 s, 80 s; override via `YURUNA_RETRY_DELAY_SECONDS`), so parallel
-   guests that failed in lock-step -- a shared caching-proxy-service blip, a
+   guests that failed in lockstep -- a shared caching proxy blip, a
    mirror 429 burst -- don't all wake at the same instant and re-form
    the thundering herd that caused the failure. The jitter
    never exceeds the base delay, so the ~2.5-min worst-case total is
@@ -123,7 +123,7 @@ a failed attempt and the resulting retry or final exit code.
    re-probes the status (a bounded, output-discarding GET through the
    same proxy env) to tell a permanent 4xx from a retryable one; `429`,
    `5xx`, timeouts, and network errors still retry. Certificate-verification
-   failures (curl `60`, wget `5`) retry only if the bump CA repair succeeds;
+   failures (curl `60`, wget `5`) retry only if the proxy CA repair succeeds;
    an unchanged or still-untrusted anchor stops the ladder. Other ambiguous
    failures retry. `YURUNA_RETRY_NO_TRANSIENT_GATE=1` restores
    retry-everything; `apt_retry`/`dnf_retry` keep retry-everything (they
@@ -152,7 +152,7 @@ a failed attempt and the resulting retry or final exit code.
    events directly (`Yuruna.Retry` adds `retry_recovered` when a retried
    attempt is accepted as the completion of an earlier one); in a guest
    payload `Yuruna.Retry` prints its records as these markers. See
-   [Failure record schema](failure-schema.md).
+   [Failure records and remediation](failure-schema.md).
 8. **GitHub release window** (`curl_retry` + `wget_try`). A fetch from
    `github.com/<owner>/<repo>/releases/download/...` or the
    `releases/latest` redirect retries through a **30-minute window**
@@ -182,7 +182,7 @@ a failed attempt and the resulting retry or final exit code.
 |---|---|---|
 | `2`, `6` | Command-line/parse error; authentication failure | Permanent; stop |
 | `3`, `4`, `7` | File I/O; network; protocol error | Retry |
-| `5` | SSL verification failure | Repair the bump CA, like curl `60`; retry only after successful repair |
+| `5` | SSL verification failure | Repair the proxy CA, like curl `60`; retry only after successful repair |
 | `8` | Server error response | Re-probe the HTTP status, like curl `22` |
 | `1` or unclassified | Generic or unknown failure | Retry |
 
@@ -239,7 +239,7 @@ HTTP transfer that stalls after response headers -- or trickles too
 slowly to trip the client's own connect/read-gap timeout -- otherwise
 hangs the attempt forever, and the retry loop never gets to retry on
 a fresh connection (the stalled-transfer trap class: apt InRelease
-fetches wedging mid-body behind a caching-proxy-service). A malformed value
+fetches wedging mid-body behind a caching proxy). A malformed value
 fails LOUD and unbounded, not silently unbounded -- silence would leave
 the operator believing a bound is active.
 
@@ -288,7 +288,7 @@ root-caused (suspects: apt's dpkg-pty EOF drain or its hook-child
 wait under a `timeout(1)` parent), the safe default is the plain
 unwrapped invocation; the mirror-stall exposure is instead bounded at
 the transfer layer (curl/wget/git low-speed aborts, apt's own
-`Acquire::http::Timeout`, and the caching-proxy-service's `read_timeout`).
+`Acquire::http::Timeout`, and the caching proxy's `read_timeout`).
 
 <a id="4220a755-0006"></a>
 
@@ -437,10 +437,10 @@ package). Apt repository keys are pinned the same way, by fingerprint.
 these lines take the newest version their source serves at install time, and
 no pin in this file governs them. The powershell-yaml module: every guest path
 that installs it (the Ubuntu, Amazon Linux 2023 and macOS update scripts, the
-pool-control service guest, and the Windows update and k8s workloads) runs
+pool control service guest, and the Windows update and k8s workloads) runs
 `Install-Module` with no version. The Windows update workload's `winget
 upgrade --all` and its PSWindowsUpdate module, also an unversioned
-`Install-Module`. Every Windows winget install, which carries no `--version`:
+`Install-Module`. Every Windows WinGet install, which carries no `--version`:
 PowerShell and Git on the update workload; Git, the Azure, AWS and Google
 Cloud CLIs, Docker Desktop, kubectl, Helm, OpenTofu, Graphviz, the GitHub CLI
 and mkcert on the k8s workload, where the Linux path pins Helm, OpenTofu and
@@ -546,7 +546,7 @@ cluster whose snapshot is deterministic, so every retry reproduces it exactly.
 hostname is pinned to the slot, and *that* address must not stay behind: it belongs
 to a name the VM no longer answers to, so the next build of the slot asks for one
 already in use. `virt-install` refuses that build outright (`in use by another
-virtual machine`); UTM and Hyper-V accept it and put two live NICs with one address
+VM`); UTM and Hyper-V accept it and put two live NICs with one address
 on one segment, which surfaces later as guests answering for each other and reads as
 a network fault rather than a naming one. So `Rename-VM` asks
 `Test-YurunaGuestMacMatchesName` whether the NIC is still on the outgoing name's
@@ -641,7 +641,7 @@ These details are load-bearing:
   only pre-network lever, and on this guest the seed is the thing that breaks
   it. An unpinned client-id costs a lease; an unclaimed NIC costs the guest.
 - The KVM builders hand `genisoimage` each seed file **by path**, so the file
-  must be named in that invocation as well as written into the seed directory.
+  must be named in that invocation and written into the seed directory.
   Dropping it in the directory is enough for the builders that image a whole
   directory (Hyper-V, UTM) and a silent no-op for the ones that enumerate --
   the ISO builds fine either way.
@@ -917,7 +917,7 @@ the value comes back empty and the report names both raw values
 (`operstate=down,carrier=none`). A down link never reaches DHCP at all,
 so lease-pool questions do not apply. With `IFF_UP` clear, the cause is
 inside the guest: no profile claimed the NIC, or something brought it down.
-Otherwise the missing carrier points to the virtual switch's uplink, cable,
+Otherwise the missing carrier points to the vSwitch's uplink, cable,
 or disabled port. These verdicts print before lease theories because a
 down interface cannot request a lease.
 
@@ -936,7 +936,7 @@ prints "no non-loopback interface is carrier-up" instead -- that is a
 finding, not a pass. The distinction is
 load-bearing: "all carrier-up interfaces hold an IPv4 address" is
 vacuously true on a guest whose only interface is DOWN. Both
-post-mortem routes (SSH into the guest, and the host service)
+postmortem routes (SSH into the guest, and the host service)
 need exactly the network such a guest does not have, so this console
 capture is its only record and its correctness carries
 disproportionate weight.
@@ -1002,14 +1002,14 @@ The file is dual-use: `source` it to get the functions, or run it
 directly with a verb so the `networkRelease` sequence action can invoke
 it by path on the guest console
 (`bash /usr/local/lib/yuruna/yuruna-network.sh release`). The
-entrypoint dispatches `diag` -> `network_diag` and `release` ->
+entry point dispatches `diag` -> `network_diag` and `release` ->
 `network_release`; any other argument prints usage and exits 2.
 
 <a id="4220a755-0014"></a>
 
 ## Guest-update network convergence before handoff
 
-The Linux guest-update scripts wait for the network to settle before
+The Linux guest update scripts wait for the network to settle before
 signaling "script done". Package transactions (apt/dnf) that touch the
 network stack, kernel, or systemd can bounce the primary connection at
 the tail of the transaction, briefly dropping the DHCP lease. The
@@ -1029,9 +1029,11 @@ and non-zero exits are swallowed so `set -e` does not abort.
 
 <a id="4220a755-0015"></a>
 
-## Caching-proxy service CA cert rc60 gate
+<a id="caching-proxy-service-ca-cert-rc60-gate"></a>
 
-The Ubuntu `New-VM.ps1` scripts fetch the caching-proxy-service CA certificate on
+## Proxy CA certificate check for rc60
+
+The Ubuntu `New-VM.ps1` scripts fetch the caching proxy CA certificate on
 the host and base64-embed it in the autoinstall seed
 (`CA_CERT_BASE64_PLACEHOLDER`). The installer's late-commands write the
 cert before any HTTPS apt fetch, so SSL-bump caching works from the first
@@ -1042,14 +1044,14 @@ the guest's HTTPS through the bump (`:3129`) and locks direct `:443`
 egress, so a CA-less guest fails every HTTPS request with curl rc=60
 ("self-signed certificate in certificate chain"). That is why the CA
 fetch is retried under the shared capped-backoff policy -- one blip
-against a slow or flapping caching-proxy-service must not strand the guest
+against a slow or flapping caching proxy must not strand the guest
 without the CA.
 
 A finite host-side retry budget can still be outlasted by a longer proxy
 flap, so the empty-CA case is recovered at two further layers without
 relaxing egress:
 
-- **Host-side fallback.** `Get-CachingProxyServiceCaCertBase64` (in
+- **Host-side fallback.** `Get-CachingProxyServiceCACertBase64` (in
   `Test.CachingProxyService.psm1`, shared by all six ubuntu `New-VM.ps1`) persists
   each successfully fetched CA into the `yuruna-caching-proxy-service.yml` state
   file, keyed by cache host, and reuses it when a later live fetch flaps --
@@ -1071,7 +1073,7 @@ relaxing egress:
   flap-during-provisioning failure into a pass. Installing the CA
   does not relax egress: HTTPS still flows through the auditable bump; the
   self-heal only supplies the trust anchor the bump already expects. The
-  guest side is best-effort and non-fatal: a missing `host.env`, an
+  guest side is best-effort and nonfatal: a missing `host.env`, an
   unreachable host, or an empty body leaves the guest in the original
   rc=60 state with a clear diagnostic, never aborting the update run.
 - **Re-anchoring at every step boundary.** An empty seed CA is not the only
@@ -1118,7 +1120,7 @@ scripts must also resolve **which IP** serves the CA:
 
 ### Defining utm cache vm bridged discovery
 
-The macOS UTM ubuntu `New-VM.ps1` scripts detect the caching-proxy-service and
+The macOS UTM ubuntu `New-VM.ps1` scripts detect the caching proxy and
 inject its proxy URL into the autoinstall seed when available. The cache
 VM is bridged to the host's physical NIC
 (`VZBridgedNetworkDeviceAttachment` in `config.plist.template`), so it
@@ -1215,8 +1217,8 @@ https://yuruna.link/4220a755-001a
 
 On all three drivers, Linux service VM builders bake the Syzygy service's
 IP and port into the seed in their `Yuruna host coordinates` phase.
-The caching-proxy-service builders use them so
-the cache VM's cloud-init build block fetches collector/parser source
+The caching proxy builders use them so
+the cache VM's cloud-init build block fetches the source for the pool aggregator and Squid access log parser
 from the LOCAL host working tree (`/yuruna-repo/`) instead of public
 GitHub -- a rebuild never waits on the private->public mirror.
 `$env:YURUNA_GUEST_REACHABLE_HOST_IP` overrides the resolved host IP
@@ -1230,7 +1232,7 @@ renderer seeds (`/etc/yuruna/build-source.sha256`, from
 a file that differs is removed and its service is not built. The
 GitHub fallback is pinned to the host's commit, so a working tree with
 uncommitted changes to those sources builds only from the host. The
-stash, pool-control and download-agent seeds take the framework as an
+stash, pool control service and download agent seeds take the framework as an
 archive of the commit `host.env` names, requested with `?commit=` and
 extracted only when it matches the seeded
 `/etc/yuruna/framework-archive.sha256`; otherwise they fall through to
@@ -1254,11 +1256,11 @@ network it was derived for -- so each driver resolves the two together:
 - **macos.utm**: the host address mirrors the NetworkMode decision made
   in the same script: a wired (Ethernet) default route makes the cache
   VM bridged (LAN IP), reaching the host at its LAN address
-  (`Get-BestHostIp`); on a standalone start with no mode set, a Wi-Fi
+  (`Get-BestHostIP`); on a standalone start with no mode set, a Wi-Fi
   default route makes it UTM Shared NAT,
   reaching the host at the VZ gateway
-  (`Get-GuestReachableHostIp` = `192.168.64.1`).
-- **windows.hyper-v**: `Get-GuestReachableHostIp -SwitchName` derives
+  (`Get-GuestReachableHostIP` = `192.168.64.1`).
+- **windows.hyper-v**: `Get-GuestReachableHostIP -SwitchName` derives
   the host address from the vSwitch resolved earlier in the script
   (Default Switch = the `172.x` NAT gateway; External vSwitch = the
   host's LAN IP).
@@ -1297,8 +1299,8 @@ network like the other two, not inherited from the host's resolver:
 `Get-YurunaPoolSeedValue` / `Get-YurunaStashSeedValue`
 (`test/modules/Test.PoolStorage.psm1`) substitute the guest-reachable
 host address whenever the resolved one is loopback or link-local, and
-the caching-proxy-service's `yuruna-config-fetch.sh` does the equivalent in the
-guest for the address the config service hands it at runtime.
+the caching proxy's `yuruna-config-fetch.sh` does the equivalent in the
+guest for the address the configuration service hands it at runtime.
 
 On **macos.utm** the mode is resolved once per build by
 `Resolve-UtmNetworkMode` and rendered into the bundle's
@@ -1307,25 +1309,24 @@ baked into the guest. `Start-Syzygy.ps1` defaults to Bridged mode so each
 service VM can obtain a LAN DHCP address. Standalone service starts select
 Shared NAT automatically on Wi-Fi when no mode is set. In Shared mode,
 `Add-PortMap` publishes service endpoints through the host. Stash takes
-`:2222` because the Mac's own sshd owns `:22`; pool-control takes `:8091`
-because the caching-proxy-service already forwards `:80` for its CA-cert endpoint --
+`:2222` because the Mac's own sshd owns `:22`; the pool control service takes `:8091`
+because the caching proxy already forwards `:80` for its CA-cert endpoint --
 reusing it would publish the cache at the URL the
-pool-control bring-up prints, and the Mac's own host and Syzygy services
-listen on `:8080` and `:8081`; and the download-agent service takes
+pool control service bring-up prints, and the Mac's own host and Syzygy services
+listen on `:8080` and `:8081`; and the download agent takes
 `:8082`, the next free port clear of all three. The allocation is
 therefore fixed per service rather than picked at runtime:
 
 | Service | Host port on a Shared NAT Mac | Guest port |
 |---|---|---|
-| caching-proxy-service | `80` (plus its own squid/dashboard ports) | 80 |
+| caching proxy | `80` (plus its own squid/dashboard ports) | 80 |
 | stash service | `2222` | 22 |
-| pool-control service | `8091` | 80 |
-| download-agent service | `8082` | 80 |
+| pool control service | `8091` | 80 |
+| download agent | `8082` | 80 |
 
 Because the beacon's announce is derived from the connection's source IP
--- NAT-internal, and unroutable from any peer -- the download-agent
-service's **marker** carries the published endpoint instead:
-`downloadAgentServiceBaseUrl` is written as
+-- NAT-internal, and unroutable from any peer -- the download agent's **marker** carries the published endpoint instead:
+`downloadAgentBaseUrl` is written as
 `http://<mac-lan-ip>:8082/` on a Shared NAT bundle, and as the VM's own
 address on a bridged one. A Shared NAT Mac is still a reduced-value
 placement for the agent; prefer a bridged host.
@@ -1353,7 +1354,7 @@ to retry. Two shapes must both be recognized:
 A rate limit is keyed to the egress IP's quota window and will not
 clear on a 10-30 s retry, so the scripts surface operator guidance
 (wait, authenticate the pull-through proxy, bake the image into the
-guest base, or check the caching-proxy-service's zot endpoint) and exit
+guest base, or check the caching proxy's zot endpoint) and exit
 immediately instead of burning the remaining retry budget on a
 foregone conclusion.
 
@@ -1367,7 +1368,7 @@ The Ubuntu guest provisioning scripts (`*.k8s.sh`, `*.code.sh`,
 (`pkgs.k8s.io/.../Release.key`), Microsoft
 (`packages.microsoft.com/keys/microsoft.asc`), and Google
 (`dl.google.com/linux/linux_signing_key.pub`) -- over the guest's
-SSL-bump caching-proxy-service, which is a **trust boundary**: a tampering proxy
+SSL-bump caching proxy, which is a **trust boundary**: a tampering proxy
 or CDN could otherwise land an attacker key in apt's trust store.
 `_yuruna_verify_key_fpr` verifies every downloaded key against a pinned
 allow-set of PRIMARY-key fingerprints before it is trusted:
@@ -1432,7 +1433,7 @@ or to nothing at all. A stale switch on a non-bridgeable uplink has a
 dead port (its vEthernet sits at APIPA) and would strand guests with
 eth0 DOWN; catching that is the reuse validation below, not this
 divert. When either path declines to bridge, cache export to the LAN
-rides host port-forwarders (`Test-CacheVmOnYurunaExternalSwitch` ->
+rides host port-forwarders (`Test-CacheVMOnYurunaExternalSwitch` ->
 `$false` -> `netsh portproxy`), exactly as macOS does over Wi-Fi.
 
 The divert logs Verbose, not Warning: on a Wi-Fi/USB-uplink host this
@@ -1496,7 +1497,7 @@ the same fully-working topology every Wi-Fi host runs on every cycle.
 Guests get no bridged LAN address, reach the host at the Default Switch
 NAT gateway, and any LAN-facing service rides host port-forwarders.
 Nothing is repaired and nothing is deleted: the switch object, and the
-long-lived caching-proxy / stash / pool-control service VMs still
+long-lived caching proxy / stash / pool control VMs still
 attached to it, are left exactly as they are.
 
 Two bounds on that substitution:
@@ -1747,7 +1748,7 @@ Both pins apply at profile creation, and nobody rebuilds a working bridge -- so
 a host built before they existed would keep renumbering forever while the
 remedy sat in this document. `pwsh test/Test-Config.ps1` therefore **applies**
 it rather than printing it, through `Set-HostBridgeDhcpIdentity`. That check is
-the runner's pre-cycle gate, so it runs on every host at every runner start.
+the runner's pre-cycle configuration check, so it runs on every host at every runner start.
 
 Running it unattended is safe for one narrow reason: `nmcli connection modify`
 writes the stored profile and does **not** reactivate it. The live connection
@@ -1778,11 +1779,11 @@ and neither implies the other.
 
 Identity is the constant, not the address. Each guest is seeded with two
 coordinates DHCP cannot invalidate -- the host's `hostId`, and the
-caching-proxy machine's address, which is pinned by MAC reservation -- and
+caching proxy machine's address, which is pinned by MAC reservation -- and
 the seeded host-service address is treated as a **hint**.
 
 When that hint stops answering, `yuruna-host-locate` asks the pool
-aggregator on the caching-proxy machine where the `hostId` lives now, probes
+aggregator on the cache VM where the `hostId` lives now, probes
 the answer from the guest's own vantage point, and rewrites
 `/etc/yuruna/host.env`, the `yuruna-host` alias in `/etc/hosts`, and
 `wgetrc`'s `no_proxy`. Consumers keep reading `YURUNA_HOST_SERVICE_IP` and
@@ -1800,7 +1801,7 @@ Two properties are worth knowing:
 - **A guest on a NAT network is already immune.** libvirt's `default`, the
   Hyper-V Default Switch and UTM's Shared mode all put the host at a gateway
   address no lease can move. The resolver is inert there by design.
-- **A lab with no caching-proxy machine has no directory.** Those guests keep
+- **A lab with no caching proxy machine has no directory.** Those guests keep
   the seeded hint and behave exactly as they did before this mechanism
   existed, so pinning the host address is the whole answer there.
 
@@ -1897,10 +1898,10 @@ lab whose DHCP server is the site router.
 (and its Windows peer `yuruna-host-locate.ps1`) is an indirection the
 consumers never see. Identity is the constant on both ends: the host is
 named by its `hostId`, persistent across reboots, reimages and address
-changes, and the directory that resolves it lives on the caching-proxy
+changes, and the directory that resolves it lives on the caching proxy
 machine, whose address is pinned by MAC reservation and is therefore the
 one coordinate a guest can be born knowing. Both are seeded as **facts**;
-the host-service address is seeded as a **hint**.
+the host service address is seeded as a **hint**.
 
 Nothing here throws. A guest that cannot resolve ends up exactly where it
 would have been -- the caller degrades on a return code, and
@@ -1981,7 +1982,7 @@ on a guest with no tooling installed -- a bounded read keeps a pathological
 
 `__yhl_http_get` is one bounded, proxy-free GET to stdout, non-zero when the
 peer did not answer. `--no-proxy` / `--noproxy '*'` are load-bearing: the
-caching-proxy-service and the host are both on the LAN and both already sit
+caching proxy and the host are both on the LAN and both already sit
 in the guest's `no_proxy` list, but a project script that exported its own
 `http_proxy` would otherwise route this through Squid and cache an address
 lookup. An address lookup is the one answer in this framework that must
@@ -2012,7 +2013,7 @@ pointing at nothing -- loopback at this guest itself, link-local at whatever
 answers first on the segment. A probe cannot tell those apart from a real
 host, so the rejection has to happen before the probe, not after it.
 
-The check also requires an `http://` or `https://` scheme and a non-empty
+The check also requires an `http://` or `https://` scheme and a nonempty
 host part, and rejects `0.0.0.0` and the multicast range `224.` - `239.`,
 which name no single machine at all. The host part is peeled with parameter
 expansion rather than a parser because this runs during bootstrap with no
@@ -2066,7 +2067,7 @@ best-effort. Best-effort is the point, not a shortcut: a guest with a
 read-only `/etc`, or one whose sudo is gone, has still resolved the address
 correctly in memory, and the export the caller receives is what unblocks the
 step it is running right now. Failing the resolve because a file could not
-be written would trade a working step for a tidy filesystem.
+be written would trade a working step for a tidy file system.
 
 `__yhl_install_file` moves a staged temp file over its destination directly
 first -- the elevation is not always needed, and a process that can already
@@ -2108,7 +2109,7 @@ unscoped would land in the caller's shell.
 
 Both coordinates of the indirection are required before the directory is
 asked. A guest imaged before this file existed carries neither, and a lab
-with no caching-proxy machine has no directory -- in both cases the honest
+with no caching proxy machine has no directory -- in both cases the honest
 answer is that this guest cannot re-resolve, and the caller's existing
 unreachable path is the right one.
 
@@ -2234,7 +2235,7 @@ going away with `/tmp`.
 
 ### Why the claim is confirmed before it is used
 
-`mkdir` is decided by exactly one caller on any POSIX filesystem, and the
+`mkdir` is decided by exactly one caller on any POSIX file system, and the
 tiebreak that follows it is the belt to that brace. Every winner appends its
 pid to `claim` and settles briefly; only the process whose pid is the first
 line of that file goes on to start the payload. A second winner logs
@@ -2245,9 +2246,9 @@ runner.
 The cost is one append and a fifth of a second, on the start path only, paid
 once per step. What it buys is the guarantee everything else rests on -- a
 payload that seeds records and asserts counts over them must run once or not
-at all -- and "the filesystem promised" is a thin thing to rest that on when
+at all -- and "the file system promised" is a thin thing to rest that on when
 the check is this cheap. It also makes the property testable rather than
-assumed: on a filesystem whose `mkdir` is not atomic, the claim alone would
+assumed: on a file system whose `mkdir` is not atomic, the claim alone would
 admit two starters, and the tiebreak is what keeps a double winner from
 becoming a double run.
 
@@ -2335,6 +2336,13 @@ orderly close all end that input, so each of them ends the browser and removes
 its folder, and no state is left on the host. A tunnel opened with `ssh -N`
 would have no remote command to tie the browser to, and it would outlive an
 owner that was killed.
+
+On the host, [`Test.WebSession`](../test/modules/Test.WebSession.psm1)
+uses the SSH tunnel to reach the browser's DevTools endpoint. Its registries
+retain one session per VM and a generation counter across forced imports of
+the web and SSH modules. A script block or PowerShell class instance would
+retain a dependency on the module that created it, so the session stores only
+data and .NET objects. Unloading a module leaves the tunnel open for its owner.
 
 <a id="4220a755-0062"></a>
 
@@ -2500,7 +2508,7 @@ whichever the table's order happens to yield, and half the time that is
 the address the guest no longer answers on -- a lookup that succeeds
 loudly and connects to nothing.
 
-`Get-KvmNeighborIp` collects every row carrying the wanted MAC and
+`Get-KvmNeighborIP` collects every row carrying the wanted MAC and
 orders them by how recently the kernel confirmed the entry:
 `REACHABLE` first (verified within the last few seconds), then
 statically configured `PERMANENT`/`NOARP`, then the in-flight
@@ -2554,7 +2562,7 @@ a running-state check, so a stopped or absent domain never pays.
 
 ### Why the guest agent is asked first
 
-`Get-VMIp` runs an ordered ladder -- agent, lease, arp, neighbor table,
+`Get-VMIP` runs an ordered ladder -- agent, lease, arp, neighbor table,
 neighbor table after an active refresh -- and the first rung to produce
 an address ends it. That first-answer-wins shape is what makes the order
 load-bearing: a rung that answers *wrongly* ends the ladder just as
@@ -2734,7 +2742,7 @@ disk -- but a script that sources it once at the top holds whatever the
 address was when it started, and these scripts run for minutes on a host
 whose DHCP lease moves under them. Re-sourcing immediately before each
 use costs nothing and is the difference between following the host and
-being stranded by it. The Ubuntu guest-update script wraps that read in
+being stranded by it. The Ubuntu guest update script wraps that read in
 `yuruna_host_env`; the amisad guest scripts wrap the same shape in
 `amisad_host_fetch`.
 
@@ -2753,7 +2761,7 @@ no better answer.
 ### Why the single-VM fallback is gated
 
 The amisad fulfillment scenario resolves the edge VM's address -- the KVM
-`192.168.122.0/24` neighbor entry first, then the handoff file the host
+`192.168.122.0/24` neighbor entry first, then the handoff file the
 host service publishes -- and deploys `slice-runtime` there. When no
 address resolves, the branch that follows can run the whole scenario
 against this one VM instead, then assert the full Target Verification
@@ -2808,9 +2816,9 @@ independent prompt-suppression settings and the helper registration.
 
 ## Local Subnet Connectivity
 
-During `setup.ps1` execution, service VMs (such as the caching-proxy-service or stash service) must reach the host across the local subnet (typically a `/24`). If host-level firewall rules or network isolation block that traffic, the `setup.ps1` preflight fails.
+During `setup.ps1` execution, service VMs (such as the caching proxy or stash service) must reach the host across the local subnet (typically a `/24`). If host-level firewall rules or network isolation block that traffic, the `setup.ps1` preflight fails.
 
-Follow the instructions below for your operating system.
+Follow the instructions below for your OS.
 
 ---
 
@@ -2922,7 +2930,9 @@ Test-Connection -TargetName 192.168.7.1 -Count 2
 
 <a id="4220a755-005a"></a>
 
-### 1. Check Packet Filter (PF) Status
+<a id="1-check-packet-filter-pf-status"></a>
+
+### 1. Check PF status
 
 Inspect whether the macOS `pf` firewall is active and blocking local traffic:
 
@@ -2992,6 +3002,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4211664b-fb87-4dab-a225-c1006746d404
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -222,13 +222,13 @@ Describe 'hyper-v DHCP capture: one line says whether the guest ever asked' {
 
 Describe 'hyper-v serial console capture: the guest-side record of a silence' {
     BeforeAll {
-        $script:NewVmText = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $script:DriverPath) 'New-UbuntuServerVM.ps1')
+        $script:NewVMText = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $script:DriverPath) 'New-UbuntuServerVM.ps1')
         $script:OverlayText = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $PSCommandPath) '../../host/vmconfig/ubuntu.server.hyperv.overlay.yml')
     }
     It 'gives the guest a COM1 named pipe at creation, without making the pipe a precondition' {
-        $script:NewVmText | Should -Match "'Hyper-V\\Set-VMComPort' -Parameter @\{ VMName = \`$VMName; Number = 1; Path ="
-        $script:NewVmText | Should -Match 'pipe\\yuruna-serial-\$VMName' -Because 'the reader connects to the pipe by this name'
-        $script:NewVmText | Should -Match "'Hyper-V\\Set-VMComPort'[^\r\n]*-Optional" -Because 'a platform without COM ports must still create the VM'
+        $script:NewVMText | Should -Match "'Hyper-V\\Set-VMComPort' -Parameter @\{ VMName = \`$VMName; Number = 1; Path ="
+        $script:NewVMText | Should -Match 'pipe\\yuruna-serial-\$VMName' -Because 'the reader connects to the pipe by this name'
+        $script:NewVMText | Should -Match "'Hyper-V\\Set-VMComPort'[^\r\n]*-Optional" -Because 'a platform without COM ports must still create the VM'
     }
     It 'arms the reader beside the DHCP capture, gated on the start succeeding' {
         $fn = [regex]::Match($script:DriverText, '(?s)function Start-VM \{.*?\n\}').Value
@@ -520,25 +520,25 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
                 return 'released'
             } finally { $server.Dispose() }
         }
-        function Get-ChildProcessId {
+        function Get-ChildProcessID {
             return @(Get-Process | Where-Object { $_.Parent -and $_.Parent.Id -eq $PID } | ForEach-Object Id)
         }
         # Whether a process still runs, waiting a little for one that was just
         # killed. A killed process whose exit nobody has collected yet is a
         # zombie on Linux, which runs nothing.
         function Test-ReaderProcessRunning {
-            param([int]$Id, [int]$WithinSeconds = 10)
+            param([int]$ID, [int]$WithinSeconds = 10)
             $deadline = [DateTime]::UtcNow.AddSeconds($WithinSeconds)
             while ($true) {
-                $running = (Get-Process -Id $Id -ErrorAction SilentlyContinue) -and
-                    -not ($IsLinux -and ([string](Get-Content -LiteralPath "/proc/$Id/stat" -Raw -ErrorAction SilentlyContinue)) -match '^\d+ \(.*\) Z ')
+                $running = (Get-Process -ID $ID -ErrorAction SilentlyContinue) -and
+                    -not ($IsLinux -and ([string](Get-Content -LiteralPath "/proc/$ID/stat" -Raw -ErrorAction SilentlyContinue)) -match '^\d+ \(.*\) Z ')
                 if (-not $running) { return $false }
                 if ([DateTime]::UtcNow -ge $deadline) { return $true }
                 Start-Sleep -Milliseconds 200
             }
         }
         # The pid a stand-in reader wrote to its marker, once it has written it.
-        function Wait-MarkerProcessId {
+        function Wait-MarkerProcessID {
             param([string]$Path)
             $deadline = [DateTime]::UtcNow.AddSeconds(30)
             while ([DateTime]::UtcNow -lt $deadline) {
@@ -571,8 +571,8 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
         $release = Join-Path $TestDrive "$name.release"
         $guest = Start-Job -Name "guest-$name" -ScriptBlock $script:SilentGuest -ArgumentList $jobName, $ready, $release
         try {
-            $null = Wait-MarkerProcessId -Path $ready
-            $before = Get-ChildProcessId
+            $null = Wait-MarkerProcessID -Path $ready
+            $before = Get-ChildProcessID
             Start-VMSerialCapture -VMName $name | Should -Be $true
             $first = @(Get-Job | Where-Object { $_.Name -eq $jobName })
             $first.Count | Should -Be 1
@@ -586,7 +586,7 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
                 try { $bytesRead = [long](Get-Content -Raw -LiteralPath $statePath -ErrorAction Stop | ConvertFrom-Json).bytesRead } catch { $bytesRead = 0 }
             }
             (Read-VMSerialCapture -VMName $name).Text | Should -Be "login:`n" -Because 'the reader must hold the guest''s pipe before the stop'
-            $reader = @(Get-ChildProcessId | Where-Object { $_ -notin $before })
+            $reader = @(Get-ChildProcessID | Where-Object { $_ -notin $before })
             $reader.Count | Should -Be 1 -Because 'the reader runs in a process of its own'
             Start-Sleep -Milliseconds 300
             $out = Join-Path $TestDrive "$name-out"
@@ -600,7 +600,7 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
             $result | Should -Be $true
             $clock.Elapsed.TotalSeconds | Should -BeLessThan 15 -Because 'the stop ends the reader at its cap instead of waiting for the guest to write'
             $guest.State | Should -Be 'Running' -Because 'the guest was still silent when the stop returned'
-            Test-ReaderProcessRunning -Id $reader[0] | Should -BeFalse -Because 'a reader that cannot see the stop request is killed'
+            Test-ReaderProcessRunning -ID $reader[0] | Should -BeFalse -Because 'a reader that cannot see the stop request is killed'
             if ($Path -eq 'save') {
                 [IO.File]::ReadAllText((Join-Path $out 'serial-console.log')) | Should -Be "login:`n" -Because 'what the reader read before the kill is kept'
                 Get-Content -LiteralPath (Join-Path $out 'serial-console.info.txt') | Should -Contain 'connects: 1'
@@ -626,7 +626,7 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
         $release = Join-Path $TestDrive "$name.release"
         $guest = Start-Job -Name "guest-$name" -ScriptBlock $script:SilentGuest -ArgumentList $jobName, $ready, $release
         try {
-            $null = Wait-MarkerProcessId -Path $ready
+            $null = Wait-MarkerProcessID -Path $ready
             Start-VMSerialCapture -VMName $name | Should -Be $true
             $statePath = Join-Path $env:TEMP "yuruna-serial-$name.state.json"
             $deadline = [DateTime]::UtcNow.AddSeconds(60)
@@ -666,12 +666,12 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
             [System.Threading.Thread]::Sleep(10000)
         }
         try {
-            $standIn = Wait-MarkerProcessId -Path $marker
+            $standIn = Wait-MarkerProcessID -Path $marker
             $clock = [System.Diagnostics.Stopwatch]::StartNew()
             Stop-VMSerialCapture -VMName $name | Should -Be $false -Because 'a reader the stop could not end is reported'
             $clock.Elapsed.TotalSeconds | Should -BeLessThan 8 -Because 'the stop waits no longer than its cap for a reader it cannot end'
             @(Get-Job | Where-Object { $_.Name -eq "yuruna-serial-$name" }).Count | Should -Be 1 -Because 'a job is removed only once it has ended, so the next stop by name finds it'
-            Test-ReaderProcessRunning -Id $standIn -WithinSeconds 0 | Should -BeTrue -Because 'a reader that named no process has no process the stop may kill'
+            Test-ReaderProcessRunning -ID $standIn -WithinSeconds 0 | Should -BeTrue -Because 'a reader that named no process has no process the stop may kill'
         } finally {
             $null = Wait-Job -Job $job -Timeout 25
             Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
@@ -688,11 +688,11 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
             [System.Threading.Thread]::Sleep(10000)
         }
         try {
-            $holder = Wait-MarkerProcessId -Path $marker
+            $holder = Wait-MarkerProcessID -Path $marker
             $clock = [System.Diagnostics.Stopwatch]::StartNew()
             Stop-VMSerialCapture -VMName $name | Should -Be $true -Because 'the process the reader named has ended, so no reader is left to end'
             $clock.Elapsed.TotalSeconds | Should -BeLessThan 8 -Because 'the stop waits no longer than its cap for a job that has not ended'
-            Test-ReaderProcessRunning -Id $holder -WithinSeconds 0 | Should -BeTrue -Because 'a process id alone is never identity: the process holding it started at another time'
+            Test-ReaderProcessRunning -ID $holder -WithinSeconds 0 | Should -BeTrue -Because 'a process id alone is never identity: the process holding it started at another time'
             @(Get-Job | Where-Object { $_.Name -eq "yuruna-serial-$name" }).Count | Should -Be 1 -Because 'a job is removed only once it has ended'
         } finally {
             $null = Wait-Job -Job $job -Timeout 25
@@ -921,7 +921,7 @@ Describe 'hyper-v VM storage state: whether a checkpoint exists lands with the f
         Save-VMStorageState -VMName 'yuruna-nonexistent-vm' -OutputDirectory $out | Should -BeTrue
         $text = Get-Content -Raw (Join-Path $out 'vm-storage.state.txt')
         $text | Should -Match '(?m)^vmName:\s+yuruna-nonexistent-vm'
-        $text | Should -Match "(?m)^vm:\s+\($Vm\)"
+        $text | Should -Match "(?m)^vm:\s+\($VM\)"
         $text | Should -Match '(?m)^checkpoint: \(not read\)'
         $text | Should -Match '(?m)^record:\s+\(not read\)'
         $text | Should -Match '(?m)^disk:\s+\(not read\)'

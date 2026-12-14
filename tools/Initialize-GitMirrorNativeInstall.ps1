@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ade151-5e4e-4637-bbf8-67abbffea511
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,6 +7,7 @@
 .PROJECTURI https://yuruna.com
 #>
 #requires -Version 7
+
 <#
 .SYNOPSIS
     Prepare and measure explicitly disposable native installer qualification.
@@ -169,7 +170,7 @@ if ($Action -in @('MoveConfiguration', 'RestoreLegacyIdentity')) {
     Import-Module (Join-Path $candidateRoot 'automation/Yuruna.StateFile.psm1') -DisableNameChecking
     Import-Module (Join-Path $candidateRoot 'test/modules/Test.SingleInstance.psm1') -DisableNameChecking
     $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $RuntimeDir
-    if ($launch.Valid -and (Get-YurunaProcessStartUnixMs -ProcessId ([int]$launch.Record.runner.pid)) -eq [long]$launch.Record.runner.startTimeUnixMs) {
+    if ($launch.Valid -and (Get-YurunaProcessStartUnixMs -ProcessID ([int]$launch.Record.runner.pid)) -eq [long]$launch.Record.runner.startTimeUnixMs) {
         throw 'The fixture runner must be stopped while changing configuration layout.'
     }
     if ($Action -eq 'MoveConfiguration') {
@@ -266,7 +267,7 @@ if ($Action -eq 'Diverge') {
 Import-Module (Join-Path $candidateRoot 'test/modules/Test.SingleInstance.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $candidateRoot 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
 Import-Module (Join-Path $candidateRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
-$ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath
+$ConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath
 # These variables are scoped to this short-lived adapter process. Production
 # readers use the same selected configuration and private runtime as the runner.
 $env:YURUNA_CONFIG_PATH = $ConfigPath
@@ -286,7 +287,7 @@ function Write-NativeInstallObservation {
 }
 
 function Get-NativeFixtureConfig {
-    $document = Get-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -NoCache
+    $document = Get-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath -NoCache
     if (-not $document.Exists) { throw "The installed configuration is missing at $($document.Path)." }
     return $document
 }
@@ -296,7 +297,7 @@ function Test-NativeRunnerAlive {
     [OutputType([bool])]
     param($Launch)
     return $Launch.Valid -and
-        (Get-YurunaProcessStartUnixMs -ProcessId ([int]$Launch.Record.runner.pid)) -eq [long]$Launch.Record.runner.startTimeUnixMs
+        (Get-YurunaProcessStartUnixMs -ProcessID ([int]$Launch.Record.runner.pid)) -eq [long]$Launch.Record.runner.startTimeUnixMs
 }
 
 if ($Action -eq 'Enroll') {
@@ -307,16 +308,16 @@ if ($Action -eq 'Enroll') {
     if ($endpoint.Scheme -notin @('http', 'https') -or $endpoint.UserInfo -or
         $endpoint.Query -or $endpoint.Fragment -or $endpoint.AbsolutePath -ne '/') { throw 'Mirror URL must be a credential-free origin.' }
     $keyExport = Get-Content -LiteralPath $MirrorKeyExportPath -Raw | ConvertFrom-Json -AsHashtable
-    $keyId = [string](Get-ConfigMirrorKeyId -Value $keyExport.publicKey)
-    if ($keyId -cne $keyExport.keyId) { throw 'The provisioning key export fingerprint is invalid.' }
+    $keyID = [string](Get-ConfigMirrorKeyID -Value $keyExport.publicKey)
+    if ($keyID -cne $keyExport.keyId) { throw 'The provisioning key export fingerprint is invalid.' }
     # The merge reads the file and the write replaces it: under the config's
     # write lock no other writer (a fixture runner's cycle-start reconcile, the
     # validator) can land in between and be overwritten with values read before.
-    Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
+    Use-YurunaConfigLock -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
         $snapshot = Get-NativeFixtureConfig
         $current = $snapshot.Content
-        $templatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Template
-        $template = (Get-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $templatePath).Content
+        $templatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $TargetRoot -Template
+        $template = (Get-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $templatePath).Content
         if (-not $template.repositories.mirror) { throw 'Install the mirror-aware template before enrollment.' }
         $proposed = ConvertTo-MergedHashtable -Template $template -Current $current
         if ($current.Contains('secrets')) { $proposed['secrets'] = $current.secrets }
@@ -326,16 +327,16 @@ if ($Action -eq 'Enroll') {
         if ($keys -cnotcontains $keyExport.publicKey) { $proposed.repositories.mirror.verificationPublicKeys = $keys + @($keyExport.publicKey) }
         $changes = @(Get-ConfigMirrorChange -Current $current -Proposed $proposed)
         if (-not @($changes | Where-Object Path -CEQ repositories.mirror.verificationPublicKeys).Count) { throw 'Enrollment must exercise an explicit new key addition.' }
-        $previous = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -Previous
+        $previous = Get-YurunaConfigPath -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath -Previous
         foreach ($change in $changes) { Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (previous versions: $previous)" -InformationAction Continue }
-        $write = Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -Content $proposed `
+        $write = Set-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath -Content $proposed `
             -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-enroll' -Confirm:$false
         if (-not $write.Wrote -or -not $write.PreviousPath) { throw 'Enrollment could not write the selected configuration.' }
         $saved = (Get-NativeFixtureConfig).Content
         $unrelatedChanges = @(Get-ConfigLeafChange -Current $current -Merged $saved | Where-Object Path -NotLike 'repositories.mirror.*')
         if ($unrelatedChanges.Count -or @(Get-DroppedConfigField -Current $current -Merged $saved).Count) { throw 'Enrollment changed unrelated operator configuration.' }
         Write-NativeInstallObservation -Name enrollment.json -Value @{
-            keyId=$keyId; reportedChanges=@($changes); backupSha256=(Get-FileHash -LiteralPath $write.PreviousPath).Hash.ToLowerInvariant()
+            keyId=$keyID; reportedChanges=@($changes); backupSha256=(Get-FileHash -LiteralPath $write.PreviousPath).Hash.ToLowerInvariant()
             operatorValuesPreserved=$true; keyEnrolled=(@($saved.repositories.mirror.verificationPublicKeys) -ccontains $keyExport.publicKey)
         }
     }
@@ -348,7 +349,7 @@ if ($Action -eq 'RunGate') {
     Import-Module (Join-Path $candidateRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
     $before = [IO.File]::ReadAllBytes($ConfigPath)
     $oldConfig = [Text.Encoding]::UTF8.GetString($before) | ConvertFrom-Yaml -Ordered
-    $gate = Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path `
+    $gate = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path `
         -ArgumentList @('-NoProfile', '-NonInteractive', '-File', (Join-Path $TargetRoot 'test/Test-Config.ps1'), '-ConfigPath', $ConfigPath) `
         -TimeoutSeconds 1200 -MaxCapturedChars 1048576
     [IO.File]::WriteAllText((Join-Path $StatePath "gate-$GateExpectation.log"), [string]$gate.Output)
@@ -377,7 +378,7 @@ if ($Action -eq 'RunGate') {
         # A known endpoint without an enrolled key must remain untrusted.
         if (-not $source.context.url -or
             ($MirrorUrl -and $source.context.url.TrimEnd('/') -cne $MirrorUrl.TrimEnd('/'))) {
-            throw 'Re-upgrade must retain the prior proxy address through vmStart.cachingProxyIp for its actual untrusted observation.'
+            throw 'Re-upgrade must retain the prior proxy address through vmStart.cachingProxyIPAddress for its actual untrusted observation.'
         }
         $selected = Resolve-GitSourceSelection -RepositoryUrl https://github.com/alissonsol/yuruna.git -Ref refs/heads/main `
             -SourceContext $source.context -DeadlineUtc ([DateTimeOffset]::UtcNow.AddSeconds(45)) -Operation Gate
@@ -393,13 +394,13 @@ if ($Action -eq 'Drain') {
     $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $RuntimeDir
     if (-not (Test-NativeRunnerAlive $launch)) { throw 'Clean-stop qualification requires a live production runner.' }
     $current = (Get-NativeFixtureConfig).Content
-    if ($current.pool.enabled -or $current.pool.configurationGitUrl) { throw 'The clean-stop fixture must not belong to an operator pool.' }
-    $hostId = (Get-Content -LiteralPath (Join-Path $RuntimeDir host.uuid) -Raw).Trim()
-    if ($hostId -cnotmatch '^42[0-9a-f]{30}$') { throw 'The live runner has no valid host identity.' }
+    if ($current.pool.enabled -or $current.pool.configurationRepositoryUrl) { throw 'The clean-stop fixture must not belong to an operator pool.' }
+    $hostID = (Get-Content -LiteralPath (Join-Path $RuntimeDir host.uuid) -Raw).Trim()
+    if ($hostID -cnotmatch '^42[0-9a-f]{30}$') { throw 'The live runner has no valid host identity.' }
     $poolRoot = Join-Path $StatePath drain-origin
     if (Test-Path -LiteralPath $poolRoot) { throw 'Clean-stop origin already exists.' }
     $null = New-Item -ItemType Directory -Path $poolRoot
-    @{ schemaVersion=4; pools=@(@{poolId='qualification'; poolGuid=[guid]::NewGuid().ToString(); configuredState='drain'; members=@($hostId)}) } |
+    @{ schemaVersion=4; pools=@(@{poolId='qualification'; poolGuid=[guid]::NewGuid().ToString(); configuredState='drain'; members=@($hostID)}) } |
         ConvertTo-Yaml | Set-Content -LiteralPath (Join-Path $poolRoot pools.yml)
     & git init -q $poolRoot
     & git -C $poolRoot add pools.yml
@@ -407,13 +408,13 @@ if ($Action -eq 'Drain') {
     if ($LASTEXITCODE) { throw 'Could not create the private drain origin.' }
     $drainVersion = $null
     try {
-        $drainEdit = Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
+        $drainEdit = Use-YurunaConfigLock -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
             $snapshot = Get-NativeFixtureConfig
             $proposed = (Get-NativeFixtureConfig).Content
-            $proposed.pool.enabled=$true; $proposed.pool.configurationGitUrl=[uri]::new($poolRoot).AbsoluteUri
+            $proposed.pool.enabled=$true; $proposed.pool.configurationRepositoryUrl=[uri]::new($poolRoot).AbsoluteUri
             $proposed.pool.localClonePath=Join-Path $RuntimeDir drain-pool
             $proposed.pool.pullTimeoutSeconds=15
-            Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -Content $proposed `
+            Set-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath -Content $proposed `
                 -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-drain' -Confirm:$false
         }
         if (-not $drainEdit.Wrote -or -not $drainEdit.PreviousPath) { throw 'Clean-stop configuration was not updated.' }
@@ -428,8 +429,8 @@ if ($Action -eq 'Drain') {
             $stopped.Record.runner.pid -ne $launch.Record.runner.pid) { throw 'The real runner did not exit cleanly through its pool-drain path.' }
     } finally {
         if ($drainVersion) {
-            Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
-                $null = Restore-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath `
+            Use-YurunaConfigLock -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
+                $null = Restore-YurunaConfigDocument -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath `
                     -Version $drainVersion -Writer 'git-mirror-drain-restore' -Confirm:$false
             }
         }
@@ -545,7 +546,7 @@ do {
     $alive = $false
     if ($launch.Valid) {
         $identity = $launch.Record.runner
-        $alive = (Get-YurunaProcessStartUnixMs -ProcessId ([int]$identity.pid)) -eq [long]$identity.startTimeUnixMs
+        $alive = (Get-YurunaProcessStartUnixMs -ProcessID ([int]$identity.pid)) -eq [long]$identity.startTimeUnixMs
     }
     if ($ExpectStopped) { if (-not $alive) { break } }
     elseif ($alive -or -not ($RequireRunner -or $Action -eq 'Capture')) { break }

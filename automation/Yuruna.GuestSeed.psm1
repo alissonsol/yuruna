@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 428d485e-047b-4cc1-8ed5-93ab18e050f7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,13 +98,13 @@ function New-WindowsGuestBootstrap {
     .PARAMETER RepoRoot
         Absolute path to the repository root; windows-guest-bootstrap.ps1 and
         yuruna-host-locate.ps1 are read from $RepoRoot/automation.
-    .PARAMETER HostServiceIp
+    .PARAMETER HostServiceIP
         Best-known host address at seed time. A hint; may be empty.
     .PARAMETER HostServicePort
         The port the host's host service listens on.
-    .PARAMETER HostId
+    .PARAMETER HostID
         The host's stable hostId. Defaults to $env:YURUNA_RUNTIME_DIR/host.uuid.
-    .PARAMETER CachingProxyIp
+    .PARAMETER CachingProxyIP
         The pool directory's address. Defaults to
         $env:YURUNA_CACHING_PROXY_SERVICE_IP. Empty means no directory in this
         lab, and the guest simply keeps the seeded hint.
@@ -113,7 +113,7 @@ function New-WindowsGuestBootstrap {
     .PARAMETER ProjectUrl
         Configured project repository URL, retained when the host is unavailable.
     .PARAMETER GhToken
-        repositories.ghToken, or empty to skip the credential half entirely.
+        repositories.gitHubToken, or empty to skip the credential half entirely.
     .OUTPUTS
         [pscustomobject] Files maps seed filenames to script text; EncodedCommand
         is a small UTF-16LE launcher that finds the seed CD at first logon.
@@ -127,10 +127,10 @@ function New-WindowsGuestBootstrap {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter()][AllowEmptyString()][string]$HostServiceIp = '',
+        [Parameter()][AllowEmptyString()][string]$HostServiceIP = '',
         [Parameter()][AllowEmptyString()][string]$HostServicePort = '8080',
-        [Parameter()][AllowEmptyString()][string]$HostId = '',
-        [Parameter()][AllowEmptyString()][string]$CachingProxyIp = '',
+        [Parameter()][AllowEmptyString()][string]$HostID = '',
+        [Parameter()][AllowEmptyString()][string]$CachingProxyIP = '',
         [Parameter()][AllowEmptyString()][string]$FrameworkUrl = '',
         [Parameter()][AllowEmptyString()][string]$ProjectUrl = '',
         [Parameter()][AllowEmptyString()][string]$GhToken = '',
@@ -143,14 +143,14 @@ function New-WindowsGuestBootstrap {
     # Ambient defaults, read the same way the cloud-init seeds resolve theirs
     # so a Windows guest and a Linux guest provisioned in one cycle cannot
     # disagree about which host they belong to.
-    if ([string]::IsNullOrWhiteSpace($HostId) -and $env:YURUNA_RUNTIME_DIR) {
+    if ([string]::IsNullOrWhiteSpace($HostID) -and $env:YURUNA_RUNTIME_DIR) {
         $uuidPath = Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'
         if (Test-Path -LiteralPath $uuidPath -PathType Leaf) {
-            $HostId = ([string](Get-Content -LiteralPath $uuidPath -Raw -ErrorAction SilentlyContinue)).Trim()
+            $HostID = ([string](Get-Content -LiteralPath $uuidPath -Raw -ErrorAction SilentlyContinue)).Trim()
         }
     }
-    if ([string]::IsNullOrWhiteSpace($CachingProxyIp)) {
-        $CachingProxyIp = "$($env:YURUNA_CACHING_PROXY_SERVICE_IP)".Trim()
+    if ([string]::IsNullOrWhiteSpace($CachingProxyIP)) {
+        $CachingProxyIP = "$($env:YURUNA_CACHING_PROXY_SERVICE_IP)".Trim()
     }
 
     # Seeded, never fetched. This script decides WHERE the guest fetches from,
@@ -186,10 +186,10 @@ function New-WindowsGuestBootstrap {
     # GUEST at run time -- it must survive into the profile as the literal text
     # that script substitutes. So the token is filled in by matching its
     # assignment line specifically, never globally.
-    $script = $script.Replace('__HOST_SERVICE_IP__', $HostServiceIp).
+    $script = $script.Replace('__HOST_SERVICE_IP__', $HostServiceIP).
                       Replace('__HOST_SERVICE_PORT__', $HostServicePort).
-                      Replace('__HOST_ID__',     $HostId).
-                      Replace('__CACHE_IP__',    $CachingProxyIp).
+                      Replace('__HOST_ID__',     $HostID).
+                      Replace('__CACHE_IP__',    $CachingProxyIP).
                       Replace('__GITHUB_REPO__', $source.Repo).
                       Replace('__GITHUB_REF__',  $source.Ref).
                       Replace('__FRAMEWORK_URL__', $FrameworkUrl).

@@ -4,20 +4,23 @@
   "locale": "zh-CN",
   "messages": {
     "exceptions.config_naming_blocked_path": {
-      "sourceHash": "5c2449d5da16df5ff18b6d4fff663854968d339d59c6f52e3edb0227d71291fd",
-      "message": "无法将“{old}”迁移到“{replacement}”：标量阻挡了目标路径。文件未更改。"
+      "sourceHash": "9dbe3bd201ac408963a60d7179ea7f2983e2cacdc5c046e8be369dd1caf9fc21",
+      "message": "无法将“{old}”迁移到“{replacement}”：标量阻挡了目标路径。文件未更改。",
+      "origin": "machine"
     },
     "exceptions.config_naming_conflict": {
-      "sourceHash": "373f80db871e1a1e1cdda17730bd2a2bdf1abef8a9c3c3feef3ce686a186a3b8",
-      "message": "配置命名冲突：“{old}”和“{replacement}”包含不同的非空值。请保留一个值后重试。文件未更改。"
+      "sourceHash": "c9675a8ff42f85bbe3195a593fd1a5df4dce2ed2ee6c990a23b96429366eee5d",
+      "message": "配置命名冲突：“{old}”和“{replacement}”包含不同的非空值。请保留一个值后重试。文件未更改。",
+      "origin": "machine"
     },
     "exceptions.config_naming_duplicate_parked": {
       "sourceHash": "4c83129fbf1aff8b061c0a43cf13fb7794a2aeaae4f8e003243f012afecf9369",
       "message": "“{path}”存在冲突的已弃用配置条目。请保留一个值后重试。文件未更改。"
     },
     "exceptions.config_naming_invalid_duration": {
-      "sourceHash": "2ea5c31fae97084d3e98c41e62de3c3d345d314a88a295f81d210713952db21f",
-      "message": "无法迁移配置键“{old}”：需要数值时长。文件未更改。"
+      "sourceHash": "a71fca2c6c52cf4be893d3da27d4b9e7f4af5e34b4fc8b4c5bad63265a4ee2a2",
+      "message": "无法迁移配置键“{old}”：需要数值时长。文件未更改。",
+      "origin": "machine"
     },
     "exceptions.config_naming_invalid_parked_scalar": {
       "sourceHash": "03b90828b0e903c6b84df27253871dbae2ee9ba7356a1a56e7d9b87ae1f10022",
@@ -280,8 +283,9 @@
       "message": "修复验证密钥是为宿主机{keyHostId}签发的，但此宿主机为{hostId}；请改为导出适用于此宿主机的密钥。"
     },
     "exceptions.host_repair_auth_host_id_unavailable": {
-      "sourceHash": "6cf5af376798662e128ded2aa8bbe35ad3d1355db7428987e69ae921257a0c83",
-      "message": "此宿主机尚无宿主机ID（缺少{path}）；请启动一次运行器以生成host.uuid，然后重试。"
+      "sourceHash": "44793d7dc446f984882f054e9dca19d5afdbe6cdb1d6d3f08f42f6973ffb3cce",
+      "message": "此宿主机尚无宿主机ID（缺少{path}）；请启动一次运行器以生成host.uuid，然后重试。",
+      "origin": "machine"
     },
     "exceptions.host_repair_auth_invalid_claim": {
       "sourceHash": "6f61ec6b235e2bc5a8a9cfdedb7d2160361ef61fd0b3219074ea72a575fd6ebe",
@@ -313,12 +317,12 @@
       "message": "无法使用宿主机更新签名密钥{path}（{reason}）；请使用-NewUpdateSigningKey创建一个。"
     },
     "exceptions.host_update_auth_url_invalid": {
-      "sourceHash": "74bb384969ead85fa03e43382943c0df3c60cec3645363e3523610e4c1357dad",
+      "sourceHash": "2a76d171b5c45596a0655080ec90a7fca163411760b33750fca0c7c9f0fe3010",
       "origin": "machine",
       "message": "{url}不是pool-control地址：请提供不超过256字节、不含用户名、查询或片段的绝对http或https URL。"
     },
     "exceptions.host_update_auth_public_key_invalid": {
-      "sourceHash": "349202d6135e290f85934d8b25ce28344a6cd0b0b38c3e555e69a3460ccb4a81",
+      "sourceHash": "5dbb4478e8a53becb2ed0af730422a3fad99831bdf67c4c72a8de44279a08eab",
       "origin": "machine",
       "message": "pool-control公钥必须是-NewUpdateSigningKey输出的那一行yupk1，且包含至少3072位的RSA密钥。"
     },
@@ -367,8 +371,9 @@
       "message": "无法保护SSH私钥“{sshKeyPath}”：chmod退出码为{lASTEXITCODE}（{join}）"
     },
     "exceptions.runner_1365372513779503": {
-      "sourceHash": "031181dfdb75d1662f7ad56ad4604e934cc18649d6d573a04ef9269f9d50d0e8",
-      "message": "Get-YurunaConfigCaDir：无法解析运行时目录（请设置$env:{setting}或导入Test.YurunaDir）。"
+      "sourceHash": "6d5d8d9b5f46213d262f99b777b0388888caaa135099e01d93b7851515f9973a",
+      "message": "Get-YurunaConfigCADir：无法解析运行时目录（请设置$env:{setting}或导入Test.YurunaDir）。",
+      "origin": "machine"
     },
     "exceptions.runner_140e410616042231": {
       "sourceHash": "523bea10e70bca6986de401a9ec7e5e3927bdd4e92b289ccf86df8b1fc11d53b",
@@ -379,8 +384,9 @@
       "message": "无法写入hosts文件别名“{n}”（sudo pwsh退出码为{exitCode}）：{output}\n如果该输出指出缺少.NET运行时，则此宿主机的PowerShell是Homebrew配方构建版本，无法在精简的环境中启动。请执行一次全局修复：\n  {command}\n然后重新运行此脚本；它具有幂等性，会收敛到目标状态。"
     },
     "exceptions.runner_187b34999bcb56f2": {
-      "sourceHash": "3d08607029b31ec293b7bcf773f2e46295d96cd5d8e198c8aa099f962329c925",
-      "message": "在{innerScript}找不到Invoke-TestRunnerInnerLoop.ps1"
+      "sourceHash": "abf5286f1978aee0ee43b701aa41f7e3a5abb6673eadb4af855a279c6ece7de0",
+      "message": "在{innerScript}找不到Invoke-TestRunnerInnerLoop.ps1",
+      "origin": "machine"
     },
     "exceptions.runner_192d44cf22fa5b5c": {
       "sourceHash": "293bd1625ee774bee590d7dd89bd85353e7e900bc606cff1eaf2b9e2744e2ea8",
@@ -415,8 +421,9 @@
       "message": "找不到配置文件：{path}"
     },
     "exceptions.runner_2b1a4abe77bcd371": {
-      "sourceHash": "32d79d49771543287b76e2cc24666562585c119f801baf0d42a2a2e1e53236e4",
-      "message": "caching-proxy-service返回status={statusCode} length={rawContentLength}"
+      "sourceHash": "e2eeb39029b3fd77432117c28b5c317e832b30d9f6e4a4612108c887aca917e8",
+      "message": "caching-proxy-service返回status={statusCode} length={rawContentLength}",
+      "origin": "machine"
     },
     "exceptions.runner_2e7c522081d7df58": {
       "sourceHash": "3ffeee774b05ab9dbd6358cc79307e7f7725ec6695bda01e6e18ca57aab023fa",
@@ -439,12 +446,14 @@
       "message": "不支持此操作系统。New-LocalLabStorage支持Windows、macOS和Ubuntu。"
     },
     "exceptions.runner_3f7ce7bf346e3755": {
-      "sourceHash": "9817709c3a81641770834fe374c0a398c721755f55dedd4983e5f1890f8cc00c",
-      "message": "未安装mount.cifs辅助程序，因此'mount -t cifs'无法在此宿主机上运行（会报错“未知的文件系统类型'cifs'”）。请安装：{command}"
+      "sourceHash": "e27114192948538d55d18bc756754b59b523f647325ada6b8aa207daf21c18c9",
+      "message": "未安装mount.cifs辅助程序，因此'mount -t cifs'无法在此宿主机上运行（会报错“未知的文件系统类型'cifs'”）。请安装：{command}",
+      "origin": "machine"
     },
     "exceptions.runner_44419ed3590574a4": {
-      "sourceHash": "bc54bb95f7e44633317074d15e6b126fc4adeec7117fd41db8fc55ab69da103a",
-      "message": "序列操作“{name}”未注册Handler脚本块。"
+      "sourceHash": "3227b56eed01daaa9bc65937aaec7e45f6d58f7be6603619760714b8cbf8ec03",
+      "message": "序列操作“{name}”未注册Handler脚本块。",
+      "origin": "machine"
     },
     "exceptions.runner_4600bf42e8f5c6cb": {
       "sourceHash": "f71563b29cc606981ecd0f89265cd366c91d86a8277c659a9dbc7e7dbdbc43f2",
@@ -479,8 +488,9 @@
       "message": "未找到{hostType}的Yuruna.Host.psm1（已检查{modulePath}）。无法调度宿主机操作。"
     },
     "exceptions.runner_6305b986d1a90039": {
-      "sourceHash": "72cfac759097ebb6daf5916c14de3d6ec9a12cd3bb9def257b819ea87ca5cdda",
-      "message": "caching-proxy-service的CA不是有效的X509 PEM"
+      "sourceHash": "961a898ff1c773eff58b69bf094aaebd9c812ff025c4658471ac374cb72a1ef9",
+      "message": "caching-proxy-service的CA不是有效的X509 PEM",
+      "origin": "machine"
     },
     "exceptions.runner_636858bd74711c9e": {
       "sourceHash": "eb5c999dd262022f15597f8768c4e0f0e0aee7adb8cef7b6a5a83d0bd85c5a33",
@@ -669,8 +679,9 @@
       "message": "networksetup需要root权限，本次运行无法提示输入密码。启动前，请在承载本次运行的终端中运行'sudo -v'，或为此账户配置/usr/sbin/networksetup的免密码执行规则，位置为/etc/sudoers.d."
     },
     "exceptions.runner_40552def8b1fec50": {
-      "sourceHash": "dd61022c988f6415c0b8f3eaefd9fac315d4e248a38ca20cc8d75887d72a4b01",
-      "message": "不再支持旧版'baseline:'，请将其重命名为'resource:'。请参阅docs/test-sequences.md（resource/component/workload）。"
+      "sourceHash": "8f868c7358c0074bb850ce9ea2bd9d19c4602f1cb2dcd913ed689f043f0f15f1",
+      "message": "不再支持旧版'{field}:'，请将其重命名为'guestPrerequisites:'。请参阅docs/test-sequences.md（guestPrerequisites/component/workload）。",
+      "origin": "machine"
     },
     "exceptions.runner_86e81d4c81406275": {
       "sourceHash": "1feaf26bdf9e1b5d6f1d35995dd3edff97fa804e0a6cf45c78d705ebccc124b5",

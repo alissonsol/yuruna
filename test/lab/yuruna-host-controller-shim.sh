@@ -1,30 +1,12 @@
 #!/bin/sh
-# Version: 2026.12.11
+# Version: 2026.12.13
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 428cdad4-4a57-490f-85af-e49d42b2179d
 #
-# Deployed by Enable-TestAutomation as <controller root>/shim and run by the
-# host's job supervisor, or on macOS in the multiplexer session a runner start
-# creates. It starts the host controller from a private snapshot
-# and starts it again when it ends. It is the one layer that no installer and
-# no host update replaces, so it is written for the system's own shell and
-# reads nothing but the controller root:
-#   current   current=<hash>, previous=<hash>, checkout=<path>
-#   rejected  hashes given up on, one per line
-#   versions/<hash>/ok  created by a controller of that snapshot that started
-#
-# Controller exits:
-#   75        start the current snapshot again at once
-#   76        another controller holds the lock: wait 30 s, not a death; on
-#             macOS, from the first controller this shim started: exit, since
-#             another shim owns the controller (screen accepts two sessions
-#             of one name, and two runner starts can create both)
-#   anything  start again after 10 s, doubling to 60 s, back to 10 s after a
-#             run of five minutes; three deaths in a row of a snapshot that
-#             never created ok reject that snapshot
-# A stop of the shim is passed on to the controller, which gets 30 s to end;
-# it is never killed, so a step child it leaves runs on to its own bound.
+# The system shell must be able to restart the controller from its private
+# snapshot even when an update replaces the checkout or PowerShell.
+# See https://yuruna.link/42f909ad-002b
 
 case $0 in
     */*) ROOT=${0%/*} ;;
@@ -151,6 +133,7 @@ reject() {
 }
 
 while :; do
+    # --- REGION: Select the controller snapshot
     read_current
     h=$cur
     if ! usable "$h"; then
@@ -167,6 +150,7 @@ while :; do
         pause 60
         continue
     fi
+    # --- REGION: Start the controller
     PWSH=$(command -v pwsh)
     if [ -z "$PWSH" ]; then
         log "pwsh not found on PATH; looking again in 60 s"
@@ -181,6 +165,7 @@ while :; do
     wait "$child"
     code=$?
     child=
+    # --- REGION: Handle the controller exit
     case $code in
         75)
             delay=10
@@ -188,6 +173,7 @@ while :; do
             continue
             ;;
         76)
+            # Two macOS runner starts can create duplicate screen sessions.
             if [ "$system" = Darwin ] && [ "$starts" -eq 1 ]; then
                 log "another controller holds the lock at this shim's first start; leaving it to the shim that owns it"
                 exit 0
@@ -197,6 +183,7 @@ while :; do
             continue
             ;;
     esac
+    # --- REGION: Retry or reject the snapshot
     now=$(date +%s)
     if [ $((now - start)) -ge 300 ]; then
         delay=10

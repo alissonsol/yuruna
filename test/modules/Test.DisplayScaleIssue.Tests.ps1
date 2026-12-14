@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d9fd1b-9965-414d-a198-47696cfff71b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -234,7 +234,7 @@ Describe 'the Windows reader and the applier' {
         # Two independent notions of what 100% means is how a report passes a
         # host the applier would still change.
         foreach ($name in @('Set-YurunaDisplayScale100', 'Get-WindowsDisplayScaleIssue')) {
-            $fn = Get-YurunaTestFunctionAst -Path $script:WinModulePath -Name $name
+            $fn = Get-YurunaTestFunctionAst -Path $script:WinModulePath -FunctionName $name
             Assert-NotNull $fn "$name has to exist for the two to be comparable"
             Assert-Match 'RecommendedDpiValue' $fn.Extent.Text `
                 "$name has to decide 100% from the monitor's recommended offset"
@@ -268,7 +268,7 @@ Describe 'display-scale registry application' {
 
     It 'lets the installer preflight read either registry representation' {
         $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot 'install/windows.hyper-v.ps1') -Name Test-DisplayScaling
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot 'install/windows.hyper-v.ps1') -FunctionName Test-DisplayScaling
         $conversion = $fn.Find({
             param($node)
             $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$asSignedDword'

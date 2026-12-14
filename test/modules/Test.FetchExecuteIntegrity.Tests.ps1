@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425ba29c-8d06-4e43-bef3-ad4d3ee670fd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,7 +67,7 @@ function Get-GitHubSourceFixture {
     New-Item -ItemType Directory -Force -Path (Join-Path $dir 'test'), (Join-Path $dir 'config/current') | Out-Null
     $projectLine = if ($ProjectUrl) { "  projectUrl: $ProjectUrl`n" } else { '' }
     [IO.File]::WriteAllText((Join-Path $dir 'test/Start-TestRunner.ps1'), '')
-    Set-Content -LiteralPath (Join-Path $dir 'config/current/test.config.yml') -Value "repositories:`n  frameworkUrl: $FrameworkUrl`n$projectLine  ghToken: `"`"`n"
+    Set-Content -LiteralPath (Join-Path $dir 'config/current/test.config.yml') -Value "repositories:`n  frameworkUrl: $FrameworkUrl`n$projectLine  gitHubToken: `"`"`n"
     Set-Content -LiteralPath (Join-Path $dir 'seed.txt') -Value 'seed'
     $null = New-YurunaTestGitRepository -Path $dir -Remote $RemoteUrl -AddExisting -CommitMessage 'seed'
     return $dir
@@ -272,7 +272,7 @@ Describe 'Get-FetchExecutionContext (host-side integrity binding)' {
             }
             $null = New-Item -ItemType Directory -Force -Path (Join-Path $dir 'test'), (Join-Path $dir 'config/current')
             [IO.File]::WriteAllText((Join-Path $dir 'test/Start-TestRunner.ps1'), '')
-            Set-Content -LiteralPath (Join-Path $dir 'config/current/test.config.yml') -Value "repositories:`n  frameworkUrl: https://github.com/example/framework`n  ghToken: `"$token`"`n"
+            Set-Content -LiteralPath (Join-Path $dir 'config/current/test.config.yml') -Value "repositories:`n  frameworkUrl: https://github.com/example/framework`n  gitHubToken: `"$token`"`n"
             $null = New-YurunaTestGitRepository -Path $dir -Remote 'https://github.com/example/framework' -AddExisting -CommitMessage 'seed'
             (Get-YurunaGitHubSource -RepoRoot $dir).Token | Should -BeExactly $token -Because 'the fixture must actually configure the token'
             $context = @{ Step = @{}; RepoRoot = $dir; StepInvocationId = 'step-123'; SequenceInvocationId = 'sequence-456' }
@@ -573,7 +573,7 @@ Describe 'Project payloads keep their own pinned fallback identity' {
         $fixture = New-FetchProjectFixture -Root (Join-Path $TestDrive 'private')
         $token = 'ghp_' + ('Fixture9' * 5)
         $null = New-Item -ItemType Directory -Path (Join-Path $fixture.ProjectRoot 'config/current') -Force
-        [IO.File]::WriteAllText((Join-Path $fixture.ProjectRoot 'config/current/test.config.yml'), "repositories:`n  ghToken: $token`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $fixture.ProjectRoot 'config/current/test.config.yml'), "repositories:`n  gitHubToken: $token`n", [Text.UTF8Encoding]::new($false))
         (Get-YurunaGitHubSource -RepoRoot $fixture.ProjectRoot).Token | Should -BeExactly ''
         $result = Get-FetchExecutionContext -Context @{ Step = @{}; RepoRoot = $fixture.Root } -CommandLine "fetch-and-execute.sh $($fixture.RelativePath)"
         $result.Fields.E_PROJECT_REPO | Should -BeExactly 'fixture/project'
@@ -785,7 +785,7 @@ Describe 'host.env carries the clone URLs of the repositories the cycle tests' {
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $authTemplate))
         [void][IO.Directory]::CreateDirectory((Join-Path $dir 'test/extension/authentication'))
         [IO.File]::WriteAllText($authTemplate, 'active: default')
-        [IO.File]::WriteAllText($config, $before.Replace('ghToken: ""', 'ghToken: vault:fixture-raw-key'))
+        [IO.File]::WriteAllText($config, $before.Replace('gitHubToken: ""', 'gitHubToken: vault:fixture-raw-key'))
         # If resolution consults users.yml, it will return the wrong credential.
         Set-Content -LiteralPath (Join-Path $dir 'config/current/users.yml') -Value @'
 users:
@@ -1270,7 +1270,7 @@ Describe 'guidance when the GitHub fallback cannot work' {
     }
 }
 
-Describe 'host.env is read as data, never sourced' -Skip:($IsWindows -or -not (Get-Command bash -ErrorAction SilentlyContinue)) {
+Describe 'host.env is read as data, never sourced' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not (Get-Command bash -ErrorAction SilentlyContinue)) {
     # host.env holds KEY=VALUE lines; a value that spells shell must arrive as
     # text, and a line naming anything but a YURUNA_* variable must not reach
     # the caller's environment at all.
@@ -1339,13 +1339,13 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
             . ([scriptblock]::Create($script:DigestFn))
             $script:Repo = Join-Path $TestDrive 'framework'
             $null = New-Item -ItemType Directory -Path (Join-Path $script:Repo 'docs') -Force
-            Set-Content -LiteralPath (Join-Path $script:Repo 'VERSION') -Value '2026.12.11'
+            Set-Content -LiteralPath (Join-Path $script:Repo 'VERSION') -Value '2026.12.13'
             Set-Content -LiteralPath (Join-Path $script:Repo 'docs/x.md') -Value 'excluded'
             $null = New-YurunaTestGitRepository -Path $script:Repo -AddExisting -CommitMessage 'seed'
             $script:Commit = ([string](Invoke-YurunaTestGit -Path $script:Repo -Argument @('rev-parse', 'HEAD'))).Trim()
             function Send-JsonReply { param($Response, $Request, $StatusCode, $Body, $MessageKey, $MessageArguments) [void]$Response; [void]$Request; [void]$MessageArguments; $script:Reply = @{ Status = $StatusCode; Body = $Body; Key = $MessageKey } }
             function Import-RouteModule { param($ModuleRelativePath, $RequiredCommand) [void]$ModuleRelativePath; [void]$RequiredCommand; return $true }
-            function Get-ArchiveHostId { $script:ChannelHost }
+            function Get-ArchiveHostID { $script:ChannelHost }
             function Write-ServerErr { param($Message) [void]$Message }
             function Get-DigestRequest { param([hashtable]$Query) $qs = [Collections.Specialized.NameValueCollection]::new(); foreach ($k in $Query.Keys) { $qs[$k] = $Query[$k] }; [pscustomobject]@{ QueryString = $qs; HttpMethod = 'GET' } }
         }
@@ -1358,7 +1358,7 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
             $script:Reply.Status | Should -Be 200
             $script:Reply.Body.commit | Should -Be $script:Commit
             $script:Reply.Body.sha256 | Should -Be (Get-YurunaGitArchiveDigest -RepoDir $script:Repo -Commit $script:Commit -ExcludePath @('dev-only', 'docs'))
-            $script:Reply.Body.proof | Should -Be (Get-YurunaGuestChannelProof -Key $script:ChannelKey -HostId $script:ChannelHost -Nonce '00112233445566778899aabbccddeeff' -Scope 'archive-digest' -Value @('framework', $script:Commit, $script:Reply.Body.sha256))
+            $script:Reply.Body.proof | Should -Be (Get-YurunaGuestChannelProof -Key $script:ChannelKey -HostID $script:ChannelHost -Nonce '00112233445566778899aabbccddeeff' -Scope 'archive-digest' -Value @('framework', $script:Commit, $script:Reply.Body.sha256))
         }
 
         It 'refuses a malformed request and a host with no key' {
@@ -1390,7 +1390,7 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
             Mock Invoke-RestMethod {
                 $nonce = ([regex]::Match($Uri, 'nonce=([0-9a-f]+)')).Groups[1].Value
                 $key = if ($script:ServerKey) { $script:ServerKey } else { $script:ChannelKey }
-                $proof = Get-YurunaGuestChannelProof -Key $key -HostId $script:ChannelHost -Nonce $nonce -Scope 'archive-digest' -Value @('framework', $script:ArchiveCommit, $script:ArchiveSha)
+                $proof = Get-YurunaGuestChannelProof -Key $key -HostID $script:ChannelHost -Nonce $nonce -Scope 'archive-digest' -Value @('framework', $script:ArchiveCommit, $script:ArchiveSha)
                 [pscustomobject]@{ ok = $true; archive = 'framework'; commit = $script:ArchiveCommit; sha256 = $script:ArchiveSha; hostId = $script:ChannelHost; proof = $proof }
             }
             Mock Invoke-WebRequest {
@@ -1402,14 +1402,14 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
 
         It 'fetches the proved commit and keeps bytes that match its digest' {
             $out = Join-Path $TestDrive 'ok.tar.gz'
-            Get-GuestHostArchive -Archive framework -BaseUrl 'http://10.0.0.1:8080' -OutFile $out -KeyPath $script:KeyFile -HostId $script:ChannelHost | Out-Null
+            Get-GuestHostArchive -Archive framework -BaseUrl 'http://10.0.0.1:8080' -OutFile $out -KeyPath $script:KeyFile -HostID $script:ChannelHost | Out-Null
             $script:FetchedUri | Should -Be "http://10.0.0.1:8080/yuruna-archive.tar.gz?commit=$($script:ArchiveCommit)"
             [IO.File]::ReadAllBytes($out) | Should -Be $script:ArchiveBytes
         }
 
         It 'refuses an answer that does not prove the key, before fetching anything' {
             $script:ServerKey = 'e5' * 32
-            { Get-GuestHostArchive -Archive framework -BaseUrl 'http://10.0.0.1:8080' -OutFile (Join-Path $TestDrive 'nokey.tar.gz') -KeyPath $script:KeyFile -HostId $script:ChannelHost } |
+            { Get-GuestHostArchive -Archive framework -BaseUrl 'http://10.0.0.1:8080' -OutFile (Join-Path $TestDrive 'nokey.tar.gz') -KeyPath $script:KeyFile -HostID $script:ChannelHost } |
                 Should -Throw -ExpectedMessage '*does not prove this host''s guest-channel key*'
             $script:FetchedUri | Should -BeNullOrEmpty
         }
@@ -1417,13 +1417,13 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
         It 'refuses and removes bytes that do not match the proved digest' {
             $script:ServeBytes = [Text.Encoding]::UTF8.GetBytes('substituted archive')
             $out = Join-Path $TestDrive 'swapped.tar.gz'
-            { Get-GuestHostArchive -Archive framework -BaseUrl 'http://10.0.0.1:8080' -OutFile $out -KeyPath $script:KeyFile -HostId $script:ChannelHost } |
+            { Get-GuestHostArchive -Archive framework -BaseUrl 'http://10.0.0.1:8080' -OutFile $out -KeyPath $script:KeyFile -HostID $script:ChannelHost } |
                 Should -Throw -ExpectedMessage '*not the * the host proved*'
             Test-Path -LiteralPath $out | Should -BeFalse
         }
 
         It 'refuses a proof for another host' {
-            { Get-GuestHostArchive -Archive framework -BaseUrl 'http://10.0.0.1:8080' -OutFile (Join-Path $TestDrive 'other.tar.gz') -KeyPath $script:KeyFile -HostId '42dddddddddddddddddddddddddddddd' } |
+            { Get-GuestHostArchive -Archive framework -BaseUrl 'http://10.0.0.1:8080' -OutFile (Join-Path $TestDrive 'other.tar.gz') -KeyPath $script:KeyFile -HostID '42dddddddddddddddddddddddddddddd' } |
                 Should -Throw -ExpectedMessage '*speaks for host*'
         }
 
@@ -1460,21 +1460,13 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
         $script:TcShellFiles = @('guest/shared/ubuntu.update.sh', 'guest/amazon.linux.2023/amazon.linux.2023.update.sh', 'guest/macos.26/macos.26.update.sh')
         $script:TcConfig = Join-Path $TestDrive 'test.config.yml'
         [IO.File]::WriteAllText($script:TcConfig, "repositories:`n  frameworkUrl: https://example.invalid/framework.git`n  projectUrl: file:///operator/project`nsecrets:`n  token: fixture-token`n")
-        # The runtime's own GET read, between the two lines the redaction suite
-        # also slices on, with the key and the host id stubbed. The stubs read
-        # Fixture* names: a stub resolves a name through its caller's scope
-        # first, where the route's own $channelKey would answer instead. The
-        # route reads ?nonce= from the request before its try, outside that
-        # slice, so the fixture runs that statement as written ahead of the
-        # slice and hands it a request: a route that stops reading the nonce
-        # from the request then answers these cases without guestChannel, as
-        # it would answer every keyed guest.
+        # See https://yuruna.link/42e220c4-0014
         $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1') -Raw
         $runtimeAst = [Management.Automation.Language.Parser]::ParseInput($runtime, [ref]$null, [ref]$null)
         $proofFn = $runtimeAst.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-TestConfigChannelProof' }, $true)
         $routeStart = $runtime.IndexOf('# --- REGION: /control/test-config', [StringComparison]::Ordinal)
         if ($routeStart -lt 0) { throw 'the /control/test-config route was not found' }
-        $getStart = $runtime.IndexOf('$snapshot = Get-YurunaConfigDocument -Id test-config -RepoRoot $repoRoot -Path $testConfigFile', $routeStart, [StringComparison]::Ordinal)
+        $getStart = $runtime.IndexOf('$snapshot = Get-YurunaConfigDocument -ID test-config -RepoRoot $repoRoot -Path $testConfigFile', $routeStart, [StringComparison]::Ordinal)
         if ($getStart -lt 0) { throw 'the /control/test-config GET read was not found' }
         $getEnd = $runtime.IndexOf('$bytes = [System.Text.Encoding]::UTF8.GetBytes($json)', $getStart, [StringComparison]::Ordinal)
         if ($getEnd -le $getStart) { throw 'the /control/test-config JSON body was not found' }
@@ -1483,9 +1475,9 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
                     $n.Extent.EndOffset -le $getStart -and $n.Right.Extent.Text -match '\$req\.QueryString\[''nonce''\]' }, $true))
         if ($nonceRead.Count -ne 1) { throw 'the /control/test-config read of ?nonce= was not found' }
         $script:TestConfigAnswer = [scriptblock]::Create((@(
-                    'param([string]$testConfigFile, $req, [string]$FixtureKey, [string]$FixtureHostId)'
+                    'param([string]$testConfigFile, $req, [string]$FixtureKey, [string]$FixtureHostID)'
                     'function Get-YurunaGuestChannelKey { if ($FixtureKey -ceq ''throw'') { throw ''fixture key read failure'' }; $FixtureKey }'
-                    'function Get-ArchiveHostId { $FixtureHostId }'
+                    'function Get-ArchiveHostID { $FixtureHostID }'
                     'function Write-ServerErr { param($Message) [void]$Message }'
                     '$res = @{ Headers = [Net.WebHeaderCollection]::new() }'
                     $(if ($proofFn) { $proofFn.Extent.Text } else { '' })
@@ -1527,8 +1519,8 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
         It 'answers a nonce with the host id and a proof of the served clone URLs' {
             $answer = Get-TestConfigBody proof | ConvertFrom-Json -AsHashtable
             $answer.guestChannel.hostId | Should -BeExactly $script:TcHost
-            $answer.guestChannel.proof | Should -BeExactly (Get-YurunaGuestChannelProof -Key $script:TcKey -HostId $script:TcHost -Nonce $script:TcNonce -Scope 'test-config' -Value @('https://example.invalid/framework.git', 'file:///operator/project'))
-            $answer.guestChannel.proof | Should -Not -Be (Get-YurunaGuestChannelProof -Key $script:TcKey -HostId $script:TcHost -Nonce $script:TcNonce)
+            $answer.guestChannel.proof | Should -BeExactly (Get-YurunaGuestChannelProof -Key $script:TcKey -HostID $script:TcHost -Nonce $script:TcNonce -Scope 'test-config' -Value @('https://example.invalid/framework.git', 'file:///operator/project'))
+            $answer.guestChannel.proof | Should -Not -Be (Get-YurunaGuestChannelProof -Key $script:TcKey -HostID $script:TcHost -Nonce $script:TcNonce)
             $answer.repositories.projectUrl | Should -BeExactly 'file:///operator/project'
             $answer.secrets.Count | Should -Be 0
         }
@@ -1548,7 +1540,7 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
         }
     }
 
-    Context 'shell updaters' -Skip:($IsWindows -or -not (Get-Command bash -ErrorAction SilentlyContinue) -or -not (Get-Command python3 -ErrorAction SilentlyContinue)) {
+    Context 'shell updaters' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not (Get-Command bash -ErrorAction SilentlyContinue) -or -not (Get-Command python3 -ErrorAction SilentlyContinue)) {
         BeforeAll {
             $script:TcKeyFile = Join-Path $TestDrive 'guest-channel.key'
             [IO.File]::WriteAllText($script:TcKeyFile, $script:TcKey + "`n")
@@ -1678,7 +1670,7 @@ cat "$FIXTURE_ROOT/requests" 2>/dev/null || true
         }
 
         It 'takes the URLs from an answer that proves the key' {
-            $urls = Get-GuestRepositoryUrl -BaseUrl 'http://192.0.2.10:8080' -KeyPath $script:TcWindowsKeyFile -HostId $script:TcHost
+            $urls = Get-GuestRepositoryUrl -BaseUrl 'http://192.0.2.10:8080' -KeyPath $script:TcWindowsKeyFile -HostID $script:TcHost
             $urls.FrameworkUrl | Should -BeExactly 'https://example.invalid/framework.git'
             $urls.ProjectUrl | Should -BeExactly 'file:///operator/project'
             $script:TcUri | Should -Match '^http://192\.0\.2\.10:8080/control/test-config\?nonce=[0-9a-f]{32}$'
@@ -1691,12 +1683,12 @@ cat "$FIXTURE_ROOT/requests" 2>/dev/null || true
             @{ Case = 'changed a URL after proving'; Mode = 'changed'; Expected = '*does not prove this host''s guest-channel key*' }
         ) {
             $script:TcMode = $Mode
-            { Get-GuestRepositoryUrl -BaseUrl 'http://192.0.2.10:8080' -KeyPath $script:TcWindowsKeyFile -HostId $script:TcHost } |
+            { Get-GuestRepositoryUrl -BaseUrl 'http://192.0.2.10:8080' -KeyPath $script:TcWindowsKeyFile -HostID $script:TcHost } |
                 Should -Throw -ExpectedMessage $Expected
         }
 
         It 'reads the answer as served on a guest without the key' {
-            $urls = Get-GuestRepositoryUrl -BaseUrl 'http://192.0.2.10:8080' -KeyPath (Join-Path $TestDrive 'absent.key') -HostId $script:TcHost
+            $urls = Get-GuestRepositoryUrl -BaseUrl 'http://192.0.2.10:8080' -KeyPath (Join-Path $TestDrive 'absent.key') -HostID $script:TcHost
             $urls.FrameworkUrl | Should -BeExactly 'https://example.invalid/framework.git'
             $urls.ProjectUrl | Should -BeExactly 'file:///operator/project'
             $script:TcUri | Should -BeExactly 'http://192.0.2.10:8080/control/test-config'

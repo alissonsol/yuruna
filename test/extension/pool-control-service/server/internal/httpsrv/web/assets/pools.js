@@ -7,7 +7,7 @@
 (function () {
   var applying = false;
   var latestRead = 0;
-  // Header version + host id and the footer bar; its countdown re-reads pool
+  // Header version + host ID and the footer bar; its countdown re-reads pool
   // configuration rather than reloading, so a half-typed new-pool id is not wiped.
   var chrome = Y.initChrome({
     refresh: function () { load({ quiet: true }); },

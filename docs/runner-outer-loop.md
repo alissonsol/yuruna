@@ -1,22 +1,24 @@
 <a id="42f909ad-0001"></a>
 
-# Test runner -- setup, outer-loop dispatcher, watchdog, and state machine
+<a id="test-runner----setup-outer-loop-dispatcher-watchdog-and-state-machine"></a>
+
+# Test runner setup and outer loop
 
 Please read the **Administrator Risk Warning** section of the
 [Yuruna License](../LICENSE.md).
 
-`test/Start-TestRunner.ps1` is the daily-driver loop, meant to run for hours
+`test/Start-TestRunner.ps1` is the test loop, meant to run for hours
 or days without an operator present. This document covers both halves: what to
 do **once per machine** before leaving the runner unattended, then what the
-eternal cycle loop it launches does.
+test loop it launches does.
 
 See [test-config.md](test-config.md) for the `test.config.yml` parameter
 reference, including the optional `networkStorage` NAS replication tier and how
 to set its SMB password in the vault; [pool-storage.md](pool-storage.md) covers
 that tier's architecture and operations. For how `test/` as a whole is put
-together, see [Test harness -- architecture](test-harness.md).
+together, see [Test harness architecture](test-harness.md).
 
-The eternal cycle loop in
+The test loop in
 [`test/modules/Test.RunnerOuterLoop.psm1`](../test/modules/Test.RunnerOuterLoop.psm1)
 is what makes the test runner resilient. Each pass updates the repository,
 re-reads `test.config.yml`, refreshes base images on a configurable cadence,
@@ -37,11 +39,11 @@ VM, driving its sequences, and recording results. Concretely, each cycle:
 6. On `exitCode == 0`, loop immediately. On non-zero, pause until one of the
    [break-out triggers](#failure-pause-break-out-triggers) fires.
 
-Steps 1-5 run in a **fresh pwsh per cycle** (`Invoke-TestCycleRunner.ps1`), so
+Steps 1-5 run in a **new cycle worker** (`Invoke-CycleWorker.ps1`), so
 the cycle logic and every module it imports are re-read from disk every cycle
 and an operator edit takes effect on the next one with no runner restart. The
-loop process keeps only what must not be re-derived per cycle: the pidfile,
-the boot-recovery sweep, the state machine, the Ctrl+C subscription, and the
+outer runner keeps the state shared by cycles, including the PID file,
+startup recovery, the state machine, the Ctrl+C subscription, and the
 cross-cycle counters. It polls that child in slices rather than blocking on
 it, which keeps Ctrl+C observable mid-cycle and able to take the whole
 child tree down with it. With no cycle script on disk the loop runs the cycle
@@ -50,7 +52,7 @@ restart, and the shape the unit tests drive. That is why the loop body lives
 in a module rather than inline in
 [`test/Start-TestRunner.ps1`](../test/Start-TestRunner.ps1): mocking the
 call-op + `Set-RunnerState` exercises the state-transition sequence without
-spawning a real inner pwsh.
+spawning a separate inner runner.
 
 While a host repair runs, every one of these steps is held; see
 [Host repair and the runner](#host-repair-and-the-runner).
@@ -73,7 +75,7 @@ trades human monitoring for coverage breadth: it
 runs the same cycle plan every cycle, surfaces every
 fault through the same `last_failure.json` + NDJSON event channels,
 and absorbs each transient via the
-[failure-pause loop](#failure-pause-break-out-triggers)
+[failure pause](#failure-pause-break-out-triggers)
 without operator intervention. The lab environment described below
 (test account, isolated network, no personal data) is what makes that
 unattended-by-design contract safe to leave running.
@@ -104,10 +106,10 @@ the local machine.
     The account name defaults to `yurunatest`; pass `-AccountName <name>` for a
     different one. The password is prompted for on the elevated side, so it
     never reaches shell history, and the account can log in immediately.
-    `-Password <value>` is the non-interactive equivalent for a scripted run,
+    `-Password <value>` is the noninteractive equivalent for a scripted run,
     `-NoPassword` creates the account locked to have a password set out-of-band,
     and `-ForcePasswordChange` makes the password a one-shot credential that
-    must be changed at first login. An account name the authentication vault
+    must be changed at first login. An account name the host vault
     already holds a password for is re-created with that same password rather
     than a new one, so Yuruna's copy keeps working; `-PromptForPassword` opts
     out. If the OS account already exists, the run reports what deleting it
@@ -126,7 +128,7 @@ the local machine.
     | `host.ubuntu.kvm`      | [`host/ubuntu.kvm/Enable-TestAutomation.ps1`](../host/ubuntu.kvm/Enable-TestAutomation.ps1) |
 
     You may be asked for the administrator (sudo) password (multiple
-    times, depending on the operating system).
+    times, depending on the OS).
 
     Each variant configures the host-side settings that would otherwise
     interrupt a long run -- display timeout, machine inactivity lock, lock
@@ -187,18 +189,18 @@ terminal; the in-process supervisor cannot restart a process that SIGHUP ended.
 Each name under `sequences:` is one of two shapes, and the runner picks
 its cycle model from the sequence itself:
 
-- A **guest sequence** (declares a `resource:` map keyed by guest OS).
-  The cycle planner (`Resolve-CyclePlan`) walks its prerequisite chain and
+- A **guest sequence** (declares a `guestPrerequisites:` map keyed by guest OS).
+  The cycle planner (`Resolve-CyclePlan`) walks its dependency chain and
   the runner drives the per-guest VM lifecycle (create -> start -> run) for
   each supported OS. This is the common case; a `test.runner.yml` may list
   several of them.
 - An **orchestration sequence** (`InvokeTestSequence` steps, no
-  `resource:`). It owns the whole cycle: the runner detects it via
+  `guestPrerequisites:`). It owns the whole cycle: the runner detects it via
   `Get-CycleOrchestrationList` and delegates to `Invoke-OrchestrationSequence`
   (Test.Orchestrator), which runs each inner sequence -- guest chains and
   `host:` actions -- under one `status.json` cycle, one dashboard row per inner
   sequence. This is the same path `pwsh test/Debug-TestSequence.ps1 <name>` takes
-  standalone; the amisad POC's `amisad.end-to-end` is the reference example.
+  standalone; the AmisAd POC's `amisad.end-to-end` is the reference example.
 
 The two models can't share one cycle: a `test.runner.yml` may hold **one**
 orchestration entry **or** any number of guest entries, not a mix. A mixed
@@ -215,7 +217,7 @@ the failure mode they guard against is a loop that keeps producing
 near-empty cycles -- expensive to notice and diagnose after the fact.
 
 A fresh start runs every refusal -- these two, the elevation check, and
-the one-shot lease below -- before the boot recovery and before it stops
+the one-shot lease below -- before the startup recovery and before it stops
 the runner it would replace: a start that is going to refuse must leave
 the other runner and its runtime state as they were. A start resumed by a
 host repair runs them once it owns `runner.pid`.
@@ -265,7 +267,9 @@ or re-run `host/<host type>/Enable-TestAutomation.ps1`.
 
 <a id="42f909ad-000a"></a>
 
-### Pre-cycle config gate
+<a id="pre-cycle-config-gate"></a>
+
+### Pre-cycle configuration check
 
 The gate blocks startup when `test.config.yml`, the extension configs,
 `vault.yml`, or `users.yml` are in a state that would make the first
@@ -353,12 +357,12 @@ required keys, validated at entry:
 | `ArgList` | `[string[]]` | Argv built by `Test.InnerSpawn\New-InnerRunnerArgList`. |
 | `ForwardEnvSnapshot` | `[hashtable]` | Launch-time `YURUNA_*` env-var snapshot. |
 | `ShutdownState` | `[hashtable]` | Reference-shared with the caller's Ctrl+C handler. Flipping `['Requested']` ends the loop. |
-| `NoGitPull` | `[bool]` | Skip the framework pull (operator's `-NoGitPull` switch). |
+| `NoGitPull` | `[bool]` | Skip the framework update (operator's `-NoGitPull` switch). |
 | `FailurePauseMaxSeconds` | `[int]` | Failure-pause cap (default 60 min). |
 | `FailureCommitPollSeconds` | `[int]` | Trigger-poll cadence inside the pause (default 30 s). |
 | `OuterPullErrorSleepSeconds` | `[int]` | Short retry sleep when the outer's own upstream update fails. |
 | `InnerSpawnErrorSleepSeconds` | `[int]` | Base retry delay for `spawn-failed` and `cycle-aborted` (default 30 s). |
-| `StepTimeoutSecondsDefault` | `[int]` | Watchdog default (overridden per-cycle by `testCycle.stepTimeoutSeconds`). |
+| `StepTimeoutSecondsDefault` | `[int]` | Watchdog default (overridden per-cycle by `cycle.stepTimeoutSeconds`). |
 | `WatchdogPollSeconds` | `[int]` | Watchdog poll cadence (default 30 s). |
 
 A missing key throws `Invoke-RunnerOuterLoop: -State is missing
@@ -367,18 +371,18 @@ entry-point edit site rather than mid-cycle.
 
 The timing keys (the failure-pause cap, the poll and retry sleeps, the
 watchdog and cycle bounds) come from one table, `Get-RunnerTunableDefault` in
-`Test.RunnerOuterLoop.psm1`: the resident runner and the per-cycle process
+`Test.RunnerOuterLoop.psm1`: the outer runner and the cycle worker
 both build their state from it, so the value tuned there is the one the
-per-cycle process -- which arms the watchdog -- uses. The `testCycle` keys
+cycle worker -- which arms the watchdog -- uses. The `cycle` keys
 of `test.config.yml` still override the three timeouts.
 
 Three more keys are optional, each resolved to a default when absent so an
 older caller (or a unit test) that omits them still runs: `CycleScript`, the
-path to `Invoke-TestCycleRunner.ps1` -- absent, the cycle runs in-process --
+path to `Invoke-CycleWorker.ps1` -- absent, the cycle runs in-process --
 `PreambleTimeoutSecondsDefault`, the watchdog's tighter preamble bound, and
-`RunnerInstanceId`, 32 lowercase hex characters naming this runner process,
+`RunnerInstanceID`, 32 lowercase hex characters naming this runner process,
 minted at loop entry when absent. Before each dispatch the loop writes
-`CycleGeneration` = `<RunnerInstanceId>:<cycle>`; the cycle process receives
+`CycleGeneration` = `<RunnerInstanceID>:<cycle>`; the cycle worker receives
 it as `-CycleGeneration` and hands it to the inner as
 `YURUNA_CYCLE_GENERATION`, so evidence an inner writes can be matched to the
 cycle that produced it and never counted for another.
@@ -388,7 +392,7 @@ dispatches, and all three may be absent:
 
 | Key | Type | Purpose |
 |---|---|---|
-| `RunnerHandoff` | `[hashtable]` | A handoff the next dispatch runs as a preflight chain: `TokenId`, `RequestId`, `Purpose`, `Generation`. `Start-TestRunner.ps1` sets it on a resumed start; the automatic repair decision sets it for the resident runner. |
+| `RunnerHandoff` | `[hashtable]` | A handoff the next dispatch runs as a preflight chain: `TokenId`, `RequestId`, `Purpose`, `Generation`. `Start-TestRunner.ps1` sets it on a resumed start; the automatic repair decision sets it for the outer runner. |
 | `HandoffBarrierRequestId` | `[string]` | The request whose held-control barrier the next ordinary cycle carries. Cleared once a cycle completes. |
 | `RunnerGateHoldSeconds` | `[int]` | The interruptible hold between dispatches while a host operation holds the runner (default 15). |
 
@@ -421,15 +425,23 @@ crash the loop.
 The auto-remediation trigger is one of the bounded repairs described under
 [Recovery after a failed cycle](#recovery-after-a-failed-cycle). Its attempt budget
 is kept in the recovery ledger (`runtime/recovery.ledger.ndjson`), keyed by the
-failure's fingerprint, and not in the loop process: a runner restart does not hand
+failure's fingerprint, and not in the outer runner: a runner restart does not hand
 a deterministic transient a fresh set of retries. A passing cycle re-arms the
 budget, and so does the passage of 24 hours. Everything the dispatcher does not
-classify as clearly-safe keeps the full wait-for-human pause.
+classify as clearly-safe keeps the full failure pause.
+
+[`Test.FailureTaxonomy`](../test/modules/Test.FailureTaxonomy.psm1) defines
+four independent choices for each failure class. `UnattendedRetry` lets the
+outer loop end a pause early. `WarmResume` permits resuming a step in place.
+`TransientNetwork` identifies transport failures the network checks can retry.
+`GuestRebuild` lets the inner loop rebuild a guest once in the same cycle
+after a startup or workload failure. A class without a route gets none of
+these options.
 
 The early end is a real backoff: it waits one poll interval after the first
 failure, then doubles with each early end the ledger already holds for the same
 fingerprint, to at most 15 minutes, and a pass re-arms it with the budget. A
-class also has a runner-minute budget per rolling 24 hours (`RetryMinutesPerDay`
+class also has a rolling 24-hour retry budget per rolling 24 hours (`RetryMinutesPerDay`
 in `Test.FailureTaxonomy`, 180 by default): the runner cycles that failed with
 it add their `durationSeconds`, and once the sum reaches the budget no pause of
 that class ends early -- neither by this trigger nor by a recovery probe --
@@ -445,7 +457,7 @@ both builds, under the class it finally failed with.
 
 The automatic host-repair decision runs after every dispatch, through
 `Test.HostRepairTrigger` when that module is present (it is off by default;
-[test-config.md](test-config.md) describes `testCycle.autoRepairAfterStalls`).
+[test-config.md](test-config.md) describes `cycle.automaticHostRepairStallThreshold`).
 Every outcome first consumes the cycle's evidence file,
 `runner.repair-evidence.json`; only a completed cycle counts. The decision then
 has three call sites in the loop. A passing cycle asks it on the success branch
@@ -500,7 +512,7 @@ Six files are wiped before the watchdog is armed, each for its own reason.
 | `runner.stepHeartbeat` | The symmetric trap: the watchdog would see an hours-old mtime and kill the new inner before it started its first step. |
 | `last_failure.json` | `Invoke-Sequence` removes it at the start of each sequence, but between the previous cycle's failure and the new cycle's first sequence there is a multi-second window where a dashboard or host-service reader sees stale cycle-N failure context attached to cycle N+1. Pre-spawn deletion closes that window. |
 | `runner.phase` | It selects the watchdog's TIGHT preamble bound, so a copy left behind by a killed inner would apply that bound to the next cycle's sequence steps and kill healthy long ones. The new inner re-creates it within its first second; until then its absence means the loose bound, which is the safe direction. |
-| `break-active.json` | Written by the `break` sequence action when a cooperative breakpoint parks the cycle, and removed on resume. Restarting only `Start-TestRunner.ps1` while a break is parked leaves the file behind, and the first new-cycle step's Gate #1 then hangs the cycle waiting on a breakpoint nobody set. Host-service startup sweeps it too, but the runner can start without the host service, so both startup paths clean it. |
+| `break-active.json` | Written by the `breakpoint` sequence action when a breakpoint parks the cycle, and removed on resume. Restarting only `Start-TestRunner.ps1` while a breakpoint is active leaves the file behind, and the first new-cycle step's Gate #1 then hangs the cycle waiting on a breakpoint nobody set. Host-service startup sweeps it too, but the runner can start without the host service, so both startup paths clean it. |
 
 A [handoff preflight cycle](#handoff-and-preflight) wipes only `inner.pid`,
 `inner.start`, `runner.stepHeartbeat` and `runner.phase`. It keeps
@@ -536,13 +548,13 @@ the force-touch is harmless when the wipe succeeded.
 Two cycles on one VM set corrupt each other, so every entry point that starts
 cycles -- the runner's inner, the project run through it, and
 `Debug-TestSequence.ps1` (its orchestration and single-sequence paths alike) --
-asks the same function before it touches the host: `Invoke-HostVmAdmission`.
+asks the same function before it touches the host: `Invoke-HostVMAdmission`.
 Its answer has three states, because "could not look" is not "nothing there":
 
 | State | Meaning | The entry point |
 |---|---|---|
 | `clear` | The inventory was read and nothing outside the service VMs is running. | Proceeds. |
-| `occupied` | A VM outside the allow-list is running and did not stop. | Exits 1. |
+| `occupied` | A VM outside the allowlist is running and did not stop. | Exits 1. |
 | `unknown` | The inventory failed, no host driver is loaded, or some VM's state could not be determined, on every read. | Exits 2 (cannot run). |
 
 A running guest is stopped first and the host read again: a guest left behind by
@@ -583,12 +595,12 @@ reclaims processes or restarts the hypervisor, no runner process may start a
 cycle, pull, or sweep VMs; when it is done, it hands the host back to a runner
 without an operator. Three mechanisms carry that: the runner gate, the handoff,
 and the held-control barrier. The gate and handoff records live in
-`Test.SingleInstance`, which the loop, the cycle process and the inner all
+`Test.SingleInstance`, which the loop, the cycle worker and the inner all
 consult; the barrier runs in the inner (`Test.RunnerInnerLoop`).
 
 **Moving a host to 2026.11.23.** That release renamed this operation from host refresh to
 host repair, with no old name kept: the route, headers, proof prefixes, private root,
-journal, locks and handoff variables all changed. Move every host and the pool-control VM
+journal, locks and handoff variables all changed. Move every host and the pool control VM
 in one window, with no repair, update or start-cycle in flight. A running runner pulls the
 framework at every cycle, so stop every runner (or run it with `-NoGitPull`) before this
 release reaches the branch the hosts pull; otherwise a cycle can move the private root
@@ -651,16 +663,16 @@ Six sites read it, each before anything it guards can change:
 
 | Site | Process | Guards |
 |---|---|---|
-| Dispatch | loop | Spawning the cycle process at all |
+| Dispatch | loop | Spawning the cycle worker at all |
 | Cycle start | cycle | The framework update, the pool-configuration sync and the first state transition |
 | Before the wipe | cycle | The pre-spawn wipe and the inner spawn, which can be reached after the gate closed during the pull |
 | Cycle start | inner | The per-cycle host-condition re-check and everything after it |
-| Before the pull | inner | The auth vault, the status reset and the framework pull |
+| Before the pull | inner | The auth vault, the status reset and the framework update |
 | Before the cycle-start sweep | inner | `Remove-CycleStartOrphanVM` and everything after it |
 
 A held dispatch or cycle returns the outcome `gate-held`. An inner held at
 its own sites exits 0 and leaves `runner.gate-held.json` naming itself and
-its parent; the cycle process accepts that file only from its own inner during
+its parent; the cycle worker accepts that file only from its own inner during
 this spawn, deletes it, and reports `gate-held` too, skipping every
 cycle-end hook. An inner held before the cycle-start sweep has already opened
 the cycle log, so it closes it as aborted and records the cycle as `skipped`
@@ -670,7 +682,7 @@ completed cycle for the automatic decision to count. The loop holds for
 `RunnerGateHoldSeconds` (sliced, so Ctrl+C still lands within seconds) and
 dispatches again. It logs the hold to the console and `outer.log` once per
 change of request, gate state or orphaned worker, and logs one line when the
-gate releases. The host-service re-ensure before a failure pause is skipped
+gate releases. The host service re-ensure before a failure pause is skipped
 while the gate holds, so the runner never restarts a service the repair is
 restoring.
 
@@ -770,7 +782,7 @@ start:
   acknowledgment the worker is waiting for;
 - never takes over a runner: a live or unidentifiable `runner.pid` refuses the
   start, and only the exact runner generation proven dead is removed;
-- only once it holds `runner.pid`, runs the boot-recovery sweep in
+- only once it holds `runner.pid`, runs the startup recovery in
   preservation mode and resets the runner state, so a refused start never
   touches a live runner's state: pause flags, lab holds and the restart request
   stay for their normal consumers; `inner.pid` goes only when its process is
@@ -782,7 +794,7 @@ start:
 - runs the preflight chain as its first dispatch, then the barrier cycle.
 
 A startup refusal after the launch record is written -- `powershell-yaml`
-missing, elevation, the config gate -- marks the record as a clean exit, like
+missing, elevation, the pre-cycle configuration check -- marks the record as a clean exit, like
 Ctrl+C, so a later repair does not restart the runner into the same refusal.
 The worker watches the runner it launched: one that exits before
 acknowledging ends the wait at once as a failed launch instead of holding the
@@ -805,7 +817,7 @@ there as usual: the single-instance takeover stops the detached runner and its
 whole process tree first. To stop it outright, arm **Pause after cycle** so the
 current cycle finishes and tears its guests down, then stop the process tree
 rooted at the PID in `runtime/runner.pid`, children first -- stopping only that
-PID leaves its cycle process and inner running. The next start's boot recovery
+PID leaves its cycle worker and inner running. The next start's startup recovery
 treats the result as a crashed runner, which is the designed path.
 
 <a id="42f909ad-002b"></a>
@@ -815,7 +827,7 @@ treats the result as a crashed runner, which is the designed path.
 A host update brings the host's checkout to its upstream's newest commit and starts the
 runner again on the new code, without an operator at the keyboard. It is asked for by
 `POST /control/host-update` (the Diagnostics page's **Update host**, from the host itself or,
-through pool-control, from another machine; see
+through pool control service, from another machine; see
 [control-routes.md](control-routes.md#post-controlhost-update)) or by
 `pwsh test/lab/Invoke-HostUpdate.ps1` in the host's shell. Either way the request is one
 queued row in the host-repair request journal under `$HOME/.yuruna/host-repair/`, of the
@@ -835,7 +847,11 @@ in it. On macOS nothing is registered: `Enable-TestAutomation.ps1` deploys the s
 first snapshot (see the [macOS host notes](../host/macos.utm/README.md#the-host-controller)),
 and an ordinary start of `test/Start-TestRunner.ps1` from a terminal of the desktop session
 starts the shim when no controller holds its lock, in a detached session of its own named
-`yuruna-controller` (below). The shim starts
+`yuruna-controller` (below). A running shim keeps the file it started with until
+its session ends. After deploying a replacement, Enable terminates an idle
+controller session. A claimed or unconfirmable session is preserved and
+`session-restart-pending` records the deferred restart for a later Enable run.
+The shim starts
 `test/lab/Invoke-HostUpdateController.ps1` from a **snapshot**, a private copy under
 `host-controller/versions/<hash>/` of the code the controller runs (`automation/`,
 `test/modules/` without the test files, the generated PowerShell catalogs, the locale
@@ -857,6 +873,16 @@ deployed shim. After a commit that changes the shim, and until that run, the una
 `Enable-TestAutomation.ps1 -NoOperatorPrompt` reports the shim as not verified (exit 2), so
 the `enable` phase of a `full` update ends with the remark `host_settings_unmet`.
 
+Both shims reset the restart delay to ten seconds after a five-minute run.
+If the current snapshot is unusable, the shim looks for the newest `ok`
+marker under a snapshot that has not been rejected. The Windows shim waits
+on the controller's process handle alone. Waiting for its descendants would
+also wait for the listener and runner, which can run for weeks. On both
+platforms a step already in progress can finish within its own time limit,
+and the next controller resumes from the journal. On Windows the shim reads
+`pwsh-upgrade.request`, allows the upgrade 1,200 seconds and writes
+`pwsh-upgrade.result` before restarting the controller even if the upgrade failed.
+
 One controller runs per host: it holds `host-controller.lock` for its whole life and exits
 76 when another holds it. Every two seconds it looks for a queued host update, compares the
 checkout with its snapshot and claims the oldest request under `host-operation.lock`; every
@@ -867,10 +893,10 @@ phases of the `restart` scope, and in between the three of the `full` scope:
 
 | Phase | Bound | What it does | When it fails |
 | --- | --- | --- | --- |
-| `preflight` | 60 s | Refuses before anything changes: the private root's filesystem does not qualify for the locks, the home directory cannot be verified, a one-shot run holds the host, a VM is kept for diagnosis, on macOS the session cannot start a working runner (`session_unusable`: an SSH login, not the desktop session, or a privacy grant read as denied), the runner is to be started and its launch record or its sudo rule is missing, or the scope is `full` and the host does not list it now. | `refused`, with the reason and its remedy |
-| `drain` | `drainSeconds` | Closes the runner gate with the controller as its owner (role `controller`), so the resident starts no cycle and no pull, then waits for the running cycle: no cycle process alive on two checks five seconds apart, or the cycle parked on **Pause after cycle** on two checks. `-Drain now` goes on at once. | Gate opened; `drain_timeout`, or `refused` for a one-shot run or a diagnostic hold |
-| `stop_runner` | 120 s | Records once what the last phase will do (start the runner when it is running or its last exit was not clean), then stops the inner, the cycle process and the resident, each by identity. | Gate opened; `stop_failed` |
-| `update_source` | 300 s | The framework pull a cycle runs, with the runner's recorded options and configuration; skipped under `-NoGitPull`. `expectCommit` is checked here. A checkout whose host-update protocol number changed gets a new snapshot, and the controller continues from it. | Restore; `failed_restored` |
+| `preflight` | 60 s | Refuses before anything changes: the private root's file system does not qualify for the locks, the home directory cannot be verified, a one-shot run holds the host, a VM is kept for diagnosis, on macOS the session cannot start a working runner (`session_unusable`: an SSH login, not the desktop session, or a privacy grant read as denied), the runner is to be started and its launch record or its sudo rule is missing, or the scope is `full` and the host does not list it now. | `refused`, with the reason and its remedy |
+| `drain` | `drainSeconds` | Closes the runner gate with the controller as its owner (role `controller`), so the resident starts no cycle and no pull, then waits for the running cycle: no cycle worker alive on two checks five seconds apart, or the cycle parked on **Pause after cycle** on two checks. `-Drain now` goes on at once. | Gate opened; `drain_timeout`, or `refused` for a one-shot run or a diagnostic hold |
+| `stop_runner` | 120 s | Records once what the last phase will do (start the runner when it is running or its last exit was not clean), then stops the inner, the cycle worker and the resident, each by identity. | Gate opened; `stop_failed` |
+| `update_source` | 300 s | The framework update a cycle runs, with the runner's recorded options and configuration; skipped under `-NoGitPull`. `expectCommit` is checked here. A checkout whose host-update protocol number changed gets a new snapshot, and the controller continues from it. | Restore; `failed_restored` |
 | `install` (`full`) | 2400 s KVM and macOS, 3600 s Windows | The checkout's installer with `--unattended` (`-Unattended` on Windows, from an Administrator-only copy under `%ProgramData%\yuruna`); its result record, matched by request id and attempt, decides, and the remark tokens it records (macOS: `utm_upgrade_deferred`, `brew_update_failed`) become the update's remarks. On KVM and macOS a PowerShell it moved to a new version makes the controller stop the listener and start again on it. | Restore; `failed_restored` with the installer's reason |
 | `upgrade_pwsh` (`full`, Windows) | 1200 s | When the install recorded a newer PowerShell 7: the listener is stopped and the shim runs the upgrade on exit 77. | The update goes on; remark `pwsh_upgrade_failed` |
 | `enable` (`full`) | 300 s, 600 s on macOS | `Enable-TestAutomation.ps1 -SkipPoolStorage -NoOperatorPrompt`; exit 2 is a pass with the remark `host_settings_unmet`. | Restore; `failed_restored` |
@@ -935,6 +961,13 @@ what was still owed. A
 claimed update that is not recovering cannot be released while its controller runs; the
 command names the controller's process id.
 
+On macOS, release identifies the update's `Enable-TestAutomation` process by
+the checkout it runs from. It accepts the controller's recorded checkout or
+the runner's recorded checkout and uses its own checkout if neither was
+recorded. It signals root members while the temporary sudo rule is in force.
+The rule is removed even if a member survives, and the request records the
+surviving cleanup obligation.
+
 **An ordinary runner start during a host update** refuses, as it does during a repair, and
 does not launch the repair's boot resume for a gate the controller closed. The refusal
 follows the controller lock: while a controller holds it, the line says the controller
@@ -985,7 +1018,7 @@ terminal the operator started the first runner from), without the account's `tmu
 configuration, named `runner-<request id>-<attempt>`, so a name is never reused. The pane runs the resident itself through `/usr/bin/env` with the
 recorded environment, minus the names a pane must never inherit: the relaunch markers
 `YURUNA_SG_RELAUNCH` and `YURUNA_RUNNER_RELAUNCH`, which would skip the libvirt group re-exec
-and the inner's pidfile guard; the handoff transport (`YURUNA_HANDOFF_TOKEN`,
+and the inner's single-instance check; the handoff transport (`YURUNA_HANDOFF_TOKEN`,
 `YURUNA_HANDOFF_PREFLIGHT`, `YURUNA_HANDOFF_BARRIER`, `YURUNA_CYCLE_GENERATION`), which belongs
 to one spawn of the resident; `STY`, which the tmux server copies from a screen session the
 launcher runs in (on macOS the host controller's own), so a `screen` command run in the console
@@ -1025,7 +1058,7 @@ console.
 
 ## Why the cycle call must not capture the inner runner's stdout
 
-The cycle process now starts the inner through `Diagnostics.ProcessStartInfo`
+The cycle worker now starts the inner through `Diagnostics.ProcessStartInfo`
 and `Diagnostics.Process.Start`, with native stdout attached to the console,
 and waits on that process with `WaitForExit()`. Capturing the cycle function's
 typed result therefore does not put the inner's stdout in a PowerShell
@@ -1051,15 +1084,17 @@ redirections replace the descriptors outright, so nothing crosses the exec and
 no Linux or macOS host in the pool can reach the condition.
 
 A regression test rebuilds the cycle -> inner -> host-service topology in a
-temporary directory and asserts that the cycle process returns once the inner
+temporary directory and asserts that the cycle worker returns once the inner
 exits, so a future refactor that captures the stream fails a suite instead of a
 lab.
 
 <a id="42f909ad-0027"></a>
 
-## A cycle is scored from its outcome record
+<a id="a-cycle-is-scored-from-its-outcome-record"></a>
 
-The cycle process reports through `runtime/runner.cycle.outcome.json`, a small
+## Scoring a cycle from its cycle outcome record
+
+The cycle worker reports through `runtime/runner.cycle.outcome.json`, a small
 JSON object with an `outcome` name, an integer `exitCode` and the
 `cycleGeneration` the loop issued, plus, when the cycle knows them, a
 `failureClass` and a redacted `detail` that never decide validity. The record is
@@ -1092,9 +1127,9 @@ and retries instead of pausing.
 The hold after an attempt that produced no verdict -- `pull-error`,
 `spawn-failed` or `cycle-aborted` -- starts at its base (30 seconds) and doubles
 for each such attempt in a row, up to 15 minutes; the first cycle that runs to
-a verdict ends the streak. A cycle process that could not be started is
+a verdict ends the streak. A cycle worker that could not be started is
 published as a runner fault (`cycle_spawn_failed`, stage `CycleSpawn`), the
-same way a failed framework pull already is, so the pool sees a host that
+same way a failed framework update already is, so the pool sees a host that
 cannot start its cycles.
 
 `status.json` holds only the current `runnerFault`, so each fault the runner
@@ -1104,7 +1139,7 @@ event. A fault published without an attempt generation (an escape from the
 outer loop, a diagnostic hold) is an event each time. The next cycle writes it
 into its stream, which reaches the pool's event log. A runner keeps the code it
 started with, so one started before runners queued these events never queues
-them; the cycle process, which loads the current code each cycle, also queues from
+them; the cycle worker, which loads the current code each cycle, also queues from
 `runtime/runner-attempts/index.json` each failed attempt that finished after
 the newest passing attempt and that no `runner_fault` carried yet, marking it
 with `runner-fault.queued` beside its record. A fault the runner queued itself
@@ -1117,7 +1152,7 @@ there, so only a runner that queues it sends it.
 attempt passed after, with their evidence: on a host that recovers, the
 passing cycles after a failure would otherwise retire it within hours.
 
-The cycle process writes the record through `Publish-CycleOutcomeRecord`, which
+The cycle worker writes the record through `Publish-CycleOutcomeRecord`, which
 reads it back through the same validator (`Read-CycleOutcomeRecord`, both in
 [`Test.RecoveryContract`](../test/modules/Test.RecoveryContract.psm1)) before it
 lets the process exit cleanly. When the write or the read-back fails, the process exits 70, not 0.
@@ -1138,15 +1173,15 @@ the outcomes that say no cycle ran to a conclusion (`drain`, `gate-held`,
 `handoff-preflight`, `paused`, `shutdown`) produce none. A `passed` result appends a
 `resolved` line to the recovery ledger, which re-arms every repair budget.
 
-Bounded repairs run at three points, all gated by `testCycle.autoRemediation.enabled`
+Bounded repairs run at three points, all gated by `cycle.automaticRepair.enabled`
 (default off; with it off the result says `advised` and nothing is written to the
 ledger):
 
-1. **A failed framework pull** (`pull-error`), before the short hold. The pull runs in
-   the cycle process, so its redacted failure text reaches the loop through the
+1. **A failed framework update** (`pull-error`), before the short hold. The pull runs in
+   the cycle worker, so its redacted failure text reaches the loop through the
    outcome record's `detail`; a stale `.git/index.lock` is the case this serves.
 2. **The failure branch**, after the fault accounting, the host-repair decision and
-   the host-service check, and before the pause. A repair that applied replaces the
+   the host service check, and before the pause. A repair that applied replaces the
    pause: the state machine goes `fault -> idle`, `outer.log` names the repair, and the
    next cycle is its proof.
 3. **Inside the pause**, as the auto-remediation trigger above: the early end for a
@@ -1160,9 +1195,9 @@ ledger):
    pause through `end_failure_pause_on_probe`. A probe that says it still holds
    writes nothing to the ledger.
 
-The pool's `autoRemediation` override reaches these decisions too: the cycle
-process resolves the pool's `testCycle` block and records it in the cycle's
-outcome record (`poolTestCycle`), and the resident reads it from there, because
+The pool's `automaticRepair` override reaches these decisions too: the cycle
+process resolves the pool's `cycle` block and records it in the cycle's
+outcome record (`poolCycleSettings`), and the resident reads it from there, because
 the resident never syncs the pool configuration itself.
 
 A cycle that failed nothing but skipped a planned guest (a quarantined one) is
@@ -1183,10 +1218,12 @@ machine behind the operator's back, so their results are `advised` or `none`.
 
 <a id="42f909ad-002a"></a>
 
-## When the resident runner itself is the problem
+<a id="when-the-resident-runner-itself-is-the-problem"></a>
 
-Three faults sit above everything the cycle process can repair, because each one
-stops the cycle process from running or from being bounded. The resident runner
+## When the outer runner itself is the problem
+
+Three faults sit above everything the cycle worker can repair, because each one
+stops the cycle worker from running or from being bounded. The outer runner
 handles them itself, with the code it loaded when it started.
 
 - **An exception escapes the loop.** `Start-TestRunner.ps1` runs the loop under
@@ -1196,12 +1233,12 @@ handles them itself, with the code it loaded when it started.
   published to `status.json` as a `runnerFault` (`script_error`), and counted
   toward the crash alert. The loop is entered again after a hold that starts at
   30 seconds and doubles with each repeat within an hour, up to 15 minutes. A
-  cycle process the escaped loop left running is stopped first, and the cycle
+  cycle worker the escaped loop left running is stopped first, and the cycle
   counter continues, so no cycle generation is issued twice. The two source polls
   of the failure pause never throw: an unreadable configuration is a logged
   "no answer". Ctrl+C and a shutdown request still end the runner.
-- **The framework cannot start its own cycle process.** The framework pull runs
-  inside the cycle process, after that process imports the framework, so a
+- **The framework cannot start its own cycle worker.** The framework update runs
+  inside the cycle worker, after that process imports the framework, so a
   commit that breaks the import also stops every pull that would bring the fix.
   `runtime/runner.framework-health.json` keeps the last commit whose cycle
   process produced a valid outcome record, and a streak of dispatches at the
@@ -1212,7 +1249,7 @@ handles them itself, with the code it loaded when it started.
   pause, publishes the fault and counts it toward the alert. The hold after a
   repeated abort doubles to at most 15 minutes. A runner started with
   `-NoGitPull` does not pull.
-- **A cycle has no bound.** The step watchdog is armed inside the cycle process
+- **A cycle has no bound.** The step watchdog is armed inside the cycle worker
   and stands down when it cannot prove the inner runner's identity, leaving
   `runtime/runner.watchdog.lapsed` with the step and preamble bounds it would
   have applied. The resident notices that file while it waits, says so at once,
@@ -1221,32 +1258,32 @@ handles them itself, with the code it loaded when it started.
   saw in `runner.stepHeartbeat` on a monotonic clock. When a bound runs out it
   writes `runtime/runner.watchdog-kill.json` with the class the watchdog would
   have used (`wait_timeout`, or `preamble_stall` with the phase), stops the
-  cycle process and every descendant, and reports the outcome as unrecorded
+  cycle worker and every descendant, and reports the outcome as unrecorded
   with reason `resident-watchdog`; the recovery result is `aborted` with that
   class and stage `ResidentWatchdog`. The status page shows a cycle running
   without its step watchdog, or one whose heartbeat is past its bound, with an
   amber banner instead of "Test in progress".
-  Every cycle is also bounded by `testCycle.maxCycleSeconds` (default 21600, 0
-  disables), enforced by the resident on the cycle process it spawned and
+  Every cycle is also bounded by `cycle.maxCycleSeconds` (default 21600, 0
+  disables), enforced by the resident on the cycle worker it spawned and
   measured on a monotonic clock. Only working time counts: while a step pause,
-  a cycle pause, a lab hold or a debug break is in place the clock stops, so a
+  a cycle pause, a lab hold or a breakpoint is in place the clock stops, so a
   cycle an operator held is not stopped soon after it resumes. Once the cycle
   publishes its plan in `status.json`, the ceiling rises to two step timeouts
   for each planned run when that is more than the configured value; the
   default is three runs at the template's one-hour step timeout. At the
   ceiling the resident writes `runtime/runner.watchdog-kill.json` with
-  `failureClass: cycle_killed` and stops the cycle process and every
+  `failureClass: cycle_killed` and stops the cycle worker and every
   descendant, so a wedged capture, OCR engine or ssh below the inner runner
   goes too. The recovery result for that cycle is `aborted`
   (`cycle_killed`, stage `CycleCeiling`).
 
 The resident keeps the modules it imported when it started until it exits: a
-host pull changes what each later cycle process loads, but never the resident's
+host pull changes what each later cycle worker loads, but never the resident's
 own handling of these faults, of the failure pause and of the repairs. So the
 runner publishes, as it starts and once its startup refusals are behind it, the
 framework commit it started on and the moment it started, as `runnerResident`
 (`commitSha`, `startedAtUtc`) in `status.json`. Every cycle start carries the
-field forward, and only the next runner start changes it. The host status page
+field forward, and only the next runner start changes it. The status page
 shows it in the "Runner attempt failures" section, and `/control/host-facts`
 relays it (`runnerCommitSha`, `runnerStartedAtUtc`) to the pool Hosts page's
 Runner column. For a runner started before the report existed, the status page
@@ -1270,61 +1307,63 @@ runner respawns the inner from a clean state.
 
 | File                     | Writer                  | Reader                | Purpose |
 |--------------------------|-------------------------|-----------------------|---------|
-| `runner.pid`             | outer runner            | next outer + host service | Single-instance guard; PID of the outer eternal-loop process. |
+| `runner.pid`             | outer runner            | next outer + host service | Single-instance check; PID of the outer runner. |
 | `runner.start`           | outer runner            | next outer + host service | StartTime sidecar -- used to confirm a recovered PID belongs to a still-live outer (forgery-resistant: PID reuse has a different StartTime). |
-| `inner.pid`              | inner runner per cycle  | outer watchdog        | PID of the current inner cycle. Wiped by the outer before each spawn. |
-| `runner.heartbeat`       | C# `System.Threading.Timer` inside inner | (legacy) | Liveness at the process level. Keeps ticking even when the runspace is wedged inside a non-terminating OCR / SSH loop -- therefore **NOT a safe signal for "the cycle is making progress."** |
-| `runner.stepHeartbeat`   | `Write-RunnerStepHeartbeat`, from the runspace as work completes | outer watchdog | The signal the watchdog uses to detect a wedged step. Its one writer counts failed writes and reports them, at most once a minute, as a warning and in `runner.stepHeartbeat.errors.log`. |
-| `runner.phase`           | inner runner during its preamble | outer watchdog | Present means the inner has not reached its first sequence step, which selects the tighter preamble bound. |
-| `runner.watchdog.lapsed` | outer watchdog          | resident runner, cycle process, host service | Durable sentinel written when the watchdog gives up before arming, ending in the bounds it would have applied (`[stepSeconds=N preambleSeconds=M]`). The resident guards the cycle with those bounds while it runs, the status page shows the cycle as unguarded, and the cycle process reports it and removes the file once the inner returns. |
-| `inner.start`            | inner runner per cycle  | host repair, boot recovery | StartTime sidecar of `inner.pid`, written before it. Wiped with `inner.pid` before each spawn. |
-| `runner.cycle.json`      | outer runner            | host repair, inner (preflight) | PID, start time, cycle number and generation of the running cycle process, plus the outer's own identity; removed once the cycle exits. Lets a repair identify the whole runner chain. |
-| `runner.gate-held.json` | inner runner         | cycle process         | Written when the inner stops at one of its runner gate sites, naming itself and its parent. Consumed by the cycle process that spawned it. |
+| `inner.pid`              | inner runner per cycle  | step watchdog        | PID of the current inner cycle. Wiped by the outer before each spawn. |
+| `runner.heartbeat`       | C# `System.Threading.Timer` inside inner | (legacy) | Process heartbeat. Keeps ticking even when the runspace is wedged inside a non-terminating OCR / SSH loop -- therefore **NOT a safe signal for "the cycle is making progress."** |
+| `runner.stepHeartbeat`   | `Write-RunnerStepHeartbeat`, from the runspace as work completes | step watchdog | Step heartbeat used to detect a stalled step. Its one writer counts failed writes and reports them, at most once a minute, as a warning and in `runner.stepHeartbeat.errors.log`. |
+| `runner.phase`           | inner runner during its preamble | step watchdog | Runner startup marker. Its presence means the inner runner has not reached its first step, which selects the tighter preamble bound. |
+| `runner.watchdog.lapsed` | step watchdog          | outer runner, cycle worker, host service | Durable sentinel written when the watchdog gives up before arming, ending in the bounds it would have applied (`[stepSeconds=N preambleSeconds=M]`). The resident guards the cycle with those bounds while it runs, the status page shows the cycle as unguarded, and the cycle worker reports it and removes the file once the inner returns. |
+| `inner.start`            | inner runner per cycle  | host repair, startup recovery | StartTime sidecar of `inner.pid`, written before it. Wiped with `inner.pid` before each spawn. |
+| `runner.cycle.json`      | outer runner            | host repair, inner (preflight) | PID, start time, cycle number and generation of the running cycle worker, plus the outer's own identity; removed once the cycle exits. Lets a repair identify the whole runner chain. |
+| `runner.gate-held.json` | inner runner         | cycle worker         | Written when the inner stops at one of its runner gate sites, naming itself and its parent. Consumed by the cycle worker that spawned it. |
 | `runner.repair-evidence.json` | inner runner (service-VM restore) | outer runner | Hypervisor evidence for the automatic repair decision, stamped with the cycle generation. Read and consumed by the outer after every dispatch. |
-| `outer.log`              | outer + inner           | post-mortem, host service | Append-only milestone log. Survives a `conhost` output wedge. |
-| `cycle-events.pending.json` | outer runner (boot recovery, runner faults); inner runner (an orchestration cycle's leftover-VM record) | next cycle's `Start-LogFile` | Events raised while no cycle is open, written into the next cycle's `cycle.events.ndjson` ahead of `cycle_start`. See [queued events](definition.md#42fa6f45-0030). |
+| `outer.log`              | outer + inner           | postmortem, host service | Append-only runner milestone log. Survives a `conhost` output wedge. |
+| `cycle-events.pending.json` | outer runner (startup recovery, runner faults); inner runner (an orchestration cycle's leftover-VM record) | next cycle's `Start-LogFile` | Events raised while no cycle is open, written into the next cycle's `cycle.events.ndjson` ahead of `cycle_start`. See [queued events](definition.md#42fa6f45-0030). |
 
 <a id="42f909ad-0013"></a>
 
 ### Why two heartbeats
 
 `runner.heartbeat` is written by a `Yuruna.HeartbeatWriter`
-`System.Threading.Timer` callback that fires on a threadpool thread.
+`System.Threading.Timer` callback that fires on a thread pool thread.
 This is robust to PowerShell pipeline blocks -- which makes it useful
-as "the inner process exists at all," but **blind to in-runspace
+as "the inner runner exists at all," but **blind to in-runspace
 hangs**.
-A sequence step spinning forever in an OCR loop keeps the threadpool-
-written heartbeat fresh.
+The thread pool keeps updating the heartbeat even if a sequence step
+spins forever in an OCR loop.
 
 `runner.stepHeartbeat` is touched from the runspace itself: at the top
 of every step iteration inside `Invoke-Sequence`, and inside the waits
 that make progress on their own clock -- each finished `Wait-ForText`
-poll, each `Wait-VmStopped` probe, and the debug break, which also has a
+poll, each `Wait-VMStopped` probe, and the breakpoint, which also has a
 bound (the step's `timeoutSeconds`, else `YURUNA_BREAK_MAX_SECONDS`, else
-`testCycle.stepTimeoutSeconds`, 2700 s without one) and ends as a
+`cycle.stepTimeoutSeconds`, 2700 s without one) and ends as a
 graceful timeout instead of a watchdog kill. A wedged step stops touching
 it. The watchdog reads this file's mtime and kills the
 inner when its age exceeds the bound in force -- once the sequence is
-running, `testCycle.stepTimeoutSeconds` (2700-second fallback; 3600 in the
+running, `cycle.stepTimeoutSeconds` (2700-second fallback; 3600 in the
 shipped template).
 
 <a id="42f909ad-0014"></a>
 
-### Watchdog job
+<a id="watchdog-job"></a>
+
+### Step watchdog
 
 The outer's watchdog is a `Start-Job` (own pwsh) -- heavier than an
 in-runspace timer but independent of the outer's pipeline, which is
-blocked waiting for the inner process; any
+blocked waiting for the inner runner; any
 in-runspace monitor (`Register-ObjectEvent`, ThreadJob) cannot pump
 during that wait. The Start-Job child fires reliably even when the
 outer is completely wedged on the spawn.
 
 The watchdog:
 
-1. Waits up to 180 s for `inner.pid` to appear. The cycle process writes
+1. Waits up to 180 s for `inner.pid` to appear. The cycle worker writes
    `inner.start` and `inner.pid` itself the moment it starts the inner, so
    the identity is there before the inner has loaded a module; the inner
-   rewrites the same values. The wait covers a cycle process that could
+   rewrites the same values. The wait covers a cycle worker that could
    not write them. If the file never appears it reports the lapse and
    exits without action, preferable to picking a PID blindly.
 2. Reads `inner.pid` and captures the process's `StartTime` alongside it.
@@ -1349,13 +1388,13 @@ The watchdog:
    keep handles open, and confuse the next cycle's process discovery.
 
 Every early exit above also writes `runner.watchdog.lapsed`, ending in the
-step and preamble bounds the watchdog would have applied. The cycle process
-waits for the inner process while the watchdog gives up, but the resident
+step and preamble bounds the watchdog would have applied. The cycle worker
+waits for the inner runner while the watchdog gives up, but the resident
 runner is not: it reads the sentinel while the cycle runs and applies those
 bounds to `runner.stepHeartbeat` itself, so a cycle the watchdog cannot guard
 still stops when its heartbeat does. The bounds ride in the sentinel because
-the pool's `testCycle` overrides that shape them are resolved only in the
-cycle process. See [When the resident runner itself is the
+the pool's `cycle` overrides that shape them are resolved only in the
+cycle worker. See [When the outer runner itself is the
 problem](#42f909ad-002a).
 
 <a id="42f909ad-0015"></a>
@@ -1369,8 +1408,8 @@ it mid-download.
 
 | `runner.phase` | Bound | Why |
 |---|---|---|
-| Present | `testCycle.preambleTimeoutSeconds` (default 600) | The inner is still in bootstrap, host detection, the caching-proxy-service gate, host-service start. None of that is legitimately slow. |
-| Absent | `testCycle.stepTimeoutSeconds` (2700-second fallback; 3600 in the shipped template) | Either the inner cleared it for a legitimately long stretch (the weekly base-image download) or the sequence has taken over. |
+| Present | `cycle.preambleTimeoutSeconds` (default 600) | The inner is still in bootstrap, host detection, the caching proxy gate, host-service start. None of that is legitimately slow. |
+| Absent | `cycle.stepTimeoutSeconds` (2700-second fallback; 3600 in the shipped template) | Either the inner cleared it for a legitimately long stretch (the weekly base-image download) or the sequence has taken over. |
 
 The inner *seeds* `runner.stepHeartbeat` at startup, so without the tighter
 bound the preamble is nominally guarded but effectively unguarded: a preamble
@@ -1378,7 +1417,7 @@ stall -- the motivating case being a bare `sudo` prompting on the inherited
 terminal with nobody present -- burns the full step budget while the dashboard
 still shows the previous cycle's green. Absence of the marker restores plain
 step-timeout behavior, so the looser bound is always the failure direction.
-A preamble bound at or above the step bound, or a non-positive one, collapses
+A preamble bound at or above the step bound, or a nonpositive one, collapses
 to "no tighter bound"; that is the documented escape hatch for a host whose
 preamble is genuinely slow.
 
@@ -1402,14 +1441,16 @@ never happened.
 
 <a id="42f909ad-0017"></a>
 
-### Tuning `testCycle.stepTimeoutSeconds`
+<a id="tuning-testcyclesteptimeoutseconds"></a>
+
+### Tuning `cycle.stepTimeoutSeconds`
 
 The shipped `config/template/test.config.yml.template` sets 3600 seconds (60 minutes);
 the runner falls back to 2700 (45 minutes) when no valid override is configured.
-It and `testCycle.preambleTimeoutSeconds` are both
+It and `cycle.preambleTimeoutSeconds` are both
 re-read on every cycle's spawn, so an operator can edit `test.config.yml`
 between cycles without restarting the outer, and a pool can tighten either
-one fleet-wide through its `config.testCycle` override without editing each
+one fleet-wide through its `config.cycle` override without editing each
 host. Tightening helps on hosts where genuine slow steps complete
 under, say, 1200; loosening protects against a known-slow first-run
 image-build step.
@@ -1441,7 +1482,7 @@ comment-based help; the cycle arms one per spawn and tears it down in a
 `finally` on cycle end, spawn failure, or a throw in between.
 
 `Start-Watchdog` returns a `System.Management.Automation.Job` whose
-own child pwsh runs the polling scriptblock. `Stop-Watchdog` is
+own child pwsh runs the polling script block. `Stop-Watchdog` is
 safe with `$null` and safe after the watchdog has already exited
 (both `Stop-Job` and `Remove-Job` are `SilentlyContinue`).
 
@@ -1454,14 +1495,14 @@ definition rather than two that can drift apart.
 
 #### `$using:` scope discipline
 
-The scriptblock passed to `Start-Job` reads its inputs -- the runtime dir,
+The script block passed to `Start-Job` reads its inputs -- the runtime dir,
 both timeout bounds, the poll cadence and the identity-predicate source --
 via `$using:` rather than
 `-ArgumentList`. The `$using:` form pulls each variable straight from
 the enclosing function's scope at job-dispatch time -- cleaner than
 threading them through a positional argument list, and dodges a
 PSScriptAnalyzer false positive on
-`PSUseUsingScopeModifierInNewRunspaces` when the scriptblock has its
+`PSUseUsingScopeModifierInNewRunspaces` when the script block has its
 own `param()` declaration.
 
 The function carries an explicit
@@ -1497,14 +1538,14 @@ explicit machine gives the lifecycle a single observable shape.
 | `in-cycle` | The inner runner is executing sequence steps. |
 | `cycle-end` | The outer is closing an attempt after exit 0, a completed degraded cycle (75), an inner-side runner-gate hold, or handoff preflight. |
 | `fault` | The outer is handling a failed or unrecorded cycle attempt. |
-| `paused` | The failure-pause loop is waiting for a new commit, a config edit, or the cap. |
+| `paused` | The failure pause is waiting for a new commit, a config edit, or the cap. |
 
 <a id="42f909ad-001c"></a>
 
 ### Valid transitions
 
 ```
-idle         -> cycle-start, fault   (fault when boot recovery sees a stale prior state)
+idle         -> cycle-start, fault   (fault when startup recovery sees a stale prior state)
 cycle-start  -> in-cycle, fault, paused
 in-cycle     -> cycle-end, fault
 cycle-end    -> idle
@@ -1537,12 +1578,14 @@ in [`Test.RunnerState.psm1`](../test/modules/Test.RunnerState.psm1).
 
 | File | Writer | Reader | Purpose |
 |---|---|---|---|
-| `runner.state.json` | `Set-RunnerState` (atomic) | Host service, next outer's `Initialize-RunnerState`, post-mortem | Current state and when it was entered, the writing runner's runId and PID, the last 20 transitions, and the most recent cycle's start/number carried forward so a single read has the cycle context without joining to the manifest. |
+| `runner.state.json` | `Set-RunnerState` (atomic) | Host service, next outer's `Initialize-RunnerState`, postmortem | Current state and when it was entered, the writing runner's runId and PID, the last 20 transitions, and the most recent cycle's start/number carried forward so a single read has the cycle context without joining to the manifest. |
 | NDJSON event stream | `Set-RunnerState` via [`Test.Log`](../test/modules/Test.Log.psm1) | Off-host log shipper | One `runner_state_transition` event per transition, carrying `fromState`, `toState` and the free-text `reason` verbatim so a consumer can pivot on it without joining back to the cycle context. Boot-recovery transitions add `synthetic` plus the crashed runner's identity. |
 
 <a id="42f909ad-001f"></a>
 
-### Boot recovery
+<a id="boot-recovery"></a>
+
+### Startup recovery
 
 On outer startup, `Initialize-RunnerState` reads the prior
 `runner.state.json`. If it shows a runId other than ours AND a state
@@ -1553,7 +1596,7 @@ silent gap in the stream. Then it writes a fresh `idle` state under
 the new runId.
 
 This pairs with [`Test.Recovery`](../test/modules/Test.Recovery.psm1)'s
-boot sweep, which archives orphan `.incomplete` cycle folders, deletes
+startup recovery, which archives orphan `.incomplete` cycle folders, deletes
 pidfiles whose PID is no longer live, and archives a `break-active.json`
 no live runner can honor. The state machine
 synthesizes the *narrative*; `Test.Recovery` cleans the *state*.
@@ -1574,7 +1617,7 @@ host was down: a runner that died hours before an unrelated reboot leaves a
 gap the host spent up.
 
 The previous runner's exit record (below) can name the signal that ended
-it. A cycle's marker names the inner process that wrote it, not the runner
+it. A cycle's marker names the inner runner that wrote it, not the runner
 that received the signal, so the sweep matches the signal to a cycle by
 time: the newest orphaned cycle that started before the signal and last
 wrote at most ten minutes before it. That cycle's archive also carries
@@ -1693,6 +1736,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

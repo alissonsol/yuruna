@@ -69,7 +69,7 @@ func TestHostInfoReportsNoDefaultPool(t *testing.T) {
 	}
 }
 
-// The tables link every host id at the aggregator's /go/host redirect, and the
+// The tables link every host ID at the aggregator's /go/host redirect, and the
 // value they build that link from has to be plain http even though the
 // configured aggregator URL is https. Those redirects land on a host's own
 // plain-http status page, so https protects nothing the next hop does not
@@ -132,7 +132,7 @@ func TestEveryPageServesChrome(t *testing.T) {
 	defer srv.Close()
 
 	want := []string{
-		`id="header-version"`, `id="machine"`, `Yuruna Pool Control`,
+		`id="header-version"`, `id="machine"`, `Yuruna pool control service`,
 		`id="footer-bar"`, `id="footer-ip-list"`, `id="last-loaded"`, `id="countdown"`,
 	}
 	// One list for both loops below. Stated twice, the two drift: a page added

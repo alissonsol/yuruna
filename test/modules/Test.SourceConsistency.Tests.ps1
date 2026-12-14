@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e220c4-9472-4e35-bf37-59a7e003196b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -92,6 +92,7 @@ BeforeAll {
         $text = $text -replace 'Ubuntu (?:24|26)', 'Ubuntu VERSION'
         $text = $text -replace '(yu(?:user|website|host))(?:24|26)', '${1}VERSION'
         $text = $text -replace 'ubuntu(?:24|26)', 'ubuntuVERSION'
+        $text = $text -replace 'ubuntu-server-(?:24|26)-04-kubernetes-baseline-snapshot', 'ubuntu-server-VERSION-kubernetes-baseline-snapshot'
         if ($VersionTimeout -gt 0) {
             $indent = ' ' * $TimeoutIndent
             $text = $text -replace ('(?m)^(' + [regex]::Escape($indent) + 'timeoutSeconds: )' + $VersionTimeout + '$'), '${1}VERSION_TIMEOUT'
@@ -172,7 +173,7 @@ BeforeAll {
     function Get-SequenceRegionFinding {
         param([Parameter(Mandatory)][string]$Text)
         $lines = $Text -split '\r?\n'
-        $allowed = @('resource', 'component', 'workload')
+        $allowed = @('guestPrerequisites', 'component', 'workload')
         for ($index = 0; $index -lt $lines.Count; $index++) {
             $line = $lines[$index]
             if ($line -match '^(?<indent>[ \t]*)# --- REGION: (?<name>[^\r\n]+)$') {
@@ -186,7 +187,7 @@ BeforeAll {
                 if ($next -ge $lines.Count -or $lines[$next] -cnotmatch ('^' + $name + ':(?:[ \t].*)?$')) {
                     "line $($index + 1): '$name' must introduce '${name}:' without a blank line"
                 }
-            } elseif ($line -cmatch '^(resource|component|workload):(?:[ \t].*)?$') {
+            } elseif ($line -cmatch '^(guestPrerequisites|component|workload):(?:[ \t].*)?$') {
                 $name = $Matches[1]
                 $previous = $index - 1
                 while ($previous -ge 0 -and $lines[$previous] -match '^#(?! --- REGION:)(?:[ \t]|$)') { $previous-- }
@@ -327,8 +328,36 @@ Describe 'Ubuntu installer parity' {
     }
 }
 
+Describe 'Host installer phase parity' {
+    It 'keeps the shared bootstrap phases in order' {
+        $phases = @('Installation log', 'Machine-readable installation result', 'Preserve checkout state', 'Clone / update the repo')
+        foreach ($installer in 'macos.utm.sh', 'ubuntu.kvm.sh', 'windows.hyper-v.ps1') {
+            $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot "install/$installer")
+            $observed = @([regex]::Matches($source, '(?m)^# --- REGION: ([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -cin $phases })
+            ($observed -join '|') | Should -BeExactly ($phases -join '|') -Because $installer
+        }
+    }
+}
+
 Describe 'Guest updater parity' {
     BeforeAll { Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -DisableNameChecking }
+
+    It 'keeps the shared guest update phases in order for <Path>' -ForEach @(
+        @{ Path = 'shared/ubuntu.update.sh' }
+        @{ Path = 'amazon.linux.2023/amazon.linux.2023.update.sh' }
+        @{ Path = 'macos.26/macos.26.update.sh' }
+        @{ Path = 'windows.11/windows.11.update.ps1' }
+    ) {
+        $phases = @('Detect architecture', 'Ensure PowerShell is installed', 'Install powershell-yaml module',
+            'Early yuruna framework extraction', 'Disable services that may suspend the machine',
+            'Update system packages', 'Ensure Git is installed', 'Resolve framework and project URLs',
+            'Use seeded repository URLs', 'Keep git non-interactive', 'Materialize the yuruna framework and project repos',
+            'Fetch the framework', 'Fetch the project', 'Completion')
+        $text = Get-ConsistencySourceText -Path (Join-Path $script:RepoRoot "guest/$Path")
+        $regions = [regex]::Matches($text, '(?m)^# --- REGION: ([^\r\n]+)') |
+            ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -in $phases }
+        ($regions -join '|') | Should -BeExactly ($phases -join '|')
+    }
 
     It 'keeps the standalone Linux network waits aligned with the installed helper' {
         $library = Get-ConsistencyWorkflowSource -Path (Join-Path $script:RepoRoot 'automation/yuruna-retry.sh')
@@ -396,7 +425,7 @@ Describe 'Ubuntu test-sequence parity' {
             $second.component[1].steps[2]['timeoutSeconds'] = 1800
             $first.workload.Count | Should -Be 5
             $second.workload.Count | Should -Be 6
-            ($first.workload[2] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'inputTextAndEnter'; text = 'clear; sudo reboot now' } | ConvertTo-Json -Compress)
+            ($first.workload[2] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'typeTextAndPressEnter'; text = 'clear; sudo reboot now' } | ConvertTo-Json -Compress)
             ($second.workload[2] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'stopVm'; timeoutSeconds = 120; forceOnTimeout = $true; frameIntervalSeconds = 30 } | ConvertTo-Json -Compress)
             ($second.workload[3] | ConvertTo-Json -Compress) | Should -BeExactly ($start | ConvertTo-Json -Compress)
             $second['workload'] = @($second.workload[0], $second.workload[1], $first.workload[2], $second.workload[4], $second.workload[5])
@@ -518,6 +547,16 @@ Describe 'KVM replacement ordering' {
 }
 
 Describe 'VM seed overlay contracts' {
+    It 'names each authored Ubuntu autoinstall section at its key' {
+        $basePath = Join-Path $script:SeedRoot 'ubuntu.server.base.user-data'
+        $base = Get-ConsistencySourceText -Path $basePath
+        $keys = @([regex]::Matches($base, '(?m)^  ([a-z][a-z-]*):') | ForEach-Object { $_.Groups[1].Value })
+        $regions = @(Get-StructuralRegionMatch -Text $base -Kind Yaml |
+            Where-Object { $_.Match.Value.StartsWith('  # --- REGION: ', [StringComparison]::Ordinal) })
+        $keys.Count | Should -BeGreaterThan 0
+        (@($regions.Name) -join ',') | Should -BeExactly ($keys -join ',')
+    }
+
     It 'keeps the shared globalization seed in <Service>' -TestCases @(
         @{ Service = 'stash-service' }, @{ Service = 'pool-control-service' },
         @{ Service = 'download-agent-service' }, @{ Service = 'caching-proxy-service' }
@@ -545,6 +584,25 @@ Describe 'VM seed overlay contracts' {
             if ($null -eq $expected) { $expected = $text }
             $text | Should -BeExactly $expected -Because "$service uses the shared host.env key order"
         }
+    }
+
+    It 'keeps the host.env coordinates and repository keys in order for <Guest>' -ForEach @(
+        @{ Guest = 'ubuntu.server' }, @{ Guest = 'amazon.linux.2023' }, @{ Guest = 'windows.11' }
+    ) {
+        $keys = @('HOST_ID', 'HOST_SERVICE_IP', 'HOST_SERVICE_PORT', 'CACHING_PROXY_SERVICE_IP')
+        if ($Guest -eq 'windows.11') {
+            $source = Get-ConsistencySourceText -Path (Join-Path $script:RepoRoot 'automation/windows-guest-bootstrap.ps1')
+            $block = [regex]::Match($source, '(?ms)^Set-Content [^\r\n]*host\.env[^\r\n]*\r?\n(.*?)^"@')
+        } else {
+            $keys += 'CA_SHA256'
+            $source = Get-ConsistencySourceText -Path (Join-Path $script:SeedRoot "$Guest.base.user-data")
+            $block = [regex]::Match($source, '(?ms)^[ \t]*cat > [^\r\n]*/host\.env [^\r\n]*\r?\n(.*?)^[ \t]*EOF')
+        }
+        $keys += 'GITHUB_REPO', 'GITHUB_REF', 'FRAMEWORK_URL', 'PROJECT_URL'
+        $block.Success | Should -BeTrue
+        $actual = [regex]::Matches($block.Groups[1].Value, '(?m)^[ \t]*YURUNA_([A-Z0-9_]+)=') |
+            ForEach-Object { $_.Groups[1].Value }
+        ($actual -join ',') | Should -BeExactly ($keys -join ',')
     }
 
     It 'orders every overlay like its base and renders valid YAML' {
@@ -797,6 +855,10 @@ Describe 'Shared source regions' {
             foreach ($service in 'stash-service', 'pool-control-service', 'download-agent-service', 'caching-proxy-service') {
                 $path = Join-Path $script:RepoRoot "host/$hostKind/guest.$service/Get-Image.ps1"
                 $text = Get-ConsistencyWorkflowSource -Path $path
+                $bootstrapCall = 'Save-UbuntuExtensionImage -Image $image -ServiceBootstrap -Verbose:'
+                $needsBootstrap = $service -in 'download-agent-service', 'caching-proxy-service'
+                $text.Contains($bootstrapCall) | Should -Be $needsBootstrap -Because 'only these services can need origin media before the agent is available'
+                $text = $text.Replace($bootstrapCall, 'Save-UbuntuExtensionImage -Image $image -Verbose:')
                 $text = (Hide-SourceIdentity -Text $text) -replace '(?m)^\.TAGS.*$', '.TAGS'
                 $text = $text -replace 'host\.operator_[0-9a-f]+', 'host.operator_KEY'
                 foreach ($name in 'stash-service', 'pool-control-service', 'download-agent-service', 'caching-proxy-service') {
@@ -850,7 +912,7 @@ Describe 'Shared source regions' {
             'Clean up temporary files')
         $providerPhases = @{
             'windows.hyper-v' = @('Create and configure the Hyper-V VM', 'Start the VM', 'Wait for VM IP')
-            'ubuntu.kvm' = @('libvirt-qemu search ACL on $HOME',
+            'ubuntu.kvm' = @('KVM storage search ACL',
                 'Render user-data / meta-data',
                 'Create and configure the libvirt domain',
                 'Wait for VM IP')
@@ -896,6 +958,51 @@ Describe 'Shared source regions' {
         $confirm | Should -BeGreaterOrEqual 0 -Because 'Stop-HostService.ps1 follows the same lifecycle opening'
         $statusStop.IndexOf('# --- REGION: Initialize service runtime', [StringComparison]::Ordinal) | Should -BeGreaterThan $confirm
         $statusStop.IndexOf('Remove-Item -LiteralPath $ServiceMarkerFile', [StringComparison]::Ordinal) | Should -BeGreaterThan $confirm -Because 'the marker is removed only after the stop is confirmed'
+        foreach ($source in $configStop, $statusStop) {
+            $source | Should -Match '(?m)^# --- REGION: Stop the service process\r?\nStop-YurunaPidFileService'
+        }
+    }
+
+    It 'marks the shared controller restart phases in execution order' {
+        $phases = @('Select the controller snapshot', 'Start the controller',
+            'Handle the controller exit', 'Retry or reject the snapshot')
+        foreach ($extension in 'ps1', 'sh') {
+            $path = Join-Path $script:RepoRoot "test/lab/yuruna-host-controller-shim.$extension"
+            $regions = [regex]::Matches([IO.File]::ReadAllText($path), '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') |
+                ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -in $phases }
+            ($regions -join '|') | Should -BeExactly ($phases -join '|') -Because $path
+        }
+    }
+
+    It 'keeps host and config service launch phases in the same order' {
+        $phases = @('Initialize service runtime', 'Check for an existing server',
+            'Launch the server as a detached process', 'Verify server started')
+        foreach ($service in 'Host', 'Config') {
+            $path = Join-Path $script:RepoRoot "test/service/Start-${service}Service.ps1"
+            $regions = [regex]::Matches([IO.File]::ReadAllText($path), '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') |
+                ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -in $phases }
+            ($regions -join '|') | Should -BeExactly ($phases -join '|') -Because $path
+        }
+    }
+
+    It 'labels dispatch consistently in the Syzygy service entry points' {
+        foreach ($verb in 'Start', 'Stop') {
+            $path = Join-Path $script:RepoRoot "test/service/${verb}-SyzygyService.ps1"
+            [IO.File]::ReadAllText($path) | Should -Match ("(?m)^# --- REGION: Dispatch the service operation\r?\n& .*'{0}-HostService.ps1'\) -Role Syzygy\b" -f $verb)
+        }
+    }
+
+    It 'labels dispatch consistently in the extension service VM entry points' {
+        foreach ($verb in 'Start', 'Stop') {
+            foreach ($service in 'Stash', 'PoolControl', 'DownloadAgent') {
+                $path = Join-Path $script:RepoRoot "test/service/${verb}-${service}ServiceVM.ps1"
+                $source = [IO.File]::ReadAllText($path)
+                $region = $source.IndexOf('# --- REGION: Dispatch the service operation', [StringComparison]::Ordinal)
+                $delegate = $source.IndexOf("'$verb-ExtensionService.ps1'", [StringComparison]::Ordinal)
+                $region | Should -BeGreaterOrEqual 0 -Because $path
+                $delegate | Should -BeGreaterThan $region -Because $path
+            }
+        }
     }
 
     It 'keeps the service VM bring-up phases in the common order' {
@@ -913,29 +1020,34 @@ Describe 'Shared source regions' {
                     '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value })
             $observed = @($regions | Where-Object { $_ -in $phases })
             ($observed -join '|') | Should -BeExactly ($phases -join '|') -Because "Start-${service}ServiceVM.ps1 shares the service bring-up order"
-            (Get-ConsistencyWorkflowSource -Path $path) | Should -Match 'Invoke-YurunaServiceVmBuild'
+            (Get-ConsistencyWorkflowSource -Path $path) | Should -Match 'Invoke-YurunaServiceVMBuild'
             $shared = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/modules/Test.ServiceVm.psm1'))
-            $shared | Should -Match '(?s)function Invoke-YurunaServiceVmBuild.*?Test-Path.*?Start-VM.*?Wait-VMRunning'
+            $shared | Should -Match '(?s)function Invoke-YurunaServiceVMBuild.*?Test-Path.*?Start-VM.*?Wait-VMRunning'
         }
     }
 
-    It 'keeps service VM teardown phases in the common order' {
+    It 'keeps service VM teardown phases in the common order for <Service>' -ForEach @(
+        @{ Service = 'CachingProxy' }, @{ Service = 'Stash' },
+        @{ Service = 'PoolControl' }, @{ Service = 'DownloadAgent' }
+    ) {
         $phases = @('Confirm the service operation', 'Initialize service runtime',
-            'Record the stop intent', 'Clear the service marker only after stopping a verified host process',
-            'Publish the service withdrawal', 'Stop the VM',
-            'Remove the VM and its files', 'Verify the final VM state')
-        foreach ($service in 'Stash', 'PoolControl', 'DownloadAgent') {
-            $path = Join-Path $script:RepoRoot "test/service/Stop-${service}ServiceVM.ps1"
-            $regions = @([regex]::Matches((Get-ConsistencyWorkflowSource -Path $path),
-                    '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value })
-            $observed = @($regions | Where-Object { $_ -in $phases })
-            ($observed -join '|') | Should -BeExactly ($phases -join '|') -Because "Stop-${service}ServiceVM.ps1 shares the teardown order"
+            'Initialize host access', 'Record the stop intent')
+        if ($Service -eq 'CachingProxy') {
+            $phases += 'Clear the host proxy', 'Clear the cached service address'
+        } else {
+            $phases += 'Clear the service marker only after stopping a verified host process', 'Publish the service withdrawal'
         }
+        $phases += 'Release the host port forwards', 'Stop the VM', 'Remove the VM and its files', 'Verify the final VM state'
+        $path = Join-Path $script:RepoRoot "test/service/Stop-${Service}ServiceVM.ps1"
+        $regions = [regex]::Matches((Get-ConsistencyWorkflowSource -Path $path), '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') |
+            ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -in $phases }
+        ($regions -join '|') | Should -BeExactly ($phases -join '|') -Because $path
     }
 
     It 'keeps service guest lifecycle regions in the common order' {
         $names = @('Initialize environment', 'Detect architecture', 'Load retry helpers',
-            'Service user', 'Load service helpers', 'Service locale', 'Service tunables', 'Storage paths', 'Package dependencies',
+            'Service user', 'Load service helpers', 'Service locale', 'Service tunables', 'Service coordinates',
+            'Storage paths', 'Package dependencies',
             'Locate the daemon source', 'Build', 'Install the binary', 'Storage directories',
             'Environment file', 'systemd unit', 'Start the service and wait for readiness', 'Installation summary')
         foreach ($service in 'download-agent-service', 'pool-control-service', 'stash-service') {
@@ -952,7 +1064,7 @@ Describe 'Shared source regions' {
 
     It 'keeps the provider contract regions in the same order' {
         $names = @('Module setup', 'Image', 'VM lifecycle', 'VM I/O', 'Discovery',
-            'Networking', 'Caching-proxy service', 'Host configuration', 'Exports')
+            'Networking', 'Caching proxy', 'Host configuration', 'Exports')
         $expected = $null
         foreach ($hostKind in 'windows.hyper-v', 'macos.utm', 'ubuntu.kvm') {
             $text = Get-YurunaDriverText -Driver $hostKind
@@ -982,7 +1094,7 @@ Describe 'Shared source regions' {
         $findings = @()
         $sequenceFiles = @(Get-ConsistencySourceFile | Where-Object {
             $_.Extension -in @('.yml', '.yaml') -and $_.FullName -match '[\\/]test[\\/]' -and
-            (Get-ConsistencySourceText -Path $_.FullName) -match '(?m)^(?:sequenceGuid|sequenceRevision|resource|component|workload):'
+            (Get-ConsistencySourceText -Path $_.FullName) -match '(?m)^(?:sequenceGuid|sequenceRevision|guestPrerequisites|component|workload):'
         })
         foreach ($file in $sequenceFiles) {
             $text = Get-ConsistencySourceText -Path $file.FullName
@@ -990,7 +1102,7 @@ Describe 'Shared source regions' {
                 $findings += "$($file.FullName): $finding"
             }
         }
-        $findings | Should -BeNullOrEmpty -Because 'sequence regions exist only at resource, component, and workload granularity'
+        $findings | Should -BeNullOrEmpty -Because 'sequence regions exist only at guestPrerequisites, component, and workload granularity'
     }
 
     It 'matches YAML REGION names to the same-indent keys they precede' {
@@ -1493,8 +1605,8 @@ Describe 'Host scripts keep the console to outcomes and hand each refusal to the
 
 Describe 'Consistency source inventory' {
     It 'enrolls <Path>' -TestCases @(
-        @{ Path = 'tools/test_navigation.cjs' },
-        @{ Path = 'tools/test_navigation.test.cjs' },
+        @{ Path = 'tools/check.cjs' },
+        @{ Path = 'tools/check.test.cjs' },
         @{ Path = 'src/module.mjs' },
         @{ Path = 'src/component.tsx' },
         @{ Path = 'src/component.jsx' },
@@ -1536,11 +1648,10 @@ Describe 'Consistency source inventory' {
         Test-ConsistencySourcePath -Path $Path | Should -BeFalse
     }
 
-    It 'audits the maintained CommonJS, Dockerfile and Git hook blocks' {
+    It 'audits the maintained Dockerfile and Git hook blocks' {
         $paths = @(Get-ConsistencySourceFile | ForEach-Object FullName)
         $paths | Should -Contain (Join-Path $script:RepoRoot '.gitattributes')
-        foreach ($relative in 'tools/test_navigation.cjs', 'tools/test_navigation.test.cjs',
-            'example/website/components/frontend/website/Dockerfile', 'tools/githooks/pre-commit') {
+        foreach ($relative in 'example/website/components/frontend/website/Dockerfile', 'tools/githooks/pre-commit') {
             $paths | Should -Contain (Join-Path $script:ProjectRoot $relative)
         }
     }
@@ -1621,7 +1732,7 @@ Describe 'Documentation region guard fixtures' {
 
 Describe 'Sequence region guard fixtures' {
     It 'accepts <Name>' -TestCases @(
-        @{ Name = 'a resource region'; Text = "# --- REGION: resource`nresource: {}" },
+        @{ Name = 'a guestPrerequisites region'; Text = "# --- REGION: guestPrerequisites`nguestPrerequisites: {}" },
         @{ Name = 'ordinary documentation beside a component region'; Text = "# --- REGION: component`n# See https://yuruna.link/42e220c4-0011`n# Console readiness.`ncomponent: []" },
         @{ Name = 'CRLF and a workload region'; Text = "# --- REGION: workload`r`nworkload: []`r`n" }
     ) {
@@ -1631,17 +1742,17 @@ Describe 'Sequence region guard fixtures' {
     }
 
     It 'rejects <Name>' -TestCases @(
-        @{ Name = 'an unmarked resource'; Text = 'resource: {}' },
+        @{ Name = 'an unmarked guestPrerequisites'; Text = 'guestPrerequisites: {}' },
         @{ Name = 'an unmarked component'; Text = 'component: []' },
         @{ Name = 'an unmarked workload'; Text = 'workload: []' },
-        @{ Name = 'different marker case'; Text = "# --- REGION: Resource`nresource: {}" },
+        @{ Name = 'different marker case'; Text = "# --- REGION: GuestPrerequisites`nguestPrerequisites: {}" },
         @{ Name = 'a variable region'; Text = "# --- REGION: variables`nvariables: {}" },
         @{ Name = 'an action region'; Text = "# --- REGION: action`n- action: waitForText" },
         @{ Name = 'a nested component region'; Text = "  # --- REGION: component`n  component: []" },
         @{ Name = 'a documentation link as a structural region'; Text = "# --- REGION: https://yuruna.link/42e220c4-0011`ncomponent: []" },
         @{ Name = 'a blank line after the region'; Text = "# --- REGION: component`n`ncomponent: []" },
         @{ Name = 'a blank line after its documentation'; Text = "# --- REGION: component`n# See https://yuruna.link/42e220c4-0011`n`ncomponent: []" },
-        @{ Name = 'a region introducing the wrong key'; Text = "# --- REGION: resource`ncomponent: []" },
+        @{ Name = 'a region introducing the wrong key'; Text = "# --- REGION: guestPrerequisites`ncomponent: []" },
         @{ Name = 'a region without a block'; Text = '# --- REGION: workload' }
     ) {
         param($Name, $Text)
@@ -1799,11 +1910,11 @@ Describe 'Explicit documentation anchor uniqueness' {
         @{ Name = 'equivalent HTML entity IDs'; Text = "<a id='topic&#45;one'></a>`n<div id=topic-one></div>"; Id = 'topic-one'; First = 1; Repeat = 2 },
         @{ Name = 'CRLF locations'; Text = "<a id=`"topic`"></a>`r`nA paragraph.`r`n<a id=`"topic`"></a>"; Id = 'topic'; First = 1; Repeat = 3 }
     ) {
-        param($Name, $Text, $Id, $First, $Repeat)
+        param($Name, $Text, $ID, $First, $Repeat)
         $null = $Name
         $found = @(Get-DuplicateDocumentationAnchorFinding -Text $Text)
         $found.Count | Should -Be 1
-        $found[0].Id | Should -BeExactly $Id
+        $found[0].Id | Should -BeExactly $ID
         $found[0].FirstLine | Should -Be $First
         $found[0].Line | Should -Be $Repeat
     }

@@ -41,7 +41,7 @@ pwsh install/setup.ps1
 
 Um único comando guiado ([detalhes](../../install/README.md#guided-setup)):
 ele desativa a suspensão e o bloqueio de tela, prepara o armazenamento,
-cria as VMs do caching-proxy-service e do serviço stash e termina com a
+cria a VM de cache e a VM de stash e termina com a
 validação do `Test-Config`. No Windows, o script é executado novamente uma vez
 com privilégios elevados.
 
@@ -58,7 +58,7 @@ configuração) e executa as sequências do
 
 Seleção de idioma e tradução: [Idiomas e localização](../globalization.md). Português (Brasil): [documentos traduzidos](index.md).
 
-**Mais informações.** [Guia do operador](../operator.md) -- o runbook
+**Mais informações.** [Guia do operador de um único hospedeiro](../operator.md) -- o runbook
 completo para uma única máquina, incluindo o usuário de teste dedicado;
 [guia do operador de laboratório](../lab-operator.md) -- várias
 máquinas como um único laboratório.
@@ -103,10 +103,10 @@ cargas de trabalho:
 
 - **[Toda a documentação](../README.md)** -- o que cada documento em `docs/` cobre
 - [Lista de materiais de software](../sbom/README.md) -- inventários do repositório, do hospedeiro e do convidado
-- [Requisitos](../operator.md#b2-preflight-dependencies) - [Soluções alternativas e FAQ](../workarounds.md) - [Roadmap](../opportunities.md#roadmap)
-- Guias do [operador](../operator.md) de máquina e do [operador de laboratório](../lab-operator.md)
+- [Ferramentas necessárias](../operator.md#42ad660e-0014) - [Soluções alternativas e perguntas frequentes](../workarounds.md) - [Roadmap](../opportunities.md#roadmap)
+- [Guia do operador de um único hospedeiro](../operator.md) e [guia do operador de laboratório](../lab-operator.md)
 - [Alertas por e-mail de ciclos com falha](../alerts.md) -- configure o Grafana para enviar
-  um e-mail por ciclo de teste com falha observado
+  um e-mail por ciclo com falha observado
 - [Como contribuir](../../CONTRIBUTING.md) - [Contribuidores](../../CONTRIBUTING.md#contributors) - [Oportunidades](../opportunities.md)
 - [Changelog](../../CHANGELOG.md) - [Política de segurança](../../SECURITY.md) - [Licença](../../LICENSE.md)
 
@@ -119,4 +119,4 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.11
+Última revisão: 2026.12.13

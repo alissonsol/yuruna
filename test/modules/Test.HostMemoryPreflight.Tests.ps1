@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429fb05c-3d83-4caa-aefe-d8655672e199
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,7 +74,7 @@ $ServiceKey  = @('caching-proxy', 'stash', 'download-agent', 'pool-control')
 $RealSize    = @{}
 foreach ($hostFolder in $HostFolderList) {
     foreach ($key in $ServiceKey) {
-        $RealSize["$hostFolder/$key"] = Get-ServiceVmMemoryMb -RepoRoot $repoRoot -HostFolder $hostFolder -Key $key
+        $RealSize["$hostFolder/$key"] = Get-ServiceVMMemoryMb -RepoRoot $repoRoot -HostFolder $hostFolder -Key $key
     }
 }
 
@@ -96,17 +96,17 @@ $script:SetupAst = [System.Management.Automation.Language.Parser]::ParseFile(
 # are the ones that must NOT be warned at.
 # PlanStandaloneAgent is the opt-in shape (downloadAgentService.enabled: true on
 # a standalone host); the default standalone set stops at the stash.
-$script:PlanStandalone      = Get-PlanRow -Key (Select-SetupServiceVmKey -StorageKind 'local')
-$script:PlanStandaloneAgent = Get-PlanRow -Key (Select-SetupServiceVmKey -StorageKind 'local' -DownloadAgentEnabled $true)
-$script:PlanProxyOnly       = Get-PlanRow -Key (Select-SetupServiceVmKey -StorageKind 'none')
-$script:PlanLab             = Get-PlanRow -Key (Select-SetupServiceVmKey -StorageKind 'local' -Lab)
+$script:PlanStandalone      = Get-PlanRow -Key (Select-SetupServiceVMKey -StorageKind 'local')
+$script:PlanStandaloneAgent = Get-PlanRow -Key (Select-SetupServiceVMKey -StorageKind 'local' -DownloadAgentEnabled $true)
+$script:PlanProxyOnly       = Get-PlanRow -Key (Select-SetupServiceVMKey -StorageKind 'none')
+$script:PlanLab             = Get-PlanRow -Key (Select-SetupServiceVMKey -StorageKind 'local' -Lab)
 $script:HostSizeMb          = @(8192, 16384, 24576, 32768, 36864, 65536, 131072)
 $script:PlanSet             = @(
-    (Select-SetupServiceVmKey -StorageKind 'none'),
-    (Select-SetupServiceVmKey -StorageKind 'local'),
-    (Select-SetupServiceVmKey -StorageKind 'local' -DownloadAgentEnabled $true),
-    (Select-SetupServiceVmKey -StorageKind 'local' -DownloadAgentEnabled $false),
-    (Select-SetupServiceVmKey -StorageKind 'local' -Lab)
+    (Select-SetupServiceVMKey -StorageKind 'none'),
+    (Select-SetupServiceVMKey -StorageKind 'local'),
+    (Select-SetupServiceVMKey -StorageKind 'local' -DownloadAgentEnabled $true),
+    (Select-SetupServiceVMKey -StorageKind 'local' -DownloadAgentEnabled $false),
+    (Select-SetupServiceVMKey -StorageKind 'local' -Lab)
 )
 
 }
@@ -155,92 +155,92 @@ Set-VM -Name $VMName -MemoryStartupBytes 4GB -MemoryMaximumBytes 8GB
         }
     }
     It 'reports 0 for a host folder or service it does not have, rather than throwing' {
-        Assert-Equal 0 (Get-ServiceVmMemoryMb -RepoRoot $repoRoot -HostFolder 'no.such.host' -Key 'stash')
-        Assert-Equal 0 (Get-ServiceVmMemoryMb -RepoRoot $repoRoot -HostFolder 'macos.utm' -Key 'no-such-service')
+        Assert-Equal 0 (Get-ServiceVMMemoryMb -RepoRoot $repoRoot -HostFolder 'no.such.host' -Key 'stash')
+        Assert-Equal 0 (Get-ServiceVMMemoryMb -RepoRoot $repoRoot -HostFolder 'macos.utm' -Key 'no-such-service')
     }
 }
 
 Describe 'host-memory preflight -- only the services this run starts are counted' {
     It 'standalone starts only the proxy and the stash unless the agent is opted in' {
-        Assert-Equal 'caching-proxy,stash' ((Select-SetupServiceVmKey -StorageKind 'local') -join ',') `
+        Assert-Equal 'caching-proxy,stash' ((Select-SetupServiceVMKey -StorageKind 'local') -join ',') `
             -Because 'every service gigabyte on a standalone host is one its test guests cannot have'
-        Assert-Equal 'caching-proxy,stash' ((Select-SetupServiceVmKey -StorageKind 'nas') -join ',')
-        Assert-Equal 'caching-proxy,stash,download-agent' ((Select-SetupServiceVmKey -StorageKind 'local' -DownloadAgentEnabled $true) -join ',') `
+        Assert-Equal 'caching-proxy,stash' ((Select-SetupServiceVMKey -StorageKind 'nas') -join ',')
+        Assert-Equal 'caching-proxy,stash,download-agent' ((Select-SetupServiceVMKey -StorageKind 'local' -DownloadAgentEnabled $true) -join ',') `
             -Because 'an explicit downloadAgentService.enabled: true overrides the standalone default'
     }
     It 'storage.kind = none starts the proxy alone' {
-        Assert-Equal 'caching-proxy' ((Select-SetupServiceVmKey -StorageKind 'none') -join ',') `
+        Assert-Equal 'caching-proxy' ((Select-SetupServiceVMKey -StorageKind 'none') -join ',') `
             -Because 'charging a host for the stash and download agent it never builds is a false alarm'
     }
     It 'downloadAgentService.enabled = false drops the agent and nothing else' {
-        Assert-Equal 'caching-proxy,stash' ((Select-SetupServiceVmKey -StorageKind 'local' -DownloadAgentEnabled $false) -join ',')
+        Assert-Equal 'caching-proxy,stash' ((Select-SetupServiceVMKey -StorageKind 'local' -DownloadAgentEnabled $false) -join ',')
     }
-    It 'a lab adds the download agent and the pool-control service' {
-        Assert-Equal 'caching-proxy,stash,download-agent,pool-control' ((Select-SetupServiceVmKey -StorageKind 'local' -Lab) -join ',') `
+    It 'a lab adds the download agent and the pool control service' {
+        Assert-Equal 'caching-proxy,stash,download-agent,pool-control' ((Select-SetupServiceVMKey -StorageKind 'local' -Lab) -join ',') `
             -Because 'sharing images across the pool''s hosts is the agent''s whole point, so a lab runs it unasked'
-        Assert-Equal 'caching-proxy,stash,pool-control' ((Select-SetupServiceVmKey -StorageKind 'local' -Lab -DownloadAgentEnabled $false) -join ',')
+        Assert-Equal 'caching-proxy,stash,pool-control' ((Select-SetupServiceVMKey -StorageKind 'local' -Lab -DownloadAgentEnabled $false) -join ',')
     }
     It 'an unresolved storage.kind counts the storage services rather than dropping them' {
-        Assert-Equal 'caching-proxy,stash' ((Select-SetupServiceVmKey -StorageKind '') -join ',') `
+        Assert-Equal 'caching-proxy,stash' ((Select-SetupServiceVMKey -StorageKind '') -join ',') `
             -Because 'unknown must not read as "no storage", the answer that hides the stash'
-        Assert-Equal 'caching-proxy,stash,download-agent,pool-control' ((Select-SetupServiceVmKey -StorageKind '' -Lab) -join ',')
+        Assert-Equal 'caching-proxy,stash,download-agent,pool-control' ((Select-SetupServiceVMKey -StorageKind '' -Lab) -join ',')
     }
 }
 
 Describe 'host-memory preflight -- the arithmetic across host sizes' {
     It 'sums only the services in the plan' {
-        Assert-Equal 14336 (Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone      -HostMemoryMb 32768).CommittedMb
-        Assert-Equal 16384 (Get-ServiceVmMemoryVerdict -Service $script:PlanStandaloneAgent -HostMemoryMb 32768).CommittedMb
-        Assert-Equal 12288 (Get-ServiceVmMemoryVerdict -Service $script:PlanProxyOnly       -HostMemoryMb 32768).CommittedMb
-        Assert-Equal 18432 (Get-ServiceVmMemoryVerdict -Service $script:PlanLab             -HostMemoryMb 32768).CommittedMb
+        Assert-Equal 14336 (Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone      -HostMemoryMb 32768).CommittedMb
+        Assert-Equal 16384 (Get-ServiceVMMemoryVerdict -Service $script:PlanStandaloneAgent -HostMemoryMb 32768).CommittedMb
+        Assert-Equal 12288 (Get-ServiceVMMemoryVerdict -Service $script:PlanProxyOnly       -HostMemoryMb 32768).CommittedMb
+        Assert-Equal 18432 (Get-ServiceVMMemoryVerdict -Service $script:PlanLab             -HostMemoryMb 32768).CommittedMb
     }
     It 'estimates a resident set larger than the guests are configured with' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 32768
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 32768
         Assert-True ($v.ResidentMb -gt $v.CommittedMb) 'a hypervisor holds more than the guest size; ignoring that under-reports the bill'
         Assert-True ($v.ResidentMb -lt ($v.CommittedMb * 2)) 'the overhead factor has run away'
         Assert-Equal ($v.HostMemoryMb - $v.ResidentMb) $v.RemainingMb
         Assert-Equal ($v.ResidentMb + $v.ReserveMb)    $v.NeededMb
     }
     It 'passes a 32 GB host on every standalone shape, agent opted in or not' {
-        Assert-Equal 'ok' (Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 32768).Level `
+        Assert-Equal 'ok' (Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 32768).Level `
             -Because 'proxy + stash is sized so a 32 GB machine keeps its reserve'
-        Assert-Equal 'ok' (Get-ServiceVmMemoryVerdict -Service $script:PlanStandaloneAgent -HostMemoryMb 32768).Level `
+        Assert-Equal 'ok' (Get-ServiceVMMemoryVerdict -Service $script:PlanStandaloneAgent -HostMemoryMb 32768).Level `
             -Because 'the extension baseline is what lets the agent join without spending the reserve'
     }
     It 'warns on a 24 GB host once the stash joins the proxy' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 24576
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 24576
         Assert-Equal 'warn' $v.Level
         Assert-True ($v.RemainingMb -lt $v.ReserveMb) 'the warning has to follow from the arithmetic, not from a host-size table'
     }
     It 'passes the same host once storage -- and with it two services -- is declined' {
-        Assert-Equal 'ok' (Get-ServiceVmMemoryVerdict -Service $script:PlanProxyOnly -HostMemoryMb 24576).Level
+        Assert-Equal 'ok' (Get-ServiceVMMemoryVerdict -Service $script:PlanProxyOnly -HostMemoryMb 24576).Level
     }
     It 'passes a 32 GB host running a full lab, and warns at 24 GB' {
-        Assert-Equal 'ok'   (Get-ServiceVmMemoryVerdict -Service $script:PlanLab -HostMemoryMb 32768).Level
-        Assert-Equal 'ok'   (Get-ServiceVmMemoryVerdict -Service $script:PlanLab -HostMemoryMb 65536).Level
-        Assert-Equal 'ok'   (Get-ServiceVmMemoryVerdict -Service $script:PlanLab -HostMemoryMb 131072).Level
-        Assert-Equal 'warn' (Get-ServiceVmMemoryVerdict -Service $script:PlanLab -HostMemoryMb 24576).Level
+        Assert-Equal 'ok'   (Get-ServiceVMMemoryVerdict -Service $script:PlanLab -HostMemoryMb 32768).Level
+        Assert-Equal 'ok'   (Get-ServiceVMMemoryVerdict -Service $script:PlanLab -HostMemoryMb 65536).Level
+        Assert-Equal 'ok'   (Get-ServiceVMMemoryVerdict -Service $script:PlanLab -HostMemoryMb 131072).Level
+        Assert-Equal 'warn' (Get-ServiceVMMemoryVerdict -Service $script:PlanLab -HostMemoryMb 24576).Level
     }
     It 'warns on a 16 GB host even for the proxy alone' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanProxyOnly -HostMemoryMb 16384
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanProxyOnly -HostMemoryMb 16384
         Assert-Equal 'warn' $v.Level
         Assert-True ($v.Message -match 'Nothing in this run can be skipped') 'with one service left there is no service to drop, and saying otherwise is false advice'
     }
     It 'says how much MORE is wanted when the plan exceeds the machine' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanLab -HostMemoryMb 8192
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanLab -HostMemoryMb 8192
         Assert-Equal 'warn' $v.Level
         Assert-True ($v.RemainingMb -lt 0) 'fixture must exceed the host for this case to mean anything'
         Assert-True ($v.Message -match 'more than it has') "a negative remainder must not be printed as 'leaving -13.8 GB'"
     }
     It 'turns on the remainder against the reserve, exactly at the boundary' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 32768
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 32768
         $atLine    = $v.ResidentMb + $v.ReserveMb
-        Assert-Equal 'ok'   (Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb $atLine).Level
-        Assert-Equal 'warn' (Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb ($atLine - 1)).Level
-        Assert-Equal 'ok'   (Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb ($atLine + 1)).Level
+        Assert-Equal 'ok'   (Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb $atLine).Level
+        Assert-Equal 'warn' (Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb ($atLine - 1)).Level
+        Assert-Equal 'ok'   (Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb ($atLine + 1)).Level
     }
     It 'names the whole arithmetic in the warning, not just the verdict' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanStandaloneAgent -HostMemoryMb 24576
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanStandaloneAgent -HostMemoryMb 24576
         foreach ($fragment in @('24.0 GB', '16.0 GB', '4.2 GB', '8.0 GB', '27.8 GB')) {
             Assert-True ($v.Message -match [regex]::Escape($fragment)) `
                 "the warning must state $fragment (host, committed, left, reserve, needed) -- 'low memory' is not actionable"
@@ -250,13 +250,13 @@ Describe 'host-memory preflight -- the arithmetic across host sizes' {
         }
     }
     It 'offers a lab only the levers a lab is allowed to pull' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanLab -HostMemoryMb 24576
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanLab -HostMemoryMb 24576
         Assert-True ($v.Message -notmatch 'storage\.kind = none') `
             "a lab needs the shares for its stash and its configuration store, so setup rejects storage.kind = none for one"
         Assert-True ($v.Message -match 'downloadAgentService\.enabled') 'the download agent is a lever a lab does have'
     }
     It 'offers a standalone host both of its levers, with what each one is worth' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanStandaloneAgent -HostMemoryMb 24576
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanStandaloneAgent -HostMemoryMb 24576
         Assert-True ($v.Message -match 'storage\.kind = none')          'the storage lever'
         Assert-True ($v.Message -match 'downloadAgentService\.enabled') 'the narrower lever'
         Assert-True ($v.Message -match '\(4\.0 GB\)')                   'what dropping both storage services is worth'
@@ -266,29 +266,29 @@ Describe 'host-memory preflight -- the arithmetic across host sizes' {
 
 Describe 'host-memory preflight -- what it does when it cannot measure' {
     It 'reports unknown -- never ok -- when the host does not state its memory' {
-        $v = Get-ServiceVmMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 0
+        $v = Get-ServiceVMMemoryVerdict -Service $script:PlanStandalone -HostMemoryMb 0
         Assert-Equal 'unknown' $v.Level
         Assert-True ($v.Message -match 'not checked') 'silence would read as a host that passed'
     }
     It 'reports unknown when no builder could be read' {
         $blind = Get-PlanRow -Key @('caching-proxy', 'stash') -Override @{ 'caching-proxy' = 0; 'stash' = 0 }
-        Assert-Equal 'unknown' (Get-ServiceVmMemoryVerdict -Service $blind -HostMemoryMb 32768).Level
+        Assert-Equal 'unknown' (Get-ServiceVMMemoryVerdict -Service $blind -HostMemoryMb 32768).Level
     }
     It 'names the services missing from the total, and calls the total a floor' {
         $partial = Get-PlanRow -Key @('caching-proxy', 'stash', 'download-agent') -Override @{ 'stash' = 0 }
-        $v = Get-ServiceVmMemoryVerdict -Service $partial -HostMemoryMb 32768
+        $v = Get-ServiceVMMemoryVerdict -Service $partial -HostMemoryMb 32768
         Assert-Equal 14336 $v.CommittedMb -Because 'an unreadable size must not be guessed at'
         Assert-True ($v.Message -match 'floor')  'a total missing a service is a floor, and has to say so'
         Assert-True ($v.Message -match 'stash')  'the operator has to know WHICH service is not in the figure'
     }
     It 'still offers a service as a lever when its size could not be read' {
         $partial = Get-PlanRow -Key @('caching-proxy', 'stash', 'download-agent') -Override @{ 'stash' = 0; 'download-agent' = 0 }
-        $v = Get-ServiceVmMemoryVerdict -Service $partial -HostMemoryMb 16384
+        $v = Get-ServiceVMMemoryVerdict -Service $partial -HostMemoryMb 16384
         Assert-Equal 'warn' $v.Level
         Assert-True ($v.Message -match 'storage\.kind = none') 'an unsized service is still a service the operator can decline'
     }
     It 'survives an empty plan without arithmetic on nothing' {
-        Assert-Equal 'unknown' (Get-ServiceVmMemoryVerdict -Service @() -HostMemoryMb 32768).Level
+        Assert-Equal 'unknown' (Get-ServiceVMMemoryVerdict -Service @() -HostMemoryMb 32768).Level
     }
 }
 
@@ -301,7 +301,7 @@ Describe 'host-memory preflight -- the verdict is a warning, and stays one' {
         # machines that work today, so 'warn' is the loudest level there is.
         foreach ($mb in $script:HostSizeMb) {
             foreach ($plan in $script:PlanSet) {
-                $v = Get-ServiceVmMemoryVerdict -Service (Get-PlanRow -Key $plan) -HostMemoryMb $mb
+                $v = Get-ServiceVMMemoryVerdict -Service (Get-PlanRow -Key $plan) -HostMemoryMb $mb
                 Assert-True ($v.Level -in @('ok', 'warn', 'unknown')) "unexpected level '$($v.Level)' at ${mb}MB"
             }
         }
@@ -311,7 +311,7 @@ Describe 'host-memory preflight -- the verdict is a warning, and stays one' {
         # summary IS that detail -- a summary that overflows loses its numbers.
         foreach ($mb in $script:HostSizeMb) {
             foreach ($plan in $script:PlanSet) {
-                $v = Get-ServiceVmMemoryVerdict -Service (Get-PlanRow -Key $plan) -HostMemoryMb $mb
+                $v = Get-ServiceVMMemoryVerdict -Service (Get-PlanRow -Key $plan) -HostMemoryMb $mb
                 Assert-True ($v.Summary.Length -le 140) "summary is $($v.Summary.Length) chars at ${mb}MB: $($v.Summary)"
                 Assert-True ($v.Summary -notmatch "`n") 'the step line is one line'
             }
@@ -320,7 +320,7 @@ Describe 'host-memory preflight -- the verdict is a warning, and stays one' {
     It 'agrees with itself on every host size: ok exactly when the reserve survives' {
         foreach ($mb in $script:HostSizeMb) {
             foreach ($plan in $script:PlanSet) {
-                $v = Get-ServiceVmMemoryVerdict -Service (Get-PlanRow -Key $plan) -HostMemoryMb $mb
+                $v = Get-ServiceVMMemoryVerdict -Service (Get-PlanRow -Key $plan) -HostMemoryMb $mb
                 $expected = if ($v.RemainingMb -ge $v.ReserveMb) { 'ok' } else { 'warn' }
                 Assert-Equal $expected $v.Level -Because "level disagrees with the arithmetic at ${mb}MB for $($plan -join ',')"
             }
@@ -328,10 +328,10 @@ Describe 'host-memory preflight -- the verdict is a warning, and stays one' {
     }
     It 'reads the same on every host driver, because the builders agree' {
         foreach ($hostFolder in $HostFolderList) {
-            $keys = Select-SetupServiceVmKey -StorageKind 'local' -DownloadAgentEnabled $true
-            $v = Get-ServiceVmMemoryVerdict -Service (Get-PlanRow -Key $keys -From $hostFolder) -HostMemoryMb 24576
+            $keys = Select-SetupServiceVMKey -StorageKind 'local' -DownloadAgentEnabled $true
+            $v = Get-ServiceVMMemoryVerdict -Service (Get-PlanRow -Key $keys -From $hostFolder) -HostMemoryMb 24576
             Assert-Equal 'warn' $v.Level -Because "$hostFolder disagrees with the other host drivers about the same machine"
-            Assert-Equal 'ok' (Get-ServiceVmMemoryVerdict -Service (Get-PlanRow -Key (Select-SetupServiceVmKey -StorageKind 'none') -From $hostFolder) -HostMemoryMb 24576).Level `
+            Assert-Equal 'ok' (Get-ServiceVMMemoryVerdict -Service (Get-PlanRow -Key (Select-SetupServiceVMKey -StorageKind 'none') -From $hostFolder) -HostMemoryMb 24576).Level `
                 -Because "$hostFolder disagrees about the proxy alone fitting the same machine"
         }
     }
@@ -373,7 +373,7 @@ Describe 'host-memory preflight -- setup.ps1 spends it before it builds anything
             $n.GetCommandName() -eq 'Write-SetupMemoryHeadroom' }, $true))[0]
         $text = $call.Extent.Text
         Assert-True ($text -match '-StorageKind') 'without storage.kind it would bill a standalone host for services it never starts'
-        Assert-True ($text -match '-Lab')         'without the lab answer it would miss the pool-control service'
+        Assert-True ($text -match '-Lab')         'without the lab answer it would miss the pool control service'
     }
     It 'restates none of the builders numbers' {
         foreach ($literal in @('12288', '2048', '16384', '18432')) {
@@ -393,7 +393,7 @@ Describe 'host-memory preflight -- setup.ps1 spends it before it builds anything
         Assert-True ($body -match '(?s)catch\s*\{')      'this runs inside a Critical step: a fault in a REPORT must not end the run'
     }
     It 'accounts for every service VM setup.ps1 actually brings up, and invents none' {
-        # Which services a run starts is setup policy, and Select-SetupServiceVmKey
+        # Which services a run starts is setup policy, and Select-SetupServiceVMKey
         # is a second statement of it. A service added to the bring-up and not to
         # that rule leaves the memory bill short by a whole guest, silently and in
         # exactly the direction that makes a host look fine when it is not. The
@@ -412,11 +412,11 @@ Describe 'host-memory preflight -- setup.ps1 spends it before it builds anything
         $selectable = @($script:PlanSet | ForEach-Object { $_ } | Sort-Object -Unique)
         foreach ($key in $rosterKey) {
             Assert-True ($selectable -contains $key) `
-                "setup.ps1 brings up the '$key' service VM and no Select-SetupServiceVmKey plan returns it -- the preflight would under-report the bill by that guest"
+                "setup.ps1 brings up the '$key' service VM and no Select-SetupServiceVMKey plan returns it -- the preflight would under-report the bill by that guest"
         }
         foreach ($key in $selectable) {
             Assert-True ($rosterKey -contains $key) `
-                "Select-SetupServiceVmKey returns '$key' and setup.ps1 brings up no such service VM -- the preflight is charging for a guest that never starts"
+                "Select-SetupServiceVMKey returns '$key' and setup.ps1 brings up no such service VM -- the preflight is charging for a guest that never starts"
         }
     }
     It 'reads downloadAgentService.enabled once, for both the report and the bring-up' {

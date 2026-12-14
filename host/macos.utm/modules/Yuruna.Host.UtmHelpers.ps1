@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 423554c6-d34a-4bb8-a631-4fae2bad86da
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@ function Remove-UtmBundleWithRetry {
         gone), $false if all retries fail.
 
     .PARAMETER Path
-        Filesystem path of the .utm bundle directory to remove.
+        File system path of the .utm bundle directory to remove.
 
     .PARAMETER MaxAttempts
         Number of removal attempts before giving up (default 5).
@@ -125,7 +125,7 @@ function Remove-UtmBundleWithRetry {
     Arguments passed to the compiled helper binary.
 
 .PARAMETER LineHandler
-    Optional scriptblock invoked once per merged output line, with the
+    Optional script block invoked once per merged output line, with the
     line (a string) as its single argument. When supplied it replaces the
     default Write-Information echo; the line is still added to the return
     value either way.
@@ -498,11 +498,11 @@ function Get-UtmProcessIdentity {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][int]$ProcessId,
+        [Parameter(Mandatory)][int]$ProcessID,
         $Deadline
     )
-    $record = [ordered]@{ ProcessId = $ProcessId; Found = $false; Uid = $null; StartText = ''; Command = ''; Reason = 'failed' }
-    $read = Invoke-UtmHostTool -Tool 'ps' -ArgumentList @('-o', 'uid=,lstart=,command=', '-p', "$ProcessId") `
+    $record = [ordered]@{ ProcessId = $ProcessID; Found = $false; Uid = $null; StartText = ''; Command = ''; Reason = 'failed' }
+    $read = Invoke-UtmHostTool -Tool 'ps' -ArgumentList @('-o', 'uid=,lstart=,command=', '-p', "$ProcessID") `
         -TimeoutSeconds 5 -Deadline $Deadline -Environment @{ LC_ALL = 'C'; LC_MESSAGES = 'C' }
     if ($read.DeadlineExhausted) {
         $record.Reason = 'deadline-exhausted'

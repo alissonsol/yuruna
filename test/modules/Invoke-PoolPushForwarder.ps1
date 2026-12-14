@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421654e8-21f9-45e4-9613-5c67d4e4290f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
 # drops. Env (YURUNA_RUNTIME_DIR / YURUNA_LOG_DIR) is inherited; HostId is passed (for logs).
 
 [CmdletBinding()]
-param([string]$HostId = '', [string]$CycleFolder = '')
+param([string]$HostID = '', [string]$CycleFolder = '')
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 # The level the process that started this one resolved (YURUNA_LOG_LEVEL).
@@ -78,12 +78,12 @@ if ([string]::IsNullOrWhiteSpace($token)) {
 }
 
 # --- REGION: Caching-proxy-service (aggregator) address
-$proxyIp = ''
+$proxyIP = ''
 try {
     $base = Get-PoolAggregatorServiceSeedUrl -WhatIf:$false
-    if ($base) { $proxyIp = ([uri]$base).Host }
+    if ($base) { $proxyIP = ([uri]$base).Host }
 } catch { Write-Verbose "pool push: aggregator discovery failed: $($_.Exception.Message)" }
-if ([string]::IsNullOrWhiteSpace($proxyIp)) {
+if ([string]::IsNullOrWhiteSpace($proxyIP)) {
     Write-Verbose "pool push: no caching-proxy-service IP; cannot reach the aggregator."
     return
 }
@@ -112,14 +112,14 @@ $haveLock = Enter-YurunaPidFileLock -Path $lockPath
 if (-not $haveLock) { Write-Verbose "pool push: another live forwarder holds the lock; exiting."; return }
 
 # --- REGION: Host identity
-if ([string]::IsNullOrWhiteSpace($HostId) -and (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue)) {
-    try { $HostId = [string](Get-YurunaHostId) } catch { $null = $_ }
+if ([string]::IsNullOrWhiteSpace($HostID) -and (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue)) {
+    try { $HostID = [string](Get-YurunaHostID) } catch { $null = $_ }
 }
 
 # --- REGION: Run the worker
 try {
     if (Get-Command Invoke-PoolEventPush -ErrorAction SilentlyContinue) {
-        $summary = Invoke-PoolEventPush -CycleFolder $CycleFolder -ProxyIp $proxyIp -Token $token -RuntimeDir $runtimeDir
+        $summary = Invoke-PoolEventPush -CycleFolder $CycleFolder -ProxyIP $proxyIP -Token $token -RuntimeDir $runtimeDir
         if ($summary) {
             Write-Information ((Format-YurunaOperatorMessage -Key 'runner.operator_7782e9a6cf3f4795' -Arguments @{ sent = "$($summary.sent)"; batches = "$($summary.batches)"; lastStatus = "$($summary.lastStatus)"; reason = "$($summary.reason)" })) -InformationAction Continue
         }

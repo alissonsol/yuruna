@@ -13,13 +13,13 @@ const DataenUSstash = `{
   "stash.all_hosts": "All hosts",
   "stash.all_types": "All types",
   "stash.api_could_not_parse_form": "could not parse form",
-  "stash.api_create_failed": "the stash could not be stored; the service log has the cause",
-  "stash.api_delete_failed": "the stash could not be deleted; the service log has the cause",
+  "stash.api_create_failed": "the stash entry could not be stored; the service log has the cause",
+  "stash.api_delete_failed": "the stash entry could not be deleted; the service log has the cause",
   "stash.api_invalid_host": "invalid host",
   "stash.api_invalid_json_body": "invalid JSON body",
   "stash.api_invalid_stash_path": "invalid stash path",
   "stash.api_large_text_busy": "another large text is being stored; try again shortly",
-  "stash.api_no_stashes_given": "no stashes given",
+  "stash.api_no_stashes_given": "no stash entries given",
   "stash.api_not_an_archive": "not an archive",
   "stash.api_not_found": "not found",
   "stash.api_nothing_to_store_provide_text_or_files": "nothing to store: provide text or files",
@@ -27,12 +27,12 @@ const DataenUSstash = `{
   "stash.api_open_artifact": "open artifact",
   "stash.api_open_upload": "open upload",
   "stash.api_open_uploads": "open uploads",
-  "stash.api_resolve_failed": "the stash could not be looked up; the service log has the cause",
+  "stash.api_resolve_failed": "the stash entry could not be looked up; the service log has the cause",
   "stash.api_search_failed": "the stash index could not be searched; the service log has the cause",
-  "stash.api_stash_not_found": "stash not found",
+  "stash.api_stash_not_found": "stash entry not found",
   "stash.api_stat_artifact": "stat artifact",
   "stash.api_too_many_files_in_one_upload": "too many files in one upload",
-  "stash.api_too_many_stashes_in_one_request": "too many stashes in one request",
+  "stash.api_too_many_stashes_in_one_request": "too many stash entries in one request",
   "stash.api_uploads_busy": "too many uploads are being received at once; try again shortly",
   "stash.archive": "Archive",
   "stash.archive_contents": "Archive contents",
@@ -82,7 +82,7 @@ const DataenUSstash = `{
       "trust": "external"
     }
   ],
-  "stash.create_stash": "Create stash",
+  "stash.create_stash": "Create stash entry",
   "stash.created": "Created",
   "stash.delete": "Delete",
   "stash.delete_failed_for_value1_value2": [
@@ -112,7 +112,7 @@ const DataenUSstash = `{
   "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": " Delete is unavailable: this service has no pool aggregator configured, so no Lab token can be checked.",
   "stash.delete_selected": "Delete selected",
   "stash.delete_stash_value1": [
-    "Delete stash ",
+    "Delete stash entry ",
     {
       "arg": "value1",
       "type": "detail",
@@ -120,7 +120,7 @@ const DataenUSstash = `{
     }
   ],
   "stash.delete_stash_value1_this_cannot_be_undone": [
-    "Delete stash ",
+    "Delete stash entry ",
     {
       "arg": "value1",
       "type": "detail",
@@ -129,7 +129,7 @@ const DataenUSstash = `{
     "? This cannot be undone."
   ],
   "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": [
-    "Delete stash ",
+    "Delete stash entry ",
     {
       "arg": "value1",
       "type": "detail",
@@ -188,7 +188,7 @@ const DataenUSstash = `{
           "type": "integer",
           "trust": "internal"
         },
-        " stash (showing ",
+        " stash entry (showing ",
         {
           "arg": "shown",
           "type": "integer",
@@ -202,7 +202,7 @@ const DataenUSstash = `{
           "type": "integer",
           "trust": "internal"
         },
-        " stashes (showing ",
+        " stash entries (showing ",
         {
           "arg": "shown",
           "type": "integer",
@@ -226,8 +226,8 @@ const DataenUSstash = `{
   "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": " Locked -- unlock actions with the Lab token above, or open this page from the Yuruna hosts dashboard.",
   "stash.menu": "Menu",
   "stash.name": "Name",
-  "stash.new_stash": "New stash",
-  "stash.new_stash_yuruna_stash": "New stash — Yuruna Stash",
+  "stash.new_stash": "New stash entry",
+  "stash.new_stash_yuruna_stash": "New stash entry — Yuruna stash",
   "stash.no_inline_preview_for_this_type_download_to_view": "No inline preview for this type (download to view).",
   "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": [
     "No pool aggregator is configured, so no Lab token can be checked and nothing here can be deleted. Set ",
@@ -262,11 +262,11 @@ const DataenUSstash = `{
     }
   ],
   "stash.refresh": "Refresh",
-  "stash.rescan_the_stash_share_for_other_hosts_stashes": "Rescan the stash share for other hosts' stashes",
+  "stash.rescan_the_stash_share_for_other_hosts_stashes": "Rescan stash storage for other hosts’ stash entries",
   "stash.scp_path": "SCP path",
-  "stash.search_id_filename_user_path": "Search id, filename, user, path...",
+  "stash.search_id_filename_user_path": "Search ID, filename, user, path...",
   "stash.select_stash_value1": [
-    "Select stash ",
+    "Select stash entry ",
     {
       "arg": "value1",
       "type": "detail",
@@ -283,7 +283,7 @@ const DataenUSstash = `{
           "type": "integer",
           "trust": "internal"
         },
-        " stash"
+        " stash entry"
       ],
       "other": [
         {
@@ -291,7 +291,7 @@ const DataenUSstash = `{
           "type": "integer",
           "trust": "internal"
         },
-        " stashes"
+        " stash entries"
       ]
     }
   },
@@ -299,12 +299,12 @@ const DataenUSstash = `{
   "stash.six_character_lab_token_from_the_dashboard": "Six-character lab token from the dashboard",
   "stash.size": "Size",
   "stash.source": "Source",
-  "stash.stash": "Stash",
-  "stash.stash_not_found": "Stash not found.",
-  "stash.stash_text_preview": "Stash text preview",
-  "stash.stash_yuruna_stash": "Stash — Yuruna Stash",
-  "stash.stashes": "Stashes",
-  "stash.stashes_yuruna_stash": "Stashes — Yuruna Stash",
+  "stash.stash": "Stash entry",
+  "stash.stash_not_found": "Stash entry not found.",
+  "stash.stash_text_preview": "Stash entry text preview",
+  "stash.stash_yuruna_stash": "Stash entry — Yuruna stash",
+  "stash.stashes": "Stash entries",
+  "stash.stashes_yuruna_stash": "Stash entries — Yuruna stash",
   "stash.state_archive": "archive",
   "stash.state_audio": "audio",
   "stash.state_complete": "complete",
@@ -328,7 +328,7 @@ const DataenUSstash = `{
   "stash.unlock_actions_to_delete": "Unlock actions to delete",
   "stash.unnamed": "(unnamed)",
   "stash.upload_file_s": "Upload file(s)",
-  "stash.upload_stash": "Upload stash",
+  "stash.upload_stash": "Upload stash entry",
   "stash.user": "User",
   "stash.value1_malformed_permalink": [
     {
@@ -371,11 +371,11 @@ const DataenUSstash = `{
       "type": "detail",
       "trust": "external"
     },
-    " -- Yuruna Stash"
+    " -- Yuruna stash"
   ],
   "stash.video": "Video",
   "stash.web": "web",
-  "stash.yuruna_stash": "Yuruna Stash",
+  "stash.yuruna_stash": "Yuruna stash",
   "stash.yuruna_stash_service": "Yuruna stash service"
 }
 `

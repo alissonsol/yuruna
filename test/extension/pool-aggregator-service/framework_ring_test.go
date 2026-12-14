@@ -35,7 +35,7 @@ func ringHistoryRow(cycle, status, revision string, guests map[string]string) ma
 		summary[guest] = map[string]any{"status": guestStatus, "stepDurationsSeconds": map[string]any{}}
 	}
 	return map[string]any{
-		"cycleStartUtc": cycle, "overallStatus": status, "finishedAt": cycle,
+		"cycleStartTimeUtc": cycle, "overallStatus": status, "finishedAt": cycle,
 		"gitCommits":   []map[string]any{{"sha": revision[:9], "repoUrl": "https://github.com/alissonsol/yuruna", "selectedSha": revision}},
 		"guestSummary": summary,
 	}
@@ -56,8 +56,8 @@ func TestRingRowsCountOnlyCompletedCyclesThatNameTheirFullRevision(t *testing.T)
 		ringHistoryRow("2026-10-01T09:00:00Z", "pass", ringRevMiddle, map[string]string{"guest.a": "pass", "guest.b": "skipped"}),
 		ringHistoryRow("2026-10-01T08:00:00Z", "fail", ringRevOld, nil),
 		ringHistoryRow("2026-10-01T07:00:00Z", "running", ringRevOld, nil),
-		map[string]any{"cycleStartUtc": "2026-10-01T06:00:00Z", "overallStatus": "pass", "gitCommits": []map[string]any{{"sha": "abc1234"}}},
-		map[string]any{"cycleStartUtc": "2026-10-01T05:00:00Z", "overallStatus": "pass", "gitCommits": []map[string]any{{"sha": ringRevOld}}, "guestSummary": map[string]any{"guest.a": "skipped"}},
+		map[string]any{"cycleStartTimeUtc": "2026-10-01T06:00:00Z", "overallStatus": "pass", "gitCommits": []map[string]any{{"sha": "abc1234"}}},
+		map[string]any{"cycleStartTimeUtc": "2026-10-01T05:00:00Z", "overallStatus": "pass", "gitCommits": []map[string]any{{"sha": ringRevOld}}, "guestSummary": map[string]any{"guest.a": "skipped"}},
 	)
 	rows := parseRingRows(body)
 	want := []ringRow{

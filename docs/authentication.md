@@ -1,10 +1,12 @@
 <a id="427ac634-0001"></a>
 
-# Yuruna Authentication Instructions
+<a id="yuruna-authentication-instructions"></a>
+
+# Authentication
 
 How an operator authenticates to each supported cloud, how the
 component-push pipeline authenticates to a container registry
-unattended, and the threat model for the test harness's credential store.
+unattended, and the threat model for the host vault.
 
 <a id="427ac634-0002"></a>
 
@@ -194,11 +196,12 @@ provider-supplied credentials.
 
 <a id="427ac634-000d"></a>
 
-## Test-harness vault — threat model
+<a id="test-harness-vault--threat-model"></a>
 
-The test harness keeps a separate, lightweight credential store at
-`vault/current/vault.yml`. **This file is
-plaintext YAML by design.** It is NOT a production secrets vault.
+## Host vault threat model
+
+The test harness stores its host vault in `vault/current/vault.yml`.
+**The host vault uses plaintext YAML.** Keep production secrets elsewhere.
 
 What lands in it:
 
@@ -235,7 +238,7 @@ Trust boundary:
 
 | Layer | Mechanism | Why plaintext is acceptable |
 |-------|-----------|----------------------------|
-| Filesystem | Active vault files and previous versions are gitignored and owner-only. The host service denies access to both locations. | An attacker with filesystem read access is already on the operator's machine, with equivalent or greater capability. |
+| File system | Active vault files and previous versions are gitignored and owner-only. The host service denies access to both locations. | An attacker with file system read access is already on the operator's machine, with equivalent or greater capability. |
 | Process | Normal reads and writes use the vault lock. Writers replace the file atomically. Read-only previews read the current atomic snapshot. | Concurrent cycles cannot corrupt the file; not a confidentiality control. |
 | Audit | Normal reads / writes / rotations append one JSON line to `test/status/extension/authentication/events.log`. Read-only previews write no audit event. Passwords never appear in the log. | Tampering detection, not encryption. |
 
@@ -297,6 +300,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

@@ -20,8 +20,8 @@ func TestCLIErrorFromStdout(t *testing.T) {
 	}{
 		{
 			name:   "the unconfigured-configuration-store message the CLIs actually emit",
-			stdout: `{"ok":false,"error":"No configuration store URL. Pass -ConfigurationGitUrl or set pool.configurationGitUrl in test.config.yml."}`,
-			want:   "No configuration store URL. Pass -ConfigurationGitUrl or set pool.configurationGitUrl in test.config.yml.",
+			stdout: `{"ok":false,"error":"No configuration store URL. Pass -ConfigurationGitUrl or set pool.configurationRepositoryUrl in test.config.yml."}`,
+			want:   "No configuration store URL. Pass -ConfigurationGitUrl or set pool.configurationRepositoryUrl in test.config.yml.",
 		},
 		{
 			name:   "trailing newline from Console.Out.WriteLine",

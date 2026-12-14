@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f48182-9ec5-4e1c-bd71-e3bf9945ef6e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@ Import-Module $modPath -Force
 # Unqualified and above the first Describe: an It block resolves a plain file-scope
 # name through its parent scope chain, but a $script:-qualified one binds to the test
 # framework's own script scope and reads back $null once the run phase starts.
-$script:TestHostId = '42abcdef0123456789abcdef01234567'.Substring(0, 32)
+$script:TestHostID = '42abcdef0123456789abcdef01234567'.Substring(0, 32)
 
 # --- REGION: https://yuruna.link/42d69dfa-0015
 function Get-ModuleAst {
@@ -65,24 +65,24 @@ function Get-MemberAccessCount {
 
 Describe 'Resolve-YurunaPoolForHost normalizes members and matches ordinal-exact' {
     It 'matches a bare-string member' {
-        $configuration = @{ pools = @(@{ poolId = 'p1'; members = @($script:TestHostId, '42other') }) }
-        (Resolve-YurunaPoolForHost -Configuration $configuration -HostId $script:TestHostId).poolId | Should -Be 'p1'
+        $configuration = @{ pools = @(@{ poolId = 'p1'; members = @($script:TestHostID, '42other') }) }
+        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolId | Should -Be 'p1'
     }
     It 'matches a structured member carrying a hostId key' {
-        $configuration = @{ pools = @(@{ poolId = 'p2'; members = @(@{ hostId = $script:TestHostId; name = 'n' }) }) }
-        (Resolve-YurunaPoolForHost -Configuration $configuration -HostId $script:TestHostId).poolId | Should -Be 'p2'
+        $configuration = @{ pools = @(@{ poolId = 'p2'; members = @(@{ hostId = $script:TestHostID; name = 'n' }) }) }
+        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolId | Should -Be 'p2'
     }
     It 'matches a structured member carrying a name key' {
-        $configuration = @{ pools = @(@{ poolId = 'p3'; members = @(@{ name = $script:TestHostId }) }) }
-        (Resolve-YurunaPoolForHost -Configuration $configuration -HostId $script:TestHostId).poolId | Should -Be 'p3'
+        $configuration = @{ pools = @(@{ poolId = 'p3'; members = @(@{ name = $script:TestHostID }) }) }
+        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolId | Should -Be 'p3'
     }
     It 'does NOT match a differently-cased member (ordinal-exact identity)' {
-        $configuration = @{ pools = @(@{ poolId = 'p4'; members = @($script:TestHostId.ToUpper()) }) }
-        Resolve-YurunaPoolForHost -Configuration $configuration -HostId $script:TestHostId | Should -BeNullOrEmpty
+        $configuration = @{ pools = @(@{ poolId = 'p4'; members = @($script:TestHostID.ToUpper()) }) }
+        Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID | Should -BeNullOrEmpty
     }
     It 'returns $null when no member matches' {
         $configuration = @{ pools = @(@{ poolId = 'p5'; members = @('42someoneelse') }) }
-        Resolve-YurunaPoolForHost -Configuration $configuration -HostId $script:TestHostId | Should -BeNullOrEmpty
+        Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID | Should -BeNullOrEmpty
     }
 }
 
@@ -137,8 +137,8 @@ Describe 'Sync-YurunaPoolConfiguration bounds the pull by one deadline and surfa
             }
             Mock -ModuleName Test.PoolSync Write-YurunaPoolState { $true }
             Mock -ModuleName Test.PoolSync Write-YurunaPoolManifest { $true }
-            $cfg = @{ pool = @{ enabled = $true; configurationGitUrl = 'http://localhost/x.git'; localClonePath = $tmp; pullTimeoutSeconds = 5 } }
-            $null = Sync-YurunaPoolConfiguration -Config $cfg -HostId '42none000000000000000000000000'
+            $cfg = @{ pool = @{ enabled = $true; configurationRepositoryUrl = 'http://localhost/x.git'; localClonePath = $tmp; pullTimeoutSeconds = 5 } }
+            $null = Sync-YurunaPoolConfiguration -Config $cfg -HostID '42none000000000000000000000000'
             Should -Invoke -ModuleName Test.PoolSync Invoke-PoolSyncGit -Times 1 -Exactly -ParameterFilter {
                 ($ArgumentList -contains 'fetch') -and $TimeoutSeconds -eq 5
             }

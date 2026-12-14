@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424025fc-72c7-4d6f-8266-32ee055a88e0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,8 +30,8 @@
     phone keyboard cannot capitalize, state colors drawn from tokens, a PDF
     preview embedded only where the browser has an inline viewer, a phone
     rule lifting every control a stylesheet sizes under the touch minimum, and
-    the footer IP field and pool-control's host update links at that minimum
-    under any coarse pointer.
+    the menu, footer, config, share and extension controls (including host
+    update links) at that minimum on all screens.
 #>
 
 BeforeDiscovery {
@@ -50,6 +50,7 @@ BeforeDiscovery {
 }
 
 BeforeAll {
+    Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -DisableNameChecking
     $script:Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $script:ServiceWeb = @('pool-control-service', 'download-agent-service', 'stash-service') |
         ForEach-Object { Join-Path $script:Root "test/extension/$_/server/internal/httpsrv/web" }
@@ -105,6 +106,28 @@ BeforeAll {
         param([string]$Selector)
         return @($Selector -split ',' | ForEach-Object { ($_ -replace '\s+', ' ').Trim() })
     }
+    function Get-TargetSizeFinding {
+        param([string]$Css, [string[]]$Selectors, [string[]]$Overrides = @())
+        $rules = Get-CssRuleInMedia -Css $Css
+        # A compact variant can inherit the control's minimum or raise it.
+        foreach ($selector in $Selectors + $Overrides) {
+            $matching = @($rules | Where-Object { (Split-CssSelector $_.Selector) -contains $selector })
+            foreach ($property in 'min-height', 'min-width') {
+                $base = $false
+                foreach ($rule in $matching) {
+                    $value = Get-CssDeclaration -Body $rule.Body -Property $property
+                    if (-not $value) { continue }
+                    if (-not $rule.Media) { $base = $true }
+                    if ($value -ne 'var(--touch-min)' -and (Get-CssLengthPx $value) -lt 44) {
+                        "$($rule.Media) $selector sets $property to $value instead of at least 44px"
+                    }
+                }
+                if ($selector -in $Selectors -and -not $base) {
+                    "$selector has no $property outside media queries"
+                }
+            }
+        }
+    }
 }
 
 Describe 'Every page renders at the device width' {
@@ -134,17 +157,7 @@ Describe 'Phone rules in the shared chrome' {
     It 'lifts every control sized under the touch minimum to the floor on phones in <Name>' -TestCases $script:SheetCases {
         param($Name, $Path)
         $null = $Name
-        # The floor every Yuruna UI shares is --touch-min (44px). A control may
-        # size itself under it for a pointer device, as the menu button does,
-        # only while a rule under the phone width and one under any coarse
-        # pointer lift it: a control outside those rules stays small on a phone,
-        # and the paint-based gate flags a box only under 24px, so it never sees
-        # one. The coarse rule must be any-pointer: a touch screen beside a
-        # mouse reports a fine primary pointer, so a (pointer: coarse) rule
-        # never reaches it at desktop width.
-        # A control is a rule that declares cursor: pointer or names a native
-        # control or a button/link role; its size is a literal height or
-        # min-height, read as a phone reads it (min-height wins).
+        # See https://yuruna.link/42e220c4-0014
         $floorPx = 44
         $floorValue = '^(var\(--touch-min\)|44px|2\.75rem)$'
         $control = '(^|[\s>+~])(button|input|select|textarea|summary|a)(?![\w-])|\[role="(button|link)"\]'
@@ -196,41 +209,46 @@ Describe 'Phone rules in the shared chrome' {
         @($displays | Where-Object { $_ -match '^(inline-block|inline-flex|inline-grid|block|flex|grid)$' }).Count |
             Should -BeGreaterThan 0 -Because 'an inline span ignores min-height'
     }
-    It 'gives the footer IP field the touch minimum under any coarse pointer in <Name>' -TestCases $script:SheetCases {
+    It 'keeps the menu and footer controls at least 44px in both dimensions on every screen in <Name>' -TestCases $script:SheetCases {
         param($Name, $Path)
         $null = $Name
-        # The one-row readonly textarea sizes itself from its small mono font,
-        # declares no height, and so passes the sized-control rule above while
-        # it stays well under the floor on a touch screen. Its base rule sets no
-        # min-height, so a bare textarea floor reaches it as well.
-        $floorValue = '^(var\(--touch-min\)|44px|2\.75rem)$'
-        $rules = Get-CssRuleInMedia -Css ([IO.File]::ReadAllText($Path))
-        @($rules | Where-Object {
-            $_.Media -match 'any-pointer:\s*coarse' -and $_.Media -notmatch 'min-width' -and
-            @(Split-CssSelector $_.Selector | Where-Object { $_ -in 'textarea#footer-ip-list', 'textarea' }).Count -gt 0 -and
-            (Get-CssDeclaration -Body $_.Body -Property 'min-height') -match $floorValue
-        }).Count | Should -BeGreaterThan 0 -Because 'a touch screen taps the footer IP field to select the addresses'
+        $css = [IO.File]::ReadAllText($Path)
+        $css | Should -Match '--touch-min:\s*44px;'
+        Assert-NoFinding @(Get-TargetSizeFinding -Css $css -Selectors '.menu-button', '.menu-panel a', 'textarea#footer-ip-list', '#footer-bar .linkish') $Path
     }
-    It 'gives the host update links the touch minimum under any coarse pointer' {
+    It 'keeps the configuration and share controls at least 44px in both dimensions on every screen' {
+        $config = [IO.File]::ReadAllText((Join-Path $script:Root 'test/status/config.html'))
+        $share = [IO.File]::ReadAllText((Join-Path $script:Root 'test/status/share-cycle.html'))
+        Assert-NoFinding @(Get-TargetSizeFinding -Css $config -Selectors '.tree-toggle', '.tree-input', '.tree-bool-switch', '.ydd', '.ydd-item') 'config.html'
+        Assert-NoFinding @(Get-TargetSizeFinding -Css $share -Selectors '#share-steps a') 'share-cycle.html'
+    }
+    It 'keeps extension controls at least 44px in both dimensions on every screen' {
+        foreach ($web in $script:ServiceWeb) {
+            $css = [IO.File]::ReadAllText((Join-Path $web 'assets/style.css'))
+            $selectors = @('button', 'input', 'select', 'textarea')
+            if ($web -match 'pool-control-service') { $selectors += '.explain-target', '.explain-toggle' }
+            if ($web -match 'stash-service') { $selectors += '.btn' }
+            Assert-NoFinding @(Get-TargetSizeFinding -Css $css -Selectors $selectors -Overrides '.row > input',
+                'th button.th-sort', 'th > button.sort', '.id-toggle', '.btn.compact', 'table.stashes th button.sort',
+                'table.stashes th.pick input', 'table.stashes td.pick input', '.tab') $web
+        }
+    }
+    It 'gives the host update links the touch minimum on every screen' {
         # Both are plain links the host-update flow adds: the host table's
         # per-host update link and the update page's Cancel beside its submit
         # button. The host table's link sits inline in a cell and needs a
         # display that takes a min-height; the Cancel is already a flex item
         # of .row, and its display keeps the label centered in the taller box.
-        $floorValue = '^(var\(--touch-min\)|44px|2\.75rem)$'
         $displayReason = @{
             'a.host-update'      = 'a.host-update is an inline link in a table cell, and an inline box ignores min-height'
             '.row > a.secondary' = '.row > a.secondary needs a flex box to center its label in the taller box'
         }
         $sheet = Join-Path $script:Root 'test/extension/pool-control-service/server/internal/httpsrv/web/assets/style.css'
-        $rules = @(Get-CssRuleInMedia -Css ([IO.File]::ReadAllText($sheet)) |
-            Where-Object { $_.Media -match 'any-pointer:\s*coarse' -and $_.Media -notmatch 'min-width' })
+        $css = [IO.File]::ReadAllText($sheet)
+        Assert-NoFinding @(Get-TargetSizeFinding -Css $css -Selectors 'a.host-update', '.row > a.secondary') $sheet
+        $rules = @(Get-CssRuleInMedia -Css $css | Where-Object { -not $_.Media })
         foreach ($selector in 'a.host-update', '.row > a.secondary') {
             $naming = @($rules | Where-Object { (Split-CssSelector $_.Selector) -contains $selector })
-            foreach ($property in 'min-height', 'min-width') {
-                @($naming | Where-Object { (Get-CssDeclaration -Body $_.Body -Property $property) -match $floorValue }).Count |
-                    Should -BeGreaterThan 0 -Because "$selector needs a $property at the touch minimum under a coarse pointer"
-            }
             @($naming | Where-Object { (Get-CssDeclaration -Body $_.Body -Property 'display') -match '^(inline-block|inline-flex)$' }).Count |
                 Should -BeGreaterThan 0 -Because $displayReason[$selector]
         }
@@ -285,7 +303,7 @@ Describe 'Inputs and state colors' {
         $field | Should -Match 'pattern="\[a-z0-9\]\[a-z0-9-\]\{0,62\}"'
         [IO.File]::ReadAllText((Join-Path $script:Root 'test/extension/pool-control-service/server/internal/httpsrv/web/assets/pools.js')) |
             Should -Match "getElementById\('new-poolid'\)\.value\.trim\(\)\.toLowerCase\(\)"
-        [IO.File]::ReadAllText((Join-Path $script:Root 'test/pool/New-Pool.ps1')) | Should -Match '\$PoolId -cnotmatch'
+        [IO.File]::ReadAllText((Join-Path $script:Root 'test/pool/New-Pool.ps1')) | Should -Match '\$PoolID -cnotmatch'
     }
     It 'draws status markup colors from tokens, not fixed values' {
         $src = [IO.File]::ReadAllText((Join-Path $script:Root 'test/status/yuruna.common.js'))

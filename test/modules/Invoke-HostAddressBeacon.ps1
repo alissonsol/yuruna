@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421ff7ed-6fcc-4816-b558-d052d6a39c1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,8 +31,8 @@
     service's accept loop serves one request at a time and wakes only to renew
     its liveness lease, so work there would hold every request behind it, and
     it is the process being watched. A System.Threading.Timer cannot help
-    either: its callback runs on a threadpool thread with no runspace, where a
-    PowerShell scriptblock throws (the trap Test.RunnerHeartbeat documents),
+    either: its callback runs on a thread pool thread with no runspace, where a
+    PowerShell script block throws (the trap Test.RunnerHeartbeat documents),
     and this work is PowerShell -- HTTP calls and file writes -- not something
     a compiled callback could do. A separate process is the only shape that
     ticks on time without either constraint.
@@ -72,7 +72,7 @@
     $env:YURUNA_RUNTIME_DIR.
 
 .PARAMETER CacheAddress
-    The caching-proxy machine's address. Defaults to
+    The caching proxy machine's address. Defaults to
     $env:YURUNA_CACHING_PROXY_SERVICE_IP. Empty makes the beacon look for an
     aggregator that answers (Resolve-HostAddressBeaconDirectory); until one
     does, the beacon reduces to keeping the local records honest.
@@ -198,7 +198,7 @@ $replaceListener = {
     $starter = Join-Path $repoRoot 'test/service/Start-HostService.ps1'
     $deadline = [Environment]::TickCount64 + 90000
     $options = @{
-        FilePath = (Get-Process -Id $PID).Path; PassThru = $true
+        FilePath = (Get-Process -ID $PID).Path; PassThru = $true
         ArgumentList = @('-NoProfile', '-NonInteractive', '-File', ('"' + $starter + '"'), '-NonDestructive', '-ReplaceWedged', '-Port', "$HostServicePort", '-DeadlineTickMs', "$deadline")
         RedirectStandardOutput = (Join-Path $RuntimeDir 'status-replace.out'); RedirectStandardError = (Join-Path $RuntimeDir 'status-replace.err')
     }
@@ -217,7 +217,7 @@ function Test-HostServiceLive {
     if (-not (Test-Path -LiteralPath $serverPidPath)) { return $false }
     try {
         $svcPid = [int]((Get-Content -Raw -LiteralPath $serverPidPath -ErrorAction Stop).Trim())
-        $null = Get-Process -Id $svcPid -ErrorAction Stop
+        $null = Get-Process -ID $svcPid -ErrorAction Stop
         return $true
     } catch { return $false }
 }

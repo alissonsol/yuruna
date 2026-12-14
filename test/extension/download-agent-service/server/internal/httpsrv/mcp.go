@@ -29,7 +29,7 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 	})
 	reg.MustAdd(mcp.Tool{
 		Name: "download_agent_images",
-		Description: "List every guest image the pool holds, with its generations, sizes in BYTES, freshness and current verdict. " +
+		Description: "List every installation image the pool holds, with its generations, sizes in BYTES, freshness and current verdict. " +
 			"Use download_agent_image for one image without the whole catalog, and download_agent_diagnostics when the question " +
 			"is why something is unreachable rather than what is held.",
 		InputSchema: noArgs,
@@ -138,16 +138,18 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 		Idempotent:  true,
 		Handler:     mcp.FromPattern("POST /api/v1/images/{hostType}/{imageKey}/refresh", s.handleRefresh, http.MethodPost, imageTarget("refresh")),
 	})
-	reg.MustAdd(mcp.Tool{
-		Name: "download_agent_prune_image",
-		Description: "Discard the PREVIOUS generations of one image, keeping the current one. Nothing re-creates a discarded " +
-			"generation. Returns ok:true after pruning completes; query download_agent_image for the remaining generations.",
-		InputSchema: imageArgs,
-		ReadOnly:    false,
-		Destructive: true,
-		Idempotent:  true,
-		Handler:     mcp.FromPattern("POST /api/v1/images/{hostType}/{imageKey}/prune", s.handlePrune, http.MethodPost, imageTarget("prune")),
-	})
+	if s.imagesMode() != "nas" {
+		reg.MustAdd(mcp.Tool{
+			Name: "download_agent_prune_image",
+			Description: "Discard the PREVIOUS generations of one image, keeping the current one. Nothing re-creates a discarded " +
+				"generation. Returns ok:true after pruning completes; query download_agent_image for the remaining generations.",
+			InputSchema: imageArgs,
+			ReadOnly:    false,
+			Destructive: true,
+			Idempotent:  true,
+			Handler:     mcp.FromPattern("POST /api/v1/images/{hostType}/{imageKey}/prune", s.handlePrune, http.MethodPost, imageTarget("prune")),
+		})
+	}
 
 	return reg
 }

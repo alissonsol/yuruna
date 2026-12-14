@@ -1,10 +1,12 @@
 <a id="42ec79c4-0001"></a>
 
-# Email for each failed test cycle
+<a id="email-for-each-failed-test-cycle"></a>
 
-> **Who this is for.** An operator watching the [Yuruna hosts Grafana
-> dashboard](pool-dashboard.md) who wants an email when a pool host finishes a
-> test cycle with status `fail`. This guide uses Grafana's own alerting UI. It
+# Email for each failed cycle
+
+> **Who this is for.** An operator watching the [Yuruna hosts dashboard
+> in Grafana](pool-dashboard.md) who wants an email when a pool host finishes a
+> cycle with status `fail`. This guide uses Grafana's own alerting UI. It
 > does not require editing the dashboard or a Yuruna sequence.
 
 The dashboard is public to **anonymous Viewers**. Viewing it is not enough to
@@ -15,7 +17,7 @@ cannot edit anything under **Alerting**, ask the Grafana administrator for
 those prerequisites. The current Yuruna proxy provisions no email contact
 point or SMTP settings; a new rule alone cannot send mail.
 
-Sign in as `admin`. Each build of the caching-proxy VM gives that account a
+Sign in as `admin`. Each build of the cache VM gives that account a
 new random password; there is no default. The host that built the proxy keeps
 it in its vault with the proxy's other secrets, as the logical user
 `caching-proxy-grafana-admin`. With the default authentication extension, that
@@ -28,7 +30,7 @@ built it, for example:
 A rebuild replaces the password, and a password changed in Grafana itself is
 not written back to either place.
 
-The steps below use the **Yuruna hosts** dashboard on the caching-proxy VM.
+The steps below use the **Yuruna hosts dashboard** on the cache VM.
 For example, the current lab serves it at
 `http://192.168.7.42:3000/d/yuruna-pool/yuruna-hosts`; use your lab's Grafana
 address if it differs. Grafana 13.2.2 was checked when this guide was written;
@@ -68,14 +70,14 @@ its resolved-message choice does not change other alerts.
 The dashboard's **Failed cycles** tile reads Loki, but adds all failures in
 the selected dashboard time range. Alerting on that total would merge hosts
 and cycles. The query below instead preserves the labels `pool`, `hostId`,
-and `cycleStartUtc`. Grafana makes a separate alert instance for each label
+and `cycleStartTimeUtc`. Grafana makes a separate alert instance for each label
 set, even when one host fails two cycles in quick succession.
 
 Open **Explore**, choose the `yuruna-loki` data source, switch to a LogQL
 code editor if necessary, and run this query as an **instant** query:
 
 ```logql
-sum by (pool, hostId, cycleStartUtc) (
+sum by (pool, hostId, cycleStartTimeUtc) (
   count_over_time({src="cycle", pool=~".+"} | json | overallStatus="fail" [15m])
 )
 ```
@@ -97,7 +99,7 @@ create a **child policy** rather than changing the default policy. Set both
 matchers:
 
 ```text
-alertname = Yuruna failed test cycle
+alertname = Yuruna failed cycle
 alert_kind = yuruna_failed_cycle
 ```
 
@@ -105,13 +107,13 @@ Choose the **Yuruna failed cycles** email contact point. Override grouping
 for this policy and include all four labels:
 
 ```text
-alertname, pool, hostId, cycleStartUtc
+alertname, pool, hostId, cycleStartTimeUtc
 ```
 
 Set **Group wait** to about `10s`, **Group interval** to `1m`, and
 **Repeat interval** to `4h`, then save the policy. The repeat interval is
 longer than the 15-minute query window, so it should not send reminders for
-an ordinary failed cycle. Grouping by `cycleStartUtc` prevents a second
+an ordinary failed cycle. Grouping by `cycleStartTimeUtc` prevents a second
 failed cycle on the same host from being folded into the first email. The
 `alertname` matcher keeps Grafana's separate `DatasourceError` alerts out of
 this failed-cycle route. The default policy currently has an empty receiver;
@@ -127,7 +129,7 @@ email is sent.
 ## 4. Create the alert rule
 
 1. Go to **Alerting > Alert rules > New alert rule**. Name it
-   `Yuruna failed test cycle` and choose a folder you can edit, such as
+   `Yuruna failed cycle` and choose a folder you can edit, such as
    **Yuruna**.
 2. For query **A**, choose `yuruna-loki`, paste the **15-minute** LogQL
    query above, and set its query type to **Instant**. Do not paste the
@@ -149,7 +151,7 @@ email is sent.
    annotation is:
 
    ```text
-   Yuruna host {{ $labels.hostId }} failed the cycle started {{ $labels.cycleStartUtc }}
+   Yuruna host {{ $labels.hostId }} failed the cycle started {{ $labels.cycleStartTimeUtc }}
    ```
 
 7. Under notifications, choose **Use notification policy**. Preview the
@@ -168,7 +170,7 @@ explains why an alert needs a numeric LogQL query and an instant value.
 
 Check **Alerting > Alert rules** for an evaluation error. When a new failed
 cycle is observed, its firing instance should show that cycle's `hostId` and
-`cycleStartUtc`. Check **Alerting > History > Notifications** for a delivery
+`cycleStartTimeUtc`. Check **Alerting > History > Notifications** for a delivery
 attempt and check the recipient's inbox. Grafana's [notification history](https://grafana.com/docs/grafana/latest/alerting/monitor-status/view-notification-history/)
 distinguishes sent and failed deliveries. The earlier contact-point test
 checks email transport without waiting for a real failed cycle.
@@ -188,6 +190,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

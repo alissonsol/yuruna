@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a4c7d2-1f58-4b93-8c07-5e6d2a91f374
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,7 +49,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 Import-Module PSScriptAnalyzer -ErrorAction SilentlyContinue
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:PowerShell = (Get-Process -Id $PID).Path
+$script:PowerShell = (Get-Process -ID $PID).Path
 $script:EnabledProductMatrixPassed = $false
 $script:RegistryPath = Join-Path $script:RepoRoot 'globalization/manifests/browser-sources.json'
 $script:Registry = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($script:RegistryPath))
@@ -330,15 +330,7 @@ Describe 'one registry names every browser source' {
     }
 
     It 'accounts for every shipped browser asset in the tree' {
-        # The direction that matters. A registry missing a directory is a set of
-        # files that quietly stop being checked, and nothing else would say so.
-        #
-        # The search covers the WHOLE tracked tree, not a list of places to
-        # look. A search list is itself a second registry: a root dropped from
-        # the real one and absent from the search list disappears from both,
-        # and the gate reports nothing -- which is exactly what a passing gate
-        # looks like. Every tracked stylesheet and script must be claimed by
-        # some root, so removing any root leaves its files unclaimed.
+        # See https://yuruna.link/42e220c4-0014
         $known = @()
         foreach ($root in $script:Registry.roots) { $known += ([string]$root.path) -replace '\\', '/' }
 
@@ -636,7 +628,7 @@ Describe 'a gate that cannot run is not reported as passing' {
         #
         # PATH is narrowed rather than a tool deleted: the run must find pwsh
         # itself, and nothing outside this child process is disturbed.
-        $pwshDirectory = Split-Path -Parent (Get-Process -Id $PID).Path
+        $pwshDirectory = Split-Path -Parent (Get-Process -ID $PID).Path
         $narrowed = if ($IsWindows) {
             @($pwshDirectory, "$env:SystemRoot\System32") -join ';'
         } else {
@@ -647,7 +639,7 @@ Describe 'a gate that cannot run is not reported as passing' {
         $prior = Save-YurunaTestEnvironment -Name 'PATH'
         try {
             $env:PATH = $narrowed
-            $output = & (Get-Process -Id $PID).Path -NoProfile -File $preflight -Release 2>&1 | Out-String
+            $output = & (Get-Process -ID $PID).Path -NoProfile -File $preflight -Release 2>&1 | Out-String
             $code = $LASTEXITCODE
         } finally {
             Restore-YurunaTestEnvironment -Saved $prior
@@ -1325,7 +1317,7 @@ Describe 'independent tool processes preserve complete gate evidence' {
             $ids = @(ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($Record)))
             $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
             do {
-                $running = @($ids | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
+                $running = @($ids | Where-Object { Get-Process -ID $_ -ErrorAction SilentlyContinue })
                 if ($running.Count -eq 0) { break }
                 Start-Sleep -Milliseconds 200
             } while ([DateTime]::UtcNow -lt $deadline)
@@ -1339,7 +1331,7 @@ Describe 'independent tool processes preserve complete gate evidence' {
             param([Parameter(Mandatory)][string]$Record)
             if (-not [IO.File]::Exists($Record)) { return }
             foreach ($id in @(ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($Record)))) {
-                Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+                Stop-Process -ID $id -Force -ErrorAction SilentlyContinue
             }
         }
     }
@@ -1378,7 +1370,7 @@ exit $Code
         [IO.File]::WriteAllText($script:HangTool, @'
 param([Parameter(Mandatory)][string]$Record)
 $ErrorActionPreference = 'Stop'
-$shell = (Get-Process -Id $PID).Path
+$shell = (Get-Process -ID $PID).Path
 $child = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 300') -NoNewWindow -PassThru
 [IO.File]::WriteAllText($Record, (ConvertTo-Json -Compress -InputObject @($PID, $child.Id)))
 Write-Output 'waiting on its child'

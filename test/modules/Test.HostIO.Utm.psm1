@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426707af-05ab-4e6d-8121-412be356d73b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Transport.psm1') -Force -DisableNam
 # --- REGION: Register Send-Key
 Register-HostIOProvider -HostType 'host.macos.utm' -Action 'Send-Key' -Implementation {
     param([hashtable]$a)
-    $vncOk = Send-KeyVNC -VMName $a.VMName -KeyName $a.KeyName
+    $vncOk = Send-KeyVnc -VMName $a.VMName -KeyName $a.KeyName
     if ($vncOk) { return $true }
     Write-Debug "      VNC unavailable for key, falling back to AppleScript"
     return (Send-KeyUTM -VMName $a.VMName -KeyName $a.KeyName)
@@ -33,7 +33,7 @@ Register-HostIOProvider -HostType 'host.macos.utm' -Action 'Send-Key' -Implement
 # --- REGION: Register Send-Text
 Register-HostIOProvider -HostType 'host.macos.utm' -Action 'Send-Text' -Implementation {
     param([hashtable]$a)
-    $vncOk = Send-TextVNC -VMName $a.VMName -Text $a.Text -CharDelayMs $a.CharDelayMs
+    $vncOk = Send-TextVnc -VMName $a.VMName -Text $a.Text -CharDelayMs $a.CharDelayMs
     if ($vncOk) { return $true }
     # The characters VNC wrote before it failed are already in the guest, and
     # typing them again would double them. The fallback types only the rest.

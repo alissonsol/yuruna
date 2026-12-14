@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b72cec-e0ff-41c1-b348-08961daa46af
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -94,14 +94,14 @@ function Add-TestLedgerLine {
     param(
         [Parameter(Mandatory)][string]$Dir,
         [Parameter(Mandatory)][string]$Phase,
-        [Parameter(Mandatory)][string]$AttemptId,
+        [Parameter(Mandatory)][string]$AttemptID,
         [Parameter(Mandatory)][datetime]$At,
         [string]$Fingerprint = 'fp1-0123456789abcdef',
         [string]$Action = 'toy_action',
         [int]$Attempt = 1
     )
     return (Add-RecoveryLedgerRecord -RuntimeDir $Dir -Now $At -Record @{
-        kind = 'attempt'; phase = $Phase; attemptId = $AttemptId; fingerprint = $Fingerprint; action = $Action; attempt = $Attempt
+        kind = 'attempt'; phase = $Phase; attemptId = $AttemptID; fingerprint = $Fingerprint; action = $Action; attempt = $Attempt
     })
 }
 
@@ -160,8 +160,8 @@ Describe 'Ledger file' {
 
     It 'stamps v and a canonical UTC at, and keeps the lines in append order' {
         $t = Get-T0
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'one' -At $t | Should -BeTrue
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptId 'one' -At $t.AddSeconds(90) | Should -BeTrue
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'one' -At $t | Should -BeTrue
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptID 'one' -At $t.AddSeconds(90) | Should -BeTrue
         $read = Read-RecoveryLedger -RuntimeDir $script:Dir
         $read.Records[0].at | Should -Be '2026-10-04T12:00:00Z'
         $read.Records[1].at | Should -Be '2026-10-04T12:01:30Z'
@@ -210,8 +210,8 @@ Describe 'Ledger file' {
     }
 
     It 'writes UTF-8 without a BOM, one compact LF-terminated line per record' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'one' -At (Get-T0) | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptId 'one' -At (Get-T0) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'one' -At (Get-T0) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptID 'one' -At (Get-T0) | Out-Null
         $bytes = [System.IO.File]::ReadAllBytes($script:LedgerPath)
         $bytes[0] | Should -Be ([byte][char]'{')
         $bytes[-1] | Should -Be 10
@@ -324,21 +324,21 @@ Describe 'Ledger file' {
     }
 
     It 'reads a ledger that an editor gave a byte order mark, and goes on appending to it' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'first' -At (Get-T0) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'first' -At (Get-T0) | Out-Null
         $bytes = [System.IO.File]::ReadAllBytes($script:LedgerPath)
         [System.IO.File]::WriteAllBytes($script:LedgerPath, ([byte[]](0xEF, 0xBB, 0xBF) + $bytes))
         $read = Read-RecoveryLedger -RuntimeDir $script:Dir
         @($read.Records).Count | Should -Be 1 -Because 'the first line may be the one that spent an attempt'
         $read.Skipped | Should -Be 0
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptId 'first' -At (Get-T0) | Should -BeTrue
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptID 'first' -At (Get-T0) | Should -BeTrue
         @((Read-RecoveryLedger -RuntimeDir $script:Dir).Records).Count | Should -Be 2
     }
 
     It 'appends while a reader has the file open' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'one' -At (Get-T0) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'one' -At (Get-T0) | Out-Null
         $reader = [System.IO.File]::Open($script:LedgerPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
         try {
-            Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptId 'one' -At (Get-T0) | Should -BeTrue
+            Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptID 'one' -At (Get-T0) | Should -BeTrue
         } finally {
             $reader.Dispose()
         }
@@ -346,14 +346,14 @@ Describe 'Ledger file' {
     }
 
     It 'skips a torn last line, counts it, and never glues the next record onto it' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'one' -At (Get-T0) | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptId 'one' -At (Get-T0) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'one' -At (Get-T0) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptID 'one' -At (Get-T0) | Out-Null
         [System.IO.File]::AppendAllText($script:LedgerPath, '{"v":1,"at":"2026-10-04T12:0')
         $read = Read-RecoveryLedger -RuntimeDir $script:Dir
         @($read.Records).Count | Should -Be 2
         $read.Skipped | Should -Be 1
 
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'two' -At (Get-T0).AddMinutes(1) | Should -BeTrue
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'two' -At (Get-T0).AddMinutes(1) | Should -BeTrue
         $after = Read-RecoveryLedger -RuntimeDir $script:Dir
         @($after.Records).Count | Should -Be 3 -Because 'the new record must survive the fragment before it'
         $after.Skipped | Should -Be 1
@@ -399,18 +399,18 @@ Describe 'Several writers' {
         # guard two processes overwrite each other's lines and no call reports it.
         $worker = Join-Path $script:Dir 'worker.ps1'
         [System.IO.File]::WriteAllText($worker, @'
-param([string]$Module, [string]$Dir, [int]$Id, [int]$Count)
+param([string]$Module, [string]$Dir, [int]$ID, [int]$Count)
 Import-Module $Module -DisableNameChecking
-Set-Content -LiteralPath (Join-Path $Dir "ready.$Id") -Value 'ready'
+Set-Content -LiteralPath (Join-Path $Dir "ready.$ID") -Value 'ready'
 while (-not (Test-Path -LiteralPath (Join-Path $Dir 'go'))) { Start-Sleep -Milliseconds 5 }
 $failed = 0
 for ($i = 0; $i -lt $Count; $i++) {
-    $ok = Add-RecoveryLedgerRecord -RuntimeDir $Dir -Record @{ kind = 'attempt'; phase = 'started'; attemptId = "w$Id-$i"; action = 'worker'; attempt = $i }
+    $ok = Add-RecoveryLedgerRecord -RuntimeDir $Dir -Record @{ kind = 'attempt'; phase = 'started'; attemptId = "w$ID-$i"; action = 'worker'; attempt = $i }
     if (-not $ok) { $failed++ }
 }
 exit $failed
 '@)
-        $pwsh = (Get-Process -Id $PID).Path
+        $pwsh = (Get-Process -ID $PID).Path
         $module = Join-Path $here 'Test.RecoveryLedger.psm1'
         $writers = 3
         $each = 40
@@ -420,7 +420,7 @@ exit $failed
         $spawn = @{ FilePath = $pwsh; PassThru = $true }
         if ($IsWindows) { $spawn.WindowStyle = 'Hidden' }
         $processes = foreach ($id in 1..$writers) {
-            Start-Process @spawn -ArgumentList @('-NoProfile', '-File', $worker, '-Module', $module, '-Dir', $script:Dir, '-Id', $id, '-Count', $each)
+            Start-Process @spawn -ArgumentList @('-NoProfile', '-File', $worker, '-Module', $module, '-Dir', $script:Dir, '-ID', $id, '-Count', $each)
         }
         try {
             $deadline = [datetime]::UtcNow.AddSeconds(90)
@@ -454,14 +454,14 @@ Describe 'Ledger compaction' {
     It 'keeps the last seven days, every unfinished attempt and the latest resolved line per scope' {
         $d = $script:Dir
         $old = $script:Now.AddDays(-10)
-        Add-TestLedgerLine -Dir $d -Phase 'started' -AttemptId 'old-done' -At $old | Out-Null
-        Add-TestLedgerLine -Dir $d -Phase 'succeeded' -AttemptId 'old-done' -At $old | Out-Null
-        Add-TestLedgerLine -Dir $d -Phase 'started' -AttemptId 'old-open' -At $old | Out-Null
+        Add-TestLedgerLine -Dir $d -Phase 'started' -AttemptID 'old-done' -At $old | Out-Null
+        Add-TestLedgerLine -Dir $d -Phase 'succeeded' -AttemptID 'old-done' -At $old | Out-Null
+        Add-TestLedgerLine -Dir $d -Phase 'started' -AttemptID 'old-open' -At $old | Out-Null
         Add-RecoveryLedgerRecord -RuntimeDir $d -Now $script:Now.AddDays(-12) -Record @{ kind = 'resolved'; scope = 'all'; generation = 'g-12' } | Out-Null
         Add-RecoveryLedgerRecord -RuntimeDir $d -Now $script:Now.AddDays(-10) -Record @{ kind = 'resolved'; scope = 'all'; generation = 'g-10' } | Out-Null
         Add-RecoveryLedgerRecord -RuntimeDir $d -Now $script:Now.AddDays(-11) -Record @{ kind = 'resolved'; scope = 'fingerprint'; fingerprint = 'fp1-aaaaaaaaaaaaaaaa'; generation = 'g-fp' } | Out-Null
-        Add-TestLedgerLine -Dir $d -Phase 'started' -AttemptId 'recent' -At $script:Now.AddDays(-1) | Out-Null
-        Add-TestLedgerLine -Dir $d -Phase 'failed' -AttemptId 'recent' -At $script:Now.AddDays(-1) | Out-Null
+        Add-TestLedgerLine -Dir $d -Phase 'started' -AttemptID 'recent' -At $script:Now.AddDays(-1) | Out-Null
+        Add-TestLedgerLine -Dir $d -Phase 'failed' -AttemptID 'recent' -At $script:Now.AddDays(-1) | Out-Null
 
         Compress-RecoveryLedger -RuntimeDir $d -Now $script:Now -ThresholdBytes 1 | Should -BeTrue
 
@@ -480,8 +480,8 @@ Describe 'Ledger compaction' {
 
     It 'leaves the file alone while another writer holds the guard' {
         Mock -ModuleName Test.RecoveryLedger Start-Sleep { }
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'old' -At $script:Now.AddDays(-30) | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptId 'old' -At $script:Now.AddDays(-30) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'old' -At $script:Now.AddDays(-30) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptID 'old' -At $script:Now.AddDays(-30) | Out-Null
         $before = [System.IO.File]::ReadAllBytes($script:LedgerPath)
         $held = [System.IO.FileStream]::new((Join-Path $script:Dir 'recovery.ledger.guard'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
         try {
@@ -494,21 +494,21 @@ Describe 'Ledger compaction' {
     }
 
     It 'leaves the file alone when it is under the threshold' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'old' -At $script:Now.AddDays(-30) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'old' -At $script:Now.AddDays(-30) | Out-Null
         $before = [System.IO.File]::ReadAllBytes($script:LedgerPath)
         Compress-RecoveryLedger -RuntimeDir $script:Dir -Now $script:Now | Should -BeFalse
         [System.IO.File]::ReadAllBytes($script:LedgerPath) | Should -Be $before
     }
 
     It 'does not rewrite a file when nothing in it is droppable' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'r1' -At $script:Now.AddHours(-2) | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'r1' -At $script:Now.AddHours(-2) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'r1' -At $script:Now.AddHours(-2) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'r1' -At $script:Now.AddHours(-2) | Out-Null
         Compress-RecoveryLedger -RuntimeDir $script:Dir -Now $script:Now -ThresholdBytes 1 | Should -BeFalse
     }
 
     It 'replaces the file atomically and leaves no temporary file behind' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'old' -At $script:Now.AddDays(-30) | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptId 'old' -At $script:Now.AddDays(-30) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'old' -At $script:Now.AddDays(-30) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptID 'old' -At $script:Now.AddDays(-30) | Out-Null
         Compress-RecoveryLedger -RuntimeDir $script:Dir -Now $script:Now -ThresholdBytes 1 | Should -BeTrue
         $names = @(Get-ChildItem -LiteralPath $script:Dir -Force | ForEach-Object { $_.Name } | Sort-Object)
         $names | Should -Be @('recovery.ledger.guard', 'recovery.ledger.ndjson') -Because 'the guard is the only other file, and no temporary file is left'
@@ -516,7 +516,7 @@ Describe 'Ledger compaction' {
     }
 
     It 'drops lines that do not parse when it rewrites' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'r1' -At $script:Now.AddHours(-2) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'r1' -At $script:Now.AddHours(-2) | Out-Null
         [System.IO.File]::AppendAllText($script:LedgerPath, "garbage line`n")
         Compress-RecoveryLedger -RuntimeDir $script:Dir -Now $script:Now -ThresholdBytes 1 | Should -BeTrue
         $read = Read-RecoveryLedger -RuntimeDir $script:Dir
@@ -533,7 +533,7 @@ Describe 'Ledger compaction' {
         [System.IO.File]::WriteAllText($script:LedgerPath, $builder.ToString())
         ([System.IO.FileInfo]::new($script:LedgerPath)).Length | Should -BeGreaterThan 262144
 
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'fresh' -At $script:Now | Should -BeTrue
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'fresh' -At $script:Now | Should -BeTrue
 
         ([System.IO.FileInfo]::new($script:LedgerPath)).Length | Should -BeLessThan 262144
         $records = (Read-RecoveryLedger -RuntimeDir $script:Dir).Records
@@ -555,13 +555,13 @@ Describe 'Attempt budget' {
 
     It 'counts the started lines of the fingerprint and the action, and no others' {
         $t = $script:Now.AddMinutes(-30)
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a1' -At $t -Fingerprint $script:FpA -Action 'act_one' | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'a1' -At $t -Fingerprint $script:FpA -Action 'act_one' | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a2' -At $t -Fingerprint $script:FpA -Action 'act_one' -Attempt 2 | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'a2' -At $t -Fingerprint $script:FpA -Action 'act_one' -Attempt 2 | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'b1' -At $t -Fingerprint $script:FpB -Action 'act_one' | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'b1' -At $t -Fingerprint $script:FpB -Action 'act_one' | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'declined' -AttemptId 'a3' -At $t -Fingerprint $script:FpA -Action 'act_one' | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a1' -At $t -Fingerprint $script:FpA -Action 'act_one' | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'a1' -At $t -Fingerprint $script:FpA -Action 'act_one' | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a2' -At $t -Fingerprint $script:FpA -Action 'act_one' -Attempt 2 | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'a2' -At $t -Fingerprint $script:FpA -Action 'act_one' -Attempt 2 | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'b1' -At $t -Fingerprint $script:FpB -Action 'act_one' | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'b1' -At $t -Fingerprint $script:FpB -Action 'act_one' | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'declined' -AttemptID 'a3' -At $t -Fingerprint $script:FpA -Action 'act_one' | Out-Null
 
         $a = Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'act_one' -Now $script:Now
         $a.Used | Should -Be 2 -Because 'only started lines are attempts'
@@ -576,10 +576,10 @@ Describe 'Attempt budget' {
     }
 
     It 'reports the time of the newest counted attempt' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a1' -At $script:Now.AddMinutes(-50) -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'a1' -At $script:Now.AddMinutes(-49) -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a2' -At $script:Now.AddMinutes(-20) -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'a2' -At $script:Now.AddMinutes(-19) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a1' -At $script:Now.AddMinutes(-50) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'a1' -At $script:Now.AddMinutes(-49) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a2' -At $script:Now.AddMinutes(-20) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'a2' -At $script:Now.AddMinutes(-19) -Fingerprint $script:FpA | Out-Null
         $state = Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'toy_action' -Now $script:Now
         $state.LastAttemptAtUtc | Should -Be '2026-10-04T11:40:00Z'
         (Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpB -Action 'toy_action' -Now $script:Now).LastAttemptAtUtc | Should -Be ''
@@ -604,23 +604,23 @@ Describe 'Attempt budget' {
     }
 
     It 'lets a resolved line of scope all re-arm every fingerprint' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a1' -At $script:Now.AddMinutes(-60) -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'a1' -At $script:Now.AddMinutes(-59) -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'b1' -At $script:Now.AddMinutes(-60) -Fingerprint $script:FpB | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'b1' -At $script:Now.AddMinutes(-59) -Fingerprint $script:FpB | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a1' -At $script:Now.AddMinutes(-60) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'a1' -At $script:Now.AddMinutes(-59) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'b1' -At $script:Now.AddMinutes(-60) -Fingerprint $script:FpB | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'b1' -At $script:Now.AddMinutes(-59) -Fingerprint $script:FpB | Out-Null
         Complete-RecoveryFingerprint -RuntimeDir $script:Dir -Generation 'g1' -Now $script:Now.AddMinutes(-30) | Should -BeTrue
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a2' -At $script:Now.AddMinutes(-10) -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'a2' -At $script:Now.AddMinutes(-9) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a2' -At $script:Now.AddMinutes(-10) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'a2' -At $script:Now.AddMinutes(-9) -Fingerprint $script:FpA | Out-Null
 
         (Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'toy_action' -Now $script:Now).Used | Should -Be 1
         (Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpB -Action 'toy_action' -Now $script:Now).Used | Should -Be 0
     }
 
     It 'lets a resolved line of scope fingerprint re-arm only that fingerprint' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a1' -At $script:Now.AddMinutes(-60) -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'a1' -At $script:Now.AddMinutes(-59) -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'b1' -At $script:Now.AddMinutes(-60) -Fingerprint $script:FpB | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'b1' -At $script:Now.AddMinutes(-59) -Fingerprint $script:FpB | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a1' -At $script:Now.AddMinutes(-60) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'a1' -At $script:Now.AddMinutes(-59) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'b1' -At $script:Now.AddMinutes(-60) -Fingerprint $script:FpB | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'b1' -At $script:Now.AddMinutes(-59) -Fingerprint $script:FpB | Out-Null
         Complete-RecoveryFingerprint -RuntimeDir $script:Dir -Fingerprint $script:FpA -Now $script:Now.AddMinutes(-30) | Should -BeTrue
 
         (Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'toy_action' -Now $script:Now).Used | Should -Be 0
@@ -629,11 +629,11 @@ Describe 'Attempt budget' {
 
     It 'orders a resolved line and an attempt stamped in the same second by their place in the file' {
         $t = $script:Now
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'before' -At $t -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'before' -At $t -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'before' -At $t -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'before' -At $t -Fingerprint $script:FpA | Out-Null
         Complete-RecoveryFingerprint -RuntimeDir $script:Dir -Now $t | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'after' -At $t -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'after' -At $t -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'after' -At $t -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'after' -At $t -Fingerprint $script:FpA | Out-Null
         (Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'toy_action' -Now $t.AddMinutes(1)).Used | Should -Be 1
     }
 
@@ -654,8 +654,8 @@ Describe 'Attempt budget' {
     }
 
     It 'stops counting an attempt 24 hours after it started' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a1' -At $script:Now -Fingerprint $script:FpA | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId 'a1' -At $script:Now -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a1' -At $script:Now -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID 'a1' -At $script:Now -Fingerprint $script:FpA | Out-Null
         $used = { param($offset) (Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'toy_action' -Now $script:Now.Add($offset)).Used }
         (& $used ([timespan]::FromHours(23.9))) | Should -Be 1
         (& $used ([timespan]::FromHours(24))) | Should -Be 0 -Because 'the window is "newer than 24 hours"'
@@ -663,11 +663,11 @@ Describe 'Attempt budget' {
     }
 
     It 'reports an attempt with no later line as unfinished, with its age' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'open1' -At $script:Now.AddMinutes(-4) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'open1' -At $script:Now.AddMinutes(-4) -Fingerprint $script:FpA | Out-Null
         $state = Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'toy_action' -Now $script:Now
         $state.UnfinishedAttemptId | Should -Be 'open1'
         $state.UnfinishedAgeMinutes | Should -Be 4
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptId 'open1' -At $script:Now.AddMinutes(-3) -Fingerprint $script:FpA | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'succeeded' -AttemptID 'open1' -At $script:Now.AddMinutes(-3) -Fingerprint $script:FpA | Out-Null
         $done = Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'toy_action' -Now $script:Now
         $done.UnfinishedAttemptId | Should -Be ''
         $done.UnfinishedAgeMinutes | Should -Be 0
@@ -675,7 +675,7 @@ Describe 'Attempt budget' {
 
     It 'treats a ledger that exists but cannot be read as a spent budget, not an empty one' {
         Mock -ModuleName Test.RecoveryLedger Start-Sleep { }
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'a1' -At $script:Now | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'a1' -At $script:Now | Out-Null
         $held = [System.IO.FileStream]::new((Get-RecoveryLedgerPath -RuntimeDir $script:Dir), [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
         try {
             $state = Get-RecoveryAttemptState -RuntimeDir $script:Dir -Fingerprint $script:FpA -Action 'toy_action' -Now $script:Now
@@ -702,7 +702,7 @@ Describe 'Unfinished attempts' {
     }
 
     It 'declines while an attempt younger than ten minutes may still be running' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'other' -At $script:Now.AddMinutes(-4) -Fingerprint $script:Result.fingerprint | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'other' -At $script:Now.AddMinutes(-4) -Fingerprint $script:Result.fingerprint | Out-Null
         $out = Invoke-RecoveryAction -Name 'toy_action' -Context (@{ Result = $script:Result } + $script:Ctx) -RuntimeDir $script:Dir -Now $script:Now
         $out.Decision | Should -Be 'declined'
         $out.RecoveryState | Should -Be 'declined'
@@ -712,7 +712,7 @@ Describe 'Unfinished attempts' {
     }
 
     It 'abandons an attempt older than ten minutes exactly once, counts it, and goes on' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'dead' -At $script:Now.AddMinutes(-30) -Fingerprint $script:Result.fingerprint | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'dead' -At $script:Now.AddMinutes(-30) -Fingerprint $script:Result.fingerprint | Out-Null
         $first = Invoke-RecoveryAction -Name 'toy_action' -Context (@{ Result = $script:Result } + $script:Ctx) -RuntimeDir $script:Dir -Now $script:Now
         $first.Decision | Should -Be 'applied'
         $first.Attempt | Should -Be 2 -Because 'the abandoned attempt counted as used'
@@ -727,7 +727,7 @@ Describe 'Unfinished attempts' {
     }
 
     It 'treats an attempt of exactly ten minutes as still running and one a second older as dead' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'edge' -At $script:Now -Fingerprint $script:Result.fingerprint | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'edge' -At $script:Now -Fingerprint $script:Result.fingerprint | Out-Null
         $running = Invoke-RecoveryAction -Name 'toy_action' -Context (@{ Result = $script:Result } + $script:Ctx) -RuntimeDir $script:Dir -Now $script:Now.AddMinutes(10)
         $running.Decision | Should -Be 'declined'
         $running.Reason | Should -Be 'attempt-in-progress'
@@ -739,7 +739,7 @@ Describe 'Unfinished attempts' {
     }
 
     It 'records an abandoned attempt even when the budget is already spent' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'dead' -At $script:Now.AddMinutes(-30) -Fingerprint $script:Result.fingerprint | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'dead' -At $script:Now.AddMinutes(-30) -Fingerprint $script:Result.fingerprint | Out-Null
         $out = Invoke-RecoveryAction -Name 'toy_action' -Context (@{ Result = $script:Result } + $script:Ctx) -RuntimeDir $script:Dir -MaxAttempts 1 -Now $script:Now
         $out.Decision | Should -Be 'exhausted'
         Invoke-RecoveryAction -Name 'toy_action' -Context (@{ Result = $script:Result } + $script:Ctx) -RuntimeDir $script:Dir -MaxAttempts 1 -Now $script:Now | Out-Null
@@ -747,8 +747,8 @@ Describe 'Unfinished attempts' {
     }
 
     It 'closes the books on several dead attempts, one line each' {
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'dead1' -At $script:Now.AddMinutes(-90) -Fingerprint $script:Result.fingerprint | Out-Null
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'dead2' -At $script:Now.AddMinutes(-60) -Fingerprint $script:Result.fingerprint -Attempt 2 | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'dead1' -At $script:Now.AddMinutes(-90) -Fingerprint $script:Result.fingerprint | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'dead2' -At $script:Now.AddMinutes(-60) -Fingerprint $script:Result.fingerprint -Attempt 2 | Out-Null
         Invoke-RecoveryAction -Name 'toy_action' -Context (@{ Result = $script:Result } + $script:Ctx) -RuntimeDir $script:Dir -MaxAttempts 5 -Now $script:Now | Out-Null
         $ids = @((Read-RecoveryLedger -RuntimeDir $script:Dir).Records | Where-Object { $_.phase -eq 'abandoned' } | ForEach-Object { $_.attemptId })
         $ids.Count | Should -Be 2
@@ -803,7 +803,7 @@ Describe 'The write-before-act rule' {
 
     It 'does not run the action when the started line cannot be appended to a readable ledger' {
         Register-ToyAction -Name 'toy_action'
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'seed' -At $script:Now.AddHours(-3) -Fingerprint 'fp1-ffffffffffffffff' | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'seed' -At $script:Now.AddHours(-3) -Fingerprint 'fp1-ffffffffffffffff' | Out-Null
         $path = Get-RecoveryLedgerPath -RuntimeDir $script:Dir
         Set-ItemProperty -LiteralPath $path -Name IsReadOnly -Value $true
         try {
@@ -824,7 +824,7 @@ Describe 'The write-before-act rule' {
     It 'does not run the action when the existing ledger cannot be read' {
         Mock -ModuleName Test.RecoveryLedger Start-Sleep { }
         Register-ToyAction -Name 'toy_action'
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'seed' -At $script:Now.AddHours(-3) -Fingerprint 'fp1-ffffffffffffffff' | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'seed' -At $script:Now.AddHours(-3) -Fingerprint 'fp1-ffffffffffffffff' | Out-Null
         $held = [System.IO.FileStream]::new((Get-RecoveryLedgerPath -RuntimeDir $script:Dir), [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
         try {
             $out = Invoke-RecoveryAction -Name 'toy_action' -Context (@{ Result = $script:Result } + $script:Ctx) -RuntimeDir $script:Dir -Now $script:Now
@@ -1110,7 +1110,7 @@ Describe 'Invoke-RecoveryForResult' {
 
     It 'with automatic recovery off, leaves an existing ledger byte for byte as it was' {
         Register-ToyAction -Name 'one_action'
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'seed' -At $script:Now.AddHours(-1) | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'seed' -At $script:Now.AddHours(-1) | Out-Null
         $path = Get-RecoveryLedgerPath -RuntimeDir $script:Dir
         $before = [System.IO.File]::ReadAllBytes($path)
         $stamp = [System.IO.File]::GetLastWriteTimeUtc($path)
@@ -1192,8 +1192,8 @@ Describe 'Invoke-RecoveryForResult' {
                 'failed' { Register-ToyAction -Name $name -Action { @{ Ok = $false; Reason = 'nope'; Evidence = @() } } }
                 'exhausted' {
                     Register-ToyAction -Name $name -MaxAttempts 1
-                    Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId "seed-$name" -At $script:Now.AddMinutes(-20) -Fingerprint $script:Result.fingerprint -Action $name | Out-Null
-                    Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptId "seed-$name" -At $script:Now.AddMinutes(-19) -Fingerprint $script:Result.fingerprint -Action $name | Out-Null
+                    Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID "seed-$name" -At $script:Now.AddMinutes(-20) -Fingerprint $script:Result.fingerprint -Action $name | Out-Null
+                    Add-TestLedgerLine -Dir $script:Dir -Phase 'failed' -AttemptID "seed-$name" -At $script:Now.AddMinutes(-19) -Fingerprint $script:Result.fingerprint -Action $name | Out-Null
                 }
             }
         }
@@ -1291,7 +1291,7 @@ Describe 'recovery_action events' {
 
     It 'emits the abandoned line of a dead attempt' {
         Register-ToyAction -Name 'toy_action'
-        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptId 'dead' -At $script:Now.AddMinutes(-30) -Fingerprint $script:Result.fingerprint | Out-Null
+        Add-TestLedgerLine -Dir $script:Dir -Phase 'started' -AttemptID 'dead' -At $script:Now.AddMinutes(-30) -Fingerprint $script:Result.fingerprint | Out-Null
         Invoke-RecoveryAction -Name 'toy_action' -Context (@{ Result = $script:Result } + $script:Ctx) -RuntimeDir $script:Dir -Now $script:Now | Out-Null
         $abandoned = @($global:__recoveryEvents | Where-Object { $_.phase -eq 'abandoned' })
         $abandoned.Count | Should -Be 1

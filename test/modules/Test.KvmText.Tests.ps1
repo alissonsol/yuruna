@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42029610-1d57-467e-bf3b-f8b731e657c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -195,7 +195,7 @@ Describe 'KVM text request and fallback contracts' {
             Should -Invoke Send-TextKvmLegacy -Times 0
         }
 
-        It 'matches every existing KVM symbolic chord against Linux input-event codes' -Skip:($IsWindows -or -not (Test-Path -LiteralPath '/usr/include/linux/input-event-codes.h')) {
+        It 'matches every existing KVM symbolic chord against Linux input-event codes' -Tag 'Host:linux' -Skip:($IsWindows -or -not (Test-Path -LiteralPath '/usr/include/linux/input-event-codes.h')) {
             $codes = @{}
             foreach ($line in Get-Content -LiteralPath '/usr/include/linux/input-event-codes.h') {
                 if ($line -match '^#define\s+(KEY_\w+)\s+(0x[\da-fA-F]+|\d+)\b') { $codes[$Matches[1]] = [int]$Matches[2] }
@@ -356,6 +356,6 @@ helper.send(request,library)
         $result.TimedOut | Should -BeTrue
         $result.ElapsedMs | Should -BeLessThan 4000
         $result.KillFailed | Should -BeFalse -Because ($result | ConvertTo-Json -Compress)
-        Get-Process -Id $result.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $result.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 }

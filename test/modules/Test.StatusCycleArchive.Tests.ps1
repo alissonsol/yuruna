@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4225e4e5-9e96-476f-b10c-41d45c8308df
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,7 +78,7 @@ $script:GoodLeaf = '000724.2026-08-05.01-47-56.42e5e36df63d4edf8b664e6cf6fce463'
 # still being written to, and any name the server refuses to serve on its own
 # left out. What the tests below exercise is whether this host's runtime really
 # behaves that way -- the archive an operator extracts is the only proof.
-function Compress-TestCycleFolder {
+function Compress-CycleFolder {
     param(
         [Parameter(Mandatory)][string]$SourceRoot,
         [Parameter(Mandatory)][string]$CycleFolder,
@@ -134,7 +134,7 @@ Describe 'the cycle archive route grammar' {
         Assert-Equal -Expected '2026-08-05' -Actual $Matches[2] -Because 'group 2 is the UTC date'
         Assert-Equal -Expected '01-47-56' -Actual $Matches[3] -Because 'group 3 is the UTC time'
         Assert-Equal -Expected '42e5e36df63d4edf8b664e6cf6fce463' -Actual $Matches[4] -Because 'group 4 is the host id'
-        # The name an operator ends up mailing: short host id, then the cycle's
+        # The name an operator ends up mailing: short host ID, then the cycle's
         # own UTC start spelled as a timestamp rather than as a folder.
         $archiveName = '{0}.{1}T{2}Z.zip' -f $Matches[4].Substring(0, 8), $Matches[2], $Matches[3]
         Assert-Equal -Expected '42e5e36d.2026-08-05T01-47-56Z.zip' -Actual $archiveName `
@@ -189,7 +189,7 @@ Describe 'the cycle archive route grammar' {
             Set-Content -LiteralPath (Join-Path $guest 'transcript.txt') -Value 'guest log' -Encoding utf8
 
             $out = Join-Path $work 'out.zip'
-            Compress-TestCycleFolder -SourceRoot $src -CycleFolder $script:GoodLeaf -Destination $out
+            Compress-CycleFolder -SourceRoot $src -CycleFolder $script:GoodLeaf -Destination $out
             Assert-True (Test-Path -LiteralPath $out) 'the packer produced no archive'
 
             # Rooting every entry at the cycle folder is what keeps the host's
@@ -225,7 +225,7 @@ Describe 'the cycle archive route grammar' {
                 $writer.Flush()
 
                 $out = Join-Path $work 'out.zip'
-                Compress-TestCycleFolder -SourceRoot $src -CycleFolder "$script:GoodLeaf.incomplete" -Destination $out
+                Compress-CycleFolder -SourceRoot $src -CycleFolder "$script:GoodLeaf.incomplete" -Destination $out
                 $entries = @(Get-TestArchiveEntry -Path $out)
                 Assert-True ($entries -contains "$script:GoodLeaf.incomplete/transcript.html") `
                     'the open transcript was skipped: the packer must read with ReadWrite sharing'
@@ -236,7 +236,7 @@ Describe 'the cycle archive route grammar' {
     }
 
     It 'packs under the same name rules the per-file deny-lists enforce' {
-        # An archive is a bulk read, and it is dispatched ABOVE the deny-list that
+        # An archive is a bulk read, and it is dispatched ABOVE the denylist that
         # guards the per-file reads -- so that list never sees these bytes. A
         # shape the server refuses to serve on its own must not travel inside a
         # tarball either, or the route is a way around every name rule at once.
@@ -262,7 +262,7 @@ Describe 'the cycle archive route grammar' {
             $nested = Join-Path $src 'test-guest.ubuntu.server.24-01'
             $null = New-Item -ItemType Directory -Path $nested -Force
             Set-Content -LiteralPath (Join-Path $src 'manifest.json') -Value '{"ok":true}' -Encoding utf8
-            # The exact shapes the deny-list added after a vault snapshot turned
+            # The exact shapes the denylist added after a vault snapshot turned
             # up readable under a generated name. One of them sits a level down:
             # matching on the file name has to reach every depth of the tree, or
             # a guest folder is the way around the list.
@@ -272,7 +272,7 @@ Describe 'the cycle archive route grammar' {
             Set-Content -LiteralPath (Join-Path $nested 'guest.vault.bak') -Value 'secret' -Encoding utf8
 
             $out = Join-Path $work 'out.zip'
-            Compress-TestCycleFolder -SourceRoot $src -CycleFolder $script:GoodLeaf -Destination $out `
+            Compress-CycleFolder -SourceRoot $src -CycleFolder $script:GoodLeaf -Destination $out `
                 -Exclude @('*.snapshot.json', '*.snapshot.*.json', '*.backup', '*.bak', '*.tmp')
 
             $entries = @(Get-TestArchiveEntry -Path $out)

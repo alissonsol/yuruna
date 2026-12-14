@@ -6,11 +6,11 @@ root:
 
 | Pair | What it manages |
 |---|---|
-| `Start-CachingProxyServiceVM.ps1` / `Stop-CachingProxyServiceVM.ps1` | the Squid caching-proxy-service VM and the host proxy settings that point at it |
-| `Start-StashServiceVM.ps1` / `Stop-StashServiceVM.ps1` | the stash-service VM and its presence marker |
-| `Start-DownloadAgentServiceVM.ps1` / `Stop-DownloadAgentServiceVM.ps1` | the download-agent VM and its pool claim |
-| `Start-PoolControlServiceVM.ps1` / `Stop-PoolControlServiceVM.ps1` | the pool-control-service VM that serves the lab dashboard |
-| `Start-ConfigService.ps1` / `Stop-ConfigService.ps1` | the in-process host config service (no VM) |
+| `Start-CachingProxyServiceVM.ps1` / `Stop-CachingProxyServiceVM.ps1` | the cache VM running Squid and the host proxy settings that point at it |
+| `Start-StashServiceVM.ps1` / `Stop-StashServiceVM.ps1` | the stash VM and its service marker |
+| `Start-DownloadAgentServiceVM.ps1` / `Stop-DownloadAgentServiceVM.ps1` | the download agent VM and its pool claim |
+| `Start-PoolControlServiceVM.ps1` / `Stop-PoolControlServiceVM.ps1` | the pool control VM that hosts the pool administration UI |
+| `Start-ConfigService.ps1` / `Stop-ConfigService.ps1` | the in-process configuration service (no VM) |
 
 [`Start-HostService.ps1`](Start-HostService.ps1) /
 [`Stop-HostService.ps1`](Stop-HostService.ps1) complete the set: the host
@@ -24,7 +24,7 @@ exit code and by the result file named with `-ResultPath`.
 [`Start-SyzygyService.ps1`](Start-SyzygyService.ps1) /
 [`Stop-SyzygyService.ps1`](Stop-SyzygyService.ps1) run the Syzygy service on
 `syzygyService.port` (8081 by default), the same server started with
-`-Role Syzygy`. It serves only what joining hosts and service VMs read:
+`-Role Syzygy`. It serves only what pool workers and service VMs read:
 `/livecheck`, `/syzygy.json`, `/ca.crt`, the framework archives and their
 digest, `/control/test-config`, `/control/host-aliases`,
 `/control/vault-credential`, `runtime/host.registration.json` and
@@ -34,12 +34,12 @@ state lives in `<runtime>/syzygy-service/`. `Start-Syzygy.ps1` and every
 service VM start run it, because the service VMs build from it; the pool
 aggregator polls it for `/api/v1/syzygy`.
 
-Two caching-proxy-service operations sit alongside the pair that owns that VM:
+Two caching proxy operations sit alongside the pair that owns that VM:
 
 | Script | What it does |
 |---|---|
-| `Move-CachingProxyService.ps1` | hand the caching-proxy-service over to another host in the lab |
-| `Repair-CachingProxyServiceForwarder.ps1` | macOS/UTM: re-verify the proxy VM is reachable on the LAN and refresh its state file |
+| `Move-CachingProxyService.ps1` | hand the caching proxy over to another host in the lab |
+| `Repair-CachingProxyServiceForwarder.ps1` | macOS/UTM: re-verify the cache VM is reachable on the LAN and refresh its state file |
 
 ```
 pwsh test/service/Start-CachingProxyServiceVM.ps1
@@ -68,17 +68,18 @@ on differ per service and live in `Start-ExtensionService.<key>.ps1` (`stash`,
 scope inside the start operation's `try` block, so an `exit` there ends the
 start through the `finally` that closes the operation. A step that parts run
 alike is a script block in the shared script that a part dot-sources where it
-runs it: pool-control and download-agent wait for the guest address, recover
-it and report the deployed source that way, all three decide their outcome
-that way, and stash keeps its own address and source handling. A part refuses
+runs it. The pool control service and download agent use shared steps to wait
+for the guest address, recover it and report the deployed source. The stash
+service handles its own address and source. All three services use a shared
+step to decide the outcome. A part refuses
 to run on its own. `Start-PoolControlServiceVM.ps1 -HostSideProof` keeps its
 host-side launch in its own script, and the caching proxy keeps its own start.
 See the shared [lifecycle rationale](https://yuruna.link/42e220c4-0008).
 
 ## The readiness budget across the three VM bring-ups
 
-The stash, download-agent and pool-control VM bring-ups wait through
-`Wait-YurunaServiceVmDaemon`. `Get-ExtensionServiceReadyTimeoutSeconds`
+The stash, download agent and pool control VM bring-ups wait through
+`Wait-YurunaServiceVMDaemon`. `Get-ExtensionServiceReadyTimeoutSeconds`
 resolves their shared 2700 s default and positive-integer environment
 overrides; `Get-DownloadAgentServiceReadyTimeoutSeconds` delegates to it.
 Their override names remain `YURUNA_STASH_SERVICE_READY_TIMEOUT_SECONDS`,
@@ -121,6 +122,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

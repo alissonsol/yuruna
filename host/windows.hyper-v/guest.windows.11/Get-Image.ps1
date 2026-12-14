@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a337f9-dcb7-4dfa-9c51-9ddba462035e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,8 +40,8 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 # --- REGION: Failure records
-# A failure this script can name is recorded for the runner before it exits:
-# https://yuruna.link/42820e91-000a
+# See https://yuruna.link/42820e91-000a
+# Record named failures before they reach the runner.
 Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1') -DisableNameChecking
 
 # --- REGION: Platform guard
@@ -80,15 +80,12 @@ switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
 $baseImageName      = "host.windows.hyper-v.guest.windows.11"
 $defaultDownloadDir = "C:\ProgramData\Microsoft\Windows\Virtual Hard Disks"
 
-# See https://yuruna.link/429f3d06-008c
+# --- REGION: https://yuruna.link/429f3d06-008c
 $fidoUrl        = "https://raw.githubusercontent.com/pbatard/Fido/v1.72/Fido.ps1"
 $fidoSha256     = "89a26b4a8be2721e610ba3f563ec44024e6cf7975938ee5b61d624d2bfbf4643"
 $languageFilter = "English"
 
-# Fido is external code on its own release cadence, never enlistment content: a
-# copy sitting next to this script would be scanned as repository source and is
-# one `git add` away from being committed. Clear any that is present -- the
-# verified copy this run executes is fetched to a temp directory below.
+# Discard stale checkout copies. Execute only the verified per-run download.
 Remove-Item -LiteralPath (Join-Path $PSScriptRoot 'Fido.ps1') -Force -ErrorAction SilentlyContinue
 
 function Show-ManualDownloadInstruction {
@@ -128,7 +125,7 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
     exit 1
 }
 
-# --- REGION: Resolve the configured VHD folder
+# --- REGION: Resolve the image directory
 try {
     $downloadDir = (Get-VMHost -ErrorAction Stop).VirtualHardDiskPath
 } catch {
@@ -148,8 +145,8 @@ if (!(Test-Path -Path $downloadDir)) {
     exit 1
 }
 
-# Publish-YurunaBaseImage proves each swap below before its origin record is
-# written, so a failed move cannot end in a reported success.
+# --- REGION: Import host modules
+# Publish-YurunaBaseImage verifies the swap before writing the origin record.
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'modules/Yuruna.Image.psm1') -DisableNameChecking
 
 # --- REGION: Seek the base image
@@ -196,7 +193,7 @@ if ($existingIso) {
 # See https://yuruna.link/42ec97cd-0005
 $agentIsoServed = $false
 $agentStagingFile = Join-Path $downloadDir "downloaded.iso"
-# The host driver carries the download-agent client. This script has no other
+# The host driver carries the download agent client. This script has no other
 # reason to load a driver, so the import is guarded: a driver that cannot load
 # is a host with no agent, not a failed image fetch.
 if (-not (Get-Command -Name Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContinue)) {
@@ -208,59 +205,38 @@ if (-not (Get-Command -Name Resolve-DownloadAgentEndpoint -ErrorAction SilentlyC
 }
 if ((Get-Command -Name Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContinue) -and
     (Get-Command -Name Request-DownloadAgentImage -ErrorAction SilentlyContinue)) {
-    $agentBaseUrl = ''
-    try { $agentBaseUrl = [string](Resolve-DownloadAgentEndpoint) } catch { $agentBaseUrl = '' }
-    if (-not $agentBaseUrl) {
-        Write-Verbose "No download agent reachable; using the Fido path."
-    } else {
-        $agentResult = $null
+    $agentProbe = Invoke-DownloadAgentFirst -HostType 'windows.hyper-v' -ImageKey 'guest.windows.11' -Arch $hostArch `
+        -StagingPath $agentStagingFile -ExpectedFilenamePattern $adoptArchPattern
+    $agentBaseUrl = $agentProbe.BaseUrl
+    $agentResult = $agentProbe.Result
+    if ($agentResult -and $agentResult.outcome -eq 'downloaded') {
+        Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_22010fb874c3c316' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; filename = "$($agentResult.filename)"; agentStagingFile = "$agentStagingFile" })
+        $previousFile = Join-Path $downloadDir "$baseImageName.previous.iso"
         try {
-            Remove-Item $agentStagingFile -Force -ErrorAction SilentlyContinue
-            # ExpectedFilenamePattern for the same reason the adopt-any-name
-            # filter above carries one: an answer naming the other
-            # architecture's media is staged under the host-standard name and
-            # New-VM does not re-check it, so the mismatch only shows up as a
-            # guest that never installs.
-            $agentResult = Request-DownloadAgentImage -BaseUrl $agentBaseUrl -HostType 'windows.hyper-v' `
-                -ImageKey 'guest.windows.11' -Arch $hostArch -Variant 'stable' `
-                -StagingPath $agentStagingFile -DeadlineSeconds 7200 `
-                -ExpectedFilenamePattern $adoptArchPattern
+            $stagedSize = (Get-Item -LiteralPath $agentStagingFile -ErrorAction Stop).Length
+            $keptPrevious = Publish-YurunaBaseImage -DownloadFile $agentStagingFile -BaseImageFile $baseImageFile -PreviousFile $previousFile -ExpectedSize $stagedSize -Confirm:$false
         } catch {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_57d6aa65fdb2331b' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; message = "$($_.Exception.Message)" })
-            $agentResult = $null
+            $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
+            Write-YurunaProvisionResult -Kind tool -Message $message
+            Write-Error $message -ErrorAction Continue
+            exit 1
         }
-        if ($agentResult -and $agentResult.outcome -eq 'downloaded') {
-            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_22010fb874c3c316' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; filename = "$($agentResult.filename)"; agentStagingFile = "$agentStagingFile" })
-            $previousFile = Join-Path $downloadDir "$baseImageName.previous.iso"
-            try {
-                $stagedSize = (Get-Item -LiteralPath $agentStagingFile -ErrorAction Stop).Length
-                $keptPrevious = Publish-YurunaBaseImage -DownloadFile $agentStagingFile -BaseImageFile $baseImageFile -PreviousFile $previousFile -ExpectedSize $stagedSize -Confirm:$false
-            } catch {
-                $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
-                Write-YurunaProvisionResult -Kind tool -Message $message
-                Write-Error $message -ErrorAction Continue
-                exit 1
-            }
-            if ($keptPrevious) {
-                Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_98c81fc58f9efc47' -Arguments @{ previousFile = "$previousFile" })
-            }
-            # The 2-line sidecar (filename + URL) this family has always written;
-            # the 4-line sentinel reader is not wired up here, and an asymmetric
-            # writer would only produce a shape nothing reads.
-            $baseImageOrigin = Join-Path $downloadDir "$baseImageName.txt"
-            Set-Content -Path $baseImageOrigin -Value @([string]$agentResult.filename, [string]$agentResult.sourceUrl)
-            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_69295e2d532ea585' -Arguments @{ baseImageOrigin = "$baseImageOrigin" })
-            Write-Output ""
-            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d30e8fed9b87e70b' -Arguments @{ baseImageFile = "$baseImageFile" })
-            $agentIsoServed = $true
-        } elseif ($agentResult -and $agentResult.outcome -eq 'failed') {
-            $detail = if ($agentResult.error) { ": $($agentResult.error)" } else { '' }
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_bd4076d09a36eec5' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; detail = "$detail" })
-        } elseif ($agentResult) {
-            # 'unavailable' is what a working agent answers for a family it does
-            # not hold, which is the documented steady state for Windows 11.
-            Write-Verbose "Download agent at $agentBaseUrl answered '$($agentResult.outcome)'; using the Fido path."
+        if ($keptPrevious) {
+            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_98c81fc58f9efc47' -Arguments @{ previousFile = "$previousFile" })
         }
+        # Match the two-line filename and URL sidecar from local adoption.
+        $baseImageOrigin = Join-Path $downloadDir "$baseImageName.txt"
+        Set-Content -Path $baseImageOrigin -Value @([string]$agentResult.filename, [string]$agentResult.sourceUrl)
+        Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_69295e2d532ea585' -Arguments @{ baseImageOrigin = "$baseImageOrigin" })
+        Write-Output ""
+        Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d30e8fed9b87e70b' -Arguments @{ baseImageFile = "$baseImageFile" })
+        $agentIsoServed = $true
+    } elseif ($agentResult -and $agentResult.outcome -eq 'failed') {
+        $detail = if ($agentResult.error) { ": $($agentResult.error)" } else { '' }
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_bd4076d09a36eec5' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; detail = "$detail" })
+    } elseif ($agentResult) {
+        # Use Fido when the host's image policy permits an origin fallback.
+        Write-Verbose "Download agent at $agentBaseUrl answered '$($agentResult.outcome)'; using the Fido path."
     }
 }
 if ($agentIsoServed) { exit 0 }
@@ -268,10 +244,8 @@ if ($agentIsoServed) { exit 0 }
 # --- REGION: Try Fido (automated)
 Write-Output ""
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_a652e6111719f172')
-# Fetched per run into a throwaway directory: the only copy that executes is
-# the one this invocation just fetched and hash-verified, and no external code
-# is left behind in the enlistment. The finally below clears the directory
-# whichever way this block leaves -- including the `exit 0` on success.
+# See https://yuruna.link/42e220c4-0003
+# Clean up the private copy in finally, including on early success.
 $fidoWork   = Join-Path ([System.IO.Path]::GetTempPath()) ('yuruna-fido-' + [Guid]::NewGuid().ToString('N'))
 $fidoScript = Join-Path $fidoWork "Fido.ps1"
 $downloadUrl  = $null
@@ -295,7 +269,7 @@ try {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_bcc868d6b0c7f0f3')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_6959d402ef57f18d' -Arguments @{ languageFilter = "$languageFilter"; fidoArch = "$fidoArch" })
     # -PlatformArch skips Fido's slow WMI CPU autodetection and keeps this
-    # invocation the verbatim mirror of the download-agent daemon's, which needs
+    # invocation the verbatim mirror of the download agent's, which needs
     # the parameter because Get-CimInstance does not exist off Windows.
     $downloadUrl = & $fidoScript -Win 11 -Lang $languageFilter -Arch $fidoArch -PlatformArch $fidoArch -GetUrl
 
@@ -310,12 +284,9 @@ try {
     Write-Output "  Destination: $downloadFile"
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_26d58e13fc858352')
 
-    # The resumable engine behind every other image fetch: a transfer the step
-    # watchdog or the network cuts short keeps its .partial for the next attempt,
-    # and the host driver's wrapper routes it through the caching proxy when one
-    # answers. A host whose driver did not load still gets the engine, direct to
-    # the origin. Microsoft signs each URL for a short time, so a resume spans the
-    # attempts of one run, not a later run's new URL.
+    # --- REGION: Download the image
+    # See https://yuruna.link/42e220c4-0003
+    # A partial transfer can resume while the signed URL remains valid.
     $saveCmd = Get-Command -Name Save-CachedHttpUri -ErrorAction SilentlyContinue
     if (-not $saveCmd) {
         Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'modules/Yuruna.HostDownload.psm1') -DisableNameChecking -ErrorAction Stop
@@ -333,7 +304,7 @@ try {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.host_88e5a12c10f16189')
     }
 
-    # A refused swap throws into the catch below, which reports the failure.
+    # --- REGION: Preserve previous and finalize
     $previousFile = Join-Path $downloadDir "$baseImageName.previous.iso"
     if (Publish-YurunaBaseImage -DownloadFile $downloadFile -BaseImageFile $baseImageFile -PreviousFile $previousFile -ExpectedSize $fileSize -Confirm:$false) {
         Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_98c81fc58f9efc47' -Arguments @{ previousFile = "$previousFile" })

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4218aa1e-40ef-4c05-ae43-e48a889c70d1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Guards the Download pool table of the download-agent UI: the counter column,
+    Guards the Download pool table of the download agent UI: the counter column,
     the headers that sort it, and the cell count the totals row has to reach.
 .DESCRIPTION
     The page is a static <thead> in index.html paired with the scripts that

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42aaece2-9ccd-4d9f-b467-c4468bc981ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -167,7 +167,7 @@ function Get-FailureFingerprint {
         A stable identity for a kind of failure across cycles and runner restarts.
     .DESCRIPTION
         'fp1-' plus the first 16 hex characters of the SHA-256 of the failure
-        class, stage, sequence name and action verb, each trimmed and lowercased.
+        class, stage, sequence name and action, each trimmed and lowercased.
         Everything that changes per run -- counts, timestamps, VM names, addresses
         -- is deliberately not an input, so the same failure on the next cycle, or
         after a restart, has the same fingerprint and shares one repair budget.
@@ -600,7 +600,7 @@ function Get-RecoveryResultHistory {
 }
 
 # --- REGION: Cycle outcome record
-# The cycle process tells the runner that spawned it how the cycle ended through
+# The cycle worker tells the runner that spawned it how the cycle ended through
 # runner.cycle.outcome.json, because the exit-code space belongs to the inner runner
 # and a sentinel number could be mistaken for a real failure. The record is
 # required of every cycle: the runner scores a pass only from one that names its
@@ -658,7 +658,7 @@ function Get-UnrecordedOutcomeExitCode {
 function Read-CycleOutcomeRecord {
     <#
     .SYNOPSIS
-        Reads the outcome record a cycle process leaves behind and says whether
+        Reads the outcome record a cycle worker leaves behind and says whether
         it can be believed.
     .DESCRIPTION
         A cycle counts as a pass only when the process that ran it left a record
@@ -670,7 +670,7 @@ function Read-CycleOutcomeRecord {
         it as a clean completion is the one mistake that hides a broken runner
         behind a green host.
 
-        The optional failureClass, detail and poolTestCycle fields never decide
+        The optional failureClass, detail and poolCycleSettings fields never decide
         validity: an unknown class or a field of the wrong kind reads as empty.
     .PARAMETER Path
         The runner.cycle.outcome.json location.
@@ -681,7 +681,7 @@ function Read-CycleOutcomeRecord {
     .OUTPUTS
         pscustomobject: Valid, Reason ('ok' | 'missing' | 'malformed' |
         'stale-generation'), Detail, Outcome, ExitCode, CycleGeneration,
-        FailureClass, RecordDetail, PoolTestCycle (a hashtable, or $null).
+        FailureClass, RecordDetail, PoolCycleSettings (a hashtable, or $null).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -690,11 +690,11 @@ function Read-CycleOutcomeRecord {
         [AllowNull()][AllowEmptyString()][string]$ExpectedGeneration = ''
     )
     $verdict = {
-        param([bool]$Valid, [string]$Reason, [string]$Detail, [string]$Outcome = '', $ExitCode = $null, [string]$CycleGeneration = '', [string]$FailureClass = '', [string]$RecordDetail = '', $PoolTestCycle = $null)
+        param([bool]$Valid, [string]$Reason, [string]$Detail, [string]$Outcome = '', $ExitCode = $null, [string]$CycleGeneration = '', [string]$FailureClass = '', [string]$RecordDetail = '', $PoolCycleSettings = $null)
         [pscustomobject]@{
             Valid = $Valid; Reason = $Reason; Detail = $Detail
             Outcome = $Outcome; ExitCode = $ExitCode; CycleGeneration = $CycleGeneration
-            FailureClass = $FailureClass; RecordDetail = $RecordDetail; PoolTestCycle = $PoolTestCycle
+            FailureClass = $FailureClass; RecordDetail = $RecordDetail; PoolCycleSettings = $PoolCycleSettings
         }
     }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
@@ -729,17 +729,17 @@ function Read-CycleOutcomeRecord {
     $recordedClass = if ($classField -and $classField.Value -is [string] -and (Test-RecoveryFailureClass -FailureClass $classField.Value)) { [string]$classField.Value } else { '' }
     $detailField = $doc.PSObject.Properties['detail']
     $recordedDetail = if ($detailField -and $detailField.Value -is [string]) { ConvertTo-RecoverySafeText -Text $detailField.Value } else { '' }
-    $poolField = $doc.PSObject.Properties['poolTestCycle']
+    $poolField = $doc.PSObject.Properties['poolCycleSettings']
     $recordedPool = $null
     if ($poolField -and $poolField.Value -is [pscustomobject]) {
-        # Nested blocks (autoRemediation) are read as dictionaries, the shape the
+        # Nested blocks (automaticRepair) are read as dictionaries, the shape the
         # pool sync hands the cycle.
         try { $recordedPool = $poolField.Value | ConvertTo-Json -Depth 10 -Compress | ConvertFrom-Json -AsHashtable } catch { $recordedPool = $null }
     }
     return (& $verdict $true 'ok' '' ([string]$outcome.Value) ([int]$exit.Value) $recordedGeneration $recordedClass $recordedDetail $recordedPool)
 }
 
-function Read-VmAdmissionRecord {
+function Read-VMAdmissionRecord {
     <#
     .SYNOPSIS
         The VM-admission refusal the inner recorded for the cycle that just
@@ -776,7 +776,7 @@ function Read-VmAdmissionRecord {
         if ($observed -lt $NotBeforeUtc.AddSeconds(-2)) { return $null }
         return [pscustomobject]@{ State = [string]$doc.state; Reason = [string]$doc.reason; Detail = [string]$doc.detail; Occupants = @($doc.occupants) }
     } catch {
-        Write-Verbose "Read-VmAdmissionRecord: could not read ${path}: $($_.Exception.Message)"
+        Write-Verbose "Read-VMAdmissionRecord: could not read ${path}: $($_.Exception.Message)"
         return $null
     }
 }
@@ -799,14 +799,14 @@ function Publish-CycleOutcomeRecord {
         completion would report a pass that nothing observed.
     .PARAMETER Result
         An object with Outcome and ExitCode, or $null. FailureClass and Detail,
-        when present and non-empty, are recorded beside them.
+        when present and nonempty, are recorded beside them.
     .PARAMETER OutcomeFile
         Where the runner reads the record.
     .PARAMETER CycleGeneration
         The generation the runner issued, echoed into the record. Empty when none
         was issued.
     .OUTPUTS
-        [int] The exit code for the cycle process.
+        [int] The exit code for the cycle worker.
     #>
     [CmdletBinding()]
     [OutputType([int])]
@@ -836,11 +836,11 @@ function Publish-CycleOutcomeRecord {
         if ($detailProperty -and $detailProperty.Value -is [string] -and $detailProperty.Value) {
             $record['detail'] = ConvertTo-RecoverySafeText -Text $detailProperty.Value
         }
-        # The pool's testCycle override this cycle resolved; the resident takes its
+        # The pool's cycle override this cycle resolved; the resident takes its
         # repair policy from it, since it never syncs the pool itself.
-        $poolProperty = if ($Result) { $Result.PSObject.Properties['PoolTestCycle'] } else { $null }
+        $poolProperty = if ($Result) { $Result.PSObject.Properties['PoolCycleSettings'] } else { $null }
         if ($poolProperty -and $poolProperty.Value -is [System.Collections.IDictionary]) {
-            $record['poolTestCycle'] = $poolProperty.Value
+            $record['poolCycleSettings'] = $poolProperty.Value
         }
         $json = $record | ConvertTo-Json -Compress
         # The write reports failure by returning $false rather than throwing, so
@@ -1034,22 +1034,22 @@ function Invoke-CycleAdmissionStep {
         Stops leftover guests and requires the host to be provably free of
         others, reported as a step result.
     .DESCRIPTION
-        Wraps Invoke-HostVmAdmission so the three entry points ask the question
+        Wraps Invoke-HostVMAdmission so the three entry points ask the question
         the same way and exit on the same codes: 0 clear, 1 occupied, 2 (cannot
         run) unknown. The verdict is recorded in vm-admission.json by the wrapped
         function whatever it is.
     .PARAMETER HostType
         The host type string.
-    .PARAMETER ExceptVmName
+    .PARAMETER ExceptVMName
         A VM to leave alone (the dev loop's target).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [AllowNull()][AllowEmptyString()][string]$HostType = '',
-        [AllowNull()][AllowEmptyString()][string]$ExceptVmName = ''
+        [AllowNull()][AllowEmptyString()][string]$ExceptVMName = ''
     )
-    $admission = Invoke-HostVmAdmission -HostType $HostType -ExceptVmName $ExceptVmName
+    $admission = Invoke-HostVMAdmission -HostType $HostType -ExceptVMName $ExceptVMName
     $state = [string]$admission.State
     $ok = ($state -ceq 'clear')
     $failureClass = switch ($state) { 'occupied' { 'vm_admission_occupied' } 'unknown' { 'vm_admission_unknown' } default { '' } }
@@ -1176,7 +1176,7 @@ function ConvertTo-RunnerRecoveryResult {
         }
         'outcome-unrecorded' {
             if ((& $property 'OutcomeReason') -ceq 'cycle-ceiling') {
-                # The resident stopped the cycle at testCycle.maxCycleSeconds.
+                # The resident stopped the cycle at cycle.maxCycleSeconds.
                 $outcome = 'aborted'; $class = 'cycle_killed'; $stage = 'CycleCeiling'
                 $reason = & $property 'OutcomeDetail'
                 $evidence = @(Get-RecoveryEvidenceFromPath -Pair @(@{ Path = (Join-Path $RuntimeDir 'runner.watchdog-kill.json'); Note = 'the ceiling stop record' }))
@@ -1226,7 +1226,7 @@ function ConvertTo-RunnerRecoveryResult {
                 $outcome = 'degraded'
                 $reason = 'the cycle failed nothing but skipped a planned guest'
             } else {
-                $refusal = if ($RuntimeDir) { Read-VmAdmissionRecord -RuntimeDir $RuntimeDir -NotBeforeUtc $SpawnedAtUtc } else { $null }
+                $refusal = if ($RuntimeDir) { Read-VMAdmissionRecord -RuntimeDir $RuntimeDir -NotBeforeUtc $SpawnedAtUtc } else { $null }
                 if ($refusal) {
                     $outcome = 'cannot-run'; $class = "vm_admission_$($refusal.State)"; $stage = 'VmAdmission'
                     $reason = "$($refusal.Reason): $($refusal.Detail)"
@@ -1333,6 +1333,6 @@ Export-ModuleMember -Function Get-RecoveryOutcomeEnum, Get-RecoveryEntryPointEnu
     Test-RecoveryFailureClass, ConvertTo-RecoverySafeText, Get-FailureFingerprint, New-RecoveryEvidence, New-RecoveryStepResult, `
     New-CycleGeneration, Get-CycleGeneration, New-RecoveryResult, Test-RecoveryResult, Get-RecoveryResultPath, `
     Write-RecoveryResult, Read-RecoveryResult, Get-RecoveryResultHistory, Get-RecoveryClassRetryMinutes, `
-    Get-UnrecordedOutcomeExitCode, Get-DegradedCycleExitCode, Get-ConfigGateFailureExitCode, Read-CycleOutcomeRecord, Read-VmAdmissionRecord, Publish-CycleOutcomeRecord, `
+    Get-UnrecordedOutcomeExitCode, Get-DegradedCycleExitCode, Get-ConfigGateFailureExitCode, Read-CycleOutcomeRecord, Read-VMAdmissionRecord, Publish-CycleOutcomeRecord, `
     Get-LastFailureFact, Get-StepExitCode, Get-OneShotCycleExitCode, Invoke-CycleCheckoutStep, Invoke-CycleAdmissionStep, Resolve-CycleReplayStep, `
     Get-RecoveryEvidenceFromPath, ConvertTo-RunnerRecoveryResult, ConvertTo-ExitRecoveryResult, Save-RecoveryResult

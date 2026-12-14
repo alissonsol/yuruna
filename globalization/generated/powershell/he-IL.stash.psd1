@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42fa1423-b613-b101-7ca5-c7f86fcafc55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@
     'stash.api_invalid_json_body' = 'גוף JSON לא תקין'
     'stash.api_invalid_stash_path' = 'נתיב מאגר אחסון לא תקין'
     'stash.api_large_text_busy' = 'טקסט גדול אחר נשמר כעת; נסו שוב בעוד רגע'
-    'stash.api_no_stashes_given' = 'לא סופקו מאגרי אחסון'
+    'stash.api_no_stashes_given' = 'לא סופקו פריטים במאגר האחסון'
     'stash.api_not_an_archive' = 'אינו ארכיון'
     'stash.api_not_found' = 'לא נמצא'
     'stash.api_nothing_to_store_provide_text_or_files' = 'אין מה לאחסן: ספקו טקסט או קבצים'
@@ -39,10 +39,10 @@
     'stash.api_open_uploads' = 'פתיחת העלאות'
     'stash.api_resolve_failed' = 'לא ניתן היה לאתר את ה-stash; יומן השירות מכיל את הסיבה'
     'stash.api_search_failed' = 'לא ניתן היה לחפש באינדקס ה-stash; יומן השירות מכיל את הסיבה'
-    'stash.api_stash_not_found' = 'מאגר האחסון לא נמצא'
+    'stash.api_stash_not_found' = 'פריט במאגר האחסון לא נמצא'
     'stash.api_stat_artifact' = 'קבלת מאפייני תוצר'
     'stash.api_too_many_files_in_one_upload' = 'יותר מדי קבצים בהעלאה אחת'
-    'stash.api_too_many_stashes_in_one_request' = 'יותר מדי מאגרי אחסון בבקשה אחת'
+    'stash.api_too_many_stashes_in_one_request' = 'יותר מדי פריטים במאגר האחסון בבקשה אחת'
     'stash.api_uploads_busy' = 'יותר מדי העלאות מתקבלות בו-זמנית; נסו שוב בעוד רגע'
     'stash.archive' = 'ארכיון'
     'stash.archive_contents' = 'תוכן הארכיון'
@@ -92,7 +92,7 @@
             'trust' = 'external'
         }
     )
-    'stash.create_stash' = 'צרו מאגר אחסון'
+    'stash.create_stash' = 'יצירת פריט במאגר האחסון'
     'stash.created' = 'נוצר'
     'stash.delete' = 'מחקו'
     'stash.delete_failed_for_value1_value2' = @(
@@ -122,7 +122,7 @@
     'stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432' = ' המחיקה אינה זמינה: לא הוגדר לשירות זה רכיב צבירה של מאגר, ולכן לא ניתן לבדוק אסימון מעבדה.'
     'stash.delete_selected' = 'מחקו את הפריטים שנבחרו'
     'stash.delete_stash_value1' = @(
-        'מחקו את מאגר האחסון '
+        'מחיקת פריט במאגר האחסון '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -130,16 +130,16 @@
         }
     )
     'stash.delete_stash_value1_this_cannot_be_undone' = @(
-        'מחיקת מאגר האחסון '
+        'מחיקת פריט במאגר האחסון '
         @{
             'arg' = 'value1'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' אינה ניתנת לביטול. למחוק?'
+        '? לא ניתן לבטל פעולה זו.'
     )
     'stash.delete_stash_value1_value2_value3_this_cannot_be_undone' = @(
-        'מחיקת מאגר האחסון '
+        'מחיקת פריט במאגר האחסון '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -157,7 +157,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ') אינה ניתנת לביטול. למחוק?'
+        ')? לא ניתן לבטל פעולה זו.'
     )
     'stash.delete_value1_this_cannot_be_undone' = @(
         'מחיקת '
@@ -193,13 +193,12 @@
         'selector' = 'count'
         'variants' = @{
             'one' = @(
-                'מאגר אחסון '
                 @{
                     'arg' = 'count'
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' (מוצגים '
+                ' פריט במאגר האחסון (מוצגים '
                 @{
                     'arg' = 'shown'
                     'type' = 'integer'
@@ -213,7 +212,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' מאגרי אחסון (מוצגים '
+                ' פריטים במאגר האחסון (מוצגים '
                 @{
                     'arg' = 'shown'
                     'type' = 'integer'
@@ -227,7 +226,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' מאגרי אחסון (מוצגים '
+                ' פריטים במאגר האחסון (מוצגים '
                 @{
                     'arg' = 'shown'
                     'type' = 'integer'
@@ -251,8 +250,8 @@
     'stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_' = ' נעול -- בטלו את נעילת הפעולות באמצעות אסימון המעבדה שלמעלה, או פתחו דף זה מלוח הבקרה של מארחי Yuruna.'
     'stash.menu' = 'תפריט'
     'stash.name' = 'שם'
-    'stash.new_stash' = 'מאגר אחסון חדש'
-    'stash.new_stash_yuruna_stash' = 'מאגר אחסון חדש — Yuruna Stash'
+    'stash.new_stash' = 'פריט חדש במאגר האחסון'
+    'stash.new_stash_yuruna_stash' = 'פריט חדש במאגר האחסון — מאגר אחסון של Yuruna'
     'stash.no_inline_preview_for_this_type_download_to_view' = 'אין תצוגה מקדימה בתוך הדף לסוג זה (הורידו כדי לצפות).'
     'stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a' = @(
         'לא הוגדר רכיב צבירה של מאגר, ולכן לא ניתן לבדוק אסימון מעבדה או למחוק דבר כאן. הגדירו '
@@ -287,11 +286,11 @@
         }
     )
     'stash.refresh' = 'רעננו'
-    'stash.rescan_the_stash_share_for_other_hosts_stashes' = 'סרקו מחדש את השיתוף של מאגר האחסון לאיתור מאגרי אחסון של מארחים אחרים'
+    'stash.rescan_the_stash_share_for_other_hosts_stashes' = 'סריקה חוזרת של מאגר האחסון לאיתור פריטים של מארחים אחרים'
     'stash.scp_path' = 'נתיב SCP'
     'stash.search_id_filename_user_path' = 'חפשו מזהה, שם קובץ, משתמש, נתיב...'
     'stash.select_stash_value1' = @(
-        'בחרו את מאגר האחסון '
+        'בחירת פריט במאגר האחסון '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -303,12 +302,12 @@
         'selector' = 'count'
         'variants' = @{
             'one' = @(
-                'מאגר אחסון '
                 @{
                     'arg' = 'count'
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
+                ' פריט במאגר האחסון'
             )
             'other' = @(
                 @{
@@ -316,7 +315,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' מאגרי אחסון'
+                ' פריטים במאגר האחסון'
             )
             'two' = @(
                 @{
@@ -324,7 +323,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' מאגרי אחסון'
+                ' פריטים במאגר האחסון'
             )
         }
     }
@@ -332,12 +331,12 @@
     'stash.six_character_lab_token_from_the_dashboard' = 'אסימון מעבדה בן שישה תווים מלוח הבקרה'
     'stash.size' = 'גודל'
     'stash.source' = 'מקור'
-    'stash.stash' = 'מאגר אחסון'
-    'stash.stash_not_found' = 'מאגר האחסון לא נמצא.'
-    'stash.stash_text_preview' = 'תצוגה מקדימה של הטקסט במאגר האחסון'
-    'stash.stash_yuruna_stash' = 'מאגר אחסון — Yuruna Stash'
-    'stash.stashes' = 'מאגרי אחסון'
-    'stash.stashes_yuruna_stash' = 'מאגרי אחסון — Yuruna Stash'
+    'stash.stash' = 'פריט במאגר האחסון'
+    'stash.stash_not_found' = 'הפריט לא נמצא במאגר האחסון.'
+    'stash.stash_text_preview' = 'תצוגה מקדימה של טקסט הפריט במאגר האחסון'
+    'stash.stash_yuruna_stash' = 'פריט במאגר האחסון — מאגר אחסון של Yuruna'
+    'stash.stashes' = 'פריטים במאגר האחסון'
+    'stash.stashes_yuruna_stash' = 'פריטים במאגר האחסון — מאגר אחסון של Yuruna'
     'stash.state_archive' = 'ארכיון'
     'stash.state_audio' = 'שמע'
     'stash.state_complete' = 'הושלם'
@@ -361,7 +360,7 @@
     'stash.unlock_actions_to_delete' = 'בטלו את נעילת הפעולות כדי למחוק'
     'stash.unnamed' = '(ללא שם)'
     'stash.upload_file_s' = 'העלו קבצים'
-    'stash.upload_stash' = 'העלו מאגר אחסון'
+    'stash.upload_stash' = 'העלאת פריט למאגר האחסון'
     'stash.user' = 'משתמש'
     'stash.value1_malformed_permalink' = @(
         @{
@@ -409,6 +408,6 @@
     )
     'stash.video' = 'וידאו'
     'stash.web' = 'אינטרנט'
-    'stash.yuruna_stash' = 'מאגר אחסון Yuruna Stash'
-    'stash.yuruna_stash_service' = 'שירות Yuruna stash service'
+    'stash.yuruna_stash' = 'מאגר אחסון של Yuruna'
+    'stash.yuruna_stash_service' = 'שירות מאגר אחסון של Yuruna'
 }

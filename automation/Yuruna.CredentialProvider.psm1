@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42ef082c-e8a7-4b9b-a65e-775dd8f26574
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -50,11 +50,11 @@ function Register-CredentialProvider {
         Regex matched against the target hostname (e.g. '\.amazonaws\.com$',
         '\.pkg\.dev$', '\.azurecr\.io$', '^docker\.io$', 'index\.docker\.io').
     .PARAMETER Authenticator
-        Scriptblock that performs the auth, signature:
+        Script block that performs the auth, signature:
             param([string]$Target [, [hashtable]$Args])
             # returns [bool]
     .PARAMETER LoginCommand
-        Optional scriptblock that, given $Target, returns the shell
+        Optional script block that, given $Target, returns the shell
         command string a batch pipeline can pipe through its own
         logging path ([Yuruna.Component.Registry] uses this so the
         registryLogin phase shares docker.stderr.log / docker.rc with

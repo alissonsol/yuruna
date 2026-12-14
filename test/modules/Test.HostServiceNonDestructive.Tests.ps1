@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424389c7-e56a-4c48-9b73-1d24e21c6aa1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ Import-Module (Join-Path $here 'Test.SingleInstance.psm1') -Global -DisableNameC
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:ServicePath = Join-Path $script:RepoRoot 'test/service/Start-HostService.ps1'
-$script:Pwsh = (Get-Process -Id $PID).Path
+$script:Pwsh = (Get-Process -ID $PID).Path
 $script:ParentAst = Get-YurunaTestFileAst -Path $script:ServicePath
 
 function Test-NonDestructiveGuarded {
@@ -385,7 +385,7 @@ Describe 'the non-destructive start in its own process' {
                 Assert-Equal 0 $replaced.ExitCode "unexpected exit: $($replaced.Output)"
                 Assert-StringEqual 'started' $replaced.Result.outcome
                 Assert-NotEqual $standIn.Id $replaced.Result.pid 'a new listener was started'
-                $listenerProcess = Get-Process -Id $replaced.Result.pid -ErrorAction Stop
+                $listenerProcess = Get-Process -ID $replaced.Result.pid -ErrorAction Stop
                 $status = Invoke-RestMethod -Uri "http://localhost:$port/runtime/status.json" -TimeoutSec 5
                 Assert-StringEqual 'running' $status.overallStatus
             }
@@ -397,7 +397,7 @@ Describe 'the non-destructive start in its own process' {
             # proves it runs this test's launcher.
             if (-not $listenerProcess) {
                 $ownership = Get-StatusServerOwnership -PidFile (Join-Path $scratch.Runtime 'server.pid') -ExpectedScriptPath (Join-Path $scratch.Runtime '.host-service.ps1')
-                if ($ownership.State -eq 'AliveOwned' -and $ownership.Reason -eq 'command-line') { $listenerProcess = Get-Process -Id $ownership.Pid -ErrorAction SilentlyContinue }
+                if ($ownership.State -eq 'AliveOwned' -and $ownership.Reason -eq 'command-line') { $listenerProcess = Get-Process -ID $ownership.Pid -ErrorAction SilentlyContinue }
             }
             if ($listenerProcess) { try { $listenerProcess.Kill(); [void]$listenerProcess.WaitForExit(5000) } catch { $null = $_ } }
             Remove-YurunaTestTempDir $scratch.Root -Attempts 5
@@ -486,7 +486,7 @@ while (`$listener.IsListening) {
             } else {
                 Assert-Equal 0 $run.ExitCode "unexpected exit: $($run.Output)"
                 Assert-StringEqual 'started' $run.Result.outcome
-                $listenerProcess = Get-Process -Id $run.Result.pid -ErrorAction Stop
+                $listenerProcess = Get-Process -ID $run.Result.pid -ErrorAction Stop
                 # Native start-time sources can round differently on Linux;
                 # use the same two-second window as the ownership classifier.
                 $liveStart = [DateTimeOffset]::new($listenerProcess.StartTime).ToUnixTimeMilliseconds()
@@ -517,7 +517,7 @@ while (`$listener.IsListening) {
             $ownership = Get-StatusServerOwnership -PidFile (Join-Path $scratch.Runtime 'server.pid') `
                 -ExpectedScriptPath (Join-Path $scratch.Runtime '.host-service.ps1')
             if ($ownership.State -eq 'AliveOwned' -and $ownership.Reason -eq 'command-line') {
-                $candidate = Get-Process -Id $ownership.Pid -ErrorAction SilentlyContinue
+                $candidate = Get-Process -ID $ownership.Pid -ErrorAction SilentlyContinue
                 # Keep cleanup consistent with the classifier's native
                 # start-time tolerance so rounding cannot leak the listener.
                 if ($candidate -and [Math]::Abs([DateTimeOffset]::new($candidate.StartTime).ToUnixTimeMilliseconds() - [long]$ownership.StartTimeUnixMs) -le 2000) {

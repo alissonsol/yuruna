@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e081b9-58a9-4e13-8b33-aad4c1f05feb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@ BeforeDiscovery {
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSCommandPath))) 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $script:SkipPermissionCase = $IsWindows
     if (-not $IsWindows) {
-        $identity = Get-YurunaCurrentOwnerId
+        $identity = Get-YurunaCurrentOwnerID
         if (-not $identity.Resolved -or $identity.IsRoot) { $script:SkipPermissionCase = $true }
     }
 }
@@ -41,7 +41,7 @@ BeforeAll {
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $here)
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
-    $script:Me = Get-YurunaCurrentOwnerId
+    $script:Me = Get-YurunaCurrentOwnerID
     $script:OwnerOnly = [IO.UnixFileMode]'UserRead, UserWrite, UserExecute'
     $script:TempDirs = [System.Collections.Generic.List[string]]::new()
 
@@ -178,7 +178,7 @@ Describe 'Get-YurunaPrivateStateRoot -- creation' {
         (Get-YurunaPrivateStateRoot -HomePath $homeDir).Reason | Should -Be 'resolve-failed'
     }
 
-    It 'reports create-failed with the I/O kind when the home is not writable' -Skip:$script:SkipPermissionCase {
+    It 'reports create-failed with the I/O kind when the home is not writable' -Tag 'Host:linux,macos' -Skip:$script:SkipPermissionCase {
         $homeDir = New-TempHome
         [IO.File]::SetUnixFileMode($homeDir, [IO.UnixFileMode]'UserRead, UserExecute')
         try {
@@ -224,21 +224,21 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
         $parent = Join-Path $homeDir '.yuruna'
         $null = [IO.Directory]::CreateDirectory($parent)
         [IO.File]::SetUnixFileMode($parent, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute, GroupRead, GroupWrite, GroupExecute, OtherRead, OtherExecute')
-        $groupId = [string](Get-Item -Force -LiteralPath $parent).UnixStat.GroupId
+        $groupID = [string](Get-Item -Force -LiteralPath $parent).UnixStat.GroupId
 
         $private = [pscustomobject]@{ Resolved = $true; OwnerId = $me.OwnerId; UserName = 'someone'; IsRoot = $false; Elevated = $false
-            PrimaryGroupId = $groupId; PrimaryGroupName = 'someone'; Reason = 'ok' }
-        Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerId { $private }.GetNewClosure()
+            PrimaryGroupId = $groupID; PrimaryGroupName = 'someone'; Reason = 'ok' }
+        Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerID { $private }.GetNewClosure()
         $complete = @{ ExitCode = 0; StdOut = ''; StdErr = ''; TimedOut = $false; Started = $true; DrainTimedOut = $false
             KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
         $cases = @(
-            @{ StdOut = "someone:x:${groupId}:`n"; Expected = 'ok'; Why = 'no member is listed' }
-            @{ StdOut = "someone:x:${groupId}:someone`n"; Expected = 'ok'; Why = 'the only member is the user' }
-            @{ StdOut = "someone:x:${groupId}:someone,mallory`n"; Expected = 'parent-untrusted'; Why = 'another member could swap the directory' }
-            @{ StdOut = "wheel:x:${groupId}:`n"; Expected = 'parent-untrusted'; Why = 'the group does not carry the user''s name' }
+            @{ StdOut = "someone:x:${groupID}:`n"; Expected = 'ok'; Why = 'no member is listed' }
+            @{ StdOut = "someone:x:${groupID}:someone`n"; Expected = 'ok'; Why = 'the only member is the user' }
+            @{ StdOut = "someone:x:${groupID}:someone,mallory`n"; Expected = 'parent-untrusted'; Why = 'another member could swap the directory' }
+            @{ StdOut = "wheel:x:${groupID}:`n"; Expected = 'parent-untrusted'; Why = 'the group does not carry the user''s name' }
             @{ StdOut = ''; ExitCode = 2; Expected = 'parent-untrusted'; Why = 'a group the database does not know is unproven' }
-            @{ StdOut = "someone:x:${groupId}:`n"; TimedOut = $true; Expected = 'parent-untrusted'; Why = 'a lookup that did not answer refuses' }
-            @{ StdOut = "someone:x:${groupId}:`n"; OutputTruncated = $true; Expected = 'parent-untrusted'; Why = 'partial output is not an answer' }
+            @{ StdOut = "someone:x:${groupID}:`n"; TimedOut = $true; Expected = 'parent-untrusted'; Why = 'a lookup that did not answer refuses' }
+            @{ StdOut = "someone:x:${groupID}:`n"; OutputTruncated = $true; Expected = 'parent-untrusted'; Why = 'partial output is not an answer' }
         )
         foreach ($case in $cases) {
             $answer = $complete.Clone()
@@ -247,12 +247,12 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
             (Get-YurunaPrivateStateRoot -HomePath $homeDir).Reason | Should -Be $case.Expected -Because $case.Why
         }
         Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeCommand -ParameterFilter {
-            $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'group' -and $ArgumentList[1] -eq $groupId
+            $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'group' -and $ArgumentList[1] -eq $groupID
         }
 
         $shared = [pscustomobject]@{ Resolved = $true; OwnerId = $me.OwnerId; UserName = 'someone'; IsRoot = $false; Elevated = $false
-            PrimaryGroupId = $groupId; PrimaryGroupName = 'staff'; Reason = 'ok' }
-        Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerId { $shared }.GetNewClosure()
+            PrimaryGroupId = $groupID; PrimaryGroupName = 'staff'; Reason = 'ok' }
+        Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerID { $shared }.GetNewClosure()
         (Get-YurunaPrivateStateRoot -HomePath $homeDir).Reason | Should -Be 'parent-untrusted' -Because 'a group other users share can swap the directory'
         (Get-Mode $parent) | Should -Be ([IO.UnixFileMode]'UserRead, UserWrite, UserExecute, GroupRead, GroupWrite, GroupExecute, OtherRead, OtherExecute')
     }
@@ -263,17 +263,17 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
         $null = [IO.Directory]::CreateDirectory($parent)
         $mode = [IO.UnixFileMode]'UserRead, UserWrite, UserExecute, GroupRead, GroupWrite, GroupExecute, OtherRead, OtherExecute'
         [IO.File]::SetUnixFileMode($parent, $mode)
-        $groupId = [string](Get-Item -Force -LiteralPath $parent).UnixStat.GroupId
-        $userId = [string]$script:Me.OwnerId
-        $private = [pscustomobject]@{ Resolved = $true; OwnerId = $userId; UserName = 'someone'; IsRoot = $false; Elevated = $false
-            PrimaryGroupId = ([string]([long]$groupId + 1)); PrimaryGroupName = 'libvirt'; Reason = 'ok' }
-        Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerId { $private }.GetNewClosure()
+        $groupID = [string](Get-Item -Force -LiteralPath $parent).UnixStat.GroupId
+        $userID = [string]$script:Me.OwnerId
+        $private = [pscustomobject]@{ Resolved = $true; OwnerId = $userID; UserName = 'someone'; IsRoot = $false; Elevated = $false
+            PrimaryGroupId = ([string]([long]$groupID + 1)); PrimaryGroupName = 'libvirt'; Reason = 'ok' }
+        Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerID { $private }.GetNewClosure()
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand {
-            @{ ExitCode = 0; StdOut = "someone:x:${userId}:${groupId}::/home/someone:/bin/bash`n"; StdErr = ''; TimedOut = $false; Started = $true
+            @{ ExitCode = 0; StdOut = "someone:x:${userID}:${groupID}::/home/someone:/bin/bash`n"; StdErr = ''; TimedOut = $false; Started = $true
                 DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
         } -ParameterFilter { $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'passwd' }
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand {
-            @{ ExitCode = 0; StdOut = "someone:x:${groupId}:someone`n"; StdErr = ''; TimedOut = $false; Started = $true
+            @{ ExitCode = 0; StdOut = "someone:x:${groupID}:someone`n"; StdErr = ''; TimedOut = $false; Started = $true
                 DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
         } -ParameterFilter { $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'group' }
 
@@ -283,7 +283,7 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
         (Get-Mode $parent) | Should -Be $mode
         (Get-YurunaPrivateStateRoot -HomePath $homeDir -NoCreate).Resolved | Should -Be $true
         Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeCommand -Times 2 -Exactly -ParameterFilter {
-            $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'passwd' -and $ArgumentList[1] -eq $userId -and $TimeoutSeconds -eq 5
+            $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'passwd' -and $ArgumentList[1] -eq $userID -and $TimeoutSeconds -eq 5
         }
     }
 
@@ -315,7 +315,7 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
             Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand { $answer }.GetNewClosure() -ParameterFilter {
                 $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'passwd'
             }
-            $accepted = & (Get-Module Yuruna.Common) { param($o) Test-YurunaUserPrivateGroup -GroupId '4321' -CurrentOwner $o -Platform linux } $owner
+            $accepted = & (Get-Module Yuruna.Common) { param($o) Test-YurunaUserPrivateGroup -GroupID '4321' -CurrentOwner $o -Platform linux } $owner
             $accepted | Should -Be $false -Because $case.Why
         }
         Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeCommand -Times 0 -Exactly -ParameterFilter {
@@ -348,7 +348,7 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
             Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand { $answer }.GetNewClosure() -ParameterFilter {
                 $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'group'
             }
-            $accepted = & (Get-Module Yuruna.Common) { param($o) Test-YurunaUserPrivateGroup -GroupId '4321' -CurrentOwner $o -Platform linux -TimeoutSeconds 2 } $owner
+            $accepted = & (Get-Module Yuruna.Common) { param($o) Test-YurunaUserPrivateGroup -GroupID '4321' -CurrentOwner $o -Platform linux -TimeoutSeconds 2 } $owner
             $accepted | Should -Be $case.Expected
         }
         Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeCommand -Times 6 -Exactly -ParameterFilter {
@@ -361,7 +361,7 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
         $owner = [pscustomobject]@{ Resolved = $true; OwnerId = '501'; UserName = 'someone'; IsRoot = $false; Elevated = $false
             PrimaryGroupId = '501'; PrimaryGroupName = 'someone'; Reason = 'ok' }
         foreach ($platform in @('macos', 'windows')) {
-            $private = & (Get-Module Yuruna.Common) { param($o, $p) Test-YurunaUserPrivateGroup -GroupId '501' -CurrentOwner $o -Platform $p } $owner $platform
+            $private = & (Get-Module Yuruna.Common) { param($o, $p) Test-YurunaUserPrivateGroup -GroupID '501' -CurrentOwner $o -Platform $p } $owner $platform
             $private | Should -Be $false -Because "$platform has no bounded group lookup here"
         }
         Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeCommand -Times 0 -Exactly -ParameterFilter { $FilePath -eq 'getent' }
@@ -371,7 +371,7 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
 Describe 'Get-YurunaPrivateStateRoot -- owner checks fail closed' {
     It 'refuses when a directory''s owner cannot be read' {
         $homeDir = New-TempHome
-        Mock -ModuleName Yuruna.Common Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $false; OwnerId = $null; Reason = 'lookup-failed' } }
+        Mock -ModuleName Yuruna.Common Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $false; OwnerId = $null; Reason = 'lookup-failed' } }
         $r = Get-YurunaPrivateStateRoot -HomePath $homeDir
         $r.Resolved      | Should -Be $false
         $r.Reason        | Should -Be 'owner-unverified'
@@ -380,13 +380,13 @@ Describe 'Get-YurunaPrivateStateRoot -- owner checks fail closed' {
 
     It 'refuses when a directory belongs to someone else' {
         $homeDir = New-TempHome
-        Mock -ModuleName Yuruna.Common Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '99999'; Reason = 'ok' } }
+        Mock -ModuleName Yuruna.Common Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '99999'; Reason = 'ok' } }
         (Get-YurunaPrivateStateRoot -HomePath $homeDir).Reason | Should -Be 'owner-mismatch'
     }
 
     It 'refuses when the current identity cannot be read' {
         $homeDir = New-TempHome
-        Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerId {
+        Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerID {
             [pscustomobject]@{ Resolved = $false; OwnerId = $null; UserName = $null; IsRoot = $false; Elevated = $false
                 PrimaryGroupId = $null; PrimaryGroupName = $null; Reason = 'lookup-failed' }
         }
@@ -395,9 +395,9 @@ Describe 'Get-YurunaPrivateStateRoot -- owner checks fail closed' {
 
     It 'accepts the Administrators owner on Windows only for an elevated process, for the root and every subdirectory alike' {
         $check = {
-            param([string]$OwnerId, [bool]$Elevated, [string]$Platform, [bool]$Resolved = $true)
+            param([string]$OwnerID, [bool]$Elevated, [string]$Platform, [bool]$Resolved = $true)
             $current = [pscustomobject]@{ Resolved = $Resolved; OwnerId = 'S-1-5-21-1-2-3-1001'; Elevated = $Elevated }
-            Test-YurunaPrivateOwnerMatch -OwnerId $OwnerId -CurrentOwner $current -Platform $Platform
+            Test-YurunaPrivateOwnerMatch -OwnerID $OwnerID -CurrentOwner $current -Platform $Platform
         }
         $common = Get-Module Yuruna.Common
         (& $common $check 'S-1-5-21-1-2-3-1001' $false 'windows') | Should -Be $true
@@ -421,14 +421,14 @@ Describe 'Get-YurunaPrivateStateRoot -- owner checks fail closed' {
 
 Describe 'Owner and identity helpers' {
     It 'reads this process''s identity and the owner of a file it created as the same id' {
-        $me = Get-YurunaCurrentOwnerId
+        $me = Get-YurunaCurrentOwnerID
         $me.Resolved | Should -Be $true
         $me.OwnerId  | Should -Not -BeNullOrEmpty
         $me.UserName | Should -Not -BeNullOrEmpty
         $homeDir = New-TempHome
         $file = Join-Path $homeDir 'owned.txt'
         [IO.File]::WriteAllText($file, '')
-        $owner = Get-YurunaPathOwnerId -Path $file
+        $owner = Get-YurunaPathOwnerID -Path $file
         $owner.Resolved | Should -Be $true
         # An elevated Windows process creates files owned by the Administrators
         # group rather than by its user (the rule Test-YurunaPrivateOwnerMatch applies).
@@ -438,7 +438,7 @@ Describe 'Owner and identity helpers' {
             $me.OwnerId | Should -Match '^\d+$'
             $me.IsRoot  | Should -Be ($me.OwnerId -eq '0')
         }
-        (Get-YurunaPathOwnerId -Path (Join-Path $homeDir 'missing')).Reason | Should -Be 'not-found'
+        (Get-YurunaPathOwnerID -Path (Join-Path $homeDir 'missing')).Reason | Should -Be 'not-found'
     }
 
     It 'falls back to stat with the platform''s own flag spelling, and fails closed when that fails too' -Skip:$IsWindows {
@@ -450,12 +450,12 @@ Describe 'Owner and identity helpers' {
             @{ ExitCode = 0; StdOut = "1234`n"; StdErr = ''; TimedOut = $false; Started = $true; DrainTimedOut = $false
                 KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
         } -ParameterFilter { $FilePath -eq 'stat' }
-        $mac = Get-YurunaPathOwnerId -Path $file -Platform macos
+        $mac = Get-YurunaPathOwnerID -Path $file -Platform macos
         $mac.OwnerId | Should -Be '1234'
         Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeCommand -Times 1 -Exactly -ParameterFilter {
             $FilePath -eq 'stat' -and $ArgumentList[0] -eq '-f' -and $ArgumentList[1] -eq '%u' -and $ArgumentList[2] -eq $file
         }
-        $linux = Get-YurunaPathOwnerId -Path $file -Platform linux
+        $linux = Get-YurunaPathOwnerID -Path $file -Platform linux
         $linux.OwnerId | Should -Be '1234'
         Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeCommand -Times 1 -Exactly -ParameterFilter {
             $FilePath -eq 'stat' -and $ArgumentList[0] -eq '-c' -and $ArgumentList[1] -eq '%u'
@@ -463,7 +463,7 @@ Describe 'Owner and identity helpers' {
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand {
             @{ ExitCode = 1; StdOut = ''; StdErr = 'stat: illegal option -- c'; TimedOut = $false; Started = $true }
         } -ParameterFilter { $FilePath -eq 'stat' }
-        $failed = Get-YurunaPathOwnerId -Path $file -Platform macos
+        $failed = Get-YurunaPathOwnerID -Path $file -Platform macos
         $failed.Resolved | Should -Be $false
         $failed.Reason   | Should -Be 'lookup-failed'
         $failed.OwnerId  | Should -BeNullOrEmpty
@@ -480,7 +480,7 @@ Describe 'Owner and identity helpers' {
         try {
             & $common $clearCache
             $answer.StdOut = "uid=1001(alice) gid=1001(alice) euid=0(root) egid=0(root) groups=1001(alice),27(sudo)`n"
-            $r = Get-YurunaCurrentOwnerId
+            $r = Get-YurunaCurrentOwnerID
             $r.OwnerId          | Should -Be '0'
             $r.UserName         | Should -Be 'root'
             $r.IsRoot           | Should -Be $true
@@ -489,7 +489,7 @@ Describe 'Owner and identity helpers' {
 
             & $common $clearCache
             $answer.StdOut = "uid=0(root) gid=0(root) euid=1001(alice) groups=0(root)`n"
-            $r = Get-YurunaCurrentOwnerId
+            $r = Get-YurunaCurrentOwnerID
             $r.OwnerId        | Should -Be '1001'
             $r.UserName       | Should -Be 'alice'
             $r.IsRoot         | Should -Be $false
@@ -497,7 +497,7 @@ Describe 'Owner and identity helpers' {
 
             & $common $clearCache
             $answer.StdOut = "uid=1001(alice) gid=1001(alice) groups=1001(alice),27(sudo)`n"
-            $r = Get-YurunaCurrentOwnerId
+            $r = Get-YurunaCurrentOwnerID
             $r.OwnerId          | Should -Be '1001'
             $r.PrimaryGroupName | Should -Be 'alice'
         } finally { & $common $clearCache }
@@ -519,7 +519,7 @@ Describe 'Owner and identity helpers' {
         try {
             $env:PATH = $bin + [IO.Path]::PathSeparator + $env:PATH
             & $common $clearCache
-            $r = Get-YurunaCurrentOwnerId
+            $r = Get-YurunaCurrentOwnerID
             $r.Resolved | Should -Be $true -Because $r.Reason
             $r.OwnerId | Should -Be $script:Me.OwnerId
         } finally {
@@ -536,7 +536,7 @@ Describe 'Owner and identity helpers' {
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand {
             @{ ExitCode = 124; StdOut = '1001'; StdErr = ''; TimedOut = $true; Started = $true }
         } -ParameterFilter { $FilePath -eq 'stat' }
-        (Get-YurunaPathOwnerId -Path $file).Resolved | Should -Be $false
+        (Get-YurunaPathOwnerID -Path $file).Resolved | Should -Be $false
     }
 }
 
@@ -920,8 +920,8 @@ Import-Module '$(Join-Path $script:RepoRoot 'test/modules/Test.SingleInstance.ps
         $legacy = New-LegacyRoot -HomeDir $homeDir
         $foreign = Join-Path $legacy 'caching-proxy'
         $null = [IO.Directory]::CreateDirectory($foreign)
-        Mock -ModuleName Yuruna.Common Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = [string](Get-YurunaCurrentOwnerId).OwnerId; Reason = 'ok' } }
-        Mock -ModuleName Yuruna.Common Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '0'; Reason = 'ok' } } -ParameterFilter { $Path -like '*caching-proxy' }
+        Mock -ModuleName Yuruna.Common Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = [string](Get-YurunaCurrentOwnerID).OwnerId; Reason = 'ok' } }
+        Mock -ModuleName Yuruna.Common Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '0'; Reason = 'ok' } } -ParameterFilter { $Path -like '*caching-proxy' }
         $r = Get-YurunaPrivateStateRoot -HomePath $homeDir
         $r.Reason | Should -Be 'owner-mismatch'
         [IO.Directory]::Exists($foreign) | Should -Be $true

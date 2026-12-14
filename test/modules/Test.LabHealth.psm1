@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 420e9e53-94d9-42df-aca1-6b21310676a8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,7 +41,7 @@ $script:DefaultArmWindowHours           = 24
 
 # Per-attempt probe budget. Deliberately thinner than the extension areas' own
 # Test-<Area>Host defaults (3 attempts / 10 s / 500 ms backoff, sized for a
-# Wi-Fi connect tail on a one-shot pre-flight): this runs at every step
+# Wi-Fi connect tail on a one-shot preflight): this runs at every step
 # boundary, so a slow probe taxes the whole cycle, and a false negative costs
 # only the confirmation probe below before the hold loop re-asks anyway.
 $script:ProbeAttempts       = 1
@@ -67,7 +67,7 @@ function Get-LabHealthHoldCeiling {
 function Get-LabHealthConfig {
     <#
     .SYNOPSIS
-        Resolve the testCycle.labHealth knobs from a parsed test.config.yml,
+        Resolve the cycle.labHealth knobs from a parsed test.config.yml,
         applying the defaults for anything absent.
     .DESCRIPTION
         An absent block reads as ENABLED. The gate is a safety net, and a host
@@ -88,7 +88,7 @@ function Get-LabHealthConfig {
     [OutputType([hashtable])]
     param([AllowNull()]$Config)
 
-    $tc = if ($Config -is [System.Collections.IDictionary]) { $Config['testCycle'] } else { $null }
+    $tc = if ($Config -is [System.Collections.IDictionary]) { $Config['cycle'] } else { $null }
     $lh = if ($tc -is [System.Collections.IDictionary] -and $tc.Contains('labHealth')) { $tc['labHealth'] } else { $null }
     $isMap = ($lh -is [System.Collections.IDictionary])
 
@@ -134,7 +134,7 @@ function Resolve-LabHealthConfigDocument {
     [OutputType([System.Collections.IDictionary])]
     param()
     try {
-        return (Get-YurunaConfigContent -Id test-config -RepoRoot (Join-Path $PSScriptRoot '../..'))
+        return (Get-YurunaConfigContent -ID test-config -RepoRoot (Join-Path $PSScriptRoot '../..'))
     } catch {
         Write-Verbose "Resolve-LabHealthConfigDocument: $($_.Exception.Message)"
         return $null
@@ -287,7 +287,7 @@ function Resolve-LabHealthAddress {
     .DESCRIPTION
         Wraps Get-ExtensionHostAddress with the warning stream suppressed. That
         lookup warns when the pool cannot be asked -- correct for a one-shot
-        pre-flight, noise at every step boundary -- and the gate reports the
+        preflight, noise at every step boundary -- and the gate reports the
         condition once, when the verdict actually changes, instead.
     .PARAMETER Area
         Extension area name.
@@ -299,7 +299,7 @@ function Resolve-LabHealthAddress {
     param([Parameter(Mandatory)][string]$Area)
     if (-not (Get-Command Get-ExtensionHostAddress -ErrorAction SilentlyContinue)) { return [string[]]@() }
     try {
-        return [string[]]@(Get-ExtensionHostAddress -HostType $Area -WarningAction SilentlyContinue)
+        return [string[]]@(Get-ExtensionHostAddress -ExtensionArea $Area -WarningAction SilentlyContinue)
     } catch {
         Write-Verbose "Resolve-LabHealthAddress: discovery for '$Area' failed: $($_.Exception.Message)"
         return [string[]]@()
@@ -369,7 +369,7 @@ function Invoke-LabHealthProbe {
     if (($target -split ':').Count -eq 1 -or $target -match '^\[[^\]]+\]$') { $target = "${target}:$port" }
     try {
         # -NoProxy: these services sit on the lab LAN and the host may have a
-        # caching-proxy service in its environment that would neither reach them
+        # caching proxy in its environment that would neither reach them
         # nor be meant to.
         $resp = Invoke-WebRequest -Uri "http://$target$path" -NoProxy `
             -TimeoutSec $script:ProbeTimeoutSeconds -ErrorAction Stop
@@ -420,7 +420,7 @@ function Test-LabHealth {
           3. Nothing answered: 'down' for an armed area, 'unknown' otherwise.
 
         An area that has never answered is deliberately never 'down'. It is not
-        a change of condition, and the caller's own pre-flight gives a faster
+        a change of condition, and the caller's own preflight gives a faster
         and more accurate answer about a service that was never there.
 
         Areas are probed on two cadences. An armed area is re-probed after
@@ -765,11 +765,11 @@ function Wait-LabHealthy {
     .PARAMETER Config
         Parsed test.config.yml.
     .PARAMETER WriteAction
-        Optional scriptblock taking one line of current-action text.
+        Optional script block taking one line of current-action text.
     .PARAMETER CheckAbort
-        Optional scriptblock run each iteration; may throw to abort the cycle.
+        Optional script block run each iteration; may throw to abort the cycle.
     .PARAMETER WaitWhilePaused
-        Optional scriptblock that blocks while the operator's pause is set.
+        Optional script block that blocks while the operator's pause is set.
     .PARAMETER NoSleep
         Skip the backoff sleep. For tests only.
     .OUTPUTS

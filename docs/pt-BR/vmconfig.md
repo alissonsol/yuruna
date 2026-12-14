@@ -2,7 +2,9 @@
 
 <a id="vmconfig-topic-reference"></a>
 
-# Referência dos tópicos de vmconfig
+<a id="referência-dos-tópicos-de-vmconfig"></a>
+
+# Configuração de VMs
 
 Este arquivo reúne a justificativa de cada linha não trivial nos
 artefatos `vmconfig/` de cada convidado (`user-data`, `meta-data`,
@@ -19,10 +21,10 @@ quando o texto do cabeçalho é alterado ou traduzido.
 Os tópicos são genéricos (uma explicação cobre todos os convidados em todos os hospedeiros);
 os subitens tratam das exceções exigidas por um convidado ou hospedeiro específico.
 
-A VM **caching-proxy-service** tem sua própria seed do cloud-init
+A VM **proxy de cache** tem sua própria seed do cloud-init
 (`host/vmconfig/caching-proxy-service.base.user-data`), cujos apontadores de justificativa
 usam destinos semi-GUID permanentes; a justificativa de cada bloco está em
-[Tópicos da seed do Caching-proxy-service](#caching-proxy-service-seed-topics).
+[Tópicos da seed do proxy de cache](#429f3d06-0032).
 Tudo que vem antes dessa seção trata do user-data compartilhado dos *convidados*.
 
 ---
@@ -56,14 +58,14 @@ entregar o resultado a `genisoimage` (KVM), `hdiutil makehybrid`
 
 | Marcador | Origem | Observações |
 |---|---|---|
-| `HOSTNAME_PLACEHOLDER` | parâmetro `-Hostname`, recorrendo a `-VMName` quando vazio | Torna-se `identity.hostname` (autoinstall) ou o nome de máquina para AL2023 / caching-proxy-service. Uma sequência o define ao declarar `variables.hostname`, que o planejador propaga para `New-VM`; sem isso, o convidado recebe o nome da VM. Um nome de máquina fixado diverge do nome da VM, e a consulta `name=` em `dhcpd_leases` do UTM usa o nome que o convidado cadastrou: blocos ainda registrados sob o nome da VM pertencem a antecessores, portanto uma consulta apenas pelo nome da VM retorna um endereço inativo, em vez de falhar explicitamente. Por isso, a descoberta lê o nome fixado na ISO de seed do pacote, tenta esse nome primeiro e rejeita concessões fora de uma sub-rede ativa de interface do hospedeiro. |
+| `HOSTNAME_PLACEHOLDER` | parâmetro `-Hostname`, recorrendo a `-VMName` quando vazio | Torna-se `identity.hostname` (autoinstall) ou o nome de máquina para AL2023 / proxy de cache. Uma sequência o define ao declarar `variables.hostname`, que o planejador propaga para `New-VM`; sem isso, o convidado recebe o nome da VM. Um nome de máquina fixado diverge do nome da VM, e a consulta `name=` em `dhcpd_leases` do UTM usa o nome que o convidado cadastrou: blocos ainda registrados sob o nome da VM pertencem a antecessores, portanto uma consulta apenas pelo nome da VM retorna um endereço inativo, em vez de falhar explicitamente. Por isso, a descoberta lê o nome fixado na ISO de seed do pacote, tenta esse nome primeiro e rejeita concessões fora de uma sub-rede ativa de interface do hospedeiro. |
 | `INSTANCE_ID_PLACEHOLDER` | parâmetro `-VMName` | Apenas meta-data. Deliberadamente NÃO é o nome de máquina: o cloud-init trata um instance-id alterado como uma nova instância, e duas VMs podem legitimamente compartilhar um nome de máquina fixado. |
 | `USERNAME_PLACEHOLDER` | parâmetro `-Username` (padrão por convidado; veja `Test.Ssh\Get-GuestSshUser`) | Conta criada pelo autoinstall (Ubuntu Server 24.04) ou pelo bloco `users:` do cloud-init (AL2023). O mesmo nome aparece em `passwd --expire`, `sudoers.d/90-yuruna-<user>` e nas sequências de interface gráfica. |
 | `HASH_PLACEHOLDER` | `Yuruna.Common\ConvertTo-Sha512CryptHash` (encapsula `openssl passwd -6 -- <vault-password>`) | Formato SHA-512 (`$6$`). A senha em texto simples vem de `Get-Password -Username <user>` no cofre persistente de autenticação (`vault/current/vault.yml`). O KVM respeita `$YURUNA_GUEST_PASSWORD` como alternativa ao cofre em execuções avulsas de desenvolvimento. O separador `--` preserva senhas que começam com hífen; veja "Hash de senhas: armadilha do hífen inicial em argv" abaixo. |
 | `PLAINTEXT_PASSWORD_PLACEHOLDER` | A mesma origem acima (caminho AL2023) | Usado em `chpasswd:` para AL2023, onde o módulo do cloud-init aceita o formato de texto simples e força sua expiração no primeiro login (padrão de chpasswd: `expire: true`). |
 | `SSH_AUTHORIZED_KEY_PLACEHOLDER` | `test/status/ssh/yuruna_ed25519.pub` (gerado automaticamente se ausente) por meio de `Test.Ssh\Get-YurunaSshPublicKey` | Uma única linha ed25519; inserida em autoinstall.ssh.authorized-keys (Ubuntu) e no bloco `users:` do cloud-init para o usuário de teste (AL2023). É a mesma chave usada para autenticação pelo caminho de diagnóstico após falhas (`Test.Diagnostic\Invoke-RemoteDiagnosticsKeySsh`) -- arquivos de chave por hospedeiro o quebrariam silenciosamente. |
 | `APT_PROXY_BLOCK_PLACEHOLDER` | Construído por hospedeiro por New-VM.ps1 | Bloco `apt:` de várias linhas. Substituído por substring (sem reconhecer tokens), portanto a cadeia literal NÃO DEVE aparecer em nenhum outro lugar do arquivo. |
-| `CACHING_PROXY_URL_PLACEHOLDER` | parâmetro `-CachingProxyServiceUrl` | Cadeia vazia quando nenhum caching-proxy-service está acessível; nesse caso, os blocos `if [ -n ... ]` de user-data não fazem nada. |
+| `CACHING_PROXY_URL_PLACEHOLDER` | parâmetro `-CachingProxyServiceUrl` | Cadeia vazia quando nenhum proxy de cache está acessível; nesse caso, os blocos `if [ -n ... ]` de user-data não fazem nada. |
 | `CA_CERT_BASE64_PLACEHOLDER` | Todos os três hospedeiros -- CA obtida pelo hospedeiro e incorporada em base64 | Vazio quando a obtenção da CA falha; então, o apt por HTTPS ignora o cache. |
 | `YURUNA_HOST_SERVICE_IP_PLACEHOLDER` | Descoberta do IP do hospedeiro por melhor esforço | Torna-se `/etc/yuruna/host.env` e a entrada `yuruna-host` de `/etc/hosts`. |
 | `YURUNA_HOST_SERVICE_PORT_PLACEHOLDER` | `config/current/test.config.yml:hostService.port` (padrão 8080) | O mesmo. |
@@ -235,14 +237,14 @@ Ordem recomendada (um convidado pode omitir os tópicos que não se aplicam):
 ### Bloco de proxy do apt
 
 `apt.proxy` (com escopo -- não o `proxy:` de nível superior) encaminha apenas `apt`/`apt-get`
-pelo caching-proxy-service local. O escopo importa: `proxy:` de nível superior também
+pelo proxy de cache local. O escopo importa: `proxy:` de nível superior também
 exporta `http_proxy`/`https_proxy` para o ambiente de late-commands, o que quebra
 `wget https://...` com proxies que recusam CONNECT e encaminharia
 a consulta ao host-service do hospedeiro pelo cache.
 
 `New-VM.ps1` injeta o bloco em `APT_PROXY_BLOCK_PLACEHOLDER` com
 `geoip: false` e um espelho `primary` fixado; a linha `proxy:` é
-omitida quando nenhum caching-proxy-service está acessível. Fixar primary e desabilitar
+omitida quando nenhum proxy de cache está acessível. Fixar primary e desabilitar
 geoip evita a consulta HTTPS a `geoip.ubuntu.com`, que, caso contrário, acrescenta
 segundos à escolha do espelho.
 
@@ -304,8 +306,8 @@ NÃO acrescente espaços após `USERNAME_PLACEHOLDER:` -- eles se tornam parte d
 
 ### Conta desbloqueada precisa de plain_text_passwd
 
-*(seeds de serviços: caching-proxy-service, download-agent-service,
-pool-control-service, stash-service)*
+*(seeds de serviços: proxy de cache, agente de download,
+serviço de controle do grupo, serviço de stash)*
 
 `plain_text_passwd` é combinado com `lock_passwd: false` e deve ficar na
 mesma entrada `users:`. O cloud-init procura uma senha NESSE BLOCO
@@ -378,7 +380,7 @@ ExecStart=/usr/bin/ssh-keygen -A
 WantedBy=ssh.service
 ```
 
-O `cc_ssh` do cloud-init apaga as chaves de host e grava novas na primeira
+O `cc_ssh` do cloud-init apaga as chaves de hospedeiro e grava novas na primeira
 inicialização do sistema instalado. Um convidado que trava poucos segundos
 depois dessa gravação e depois é desligado à força, que é o que faz a
 reinicialização a frio que resgata uma primeira inicialização travada, pode
@@ -398,7 +400,7 @@ convidado saudável a unidade não altera nada. `WantedBy=ssh.service` com
 inicialização, quando o `ssh.socket` recebe uma conexão e em
 `systemctl start`. Ela não tem `RemainAfterExit=`, então fica inativa ao
 terminar e cada início posterior do serviço a executa de novo. Chaves
-regeneradas têm novas impressões digitais, então um pin de chave de host
+regeneradas têm novas impressões digitais, então um pin de chave de hospedeiro
 registrado antes da perda informa uma divergência em vez de conectar.
 
 <a id="429f3d06-0010"></a>
@@ -492,7 +494,7 @@ o timer não custa nada; o sistema instalado mantém o seu.
 ### Cache do apt: persistir o proxy
 
 Gravação redundante de segurança de `/target/etc/apt/apt.conf.d/99yuruna-apt-cache`,
-para que as chamadas apt-get após a instalação passem pelo mesmo caching-proxy-service usado pelo subiquity
+para que as chamadas apt-get após a instalação passem pelo mesmo proxy de cache usado pelo subiquity
 na instalação. `[ -n "$CACHING_PROXY_URL_PLACEHOLDER" ]` interrompe o bloco quando
 nenhum cache está configurado, deixando-o inofensivo em hospedeiros sem um.
 
@@ -518,7 +520,7 @@ Força TODO o HTTP/HTTPS público a passar pelo cache. Variáveis de ambiente de
 (PAM, `/etc/profile.d`, `DefaultEnvironment` do systemd), além de um
 REJECT do iptables para acesso direto a 80/443, cobrem aplicativos que ignoram
 `http_proxy` (snap, alguns binários Go, atualizadores automáticos de navegadores). RFC1918
-e link-local continuam acessíveis, para que o cache, o host service yuruna-host
+e link-local continuam acessíveis, para que o cache, o serviço do hospedeiro yuruna-host
 e os serviços da LAN continuem funcionando. Condicional a um
 `CACHING_PROXY_URL_PLACEHOLDER` não vazio -- sem cache, as regras são
 ignoradas e o tráfego segue diretamente.
@@ -1135,9 +1137,16 @@ a VM fica para sempre em "Finished cloud-final.service", sem prompt de login
 
 ```
 mkdir -p /etc/yuruna
-cat > /etc/yuruna/host.env <<EOF
+cat > /etc/yuruna/host.env << 'EOF'
+YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
 YURUNA_HOST_SERVICE_IP=YURUNA_HOST_SERVICE_IP_PLACEHOLDER
 YURUNA_HOST_SERVICE_PORT=YURUNA_HOST_SERVICE_PORT_PLACEHOLDER
+YURUNA_CACHING_PROXY_SERVICE_IP=YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER
+YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
+YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
+YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
+YURUNA_FRAMEWORK_URL=YURUNA_FRAMEWORK_URL_PLACEHOLDER
+YURUNA_PROJECT_URL=YURUNA_PROJECT_URL_PLACEHOLDER
 EOF
 grep -q yuruna-host /etc/hosts || echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts
 ```
@@ -1145,7 +1154,7 @@ grep -q yuruna-host /etc/hosts || echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yurun
 Dois artefatos gravados para o laço de iteração de desenvolvimento:
 
 - `/etc/yuruna/host.env` -- os scripts de convidado carregam esse arquivo para preferir o
-  host service local ao GitHub. `Test-YurunaHost.ps1` é a
+  serviço do hospedeiro local ao GitHub. `Test-YurunaHost.ps1` é a
   verificação dentro do convidado que confirma se essas coordenadas ainda são válidas.
 - Entrada `yuruna-host` em `/etc/hosts` -- um nome estável que sobrevive à mudança de endereços por DHCP
   durante a sessão do convidado.
@@ -1225,7 +1234,7 @@ Proteção redundante para a consulta ao host-service do hospedeiro. `apt:proxy`
 (ou o ambiente de AL2023) pode vazar como `http_proxy` para o
 sistema instalado. Sem `no_proxy`, um `fetch-and-execute.sh` no convidado
 que não tenha `--no-proxy` encaminha a consulta `/livecheck` pelo
-caching-proxy-service, que não consegue alcançar o endereço NAT do hospedeiro
+proxy de cache, que não consegue alcançar o endereço NAT do hospedeiro
 (Hyper-V Default Switch / default do libvirt / Apple VZ Shared NAT), e
 recorre silenciosamente ao GitHub.
 
@@ -1341,7 +1350,7 @@ error-commands:
 
 Executa no ambiente do instalador live quando o subiquity aborta a
 instalação. Envia por POST os arquivos de curtin / cloud-init / falhas ao endpoint
-`/log-upload/` do host service do hospedeiro, para que a falha subjacente (`apt-get`
+`/log-upload/` do serviço do hospedeiro, para que a falha subjacente (`apt-get`
 com saída 100, espelho 5xx, divergência de soma de hash) apareça no painel, em vez
 de ser perdida quando o instalador entra em um shell.
 
@@ -1353,7 +1362,7 @@ de ser perdida quando o instalador entra em um shell.
   `YURUNA_HOST_SERVICE_PORT_PLACEHOLDER`; se qualquer um estiver vazio, o bloco
   termina antecipadamente com 0 (não há destino para o envio).
 
-Organização dos conjuntos de arquivos no host service:
+Organização dos conjuntos de arquivos no serviço do hospedeiro:
 `installer-fail/<hostname>/<UTC-timestamp>/<file>`.
 
 Capture `mounts-at-failure.txt` antes que as consultas de rede ou os envios atrasem
@@ -1483,14 +1492,16 @@ a falta de um agente opcional apenas encaminha a descoberta ao próximo nível.
 
 <a id="caching-proxy-service-seed-topics"></a>
 
-## Tópicos da seed do Caching-proxy-service
+<a id="tópicos-da-seed-do-caching-proxy-service"></a>
+
+## Seed do cloud-init da VM de cache
 
 Esta seção reúne a justificativa de cada bloco não trivial do cloud-init
 em
 [`host/vmconfig/caching-proxy-service.base.user-data`](../../host/vmconfig/caching-proxy-service.base.user-data) --
-a seed que constrói a VM **caching-proxy-service** do Yuruna (cache SSL-bump do squid +
+a seed que constrói a VM **proxy de cache** do Yuruna (cache SSL-bump do squid +
 registro OCI pull-through do zot + a pilha de observabilidade Prometheus / Grafana / Loki
-+ o coletor pool-aggregator-service). O arquivo user-data continua enxuto:
++ o agregador do grupo). O arquivo user-data continua enxuto:
 cada tópico se resume a um apontador de uma linha, como:
 
 ```
@@ -1505,7 +1516,7 @@ A documentação aborda o cache por três ângulos:
 - Os [Tópicos](#topics) de convidados acima -- justificativa do user-data compartilhado dos convidados; o
   cache aparece ali apenas como uma preocupação do *cliente* (bloco de proxy do apt, confiança na CA,
   imposição da saída pelo proxy).
-- [caching.md -> referência do operador](../caching.md#caching-proxy-service--test-harness-operator-reference) -- o operador / as conexões
+- [caching.md -> referência do operador](../caching.md#42f6b05f-003c) -- o operador / as conexões
   (atendimento a clientes remotos, despacho por mapeamento de portas, promoção do proxy do hospedeiro): *usar*
   o cache, enquanto esta seção trata de como a VM de cache é *construída*.
 - [caching.md](../caching.md) -- conceitos de SSL-bump do squid, refresh_pattern e
@@ -1647,7 +1658,7 @@ Sinalizadores de habilitação de unattended-upgrades. Ambos os temporizadores (
 
 Armazenamento de configuração dos grupos: servir o repositório Git bare SOMENTE PARA LEITURA pela LAN, usando o protocolo Git estático (dumb-HTTP) do apache. Os hospedeiros de grupos clonam/buscam http://<proxy>/pool-configuration.git para conhecer a composição do grupo, configuredState e os repositórios de cada grupo. O repositório contém apenas configuração SEM SEGREDOS (pools.yml / guests.compatibility.yml); as gravações passam pela CLI de administração no proxy (um caminho local/file://), nunca por essa rota HTTP. Apenas RFC1918, reproduzindo a política de acesso de cachemgr.
 
-O `Alias` aponta para o NAS do grupo, não uma cópia local do proxy: o daemon pool-control-service executa em sua própria VM e só pode fazer PUSH para um local que monta, e esse compartilhamento é o que ele e este proxy montam para leitura e gravação. Apontar o apache para os mesmos bytes mantém um único armazenamento, para que um operador gravando configuração pela interface e um executor buscando-a não possam divergir. A rota retorna 404 enquanto o NAS não está montado, que é a resposta correta; uma cópia local desatualizada ocultaria a indisponibilidade de todos os executores.
+O `Alias` aponta para o NAS do grupo, não uma cópia local do proxy: o daemon serviço de controle do grupo executa em sua própria VM e só pode fazer PUSH para um local que monta, e esse compartilhamento é o que ele e este proxy montam para leitura e gravação. Apontar o apache para os mesmos bytes mantém um único armazenamento, para que um operador gravando configuração pela interface e um executor buscando-a não possam divergir. A rota retorna 404 enquanto o NAS não está montado, que é a resposta correta; uma cópia local desatualizada ocultaria a indisponibilidade de todos os executores.
 
 <a id="429f3d06-0041"></a>
 
@@ -1673,7 +1684,7 @@ reproduzível**, em vez de um cache web otimizado para substituição frequente:
 1. os objetos permanecem até o disco estar quase cheio (sem liberação proativa);
 2. o cache continua atendendo quando a origem está inacessível ou envia
    cabeçalhos desfavoráveis ao cache;
-3. com `offline_mode` (ativado por runcmd após o pré-aquecimento), um cache completo
+3. com `offline_mode` (ativado após o pré-aquecimento), um cache completo
    permite instalações de convidados sem internet.
 
 **Políticas de substituição.** `cache_replacement_policy heap LFUDA` mantém
@@ -1688,7 +1699,7 @@ substituição posterior não tem efeito.
 
 **Cálculo do limite de cache_mem.** `SQUID_CACHE_MEM_PLACEHOLDER` é resolvido com
 o perfil de memória da VM: 3 GB de cache Squid em uma VM padrão de 8 GB, ou 7 GB em
-um beacon de laboratório de 12 GB. Ambos os perfis recebem metade dos núcleos do
+um hospedeiro Syzygy de 12 GB. Ambos os perfis recebem metade dos núcleos do
 hospedeiro, arredondada para baixo, com um mínimo de quatro vCPUs (Hyper-V ARM64
 limita a alocação a duas). RAM e tamanho do cache Squid
 devem mudar juntos porque swap está mascarado. O cálculo da folga está em
@@ -1716,15 +1727,15 @@ o que é inadequado para um cache de snapshot persistente.
 
 **Reprodução com offline_mode.** `offline_mode on` serve objetos do cache sem
 nunca revalidá-los com a origem. Agressivo de propósito -- esta VM
-existe para manter os ciclos de teste em execução quando registros de origem (Docker Hub,
+existe para manter os ciclos em execução quando registros de origem (Docker Hub,
 registry.k8s.io, registry.opentofu.org, public.ecr.aws etc.) apresentam
 incidentes intermitentes de 5xx / limites de requisições. Com `offline_mode` desabilitado (o
 padrão do squid), o `refresh_pattern .` abrangente revalida cada acerto,
 portanto um único 5xx de origem derruba o ciclo mesmo quando o squid tem
 todo o restante em cache. Com `offline_mode` habilitado, MISSes de cache ainda
 seguem para a origem (caso contrário, a VM nunca poderia aquecer); apenas HITs são
-servidos incondicionalmente. "Mudar o squid para o modo offline" abaixo cobre a
-mudança por runcmd após o pré-aquecimento.
+servidos incondicionalmente. "Mudar o squid para o modo offline" abaixo descreve
+o arquivo que runcmd grava após o pré-aquecimento.
 
 **Cache de digests de registros de contêineres (OCI + Docker v2).** Diagnósticos
 de ciclos ativos mostraram URLs idênticas de blobs/manifestos fixadas por digest
@@ -1914,7 +1925,7 @@ pwsh test/pool/Sync-PoolHostMetricsOnProxy.ps1 -WhatIf
 pwsh test/pool/Sync-PoolHostMetricsOnProxy.ps1
 ```
 
-Um `-ProxyAddress` opcional substitui o endereço configurado do caching-proxy. O comando usa a conta/chave SSH existente e sudo não interativo. Preserva todas as outras seções de configuração, valida um candidato temporário com `promtool check config`, substitui a configuração atomicamente, envia SIGHUP ao Prometheus e verifica o timestamp e a métrica de sucesso do recarregamento por loopback. Recarregamentos malsucedidos restauram o arquivo anterior e tentam um recarregamento de reversão confirmado; o comando informa quando a confirmação não está disponível. Ele recusa regras keep ambíguas ou personalizadas, em vez de substituir uma tarefa de coleta inteira. Não é necessário reconstruir a VM nem instalar pacotes. Executar o comando sem `-WhatIf` altera o monitor selecionado; editar apenas o repositório não atualiza monitores existentes.
+Um `-ProxyAddress` opcional substitui o endereço configurado do proxy de cache. O comando usa a conta/chave SSH existente e sudo não interativo. Preserva todas as outras seções de configuração, valida um candidato temporário com `promtool check config`, substitui a configuração atomicamente, envia SIGHUP ao Prometheus e verifica o timestamp e a métrica de sucesso do recarregamento por loopback. Recarregamentos malsucedidos restauram o arquivo anterior e tentam um recarregamento de reversão confirmado; o comando informa quando a confirmação não está disponível. Ele recusa regras keep ambíguas ou personalizadas, em vez de substituir uma tarefa de coleta inteira. Não é necessário reconstruir a VM nem instalar pacotes. Executar o comando sem `-WhatIf` altera o monitor selecionado; editar apenas o repositório não atualiza monitores existentes.
 
 <a id="429f3d06-0047"></a>
 
@@ -1953,7 +1964,7 @@ O serviço executa como o usuário `alloy` do pacote; mantenha ambos os grupos s
 
 Pequeno script que informa `squid_offline_mode_configured` (1 se `offline_mode on` estiver definido), `squid_listening` (1 se squid estiver atendendo em :3128) e uma consulta de acessibilidade da internet. A saída é um arquivo no formato Prom em /var/www/html, servido pelo apache e coletado pelo Prometheus (job: squid_meta).
 
-`offline_mode` é lido da configuração **em execução** do squid pela pseudo-URL de cachemgr `http://127.0.0.1:3128/squid-internal-mgr/config`, à qual `cachemgr_passwd none config` em yuruna.conf permite acesso sem senha pela ACL localhost manager. Consultar o daemon faz a métrica refletir o que o squid está APLICANDO agora, não o que diz `/etc/squid/conf.d/yuruna.conf` -- que fica desatualizado quando alguém edita o arquivo, mas não executa `squid -k reconfigure`. Se o squid está inativo, curl falha e a métrica informa 0, a resposta correta: um daemon parado não serve nada.
+`offline_mode` é lido da configuração **em execução** do squid pela pseudo-URL de cachemgr `http://127.0.0.1:3128/squid-internal-mgr/config`, à qual `cachemgr_passwd none config` em yuruna.conf permite acesso sem senha pela ACL localhost manager. Consultar o daemon faz a métrica refletir o que o squid está APLICANDO agora, não o que diz `/etc/squid/conf.d/yuruna-offline.conf` -- que fica desatualizado quando alguém edita o arquivo, mas não executa `squid -k reconfigure`. Se o squid está inativo, curl falha e a métrica informa 0, a resposta correta: um daemon parado não serve nada.
 
 A consulta de conectividade da internet é um GET HTTPS ao conhecido endpoint 204 do Google (a consulta de detecção de portal cativo do Android / Chrome OS), enviado diretamente, sem cadeia de proxies -- esta VM *é* o proxy. O limite superior de 5s trata qualquer resposta mais lenta como "não realmente acessível" para os fins do cache. O cache ainda pode servir HITS offline; esta métrica reflete se MISSES podem ser preenchidos.
 
@@ -2114,9 +2125,9 @@ Regra provisionada de unified-alerting do Grafana (pasta `Yuruna`) que dispara q
 
 ### Coordenadas do hospedeiro Yuruna para obtenção de fontes
 
-O `New-VM.ps1` da plataforma incorpora à seed o endereço do serviço Syzygy acessível ao convidado e a porta `syzygyService.port`. O bloco `runcmd` consulta `/livecheck` e obtém as fontes do coletor e do interpretador na árvore de trabalho local do Syzygy em `http://IP:PORT/yuruna-repo/`. Se faltarem as coordenadas ou o serviço Syzygy estiver inacessível, a compilação obtém os arquivos diretamente no GitHub raw, usando o repositório e o commit do checkout de provisionamento.
+O `New-VM.ps1` da plataforma incorpora à seed o endereço do serviço Syzygy acessível ao convidado e a porta `syzygyService.port`. O bloco `runcmd` consulta `/livecheck` e obtém as fontes do agregador do grupo e do interpretador na árvore de trabalho local do Syzygy em `http://IP:PORT/yuruna-repo/`. Se faltarem as coordenadas ou o serviço Syzygy estiver inacessível, a compilação obtém os arquivos diretamente no GitHub raw, usando o repositório e o commit do checkout de provisionamento.
 
-`--no-proxy` é necessário no caminho do hospedeiro: o IP do hospedeiro é privado, e o próprio squid desta VM está em `offline_mode`, portanto encaminhar essa obtenção por um proxy falharia. Carregar `host.env` é seguro aqui -- apenas chaves incorporadas pelo hospedeiro (o id do hospedeiro, o endereço e a porta do serviço Syzygy, o endereço do proxy de cache, o hash da CA, o repositório e a referência do framework), nunca texto livre do operador (um valor malformado abortaria a fase `runcmd`).
+O hospedeiro disponibiliza a árvore de trabalho em um endereço privado. Use `--no-proxy` para obter o código atual diretamente desse hospedeiro. Carregar `host.env` é seguro aqui -- apenas chaves incorporadas pelo hospedeiro (o id do hospedeiro, o endereço e a porta do serviço Syzygy, o endereço do proxy de cache, o hash da CA, o repositório e a referência do framework), nunca texto livre do operador (um valor malformado abortaria a fase `runcmd`).
 
 Esta VM de cache consulta o diretório do grupo por loopback porque o agregador executa localmente. O resolvedor de endereços de hospedeiros rejeita endereços loopback retornados como endereço anunciado de um hospedeiro, não loopback como endereço de escuta do próprio diretório. O local do diretório é uma propriedade da topologia de serviços desta VM e não depende de sua concessão DHCP.
 
@@ -2124,17 +2135,21 @@ Esta VM de cache consulta o diretório do grupo por loopback porque o agregador 
 
 <a id="yuruna-hosts-dashboard-inlined"></a>
 
-### Painel Yuruna hosts incorporado
+<a id="painel-yuruna-hosts-incorporado"></a>
 
-Painel Yuruna hosts. INCORPORADO (como squid.json), para que seja implantado pelo user-data local -- independentemente da compilação do binário pool-aggregator-service E de qualquer obtenção/espelho do GitHub -- e apareça desde a primeira inicialização ("No data" até que o coletor esteja ativo). Mantenha-o sincronizado com a cópia canônica verificável por lint em test/extension/pool-aggregator-service/grafana-pool-dashboard.json.
+### Painel de hospedeiros do Yuruna incorporado
+
+Painel de hospedeiros do Yuruna. INCORPORADO (como squid.json), para que seja implantado pelo user-data local -- independentemente da compilação do binário agregador do grupo E de qualquer obtenção/espelho do GitHub -- e apareça desde a primeira inicialização ("No data" até que o agregador do grupo esteja ativo). Mantenha-o sincronizado com a cópia canônica verificável por lint em test/extension/pool-aggregator-service/grafana-pool-dashboard.json.
 
 <a id="429f3d06-0056"></a>
 
 <a id="yuruna-hosts-dashboard-panel-autofit"></a>
 
-### Ajuste automático dos quadros do painel Yuruna hosts
+<a id="ajuste-automático-dos-quadros-do-painel-yuruna-hosts"></a>
 
-As alturas dos quadros são fixadas no JSON do painel, e uma altura fixa por linha não acompanha grupos de tamanhos diferentes. `yuruna-fit-pool-dashboard.py` lê a contagem de hospedeiros informada pelo coletor no Prometheus por loopback, recalcula a altura de cada quadro pela geometria da grade do painel (um quadro de `h` unidades tem `38h - 8` px de altura, descontando a moldura da interface, a linha de cabeçalho da tabela e -- na linha do tempo -- o eixo x e a legenda), reposiciona em sequência os quadros abaixo dele e reescreve `/var/lib/grafana/dashboards/pool.json` atomicamente. O ajuste redimensiona os três quadros por hospedeiro e reposiciona abaixo deles as linhas recolhidas e seu conteúdo. Os cartões de resumo no topo têm altura fixa de 4 unidades, incluindo "Lab token" (ID de quadro 18), que também mostra o estado do coletor. O ajuste lê no painel a borda inferior dos cartões para posicionar a sequência de quadros. Os cartões ficam sob [o banner da marca](#grafana-dashboard-brand-tile). As alturas são arredondadas PARA CIMA: um quadro alguns px alto demais mostra espaço vazio; um alguns px baixo demais mostra uma barra de rolagem, e apenas a barra é um defeito. Os valores `gridPos.h` incorporados acima são apenas o padrão anterior ao coletor. A tabela “Pool hosts” e a linha do tempo mantêm as alturas anteriores quando a contagem de hospedeiros do grupo é zero ou está indisponível. O quadro “Extension hosts” usa sua própria contagem de linhas, inclusive em laboratórios sem hospedeiros no grupo. Quando a contagem de extensões é zero e a contagem de hospedeiros do grupo é zero ou está indisponível, o ajuste usa a métrica de integridade do coletor para decidir se redimensiona o quadro “Extension hosts” à altura correspondente a zero linhas. As contagens de linhas acompanham a janela PADRÃO de 24h do painel; um intervalo maior escolhido no seletor de tempo ainda pode mostrar um hospedeiro antigo e gerar rolagem.
+### Ajuste automático dos quadros do painel de hospedeiros do Yuruna
+
+As alturas dos quadros são fixadas no JSON do painel, e uma altura fixa por linha não acompanha grupos de tamanhos diferentes. `yuruna-fit-pool-dashboard.py` lê a contagem de hospedeiros informada pelo agregador do grupo no Prometheus por loopback, recalcula a altura de cada quadro pela geometria da grade do painel (um quadro de `h` unidades tem `38h - 8` px de altura, descontando a moldura da interface, a linha de cabeçalho da tabela e -- na linha do tempo -- o eixo x e a legenda), reposiciona em sequência os quadros abaixo dele e reescreve `/var/lib/grafana/dashboards/pool.json` atomicamente. O ajuste redimensiona os três quadros por hospedeiro e reposiciona abaixo deles as linhas recolhidas e seu conteúdo. Os cartões de resumo no topo têm altura fixa de 4 unidades, incluindo "Lab token" (ID de quadro 18), que também mostra o estado do agregador do grupo. O ajuste lê no painel a borda inferior dos cartões para posicionar a sequência de quadros. Os cartões ficam sob [o banner da marca](#grafana-dashboard-brand-tile). As alturas são arredondadas PARA CIMA: um quadro alguns px alto demais mostra espaço vazio; um alguns px baixo demais mostra uma barra de rolagem, e apenas a barra é um defeito. Os valores `gridPos.h` incorporados acima são apenas o padrão anterior ao agregador do grupo. A tabela “Pool hosts” e a linha do tempo mantêm as alturas anteriores quando a contagem de hospedeiros do grupo é zero ou está indisponível. O quadro “Extension hosts” usa sua própria contagem de linhas, inclusive em laboratórios sem hospedeiros no grupo. Quando a contagem de extensões é zero e a contagem de hospedeiros do grupo é zero ou está indisponível, o ajuste usa a métrica de integridade do agregador do grupo para decidir se redimensiona o quadro “Extension hosts” à altura correspondente a zero linhas. As contagens de linhas acompanham a janela PADRÃO de 24h do painel; um intervalo maior escolhido no seletor de tempo ainda pode mostrar um hospedeiro antigo e gerar rolagem.
 
 <a id="429f3d06-0057"></a>
 
@@ -2195,7 +2210,7 @@ Executa zot como usuário de serviço sem privilégios, com ProtectSystem=strict
 
 Replicação de serviços de grupo (ypool-nas) de networkStorage: configuração + credencial SMB + rsync dos dados de observabilidade para o NAS controlado por temporizador. Todos os valores são incorporados por New-VM.ps1 a partir da configuração de grupo networkStorage do hospedeiro e do cofre (vazio / REPLICATE=false quando desabilitado).
 
-A tarefa de replicação copia os dados de observabilidade do Loki, Prometheus e Grafana para `<mount>/hosts/<hostId>/services/caching-proxy-service/`, ao lado do diretório `test-cycles/` do hospedeiro. Os caches reconstruíveis de Squid/zot e o cursor de acompanhamento de logs do Alloy são excluídos. A tarefa faz o melhor esforço e publica o status de montagem/cópia em `/ypool-nas-status` para diagnóstico sem SSH. As raízes antigas `<hostId>/services/` não são lidas automaticamente; a recuperação a partir delas é uma operação manual descrita em [armazenamento do grupo](../pool-storage.md).
+A tarefa de replicação copia os dados de observabilidade do Loki, Prometheus e Grafana para `<mount>/hosts/<hostId>/services/caching-proxy-service/`, ao lado do diretório `cycles/` do hospedeiro. Os caches reconstruíveis de Squid/zot e o cursor de acompanhamento de logs do Alloy são excluídos. A tarefa faz o melhor esforço e publica o status de montagem/cópia em `/ypool-nas-status` para diagnóstico sem SSH. As raízes antigas `<hostId>/services/` não são lidas automaticamente; a recuperação a partir delas é uma operação manual descrita em [armazenamento do grupo](../pool-storage.md).
 
 `yuruna-config-fetch.sh pool` é responsável pela montagem e pela credencial rotacionada obtida por mTLS. A replicação inicia uma atualização de melhor esforço antes de verificar `mountpoint -q`; `findmnt --target` pode aceitar incorretamente o sistema de arquivos raiz que contém o caminho quando o próprio NAS não está montado.
 
@@ -2262,7 +2277,7 @@ montagem não está montado no momento.
 
 Observação sobre carregamento: `/etc/yuruna/host.env` contém apenas chaves
 incorporadas pelo hospedeiro (o id do hospedeiro, os endereços e a porta do
-host service e do proxy de cache, o hash da CA, o repositório e a referência
+serviço do hospedeiro e do proxy de cache, o hash da CA, o repositório e a referência
 do framework), gravadas a partir de valores validados e nunca de texto livre do
 operador, portanto carregá-lo é seguro. Arquivos de ambiente fornecidos pelo operador devem ter seus valores extraídos com sed.
 
@@ -2351,7 +2366,9 @@ Ambas as etapas são idempotentes, para que novas execuções não rotacionem a 
 
 <a id="pool-aggregator-service-tls-leaf"></a>
 
-### Certificado folha TLS do pool-aggregator service
+<a id="certificado-folha-tls-do-pool-aggregator-service"></a>
+
+### Certificado folha TLS do agregador do grupo
 
 Certificado folha TLS do pool-aggregator-service: emitir um certificado de servidor para a superfície :9400 do agregador (métricas + ingestão), assinado pela CA do squid acima (reutilizada -- nenhuma nova CA), para que o trecho da LAN seja criptografado e autenticado. Idempotente (sem rotação). SAN contém o IP LAN do proxy (os executores se conectam por IP) + 127.0.0.1 (Prometheus por loopback). A chave permanece proxy:proxy 600 (o agregador executa como proxy). Melhor esforço: uma falha de emissão não deixa certificado folha, e o agregador recorre a HTTP sem criptografia.
 
@@ -2367,7 +2384,7 @@ somente com endereços IP no SAN do certificado.
 
 ### Resolver a URL do agregador no painel de grupos
 
-Resolva a URL base do agregador do painel Yuruna hosts. Na linha do tempo, o link "Open results or diagnostics for this host at this time" usa `/go/host-event` para abrir os resultados arquivados de um ciclo ou usar o endereço atual do hospedeiro para abrir resultados e diagnósticos diretamente nele. O link "Share cycle results" usa `/go/cycle-share`, e "Open host status page" usa `/go/host`. Os links de extensões usam `/go/stash` para resolver o endereço atual do serviço. O endereço IP do proxy na rede local fica disponível após a inicialização. O cloud-init insere esse endereço na consulta e no valor atual da variável. Uma nova execução já não encontra o marcador. O provedor de painéis sincroniza novamente o arquivo editado mesmo que o Grafana já esteja em execução.
+Resolva a URL base do agregador do painel de hospedeiros do Yuruna. Na linha do tempo, o link "Open results or diagnostics for this host at this time" usa `/go/host-event` para abrir os resultados arquivados de um ciclo ou usar o endereço atual do hospedeiro para abrir resultados e diagnósticos diretamente nele. O link "Share cycle results" usa `/go/cycle-share`, e "Open status page" usa `/go/host`. Os links de extensões usam `/go/stash` para resolver o endereço atual do serviço. O endereço IP do proxy na rede local fica disponível após a inicialização. O cloud-init insere esse endereço na consulta e no valor atual da variável. Uma nova execução já não encontra o marcador. O provedor de painéis sincroniza novamente o arquivo editado mesmo que o Grafana já esteja em execução.
 
 **O painel usa HTTP sem criptografia na URL do agregador.** Assim, os operadores podem seguir os links do painel sem passar pelo aviso de certificado da CA do proxy no navegador. O agregador responde por HTTP na porta 9400 e também por HTTPS quando o certificado e a chave TLS estão disponíveis. Os clientes que enviam tokens usam TLS.
 
@@ -2395,7 +2412,7 @@ Publique o certificado público da CA em http://<cache>/yuruna-squid-ca.crt, par
 
 ### Publicar o certificado da CA do grupo
 
-Publique a MESMA CA com um nome específico de grupo, para que um executor possa fixar o certificado folha TLS do pool-aggregator-service (assinado por esta CA) sem se acoplar ao nome de arquivo da CA do squid. Apenas o certificado público; a chave nunca sai de /etc/squid/ssl_cert.
+Publique a MESMA CA com um nome específico de grupo, para que um executor possa fixar o certificado folha TLS do agregador do grupo (assinado por esta CA) sem se acoplar ao nome de arquivo da CA do squid. Apenas o certificado público; a chave nunca sai de /etc/squid/ssl_cert.
 
 <a id="429f3d06-0069"></a>
 
@@ -2450,9 +2467,16 @@ Remova o arquivo complementar de proxy apt, para que futuros apt nesta VM não p
 
 ### Mudar o squid para o modo offline
 
-Mude o squid para offline_mode agora que o pré-aquecimento terminou. Com offline_mode habilitado, o squid serve objetos em cache sem contatar a origem -- um acerto retorna conteúdo armazenado; uma ausência ainda consulta a origem. Isso permite o fluxo "totalmente desconectado se tudo estiver em cache": os convidados podem instalar pacotes apt por este proxy sem internet no hospedeiro.
+Após o pré-aquecimento, runcmd grava `offline_mode on` em
+`/etc/squid/conf.d/yuruna-offline.conf`
+e reconfigura o Squid. Se o objeto estiver no cache, o Squid devolve o
+conteúdo armazenado sem consultar a origem. Caso falte, consulta a origem.
+Para instalar sem internet, o cache precisa conter todos os objetos
+solicitados.
 
-Faça a mudança DEPOIS do pré-aquecimento -- com o cache aquecido, ela não tem custo e economiza uma requisição condicional por objeto. Incluído como arquivo conf.d separado, para que um operador possa atualizar pela origem removendo apenas esse arquivo e executando `squid -k reconfigure`.
+Somente esse arquivo define `offline_mode`. Para voltar a validar os
+objetos na origem, remova o arquivo e execute `squid -k reconfigure`.
+Confira os ajustes em vigor antes de atualizar o cache.
 
 <a id="429f3d06-006f"></a>
 
@@ -2470,7 +2494,7 @@ Use aspas simples no echo, para que YAML não interprete `cache:` como uma chave
 
 Compile e instale squid-exporter + caching-proxy-parser-service. Nenhum deles tem pacote apt; `go install` (squid-exporter) e `go build` sobre as fontes obtidas (caching-proxy-parser-service) mantêm esse caminho entre arquiteturas funcionando -- amd64 em Hyper-V/KVM, arm64 em UTM, sem adivinhar URLs. squid-exporter é fixado em v1.13.0, a versão de mudança: removeu o suporte à URI legada `cache_mgr://` e passou ao caminho HTTP `/squid-internal-mgr/` do Squid 7. O Ubuntu 26.04 (Resolute) contém Squid 7.x, que rejeita a URI antiga; versões fixadas anteriores (v1.10.5 e inferiores) instalam e coletam sem erro (squid_up ainda é publicado), mas informam squid_up=0 e métricas de contadores zeradas porque o caminho de requisição ao squid é inacessível -- todos os quadros do Grafana que consultam `squid_client_http_*_total` ficam vazios. Veja https://github.com/boynux/squid-exporter/releases/tag/v1.13.0 para a troca de cache_mgr -> squid-internal-mgr. Ambas as execuções ocorrem DEPOIS da limpeza do proxy de pré-aquecimento, para que a obtenção de módulos Go (HTTPS para proxy.golang.org + GitHub) não passe pelo squid -- squid HTTP não armazena HTTPS em cache sem SSL-bump.
 
-A mesma fase de compilação prepara o agregador do grupo e o daemon de gerenciamento do caching-proxy com suas árvores completas de dependências Go. `extension-sdk` é um módulo separado e deve permanecer como irmão do diretório de compilação de cada daemon, conforme sua diretiva relativa `replace`. A árvore preparada também inclui pacotes transitivos, como a dependência i18n de `labgate`. Todos os diretórios de destino devem existir antes que `wget -O` grave os arquivos de fonte.
+A mesma fase de compilação prepara o agregador do grupo e o daemon de gerenciamento do proxy de cache com suas árvores completas de dependências Go. `extension-sdk` é um módulo separado e deve permanecer como irmão do diretório de compilação de cada daemon, conforme sua diretiva relativa `replace`. A árvore preparada também inclui pacotes transitivos, como a dependência i18n de `labgate`. Todos os diretórios de destino devem existir antes que `wget -O` grave os arquivos de fonte.
 
 <a id="429f3d06-0071"></a>
 
@@ -2492,7 +2516,9 @@ daemon-reload carrega a unidade squid-exporter e o arquivo complementar grafana-
 
 <a id="start-the-caching-proxy-management-service"></a>
 
-### Iniciar o serviço de gerenciamento do caching proxy
+<a id="iniciar-o-serviço-de-gerenciamento-do-caching-proxy"></a>
+
+### Iniciar o serviço de gerenciamento do proxy de cache
 
 `caching-proxy-service` é o plano de gerenciamento desta VM: uma superfície de leitura sobre
 squid, zot e os dois controles do operador, além do beacon que coloca o proxy na
@@ -2540,9 +2566,11 @@ caching-proxy-parser-service falha de forma segura (o binário pode estar ausent
 
 <a id="enable-pool-aggregator-service"></a>
 
-### Habilitar o pool-aggregator service
+<a id="habilitar-o-pool-aggregator-service"></a>
 
-pool-aggregator-service: visualização de grupos somente para leitura. Falha tolerada, como a do interpretador -- o binário pode estar ausente se a compilação acima falhou; prometheus já tem a tarefa de coleta pool-aggregator-service (ela apenas informa 'down' até que o daemon esteja ativo).
+### Habilitar o agregador do grupo
+
+pool-aggregator-service: visualização de grupos somente para leitura. Falha tolerada, como a do interpretador -- o binário pode estar ausente se a compilação acima falhou; prometheus já tem a tarefa de coleta agregador do grupo (ela apenas informa 'down' até que o daemon esteja ativo).
 
 O `ExecStart` da unidade contém `-auth-token-file /etc/yuruna/internal-auth.key -host-ttl 24h -lab-token-rotate 60s`. O arquivo de token contém a chave de autenticação interna (veja "Chave de autenticação interna" acima); o daemon recorre a `/etc/yuruna/lab-auth.token` quando esse caminho está ausente. `-lab-token-rotate` controla a troca de token do laboratório: o agregador emite um token de conexão de laboratório de 6 caracteres (a-z0-9 em minúsculas), o rotaciona nesse intervalo, o mostra no cartão "Lab token" do painel (pela métrica informativa `yuruna_pool_lab_token`) e serve o endpoint aberto `POST /api/v1/lab-token` em :9400 (corpo `{"labToken":"<code>"}` -> 200 com a chave de autenticação interna; 400 malformado, 403 código desconhecido/expirado, 429 limitação por IP, 503 troca desabilitada). Um código exibido permanece resgatável por cerca de três rotações; `0` desabilita o cartão e a troca. As trocas são contadas em `yuruna_pool_lab_token_exchanges_total`, e todas as tentativas são auditadas (log do agregador + Loki, rótulo src="lab-token"). Um hospedeiro se inscreve com `pwsh test/lab/Set-LabToken.ps1 -LabToken <code>`.
 
@@ -2591,7 +2619,7 @@ Aguarde grafana-server abrir :3000 e exiba o journal se isso não ocorrer. Em um
 
 ### Habilitar o ajuste automático dos quadros do painel yuruna hosts
 
-Habilite o temporizador que mantém os quadros por hospedeiro do painel Yuruna hosts dimensionados para o grupo (veja "Ajuste automático dos quadros do painel Yuruna hosts" acima). Ele executa pela primeira vez 3min após a inicialização -- até então, o coletor já consultou o grupo pelo menos uma vez -- e a cada 5min depois disso, para que um hospedeiro que entra ou sai apareça em até uma execução periódica mais os 30s de recarregamento do provedor de painéis. `--now` também o executa uma vez aqui: duas consultas por loopback, sem efeito em um grupo que ainda não se cadastrou.
+Habilite o temporizador que mantém os quadros por hospedeiro do painel de hospedeiros do Yuruna dimensionados para o grupo (veja "Ajuste automático dos quadros do painel de hospedeiros do Yuruna" acima). Ele executa pela primeira vez 3min após a inicialização -- até então, o agregador do grupo já consultou o grupo pelo menos uma vez -- e a cada 5min depois disso, para que um hospedeiro que entra ou sai apareça em até uma execução periódica mais os 30s de recarregamento do provedor de painéis. `--now` também o executa uma vez aqui: duas consultas por loopback, sem efeito em um grupo que ainda não se cadastrou.
 
 <a id="429f3d06-007c"></a>
 
@@ -2599,7 +2627,7 @@ Habilite o temporizador que mantém os quadros por hospedeiro do painel Yuruna h
 
 ### Instalar o painel comunitário Zot
 
-Instale o painel comunitário Zot (ID Grafana 20501) ao lado do painel caching-proxy-service feito para o Yuruna. A seed busca uma revisão revisada (2) e a confere com um SHA-256 fixado antes da execução do reescritor, porque o reescritor altera identificadores de quadros de origem que uma revisão posterior pode renumerar; adotar uma nova revisão significa revisar o reescritor com ela e atualizar a revisão e o resumo criptográfico. O reescritor de write_files (veja "Reescritor de painéis do Grafana" acima) o fixa em yuruna-prometheus com um uid estável e um título amigável, para que novas execuções sejam idempotentes. O provisionador de painéis em /etc/grafana/provisioning/dashboards/yuruna.yaml carrega o arquivo na próxima execução de 30s. O ramo `else` mantém os ciclos: uma indisponibilidade de grafana.com ou um resumo criptográfico divergente resulta em "painel adicional ausente", em vez de fazer toda a fase runcmd falhar, e o painel continua ausente até que a VM seja recriada (runcmd é executado uma vez por instância).
+Instale o painel comunitário Zot (ID Grafana 20501) ao lado do painel proxy de cache feito para o Yuruna. A seed busca uma revisão revisada (2) e a confere com um SHA-256 fixado antes da execução do reescritor, porque o reescritor altera identificadores de quadros de origem que uma revisão posterior pode renumerar; adotar uma nova revisão significa revisar o reescritor com ela e atualizar a revisão e o resumo criptográfico. O reescritor de write_files (veja "Reescritor de painéis do Grafana" acima) o fixa em yuruna-prometheus com um uid estável e um título amigável, para que novas execuções sejam idempotentes. O provisionador de painéis em /etc/grafana/provisioning/dashboards/yuruna.yaml carrega o arquivo na próxima execução de 30s. O ramo `else` mantém os ciclos: uma indisponibilidade de grafana.com ou um resumo criptográfico divergente resulta em "painel adicional ausente", em vez de fazer toda a fase runcmd falhar, e o painel continua ausente até que a VM seja recriada (runcmd é executado uma vez por instância).
 
 <a id="429f3d06-007d"></a>
 
@@ -2647,7 +2675,7 @@ Confirme que os temporizadores que controlam a frequência de 24 horas estão at
 
 ### Instalação do binário zot e ativação
 
-Instalação do zot (obtenção do binário + ativação systemd). ZOT_VERSION é fixado para reprodutibilidade, e o binário baixado só é instalado quando o seu SHA-256 corresponde a `ZOT_SHA256_AMD64` ou `ZOT_SHA256_ARM64`; uma divergência não deixa nenhum arquivo para trás. Os hashes ficam fixados no seed em vez de baixados junto com o binário, para que um artefato de release substituído não possa atestar a si mesmo. Para atualizar: leia https://github.com/project-zot/zot/releases, inclusive as mudanças de sync e compat, verifique se os nomes dos artefatos ainda correspondem a `zot-linux-{amd64,arm64}` (NÃO `-minimal` -- a extensão sync é necessária para cache pull-through sob demanda), altere ZOT_VERSION e copie os dois hashes do `checksums.sha256.txt` da release, depois faça o commit: o hook de pre-commit executa `python3 tools/Test-ZotRelease.py`, que baixa a release fixada uma vez, sincroniza as imagens de teste pela tabela de roteamento do seed com o próprio autoteste de sincronização do seed e registra a aprovação que o gate de release exige (veja [Quando uma versão do zot não consegue sincronizar as imagens do laboratório](../caching.md#when-a-zot-release-cannot-sync-the-labs-images)). Um host pode instalar outra release no lugar, por meio de `vmStart.cachingProxyZotVersion` e `vmStart.cachingProxyZotSha256`; o binário então só é instalado quando corresponde a esse checksum. Depois que o zot inicia, `zot-sync-selftest.py --heal` sincroniza as imagens de teste por ele e publica o veredito em `/cache-health` e `/zot-meta`. O download do binário vai DIRETAMENTE ao GitHub (não pelo próprio squid desta VM -- dependência circular) e ocorre uma vez por construção de VM, portanto a transferência de ~220 MB não se repete.
+Instalação do zot (obtenção do binário + ativação systemd). ZOT_VERSION é fixado para reprodutibilidade, e o binário baixado só é instalado quando o seu SHA-256 corresponde a `ZOT_SHA256_AMD64` ou `ZOT_SHA256_ARM64`; uma divergência não deixa nenhum arquivo para trás. Os hashes ficam fixados no seed em vez de baixados junto com o binário, para que um artefato de release substituído não possa atestar a si mesmo. Para atualizar: leia https://github.com/project-zot/zot/releases, inclusive as mudanças de sync e compat, verifique se os nomes dos artefatos ainda correspondem a `zot-linux-{amd64,arm64}` (NÃO `-minimal` -- a extensão sync é necessária para cache pull-through sob demanda), altere ZOT_VERSION e copie os dois hashes do `checksums.sha256.txt` da release, depois faça o commit: o hook de pre-commit executa `python3 tools/Test-ZotRelease.py`, que baixa a release fixada uma vez, sincroniza as imagens de teste pela tabela de roteamento do seed com o próprio autoteste de sincronização do seed e registra a aprovação que o gate de release exige (veja [Quando uma versão do zot não consegue sincronizar as imagens do laboratório](../caching.md#when-a-zot-release-cannot-sync-the-labs-images)). Um hospedeiro pode instalar outra release no lugar, por meio de `vmStart.cachingProxyZotVersion` e `vmStart.cachingProxyZotSha256`; o binário então só é instalado quando corresponde a esse checksum. Depois que o zot inicia, `zot-sync-selftest.py --heal` sincroniza as imagens de teste por ele e publica o veredito em `/cache-health` e `/zot-meta`. O download do binário vai DIRETAMENTE ao GitHub (não pelo próprio squid desta VM -- dependência circular) e ocorre uma vez por construção de VM, portanto a transferência de ~220 MB não se repete.
 
 Sem uma conta Docker Hub configurada, remova `credentialsFile` do JSON do zot antes de excluir o arquivo de credencial. Uma sequência interrompida então deixa um arquivo não usado, em vez de uma configuração que referencia um arquivo ausente e impede o zot de iniciar. A reescrita do JSON deve preservar a ordem de `registries[]`, pois esse vetor é a tabela de roteamento das origens. Ative o pré-aquecimento após a ativação, em vez de esperar pelo primeiro conjunto frio durante cloud-init.
 
@@ -2678,7 +2706,9 @@ Entre aspas simples: o `: ` isolado após "ready" faz o YAML interpretar o escal
 
 <a id="stash-service-seed-topics"></a>
 
-## Tópicos da seed do Stash-service
+<a id="tópicos-da-seed-do-stash-service"></a>
+
+## Tópicos da seed do serviço de stash
 
 Tópicos de `host/vmconfig/stash-service.base.user-data`, acessados pela seed como
 `# See https://yuruna.link/429f3d06-0086`.
@@ -2721,7 +2751,9 @@ Um convidado Linux frequentemente não consegue resolver um nome NetBIOS simples
 
 <a id="download-agent-service-seed-topics"></a>
 
-## Tópicos da seed do Download-agent-service
+<a id="tópicos-da-seed-do-download-agent-service"></a>
+
+## Tópicos da seed do agente de download
 
 Tópicos de `host/vmconfig/download-agent-service.base.user-data`, acessados pela seed como
 `# --- REGION: https://yuruna.link/429f3d06-008a`.
@@ -2750,7 +2782,7 @@ O arquivo tar é verificado contra os hashes publicados da versão antes de desc
 
 O artefato `hashes.sha256` pode ser UTF-16 (gerado no Windows), portanto uma consulta à marca de ordem de bytes seleciona a normalização para UTF-8. A conversão deve ter sucesso antes da interpretação. A linha da soma de verificação deve nomear o arquivo exato, com o prefixo `*` opcional usado por ferramentas de soma de verificação. Ambos os digests devem conter 64 caracteres hexadecimais e corresponder após a normalização de maiúsculas/minúsculas.
 
-Apenas um arquivo verificado é descompactado. Uma soma de verificação ausente, malformada, que não inclua o arquivo ou que não corresponda faz a instalação opcional do PowerShell ser ignorada e registra o motivo. Sem PowerShell, a família Windows 11 permanece indisponível; o daemon download-agent ainda pode ser compilado e servir suas outras famílias.
+Apenas um arquivo verificado é descompactado. Uma soma de verificação ausente, malformada, que não inclua o arquivo ou que não corresponda faz a instalação opcional do PowerShell ser ignorada e registra o motivo. Sem PowerShell, a família Windows 11 permanece indisponível; o daemon agente de download ainda pode ser compilado e servir suas outras famílias.
 
 <a id="429f3d06-008c"></a>
 
@@ -2797,10 +2829,12 @@ atualize a tag na URL e substitua o hash pelo do novo arquivo:
 
 <a id="caching-proxy-service-seed-maintenance"></a>
 
-### Manutenção da seed do Caching-proxy-service
+<a id="manutenção-da-seed-do-caching-proxy-service"></a>
+
+### Manutenção da seed do proxy de cache
 
 - Novo tópico: acrescente uma seção `### <topic name>` em
-  [Tópicos da seed do Caching-proxy-service](#caching-proxy-service-seed-topics) acima,
+  [Tópicos da seed do proxy de cache](#429f3d06-0032) acima,
   atribua uma âncora permanente e acrescente um apontador `# See` para esse semi-GUID
   na indentação correspondente de user-data.
 - Tópico removido: remova a seção aqui E o apontador de uma linha no
@@ -2849,7 +2883,7 @@ Justificativa do fluxo de imagens `Get-Image.ps1` / `New-VM.ps1`,
 compartilhado entre hospedeiros, mas longo demais para manter no código. (A proteção de download
 que ignora uma mesma origem e a captura de Last-Modified da sentinela da imagem
 ficam em
-[guest-image-setup.md -> proteção que ignora uma mesma origem](../guest-image-setup.md#skip-if-same-source-guard).)
+[guest-image-setup.md -> proteção que ignora uma mesma origem](../guest-image-setup.md#42ec97cd-0006).)
 
 <a id="429f3d06-0092"></a>
 
@@ -3057,6 +3091,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../README.md)

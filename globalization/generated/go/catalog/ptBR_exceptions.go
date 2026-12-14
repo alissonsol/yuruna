@@ -908,7 +908,7 @@ const DataptBRexceptions = `{
     ")"
   ],
   "exceptions.runner_1365372513779503": [
-    "Get-YurunaConfigCaDir: não é possível resolver o diretório de tempo de execução (configurar $env:",
+    "Get-YurunaConfigCADir: não é possível resolver o diretório de tempo de execução (configurar $env:",
     {
       "arg": "setting",
       "type": "identifier",
@@ -1116,7 +1116,15 @@ const DataptBRexceptions = `{
       "trust": "internal"
     }
   ],
-  "exceptions.runner_40552def8b1fec50": "Legacy 'baseline:' não é mais suportado -- renomeie-o para 'resource:'. Veja docs/test-sequences.md (resource/component/workload).",
+  "exceptions.runner_40552def8b1fec50": [
+    "Legacy '",
+    {
+      "arg": "field",
+      "type": "token",
+      "trust": "internal"
+    },
+    ":' não é mais suportado -- renomeie-o para 'guestPrerequisites:'. Veja docs/test-sequences.md (guestPrerequisites/component/workload)."
+  ],
   "exceptions.runner_44419ed3590574a4": [
     "Sequência ação '",
     {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c24ab4-c6de-46b2-84f3-6852dccf9a66
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,12 +33,12 @@ $script:Reg = New-YurunaRegistry -Name 'VncProvider' -AnchorVar 'YurunaVncProvid
 function Register-VncProvider {
     <#
     .SYNOPSIS
-        Register a host-specific VNC reconnect scriptblock.
+        Register a host-specific VNC reconnect script block.
     .DESCRIPTION
-        Stores the Reconnect scriptblock in the cross-module-eviction-
+        Stores the Reconnect script block in the cross-module-eviction-
         safe global registry so Repair-VncConnection can run platform-
         specific reconnect logic (e.g. resetting a Windows port forward
-        or an AppleScript window-focus state) after Disconnect-VNC.
+        or an AppleScript window-focus state) after Disconnect-Vnc.
     #>
     [CmdletBinding()]
     param(
@@ -55,7 +55,7 @@ function Test-VncProviderAvailable {
         $HostType.
     .DESCRIPTION
         Used by the startup capability matrix to flag a gap before
-        Repair-VncConnection falls back to the bare Disconnect-VNC path.
+        Repair-VncConnection falls back to the bare Disconnect-Vnc path.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -70,7 +70,7 @@ function Get-VncProviderMatrix {
         keyed by host type.
     .DESCRIPTION
         Used by the startup capability matrix to render which hosts
-        have a registered VNC reconnect scriptblock.
+        have a registered VNC reconnect script block.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -90,7 +90,7 @@ function Repair-VncConnection {
         thrown) but no character lands in the guest framebuffer.
         Test.Transport caches the connection in $script:CachedVnc /
         $script:CachedVncVM; this primitive clears those globals via
-        the corresponding Disconnect-VNC contract function exported by
+        the corresponding Disconnect-Vnc contract function exported by
         Test.Transport. If a per-host provider is registered, it runs
         afterward (for cleanup of platform-specific state -- e.g., a
         Windows port forward or an AppleScript window-focus reset).
@@ -113,9 +113,9 @@ function Repair-VncConnection {
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'runner.operator_1cbf528eda6cfdb7'))) { return (& $outcome $false $false 'none') }
     $mechanism = 'none'
     $effective = $false
-    if (Get-Command Disconnect-VNC -ErrorAction SilentlyContinue) {
+    if (Get-Command Disconnect-Vnc -ErrorAction SilentlyContinue) {
         $mechanism = 'vnc-input-handle'
-        try { Disconnect-VNC -VMName $VMName; $effective = $true } catch { Write-Verbose "Disconnect-VNC threw: $($_.Exception.Message)" }
+        try { Disconnect-Vnc -VMName $VMName; $effective = $true } catch { Write-Verbose "Disconnect-Vnc threw: $($_.Exception.Message)" }
     }
     if ($HostType -and (& $script:Reg.Has $HostType)) {
         try {

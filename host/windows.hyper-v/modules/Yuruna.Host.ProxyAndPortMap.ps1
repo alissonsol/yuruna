@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a6e74d-4368-4d9b-a0ce-cba6aa95de8b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -316,54 +316,62 @@ function Get-PwshExePath {
     return (Test.InnerSpawn\Get-PwshExePath)
 }
 
-<#
-.SYNOPSIS
-Return the pidfile path for the per-port caching-proxy-service forwarder.
+# --- REGION: Get-WindowsForwarderDirectory
+function Get-WindowsForwarderDirectory {
+    <#
+    .SYNOPSIS
+        Resolve shared forwarder state or the legacy directory for cleanup only.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([switch]$Legacy)
+    if ($Legacy) { return (Join-Path $HOME 'virtual/caching-proxy-service') }
+    return (Join-Path $HOME '.yuruna/image/caching-proxy-service')
+}
 
-.DESCRIPTION
-Composes ~/virtual/caching-proxy-service/forwarder.<Port>.pid. The pidfile is
-the canonical handle Stop-WindowsCachingProxyServiceForwarder uses to find
-and kill the detached pwsh worker that owns a given listen port.
-#>
+# --- REGION: Get-WindowsForwarderPidPath
 function Get-WindowsForwarderPidPath {
+    <#
+    .SYNOPSIS
+        Return the per-port PID file used for new forwarders.
+    #>
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][int]$Port)
-    $stateDir = Join-Path $HOME 'virtual\caching-proxy-service'
-    return (Join-Path $stateDir "forwarder.$Port.pid")
+    return (Join-Path (Get-WindowsForwarderDirectory) "forwarder.$Port.pid")
 }
 
-<#
-.SYNOPSIS
-Stop a detached pwsh caching-proxy-service forwarder by listen port.
-
-.DESCRIPTION
-Reads ~/virtual/caching-proxy-service/forwarder.<Port>.pid, validates the pid
-belongs to a pwsh/powershell process, and calls Stop-Process -Force.
-Removes the pidfile in all cases (including missing pid, non-pwsh
-owner, or successful kill) so a stale file doesn't trip later starts.
-No-op on non-Windows hosts; -Quiet suppresses the per-port summary
-line.
-#>
+# --- REGION: Stop-WindowsCachingProxyServiceForwarder
 function Stop-WindowsCachingProxyServiceForwarder {
+    <#
+    .SYNOPSIS
+        Stop a detached caching proxy forwarder by listen port.
+    .DESCRIPTION
+        Prefer the current PID file. A stale PID may identify another PowerShell
+        process, so verify the script, port and PID file before stopping it.
+    #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param([Parameter(Mandatory)][int]$Port, [switch]$Quiet)
     if (-not $IsWindows) { return $true }
     $pidFile = Get-WindowsForwarderPidPath -Port $Port
-    if (-not (Test-Path $pidFile)) { return $true }
-    $forwarderPid = (Get-Content $pidFile -Raw -ErrorAction SilentlyContinue).Trim()
-    if (-not ($forwarderPid -as [int])) {
-        Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
-        return $true
+    if (-not (Test-Path -LiteralPath $pidFile)) {
+        $pidFile = Join-Path (Get-WindowsForwarderDirectory -Legacy) "forwarder.$Port.pid"
+        if (-not (Test-Path -LiteralPath $pidFile)) { return $true }
     }
-    $proc = Get-Process -Id ([int]$forwarderPid) -ErrorAction SilentlyContinue
+    $forwarderPid = ([string](Get-Content -LiteralPath $pidFile -Raw -ErrorAction SilentlyContinue)).Trim()
+    $proc = if ($forwarderPid -match '^\d+$' -and ($forwarderPid -as [int]) -gt 0) {
+        Get-Process -ID ([int]$forwarderPid) -ErrorAction SilentlyContinue
+    }
     if ($proc) {
-        if ($proc.ProcessName -match '^(pwsh|powershell)$') {
-            if ($PSCmdlet.ShouldProcess("pid $forwarderPid (port :${Port})", (Format-YurunaOperatorMessage -Key 'host.operator_8681ed98b32ff086'))) {
-                if (-not $Quiet) { Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_e9d71dbc40aa4cf9' -Arguments @{ forwarderPid = "$forwarderPid"; port = "${Port}" }) }
-                Stop-Process -Id ([int]$forwarderPid) -Force -ErrorAction SilentlyContinue
-            }
+        # Match the detached launch arguments even when the checkout or home contains spaces.
+        $scriptPath = [regex]::Escape((Get-CachingProxyServiceForwarderScriptPath))
+        $pidPath = [regex]::Escape($pidFile)
+        $worker = '^(?:"[^"]+"|\S+)\s+-NoProfile\s+-NoLogo\s+-File\s+"{0}"\s+-CacheIP\s+\S+\s+-Port\s+{1}\s+-VMPort\s+\d+\s+-PidFile\s+"{2}"\s+-LogFile\s+' -f $scriptPath, $Port, $pidPath
+        if ($proc.ProcessName -match '^(pwsh|powershell)$' -and $proc.CommandLine -match $worker) {
+            if (-not $PSCmdlet.ShouldProcess("pid $forwarderPid (port :$Port)", (Format-YurunaOperatorMessage -Key 'host.operator_8681ed98b32ff086'))) { return $true }
+            if (-not $Quiet) { Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_e9d71dbc40aa4cf9' -Arguments @{ forwarderPid = "$forwarderPid"; port = "$Port" }) }
+            Stop-Process -InputObject $proc -Force -ErrorAction SilentlyContinue
         } elseif (-not $Quiet) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1eec727cf63db6d8' -Arguments @{ forwarderPid = "$forwarderPid"; processName = "$($proc.ProcessName)" })
         }
@@ -372,26 +380,21 @@ function Stop-WindowsCachingProxyServiceForwarder {
     return $true
 }
 
-<#
-.SYNOPSIS
-Launch a detached pwsh TCP forwarder for the squid caching-proxy service.
-
-.DESCRIPTION
-Stops any prior forwarder for the same $Port, then spawns
-Start-CachingProxyServiceForwarder.ps1 hidden, wired to redirect stdout /
-stderr to per-port logs under ~/virtual/caching-proxy-service/. Polls
-127.0.0.1:$Port for up to 3 s; on success returns a PSCustomObject
-@{ Success=$true; Pid; PwshPath } where PwshPath is the post-spawn
-loaded binary (used by callers to rewrite the Defender per-program
-firewall rule when the WindowsApps alias differs). $VMPort defaults
-to $Port. -PrependProxyV1 forwards a HAProxy v1 PROXY header so the
-upstream cache can see the original LAN client IP.
-#>
+# --- REGION: Start-WindowsCachingProxyServiceForwarder
 function Start-WindowsCachingProxyServiceForwarder {
+    <#
+    .SYNOPSIS
+        Launch a detached TCP forwarder for the caching proxy.
+    .DESCRIPTION
+        Replace the worker for this port and wait for its listener. Return the
+        loaded pwsh path for the program-specific firewall rule.
+    .LINK
+        https://yuruna.link/42f6b05f-002e
+    #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([PSCustomObject])]
     param(
-        [Parameter(Mandatory)][string]$CacheIp,
+        [Parameter(Mandatory)][string]$CacheIP,
         [Parameter(Mandatory)][int]$Port,
         [int]$VMPort = 0,
         [switch]$PrependProxyV1
@@ -406,18 +409,18 @@ function Start-WindowsCachingProxyServiceForwarder {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_7055bf70ab553d9b' -Arguments @{ forwarderScript = "$forwarderScript" })
         return [PSCustomObject]@{ Success = $false; Pid = $null; PwshPath = $null }
     }
-    $stateDir = Join-Path $HOME 'virtual\caching-proxy-service'
+    $proxyTag = if ($PrependProxyV1) { ' [PROXY v1]' } else { '' }
+    $action   = "0.0.0.0:${Port} -> ${CacheIP}:${VMPort}${proxyTag}"
+    if (-not $PSCmdlet.ShouldProcess($action, (Format-YurunaOperatorMessage -Key 'host.operator_872f663e1444d15e'))) {
+        return [PSCustomObject]@{ Success = $false; Pid = $null; PwshPath = $null }
+    }
+    $stateDir = Get-WindowsForwarderDirectory
     if (-not (Test-Path $stateDir)) { New-Item -ItemType Directory -Path $stateDir -Force | Out-Null }
     $pidFile = Get-WindowsForwarderPidPath -Port $Port
     $logFile = Join-Path $stateDir "forwarder.$Port.log"
     $stdoutLog = Join-Path $stateDir "forwarder.$Port.stdout.log"
     $stderrLog = Join-Path $stateDir "forwarder.$Port.stderr.log"
-    Stop-WindowsCachingProxyServiceForwarder -Port $Port -Quiet
-    $proxyTag = if ($PrependProxyV1) { ' [PROXY v1]' } else { '' }
-    $action   = "0.0.0.0:${Port} -> ${CacheIp}:${VMPort}${proxyTag}"
-    if (-not $PSCmdlet.ShouldProcess($action, (Format-YurunaOperatorMessage -Key 'host.operator_872f663e1444d15e'))) {
-        return [PSCustomObject]@{ Success = $false; Pid = $null; PwshPath = $null }
-    }
+    $null = Stop-WindowsCachingProxyServiceForwarder -Port $Port -Quiet
     Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_20be2f035272a5ea' -Arguments @{ action = "${action}" })
     # Start-Process joins arguments without quoting; quote paths containing spaces.
     # See https://yuruna.link/42e220c4-0004
@@ -426,7 +429,7 @@ function Start-WindowsCachingProxyServiceForwarder {
     $logFileQuoted         = '"' + $logFile + '"'
     $procArgs = @(
         '-NoProfile','-NoLogo','-File', $forwarderScriptQuoted,
-        '-CacheIp', $CacheIp,
+        '-CacheIP', $CacheIP,
         '-Port', $Port,
         '-VMPort', $VMPort,
         '-PidFile', $pidFileQuoted,
@@ -459,7 +462,7 @@ function Start-WindowsCachingProxyServiceForwarder {
                 $tcp.Close()
                 $actualPid = if (Test-Path $pidFile) { [int]((Get-Content $pidFile -Raw).Trim()) } else { [int]$proc.Id }
                 $loadedPath = $null
-                try { $loadedPath = (Get-Process -Id $actualPid -ErrorAction Stop).Path } catch { $null = $_ }
+                try { $loadedPath = (Get-Process -ID $actualPid -ErrorAction Stop).Path } catch { $null = $_ }
                 Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_da31f377a43264d3' -Arguments @{ actualPid = "$actualPid"; action = "${action}" })
                 if ($loadedPath) { Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_39c802c10067031a' -Arguments @{ loadedPath = "$loadedPath" }) }
                 return [PSCustomObject]@{ Success = $true; Pid = $actualPid; PwshPath = $loadedPath }
@@ -524,44 +527,35 @@ function Add-CachingProxyServiceFirewallRule {
     }
 }
 
-<#
-.SYNOPSIS
-List ports that currently have a forwarder pidfile on disk.
-
-.DESCRIPTION
-Walks ~/virtual/caching-proxy-service/ for forwarder.<port>.pid files and
-returns the parsed integer port numbers as an array (always wrapped
-with the unary comma so a single-element result still flows as an
-array). Empty array on non-Windows hosts or when the state directory
-is missing.
-#>
+# --- REGION: Get-WindowsForwarderPidPort
 function Get-WindowsForwarderPidPort {
+    <#
+    .SYNOPSIS
+        List ports with current or legacy forwarder PID files once each.
+    #>
     [CmdletBinding()]
     [OutputType([int[]], [System.Object[]])]
     param()
     if (-not $IsWindows) { return @() }
-    $stateDir = Join-Path $HOME 'virtual\caching-proxy-service'
-    if (-not (Test-Path $stateDir)) { return @() }
     $ports = @()
-    Get-ChildItem -LiteralPath $stateDir -Filter 'forwarder.*.pid' -File -ErrorAction SilentlyContinue |
-        ForEach-Object {
-            if ($_.BaseName -match '^forwarder\.(\d+)$') { $ports += [int]$matches[1] }
-        }
-    return ,$ports
+    foreach ($stateDir in (Get-WindowsForwarderDirectory), (Get-WindowsForwarderDirectory -Legacy)) {
+        Get-ChildItem -LiteralPath $stateDir -Filter 'forwarder.*.pid' -File -ErrorAction SilentlyContinue |
+            ForEach-Object {
+                if ($_.BaseName -match '^forwarder\.(\d+)$' -and $matches[1] -as [int]) { $ports += [int]$matches[1] }
+            }
+    }
+    return ,@($ports | Sort-Object -Unique)
 }
 
-<#
-.SYNOPSIS
-Discover Yuruna caching-proxy-service ports from existing firewall rules.
-
-.DESCRIPTION
-Scans Get-NetFirewallRule for display names that begin with
-Yuruna-CachingProxyService-Port- or Yuruna-CachingProxyService-Pwsh- and returns
-the parsed integer ports, sorted and de-duplicated. Port-map changes use it
-(Get-HyperVPortMapPort) to find forwarders the port-map record does not
-name, such as rules left behind when the record was deleted out of band.
-#>
+# --- REGION: Get-YurunaMappedPortFromFirewall
 function Get-YurunaMappedPortFromFirewall {
+    <#
+    .SYNOPSIS
+        Discover caching proxy ports from Yuruna firewall rules.
+    .DESCRIPTION
+        A port or program rule can outlive its port-map record.
+        Return the unique ports from both rule prefixes.
+    #>
     [CmdletBinding()]
     [OutputType([int[]], [System.Object[]])]
     param()
@@ -608,14 +602,16 @@ function Remove-SinglePortMap {
     }
 }
 
-<#
-.SYNOPSIS
-The host ports that have a Yuruna forwarder installed: a firewall rule the
-forwarder setup created, or a live forwarder pidfile.
-#>
+# --- REGION: Get-HyperVPortMapPort
 function Get-HyperVPortMapPort {
+    <#
+    .SYNOPSIS
+        List host ports with a Yuruna firewall rule or forwarder PID file.
+    #>
     [CmdletBinding()]
     [OutputType([int[]])]
     param()
-    return [int[]]@(@(Get-YurunaMappedPortFromFirewall) + @(Get-WindowsForwarderPidPort) | Sort-Object -Unique)
+    # Each helper can return an array as one pipeline object. Enumerate both before sorting.
+    $ports = foreach ($source in (Get-YurunaMappedPortFromFirewall), (Get-WindowsForwarderPidPort)) { $source }
+    return [int[]]@($ports | Sort-Object -Unique)
 }

@@ -84,7 +84,7 @@ identifica esta VM nem este motivo.
 
 <a id="42e5cdfd-0004"></a>
 
-## host/macos.utm/modules/Yuruna.Host.LifecycleHelpers.ps1: Assert-NoConcurrentUtmVm
+## host/macos.utm/modules/Yuruna.Host.LifecycleHelpers.ps1: Assert-NoConcurrentUtmVM
 
 Aplica-se a:
 
@@ -269,7 +269,7 @@ Aplica-se a:
 Leia o UUID da VM em config.plist do pacote. utmctl list pode retornar
 somente as VMs em execução; `utmctl status`, baseado em UUID, também funciona
 para VMs paradas -- sem isso, uma VM de serviço parada (por exemplo,
-caching-proxy-service) é classificada incorretamente como órfã e excluída
+proxy de cache) é classificada incorretamente como órfã e excluída
 pelo caminho de limpeza com -Force.
 
 `plutil -extract Information.UUID raw` (em vez de `-convert json`):
@@ -291,7 +291,7 @@ Aplica-se a:
 
 - [host/modules/Yuruna.DownloadAgent.psm1](../../host/modules/Yuruna.DownloadAgent.psm1)
 
-Cliente no hospedeiro para o serviço download-agent: encontre um agente,
+Cliente no hospedeiro para o agente de download: encontre um agente,
 consulte-o sobre uma imagem e obtenha os bytes que ele já mantém, em vez
 de buscá-los na origem uma vez por hospedeiro.
 
@@ -388,7 +388,7 @@ Aplica-se a:
 - [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Diretório de artefatos por VM (qcow2, seed.iso, autounattend.iso, nvram).
-New-VM.ps1 coloca tudo em ~/yuruna/vms/<vmname>/. Esta operação é que
+New-VM.ps1 coloca tudo em ~/git/yuruna/host-data/vms/<vmname>/. Esta operação é que
 exclui o disco de cada VM; o virsh undefine acima apenas remove a definição
 do domínio libvirt + o arquivo NVRAM rastreado.
 
@@ -403,7 +403,7 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0013"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-KvmNeighborIp
+## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-KvmNeighborIP
 
 Aplica-se a:
 
@@ -440,7 +440,7 @@ varredura que responde.
 
 <a id="42e5cdfd-0015"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIp
+## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIP
 
 Aplica-se a:
 
@@ -778,7 +778,7 @@ Aplica-se a:
 Start-HostService escuta em http://*:<port>/ (todas as interfaces), mas
 um firewall do hospedeiro descarta silenciosamente TCP de entrada nas
 interfaces que não são loopback quando não há regra de permissão --
-assim, localhost responde, enquanto o serviço pool-aggregator (e o
+assim, localhost responde, enquanto o agregador do grupo (e o
 navegador do operador) excede o prazo, e o hospedeiro desaparece do
 dashboard do grupo. O caminho Windows abre esse acesso em
 Set-WindowsHostConditionSet; faça aqui o equivalente com ufw para que
@@ -790,7 +790,7 @@ configuração inicial é o que persiste. A porta vem de test.config.yml
 (8080 por padrão), a mesma fonte lida por Start-HostService. Sem efeito
 quando ufw está inativo ou ausente.
 
-A porta do serviço de configuração (`configService.port`, 8443 por padrão)
+A porta do serviço de configuração (`configurationService.port`, 8443 por padrão)
 é a segunda porta de entrada em que o hospedeiro responde: os convidados
 de serviço buscam sua credencial do NAS em `test/service/Start-ConfigService.ps1`
 por TLS mútuo, então uma porta fechada aparece depois como uma falha na
@@ -938,7 +938,9 @@ plataforma para a qual esse caminho existe.
 
 <a id="42e5cdfd-0028"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.CacheDiscovery.ps1: Descoberta do IP do serviço caching-proxy
+<a id="hostwindowshyper-vmodulesyurunahostcachediscoveryps1-descoberta-do-ip-do-serviço-caching-proxy"></a>
+
+## host/windows.hyper-v/modules/Yuruna.Host.CacheDiscovery.ps1: Descoberta do IP do proxy de cache
 
 Aplica-se a:
 
@@ -984,6 +986,14 @@ Aplica-se a:
 
 - [host/windows.hyper-v/modules/Yuruna.Host.ProxyAndPortMap.ps1](../../host/windows.hyper-v/modules/Yuruna.Host.ProxyAndPortMap.ps1)
 
+Os novos processos mantêm seus arquivos de PID, logs e arquivo de entrada vazio
+em `~/.yuruna/image/caching-proxy-service`, o mesmo diretório usado pelo UTM.
+A limpeza também procura processos no diretório anterior,
+`~/virtual/caching-proxy-service`. O arquivo de PID atual tem prioridade para
+cada porta. Como outro processo do PowerShell pode ter recebido o mesmo PID,
+a limpeza verifica o script de encaminhamento, a porta e o arquivo de PID na
+linha de comando do processo antes de encerrá-lo.
+
 -RedirectStandardInput com um arquivo vazio: sem um redirecionamento explícito
 de stdin, o encaminhador desacoplado herda o identificador de stdin do console
 pai, e o conhost do Windows não consegue terminar
@@ -1002,7 +1012,7 @@ Aplica-se a:
 
 - [host/windows.hyper-v/modules/Yuruna.Host.Screenshot.ps1](../../host/windows.hyper-v/modules/Yuruna.Host.Screenshot.ps1)
 
-Detecta o sintoma de "headless host": o WMI retorna uma
+Detecta o sintoma de um hospedeiro sem monitor: o WMI retorna uma
 miniatura válida, mas todos os pixels estão pretos porque o
 DWM do hospedeiro não está desenhando ativamente a GPU sintética. O relato é feito
 UMA VEZ por processo para que um ciclo longo de Start-TestRunner
@@ -1056,7 +1066,7 @@ a remove -- permanece limitada em vez de crescer com o tempo de atividade.
 
 <a id="42e5cdfd-002e"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIp
+## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIP
 
 Aplica-se a:
 
@@ -1172,7 +1182,7 @@ Aplica-se a:
 
 Encerre quaisquer encaminhadores TCP remanescentes do lado do hospedeiro, provenientes do caminho
 de NAT compartilhado descontinuado (subprocessos pwsh forwarder.<port>.pid sob
-$HOME/yuruna/image/caching-proxy-service). Com a VM de cache conectada por bridge, esses
+$HOME/.yuruna/image/caching-proxy-service). Com a VM de cache conectada por bridge, esses
 encaminhadores não são mais necessários -- e, se continuarem em execução em
 0.0.0.0:3128, entrariam em conflito com qualquer pessoa que depois definisse
 YURUNA_CACHING_PROXY_SERVICE_IP=<host-lan-ip> apontando de volta para este Mac.
@@ -1191,14 +1201,14 @@ Aplica-se a:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
-O bloco de criação cloud-init da VM de cache busca o código-fonte do coletor e do analisador
+O bloco de criação cloud-init da VM de cache busca o código-fonte do agregador do grupo e do analisador
 na árvore de trabalho LOCAL do hospedeiro (http://<host>:<port>/yuruna-repo/) em vez
 do espelho público no github -- este repositório é a fonte de verdade. Isso exige
 que o serviço Syzygy (syzygyService.port, 8081 por padrão) esteja em execução neste hospedeiro
 quando o convidado compilar o código (~20-35 min após o início da primeira inicialização).
 Inicie o serviço em segundo plano agora para que uma reconstrução independente do cache
 busque o código-fonte local. O serviço continua em execução depois que o script termina.
-Se ele não iniciar, a compilação do convidado recorre ao GitHub. O coletor pode ficar ausente,
+Se ele não iniciar, a compilação do convidado recorre ao GitHub. O agregador do grupo pode ficar ausente,
 mas os painéis incorporados do Grafana ainda são implantados.
 O agregador lê os registros dos serviços no serviço Syzygy. Quando o executor de testes também está
 em execução nessa máquina, o serviço do hospedeiro (porta 8080 por padrão) publica o estado do
@@ -1219,7 +1229,7 @@ TLS mútuo na inicialização e a cada hora. Assim, a VM recebe a nova senha
 sem precisar ser recriada. Cada VM de serviço usa um certificado de cliente
 assinado pela Config CA do hospedeiro que a criou. O serviço de configuração
 continua em execução em segundo plano depois que o script de inicialização
-termina e respeita `configService.enabled` (padrão `true`). O cache usa os
+termina e respeita `configurationService.enabled` (padrão `true`). O cache usa os
 registros dos serviços para preencher o painel Extension hosts.
 
 <a id="42e5cdfd-0036"></a>
@@ -1232,7 +1242,7 @@ Aplica-se a:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
-Quando `configService.enabled` tem o valor true, verifique a negociação mTLS
+Quando `configurationService.enabled` tem o valor true, verifique a negociação mTLS
 usada pelo convidado antes que a etapa 3 crie a VM de cache. `New-VM` usa
 a Config CA do hospedeiro para emitir o certificado de cliente. Se o serviço
 de escuta estiver habilitado e a negociação falhar, o script de inicialização
@@ -1310,7 +1320,7 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-cachingproxyservicevmps1-configure-shared-nat-forwarding"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Etapa 5: macOS em ponte -- aguardar o DHCP da VM de cache e o squid escutar
+## test/service/Start-CachingProxyServiceVM.ps1: Resolver o endereço da VM
 
 Aplica-se a:
 
@@ -1319,10 +1329,10 @@ Aplica-se a:
 No modo Bridged, a NIC da VM de cache se conecta à interface LAN do hospedeiro,
 portanto o cache obtém seu endereço do servidor DHCP da LAN. Antes de aguardar,
 a inicialização resolve a /24 da LAN do hospedeiro a partir do IPv4 da rota
-padrão (`Get-BestHostIp`); sem ele não há sub-rede para pesquisar, e a
+padrão (`Get-BestHostIP`); sem ele não há sub-rede para pesquisar, e a
 inicialização termina com um erro.
 
-Resolve-UtmGuestIpByMac então consulta por até 15 minutos, a cada 5 segundos.
+Resolve-UtmGuestIPByMac então consulta por até 15 minutos, a cada 5 segundos.
 Cada rodada tenta, nesta ordem:
 
 1. O endereço que o agente do convidado informa por `utmctl ip-address`, mantido
@@ -1349,8 +1359,8 @@ candidato, ou que nenhum endereço foi encontrado, e pede ao operador que
 confirme primeiro que a VM ainda está em execução (`utmctl status`): uma VM
 parada ou suspensa durante a varredura parece igual a uma que nunca obteve uma
 concessão. O cache em ponte é acessível diretamente na LAN, portanto este ramo
-não inicia encaminhadores de porta no hospedeiro e não precisa de sudo; a
-Etapa 6 remove os encaminhadores legados do lado do hospedeiro.
+não inicia encaminhadores de porta no hospedeiro e não precisa de sudo.
+Assim que o endereço é conhecido, ele remove os encaminhadores antigos.
 
 O ramo Shared-NAT, cujos ponteiros de descoberta e de sudo também levam até
 aqui, usa o mesmo auxiliar na sub-rede do Shared NAT (192.168.64.0/24, com o
@@ -1377,19 +1387,21 @@ remota); todo o restante continua sendo ativado.
 
 <a id="testservicestart-cachingproxyservicevmps1-step-6-macos-bridged----tear-down-legacy-host-side-forwarders"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Etapa 6: macOS com bridge -- encerrar encaminhadores legados do lado do hospedeiro
+## test/service/Start-CachingProxyServiceVM.ps1: Remover encaminhadores antigos do hospedeiro
 
 Aplica-se a:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
+No Mac em modo ponte, remova os mapeamentos de portas antigos antes de
+salvar o endereço na LAN.
 Persista o IP LAN da VM de cache para que os provisionadores de convidados e o
-caminho rápido do host service não precisem redescobri-lo. O
+caminho rápido do serviço do hospedeiro não precisem redescobri-lo. O
 hospedeiro acessa o cache diretamente na LAN (mesma /24); os provisionadores de convidados
 incorporam o certificado CA em base64, buscando-o por
 `curl http://<cacheIp>/yuruna-squid-ca.crt` a partir do hospedeiro.
 
-A reimportação é obrigatória após Initialize-YurunaHost da Etapa 5:
+A reimportação é obrigatória após a chamada a Initialize-YurunaHost durante a descoberta do endereço:
 docs/workarounds.md#nested-non-global-import-evicts-a-callers-view-of-a-module
 
 As restrições adicionais de implementação estão nas [justificativas do código do hospedeiro, em inglês](https://yuruna.link/42f52e37-0012).
@@ -1398,13 +1410,13 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-cachingproxyservicevmps1-linux----re-query-the-cache-vm-ip-for-persistence--summary"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Linux -- consultar novamente o IP da VM de cache para persistência e resumo
+## test/service/Start-CachingProxyServiceVM.ps1: Configurar o encaminhamento de portas
 
 Aplica-se a:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
-Exposição à LAN. Em uma rede verificada como conectada por bridge ao hospedeiro,
+No KVM, quando o hospedeiro confirma que a rede usa uma ponte,
 a VM tem seu próprio IP LAN e os consumidores remotos a acessam
 diretamente em $cacheIp. Na rede NAT 'default', a VM é
 acessível somente pelo hospedeiro, portanto Add-PortMap instala encaminhadores
@@ -1417,7 +1429,7 @@ convidados NAT, e contornar isso depende do backend do firewall.
 O PAINEL do grupo não funciona neste caminho NAT, e o encaminhador
 não pode fazê-lo funcionar: systemd-socket-proxyd origina novamente cada
 conexão a partir do hospedeiro, portanto o squid registra UM IP de cliente (o gateway
-NAT 192.168.122.1) para toda a LAN. O pool-aggregator-service
+NAT 192.168.122.1) para toda a LAN. O agregador do grupo
 descobre hospedeiros pelo IP real de cliente no log do squid, portanto não descobre
 nenhum, e http://<this-host>:3000/d/yuruna-pool/yuruna-hosts mostra
 "No data". Um serviço de proxy de cache que apenas armazena em cache (convidados do mesmo hospedeiro)
@@ -1469,14 +1481,14 @@ Aplica-se a:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
-Wi-Fi/NAT compartilhado: o cache está em $cacheIp (192.168.64.x). No macOS 26
+Wi-Fi/NAT compartilhado: o cache está em $cacheIP (192.168.64.x). No macOS 26
 UTM vmnet-shared, toda VM ingressa em uma única bridge (192.168.64.1), e os convidados
 roteiam diretamente entre si, portanto ESTE hospedeiro E uma VM de teste iniciada no
-mesmo Mac acessam o cache em $cacheIp sem variável de ambiente e sem
+mesmo Mac acessam o cache em $cacheIP sem variável de ambiente e sem
 encaminhador do lado do hospedeiro -- o convidado o descobre automaticamente. Os encaminhadores pwsh
-em $cacheLanIp existem SOMENTE para hospedeiros remotos da LAN e fazem o possível:
+em $cacheLanIP existem SOMENTE para hospedeiros remotos da LAN e fazem o possível:
 qualquer ciclo que execute Remove-PortMap (uma execução de teste, uma
-reinicialização de host-service) os encerra, portanto $cacheLanIp não é um
+reinicialização de host-service) os encerra, portanto $cacheLanIP não é um
 endereço confiável em estado estável.
 
 As restrições adicionais de implementação estão nas [justificativas do código do hospedeiro, em inglês](https://yuruna.link/42f52e37-0014).
@@ -1560,7 +1572,7 @@ Por que isso é necessário e o contrato de despacho de Test.PortOwner.psm1:
 https://yuruna.link/42d38664
 
 -Elevate: assume a porta mesmo quando seu detentor é alguém que esta conta não consegue encerrar.
-Nesse caso, o detentor quase sempre é um host service que esta mesma infraestrutura de testes
+Nesse caso, o detentor quase sempre é um serviço do hospedeiro que esta mesma infraestrutura de testes
 deixou como ROOT durante uma execução anterior com sudo -- invisível para um
 lsof sem privilégios e imune a um kill sem privilégios. Devolver isso na forma de instruções faz
 o operador concluir uma limpeza causada pela infraestrutura de testes e que ela mesma pode realizar; ela já
@@ -1689,8 +1701,8 @@ cache ali custa silenciosamente todos os downloads do ciclo.
 
 Resolva PRIMEIRO o cache configurado pelo operador. A sondagem consulta somente
 $Env:YURUNA_CACHING_PROXY_SERVICE_IP e o próprio arquivo de estado da VM de cache deste
-hospedeiro -- nunca vmStart.cachingProxyIp -- e essa variável de ambiente é
-publicada pela verificação de proxy de cache do ciclo. Um host service iniciado por
+hospedeiro -- nunca vmStart.cachingProxyIPAddress -- e essa variável de ambiente é
+publicada pela verificação de proxy de cache do ciclo. Um serviço do hospedeiro iniciado por
 qualquer coisa que não seja um ciclo em execução, portanto, faz a sondagem sem nenhuma das fontes
 definidas, não encontra nada e relata como ausente um cache remoto que está ativo e
 servindo. O mesmo arquivo é a origem do link Dashboards, portanto a
@@ -1731,11 +1743,11 @@ veredito 'external' errado encerra os encaminhadores, enquanto
 um veredito 'local' errado apenas reafirma um mapeamento de porta.
 
 Initialize-YurunaHost já foi chamado acima; Add-PortMap /
-Remove-PortMap / Get-BestHostIp agora podem ser resolvidos por Yuruna.Host.
+Remove-PortMap / Get-BestHostIP agora podem ser resolvidos por Yuruna.Host.
 
 Serialize todo o bloco de classificação e gravação em relação à
 atualização por ciclo do executor e à ativação de um
-caching-proxy-service. Add-PortMap substitui os encaminhadores do cache pela sua
+proxy de cache. Add-PortMap substitui os encaminhadores do cache pela sua
 lista, portanto dois gravadores cujas listas de portas sejam diferentes removem os mapeamentos netsh, as regras de firewall
 e os encaminhadores um do outro; e um encaminhador instalado à frente de
 um cache conectado por BRIDGE substitui o caminho direto da LAN por NAT do kernel,
@@ -1757,11 +1769,13 @@ e subiquity vê "Connection failed [IP: 192.168.64.1
 o IP real da VM no arquivo de estado de yuruna-caching-proxy-service
 gravado por Start-CachingProxyServiceVM.ps1.
 
-Alternativa do macOS: a inicialização do host service seleciona as portas 80 e 3000, além dos
-remapeamentos configurados dos proxies HTTP e HTTPS. Cada porta tem seu próprio pidfile,
+Na alternativa do macOS, a inicialização do serviço do hospedeiro encaminha as
+portas 80 e 3000 sem remapeamento, encaminha o SSH da porta 8022 para
+a 22 e direciona as portas configuradas dos proxies HTTP e HTTPS para
+3138 e 3139. Cada porta tem seu próprio arquivo de PID,
 portanto atualizar uma não remove as outras. O caminho normal de cache conectado por bridge
 remove os encaminhadores do hospedeiro e usa o endereço LAN da VM de cache.
-No Windows, todos os mapeamentos de portas do caching-proxy-service são repetidos na lista de cada
+No Windows, todos os mapeamentos de portas do proxy de cache são repetidos na lista de cada
 chamador porque Add-PortMap substitui o estado netsh e de firewall do cache pela
 lista recebida; omitir qualquer um aqui o removeria a cada reinicialização de
 host-service.
@@ -1789,15 +1803,14 @@ seu caminho normal de cache conectado por bridge não precisa de uma vinculaçã
 Os valores das portas vêm das variáveis de ambiente YURUNA_CACHING_PROXY_SERVICE_*_PORT
 (padrões 3128 / 3129).
 
-O conjunto de portas expostas (incluindo a saída contínua de 9302 do caching-proxy-parser-service)
-vem de Get-CachingProxyServiceExposedPort para que
-não possa divergir da lista de instalação de Start-CachingProxyServiceVM;
-Add-PortMap substitui os encaminhadores do cache por esse conjunto, portanto uma
-porta removida fica indisponível na reinstalação. O macOS remapeia apenas as duas portas que o
-operador abre manualmente: Grafana e 80 -- onde
-fica a página inicial da VM de proxy de cache e, portanto,
-para onde aponta o link Dashboards abaixo.
-Sem 80, esse link não acessa nada a partir de um hospedeiro Mac.
+No Windows, o serviço do hospedeiro e Start-CachingProxyServiceVM usam a mesma
+lista de Get-CachingProxyServiceExposedPort, incluindo a porta 9302 para
+a saída contínua do parser e a 9400 para o agregador do grupo. Add-PortMap
+substitui os encaminhadores e remove as portas omitidas. No macOS com
+Shared NAT, o inicializador da VM usa primeiro a lista compartilhada e o
+remapeamento de SSH. Ao atualizar os encaminhadores, o serviço do hospedeiro e o
+executor usam a lista reduzida acima. A porta 80 permite que o link
+Dashboards abra a página inicial da VM de cache.
 
 A porta 80 na VM de proxy de cache serve a página inicial dessa VM:
 um índice dos painéis Grafana e dos serviços de extensão,
@@ -1857,7 +1870,7 @@ do executor externo. Sem -RedirectStandardOutput / -RedirectStandardError,
 este processo neto herda os identificadores de console do pai. A cadeia
 é: Start-TestRunner.ps1 cria modules/Invoke-TestRunnerInnerLoop.ps1 com
 Start-Process -NoNewWindow (console compartilhado); o executor interno aqui cria
-o host service de longa duração, que, sem redirecionamento explícito,
+o serviço do hospedeiro de longa duração, que, sem redirecionamento explícito,
 também herda esses identificadores compartilhados. Quando o ciclo interno termina e
 WaitForExit() do externo retorna, o processo neto ainda mantém os
 identificadores de console abertos -- o que, no Windows, pode manter o
@@ -1879,7 +1892,7 @@ ramo macOS abaixo obtém o mesmo efeito por '</dev/null' na
 invocação bash -- o redirecionamento do bash aceita o nome do dispositivo
 diretamente, portanto nenhum arquivo sentinela é necessário ali.
 
-No macOS/Linux, desacople o host service da tarefa de terminal do shell
+No macOS/Linux, desacople o serviço do hospedeiro da tarefa de terminal do shell
 do executor de testes. `bash -c` executa um shell NÃO interativo, portanto o controle de tarefas está
 desligado, e um simples `&` deixa o processo em segundo plano no grupo
 de processos do chamador: a saída desse shell então demora porque sua tarefa de terminal
@@ -1967,7 +1980,7 @@ e pode gastar todo o seu tempo limite em um hospedeiro em que este serviço nunc
 
 Gravado como seu próprio arquivo em vez de usar os auxiliares de marcador de serviço
 de extensão: eles são identificados por uma área de extensão que tem um manifesto de serviço
-por trás, e o host service é infraestrutura do lado do hospedeiro em vez de uma
+por trás, e o serviço do hospedeiro é infraestrutura do lado do hospedeiro em vez de uma
 extensão. Reutilizar esse mecanismo significaria declará-lo como uma extensão.
 
 <a id="42e5cdfd-0049"></a>
@@ -1983,7 +1996,7 @@ Aplica-se a:
 O servidor se vincula a http://*:$Port para que o socket esteja em todas as interfaces, mas um
 firewall do hospedeiro DESCARTA silenciosamente o TCP de entrada em interfaces que não sejam loopback sem uma
 regra de permissão -- portanto a sondagem localhost acima passa, enquanto um navegador da LAN (e o
-serviço pool-aggregator) excede o tempo limite. AUTORREPARO que faz o possível: garanta a regra de permissão quando
+agregador do grupo) excede o tempo limite. AUTORREPARO que faz o possível: garanta a regra de permissão quando
 esta inicialização tiver privilégios (administrador do Windows / root|sudo no Linux); caso contrário, avise com a
 orientação de correção duradoura somente quando for possível determinar inequivocamente que há bloqueio.
 -NonInteractive impede que uma inicialização sem privilégios solicite entrada e fique travada; um
@@ -1997,7 +2010,9 @@ do hospedeiro, e o listener que ela restaura era acessível antes.
 
 <a id="testservicestop-cachingproxyservicevmps1-clear-an-abandoned-bring-up-lock"></a>
 
-## test/service/Stop-CachingProxyServiceVM.ps1: Limpar um bloqueio abandonado de ativação do caching-proxy-service
+<a id="testservicestop-cachingproxyservicevmps1-limpar-um-bloqueio-abandonado-de-ativação-do-caching-proxy-service"></a>
+
+## test/service/Stop-CachingProxyServiceVM.ps1: Limpar um bloqueio abandonado de ativação do proxy de cache
 
 Aplica-se a:
 
@@ -2008,7 +2023,7 @@ de um caching-proxy-service.lock que permaneça adquirido indevidamente. Isso n�
 é executado dentro do pwsh do chamador, portanto uma ativação que saia sem liberar o bloqueio
 registra o shell interativo de longa duração do operador como detentor -- esse shell
 continua ativo, a limpeza de estado obsoleto durante a aquisição nunca ocorre, e todo Start posterior é
-recusado ("Another caching-proxy-service bring-up holds the lock").
+recusado ("Another proxy de cache bring-up holds the lock").
 Um detentor realmente ATIVO DE OUTRO PROCESSO (uma recriação real em outro processo, ainda
 dentro do limite de idade) é apenas relatado: Stop não deve tomar seu bloqueio.
 Isso é feito PRIMEIRO -- antes que o encerramento altere a VM -- para que o aviso chegue ao

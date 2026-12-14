@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4243f981-9a67-4b29-81f5-966316b4be67
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -100,6 +100,47 @@ try {
         Sort-Object Version -Descending | Select-Object -First 1
     if (-not $pesterModule) { throw 'Pester 6.x is required. Run tools/Install-TestModule.ps1 to install it.' }
     Import-Module $pesterModule.Path -Force -ErrorAction Stop
+
+    # --- REGION: Record host exclusions
+    # Standalone Pester discards PassThru. Its NUnit 2.5 exporter reads a
+    # skipped case's FailureMessage but does not retain tags or parent guards.
+    # Capture that evidence while the Pester 6 block tree is still available.
+    & (Get-Module Pester) {
+        $script:additionalPlugins = @(New-PluginObject -Name 'YurunaHostExclusions' -RunEnd {
+            param($Context)
+            $platform = if ($IsWindows) { 'windows' } elseif ($IsMacOS) { 'macos' } else { 'linux' }
+            Fold-Block -Block $Context.Blocks -OnTest {
+                param($test)
+                if (-not $test.Skipped) { return }
+                $item = $test
+                while ($item) {
+                    $tags = @($item.Tag | Where-Object { $_ -like 'Host:*' })
+                    if ($tags.Count) {
+                        if ($tags.Count -ne 1 -or $tags[0] -cnotmatch '^Host:(windows|linux|macos)(,(windows|linux|macos))*$' -or
+                            $platform -in $tags[0].Substring(5).Split(',')) { return }
+                        break
+                    }
+
+                    # Read only a literal OS guard on this declaration. A tool
+                    # check, mixed expression or a plain -Skip stays chargeable.
+                    $command = $item.ScriptBlock.Ast.Parent.Parent
+                    if ($item.Skip -and $command -is [Management.Automation.Language.CommandAst] -and
+                        $command.GetCommandName() -in 'Describe', 'Context', 'It') {
+                        $guard = $command.CommandElements | Where-Object {
+                            $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -eq 'Skip'
+                        }
+                        if ($guard.Argument.Extent.Text -match '^\(?\s*(-not\s+|!\s*)?\$Is(Windows|Linux|MacOS)\s*\)?$' -and
+                            (($Matches[2] -eq $platform) -xor [bool]$Matches[1])) { break }
+                    }
+                    $item = if ($item -eq $test) { $test.Block } else { $item.Parent }
+                }
+                if ($item) {
+                    $test | Add-Member -NotePropertyName FailureMessage -NotePropertyValue "Fixture excludes host $platform"
+                }
+            }
+        })
+    }
+
     $PesterPreference = New-PesterConfiguration
     $PesterPreference.Output.Verbosity      = 'None'
     $PesterPreference.TestResult.Enabled    = $true

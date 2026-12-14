@@ -133,16 +133,16 @@ func (s *Reader) Cycles(lokiPushURL, pool string, window time.Duration, now time
 			capped += len(st.Values)
 			for _, v := range st.Values {
 				var e struct {
-					HostId        string `json:"hostId"`
-					CycleStartUtc string `json:"cycleStartUtc"`
-					OverallStatus string `json:"overallStatus"`
-					FailureClass  string `json:"failureClass"`
-					BaseUrl       string `json:"baseUrl"`
+					HostId            string `json:"hostId"`
+					CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
+					OverallStatus     string `json:"overallStatus"`
+					FailureClass      string `json:"failureClass"`
+					BaseUrl           string `json:"baseUrl"`
 				}
-				if json.Unmarshal([]byte(v[1]), &e) != nil || e.HostId == "" || e.CycleStartUtc == "" {
+				if json.Unmarshal([]byte(v[1]), &e) != nil || e.HostId == "" || e.CycleStartTimeUTC == "" {
 					continue
 				}
-				key := poolstate.CycleKey(e.HostId, e.CycleStartUtc)
+				key := poolstate.CycleKey(e.HostId, e.CycleStartTimeUTC)
 				evTime := now
 				if ns, perr := strconv.ParseInt(v[0], 10, 64); perr == nil {
 					evTime = time.Unix(0, ns)
@@ -381,7 +381,7 @@ func (s *Reader) ApplyIncidentLines(streams [][][2]string, now time.Time) int {
 // Presence re-seeds the collector's VOLATILE in-memory host
 // view from the {src=presence} beacon feed on startup, so a host discovered before
 // a restart is re-probed at its last-known IP even when it is generating no fresh
-// proxy traffic (a paused runner, or a stash-only host that runs no test cycles and
+// proxy traffic (a paused runner, or a stash-only host that runs no cycles and
 // so emits no {src=cycle} transition for Cycles to seed from). Without
 // this a restart drops such a host from the dashboard until it next pulls through
 // the proxy -- the discovery-liveness gap. Best-effort: any Loki error leaves the

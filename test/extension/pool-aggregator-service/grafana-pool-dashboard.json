@@ -1,6 +1,6 @@
 {
   "uid": "yuruna-pool",
-  "title": "Yuruna hosts",
+  "title": "Yuruna hosts dashboard",
   "tags": ["yuruna", "pool"],
   "schemaVersion": 39,
   "version": 13,
@@ -31,7 +31,7 @@
       "id": 18,
       "type": "stat",
       "title": "Lab token",
-      "description": "The lab connection token and the collector's health. Blue when enrollment is open: a joining host redeems the 6-character code (pwsh test/lab/Set-LabToken.ps1 -LabToken CODE); the code is select-and-copy text -- there is no need to retype it. It omits i, l, o, 0 and 1, and a code you have just read stays valid for about three minutes, so there is no need to rush it. Red when the collector behind this dashboard has stopped: every panel may be stale. Gray when the token exchange is off. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "The lab token and the pool aggregator's health. Blue when enrollment is open: a host redeems the six-character lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken CODE); copy and paste the token. It omits i, l, o, 0 and 1, and a token you have just read stays valid for about three minutes, so there is no need to rush it. Red when the pool aggregator behind this dashboard has stopped: every panel may be stale. Gray when the token exchange is off. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
       "targets": [
@@ -45,7 +45,7 @@
       "id": 2,
       "type": "stat",
       "title": "Hosts total",
-      "description": "Distinct pool hosts seen within the aggregator's host TTL (24h by default, -host-ttl), keyed on the stable hostId (reachable or not). Driven by yuruna_pool_hosts_total from the pool-aggregator-service. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "Distinct pool hosts seen within the aggregator's host TTL (24h by default, -host-ttl), keyed on the stable hostId (reachable or not). Driven by yuruna_pool_hosts_total from the pool-aggregator-service. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
       "targets": [
@@ -58,7 +58,7 @@
       "id": 19,
       "type": "stat",
       "title": "Success%",
-      "description": "Share of terminal cycles lab-wide that passed, within the selected time range (top-right). Includes historical cycles from hosts no longer in the live table. Shows 'n/a' when no cycle finished in range -- deliberately not 100%, so an idle pool cannot look healthy. Red below 95%, amber below 100%, green at 100%. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "Share of terminal cycles lab-wide that passed, within the selected time range (top-right). Includes historical cycles from hosts no longer in the live table. Shows 'n/a' when no cycle finished in range -- deliberately not 100%, so an idle pool cannot look healthy. Red below 95%, amber below 100%, green at 100%. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
       "datasource": { "type": "loki", "uid": "yuruna-loki" },
       "targets": [
@@ -71,7 +71,7 @@
       "id": 4,
       "type": "stat",
       "title": "Failed cycles",
-      "description": "Cycles that finished 'fail' across the whole LAB within the dashboard's selected time range (top-right), including hosts no longer in the live table. Counted from the Loki transition log (exact; reaches back to Loki retention, unlike a Prometheus counter window). Green when zero; red when any. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "Cycles that finished 'fail' across the whole LAB within the dashboard's selected time range (top-right), including hosts no longer in the live table. Counted from the Loki transition log (exact; reaches back to Loki retention, unlike a Prometheus counter window). Green when zero; red when any. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
       "datasource": { "type": "loki", "uid": "yuruna-loki" },
       "targets": [
@@ -84,7 +84,7 @@
       "id": 20,
       "type": "stat",
       "title": "Total cycles",
-      "description": "Terminal cycles lab-wide within the selected time range, including hosts no longer in the live table; also the denominator behind Success%. A still-running cycle has no terminal status and is not counted. The dashboard is lab-wide -- per-pool figures live on the pool-control board. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "Terminal cycles lab-wide within the selected time range, including hosts no longer in the live table; also the denominator behind Success%. A still-running cycle has no terminal status and is not counted. The dashboard is lab-wide -- per-pool figures live on the pool-control board. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
       "datasource": { "type": "loki", "uid": "yuruna-loki" },
       "targets": [
@@ -97,7 +97,7 @@
       "id": 21,
       "type": "stat",
       "title": "Addresses in use",
-      "description": "MEASURED count of IPv4 addresses the lab holds now: the proxy's observed clients plus registered hosts' addresses, deduplicated. A FLOOR, not a ceiling -- whatever is invisible to both sources is not counted. It says nothing about the DHCP pool: scope size and free leases live on the DHCP server; read those before concluding exhaustion. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "MEASURED count of IPv4 addresses the lab holds now: the proxy's observed clients plus registered hosts' addresses, deduplicated. A FLOOR, not a ceiling -- whatever is invisible to both sources is not counted. It says nothing about the DHCP pool: scope size and free leases live on the DHCP server; read those before concluding exhaustion. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
       "targets": [
@@ -110,7 +110,7 @@
       "id": 17,
       "type": "table",
       "title": "Extension hosts",
-      "description": "Extension services (e.g. stash, pool-control, download-agent), one row per service. Address is the machine that serves it, usually a service VM at its own address; Host ID is the host that registered it, from the same Host ID namespace as Pool hosts. The Extension link opens that service's UI, already unlocked unless the proxy mints no token. Extension-only hosts have no status page: open hosts from the Pool hosts table instead. Click a Host ID for its full GUID form. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "Extension services (e.g. stash, pool-control, download-agent), one row per service. Address is the machine that serves it, usually a service VM at its own address; Host ID is the host that registered it, from the same Host ID namespace as Pool hosts. The Extension link opens that service's UI, already unlocked unless the proxy mints no token. Extension-only hosts have no status page: open hosts from the Pool hosts table instead. Click a Host ID for its full GUID form. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 4, "w": 24, "x": 0, "y": 22 },
       "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
       "targets": [
@@ -145,7 +145,7 @@
             "matcher": { "id": "byName", "options": "Extension" },
             "properties": [
               { "id": "custom.width", "value": 240 },
-              { "id": "mappings", "value": [ { "type": "value", "options": { "stash-service": { "text": "Stash service", "index": 0 }, "pool-control-service": { "text": "Pool-control service", "index": 1 }, "download-agent-service": { "text": "Download-agent service", "index": 2 }, "caching-proxy-service": { "text": "Caching-proxy service", "index": 3 } } } ] },
+              { "id": "mappings", "value": [ { "type": "value", "options": { "stash-service": { "text": "Stash service", "index": 0 }, "pool-control-service": { "text": "Pool control service", "index": 1 }, "download-agent-service": { "text": "Download agent", "index": 2 }, "caching-proxy-service": { "text": "Caching proxy", "index": 3 } } } ] },
               { "id": "links", "value": [ { "title": "Open extension service UI", "url": "${aggregator}${__data.fields.goPath}", "targetBlank": true } ] }
             ]
           },
@@ -162,7 +162,7 @@
       "id": 6,
       "type": "table",
       "title": "Pool hosts",
-      "description": "One row per discovered host, named only by its opaque Host ID -- hostname-free, safe to expose unauthenticated. Pass and Fail combine cycles from this ID and any prior ID handed over to it within the selected time range. Yellow preflight failures are runner attempts, excluded from cycle counts. Watch Status first: 'runner stopped' means the results below are a record, not a live reading, and 'runner lost mid-cycle' means the runner died inside a cycle and nothing restarted it. Control says whether the host link will let you drive the host ('remote' works; 'onsite' will 403); the link always opens read-only. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "One row per discovered host, named only by its opaque Host ID -- hostname-free, safe to expose unauthenticated. Pass and Fail combine cycles from this ID and any prior ID handed over to it within the selected time range. Yellow preflight failures are runner attempts, excluded from cycle counts. Watch Status first: 'runner stopped' means the results below are a record, not a live reading, and 'runner lost mid-cycle' means the runner died inside a cycle and nothing restarted it. Control says whether the host link will let you drive the host ('remote' works; 'onsite' will 403); the link always opens read-only. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 9, "w": 24, "x": 0, "y": 13 },
       "datasource": { "type": "datasource", "uid": "-- Mixed --" },
       "targets": [
@@ -184,7 +184,7 @@
           "Value #D": { "aggregations": ["sum"], "operation": "aggregate" },
           "Value #C": { "aggregations": ["sum"], "operation": "aggregate" },
           "Value #B": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
-          "cycleStartUtc": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
+          "cycleStartTimeUtc": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
           "baseUrl": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
           "cycleFolderUrl": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
           "commitUrl": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
@@ -203,7 +203,7 @@
               "version (lastNotNull)": "Version",
               "commit (lastNotNull)": "Commit",
               "status (lastNotNull)": "Status",
-              "cycleStartUtc (lastNotNull)": "Last cycle",
+              "cycleStartTimeUtc (lastNotNull)": "Last cycle",
               "Value #B (lastNotNull)": "Last seen",
               "Value #C (sum)": "Pass",
               "Value #D (sum)": "Fail",
@@ -223,7 +223,7 @@
               "Value #D (sum)": 6,
               "Value #C (sum)": 7,
               "Value #B (lastNotNull)": 8,
-              "cycleStartUtc (lastNotNull)": 9,
+              "cycleStartTimeUtc (lastNotNull)": 9,
               "baseUrl (lastNotNull)": 10,
               "cycleFolderUrl (lastNotNull)": 11,
               "commitUrl (lastNotNull)": 12,
@@ -269,7 +269,7 @@
               { "id": "mappings", "value": [ { "type": "regex", "options": { "pattern": "^(.{8}).*$", "result": { "text": "$1" } } } ] },
               { "id": "links", "value": [
                 { "title": "${__data.fields.hostIdDashed}", "url": "#" },
-                { "title": "Open host status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true }
+                { "title": "Open status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true }
               ] }
             ]
           },
@@ -285,7 +285,7 @@
                 "skew": { "text": "onsite (clock skew)", "color": "#eab308", "index": 3 },
                 "unknown": { "text": "unknown", "color": "#9ca3af", "index": 4 }
               } } ] },
-              { "id": "links", "value": [ { "title": "Open host status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true } ] }
+              { "id": "links", "value": [ { "title": "Open status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true } ] }
             ]
           },
           {
@@ -353,7 +353,7 @@
       "id": 7,
       "type": "state-timeline",
       "title": "Host state over time (host x UTC time)",
-      "description": "One row per host, one color per observed host state; times are UTC. Yellow preflight failures happen before a cycle starts and do not count as failed cycles. Red means a test cycle or another runner failure. Violet means the runner died inside a cycle. Open results or diagnostics to inspect the matching attempt or cycle; share applies to cycles. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "One row per host, one color per observed host state; times are UTC. Yellow preflight failures happen before a cycle starts and do not count as failed cycles. Red means a cycle or another runner failure. Violet means the runner died inside a cycle. Open results or diagnostics to inspect the matching attempt or cycle; share applies to cycles. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
       "gridPos": { "h": 9, "w": 24, "x": 0, "y": 4 },
       "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
       "targets": [
@@ -377,7 +377,7 @@
               "targetBlank": true
             },
             {
-              "title": "Open host status page",
+              "title": "Open status page",
               "url": "${aggregator}/go/host?host=${__field.labels.hostId}&pool=${pool}",
               "targetBlank": true
             },
@@ -418,7 +418,7 @@
           "id": 13,
           "type": "logs",
           "title": "Incidents (open / resolved)",
-          "description": "Incident lifecycle: a host opens an incident at N or more failed cycles within a trailing window (default 3 in 2h) and resolves once the window clears. Each line carries the incident's failure class; a cross-host incident requires the same class on every host. From the aggregator's incident correlation (src=incident in Loki). Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "Incident lifecycle: a host opens an incident at N or more failed cycles within a trailing window (default 3 in 2h) and resolves once the window clears. Each line carries the incident's failure class; a cross-host incident requires the same class on every host. From the aggregator's incident correlation (src=incident in Loki). Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -430,7 +430,7 @@
           "id": 15,
           "type": "table",
           "title": "Failures by class & severity (window)",
-          "description": "The failure-class histogram: step_failure events over the dashboard time range, grouped by failureClass + severity. Driven by the per-step NDJSON tailed into Loki (src=event, event=step_failure). Click a failure class for its meaning and first checks. Sorted by count -- the dominant failure modes across the pool. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "The failure-class histogram: step_failure events over the dashboard time range, grouped by failureClass + severity. Driven by the per-step NDJSON tailed into Loki (src=event, event=step_failure). Click a failure class for its meaning and first checks. Sorted by count -- the dominant failure modes across the pool. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": {"h": 8, "w": 24, "x": 0, "y": 32},
           "datasource": {"type": "loki", "uid": "yuruna-loki"},
           "targets": [
@@ -458,7 +458,7 @@
           "id": 10,
           "type": "logs",
           "title": "Recent step failures across the pool (which step failed)",
-          "description": "step_failure events tailed from each host's per-cycle NDJSON: the failing step's action, number, failure class, severity and reason, per host/cycle. Expand a line for full detail; the table's deep-links open that host's full cycle artifacts. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "step_failure events tailed from each host's per-cycle NDJSON: the failing step's action, number, failure class, severity and reason, per host/cycle. Expand a line for full detail; the table's deep-links open that host's full cycle artifacts. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 9, "w": 24, "x": 0, "y": 40 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -470,7 +470,7 @@
           "id": 33,
           "type": "logs",
           "title": "Host restarts and runner faults across the pool",
-          "description": "host_restart, runner_ended_by_signal and runner_fault events from each host's per-cycle NDJSON: a host that booted after a cycle's last write (the aborted cycle, its last write, the boot time and the seconds from that write to the boot, not downtime), a runner a signal ended on a host that has not rebooted since, and a fault the outer runner published (failure class, stage, message and the path of the attempt's record). The runner queues these while no cycle is open, so each arrives with that host's next cycle, under its own timestamp. Beside them, what the collector observed itself, when it observed it: runner_lost (a runner that died mid-cycle while its host kept answering: the signal, when, and how the runner was started), host_unreachable (a host silent for 5 minutes: when it was last seen and why the last probe failed) and host_dropped (a host the host TTL removed from the view). Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "host_restart, runner_ended_by_signal and runner_fault events from each host's per-cycle NDJSON: a host that booted after a cycle's last write (the aborted cycle, its last write, the boot time and the seconds from that write to the boot, not downtime), a runner a signal ended on a host that has not rebooted since, and a fault the outer runner published (failure class, stage, message and the path of the attempt's record). The runner queues these while no cycle is open, so each arrives with that host's next cycle, under its own timestamp. Beside them, what the collector observed itself, when it observed it: runner_lost (a runner that died mid-cycle while its host kept answering: the signal, when, and how the runner was started), host_unreachable (a host silent for 5 minutes: when it was last seen and why the last probe failed) and host_dropped (a host the host TTL removed from the view). Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 9, "w": 24, "x": 0, "y": 49 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -482,7 +482,7 @@
           "id": 11,
           "type": "logs",
           "title": "Cycle event stream across the pool (all steps)",
-          "description": "Every per-cycle NDJSON event (cycle_start / step_end / step_failure / typed sub-events) tailed from each host. Use the Grafana log search to filter, e.g. cycleStartUtc=... or event=step_end. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "Every per-cycle NDJSON event (cycle_start / step_end / step_failure / typed sub-events) tailed from each host. Use the Grafana log search to filter, e.g. cycleStartTimeUtc=... or event=step_end. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 10, "w": 24, "x": 0, "y": 58 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -494,7 +494,7 @@
           "id": 9,
           "type": "logs",
           "title": "Cycle status transitions across the pool (24h)",
-          "description": "One line each time a host's cycle changes state (running -> pass/fail), from the status.json poll: hostId, cycleStartUtc, overallStatus and a baseUrl for drill-down. The cycle-level audit trail behind the table and timeline above. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "One line each time a host's cycle changes state (running -> pass/fail), from the status.json poll: hostId, cycleStartTimeUtc, overallStatus and a baseUrl for drill-down. The cycle-level audit trail behind the table and timeline above. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 9, "w": 24, "x": 0, "y": 68 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -506,7 +506,7 @@
           "id": 16,
           "type": "table",
           "title": "Incidents by failure class (window)",
-          "description": "Per-host incidents over the dashboard time range, grouped by the dominant failure class carried ON the incident object (dominantClass on the src=incident open line). Distinct from 'Failures by class & severity' above, which counts step_failure events regardless of whether they formed an incident -- this counts the incidents themselves. Sorted by count. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "Per-host incidents over the dashboard time range, grouped by the dominant failure class carried ON the incident object (dominantClass on the src=incident open line). Distinct from 'Failures by class & severity' above, which counts step_failure events regardless of whether they formed an incident -- this counts the incidents themselves. Sorted by count. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 8, "w": 24, "x": 0, "y": 77 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -530,7 +530,7 @@
           "id": 26,
           "type": "stat",
           "title": "zot /v2/ liveness",
-          "description": "Whether the registry cache on the proxy VM answers GET /v2/ -- the check every guest-side gate performs before a pull. Green 'up' when it does, red 'DOWN' when it does not, 'n/a' when the probe has not run. Green here, with every other guest still present in the per-client panels below, means a guest that blamed the caching proxy lost its own path to the lab, not the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "Whether the registry cache on the proxy VM answers GET /v2/ -- the check every guest-side gate performs before a pull. Green 'up' when it does, red 'DOWN' when it does not, 'n/a' when the probe has not run. Green here, with every other guest still present in the per-client panels below, means a guest that blamed the caching proxy lost its own path to the lab, not the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 4, "w": 6, "x": 0, "y": 28 },
           "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
           "targets": [
@@ -543,7 +543,7 @@
           "id": 27,
           "type": "stat",
           "title": "Guest pull path",
-          "description": "The pull a guest actually makes -- a manifest GET through the cache's ns= path -- judged by the deadline a real client applies. Green 'ok' when a pull started now would succeed; red 'FAILING' when a client would have abandoned it, whether the cache answered late or not at all. 'n/a' when the probe has not run. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "The pull a guest actually makes -- a manifest GET through the cache's ns= path -- judged by the deadline a real client applies. Green 'ok' when a pull started now would succeed; red 'FAILING' when a client would have abandoned it, whether the cache answered late or not at all. 'n/a' when the probe has not run. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 4, "w": 6, "x": 6, "y": 28 },
           "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
           "targets": [
@@ -556,7 +556,7 @@
           "id": 28,
           "type": "stat",
           "title": "Manifest path",
-          "description": "The canary manifest HEAD against the cache, judged by the same client deadline. Red here beside a green liveness tile is the signature of a sync stall: /v2/ answers in milliseconds while every pull times out, so a guest reports the proxy as unreachable although the endpoint is up. 'n/a' when the probe has not run. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "The canary manifest HEAD against the cache, judged by the same client deadline. Red here beside a green liveness tile is the signature of a sync stall: /v2/ answers in milliseconds while every pull times out, so a guest reports the proxy as unreachable although the endpoint is up. 'n/a' when the probe has not run. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 4, "w": 6, "x": 12, "y": 28 },
           "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
           "targets": [
@@ -569,7 +569,7 @@
           "id": 29,
           "type": "stat",
           "title": "Docker Hub budget",
-          "description": "Pulls left in the current Docker Hub window for the proxy's egress address, shared by every guest behind it. Green at 25 or more, amber from 10, red below. Exhaustion never reaches a guest as a clean 429 -- the guest sees a cache that stopped answering in time. 'n/a' when the budget could not be read, deliberately not painted as zero: the value is gated on the probe gauge. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "Pulls left in the current Docker Hub window for the proxy's egress address, shared by every guest behind it. Green at 25 or more, amber from 10, red below. Exhaustion never reaches a guest as a clean 429 -- the guest sees a cache that stopped answering in time. 'n/a' when the budget could not be read, deliberately not painted as zero: the value is gated on the probe gauge. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 4, "w": 6, "x": 18, "y": 28 },
           "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
           "targets": [
@@ -582,7 +582,7 @@
           "id": 30,
           "type": "timeseries",
           "title": "zot requests per client, per minute",
-          "description": "Every request the registry cache served, counted per minute and split by the address it came from; the source port is stripped so one guest is one line. This is the cache's own account of who it was talking to. A line that stops while the others carry on, under a green liveness tile, is a guest that lost its path to the lab -- the cache never saw it leave. 127.0.0.1 is the proxy VM's own probe. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "Every request the registry cache served, counted per minute and split by the address it came from; the source port is stripped so one guest is one line. This is the cache's own account of who it was talking to. A line that stops while the others carry on, under a green liveness tile, is a guest that lost its path to the lab -- the cache never saw it leave. 127.0.0.1 is the proxy VM's own probe. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 9, "w": 12, "x": 0, "y": 32 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -595,7 +595,7 @@
           "id": 31,
           "type": "timeseries",
           "title": "squid requests per client, per minute",
-          "description": "Every request the web cache served, counted per minute and split by client address, from squid's own access log: the third field of each line is the client. Read it with the zot panel beside it -- a guest fetches packages through squid and images through zot, so a guest missing from both in the failing minute never reached the proxy VM at all, while a guest present here and absent from zot had a registry problem, not a network one. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "Every request the web cache served, counted per minute and split by client address, from squid's own access log: the third field of each line is the client. Read it with the zot panel beside it -- a guest fetches packages through squid and images through zot, so a guest missing from both in the failing minute never reached the proxy VM at all, while a guest present here and absent from zot had a registry problem, not a network one. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 9, "w": 12, "x": 12, "y": 32 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -608,7 +608,7 @@
           "id": 32,
           "type": "logs",
           "title": "Step failures that name the caching proxy",
-          "description": "The step_failure events whose reason or console tail mentions the caching proxy -- the place to start when a cycle blames the cache. Read each line against the tiles above and the per-client panels: a failure logged while liveness and the pull path were green, and while the other guests' lines carried on, is a guest that lost its own path to the lab, not a proxy outage. Expand a line for the host, the cycle and the console text that named the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+          "description": "The step_failure events whose reason or console tail mentions the caching proxy -- the place to start when a cycle blames the cache. Read each line against the tiles above and the per-client panels: a failure logged while liveness and the pull path were green, and while the other guests' lines carried on, is a guest that lost its own path to the lab, not a proxy outage. Expand a line for the host, the cycle and the console text that named the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
           "gridPos": { "h": 9, "w": 24, "x": 0, "y": 41 },
           "datasource": { "type": "loki", "uid": "yuruna-loki" },
           "targets": [
@@ -659,7 +659,7 @@
                   {"id": "custom.width", "value": 110},
                   {"id": "custom.align", "value": "left"},
                   {"id": "mappings", "value": [{"type": "regex", "options": {"pattern": "^(.{8}).*$", "result": {"text": "$1"}}}]},
-                  {"id": "links", "value": [{"title": "${__data.fields.hostIdDashed}", "url": "#"}, {"title": "Open host status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true}]}
+                  {"id": "links", "value": [{"title": "${__data.fields.hostIdDashed}", "url": "#"}, {"title": "Open status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true}]}
                 ]
               },
               {"matcher": {"id": "byName", "options": "hostIdDashed"}, "properties": [{"id": "custom.hidden", "value": true}]},
@@ -751,7 +751,7 @@
                   {"id": "custom.width", "value": 110},
                   {"id": "custom.align", "value": "left"},
                   {"id": "mappings", "value": [{"type": "regex", "options": {"pattern": "^(.{8}).*$", "result": {"text": "$1"}}}]},
-                  {"id": "links", "value": [{"title": "${__data.fields.hostIdDashed}", "url": "#"}, {"title": "Open host status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true}]}
+                  {"id": "links", "value": [{"title": "${__data.fields.hostIdDashed}", "url": "#"}, {"title": "Open status page", "url": "${aggregator}/go/host?host=${__data.fields.hostIdDashed}&pool=${pool}", "targetBlank": true}]}
                 ]
               },
               {"matcher": {"id": "byName", "options": "hostIdDashed"}, "properties": [{"id": "custom.hidden", "value": true}]},

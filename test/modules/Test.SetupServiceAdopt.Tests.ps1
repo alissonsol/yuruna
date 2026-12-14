@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 424bfe15-8ad8-42d2-a867-c5ab398deded
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -97,7 +97,7 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an in-memory record only.')]
         [CmdletBinding()]
         param([string]$Outcome, [bool]$Healthy = $false, [string]$ProbeReason = 'responsive', [string]$Message = 'm', [string]$StateBefore = 'running')
-        [pscustomobject]@{ Key = 'caching-proxy'; VMName = 'yuruna-caching-proxy-service'; DisplayName = 'Caching-proxy service'; StateBefore = $StateBefore
+        [pscustomobject]@{ Key = 'caching-proxy'; VMName = 'yuruna-caching-proxy-service'; DisplayName = 'Caching proxy'; StateBefore = $StateBefore
             Outcome = $Outcome; Healthy = $Healthy; Message = $Message; ProbeReason = $ProbeReason }
     }
 }
@@ -161,14 +161,14 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
 
     It 'fails a critical start step without a teardown, and ends the run' {
         $script:NextRestore = New-RestoreRecord -Outcome 'state-unknown' -ProbeReason 'timeout' -StateBefore 'unknown'
-        { Invoke-ServiceVMEnsure -Service 'caching-proxy service' -RosterKey 'caching-proxy' -StopScript 'Stop-CachingProxyServiceVM.ps1' `
+        { Invoke-ServiceVMEnsure -Service 'cache' -RosterKey 'caching-proxy' -StopScript 'Stop-CachingProxyServiceVM.ps1' `
                 -StartScript 'Start-CachingProxyServiceVM.ps1' -Critical } | Should -Throw 'setup-exit-1'
         $script:Log.Reset.Count | Should -Be 0 -Because 'nothing is stopped, removed or rebuilt'
         $script:Log.Run.Count | Should -Be 0 -Because 'the start script is not run either'
         $script:Facts['caching-proxy'] | Should -Be 'failed' -Because 'dependents must block'
         $fail = @($script:Log.Outcome | Where-Object Outcome -eq 'FAIL')
         $fail.Count | Should -Be 1
-        $fail[0].Name | Should -Be 'Start the caching-proxy service VM'
+        $fail[0].Name | Should -Be 'Start the cache VM'
         $fail[0].Detail | Should -Match '^exceptions\.setup_service_vm_preserved\|' -Because 'an unconfirmed state is a hypervisor problem to resolve'
         $fail[0].Detail | Should -Match 'reason=automation\.setup_service_vm_reason_state_unknown\|reason=timeout'
         $script:Log.Reported | Should -Be 1
@@ -180,7 +180,7 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
     ) {
         param($Outcome, $ReasonKey)
         $script:NextRestore = New-RestoreRecord -Outcome $Outcome
-        $null = Invoke-ServiceVMEnsure -Service 'stash service' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
+        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
         $script:Log.Reset.Count | Should -Be 0
         $script:Log.Run.Count | Should -Be 0
         $script:Facts['stash'] | Should -Be 'failed'
@@ -193,8 +193,8 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
 
     It 'rebuilds a service stopped on purpose: teardown, then the start' {
         $script:NextRestore = New-RestoreRecord -Outcome 'intended-stopped' -StateBefore 'stopped'
-        $null = Invoke-ServiceVMEnsure -Service 'stash service' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
-        $script:Log.Reset | Should -Be @('stash service')
+        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
+        $script:Log.Reset | Should -Be @('stash')
         $script:Log.Run.Count | Should -Be 1
         $script:Log.Run[0] | Should -BeLike '*Start-StashServiceVM.ps1'
         $script:Facts['stash'] | Should -Be 'ok'
@@ -202,7 +202,7 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
 
     It 'still adopts a healthy service with no step at all' {
         $script:NextRestore = New-RestoreRecord -Outcome 'running' -Healthy $true
-        $null = Invoke-ServiceVMEnsure -Service 'stash service' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
+        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
         $script:Log.Reset.Count | Should -Be 0
         $script:Log.Run.Count | Should -Be 0
         $script:Facts['stash'] | Should -Be 'ok'
@@ -212,11 +212,11 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
     It 'plans the rebuild, and runs nothing, under -WhatIf' {
         $WhatIfPreference = $true
         try {
-            $null = Invoke-ServiceVMEnsure -Service 'stash service' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
+            $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
         } finally { $WhatIfPreference = $false }
         $script:Log.Restore.Count | Should -Be 0
         $script:Log.Run.Count | Should -Be 0
-        $script:Log.Planned | Should -Contain 'Start the stash service VM'
+        $script:Log.Planned | Should -Contain 'Start the stash VM'
     }
 }
 
@@ -227,7 +227,7 @@ Describe 'setup reports what host automation could not apply' {
                 'Write-ChildOutputToLog', 'Read-ChildStreamEvent', 'Invoke-RepoScript',
                 'Get-SetupHostAutomationCondition', 'Add-UnmetCondition', 'Add-WarnedStep',
                 'Write-StepOutcome', 'Write-SetupReport')) {
-            $definition = Get-YurunaTestFunctionAst -Ast $setupAst -Name $name
+            $definition = Get-YurunaTestFunctionAst -Ast $setupAst -FunctionName $name
             if ($definition) { . ([scriptblock]::Create($definition.Extent.Text)) }
         }
         $step = $setupAst.Find({

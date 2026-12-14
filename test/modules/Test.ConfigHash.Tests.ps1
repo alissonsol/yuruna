@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bc0769-be96-4f3c-b97b-00bf8860751f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@
     raw BitConverter::ToString; Test.Config no longer defines it, imports Test.Hash,
     and both its hash sites delegate the right bytes; and Test.Perf / Test.OcrEngine
     import Test.Hash and call the shared converter. AST/source-only -- no module
-    import, no filesystem. The throw-based Assert-True helper is script-scoped so this
+    import, no file system. The throw-based Assert-True helper is script-scoped so this
     runs under Pester 6.x.
 #>
 
@@ -56,7 +56,7 @@ function Get-FunctionAst {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.Language.FunctionDefinitionAst])]
     param([Parameter(Mandatory)]$RootAst, [Parameter(Mandatory)][string]$FunctionName)
-    return Get-YurunaTestFunctionAst -Ast $RootAst -Name $FunctionName
+    return Get-YurunaTestFunctionAst -Ast $RootAst -FunctionName $FunctionName
 }
 
 # True iff the AST subtree invokes a command named $CommandName.

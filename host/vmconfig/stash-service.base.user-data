@@ -12,7 +12,7 @@ hostname: yuruna-stash-service
 # See https://yuruna.link/429f3d06-0034
 users:
   - name: stash-admin
-    gecos: stash-service user
+    gecos: stash service user
     sudo: ALL=(ALL) NOPASSWD:ALL
     shell: /bin/bash
     lock_passwd: false
@@ -33,7 +33,7 @@ ssh_pwauth: true
 package_update: true
 # --- REGION: packages
 packages:
-  # cifs-utils: stash-share SMB3 mount (the bring-up script installs golang-go + libcap2-bin itself).
+  # The service mounts its network shares with cifs-utils.
   - cifs-utils
   # --- REGION: https://yuruna.link/429f3d06-003a
   # Network tools support console and SSH diagnostics.
@@ -51,9 +51,7 @@ write_files:
       ClientAliveCountMax 4
       TCPKeepAlive yes
   # --- REGION: Service coordinates
-  # ystash-nas coordinates for the share backing the stash. Values single-quoted (the
-  # host bake refuses a value carrying a single quote); read by the bring-up script
-  # via sed-extraction, never sourced.
+  # The stash reader expects single-quoted values. Never source this file.
   - path: /etc/yuruna/ystash-nas.env
     permissions: '0644'
     owner: root:root
@@ -64,9 +62,7 @@ write_files:
       YSTASH_NAS_HOST_ID='YSTASH_NAS_HOST_ID_PLACEHOLDER'
       YSTASH_NAS_MOUNT='/mnt/ystash-nas'
   # --- REGION: https://yuruna.link/429f3d06-005e
-  # Mutual-TLS material for the building host's config service. The NAS
-  # password is not in this seed: yuruna-nas-credential.sh fetches it at first
-  # boot and writes the 0600 credentials file the share mount reads.
+  # The guest fetches NAS credentials over mutual TLS on first boot.
   - path: /etc/yuruna/host-config/config.env
     permissions: '0644'
     owner: root:root
@@ -93,9 +89,7 @@ write_files:
     encoding: b64
     content: YURUNA_NAS_CREDENTIAL_BASE64_PLACEHOLDER
   # --- REGION: https://yuruna.link/42fffc2c-0013
-  # SHA-256 of the framework archive for the commit host.env names
-  # (YURUNA_GITHUB_REF); the archive the host serves is extracted only when its
-  # bytes match.
+  # Accept a host archive only when it matches this digest for the seeded commit.
   - path: /etc/yuruna/framework-archive.sha256
     permissions: '0644'
     owner: root:root
@@ -110,7 +104,7 @@ write_files:
       YURUNA_ALLOW_PSEUDO_LOCALE=YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER
 
   # --- REGION: https://yuruna.link/429f3d06-0029
-  # Empty IP/PORT falls back to the public GitHub mirror for the framework fetch.
+  # If the host address is missing, try the LAN mirror before the public mirror.
   - path: /etc/yuruna/host.env
     permissions: '0644'
     owner: root:root
@@ -122,28 +116,28 @@ write_files:
       YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
       YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
       YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
-  # The host's guest-channel key: host-locate and fetch-and-execute accept a
-  # Syzygy service only when it proves this key. An empty file (a host with no
-  # key) leaves those probes unverified.
+  # --- REGION: Guest-channel key
+  # See https://yuruna.link/42fa6f45-0006
+  # An empty key leaves host discovery probes unverified.
   - path: /etc/yuruna/guest-channel.key
     permissions: '0644'
     owner: root:root
     content: |
       YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER
-  # Optional pool-aggregator URL; quote it like ystash-nas.env, and leave it empty to disable dependent features.
-  - path: /etc/yuruna/pool.env
-    permissions: '0644'
-    owner: root:root
-    content: |
-      YURUNA_AGGREGATOR_URL='YURUNA_AGGREGATOR_URL_PLACEHOLDER'
-  # Names the UI answers to besides its addresses, host name and localhost,
-  # from the building host's configuration. Read with sed by the bring-up
-  # script, never sourced.
+  # --- REGION: Service host names
+  # See https://yuruna.link/42b11c32-0015
+  # Read the configured aliases with sed. Never source this file.
   - path: /etc/yuruna/service-host-names.env
     permissions: '0644'
     owner: root:root
     content: |
       YURUNA_SERVICE_HOST_NAMES='YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER'
+  # Optional pool aggregator URL; quote it like ystash-nas.env, and leave it empty to disable dependent features.
+  - path: /etc/yuruna/pool.env
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YURUNA_AGGREGATOR_URL='YURUNA_AGGREGATOR_URL_PLACEHOLDER'
   # --- REGION: https://yuruna.link/429f3d06-0087
   - path: /usr/local/lib/yuruna/stash-bringup.sh
     permissions: '0755'
@@ -165,7 +159,7 @@ write_files:
         # single NAS account (host drain + this guest mount alike); scope it
         # storage-only on the NAS.
         /usr/local/bin/yuruna-nas-credential.sh stash /etc/yuruna/ystash-nas.cifs.cred ||
-          echo "yuruna stash: no NAS credential from the host config service; the share mount below will fail." >&2
+          echo "yuruna stash: no NAS credential from the configuration service; the share mount below will fail." >&2
         systemctl enable --now yuruna-nas-credential-refresh.timer ||
           echo "yuruna stash: the NAS credential refresh timer did not start; a rotated NAS password needs a rebuild." >&2
         mkdir -p "$MOUNT"
@@ -219,7 +213,8 @@ write_files:
       # matches the seeded digest; without either, the verified paths below run.
       YR_ARCHIVE_COMMIT=$(sed -nE 's/^YURUNA_GITHUB_REF=([0-9a-f]{40})$/\1/p' "$HF" 2>/dev/null | head -n1)
       YR_ARCHIVE_SHA=$(sed -nE 's/^([0-9a-f]{64})$/\1/p' /etc/yuruna/framework-archive.sha256 2>/dev/null | head -n1)
-      # --- REGION: https://yuruna.link/42e220c4-0006
+      # --- REGION: Fetch the host archive
+      # See https://yuruna.link/42e220c4-0006
       ATTEMPT=1
       # Without the seeded digest and commit no host archive can be accepted, so
       # waiting for one would only delay the verified paths below.
@@ -248,6 +243,7 @@ write_files:
         YR_PORT=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_PORT=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
         ATTEMPT=$((ATTEMPT + 1))
       done
+      # --- REGION: Fetch the pinned commit from the LAN mirror
       # The seed identity is trusted; the LAN supplies only its exact Git objects.
       if [ "$OK" -eq 0 ] && [ -n "$FETCH_DIR" ]; then
         YR_PROXY=$(sed -nE 's/^YURUNA_CACHING_PROXY_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
@@ -274,13 +270,15 @@ write_files:
           [ "$OK" -eq 1 ] || rm -rf "$FETCH_DIR/tree"
         fi
       fi
+      # --- REGION: Clone the public mirror
       if [ "$OK" -eq 0 ]; then
         echo "yuruna stash: neither the host archive nor the LAN mirror provided the framework; cloning the public mirror instead -- this daemon will run PUBLISHED code, which is older than the host's enlistment." >&2
         if [ -n "$FETCH_DIR" ] &&
            git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=60 clone --depth 1 "$MIRROR_URL" "$FETCH_DIR/tree" && yuruna_accept_framework; then OK=1; fi
       fi
+      # --- REGION: Record the framework source
       # See https://yuruna.link/42fffc2c-0013
-      # Record source provenance for the unprivileged seed account's readiness probe.
+      # The unprivileged seed account reads this record during readiness checks.
       if [ "$OK" -eq 1 ]; then
         mkdir -p /etc/yuruna
         {
@@ -386,22 +384,18 @@ write_files:
       WantedBy=timers.target
   # --- REGION: NAS credential refresh
   # See https://yuruna.link/428405a0-0013
-  # A rotated NAS password reaches this guest through this refresh instead of
-  # a rebuild; the script remounts a mounted share in place. A share the
-  # configuration no longer names is released and the refresh fails until the
-  # VM is rebuilt. A share the bring-up configured but could not mount is mounted once it
-  # can be, and the bring-up named last runs again so the service uses it; the
-  # start timeout covers that run, which compiles the daemon.
+  # Refresh credentials and retry unavailable mounts.
   - path: /etc/systemd/system/yuruna-nas-credential-refresh.service
     permissions: '0644'
     content: |
       # --- REGION: [Unit]
       [Unit]
-      Description=Re-fetch the NAS credential from the host config service
+      Description=Re-fetch the NAS credential from the configuration service
 
       # --- REGION: [Service]
       [Service]
       Type=oneshot
+      # Allow bring-up to rebuild the daemon after a late mount.
       TimeoutStartSec=1800
       Environment=YURUNA_NAS_CREDENTIAL_ATTEMPTS=2
       ExecStart=/usr/local/bin/yuruna-nas-credential.sh stash /etc/yuruna/ystash-nas.cifs.cred /mnt/ystash-nas /home/stash-admin/yuruna/guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh
@@ -425,10 +419,12 @@ write_files:
 runcmd:
   # See https://yuruna.link/429f3d06-0086
   # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
-  # sshd is already up by the time write_files lands, so the drop-in above needs
-  # a reload to take effect on this boot rather than only on the next one.
+  # --- REGION: Apply SSH keepalive settings
+  # See https://yuruna.link/4220a755-004c
+  # Reload the running daemon so the drop-in takes effect on this boot.
   - systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
   # --- REGION: https://yuruna.link/429f3d06-002a
+  # Refresh host coordinates before the source fetches below read host.env.
   - systemctl enable --now yuruna-host-locate.service yuruna-host-locate.timer || true
   # --- REGION: https://yuruna.link/429f3d06-0087
   # systemd runs bring-up now and retries an interrupted build on the next boot.

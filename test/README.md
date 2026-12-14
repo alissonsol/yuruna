@@ -1,21 +1,21 @@
 # Yuruna Test Runner
 
-Continuous test cycle across hosts and guests. For the internal
+Continuous cycle across hosts and guests. For the internal
 architecture (modules, directories, sequences, extension API) see
-[Test harness](../docs/test-harness.md).
+[Test harness architecture](../docs/test-harness.md).
 
 ## What it does
 
-Cycle summary in [Test harness](../docs/test-harness.md). On first failure the runner
+Cycle summary in [Test harness architecture](../docs/test-harness.md). On first failure the runner
 copies debug artifacts to `test/status/log/`, sends a Resend
 notification, and either preserves the VM or cleans it up depending on
-`testCycle.stopOnFailure`.
+`cycle.stopOnFailure`.
 
 With `stopOnFailure: true`, the runner writes
 `runtime/diagnostic-preserve.json` before failure capture and pauses before
 automatic recovery, repair, or another dispatch can replace the VM. The VM
 and marker survive runner shutdown. Remove the marker from the configured
-runtime directory, or explicitly set `testCycle.stopOnFailure: false`, to
+runtime directory, or explicitly set `cycle.stopOnFailure: false`, to
 release the hold. Invalid markers or unreadable configuration keep the hold.
 Ubuntu and Amazon Linux seeds retain a bounded persistent kernel journal;
 after recovering access, use `sudo journalctl -k -b -1` to inspect the previous
@@ -33,8 +33,8 @@ by what it acts on:
 | Folder | Holds |
 |---|---|
 | [`lab/`](lab/) | standing a lab up on this host: the four host-neutral entry points, lab creation, local storage, token enrollment |
-| [`pool/`](pool/) | the pool-admin CLI -- everything that reads or writes a lab's pool configuration -- and the sample intent files |
-| [`service/`](service/) | start/stop pairs for the service VMs and the host config/host services (`Start-HostService.ps1` among them), plus the caching-proxy-service operations |
+| [`pool/`](pool/) | the pool administration CLI -- everything that reads or writes a lab's pool configuration -- and the sample intent files |
+| [`service/`](service/) | start/stop pairs for the service VMs and the configuration and host services (`Start-HostService.ps1` among them), plus caching proxy operations |
 | [`check/`](check/) | standalone host-capability checks (OCR engines) |
 | [`modules/`](modules/) | harness modules and the two per-cycle children; not invoked directly |
 
@@ -80,7 +80,7 @@ owner-only current copy. Edit `config/current/test.config.yml` to configure
 this host.
 
 Most operators only set `repositories.frameworkUrl`,
-`repositories.projectUrl`, `hostService.port`, and `testCycle.stopOnFailure`.
+`repositories.projectUrl`, `hostService.port`, and `cycle.stopOnFailure`.
 Notification credentials live in
 `config/current/transports.yml` -- see the
 "Notifications (Resend)" section below.
@@ -92,7 +92,7 @@ Which guests run, and in what order, comes from the `sequences:` list in
 `test.config.yml` is the fallback, read only when that file resolves no plan.
 Either way any `guest.<name>` is valid as long as
 `host/<short-host>/<guestKey>/` exists on the current host -- the runner
-discovers guests by folder, not a hardcoded list. Adding a new guest = creating
+discovers guests by folder, not a hard-coded list. Adding a new guest = creating
 the folder with `Get-Image.ps1` + `New-VM.ps1`; no harness code change.
 
 ### Notifications (Resend)
@@ -105,7 +105,7 @@ the folder with `Get-Image.ps1` + `New-VM.ps1`; no harness code change.
    `transports.resend.apiKey` and `transports.resend.fromEmail`, then
    add subscribers under `subscribers["cycle.failure"]` (one entry per
    recipient). Leave `subscribers["config.smoke"]` empty unless you
-   want validator runs to deliver mail. Full setup walk-through:
+   want validator runs to deliver mail. Full setup walkthrough:
    [Test Runner](read.more.md#notifications-resend--full-setup).
 
 ### Validate
@@ -117,10 +117,12 @@ pwsh test/Test-Config.ps1 -SkipSend  # Skip the send
 
 Each check prints `[PASS]`, `[WARN]`, or `[FAIL]`.
 
-## Remote caching-proxy-service
+<a id="remote-caching-proxy-service"></a>
 
-The runner auto-discovers a local `caching-proxy-service` VM. Point at a remote
-proxy by setting `vmStart.cachingProxyIp` in `config/current/test.config.yml`
+## Remote caching proxy
+
+The runner auto-discovers a local cache VM. Point at a remote
+proxy by setting `vmStart.cachingProxyIPAddress` in `config/current/test.config.yml`
 (or on the status page) -- it is probed first at cycle start and wins
 when its `:3128` answers. The session-scope alternative is the env
 var, consulted only when the config key is empty or unreachable:
@@ -132,7 +134,7 @@ pwsh test/Start-TestRunner.ps1
 
 Setup, monitoring, SSL-bump, and offline replay:
 [Caching](../docs/caching.md). Test-harness wrappers:
-[Caching-proxy service](../docs/caching.md#caching-proxy-service--test-harness-operator-reference).
+[Caching proxy operator guide](../docs/caching.md#42f6b05f-003c).
 
 ## Usage
 
@@ -148,16 +150,17 @@ pwsh test/Start-TestRunner.ps1 -logLevel Debug
 PowerShell streams reach the console; each level cascades down from Error
 (highest priority). The default `Information` keeps progress narration
 visible; `Error` shows only errors. See
-[Test Runner](read.more.md). Status dashboard while the runner is
-active: `http://localhost:8080/status/` (architecture in
-[Test harness](../docs/test-harness.md)).
+[Test Runner](read.more.md). While the runner is active, open its status page at
+`http://localhost:8080/status/`. See [Test harness architecture](../docs/test-harness.md).
 
-## Host pools
+<a id="host-pools"></a>
+
+## Pools
 
 Run several hosts as one **pool** that shares assigned test sequences and reports
 together. Default-off -- a host with no `pool` config runs standalone. To create a pool
 and assign already-developed test sequences to it, see the operator guide
-[Pool admin](../docs/pool-admin.md).
+[Pool administration guide](../docs/pool-admin.md).
 
 ## Sequences and screenshots
 
@@ -166,13 +169,13 @@ and assign already-developed test sequences to it, see the operator guide
   cycle planner. Full architecture: [Test Modules](modules/README.md).
   Action reference + per-host
   [Yuruna.Host](../host) contract notes (snapshot + rename behavior,
-  screen I/O divergence): [Sequence actions](../docs/test-sequences.md).
+  screen I/O divergence): [Sequence actions and host contracts](../docs/test-sequences.md).
 
 ## Logging
 
-Each cycle writes `test/status/log/{cycleStartUtc}.{hostname}.{gitCommit}.html`
+Each cycle writes `test/status/log/{cycleStartTimeUtc}.{hostname}.{gitCommit}.html`
 (gitignored; linked from the status page). Exit codes:
-[Test harness](../docs/test-harness.md#exit-codes).
+[Test harness architecture](../docs/test-harness.md#exit-codes).
 
 Read more: [Test Runner](read.more.md).
 
@@ -182,6 +185,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../README.md)

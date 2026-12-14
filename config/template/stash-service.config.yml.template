@@ -9,7 +9,7 @@ service:
   healthPath: /healthz
   startScript: Start-StashServiceVM.ps1
   stopScript: Stop-StashServiceVM.ps1
-  markerBaseUrlKey: stashBaseUrl
+  markerBaseUrlKey: stashServiceBaseUrl
   beaconInterval: 2m
   # DELETE is the one destructive verb here, and it reaches every host's stash
   # on the share, so it carries the same gate as any other destructive route in

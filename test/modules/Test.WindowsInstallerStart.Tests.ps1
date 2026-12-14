@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f51f9b-8197-490c-a7a7-1d4c95f6ed55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ BeforeAll {
         $transportDir = Join-Path $root 'test/modules'
         $null = New-Item -ItemType Directory -Path $hostDir, $transportDir -Force
         $hostModule = @'
-function Get-VncPortForVm {
+function Get-VncPortForVM {
     param($VMName)
     $portFile = Join-Path $PSScriptRoot '../../../test/modules/port.txt'
     if (Test-Path -LiteralPath $portFile) { return [int][IO.File]::ReadAllText($portFile) }
@@ -70,10 +70,10 @@ function Get-VncDisplayFromBundle {
     if (Test-Path -LiteralPath $portFile) { return [int][IO.File]::ReadAllText($portFile) - 5900 }
     return -1
 }
-Export-ModuleMember -Function Get-VncPortForVm, Get-VncDisplayFromBundle
+Export-ModuleMember -Function Get-VncPortForVM, Get-VncDisplayFromBundle
 '@
         $transportModule = @'
-function Send-KeyVNC {
+function Send-KeyVnc {
     param($VMName, $KeyName, $Port)
     [IO.File]::AppendAllText((Join-Path $PSScriptRoot 'attempts.log'), ('{0}:{1}:{2}' -f $VMName, $KeyName, $Port) + "`n")
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'never-connect')) { return $false }
@@ -82,10 +82,10 @@ function Send-KeyVNC {
     [IO.File]::AppendAllText((Join-Path $PSScriptRoot 'keys.log'), ('{0}:{1}:{2}' -f $VMName, $KeyName, $Port) + "`n")
     return $true
 }
-function Disconnect-VNC {
+function Disconnect-Vnc {
     [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'disconnected'), 'closed')
 }
-Export-ModuleMember -Function Send-KeyVNC, Disconnect-VNC
+Export-ModuleMember -Function Send-KeyVnc, Disconnect-Vnc
 '@
         Set-Content -LiteralPath (Join-Path $hostDir 'Yuruna.Host.psm1') -Value $hostModule -Encoding utf8
         Set-Content -LiteralPath (Join-Path $transportDir 'Test.Transport.psm1') -Value $transportModule -Encoding utf8
@@ -200,9 +200,9 @@ Describe 'UTM Windows VNC provisioning' {
             $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$plistValues'
         }, $true)
         $values | Should -Not -BeNullOrEmpty
-        function Get-VncDisplayForVm { return 29 }
+        function Get-VncDisplayForVM { return 29 }
         $VMName = 'fixture-windows'
-        $VmUuid = $DiskId = $IsoId = $SeedId = '42f51f9b-8197-490c-a7a7-1d4c95f6ed55'
+        $VMUuid = $DiskID = $IsoID = $SeedID = '42f51f9b-8197-490c-a7a7-1d4c95f6ed55'
         $MacAddress = '52:54:00:01:02:03'
         $vmCores = 4
         . ([scriptblock]::Create($values.Extent.Text))
@@ -233,7 +233,7 @@ Describe 'UTM Windows VNC provisioning' {
         function Format-YurunaOperatorMessage { param($Key) return $Key }
         function Test-Path { param($Path) return $Path -notlike '*vmstate' }
         function Get-VMStateRecord { return @{ State = 'stopped' } }
-        function Get-VncDisplayForVm { return 10 }
+        function Get-VncDisplayForVM { return 10 }
         function Get-ClaimedVncDisplay { return @(10) }
         function Find-FreeVncDisplay { return 29 }
         function Get-VncDisplayFromBundle { return $script:AssignedDisplay }
@@ -331,12 +331,12 @@ Describe 'Windows builders start before sending the DVD key' {
             $script:StartupCalls.Add('key')
             return $true
         }
-        function Get-VncPortForVm {
+        function Get-VncPortForVM {
             param($VMName)
             $VMName | Should -Be 'fixture-windows'
             return 5929
         }
-        function Send-KeyVNC {
+        function Send-KeyVnc {
             param($VMName, $KeyName, $Port)
             $VMName | Should -Be 'fixture-windows'
             $KeyName | Should -Be 'Space'
@@ -344,7 +344,7 @@ Describe 'Windows builders start before sending the DVD key' {
             $script:StartupCalls.Add('key')
             return $true
         }
-        function Disconnect-VNC { $script:StartupCalls.Add('disconnect') }
+        function Disconnect-Vnc { $script:StartupCalls.Add('disconnect') }
         function Start-Process { throw 'Creating the VM must not open a console window.' }
     }
 

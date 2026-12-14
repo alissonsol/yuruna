@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d0dcad-5f1c-4177-8e40-8f43c9920e55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
 .DESCRIPTION
     Restores values captured in status/runtime/host.pre-automation.json and
     removes Yuruna-owned additions. Missing captured values are reported and
-    left unchanged. Refuses to restore settings during an active test cycle.
+    left unchanged. Refuses to restore settings during an active cycle.
     Service shutdown is opt-in. See https://yuruna.link/42e220c4-0004.
 
     The host controller is removed with or without a capture: its session
@@ -32,7 +32,7 @@
     update is claimed, and when one is claimed while the session ends.
 
 .PARAMETER StopServices
-    Also stop the caching-proxy, stash, pool-control and download-agent VMs
+    Also stop the caching proxy, stash, pool control and download agent VMs
     this host runs.
 .EXAMPLE
     pwsh host/macos.utm/Disable-TestAutomation.ps1 -WhatIf

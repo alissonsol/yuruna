@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a6ed9f-c626-4fda-9037-997b94337522
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test deploy phase ledger retry pester
+.TAGS yuruna test deployment phase ledger retry pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Holds the deploy phase ledger to its contract: a retry after a later phase
+    Holds the deployment phase ledger to its contract: a retry after a later phase
     failed runs again only what it must, and never skips a phase whose inputs
     changed or whose outputs are gone.
 .DESCRIPTION

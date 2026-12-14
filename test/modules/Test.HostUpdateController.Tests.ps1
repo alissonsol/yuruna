@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4252ba0e-8842-420d-b24b-8ad8834b6ea2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -71,8 +71,8 @@ BeforeAll {
     $holder = @{}
     $script:GateHolder = $holder
     ${function:global:Get-YurunaRunnerGateState} = {
-        param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot)
-        $null = $TokenId
+        param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
+        $null = $TokenID
         $root = if ($PrivateRoot) { $PrivateRoot } else { $holder.Root }
         & $realReader -RuntimeDir $RuntimeDir -PrivateRoot $root
     }.GetNewClosure()
@@ -151,26 +151,26 @@ BeforeAll {
                     # The new runner's acknowledgment opens the gate.
                     $gate = & $fake.Gate -RuntimeDir $Launch.Environment.YURUNA_RUNTIME_DIR -PrivateRoot $fake.PrivateRoot
                     if ($gate.State -ne 'open') {
-                        $null = Set-YurunaRunnerGate -State released -RequestId ([string]$gate.RequestId) -Attempt 1 -RuntimeDir $Launch.Environment.YURUNA_RUNTIME_DIR `
+                        $null = Set-YurunaRunnerGate -State released -RequestID ([string]$gate.RequestId) -Attempt 1 -RuntimeDir $Launch.Environment.YURUNA_RUNTIME_DIR `
                             -ExpectedGeneration $gate.Generation -PrivateRoot $fake.PrivateRoot -Confirm:$false
                     }
                 }
                 [pscustomobject]@{ Launched = $true; Pid = $childPid; StartTimeUnixMs = [long]1; Reason = 'launched' }
             }.GetNewClosure()
             StepLiveness = {
-                param($ProcessId, $StartTimeUnixMs)
+                param($ProcessID, $StartTimeUnixMs)
                 $null = $StartTimeUnixMs
-                $key = [int]$ProcessId
+                $key = [int]$ProcessID
                 if ($fake.Hang.ContainsKey($key) -and $fake.Clock.Tick -lt $fake.Hang[$key]) { return 'alive' }
                 # A stand-in child in Pending writes its result as it ends.
                 if ($fake.Pending.ContainsKey($key)) { [System.IO.File]::WriteAllText($fake.Pending[$key].Path, $fake.Pending[$key].Text); $fake.Pending.Remove($key) }
                 'dead'
             }.GetNewClosure()
-            StopStep = { param($ProcessId) $fake.Killed.Add($ProcessId); $fake.Hang.Remove([int]$ProcessId); $fake.Pending.Remove([int]$ProcessId) }.GetNewClosure()
+            StopStep = { param($ProcessID) $fake.Killed.Add($ProcessID); $fake.Hang.Remove([int]$ProcessID); $fake.Pending.Remove([int]$ProcessID) }.GetNewClosure()
             FindStep = {
-                param($Phase, $RequestId)
+                param($Phase, $RequestID)
                 foreach ($found in $fake.Found) {
-                    if ($found.Phase -eq $Phase -and $found.RequestId -eq $RequestId) { [pscustomobject]@{ Pid = $found.Pid; StartTimeUnixMs = $found.StartTimeUnixMs; Attempt = $found.Attempt } }
+                    if ($found.Phase -eq $Phase -and $found.RequestId -eq $RequestID) { [pscustomobject]@{ Pid = $found.Pid; StartTimeUnixMs = $found.StartTimeUnixMs; Attempt = $found.Attempt } }
                 }
             }.GetNewClosure()
             Log = { param([string]$Line) $fake.Log.Add($Line) }.GetNewClosure()
@@ -208,9 +208,9 @@ BeforeAll {
     function New-TestStepResultText {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: builds an in-memory value or a scoped mock.')]
-        param([Parameter(Mandatory)][string]$Step, [Parameter(Mandatory)][string]$RequestId, [Parameter(Mandatory)][int]$Attempt, [hashtable]$Commit)
+        param([Parameter(Mandatory)][string]$Step, [Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)][int]$Attempt, [hashtable]$Commit)
         [ordered]@{
-            schemaVersion = 1; step = $Step; requestId = $RequestId; attempt = $Attempt; outcome = 'done'; reason = $null; remarks = @()
+            schemaVersion = 1; step = $Step; requestId = $RequestID; attempt = $Attempt; outcome = 'done'; reason = $null; remarks = @()
             operatorAction = $null; protocol = 1; commit = $Commit; detail = @{ note = 'stand-in' }
         } | ConvertTo-Json -Depth 6
     }
@@ -224,22 +224,22 @@ BeforeAll {
     }
 
     function Add-TestUpdate {
-        param([Parameter(Mandatory)]$Fixture, [string]$Channel = 'listener', [string]$Drain = 'after-cycle', [int]$DrainSeconds = 7200, [string]$Scope = 'restart', [string]$RequestId)
-        $id = if ($RequestId) { $RequestId } else { New-YurunaHostOperationRequestId }
-        $admission = Request-HostUpdateAdmission -RequestId $id -Channel $Channel -Scope $Scope -Drain $Drain -DrainSeconds $DrainSeconds `
+        param([Parameter(Mandatory)]$Fixture, [string]$Channel = 'listener', [string]$Drain = 'after-cycle', [int]$DrainSeconds = 7200, [string]$Scope = 'restart', [string]$RequestID)
+        $id = if ($RequestID) { $RequestID } else { New-YurunaHostOperationRequestID }
+        $admission = Request-HostUpdateAdmission -RequestID $id -Channel $Channel -Scope $Scope -Drain $Drain -DrainSeconds $DrainSeconds `
             -RuntimeDir $Fixture.Runtime -HostType 'host.ubuntu.kvm' -Confirm:$false
         Assert-True ($admission.Decision -in @('queued', 'taken-over')) "fixture sanity: admission queues the update ($($admission.Decision) $($admission.Reason))"
         $id
     }
 
     function Get-TestRow {
-        param([Parameter(Mandatory)][string]$RequestId)
-        Get-HostUpdateRequest -RequestId $RequestId
+        param([Parameter(Mandatory)][string]$RequestID)
+        Get-HostUpdateRequest -RequestID $RequestID
     }
 
     function Get-TestObligation {
-        param([Parameter(Mandatory)][string]$RequestId)
-        $row = Get-TestRow -RequestId $RequestId
+        param([Parameter(Mandatory)][string]$RequestID)
+        $row = Get-TestRow -RequestID $RequestID
         $map = @{}
         foreach ($obligation in @($row['obligations'])) { if ($obligation) { $map[[string]$obligation['id']] = [string]$obligation['status'] } }
         $map
@@ -277,26 +277,26 @@ BeforeAll {
             Justification = 'Test fixture: builds an in-memory value or a scoped mock.')]
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'RequestId',
             Justification = 'Captured by the closure it returns.')]
-        param([Parameter(Mandatory)][string]$RequestId)
-        { param($Context) $null = $Context; $row = Get-HostUpdateRequest -RequestId $RequestId; -not $row -or [string]$row['state'] -in @('completed', 'refused', 'abandoned') }.GetNewClosure()
+        param([Parameter(Mandatory)][string]$RequestID)
+        { param($Context) $null = $Context; $row = Get-HostUpdateRequest -RequestID $RequestID; -not $row -or [string]$row['state'] -in @('completed', 'refused', 'abandoned') }.GetNewClosure()
     }
 
     function Invoke-TestUpdate {
-        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][string]$RequestId, [scriptblock]$Configure)
-        $fake = New-FakeService -Fixture $Fixture -ShouldStop (New-StopWhenTerminal -RequestId $RequestId)
+        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][string]$RequestID, [scriptblock]$Configure)
+        $fake = New-FakeService -Fixture $Fixture -ShouldStop (New-StopWhenTerminal -RequestID $RequestID)
         if ($Configure) { & $Configure $fake }
         $code = Invoke-TestController -Fixture $Fixture -Fake $fake
-        [pscustomobject]@{ Exit = $code; Fake = $fake; Row = (Get-TestRow -RequestId $RequestId) }
+        [pscustomobject]@{ Exit = $code; Fake = $fake; Row = (Get-TestRow -RequestID $RequestID) }
     }
 
     function Enter-TestClaim {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: claims a scratch row for this process.')]
-        param([Parameter(Mandatory)][string]$RequestId, [Parameter(Mandatory)]$Fixture)
+        param([Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)]$Fixture)
         $lock = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
         try {
             $start = [long][DateTimeOffset]::new([System.Diagnostics.Process]::GetCurrentProcess().StartTime).ToUnixTimeMilliseconds()
-            $claim = Confirm-HostUpdateClaim -RequestId $RequestId -LifetimeLock $lock -ControllerPid $PID -ControllerStartTimeUnixMs $start `
+            $claim = Confirm-HostUpdateClaim -RequestID $RequestID -LifetimeLock $lock -ControllerPid $PID -ControllerStartTimeUnixMs $start `
                 -Snapshot $Fixture.Snapshot -RepoRoot $Fixture.Checkout -Mode claim -Confirm:$false
             Assert-True $claim.Accepted "fixture sanity: the claim is accepted ($($claim.Reason))"
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
@@ -466,7 +466,7 @@ Import-Module (Join-Path $Snapshot 'test/modules/Test.Prelude.psm1') -Global -Fo
 Initialize-YurunaEntryPointModuleSet -For HostUpdateController -ModulesDir (Join-Path $Snapshot 'test/modules')
 'CONTROLLER=' + [bool](Get-Command Invoke-HostUpdateController -ErrorAction SilentlyContinue)
 '@
-        $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+        $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
         foreach ($argument in @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $probe, '-Snapshot', $snapshot)) { $info.ArgumentList.Add($argument) }
         $info.Environment['NO_COLOR'] = '1'
         $info.UseShellExecute = $false
@@ -491,11 +491,11 @@ Describe 'the step contract with stand-in step processes' -Skip:$IsWindows {
             param([Parameter(Mandatory)][string]$Mode)
             $path = Join-Path $script:ScratchBase ("step-$Mode-" + [Guid]::NewGuid().ToString('N').Substring(0, 6) + '.ps1')
             Set-Content -LiteralPath $path -Value (@'
-param([string]$Step, [string]$RequestId, [int]$Attempt, [string]$ResultPath, [string]$RepoRoot, [int]$ControllerPid)
+param([string]$Step, [string]$RequestID, [int]$Attempt, [string]$ResultPath, [string]$RepoRoot, [int]$ControllerPid)
 $mode = '@MODE@'
 $write = {
     param([string]$Outcome, [string]$Reason, [string[]]$Remarks, [int]$Code)
-    $result = [ordered]@{ schemaVersion = 1; step = $Step; requestId = $RequestId; attempt = $Attempt; outcome = $Outcome; reason = $Reason; remarks = @($Remarks | Where-Object { $_ }); protocol = 1 }
+    $result = [ordered]@{ schemaVersion = 1; step = $Step; requestId = $RequestID; attempt = $Attempt; outcome = $Outcome; reason = $Reason; remarks = @($Remarks | Where-Object { $_ }); protocol = 1 }
     [System.IO.File]::WriteAllText("$ResultPath.tmp", ($result | ConvertTo-Json))
     [System.IO.File]::Move("$ResultPath.tmp", $ResultPath, $true)
     exit $Code
@@ -523,7 +523,7 @@ switch ($mode) {
     ) {
         $fixture = New-ControllerFixture
         $id = Add-TestUpdate -Fixture $fixture
-        Enter-TestClaim -RequestId $id -Fixture $fixture
+        Enter-TestClaim -RequestID $id -Fixture $fixture
         $launched = [System.Collections.Generic.List[object]]::new()
         $context = New-HostUpdateControllerContext -ControllerRoot $fixture.ControllerRoot -Snapshot $fixture.Snapshot -Checkout $fixture.Checkout -Service @{
             Log = { param([string]$Line) $null = $Line }
@@ -533,60 +533,60 @@ switch ($mode) {
         $context.RuntimeDir = $fixture.Runtime
         $context.CheckoutStepScript = New-StandInStep -Mode $Mode
         $context.Bound['preflight'] = 3
-        $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $context; Id = $id } { param($Ctx, $Id) Invoke-HostUpdateStepPhase -Context $Ctx -RequestId $Id -Phase 'preflight' }
+        $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $context; Id = $id } { param($Ctx, $ID) Invoke-HostUpdateStepPhase -Context $Ctx -RequestID $ID -Phase 'preflight' }
         Assert-Equal -Expected $Outcome -Actual $step.Outcome
         Assert-Equal -Expected ([string]$Reason) -Actual ([string]$step.Reason)
         Assert-Equal -Expected $Remarks -Actual ($step.Remarks -join ',')
-        $entry = (Get-TestRow -RequestId $id)['update']['phases']['preflight']
+        $entry = (Get-TestRow -RequestID $id)['update']['phases']['preflight']
         Assert-Equal -Expected $Attempts -Actual ([int]$entry['attempts']) 'an interrupted step runs again, three starts in all'
         Assert-Equal -Expected $Outcome -Actual ([string]$entry['outcome'])
         Assert-NotNull $entry['child'] 'the child identity is journaled'
         Assert-Equal -Expected $Attempts -Actual $launched.Count
         foreach ($started in $launched) {
             Assert-True $started.Launched 'the stand-in launches detached'
-            Assert-Equal -Expected 'dead' -Actual (Get-YurunaProcessIdentityLiveness -ProcessId $started.Pid -StartTimeUnixMs $started.StartTimeUnixMs) 'no stand-in outlives its bound'
+            Assert-Equal -Expected 'dead' -Actual (Get-YurunaProcessIdentityLiveness -ProcessID $started.Pid -StartTimeUnixMs $started.StartTimeUnixMs) 'no stand-in outlives its bound'
         }
-        if ($Remarks) { Assert-Equal -Expected $Remarks -Actual ((Get-TestRow -RequestId $id)['update']['remarks'] -join ',') 'remarks join the update' }
+        if ($Remarks) { Assert-Equal -Expected $Remarks -Actual ((Get-TestRow -RequestID $id)['update']['remarks'] -join ',') 'remarks join the update' }
     }
 }
 
 Describe 'finding step children by command line' {
     It 'finds only the pwsh child of the step script for this phase and request' {
-        $id = New-YurunaHostOperationRequestId
-        $other = New-YurunaHostOperationRequestId
+        $id = New-YurunaHostOperationRequestID
+        $other = New-YurunaHostOperationRequestID
         $step = '/srv/checkout/test/lab/Invoke-HostUpdateStep.ps1'
         $table = [pscustomobject]@{ Complete = $true; Rows = @(
-                [pscustomobject]@{ Pid = 10; StartTimeUnixMs = 111; Argv = @('/usr/bin/pwsh', '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $step, '-Step', 'update_source', '-RequestId', $id, '-Attempt', '2', '-ResultPath', '/x', '-RepoRoot', '/srv/checkout') }
-                [pscustomobject]@{ Pid = 11; StartTimeUnixMs = 112; Argv = @('bash', '-c', 'set -m; nohup "$@"', 'yuruna-detach', '/srv', '/dev/null', '/usr/bin/pwsh', '-NoLogo', '-File', $step, '-Step', 'update_source', '-RequestId', $id, '-Attempt', '2') }
-                [pscustomobject]@{ Pid = 12; StartTimeUnixMs = 113; Argv = @('/usr/bin/pwsh', '-File', $step, '-Step', 'start_runner', '-RequestId', $id, '-Attempt', '1') }
-                [pscustomobject]@{ Pid = 13; StartTimeUnixMs = 114; Argv = @('/usr/bin/pwsh', '-File', $step, '-Step', 'update_source', '-RequestId', $other, '-Attempt', '1') }
-                [pscustomobject]@{ Pid = 14; StartTimeUnixMs = 115; Argv = @('/usr/bin/pwsh', '-File', '/srv/checkout/test/lab/Other.ps1', '-Step', 'update_source', '-RequestId', $id, '-Attempt', '1') }
-                [pscustomobject]@{ Pid = 15; StartTimeUnixMs = 116; Argv = @('/usr/bin/pwsh', '-File', $step, '-Step', 'update_source', '-RequestId', $id, '-Attempt', 'x') }
+                [pscustomobject]@{ Pid = 10; StartTimeUnixMs = 111; Argv = @('/usr/bin/pwsh', '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $step, '-Step', 'update_source', '-RequestID', $id, '-Attempt', '2', '-ResultPath', '/x', '-RepoRoot', '/srv/checkout') }
+                [pscustomobject]@{ Pid = 11; StartTimeUnixMs = 112; Argv = @('bash', '-c', 'set -m; nohup "$@"', 'yuruna-detach', '/srv', '/dev/null', '/usr/bin/pwsh', '-NoLogo', '-File', $step, '-Step', 'update_source', '-RequestID', $id, '-Attempt', '2') }
+                [pscustomobject]@{ Pid = 12; StartTimeUnixMs = 113; Argv = @('/usr/bin/pwsh', '-File', $step, '-Step', 'start_runner', '-RequestID', $id, '-Attempt', '1') }
+                [pscustomobject]@{ Pid = 13; StartTimeUnixMs = 114; Argv = @('/usr/bin/pwsh', '-File', $step, '-Step', 'update_source', '-RequestID', $other, '-Attempt', '1') }
+                [pscustomobject]@{ Pid = 14; StartTimeUnixMs = 115; Argv = @('/usr/bin/pwsh', '-File', '/srv/checkout/test/lab/Other.ps1', '-Step', 'update_source', '-RequestID', $id, '-Attempt', '1') }
+                [pscustomobject]@{ Pid = 15; StartTimeUnixMs = 116; Argv = @('/usr/bin/pwsh', '-File', $step, '-Step', 'update_source', '-RequestID', $id, '-Attempt', 'x') }
                 [pscustomobject]@{ Pid = 16; StartTimeUnixMs = 117; Argv = @() }
             )
         }
-        $found = @(InModuleScope Test.HostUpdate -Parameters @{ Table = $table; Id = $id } { param($Table, $Id) Find-HostUpdateStepProcess -Phase 'update_source' -RequestId $Id -ProcessTable $Table })
+        $found = @(InModuleScope Test.HostUpdate -Parameters @{ Table = $table; Id = $id } { param($Table, $ID) Find-HostUpdateStepProcess -Phase 'update_source' -RequestID $ID -ProcessTable $Table })
         Assert-Equal -Expected '10:111:2' -Actual (($found | ForEach-Object { "$($_.Pid):$($_.StartTimeUnixMs):$($_.Attempt)" }) -join ',') 'the launcher, other steps, other requests and other scripts are not step children'
     }
 
     It 'finds the step child in rows that carry only a joined command line, as macOS ps and Windows CIM give them' {
-        $id = New-YurunaHostOperationRequestId
-        $other = New-YurunaHostOperationRequestId
+        $id = New-YurunaHostOperationRequestID
+        $other = New-YurunaHostOperationRequestID
         $step = '/Users/u/git/yuruna/test/lab/Invoke-HostUpdateStep.ps1'
         $lines = @(
-            "   10     1    10   501 Mon Nov 23 10:00:00 2026 /usr/local/microsoft/powershell/7/pwsh -NoLogo -NoProfile -NonInteractive -File $step -Step install -RequestId $id -Attempt 2 -ResultPath /x"
-            "   11     1    11   501 Mon Nov 23 10:00:00 2026 bash -c set -m; nohup `"`$@`" yuruna-detach /srv /dev/null /usr/local/microsoft/powershell/7/pwsh -File $step -Step install -RequestId $id -Attempt 2"
-            "   12     1    12   501 Mon Nov 23 10:00:00 2026 /usr/local/microsoft/powershell/7/pwsh -File $step -Step enable -RequestId $id -Attempt 1"
-            "   13     1    13   501 Mon Nov 23 10:00:00 2026 /usr/local/microsoft/powershell/7/pwsh -File $step -Step install -RequestId $other -Attempt 1"
+            "   10     1    10   501 Mon Nov 23 10:00:00 2026 /usr/local/microsoft/powershell/7/pwsh -NoLogo -NoProfile -NonInteractive -File $step -Step install -RequestID $id -Attempt 2 -ResultPath /x"
+            "   11     1    11   501 Mon Nov 23 10:00:00 2026 bash -c set -m; nohup `"`$@`" yuruna-detach /srv /dev/null /usr/local/microsoft/powershell/7/pwsh -File $step -Step install -RequestID $id -Attempt 2"
+            "   12     1    12   501 Mon Nov 23 10:00:00 2026 /usr/local/microsoft/powershell/7/pwsh -File $step -Step enable -RequestID $id -Attempt 1"
+            "   13     1    13   501 Mon Nov 23 10:00:00 2026 /usr/local/microsoft/powershell/7/pwsh -File $step -Step install -RequestID $other -Attempt 1"
         )
         $rows = @(& (Get-Module Test.SingleInstance) { param($Lines) foreach ($line in $Lines) { ConvertFrom-YurunaPsLine -Line $line } } $lines)
         Assert-Equal -Expected 4 -Actual $rows.Count 'fixture sanity: every ps line parses'
         Assert-Equal -Expected 0 -Actual @($rows | Where-Object { $null -ne $_.Argv }).Count 'fixture sanity: a ps row carries no argument vector'
         # A Windows command line quotes a path with spaces.
         $rows += [pscustomobject]@{ Pid = 20; ParentPid = 1; StartTimeUnixMs = [long]120; OwnerId = '1'; Argv = $null
-            CommandLine = "`"C:\Program Files\PowerShell\7\pwsh.exe`" -NoLogo -File `"C:\Users\u\My Repos\yuruna\test\lab\Invoke-HostUpdateStep.ps1`" -Step install -RequestId $id -Attempt 3" }
+            CommandLine = "`"C:\Program Files\PowerShell\7\pwsh.exe`" -NoLogo -File `"C:\Users\u\My Repos\yuruna\test\lab\Invoke-HostUpdateStep.ps1`" -Step install -RequestID $id -Attempt 3" }
         $table = [pscustomobject]@{ Complete = $true; Rows = $rows }
-        $found = @(InModuleScope Test.HostUpdate -Parameters @{ Table = $table; Id = $id } { param($Table, $Id) Find-HostUpdateStepProcess -Phase 'install' -RequestId $Id -ProcessTable $Table })
+        $found = @(InModuleScope Test.HostUpdate -Parameters @{ Table = $table; Id = $id } { param($Table, $ID) Find-HostUpdateStepProcess -Phase 'install' -RequestID $ID -ProcessTable $Table })
         Assert-Equal -Expected '10:2,20:3' -Actual (($found | ForEach-Object { "$($_.Pid):$($_.Attempt)" }) -join ',') 'the pwsh child is found, not its launcher, another step or another request'
         Assert-Equal -Expected ([long]$rows[0].StartTimeUnixMs) -Actual ([long]$found[0].StartTimeUnixMs)
     }
@@ -595,20 +595,20 @@ Describe 'finding step children by command line' {
         $dir = Join-Path $script:ScratchBase ('find-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
         $null = New-Item -ItemType Directory -Path $dir -Force
         $script = Join-Path $dir 'Invoke-HostUpdateStep.ps1'
-        Set-Content -LiteralPath $script -Value 'param([string]$Step, [string]$RequestId, [int]$Attempt) Start-Sleep -Seconds 60'
-        $id = New-YurunaHostOperationRequestId
+        Set-Content -LiteralPath $script -Value 'param([string]$Step, [string]$RequestID, [int]$Attempt) Start-Sleep -Seconds 60'
+        $id = New-YurunaHostOperationRequestID
         $launch = @{
-            ScriptPath = $script; ArgumentList = [string[]]@('-Step', 'start_runner', '-RequestId', $id, '-Attempt', '3'); WorkingDirectory = $dir
+            ScriptPath = $script; ArgumentList = [string[]]@('-Step', 'start_runner', '-RequestID', $id, '-Attempt', '3'); WorkingDirectory = $dir
             Environment = @{}; StdOutPath = (Join-Path $dir 'out'); StdErrPath = (Join-Path $dir 'err'); PrivateDirectory = $dir
         }
         $started = & (Get-Module Test.HostUpdate) { param($L) Start-HostUpdateStepProcess -Launch $L -Confirm:$false } $launch
         Assert-True $started.Launched "fixture sanity: the stand-in launches ($($started.Reason))"
         try {
-            $found = @(InModuleScope Test.HostUpdate -Parameters @{ Id = $id } { param($Id) Find-HostUpdateStepProcess -Phase 'start_runner' -RequestId $Id })
+            $found = @(InModuleScope Test.HostUpdate -Parameters @{ Id = $id } { param($ID) Find-HostUpdateStepProcess -Phase 'start_runner' -RequestID $ID })
             Assert-Equal -Expected "$($started.Pid):3" -Actual (($found | ForEach-Object { "$($_.Pid):$($_.Attempt)" }) -join ',') 'the child the launch reported is found with its attempt'
-            Assert-Equal -Expected 'alive' -Actual (Get-YurunaProcessIdentityLiveness -ProcessId $found[0].Pid -StartTimeUnixMs $found[0].StartTimeUnixMs) 'its start time identifies it'
+            Assert-Equal -Expected 'alive' -Actual (Get-YurunaProcessIdentityLiveness -ProcessID $found[0].Pid -StartTimeUnixMs $found[0].StartTimeUnixMs) 'its start time identifies it'
         } finally {
-            $null = Stop-YurunaProcessTree -ProcessId $started.Pid -Confirm:$false
+            $null = Stop-YurunaProcessTree -ProcessID $started.Pid -Confirm:$false
         }
     }
 }
@@ -619,7 +619,7 @@ Describe 'stopping the listener' -Skip:$IsWindows {
         $null = New-Item -ItemType Directory -Path $runtime -Force
         $service = Join-Path $runtime '.host-service.ps1'
         Set-Content -LiteralPath $service -Value 'Start-Sleep -Seconds 60'
-        $process = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $service) -PassThru `
+        $process = Start-Process -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $service) -PassThru `
             -RedirectStandardOutput (Join-Path $runtime 'out') -RedirectStandardError (Join-Path $runtime 'err')
         $script:Spawned.Add($process)
         $liveStart = [DateTimeOffset]::new($process.StartTime).ToUnixTimeMilliseconds()
@@ -630,9 +630,9 @@ Describe 'stopping the listener' -Skip:$IsWindows {
         $real = (Get-Module Yuruna.Common).ExportedFunctions['Get-YurunaProcessIdentityLiveness']
         # A closure sees the mocked call's arguments only through a param block of its own.
         Mock Get-YurunaProcessIdentityLiveness -ModuleName Test.HostUpdate {
-            param($ProcessId, $StartTimeUnixMs)
+            param($ProcessID, $StartTimeUnixMs)
             $seen.Add($StartTimeUnixMs)
-            & $real -ProcessId $ProcessId -StartTimeUnixMs $StartTimeUnixMs
+            & $real -ProcessID $ProcessID -StartTimeUnixMs $StartTimeUnixMs
         }.GetNewClosure()
         $stopped = & (Get-Module Test.HostUpdate) { param($Dir) Stop-HostUpdateListenerProcess -RuntimeDir $Dir -Confirm:$false } $runtime
         Assert-True ($process.WaitForExit(5000)) 'the listener is gone'
@@ -650,23 +650,23 @@ Describe 'stopping the listener' -Skip:$IsWindows {
 Describe 'step children the journal does not name' {
     BeforeEach {
         $script:Fixture = New-ControllerFixture
-        $script:Id = Add-TestUpdate -Fixture $script:Fixture
-        Enter-TestClaim -RequestId $script:Id -Fixture $script:Fixture
+        $script:ID = Add-TestUpdate -Fixture $script:Fixture
+        Enter-TestClaim -RequestID $script:ID -Fixture $script:Fixture
         $script:Fake = New-FakeService -Fixture $script:Fixture
         $script:Context = New-TestContext -Fixture $script:Fixture -Fake $script:Fake
-        $script:Work = Join-Path $script:Fixture.ControllerRoot "work/$($script:Id)"
+        $script:Work = Join-Path $script:Fixture.ControllerRoot "work/$($script:ID)"
     }
 
     It 'adopts a live child of a started attempt that has no child recorded instead of launching another' {
-        $null = Set-HostUpdatePhase -RequestId $script:Id -ControllerPid $PID -Phase update_source -State started -Confirm:$false
+        $null = Set-HostUpdatePhase -RequestID $script:ID -ControllerPid $PID -Phase update_source -State started -Confirm:$false
         $childPid = 4199001
-        $script:Fake.Found.Add(@{ Phase = 'update_source'; RequestId = $script:Id; Pid = $childPid; StartTimeUnixMs = $script:Fake.Clock.Ms; Attempt = 1 })
+        $script:Fake.Found.Add(@{ Phase = 'update_source'; RequestId = $script:ID; Pid = $childPid; StartTimeUnixMs = $script:Fake.Clock.Ms; Attempt = 1 })
         $script:Fake.Hang[$childPid] = $script:Fake.Clock.Tick + 3000
-        $script:Fake.Pending[$childPid] = @{ Path = (Join-Path $script:Work 'update_source.1.result.json'); Text = (New-TestStepResultText -Step update_source -RequestId $script:Id -Attempt 1) }
-        $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:Id } { param($Ctx, $Id) Invoke-HostUpdateStepPhase -Context $Ctx -RequestId $Id -Phase 'update_source' }
+        $script:Fake.Pending[$childPid] = @{ Path = (Join-Path $script:Work 'update_source.1.result.json'); Text = (New-TestStepResultText -Step update_source -RequestID $script:ID -Attempt 1) }
+        $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateStepPhase -Context $Ctx -RequestID $ID -Phase 'update_source' }
         Assert-Equal -Expected 0 -Actual $script:Fake.Launches.Count 'no second child runs beside the first'
         Assert-Equal -Expected 'done' -Actual $step.Outcome 'the adopted child''s result is read'
-        $entry = (Get-TestRow -RequestId $script:Id)['update']['phases']['update_source']
+        $entry = (Get-TestRow -RequestID $script:ID)['update']['phases']['update_source']
         Assert-Equal -Expected 1 -Actual ([int]$entry['attempts'])
         Assert-Equal -Expected $childPid -Actual ([int]$entry['child']['pid']) 'the adopted child is journaled'
         Assert-True ($script:Fake.Log | Where-Object { $_ -match 'event=step-adopted .*recorded=no' }) 'the adoption is logged'
@@ -680,31 +680,31 @@ Describe 'step children the journal does not name' {
             $fake.Launches.Add($Launch)
             $childPid = $fake.NextPid; $fake.NextPid++
             $fake.Hang[$childPid] = $fake.Clock.Tick + 3000
-            $fake.Pending[$childPid] = @{ Path = $Launch.ResultPath; Text = (& $resultText -Step $Launch.Step -RequestId $Launch.RequestId -Attempt $Launch.Attempt) }
+            $fake.Pending[$childPid] = @{ Path = $Launch.ResultPath; Text = (& $resultText -Step $Launch.Step -RequestID $Launch.RequestId -Attempt $Launch.Attempt) }
             $fake.Found.Add(@{ Phase = $Launch.Step; RequestId = $Launch.RequestId; Pid = $childPid; StartTimeUnixMs = $fake.Clock.Ms; Attempt = $Launch.Attempt })
             [pscustomobject]@{ Launched = $false; Pid = $null; StartTimeUnixMs = $null; Reason = 'launcher-failed' }
         }.GetNewClosure()
-        $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:Id } { param($Ctx, $Id) Invoke-HostUpdateStepPhase -Context $Ctx -RequestId $Id -Phase 'update_source' }
+        $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateStepPhase -Context $Ctx -RequestID $ID -Phase 'update_source' }
         Assert-Equal -Expected 1 -Actual $fake.Launches.Count 'the forked child is waited for, not launched again'
         Assert-Equal -Expected 'done' -Actual $step.Outcome
-        $entry = (Get-TestRow -RequestId $script:Id)['update']['phases']['update_source']
+        $entry = (Get-TestRow -RequestID $script:ID)['update']['phases']['update_source']
         Assert-Equal -Expected 1 -Actual ([int]$entry['attempts'])
         Assert-Equal -Expected 4100000 -Actual ([int]$entry['child']['pid'])
     }
 
     It 'ends an unnamed child past its bound and sees it dead before the next attempt' {
-        $null = Set-HostUpdatePhase -RequestId $script:Id -ControllerPid $PID -Phase update_source -State started -Confirm:$false
+        $null = Set-HostUpdatePhase -RequestID $script:ID -ControllerPid $PID -Phase update_source -State started -Confirm:$false
         $childPid = 4199002
-        $script:Fake.Found.Add(@{ Phase = 'update_source'; RequestId = $script:Id; Pid = $childPid; StartTimeUnixMs = $script:Fake.Clock.Ms - 400000; Attempt = 1 })
+        $script:Fake.Found.Add(@{ Phase = 'update_source'; RequestId = $script:ID; Pid = $childPid; StartTimeUnixMs = $script:Fake.Clock.Ms - 400000; Attempt = 1 })
         $script:Fake.Hang[$childPid] = $script:Fake.Clock.Tick + 3600000
         $fake = $script:Fake
         $inner = $script:Context.Service.StartStep
         $order = [System.Collections.Generic.List[string]]::new()
         $script:Context.Service.StartStep = { param($Launch) $order.Add("launch:$($fake.Killed -join '+')"); & $inner $Launch }.GetNewClosure()
-        $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:Id } { param($Ctx, $Id) Invoke-HostUpdateStepPhase -Context $Ctx -RequestId $Id -Phase 'update_source' }
+        $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateStepPhase -Context $Ctx -RequestID $ID -Phase 'update_source' }
         Assert-Equal -Expected "launch:$childPid" -Actual ($order -join ',') 'the old child is ended before the next attempt is launched'
         Assert-Equal -Expected 'done' -Actual $step.Outcome
-        Assert-Equal -Expected 2 -Actual ([int](Get-TestRow -RequestId $script:Id)['update']['phases']['update_source']['attempts'])
+        Assert-Equal -Expected 2 -Actual ([int](Get-TestRow -RequestID $script:ID)['update']['phases']['update_source']['attempts'])
     }
 }
 
@@ -719,7 +719,7 @@ Import-Module '$(Join-Path $script:RepoRoot 'test/modules/Test.SingleFlightLock.
 `$lock = Enter-YurunaSingleFlightLock -Path '$lockPath' -WaitMilliseconds 2000
 if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -Seconds 60 }
 "@
-        $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+        $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
         foreach ($argument in @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $holder)) { $info.ArgumentList.Add($argument) }
         $info.Environment['HOME'] = $fixture.Home
         $info.Environment['NO_COLOR'] = '1'
@@ -748,7 +748,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
     It 'publishes its state with the snapshot, heartbeat and scopes' {
         $fixture = New-ControllerFixture
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $null = Invoke-HostUpdateController -Context (New-TestContext -Fixture $fixture -Fake $fake -HostType 'host.ubuntu.kvm')
         $state = Get-Content -LiteralPath (Join-Path $fixture.Runtime 'host-controller.state.json') -Raw | ConvertFrom-Json -AsHashtable
         Assert-Equal -Expected 'schemaVersion,snapshot,protocol,pid,startTimeUnixMs,startedUtc,heartbeatUtc,activity,requestId,session,sessionUsable,scopes' -Actual ($state.Keys -join ',')
@@ -783,7 +783,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fake = New-FakeService -Fixture $fixture
         $fake.Service.ShouldStop = { param($Context) $null = $Context; $fake.Clock.Ms - $fake.StartMs -ge 12000 }.GetNewClosure()
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $fake)
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'queued' -Actual $row['state']
         Assert-Equal -Expected 'protocol_mismatch' -Actual $row['update']['claimBlocked']
         Assert-Equal -Expected 0 -Actual $fake.Launches.Count 'nothing from that checkout is started'
@@ -796,7 +796,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $id = Add-TestUpdate -Fixture $fixture -Scope full
         # A host type that runs the restart scope only, as macOS does until
         # the full scope is qualified there.
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure { param($Fake) $Fake.Service.SupportedScope = { [string[]]@('restart') } }
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure { param($Fake) $Fake.Service.SupportedScope = { [string[]]@('restart') } }
         Assert-Equal -Expected 'refused' -Actual $run.Row['state']
         Assert-Equal -Expected 'refused' -Actual $run.Row['update']['verdict']
         Assert-Equal -Expected 'scope_unavailable' -Actual $run.Row['update']['reason']
@@ -810,7 +810,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             Add-StepPlan -Fake $Fake -Step 'update_source' -Spec @(@{ Commit = @{ before = 'aaaaaaa'; after = 'bbbbbbb' } })
             Add-StepPlan -Fake $Fake -Step 'start_runner' -Spec @(@{ Commit = @{ resident = 'bbbbbbb' }; Console = 'tmux' })
@@ -820,7 +820,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         Assert-Equal -Expected 'none' -Actual $run.Row['update']['operatorAction']
         Assert-Equal -Expected 'preflight,stop_runner,update_source,start_listener,start_runner' -Actual (($run.Fake.Launches | ForEach-Object { $_.Step }) -join ',')
         Assert-Equal -Expected 'unclean-exit' -Actual $run.Row['update']['runnerPlan']['basis']
-        $obligations = Get-TestObligation -RequestId $id
+        $obligations = Get-TestObligation -RequestID $id
         Assert-Equal -Expected 'discharged' -Actual $obligations['gate']
         Assert-Equal -Expected 'discharged' -Actual $obligations['runner']
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
@@ -832,7 +832,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         Assert-True ([bool]$public['mutated']) 'a source update that moved the checkout mutated the host'
         $launch = $run.Fake.Launches[0]
         Assert-Equal -Expected $fixture.Runtime -Actual $launch.Environment.YURUNA_RUNTIME_DIR 'the step child gets the row runtime directory'
-        Assert-Equal -Expected "-Step,preflight,-RequestId,$id,-Attempt,1,-ResultPath,$($launch.ResultPath),-RepoRoot,$($fixture.Checkout)" -Actual ($launch.ArgumentList -join ',')
+        Assert-Equal -Expected "-Step,preflight,-RequestID,$id,-Attempt,1,-ResultPath,$($launch.ResultPath),-RepoRoot,$($fixture.Checkout)" -Actual ($launch.ArgumentList -join ',')
         Assert-Match -Pattern ([regex]::Escape((Join-Path $fixture.ControllerRoot "work/$id/preflight.1.result.json")) + '$') -Actual $launch.ResultPath
         Assert-Match -Pattern '-ControllerPid' -Actual ($run.Fake.Launches[4].ArgumentList -join ' ')
     }
@@ -841,7 +841,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $true
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal -Expected 'updated_not_started' -Actual $run.Row['update']['verdict']
         Assert-Equal -Expected 'start_runner' -Actual $run.Row['update']['operatorAction']
         Assert-Equal -Expected 'clean-exit' -Actual $run.Row['update']['runnerPlan']['basis']
@@ -852,27 +852,27 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
     It 'refuses with the step reason and action when preflight fails' {
         $fixture = New-ControllerFixture
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake) Add-StepPlan -Fake $Fake -Step 'preflight' -Spec @(@{ Outcome = 'failed'; Reason = 'runner_elevation_missing'; Action = 'provision_elevation' })
         }
         Assert-Equal -Expected 'refused' -Actual $run.Row['state']
         Assert-Equal -Expected 'runner_elevation_missing' -Actual $run.Row['update']['reason']
         Assert-Equal -Expected 'provision_elevation' -Actual $run.Row['update']['operatorAction']
         Assert-Equal -Expected 'preflight' -Actual (($run.Fake.Launches | ForEach-Object { $_.Step }) -join ',')
-        Assert-Null (Get-TestObligation -RequestId $id)['gate'] 'nothing was taken away'
+        Assert-Null (Get-TestObligation -RequestID $id)['gate'] 'nothing was taken away'
     }
 
     It 'opens the gate and ends stop_failed when the runner cannot be stopped' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake) Add-StepPlan -Fake $Fake -Step 'stop_runner' -Spec @(@{ Outcome = 'failed'; Reason = 'runner_survived'; Reclaimed = @{ inner = @{ pid = 4242; startTimeUnixMs = 99 } } })
         }
         Assert-Equal -Expected 'stop_failed' -Actual $run.Row['update']['verdict']
         Assert-Equal -Expected 'stop_runner_by_hand' -Actual $run.Row['update']['operatorAction']
         Assert-Equal -Expected 4242 -Actual ([int]$run.Row['update']['reclaimed']['inner']['pid']) 'stopped identities are journaled whatever the outcome'
-        $obligations = Get-TestObligation -RequestId $id
+        $obligations = Get-TestObligation -RequestID $id
         Assert-Equal -Expected 'disposed' -Actual $obligations['runner']
         Assert-Equal -Expected 'discharged' -Actual $obligations['gate']
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
@@ -882,7 +882,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake) Add-StepPlan -Fake $Fake -Step 'update_source' -Spec @(@{ Outcome = 'failed'; Reason = 'commit_mismatch' })
         }
         Assert-Equal -Expected 'failed_restored' -Actual $run.Row['update']['verdict']
@@ -897,7 +897,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $true
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake) Add-StepPlan -Fake $Fake -Step 'start_listener' -Spec @(@{ Outcome = 'failed'; Reason = 'step_interrupted' })
         }
         Assert-Equal -Expected 'updated_not_started' -Actual $run.Row['update']['verdict']
@@ -909,7 +909,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $true
         $id = Add-TestUpdate -Fixture $fixture
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $checkout = $fixture.Checkout
         $fake.Service.StartStep = {
             param($Launch)
@@ -918,20 +918,20 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
             [System.IO.File]::WriteAllText($Launch.ResultPath, ($result | ConvertTo-Json))
             [pscustomobject]@{ Launched = $true; Pid = 4199999; StartTimeUnixMs = [long]1; Reason = 'launched' }
         }.GetNewClosure()
-        $fake.Service.StepLiveness = { param($ProcessId, $StartTimeUnixMs) $null = $ProcessId, $StartTimeUnixMs; 'dead' }
+        $fake.Service.StepLiveness = { param($ProcessID, $StartTimeUnixMs) $null = $ProcessID, $StartTimeUnixMs; 'dead' }
         Assert-Equal -Expected 75 -Actual (Invoke-TestController -Fixture $fixture -Fake $fake)
         $current = Read-HostUpdateControllerCurrent -ControllerRoot $fixture.ControllerRoot
         Assert-False ($current.Current -ceq $fixture.Snapshot) 'the checkout snapshot is current'
         Assert-Equal -Expected $fixture.Snapshot -Actual $current.Previous
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'running' -Actual $row['state'] 'the next controller continues at phase 8'
         Assert-Equal -Expected 'done' -Actual $row['update']['phases']['update_source']['outcome']
         # The next controller runs from the new snapshot and finishes.
         $next = [pscustomobject]@{ Home = $fixture.Home; Runtime = $fixture.Runtime; Checkout = $fixture.Checkout; PrivateRoot = $fixture.PrivateRoot; ControllerRoot = $fixture.ControllerRoot; Snapshot = $current.Current }
-        $second = New-FakeService -Fixture $next -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $second = New-FakeService -Fixture $next -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $next -Fake $second)
         Assert-Equal -Expected 'start_listener' -Actual (($second.Launches | ForEach-Object { $_.Step }) -join ',')
-        Assert-Equal -Expected 'updated_not_started' -Actual (Get-TestRow -RequestId $id)['update']['verdict']
+        Assert-Equal -Expected 'updated_not_started' -Actual (Get-TestRow -RequestID $id)['update']['verdict']
     }
 
     It 'goes recovering when the protocol moved and the new snapshot cannot be staged' {
@@ -939,7 +939,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
         $checkout = $fixture.Checkout
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Add-StepPlan -Fake $fake -Step 'update_source' -Spec @(@{ Protocol = 2 })
         $inner = $fake.Service.StartStep
         $fake.Service.StartStep = {
@@ -953,11 +953,11 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fake.SleepHook = {
             param($Fake)
             $null = $Fake
-            $row = Get-HostUpdateRequest -RequestId $id
-            if ([string]$row['state'] -eq 'recovery-pending' -and -not $row['update']['release']) { $null = Request-HostUpdateRelease -RequestId $id -Actor 'tester' -Confirm:$false }
+            $row = Get-HostUpdateRequest -RequestID $id
+            if ([string]$row['state'] -eq 'recovery-pending' -and -not $row['update']['release']) { $null = Request-HostUpdateRelease -RequestID $id -Actor 'tester' -Confirm:$false }
         }.GetNewClosure()
         $null = Invoke-TestController -Fixture $fixture -Fake $fake
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'released' -Actual $row['update']['verdict'] 'the operation was recovering until released'
         Assert-True ($fake.Log | Where-Object { $_ -match 'event=recovering .*reason=protocol_mismatch' }) 'recovering for the protocol mismatch'
         Assert-Equal -Expected $fixture.Snapshot -Actual (Read-HostUpdateControllerCurrent -ControllerRoot $fixture.ControllerRoot).Current
@@ -976,7 +976,7 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             # Units systemctl still lists are ended whichever request started them.
             $Fake.NativeOut['sudo -n systemctl list-units*'] = "yuruna-host-update-install-1.service loaded active running stand-in`nyuruna-host-update-enable-1.service loaded inactive dead stand-in`n"
@@ -984,7 +984,7 @@ Describe 'the full scope' {
         Assert-Equal -Expected 0 -Actual $run.Exit
         Assert-Equal -Expected 'updated' -Actual $run.Row['update']['verdict']
         Assert-Equal -Expected 'preflight,stop_runner,update_source,install,enable,start_listener,start_runner' -Actual (Get-TestStepList -Run $run)
-        $obligations = Get-TestObligation -RequestId $id
+        $obligations = Get-TestObligation -RequestID $id
         Assert-Equal -Expected 'discharged' -Actual $obligations['elevation'] 'the rule is removed after each privileged phase'
         Assert-Equal -Expected 2 -Actual (Get-TestRuleCall -Run $run).Count 'once after install, once after enable'
         Assert-True (@($run.Fake.Native | Where-Object { $_ -like $script:UnitListCall }).Count -ge 2) 'the units are listed after each privileged phase'
@@ -999,9 +999,9 @@ Describe 'the full scope' {
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
         # A unit run with --collect is gone once it ends: the list is empty.
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal -Expected 'updated' -Actual $run.Row['update']['verdict']
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['elevation']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['elevation']
         Assert-Equal -Expected 0 -Actual @($run.Fake.Native | Where-Object { $_ -like 'sudo -n systemctl stop yuruna-host-update-install*' -or $_ -like 'sudo -n systemctl stop yuruna-host-update-enable*' }).Count 'no unit is left to end'
         Assert-Equal -Expected 0 -Actual @((Get-TestPublicState -Fixture $fixture)['debt']).Count
     }
@@ -1010,9 +1010,9 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure { param($Fake) $Fake.NativeExit['sudo -n systemctl list-units*'] = 1 }
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure { param($Fake) $Fake.NativeExit['sudo -n systemctl list-units*'] = 1 }
         Assert-Equal -Expected 'updated' -Actual $run.Row['update']['verdict']
-        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $id)['elevation'] 'a unit nobody could list may still run'
+        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $id)['elevation'] 'a unit nobody could list may still run'
         Assert-Equal -Expected 2 -Actual (Get-TestRuleCall -Run $run).Count 'the rule is still removed after each privileged phase'
         $public = Get-TestPublicState -Fixture $fixture
         Assert-Equal -Expected 'elevation' -Actual $public['debt'][0]['obligation']
@@ -1026,12 +1026,12 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $first.CrashAt = @{ Phase = $Phase; State = 'finished' }
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first) 'the first controller is interrupted'
         Assert-True $first.Crashed "fixture sanity: the run reached $Phase finished"
-        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $id)['elevation'] 'fixture sanity: the clear never ran'
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $id)['elevation'] 'fixture sanity: the clear never ran'
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         # How many native calls came before the next step child, so the
         # clear is seen to come from the walk's start and not from a later
         # privileged phase's own clear.
@@ -1043,7 +1043,7 @@ Describe 'the full scope' {
         Assert-Equal -Expected $Steps -Actual (($second.Launches | ForEach-Object { $_.Step }) -join ',') 'the finished phase is not run again'
         $firstRemove = [Array]::FindIndex([string[]]@($second.Native), [Predicate[string]] { param($c) $c -eq 'sudo -n rm -f /etc/sudoers.d/yuruna-host-update' })
         Assert-True ($firstRemove -ge 0 -and $firstRemove -lt $launchAt[0]) 'the rule goes before the next phase starts'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'updated' -Actual $row['update']['verdict']
         $elevation = @($row['obligations'] | Where-Object { $_ -and [string]$_['id'] -eq 'elevation' })[0]
         Assert-Equal -Expected 'discharged' -Actual ([string]$elevation['status'])
@@ -1056,7 +1056,7 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake) Add-StepPlan -Fake $Fake -Step 'install' -Spec @(@{ Outcome = 'failed'; Reason = 'runner_present' })
         }
         Assert-Equal -Expected 'failed_restored' -Actual $run.Row['update']['verdict']
@@ -1064,7 +1064,7 @@ Describe 'the full scope' {
         Assert-Equal -Expected 'preflight,stop_runner,update_source,install,start_runner' -Actual (Get-TestStepList -Run $run) 'restore starts the runner'
         # Windows runs the privileged phases elevated already: no rule, no obligation.
         if ($IsLinux) {
-            Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['elevation']
+            Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['elevation']
             Assert-True ((Get-TestRuleCall -Run $run).Count -ge 1) 'the rule is removed'
         }
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
@@ -1074,14 +1074,14 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake) Add-StepPlan -Fake $Fake -Step 'enable' -Spec @(@{ Outcome = 'failed'; Reason = 'enable_failed' })
         }
         Assert-Equal -Expected 'failed_restored' -Actual $run.Row['update']['verdict']
         Assert-Equal -Expected 'enable_failed' -Actual $run.Row['update']['reason']
         Assert-Equal -Expected 'preflight,stop_runner,update_source,install,enable,start_runner' -Actual (Get-TestStepList -Run $run)
         if ($IsLinux) {
-            Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['elevation']
+            Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['elevation']
             Assert-Equal -Expected 2 -Actual (Get-TestRuleCall -Run $run).Count 'once after install, once after enable'
         }
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
@@ -1091,11 +1091,11 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake) $Fake.NativeExit['sudo -n rm -f /etc/sudoers.d/yuruna-host-update'] = 1
         }
         Assert-Equal -Expected 'updated' -Actual $run.Row['update']['verdict']
-        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $id)['elevation']
+        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $id)['elevation']
         $public = Get-TestPublicState -Fixture $fixture
         Assert-Equal -Expected 'elevation' -Actual $public['debt'][0]['obligation']
         Assert-Equal -Expected 'remove_sudo_rule' -Actual $public['debt'][0]['action']
@@ -1106,7 +1106,7 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             Add-StepPlan -Fake $Fake -Step 'install' -Spec @(@{ Remarks = @('install_issues') })
             Add-StepPlan -Fake $Fake -Step 'enable' -Spec @(@{ Remarks = @('host_settings_unmet') })
@@ -1119,13 +1119,13 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $first = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $first = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake) Add-StepPlan -Fake $Fake -Step 'install' -Spec @(@{ Extra = @{ pwshChanged = $true } })
         }
         Assert-Equal -Expected 75 -Actual $first.Exit 'every later phase runs on the new PowerShell'
         Assert-Equal -Expected 1 -Actual $first.Fake.ListenerStops.Count
         Assert-Equal -Expected $fixture.Runtime -Actual $first.Fake.ListenerStops[0]
-        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $id)['listener']
+        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $id)['listener']
         $public = Get-TestPublicState -Fixture $fixture
         # ConvertFrom-Json turns an ISO time into a DateTime of its own.
         $value = $public['listenerExpectedBackUtc']
@@ -1136,12 +1136,12 @@ Describe 'the full scope' {
         Assert-True ($ahead -gt 355000 -and $ahead -le 360000) "the bounds of enable and the listener start lie in between: $ahead ms ahead"
         $logText = $first.Fake.Log -join ' '
         Assert-Match -Pattern 'event=listener-stopped' -Actual $logText
-        $second = Invoke-TestUpdate -Fixture $fixture -RequestId $id
+        $second = Invoke-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal -Expected 0 -Actual $second.Exit
         Assert-Equal -Expected 'enable,start_listener,start_runner' -Actual (Get-TestStepList -Run $second) 'the finished install is not run again'
         Assert-Equal -Expected 0 -Actual $second.Fake.ListenerStops.Count 'a continuation does not stop the listener again'
         Assert-Equal -Expected 'updated' -Actual $second.Row['update']['verdict']
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['listener']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['listener']
         Assert-Null (Get-TestPublicState -Fixture $fixture)['listenerExpectedBackUtc'] 'the expected time goes once the listener answers'
     }
 
@@ -1149,7 +1149,7 @@ Describe 'the full scope' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             Add-StepPlan -Fake $Fake -Step 'install' -Spec @(@{ Extra = @{ restartRequired = $true } })
             Add-StepPlan -Fake $Fake -Step 'start_runner' -Spec @(@{ Outcome = 'failed'; Reason = 'config_gate_failed'; Action = 'act_at_host' })
@@ -1157,7 +1157,7 @@ Describe 'the full scope' {
         Assert-Equal -Expected 'completed' -Actual $run.Row['state']
         Assert-Equal -Expected 'reboot_required' -Actual $run.Row['update']['verdict']
         Assert-Equal -Expected 'reboot_host' -Actual $run.Row['update']['operatorAction']
-        Assert-Equal -Expected 'disposed' -Actual (Get-TestObligation -RequestId $id)['runner']
+        Assert-Equal -Expected 'disposed' -Actual (Get-TestObligation -RequestID $id)['runner']
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
         Assert-Equal -Expected 1 -Actual @($run.Fake.Launches | Where-Object { $_.Step -eq 'start_runner' }).Count 'the start is made once'
     }
@@ -1165,7 +1165,7 @@ Describe 'the full scope' {
     It 'publishes restart,full only while the elevation probe passes, and probes again after ten minutes' {
         $fixture = New-ControllerFixture
         # A finished update gives the controller its runtime directory.
-        $null = Invoke-TestUpdate -Fixture $fixture -RequestId (Add-TestUpdate -Fixture $fixture)
+        $null = Invoke-TestUpdate -Fixture $fixture -RequestID (Add-TestUpdate -Fixture $fixture)
         $holder = @{ Fake = $null }
         # Past three intervals: a host that lists full already is not probed
         # on a timer, so no probe follows the one at ten minutes.
@@ -1191,27 +1191,27 @@ Describe 'the full scope' {
     ) {
         $fixture = New-ControllerFixture
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        Enter-TestClaim -RequestId $id -Fixture $fixture
+        Enter-TestClaim -RequestID $id -Fixture $fixture
         $context = New-TestContext -Fixture $fixture -Fake (New-FakeService -Fixture $fixture)
         # The controller that exits 77 leaves the phase started; the shim
         # writes its result and consumes the request before it starts the next.
-        $null = Set-HostUpdatePhase -RequestId $id -ControllerPid $PID -Phase upgrade_pwsh -State started -Confirm:$false
+        $null = Set-HostUpdatePhase -RequestID $id -ControllerPid $PID -Phase upgrade_pwsh -State started -Confirm:$false
         $resultPath = Join-Path $fixture.ControllerRoot 'pwsh-upgrade.result'
         if ($null -ne $Text) { [System.IO.File]::WriteAllText($resultPath, $Text) }
-        $upgrade = { param($Ctx, $RequestId) Invoke-HostUpdatePwshUpgrade -Context $Ctx -RequestId $RequestId }
+        $upgrade = { param($Ctx, $RequestID) Invoke-HostUpdatePwshUpgrade -Context $Ctx -RequestID $RequestID }
         # A journal write that fails ends the controller before the outcome is
         # recorded, as a kill there would: a pid that no longer owns the row.
         $context.ControllerPid = 1
         $stopped = $null
         try { $null = & (Get-Module Test.HostUpdate) $upgrade $context $id } catch { $stopped = $_.Exception.Message }
         Assert-Match -Pattern 'journal-write-failed' -Actual ([string]$stopped) 'fixture sanity: the outcome write failed'
-        Assert-Equal -Expected 'started' -Actual ([string](Get-TestRow -RequestId $id)['update']['phases']['upgrade_pwsh']['state'])
+        Assert-Equal -Expected 'started' -Actual ([string](Get-TestRow -RequestID $id)['update']['phases']['upgrade_pwsh']['state'])
         if ($null -ne $Text) { Assert-True ([System.IO.File]::Exists($resultPath)) 'the result stays until its outcome is journaled' }
         $context.ControllerPid = $PID
         $run = & (Get-Module Test.HostUpdate) $upgrade $context $id
         Assert-Equal -Expected 'done' -Actual $run.Outcome
         Assert-Null $run.Exit 'a started upgrade is read, never handed to the shim again'
-        $entry = (Get-TestRow -RequestId $id)['update']['phases']['upgrade_pwsh']
+        $entry = (Get-TestRow -RequestID $id)['update']['phases']['upgrade_pwsh']
         Assert-Equal -Expected 'finished' -Actual ([string]$entry['state'])
         Assert-Equal -Expected 'done' -Actual ([string]$entry['outcome'])
         Assert-Equal -Expected 1 -Actual ([int]$entry['attempts']) 'the phase is never started twice'
@@ -1241,31 +1241,31 @@ Describe 'the full scope' {
             $sha = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.IO.File]::ReadAllBytes($copy)))
             $requestPath = Join-Path $fixture.ControllerRoot 'pwsh-upgrade.request'
             $resultPath = Join-Path $fixture.ControllerRoot 'pwsh-upgrade.result'
-            $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+            $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
             Add-StepPlan -Fake $first -Step 'install' -Spec @(@{ Extra = @{ pwshUpgradePending = $true; installerSha256 = $sha } })
             Assert-Equal -Expected 77 -Actual (Invoke-TestController -Fixture $fixture -Fake $first) 'the shim runs the upgrade PowerShell cannot run on itself'
             Assert-Equal -Expected 'preflight,stop_runner,update_source,install' -Actual (($first.Launches | ForEach-Object { $_.Step }) -join ',')
             Assert-Equal -Expected ([System.IO.Path]::GetFullPath($copy)) -Actual ([System.IO.Path]::GetFullPath(([System.IO.File]::ReadAllText($requestPath)).Trim())) 'the request names the copy phase 5 made'
             Assert-Equal -Expected 1 -Actual $first.ListenerStops.Count 'the listener is stopped before the upgrade'
-            Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $id)['listener']
-            $entry = (Get-TestRow -RequestId $id)['update']['phases']['upgrade_pwsh']
+            Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $id)['listener']
+            $entry = (Get-TestRow -RequestID $id)['update']['phases']['upgrade_pwsh']
             Assert-Equal -Expected 'started' -Actual ([string]$entry['state'])
             Assert-Equal -Expected 1 -Actual ([int]$entry['attempts'])
             # The shim's part: the result, then the request consumed.
             if ($Case -ne 'none') { [System.IO.File]::WriteAllText($resultPath, (@{ schemaVersion = 1; reason = $Case } | ConvertTo-Json -Compress)) }
             [System.IO.File]::Delete($requestPath)
-            $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+            $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
             Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
             Assert-Equal -Expected 'enable,start_listener,start_runner' -Actual (($second.Launches | ForEach-Object { $_.Step }) -join ',')
             Assert-False ([System.IO.File]::Exists($requestPath)) 'no second request is written'
             Assert-Equal -Expected 0 -Actual $second.ListenerStops.Count 'the continuation does not stop the listener again'
-            $row = Get-TestRow -RequestId $id
+            $row = Get-TestRow -RequestID $id
             $entry = $row['update']['phases']['upgrade_pwsh']
             Assert-Equal -Expected 'done' -Actual ([string]$entry['outcome'])
             Assert-Equal -Expected 1 -Actual ([int]$entry['attempts']) 'the upgrade is never started twice'
             Assert-Equal -Expected $Failed -Actual (@($entry['remarks']) -ccontains 'pwsh_upgrade_failed')
             Assert-Equal -Expected ($(if ($Failed) { 'updated_with_remarks' } else { 'updated' })) -Actual $row['update']['verdict']
-            Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['listener']
+            Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['listener']
             Assert-False ([System.IO.File]::Exists($resultPath)) 'the result is read once'
             Assert-Equal -Expected 0 -Actual @(Get-ChildItem -LiteralPath (Join-Path $env:ProgramData 'yuruna') -Filter "host-update-$id-*" -Force).Count 'a terminal update leaves no installer copy'
         } finally {
@@ -1278,7 +1278,7 @@ Describe 'the full scope' {
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
         $seen = [System.Collections.Generic.List[object]]::new()
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             # A closure copies only the variables local to where it is made.
             $inner = $Fake.Service.OnPhaseWritten
@@ -1303,11 +1303,11 @@ Describe 'the full scope' {
 Describe 'the drain' {
     BeforeEach {
         $script:Fixture = New-ControllerFixture
-        $script:Id = Add-TestUpdate -Fixture $script:Fixture -DrainSeconds 60
-        Enter-TestClaim -RequestId $script:Id -Fixture $script:Fixture
+        $script:ID = Add-TestUpdate -Fixture $script:Fixture -DrainSeconds 60
+        Enter-TestClaim -RequestID $script:ID -Fixture $script:Fixture
         $script:Fake = New-FakeService -Fixture $script:Fixture
         $script:Context = New-TestContext -Fixture $script:Fixture -Fake $script:Fake
-        Mock Get-DiagnosticVmPreservation -ModuleName Test.HostUpdate { $null }
+        Mock Get-DiagnosticVMPreservation -ModuleName Test.HostUpdate { $null }
         Mock Get-YurunaOneShotLeaseState -ModuleName Test.HostUpdate { [pscustomobject]@{ State = 'Missing' } }
         Mock Test-HostUpdateParkedCycle -ModuleName Test.HostUpdate { $false }
     }
@@ -1315,26 +1315,26 @@ Describe 'the drain' {
     It 'closes the gate as controller and journals the start once' {
         Mock Get-HostUpdateResidentState -ModuleName Test.HostUpdate { 'AliveOwned' }
         Mock Read-YurunaRunnerCycleRecord -ModuleName Test.HostUpdate { [pscustomobject]@{ State = 'AliveOwned' } }
-        $first = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:Id } { param($Ctx, $Id) Invoke-HostUpdateDrain -Context $Ctx -RequestId $Id }
+        $first = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateDrain -Context $Ctx -RequestID $ID }
         Assert-Equal -Expected 'drain_timeout' -Actual $first.Reason
-        $started = [long](Get-TestRow -RequestId $script:Id)['update']['drain']['startedUnixMs']
+        $started = [long](Get-TestRow -RequestID $script:ID)['update']['drain']['startedUnixMs']
         $gate = Get-TestGate -Fixture $script:Fixture
         Assert-Equal -Expected 'closed' -Actual $gate.State
         Assert-Equal -Expected 'controller' -Actual $gate.Owner['role']
         Assert-Equal -Expected $PID -Actual ([int]$gate.Owner['pid'])
-        Assert-Equal -Expected $script:Id -Actual $gate.RequestId
-        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $script:Id)['gate']
+        Assert-Equal -Expected $script:ID -Actual $gate.RequestId
+        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $script:ID)['gate']
         $script:Fake.Clock.Ms += 600000; $script:Fake.Clock.Tick += 600000
-        $null = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:Id } { param($Ctx, $Id) Invoke-HostUpdateDrain -Context $Ctx -RequestId $Id }
-        Assert-Equal -Expected $started -Actual ([long](Get-TestRow -RequestId $script:Id)['update']['drain']['startedUnixMs']) 'a second entry keeps the journaled start'
+        $null = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateDrain -Context $Ctx -RequestID $ID }
+        Assert-Equal -Expected $started -Actual ([long](Get-TestRow -RequestID $script:ID)['update']['drain']['startedUnixMs']) 'a second entry keeps the journaled start'
         Assert-Equal -Expected 'closed' -Actual (Get-TestGate -Fixture $script:Fixture).State 'closing again under its own id is a re-stamp'
     }
 
     It 'is done with no resident' {
         Mock Get-HostUpdateResidentState -ModuleName Test.HostUpdate { 'Missing' }
-        $result = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:Id } { param($Ctx, $Id) Invoke-HostUpdateDrain -Context $Ctx -RequestId $Id }
+        $result = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateDrain -Context $Ctx -RequestID $ID }
         Assert-Equal -Expected 'done' -Actual $result.Outcome
-        $log = Get-Content -LiteralPath (Join-Path $script:Fixture.ControllerRoot "work/$($script:Id)/drain.log")
+        $log = Get-Content -LiteralPath (Join-Path $script:Fixture.ControllerRoot "work/$($script:ID)/drain.log")
         Assert-Equal -Expected 1 -Actual @($log).Count
         Assert-Match -Pattern 'resident=Missing done$' -Actual $log
     }
@@ -1343,10 +1343,10 @@ Describe 'the drain' {
         Mock Get-HostUpdateResidentState -ModuleName Test.HostUpdate { 'AliveOwned' }
         $states = [System.Collections.Generic.Queue[string]]::new([string[]]@('AliveOwned', 'Missing', 'AliveOwned', 'DeadOrRecycled', 'Missing', 'AliveOwned'))
         Mock Read-YurunaRunnerCycleRecord -ModuleName Test.HostUpdate { [pscustomobject]@{ State = $states.Dequeue() } }.GetNewClosure()
-        $result = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:Id } { param($Ctx, $Id) Invoke-HostUpdateDrain -Context $Ctx -RequestId $Id }
+        $result = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateDrain -Context $Ctx -RequestID $ID }
         Assert-Equal -Expected 'done' -Actual $result.Outcome
         Assert-Equal -Expected 1 -Actual $states.Count 'done at the second consecutive cycle-free check, not the first'
-        Assert-Equal -Expected 5 -Actual @(Get-Content -LiteralPath (Join-Path $script:Fixture.ControllerRoot "work/$($script:Id)/drain.log")).Count 'one log line per check'
+        Assert-Equal -Expected 5 -Actual @(Get-Content -LiteralPath (Join-Path $script:Fixture.ControllerRoot "work/$($script:ID)/drain.log")).Count 'one log line per check'
     }
 
     It 'counts a parked cycle only with the paused event and the pause flag: <Case>' -ForEach @(
@@ -1376,7 +1376,7 @@ Describe 'the drain' {
         Mock Get-HostUpdateResidentState -ModuleName Test.HostUpdate { 'AliveOwned' }
         Mock Read-YurunaRunnerCycleRecord -ModuleName Test.HostUpdate { [pscustomobject]@{ State = 'AliveOwned' } }
         Mock Test-HostUpdateParkedCycle -ModuleName Test.HostUpdate { $true }
-        $result = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:Id } { param($Ctx, $Id) Invoke-HostUpdateDrain -Context $Ctx -RequestId $Id }
+        $result = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateDrain -Context $Ctx -RequestID $ID }
         Assert-Equal -Expected 'done' -Actual $result.Outcome
         Should -Invoke Test-HostUpdateParkedCycle -ModuleName Test.HostUpdate -Times 2 -Exactly
     }
@@ -1390,14 +1390,14 @@ Describe 'the drain' {
         $lease = $Lease
         $hold = $Hold
         Mock Get-YurunaOneShotLeaseState -ModuleName Test.HostUpdate { [pscustomobject]@{ State = $lease } }.GetNewClosure()
-        Mock Get-DiagnosticVmPreservation -ModuleName Test.HostUpdate { if ($hold) { @{ schemaVersion = 1; vmName = 'vm1' } } else { $null } }.GetNewClosure()
+        Mock Get-DiagnosticVMPreservation -ModuleName Test.HostUpdate { if ($hold) { @{ schemaVersion = 1; vmName = 'vm1' } } else { $null } }.GetNewClosure()
         Mock Get-HostUpdateResidentState -ModuleName Test.HostUpdate { 'AliveOwned' }
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal -Expected 'refused' -Actual $run.Row['update']['verdict']
         Assert-Equal -Expected $Reason -Actual $run.Row['update']['reason']
         Assert-Equal -Expected $Action -Actual $run.Row['update']['operatorAction']
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['gate']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['gate']
         Assert-Equal -Expected 'preflight' -Actual (($run.Fake.Launches | ForEach-Object { $_.Step }) -join ',') 'nothing is stopped'
     }
 
@@ -1411,13 +1411,13 @@ Describe 'the drain' {
             if ($counter.KillAt -and $counter.Checks -eq $counter.KillAt) { $counter.KillAt = 0; throw 'simulated controller kill' }
             'AliveOwned'
         }.GetNewClosure()
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first) 'the first controller dies mid-drain'
         $checksBefore = $counter.Checks
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $second.Clock.Ms = $first.Clock.Ms; $second.Clock.Tick = $first.Clock.Tick
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'drain_timeout' -Actual $row['update']['verdict']
         Assert-Equal -Expected 'retry_or_drain_now' -Actual $row['update']['operatorAction']
         $secondChecks = $counter.Checks - $checksBefore
@@ -1433,7 +1433,7 @@ Describe 'the drain' {
         $id = Add-TestUpdate -Fixture $fixture -Channel local -Drain now
         Mock Get-HostUpdateResidentState -ModuleName Test.HostUpdate { 'AliveOwned' }
         Mock Read-YurunaRunnerCycleRecord -ModuleName Test.HostUpdate { [pscustomobject]@{ State = 'AliveOwned' } }
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal -Expected 'updated' -Actual $run.Row['update']['verdict']
         Assert-Equal -Expected 'done' -Actual $run.Row['update']['phases']['drain']['outcome']
         Assert-False (Test-Path -LiteralPath (Join-Path $fixture.ControllerRoot "work/$id/drain.log")) 'no drain check is made'
@@ -1465,14 +1465,14 @@ Describe 'the runner plan' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $first.CrashAt = @{ Phase = 'stop_runner'; State = 'started' }
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first)
-        Assert-Equal -Expected 'unclean-exit' -Actual (Get-TestRow -RequestId $id)['update']['runnerPlan']['basis']
+        Assert-Equal -Expected 'unclean-exit' -Actual (Get-TestRow -RequestID $id)['update']['runnerPlan']['basis']
         Set-TestLaunchRecord -CleanExit $true
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'unclean-exit' -Actual $row['update']['runnerPlan']['basis'] 'the start itself can change the launch record; the plan does not follow it'
         Assert-Equal -Expected 'updated' -Actual $row['update']['verdict']
     }
@@ -1484,7 +1484,7 @@ Describe 'recovering, release and takeover' {
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
         $seen = @{ Lock = [System.Collections.Generic.List[string]]::new(); Released = $false; Recovering = $null }
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             # Copied into this scope so the hook closure below captures them.
             $id = $id; $seen = $seen
@@ -1492,11 +1492,11 @@ Describe 'recovering, release and takeover' {
             $Fake.SleepHook = {
                 param($F)
                 $null = $F
-                $row = Get-HostUpdateRequest -RequestId $id
+                $row = Get-HostUpdateRequest -RequestID $id
                 if ([string]$row['state'] -ne 'recovery-pending' -or $seen.Released) { return }
                 if (-not $seen.Recovering) { $seen.Recovering = $row['update']['recovering'] }
                 $seen.Lock.Add([string](Get-YurunaSingleFlightLockState -Path (Get-YurunaHostOperationLockPath)).State)
-                if ($seen.Lock.Count -ge 3) { $seen.Released = $true; $null = Request-HostUpdateRelease -RequestId $id -Actor 'tester' -Confirm:$false }
+                if ($seen.Lock.Count -ge 3) { $seen.Released = $true; $null = Request-HostUpdateRelease -RequestID $id -Actor 'tester' -Confirm:$false }
             }.GetNewClosure()
         }
         Assert-Equal -Expected 'free,free,free' -Actual ($seen.Lock -join ',') 'host-operation.lock is not held during the backoff'
@@ -1509,7 +1509,7 @@ Describe 'recovering, release and takeover' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             $failed = @{ Outcome = 'failed'; Reason = 'runner_exited' }
             Add-StepPlan -Fake $Fake -Step 'start_runner' -Spec @($failed, $failed.Clone(), $failed.Clone(), $failed.Clone(), @{})
@@ -1531,7 +1531,7 @@ Describe 'recovering, release and takeover' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             # Copied into this scope so the hook closure below captures them.
             $id = $id
@@ -1540,8 +1540,8 @@ Describe 'recovering, release and takeover' {
             $Fake.SleepHook = {
                 param($F)
                 $null = $F
-                $row = Get-HostUpdateRequest -RequestId $id
-                if ([string]$row['state'] -eq 'recovery-pending' -and -not $row['update']['release']) { $null = Request-HostUpdateRelease -RequestId $id -Actor 'operator1' -Confirm:$false }
+                $row = Get-HostUpdateRequest -RequestID $id
+                if ([string]$row['state'] -eq 'recovery-pending' -and -not $row['update']['release']) { $null = Request-HostUpdateRelease -RequestID $id -Actor 'operator1' -Confirm:$false }
             }.GetNewClosure()
         }
         Assert-Equal -Expected 'released' -Actual $run.Row['update']['verdict']
@@ -1567,28 +1567,28 @@ Describe 'recovering, release and takeover' {
             param($F)
             $null = $F
             if ($state.NewId) { return }
-            $row = Get-HostUpdateRequest -RequestId $id
+            $row = Get-HostUpdateRequest -RequestID $id
             if ([string]$row['state'] -ne 'recovery-pending') { return }
-            $state.NewId = New-YurunaHostOperationRequestId
-            $admission = Request-HostUpdateAdmission -RequestId $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false
+            $state.NewId = New-YurunaHostOperationRequestID
+            $admission = Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false
             $state.Decision = $admission.Decision
         }.GetNewClosure()
         $fake.Service.ShouldStop = {
             param($Context) $null = $Context
             if (-not $state.NewId) { return $false }
-            $row = Get-HostUpdateRequest -RequestId $state.NewId
+            $row = Get-HostUpdateRequest -RequestID $state.NewId
             [string]$row['state'] -in @('completed', 'refused')
         }.GetNewClosure()
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $fake)
         Assert-Equal -Expected 'taken-over' -Actual $state.Decision
-        $old = Get-TestRow -RequestId $id
+        $old = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'superseded' -Actual $old['update']['verdict']
         Assert-Equal -Expected $state.NewId -Actual $old['update']['supersededBy']
-        $new = Get-TestRow -RequestId $state.NewId
+        $new = Get-TestRow -RequestID $state.NewId
         Assert-Equal -Expected $id -Actual $new['update']['inheritedFrom']
         Assert-Equal -Expected 'updated' -Actual $new['update']['verdict'] 'the new update starts the inherited runner'
         Assert-Equal -Expected 'unclean-exit' -Actual $new['update']['runnerPlan']['basis'] 'the plan moves with the takeover'
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $state.NewId)['runner']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $state.NewId)['runner']
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
     }
 
@@ -1605,21 +1605,21 @@ Describe 'recovering, release and takeover' {
             param($F)
             $null = $F
             if ($state.NewId) { return }
-            $row = Get-HostUpdateRequest -RequestId $id
+            $row = Get-HostUpdateRequest -RequestID $id
             if ([string]$row['state'] -ne 'recovery-pending') { return }
-            $state.NewId = New-YurunaHostOperationRequestId
-            $null = Request-HostUpdateAdmission -RequestId $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false
+            $state.NewId = New-YurunaHostOperationRequestID
+            $null = Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false
         }.GetNewClosure()
         $fake.Service.ShouldStop = {
             param($Context) $null = $Context
             if (-not $state.NewId) { return $false }
-            [string](Get-HostUpdateRequest -RequestId $state.NewId)['state'] -in @('completed', 'refused')
+            [string](Get-HostUpdateRequest -RequestID $state.NewId)['state'] -in @('completed', 'refused')
         }.GetNewClosure()
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $fake)
-        $new = Get-TestRow -RequestId $state.NewId
+        $new = Get-TestRow -RequestID $state.NewId
         Assert-Equal -Expected 'failed_restored' -Actual $new['update']['verdict'] 'a touched host is restored, not left stopped'
         Assert-Equal -Expected 'one_shot_active' -Actual $new['update']['reason']
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $state.NewId)['runner']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $state.NewId)['runner']
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
     }
 
@@ -1634,15 +1634,15 @@ Describe 'recovering, release and takeover' {
         $fake.SleepHook = {
             param($F)
             if ($state.NewId) { return }
-            $row = Get-HostUpdateRequest -RequestId $id
+            $row = Get-HostUpdateRequest -RequestID $id
             if ([string]$row['state'] -ne 'recovery-pending') { return }
             # The checkout now carries a protocol number whose snapshot is rejected.
             [System.IO.File]::WriteAllText((Join-Path $checkout 'test/host-update.protocol-version'), '2')
             $rejected = (Get-HostUpdateSnapshotManifest -SourceRoot $checkout).Hash16
             [System.IO.File]::WriteAllText((Join-Path $controllerRoot 'rejected'), "$rejected`n")
-            $state.NewId = New-YurunaHostOperationRequestId
+            $state.NewId = New-YurunaHostOperationRequestID
             $state.Takeover = $F.Launches.Count
-            $state.Decision = (Request-HostUpdateAdmission -RequestId $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false).Decision
+            $state.Decision = (Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false).Decision
         }.GetNewClosure()
         $inner = $fake.Service.StartStep
         $fake.Service.StartStep = {
@@ -1654,11 +1654,11 @@ Describe 'recovering, release and takeover' {
         $fake.Service.ShouldStop = {
             param($Context) $null = $Context
             if (-not $state.NewId) { return $false }
-            [string](Get-HostUpdateRequest -RequestId $state.NewId)['state'] -in @('completed', 'refused')
+            [string](Get-HostUpdateRequest -RequestID $state.NewId)['state'] -in @('completed', 'refused')
         }.GetNewClosure()
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $fake)
         Assert-Equal -Expected 'taken-over' -Actual $state.Decision
-        $new = Get-TestRow -RequestId $state.NewId
+        $new = Get-TestRow -RequestID $state.NewId
         Assert-Null $new['update']['claimBlocked'] 'a takeover is never left queued behind a protocol mismatch'
         Assert-Equal -Expected 'completed' -Actual $new['state']
         Assert-Equal -Expected 'updated_with_remarks' -Actual $new['update']['verdict'] 'the recovering update started the inherited runner'
@@ -1667,7 +1667,7 @@ Describe 'recovering, release and takeover' {
         $s = [regex]::Escape([IO.Path]::DirectorySeparatorChar)
         Assert-Match -Pattern ([regex]::Escape($fixture.ControllerRoot) + "${s}versions${s}[0-9a-f]{16}${s}test${s}lab${s}Invoke-HostUpdateStep\.ps1$") -Actual $after[0].ScriptPath
         Assert-True ($fake.Log | Where-Object { $_ -match "event=recovering .*reason=protocol_mismatch .*requestId=$($state.NewId)" -or $_ -match "event=recovering .*requestId=$($state.NewId).*reason=protocol_mismatch" }) 'the takeover recovers for the protocol mismatch'
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $state.NewId)['runner']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $state.NewId)['runner']
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
     }
 
@@ -1675,7 +1675,7 @@ Describe 'recovering, release and takeover' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             Add-StepPlan -Fake $Fake -Step 'update_source' -Spec @(@{ Commit = @{ before = 'aaaaaaa'; after = 'bbbbbbb' } }, @{ Commit = @{ before = 'bbbbbbb'; after = 'bbbbbbb' } })
             Add-StepPlan -Fake $Fake -Step 'start_runner' -Spec @(@{ Outcome = 'failed'; Reason = 'runner_exited' }, @{})
@@ -1690,7 +1690,7 @@ Describe 'recovering, release and takeover' {
         Set-TestLaunchRecord -CleanExit $true
         $id = Add-TestUpdate -Fixture $fixture
         $checkout = $fixture.Checkout
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Add-StepPlan -Fake $fake -Step 'update_source' -Spec @(@{ Protocol = 2 }, @{ Protocol = 1 })
         $inner = $fake.Service.StartStep
         $sources = @{ Count = 0 }
@@ -1709,7 +1709,7 @@ Describe 'recovering, release and takeover' {
             & $inner $Launch
         }.GetNewClosure()
         $null = Invoke-TestController -Fixture $fixture -Fake $fake
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'updated_not_started' -Actual $row['update']['verdict'] 'no runner was started'
         Assert-Equal -Expected 'start_runner' -Actual $row['update']['operatorAction']
         Assert-Equal -Expected 'finished' -Actual $row['update']['phases']['start_listener']['state'] 'phase 8 runs on the way out of recovering'
@@ -1722,11 +1722,11 @@ Describe 'recovering, release and takeover' {
         $id = Add-TestUpdate -Fixture $fixture
         Mock Open-HostUpdateGate -ModuleName Test.HostUpdate { 'failed' }
         Mock Get-HostUpdateResidentState -ModuleName Test.HostUpdate { 'Missing' }
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id
         Assert-Equal -Expected 1 -Actual $run.Exit 'the operation stops in place'
         Assert-Equal -Expected 'running' -Actual $run.Row['state']
         Assert-Null $run.Row['update']['verdict']
-        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $id)['gate']
+        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $id)['gate']
         Assert-True ($run.Fake.Log | Where-Object { $_ -match 'event=gate-not-opened' }) 'the reason is logged'
     }
 }
@@ -1751,21 +1751,21 @@ Describe 'continuation after an interruption' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         if ($Path -eq 'restored') { Add-StepPlan -Fake $first -Step 'update_source' -Spec @(@{ Outcome = 'failed'; Reason = 'pull_failed' }) }
         $first.CrashAt = @{ Phase = $Phase; State = $State }
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first) 'the first controller is interrupted'
         Assert-True $first.Crashed "fixture sanity: the run reached $Phase $State"
         $public = Get-TestPublicState -Fixture $fixture
         Assert-Equal -Expected 'running' -Actual $public['state'] 'the public state shows the interrupted operation'
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         $expected = if ($Path -eq 'restored') { @{ Verdict = 'failed_restored'; Reason = 'pull_failed' } } else { @{ Verdict = 'updated'; Reason = $null } }
         Assert-Equal -Expected $expected.Verdict -Actual $row['update']['verdict']
         Assert-Equal -Expected ([string]$expected.Reason) -Actual ([string]$row['update']['reason'])
         Assert-Equal -Expected 'completed' -Actual $row['state']
-        $obligations = Get-TestObligation -RequestId $id
+        $obligations = Get-TestObligation -RequestID $id
         Assert-Equal -Expected 'discharged' -Actual $obligations['gate']
         Assert-Equal -Expected 'discharged' -Actual $obligations['runner']
         Assert-Equal -Expected 'unclean-exit' -Actual $row['update']['runnerPlan']['basis']
@@ -1801,20 +1801,20 @@ Describe 'continuation after an interruption' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         if ($Path -eq 'restored') { Add-StepPlan -Fake $first -Step 'install' -Spec @(@{ Outcome = 'failed'; Reason = 'runner_present' }) }
         if ($Path -eq 'pwsh-changed') { Add-StepPlan -Fake $first -Step 'install' -Spec @(@{ Extra = @{ pwshChanged = $true } }) }
         $first.CrashAt = @{ Phase = $Phase; State = $State }
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first) 'the first controller is interrupted'
         Assert-True $first.Crashed "fixture sanity: the run reached $Phase $State"
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         $expected = if ($Path -eq 'restored') { @{ Verdict = 'failed_restored'; Reason = 'runner_present' } } else { @{ Verdict = 'updated'; Reason = $null } }
         Assert-Equal -Expected $expected.Verdict -Actual $row['update']['verdict']
         Assert-Equal -Expected ([string]$expected.Reason) -Actual ([string]$row['update']['reason'])
         Assert-Equal -Expected 'completed' -Actual $row['state']
-        $obligations = Get-TestObligation -RequestId $id
+        $obligations = Get-TestObligation -RequestID $id
         foreach ($name in @('gate', 'runner', 'elevation')) { Assert-Equal -Expected 'discharged' -Actual $obligations[$name] "$name is discharged" }
         Assert-True ($obligations['listener'] -ne 'armed') 'the listener is not left owed'
         Assert-Equal -Expected 0 -Actual $second.ListenerStops.Count 'a continuation does not stop the listener'
@@ -1837,20 +1837,20 @@ Describe 'continuation after an interruption' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Add-StepPlan -Fake $first -Step 'start_runner' -Spec @(@{ Outcome = 'failed'; Reason = 'runner_exited' })
         $first.SleepHook = {
             param($F)
             $null = $F
-            if ([string](Get-HostUpdateRequest -RequestId $id)['state'] -eq 'recovery-pending') { throw 'simulated controller kill' }
+            if ([string](Get-HostUpdateRequest -RequestID $id)['state'] -eq 'recovery-pending') { throw 'simulated controller kill' }
         }.GetNewClosure()
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first)
-        Assert-Equal -Expected 'recovery-pending' -Actual (Get-TestRow -RequestId $id)['state']
+        Assert-Equal -Expected 'recovery-pending' -Actual (Get-TestRow -RequestID $id)['state']
         Assert-Equal -Expected 'recovering' -Actual (Get-TestPublicState -Fixture $fixture)['state']
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $second.Clock.Ms = $first.Clock.Ms; $second.Clock.Tick = $first.Clock.Tick
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'updated_with_remarks' -Actual $row['update']['verdict']
         Assert-Equal -Expected 'update_source,start_runner' -Actual (($second.Launches | ForEach-Object { $_.Step }) -join ',')
     }
@@ -1859,16 +1859,16 @@ Describe 'continuation after an interruption' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Add-StepPlan -Fake $first -Step 'start_runner' -Spec @(@{ Outcome = 'failed'; Reason = 'runner_exited' })
         $first.SleepHook = {
             param($F)
             $null = $F
-            if ([string](Get-HostUpdateRequest -RequestId $id)['state'] -eq 'recovery-pending') { throw 'simulated host restart' }
+            if ([string](Get-HostUpdateRequest -RequestID $id)['state'] -eq 'recovery-pending') { throw 'simulated host restart' }
         }.GetNewClosure()
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first)
-        $next = [long](Get-TestRow -RequestId $id)['update']['recovering']['nextUnixMs']
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $next = [long](Get-TestRow -RequestID $id)['update']['recovering']['nextUnixMs']
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         # A new boot a minute later: the monotonic clock starts again near zero.
         $second.Clock.Ms = $first.Clock.Ms + 60000; $second.Clock.Tick = 1000
         $times = [System.Collections.Generic.List[long]]::new()
@@ -1878,8 +1878,8 @@ Describe 'continuation after an interruption' {
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
         Assert-Equal -Expected 'start_listener,update_source,start_runner' -Actual (($second.Launches | ForEach-Object { $_.Step }) -join ',')
         Assert-True ($times[0] -lt $next) 'the listener starts before the backoff ends, so the page can show the recovering update'
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['listener']
-        Assert-Equal -Expected 'updated_with_remarks' -Actual (Get-TestRow -RequestId $id)['update']['verdict']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['listener']
+        Assert-Equal -Expected 'updated_with_remarks' -Actual (Get-TestRow -RequestID $id)['update']['verdict']
     }
 
     It 'starts the listener again when the install stopped it after the start a new boot made, discharging it only if that start <Outcome>' -Skip:(-not $IsLinux) -ForEach @(
@@ -1889,19 +1889,19 @@ Describe 'continuation after an interruption' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $first.CrashAt = @{ Phase = 'install'; State = 'started' }
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first)
         # A new boot: the listener is started first, then the install changes
         # PowerShell and stops it again.
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $second.Clock.Ms = $first.Clock.Ms + 60000; $second.Clock.Tick = 1000
         Add-StepPlan -Fake $second -Step 'install' -Spec @(@{ Extra = @{ pwshChanged = $true } })
         Assert-Equal -Expected 75 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
         Assert-Equal -Expected 'start_listener,install' -Actual (($second.Launches | ForEach-Object { $_.Step }) -join ',') 'fixture sanity: the boot block started the listener'
         Assert-Equal -Expected 1 -Actual $second.ListenerStops.Count
-        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $id)['listener']
-        $third = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $id)['listener']
+        $third = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $third.Clock.Ms = $second.Clock.Ms; $third.Clock.Tick = $second.Clock.Tick
         Add-StepPlan -Fake $third -Step 'start_listener' -Spec @(@{ Outcome = $Outcome; Reason = $(if ($Outcome -eq 'failed') { 'runner_exited' } else { $null }) })
         $atStart = [System.Collections.Generic.List[string]]::new()
@@ -1909,7 +1909,7 @@ Describe 'continuation after an interruption' {
         $third.Service.StartStep = {
             param($Launch)
             if ($Launch.Step -eq 'start_listener') {
-                $row = Get-HostUpdateRequest -RequestId $id
+                $row = Get-HostUpdateRequest -RequestID $id
                 $atStart.Add([string](@($row['obligations'] | Where-Object { $_ -and [string]$_['id'] -eq 'listener' })[0]['status']))
             }
             & $inner $Launch
@@ -1917,8 +1917,8 @@ Describe 'continuation after an interruption' {
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $third)
         Assert-Equal -Expected 'enable,start_listener,start_runner' -Actual (($third.Launches | ForEach-Object { $_.Step }) -join ',') 'the listener the install stopped is started again'
         Assert-Equal -Expected 'armed' -Actual ($atStart -join ',') 'the listener is discharged only after its start'
-        Assert-Equal -Expected 2 -Actual ([int](Get-TestRow -RequestId $id)['update']['phases']['start_listener']['attempts'])
-        Assert-Equal -Expected $Listener -Actual (Get-TestObligation -RequestId $id)['listener']
+        Assert-Equal -Expected 2 -Actual ([int](Get-TestRow -RequestID $id)['update']['phases']['start_listener']['attempts'])
+        Assert-Equal -Expected $Listener -Actual (Get-TestObligation -RequestID $id)['listener']
         Assert-Equal -Expected 0 -Actual $third.ListenerStops.Count
     }
 
@@ -1926,37 +1926,37 @@ Describe 'continuation after an interruption' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Add-StepPlan -Fake $first -Step 'update_source' -Spec @(@{ Outcome = 'failed'; Reason = 'pull_failed' })
         $first.CrashAt = @{ Phase = 'restore'; State = 'started' }
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first)
-        Assert-Null (Get-TestObligation -RequestId $id)['listener'] 'fixture sanity: the listener was never armed'
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        Assert-Null (Get-TestObligation -RequestID $id)['listener'] 'fixture sanity: the listener was never armed'
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $second.Clock.Ms = $first.Clock.Ms + 60000; $second.Clock.Tick = 1000
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
         Assert-Equal -Expected 'start_listener,start_runner' -Actual (($second.Launches | ForEach-Object { $_.Step }) -join ',')
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'failed_restored' -Actual $row['update']['verdict']
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['listener']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['listener']
     }
 
     It 'reads a result the interrupted controller never read instead of running the step again' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture
-        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $first = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Add-StepPlan -Fake $first -Step 'update_source' -Spec @(@{ Commit = @{ before = 'aaaaaaa'; after = 'bbbbbbb' }; HangMs = 5000 })
         $first.SleepHook = {
             param($F)
             if (@($F.Launches | Where-Object { $_.Step -eq 'update_source' }).Count -gt 0) { throw 'simulated controller kill' }
         }
         Assert-Equal -Expected 1 -Actual (Invoke-TestController -Fixture $fixture -Fake $first)
-        Assert-Equal -Expected 'started' -Actual (Get-TestRow -RequestId $id)['update']['phases']['update_source']['state'] 'fixture sanity: the result was never read'
-        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        Assert-Equal -Expected 'started' -Actual (Get-TestRow -RequestID $id)['update']['phases']['update_source']['state'] 'fixture sanity: the result was never read'
+        $second = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Add-StepPlan -Fake $second -Step 'update_source' -Spec @(@{ Commit = @{ before = 'bbbbbbb'; after = 'bbbbbbb' } })
         Assert-Equal -Expected 0 -Actual (Invoke-TestController -Fixture $fixture -Fake $second)
         Assert-False (($second.Launches | ForEach-Object { $_.Step }) -contains 'update_source') 'the pull that already ran is not run again'
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'updated' -Actual $row['update']['verdict']
         Assert-Equal -Expected 'aaaaaaa' -Actual $row['update']['commit']['before']
         Assert-True ([bool]$row['update']['mutated']) 'the host was changed by the pull'
@@ -1969,10 +1969,10 @@ Describe 'continuation after an interruption' {
         @{ Case = 'open'; GateState = 'released'; Own = 'self'; Expected = 'open' }
     ) {
         $fixture = New-ControllerFixture
-        $id = New-YurunaHostOperationRequestId
-        $inherited = New-YurunaHostOperationRequestId
-        $gateId = switch ($Own) { 'self' { $id } 'inherited' { $inherited } default { New-YurunaHostOperationRequestId } }
-        $null = Set-YurunaRunnerGate -State $GateState -RequestId $gateId -Attempt 1 -RuntimeDir $fixture.Runtime -ExpectedGeneration '' -OwnerPid 1 -PrivateRoot $fixture.PrivateRoot -Confirm:$false
+        $id = New-YurunaHostOperationRequestID
+        $inherited = New-YurunaHostOperationRequestID
+        $gateID = switch ($Own) { 'self' { $id } 'inherited' { $inherited } default { New-YurunaHostOperationRequestID } }
+        $null = Set-YurunaRunnerGate -State $GateState -RequestID $gateID -Attempt 1 -RuntimeDir $fixture.Runtime -ExpectedGeneration '' -OwnerPid 1 -PrivateRoot $fixture.PrivateRoot -Confirm:$false
         $before = Get-TestGate -Fixture $fixture
         $row = @{ requestId = $id; runtimeDir = $fixture.Runtime; update = @{ inheritedGateRequestId = $inherited } }
         $context = New-TestContext -Fixture $fixture -Fake (New-FakeService -Fixture $fixture)
@@ -1992,7 +1992,7 @@ Describe 'continuation after an interruption' {
     It 'leaves a handoff gate to its acknowledgment' {
         $fixture = New-ControllerFixture
         $context = New-TestContext -Fixture $fixture -Fake (New-FakeService -Fixture $fixture)
-        $id = New-YurunaHostOperationRequestId
+        $id = New-YurunaHostOperationRequestID
         Mock Get-HostUpdateGate -ModuleName Test.HostUpdate { [pscustomobject]@{ State = 'handoff'; RequestId = $id; Generation = 'g' } }.GetNewClosure()
         Mock Set-YurunaRunnerGate -ModuleName Test.HostUpdate { throw 'a handoff gate must not be written' }
         $row = @{ requestId = $id; runtimeDir = $fixture.Runtime; update = @{} }
@@ -2040,7 +2040,7 @@ Describe 'the public state' {
         $id = Add-TestUpdate -Fixture $fixture
         $beats = @{ Controller = [System.Collections.Generic.List[string]]::new(); Update = [System.Collections.Generic.List[string]]::new() }
         $runtime = $fixture.Runtime
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             # Copied into this scope so the hook closure below captures them.
             $beats = $beats; $runtime = $runtime
@@ -2070,7 +2070,7 @@ Describe 'the public state' {
         $id = Add-TestUpdate -Fixture $fixture
         $seen = [System.Collections.Generic.List[string]]::new()
         $runtime = $fixture.Runtime
-        $run = Invoke-TestUpdate -Fixture $fixture -RequestId $id -Configure {
+        $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure {
             param($Fake)
             # Copied into this scope so the hook closure below captures them.
             $seen = $seen; $runtime = $runtime
@@ -2098,12 +2098,12 @@ Describe 'the public state' {
     ) {
         $fixture = New-ControllerFixture
         $id = Add-TestUpdate -Fixture $fixture
-        if ($Blocked) { $null = Set-HostUpdateClaimBlocked -RequestId $id -Reason protocol_mismatch -Confirm:$false }
+        if ($Blocked) { $null = Set-HostUpdateClaimBlocked -RequestID $id -Reason protocol_mismatch -Confirm:$false }
         $fake = New-FakeService -Fixture $fixture
         $fake.Clock.Ms += [long]$AgeMinutes * 60000
         if ($AgeMinutes -gt 0) {
             # Any transaction runs housekeeping, which expires the row.
-            $null = Request-HostUpdateAdmission -RequestId (New-YurunaHostOperationRequestId) -Channel listener -RuntimeDir $fixture.Runtime -HostType 'host.ubuntu.kvm' `
+            $null = Request-HostUpdateAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -RuntimeDir $fixture.Runtime -HostType 'host.ubuntu.kvm' `
                 -UtcNow $fake.Service.UtcNow -Confirm:$false
             $journal = (Read-HostOperationJournal).Journal
             $journal.requests = [System.Collections.Generic.List[object]]@($journal.requests | Where-Object { $_['requestId'] -ceq $id })
@@ -2352,22 +2352,22 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         function New-MacRow {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: builds an in-memory row.')]
-            param([int]$Id, [int]$Parent, [int]$Owner, [string[]]$Argv)
-            [pscustomobject]@{ Pid = $Id; ParentPid = $Parent; StartTimeUnixMs = [long](1700000000000 + $Id); OwnerId = $Owner; Argv = $Argv; CommandLine = ($Argv -join ' ') }
+            param([int]$ID, [int]$Parent, [int]$Owner, [string[]]$Argv)
+            [pscustomobject]@{ Pid = $ID; ParentPid = $Parent; StartTimeUnixMs = [long](1700000000000 + $ID); OwnerId = $Owner; Argv = $Argv; CommandLine = ($Argv -join ' ') }
         }
         $script:MacTable = [pscustomobject]@{
             Complete = $true
             Rows     = @(
-                New-MacRow -Id 100 -Parent 1 -Owner 501 -Argv @('/opt/homebrew/bin/pwsh', '-File', '/u/git/yuruna/test/lab/Invoke-HostUpdateStep.ps1', '-Step', 'install')
-                New-MacRow -Id 200 -Parent 100 -Owner 501 -Argv @('/bin/bash', '/u/git/yuruna/install/macos.utm.sh', '--unattended', '--request-id', $script:MacRequest, '--attempt', '1')
-                New-MacRow -Id 210 -Parent 200 -Owner 0 -Argv @('sudo', '-n', '/usr/sbin/chown', 'x')
-                New-MacRow -Id 211 -Parent 210 -Owner 0 -Argv @('/usr/sbin/chown', 'x')
-                New-MacRow -Id 220 -Parent 200 -Owner 501 -Argv @('/opt/homebrew/bin/brew', 'upgrade')
-                New-MacRow -Id 300 -Parent 1 -Owner 501 -Argv @('/bin/bash', '/u/git/yuruna/install/macos.utm.sh', '--unattended', '--request-id', '4242aaaa-0000-4000-8000-000000000002', '--attempt', '1')
-                New-MacRow -Id 400 -Parent 1 -Owner 501 -Argv @('/opt/homebrew/bin/pwsh', '-NoLogo', '-File', '/u/git/yuruna/test/lab/Enable-TestAutomation.ps1', '-SkipPoolStorage', '-NoOperatorPrompt')
-                New-MacRow -Id 410 -Parent 400 -Owner 0 -Argv @('sudo', '-n', '/usr/bin/pmset', '-a', 'sleep', '0')
-                New-MacRow -Id 500 -Parent 1 -Owner 501 -Argv @('/opt/homebrew/bin/pwsh', '-File', '/u/git/yuruna/test/lab/Enable-TestAutomation.ps1')
-                New-MacRow -Id 600 -Parent 1 -Owner 501 -Argv @('/bin/bash', '/u/git/yuruna/install/macos.utm.sh')
+                New-MacRow -ID 100 -Parent 1 -Owner 501 -Argv @('/opt/homebrew/bin/pwsh', '-File', '/u/git/yuruna/test/lab/Invoke-HostUpdateStep.ps1', '-Step', 'install')
+                New-MacRow -ID 200 -Parent 100 -Owner 501 -Argv @('/bin/bash', '/u/git/yuruna/install/macos.utm.sh', '--unattended', '--request-id', $script:MacRequest, '--attempt', '1')
+                New-MacRow -ID 210 -Parent 200 -Owner 0 -Argv @('sudo', '-n', '/usr/sbin/chown', 'x')
+                New-MacRow -ID 211 -Parent 210 -Owner 0 -Argv @('/usr/sbin/chown', 'x')
+                New-MacRow -ID 220 -Parent 200 -Owner 501 -Argv @('/opt/homebrew/bin/brew', 'upgrade')
+                New-MacRow -ID 300 -Parent 1 -Owner 501 -Argv @('/bin/bash', '/u/git/yuruna/install/macos.utm.sh', '--unattended', '--request-id', '4242aaaa-0000-4000-8000-000000000002', '--attempt', '1')
+                New-MacRow -ID 400 -Parent 1 -Owner 501 -Argv @('/opt/homebrew/bin/pwsh', '-NoLogo', '-File', '/u/git/yuruna/test/lab/Enable-TestAutomation.ps1', '-SkipPoolStorage', '-NoOperatorPrompt')
+                New-MacRow -ID 410 -Parent 400 -Owner 0 -Argv @('sudo', '-n', '/usr/bin/pmset', '-a', 'sleep', '0')
+                New-MacRow -ID 500 -Parent 1 -Owner 501 -Argv @('/opt/homebrew/bin/pwsh', '-File', '/u/git/yuruna/test/lab/Enable-TestAutomation.ps1')
+                New-MacRow -ID 600 -Parent 1 -Owner 501 -Argv @('/bin/bash', '/u/git/yuruna/install/macos.utm.sh')
             )
         }
     }
@@ -2377,7 +2377,7 @@ Describe 'macOS: the elevated work of an install or enable phase' {
     # POSIX host, as the function itself runs only on macOS.
     It 'finds the unattended installer of the request and every Enable run of the checkout without a prompt, descendants included' -Skip:$IsWindows {
         $table = $script:MacTable
-        $work = Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Checkout '/u/git/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
+        $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Checkout '/u/git/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '200:install:False,210:install:True,211:install:True,220:install:False,400:enable:False,410:enable:True' `
             -Actual ((@($work) | Sort-Object ProcessId | ForEach-Object { "$($_.ProcessId):$($_.Kind):$($_.Root)" }) -join ',')
         $order = @(@($work) | ForEach-Object { $_.ProcessId })
@@ -2407,7 +2407,7 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         $rows += [pscustomobject]@{ Pid = 700; ParentPid = 1; StartTimeUnixMs = [long]1700000000700; OwnerId = '501'; Argv = $null
             CommandLine = '"/usr/local/microsoft/powershell/7/pwsh" -File "/Users/u/My Repos/yuruna/test/lab/Enable-TestAutomation.ps1" -NoOperatorPrompt' }
         $table = [pscustomobject]@{ Complete = $true; Rows = $rows }
-        $work = Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Checkout '/Users/u/git/yuruna', '/Users/u/My Repos/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
+        $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Checkout '/Users/u/git/yuruna', '/Users/u/My Repos/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '200:install:False,210:install:True,211:install:True,220:install:False,400:enable:False,410:enable:True,700:enable:False' `
             -Actual ((@($work) | Sort-Object ProcessId | ForEach-Object { "$($_.ProcessId):$($_.Kind):$($_.Root)" }) -join ',')
         Assert-Equal -Expected ([long]$rows[2].StartTimeUnixMs) -Actual @($work | Where-Object { $_.ProcessId -eq 210 })[0].StartTimeUnixMs
@@ -2415,11 +2415,11 @@ Describe 'macOS: the elevated work of an install or enable phase' {
 
     It 'answers an empty list when nothing runs, and $null when the table is incomplete' {
         $empty = [pscustomobject]@{ Complete = $true; Rows = @($script:MacTable.Rows | Where-Object { $_.Pid -ge 500 }) }
-        $none = Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Service @{ ProcessTable = { $empty }.GetNewClosure() }
+        $none = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Service @{ ProcessTable = { $empty }.GetNewClosure() }
         Assert-NotNull $none 'an empty list is a list'
         Assert-Equal -Expected 0 -Actual @($none).Count
         $partial = [pscustomobject]@{ Complete = $false; Rows = $script:MacTable.Rows }
-        Assert-Null (Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Service @{ ProcessTable = { $partial }.GetNewClosure() })
+        Assert-Null (Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Service @{ ProcessTable = { $partial }.GetNewClosure() })
     }
 
     # macOS paths, which resolve as given only on a POSIX host.
@@ -2430,18 +2430,18 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         $table = [pscustomobject]@{
             Complete = $true
             Rows     = @(
-                New-MacRow -Id 400 -Parent 1 -Owner 501 -Argv @($pwsh, '-NoLogo', '-File', '/u/git/yuruna/test/lab/Enable-TestAutomation.ps1', '-SkipPoolStorage', '-NoOperatorPrompt')
-                New-MacRow -Id 410 -Parent 400 -Owner 0 -Argv @('sudo', '-n', '/usr/bin/pmset', '-a', 'sleep', '0')
-                New-MacRow -Id 450 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/yuruna/host/macos.utm/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
-                New-MacRow -Id 500 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/other/test/lab/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
-                New-MacRow -Id 510 -Parent 500 -Owner 0 -Argv @('sudo', '-n', '/usr/bin/pmset', '-a', 'sleep', '0')
-                New-MacRow -Id 520 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/yuruna2/test/lab/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
-                New-MacRow -Id 530 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', 'test/lab/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
-                New-MacRow -Id 540 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/yuruna/host/ubuntu.kvm/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
-                New-MacRow -Id 550 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/other/host/macos.utm/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
+                New-MacRow -ID 400 -Parent 1 -Owner 501 -Argv @($pwsh, '-NoLogo', '-File', '/u/git/yuruna/test/lab/Enable-TestAutomation.ps1', '-SkipPoolStorage', '-NoOperatorPrompt')
+                New-MacRow -ID 410 -Parent 400 -Owner 0 -Argv @('sudo', '-n', '/usr/bin/pmset', '-a', 'sleep', '0')
+                New-MacRow -ID 450 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/yuruna/host/macos.utm/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
+                New-MacRow -ID 500 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/other/test/lab/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
+                New-MacRow -ID 510 -Parent 500 -Owner 0 -Argv @('sudo', '-n', '/usr/bin/pmset', '-a', 'sleep', '0')
+                New-MacRow -ID 520 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/yuruna2/test/lab/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
+                New-MacRow -ID 530 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', 'test/lab/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
+                New-MacRow -ID 540 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/yuruna/host/ubuntu.kvm/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
+                New-MacRow -ID 550 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/other/host/macos.utm/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
             )
         }
-        $work = Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Checkout '/u/git/yuruna/' -Service @{ ProcessTable = { $table }.GetNewClosure() }
+        $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Checkout '/u/git/yuruna/' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '400:enable:False,410:enable:True,450:enable:False' `
             -Actual ((@($work) | Sort-Object ProcessId | ForEach-Object { "$($_.ProcessId):$($_.Kind):$($_.Root)" }) -join ',') `
             'another checkout, a checkout whose path only starts the same, a relative path and another host type''s script are left alone'
@@ -2465,7 +2465,7 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         Assert-Equal -Expected $lines.Count -Actual $rows.Count 'fixture sanity: every ps line parses'
         Assert-Equal -Expected 0 -Actual @($rows | Where-Object { $null -ne $_.Argv }).Count 'fixture sanity: a ps row carries no argument vector'
         $table = [pscustomobject]@{ Complete = $true; Rows = $rows }
-        $work = Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Checkout '/Users/u/My Repos/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
+        $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Checkout '/Users/u/My Repos/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '700:enable:False,710:enable:True,720:enable:False' `
             -Actual ((@($work) | Sort-Object ProcessId | ForEach-Object { "$($_.ProcessId):$($_.Kind):$($_.Root)" }) -join ',')
     }
@@ -2476,11 +2476,11 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         $table = [pscustomobject]@{
             Complete = $true
             Rows     = @(
-                New-MacRow -Id 400 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', $own, '-SkipPoolStorage', '-NoOperatorPrompt')
-                New-MacRow -Id 500 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/other/test/lab/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
+                New-MacRow -ID 400 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', $own, '-SkipPoolStorage', '-NoOperatorPrompt')
+                New-MacRow -ID 500 -Parent 1 -Owner 501 -Argv @($pwsh, '-File', '/u/git/other/test/lab/Enable-TestAutomation.ps1', '-NoOperatorPrompt')
             )
         }
-        $work = Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Service @{ ProcessTable = { $table }.GetNewClosure() }
+        $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '400' -Actual ((@($work) | ForEach-Object { $_.ProcessId }) -join ',')
     }
 
@@ -2494,11 +2494,11 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         $calls = [System.Collections.Generic.List[string]]::new()
         $service = @{
             Liveness    = {
-                param($ProcessId, $StartTimeUnixMs)
-                if ([long]$StartTimeUnixMs -ne $liveStart[[int]$ProcessId]) { return 'dead' }
-                $alive[[int]$ProcessId]
+                param($ProcessID, $StartTimeUnixMs)
+                if ([long]$StartTimeUnixMs -ne $liveStart[[int]$ProcessID]) { return 'dead' }
+                $alive[[int]$ProcessID]
             }.GetNewClosure()
-            StopProcess = { param($ProcessId) $stopped.Add($ProcessId); $order.Add("stop $ProcessId"); $alive[[int]$ProcessId] = 'dead' }.GetNewClosure()
+            StopProcess = { param($ProcessID) $stopped.Add($ProcessID); $order.Add("stop $ProcessID"); $alive[[int]$ProcessID] = 'dead' }.GetNewClosure()
             Sleep       = { param($Milliseconds) $null = $Milliseconds }
         }
         $native = {
@@ -2528,7 +2528,7 @@ Describe 'macOS: the elevated work of an install or enable phase' {
     It 'never reads $null or a member that stays alive as gone' {
         Assert-False (Stop-HostUpdateMacElevatedWork -Work $null -Confirm:$false)
         Assert-True (Stop-HostUpdateMacElevatedWork -Work @() -Confirm:$false) 'nothing to end is gone'
-        $service = @{ Liveness = { 'alive' }; StopProcess = { param($ProcessId) $null = $ProcessId }; Sleep = { param($Milliseconds) $null = $Milliseconds } }
+        $service = @{ Liveness = { 'alive' }; StopProcess = { param($ProcessID) $null = $ProcessID }; Sleep = { param($Milliseconds) $null = $Milliseconds } }
         $native = { param($FilePath, $ArgumentList, $TimeoutSeconds) $null = $FilePath, $ArgumentList, $TimeoutSeconds; @{ ExitCode = 1; TimedOut = $false } }
         $work = @([pscustomobject]@{ ProcessId = 210; StartTimeUnixMs = 1; Kind = 'install'; Root = $true })
         Assert-False (Stop-HostUpdateMacElevatedWork -Work $work -Native $native -Service $service -Confirm:$false)
@@ -2564,7 +2564,7 @@ Describe 'macOS: the controller' {
             $Fake.Work = $Work
             $Fake.WorkStops = [System.Collections.Generic.List[object]]::new()
             $Fake.SeenScopes = [System.Collections.Generic.List[string]]::new()
-            $Fake.Service.ElevatedWork = { param($RequestId) $null = $RequestId; $Fake.Work }.GetNewClosure()
+            $Fake.Service.ElevatedWork = { param($RequestID) $null = $RequestID; $Fake.Work }.GetNewClosure()
             # The marker shares the native call log, so the order of ending
             # the work and removing the rule is observable.
             $Fake.Service.StopElevatedWork = { param($Work, $Native) $null = $Native; $Fake.WorkStops.Add($Work); $Fake.Native.Add('stop-elevated-work'); $true }.GetNewClosure()
@@ -2590,7 +2590,7 @@ Describe 'macOS: the controller' {
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
         Get-IdleControllerState -Fixture $fixture -Prepare
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         Add-MacFake -Fake $fake
         # Each probe answers differently and notes whether the row was
         # already claimed when it ran.
@@ -2676,13 +2676,13 @@ Describe 'macOS: the controller' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-StepPlan -Fake $fake -Step 'install' -Spec @(@{ HangMs = 2500000; NoResult = $true })
         Add-MacFake -Fake $fake -Work @()
         $seen = [System.Collections.Generic.List[object]]::new()
         $inner = $fake.Service.StopStep
-        $fake.Service.StopStep = { param($ProcessId, $HostType, $Native) $seen.Add(@($ProcessId, $HostType, $Native)); & $inner $ProcessId }.GetNewClosure()
+        $fake.Service.StopStep = { param($ProcessID, $HostType, $Native) $seen.Add(@($ProcessID, $HostType, $Native)); & $inner $ProcessID }.GetNewClosure()
         $native = $fake.Service.Native
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
         $install = @($fake.Launches | Where-Object { $_.Step -eq 'install' })
@@ -2702,8 +2702,8 @@ Describe 'macOS: the controller' {
         # captures; not named Native, which the mock's parameter would shadow.
         $script:StopStepCalls = [System.Collections.Generic.List[string]]::new()
         $script:GivenNative = { param($FilePath, $ArgumentList, $TimeoutSeconds) $null = $FilePath, $ArgumentList, $TimeoutSeconds; @{ ExitCode = 0 } }
-        Mock Stop-HostUpdateMacStepTree -ModuleName Test.HostUpdate { $script:StopStepCalls.Add("mac $ProcessId $([object]::ReferenceEquals($Native, $script:GivenNative))") }
-        Mock Stop-YurunaProcessTree -ModuleName Test.HostUpdate { $script:StopStepCalls.Add("tree $ProcessId") }
+        Mock Stop-HostUpdateMacStepTree -ModuleName Test.HostUpdate { $script:StopStepCalls.Add("mac $ProcessID $([object]::ReferenceEquals($Native, $script:GivenNative))") }
+        Mock Stop-YurunaProcessTree -ModuleName Test.HostUpdate { $script:StopStepCalls.Add("tree $ProcessID") }
         & $context.Service.StopStep 4100 'host.macos.utm' $script:GivenNative
         & $context.Service.StopStep 4200 'host.ubuntu.kvm' $script:GivenNative
         & $context.Service.StopStep 4300 'host.windows.hyper-v' $script:GivenNative
@@ -2724,8 +2724,8 @@ Describe 'macOS: the controller' {
         Mock Get-YurunaProcessTable -ModuleName Test.HostUpdate { [pscustomobject]@{ Complete = $script:TreeState.Complete; Rows = @($script:TreeState.Rows) } }
         Mock Stop-YurunaProcessTree -ModuleName Test.HostUpdate {
             # The test account's tree ends; a root member stays.
-            $script:TreeState.Stopped.Add($ProcessId)
-            foreach ($id in @($ProcessId, 4101)) { foreach ($row in @($script:TreeState.Rows | Where-Object { $_.Pid -eq $id })) { $null = $script:TreeState.Rows.Remove($row) } }
+            $script:TreeState.Stopped.Add($ProcessID)
+            foreach ($id in @($ProcessID, 4101)) { foreach ($row in @($script:TreeState.Rows | Where-Object { $_.Pid -eq $id })) { $null = $script:TreeState.Rows.Remove($row) } }
         }
         $native = {
             param($FilePath, $ArgumentList, $TimeoutSeconds)
@@ -2734,7 +2734,7 @@ Describe 'macOS: the controller' {
             foreach ($row in @($state.Rows | Where-Object { $_.Pid -eq [int]$ArgumentList[-1] })) { $null = $state.Rows.Remove($row) }
             @{ ExitCode = 0; TimedOut = $false }
         }.GetNewClosure()
-        & (Get-Module Test.HostUpdate) { param($N) Stop-HostUpdateMacStepTree -ProcessId 4100 -Native $N -Confirm:$false } $native
+        & (Get-Module Test.HostUpdate) { param($N) Stop-HostUpdateMacStepTree -ProcessID 4100 -Native $N -Confirm:$false } $native
         Assert-Equal -Expected $Stopped -Actual ($state.Stopped -join ',')
         Assert-Equal -Expected $Signals -Actual ($calls -join ',') 'only the root descendant of the step is signaled through sudo'
     }
@@ -2747,15 +2747,15 @@ Describe 'macOS: the controller' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        Enter-TestClaim -RequestId $id -Fixture $fixture
+        Enter-TestClaim -RequestID $id -Fixture $fixture
         [System.IO.File]::WriteAllText((Join-Path $fixture.Runtime 'host-controller.state.json'), (@{ schemaVersion = 1; scopes = $Seed } | ConvertTo-Json))
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-MacFake -Fake $fake
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostType $HostType)
         Assert-Equal -Expected $Probes -Actual (@($fake.ProbeAt) -join ',')
         Assert-Equal -Expected $Scopes -Actual ($fake.SeenScopes -join ',') 'the continued update reads the scopes the controller published'
-        Assert-Equal -Expected 'updated' -Actual (Get-TestRow -RequestId $id)['update']['verdict']
+        Assert-Equal -Expected 'updated' -Actual (Get-TestRow -RequestID $id)['update']['verdict']
     }
 
     It 'never probes a host type whose declaration lacks the full scope' {
@@ -2778,14 +2778,14 @@ Describe 'macOS: the controller' {
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
         $work = @([pscustomobject]@{ ProcessId = 210; StartTimeUnixMs = 1; Kind = 'install'; Root = $true })
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-MacFake -Fake $fake -Work $work
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'updated' -Actual $row['update']['verdict']
         Assert-Equal -Expected 'preflight,stop_runner,update_source,install,enable,start_listener,start_runner' -Actual (($fake.Launches | ForEach-Object { $_.Step }) -join ',')
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['elevation']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['elevation']
         Assert-Equal -Expected 2 -Actual $fake.WorkStops.Count 'the work found after each privileged phase is ended'
         Assert-Equal -Expected 210 -Actual @($fake.WorkStops[0])[0].ProcessId
         Assert-Equal -Expected "stop-elevated-work,$($script:MacRemove),stop-elevated-work,$($script:MacRemove)" -Actual ($fake.Native -join ',') 'the work is ended before the rule goes; only the allowed rm, once per privileged phase'
@@ -2795,7 +2795,7 @@ Describe 'macOS: the controller' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-MacFake -Fake $fake
         # The context's own ElevatedWork reads this table.
@@ -2812,7 +2812,7 @@ Describe 'macOS: the controller' {
         }
         Mock Get-YurunaProcessTable -ModuleName Test.HostUpdate { $table }.GetNewClosure()
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
-        Assert-Equal -Expected 'updated' -Actual (Get-TestRow -RequestId $id)['update']['verdict']
+        Assert-Equal -Expected 'updated' -Actual (Get-TestRow -RequestID $id)['update']['verdict']
         Assert-Equal -Expected 2 -Actual $fake.WorkStops.Count 'the work is read after each privileged phase'
         Assert-Equal -Expected '400|400' -Actual ((@($fake.WorkStops) | ForEach-Object { (@($_) | ForEach-Object { $_.ProcessId }) -join ',' }) -join '|') `
             'only the Enable of the controller''s checkout is ended'
@@ -2822,11 +2822,11 @@ Describe 'macOS: the controller' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-MacFake -Fake $fake -Work $null
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
-        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestId $id)['elevation']
+        Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $id)['elevation']
         Assert-Equal -Expected 0 -Actual $fake.WorkStops.Count
         Assert-Equal -Expected 2 -Actual @($fake.Native | Where-Object { $_ -ceq $script:MacRemove }).Count
         Assert-Equal -Expected 'remove_sudo_rule' -Actual (Get-TestPublicState -Fixture $fixture)['debt'][0]['action']
@@ -2836,15 +2836,15 @@ Describe 'macOS: the controller' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-StepPlan -Fake $fake -Step 'install' -Spec @(@{ Outcome = 'failed'; Reason = 'clt_missing'; Action = 'act_at_host' })
         Add-MacFake -Fake $fake -Work @([pscustomobject]@{ ProcessId = 200; StartTimeUnixMs = 1; Kind = 'install'; Root = $false })
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
-        $row = Get-TestRow -RequestId $id
+        $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'failed_restored' -Actual $row['update']['verdict']
         Assert-Equal -Expected 'clt_missing' -Actual $row['update']['reason']
-        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $id)['elevation']
+        Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['elevation']
         Assert-True ($fake.WorkStops.Count -ge 1)
         Assert-Equal -Expected 0 -Actual @($fake.Native | Where-Object { $_ -match 'systemctl' }).Count
     }
@@ -2853,12 +2853,12 @@ Describe 'macOS: the controller' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-StepPlan -Fake $fake -Step 'install' -Spec @(@{ Remarks = @('utm_upgrade_deferred', 'brew_update_failed') })
         Add-MacFake -Fake $fake
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
-        Assert-Equal -Expected 'updated_with_remarks' -Actual (Get-TestRow -RequestId $id)['update']['verdict']
+        Assert-Equal -Expected 'updated_with_remarks' -Actual (Get-TestRow -RequestID $id)['update']['verdict']
         Assert-Equal -Expected 'utm_upgrade_deferred,brew_update_failed' -Actual (@((Get-TestPublicState -Fixture $fixture)['remarks']) -join ',')
     }
 

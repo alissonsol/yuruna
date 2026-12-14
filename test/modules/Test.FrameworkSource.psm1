@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42765a89-9026-4dfc-bda8-481ccd6555ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -87,7 +87,7 @@ function Get-FrameworkSourceSnapshot {
 .DESCRIPTION
     The rule mirrors the status pages' own derivation byte for byte -- strip
     query and fragment, strip a trailing '.git' and trailing slashes, take the
-    last path segment, upper-case its first character -- because the two names
+    last path segment, uppercase its first character -- because the two names
     are read side by side and a page and a dashboard disagreeing about which
     enlistment they came from is worse than either being absent.
 .PARAMETER Url
@@ -110,7 +110,7 @@ function ConvertTo-YurunaBrandName {
 .SYNOPSIS
     The name and version an enlistment brands its built artifacts with.
 .DESCRIPTION
-    A caching-proxy VM serves dashboards long after the bring-up that built it
+    A cache VM serves dashboards long after the bring-up that built it
     has scrolled away, and nothing on those dashboards otherwise says which
     enlistment they came from -- a lab that runs both the public and the private
     repository can hold two proxies whose dashboards are indistinguishable.
@@ -296,13 +296,13 @@ function Get-FrameworkSourceHostCandidate {
             if ($binding) { & $add ([string]$binding.HostIp) }
         } catch { Write-Verbose "Resolve-GuestHostBinding: $($_.Exception.Message)" }
     }
-    if (Get-Command Get-GuestReachableHostIp -ErrorAction SilentlyContinue) {
-        try { & $add ([string](Get-GuestReachableHostIp)) }
-        catch { Write-Verbose "Get-GuestReachableHostIp: $($_.Exception.Message)" }
+    if (Get-Command Get-GuestReachableHostIP -ErrorAction SilentlyContinue) {
+        try { & $add ([string](Get-GuestReachableHostIP)) }
+        catch { Write-Verbose "Get-GuestReachableHostIP: $($_.Exception.Message)" }
     }
-    if (Get-Command Get-BestHostIp -ErrorAction SilentlyContinue) {
-        try { & $add ([string](Get-BestHostIp)) }
-        catch { Write-Verbose "Get-BestHostIp: $($_.Exception.Message)" }
+    if (Get-Command Get-BestHostIP -ErrorAction SilentlyContinue) {
+        try { & $add ([string](Get-BestHostIP)) }
+        catch { Write-Verbose "Get-BestHostIP: $($_.Exception.Message)" }
     }
     return [string[]]$candidates.ToArray()
 }
@@ -393,7 +393,7 @@ function Test-GuestFrameworkSourcePreflight {
 
 <#
 .SYNOPSIS
-    Report the framework-source pre-flight and decide whether the bring-up may
+    Report the framework-source preflight and decide whether the bring-up may
     proceed.
 .DESCRIPTION
     The gate the three service bring-up scripts share, so all three refuse on
@@ -524,7 +524,7 @@ function Assert-GuestFrameworkSource {
     [hashtable] with Verified, Matches, Source, Version, ExpectedVersion,
     Summary, Evidence.
 #>
-function Test-ServiceVmFrameworkSource {
+function Test-ServiceVMFrameworkSource {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
@@ -616,7 +616,7 @@ function Test-ServiceVmFrameworkSource {
     Report what a freshly built service VM is running and decide whether the
     bring-up succeeded.
 .DESCRIPTION
-    The authoritative half. The pre-flight predicted; this observes, and it is
+    The authoritative half. The preflight predicted; this observes, and it is
     the only check that can catch a guest that passed the prediction and fell
     back anyway -- the boot-order case, where the address the seed baked went
     stale between bake and boot and the guest reached for the mirror.
@@ -648,7 +648,7 @@ function Test-ServiceVmFrameworkSource {
 .OUTPUTS
     [bool] $true when the deployed build is acceptable.
 #>
-function Assert-ServiceVmFrameworkSource {
+function Assert-ServiceVMFrameworkSource {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
@@ -665,7 +665,7 @@ function Assert-ServiceVmFrameworkSource {
         [switch]$AllowMirrorSource
     )
 
-    $result = Test-ServiceVmFrameworkSource -Address $Address -Port $Port -GuestKey $GuestKey -User $User -Expected $Expected
+    $result = Test-ServiceVMFrameworkSource -Address $Address -Port $Port -GuestKey $GuestKey -User $User -Expected $Expected
     $stamp  = if ($Expected.Revision) { "$($Expected.Version) ($($Expected.Revision))" } else { [string]$Expected.Version }
 
     # Detail when the service runs this enlistment; the evidence for the
@@ -702,4 +702,4 @@ function Assert-ServiceVmFrameworkSource {
 Export-ModuleMember -Function Get-FrameworkSourceSnapshot, ConvertTo-YurunaBrandName, Get-YurunaBrandIdentity, `
     Test-FrameworkArchiveEndpoint, `
     Get-FrameworkSourceHostCandidate, Test-GuestFrameworkSourcePreflight, Assert-GuestFrameworkSource, `
-    Test-ServiceVmFrameworkSource, Assert-ServiceVmFrameworkSource
+    Test-ServiceVMFrameworkSource, Assert-ServiceVMFrameworkSource

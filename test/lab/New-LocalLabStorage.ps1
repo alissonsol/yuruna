@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425548c6-683c-4519-9712-2f32b36e15e8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,15 +18,15 @@
 
 <#
 .SYNOPSIS
-    Turn THIS machine into its own pool and stash storage server: create the
-    folders, the two storage accounts, the SMB shares, mount them back over the
-    network stack, and write the result into test.config.yml.
+    Set up local pool, stash, and image storage. Create a folder, account,
+    and SMB share for each selected tier, mount the shares over the network,
+    and save the settings in test.config.yml.
 
 .DESCRIPTION
     See https://yuruna.link/42010605-007a.
 .PARAMETER Root
     Storage root, skipping the prompt. Omit it for the interactive prompt,
-    which offers this platform's convention as the default.
+    which offers the checkout's host-data/lab-storage directory for a new lab.
 
 .PARAMETER LabFolder
     Relative Syzygy lab folder under the local parent Root.
@@ -34,6 +34,9 @@
 .PARAMETER Redefine
     Publish shares backed by the selected folder. Ask before copying available
     data from the previous storage, and keep the source files in place.
+
+.PARAMETER ImagesOnly
+    Add image storage to an existing local lab. Requires its saved Root and LabFolder.
 
 .PARAMETER LabName
     Lab name passed to New-Lab.ps1 (lowercase letters, digits, hyphens).
@@ -57,8 +60,8 @@
     # should live, and does everything else unattended.
 
 .EXAMPLE
-    pwsh test/lab/New-LocalLabStorage.ps1 -Root /srv/yuruna -MoveLogs
-    # Non-interactive about the location, and archives in move mode.
+    pwsh test/lab/New-LocalLabStorage.ps1 -Root ./host-data/lab-storage -MoveLogs
+    # Noninteractive about the location, and archives in move mode.
 
 .EXAMPLE
     pwsh test/lab/New-LocalLabStorage.ps1 -WhatIf
@@ -85,7 +88,8 @@ param(
     [switch]$MoveLogs,
     [switch]$Force,
     [string]$LabFolder,
-    [switch]$Redefine
+    [switch]$Redefine,
+    [switch]$ImagesOnly
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
@@ -113,17 +117,22 @@ $PSNativeCommandUseErrorActionPreference = $false
 # repointed at one -- change them here, once, for the whole lab.
 $PoolAccount   = 'yuruna-pool'
 $StashAccount  = 'yuruna-stash'
+$ImagesAccount = 'yuruna-images'
 $PoolServer    = 'ypool-nas'
 $StashServer   = 'ystash-nas'
+$ImagesServer  = 'yimages-nas'
 $PoolFolder    = 'yuruna.pool'
 $StashFolder   = 'yuruna.stash'
+$ImagesFolder  = 'yuruna.images'
 $PoolShare     = 'yuruna.pool'
 $StashShare    = 'yuruna.stash'
+$ImagesShare   = 'yuruna.images'
 # Windows mount points. The rest of the tree documents y: and z: for the two
 # tiers, so a Windows host that later syncs its config from another one lands on
 # the same letters.
 $PoolDrive     = 'y:'
 $StashDrive    = 'z:'
+$ImagesDrive   = 'w:'
 
 # --- REGION: Modules
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.Prelude.psm1') -Global -Force
@@ -160,6 +169,9 @@ try {
 }
 
 $Platform = Get-LocalLabStoragePlatform
+if ($ImagesOnly -and (-not $Root -or -not $LabFolder -or $Redefine)) {
+    throw '-ImagesOnly requires the saved Root and LabFolder of a local lab.'
+}
 
 # --- REGION: Confirm-Step
 function Confirm-Step {
@@ -303,13 +315,16 @@ if ($WhatIfPreference) {
 # --- REGION: Storage root
 $previousConfig = $null
 $previousStorage = @{}
+if (Test-Path -LiteralPath $paths.ConfigPath) { $previousConfig = Get-YurunaConfigContent -ID test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot -NoCache }
 if ($PSBoundParameters.ContainsKey('LabFolder')) {
     $LabFolder = Resolve-YurunaLabFolder -LabFolder $LabFolder
-    if (Test-Path -LiteralPath $paths.ConfigPath) { $previousConfig = Get-YurunaConfigContent -Id test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot -NoCache }
     if ($Redefine -and $previousConfig -and -not $WhatIfPreference) {
-        foreach ($kind in @('pool', 'stash')) {
-            $config = if ($kind -eq 'pool') { Get-YurunaPoolStorageConfig -Config $previousConfig }
-                else { Get-YurunaStashStorageConfig -Config $previousConfig }
+        foreach ($kind in @('pool', 'stash', 'images')) {
+            $config = switch ($kind) {
+                'pool' { Get-YurunaPoolStorageConfig -Config $previousConfig }
+                'stash' { Get-YurunaStashStorageConfig -Config $previousConfig }
+                'images' { Get-YurunaImagesStorageConfig -Config $previousConfig }
+            }
             if (-not $config) { continue }
             $servedPath = if (Test-PoolStorageServerIsLocal -NetworkPath $config.NetworkPath) {
                 Get-LocalLabStorageServedPath -NetworkPath $config.NetworkPath -Platform $Platform
@@ -318,14 +333,13 @@ if ($PSBoundParameters.ContainsKey('LabFolder')) {
         }
     }
 }
+$defaultRoot = Get-LocalLabStorageDefaultRoot -RepoRoot $paths.RepoRoot
 if ([string]::IsNullOrWhiteSpace($Root)) {
     # No self-defaulting here. The suggestion below is a good one for a person
     # to accept, but accepting it on their behalf creates OS accounts, SMB
-    # shares and mounts at a path nobody chose -- and on a single-drive Windows
-    # host that path is the system drive this script's own caution warns off.
+    # shares and mounts at a path nobody chose.
     Assert-YurunaPromptable -Question "Where should the lab's storage live?" -ParameterName '-Root'
-    $dataDrive = if ($Platform -eq 'windows') { Get-LocalLabStorageWindowsDataDrive } else { '' }
-    $suggested = Get-LocalLabStorageDefaultRoot -Platform $Platform -DataDrive $dataDrive
+    $suggested = $defaultRoot
     if ($previousConfig -and $previousConfig.networkStorage.labStorageRoot) {
         $suggested = [string]$previousConfig.networkStorage.labStorageRoot
     } elseif ($previousStorage['pool'].ServedPath) {
@@ -334,12 +348,10 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
     }
     if ($Platform -eq 'windows') {
         $systemDrive = if ($env:SystemDrive) { $env:SystemDrive.TrimEnd('\', '/') } else { 'C:' }
-        if ($dataDrive -ieq $systemDrive) {
+        $suggestedDrive = Split-Path -Qualifier $suggested -ErrorAction SilentlyContinue
+        if ($suggestedDrive -ieq $systemDrive) {
             Write-Information ""
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_74909a37781500c7' -Arguments @{ systemDrive = "$systemDrive" })
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_212e789fdf43dbc6')
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9d6fc2cc7c948ae2')
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_d326284fec834a78')
         }
     }
     Write-Information ""
@@ -349,6 +361,8 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 $Root = $Root.Trim()
 if ([string]::IsNullOrWhiteSpace($Root)) { throw "A storage root is required." }
 $Root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root)
+$comparison = if ($IsLinux) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
+$grantParentSearch = [string]::Equals([IO.Path]::TrimEndingDirectorySeparator($Root), $defaultRoot, $comparison)
 
 if ([string]::IsNullOrWhiteSpace($LabName)) {
     # New-Lab constrains the name to the pool-id charset so a lab and a pool can
@@ -363,17 +377,26 @@ $tiers = @(
     (New-LocalLabStorageTier -Kind 'pool'  -Root $Root -Account $PoolAccount  -Server $PoolServer `
         -FolderName $PoolFolder  -ShareName $PoolShare  -Platform $Platform -DriveLetter $PoolDrive -LabFolder $LabFolder),
     (New-LocalLabStorageTier -Kind 'stash' -Root $Root -Account $StashAccount -Server $StashServer `
-        -FolderName $StashFolder -ShareName $StashShare -Platform $Platform -DriveLetter $StashDrive -LabFolder $LabFolder)
+        -FolderName $StashFolder -ShareName $StashShare -Platform $Platform -DriveLetter $StashDrive -LabFolder $LabFolder),
+    (New-LocalLabStorageTier -Kind 'images' -Root $Root -Account $ImagesAccount -Server $ImagesServer `
+        -FolderName $ImagesFolder -ShareName $ImagesShare -Platform $Platform -DriveLetter $ImagesDrive -LabFolder $LabFolder)
 )
+if ($IsWindows -and -not $WhatIfPreference -and -not $previousConfig.networkStorage.imagesStorageLocalPath) {
+    $reserved = @($PoolDrive, $StashDrive, $previousConfig.networkStorage.poolStorageMountPoint, $previousConfig.networkStorage.stashStorageMountPoint)
+    ($tiers | Where-Object Kind -eq 'images').LocalPath = Get-PoolStorageLabMountPoint -Exclude $reserved
+}
+if ($ImagesOnly) { $tiers = @($tiers | Where-Object Kind -eq 'images') }
 $storageRoot = $tiers[0].StorageRoot
 $copyParameters = @{}
 $priorSharePath = @{}
 $priorShareTiers = [Collections.Generic.List[object]]::new()
 $priorMounts = [Collections.Generic.List[object]]::new()
-if ($LabFolder -and -not $WhatIfPreference) {
+if (-not $WhatIfPreference) {
     $samePath = if ($Platform -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
     foreach ($t in $tiers) {
-        $oldMount = if ($previousConfig.networkStorage) { [string]$previousConfig.networkStorage["$($t.ConfigPrefix)LocalPath"] }
+        if (-not $LabFolder -and $t.Kind -ne 'images') { continue }
+        $mountKey = if ($t.Kind -eq 'images') { 'imagesStorageLocalPath' } else { "$($t.ConfigPrefix)MountPoint" }
+        $oldMount = if ($previousConfig.networkStorage) { [string]$previousConfig.networkStorage[$mountKey] }
         if (-not [string]::IsNullOrWhiteSpace($oldMount)) { $t.LocalPath = $oldMount }
         $old = $previousStorage[$t.Kind]
         $published = Get-LocalLabStorageSharePath -ShareName $t.ShareName -Platform $Platform
@@ -403,11 +426,11 @@ foreach ($t in $tiers) {
 }
 Write-Information ""
 
-# --- REGION: Step 1 -- folders, lab vault, pool-configuration repository
+# --- REGION: Step 1 -- folders, lab vault, pool configuration repository
 # Delegated to New-Lab so the folder layout, the vault schema, and the seeded
 # configuration repository have exactly one implementation. Its generated passwords
 # become the two share credentials below.
-Write-LabStorageStep -Number 1 -Title 'Lab storage folders, lab vault, and pool-configuration repository'
+Write-LabStorageStep -Number 1 -Title 'Lab storage folders, lab vault, and pool configuration repository'
 $newLab = Join-Path $PSScriptRoot 'New-Lab.ps1'
 if (-not (Test-Path -LiteralPath $newLab)) { throw "New-Lab.ps1 not found at $newLab." }
 if ($WhatIfPreference) {
@@ -417,7 +440,7 @@ if ($WhatIfPreference) {
 } else {
     $copyMounts = [Collections.Generic.List[object]]::new()
     try {
-        foreach ($t in $tiers) {
+        foreach ($t in $tiers | Where-Object Kind -ne 'images') {
             $old = $previousStorage[$t.Kind]
             if (-not $old -or [string]::Equals($old.ServedPath, $t.FolderPath, $samePath)) { continue }
             $priorMounts.Add($old.Config)
@@ -442,7 +465,7 @@ if ($WhatIfPreference) {
                 $copyParameters[$copyKey] = $source
             }
         }
-        & $newLab -Name $LabName -Root $storageRoot -User @($PoolAccount, $StashAccount) -SyzygyStorage:([bool]$LabFolder) @copyParameters
+        & $newLab -Name $LabName -Root $storageRoot -User @($PoolAccount, $StashAccount, $ImagesAccount) -SyzygyStorage:([bool]$LabFolder) @copyParameters
         if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
             throw "New-Lab.ps1 exited $LASTEXITCODE; storage was not created."
         }
@@ -457,7 +480,7 @@ if ($WhatIfPreference) {
     }
 }
 
-$labVault = Get-YurunaConfigPath -Id "lab-vault:$LabName" -RepoRoot $paths.RepoRoot
+$labVault = Get-YurunaConfigPath -ID "lab-vault:$LabName" -RepoRoot $paths.RepoRoot
 $labPassword = Get-YurunaLabVaultPassword -Path $labVault -RepoRoot $paths.RepoRoot
 if (-not $WhatIfPreference) {
     foreach ($t in $tiers) {
@@ -493,10 +516,11 @@ if ($WhatIfPreference) {
 } else {
     foreach ($t in $tiers) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fe666771e4980c5b' -Arguments @{ account = "$($t.Account)"; folderPath = "$($t.FolderPath)" })
-        $null = Set-LocalLabStorageFolderAccess -Tier $t
+        $null = Set-LocalLabStorageFolderAccess -Tier $t -GrantParentSearch:$grantParentSearch
     }
 }
 $shareParameters = @{ Tier = $tiers }
+if ($ImagesOnly) { $shareParameters.RetainOtherShares = $true }
 if ($LabFolder -and -not $WhatIfPreference) { $shareParameters.PreviousPath = $priorSharePath }
 $releasedMounts = [Collections.Generic.List[object]]::new()
 $publishing = $false
@@ -518,7 +542,7 @@ try {
             # previous export set, preserving both backing directory trees.
             $attempted = @{}
             foreach ($t in $tiers) { $attempted[$t.ShareName] = $t.FolderPath }
-            $null = New-LocalLabStorageShare -Tier $priorShareTiers.ToArray() -PreviousPath $attempted -Confirm:$false
+            $null = New-LocalLabStorageShare -Tier $priorShareTiers.ToArray() -PreviousPath $attempted -RetainOtherShares:$ImagesOnly -Confirm:$false
         }
         foreach ($mount in $releasedMounts) {
             if (-not (Connect-YurunaPoolStorage -Config $mount -Confirm:$false)) {
@@ -552,7 +576,7 @@ if ($Platform -eq 'macos' -and -not $WhatIfPreference) {
             if (Reset-LocalLabStorageAccount -Name $t.Account -Password ([string]$labPassword[$t.Account]) `
                     -Description "Yuruna $($t.Kind) storage" -Confirm:$false) {
                 # The folder grant is per-account and the account is a new one.
-                $null = Set-LocalLabStorageFolderAccess -Tier $t
+                $null = Set-LocalLabStorageFolderAccess -Tier $t -GrantParentSearch:$grantParentSearch
                 $verdict = Test-LocalLabStorageSmbAuth -Account $t.Account -Password ([string]$labPassword[$t.Account])
             }
         }
@@ -571,10 +595,10 @@ if ($Platform -eq 'macos' -and -not $WhatIfPreference) {
 
 # --- REGION: Step 5 -- loopback reachability
 Write-LabStorageStep -Number 5 -Title 'Loopback reachability'
-$aliasCount = Set-LocalLabStorageHostAlias -RepoRoot $paths.RepoRoot -Name @($PoolServer, $StashServer)
+$aliasCount = Set-LocalLabStorageHostAlias -RepoRoot $paths.RepoRoot -Name @($tiers.Server)
 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_eb395853b2605723' -Arguments @{ aliasCount = "$aliasCount" })
 if ($Platform -eq 'windows') {
-    $loopback = Set-LocalLabStorageLoopbackException -Name @($PoolServer, $StashServer)
+    $loopback = Set-LocalLabStorageLoopbackException -Name @($tiers.Server)
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_e65ab9d1c0be44ef' -Arguments @{ loopback = "$loopback" })
     $linked = Set-LocalLabStorageLinkedConnection
     Write-Information "      EnableLinkedConnections: $linked"
@@ -584,7 +608,7 @@ if ($Platform -eq 'windows') {
 }
 
 # --- REGION: Step 6 -- vault
-# A non-empty vaultKey is what takes Get-Password off the auto-generate path.
+# A nonempty vaultKey is what takes Get-Password off the auto-generate path.
 # Without it a missing entry silently mints a random password, and every mount
 # fails against a share that never had that credential.
 Write-LabStorageStep -Number 6 -Title 'Vault'
@@ -611,13 +635,13 @@ $configPath = $paths.ConfigPath
 if (-not (Test-Path -LiteralPath $configPath) -and -not $WhatIfPreference) {
     # Seed from the template so the write EXTENDS a complete config instead of
     # producing a networkStorage-only file that drops every other setting.
-    $template = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $paths.RepoRoot
+    $template = Get-YurunaConfigPath -ID test-config -Template -RepoRoot $paths.RepoRoot
     if (Test-Path -LiteralPath $template) {
-        $seed = New-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $paths.RepoRoot -Writer 'local-lab-storage' -Confirm:$false
+        $seed = New-YurunaConfigDocument -ID test-config -Path $configPath -RepoRoot $paths.RepoRoot -Writer 'local-lab-storage' -Confirm:$false
         if ($seed.Wrote) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0662379096e5f8cc') }
     }
 }
-$storageConfig = @{ ConfigPath = $configPath; Tier = $tiers }
+$storageConfig = @{ ConfigPath = $configPath; Tier = $tiers; LabStorageRoot = $Root }
 if ($LabFolder) {
     $storageConfig.LabFolder = $LabFolder
     $storageConfig.LabStorageRoot = $Root
@@ -626,7 +650,7 @@ if (-not $LabFolder -or $PSBoundParameters.ContainsKey('MoveLogs')) { $storageCo
 $wrote = Set-LocalLabStorageConfigValue @storageConfig
 $effectiveMoveLogs = [bool]$MoveLogs
 if ($wrote) {
-    $writtenStorage = (Get-YurunaConfigContent -Id test-config -Path $configPath -RepoRoot $paths.RepoRoot -NoCache).networkStorage
+    $writtenStorage = (Get-YurunaConfigContent -ID test-config -Path $configPath -RepoRoot $paths.RepoRoot -NoCache).networkStorage
     $effectiveMoveLogs = ConvertTo-PoolStorageBool -Value $writtenStorage.moveLogsToPoolStorage
     foreach ($t in $tiers) {
         foreach ($field in 'NetworkPath', 'NetworkUser', 'LocalPath') {
@@ -652,10 +676,11 @@ if ($WhatIfPreference -or -not $wrote) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b641c763e543a0f7' -Arguments @{ networkPath = "$($t.NetworkPath)"; localPath = "$($t.LocalPath)"; account = "$($t.Account)" })
     }
 } else {
-    $configDoc  = Get-YurunaConfigContent -Id test-config -Path $configPath -RepoRoot $paths.RepoRoot -ThrowOnError
+    $configDoc  = Get-YurunaConfigContent -ID test-config -Path $configPath -RepoRoot $paths.RepoRoot -ThrowOnError
     $mountConfig = @{
         pool  = Get-YurunaPoolStorageConfig  -Config $configDoc
         stash = Get-YurunaStashStorageConfig -Config $configDoc
+        images = Get-YurunaImagesStorageConfig -Config $configDoc
     }
     foreach ($t in $tiers) {
         $cfg = $mountConfig[$t.Kind]
@@ -691,7 +716,7 @@ if ($WhatIfPreference -or -not $wrote) {
 Complete-LabStorageStep
 $failed = @($tiers | Where-Object { -not $mounted[$_.Kind] })
 if ($LabFolder -and $Redefine -and -not $WhatIfPreference -and $failed.Count -eq 0) {
-    $labSettings = Get-YurunaConfigPath -Id "lab:$LabName" -RepoRoot $paths.RepoRoot
+    $labSettings = Get-YurunaConfigPath -ID "lab:$LabName" -RepoRoot $paths.RepoRoot
     Set-LocalLabStorageVaultPath -Path $labSettings -Root $storageRoot -RepoRoot $paths.RepoRoot -Confirm:$false
 }
 Write-Information ""

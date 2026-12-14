@@ -168,7 +168,7 @@ function loadWithHash(hash) {
   assert.strictEqual(Y.stashKey({ hostId: 'h', permalink: 42 }), null, 'stashKey(non-string permalink) -> null');
   assert.strictEqual(Y.stashKey({ hostId: 'h', permalink: '/s/h/2026/07' }), null, 'stashKey(short permalink) -> null');
 
-  // (2c) guid renders a full host id the way every operator-facing surface spells
+  // (2c) guid renders a full host ID the way every operator-facing surface spells
   // one, and leaves anything that is not 32 hex alone -- the URL builders above
   // are fed view.hostId itself, so a dashed value must never reach a request.
   assert.strictEqual(Y.guid('426d17ef0b88426b922180dad1a9e921'), '426d17ef-0b88-426b-9221-80dad1a9e921',

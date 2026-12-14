@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 429455f3-1fcb-426b-b968-5462970a2ff5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -102,10 +102,10 @@ function Write-OuterLog {
         try {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_4ceb90c3873a42c7' -Arguments @{ logPath = "$logPath"; maxAttempts = "$maxAttempts"; message = "$($lastErr.Exception.Message)" })
         } catch {
-            Write-Verbose "outer.log write failed (non-fatal): $($lastErr.Exception.Message)"
+            Write-Verbose "outer.log write failed (nonfatal): $($lastErr.Exception.Message)"
         }
     } else {
-        Write-Verbose "outer.log write failed (non-fatal): $($lastErr.Exception.Message)"
+        Write-Verbose "outer.log write failed (nonfatal): $($lastErr.Exception.Message)"
     }
 }
 

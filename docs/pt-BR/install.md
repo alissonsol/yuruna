@@ -1,6 +1,8 @@
 <a id="429fb30b-0001"></a>
 
-# Scripts de instalação do Yuruna -- fundamentação
+<a id="scripts-de-instalação-do-yuruna----fundamentação"></a>
+
+# Fundamentos do instalador
 
 Este arquivo reúne a fundamentação essencial dos três instaladores de
 bootstrap:
@@ -63,17 +65,13 @@ depois. Os instaladores de shell usam um FIFO e um `tee` em segundo plano
 (em vez de `exec > >(tee ...)`) para que o caminho de EXIT possa esperar o
 tee esvaziar o buffer, mantendo o arquivo completo mesmo em uma saída
 abrupta -- um tee por substituição de processo fica órfão e pode ser morto
-antes de esvaziar sua escrita com buffer de bloco. O log é gravado no
-local padrão por usuário -- `~/Library/Logs/Yuruna` no
-macOS, o diretório de estado `$XDG_STATE_HOME/yuruna/logs`
-(padrão `~/.local/state/yuruna/logs`) no
-Ubuntu -- recorrendo a `${TMPDIR:-/tmp}`.
+antes de esvaziar sua escrita com buffer de bloco. O log é gravado por padrão em `~/.yuruna/logs`. Defina
+`YURUNA_INSTALL_LOG` para escolher outro caminho.
 
 No Windows o modo de falha é diferente: a reexecução elevada roda em uma
 janela de console SEPARADA que desaparece no instante em que o script
-termina ou morre, sem deixar nada na tela para ler. O instalador registra
-cada etapa elevada em um arquivo sob um local padrão e descobrível
-(`%ProgramData%\Yuruna\logs`, recorrendo a `%TEMP%`). O caminho é gerado UMA vez
+termina ou morre, sem deixar nada na tela para ler. Por padrão, o instalador registra
+cada etapa elevada no log de instalação em `~/.yuruna/logs`. O caminho é gerado uma vez
 e repassado por todas as reexecuções via `-LogPath`, de modo que a linha
 impressa antes da reexecução com UAC nomeia exatamente o arquivo que a
 janela elevada escreve, e cada etapa acrescenta a esse mesmo arquivo.
@@ -234,7 +232,7 @@ Linhas de base testadas:
 Qualquer coisa abaixo disso é permitida, mas NÃO TESTADA -- o script
 pergunta ao operador antes de prosseguir, para que um hospedeiro abaixo das
 especificações não queime uma hora de instalações só para falhar no
-primeiro ciclo de testes. A contagem de núcleos físicos é a exceção no
+primeiro ciclo. A contagem de núcleos físicos é a exceção no
 Windows: ela é reportada como recomendação e nunca pergunta nada, porque um
 hospedeiro abaixo de 16 executa o harness corretamente, apenas mais devagar, e
 nenhuma máquina Windows ARM64 chega a 16. Fora isso, a verificação é
@@ -251,7 +249,7 @@ instalados e o repositório. Uma execução de testes ou um serviço do Yuruna
 ainda ativo pode manter arquivos abertos na árvore de trabalho ou ocupar uma
 porta de serviço. O instalador força a parada do executor externo, do `pwsh`
 interno de cada ciclo, do servidor HTTP de status desacoplado com seu beacon
-de endereço do host, do serviço Syzygy e do serviço de configuração. Ele
+de endereço do hospedeiro, do serviço Syzygy e do serviço de configuração. Ele
 aguarda o encerramento desses processos antes que a atualização do repositório
 renomeie o checkout. A renomeação falha enquanto algum deles ainda mantiver
 um handle dentro da árvore.
@@ -355,7 +353,7 @@ início de `Get-Process`; os instaladores bash leem `ps -o args=` e
 
 A VM de cache (`yuruna-caching-proxy-service`) guarda dezenas
 de GB de conteúdo `.deb` / `.iso` pré-buscado, acumulado ao longo dos
-ciclos de teste. O instalador nunca para VMs do Hyper-V (nenhum `Stop-VM` /
+ciclos. O instalador nunca para VMs do Hyper-V (nenhum `Stop-VM` /
 `Remove-VM` em qualquer instalador), então o cache sobrevive às
 reexecuções por padrão.
 
@@ -519,7 +517,7 @@ reset --hard HEAD` reconstrói cada arquivo sob o `.gitattributes` atual.
 
 ### Preservar o estado de runtime de test/status na atualização do clone
 
-Reexecutar o instalador em um hospedeiro que vem executando ciclos de teste não
+Reexecutar o instalador em um hospedeiro que vem executando ciclos não
 pode perder o histórico do dashboard, as transcrições de log de cada ciclo
 nem o estado do diretório de runtime (`status.json` com `history[]`,
 `runner.gating.json`, `runner.quarantine.json`, `runner.pid`, flags de
@@ -543,7 +541,10 @@ dentro.
 
 Um novo clone leva os subdiretórios de execução sob `test/status/`,
 incluindo o histórico de ciclos, os registros de desempenho, as capturas
-e as chaves SSH geradas. Também leva `config/current/`, `config/previous/`,
+e as chaves SSH geradas. Ele também preserva `host-data/` na raiz do checkout,
+incluindo os discos do KVM e os dados SMB locais. Uma limpeza do Git que
+remove arquivos ignorados também remove esses dados. O novo clone ainda leva
+`config/current/`, `config/previous/`,
 `vault/current/` e `vault/previous/`. Esses diretórios contêm as
 configurações ativas, as credenciais do hospedeiro e suas versões
 anteriores. Veja [arquivos de configuração e cofre](../../config/README.md).
@@ -776,7 +777,7 @@ um processo oculto do Windows PowerShell espera até duas horas o instalador
 terminar, executa `winget upgrade --id Microsoft.PowerShell` e verifica a
 versão que o `pwsh` executa. O script fica em uma pasta nova sob
 `%ProgramData%\yuruna` em que só Administradores e SYSTEM podem gravar. Ele
-grava a linha final `RESULT:` em `<install log>.pwsh-upgrade.log`, que
+grava a linha final `RESULT:` em `<installation log>.pwsh-upgrade.log`, que
 a execução seguinte lê. A janela para os próximos passos abre depois da
 tentativa de atualização.
 
@@ -905,30 +906,32 @@ pudesse ler a mensagem. O bloco finally imprime um resumo claro de
 SUCCESS / FAILED / RESTART REQUIRED e -- no caminho de sucesso -- automatiza
 a passagem para uma janela pwsh nova com as orientações de NEXT STEPS.
 
-Após o resumo e a espera final limitada, o instalador encerra a transcrição e
+Após o resumo e a espera final limitada, o instalador fecha o log de instalação e
 retorna o código 1 quando a instalação não foi concluída. Chamadores
 automatizados detectam a falha, e o operador tem tempo para ler sua explicação.
 
-**Registro de resultado.** Todo instalador (os três hosts) termina gravando
-um registro JSON de como a execução correu, para que a automação (um host
+**Resultado da instalação.** Todo instalador (os três hospedeiros) termina gravando
+um registro JSON de como a execução correu, para que a automação (um hospedeiro
 aninhado, um script de provisionamento) leia o resultado em vez de analisar
 o resumo final: `outcome` (`succeeded`, `succeeded-with-issues`,
 `restart-required` no Windows para uma execução que teve sucesso com uma
 reinicialização pendente, ou `failed`), `exitCode`, a última `step`, cada
 problema adiado em `issues`, a `version` instalada e o caminho do `log`. Ele
-também indica o `requestId` e a `attempt` da atualização do host, se a execução
+também indica o `requestId` e a `attempt` da atualização do hospedeiro, se a execução
 foi `unattended`, o token `reason` de uma falha não assistida (no macOS também
 `clt_missing` para as Command Line Tools ausentes), uma atualização do PowerShell
 (`pwshUpgrade`), `restartRequired` e, no macOS e no Ubuntu, `remarks`: tokens que uma
-atualização do host relata como suas próprias observações, sempre vazio no Ubuntu e no
+atualização do hospedeiro relata como suas próprias observações, sempre vazio no Ubuntu e no
 macOS `brew_update_failed` e `utm_upgrade_deferred`, cada um ao lado de seu problema. Uma execução não assistida o grava
-em todos os caminhos, inclusive em uma recusa antes da primeira alteração. Ele é gravado em `~/.local/state/yuruna/install-result.json`
-no macOS e no Ubuntu (`$XDG_STATE_HOME` quando definido) ou em
-`%LOCALAPPDATA%\yuruna\install-result.json` no Windows (a conta elevada), com
-uma cópia ao lado do log da execução como `<log name>.result.json`. A
+em todos os caminhos, inclusive em uma recusa antes da primeira alteração. Ele é gravado em `~/.yuruna/install-result.json` para a conta que executa
+o instalador, com uma cópia ao lado do log da execução como `<log name>.result.json`. A
 gravação é de melhor esforço e nunca altera o código de saída do instalador;
 no Windows, um erro de término fora do `try` principal (uma recusa da
 verificação prévia) ainda grava um registro `failed`.
+
+No Windows, `restartRequired` sinaliza uma reinicialização pendente
+independentemente do resultado. Uma instalação que falhou com reinicialização
+pendente continua com o resultado `failed`.
 
 <a id="429fb30b-0020"></a>
 
@@ -952,7 +955,7 @@ encerrar tudo antes da hora).
 Instalações com falha e instalações que acabaram de habilitar o Hyper-V não
 têm janela de passagem. Após o resumo completo, esses caminhos também mantêm
 o console elevado aberto por 60 segundos para que as instruções de falha ou
-reinício permaneçam legíveis. A espera é limitada; a transcrição continua
+reinício permaneçam legíveis. A espera é limitada; o log de instalação continua
 disponível se o operador estiver ausente.
 
 <a id="429fb30b-0021"></a>
@@ -1076,7 +1079,7 @@ os destinos de escrita de instalação/atualização do brew.
 
 O `brew upgrade --cask utm` exige o UTM fechado. O instalador encerra o UTM
 graciosamente via AppleScript (`tell application "UTM" to quit`) e recorre
-ao `pkill` se ele se recusar. Se a VM caching-proxy-service estiver rodando
+ao `pkill` se ele se recusar. Se a VM de cache estiver rodando
 (veja [Preservar a VM yuruna-caching-proxy-service](#preservar-a-vm-yuruna-caching-proxy-service)),
 a atualização do cask do UTM é pulada nesta execução; ela é atualizada na
 próxima reexecução, quando o cache estiver parado (ou quando o operador
@@ -1672,6 +1675,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.11
+Última revisão: 2026.12.13
 
 Voltar para [Yuruna](../../README.md)

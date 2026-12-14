@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f0b9d3-7c48-4a21-b5e6-08c9d13f7a25
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -131,7 +131,7 @@ foreach ($required in $requiredFiles) {
 # The runner's own discovery, so "a suite" means one thing in this repository.
 # -ListOnly returns the names and runs nothing; a gate that launched the suite
 # from inside another gate would turn one full run into several.
-$pwshPath = (Get-Process -Id $PID).Path
+$pwshPath = (Get-Process -ID $PID).Path
 if (-not $pwshPath) { $pwshPath = 'pwsh' }
 # A scratch folder is no work tree; GIT_DIR naming nothing keeps git from
 # finding an enclosing repository, so discovery walks the folder itself.

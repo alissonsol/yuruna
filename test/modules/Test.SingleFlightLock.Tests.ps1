@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4218d096-eebe-4ef1-9ff3-17d8b1cc9c21
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@ BeforeDiscovery {
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSCommandPath))) 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $script:SkipPermissionCase = $IsWindows
     if (-not $IsWindows) {
-        $identity = Get-YurunaCurrentOwnerId
+        $identity = Get-YurunaCurrentOwnerID
         if (-not $identity.Resolved -or $identity.IsRoot) { $script:SkipPermissionCase = $true }
     }
 
@@ -88,7 +88,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.SingleFlightLock.psm1') -Force -DisableNameChecking
     $script:ModulePath = Join-Path $here 'Test.SingleFlightLock.psm1'
 
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     if (-not $script:Pwsh) { $script:Pwsh = 'pwsh' }
     $script:TempDirs = [System.Collections.Generic.List[string]]::new()
 
@@ -447,7 +447,7 @@ Describe 'Failure classification -- a permanent failure returns at once' {
         [IO.Directory]::Exists($missingDir) | Should -Be $false
     }
 
-    It 'reports access-denied at once for an unwritable directory and for an unwritable lock file' -Skip:$script:SkipPermissionCase {
+    It 'reports access-denied at once for an unwritable directory and for an unwritable lock file' -Tag 'Host:linux,macos' -Skip:$script:SkipPermissionCase {
         $dir = New-TempLockDir
         $lockedDir = Join-Path $dir 'readonly'
         $null = [IO.Directory]::CreateDirectory($lockedDir)
@@ -758,7 +758,7 @@ Describe 'Get-YurunaIoFailureKind -- by type and error code, never by message' {
         (Get-YurunaIoFailureKind -Exception $caught) | Should -Be 'parent-missing' -Because 'a missing directory is an IOException too, and must not read as contention'
     }
 
-    It 'classifies a real full disk' -Skip:$script:SkipDiskFull {
+    It 'classifies a real full disk' -Tag 'Host:linux' -Skip:$script:SkipDiskFull {
         # /dev/full fails every write with ENOSPC, the error a full disk gives.
         $caught = $null
         $full = [IO.FileStream]::new('/dev/full', 'Open', 'Write')

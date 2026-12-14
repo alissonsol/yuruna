@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f1b39c-5884-49aa-8979-f180da646601
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -68,7 +68,7 @@ Describe 'Download bodies obey total and idle deadlines' {
         $clock = [Diagnostics.Stopwatch]::StartNew()
         try {
             { Invoke-HttpsViaSquidBump -Uri $server.Url -OutFile (Join-Path $TestDrive 'cache-partial') `
-                -ProxyUrl 'http://127.0.0.1:1' -CaPemPath $pemPath -IdleTimeoutSeconds 1 } | Should -Throw
+                -ProxyUrl 'http://127.0.0.1:1' -CAPemPath $pemPath -IdleTimeoutSeconds 1 } | Should -Throw
             $clock.Elapsed.TotalSeconds | Should -BeLessThan 8
             (Get-Item (Join-Path $TestDrive 'cache-partial.partial')).Length | Should -Be 10 -Because 'the bytes that arrived stay staged for the next attempt'
             Test-Path -LiteralPath (Join-Path $TestDrive 'cache-partial') | Should -BeFalse -Because 'only a complete transfer takes the destination name'

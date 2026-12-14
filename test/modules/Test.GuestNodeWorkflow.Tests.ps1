@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d8859c-5a2b-4588-bb92-96eeed824f57
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -107,7 +107,7 @@ sudo() { "$@"; }
     }
 }
 
-Describe 'Ubuntu <Workload> exposes the selected Node installation' -ForEach @(
+Describe 'Ubuntu <Workload> exposes the selected Node installation' -Tag 'Host:linux,macos' -ForEach @(
     @{ Workload='n8n' }, @{ Workload='openclaw' }
 ) -Skip:(-not $script:CanRunBash) {
     It 'sets the future shell default only after installing the manifest major' {

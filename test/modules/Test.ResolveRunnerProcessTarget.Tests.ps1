@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421a2b3c-4d5e-4f60-8a9b-0c1d2e3f4a5b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,13 +30,13 @@ BeforeAll {
     function New-Proc {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Builds an in-memory record only; nothing on disk or in process state changes.')]
-        # -ProcessId, not -Pid: PowerShell binds a parameter into a
+        # -ProcessID, not -Pid: PowerShell binds a parameter into a
         # same-named local variable, and $PID is a read-only automatic
         # variable -- naming the parameter -Pid throws "Cannot overwrite
         # variable Pid because it is read-only or constant" the instant
         # this function is called.
-        param([int]$ProcessId, [int]$ParentPid, [int64]$StartTimeUnixMs = 1000, [string]$Executable = 'pwsh')
-        [pscustomobject]@{ Pid = $ProcessId; ParentPid = $ParentPid; StartTimeUnixMs = $StartTimeUnixMs; Executable = $Executable }
+        param([int]$ProcessID, [int]$ParentPid, [int64]$StartTimeUnixMs = 1000, [string]$Executable = 'pwsh')
+        [pscustomobject]@{ Pid = $ProcessID; ParentPid = $ParentPid; StartTimeUnixMs = $StartTimeUnixMs; Executable = $Executable }
     }
 }
 
@@ -44,9 +44,9 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- basic tree walk' {
     It 'includes the root itself, after its descendants (post order)' {
         # outer(1) -> cycle(2) -> inner(3)
         $table = @(
-            (New-Proc -ProcessId 1 -ParentPid 0)
-            (New-Proc -ProcessId 2 -ParentPid 1)
-            (New-Proc -ProcessId 3 -ParentPid 2)
+            (New-Proc -ProcessID 1 -ParentPid 0)
+            (New-Proc -ProcessID 2 -ParentPid 1)
+            (New-Proc -ProcessID 3 -ParentPid 2)
         )
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' })
@@ -56,9 +56,9 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- basic tree walk' {
 
     It 'never returns a PID twice even when reachable from two roots' {
         $table = @(
-            (New-Proc -ProcessId 1 -ParentPid 0)
-            (New-Proc -ProcessId 2 -ParentPid 0)
-            (New-Proc -ProcessId 3 -ParentPid 1)
+            (New-Proc -ProcessID 1 -ParentPid 0)
+            (New-Proc -ProcessID 2 -ParentPid 0)
+            (New-Proc -ProcessID 3 -ParentPid 1)
         )
         # Contrived: pid 3's real parent is 1, but a caller also lists it as
         # its own verified root -- must not appear twice in the output.
@@ -77,7 +77,7 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- basic tree walk' {
     }
 
     It 'a single-descendant tree does not unroll to a scalar' {
-        $table = @((New-Proc -ProcessId 1 -ParentPid 0))
+        $table = @((New-Proc -ProcessID 1 -ParentPid 0))
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' })
         $r.Descendants.GetType().IsArray | Should -Be $true
@@ -89,10 +89,10 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- exclusions pruned before expansio
     It 'excludes a verified host-service subtree even through a grandchild not otherwise recorded' {
         # outer(1) -> inner(2) -> statusServer(3) -> helper(4)
         $table = @(
-            (New-Proc -ProcessId 1 -ParentPid 0)
-            (New-Proc -ProcessId 2 -ParentPid 1)
-            (New-Proc -ProcessId 3 -ParentPid 2 -Executable 'pwsh')
-            (New-Proc -ProcessId 4 -ParentPid 3 -Executable 'someHelperTool')
+            (New-Proc -ProcessID 1 -ParentPid 0)
+            (New-Proc -ProcessID 2 -ParentPid 1)
+            (New-Proc -ProcessID 3 -ParentPid 2 -Executable 'pwsh')
+            (New-Proc -ProcessID 4 -ParentPid 3 -Executable 'someHelperTool')
         )
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' }) `
@@ -103,7 +103,7 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- exclusions pruned before expansio
     }
 
     It 'reports why each pruned subtree was excluded' {
-        $table = @((New-Proc -ProcessId 1 -ParentPid 0), (New-Proc -ProcessId 2 -ParentPid 1))
+        $table = @((New-Proc -ProcessID 1 -ParentPid 0), (New-Proc -ProcessID 2 -ParentPid 1))
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' }) `
             -ExcludedPid @(2)
@@ -111,7 +111,7 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- exclusions pruned before expansio
     }
 
     It 'refuses to accept an explicitly excluded PID as a root at all' {
-        $table = @((New-Proc -ProcessId 1 -ParentPid 0))
+        $table = @((New-Proc -ProcessID 1 -ParentPid 0))
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' }) `
             -ExcludedPid @(1)
@@ -122,7 +122,7 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- exclusions pruned before expansio
 
 Describe 'Resolve-YurunaRunnerProcessTarget -- identity revalidation' {
     It 'rejects a root whose recorded start time does not match a live process now holding that PID' {
-        $table = @((New-Proc -ProcessId 1 -ParentPid 0 -StartTimeUnixMs 999999))
+        $table = @((New-Proc -ProcessID 1 -ParentPid 0 -StartTimeUnixMs 999999))
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' })
         $r.Roots | Should -BeNullOrEmpty -Because 'PID 1 is a different, recycled process now -- start time does not match'
@@ -130,7 +130,7 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- identity revalidation' {
     }
 
     It 'accepts a start time within the 2-second tolerance' {
-        $table = @((New-Proc -ProcessId 1 -ParentPid 0 -StartTimeUnixMs 1500))
+        $table = @((New-Proc -ProcessID 1 -ParentPid 0 -StartTimeUnixMs 1500))
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' })
         $r.Roots | Should -Be @(1)
@@ -149,8 +149,8 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- identity revalidation' {
         # simulated by a mismatched start time on the verified identity for
         # pid 2 supplied as a second (not tree-discovered) root.
         $table = @(
-            (New-Proc -ProcessId 1 -ParentPid 0 -StartTimeUnixMs 1000)
-            (New-Proc -ProcessId 2 -ParentPid 1 -StartTimeUnixMs 5000)
+            (New-Proc -ProcessID 1 -ParentPid 0 -StartTimeUnixMs 1000)
+            (New-Proc -ProcessID 2 -ParentPid 1 -StartTimeUnixMs 5000)
         )
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table -VerifiedRoot @(
             [pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' }
@@ -166,12 +166,12 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- identity revalidation' {
 
 Describe 'Resolve-YurunaRunnerProcessTarget -- new child race' {
     It 'includes a child that appears in the table between two calls (caller re-snapshots; this function has no memory)' {
-        $tableBefore = @((New-Proc -ProcessId 1 -ParentPid 0))
+        $tableBefore = @((New-Proc -ProcessID 1 -ParentPid 0))
         $r1 = Resolve-YurunaRunnerProcessTarget -ProcessTable $tableBefore `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' })
         @($r1.Descendants.Pid) | Should -Be @(1)
 
-        $tableAfter = @((New-Proc -ProcessId 1 -ParentPid 0), (New-Proc -ProcessId 5 -ParentPid 1))
+        $tableAfter = @((New-Proc -ProcessID 1 -ParentPid 0), (New-Proc -ProcessID 5 -ParentPid 1))
         $r2 = Resolve-YurunaRunnerProcessTarget -ProcessTable $tableAfter `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' })
         @($r2.Descendants.Pid) | Should -Be @(5, 1) -Because 'a fresh snapshot picks up a child that spawned since the last call -- re-snapshotting before the hypervisor step is the caller''s job, not this function''s'
@@ -182,9 +182,9 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- protected nodes and reason record
     It 'never signals a protected root, but still signals its children' {
         # outer(1, resident, protected) -> cycle(2) -> inner(3)
         $table = @(
-            (New-Proc -ProcessId 1 -ParentPid 0)
-            (New-Proc -ProcessId 2 -ParentPid 1)
-            (New-Proc -ProcessId 3 -ParentPid 2)
+            (New-Proc -ProcessID 1 -ParentPid 0)
+            (New-Proc -ProcessID 2 -ParentPid 1)
+            (New-Proc -ProcessID 3 -ParentPid 2)
         )
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table -ProtectedPid @(1) `
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' })
@@ -196,10 +196,10 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- protected nodes and reason record
     It 'does not let an ancestor shared with the worker prune a runner below it' {
         # tmux(1) -> worker(2); tmux(1) -> runner(3) -> inner(4)
         $table = @(
-            (New-Proc -ProcessId 1 -ParentPid 0 -Executable 'tmux')
-            (New-Proc -ProcessId 2 -ParentPid 1)
-            (New-Proc -ProcessId 3 -ParentPid 1)
-            (New-Proc -ProcessId 4 -ParentPid 3)
+            (New-Proc -ProcessID 1 -ParentPid 0 -Executable 'tmux')
+            (New-Proc -ProcessID 2 -ParentPid 1)
+            (New-Proc -ProcessID 3 -ParentPid 1)
+            (New-Proc -ProcessID 4 -ParentPid 3)
         )
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table -ExcludedPid @(2) -ProtectedPid @(1) `
             -VerifiedRoot @([pscustomobject]@{ Pid = 3; StartTimeUnixMs = 1000; Role = 'outer' })
@@ -208,10 +208,10 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- protected nodes and reason record
 
     It 'records a data row for every rejected root and pruned subtree' {
         $table = @(
-            (New-Proc -ProcessId 1 -ParentPid 0)
-            (New-Proc -ProcessId 2 -ParentPid 1)
-            (New-Proc -ProcessId 5 -ParentPid 0 -StartTimeUnixMs 9999)
-            (New-Proc -ProcessId 6 -ParentPid 0)
+            (New-Proc -ProcessID 1 -ParentPid 0)
+            (New-Proc -ProcessID 2 -ParentPid 1)
+            (New-Proc -ProcessID 5 -ParentPid 0 -StartTimeUnixMs 9999)
+            (New-Proc -ProcessID 6 -ParentPid 0)
         )
         $r = Resolve-YurunaRunnerProcessTarget -ProcessTable $table -ExcludedPid @(2, 6) -VerifiedRoot @(
             [pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' }

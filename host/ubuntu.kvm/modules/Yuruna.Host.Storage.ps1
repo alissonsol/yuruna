@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d2b83f-8a58-4d6d-9a83-a7a7ff4e90fd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,7 +76,7 @@ function Repair-KvmVMStorageLocation {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$VMName)
-    $vmsRoot = [System.IO.Path]::GetFullPath($script:VmRootDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+    $vmsRoot = [System.IO.Path]::GetFullPath($script:VMRootDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
     $foreign = $null
     foreach ($source in @(Get-KvmDomainDiskSource -VMName $VMName)) {
         $full = [System.IO.Path]::GetFullPath($source)
@@ -91,7 +91,7 @@ function Repair-KvmVMStorageLocation {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.vm_storage_relocation_failed' -Arguments @{ vMName = "$VMName"; fromName = "$foreign"; reason = "domain state '$($state.Raw)'" })
         return $false
     }
-    $others = @(Get-KvmDirectoryDiskOwner -Directory (Join-Path $script:VmRootDir $foreign) | Where-Object { $_.VMName -cne $VMName })
+    $others = @(Get-KvmDirectoryDiskOwner -Directory (Join-Path $script:VMRootDir $foreign) | Where-Object { $_.VMName -cne $VMName })
     if ($others.Count -gt 0) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.vm_storage_relocation_failed' -Arguments @{ vMName = "$VMName"; fromName = "$foreign"; reason = "also used by $(@($others | ForEach-Object { $_.VMName } | Select-Object -Unique) -join ', ')" })
         return $false
@@ -156,7 +156,7 @@ function Repair-VMStorageLocation {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([string[]])]
     param()
-    if (-not $PSCmdlet.ShouldProcess($script:VmRootDir, (Format-YurunaOperatorMessage -Key 'host.vm_storage_reconcile_action'))) { return [string[]]@() }
+    if (-not $PSCmdlet.ShouldProcess($script:VMRootDir, (Format-YurunaOperatorMessage -Key 'host.vm_storage_reconcile_action'))) { return [string[]]@() }
     $unrepaired = foreach ($domain in @(Get-VMName)) {
         if (-not $domain) { continue }
         try {
@@ -200,8 +200,8 @@ function Complete-KvmDomainRename {
     # Move the per-VM artifact dir. The qcow2 and seed.iso inside still
     # carry the old basename; rename them too so the on-disk layout is
     # self-consistent (handy when an operator goes looking with `ls`).
-    $oldDir = Join-Path $script:VmRootDir $VMName
-    $newDir = Join-Path $script:VmRootDir $NewName
+    $oldDir = Join-Path $script:VMRootDir $VMName
+    $newDir = Join-Path $script:VMRootDir $NewName
     if (Test-Path -LiteralPath $oldDir) {
         # A directory under the destination name means an earlier attempt got
         # further than this one thinks; merging into it could overwrite disks.

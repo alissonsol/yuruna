@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f70b5c-df30-487c-a638-ea7b52866f97
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@
     clicks the bundle in Finder when ready.
 
 .PARAMETER VMName
-    Name of the VM bundle under ~/yuruna/guest.nosync/. Defaults to
+    Name of the VM bundle under ~/.yuruna/guest.nosync/. Defaults to
     "macos-26-01" so a Get-TestVMName-derived name from the runner
     ("test-macos-26-01") slots in cleanly.
 .PARAMETER CpuCount
@@ -79,6 +79,12 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Validate the VM name
+if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
+    exit 1
+}
+
 # --- REGION: Platform guard
 if (-not $IsMacOS) {
     Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_74d716391a86a463') -ErrorAction Continue
@@ -95,23 +101,15 @@ if ($hostCores -lt 4 -or $CpuCount -lt 4) {
     exit 1
 }
 
-if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
-    exit 1
-}
-
 $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
-$GuestDir    = "$HOME/yuruna/guest.nosync"
+$GuestDir    = "$HOME/.yuruna/guest.nosync"
 New-Item -ItemType Directory -Force -Path $GuestDir | Out-Null
 $UtmDir      = "$GuestDir/$VMName.utm"
 $DataDir     = "$UtmDir/Data"
-$downloadDir = "$HOME/yuruna/image/macos.env"
+$downloadDir = "$HOME/.yuruna/image/macos.env"
 
 # --- REGION: Environment checks
-# macOS 15+ host. VZ's macOS-guest surface is moving fast (new
-# VZMacOSInstaller flags every release); pinning to 15 keeps this
-# script aligned with the same API the IPSW it just restored expects
-# back at runtime.
+# The Apple Virtualization installer requires a macOS 15 or newer host.
 $macosVersion = & sw_vers -productVersion 2>$null
 $macosMajor   = [int]($macosVersion -split '\.')[0]
 if ($macosMajor -lt 15) {
@@ -120,8 +118,8 @@ if ($macosMajor -lt 15) {
 }
 Write-Verbose "Host macOS version: $macosVersion (OK)"
 
-# Apple M4 or later is this guest's own floor (README.md); the QEMU guests on
-# this host accept any Apple M chip.
+# --- REGION: Host architecture
+# This guest requires an M4 or later. QEMU guests accept any Apple M chip.
 $chipName = (& system_profiler SPHardwareDataType 2>$null | Select-String "Chip" | ForEach-Object { $_ -replace '.*Chip:\s*', '' }).Trim()
 if (-not $chipName) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_018a8ff6db7d23da') -ErrorAction Continue
@@ -134,7 +132,8 @@ if ($chipName -notmatch 'Apple M([4-9]|[1-9]\d)') {
 }
 Write-Verbose "Host chip: $chipName (OK)"
 
-# UTM 4.6+ for ConfigurationVersion 4 + macOS Apple backend.
+# --- REGION: UTM version
+# The Apple Virtualization backend requires UTM 4.6 or later.
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
 if (-not (Test-Path $utmPlist)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6') -ErrorAction Continue
@@ -155,9 +154,8 @@ if ($utmVersion) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1ad0986987127caa')
 }
 
-# Swift on PATH -- the embedded VZ helper needs it. Xcode CLT is the
-# usual provider on a yuruna host (Set-MacHostConditionSet already
-# leans on it for EFI variable store creation).
+# --- REGION: Swift compiler
+# The embedded Virtualization helper needs the Swift command on PATH.
 if (-not (Get-Command swift -ErrorAction SilentlyContinue)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fc6e553877a41837') -ErrorAction Continue
     exit 1
@@ -181,13 +179,13 @@ $RepoRoot = (Resolve-Path (Join-Path $ScriptDir "..\..\..")).Path
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Provenance.psm1') -Force
 Write-BaseImageProvenance -BaseImagePath $baseImageFile
 
-# --- REGION: Remove existing VM
-# See https://yuruna.link/42e220c4-0004
-# Runs AFTER the base image is confirmed so a failed image fetch never
-# destroys a working VM.
+# --- REGION: Import host modules
 Import-Module (Join-Path (Split-Path -Parent $ScriptDir) "modules/Yuruna.Host.psm1") -Force
 Import-Module (Join-Path $RepoRoot "automation/Yuruna.Common.psm1") -Force -DisableNameChecking
 
+# --- REGION: Remove existing VM
+# See https://yuruna.link/42e220c4-0004
+# Check the base image before removing the working VM.
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
@@ -406,8 +404,8 @@ if (-not (Test-Path $TemplatePath)) {
     exit 1
 }
 
-$VmUuid = [guid]::NewGuid().ToString().ToUpper()
-$DiskId = [guid]::NewGuid().ToString().ToUpper()
+$VMUuid = [guid]::NewGuid().ToString().ToUpper()
+$DiskID = [guid]::NewGuid().ToString().ToUpper()
 
 # --- REGION: https://yuruna.link/4220a755-000a
 # Key the MAC by VM name so a rebuild presents the same address and keeps its DHCP lease.
@@ -415,9 +413,9 @@ $MacAddress = Get-YurunaGuestMacAddress -VMName $VMName
 
 $PlistContent = (Get-Content -Raw $TemplatePath) `
     -replace '__VM_NAME__',             $VMName `
-    -replace '__VM_UUID__',             $VmUuid `
+    -replace '__VM_UUID__',             $VMUuid `
     -replace '__MAC_ADDRESS__',         $MacAddress `
-    -replace '__DISK_IDENTIFIER__',     $DiskId `
+    -replace '__DISK_IDENTIFIER__',     $DiskID `
     -replace '__DISK_IMAGE_NAME__',     'disk.img' `
     -replace '__HARDWARE_MODEL__',      $HardwareModelB64 `
     -replace '__MACHINE_IDENTIFIER__',  $MachineIdentifierB64 `
@@ -443,7 +441,7 @@ Write-Output ""
 
 # Reveal the freshly-built bundle in Finder, with '$VMName.utm' selected,
 # so the operator can double-click it straight away instead of navigating
-# to ~/yuruna/guest.nosync/ by hand.
+# to ~/.yuruna/guest.nosync/ by hand.
 & open -R $UtmDir
 if ($LASTEXITCODE -ne 0) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_61d377ef8d0f4ffa' -Arguments @{ utmDir = "$UtmDir"; lASTEXITCODE = "$LASTEXITCODE" })

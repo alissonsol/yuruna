@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d8224a-16b3-4ad0-a97f-6ead899f0487
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@
     test.config.yml had more than ten read-modify-write writers with no lock
     between them, all sharing one test.config.yml.backup, so an interleaved
     pair lost a change and a second write overwrote the first one's backup.
-    The cycle-start overlay and the validator reconciled the file each in its
+    The template reconciliation and the validator reconciled the file each in its
     own way. And the cycle counter lived only in status.json, which is moved
     aside when it does not parse, so numbering restarted at 1.
 
@@ -42,7 +42,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Status.psm1') -Force -DisableNameChecking
     Import-Module powershell-yaml -ErrorAction Stop
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
-    $script:RealTemplate = Get-YurunaConfigPath -Id test-config -Template
+    $script:RealTemplate = Get-YurunaConfigPath -ID test-config -Template
 
     # A config beside a copy of the real template, as Write-DocumentedTestConfig
     # finds it (<config>.template), with the counter knob at Start.
@@ -201,7 +201,7 @@ Describe 'the cycle-start overlay and the validator reconcile alike' {
         $script:ReconcileTemplate = @"
 vmStart:
   startTimeoutSeconds: 120
-testCycle:
+cycle:
   cycleDelaySeconds: 30
 "@
     }
@@ -209,16 +209,16 @@ testCycle:
     It 'writes the same file from the same input' {
         $dir = Join-Path $TestDrive 'parity'
         $null = New-Item -ItemType Directory -Path $dir
-        $template = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $dir
+        $template = Get-YurunaConfigPath -ID test-config -Template -RepoRoot $dir
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $template))
         Set-Content -LiteralPath $template -Value $script:ReconcileTemplate
-        $seed = "hostSshServer: retired`nvmStart:`n  startTimeoutSeconds: 90`ntestCycle:`n  cycleDelaySeconds: 30`n"
+        $seed = "hostSshServer: retired`nvmStart:`n  startTimeoutSeconds: 90`ncycle:`n  cycleDelaySeconds: 30`n"
         $overlayPath = Join-Path $dir 'overlay.yml'
         $validatorPath = Join-Path $dir 'validator.yml'
         Set-Content -LiteralPath $overlayPath -Value $seed
         Set-Content -LiteralPath $validatorPath -Value $seed
-        $overlay = Update-YurunaConfigDocument -Id test-config -Path $overlayPath -RepoRoot $dir -Writer 'template-overlay' -Confirm:$false
-        $validation = Update-YurunaConfigDocument -Id test-config -Path $validatorPath -RepoRoot $dir -Writer 'validator' -Confirm:$false
+        $overlay = Update-YurunaConfigDocument -ID test-config -Path $overlayPath -RepoRoot $dir -Writer 'template-overlay' -Confirm:$false
+        $validation = Update-YurunaConfigDocument -ID test-config -Path $validatorPath -RepoRoot $dir -Writer 'validator' -Confirm:$false
         $overlay.Wrote | Should -BeTrue
         $validation.Wrote | Should -BeTrue
         [IO.File]::ReadAllText($overlay.PreviousPath) | Should -BeExactly ([IO.File]::ReadAllText($validation.PreviousPath))
@@ -232,7 +232,7 @@ testCycle:
         $current = "hostSshServer: retired`nextra:`n  key: kept-in-obsolete`nvmStart:`n  startTimeoutSeconds: 90`n" | ConvertFrom-Yaml -Ordered
         $r = Get-TestConfigReconciliation -Template $templateDoc -Current $current
         Assert-Equal -Expected 'extra.key' -Actual ($r.Dropped -join ',') -Because 'a populated orphan is dropped and listed; the deprecated key is not'
-        Assert-Equal -Expected 'testCycle.cycleDelaySeconds' -Actual ($r.Added -join ',')
+        Assert-Equal -Expected 'cycle.cycleDelaySeconds' -Actual ($r.Added -join ',')
         Assert-Equal -Expected 90 -Actual $r.Config.vmStart.startTimeoutSeconds -Because 'operator values survive'
         Assert-True $current.Contains('hostSshServer') 'the caller''s object keeps its keys'
     }

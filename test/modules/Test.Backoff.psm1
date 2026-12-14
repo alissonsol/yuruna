@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42f8c915-1577-4dd3-8cb2-c71d9cbe26ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,9 +28,9 @@
     sites instead of having to be kept in sync across copies.
 
     The jitter (uniform, up to 25% of the current delay, subtracted) breaks
-    lock-step at the call site -- many runners on shared storage polling in
-    synchronized lock-step can produce a thundering herd that pegs the
-    filesystem; scaling the spread to the interval keeps polling cost
+    lockstep at the call site -- many runners on shared storage polling in
+    synchronized lockstep can produce a thundering herd that pegs the
+    file system; scaling the spread to the interval keeps polling cost
     amortized across the pool even at the 59 s cap, where a fixed [0,100) ms
     jitter was ~0.17% of the delay and barely decorrelated anything.
 #>
@@ -40,7 +40,7 @@ function Get-PollDelay {
     <#
     .SYNOPSIS
         Returns the next poll delay in milliseconds for an exponential-
-        backoff filesystem poll loop.
+        backoff file system poll loop.
 
     .DESCRIPTION
         Formula: base = min(59, 2^(n-1)) seconds, minus uniform jitter of

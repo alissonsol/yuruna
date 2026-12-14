@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42770e9b-1161-4f72-bdeb-a3f05fc207ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -133,7 +133,7 @@ function New-YurunaValidationResult {
         unchanged, so no call site changes its pass/fail decision. A caller that
         wants the diagnostic reads $result.Reason (or .Success / .OK). Attaching
         the members to a [pscustomobject]/[hashtable] instead would break every
-        boolean caller, because a non-empty object coerces to $true regardless of
+        boolean caller, because a nonempty object coerces to $true regardless of
         its contents.
     .OUTPUTS
         [bool] (a boxed System.Boolean) carrying Success, OK, and Reason members.
@@ -183,7 +183,7 @@ function Complete-YurunaRun {
         Set-Workload entrypoints: report the result manifest and exit non-zero on
         failure.
     .DESCRIPTION
-        A non-empty result-manifest hashtable coerces to $true, so a bare
+        A nonempty result-manifest hashtable coerces to $true, so a bare
         `if (-Not $result)` would silently take the success branch on a failure
         manifest; this tests the `.success` key via Test-YurunaResultManifestOk. On
         failure it writes the transcript and then the compact result JSON to the

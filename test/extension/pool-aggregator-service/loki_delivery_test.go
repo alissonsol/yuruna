@@ -57,7 +57,7 @@ func TestLinesLokiRefusedAreSentOnTheNextPoll(t *testing.T) {
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/runtime/status.json":
-			fmt.Fprintf(w, `{"hostId":%q,"host":"host.ubuntu.kvm","cycleStartUtc":"2026-01-01T00:00:00Z","overallStatus":"pass","cycleFolderUrl":"/status/log/cycle-1/"}`, hid)
+			fmt.Fprintf(w, `{"hostId":%q,"host":"host.ubuntu.kvm","cycleStartTimeUtc":"2026-01-01T00:00:00Z","overallStatus":"pass","cycleFolderUrl":"/status/log/cycle-1/"}`, hid)
 		case strings.HasSuffix(r.URL.Path, "/"+eventsFile):
 			fmt.Fprint(w, `{"event":"step_done","timestamp":"2026-01-01T00:00:05Z","marker":"event-line-one"}`+"\n")
 		default:
@@ -101,7 +101,7 @@ func TestTheOutboxHoldsAPollsLinesUntilLokiReturns(t *testing.T) {
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/runtime/status.json":
-			fmt.Fprintf(w, `{"hostId":%q,"host":"host.ubuntu.kvm","cycleStartUtc":"2026-01-01T00:00:00Z","overallStatus":"fail","cycleFolderUrl":"/status/log/cycle-2/"}`, hid)
+			fmt.Fprintf(w, `{"hostId":%q,"host":"host.ubuntu.kvm","cycleStartTimeUtc":"2026-01-01T00:00:00Z","overallStatus":"fail","cycleFolderUrl":"/status/log/cycle-2/"}`, hid)
 		case strings.HasSuffix(r.URL.Path, "/"+eventsFile):
 			fmt.Fprint(w, `{"event":"step_failed","timestamp":"2026-01-01T00:00:05Z","marker":"event-line-two"}`+"\n")
 		default:

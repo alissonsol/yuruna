@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d64f5a-8fc4-44e1-a87f-16aacb2e4fa0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -86,7 +86,7 @@ Import-Module (Join-Path $here 'Test.RunnerState.psm1') -Force -DisableNameCheck
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 # The tests drive the run-id and cycle-start anchors; the suite puts back what the process held.
-$script:SavedAnchorGlobals = Save-YurunaTestGlobal -Name '__YurunaRunId', '__YurunaCycleStartUtc'
+$script:SavedAnchorGlobals = Save-YurunaTestGlobal -Name '__YurunaRunId', '__YurunaCycleStartTimeUtc'
 
 # Runtime helpers are loaded before tests run; case tables above are loaded
 # during discovery so Pester can create every parameterized test.
@@ -104,24 +104,24 @@ function Initialize-TestRuntimeDir {
     return $dir
 }
 
-function Initialize-TestRunId {
+function Initialize-TestRunID {
     <#
     .SYNOPSIS
         Set the run-id anchor the module reads to detect a prior runner's state.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][AllowEmptyString()][string]$RunId)
-    Set-YurunaTestGlobal -Value @{ __YurunaRunId = $RunId }
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$RunID)
+    Set-YurunaTestGlobal -Value @{ __YurunaRunId = $RunID }
 }
 
-function Initialize-TestCycleStartUtc {
+function Initialize-CycleStartTimeUtc {
     <#
     .SYNOPSIS
         Set the cycle-id anchor Set-RunnerState copies onto a cycle-start write.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][AllowEmptyString()][string]$CycleStartUtc)
-    Set-YurunaTestGlobal -Value @{ __YurunaCycleStartUtc = $CycleStartUtc }
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$CycleStartTimeUtc)
+    Set-YurunaTestGlobal -Value @{ __YurunaCycleStartTimeUtc = $CycleStartTimeUtc }
 }
 
 
@@ -208,12 +208,12 @@ Describe 'Initialize-RunnerState' {
         $dir = $env:YURUNA_RUNTIME_DIR
         Restore-YurunaTestEnvironment -Saved $script:BlockEnvironment
         if ($dir) { Remove-YurunaTestTempDir $dir }
-        Initialize-TestRunId -RunId ''
+        Initialize-TestRunID -RunID ''
     }
     BeforeEach { Remove-Item -LiteralPath (Get-RunnerStatePath) -Force -ErrorAction SilentlyContinue }
 
     It 'writes a fresh idle state when there is no prior state file' {
-        Initialize-TestRunId -RunId 'run-A'
+        Initialize-TestRunID -RunID 'run-A'
         $s = Initialize-RunnerState -Confirm:$false
         Assert-Equal -Expected 'idle' -Actual $s.current
         Assert-Equal -Expected 'run-A' -Actual $s.runId
@@ -223,7 +223,7 @@ Describe 'Initialize-RunnerState' {
     }
     It 'is a no-op when the prior state was written by this same run' {
         # Re-import in the same process must not rewind an in-flight cycle.
-        Initialize-TestRunId -RunId 'run-A'
+        Initialize-TestRunID -RunID 'run-A'
         $null = Initialize-RunnerState -Confirm:$false
         $null = Set-RunnerState -To 'cycle-start' -Confirm:$false
         $null = Set-RunnerState -To 'in-cycle' -Confirm:$false
@@ -233,13 +233,13 @@ Describe 'Initialize-RunnerState' {
         Assert-Equal -Expected 'in-cycle' -Actual (Get-RunnerState).current
     }
     It 'synthesizes a fault pair when a prior runner died mid-lifecycle' {
-        Initialize-TestRunId -RunId 'run-A'
+        Initialize-TestRunID -RunID 'run-A'
         $null = Initialize-RunnerState -Confirm:$false
         $null = Set-RunnerState -To 'cycle-start' -Confirm:$false
         $null = Set-RunnerState -To 'in-cycle' -Confirm:$false
 
         # A new runner boots and finds someone else's in-cycle state.
-        Initialize-TestRunId -RunId 'run-B'
+        Initialize-TestRunID -RunID 'run-B'
         $s = Initialize-RunnerState -Confirm:$false
 
         Assert-Equal -Expected 'idle' -Actual $s.current -Because 'boot recovery always lands on idle'
@@ -253,16 +253,16 @@ Describe 'Initialize-RunnerState' {
         Assert-Equal -Expected $true -Actual $s.history[1].synthetic
     }
     It 'narrates no crash when the prior runner exited cleanly on idle' {
-        Initialize-TestRunId -RunId 'run-A'
+        Initialize-TestRunID -RunID 'run-A'
         $null = Initialize-RunnerState -Confirm:$false
 
-        Initialize-TestRunId -RunId 'run-B'
+        Initialize-TestRunID -RunID 'run-B'
         $s = Initialize-RunnerState -Confirm:$false
         Assert-Equal -Expected 'idle' -Actual $s.current
         Assert-Equal -Expected 0 -Actual @($s.history).Count -Because 'a clean prior shutdown is not a fault'
     }
     It 'writes nothing under -WhatIf' {
-        Initialize-TestRunId -RunId 'run-A'
+        Initialize-TestRunID -RunID 'run-A'
         $s = Initialize-RunnerState -WhatIf
         Assert-True ($null -eq $s)
         Assert-True (-not (Test-Path -LiteralPath (Get-RunnerStatePath))) 'a -WhatIf initialize must not create the state file'
@@ -273,19 +273,19 @@ Describe 'Set-RunnerState' {
     BeforeAll {
         $script:BlockEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $null = Initialize-TestRuntimeDir
-        Initialize-TestRunId -RunId 'run-set'
-        Initialize-TestCycleStartUtc -CycleStartUtc ''
+        Initialize-TestRunID -RunID 'run-set'
+        Initialize-CycleStartTimeUtc -CycleStartTimeUtc ''
     }
     AfterAll {
         $dir = $env:YURUNA_RUNTIME_DIR
         Restore-YurunaTestEnvironment -Saved $script:BlockEnvironment
         if ($dir) { Remove-YurunaTestTempDir $dir }
-        Initialize-TestRunId -RunId ''
-        Initialize-TestCycleStartUtc -CycleStartUtc ''
+        Initialize-TestRunID -RunID ''
+        Initialize-CycleStartTimeUtc -CycleStartTimeUtc ''
     }
     BeforeEach {
         Remove-Item -LiteralPath (Get-RunnerStatePath) -Force -ErrorAction SilentlyContinue
-        Initialize-TestCycleStartUtc -CycleStartUtc ''
+        Initialize-CycleStartTimeUtc -CycleStartTimeUtc ''
     }
 
     It 'walks the happy path and persists every hop' {
@@ -345,13 +345,13 @@ Describe 'Set-RunnerState' {
     }
     It 'stamps the cycle id on a cycle-start and carries it across later hops' {
         $null = Initialize-RunnerState -Confirm:$false
-        Initialize-TestCycleStartUtc -CycleStartUtc 'cycle-000042'
+        Initialize-CycleStartTimeUtc -CycleStartTimeUtc 'cycle-000042'
         $start = Set-RunnerState -To 'cycle-start' -Confirm:$false
-        Assert-Equal -Expected 'cycle-000042' -Actual $start.lastCycleStartUtc
+        Assert-Equal -Expected 'cycle-000042' -Actual $start.lastCycleStartTimeUtc
 
         $inCycle = Set-RunnerState -To 'in-cycle' -Confirm:$false
-        Assert-Equal -Expected 'cycle-000042' -Actual $inCycle.lastCycleStartUtc -Because 'cycle context survives the next transition'
-        Assert-Equal -Expected 'cycle-000042' -Actual (Get-RunnerState).lastCycleStartUtc
+        Assert-Equal -Expected 'cycle-000042' -Actual $inCycle.lastCycleStartTimeUtc -Because 'cycle context survives the next transition'
+        Assert-Equal -Expected 'cycle-000042' -Actual (Get-RunnerState).lastCycleStartTimeUtc
     }
     It 'preserves cycle-context fields a prior write left on the file' {
         $null = Initialize-RunnerState -Confirm:$false

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42e5dbd9-8c32-496e-ab48-855a0584ae9c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -200,11 +200,12 @@ Describe 'the pre-automation capture covers every setter write' {
         }
 
         It 'captures the additive changes so Disable can tell what it added' {
-            # Group membership and the $HOME ACL are REMOVED rather than
-            # restored, and only when the capture proves Enable added them.
+            # Group membership and storage search ACLs are additive. Their
+            # capture allows Disable to preserve existing memberships and grants.
             $CaptureSrc | Should -Match "group/\`$grp"
             $CaptureSrc | Should -Match 'not-a-member'
             $CaptureSrc | Should -Match 'acl/home'
+            $CaptureSrc | Should -Match 'acl/kvm-storage'
         }
 
         It 'captures the NTP state and both libvirt units' {
@@ -479,9 +480,9 @@ Describe 'the teardown steps every host shares' {
 
     It 'names the service VMs only when it was not asked to stop them' {
         $left = Write-DisableCommonEpilogue -StateCaptured $false -StopServices $false | Out-String
-        $left | Should -Match 'caching-proxy'
+        $left | Should -Match 'cache, stash, pool control and download agent VMs'
         $done = Write-DisableCommonEpilogue -StateCaptured $false -StopServices $true | Out-String
-        $done | Should -Not -Match 'caching-proxy' -Because 'they were stopped, so they are not a manual step'
+        $done | Should -Not -Match 'cache, stash, pool control and download agent VMs' -Because 'they were stopped, so they are not a manual step'
     }
 
     It 'is the only place the three hosts spell the shared teardown out' {
@@ -539,7 +540,7 @@ function id { '__ACTIVE__' }
             param([string[]]$Text)
             $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '.ps1')
             [IO.File]::WriteAllText($fixture, ($Text -join "`n") + "`n")
-            $lines = @(& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $fixture 2>&1 | ForEach-Object {
+            $lines = @(& (Get-Process -ID $PID).Path -NoProfile -NonInteractive -File $fixture 2>&1 | ForEach-Object {
                     [regex]::Replace([regex]::Replace("$_", '\x1b\[[0-9;?]*[ -/]*[@-~]', ''), '[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '')
                 })
             return @{ ExitCode = $LASTEXITCODE; Lines = $lines; Text = ($lines -join "`n") }
@@ -560,7 +561,7 @@ function Invoke-HostSudo {
             Invoke-GroupFixture -Text @(
                 (Get-GroupFixturePreamble -Group $Group -ActiveGroups $ActiveGroups)
                 $sudo
-                (Get-YurunaTestFunctionAst -Path $slice.Path -Name 'Invoke-Step').Extent.Text
+                (Get-YurunaTestFunctionAst -Path $slice.Path -FunctionName 'Invoke-Step').Extent.Text
                 $slice.Body
                 '"UNMET|$($Script:Unmet -join ";")"'
             )
@@ -568,7 +569,7 @@ function Invoke-HostSudo {
 
         function Invoke-DisableGroupStep {
             param([hashtable]$Group, [hashtable]$Knob)
-            $slice = Get-GroupStepSlice -Script 'Disable-TestAutomation.ps1' -NextRegion 'libvirt-qemu search ACL on $HOME'
+            $slice = Get-GroupStepSlice -Script 'Disable-TestAutomation.ps1' -NextRegion 'KVM storage search ACL'
             $knobs = @{}
             foreach ($name in $Knob.Keys) { $knobs["group/$name"] = @{ name = "membership of $name"; present = $true; value = $Knob[$name] } }
             $stateJson = (@{ knobs = $knobs } | ConvertTo-Json -Depth 4 -Compress).Replace("'", "''")

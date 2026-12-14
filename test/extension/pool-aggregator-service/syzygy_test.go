@@ -7,6 +7,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -32,7 +33,7 @@ const (
 )
 
 func syzygyIdentityJSON(service, hostID string) string {
-	return fmt.Sprintf(`{"schemaVersion":1,"service":%q,"hostId":%q,"hostType":"host.ubuntu.kvm","hostname":"builder","version":"2026.12.11"}`, service, hostID)
+	return fmt.Sprintf(`{"schemaVersion":1,"service":%q,"hostId":%q,"hostType":"host.ubuntu.kvm","hostname":"builder","version":"2026.12.13"}`, service, hostID)
 }
 
 // syzygyTestServer answers /syzygy.json with identity and the registration
@@ -54,7 +55,7 @@ func syzygyTestServer(t *testing.T, identity, registration string) *httptest.Ser
 }
 
 // writeHostEnv writes a host.env naming the server's address and expected
-// host id ("" leaves YURUNA_HOST_ID out) and returns its path.
+// host ID ("" leaves YURUNA_HOST_ID out) and returns its path.
 func writeHostEnv(t *testing.T, srv *httptest.Server, hostID string) string {
 	t.Helper()
 	u, err := url.Parse(srv.URL)
@@ -162,7 +163,7 @@ func TestSyzygyPollReadsIdentityAndRegistration(t *testing.T) {
 	if !sv.Configured || !sv.Reachable || sv.LastError != "" {
 		t.Fatalf("a valid Syzygy must read configured and reachable, got %+v", sv)
 	}
-	if sv.HostId != syzygyTestHostID || sv.HostType != "host.ubuntu.kvm" || sv.Version != "2026.12.11" {
+	if sv.HostId != syzygyTestHostID || sv.HostType != "host.ubuntu.kvm" || sv.Version != "2026.12.13" {
 		t.Fatalf("identity = %+v", sv)
 	}
 	if sv.BaseURL != srv.URL || sv.ConfiguredBaseURL != srv.URL || sv.LastSeenUnixMs != now.UnixMilli() {
@@ -201,6 +202,70 @@ func TestSyzygyPollReadsIdentityAndRegistration(t *testing.T) {
 	if !out.Configured || !out.Reachable || out.HostID != syzygyTestHostID || out.BaseURL != srv.URL ||
 		out.LastSeenUTC != now.Format(time.RFC3339) || out.ExtensionTargets[poolControlServiceArea] != "http://127.0.0.1:1" {
 		t.Fatalf("/api/v1/syzygy = %s", rec.Body.String())
+	}
+}
+
+func TestSyzygyNASOnlyReportsCurrentPublicFields(t *testing.T) {
+	identity := syzygyIdentityJSON("yuruna-syzygy-service", syzygyTestHostID)
+	want := map[string]string{
+		"poolParentDirectory": "//nas/pool", "poolAccount": "pool-user",
+		"stashParentDirectory": "//nas/stash", "stashAccount": "stash-user",
+		"imagesParentDirectory": "//nas/images", "imagesAccount": "images-user",
+	}
+	input := maps.Clone(want)
+	input["password"] = "must-not-pass"
+	nas, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withNAS := strings.TrimSuffix(identity, "}") + `,"nas":` + string(nas) + "}"
+	srv := syzygyTestServer(t, withNAS, "{}")
+	s := newPoolState("default", defaultHostServicePort)
+	s.syzygyHostEnv = writeHostEnv(t, srv, syzygyTestHostID)
+	now := time.Now()
+	read := func(reachable bool) map[string]string {
+		t.Helper()
+		syzygyPoll(t, s, now)
+		now = now.Add(time.Minute)
+		rec := httptest.NewRecorder()
+		s.handleSyzygy(rec, httptest.NewRequest(http.MethodGet, routeSyzygy, nil))
+		var out struct {
+			Configured, Reachable bool
+			NAS                   map[string]string `json:"nas"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != http.StatusOK || !out.Configured || out.Reachable != reachable || strings.Contains(rec.Body.String(), "must-not-pass") {
+			t.Fatalf("unexpected Syzygy response: %d %s", rec.Code, rec.Body.String())
+		}
+		keys := []string{"configured", "reachable", "hostId", "hostType", "version",
+			"baseUrl", "configuredBaseUrl", "lastSeenUtc", "lastError", "activeExtensions", "extensionTargets"}
+		if out.NAS != nil {
+			keys = append(keys, "nas")
+		}
+		assertKeys(t, "syzygy", rec.Body.Bytes(), keys...)
+		return out.NAS
+	}
+	if got := read(true); !maps.Equal(got, want) {
+		t.Fatalf("nas = %v, want only %v", got, want)
+	}
+	srv.Close()
+	if got := read(false); got != nil {
+		t.Fatalf("an unreachable builder left stale NAS settings: %v", got)
+	}
+	s.syzygyHostEnv = writeHostEnv(t, syzygyTestServer(t, withNAS, "{}"), syzygyTestHostID)
+	if got := read(true); !maps.Equal(got, want) {
+		t.Fatalf("nas after recovery = %v, want %v", got, want)
+	}
+	s.syzygyHostEnv = writeHostEnv(t, syzygyTestServer(t, identity, "{}"), syzygyTestHostID)
+	if got := read(true); got != nil {
+		t.Fatalf("a builder that stopped publishing NAS settings left old values: %v", got)
+	}
+	malformed := strings.TrimSuffix(identity, "}") + `,"nas":{"poolAccount":"stale","stashAccount":{"password":"must-not-pass"}}}`
+	s.syzygyHostEnv = writeHostEnv(t, syzygyTestServer(t, malformed, "{}"), syzygyTestHostID)
+	if got := read(false); got != nil {
+		t.Fatalf("a malformed answer published partial NAS settings: %v", got)
 	}
 }
 
@@ -335,7 +400,7 @@ func TestSyzygyIsNeverAPoolHost(t *testing.T) {
 	}
 }
 
-// A Syzygy machine that also runs the test runner answers on its host service
+// A Syzygy host that also runs the test runner answers on its host service
 // like any other host, so it is a pool host under the same Host ID it
 // answers with as the Syzygy.
 func TestSyzygyRunningTheRunnerIsAPoolHost(t *testing.T) {

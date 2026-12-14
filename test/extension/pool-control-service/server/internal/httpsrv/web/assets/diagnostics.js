@@ -80,7 +80,7 @@
     env.appendChild(envRow(window.YurunaI18n.t("pool.framework_version"), e.frameworkVersion));
     env.appendChild(envRow(window.YurunaI18n.t("pool.framework_revision"), e.frameworkRevision));
     env.appendChild(envRow(window.YurunaI18n.t("pool.state_dir"), e.stateDir));
-    env.appendChild(envRow(window.YurunaI18n.t("pool.configuration_git_url"), e.configurationGitUrl));
+    env.appendChild(envRow(window.YurunaI18n.t("pool.configuration_git_url"), e.configurationRepositoryUrl));
     env.appendChild(envRow(window.YurunaI18n.t("pool.aggregator_url"), e.aggregatorUrl));
     env.appendChild(envRow(window.YurunaI18n.t("pool.host_id_7b624c8f"), e.hostId));
     env.appendChild(envRow(window.YurunaI18n.t("pool.service_user"), e.user));
@@ -117,7 +117,7 @@
     }).then(finish, finish);
   }
 
-  // Header version + host id and the footer bar. Re-running the checks is this
+  // Header version + host ID and the footer bar. Re-running the checks is this
   // page's refresh -- it is the page an operator leaves open during an outage,
   // so the countdown re-probes rather than reloading.
   var chrome = Y.initChrome({ refresh: function () { refresh({ quiet: true }); } });

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42dc6e9c-5264-4b7f-9cb1-cbc552391717
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -43,10 +43,10 @@ vmStart:
   startTimeoutSeconds: 120
   bootDelaySeconds: 15
 vmImage:
-  refreshSeconds: 24
+  refreshIntervalSeconds: 24
 vmCommunication:
   keystrokeMechanism: GUI
-testCycle:
+cycle:
   stopOnFailure: false
   cycleDelaySeconds: 30
 repositories:
@@ -78,12 +78,12 @@ function Invoke-ReconciliationFixture {
     param([string]$ConfigPath, [string]$TemplatePath, [string]$Writer = 'template-overlay')
 
     $root = Split-Path -Parent $ConfigPath
-    $target = Get-YurunaConfigPath -Id test-config -RepoRoot $root -Template
+    $target = Get-YurunaConfigPath -ID test-config -RepoRoot $root -Template
     if ($PSCmdlet.ShouldProcess($target, 'Install fixture template')) {
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $target))
         [IO.File]::Copy($TemplatePath, $target, $true)
     }
-    Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $root -Writer $Writer -Confirm:$false
+    Update-YurunaConfigDocument -ID test-config -Path $ConfigPath -RepoRoot $root -Writer $Writer -Confirm:$false
 }
 
 }
@@ -159,12 +159,12 @@ Describe 'Document-level validation reconciliation' {
         try {
             # Keep the authored order of the template as its settings are substituted.
             $tmpl = Join-Path $d 'template.yml'
-            Set-Content $tmpl "networkStorage:`n  poolStorageLocalPath: ''`n  poolStorageNetworkPath: ''`nlogLevel: Information`n"
+            Set-Content $tmpl "networkStorage:`n  poolStorageMountPoint: ''`n  poolStorageNetworkPath: ''`nlogLevel: Information`n"
             $cfg = Join-Path $d 'test.config.yml'
             Set-Content $cfg "logLevel: Information`npoolStorage:`n  localPath: 'y:'`n"
             $res = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator
             Assert-True $res.Wrote 'file rewritten'
-            Assert-True ($res.Added -contains 'networkStorage.poolStorageLocalPath') 'new schema field reported as added'
+            Assert-True ($res.Added -contains 'networkStorage.poolStorageMountPoint') 'new schema field reported as added'
             Assert-True ($res.Removed -contains 'poolStorage.localPath') 'renamed-section old key reported as removed'
             Assert-True (Test-Path -LiteralPath $res.PreviousPath) 'the previous version is retained and reported'
             (Split-Path -Parent $res.PreviousPath) | Should -BeExactly "$cfg.previous"
@@ -181,14 +181,14 @@ Describe 'Document-level validation reconciliation' {
         $d = New-TempDir
         try {
             $tmpl = Join-Path $d 'template.yml'
-            Set-Content $tmpl "logLevel: Information`nnetworkStorage:`n  poolStorageLocalPath: ''`n  poolStorageNetworkPath: ''`n"
+            Set-Content $tmpl "logLevel: Information`nnetworkStorage:`n  poolStorageMountPoint: ''`n  poolStorageNetworkPath: ''`n"
             $cfg = Join-Path $d 'test.config.yml'
-            Set-Content $cfg "logLevel: Information`nnetworkStorage:`n  poolStorageLocalPath: 'y:'`n"
+            Set-Content $cfg "logLevel: Information`nnetworkStorage:`n  poolStorageMountPoint: 'y:'`n"
             $res = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator
             Assert-True $res.Wrote 'file rewritten (field added)'
             Assert-True ($res.Added -contains 'networkStorage.poolStorageNetworkPath') 'missing field added'
             Assert-Equal -Expected 0 -Actual $res.Removed.Count -Because 'nothing populated dropped'
-            [IO.File]::ReadAllText($res.PreviousPath) | Should -Match "poolStorageLocalPath: 'y:'"
+            [IO.File]::ReadAllText($res.PreviousPath) | Should -Match "poolStorageMountPoint: 'y:'"
             Test-Path -LiteralPath "$cfg.backup" | Should -BeFalse
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -196,9 +196,9 @@ Describe 'Document-level validation reconciliation' {
         $d = New-TempDir
         try {
             $tmpl = Join-Path $d 'template.yml'
-            Set-Content $tmpl "logLevel: Information`nnetworkStorage:`n  poolStorageLocalPath: ''`n"
+            Set-Content $tmpl "logLevel: Information`nnetworkStorage:`n  poolStorageMountPoint: ''`n"
             $cfg = Join-Path $d 'test.config.yml'
-            $data = [ordered]@{ logLevel = 'Information'; networkStorage = @{ poolStorageLocalPath = 'y:' } }
+            $data = [ordered]@{ logLevel = 'Information'; networkStorage = @{ poolStorageMountPoint = 'y:' } }
             $rendered = ConvertTo-DocumentedConfigYaml -TemplateText ([IO.File]::ReadAllText($tmpl)) -Config $data
             [IO.File]::WriteAllText($cfg, $rendered)
             $before = Get-Item -LiteralPath $cfg
@@ -300,7 +300,7 @@ Describe 'A test.config.yml that holds no mapping' {
 # that spelling: '""' reads back as a string that casts to 0 or false.
 Describe 'Documented knobs survive the reconcile' {
     BeforeAll {
-        $script:ShippedTemplate = Get-YurunaConfigPath -Id test-config -Template
+        $script:ShippedTemplate = Get-YurunaConfigPath -ID test-config -Template
         $script:KnobCase = @(
             @{ Path = 'vmCommunication.settleMs'; Operator = 40; Default = 200 }
             @{ Path = 'vmCommunication.batchedTextSend'; Operator = $false; Default = $null }
@@ -401,14 +401,14 @@ Describe 'Document-level cycle-start reconciliation' {
         try {
             $tmpl = Join-Path $d 'template.yml'; Set-Content $tmpl $script:MinimalTemplate
             $cfg  = Join-Path $d 'test.config.yml'
-            # Config matches the nested SHAPE but is missing vmImage.refreshSeconds and
+            # Config matches the nested SHAPE but is missing vmImage.refreshIntervalSeconds and
             # carries an operator override for startTimeoutSeconds.
-            Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage: {}`nvmCommunication:`n  keystrokeMechanism: GUI`ntestCycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`n"
+            Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage: {}`nvmCommunication:`n  keystrokeMechanism: GUI`ncycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`n"
             $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
             Assert-Equal -Expected 300 -Actual $r.Content.vmStart.startTimeoutSeconds -Because 'operator override preserved'
-            Assert-Equal -Expected 24  -Actual $r.Content.vmImage.refreshSeconds -Because 'missing template key filled'
+            Assert-Equal -Expected 24  -Actual $r.Content.vmImage.refreshIntervalSeconds -Because 'missing template key filled'
             $onDisk = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
-            Assert-Equal -Expected 24 -Actual $onDisk.vmImage.refreshSeconds -Because 'rewrite persisted the merge'
+            Assert-Equal -Expected 24 -Actual $onDisk.vmImage.refreshIntervalSeconds -Because 'rewrite persisted the merge'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'drops the deprecated hostSshServer top-level key' {
@@ -416,7 +416,7 @@ Describe 'Document-level cycle-start reconciliation' {
         try {
             $tmpl = Join-Path $d 'template.yml'; Set-Content $tmpl $script:MinimalTemplate
             $cfg  = Join-Path $d 'test.config.yml'
-            Set-Content $cfg "hostSshServer: legacy`nvmStart:`n  startTimeoutSeconds: 120`n  bootDelaySeconds: 15`nvmImage:`n  refreshSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ntestCycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`n"
+            Set-Content $cfg "hostSshServer: legacy`nvmStart:`n  startTimeoutSeconds: 120`n  bootDelaySeconds: 15`nvmImage:`n  refreshIntervalSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ncycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`n"
             $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
             Assert-True (-not $r.Content.Contains('hostSshServer')) 'deprecated key dropped'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
@@ -459,10 +459,10 @@ Describe 'Document-level cycle-start reconciliation' {
         try {
             # Template = minimal + a new 'pool' node the existing file predates.
             $tmpl = Join-Path $d 'template.yml'
-            Set-Content $tmpl ($script:MinimalTemplate + "`npool:`n  enabled: false`n  configurationGitUrl: ''`n")
+            Set-Content $tmpl ($script:MinimalTemplate + "`npool:`n  enabled: false`n  configurationRepositoryUrl: ''`n")
             $cfg = Join-Path $d 'test.config.yml'
             # Shape-valid for the OLD schema (no 'pool'), with operator overrides.
-            Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage:`n  refreshSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ntestCycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://operator/fork`n"
+            Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage:`n  refreshIntervalSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ncycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://operator/fork`n"
             $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -InformationAction SilentlyContinue
             $r.Content | Should -BeOfType ([System.Collections.IDictionary])
             $r.Removed.Count | Should -Be 0
@@ -481,7 +481,7 @@ Describe 'Document-level cycle-start reconciliation' {
             $tmpl = Join-Path $d 'template.yml'; Set-Content $tmpl $script:MinimalTemplate
             $cfg  = Join-Path $d 'test.config.yml'
             # Shape-valid nested fields (carryable) + an orphan top-level key with a value (unmappable).
-            Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage:`n  refreshSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ntestCycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`nlegacyOrphan: keepme`n"
+            Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage:`n  refreshIntervalSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ncycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`nlegacyOrphan: keepme`n"
             $result = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
             $result.Removed | Should -Contain 'legacyOrphan'
             Test-Path -LiteralPath $result.PreviousPath | Should -BeTrue
@@ -636,15 +636,15 @@ Describe 'ConvertTo-DocumentedConfigYaml' {
     }
     It 'parks obsolete entries as comments and round-trips them' {
         $tpl = "logLevel: Information`n"
-        $ob  = [ordered]@{ 'configService.isEnabled' = 'true' }
+        $ob  = [ordered]@{ 'configurationService.isEnabled' = 'true' }
         $out = ConvertTo-DocumentedConfigYaml -TemplateText $tpl -Config ([ordered]@{ logLevel = 'Information' }) -ObsoleteEntry $ob
-        Assert-True ($out -match '#   configService\.isEnabled: true') 'obsolete value parked in view'
+        Assert-True ($out -match '#   configurationService\.isEnabled: true') 'obsolete value parked in view'
         $back = ConvertFrom-Yaml $out -Ordered
-        Assert-True (-not $back.Contains('configService')) 'parked key is a comment, not live config'
-        Assert-Equal -Expected 'true' -Actual (Get-ObsoleteConfigEntry -Text $out)['configService.isEnabled'] -Because 'a later run can carry it forward'
+        Assert-True (-not $back.Contains('configurationService')) 'parked key is a comment, not live config'
+        Assert-Equal -Expected 'true' -Actual (Get-ObsoleteConfigEntry -Text $out)['configurationService.isEnabled'] -Because 'a later run can carry it forward'
     }
     It 'is idempotent: rendering its own output reproduces it byte for byte' {
-        $tplPath = Get-YurunaConfigPath -Id test-config -Template
+        $tplPath = Get-YurunaConfigPath -ID test-config -Template
         Assert-True (Test-Path -LiteralPath $tplPath) 'the shipped configuration template must exist'
             $tplText = Get-Content -Raw $tplPath
             $tpl     = ConvertFrom-Yaml $tplText -Ordered
@@ -689,7 +689,7 @@ Describe 'config preservation across documented reconciliation' {
         $changed[0].Current | Should -BeExactly 'alpha'
     }
     It 'redacts credential leaves inside dictionaries and arrays without changing ordinary settings' {
-        $cfg = [ordered]@{ repositories = @{ ghToken = 'private-token'; frameworkUrl = 'https://example.test/repo' }; nested = @(@{ password = 'private-password'; apiKey = 'private-key' }); secrets = @{ secret = 'private-secret' } }
+        $cfg = [ordered]@{ repositories = @{ gitHubToken = 'private-token'; frameworkUrl = 'https://example.test/repo' }; nested = @(@{ password = 'private-password'; apiKey = 'private-key' }); secrets = @{ secret = 'private-secret' } }
         Hide-SecretsInConfig $cfg
         $json = $cfg | ConvertTo-Json -Depth 10
         Assert-False ($json -match 'private-(token|password|key|secret)')
@@ -700,7 +700,7 @@ Describe 'config preservation across documented reconciliation' {
 
 Describe 'registered configuration naming upgrades before local reconciliation' {
     BeforeAll {
-        $script:MigrationTemplatePath = Get-YurunaConfigPath -Id test-config -Template
+        $script:MigrationTemplatePath = Get-YurunaConfigPath -ID test-config -Template
         $script:PoolMigrationUrl = 'https://Example.invalid/Custom/pool-intent.git?branch=KeepCase'
 
     }
@@ -713,7 +713,7 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
         try {
             $cfg = Join-Path $d 'test.config.yml'
             $templateText = Get-Content -Raw $script:MigrationTemplatePath
-            $oldTemplateText = $templateText -creplace 'configurationGitUrl:', 'intentGitUrl:'
+            $oldTemplateText = $templateText -creplace 'configurationRepositoryUrl:', 'intentGitUrl:'
             $previous = ConvertFrom-Yaml -Yaml $oldTemplateText -Ordered
             $previous.pool.enabled = $true
             $previous.pool.intentGitUrl = $script:PoolMigrationUrl
@@ -725,12 +725,12 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
 
             $result = Invoke-ReconciliationFixture -Writer $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath
             $result.Content.pool.enabled | Should -BeTrue
-            $result.Content.pool.configurationGitUrl | Should -BeExactly $script:PoolMigrationUrl
+            $result.Content.pool.configurationRepositoryUrl | Should -BeExactly $script:PoolMigrationUrl
             $result.Content.pool.localClonePath | Should -Be '/mnt/operator/pool-checkout'
             $result.Content.hostService.port | Should -Be 8181
             $result.Content.secrets.apiKey | Should -Be 'keep-this-secret'
             $landed = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
-            $landed.pool.configurationGitUrl | Should -BeExactly $script:PoolMigrationUrl
+            $landed.pool.configurationRepositoryUrl | Should -BeExactly $script:PoolMigrationUrl
             $landed.pool.Contains('intentGitUrl') | Should -BeFalse
             (Get-ObsoleteConfigEntry -Text ([IO.File]::ReadAllText($cfg))).Contains('pool.intentGitUrl') | Should -BeFalse
             [IO.File]::ReadAllText($result.PreviousPath) | Should -BeExactly $inputText
@@ -754,7 +754,7 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
             $templateText = Get-Content -Raw $script:MigrationTemplatePath
             $current = ConvertFrom-Yaml -Yaml $templateText -Ordered
             $current.pool.enabled = $true
-            $current.pool.configurationGitUrl = ''
+            $current.pool.configurationRepositoryUrl = ''
             $obsolete = [ordered]@{
                 'pool.intentGitUrl' = (Format-YamlScalarValue $script:PoolMigrationUrl)
                 'unregistered.savedPath' = "'/mnt/operator/Keep Me'"
@@ -765,7 +765,7 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
             [IO.File]::WriteAllText("$cfg.backup", 'earlier reconciliation evidence')
 
             $result = Invoke-ReconciliationFixture -Writer $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath
-            (Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered).pool.configurationGitUrl | Should -BeExactly $script:PoolMigrationUrl
+            (Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered).pool.configurationRepositoryUrl | Should -BeExactly $script:PoolMigrationUrl
             $parked = Get-ObsoleteConfigEntry -Text ([IO.File]::ReadAllText($cfg))
             $parked.Contains('pool.intentGitUrl') | Should -BeFalse
             $parked['unregistered.savedPath'] | Should -Be "'/mnt/operator/Keep Me'"
@@ -790,8 +790,8 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
         try {
             $cfg = Join-Path $d 'test.config.yml'
             $tmpl = Join-Path $d 'template.yml'
-            [IO.File]::WriteAllText($tmpl, "pool:`n  enabled: false`n  configurationGitUrl: ''`n")
-            $inputText = "pool:`n  enabled: true`n  configurationGitUrl: https://example.invalid/current.git`n"
+            [IO.File]::WriteAllText($tmpl, "pool:`n  enabled: false`n  configurationRepositoryUrl: ''`n")
+            $inputText = "pool:`n  enabled: true`n  configurationRepositoryUrl: https://example.invalid/current.git`n"
             if ($Source -eq 'active') { $inputText += "  intentGitUrl: https://example.invalid/other.git`n" }
             else { $inputText += "# --- Obsolete keys ---`n#   pool.intentGitUrl: https://example.invalid/other.git`n" }
             [IO.File]::WriteAllText($cfg, $inputText)
@@ -803,7 +803,7 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
     }
 
     It 'does not recover ordinary documentation comments outside the obsolete block' {
-        $text = "pool:`n  enabled: true`n  configurationGitUrl: ''`n#   pool.intentGitUrl: https://example.invalid/documentation-only.git`n"
+        $text = "pool:`n  enabled: true`n  configurationRepositoryUrl: ''`n#   pool.intentGitUrl: https://example.invalid/documentation-only.git`n"
         (Get-ObsoleteConfigEntry -Text $text).Count | Should -Be 0
     }
 
@@ -817,14 +817,14 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
         try {
             $cfg = Join-Path $d 'test.config.yml'
             $tmpl = Join-Path $d 'template.yml'
-            $templateText = "pool:`n  enabled: false`n  configurationGitUrl: ''`n"
+            $templateText = "pool:`n  enabled: false`n  configurationRepositoryUrl: ''`n"
             [IO.File]::WriteAllText($tmpl, $templateText)
-            $inputText = "pool:`n  enabled: true`n  configurationGitUrl: ''`n# --- Obsolete keys ---`n#   pool.intentGitUrl: https://example.invalid/pool-intent.git`n"
+            $inputText = "pool:`n  enabled: true`n  configurationRepositoryUrl: ''`n# --- Obsolete keys ---`n#   pool.intentGitUrl: https://example.invalid/pool-intent.git`n"
             [IO.File]::WriteAllText($cfg, $inputText)
             $current = ConvertFrom-Yaml -Yaml $inputText -Ordered
             Mock Write-YurunaStateFile -ModuleName Yuruna.Configuration { return $false }
             { Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator } | Should -Throw '*config-write-failed*'
-            $current.pool.configurationGitUrl | Should -BeExactly ''
+            $current.pool.configurationRepositoryUrl | Should -BeExactly ''
             [IO.File]::ReadAllText($cfg) | Should -BeExactly $inputText
             $history = @(Get-ChildItem -LiteralPath "$cfg.previous" -File)
             $history.Count | Should -Be 1
@@ -838,14 +838,14 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
             $cfg = Join-Path $d 'test.config.yml'
             [IO.File]::WriteAllText($cfg, "pool:`n  intentGitUrl: https://example.invalid/pool-intent.git`n")
             $tmpl = Join-Path $d 'template.yml'
-            [IO.File]::WriteAllText($tmpl, "pool:`n  configurationGitUrl: ''`n")
+            [IO.File]::WriteAllText($tmpl, "pool:`n  configurationRepositoryUrl: ''`n")
             $current = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             $result = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator
             $result.Wrote | Should -BeTrue
             $result.Migrated.Count | Should -Be 1
             $result.Removed.Count | Should -Be 0
             $result.Added.Count | Should -Be 0
-            (Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered).pool.configurationGitUrl | Should -Be 'https://example.invalid/pool-intent.git'
+            (Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered).pool.configurationRepositoryUrl | Should -Be 'https://example.invalid/pool-intent.git'
             $current.pool.intentGitUrl | Should -Be 'https://example.invalid/pool-intent.git'
             (Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator).Wrote | Should -BeFalse
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }

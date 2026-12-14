@@ -264,7 +264,7 @@ const DataptBRpool = `{
   "pool.detail": "Detalhe",
   "pool.diagnostic_auto_enrollment_assignment": "Os hospedeiros chegam aqui automaticamente e continuam a executar o seu próprio projecto.",
   "pool.diagnostic_configuration_absent": "nenhuma URL de configuração para verificar",
-  "pool.diagnostic_configuration_configure": "A preparação do convidado cria um repositório gravável no NAS do grupo quando ele não existe; um valor vazio aqui significa que o NAS não estava montado durante a preparação. Defina POOL_CONTROL_CONFIGURATION_GIT_URL em /etc/yuruna/pool-control-service.env (relido a cada solicitação, sem reiniciar) ou pool.configurationGitUrl em config/current/test.config.yml antes de reconstruir.",
+  "pool.diagnostic_configuration_configure": "A preparação do convidado cria um repositório gravável no NAS do grupo quando ele não existe; um valor vazio aqui significa que o NAS não estava montado durante a preparação. Defina POOL_CONTROL_CONFIGURATION_GIT_URL em /etc/yuruna/pool-control-service.env (relido a cada solicitação, sem reiniciar) ou pool.configurationRepositoryUrl em config/current/test.config.yml antes de reconstruir.",
   "pool.diagnostic_configuration_empty": "vazio: nenhum repositório de configuração foi determinado pela opção de inicialização ou pelo arquivo de configuração",
   "pool.diagnostic_configuration_initialize": "O repositório no NAS do grupo é criado durante a preparação do convidado; se o NAS foi montado depois, execute novamente o script de preparação ou use git init --bare para criá-lo.",
   "pool.diagnostic_configuration_not_bare": [

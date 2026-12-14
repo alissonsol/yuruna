@@ -43,13 +43,13 @@ func TestBackfillRestoresStatusHistoryWhenCycleFilesAreUnavailable(t *testing.T)
 			t.Cleanup(host.Close)
 			var historyMu sync.Mutex
 			history := []map[string]string{
-				{"cycleStartUtc": "2026-10-02T09:00:00Z", "finishedAt": "2026-10-02T09:30:17Z", "overallStatus": "pass"},
-				{"cycleStartUtc": "2026-10-02T10:00:00Z", "finishedAt": "2026-10-02T10:30:00Z", "overallStatus": "fail"},
-				{"cycleStartUtc": "2026-10-02T07:00:00Z", "finishedAt": "2026-10-02T07:30:00Z", "overallStatus": "running"},
-				{"cycleStartUtc": "2026-10-02T06:00:00Z", "finishedAt": "bad-time", "overallStatus": "pass"},
-				{"cycleStartUtc": "2026-10-02T05:00:00Z", "finishedAt": "2026-10-02T04:30:00Z", "overallStatus": "fail"},
-				{"cycleStartUtc": "2026-10-02T03:00:00Z", "finishedAt": "2026-10-03T03:30:00Z", "overallStatus": "pass"},
-				{"cycleStartUtc": "2026-10-02T02:00:00", "finishedAt": "2026-10-02T02:30:00Z", "overallStatus": "skipped"},
+				{"cycleStartTimeUtc": "2026-10-02T09:00:00Z", "finishedAt": "2026-10-02T09:30:17Z", "overallStatus": "pass"},
+				{"cycleStartTimeUtc": "2026-10-02T10:00:00Z", "finishedAt": "2026-10-02T10:30:00Z", "overallStatus": "fail"},
+				{"cycleStartTimeUtc": "2026-10-02T07:00:00Z", "finishedAt": "2026-10-02T07:30:00Z", "overallStatus": "running"},
+				{"cycleStartTimeUtc": "2026-10-02T06:00:00Z", "finishedAt": "bad-time", "overallStatus": "pass"},
+				{"cycleStartTimeUtc": "2026-10-02T05:00:00Z", "finishedAt": "2026-10-02T04:30:00Z", "overallStatus": "fail"},
+				{"cycleStartTimeUtc": "2026-10-02T03:00:00Z", "finishedAt": "2026-10-03T03:30:00Z", "overallStatus": "pass"},
+				{"cycleStartTimeUtc": "2026-10-02T02:00:00", "finishedAt": "2026-10-02T02:30:00Z", "overallStatus": "skipped"},
 			}
 			agg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				historyMu.Lock()
@@ -118,7 +118,7 @@ func TestBackfillRestoresStatusHistoryWhenCycleFilesAreUnavailable(t *testing.T)
 				t.Error("an unchanged status history rewrote existing timeline samples")
 			}
 			historyMu.Lock()
-			history = append(history, map[string]string{"cycleStartUtc": "2026-10-02T08:00:00Z", "finishedAt": "2026-10-02T08:20:00Z", "overallStatus": "skipped"})
+			history = append(history, map[string]string{"cycleStartTimeUtc": "2026-10-02T08:00:00Z", "finishedAt": "2026-10-02T08:20:00Z", "overallStatus": "skipped"})
 			historyMu.Unlock()
 			if res := b.sweep(context.Background()); res.Samples == 0 {
 				t.Error("the derived-state refresh interval suppressed newly available history")
@@ -147,7 +147,7 @@ func TestBackfillUsesLocalListingOnlyWithReadableProxyArchive(t *testing.T) {
 				t.Fatal(err)
 			}
 			if available {
-				if err := os.MkdirAll(filepath.Join(cfg.archiveRoot, bfHostA, "test-cycles"), 0o755); err != nil {
+				if err := os.MkdirAll(filepath.Join(cfg.archiveRoot, bfHostA, "cycles"), 0o755); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -168,11 +168,11 @@ func TestArchiveFoldersKeepsReadableCopiesWhenMarkerStatFails(t *testing.T) {
 	committed := "000001.2026-10-02.09-00-00." + bfHostA
 	incomplete := "000002.2026-10-02.10-00-00." + bfHostA
 	for _, name := range []string{committed, incomplete} {
-		if err := os.MkdirAll(filepath.Join(root, bfHostA, "test-cycles", name), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(root, bfHostA, "cycles", name), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	committedDir := filepath.Join(root, bfHostA, "test-cycles", committed)
+	committedDir := filepath.Join(root, bfHostA, "cycles", committed)
 	if err := os.WriteFile(filepath.Join(committedDir, ".yuruna-complete"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestArchiveFoldersKeepsReadableCopiesWhenMarkerStatFails(t *testing.T) {
 	}
 	// A self-referencing marker produces a stat error even when tests run as an
 	// administrator, unlike permission-bit fixtures that administrators bypass.
-	marker := filepath.Join(root, bfHostA, "test-cycles", incomplete, ".yuruna-complete")
+	marker := filepath.Join(root, bfHostA, "cycles", incomplete, ".yuruna-complete")
 	if err := os.Symlink(".yuruna-complete", marker); err != nil {
 		t.Skipf("symlinks unavailable here: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestBackfillStatusHistoryDefersToCycleEvidence(t *testing.T) {
 	clock := func() time.Time { return now }
 	loki := newFakeLoki(clock)
 	loki.seed(cycleTransitionPayload("red", &hostStatus{
-		HostId: bfHostA, CycleStartUtc: "2026-10-02T10:00:00Z", StartedAt: "2026-10-02T10:00:00Z",
+		HostId: bfHostA, CycleStartTimeUTC: "2026-10-02T10:00:00Z", StartedAt: "2026-10-02T10:00:00Z",
 		FinishedAt: "2026-10-02T10:20:00Z", OverallStatus: "pass",
 	}, "http://host", bfAt("2026-10-02T10:21:00Z")))
 	lokiSrv := httptest.NewServer(loki)
@@ -211,13 +211,13 @@ func TestBackfillStatusHistoryDefersToCycleEvidence(t *testing.T) {
 	}
 	b := newBackfiller(cfg, &http.Client{Timeout: time.Second}, clock, func(context.Context, time.Duration) bool { return true })
 	h := activeHost{HostID: bfHostA, Pool: "red", History: []cycleVerdict{
-		{CycleStartUtc: "2026-10-02T09:00:00Z", FinishedAt: "2026-10-02T09:30:00Z", OverallStatus: "pass"},
-		{CycleStartUtc: "2026-10-02T10:00:00Z", FinishedAt: "2026-10-02T10:30:00Z", OverallStatus: "fail"},
-		{CycleStartUtc: "2026-10-02T11:00:00Z", FinishedAt: "2026-10-02T11:20:00Z", OverallStatus: "skipped"},
+		{CycleStartTimeUTC: "2026-10-02T09:00:00Z", FinishedAt: "2026-10-02T09:30:00Z", OverallStatus: "pass"},
+		{CycleStartTimeUTC: "2026-10-02T10:00:00Z", FinishedAt: "2026-10-02T10:30:00Z", OverallStatus: "fail"},
+		{CycleStartTimeUTC: "2026-10-02T11:00:00Z", FinishedAt: "2026-10-02T11:20:00Z", OverallStatus: "skipped"},
 	}}
 	outcomes := map[string]cycleOutcome{
-		"first":  {CycleStartUtc: "2026-10-02T09:00:00Z", Start: bfAt("2026-10-02T09:00:00Z"), End: bfAt("2026-10-02T09:20:00Z"), Status: "fail"},
-		"second": {CycleStartUtc: "2026-10-02T10:00:00Z", Start: bfAt("2026-10-02T10:00:00Z"), End: bfAt("2026-10-02T10:28:00Z"), Status: "fail"},
+		"first":  {CycleStartTimeUTC: "2026-10-02T09:00:00Z", Start: bfAt("2026-10-02T09:00:00Z"), End: bfAt("2026-10-02T09:20:00Z"), Status: "fail"},
+		"second": {CycleStartTimeUTC: "2026-10-02T10:00:00Z", Start: bfAt("2026-10-02T10:00:00Z"), End: bfAt("2026-10-02T10:28:00Z"), Status: "fail"},
 	}
 	if _, err := b.fillTimeline(context.Background(), h, bfAt("2026-10-02T08:00:00Z"), now, outcomes); err != nil {
 		t.Fatal(err)
@@ -245,9 +245,9 @@ func TestBackfillStatusHistoryDefersToCycleEvidence(t *testing.T) {
 
 func TestStatusHistoryCompletionSamplesRespectCoverageAndOrdering(t *testing.T) {
 	cycles := timelineFromHistory([]cycleVerdict{
-		{CycleStartUtc: "2026-10-02T09:00:00Z", FinishedAt: "2026-10-02T09:10:17Z", OverallStatus: "pass"},
-		{CycleStartUtc: "2026-10-02T09:20:00Z", FinishedAt: "2026-10-02T09:30:17Z", OverallStatus: "fail"},
-		{CycleStartUtc: "2026-10-02T09:40:00Z", FinishedAt: "2026-10-02T09:50:00Z", OverallStatus: "skipped"},
+		{CycleStartTimeUTC: "2026-10-02T09:00:00Z", FinishedAt: "2026-10-02T09:10:17Z", OverallStatus: "pass"},
+		{CycleStartTimeUTC: "2026-10-02T09:20:00Z", FinishedAt: "2026-10-02T09:30:17Z", OverallStatus: "fail"},
+		{CycleStartTimeUTC: "2026-10-02T09:40:00Z", FinishedAt: "2026-10-02T09:50:00Z", OverallStatus: "skipped"},
 	}, bfAt("2026-10-02T12:00:00Z"))
 	covered := map[int64]bool{bfAt("2026-10-02T09:35:00Z").Unix(): true}
 	samples := timelineSamples(cycles, uncoveredSteps(bfAt("2026-10-02T08:55:00Z"), bfAt("2026-10-02T10:00:00Z"), covered), defaultSampleStep, maxFinalHold)
@@ -278,10 +278,10 @@ func TestBackfillCountsOnlyTheEventsAHostWrote(t *testing.T) {
 	loki.seed(map[string]any{"streams": []map[string]any{{
 		"stream": map[string]string{"pool": "red", "hostId": bfHostA, "src": "event"},
 		"values": [][]string{{strconv.FormatInt(bfAt("2026-11-12T10:00:05Z").UnixNano(), 10),
-			`{"event":"cycle_start","timestamp":"2026-11-12T10:00:05Z","cycleStartUtc":"2026-11-12T10:00:00Z"}`}},
+			`{"event":"cycle_start","timestamp":"2026-11-12T10:00:05Z","cycleStartTimeUtc":"2026-11-12T10:00:00Z"}`}},
 	}}})
 	loki.seed(observedEventPayload("red", bfHostA, "runner_lost",
-		map[string]any{"cycleStartUtc": "2026-11-12T11:00:00Z", "episodeKey": bfHostA + "/4242/2026-11-12T11:00:00Z"}, bfAt("2026-11-12T11:20:00Z")))
+		map[string]any{"cycleStartTimeUtc": "2026-11-12T11:00:00Z", "episodeKey": bfHostA + "/4242/2026-11-12T11:00:00Z"}, bfAt("2026-11-12T11:20:00Z")))
 	lokiSrv := httptest.NewServer(loki)
 	t.Cleanup(lokiSrv.Close)
 	cfg, err := parseBackfillFlags([]string{"-loki", lokiSrv.URL + "/loki/api/v1/push", "-prometheus", "http://127.0.0.1:1", "-once"})

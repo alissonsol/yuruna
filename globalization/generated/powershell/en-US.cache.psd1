@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4281f1e1-e778-7b48-fa00-4d70b9375eaf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,9 +21,9 @@
 @{
     'cache.assign_hosts_to_pools_and_pools_to_test_sequences' = 'Assign hosts to pools and pools to test sequences'
     'cache.cache_size_kb' = 'cache size (KB)'
-    'cache.caching_proxy_service' = 'Caching proxy service'
+    'cache.caching_proxy_service' = 'Caching proxy'
     'cache.caching_proxy_service_value1' = @(
-        'Caching proxy service - '
+        'Caching proxy - '
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -36,7 +36,7 @@
     'cache.community_zot_statistics' = 'Community Zot statistics'
     'cache.dashboards_may_demand_a_compatible_browser' = 'Dashboards (may demand a compatible browser)'
     'cache.download_agent_control' = 'Download agent control'
-    'cache.download_agent_service' = 'Download-agent service'
+    'cache.download_agent_service' = 'Download agent'
     'cache.error' = 'error'
     'cache.everything_this_lab_serves_and_whether_it_is_reachable_right_now' = 'Everything this lab serves, and whether it is reachable right now.'
     'cache.extension_hosts' = 'Extension hosts'
@@ -44,7 +44,9 @@
     'cache.flip_a_switch_post_api_switches_offline_on_true_with_the_internal' = 'Flip a switch: POST /api/switches/offline {"on":true} with the internal authentication key as a bearer.'
     'cache.hit_ratio_5min' = 'hit ratio (5min %)'
     'cache.hosts_and_test_execution_progress' = 'Hosts and test execution progress'
-    'cache.landing_caching_proxy_service' = 'Caching-proxy service'
+    'cache.images_account' = 'Images NAS account:'
+    'cache.images_parent_directory' = 'NAS parent directory for images:'
+    'cache.landing_caching_proxy_service' = 'Caching proxy'
     'cache.landing_unavailable' = @(
         @{
             'arg' = 'description'
@@ -63,7 +65,7 @@
             'type' = 'text'
             'trust' = 'internal'
         }
-        ' on the caching-proxy VM, re-run the fetch, then turn it back on.'
+        ' on the cache VM, re-run the fetch, then turn it back on.'
     )
     'cache.not_ok' = 'not ok'
     'cache.note' = 'note'
@@ -72,7 +74,9 @@
     'cache.ok' = 'ok'
     'cache.on' = 'on'
     'cache.pause_auto_refresh' = 'Pause auto-refresh'
-    'cache.pool_control_service' = 'Pool-control service'
+    'cache.pool_account' = 'Pool NAS account:'
+    'cache.pool_control_service' = 'Pool control service'
+    'cache.pool_parent_directory' = 'NAS parent directory for the pool:'
     'cache.prewarm_held' = 'prewarm held'
     'cache.prewarm_last_run' = 'prewarm last run'
     'cache.reachable' = 'reachable'
@@ -98,13 +102,17 @@
         }
     )
     'cache.registry_unconfigured' = 'no registry URL configured'
-    'cache.remote_mode_the_switches_are_readable_here_but_can_only_be_applie' = 'Remote mode: the switches are readable here but can only be applied by the daemon on the proxy VM itself.'
+    'cache.remote_mode_the_switches_are_readable_here_but_can_only_be_applie' = 'Remote mode: the switches are readable here but can only be applied by the daemon on the cache VM itself.'
     'cache.repositories' = 'repositories'
     'cache.requests' = 'requests'
     'cache.resume_auto_refresh' = 'Resume auto-refresh'
+    'cache.stash_account' = 'Stash NAS account:'
     'cache.stash_inspection_and_creating' = 'Stash inspection and creating'
+    'cache.stash_parent_directory' = 'NAS parent directory for the stash:'
     'cache.stash_service' = 'Stash service'
     'cache.statistics_summary' = 'Statistics summary'
+    'cache.storage' = 'Storage'
+    'cache.storage_unavailable' = 'Unavailable'
     'cache.switches' = 'Switches'
     'cache.upstream_fetch_refused' = 'Upstream fetch refused'
     'cache.uptime_s' = 'uptime (s)'
@@ -131,7 +139,7 @@
     )
     'cache.version' = 'version'
     'cache.yes' = 'yes'
-    'cache.yuruna_caching_proxy_service' = 'Yuruna caching-proxy service'
-    'cache.yuruna_hosts' = 'Yuruna hosts'
+    'cache.yuruna_caching_proxy_service' = 'Caching proxy dashboard'
+    'cache.yuruna_hosts' = 'Yuruna hosts dashboard'
     'cache.zot_official_grafana_id_20501' = 'Zot (official, Grafana ID 20501)'
 }

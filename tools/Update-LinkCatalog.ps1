@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42d5c7e8-3b19-4a62-8f04-6c2ae91b73d5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -110,30 +110,30 @@ if ($existing -is [System.Collections.IList] -and $existing.Count -gt 0 -and $ex
     foreach ($entry in $existing) { $parsedRows.Add($entry) }
 } else { $parsedRows.Add($existing) }
 
-$generatedById = @{}
+$generatedByID = @{}
 foreach ($r in $idRows) {
     $key = [string]$r[0]
-    if ($generatedById.ContainsKey($key)) {
+    if ($generatedByID.ContainsKey($key)) {
         Write-Error "Anchor manifest repeats file id '$key'." -ErrorAction Continue
         exit 2
     }
-    $generatedById[$key] = $r
+    $generatedByID[$key] = $r
 }
 
 # Published ids absent from the localized index remain public addresses.
 # Validate before writing so a collision cannot delete or retarget a key.
 $kept = [Collections.Generic.List[object]]::new()
-$publishedById = @{}
+$publishedByID = @{}
 try {
     foreach ($r in $parsedRows) {
         $keys = @($r[0])
         $fileIds = @($keys | Where-Object { [string]$_ -cmatch '^42[0-9a-f]{6}$' })
         $generated = $null
         foreach ($key in $fileIds) {
-            if ($publishedById.ContainsKey($key)) { throw "Catalog repeats published file id '$key'." }
-            $publishedById[$key] = $r
-            if ($generatedById.ContainsKey($key)) {
-                $generated = $generatedById[$key]
+            if ($publishedByID.ContainsKey($key)) { throw "Catalog repeats published file id '$key'." }
+            $publishedByID[$key] = $r
+            if ($generatedByID.ContainsKey($key)) {
+                $generated = $generatedByID[$key]
                 $urls = @($r[2])
                 if ($urls.Count -ne 1 -or [string]$urls[0] -cne [string]$generated[2]) {
                     throw "Published file id '$key' would change its document target to '$($generated[2])'."
@@ -161,7 +161,7 @@ try {
                     -not (Test-Path -LiteralPath $full -PathType Leaf)) {
                     throw "Published SBOM file id '$key' has no local document at '$($target.Groups[2].Value)'."
                 }
-                $ids = @(Get-LocalSbomAnchorId -LiteralPath $full)
+                $ids = @(Get-LocalSbomAnchorID -LiteralPath $full)
                 if ($ids.Count -eq 0 -or @($ids | Where-Object {
                             -not $_.StartsWith($key + '-', [StringComparison]::Ordinal) }).Count -gt 0) {
                     throw "Published SBOM file id '$key' has missing or mismatched local anchors."

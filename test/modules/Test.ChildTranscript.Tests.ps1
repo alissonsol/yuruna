@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 427f1267-e087-42e4-ad77-aab3e3216101
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,7 +77,7 @@ function Get-PwshPath {
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    $exe = (Get-Process -Id $PID).Path
+    $exe = (Get-Process -ID $PID).Path
     if (-not $exe) { $exe = 'pwsh' }
     return $exe
 }
@@ -149,7 +149,7 @@ function Measure-Occurrence {
 }
 
 # Three imports and three Start-YurunaChildTranscript calls in one process: the
-# shape a caching-proxy bring-up produces when it runs Get-Image.ps1 and
+# shape a caching proxy bring-up produces when it runs Get-Image.ps1 and
 # New-VM.ps1 in-process and each of them re-imports the module.
 $script:ForcedReimportBody = @'
 param([Parameter(Mandatory)][string]$ModulePath, [Parameter(Mandatory)][string]$ResultPath)

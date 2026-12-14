@@ -1,6 +1,6 @@
 # Ubuntu Server 24.04 on Ubuntu KVM/libvirt
 
-> Common setup pattern: see [Guest Image Setup](../../../docs/guest-image-setup.md).
+> Common setup pattern: see [Guest image setup](../../../docs/guest-image-setup.md).
 > This file documents only what's HOST/GUEST-specific.
 
 Boots the Ubuntu Server 24.04 live-server ISO and runs subiquity
@@ -27,7 +27,7 @@ pwsh ./New-VM.ps1 -CachingProxyServiceUrl http://192.168.122.10:3128
 ```
 
 `New-VM.ps1` renders the shared cloud-init base and overlay, builds a
-CIDATA seed ISO, creates the install target, and defines the domain via
+seed ISO, creates the install target, and defines the domain via
 `virt-install`. Read the script for the steps and the defaults it applies:
 restating them here only guarantees they drift, and the overrides that are
 not parameters cannot be documented as anything but "edit the script".
@@ -60,6 +60,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.11
+Last review: 2026.12.13
 
 Back to [Yuruna](../../../README.md)

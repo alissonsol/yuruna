@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421fc09f-36ed-4d1d-872e-0167bfb4583f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,76 +47,15 @@ function Get-LocalLabStoragePlatform {
 
 <#
 .SYNOPSIS
-Picks the drive lab storage should live on: the first fixed drive that is NOT the system drive, falling back to the system drive when the machine has only one. Pure -- the caller supplies the drive list -- so the selection rule is testable without a second physical disk.
+Returns the suggested root for new local SMB backing directories.
 .DESCRIPTION
-Keeping cycle archives off the system drive is the reason to prefer another one: a pool share fills up over time (archives accrete, and pruning retired hosts is manual), and a full system drive takes the whole machine down with it, not just the lab. A single-drive machine still works -- the fallback is deliberate, not an error -- it just has no separation.
-
-Comparison is on the normalized 'X:' form so a system drive reported as 'C:\' and a volume reported as 'C:' are recognized as the same drive.
-#>
-function Select-LocalLabStorageDataDrive {
-    [CmdletBinding()]
-    [OutputType([string])]
-    param(
-        [Parameter()][AllowNull()][string[]]$Drive,
-        [Parameter(Mandatory)][string]$SystemDrive
-    )
-    $normalize = { param($d) "$d".Trim().TrimEnd('\', '/').ToUpperInvariant() }
-    $sys = & $normalize $SystemDrive
-    $candidates = @()
-    foreach ($d in @($Drive)) {
-        $n = & $normalize $d
-        if ($n) { $candidates += $n }
-    }
-    foreach ($c in $candidates) {
-        if ($c -ne $sys) { return $c }
-    }
-    return $sys
-}
-
-<#
-.SYNOPSIS
-Enumerates this Windows host's fixed drives and returns the one lab storage should use (see Select-LocalLabStorageDataDrive). Returns the system drive when the enumeration fails, so a CIM hiccup degrades to a usable answer instead of an exception.
-#>
-function Get-LocalLabStorageWindowsDataDrive {
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-    $systemDrive = if ($env:SystemDrive) { $env:SystemDrive } else { 'C:' }
-    $drives = @()
-    try {
-        # DriveType 3 == local fixed disk: excludes removable media, optical, and
-        # already-mapped network drives, none of which may host a share.
-        $drives = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType = 3' -ErrorAction Stop |
-            Sort-Object -Property DeviceID |
-            Select-Object -ExpandProperty DeviceID)
-    } catch {
-        Write-Verbose "Get-LocalLabStorageWindowsDataDrive: drive enumeration failed ($($_.Exception.Message)); using the system drive."
-        return $systemDrive.TrimEnd('\', '/').ToUpperInvariant()
-    }
-    return (Select-LocalLabStorageDataDrive -Drive $drives -SystemDrive $systemDrive)
-}
-
-<#
-.SYNOPSIS
-Returns the suggested storage root for a platform -- /srv/yuruna (Ubuntu), /Users/Shared/yuruna (macOS), <DataDrive>\Shares\yuruna (Windows). Pure; the operator is always offered this as a default they can override.
-.DESCRIPTION
-Each location is the platform's conventional home for machine-wide, non-user data: /srv is FHS's "data served by this system", /Users/Shared is the macOS all-users folder that survives account changes, and a Windows data drive keeps growing archives off the system volume.
+Keep lab backing directories with the checkout's host data. The operator can choose a different root for a lab that needs its own data volume.
 #>
 function Get-LocalLabStorageDefaultRoot {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][ValidateSet('windows', 'macos', 'linux')][string]$Platform,
-        [Parameter()][AllowEmptyString()][string]$DataDrive = ''
-    )
-    switch ($Platform) {
-        'linux' { return '/srv/yuruna' }
-        'macos' { return '/Users/Shared/yuruna' }
-        default {
-            $d = if ([string]::IsNullOrWhiteSpace($DataDrive)) { 'C:' } else { $DataDrive.Trim().TrimEnd('\', '/') }
-            return "$d\Shares\yuruna"
-        }
-    }
+    param([Parameter(Mandatory)][string]$RepoRoot)
+    return Join-Path (Get-YurunaHostDataRoot -RepoRoot $RepoRoot) 'lab-storage'
 }
 
 <#
@@ -165,7 +104,7 @@ function Get-LocalLabStorageSharePath {
                 # testparm resolves includes, so a share defined in the generated
                 # yuruna conf file is visible here even though smb.conf itself
                 # only carries the include line.
-                $conf = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('testparm', '-s') -AllowFailure
+                $conf = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('testparm', '-s') -AllowFailure -SudoReason 'list the SMB shares this machine publishes'
                 if (-not $conf -or -not $conf.Output) { return '' }
                 $text = ($conf.Output -join "`n")
                 $rx = [regex]::new('(?ms)^\[' + [regex]::Escape($ShareName) + '\]\s*(?<body>.*?)(?=^\[|\z)')
@@ -314,7 +253,7 @@ share table: the OS half is one lookup, and everything that can be WRONG is
 here. Both refusals matter. A resolved directory whose own leaf is not the share
 it was found under belongs to an unrelated share of the same name on a machine
 that was never a lab, and its parent is not a storage root. A share published at
-a filesystem root leaves no parent to be one, and returning '' for that is
+a file system root leaves no parent to be one, and returning '' for that is
 honest where returning the empty prefix would read as "use the default" only by
 accident.
 #>
@@ -345,7 +284,7 @@ function Get-LocalLabStorageShareRoot {
 
 <#
 .SYNOPSIS
-Builds the complete descriptor for one storage tier (pool or stash): on-disk folder, share name, SMB path, local mount point, account, and vault key. Pure and platform-parameterized, so the Windows shape can be verified from a macOS test run.
+Builds the complete descriptor for one storage tier: on-disk folder, share name, SMB path, local mount point, account, and vault key. Pure and platform-parameterized, so the Windows shape can be verified from a macOS test run.
 .DESCRIPTION
 Every later step reads its inputs from this one object, so the folder that is shared, the path written into test.config.yml, and the path that is mounted cannot drift apart.
 
@@ -357,7 +296,7 @@ function New-LocalLabStorageTier {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][ValidateSet('pool', 'stash')][string]$Kind,
+        [Parameter(Mandatory)][ValidateSet('pool', 'stash', 'images')][string]$Kind,
         [Parameter(Mandatory)][string]$Root,
         [Parameter(Mandatory)][string]$Account,
         [Parameter(Mandatory)][string]$Server,
@@ -376,7 +315,7 @@ function New-LocalLabStorageTier {
 
     $localPath = switch ($Platform) {
         'windows' { $DriveLetter.Trim().TrimEnd('\', '/') }
-        'macos'   { "~/Shares/$Server" }
+        'macos'   { "~/.yuruna/mounts/$Kind/$Server" }
         default   { "/mnt/$Server" }
     }
 
@@ -384,7 +323,7 @@ function New-LocalLabStorageTier {
         Kind         = $Kind
         Account      = $Account
         # The vault key is namespaced rather than being the bare account name:
-        # a non-empty vaultKey is what takes Get-Password off the auto-generate
+        # a nonempty vaultKey is what takes Get-Password off the auto-generate
         # path, where a random password the SMB server never heard of would be
         # minted and every mount would fail with a credential error.
         VaultKey     = "smb.$Account"
@@ -395,7 +334,7 @@ function New-LocalLabStorageTier {
         FolderPath   = $folderPath
         NetworkPath  = $networkPath
         LocalPath    = $localPath
-        ConfigPrefix = if ($Kind -eq 'pool') { 'poolStorage' } else { 'stashStorage' }
+        ConfigPrefix = "${Kind}Storage"
     }
 }
 
@@ -808,7 +747,7 @@ function Test-LocalLabStorageSmbAuth {
 .SYNOPSIS
 Makes sure this machine is running an SMB server, installing or enabling one as the platform requires. Returns 'present', 'enabled', 'installed', or 'whatif'.
 .DESCRIPTION
-Windows ships the server (LanmanServer) and only needs it running. macOS ships smbd but leaves it disabled until File Sharing is turned on. Ubuntu ships neither Samba nor the cifs client, so both are installed -- cifs-utils as well, because `mount -t cifs` execs the external /sbin/mount.cifs helper and without it every mount fails with "unknown filesystem type 'cifs'".
+Windows ships the server (LanmanServer) and only needs it running. macOS ships smbd but leaves it disabled until File Sharing is turned on. Ubuntu ships neither Samba nor the cifs client, so both are installed -- cifs-utils as well, because `mount -t cifs` execs the external /sbin/mount.cifs helper and without it every mount fails with "unknown file system type 'cifs'".
 
 On macOS the server is brought up BEFORE any account is created, so the shares can be published and probed in the same run. Note that this ordering is NOT what gives an account its SMB credential: this function only enables smbd (launchctl), which touches no user record. The SMB-NT hash is created by Set-LocalLabStorageAccount's explicit pwpolicy call, and nothing else creates it.
 #>
@@ -873,26 +812,61 @@ Grants the tier's account write access to its storage folder, so the SMB server 
 .DESCRIPTION
 The grant never takes ownership away from the invoking operator, for two reasons that both surface on a machine that is its own storage server:
 
-  * `New-Lab.ps1` creates each lab's pool-configuration repository directly on disk under the pool folder. An operator locked out of that folder cannot add a second lab to the machine at all.
+  * `New-Lab.ps1` creates each lab's pool configuration repository directly on disk under the pool folder. An operator locked out of that folder cannot add a second lab to the machine at all.
   * git refuses to operate on a repository owned by a different user ("detected dubious ownership"), so chowning the pool folder would break every later git operation on an configuration repository already inside it.
 
 So the account is added alongside the existing owner -- an inherited ACE on Windows, an inherited ACL entry on macOS, and group ownership plus setgid on Linux, where the setgid bit is what makes files created under the share carry the tier's group instead of the creator's.
+.PARAMETER GrantParentSearch
+Also grant the named account search permission where needed to reach the share within the checkout.
 #>
 function Set-LocalLabStorageFolderAccess {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][pscustomobject]$Tier)
+    param([Parameter(Mandatory)][pscustomobject]$Tier, [switch]$GrantParentSearch)
     if (-not (Test-Path -LiteralPath $Tier.FolderPath)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_dc1eba818890bfe4' -Arguments @{ folderPath = "$($Tier.FolderPath)" })
         return $false
     }
     if (-not $PSCmdlet.ShouldProcess($Tier.FolderPath, (Format-YurunaOperatorMessage -Key 'runner.operator_eac8ab7a3784e443' -Arguments @{ account = "$($Tier.Account)" }))) { return $false }
-    if ($IsWindows) {
+    $platform = Get-LocalLabStoragePlatform
+    if ($GrantParentSearch -and $platform -ne 'windows') {
+        # The SMB server opens the share as the storage account. A checkout
+        # may sit under a private directory that account cannot traverse.
+        # Grant named, non-inheriting search permission where needed.
+        $folder = Resolve-YurunaCanonicalPath -Path $Tier.FolderPath
+        if (-not $folder.Resolved) {
+            throw "Could not resolve the local storage folder '$($Tier.FolderPath)' before granting access."
+        }
+        $privatePath = Join-Path $HOME '.yuruna'
+        $privateRoot = Resolve-YurunaCanonicalPath -Path $privatePath
+        if ($privateRoot.Resolved) { $privatePath = $privateRoot.Path }
+        $comparison = if ($platform -eq 'linux') { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
+        $ancestors = [Collections.Generic.List[string]]::new()
+        for ($parent = [IO.Directory]::GetParent($folder.Path); $parent -and $parent.Parent; $parent = $parent.Parent) {
+            $ancestors.Insert(0, $parent.FullName)
+        }
+        foreach ($directory in $ancestors) {
+            $probeArgs = @('-u', $Tier.Account, 'test', '-x', $directory)
+            $probe = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList $probeArgs -AllowFailure
+            if ($probe.ExitCode -eq 0) { continue }
+            if ([string]::Equals($directory, $privatePath, $comparison)) {
+                throw "Storage account '$($Tier.Account)' cannot traverse the private state directory '$directory'. Select a local backing root outside that directory or use NAS storage."
+            }
+            $grant = if ($platform -eq 'macos') { @('chmod', '+a', "user:$($Tier.Account) allow search", $directory) }
+                else { @('setfacl', '-m', "u:$($Tier.Account):--x", $directory) }
+            $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList $grant
+            $retry = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList $probeArgs -AllowFailure
+            if ($retry.ExitCode -ne 0) {
+                throw "Storage account '$($Tier.Account)' cannot traverse '$directory' to reach '$($Tier.FolderPath)'."
+            }
+        }
+    }
+    if ($platform -eq 'windows') {
         # Modify, inherited by files (OI) and folders (CI) created later. Added
         # to the existing ACL, so the inherited administrator and owner ACEs --
         # the operator's own local access -- survive.
         $null = Invoke-LocalLabStorageNative -FilePath 'icacls' -ArgumentList @($Tier.FolderPath, '/grant', "$($Tier.Account):(OI)(CI)M") -AllowFailure
-    } elseif ($IsMacOS) {
+    } elseif ($platform -eq 'macos') {
         # An inherited ACL entry rather than a chown: file_inherit +
         # directory_inherit carry the grant to everything created later, and the
         # POSIX owner is untouched.
@@ -942,6 +916,25 @@ function Get-LocalLabStorageMacShareListing {
     return Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('sharing', '-l') -AllowFailure -SudoReason 'list the SMB shares this Mac publishes'
 }
 
+# --- REGION: Get-LocalLabStorageSambaContent
+function Get-LocalLabStorageSambaContent {
+    <# .SYNOPSIS
+    Return the generated Samba include without the named share sections.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+        Justification = 'The .NET match callback captures the share names.')]
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Content, [Parameter(Mandatory)][string[]]$ShareName)
+
+    $sectionPattern = '(?ms)^[ \t]*\[(?<name>[^\]\r\n]+)\][^\r\n]*(?:\r?\n|\z).*?(?=^[ \t]*\[[^\]\r\n]+\]|\z)'
+    return [regex]::Replace($Content, $sectionPattern, {
+        param($section)
+        if ($section.Groups['name'].Value.Trim() -in $ShareName) { return '' }
+        return $section.Value
+    })
+}
+
 function New-LocalLabStorageShare {
     <#
     .SYNOPSIS
@@ -952,10 +945,12 @@ function New-LocalLabStorageShare {
     .PARAMETER PreviousPath
         Maps share names to the backing paths the operator authorized replacing.
         When supplied, a differently backed share must appear in this mapping.
+    .PARAMETER RetainOtherShares
+        Keep all other entries in the generated Samba include.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][object[]]$Tier, [hashtable]$PreviousPath = @{})
+    param([Parameter(Mandatory)][object[]]$Tier, [hashtable]$PreviousPath = @{}, [switch]$RetainOtherShares)
     $result = @{}
     if ($PSBoundParameters.ContainsKey('PreviousPath') -and -not $WhatIfPreference) {
         $platform = Get-LocalLabStoragePlatform
@@ -980,6 +975,12 @@ function New-LocalLabStorageShare {
         # sudo: a here-string piped to `sudo tee` would be at the mercy of shell
         # quoting for every path in the generated config.
         $body = Get-LocalLabStorageSambaConfig -Tier $Tier
+        $priorInclude = if (Test-Path -LiteralPath $includePath) { [IO.File]::ReadAllText($includePath) }
+        if ($RetainOtherShares -and $priorInclude) {
+            $kept = Get-LocalLabStorageSambaContent -Content $priorInclude -ShareName @($Tier.ShareName)
+            $newSections = $body.Substring($body.IndexOf("`n[", [StringComparison]::Ordinal))
+            $body = $kept.TrimEnd() + "`n" + $newSections
+        }
         Install-LocalLabStorageText -Destination $includePath -Text $body
 
         $current = ''
@@ -992,13 +993,21 @@ function New-LocalLabStorageShare {
         # the shares would appear to be missing with no error anywhere. testparm
         # is the same parser smbd uses, so this catches it here.
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_309d799a7c98d1ee')
-        $check = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('testparm', '-s') -AllowFailure
-        if ($check.ExitCode -ne 0) {
-            throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_511c60ef5e84a2bf' -Arguments @{ output = "$($check.Output)" })
+        try {
+            $check = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('testparm', '-s') -AllowFailure
+            if ($check.ExitCode -ne 0) {
+                throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_511c60ef5e84a2bf' -Arguments @{ output = "$($check.Output)" })
+            }
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_460ecc27a1509fd8')
+            $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('systemctl', 'enable', '--now', 'smbd') -AllowFailure
+            $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('systemctl', 'reload-or-restart', 'smbd')
+        } catch {
+            if ($RetainOtherShares -and $priorInclude) {
+                Install-LocalLabStorageText -Destination $includePath -Text $priorInclude
+                $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('systemctl', 'reload-or-restart', 'smbd') -AllowFailure
+            }
+            throw
         }
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_460ecc27a1509fd8')
-        $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('systemctl', 'enable', '--now', 'smbd') -AllowFailure
-        $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('systemctl', 'reload-or-restart', 'smbd')
         foreach ($t in $Tier) { $result[$t.ShareName] = 'created' }
         return $result
     }
@@ -1227,11 +1236,11 @@ function Set-YurunaHostAlias {
             # Called in-process: this session is already elevated, and
             # Set-HostAlias asserts elevation itself, so a nested launch would
             # only add a second UAC prompt.
-            & $aliasScript -ComputerName $n -IPAddress $address
+            & $aliasScript -Hostname $n -IPAddress $address
         } else {
             # See https://yuruna.link/4213a0b3-0097
             $aliasArgs = Get-SudoPwshArgumentList -ScriptPath $aliasScript `
-                -ScriptArgument @('-ComputerName', $n, '-IPAddress', $address) `
+                -ScriptArgument @('-Hostname', $n, '-IPAddress', $address) `
                 -Prompt (Format-YurunaOperatorMessage -Key 'runner.operator_13113525af0647bd' -Arguments @{ n = "$n" })
             $aliasRun = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList $aliasArgs -AllowFailure
             if ($aliasRun.ExitCode -ne 0) {
@@ -1365,10 +1374,17 @@ removed by hand -- and none of those is a fault.
 function Remove-LocalLabStorageShare {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][string[]]$ShareName)
+    param([Parameter(Mandatory)][string[]]$ShareName, [hashtable]$ExpectedPath = @{})
     $result = @{}
     $names = @($ShareName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { "$_".Trim() })
     if ($names.Count -eq 0) { return $result }
+    foreach ($name in $ExpectedPath.Keys) {
+        $path = Get-LocalLabStorageSharePath -ShareName $name -Platform (Get-LocalLabStoragePlatform)
+        $comparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+        if ($path -and -not [string]::Equals($path, $ExpectedPath[$name], $comparison)) {
+            throw "Local share '$name' now publishes '$path'; its storage was not approved for removal."
+        }
+    }
 
     if ($IsLinux) {
         $includePath = '/etc/samba/yuruna.conf'
@@ -1380,6 +1396,18 @@ function Remove-LocalLabStorageShare {
         }
         if (-not $PSCmdlet.ShouldProcess($includePath, (Format-YurunaOperatorMessage -Key 'runner.operator_66329dec7254f2a6'))) {
             foreach ($n in $names) { $result[$n] = 'whatif' }
+            return $result
+        }
+        $existingInclude = [IO.File]::ReadAllText($includePath)
+        $retained = Get-LocalLabStorageSambaContent -Content $existingInclude -ShareName $names
+        if ($retained -ceq $existingInclude) {
+            foreach ($n in $names) { $result[$n] = 'absent' }
+            return $result
+        }
+        if ($retained -match '(?m)^[ \t]*\[') {
+            Install-LocalLabStorageText -Destination $includePath -Text $retained
+            $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('systemctl', 'reload-or-restart', 'smbd')
+            foreach ($n in $names) { $result[$n] = 'removed' }
             return $result
         }
         $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('rm', '-f', $includePath) -AllowFailure
@@ -1602,7 +1630,7 @@ function Set-LocalLabStorageConfigValue {
         $written = Use-TestConfigLock -Path $ConfigPath -Action {
             $doc = $null
             if (Test-Path -LiteralPath $ConfigPath) {
-                $doc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot (Join-Path $PSScriptRoot '../..') -ThrowOnError
+                $doc = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -RepoRoot (Join-Path $PSScriptRoot '../..') -ThrowOnError
             }
             if (-not ($doc -is [System.Collections.IDictionary])) { $doc = [ordered]@{} }
             if (-not ($doc['networkStorage'] -is [System.Collections.IDictionary])) { $doc['networkStorage'] = [ordered]@{} }
@@ -1610,19 +1638,18 @@ function Set-LocalLabStorageConfigValue {
             $updates = [ordered]@{}
             foreach ($t in $Tier) {
                 $updates["$($t.ConfigPrefix)NetworkPath"] = $t.NetworkPath
-                $updates["$($t.ConfigPrefix)NetworkUser"] = $t.Account
-                $localPathKey = "$($t.ConfigPrefix)LocalPath"
-                if (-not $LabFolder -or [string]::IsNullOrWhiteSpace([string]$ns[$localPathKey])) {
+                $accountKey = if ($t.Kind -eq 'images') { 'imagesStorageNetworkUser' } else { "$($t.ConfigPrefix)SmbAccount" }
+                $updates[$accountKey] = $t.Account
+                $localPathKey = if ($t.Kind -eq 'images') { 'imagesStorageLocalPath' } else { "$($t.ConfigPrefix)MountPoint" }
+                if ((-not $LabFolder -and $t.Kind -ne 'images') -or [string]::IsNullOrWhiteSpace([string]$ns[$localPathKey])) {
                     $updates[$localPathKey] = $t.LocalPath
                 }
             }
             if (($applyMoveLogs -or -not $ns.Contains('moveLogsToPoolStorage')) -and @($Tier | Where-Object { $_.ConfigPrefix -eq 'poolStorage' }).Count -gt 0) {
                 $updates['moveLogsToPoolStorage'] = [bool]$MoveLogs
             }
-            if ($LabFolder) {
-                $updates['labFolder'] = $LabFolder
-                $updates['labStorageRoot'] = $LabStorageRoot
-            }
+            if ($LabFolder) { $updates['labFolder'] = $LabFolder }
+            if ($LabStorageRoot) { $updates['labStorageRoot'] = $LabStorageRoot }
             foreach ($key in $updates.Keys) { $ns[$key] = $updates[$key] }
             # A leftover deprecated kill switch is dropped as the document is rewritten,
             # so a host configured here does not keep tripping the config-gate advisory.
@@ -1653,7 +1680,7 @@ function Set-LocalLabStorageVaultPath {
     $name = [IO.Path]::GetFileName($Path)
     if ($name -notmatch '^lab\.([A-Za-z0-9][A-Za-z0-9._-]{0,63})\.yml$') { throw "Invalid lab settings path '$Path'." }
     $id = "lab:$($Matches[1])"
-    $snapshot = Get-YurunaConfigDocument -Id $id -Path $Path -RepoRoot $repoRoot
+    $snapshot = Get-YurunaConfigDocument -ID $id -Path $Path -RepoRoot $repoRoot
     $settings = $snapshot.Content
     if (-not $snapshot.Exists -or $settings.schemaVersion -ne 3 -or $settings.lab -isnot [System.Collections.IDictionary]) {
         throw "Lab settings '$Path' must be created by New-Lab.ps1."
@@ -1667,7 +1694,7 @@ function Set-LocalLabStorageVaultPath {
     $changed = @($updates.Keys | Where-Object { [string]$settings.lab[$_] -cne $updates[$_] })
     if ($changed.Count -eq 0 -or -not $PSCmdlet.ShouldProcess($Path, 'Record the mounted lab storage paths')) { return }
     foreach ($key in $changed) { $settings.lab[$key] = $updates[$key] }
-    $null = Set-YurunaConfigDocument -Id $id -Path $Path -RepoRoot $repoRoot -Content $settings `
+    $null = Set-YurunaConfigDocument -ID $id -Path $Path -RepoRoot $repoRoot -Content $settings `
         -ExpectedRevision $snapshot.Revision -Writer 'local-lab-storage' -Confirm:$false
 }
 
@@ -1676,7 +1703,7 @@ function Set-LocalLabStorageVaultPath {
 
 Export-ModuleMember -Function `
     Get-LocalLabStorageSmbAuthVerdict, Test-LocalLabStorageSmbAuth, `
-    Get-LocalLabStoragePlatform, Select-LocalLabStorageDataDrive, Get-LocalLabStorageWindowsDataDrive, `
+    Get-LocalLabStoragePlatform, `
     Get-LocalLabStorageDefaultRoot, Get-LocalLabStorageSharePath, Get-LocalLabStorageRootFromShare, `
     Get-LocalLabStorageShareRoot, `
     Get-LocalLabStorageShareName, Get-LocalLabStorageServedPath, Test-LocalLabStorageTierStoodUp, `

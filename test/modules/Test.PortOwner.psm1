@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4238bc78-c11a-402a-968a-b632c68efcf0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -307,7 +307,7 @@ function Test-PortPrivilegeBlocked {
 function Get-ProcessOwnerName {
     <#
     .SYNOPSIS
-        Best-effort OS user that owns process $Id. Empty string when it cannot
+        Best-effort OS user that owns process $ID. Empty string when it cannot
         be determined (process gone, or the query is access-restricted).
     .DESCRIPTION
         Used only to (a) refuse to commandeer a status-port listener owned by a
@@ -316,7 +316,7 @@ function Get-ProcessOwnerName {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][int]$Id)
+    param([Parameter(Mandatory)][int]$ID)
     try {
         if ($PSVersionTable.Platform -eq 'Unix') {
             # -First 1 on the COMMAND, not just on its output: a host with both
@@ -325,14 +325,14 @@ function Get-ProcessOwnerName {
             # that does not exist, so every owner silently came back empty.
             $psCmd = Get-Command ps -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($psCmd) {
-                $u = & $psCmd.Source -o user= -p $Id 2>$null | Select-Object -First 1
+                $u = & $psCmd.Source -o user= -p $ID 2>$null | Select-Object -First 1
                 if ($u) { return ([string]$u).Trim() }
             }
             return ''
         }
         # Windows: the owner is not exposed on Get-Process; Win32_Process
         # GetOwner is the reliable source.
-        $cim = Get-CimInstance Win32_Process -Filter "ProcessId=$Id" -ErrorAction SilentlyContinue
+        $cim = Get-CimInstance Win32_Process -Filter "ProcessId=$ID" -ErrorAction SilentlyContinue
         if ($cim) {
             $owner = Invoke-CimMethod -InputObject $cim -MethodName GetOwner -ErrorAction SilentlyContinue
             if ($owner -and $owner.User) {
@@ -342,7 +342,7 @@ function Get-ProcessOwnerName {
         }
         return ''
     } catch {
-        Write-Verbose "Get-ProcessOwnerName($Id): $($_.Exception.Message)"
+        Write-Verbose "Get-ProcessOwnerName($ID): $($_.Exception.Message)"
         return ''
     }
 }
@@ -407,21 +407,21 @@ function Get-PortHolderServiceInfo {
     return $empty
 }
 
-# Internal: PIDs of every ancestor of $ProcessId, walked through ps(1). The
+# Internal: PIDs of every ancestor of $ProcessID, walked through ps(1). The
 # elevated takeover below must never stop the shell that launched this run --
 # with root behind the kill there is nothing left to refuse it, and the symptom
 # (the operator's terminal dies mid-bring-up) reads as a crash, not as a
 # deliberate act. Bounded hop count: a ppid cycle is not possible on a healthy
 # system, but a bounded walk cannot hang on an unhealthy one.
-function Get-ProcessAncestorId {
+function Get-ProcessAncestorID {
     [CmdletBinding()]
     [OutputType([int[]], [object[]])]
-    param([Parameter(Mandatory)][int]$ProcessId)
+    param([Parameter(Mandatory)][int]$ProcessID)
     $ids = [System.Collections.Generic.List[int]]::new()
     if ($PSVersionTable.Platform -ne 'Unix') {
         # 'ps' is an ALIAS for Get-Process on Windows, so the ps(1) argv below
         # would bind as cmdlet parameters and fail. .Parent walks the same chain.
-        $current = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+        $current = Get-Process -ID $ProcessID -ErrorAction SilentlyContinue
         for ($hop = 0; $hop -lt 32; $hop++) {
             try { $current = $current.Parent } catch { break }
             if (-not $current) { break }
@@ -435,17 +435,17 @@ function Get-ProcessAncestorId {
     # whose joined .Source is not a path.
     $psCmd = Get-Command ps -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $psCmd) { return @() }
-    $current = $ProcessId
+    $current = $ProcessID
     for ($hop = 0; $hop -lt 32; $hop++) {
         $parent = ''
         try { $parent = ((& $psCmd.Source -o ppid= -p $current 2>$null) | Out-String).Trim() } catch { break }
         if ($parent -notmatch '^\d+$') { break }
-        $parentId = [int]$parent
+        $parentID = [int]$parent
         # 1 (init/launchd) is protected unconditionally by the caller, and a
         # parent of 0 means the walk ran off the top of the tree.
-        if ($parentId -le 1) { break }
-        $ids.Add($parentId)
-        $current = $parentId
+        if ($parentID -le 1) { break }
+        $ids.Add($parentID)
+        $current = $parentID
     }
     return @($ids)
 }
@@ -457,24 +457,24 @@ function Get-ProcessAncestorId {
 function Get-PortHolderDescription {
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][int]$ProcessId)
+    param([Parameter(Mandatory)][int]$ProcessID)
     $detail = ''
     if ($PSVersionTable.Platform -eq 'Unix') {
         # Application, not the bare name: 'ps' is a Get-Process alias on Windows.
         # -First 1: two matches (/usr/bin/ps, /bin/ps) join into a bogus path.
         $psCmd = Get-Command ps -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($psCmd) {
-            try { $detail = ((& $psCmd.Source -o user=,comm= -p $ProcessId 2>$null) | Out-String).Trim() -replace '\s+', ' ' } catch {
-                Write-Verbose "Get-PortHolderDescription($ProcessId): ps failed"
+            try { $detail = ((& $psCmd.Source -o user=,comm= -p $ProcessID 2>$null) | Out-String).Trim() -replace '\s+', ' ' } catch {
+                Write-Verbose "Get-PortHolderDescription($ProcessID): ps failed"
             }
         }
     } else {
-        $proc  = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
-        $owner = Get-ProcessOwnerName -Id $ProcessId
+        $proc  = Get-Process -ID $ProcessID -ErrorAction SilentlyContinue
+        $owner = Get-ProcessOwnerName -ID $ProcessID
         if ($proc) { $detail = (@($owner, $proc.ProcessName) | Where-Object { $_ }) -join ' ' }
     }
-    if ($detail) { return "PID $ProcessId ($detail)" }
-    return "PID $ProcessId"
+    if ($detail) { return "PID $ProcessID ($detail)" }
+    return "PID $ProcessID"
 }
 
 # See https://yuruna.link/4213a0b3-00d0
@@ -527,7 +527,7 @@ function Stop-ProcessWithElevation {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'The single ShouldProcess gate for the whole takeover lives in Invoke-PortTakeover, its only caller. A second gate here would ask the operator again per signal (TERM, then KILL) about a decision already made.')]
     param(
-        [Parameter(Mandatory)][int[]]$ProcessId,
+        [Parameter(Mandatory)][int[]]$ProcessID,
         [Parameter(Mandatory)][ValidateSet('TERM', 'KILL')][string]$Signal,
         [switch]$AsRoot
     )
@@ -608,7 +608,7 @@ function Invoke-PortTakeover {
     $result.Attempted = $true
 
     # pid 1, this process, and its ancestors are off limits in BOTH phases.
-    $protected = @(1, $PID) + @(Get-ProcessAncestorId -ProcessId $PID)
+    $protected = @(1, $PID) + @(Get-ProcessAncestorID -ProcessID $PID)
     $stopped   = [System.Collections.Generic.List[int]]::new()
 
     # Chooses targets, announces them, and stops them with $StopAction. Shared by
@@ -619,7 +619,7 @@ function Invoke-PortTakeover {
         $targets = @($Candidate | Select-Object -Unique | Where-Object { $protected -notcontains $_ })
         if (-not $targets.Count) { return @() }
         foreach ($target in $targets) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b4f8483900527385' -Arguments @{ port = "$Port"; target = "$(Get-PortHolderDescription -ProcessId $target)"; why = "$Why" }) -InformationAction Continue
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b4f8483900527385' -Arguments @{ port = "$Port"; target = "$(Get-PortHolderDescription -ProcessID $target)"; why = "$Why" }) -InformationAction Continue
         }
         if (-not $PSCmdlet.ShouldProcess("PID(s) $($targets -join ', ')", (Format-YurunaOperatorMessage -Key 'remediation.operator_6856d456910a252e' -Arguments @{ port = "$Port" }))) { return @() }
         & $StopAction $targets
@@ -632,7 +632,7 @@ function Invoke-PortTakeover {
     if (-not $visible.Count) { $visible = @(Get-PortListenerPid -Port $Port) }
     $phase1 = @(& $stopHolders $visible '' {
         param([int[]]$Target)
-        foreach ($t in $Target) { Stop-Process -Id $t -Force -ErrorAction SilentlyContinue }
+        foreach ($t in $Target) { Stop-Process -ID $t -Force -ErrorAction SilentlyContinue }
     })
     if ($phase1.Count) {
         $result.Stopped = @($stopped)
@@ -662,7 +662,7 @@ function Invoke-PortTakeover {
     $rootVisible = @(Get-ElevatedPortListenerPid -Port $Port -AsRoot:$isRoot) + $visible
     $phase2 = @(& $stopHolders $rootVisible ' with elevation' {
         param([int[]]$Target)
-        Stop-ProcessWithElevation -ProcessId $Target -Signal TERM -AsRoot:$isRoot
+        Stop-ProcessWithElevation -ProcessID $Target -Signal TERM -AsRoot:$isRoot
     })
     $result.Stopped = @($stopped)
     if (-not $phase2.Count) {
@@ -674,7 +674,7 @@ function Invoke-PortTakeover {
         return $result
     }
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_1eadbbca80253986' -Arguments @{ port = "$Port"; join = "$($phase2 -join ', ')" }) -InformationAction Continue
-    Stop-ProcessWithElevation -ProcessId $phase2 -Signal KILL -AsRoot:$isRoot
+    Stop-ProcessWithElevation -ProcessID $phase2 -Signal KILL -AsRoot:$isRoot
     if (Test-PortListenerFree -Port $Port -BudgetMs 3000) {
         $result.Freed = $true
         return $result
@@ -793,9 +793,9 @@ function Resolve-PortOrphan {
         # harness takes over only listeners it started.
         # See https://yuruna.link/42d69dfa-0012
         $socketLines = @(foreach ($socketPid in @(Get-PortSocketOwnerPid -Port $Port | Where-Object { $_ -ne 4 })) {
-                $socketProc = Get-Process -Id $socketPid -ErrorAction SilentlyContinue
+                $socketProc = Get-Process -ID $socketPid -ErrorAction SilentlyContinue
                 if (-not $socketProc) { continue }   # exited since the TCP table was read
-                $socketOwner = Get-ProcessOwnerName -Id $socketPid
+                $socketOwner = Get-ProcessOwnerName -ID $socketPid
                 if ($socketOwner) { Format-YurunaOperatorMessage -Key 'remediation.port_holder_owned' -Arguments @{ port = $Port; pid = $socketPid; process = $socketProc.ProcessName; owner = $socketOwner } }
                 else { Format-YurunaOperatorMessage -Key 'remediation.port_holder' -Arguments @{ port = $Port; pid = $socketPid; process = $socketProc.ProcessName } }
             })
@@ -850,9 +850,9 @@ function Resolve-PortOrphan {
     # holder is unreclaimable, nothing is stopped.
     $reclaimable = @()
     foreach ($holderPid in $holderPids) {
-        $proc = Get-Process -Id $holderPid -ErrorAction SilentlyContinue
+        $proc = Get-Process -ID $holderPid -ErrorAction SilentlyContinue
         if (-not $proc) { continue }   # exited since the OS query
-        $owner     = Get-ProcessOwnerName -Id $holderPid
+        $owner     = Get-ProcessOwnerName -ID $holderPid
         $isPwsh    = $proc.ProcessName -match '^(pwsh|PowerShell|powershell)$'
         $ownedByUs = Test-OwnedByCurrentUser -Owner $owner
 
@@ -887,7 +887,7 @@ function Resolve-PortOrphan {
         # outcome. Never Write-Output, which this function's single hashtable
         # result would collect alongside it.
         Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_dc6eed0a67b49afe' -Arguments @{ port = "$Port"; holderPid = "$($r.HolderPid)"; startTime = "$($r.Proc.StartTime)" })
-        Stop-Process -Id $r.HolderPid -Force -ErrorAction SilentlyContinue
+        Stop-Process -ID $r.HolderPid -Force -ErrorAction SilentlyContinue
     }
 
     # HTTP.sys releases the reservation async after the owner exits; poll the
@@ -922,11 +922,11 @@ function Resolve-PortOrphan {
 function Get-YurunaConfigServeScriptPath {
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][int]$ProcessId)
+    param([Parameter(Mandatory)][int]$ProcessID)
 
     try {
         if ($IsLinux) {
-            $arguments = [IO.File]::ReadAllText("/proc/$ProcessId/cmdline").Split([char]0)
+            $arguments = [IO.File]::ReadAllText("/proc/$ProcessID/cmdline").Split([char]0)
         } else {
             if (-not ('Yuruna.ConfigServiceProcessArguments' -as [type])) {
                 Add-Type -TypeDefinition @'
@@ -994,9 +994,9 @@ namespace Yuruna {
 '@ -ErrorAction Stop
             }
             $arguments = if ($IsMacOS) {
-                [Yuruna.ConfigServiceProcessArguments]::FromMacProcess($ProcessId)
+                [Yuruna.ConfigServiceProcessArguments]::FromMacProcess($ProcessID)
             } elseif ($IsWindows) {
-                $line = [string](Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId" -ErrorAction Stop).CommandLine
+                $line = [string](Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessID" -ErrorAction Stop).CommandLine
                 [Yuruna.ConfigServiceProcessArguments]::FromWindowsCommandLine($line)
             }
         }
@@ -1014,7 +1014,7 @@ namespace Yuruna {
             if ([IO.Path]::IsPathFullyQualified($path) -and [IO.Path]::GetFileName($path) -eq 'Start-ConfigService.ps1') { return $path }
         }
     } catch {
-        Write-Verbose "Could not verify the config service invocation of PID $ProcessId."
+        Write-Verbose "Could not verify the configuration service invocation of PID $ProcessID."
     }
     return ''
 }
@@ -1022,16 +1022,16 @@ namespace Yuruna {
 function Resolve-YurunaConfigPortHolder {
     <#
     .SYNOPSIS
-        Free $Port of a config service this user left running, and name any
+        Free $Port of a configuration service this user left running, and name any
         other holder: @{ Status = Free | Recovered | Conflict; Pids; Detail }.
     .DESCRIPTION
-        A config service keeps serving after its PID file is gone, for example
+        A configuration service keeps serving after its PID file is gone, for example
         when the runtime tree it started from was removed or replaced. It then
         holds the port with a certificate authority no newly seeded guest
         trusts, and a new listener cannot bind it. A holder is stopped only
         when it is provably such a service: a pwsh process this user owns,
         whose command line runs Start-ConfigService.ps1 -Serve from ScriptPath,
-        and that is neither this process nor one of its ancestors. A config
+        and that is neither this process nor one of its ancestors. A configuration
         service of another checkout or worktree serves that tree's guests, so
         it is a Conflict too, as is any other holder or a held port whose
         holder cannot be identified, and then nothing is stopped. A Recovered
@@ -1062,20 +1062,20 @@ function Resolve-YurunaConfigPortHolder {
         $holderPids = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
             ForEach-Object { [int]$_.OwningProcess } | Select-Object -Unique)
     }
-    $protected = @(1, $PID) + @(Get-ProcessAncestorId -ProcessId $PID)
+    $protected = @(1, $PID) + @(Get-ProcessAncestorID -ProcessID $PID)
     $pathComparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
     $reclaimable = [System.Collections.Generic.List[object]]::new()
     foreach ($holderPid in $holderPids) {
-        $proc = Get-Process -Id $holderPid -ErrorAction SilentlyContinue
+        $proc = Get-Process -ID $holderPid -ErrorAction SilentlyContinue
         if (-not $proc) { continue }
-        $owner = Get-ProcessOwnerName -Id $holderPid
+        $owner = Get-ProcessOwnerName -ID $holderPid
         $holderScript = if ($proc.ProcessName -match '^(pwsh|powershell)$' -and $protected -notcontains $holderPid -and
-            (Test-OwnedByCurrentUser -Owner $owner)) { Get-YurunaConfigServeScriptPath -ProcessId $holderPid }
+            (Test-OwnedByCurrentUser -Owner $owner)) { Get-YurunaConfigServeScriptPath -ProcessID $holderPid }
         if ($holderScript -and [string]::Equals($holderScript, $ScriptPath, $pathComparison)) { $reclaimable.Add($proc); continue }
         # A process's other arguments may hold secrets. Report the verified
-        # script path for another config service and the program name otherwise.
-        $detail = if ($holderScript) { "PID $holderPid, the config service of another checkout or worktree: $holderScript" }
-                  else { "$(Get-PortHolderDescription -ProcessId $holderPid)" }
+        # script path for another configuration service and the program name otherwise.
+        $detail = if ($holderScript) { "PID $holderPid, Start-ConfigService.ps1 -Serve from another checkout or worktree: $holderScript" }
+                  else { "$(Get-PortHolderDescription -ProcessID $holderPid)" }
         return @{ Status = 'Conflict'; Pids = $holderPids; Detail = $detail }
     }
     if ($reclaimable.Count -eq 0) {
@@ -1089,11 +1089,11 @@ function Resolve-YurunaConfigPortHolder {
             return @{ Status = 'Conflict'; Pids = $holderPids; Detail = "PID $($proc.Id) was not stopped" }
         }
         Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_dc6eed0a67b49afe' -Arguments @{ port = "$Port"; holderPid = "$($proc.Id)"; startTime = "$($proc.StartTime)" })
-        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        Stop-Process -ID $proc.Id -Force -ErrorAction SilentlyContinue
     }
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
     while ([DateTime]::UtcNow -lt $deadline) {
-        if (-not @($reclaimable | Where-Object { Get-Process -Id $_.Id -ErrorAction SilentlyContinue }).Count -and -not (& $accepting)) {
+        if (-not @($reclaimable | Where-Object { Get-Process -ID $_.Id -ErrorAction SilentlyContinue }).Count -and -not (& $accepting)) {
             return @{ Status = 'Recovered'; Pids = $holderPids; Detail = "PID $($holderPids -join ', ')" }
         }
         Start-Sleep -Milliseconds 200

@@ -9,6 +9,7 @@
   var canMutate = false;
   var gateConfigured = false;
   var labTokenGate = false;
+  var sharedImages = false;
   var timer = null;
   // null means the order the API sent, which is what the table shows until the
   // operator clicks a header.
@@ -33,6 +34,7 @@
 
   function renderStatus(st) {
     var ag = st.agent || {};
+    sharedImages = ag.imagesMode === 'nas';
     setCard('ag-pool', ag.poolAvailable ? window.YurunaI18n.t("download.available") : window.YurunaI18n.t("download.unavailable"));
     var pd = document.getElementById('ag-pooldir');
     if (pd) pd.textContent = ag.imagesDir || ag.poolDir || '';
@@ -41,6 +43,7 @@
     // downloading", so name the holder rather than just the mode.
     setCard('ag-lease', ag.readOnly ? window.YurunaI18n.t("download.read_only") : window.YurunaI18n.t("download.writer"),
       ag.readOnly ? window.YurunaI18n.t("download.held_by_value1", {value1: (ag.leaseHolder || 'another agent')}) : ag.leaseError || (ag.leaseHolder || ''));
+    document.getElementById('ag-lease-card').hidden = sharedImages;
 
     var every = ag.scanIntervalSeconds ? window.YurunaI18n.t("download.every_value1", {value1: (Y.duration(ag.scanIntervalSeconds))}) : '--';
     var scanSub = window.YurunaI18n.t("download.last_value1", {value1: (Y.stamp(ag.lastScanUtc))});
@@ -93,7 +96,11 @@
     fill.style.width = pct.toFixed(1) + '%';
     var bar = Y.el('span', { class: 'progress' }, [fill]);
     var label = img.bytesTotal > 0 ? ("" + (Y.bytes(img.bytesDone)) + " / " + (Y.bytes(img.bytesTotal)) + "") : ("" + Y.displayState(img.phase || 'working') + "...");
-    return Y.el('div', {}, [Y.el('span', { class: 'muted', text: (img.phase ? Y.displayState(img.phase) + ' - ' : '') + label }), bar]);
+    var details = [Y.el('span', { class: 'muted', text: (img.phase ? Y.displayState(img.phase) + ' - ' : '') + label }), bar];
+    if (img.backupEligibleAt) {
+      details.push(Y.el('div', { class: 'muted', text: window.YurunaI18n.t('download.backup_eligible_at', {time: Y.stamp(img.backupEligibleAt)}) }));
+    }
+    return Y.el('div', {}, details);
   }
 
   function verifiedCell(img) {
@@ -191,6 +198,7 @@
     wrap.appendChild(mk(window.YurunaI18n.t("download.force_refresh"), '',
       function (ev) { return act(img, 'refresh', null, rowOf(ev)); },
       canMutate && img.supported));
+    if (sharedImages) { return wrap; }
     wrap.appendChild(mk(window.YurunaI18n.t("download.delete"), 'danger',
       function (ev) {
         return act(img, 'delete',
@@ -386,7 +394,7 @@
 
 
   // --- REGION: Data
-  // Header version + host id and the footer bar. The countdown drives load()
+  // Header version + host ID and the footer bar. The countdown drives load()
   // rather than a reload: a reload would wipe a half-typed lab token out of the
   // unlock form. stamp() (not markLoaded) records each poll, because a 5 s poll
   // that reset the 60 s countdown would pin it at 60 and it would never fire.
@@ -405,13 +413,21 @@
       renderTotals(cat.totals || {});
       document.getElementById('as-of').textContent = window.YurunaI18n.t("download.as_of_value1_273588ee", {value1: (Y.stamp(cat.asOfUtc))});
       chrome.stamp();
-      if (!cat.poolAvailable) {
+      if (cat.catalogPendingSeconds) {
+        Y.notice('warn', window.YurunaI18n.t('download.catalog_refresh_pending', {
+          seconds: cat.catalogPendingSeconds, time: Y.stamp(cat.asOfUtc)
+        }));
+      } else if (!cat.poolAvailable) {
         Y.notice('warn', window.YurunaI18n.t("download.the_pool_share_is_not_available_the_agent_still_answers_metadata_"));
       } else {
         Y.clearNotice();
       }
     }, function (e) {
-      Y.notice('error', e.message);
+      if (e.reason === 'catalog-pending') {
+        Y.notice('warn', e.message);
+      } else {
+        Y.notice('error', window.YurunaI18n.t('download.catalog_request_failed', {detail: e.message}));
+      }
       window.YurunaFirstUsable.mark('test/extension/download-agent-service/server/internal/httpsrv/web/index.html', 'error');
     }).then(function () {
       window.YurunaFirstUsable.release('primary');

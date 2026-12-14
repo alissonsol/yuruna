@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 4253ddeb-5580-1ecb-1ae9-590969e1bd2e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 # locale: pt-BR  domain: status
 
 @{
-    'status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy' = 'Um ciclo está em execução atualmente. Salve a configuração, aborte o ciclo em execução e inicie um novo? As VMs em andamento são removidas primeiro -- isto não é instantâneo: cada VM em execução é dada até ~ 30 segundos para desligar (macOS/UTM é o mais lento), assim com várias VMs acima do novo ciclo pode levar um minuto ou dois para começar.'
+    'status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy' = 'Salvar a configuração, cancelar o ciclo atual e iniciar outro? Cada VM terá cerca de 30 segundos para desligar antes da remoção. Com várias VMs, isso pode levar um ou dois minutos, especialmente no macOS/UTM.'
     'status.add_item' = '+ adicionar item'
     'status.add_item_all_guests_added' = '+ adicionar item (todos os convidados adicionados)'
     'status.aggregate_summary' = @{
@@ -219,7 +219,7 @@
     'status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf' = 'método não permitido; POST o órgão de controle'
     'status.api_method_not_allowed_post_the_dump_body_fa73866b' = 'método não permitido; POST o corpo de despejo'
     'status.api_no_break_active_bc29bdab' = 'sem quebra ativa'
-    'status.api_no_caching_proxy_service_ca_resolvable_f924b0aa' = 'não é possível resolver caching-proxy-service CA'
+    'status.api_no_caching_proxy_service_ca_resolvable_f924b0aa' = 'não é possível resolver proxy de cache CA'
     'status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2' = @(
         'Nenhum ciclo '
         @{
@@ -351,9 +351,9 @@
     )
     'status.banner_stopped' = 'O corredor de teste parou'
     'status.banner_unguarded' = 'Teste em andamento sem o watchdog de etapas; o executor limita este ciclo em seu lugar'
-    'status.cache_caching_proxy_service_306beb37' = 'Serviço de cache-proxy:'
+    'status.cache_caching_proxy_service_306beb37' = 'Proxy de cache:'
     'status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d' = @(
-        'Serviço de cache-proxy: configurado no '
+        'Proxy de cache: configurado no '
         @{
             'arg' = 'address'
             'type' = 'detail'
@@ -361,20 +361,20 @@
         }
         ', não respondendo'
     )
-    'status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf' = 'Serviço de cache-proxy: detectado (mapa do porto falhou)'
-    'status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937' = 'Serviço de cache-proxy: detectado (mapa de porta de propriedade de uma apresentação)'
-    'status.cache_caching_proxy_service_not_detected_eeb2edfb' = 'Serviço de cache-proxy: não detectado'
+    'status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf' = 'Proxy de cache: detectado (mapa do porto falhou)'
+    'status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937' = 'Proxy de cache: detectado (mapa de porta de propriedade de uma apresentação)'
+    'status.cache_caching_proxy_service_not_detected_eeb2edfb' = 'Proxy de cache: não detectado'
     'status.cache_detected_b96da48a' = 'detectado'
     'status.caching_proxy_test_endpoint_unavailable_value1' = @(
-        'Endpoint do teste de cache-proxy não disponível: '
+        'Endpoint do teste de proxy de cache não disponível: '
         @{
             'arg' = 'value1'
             'type' = 'detail'
             'trust' = 'external'
         }
     )
-    'status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host' = 'O teste de cache-proxy cronometrado (15 s) - não é acessível a partir desta máquina?'
-    'status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65' = 'O teste de cache-proxy cronometrado (15 s) — não é acessível a partir desta máquina?'
+    'status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host' = 'O teste de proxy de cache cronometrado (15 s) - não é acessível a partir desta máquina?'
+    'status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65' = 'O teste de proxy de cache cronometrado (15 s) — não é acessível a partir desta máquina?'
     'status.commit' = 'Enviar'
     'status.config' = 'Configuração'
     'status.config_add_user' = 'Adicionar usuário'
@@ -395,18 +395,21 @@
     'status.config_field_alwaysredownload' = 'sempreRedownload'
     'status.config_field_apikey' = 'Chave de API'
     'status.config_field_armwindowhours' = 'BraçoWindowHours'
-    'status.config_field_autoremediation' = 'AutoRemediação'
-    'status.config_field_autorepairafterstalls' = 'AutoRepairAfterStalls'
+    'status.config_field_automaticrepair_enabled' = 'ativar o reparo automático do ciclo'
+    'status.config_field_autoremediation' = 'reparo automático'
+    'status.config_field_autorepairafterstalls' = 'limite de travamentos para reparo automático do hospedeiro'
     'status.config_field_autoseed' = 'AutoSeed'
     'status.config_field_bootdelayseconds' = 'bootDelaySeconds'
-    'status.config_field_cachingproxyip' = 'cachingProxyIp'
-    'status.config_field_chardelayms' = 'CharDelayMs'
+    'status.config_field_cachingproxyip' = 'endereço IP do proxy de cache'
+    'status.config_field_chardelayms' = 'intervalo entre caracteres'
     'status.config_field_cleanupvmnameprefixes' = 'limpezaVmNamePrefixes'
-    'status.config_field_configservice' = 'configService'
-    'status.config_field_configurationgitpath' = 'Caminho do repositório Git de configuração'
-    'status.config_field_configurationgiturl' = 'intençãoGitUrl'
+    'status.config_field_configservice' = 'serviço de configuração'
+    'status.config_field_configurationgitpath' = 'Caminho do repositório de configuração do grupo'
+    'status.config_field_configurationgiturl' = 'URL do repositório de configuração do grupo'
+    'status.config_field_configurationservice_enabled' = 'ativar o serviço de configuração'
     'status.config_field_corporate' = 'Identidade corporativa'
     'status.config_field_createdutc' = 'Criado em (UTC)'
+    'status.config_field_cycle' = 'ciclo'
     'status.config_field_cycledelayseconds' = 'cicloAtrasoSegundos'
     'status.config_field_discoveryintervalseconds' = 'descobertaIntervalSegundos'
     'status.config_field_domain' = 'Domínio'
@@ -417,10 +420,12 @@
     'status.config_field_frameworkurl' = 'frameworkUrl'
     'status.config_field_freshnessseconds' = 'frescuraSegundos'
     'status.config_field_fromemail' = 'E-mail do remetente'
-    'status.config_field_ghtoken' = 'ghToken'
+    'status.config_field_ghtoken' = 'token do GitHub'
     'status.config_field_guestquarantine' = 'convidadoQuarantina'
     'status.config_field_guestsequence' = 'convidadoSequência'
-    'status.config_field_hostservice' = 'hostService'
+    'status.config_field_hostservice' = 'serviço do hospedeiro'
+    'status.config_field_hostservice_enabled' = 'ativar o serviço do hospedeiro'
+    'status.config_field_hostservice_port' = 'porta do serviço do hospedeiro'
     'status.config_field_lab' = 'Laboratório'
     'status.config_field_labhealth' = 'labHealth'
     'status.config_field_language' = 'idioma'
@@ -429,7 +434,7 @@
     'status.config_field_localosuser' = 'Usuário do sistema operacional local'
     'status.config_field_loglevel' = 'Nível de log'
     'status.config_field_maxattempts' = 'maxAttentações'
-    'status.config_field_maxattemptspercycle' = 'maxAttemptsPerCycle'
+    'status.config_field_maxattemptspercycle' = 'limite de tentativas de reparo'
     'status.config_field_maxholdattempts' = 'maxHoldAttentações'
     'status.config_field_minintervalseconds' = 'minIntervalSegundos'
     'status.config_field_movelogstopoolstorage' = 'moveLogsToPoolStorage'
@@ -440,16 +445,16 @@
     'status.config_field_pollseconds' = 'pollSeconds'
     'status.config_field_pool' = 'grupo'
     'status.config_field_poolpath' = 'Caminho do pool'
-    'status.config_field_poolstoragelocalpath' = 'poolStorageLocalPath'
-    'status.config_field_poolstoragenetworkpath' = 'poolStorageNetworkPath'
-    'status.config_field_poolstoragenetworkuser' = 'poolStorageNetworkUser'
+    'status.config_field_poolstoragelocalpath' = 'ponto de montagem do armazenamento do grupo'
+    'status.config_field_poolstoragenetworkpath' = 'caminho de rede do armazenamento do grupo'
+    'status.config_field_poolstoragenetworkuser' = 'conta SMB do armazenamento do grupo'
     'status.config_field_port' = 'porto'
     'status.config_field_preambletimeoutseconds' = 'preâmbuloTimeoutSeconds'
     'status.config_field_prefetchleadseconds' = 'prefetchLeadSeconds'
     'status.config_field_projecturl' = 'projetoUrl'
     'status.config_field_pulltimeoutseconds' = 'puxTimeoutSeconds'
     'status.config_field_recentdisplaycount' = 'RecentDisplayCount'
-    'status.config_field_refreshseconds' = 'atualizarSegundos'
+    'status.config_field_refreshseconds' = 'intervalo de atualização da imagem da VM'
     'status.config_field_repositories' = 'repositórios'
     'status.config_field_require' = 'exigir'
     'status.config_field_resend' = 'Resend'
@@ -462,15 +467,14 @@
     'status.config_field_skipcycles' = 'skipCycles'
     'status.config_field_starttimeoutseconds' = 'startTimeoutSeconds'
     'status.config_field_stashpath' = 'Caminho do stash'
-    'status.config_field_stashstoragelocalpath' = 'stashStorageLocalPath'
-    'status.config_field_stashstoragenetworkpath' = 'stashStorageNetworkPath'
-    'status.config_field_stashstoragenetworkuser' = 'stashStorageNetworkUser'
-    'status.config_field_steptimeoutseconds' = 'stepTimeoutSeconds'
-    'status.config_field_stoponfailure' = 'stopOnFailure'
+    'status.config_field_stashstoragelocalpath' = 'ponto de montagem do armazenamento do stash'
+    'status.config_field_stashstoragenetworkpath' = 'caminho de rede do armazenamento do stash'
+    'status.config_field_stashstoragenetworkuser' = 'conta SMB do armazenamento do stash'
+    'status.config_field_steptimeoutseconds' = 'tempo limite da etapa'
+    'status.config_field_stoponfailure' = 'interromper o ciclo em caso de falha'
     'status.config_field_strict' = 'Exigir usuários declarados'
     'status.config_field_subscribers' = 'Assinantes'
     'status.config_field_successesbeforerearm' = 'sucessosAntes deRearmar'
-    'status.config_field_testcycle' = 'testCycle'
     'status.config_field_testvmnameprefix' = 'testVmNamePrefix'
     'status.config_field_timeoutseconds' = 'timeoutSeconds'
     'status.config_field_transport' = 'Transporte'
@@ -504,7 +508,7 @@
     )
     'status.config_override_launch_record' = 'O registro de inicialização do runner'
     'status.config_override_pool_manifest' = 'O manifesto do pool'
-    'status.config_pool_overlays_hidden' = 'As substituições do pool para testCycle não aparecem aqui.'
+    'status.config_pool_overlays_hidden' = 'As substituições do pool para cycle não aparecem aqui.'
     'status.config_read_only' = 'Somente leitura'
     'status.config_reload_edits' = '1 Recarregar e perder minhas alterações'
     'status.config_reload_required' = 'Recarregue este documento antes de salvar novamente.'
@@ -647,13 +651,13 @@
     'status.control_verifier_unavailable' = 'O serviço do hospedeiro desta máquina não pôde carregar seu verificador de token (verifique test/status/runtime/server.err na máquina).'
     'status.could_not_check_the_cycle_folder_first' = 'Não foi possível verificar a pasta do ciclo primeiro.'
     'status.could_not_determine_runner_status_value1_save_and_start_cycle_any' = @(
-        'Não foi possível determinar o estado de execução ('
+        'Estado do executor desconhecido ('
         @{
             'arg' = 'value1'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '). Gravar e iniciar o ciclo de qualquer forma? As VMs em andamento (se existirem) são removidas primeiro -- até ~ 30 segundos por VM em execução (macOS/UTM é a mais lenta), por isso o novo ciclo pode demorar um minutos ou dois para começar.'
+        '). Salvar e iniciar um ciclo mesmo assim? Cada VM terá cerca de 30 segundos para desligar antes da remoção. Com várias VMs, isso pode levar um ou dois minutos, especialmente no macOS/UTM.'
     )
     'status.could_not_load_aggregates_value1' = @(
         'Não foi possível carregar agregados: '
@@ -793,7 +797,7 @@
     'status.empty_array' = '(array vazio)'
     'status.empty_object' = '(objeto vazio)'
     'status.empty_value' = '(vazio)'
-    'status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi' = 'Digite um endereço IP válido para testar a conectividade caching-proxy-service da máquina.'
+    'status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi' = 'Digite um endereço IP válido para testar a conectividade proxy de cache do hospedeiro.'
     'status.enum_invalid' = @(
         @{
             'arg' = 'value'
@@ -919,7 +923,7 @@
     )
     'status.guest_sequence_no_plan' = 'Nenhum plano resolvido é gravado para o último ciclo.'
     'status.guide' = 'Guia'
-    'status.host' = 'Máquina'
+    'status.host' = 'Hospedeiro'
     'status.host_diagnostic_pending' = 'Coletando diagnósticos do hospedeiro; isso pode levar um minuto...'
     'status.host_diagnostic_timeout' = @(
         'Os diagnósticos do hospedeiro não terminaram em '
@@ -1900,7 +1904,7 @@
             )
         }
     }
-    'status.leave_the_field_to_test_caching_proxy_service_from_host' = 'Deixe o campo para testar o serviço de cache-proxy do host.'
+    'status.leave_the_field_to_test_caching_proxy_service_from_host' = 'Deixe o campo para testar o proxy de cache do host.'
     'status.loaded' = 'Carregado:'
     'status.loading' = 'Carregando...'
     'status.loading_47d2a515' = 'Carregando...'
@@ -1997,7 +2001,7 @@
     'status.no_data' = '(sem dados)'
     'status.no_ip_set_nothing_to_test' = 'Nenhum conjunto IP — nada a testar.'
     'status.no_output' = '(sem saída)'
-    'status.no_perf_data_yet_run_at_least_one_test_cycle' = 'Ainda não existem dados perf — execute pelo menos um ciclo de ensaio.'
+    'status.no_perf_data_yet_run_at_least_one_cycle' = 'Ainda não existem dados perf — execute pelo menos um ciclo de ensaio.'
     'status.no_test_data_yet' = 'Nenhum dado de teste ainda'
     'status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected' = 'Não é um endereço IPv4 ou IPv6. O salvamento será rejeitado.'
     'status.not_a_valid_ipv4_or_ipv6_address_test_skipped' = 'Não é um endereço IPv4 ou IPv6 válido — o teste foi ignorado.'
@@ -2062,7 +2066,7 @@
     'status.pill_start_guestos' = 'Iniciar o SO'
     'status.pill_start_guestworkload' = 'Carga de trabalho'
     'status.preflight_failed' = 'Falha na verificação prévia'
-    'status.process_environment_value_the_host_service_inherited_at_startup' = 'O valor do ambiente do processo do serviço do hospedeiro herdado na inicialização. Somente para leitura aqui; fonte de retorno somente: no início do ciclo o campo vmStart.cachingProxyIp acima é pesquisado primeiro e ganha quando suas respostas de 3128. Exportar isso no shell que lança o Start-TestRunner.ps1 para hosts cujo campo de configuração está vazio.'
+    'status.process_environment_value_the_host_service_inherited_at_startup' = 'Valor alternativo somente leitura do ambiente do serviço do hospedeiro. No início do ciclo, vmStart.cachingProxyIPAddress tem prioridade se a porta 3128 responder. Exporte o valor no shell que inicia Start-TestRunner.ps1.'
     'status.quarantine_pinned' = @(
         'Quarentenado após falhas repetidas da mesma classe (esqueceu até um novo commit; fixado em '
         @{
@@ -2090,16 +2094,16 @@
     )
     'status.resume' = 'Continuar'
     'status.resume_in_place' = 'Retomar a sequência no lugar (sem restauração de instantâneo)'
-    'status.run_command1_to_start_a_test_cycle' = @(
+    'status.run_command1_to_start_a_cycle' = @(
         'Execute '
         @{
             'arg' = 'command1'
             'type' = 'token'
             'trust' = 'internal'
         }
-        ' para iniciar um ciclo de teste.'
+        ' para iniciar um ciclo.'
     )
-    'status.run_start_testrunner_ps1_to_start_a_test_cycle' = 'Executar Start-TestRunner.ps1 para iniciar um ciclo de teste.'
+    'status.run_start_testrunner_ps1_to_start_a_cycle' = 'Executar Start-TestRunner.ps1 para iniciar um ciclo.'
     'status.runner_attempt_failed' = @(
         'A tentativa do executor falhou: '
         @{
@@ -2116,7 +2120,7 @@
             'trust' = 'external'
         }
     )
-    'status.runner_attempts_description' = 'As falhas das últimas 20 tentativas do executor permanecem aqui após a recuperação, assim como até 30 falhas mais antigas seguidas por uma tentativa posterior que passou. As falhas na verificação prévia ocorrem antes do início de um novo ciclo de testes.'
+    'status.runner_attempts_description' = 'Exibe as falhas das últimas 20 tentativas do executor e até 30 falhas anteriores seguidas de sucesso. As verificações preliminares ocorrem antes do ciclo.'
     'status.runner_attempts_empty' = 'Nenhuma falha de tentativa do executor retida.'
     'status.runner_attempts_title' = 'Falhas nas tentativas do executor'
     'status.runner_attempts_unavailable' = 'O histórico de tentativas do executor está indisponível.'
@@ -2145,7 +2149,7 @@
         }
         '.'
     )
-    'status.runner_resident_unreported' = 'O executor residente não informou seu commit e seu horário de início. Um executor iniciado antes de esse relatório existir passa a informá-los após o próximo reinício.'
+    'status.runner_resident_unreported' = 'O executor externo ainda não informou o commit nem a hora de início. Versões anteriores informam ambos ao reiniciar.'
     'status.save' = 'Gravar'
     'status.save_and_start_cycle' = 'Salvar e iniciar o ciclo'
     'status.save_and_start_cycle_failed_value1' = @(
@@ -2268,13 +2272,13 @@
         ' segundos; verifique o hospedeiro.'
     )
     'status.start_cycle_not_spawned' = @(
-        'A reinicialização do ciclo foi solicitada, mas não foi possível confirmar o estado do runner, então nenhum segundo runner foi iniciado ('
+        'Estado do executor desconhecido ('
         @{
             'arg' = 'reason'
             'type' = 'identifier'
             'trust' = 'external'
         }
-        '). Um runner em execução reinicia seu ciclo; se nenhum estiver em execução, inicie-o no hospedeiro.'
+        '). Para evitar um segundo executor, foi solicitado apenas o reinício do ciclo. Se não houver um executor ativo, inicie-o no hospedeiro.'
     )
     'status.start_cycle_queued' = 'start-cycle aceito; parando as VMs em andamento e iniciando o runner...'
     'status.start_cycle_runner_started' = 'Runner iniciado'
@@ -2284,7 +2288,7 @@
     'status.status_unavailable' = 'Estado indisponível'
     'status.step_timing_unavailable' = 'Não foi registrado nenhum momento por etapa para este ciclo.'
     'status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va' = @(
-        'O serviço de cache-proxy de teste da máquina falhou ('
+        'O proxy de cache de teste do hospedeiro falhou ('
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -2304,7 +2308,7 @@
         ').'
     )
     'status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2' = @(
-        'Teste o serviço de cache-proxy da máquina com sucesso ('
+        'Teste o proxy de cache do hospedeiro com sucesso ('
         @{
             'arg' = 'value1'
             'type' = 'detail'
@@ -2321,7 +2325,7 @@
     'status.test_config_yml' = 'test.config.yml'
     'status.test_config_yml_yuruna' = 'test.config.yml — Yuruna'
     'status.test_sequences' = 'Sequências de ensaio'
-    'status.testing_caching_proxy_service_from_host' = 'Testando o serviço de cache-proxy da máquina...'
+    'status.testing_caching_proxy_service_from_host' = 'Testando o proxy de cache do hospedeiro...'
     'status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this' = 'O arquivo é construído apenas a partir de registros do servidor e baixado para esta máquina. Nenhum dado desta sessão de navegação está incluído.'
     'status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li' = 'A prova de controlo expirou.'
     'status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif' = 'A prova de controle foi rejeitada. Ela pode ter sido cunhada com uma chave de autenticação interna diferente da que este hospedeiro mantém; a nova inscrição com test/lab/Set-LabToken.ps1 as realinha.'

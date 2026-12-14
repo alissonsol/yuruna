@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 421a4d8a-ef0d-4f12-ab3c-235c0e8c3732
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,7 +37,7 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
       1. saveDiskSnapshot writes a manifest at the moment the
          hypervisor confirms the save succeeded. Payload: vmName,
          snapshotId, takenAtUtc, hostName, platform (HostType),
-         pid, cycleStartUtc, runId.
+         pid, cycleStartTimeUtc, runId.
       2. loadDiskSnapshot / recoverFromSnapshot read the manifest
          before invoking the hypervisor restore. If the manifest is
          missing, vmName / snapshotId don't match, or the platform
@@ -103,9 +103,9 @@ function Get-SnapshotManifestPath {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$SnapshotId
+        [Parameter(Mandatory)][string]$SnapshotID
     )
-    return (Join-Path (Get-SnapshotManifestDir) "${VMName}__${SnapshotId}.manifest.json")
+    return (Join-Path (Get-SnapshotManifestDir) "${VMName}__${SnapshotID}.manifest.json")
 }
 
 function Write-SnapshotManifest {
@@ -116,7 +116,7 @@ function Write-SnapshotManifest {
         helper.
     .PARAMETER VMName
         The VM the snapshot was taken on.
-    .PARAMETER SnapshotId
+    .PARAMETER SnapshotID
         Hypervisor-level snapshot id (Hyper-V checkpoint name, virsh
         snapshot name, UTM bundle name).
     .PARAMETER HostType
@@ -132,24 +132,24 @@ function Write-SnapshotManifest {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([string])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'Reads global:__YurunaCycleStartUtc + __YurunaRunId for manifest provenance.')]
+        Justification = 'Reads global:__YurunaCycleStartTimeUtc + __YurunaRunId for manifest provenance.')]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$SnapshotId,
+        [Parameter(Mandatory)][string]$SnapshotID,
         [string]$HostType = '',
         [hashtable]$Extra
     )
-    $path = Get-SnapshotManifestPath -VMName $VMName -SnapshotId $SnapshotId
+    $path = Get-SnapshotManifestPath -VMName $VMName -SnapshotID $SnapshotID
     if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.operator_e296050a160cc903'))) { return $null }
     $manifest = [ordered]@{
         vmName       = [string]$VMName
-        snapshotId   = [string]$SnapshotId
+        snapshotId   = [string]$SnapshotID
         hostType     = [string]$HostType
         hostName     = [string]([System.Net.Dns]::GetHostName())
         takenAtUtc   = (Get-Date).ToUniversalTime().ToString('o')
         writerPid    = $PID
-        cycleStartUtc      = if ($global:__YurunaCycleStartUtc) { [string]$global:__YurunaCycleStartUtc } else { $null }
-        runId        = if ($global:__YurunaRunId)   { [string]$global:__YurunaRunId }   else { $null }
+        cycleStartTimeUtc      = if ($global:__YurunaCycleStartTimeUtc) { [string]$global:__YurunaCycleStartTimeUtc } else { $null }
+        runId        = if ($global:__YurunaRunID)   { [string]$global:__YurunaRunID }   else { $null }
         manifestVersion = 1
     }
     if ($Extra) {
@@ -170,9 +170,9 @@ function Get-SnapshotManifest {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$SnapshotId
+        [Parameter(Mandatory)][string]$SnapshotID
     )
-    $path = Get-SnapshotManifestPath -VMName $VMName -SnapshotId $SnapshotId
+    $path = Get-SnapshotManifestPath -VMName $VMName -SnapshotID $SnapshotID
     if (-not (Test-Path -LiteralPath $path)) { return $null }
     try {
         $raw = Get-Content -Raw -LiteralPath $path -ErrorAction Stop
@@ -214,11 +214,11 @@ function Test-SnapshotManifestMatch {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$SnapshotId,
+        [Parameter(Mandatory)][string]$SnapshotID,
         [string]$HostType = ''
     )
-    $manifestPath = Get-SnapshotManifestPath -VMName $VMName -SnapshotId $SnapshotId
-    $manifest = Get-SnapshotManifest -VMName $VMName -SnapshotId $SnapshotId
+    $manifestPath = Get-SnapshotManifestPath -VMName $VMName -SnapshotID $SnapshotID
+    $manifest = Get-SnapshotManifest -VMName $VMName -SnapshotID $SnapshotID
     if (-not $manifest) {
         return @{
             Status       = 'missing'
@@ -231,8 +231,8 @@ function Test-SnapshotManifestMatch {
     if ($manifest.Contains('vmName') -and ([string]$manifest['vmName'] -ne [string]$VMName)) {
         $violations += "vmName mismatch (manifest='$($manifest['vmName'])', requested='$VMName')"
     }
-    if ($manifest.Contains('snapshotId') -and ([string]$manifest['snapshotId'] -ne [string]$SnapshotId)) {
-        $violations += "snapshotId mismatch (manifest='$($manifest['snapshotId'])', requested='$SnapshotId')"
+    if ($manifest.Contains('snapshotId') -and ([string]$manifest['snapshotId'] -ne [string]$SnapshotID)) {
+        $violations += "snapshotId mismatch (manifest='$($manifest['snapshotId'])', requested='$SnapshotID')"
     }
     if ($HostType -and $manifest.Contains('hostType') -and $manifest['hostType']) {
         if ([string]$manifest['hostType'] -ine [string]$HostType) {
@@ -258,9 +258,9 @@ function Remove-SnapshotManifest {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$SnapshotId
+        [Parameter(Mandatory)][string]$SnapshotID
     )
-    $path = Get-SnapshotManifestPath -VMName $VMName -SnapshotId $SnapshotId
+    $path = Get-SnapshotManifestPath -VMName $VMName -SnapshotID $SnapshotID
     if (-not (Test-Path -LiteralPath $path)) { return $false }
     if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.operator_ba76b397e425c192'))) { return $false }
     Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -333,7 +333,7 @@ function Test-SnapshotReusePolicy {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [Parameter(Mandatory)][string]$SnapshotId,
+        [Parameter(Mandatory)][string]$SnapshotID,
         [Parameter(Mandatory)][string]$HostType,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Policy,
         [Parameter(Mandatory)][System.Collections.IDictionary]$SourceIdentity,
@@ -343,10 +343,10 @@ function Test-SnapshotReusePolicy {
     if ([double]::IsNaN($maximumAge) -or [double]::IsInfinity($maximumAge) -or $maximumAge -le 0) {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_9b97bf35e35de969')
     }
-    $check = Test-SnapshotManifestMatch -VMName $VMName -SnapshotId $SnapshotId -HostType $HostType
+    $check = Test-SnapshotManifestMatch -VMName $VMName -SnapshotID $SnapshotID -HostType $HostType
     $m = $check.Manifest
     if ($check.Status -ne 'ok' -or -not $m -or $m.managedBaseline -ne $true -or
-        $m.vmName -ne $VMName -or $m.snapshotId -ne $SnapshotId -or
+        $m.vmName -ne $VMName -or $m.snapshotId -ne $SnapshotID -or
         $m.hostType -ne $HostType -or $m.hostName -ne [Net.Dns]::GetHostName()) {
         return @{ Status = 'refused'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_b4188041c1c0989b') }
     }
@@ -382,27 +382,27 @@ function Test-SnapshotReusePolicy {
 function Remove-StaleManagedSnapshot {
     <#
     .SYNOPSIS
-        Remove an explicitly managed stale baseline so its resource chain can rebuild it.
+        Remove an explicitly managed stale baseline so its dependency chain can rebuild it.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$SnapshotId,
+        [Parameter(Mandatory)][string]$SnapshotID,
         [Parameter(Mandatory)][string]$HostType,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Policy,
         [Parameter(Mandatory)][System.Collections.IDictionary]$SourceIdentity
     )
-    $check = Test-SnapshotReusePolicy -VMName $SnapshotId -SnapshotId $SnapshotId `
+    $check = Test-SnapshotReusePolicy -VMName $SnapshotID -SnapshotID $SnapshotID `
         -HostType $HostType -Policy $Policy -SourceIdentity $SourceIdentity
     if ($check.Status -ne 'stale' -or $Policy.rebuildOnMismatch -ne $true) { return $false }
-    if (-not $PSCmdlet.ShouldProcess($SnapshotId, (Format-YurunaOperatorMessage -Key 'runner.operator_9dbd3892b869c8bd'))) { return $false }
-    $state = Get-VMState -VMName $SnapshotId
+    if (-not $PSCmdlet.ShouldProcess($SnapshotID, (Format-YurunaOperatorMessage -Key 'runner.operator_9dbd3892b869c8bd'))) { return $false }
+    $state = Get-VMState -VMName $SnapshotID
     if ($state -notin @('stopped', 'absent')) {
-        if (-not (Stop-VMForce -VMName $SnapshotId -Confirm:$false)) { return $false }
+        if (-not (Stop-VMForce -VMName $SnapshotID -Confirm:$false)) { return $false }
     }
-    if ($state -ne 'absent' -and -not (Remove-VM -VMName $SnapshotId -Confirm:$false)) { return $false }
-    if ((Get-VMState -VMName $SnapshotId) -ne 'absent') { return $false }
-    $null = Remove-SnapshotManifest -VMName $SnapshotId -SnapshotId $SnapshotId -Confirm:$false
+    if ($state -ne 'absent' -and -not (Remove-VM -VMName $SnapshotID -Confirm:$false)) { return $false }
+    if ((Get-VMState -VMName $SnapshotID) -ne 'absent') { return $false }
+    $null = Remove-SnapshotManifest -VMName $SnapshotID -SnapshotID $SnapshotID -Confirm:$false
     return $true
 }
 

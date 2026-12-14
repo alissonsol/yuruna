@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42a4a080-e1cd-4a2a-98ba-ffdbe804c002
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -69,7 +69,7 @@ function Get-CapabilityExtensionArea {
         $area = $document.Id.Substring('extension:'.Length)
         $active = @()
         try {
-            $cfg = Get-YurunaConfigContent -Id $document.Id -RepoRoot $RepoRoot -ThrowOnError
+            $cfg = Get-YurunaConfigContent -ID $document.Id -RepoRoot $RepoRoot -ThrowOnError
             if ($cfg.active) { $active = @($cfg.active) }
         } catch {
             Write-Verbose "Get-CapabilityExtensionArea: $area config unreadable: $($_.Exception.Message)"
@@ -140,7 +140,7 @@ function Write-HostCapabilityBanner {
     .SYNOPSIS
         Print the matrix to the Information stream as a single block.
         Designed to land in the cycle HTML log via Yuruna.Log's stream
-        proxy so post-mortem readers see what was actually wired at
+        proxy so postmortem readers see what was actually wired at
         cycle start.
     #>
     [CmdletBinding()]
@@ -439,7 +439,7 @@ function Write-HostRegistrationRecord {
     .SYNOPSIS
         Externalize this host's identity + capabilities as
         runtime/host.registration.json (served by the host service at
-        /runtime/host.registration.json) for the multi-host pool-aggregator service /
+        /runtime/host.registration.json) for the multi-host pool aggregator /
         pool-planner. Best-effort; never throws -- telemetry must not fail a cycle.
     .DESCRIPTION
         Built from Get-HostCapabilityMatrix + the process host identity so a pool
@@ -450,9 +450,9 @@ function Write-HostRegistrationRecord {
         network: the host keeps passing cycles in that state, so no cycle verdict a
         pool consumer can read ever names it.
         Written once per cycle at runner startup on the MAIN runspace, never from
-        the heartbeat threadpool timer (the scriptblock-as-TimerCallback trap).
+        the heartbeat thread pool timer (the scriptblock-as-TimerCallback trap).
         Resolves the runtime dir + hostId from $env:YURUNA_RUNTIME_DIR +
-        $global:__YurunaHostId (set by the entry point) rather than calling into
+        $global:__YurunaHostID (set by the entry point) rather than calling into
         Test.YurunaDir, to avoid foreign-module command-resolution surprises.
         capacity/ipPool/disk/supportedGuests are reserved (null) for Horizon B
         + the pool-planner, so those become a data-population step
@@ -465,7 +465,7 @@ function Write-HostRegistrationRecord {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Best-effort single-file telemetry write; never throws, overwrite is idempotent.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-        Justification = 'Reads the $global:__YurunaHostId / __YurunaRunId cross-host identity channels set by the entry point.')]
+        Justification = 'Reads the $global:__YurunaHostID / __YurunaRunId cross-host identity channels set by the entry point.')]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$HostType,
@@ -478,14 +478,14 @@ function Write-HostRegistrationRecord {
         # host.windows.hyper-v -> hyper-v ; host.ubuntu.kvm -> kvm ; host.macos.utm -> utm
         $hypervisor = ($HostType -replace '^host\.[^.]+\.', '')
         # See https://yuruna.link/4213a0b3-002d
-        $poolId   = $null
+        $poolID   = $null
         $poolGuid = $null
         $gating   = $null
         try {
             $poolStatePath = Join-Path $runtimeDir 'pool.state.json'
             if (Test-Path -LiteralPath $poolStatePath) {
                 $ps = Get-Content -Raw -LiteralPath $poolStatePath | ConvertFrom-Json -ErrorAction Stop
-                if ($ps -and -not [string]::IsNullOrWhiteSpace([string]$ps.poolId))   { $poolId   = [string]$ps.poolId }
+                if ($ps -and -not [string]::IsNullOrWhiteSpace([string]$ps.poolId))   { $poolID   = [string]$ps.poolId }
                 if ($ps -and -not [string]::IsNullOrWhiteSpace([string]$ps.poolGuid)) { $poolGuid = [string]$ps.poolGuid }
                 if ($ps -and ($null -ne $ps.gating)) { $gating = $ps.gating }
             }
@@ -494,7 +494,7 @@ function Write-HostRegistrationRecord {
         # without assuming 8080. Best-effort from hostService.port; null otherwise.
         $hostServicePort = $null
         try {
-            $cfgDoc = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot
+            $cfgDoc = Get-YurunaConfigContent -ID test-config -RepoRoot $RepoRoot
             if ($cfgDoc -and $cfgDoc['hostService'] -and $cfgDoc['hostService']['port']) { $hostServicePort = [int]$cfgDoc['hostService']['port'] }
         } catch { $null = $_ }
         # See https://yuruna.link/4213a0b3-002e
@@ -568,11 +568,11 @@ function Write-HostRegistrationRecord {
         } catch { Write-Verbose "host-network marker: $($_.Exception.Message)" }
         $record = [ordered]@{
             schemaVersion    = 1
-            hostId           = [string]$global:__YurunaHostId
+            hostId           = [string]$global:__YurunaHostID
             hostname         = [string]([System.Net.Dns]::GetHostName())
             hostType         = $HostType
             hypervisor       = $hypervisor
-            poolId           = $poolId
+            poolId           = $poolID
             poolGuid         = $poolGuid
             gating           = $gating
             capabilities     = $cap
@@ -582,7 +582,7 @@ function Write-HostRegistrationRecord {
             projectCommit    = $projectCommit
             projectAccess    = $projectAccess
             network          = $network
-            runId           = [string]$global:__YurunaRunId
+            runId           = [string]$global:__YurunaRunID
             pid             = $PID
             hostServicePort = $hostServicePort
             writtenAtUtc    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)

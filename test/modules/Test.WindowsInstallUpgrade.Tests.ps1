@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bac1db-129d-4eb2-b959-5f0109738abb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,12 +38,12 @@ BeforeAll {
     $script:Installer = Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1'
     foreach ($name in 'ConvertFrom-WingetListRow', 'Get-PwshMachineRecovery', 'Get-PwshUpgradePlan', 'New-PwshUpgradeHelperScript', 'Get-LastPwshUpgradeResult',
         'Format-NewerVersionReport', 'Get-YurunaModulePinVersion', 'Install-YurunaYamlModule') {
-        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -Name $name
+        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName $name
         if (-not $ast) { throw "install/windows.hyper-v.ps1 no longer defines $name." }
         . ([scriptblock]::Create($ast.Extent.Text))
     }
     $script:InstallerAst = Get-YurunaTestFileAst -Path $script:Installer
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
 
     function New-UpgradeFake {
         # A fake winget that records its arguments, whether the waited-on
@@ -89,7 +89,7 @@ esac
 
 Describe 'winget list rows (Windows installer)' {
     It 'reads the installed and the available version from a row whose headers are in another language' {
-        $row = ConvertFrom-WingetListRow -Id 'Microsoft.PowerShell' -Line @(
+        $row = ConvertFrom-WingetListRow -ID 'Microsoft.PowerShell' -Line @(
             '   - ', '   \ ',
             'Nome                Id                    Versao   Disponivel Origem',
             '-----------------------------------------------------------------------',
@@ -99,13 +99,13 @@ Describe 'winget list rows (Windows installer)' {
     }
 
     It 'reads a row with nothing newer as current' {
-        $row = ConvertFrom-WingetListRow -Id 'Git.Git' -Line @('Git  Git.Git  2.56.0.4  winget')
+        $row = ConvertFrom-WingetListRow -ID 'Git.Git' -Line @('Git  Git.Git  2.56.0.4  winget')
         Assert-Equal '2.56.0.4' $row.Installed
         Assert-Null $row.Available 'no Available column value means winget has nothing newer'
     }
 
     It 'keeps a version winget can only bound as one value' {
-        $row = ConvertFrom-WingetListRow -Id 'Vendor.App' -Line @('Some App  Vendor.App  < 1.2.3  1.3.0  winget')
+        $row = ConvertFrom-WingetListRow -ID 'Vendor.App' -Line @('Some App  Vendor.App  < 1.2.3  1.3.0  winget')
         Assert-Equal '< 1.2.3' $row.Installed
         Assert-Equal '1.3.0' $row.Available
     }
@@ -116,7 +116,7 @@ Describe 'winget list rows (Windows installer)' {
         @{ Case = 'winget printed nothing'; Line = @() }
     ) {
         param($Case, $Line)
-        Assert-Null (ConvertFrom-WingetListRow -Id 'Microsoft.PowerShell' -Line $Line) $Case
+        Assert-Null (ConvertFrom-WingetListRow -ID 'Microsoft.PowerShell' -Line $Line) $Case
     }
 }
 
@@ -154,7 +154,7 @@ Describe 'PowerShell upgrade after a run under pwsh' {
     }
 
     It 'writes a helper script that Windows PowerShell 5.1 can parse and that keeps quoted paths whole' {
-        $text = New-PwshUpgradeHelperScript -InstallerProcessId 4242 -UpgradeLogPath "C:\ProgramData\Yuruna\logs\it's.pwsh-upgrade.log" `
+        $text = New-PwshUpgradeHelperScript -InstallerProcessID 4242 -UpgradeLogPath "C:\ProgramData\Yuruna\logs\it's.pwsh-upgrade.log" `
             -From '7.6.6.0' -To '7.6.9.0' -HandoffCommand 'QQBCAEMA' -HelperDirectory 'C:\ProgramData\yuruna\pwsh-upgrade-x'
         $tokens = $null; $errors = $null
         $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)
@@ -171,7 +171,7 @@ Describe 'PowerShell upgrade after a run under pwsh' {
         $installer = Start-Process -FilePath 'sleep' -ArgumentList '2' -PassThru
         $bin = New-UpgradeFake -Root $root -WatchPid $installer.Id
         $log = Join-Path $root 'install.pwsh-upgrade.log'
-        $text = New-PwshUpgradeHelperScript -InstallerProcessId $installer.Id -UpgradeLogPath $log -From '7.6.6.0' -To '7.6.9.0' -WaitSeconds 60 -PwshName (Join-Path $bin 'pwsh')
+        $text = New-PwshUpgradeHelperScript -InstallerProcessID $installer.Id -UpgradeLogPath $log -From '7.6.6.0' -To '7.6.9.0' -WaitSeconds 60 -PwshName (Join-Path $bin 'pwsh')
         $code = Invoke-UpgradeHelper -Root $root -Text $text -Bin $bin
         Assert-Equal 0 $code
         $calls = @(Get-Content -LiteralPath (Join-Path $root 'winget.args'))
@@ -192,7 +192,7 @@ Describe 'PowerShell upgrade after a run under pwsh' {
         $log = Join-Path $root 'install.pwsh-upgrade.log'
         $gone = Start-Process -FilePath 'true' -PassThru
         $gone.WaitForExit()
-        $text = New-PwshUpgradeHelperScript -InstallerProcessId $gone.Id -UpgradeLogPath $log -From '7.7.0' -To '7.7.1.0' -PwshName (Join-Path $bin 'pwsh')
+        $text = New-PwshUpgradeHelperScript -InstallerProcessID $gone.Id -UpgradeLogPath $log -From '7.7.0' -To '7.7.1.0' -PwshName (Join-Path $bin 'pwsh')
         $code = Invoke-UpgradeHelper -Root $root -Text $text -Bin $bin
         Assert-Equal 1 $code 'a native success exit cannot confirm that the active interpreter changed'
         $lines = @(Get-Content -LiteralPath $log)
@@ -206,13 +206,13 @@ Describe 'PowerShell upgrade after a run under pwsh' {
         try {
             $bin = New-UpgradeFake -Root $root
             $log = Join-Path $root 'install.pwsh-upgrade.log'
-            $text = New-PwshUpgradeHelperScript -InstallerProcessId $installer.Id -UpgradeLogPath $log -From '7.6.6.0' -To '7.6.9.0' -WaitSeconds 1 -PwshName (Join-Path $bin 'pwsh')
+            $text = New-PwshUpgradeHelperScript -InstallerProcessID $installer.Id -UpgradeLogPath $log -From '7.6.6.0' -To '7.6.9.0' -WaitSeconds 1 -PwshName (Join-Path $bin 'pwsh')
             $code = Invoke-UpgradeHelper -Root $root -Text $text -Bin $bin
             Assert-Equal 1 $code
             Assert-False (Test-Path -LiteralPath (Join-Path $root 'winget.args')) 'winget never ran'
             Assert-Match '\sRESULT: not run -- the installer was still running after' (@(Get-Content -LiteralPath $log)[-1])
         } finally {
-            Stop-Process -Id $installer.Id -Force -ErrorAction SilentlyContinue
+            Stop-Process -ID $installer.Id -Force -ErrorAction SilentlyContinue
         }
     }
 
@@ -225,7 +225,7 @@ Describe 'PowerShell upgrade after a run under pwsh' {
         # A process id that has already exited: the helper does not wait.
         $gone = Start-Process -FilePath 'true' -PassThru
         $gone.WaitForExit()
-        $text = New-PwshUpgradeHelperScript -InstallerProcessId $gone.Id -UpgradeLogPath $log -From '7.6.6.0' -To '7.6.9.0' `
+        $text = New-PwshUpgradeHelperScript -InstallerProcessID $gone.Id -UpgradeLogPath $log -From '7.6.6.0' -To '7.6.9.0' `
             -HandoffCommand 'SABJAA==' -HelperDirectory $helperDir -PwshName (Join-Path $bin 'pwsh')
         $null = Invoke-UpgradeHelper -Root $root -Text $text -Bin $bin
         Assert-Match '\sRESULT: failed \(winget exit 1\); pwsh is now 7\.6\.9$' (@(Get-Content -LiteralPath $log)[-1])
@@ -273,7 +273,7 @@ Describe 'Windows ADK servicing families (Windows installer)' {
         @{ Case = 'existing 28000'; Installed = '10.1.28000.1'; Expected = '10.1.28000.4000' }
         @{ Case = 'newer than the source'; Installed = '10.1.26100.10000'; Expected = '10.1.26100.10000' }
     ) {
-        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -Name 'Get-WindowsAdkTargetVersion'
+        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName 'Get-WindowsAdkTargetVersion'
         Assert-NotNull $ast 'ADK selection must filter versions within the deployment compatibility family'
         . ([scriptblock]::Create($ast.Extent.Text))
         function winget {
@@ -284,7 +284,7 @@ Describe 'Windows ADK servicing families (Windows installer)' {
     }
 
     It 'uses the verified patched release when the listing is unavailable' {
-        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -Name 'Get-WindowsAdkTargetVersion'
+        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName 'Get-WindowsAdkTargetVersion'
         . ([scriptblock]::Create($ast.Extent.Text))
         function winget { $global:LASTEXITCODE = 1 }
         Assert-Equal ([version]'10.1.26100.9457') (Get-WindowsAdkTargetVersion -Installed '')
@@ -306,9 +306,9 @@ Describe 'Tesseract package selection (Windows installer)' {
         $end = $source.IndexOf('# --- REGION: Host metrics exporter', $start, [StringComparison]::Ordinal)
         $selection = [scriptblock]::Create($source.Substring($start, $end - $start))
         function Get-WingetPackageVersion {
-            param([string]$Id)
-            if ($Id -eq 'tesseract-ocr.tesseract' -and $Registered) { [pscustomobject]@{ Installed = $Registered } }
-            if ($Id -eq 'UB-Mannheim.TesseractOCR' -and $Legacy) { [pscustomobject]@{ Installed = '5.4.0.20240606' } }
+            param([string]$ID)
+            if ($ID -eq 'tesseract-ocr.tesseract' -and $Registered) { [pscustomobject]@{ Installed = $Registered } }
+            if ($ID -eq 'UB-Mannheim.TesseractOCR' -and $Legacy) { [pscustomobject]@{ Installed = '5.4.0.20240606' } }
         }
         function Find-YurunaTesseract {
             param([switch]$MachineOnly)
@@ -320,8 +320,8 @@ Describe 'Tesseract package selection (Windows installer)' {
             if ($ActiveVersion) { [version]$ActiveVersion }
         }
         function Install-WingetPackage {
-            param([string]$Id, [string]$FriendlyName)
-            Assert-Equal 'tesseract-ocr.tesseract' $Id
+            param([string]$ID, [string]$FriendlyName)
+            Assert-Equal 'tesseract-ocr.tesseract' $ID
             Assert-Equal 'Tesseract OCR' $FriendlyName
             'install'
         }
@@ -341,7 +341,7 @@ Describe 'Tesseract package selection (Windows installer)' {
         $end = $source.IndexOf('# An executable in another user', $start, [StringComparison]::Ordinal)
         $advisory = [scriptblock]::Create($source.Substring($start, $end - $start))
         function Find-YurunaTesseract { param([switch]$MachineOnly) if (-not $MachineOnly) { 'operator' } }
-        function Get-WingetPackageVersion { param([string]$Id) if ($Id -ne 'tesseract-ocr.tesseract') { throw 'Unexpected package.' } }
+        function Get-WingetPackageVersion { param([string]$ID) if ($ID -ne 'tesseract-ocr.tesseract') { throw 'Unexpected package.' } }
         function Get-YurunaTesseractVersion {
             param([string]$Path, [switch]$ManagedMachine)
             Assert-Equal 'operator' $Path
@@ -434,10 +434,10 @@ Describe 'the -AllUsers switch (Windows installer)' {
         # run, and one that lost the request id would record another request.
         $forward = @($script:InstallerAst.FindAll({ param($n)
                     $n -is [Management.Automation.Language.IfStatementAst] -and
-                    $n.Clauses[0].Item1.Extent.Text -in @('$Unattended', '$RequestId', '$Attempt') -and
+                    $n.Clauses[0].Item1.Extent.Text -in @('$Unattended', '$RequestID', '$Attempt') -and
                     $n.Clauses[0].Item2.Extent.Text -match ('^\{\s*\$' + $Var + '[\[ ]') }, $true))
         $script = @(
-            "`$$Var = $Empty; `$Unattended = `$$Unattended; `$RequestId = '$RequestId'; `$Attempt = $Attempt"
+            "`$$Var = $Empty; `$Unattended = `$$Unattended; `$RequestID = '$RequestID'; `$Attempt = $Attempt"
             $forward | ForEach-Object { $_.Extent.Text }
             "`$$Var"
         ) -join "`n"
@@ -445,7 +445,7 @@ Describe 'the -AllUsers switch (Windows installer)' {
         if ($Var -eq 'elevatedParameter') {
             if ($Unattended) {
                 Assert-Equal $true $out['Unattended'] "$Name is unattended"
-                Assert-Equal $RequestId $out['RequestId'] "$Name records the same request"
+                Assert-Equal $RequestID $out['RequestId'] "$Name records the same request"
                 Assert-Equal $Attempt $out['Attempt'] "$Name records the same attempt"
             } else {
                 Assert-Equal 0 $out.Count "$Name of an attended run gains nothing"
@@ -454,7 +454,7 @@ Describe 'the -AllUsers switch (Windows installer)' {
             $args1 = @($out | ForEach-Object { "$_" })
             if ($Unattended) {
                 Assert-True ($args1 -contains '-Unattended') "$Name is unattended"
-                Assert-Equal $RequestId $args1[[array]::IndexOf($args1, '-RequestId') + 1] "$Name records the same request"
+                Assert-Equal $RequestID $args1[[array]::IndexOf($args1, '-RequestID') + 1] "$Name records the same request"
                 Assert-Equal "$Attempt" $args1[[array]::IndexOf($args1, '-Attempt') + 1] "$Name records the same attempt"
             } else {
                 Assert-Equal 0 $args1.Count "$Name of an attended run gains nothing"
@@ -510,8 +510,8 @@ Describe 'the -AllUsers switch (Windows installer)' {
         $listed = if ($Listed) { "[pscustomobject]@{ Installed = '0.32.1'; Available = `$null }" } else { '$null' }
         $script = @(
             "`$Unattended = `$$Unattended; `$AllUsers = `$$AllUsers; `$exporterListed = `$null"
-            "function Get-WingetPackageVersion { param(`$Id) $listed }"
-            'function Install-WingetPackage { param($Id, $FriendlyName, $Scope) "INSTALL $Id $Scope" }'
+            "function Get-WingetPackageVersion { param(`$ID) $listed }"
+            'function Install-WingetPackage { param($ID, $FriendlyName, $Scope) "INSTALL $ID $Scope" }'
             'function Write-Step { param($m) "LEFT $m" }'
             $probe.Extent.Text
             $guard.Extent.Text
@@ -532,7 +532,7 @@ Describe 'the -AllUsers switch (Windows installer)' {
         Assert-Equal $Want "$scope"
         $text = $script:InstallerAst.Extent.Text
         foreach ($id in 'Git\.Git', 'GitHub\.cli') {
-            Assert-Match "Install-WingetPackage -Id '$id'[^\r\n]*-Scope \`$machineScopeForAllUsers" $text "$id takes that scope"
+            Assert-Match "Install-WingetPackage -ID '$id'[^\r\n]*-Scope \`$machineScopeForAllUsers" $text "$id takes that scope"
         }
     }
 }
@@ -543,7 +543,7 @@ Describe 'Git and the GitHub CLI for the current user (Windows installer)' {
         $script:FirstStage = $ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -match 'Test-YurunaCanElevate' } | Select-Object -First 1
         $script:NoteReader = $ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$FirstStageNote' } | Select-Object -First 1
         $script:SidCheck = $ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -match '^\$FirstStageSid -and' } | Select-Object -First 1
-        $script:CanElevate = Get-YurunaTestFunctionAst -Path $script:Installer -Name 'Test-YurunaCanElevate'
+        $script:CanElevate = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName 'Test-YurunaCanElevate'
 
         # Runs the first-stage block against a winget that lists the given ids
         # and answers each install with the given exit code; returns the winget
@@ -683,7 +683,7 @@ Describe 'powershell-yaml is raised to its pin (Windows installer)' {
 Describe 'tools under a Git installed for one account (Windows readers)' {
     BeforeAll {
         $common = Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1'
-        $ast = Get-YurunaTestFunctionAst -Path $common -Name 'Get-YurunaGitInstallRoot'
+        $ast = Get-YurunaTestFunctionAst -Path $common -FunctionName 'Get-YurunaGitInstallRoot'
         if (-not $ast) { throw 'automation/Yuruna.Common.psm1 no longer defines Get-YurunaGitInstallRoot.' }
         . ([scriptblock]::Create($ast.Extent.Text))
         $script:GitRootPattern = [regex]::Match($ast.Extent.Text, "-match '(?<p>[^']+)'").Groups['p'].Value
@@ -718,10 +718,10 @@ Describe 'tools under a Git installed for one account (Windows readers)' {
 
 Describe 'an unelevated run where every machine-wide step is in place (Windows installer)' {
     BeforeAll {
-        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -Name 'Get-YurunaMachineStepNeed'
+        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName 'Get-YurunaMachineStepNeed'
         if (-not $ast) { throw 'install/windows.hyper-v.ps1 no longer defines Get-YurunaMachineStepNeed.' }
         $script:MachineStepNeedText = $ast.Extent.Text
-        $wingetAst = Get-YurunaTestFunctionAst -Path $script:Installer -Name 'Install-WingetPackage'
+        $wingetAst = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName 'Install-WingetPackage'
         if (-not $wingetAst) { throw 'install/windows.hyper-v.ps1 no longer defines Install-WingetPackage.' }
         $script:InstallWingetText = $wingetAst.Extent.Text
         $script:Ifs = @($script:InstallerAst.FindAll({ param($n) $n -is [Management.Automation.Language.IfStatementAst] }, $true))
@@ -827,7 +827,7 @@ Describe 'an unelevated run where every machine-wide step is in place (Windows i
             'function Write-Step { param($m) "STEP $m" }'
             'function Add-InstallIssue { param($m) "ISSUE $m" }'
             $script:InstallWingetText
-            "Install-WingetPackage -Id 'Git.Git' -FriendlyName 'Git' -Scope '$Scope' -Version '$Version'"
+            "Install-WingetPackage -ID 'Git.Git' -FriendlyName 'Git' -Scope '$Scope' -Version '$Version'"
         ) -join "`n"
         $out = @(& ([scriptblock]::Create($fixture))) -join "`n"
         $changes = @($script:WingetCalls | Where-Object { $_ -notlike 'list *' })
@@ -905,7 +905,7 @@ Describe 'an unelevated run where every machine-wide step is in place (Windows i
             'function Write-Step { param($m) }'
             'function Add-InstallIssue { param($m) }'
             $script:InstallWingetText
-            "Install-WingetPackage -Id 'SoftwareFreedomConservancy.QEMU' -FriendlyName 'QEMU'"
+            "Install-WingetPackage -ID 'SoftwareFreedomConservancy.QEMU' -FriendlyName 'QEMU'"
             '$script:LeftForElevation.Keys'
         ) -join "`n"
         Assert-Equal 'SoftwareFreedomConservancy.QEMU' (@(& ([scriptblock]::Create($fixture))) -join ',') 'a machine-wide package left by an unelevated run is recorded'

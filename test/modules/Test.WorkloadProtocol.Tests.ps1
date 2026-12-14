@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42110e90-a4ea-4e6b-bfc7-61cfdfecc8d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,7 +56,7 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: starts a child process the case ends itself.')]
         param()
-        $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+        $info = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
         foreach ($argument in @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120')) { $info.ArgumentList.Add($argument) }
         $info.UseShellExecute = $false
         $info.Environment['NO_COLOR'] = '1'
@@ -117,7 +117,7 @@ Describe 'frames and limits' {
             @{ Value = "a`n"; Expected = $false }
         )
         foreach ($row in $table) {
-            Assert-Equal $row.Expected (Test-WorkloadOperationId -Value $row.Value) "id '$($row.Value)' of length $($row.Value.Length)"
+            Assert-Equal $row.Expected (Test-WorkloadOperationID -Value $row.Value) "id '$($row.Value)' of length $($row.Value.Length)"
         }
     }
 
@@ -168,7 +168,7 @@ Describe 'the screen snapshot text' {
             @{ text = 'Name'; x = 0; y = 64; w = 60; h = 16; block = 2; par = 1; line = 1; segment = 1 }
             @{ text = "Say `"hi`"  \ there"; x = 300; y = 64; w = 120; h = 16; block = 2; par = 1; line = 1; segment = 2 }
         )
-        $result = ConvertTo-WorkloadScreenSnapshot -Line $segments -OtherText $null -VmName 'test-guest.ubuntu.server.24-01' `
+        $result = ConvertTo-WorkloadScreenSnapshot -Line $segments -OtherText $null -VMName 'test-guest.ubuntu.server.24-01' `
             -FrameName 'raw_20261117T031502113Z.png' -Ordinal 7 -ReferenceBase 0 -Find ''
         $expected = @'
 # surface: screen   snapshot: 7   vm: test-guest.ubuntu.server.24-01   frame: raw_20261117T031502113Z.png
@@ -190,18 +190,18 @@ Describe 'the screen snapshot text' {
     It 'gives every line a reference even when a filter or a limit hides it' {
         $segments = Get-ProtocolFixtureSegment -Count 500
         foreach ($find in @('entry 17', '')) {
-            $result = ConvertTo-WorkloadScreenSnapshot -Line $segments -OtherText $null -VmName 'vm' -FrameName 'f.png' -Ordinal 1 -ReferenceBase 42 -Find $find
+            $result = ConvertTo-WorkloadScreenSnapshot -Line $segments -OtherText $null -VMName 'vm' -FrameName 'f.png' -Ordinal 1 -ReferenceBase 42 -Find $find
             Assert-Equal 500 $result.Table.Count "find '$find'"
             Assert-Equal 542 $result.ReferenceBase "find '$find'"
             Assert-True ($result.Table.Contains('s43') -and $result.Table.Contains('s542')) "find '$find'"
         }
-        $filtered = ConvertTo-WorkloadScreenSnapshot -Line $segments -OtherText $null -VmName 'vm' -FrameName 'f.png' -Ordinal 1 -ReferenceBase 42 -Find 'ENTRY 17'
+        $filtered = ConvertTo-WorkloadScreenSnapshot -Line $segments -OtherText $null -VMName 'vm' -FrameName 'f.png' -Ordinal 1 -ReferenceBase 42 -Find 'ENTRY 17'
         Assert-Match '\[ref=s59\]' $filtered.InlineText 'a filtered entry kept its reference'
         Assert-Equal 11 $filtered.Entries 'entry 17 and entry 170 to 179 contain the filter'
     }
 
     It 'states the truncation and keeps the file complete' {
-        $result = ConvertTo-WorkloadScreenSnapshot -Line (Get-ProtocolFixtureSegment -Count 500) -OtherText $null -VmName 'vm' -FrameName 'f.png' -Ordinal 1 -ReferenceBase 0 -Find ''
+        $result = ConvertTo-WorkloadScreenSnapshot -Line (Get-ProtocolFixtureSegment -Count 500) -OtherText $null -VMName 'vm' -FrameName 'f.png' -Ordinal 1 -ReferenceBase 0 -Find ''
         $inline = $result.InlineText -split "`n"
         Assert-StringEqual '# truncated: shown=400 entries=500' $inline[-1]
         Assert-Equal 400 @($inline | Where-Object { $_.StartsWith('- line ') }).Count
@@ -218,7 +218,7 @@ Describe 'the screen snapshot text' {
             tesseract = 'only tesseract read this'
             winrt     = "test-ubuntu  login:`nPress F1 for help`npress f1 for help"
         }
-        $result = ConvertTo-WorkloadScreenSnapshot -Line $segments -OtherText $other -VmName 'vm' -FrameName 'f.png' -Ordinal 1 -ReferenceBase 0 -Find ''
+        $result = ConvertTo-WorkloadScreenSnapshot -Line $segments -OtherText $other -VMName 'vm' -FrameName 'f.png' -Ordinal 1 -ReferenceBase 0 -Find ''
         $lines = $result.FileText -split "`n"
         Assert-Equal 1 @($lines | Where-Object { $_ -ceq '- text "Press F1 for help" [engine=winrt]' }).Count
         Assert-Equal 1 @($lines | Where-Object { $_.StartsWith('- text ') }).Count 'a duplicate was appended'
@@ -227,7 +227,7 @@ Describe 'the screen snapshot text' {
     }
 
     It 'continues the ordinals from the reference base it is given' {
-        $result = ConvertTo-WorkloadScreenSnapshot -Line (Get-ProtocolFixtureSegment -Count 2) -OtherText $null -VmName 'vm' -FrameName 'f.png' -Ordinal 3 -ReferenceBase 1000000 -Find ''
+        $result = ConvertTo-WorkloadScreenSnapshot -Line (Get-ProtocolFixtureSegment -Count 2) -OtherText $null -VMName 'vm' -FrameName 'f.png' -Ordinal 3 -ReferenceBase 1000000 -Find ''
         Assert-StringEqual 's1000001' @($result.Table.Keys)[0]
         Assert-Match '\[ref=s1000001\]' (($result.InlineText -split "`n")[1])
         Assert-Equal 1000002 $result.ReferenceBase
@@ -334,8 +334,8 @@ Describe 'owned processes and the mask sink' {
         try {
             $listedTicks = $listed.StartTime.ToUniversalTime().Ticks
             $shiftedTicks = $shifted.StartTime.ToUniversalTime().Ticks + 10 * [TimeSpan]::TicksPerSecond
-            Register-WorkloadOwnedProcess -SessionDir $session -ProcessId $listed.Id -StartTicks $listedTicks -Role 'fixture'
-            Register-WorkloadOwnedProcess -SessionDir $session -ProcessId $shifted.Id -StartTicks $shiftedTicks -Role 'fixture'
+            Register-WorkloadOwnedProcess -SessionDir $session -ProcessID $listed.Id -StartTicks $listedTicks -Role 'fixture'
+            Register-WorkloadOwnedProcess -SessionDir $session -ProcessID $shifted.Id -StartTicks $shiftedTicks -Role 'fixture'
             $listing = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $session 'owned-processes.json'))) -AsHashtable -NoEnumerate
             Assert-Equal 2 @($listing).Count
             $killed = Invoke-WorkloadOwnedProcessCleanup -SessionDir $session
@@ -354,9 +354,9 @@ Describe 'owned processes and the mask sink' {
     It 'removes one process from the list and keeps the others' {
         $session = Join-Path $TestDrive 'session-unregister'
         $null = New-Item -ItemType Directory -Path $session -Force
-        Register-WorkloadOwnedProcess -SessionDir $session -ProcessId 101 -StartTicks 5 -Role 'replay'
-        Register-WorkloadOwnedProcess -SessionDir $session -ProcessId 202 -StartTicks 6 -Role 'browser'
-        Unregister-WorkloadOwnedProcess -SessionDir $session -ProcessId 101
+        Register-WorkloadOwnedProcess -SessionDir $session -ProcessID 101 -StartTicks 5 -Role 'replay'
+        Register-WorkloadOwnedProcess -SessionDir $session -ProcessID 202 -StartTicks 6 -Role 'browser'
+        Unregister-WorkloadOwnedProcess -SessionDir $session -ProcessID 101
         $listing = @(ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $session 'owned-processes.json'))) -AsHashtable -NoEnumerate)
         $rows = @($listing | ForEach-Object { $_ })
         Assert-Equal 1 $rows.Count

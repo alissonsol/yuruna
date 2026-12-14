@@ -92,7 +92,7 @@ type Tool struct {
 
 // ReasonError is a refusal a caller can branch on: the machine-readable token
 // the service's HTTP routes already use, carried through unchanged rather than
-// flattened into prose. A caching-proxy daemon in remote mode refuses with
+// flattened into prose. A caching proxy daemon in remote mode refuses with
 // "caching-proxy-remote-readonly" over HTTP and over MCP, and an operator who
 // knows one knows the other.
 type ReasonError struct {

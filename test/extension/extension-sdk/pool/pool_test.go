@@ -99,8 +99,11 @@ func TestStatusDecodesTheHostView(t *testing.T) {
 	}
 	// The trailing slash is trimmed so a caller composing "<base>/path" cannot
 	// produce a double slash.
-	if h.BaseURL != "http://10.0.0.5:8080" {
-		t.Errorf("baseUrl = %q, want the trimmed form", h.BaseURL)
+	if h.HostBaseURL != "http://10.0.0.5:8080" {
+		t.Errorf("baseUrl = %q, want the trimmed form", h.HostBaseURL)
+	}
+	if h.StashServiceBaseURL != "http://10.0.0.9" {
+		t.Errorf("stashBaseUrl = %q, want the separate stash service", h.StashServiceBaseURL)
 	}
 	if missing, _ := s.Host("zzz"); missing.HostID != "" {
 		t.Errorf("an unknown hostId resolved to %+v", missing)
@@ -128,11 +131,11 @@ func TestPoisonedURLFieldsAreDropped(t *testing.T) {
 		t.Fatalf("Status: %v", err)
 	}
 	h := s.Hosts[0]
-	if h.BaseURL != "" {
-		t.Errorf("baseUrl = %q, want it dropped", h.BaseURL)
+	if h.HostBaseURL != "" {
+		t.Errorf("baseUrl = %q, want it dropped", h.HostBaseURL)
 	}
-	if h.StashBaseURL != "" {
-		t.Errorf("stashBaseUrl = %q, want it dropped", h.StashBaseURL)
+	if h.StashServiceBaseURL != "" {
+		t.Errorf("stashBaseUrl = %q, want it dropped", h.StashServiceBaseURL)
 	}
 	if _, present := h.ExtensionTargets["stash-service"]; present {
 		t.Error("a javascript: extension target survived into the map")

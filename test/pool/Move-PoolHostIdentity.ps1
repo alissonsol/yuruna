@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42b7c714-750f-4b13-9c64-3f688f1db47d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna pool admin
+.TAGS yuruna pool administrator
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -25,16 +25,16 @@
     removed. The auto-enrollment exclusion, if present, follows the new ID.
     An absent old ID is a successful retry. The whole change is saved and
     pushed once, so a failed write cannot leave a half-moved membership.
-.PARAMETER OldHostId
+.PARAMETER OldHostID
     The retired 42-prefixed host ID.
-.PARAMETER NewHostId
+.PARAMETER NewHostID
     The live 42-prefixed host ID.
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [Parameter(Mandatory)][string]$OldHostId,
-    [Parameter(Mandatory)][string]$NewHostId,
+    [Parameter(Mandatory)][string]$OldHostID,
+    [Parameter(Mandatory)][string]$NewHostID,
     [string]$ConfigurationGitUrl,
     [string]$ConfigurationDir
 )
@@ -65,10 +65,10 @@ $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 Import-Module powershell-yaml -ErrorAction Stop
 
 # --- REGION: Validate the arguments
-$old = ConvertTo-YurunaHostId -Value $OldHostId
-$new = ConvertTo-YurunaHostId -Value $NewHostId
+$old = ConvertTo-YurunaHostID -Value $OldHostID
+$new = ConvertTo-YurunaHostID -Value $NewHostID
 if (-not $old -or -not $new -or $old -eq $new) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_793bb6d734b490d5' -Arguments @{ hostId = "$OldHostId -> $NewHostId" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_793bb6d734b490d5' -Arguments @{ hostId = "$OldHostID -> $NewHostID" }) -ErrorAction Continue
     exit $ExitFailure
 }
 
@@ -91,16 +91,16 @@ if ($oldPool) {
     $previousMembers = @($oldPool['members'])
     $members = @($previousMembers | Where-Object { $_ -ne $old })
     if (-not $newPool) { $members = @($members + $new) }
-    $poolId = $oldPool['poolId']
-    Write-Information "pools.$poolId.members: $($previousMembers -join ', ') -> $($members -join ', ')" -InformationAction Continue
+    $poolID = $oldPool['poolId']
+    Write-Information "pools.$poolID.members: $($previousMembers -join ', ') -> $($members -join ', ')" -InformationAction Continue
     $oldPool['members'] = $members
     # The canary role moves with the identity only when the new id is a member of
     # the same pool afterwards.
     $replacement = if (-not $newPool -or [object]::ReferenceEquals($newPool, $oldPool)) { $new } else { '' }
     $ring = $oldPool['frameworkRing']
     $previousCanaries = if ($ring -is [System.Collections.IDictionary]) { $ring['canaryMembers'] }
-    if (Update-YurunaPoolRingCanary -Pool $oldPool -HostId $old -NewHostId $replacement) {
-        Write-Information "pools.$poolId.frameworkRing.canaryMembers: $($previousCanaries -join ', ') -> $($ring['canaryMembers'] -join ', ')" -InformationAction Continue
+    if (Update-YurunaPoolRingCanary -Pool $oldPool -HostID $old -NewHostID $replacement) {
+        Write-Information "pools.$poolID.frameworkRing.canaryMembers: $($previousCanaries -join ', ') -> $($ring['canaryMembers'] -join ', ')" -InformationAction Continue
     }
     $changed = $true
 }

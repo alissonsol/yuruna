@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42550c03-bbdb-4270-97dd-067cdbeba71a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@
 .PARAMETER Root
     Repositories to check and resolve against. Default: this repository.
 .PARAMETER AllowListPath
-    The allow-list. Default: symbol-reference.allowlist.json beside this script.
+    The allowlist. Default: symbol-reference.allowlist.json beside this script.
 .OUTPUTS
     Exit 0: no finding. 1: a name that resolves to nothing. 2: bad input.
 #>

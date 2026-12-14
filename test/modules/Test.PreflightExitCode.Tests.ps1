@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 426af937-d4d4-455e-a8ad-f831548a296b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
     real fault resurfaces steps later somewhere else entirely (an unreachable
     endpoint, a `kubectl wait` timeout) with none of the original diagnosis.
 
-    Two guards can refuse before any work happens: the runtime pre-flight
+    Two guards can refuse before any work happens: the runtime preflight
     (Set-Workload) and the root resolution (all three). Both must exit 1.
 
     Behavioral: run each entrypoint against a project root that cannot resolve
@@ -52,7 +52,7 @@ Describe 'preflight-exit-code' {
         # and refusing is only visible to `set -e` as a non-zero exit code. The
         # default logLevel 'Error' silences warnings, so a guard that does not
         # force its warning through refuses with no reason printed. Set-Workload
-        # refuses at its runtime pre-flight first where the runtime is not ready.
+        # refuses at its runtime preflight first where the runtime is not ready.
         $refusalKeys = @{
             'Set-Resource'  = @('automation.operator_36db573bfe1ac885')
             'Set-Component' = @('automation.operator_d040472089a90429')
@@ -90,14 +90,14 @@ Describe 'preflight-exit-code' {
     It 'Set-Workload reads the pre-flight verdict as the LAST object, not the whole capture' {
         # Test-Runtime streams its docker images/containers tables to stdout on the
         # healthy path, so `& Test-Runtime.ps1` yields a collection. Testing the
-        # collection for truthiness reads any non-empty table as a pass.
+        # collection for truthiness reads any nonempty table as a pass.
         $src = Get-Content -LiteralPath (Join-Path $script:autoDir 'Set-Workload.ps1') -Raw
         Assert-True ($src -match '\$runtimeOutput\[-1\]') `
             'the verdict must be taken from the last emitted object'
     }
     It 'Test-Runtime reports its problems on a stream the default logLevel cannot silence' {
         # logLevel 'Error' (the entrypoints' default) silences Information AND
-        # Warning; a pre-flight that reported problems there printed nothing at all.
+        # Warning; a preflight that reported problems there printed nothing at all.
         $src = Get-Content -LiteralPath (Join-Path $script:autoDir 'Test-Runtime.ps1') -Raw
         Assert-True ($src -match '(?s)if \(\$problems\.Count -gt 0\) \{[^}]*Write-Error') `
             'the PROBLEMS FOUND report must reach the error stream'

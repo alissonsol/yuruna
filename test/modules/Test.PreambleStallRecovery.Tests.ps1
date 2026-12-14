@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425d1ef1-c9ad-47cc-8b78-45a0c1156135
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     that never got to close its own books.
 .DESCRIPTION
     A host whose system services stop answering wedges the cycle preamble, and
-    the step-heartbeat watchdog ends it with a kill rather than an exit. Three
+    the step watchdog ends it with a kill rather than an exit. Three
     behaviors have to hold for that to be survivable and visible:
 
     Bounded calls. Invoke-BoundedNativeCommand returns instead of waiting, kills
@@ -51,7 +51,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.StateFile.psm1')               -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.RunnerOuterLoop.psm1')         -Force -DisableNameChecking
 
-    $script:Pwsh = (Get-Process -Id $PID).Path
+    $script:Pwsh = (Get-Process -ID $PID).Path
     if (-not $script:Pwsh) { $script:Pwsh = 'pwsh' }
 }
 
@@ -175,7 +175,7 @@ Describe 'Invoke-BoundedNativeCommand' {
         } finally {
             if (Test-Path -LiteralPath $pidFile) {
                 $escapedPid = [int]((Get-Content -LiteralPath $pidFile -Raw).Trim())
-                $escaped = Get-Process -Id $escapedPid -ErrorAction SilentlyContinue
+                $escaped = Get-Process -ID $escapedPid -ErrorAction SilentlyContinue
                 if ($escaped -and $escaped.ProcessName -eq 'sleep') { $escaped.Kill() }
             }
             Remove-YurunaTestTempDir $dir
@@ -196,7 +196,7 @@ Describe 'Invoke-BoundedNativeCommand' {
             Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeTreeKill -Times 1 -Exactly
         } finally {
             if ($r -and $r.ProcessId -gt 0) {
-                $survivor = Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue
+                $survivor = Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue
                 if ($survivor -and $survivor.ProcessName -eq 'sleep') { $survivor.Kill() }
             }
         }
@@ -214,7 +214,7 @@ Describe 'Invoke-BoundedNativeCommand' {
             Set-Content -LiteralPath $script -Encoding ascii -Value @'
 param([int]$Generation, [string]$Directory)
 Set-Content -LiteralPath (Join-Path $Directory "generation$Generation.pid") -Value $PID
-if ($Generation -gt 1) { & (Get-Process -Id $PID).Path -NoProfile -File $PSCommandPath -Generation ($Generation - 1) -Directory $Directory }
+if ($Generation -gt 1) { & (Get-Process -ID $PID).Path -NoProfile -File $PSCommandPath -Generation ($Generation - 1) -Directory $Directory }
 else { Start-Sleep -Seconds 600 }
 '@
             $bystander = [Diagnostics.Process]::Start('sleep', '600')
@@ -238,13 +238,13 @@ else { Start-Sleep -Seconds 600 }
             $alive = $ids
             while ($alive.Count -gt 0 -and [DateTime]::UtcNow -lt $deadline) {
                 Start-Sleep -Milliseconds 100
-                $alive = @($ids | Where-Object { $_ -ne $root.Id -and (Get-Process -Id $_ -ErrorAction SilentlyContinue) })
+                $alive = @($ids | Where-Object { $_ -ne $root.Id -and (Get-Process -ID $_ -ErrorAction SilentlyContinue) })
             }
             $alive.Count | Should -Be 0 -Because 'the kill reaches the children of the child, not only the process it was handed'
             $bystander.HasExited | Should -Be $false -Because 'a process outside the tree is never signaled'
         } finally {
             foreach ($id in $ids) {
-                $left = Get-Process -Id $id -ErrorAction SilentlyContinue
+                $left = Get-Process -ID $id -ErrorAction SilentlyContinue
                 if ($left -and $left.ProcessName -match '^pwsh') { try { $left.Kill() } catch { $null = $_ } }
             }
             foreach ($process in @($root, $bystander)) {
@@ -267,11 +267,11 @@ else { Start-Sleep -Seconds 600 }
             Set-Content -LiteralPath $script -Encoding ascii -Value @'
 param([string]$Module, [int]$Generation)
 if ($Generation -gt 0) {
-    & (Get-Process -Id $PID).Path -NoProfile -File $PSCommandPath -Module $Module -Generation 0
+    & (Get-Process -ID $PID).Path -NoProfile -File $PSCommandPath -Module $Module -Generation 0
     exit $LASTEXITCODE
 }
 Import-Module $Module -DisableNameChecking
-$parent = (Get-Process -Id $PID).Parent
+$parent = (Get-Process -ID $PID).Parent
 $kill = & (Get-Module Yuruna.Common) { param($Process) Initialize-BoundedNativeCleanup; Invoke-BoundedNativeTreeKill -Process $Process } $parent
 if (-not $kill.Wait(60000)) { exit 3 }
 [Console]::Out.WriteLine("killed=$($kill.Result) parentExited=$($parent.HasExited)")
@@ -286,7 +286,7 @@ exit 0
         } finally { Remove-YurunaTestTempDir $dir }
     }
 
-    It 'finds a tree on Linux without reading the threads of every process' {
+    It 'finds a tree on Linux without reading the threads of every process' -Tag 'Host:linux' {
         if (-not $IsLinux) {
             Set-ItResult -Skipped -Because 'only the Linux kill finds the tree from one stat file per process'
             return
@@ -359,7 +359,7 @@ exit 0
     It 'reports the direct child''s process id' {
         # The shell's own pid on Windows would be an MSYS pid, not the Windows pid the runner reports.
         $r = if ($IsWindows) {
-            Invoke-BoundedNativeCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-Command', '$PID') -TimeoutSeconds 30
+            Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoProfile', '-Command', '$PID') -TimeoutSeconds 30
         } else {
             Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList @('-c', 'echo $$') -TimeoutSeconds 10
         }
@@ -513,21 +513,21 @@ Describe 'Update-RunnerFaultStatus' {
         param($BootstrapTemplate)
         $dir = New-YurunaTestTempDir -Prefix 'yuruna-stall'
         try {
-            $hostId = '42' + ('c' * 30)
-            Set-Content -LiteralPath (Join-Path $dir 'host.uuid') -Value $hostId
+            $hostID = '42' + ('c' * 30)
+            Set-Content -LiteralPath (Join-Path $dir 'host.uuid') -Value $hostID
             $statusPath = Join-Path $dir 'status.json'
             if ($BootstrapTemplate) {
                 Copy-Item -LiteralPath (Join-Path $repoRoot 'test/status/status.json.template') -Destination $statusPath
             }
             $null = Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState 'fault' -FailureClass 'config_gate_failed' -Confirm:$false
             $doc = Get-Content -Raw -LiteralPath $statusPath | ConvertFrom-Json -AsHashtable
-            $doc.hostId | Should -Be $hostId
+            $doc.hostId | Should -Be $hostID
             $doc.runnerFault.failureClass | Should -Be 'config_gate_failed'
-            $doc['cycleStartUtc'] | Should -BeNullOrEmpty
+            $doc['cycleStartTimeUtc'] | Should -BeNullOrEmpty
             $doc['startedAt'] | Should -BeNullOrEmpty
             @($doc.gitCommits).Count | Should -Be 0
             @($doc.history).Count | Should -Be 0
-            (Get-Content -Raw -LiteralPath (Join-Path $dir 'host.uuid')).Trim() | Should -Be $hostId
+            (Get-Content -Raw -LiteralPath (Join-Path $dir 'host.uuid')).Trim() | Should -Be $hostID
         } finally { Remove-YurunaTestTempDir $dir }
     }
 

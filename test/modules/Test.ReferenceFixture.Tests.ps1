@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 425c19e6-01ab-4b44-b9fe-f6dbc6860439
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,7 +41,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Tool = Join-Path $script:RepoRoot 'tools/Invoke-ReferenceFixture.ps1'
 $script:FixtureRoot = Join-Path $script:RepoRoot 'globalization/fixtures/reference'
-$script:PowerShell = (Get-Process -Id $PID).Path
+$script:PowerShell = (Get-Process -ID $PID).Path
 $script:Manifest = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $script:FixtureRoot 'manifest.json')))
 
 $script:ParseErrors = $null
@@ -172,7 +172,7 @@ Describe 'normalization removes values and leaves words' {
         $after = ConvertTo-NormalizedFixtureText -Text "Not located at 2026-09-10T01:32:39Z`n"
 
         Assert-Match '^Not found at <timestamp>' $before 'the value was not tokenized'
-        Assert-NotEqual -Expected $before -Actual $after `
+        Assert-NotEqual -ExcludedValue $before -Actual $after `
             'a reworded message normalized to the same text, so no capture could ever notice it'
     }
 
@@ -256,7 +256,7 @@ Describe 'the recorded captures answer to the producers' {
         [IO.File]::WriteAllText($manifestPath, (ConvertTo-Json -InputObject $manifest -Depth 20),
             [Text.UTF8Encoding]::new($false))
 
-        $run = Invoke-FixtureTool -Argument @('-FixtureRoot', $copy, '-Id', 'cli-document-review-ambiguous', '-Quiet')
+        $run = Invoke-FixtureTool -Argument @('-FixtureRoot', $copy, '-ID', 'cli-document-review-ambiguous', '-Quiet')
 
         Assert-Equal -Expected 2 -Actual $run.Code `
             -Because "a producer contradicting its recorded exit code passed: $($run.Output)"

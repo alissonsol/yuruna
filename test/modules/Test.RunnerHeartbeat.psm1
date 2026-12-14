@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42bf60de-1efd-47a3-9c1c-7472978c1c6d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,14 +20,14 @@
 .SYNOPSIS
     Process-level heartbeat timer for the single-cycle inner runner.
 .DESCRIPTION
-    Touches runner.heartbeat on a fixed period from a threadpool thread
+    Touches runner.heartbeat on a fixed period from a thread pool thread
     (System.Threading.Timer), NOT a Register-ObjectEvent action, so the
     heartbeat keeps advancing even when the runspace thread is blocked inside
     a long SSH call / Wait-Job / OCR pass. The callback is a compiled .NET
-    method, not a PowerShell scriptblock cast to [TimerCallback] -- the
-    scriptblock path goes through ScriptBlock.GetContextFromTLS() which throws
+    method, not a PowerShell script block cast to [TimerCallback] -- the
+    script block path goes through ScriptBlock.GetContextFromTLS() which throws
     PSInvalidOperationException ("There is no Runspace available...") on the
-    threadpool thread that fires the timer.
+    thread pool thread that fires the timer.
 
     runner.heartbeat proves only that the PROCESS is alive, and no decision
     reads it. The watchdog judges the inner by runner.stepHeartbeat, which the
@@ -120,14 +120,14 @@ function Start-RunnerHeartbeat {
     try {
         [System.IO.File]::WriteAllText($Path, [DateTime]::UtcNow.ToString('o'))
     } catch {
-        Write-Verbose "Could not seed heartbeat file '$Path' (non-fatal): $($_.Exception.Message)"
+        Write-Verbose "Could not seed heartbeat file '$Path' (nonfatal): $($_.Exception.Message)"
     }
     try {
         [Yuruna.HeartbeatWriter]::Start($Path, $DueMs, $PeriodMs)
         $script:HeartbeatStarted = $true
     } catch {
         $script:HeartbeatStarted = $false
-        Write-Verbose "Could not start heartbeat timer (non-fatal): $($_.Exception.Message)"
+        Write-Verbose "Could not start heartbeat timer (nonfatal): $($_.Exception.Message)"
     }
 }
 
@@ -194,7 +194,7 @@ function Write-RunnerPhase {
         runner.stepHeartbeat in the same call.
     .DESCRIPTION
         The presence of runner.phase is the watchdog's signal to apply the
-        SHORT preamble bound instead of testCycle.stepTimeoutSeconds. Nothing
+        SHORT preamble bound instead of cycle.stepTimeoutSeconds. Nothing
         the runner does before its first step is legitimately slow, so a stall
         there is a wedged runner -- an unanswerable sudo / credential prompt is
         the motivating case -- and spending the full 45-minute step budget to
@@ -224,7 +224,7 @@ function Write-RunnerPhase {
     try {
         [System.IO.File]::WriteAllText((Join-Path $env:YURUNA_RUNTIME_DIR 'runner.phase'), $Phase)
     } catch {
-        Write-Verbose "Write-RunnerPhase('$Phase') failed (non-fatal): $($_.Exception.Message)"
+        Write-Verbose "Write-RunnerPhase('$Phase') failed (nonfatal): $($_.Exception.Message)"
     }
     Write-RunnerStepHeartbeat -RuntimeDir $env:YURUNA_RUNTIME_DIR
     # The next attempt overwrites runner.phase; retain the transition timeline
@@ -234,7 +234,7 @@ function Write-RunnerPhase {
         $line = "$stamp [inner phase] pid=$PID generation=$env:YURUNA_CYCLE_GENERATION phase=$Phase"
         [IO.File]::AppendAllText((Join-Path $env:YURUNA_RUNTIME_DIR 'outer.log'), $line + [Environment]::NewLine)
     } catch {
-        Write-Verbose "Write-RunnerPhase('$Phase') timeline unavailable (non-fatal): $($_.Exception.Message)"
+        Write-Verbose "Write-RunnerPhase('$Phase') timeline unavailable (nonfatal): $($_.Exception.Message)"
     }
 }
 
@@ -292,7 +292,7 @@ function Clear-RunnerPhase {
     <#
     .SYNOPSIS
         Drop runner.phase so the watchdog reverts to the full
-        testCycle.stepTimeoutSeconds bound, and start that bound with a fresh
+        cycle.stepTimeoutSeconds bound, and start that bound with a fresh
         runner.stepHeartbeat.
     .DESCRIPTION
         Called once, at the handoff into the cycle body -- the single boundary

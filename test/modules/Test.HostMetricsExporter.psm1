@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.11
+.VERSION 2026.12.13
 .GUID 42c7f1a9-3e60-4b2d-9a55-1f0c8b6d24ae
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,21 +65,15 @@ $script:HostMetricsServiceName = 'windows_exporter'
 # See https://yuruna.link/4213a0b3-0086
 $script:HostMetricsCollector = @('cpu', 'hyperv', 'logical_disk', 'memory', 'net', 'os')
 
-# The Hyper-V families Get-YurunaHostMetricsRetentionRegex keeps: the
-# hypervisor processor counters the capability checks read, plus the per-VM
-# network adapter and virtual switch counters. Those two are the only trace a
-# host uplink or virtual switch fault leaves -- a guest that lost its network
-# records nothing anywhere else, and from inside the guest the fault reads as
-# a dead caching proxy. The other 10 sub-collectors in the hyperv collector
-# would be gathered and sent every scrape only to be dropped at the receiver.
-# Adding a family to the dashboard means adding it to both the retention
-# regex and this list.
+# Keep these families in sync with Get-YurunaHostMetricsRetentionRegex.
+# Collecting extra counters would send data that the receiver discards.
+# See https://yuruna.link/42dc5bb9-0010
 $script:HostMetricsHyperVSubCollector = @('hypervisor_logical_processor', 'hypervisor_root_virtual_processor', 'hypervisor_virtual_processor', 'virtual_network_adapter', 'virtual_switch')
 
 # The package the exporter is acquired as. Named here rather than only in the
 # command an operator is shown, because the same identifier now drives an
 # unattended acquisition and the two must not be able to drift apart.
-$script:HostMetricsPackageId = 'Prometheus.WindowsExporter'
+$script:HostMetricsPackageID = 'Prometheus.WindowsExporter'
 
 # See https://yuruna.link/4213a0b3-0087
 $script:HostMetricsInstallTimeoutSec = 180
@@ -183,7 +177,7 @@ function Get-YurunaHostMetricsScrapeSource {
         Host metrics name the host's processes, disks and guests, so the port
         is opened to the address that scrapes it rather than to every profile
         the way a status page is. The monitoring stack runs on the
-        caching-proxy service, which the harness already addresses by IP, so
+        caching proxy, which the harness already addresses by IP, so
         that address -- from configuration, from the session override, or both
         -- is the scope.
 
@@ -192,23 +186,23 @@ function Get-YurunaHostMetricsScrapeSource {
         widens. When nothing usable remains the scope falls back to
         LocalSubnet, which is narrower than Any on a routed lab and is the
         most that can be asserted without knowing where the scrape comes from.
-    .PARAMETER ConfigIp
-        The configured caching-proxy address (vmStart.cachingProxyIp).
-    .PARAMETER EnvIp
+    .PARAMETER ConfigIP
+        The configured caching proxy address (vmStart.cachingProxyIPAddress).
+    .PARAMETER EnvIP
         The session override (YURUNA_CACHING_PROXY_SERVICE_IP).
     .OUTPUTS
         [string[]] addresses for -RemoteAddress, never empty.
     .EXAMPLE
-        Get-YurunaHostMetricsScrapeSource -ConfigIp '192.0.2.42' -EnvIp ''
+        Get-YurunaHostMetricsScrapeSource -ConfigIP '192.0.2.42' -EnvIP ''
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
     param(
-        [string]$ConfigIp,
-        [string]$EnvIp
+        [string]$ConfigIP,
+        [string]$EnvIP
     )
     $addresses = [System.Collections.Generic.List[string]]::new()
-    foreach ($candidate in @($ConfigIp, $EnvIp)) {
+    foreach ($candidate in @($ConfigIP, $EnvIP)) {
         $text = "$candidate".Trim()
         if (-not $text) { continue }
         $parsed = [System.Net.IPAddress]::Any
@@ -273,7 +267,7 @@ function Resolve-YurunaHostMetricsCommandLine {
         The TCP port to listen on.
     .PARAMETER HyperVCollector
         Hyper-V sub-collector names to publish with --collector.hyperv.enabled.
-        Owned only when non-empty AND 'hyperv' is in -Collector; empty leaves
+        Owned only when nonempty AND 'hyperv' is in -Collector; empty leaves
         any such flag already on the line exactly as found, so an exporter
         whose version does not accept the flag is never handed one.
     .OUTPUTS
@@ -308,7 +302,7 @@ function Resolve-YurunaHostMetricsCommandLine {
     $collectorFlag = '--collectors.enabled'
     $listenFlag    = '--web.listen-address'
     $hyperVFlag    = '--collector.hyperv.enabled'
-    # Owned only when both asked for: a non-empty -HyperVCollector for a host
+    # Owned only when both asked for: a nonempty -HyperVCollector for a host
     # not even collecting hyperv would add a flag the exporter has no series
     # to apply it to, and leaving the flag untouched otherwise is what keeps
     # an older exporter -- one -HyperVCollector is never passed to -- stable.
@@ -457,7 +451,7 @@ function Get-YurunaHostMetricsCapability {
         Number of running VMs, or null when VM enumeration failed.
     #>
     [CmdletBinding()]
-    param([string]$Payload, [Nullable[int]]$RunningVmCount)
+    param([string]$Payload, [Nullable[int]]$RunningVMCount)
     $samples = @("$Payload" -split "`r?`n" | Where-Object { $_ -match '^windows_[a-zA-Z0-9_]+(?:\{[^}]*\})?\s+[-+0-9.eE]+(?:\s|$)' })
     $checks = [ordered]@{
         GuestRuntime = '^windows_hyperv_hypervisor_virtual_processor_(?:mode_)?time_total\{[^}]*state="guest"'
@@ -471,13 +465,13 @@ function Get-YurunaHostMetricsCapability {
     foreach ($name in $checks.Keys) {
         $guestOnly = $name -in @('GuestRuntime','GuestHypervisorRuntime','RawDispatchWait')
         $matched = @($samples | Where-Object { $_ -match $checks[$name] })
-        $status = if ($guestOnly -and $null -ne $RunningVmCount -and $RunningVmCount -eq 0) { 'not-applicable' } elseif ($matched.Count) { 'present' } else { 'absent' }
+        $status = if ($guestOnly -and $null -ne $RunningVMCount -and $RunningVMCount -eq 0) { 'not-applicable' } elseif ($matched.Count) { 'present' } else { 'absent' }
         $capabilities[$name] = [pscustomobject]@{ Status=$status; SeriesCount=$matched.Count; Reason=if ($status -eq 'not-applicable') { (Format-YurunaOperatorMessage -Key 'runner.operator_66b5545928b78b87') } elseif ($status -eq 'absent') { (Format-YurunaOperatorMessage -Key 'runner.operator_bb73359638de0c2f') } else { '' } }
     }
     [pscustomobject]@{
         Status = if ($samples.Count) { 'present' } else { 'absent' }
         Readiness = Test-YurunaHostMetricsPayload -Payload $Payload
-        RunningVmCount = $RunningVmCount
+        RunningVmCount = $RunningVMCount
         BuildInfo = @($samples | Where-Object { $_ -match '^windows_exporter_build_info(?:\{|\s)' })
         Capabilities = [pscustomobject]$capabilities
     }
@@ -628,7 +622,7 @@ function Get-YurunaMetricsRuleAddressFilter {
     return ($Rule | Get-NetFirewallAddressFilter -ErrorAction SilentlyContinue)
 }
 
-function Get-YurunaHostMetricsPackageId {
+function Get-YurunaHostMetricsPackageID {
     <#
     .SYNOPSIS
         The package identifier the exporter is acquired under.
@@ -639,12 +633,12 @@ function Get-YurunaHostMetricsPackageId {
     .OUTPUTS
         [string]
     .EXAMPLE
-        Get-YurunaHostMetricsPackageId
+        Get-YurunaHostMetricsPackageID
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    return $script:HostMetricsPackageId
+    return $script:HostMetricsPackageID
 }
 
 function Get-YurunaHostMetricsInstallArgument {
@@ -674,24 +668,24 @@ function Get-YurunaHostMetricsInstallArgument {
             all;
           * --log is the diagnostic, and the only one -- see
             Invoke-YurunaWingetInstall for why no stream is redirected.
-    .PARAMETER PackageId
+    .PARAMETER PackageID
         The package to install.
     .PARAMETER LogPath
         Where the package manager writes its own transcript. Empty omits it.
     .OUTPUTS
         [string[]]
     .EXAMPLE
-        Get-YurunaHostMetricsInstallArgument -PackageId 'Prometheus.WindowsExporter' -LogPath ''
+        Get-YurunaHostMetricsInstallArgument -PackageID 'Prometheus.WindowsExporter' -LogPath ''
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
     param(
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$PackageId,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$PackageID,
         [AllowEmptyString()][string]$LogPath = ''
     )
     $argument = [System.Collections.Generic.List[string]]::new()
     $argument.AddRange([string[]]@(
-        'install', '--id', $PackageId, '--exact', '--source', 'winget',
+        'install', '--id', $PackageID, '--exact', '--source', 'winget',
         '--scope', 'machine', '--silent', '--no-upgrade',
         '--accept-package-agreements', '--accept-source-agreements',
         '--disable-interactivity'
@@ -939,16 +933,16 @@ function Invoke-YurunaWingetInstall {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$WingetPath,
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$PackageId,
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$PackageID,
         [Parameter(Mandatory)][ValidateRange(10, 3600)][int]$TimeoutSec,
         [Parameter(Mandatory)][AllowEmptyString()][string]$LogPath
     )
     $outcome = [pscustomobject]@{ Started = $false; TimedOut = $false; ExitCode = $null; Message = '' }
-    if (-not $PSCmdlet.ShouldProcess($PackageId, (Format-YurunaOperatorMessage -Key 'runner.operator_37ab4ee0939b9060'))) {
+    if (-not $PSCmdlet.ShouldProcess($PackageID, (Format-YurunaOperatorMessage -Key 'runner.operator_37ab4ee0939b9060'))) {
         $outcome.Message = (Format-YurunaOperatorMessage -Key 'runner.operator_2769ae139e782dd3')
         return $outcome
     }
-    $argument = Get-YurunaHostMetricsInstallArgument -PackageId $PackageId -LogPath $LogPath
+    $argument = Get-YurunaHostMetricsInstallArgument -PackageID $PackageID -LogPath $LogPath
     Import-Module (Join-Path $PSScriptRoot 'Test.InnerSpawn.psm1') -Global -ErrorAction Stop
     $commandLine = ConvertTo-YurunaWindowsCommandLine -Argument $argument
     try {
@@ -966,7 +960,7 @@ function Invoke-YurunaWingetInstall {
     if (-not $process.WaitForExit($TimeoutSec * 1000)) {
         $outcome.TimedOut = $true
         $outcome.Message = (Format-YurunaOperatorMessage -Key 'runner.operator_9472d99a6c0bb198' -Arguments @{ timeoutSec = "$TimeoutSec" })
-        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+        Stop-Process -ID $process.Id -Force -ErrorAction SilentlyContinue
         return $outcome
     }
     try { $outcome.ExitCode = [int]$process.ExitCode } catch {
@@ -1041,7 +1035,7 @@ function Install-YurunaHostMetricsExporter {
         return $result
     }
     $serviceName = Get-YurunaHostMetricsServiceName
-    $packageId = Get-YurunaHostMetricsPackageId
+    $packageID = Get-YurunaHostMetricsPackageID
     # Resolved above the try, and the flag set the moment the package manager is
     # handed the job, because a spent attempt that leaves no record is an
     # attempt the next cycle repeats in full. A throw between the invocation and
@@ -1075,7 +1069,7 @@ function Install-YurunaHostMetricsExporter {
             $result.Reason = $due.Reason
             return $result
         }
-        if (-not $PSCmdlet.ShouldProcess($packageId, (Format-YurunaOperatorMessage -Key 'runner.operator_eff8c88ff946be21' -Arguments @{ timeoutSec = "$TimeoutSec" }))) {
+        if (-not $PSCmdlet.ShouldProcess($packageID, (Format-YurunaOperatorMessage -Key 'runner.operator_eff8c88ff946be21' -Arguments @{ timeoutSec = "$TimeoutSec" }))) {
             $result.Outcome = 'skipped-whatif'
             $result.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_4910589d71246ed0')
             return $result
@@ -1087,15 +1081,15 @@ function Install-YurunaHostMetricsExporter {
         # capturing this function's value cannot pick the line up as data, and
         # forced to Continue because that stream is silent at the runner's
         # default preference -- an announcement nobody sees is not one.
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c9c81f06f88e3fea' -Arguments @{ serviceName = "$serviceName"; packageId = "$packageId"; reason = "$($due.Reason)"; timeoutSec = "$TimeoutSec" }) -InformationAction Continue
+        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c9c81f06f88e3fea' -Arguments @{ serviceName = "$serviceName"; packageId = "$packageID"; reason = "$($due.Reason)"; timeoutSec = "$TimeoutSec" }) -InformationAction Continue
         $attemptSpent = $true
-        $run = Invoke-YurunaWingetInstall -WingetPath $winget -PackageId $packageId -TimeoutSec $TimeoutSec -LogPath $logPath
+        $run = Invoke-YurunaWingetInstall -WingetPath $winget -PackageID $packageID -TimeoutSec $TimeoutSec -LogPath $logPath
         $result.ExitCode = $run.ExitCode
         if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
             $result.Installed = $true
             $result.Changed = $true
             $result.Outcome = 'installed'
-            $result.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_4326115d904813ce' -Arguments @{ packageId = "$packageId"; serviceName = "$serviceName" })
+            $result.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_4326115d904813ce' -Arguments @{ packageId = "$packageID"; serviceName = "$serviceName" })
             # The record only exists to hold off a repeat of something that did
             # not work; an install that worked must not leave one behind for the
             # next host state that needs an attempt.
@@ -1194,7 +1188,7 @@ function Set-YurunaHostMetricsExporter {
         disagrees with the one this host publishes.
 
         NOT A PREREQUISITE. Nothing here is allowed to fail a setup run or a
-        test cycle, and an absent exporter is reported as a warning with the
+        cycle, and an absent exporter is reported as a warning with the
         command that installs it -- never as an unmet condition. An endpoint
         that only records why a host failed must not become a new reason for
         one to fail, and a host marked degraded over missing telemetry, on a
@@ -1211,9 +1205,9 @@ function Set-YurunaHostMetricsExporter {
         would take away metrics that were working; so the previous command
         line is restored and the service restarted whenever the rewritten one
         does not come up and answer.
-    .PARAMETER ConfigIp
-        The configured caching-proxy address, used to scope the firewall rule.
-    .PARAMETER EnvIp
+    .PARAMETER ConfigIP
+        The configured caching proxy address, used to scope the firewall rule.
+    .PARAMETER EnvIP
         The session override for the same address.
     .PARAMETER SkipInstall
         Converge only what is already there. Acquiring an absent exporter is the
@@ -1229,13 +1223,13 @@ function Set-YurunaHostMetricsExporter {
     .OUTPUTS
         [pscustomobject] Installed, Running, Ensured, Changed, Message.
     .EXAMPLE
-        Set-YurunaHostMetricsExporter -ConfigIp '192.0.2.42'
+        Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42'
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [string]$ConfigIp,
-        [string]$EnvIp,
+        [string]$ConfigIP,
+        [string]$EnvIP,
         [switch]$SkipInstall,
         [ValidateRange(0, 300)][int]$TimeoutSec = 0
     )
@@ -1256,7 +1250,7 @@ function Set-YurunaHostMetricsExporter {
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Import-Module $env:YURUNA_METRICS_MODULE -DisableNameChecking -WarningAction SilentlyContinue
-$reply = Set-YurunaHostMetricsExporter -ConfigIp $env:YURUNA_METRICS_CONFIG_IP -EnvIp $env:YURUNA_METRICS_ENV_IP -SkipInstall:([bool]::Parse($env:YURUNA_METRICS_SKIP_INSTALL)) -Confirm:$false -InformationAction Continue -WarningAction SilentlyContinue 6>&1 | ForEach-Object {
+$reply = Set-YurunaHostMetricsExporter -ConfigIP $env:YURUNA_METRICS_CONFIG_IP -EnvIP $env:YURUNA_METRICS_ENV_IP -SkipInstall:([bool]::Parse($env:YURUNA_METRICS_SKIP_INSTALL)) -Confirm:$false -InformationAction Continue -WarningAction SilentlyContinue 6>&1 | ForEach-Object {
     if ($_ -is [Management.Automation.InformationRecord]) { [Console]::Error.WriteLine([string]$_.MessageData) }
     else { $_ }
 }
@@ -1265,8 +1259,8 @@ $reply | ConvertTo-Json -Depth 4 -Compress
             $run = Invoke-BoundedNativeCommand -FilePath (Get-PwshApplicationPath) `
                 -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-Command',$command) -TimeoutSeconds $TimeoutSec -MaxCapturedChars 65536 `
                 -StreamEncoding ([Text.UTF8Encoding]::new($false)) `
-                -Environment @{ YURUNA_METRICS_MODULE=(Join-Path $PSScriptRoot 'Test.HostMetricsExporter.psm1'); YURUNA_METRICS_CONFIG_IP=$ConfigIp;
-                    YURUNA_METRICS_ENV_IP=$EnvIp; YURUNA_METRICS_SKIP_INSTALL=$SkipInstall.IsPresent.ToString() }
+                -Environment @{ YURUNA_METRICS_MODULE=(Join-Path $PSScriptRoot 'Test.HostMetricsExporter.psm1'); YURUNA_METRICS_CONFIG_IP=$ConfigIP;
+                    YURUNA_METRICS_ENV_IP=$EnvIP; YURUNA_METRICS_SKIP_INSTALL=$SkipInstall.IsPresent.ToString() }
             foreach ($line in ([string]$run.StdErr -split '\r?\n' | Where-Object { $_ })) { Write-Information $line -InformationAction Continue }
             if (-not (Test-BoundedNativeResultComplete -Result $run) -or $run.ExitCode -ne 0) {
                 $result.Message = "host-metrics-convergence-incomplete: timeoutSeconds=$TimeoutSec exitCode=$($run.ExitCode)"
@@ -1298,7 +1292,7 @@ $reply | ConvertTo-Json -Depth 4 -Compress
         if (-not $service) {
             $detail = if ($acquisition) { "Installing it did not get there: $acquisition." }
                       else { 'Installing it was not attempted on this pass.' }
-            $result.Message = (Format-YurunaOperatorMessage -Key 'runner.operator_9085c3bc2bcf25e5' -Arguments @{ detail = "$detail"; yurunaHostMetricsPackageId = "$(Get-YurunaHostMetricsPackageId)" })
+            $result.Message = (Format-YurunaOperatorMessage -Key 'runner.operator_9085c3bc2bcf25e5' -Arguments @{ detail = "$detail"; yurunaHostMetricsPackageId = "$(Get-YurunaHostMetricsPackageID)" })
             Write-Warning $result.Message
             return $result
         }
@@ -1352,7 +1346,7 @@ $reply | ConvertTo-Json -Depth 4 -Compress
         $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
         $result.Running = ($service -and $service.Status -eq 'Running')
 
-        $scope = Get-YurunaHostMetricsScrapeSource -ConfigIp $ConfigIp -EnvIp $EnvIp
+        $scope = Get-YurunaHostMetricsScrapeSource -ConfigIP $ConfigIP -EnvIP $EnvIP
         $firewall = Set-YurunaHostMetricsFirewallRule -Port $port -RemoteAddress $scope
         if ($firewall.Changed) { $result.Changed = $true }
 
@@ -1405,7 +1399,7 @@ Export-ModuleMember -Function Set-YurunaHostMetricsExporter, Set-YurunaHostMetri
     Get-YurunaHostMetricsFirewallRuleName, Get-YurunaHostMetricsPort, Get-YurunaHostMetricsServiceName,
     Get-YurunaHostMetricsCollector, Get-YurunaHostMetricsHyperVSubCollector, Get-YurunaHostMetricsScrapeSource,
     Resolve-YurunaHostMetricsCommandLine, Split-YurunaServiceCommandLine, Test-YurunaHostMetricsPayload,
-    Install-YurunaHostMetricsExporter, Get-YurunaHostMetricsPackageId,
+    Install-YurunaHostMetricsExporter, Get-YurunaHostMetricsPackageID,
     Get-YurunaHostMetricsInstallArgument, Get-YurunaHostMetricsInstallStatePath,
     Test-YurunaHostMetricsInstallDue, Get-YurunaHostMetricsCapability, Invoke-YurunaHostMetricsProbe, Get-YurunaHostMetricsRetentionRegex,
     Get-YurunaHostMetricsExporterVersion, Test-YurunaHostMetricsExporterSupportsHyperVCollector

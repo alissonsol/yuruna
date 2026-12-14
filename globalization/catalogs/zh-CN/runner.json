@@ -3,35 +3,60 @@
   "domain": "runner",
   "locale": "zh-CN",
   "messages": {
+    "runner.syzygy.images_share": {
+      "message": "镜像的 NAS 父目录",
+      "origin": "machine",
+      "sourceHash": "322a5726414c09611381d7a29b5c6cef301f67c8af7aee876ad0a519e7aeb3c0"
+    },
+    "runner.syzygy.images_account": {
+      "message": "镜像 NAS 账号",
+      "origin": "machine",
+      "sourceHash": "44b0b41e00448b9e929267204b9f235114b48bd21a5cf658a450ffe039e57bd3"
+    },
+    "runner.syzygy.images_password": {
+      "message": "'{account}' 的 NAS 密码",
+      "origin": "machine",
+      "sourceHash": "87c832c99caa34ffaac54e4abbe0731d33f84f78f60e34afc75e8cf293bb5dd7"
+    },
+    "runner.syzygy.images_retained": {
+      "message": "{networkPath} 中的共享镜像文件夹将保留。",
+      "origin": "machine",
+      "sourceHash": "aa59d05f5542a0f5b22f8609180d6e9a463ac799e64f23dbe13f7f5e76f1d929"
+    },
+    "runner.syzygy.images_manual_delete": {
+      "message": "请在 NAS 服务器上或通过其网络共享手动删除该文件夹。",
+      "origin": "machine",
+      "sourceHash": "18ce84c0dd34c9ff62fdb9a03966f7f8d2f7a3eb4e81db28369063b67edc968c"
+    },
     "runner.config_secret_lookup_warning": {
       "message": "无法解析 {path} 的保险库条目。请检查身份验证提供程序和保险库访问权限。",
       "origin": "machine",
-      "sourceHash": "c36ced439d2ac4628dde4317230871da874992959cdcf8a8947738c5b40a24fa"
+      "sourceHash": "a3f34c287d023ece67f88b2560e756e9ab8d6330d194108b075f4d23eb933657"
     },
     "runner.config_literal_secret_warning": {
       "message": "{path} 直接存储了密钥。请在主机上运行 Set-Password -Username {entry}，然后将 {path} 设为 vault:{entry}。",
       "origin": "machine",
-      "sourceHash": "0fb838fafb62f7129a91e23b8a62daff52ba268d2835df8285ec1d10c2d4cf8e"
+      "sourceHash": "64fa1a39353c1fd8e33453dcec0ae53c41cab5fe1135898a7168c169e43a49ec"
     },
     "runner.config_dangling_secret_warning": {
       "message": "{path} 引用了缺失的保险库条目 {entry}。请在主机上运行 Set-Password -Username {entry}，并将 {path} 设为 vault:{entry}。",
       "origin": "machine",
-      "sourceHash": "8a1df920ed42640b8fad13a7d00410269f81899769435e0775dc559a3b17c58b"
+      "sourceHash": "498f4c133f536e6cce8139b745a3a336d71267c711820b6315bb6e289bbbf3b3"
     },
     "runner.config_invalid_secret_warning": {
       "message": "{path} 包含格式错误的保险库引用。请在主机上运行 Set-Password -Username {entry}，然后将 {path} 设为 vault:{entry}。",
       "origin": "machine",
-      "sourceHash": "221982518a8ff0f76eb140e09d0ee5ad4f62bd29c540aac564526dbe51c4e75e"
+      "sourceHash": "ef7089b01df0dbd4bf8408c1713cf9ed74130be09ec997f92705ec0c29d4c393"
     },
     "runner.syzygy_github_token_replaced": {
-      "message": "repositories.ghToken：<set> -> <set>（原值保留在保险库条目“{entry}”中）。",
+      "message": "repositories.gitHubToken：<set> -> <set>（原值保留在保险库条目“{entry}”中）。",
       "origin": "machine",
-      "sourceHash": "470dd849b8767a0607e85e73f5bf82a0299c20405837c23f8f57f23d799e82b8"
+      "sourceHash": "4a498e4ab840aa1d883b779361de5ba1c626a6d417bd02cbaee6b09b2a7d7d1f"
     },
     "runner.syzygy_github_token_set_help": {
-      "message": "在主机上运行 Set-Password -Username {entry}，然后在 {path} 中将 repositories.ghToken 设为 vault:{entry}。",
+      "message": "在主机上运行 Set-Password -Username {entry}，然后在 {path} 中将 repositories.gitHubToken 设为 vault:{entry}。",
       "origin": "machine",
-      "sourceHash": "b97d1bae0cc835e05d040fd7bfa67829fdf96ef20b612b5e1b4ca7637f94365c"
+      "sourceHash": "430fd8dde01d80e9ea9938a81a789d44b6f0e0281a7e8d05ff3c756e2a5ef60d"
     },
     "runner.syzygy_github_token_dangling": {
       "message": "测试仓库的 GitHub 令牌引用了不存在的保险库条目“{entry}”。{instructions}",
@@ -52,8 +77,9 @@
       "message": "启动恢复（交接保留模式）保留了{count}个操作员控制文件，以及{pidCount}条无法确认已失效的运行器记录。"
     },
     "runner.config_gate_attempt_failed": {
-      "sourceHash": "dfe83cd8b5988a985ad32d3947c60f072b424ac48d11494c12c7912154e72816",
-      "message": "运行器尝试因配置验证失败而退出，退出代码为 {exitCode}。未启动新的测试周期。请更正配置后重试。"
+      "sourceHash": "0e39fec014bd447dfe3088337fdea34300aab52085aa10f0611ec1f0a1fb38a6",
+      "message": "运行器尝试因配置验证失败而退出，退出代码为 {exitCode}。未启动新的周期。请更正配置后重试。",
+      "origin": "machine"
     },
     "runner.config_reconciliation_seeded": {
       "message": "已在 {path} 创建当前配置。",
@@ -63,7 +89,7 @@
     "runner.config_reconciliation_dropped": {
       "message": "模板已移除无法识别的设置（{keys}）。先前版本位于 {previousPath}。请使用 Restore-YurunaConfigDocument 还原先前版本。",
       "origin": "machine",
-      "sourceHash": "e2971261503d4d8aa73904ef0c95807e166e65084e27c22facc5e4746c17772b"
+      "sourceHash": "3b54725aa78ecfe20fd759065021195514b5dfc52d4089cac0e91d723df44fc9"
     },
     "runner.config_corrupt_restore": {
       "message": "无法读取 {path}。请检查 {previousPath} 中的先前版本，并运行 Restore-YurunaConfigDocument 还原所需的版本。",
@@ -88,20 +114,23 @@
       "message": "{document}: {path}: {previous} -> {current}。模板叠加必须保留您设置的每个值，因此这次替换是叠加的缺陷，而不是架构变更；如果并非有意为之，请手动恢复先前的值并报告该缺陷。"
     },
     "runner.config_naming_change": {
-      "sourceHash": "66ccfdc43162ee3cf2a23d3af1da52ef4b091dbea6bbc758ca89566c7622d723",
-      "message": "{configPath}: {old}: {previous} -> {new}: {current}（原文件已保留为{backupPath}）"
+      "sourceHash": "d1f35c52868e594623edf475718ba91896898359767e8dccf3d73b6982255ca0",
+      "message": "{configPath}: {old}: {previous} -> {new}: {current}（原文件已保留为{backupPath}）",
+      "origin": "machine"
     },
     "runner.critical_record_replace": {
       "sourceHash": "4ea33fc426f7f9cf195eef456eea8af25562350956d873f45723000737033aa5",
       "message": "替换私有关键记录"
     },
     "runner.cycle_record_clear_action": {
-      "sourceHash": "c1e8daf542fa1fcc0b7244278cc4ef2f641562706a3e835c15dc4c7f2682037a",
-      "message": "删除已退出周期的运行器周期记录"
+      "sourceHash": "62aab2af303f4c544271f048ecc570f75f4bebb4b5baf60cad6db4e1d7feb6c6",
+      "message": "删除已退出周期的运行器周期记录",
+      "origin": "machine"
     },
     "runner.cycle_record_write_action": {
-      "sourceHash": "2187b0c5efaee3f96a2f87896957211cfa56eacaf22227a05a608ba49908fb84",
-      "message": "写入运行器周期记录"
+      "sourceHash": "6008133059a97b516b9e836c1d59a07c6568e356e10f492c1f7a35fff6ec4e24",
+      "message": "写入运行器周期记录",
+      "origin": "machine"
     },
     "runner.detached_handshake_write_action": {
       "sourceHash": "d7211668aa4af066e99017ef0c538874d5ebf4fd235b81f2396b8f343287fc2c",
@@ -281,12 +310,14 @@
       "message": "[外层周期{cycle}] 自动宿主机修复{requestId}已完成：{verdict}。"
     },
     "runner.host_repair_auto_knob_invalid": {
-      "sourceHash": "958fb14294712da9750cac48de05540234847de72b0aad229fe3c66c611c73fd",
-      "message": "testCycle.autoRepairAfterStalls的值为“{value}”，不是非负整数；自动宿主机修复保持关闭。"
+      "sourceHash": "93d98a233e19b734309ae5f210542b7cd6c09baa4fbfd67148981cc4c93230c8",
+      "message": "cycle.automaticHostRepairStallThreshold的值为“{value}”，不是非负整数；自动宿主机修复保持关闭。",
+      "origin": "machine"
     },
     "runner.host_repair_auto_pool_key_retired": {
-      "sourceHash": "532de9fa97ed7c58eba9e8d5b711f40bff2ed2464abcfd46eeb3464cbf79778a",
-      "message": "池配置设置了已停用的键config.testCycle.autoRefreshAfterStalls（{value}）；该键不再被读取。请改为在池仓库中设置config.testCycle.autoRepairAfterStalls。"
+      "sourceHash": "52709aa9c15e1fa1b52e38d032eba68751a5fb66befc62ac1b10a94b6bb817fc",
+      "message": "池配置设置了已停用的键config.cycle.autoRefreshAfterStalls（{value}）；该键不再被读取。请改为在池仓库中设置config.cycle.automaticHostRepairStallThreshold。",
+      "origin": "machine"
     },
     "runner.host_repair_auto_pause_skipped": {
       "sourceHash": "98ecf8d376979f253a9eeba1caa2f6140399c504b9a6df11a7a9c3534c10c4a1",
@@ -301,12 +332,14 @@
       "message": "[外层周期{cycle}] 未启动自动宿主机修复：{reason}。"
     },
     "runner.host_repair_auto_resume_caller_changed": {
-      "sourceHash": "cba3929560145fe3051d2829f778cf60f9335e69acbaac82c9ec498358ec6799",
-      "message": "[外层周期{cycle}] 自动宿主机修复{requestId}是为先前的运行器进程启动的，因此当前运行器不会恢复该请求。请使用test/lab/Invoke-HostRepair.ps1 -Resume完成请求，或使用test/lab/Invoke-HostRepair.ps1 -DisposeObligation释放其占用的资源。"
+      "sourceHash": "752bca5e972db7d88512e339c4f7a32751aae4332937c213ff21c8d4e2146514",
+      "message": "[外层周期{cycle}] 自动宿主机修复{requestId}是为先前的运行器进程启动的，因此当前运行器不会恢复该请求。请使用test/lab/Invoke-HostRepair.ps1 -Resume完成请求，或使用test/lab/Invoke-HostRepair.ps1 -DisposeObligation释放其占用的资源。",
+      "origin": "machine"
     },
     "runner.host_repair_auto_resume_disabled": {
-      "sourceHash": "a73378700e3be47068b6d99c5a631e1489f7ef9fc6720b1b9ed8869172e44c58",
-      "message": "［外层周期{cycle}］autoRepairAfterStalls为0时，不会恢复自动宿主机修复{requestId}。未认领的请求会自行过期；请使用test/lab/Invoke-HostRepair.ps1 -Resume完成已启动的请求。"
+      "sourceHash": "27598a49d307d3af9eab3025403e35f9b873c03503d9b684d5bae666a0fe9081",
+      "message": "［外层周期{cycle}］automaticHostRepairStallThreshold为0时，不会恢复自动宿主机修复{requestId}。未认领的请求会自行过期；请使用test/lab/Invoke-HostRepair.ps1 -Resume完成已启动的请求。",
+      "origin": "machine"
     },
     "runner.host_repair_auto_resuming": {
       "sourceHash": "33ded00b600a6fd9eef2c78db581fdaedb6a6792c7848f2ef2b0db71a2d6c4a8",
@@ -317,20 +350,24 @@
       "message": "［外层周期{cycle}］虚拟机监控程序控制操作连续{streak}个周期超时后，开始自动宿主机修复{requestId}（最高级别为{maxRung}）；虚拟机监控程序可能会重启，受影响的服务随后会恢复。"
     },
     "runner.host_repair_auto_threshold_raised": {
-      "sourceHash": "a54f226a73b8467961ac37818880b5818748ee2d4eeb7b013b851c75517274f0",
-      "message": "“testCycle.autoRepairAfterStalls”为1；运行器要求至少两个周期出现超时，因此将其视为2。"
+      "sourceHash": "27ebc1f323dacbffd3cdf27d659dc34f94e3967a6253c0c1d4d7d5be79600b5e",
+      "message": "“cycle.automaticHostRepairStallThreshold”为1；运行器要求至少两个周期出现超时，因此将其视为2。",
+      "origin": "machine"
     },
     "runner.host_repair_auto_unavailable": {
-      "sourceHash": "116dca0a48de53e52b0f6652ed30915603eb94aa6050aad461c588370f1cfadc",
-      "message": "［外层周期{cycle}］已配置自动宿主机修复，但此宿主机无法使用（{reason}）；运行器会记录证据，但不据此采取操作。如需修复虚拟机监控程序，请在本地运行test/lab/Invoke-HostRepair.ps1。"
+      "sourceHash": "f8cb8a34190c24a9edf7b3011c52a1ce143408a2f461b77278b66fcfcf661222",
+      "message": "［外层周期{cycle}］已配置自动宿主机修复，但此宿主机无法使用（{reason}）；运行器会记录证据，但不据此采取操作。如需修复虚拟机监控程序，请在本地运行test/lab/Invoke-HostRepair.ps1。",
+      "origin": "machine"
     },
     "runner.host_repair_auto_unavailable_on_host": {
-      "sourceHash": "fb7d8ea467f0f3f4988378084729f29c349eaeb1f9ec6a86fed7fb94a7f19fc1",
-      "message": "“testCycle.autoRepairAfterStalls”为{value}，但此宿主机无法使用自动宿主机修复（{reason}）；运行器会记录证据，但不据此采取操作。"
+      "sourceHash": "366b5bc86fcf640106626e8b9edf293e6dd749e006b553efc6877b7c22270cb0",
+      "message": "“cycle.automaticHostRepairStallThreshold”为{value}，但此宿主机无法使用自动宿主机修复（{reason}）；运行器会记录证据，但不据此采取操作。",
+      "origin": "machine"
     },
     "runner.host_repair_auto_value_not_integer": {
-      "sourceHash": "275201a91f577e0b37a762dbe662389b69afc56a0c6a3f16971a2d6d3a5a58d6",
-      "message": "“testCycle.autoRepairAfterStalls”为'{value}'，不是整数；运行器将其视为0（禁用自动宿主机修复）。"
+      "sourceHash": "f31a31a94206f2b3b3e8ec3197092649c4f547590599d9f611aa4bf92523e5b5",
+      "message": "“cycle.automaticHostRepairStallThreshold”为'{value}'，不是整数；运行器将其视为0（禁用自动宿主机修复）。",
+      "origin": "machine"
     },
     "runner.host_repair_auto_verdict_mismatch": {
       "sourceHash": "55e558de4848c41eec6c1afa2ffb1b15eef81cb712c83a96265b867ee55bf984",
@@ -365,8 +402,9 @@
       "message": "Invoke-HostRepair：最终探测结果为{state}（{reason}）；服务和运行器未恢复。"
     },
     "runner.host_repair_credential_authority_created": {
-      "sourceHash": "baca3829eedbdfa93055b95691101e187fc7c5895737b057724aac55896a3e43",
-      "message": "Set-HostRepairCredential：已在{path}下创建修复签名机构（标记{authorityTag}）和操作员凭据（标记{credentialTag}）。请将authority.key和operator.credential复制到pool-control服务的/etc/yuruna/host-repair/，并设置为仅所有者可访问；切勿将其复制到池宿主机。"
+      "sourceHash": "4b9d64f20d5465ea52ad9cf82aafcfd7af3c7840c3bbdce8059df199290d10b5",
+      "message": "Set-HostRepairCredential：已在{path}下创建修复签名机构（标记{authorityTag}）和操作员凭据（标记{credentialTag}）。请将authority.key和operator.credential复制到pool-control服务的/etc/yuruna/host-repair/，并设置为仅所有者可访问；切勿将其复制到池宿主机。",
+      "origin": "machine"
     },
     "runner.host_repair_credential_authority_exists": {
       "sourceHash": "2b729a31517e4b8453844ecfa59163e3bbf982e553691465aa3883d786ced9da",
@@ -393,32 +431,32 @@
       "message": "Set-HostRepairCredential：宿主机{hostId}：修复验证密钥{state}（{reason}）；签名机构{authorityState}。"
     },
     "runner.host_update_credential_status": {
-      "sourceHash": "e6e48808f6944b792b304587e22f564e2690119e2f4aa85dd30ced5c1a283a3f",
+      "sourceHash": "8283e49abac1ddf2911de9fef0765cc99036a45c5e66c3f212e95d4a37686588",
       "origin": "machine",
       "message": "Set-HostRepairCredential：pool-control记录{state}（{reason}；pool-control {poolControl}，密钥标签{keyTag}）；宿主机更新签名密钥{signingKeyState}。"
     },
     "runner.host_update_credential_signing_key_created": {
-      "sourceHash": "b8ef9fb2ecd66b1accb9ac0eb3f49cffd098697def7be07ef58003de0aed27bb",
+      "sourceHash": "42c3a2885d7e354d5cdd75ebbdf7f9db5968c2e726b641cd09e5d3f221445465",
       "origin": "machine",
       "message": "Set-HostRepairCredential：已在{path}创建宿主机更新签名密钥（标签{keyTag}）。请以仅所有者可访问的权限将其复制到pool-control服务的/etc/yuruna/host-repair/update-signing.key；切勿复制到池中的宿主机。在池中每台宿主机上运行：pwsh test/lab/Set-HostRepairCredential.ps1 -InstallPoolControlRecord -PoolControlUrl <pool-control URL> -PublicKey {publicKey}"
     },
     "runner.host_update_credential_signing_key_exists": {
-      "sourceHash": "f6be5f42cf7b39a67da9c1be7cb8c6d8143c61a7e8cc378eb2a7615e77fdcc85",
+      "sourceHash": "0228c4bbadc08ee354426c3b833e3e441c8f8659bcdabae7997eeae1f6a18141",
       "origin": "machine",
       "message": "Set-HostRepairCredential：{path}处已存在宿主机更新签名密钥；传入-Rotate可替换它，之后必须在每台宿主机上重新安装pool-control记录。"
     },
     "runner.host_update_credential_record_installed": {
-      "sourceHash": "f9efc0f220e1dddd4eae895389486b6aba08980b67310dba81ebd544509e8f7f",
+      "sourceHash": "52ee55402d7b25a89cd897a464e405f013f0358adeb7a66d2cff55b2a19a89db",
       "origin": "machine",
       "message": "Set-HostRepairCredential：已安装此宿主机的pool-control记录（pool-control {poolControl}，密钥标签{keyTag}）；现在可在此验证由该密钥签署的宿主机更新，此宿主机的诊断页面会将远程操作发送到该处。"
     },
     "runner.host_update_credential_record_value_replaced": {
-      "sourceHash": "0e19c971c759563358eeeda30f0a5a5472d07a211492735196674daaf5aabce5",
+      "sourceHash": "5a01aefe9a4b10e07cb600a1c05686efbbd16c2a2ebc4fabd0681c64fa98cb32",
       "origin": "machine",
       "message": "Set-HostRepairCredential：pool-control记录{key}：{previous} -> {current}。此行保留了先前的值；如果此更改并非有意，请使用-InstallPoolControlRecord重新安装。"
     },
     "runner.host_update_credential_record_removed": {
-      "sourceHash": "79441a68a553337242adf5240076e1f75e0771faa6a4fa9913f30800465dd8dc",
+      "sourceHash": "b73d26d20f16806e2e4c9fdafaa38ad7d331ec4492ec0afd1bf0f60ec76ab7ab",
       "origin": "machine",
       "message": "Set-HostRepairCredential：已删除此宿主机的pool-control记录；此宿主机现在拒绝来自其他机器的所有宿主机更新。"
     },
@@ -428,12 +466,12 @@
       "message": "创建宿主机更新签名密钥"
     },
     "runner.host_update_auth_action_install_record": {
-      "sourceHash": "6f477b967b5de62875fe9387bdfa2d9d914a3b6f35e8a73801d753548f32338c",
+      "sourceHash": "c6a17854a0fc570cdcc81c2af65fd6875741d59a3dad75f2fcc8e1092fabf7db",
       "origin": "machine",
       "message": "为{poolControl}安装pool-control记录"
     },
     "runner.host_update_auth_action_remove_record": {
-      "sourceHash": "9665d5f72a94b91a4ed2d5c402c68f939eef9ea49bd90d5120d40cb725824366",
+      "sourceHash": "1992df427ee3038e71f1e0ec0682f6d6957a00deea89093692827a84acb5d26a",
       "origin": "machine",
       "message": "删除pool-control记录"
     },
@@ -846,16 +884,18 @@
       "message": "Invoke-HostRepair：虚拟机监控程序已响应，运行器状态正常；未进行任何更改。"
     },
     "runner.inner_attempt_exited": {
-      "sourceHash": "86fede6ea88da6e5509574193d72af08ced078a965988a82ce34ffdc1ada71d3",
-      "message": "运行器尝试在报告周期结果之前退出，退出代码为 {exitCode}。请先检查运行器日志再重试。"
+      "sourceHash": "e9a92124d2988c2d0408a6dcee57fb3c0214b1ddc98c4d08e7536185030149ec",
+      "message": "运行器尝试在报告周期结果之前退出，退出代码为 {exitCode}。请先检查运行器日志再重试。",
+      "origin": "machine"
     },
     "runner.inner_guest_folder_missing": {
       "sourceHash": "c6c674f34837f918c6d93cf581dddc08f74b8ed28a065412eeb5e2fb3e124955",
       "message": "在{host}上未找到客户机“{guest}”的文件夹（内部序列“{name}”）。"
     },
     "runner.inner_sequence_resource_missing": {
-      "sourceHash": "f1cb60b8d73e061271a9bc5bb44e11976d8473e19fa7d89014d3ae4f62921ac1",
-      "message": "内部序列 '{name}' 在 'resource:' 中没有操作系统键，无法作为客户机序列运行。"
+      "sourceHash": "a05701764b4485aec08f40f72e1b0be82d597aa3e17eb6762bbebdfb7c90d2a4",
+      "message": "内部序列 '{name}' 在 'guestPrerequisites:' 中没有操作系统键，无法作为客户机序列运行。",
+      "origin": "machine"
     },
     "runner.launch_record_complete_action": {
       "sourceHash": "fbe3c2e4b05d5477d5bb61142a9cfa4e2f0412798b9f22a50d956378f39a5a84",
@@ -1039,8 +1079,9 @@
       "message": "启动host service并确认runtime/hostaddress.changes.ndjson已出现；请参阅docs/network.md中的“宿主机地址稳定性”。"
     },
     "runner.operator_00d3aca89d9237fa": {
-      "sourceHash": "88d992f471bcbd14f59b64bd640f2e58cc3beee23437e29f6ba293757750c7c0",
-      "message": "缓存代理服务：{newVmProxy}（已转发给New-VM）"
+      "sourceHash": "d9657437baf1d03b2feca9c271280f4ef79ef1aead4419f425735486734df900",
+      "message": "缓存代理：{newVmProxy}（已转发给New-VM）",
+      "origin": "machine"
     },
     "runner.operator_01286d1a561aca1c": {
       "sourceHash": "ee59114947aa3d9716ff1fb27670d0264633497fec4efa12fc069ad69050da59",
@@ -1055,12 +1096,14 @@
       "message": "SMB映射“{label}”已失效：服务器“{serverName}”已无法解析，这可能阻止使用当前别名重新挂载同一NAS。请将其卸载：{fix}"
     },
     "runner.operator_017062b3512faede": {
-      "sourceHash": "d94726dc254c72f460b05c6e11a52aebace8d21ad89deacacfda8a77c07f6a28",
-      "message": "  在{guestKey}/{stepName}处仍无法访问缓存代理服务（{outcome}，{elapsedMs} ms）。"
+      "sourceHash": "9321ae5e89012664eba6de2061e57486886f7594f5e4dcb419b32b967d927851",
+      "message": "  在{guestKey}/{stepName}处仍无法访问缓存代理（{outcome}，{elapsedMs} ms）。",
+      "origin": "machine"
     },
     "runner.operator_018abd0c53f4a963": {
-      "sourceHash": "c903ebac97740b3372de99f73637cafaecfd65b430420b1f41ffc8389ab2a27e",
-      "message": "已禁用闲置时启动屏幕保护程序。"
+      "sourceHash": "4854277bec8365409f13edaeafa921d3cb785467f4c19b9e08b1311d653daeee",
+      "message": "已禁用闲置时启动屏幕保护程序。",
+      "origin": "machine"
     },
     "runner.operator_019df28e2a34d19e": {
       "sourceHash": "2a5a1d2ca80f68303ebdc846f84de371c5f8279de83f710bed8953873e4a71b0",
@@ -1132,8 +1175,9 @@
       "message": "此会话中无法使用共享sudo包装器。"
     },
     "runner.operator_051583e964e5ccb5": {
-      "sourceHash": "eca8a53405f77221ee1ec1bb9bd189cfb41430202a3d0caa2afca04cafe8f6c1",
-      "message": "存储根目录下的pool-configuration仓库保持原样；"
+      "sourceHash": "16bf1d98f2df41b39874d4bc9a78d3b1b529aa356227c8f9115ed484d7418a8d",
+      "message": "存储根目录下的pool-configuration仓库保持原样；",
+      "origin": "machine"
     },
     "runner.operator_051a02c281a0d2b2": {
       "sourceHash": "acd0111096377fe5bc0403ce14b36992709ee29e1381f93ba64fa805ff725e54",
@@ -1148,8 +1192,9 @@
       "message": "Yuruna启动恢复：archivedCycles={count} clearedPidFiles={count2} archivedBreakActive={archivedBreakActive} clearedPauseFlags={count3} warnings={count4}"
     },
     "runner.operator_05564109830bf14c": {
-      "sourceHash": "733cfe383eb4f13a10eb33a01a223b803cafc2d7ca78524f982cbdf01c88a0a7",
-      "message": "缓存代理服务：已检测到，端口映射已延后，已写入{cachingProxyServiceFile}"
+      "sourceHash": "c638aca4161a5e26ddb37902e6314e572643b30b99d16001e82ae2ad01ced3a6",
+      "message": "缓存代理：已检测到，端口映射已延后，已写入{cachingProxyServiceFile}",
+      "origin": "machine"
     },
     "runner.operator_056c2704a3155ed1": {
       "sourceHash": "c6e0f0fdbaaf4bc304634bcd71c024eee52a64ba9d31dfff21384d472481309a",
@@ -1165,8 +1210,9 @@
       "message": "无法从参考宿主机获取“{user}”的凭据：{error}"
     },
     "runner.operator_05ce2f4407c33af4": {
-      "sourceHash": "0c5a5e305fcd3d08c5ee2e4fb4afd748935e54312f44d0459cb679298aa79d49",
-      "message": "    先前运行sudo后仍在运行的状态或配置服务。"
+      "sourceHash": "bcc1200499942e5303e9ccf511390a5a7269f304648821d84b31a56608412ec3",
+      "message": "    先前运行sudo后仍在运行的状态或配置服务。",
+      "origin": "machine"
     },
     "runner.operator_05d9260581fa8254": {
       "sourceHash": "7ba2dbef27cec8a7b9b787dc845b8dff9f1d9ef247b301b53f27550aefe8fd8b",
@@ -1197,8 +1243,9 @@
       "message": "  周期重启收尾失败：{value}"
     },
     "runner.operator_0718f6c9a5b48f4e": {
-      "sourceHash": "c056a2ed476c43d80ad4a761c7e8ac85cb6ca1a301167e9ec207ff6c61b2acd3",
-      "message": "   2. 锁定屏幕 > 闲置时启动屏幕保护程序 -> 永不"
+      "sourceHash": "58b84d5a2cd65b8956e983970a319b9701645905996305a3ba0b11bba80114fe",
+      "message": "   2. 锁定屏幕 > 闲置时启动屏幕保护程序 -> 永不",
+      "origin": "machine"
     },
     "runner.operator_0727e0f3d5181249": {
       "sourceHash": "e41bea0fa50088cbc11c7c03903dfaa9bfa8aae960f467164622c2e849551d77",
@@ -1209,8 +1256,9 @@
       "message": "      显示器关闭时 -> 开启"
     },
     "runner.operator_0755a0db79e510eb": {
-      "sourceHash": "b666fb2c869b2e84484ab001c32a3fa50359f44db785b2cecf4ab52653c89e1b",
-      "message": "缓存代理地址“{proxyAddress}”包含引号或空白字符；请仅提供IP地址或主机名。"
+      "sourceHash": "0764200223124981f7280cd9a4d6f02a83f8910a77e97e50e943ad2f1e069f63",
+      "message": "缓存代理地址“{proxyAddress}”包含引号或空白字符；请仅提供IP地址或主机名。",
+      "origin": "machine"
     },
     "runner.operator_075bc59a36ee3ca1": {
       "sourceHash": "3380a3d93e6316178e35b6f4980a78012eb2205aafc44575c6673ad64408e3d5",
@@ -1289,8 +1337,9 @@
       "message": "  networkUser（仅用于存储的NAS账户）{curUser}"
     },
     "runner.operator_0a5a75c08d9393f4": {
-      "sourceHash": "24b51bcbb38cade81a630cccb8e6e2c88ff23870ff0bfd28c273e4d09d393ef4",
-      "message": "[外层周期{cycle}] 自动修复：暂时性故障“{failClass}”，正在提前结束暂停以重试（自动重试{remediationAutoSkips}/{maxAttempts}）。"
+      "sourceHash": "807ed0a513a5dc273619501823174c1059ba95d655df4adfe999a3f6612cc788",
+      "message": "[外层周期{cycle}] 自动修复：暂时性故障“{failClass}”，正在提前结束暂停以重试（自动重试{remediationAutoSkips}/{maxAttempts}）。",
+      "origin": "machine"
     },
     "runner.operator_0a7402a9f9613d98": {
       "sourceHash": "94dc5176ddf18544df66d2822d3ed931388066fdd31361669da2cff1e6b3b53d",
@@ -1575,8 +1624,9 @@
       "message": "导出器收敛过程抛出异常：{message}"
     },
     "runner.operator_256dd2d9eb1d3160": {
-      "sourceHash": "a223cc6ca70799092ad3de9ccfa751dd160ccc25ae2bee0732e36e03fc446f17",
-      "message": "无法列出{vhdxVolume}的文件系统筛选器。列出筛选器需要具有管理员权限的会话，因此此结果为“未测量”，而非“未附加任何筛选器”。"
+      "sourceHash": "32e26de1d66a2f1ad42ec3056beefb4a10ab3a83d93f991a124fc0957f41aed2",
+      "message": "无法列出{vhdxVolume}的文件系统筛选器。列出筛选器需要具有管理员权限的会话，因此此结果为“未测量”，而非“未附加任何筛选器”。",
+      "origin": "machine"
     },
     "runner.operator_25862eb778ae3d35": {
       "sourceHash": "b6953b4c24f3428faa88dc69639512480ccc28e647bd56545598525c1f0070d1",
@@ -1672,8 +1722,9 @@
       "message": "未执行安装"
     },
     "runner.operator_27791792c952ec05": {
-      "sourceHash": "991efd04f943251f281c8fa2244e3cdd68c9c0863218c483a7ee29fc79a7ffb5",
-      "message": "caching-proxy-service CA证书"
+      "sourceHash": "ad3290d1e1acb09bbbb83c21b4efed11b48e8686413e547a762cc1289fa4b3b5",
+      "message": "caching-proxy-service CA证书",
+      "origin": "machine"
     },
     "runner.operator_0b2bee16d88f663e": {
       "sourceHash": "f0b348a64dc162dd588b4dc298089c34805239bed24686b682ef7dbfb15b13ae",
@@ -1709,8 +1760,9 @@
       "message": "已安装UTM.app。"
     },
     "runner.operator_0c04aa1d42c0413b": {
-      "sourceHash": "3b2814981228ba63e435b2e77282eedce98ff31aaa6a30385ea8ff672bb90663",
-      "message": "未设置“testCycle.stopOnFailure”——默认为false（失败时继续）。"
+      "sourceHash": "ba6f447678fad1b777b8c17747abd3bd88b46b45ceb491e3dfc5388018f27191",
+      "message": "未设置“cycle.stopOnFailure”——默认为false（失败时继续）。",
+      "origin": "machine"
     },
     "runner.operator_0c0632bc212704dc": {
       "sourceHash": "9b01158b2538c922d5920252d8d7a9eeb06bd06f1c913c9b893f97618656e98a",
@@ -1882,8 +1934,9 @@
       "message": "PATH中存在utmctl"
     },
     "runner.operator_0f8092ec9d970028": {
-      "sourceHash": "5d22e7d99f934490df33524856a12f6cf5b3979d7aadda522e697a3934fc6911",
-      "message": "  步骤超时：{stepTimeoutSecondsDefault} s（testCycle.stepTimeoutSeconds；默认值{stepTimeoutSecondsDefault2}）"
+      "sourceHash": "3ac22919fe40974de044a8650e4224944919af6645b97a77e03282d2c7d3888e",
+      "message": "  步骤超时：{stepTimeoutSecondsDefault} s（cycle.stepTimeoutSeconds；默认值{stepTimeoutSecondsDefault2}）",
+      "origin": "machine"
     },
     "runner.operator_0fa2a8400f3de23f": {
       "sourceHash": "8330b5a8b7e8c9af90819b20de7379249e5d4d6076e123b60938720f79ef4c49",
@@ -1954,8 +2007,9 @@
       "message": " 从标准输入读取时不会关闭终端回显——因此通过管道传入"
     },
     "runner.operator_10efec7f4ca6c612": {
-      "sourceHash": "86a857df2284754febff5edca1f62734e6151306565c3db338356061dccf2c9b",
-      "message": "    [break/continue] Start-VM抛出异常：{message}。仍将继续。"
+      "sourceHash": "8cca2c363f5fa5431cd20916bdba483b5a21b59c80dc9cd7cf27d928ae0a00fa",
+      "message": "    [breakpoint/continue] Start-VM抛出异常：{message}。仍将继续。",
+      "origin": "machine"
     },
     "runner.operator_11135e4f45f7ae77": {
       "sourceHash": "b9ab16855b5c8ccae5c5dd5ccda170ae47966fd02b64f887dd0c65569c29fd76",
@@ -2055,8 +2109,9 @@
       "message": "没有外部虚拟交换机可承载客户机；位于{iPAddress}的Default Switch（NAT + DHCP）仍可用。"
     },
     "runner.operator_12c561c4673122c2": {
-      "sourceHash": "b2fd43abe2ec219a9e928681f794dfe13623bf6c043497c654bf636664dcccec",
-      "message": "此宿主机没有内部身份验证密钥，因此无法从{referenceHost}获取实验室共享的凭据。\n缺少这些凭据时，转换将保留本机为自身提供的共享生成的密码，而实验室\n存储从未使用过这些密码，后续挂载将因凭据错误而失败。\n请先注册：  pwsh test/lab/Set-LabToken.ps1 -LabToken <code from the Yuruna hosts dashboard>\n或传入原始密钥：  -InternalAuthKey '<value>'"
+      "sourceHash": "c188d90978fe99760cf34f727f2c1277f9a7c8db164aeba47922288a74945585",
+      "message": "此宿主机没有内部身份验证密钥，因此无法从{referenceHost}获取实验室共享的凭据。\n缺少这些凭据时，转换将保留本机为自身提供的共享生成的密码，而实验室\n存储从未使用过这些密码，后续挂载将因凭据错误而失败。\n请先注册：  pwsh test/lab/Set-LabToken.ps1 -LabToken <code from the Yuruna hosts dashboard>\n或传入原始密钥：  -InternalAuthenticationKey '<value>'",
+      "origin": "machine"
     },
     "runner.operator_12e2dd1dd8779580": {
       "sourceHash": "149ebb84b374692421945f458bca21479042be40170b611e3cd96416083054d6",
@@ -2116,12 +2171,13 @@
       "message": "未安装powershell-yaml：将通过文本扫描检查users.yml"
     },
     "runner.operator_13eefd852d733d69": {
-      "sourceHash": "2fbc252f4c36edfc53b127f4a9ea4e0f0ec5f92aff1be42b46f5146a9bb0afc8",
-      "message": "    虚拟机监控程序以当前用户身份运行，无法访问这些内容，因此它们只会占用空间。"
+      "sourceHash": "c33557ed5c69ebd001e33e539eecccca21aeff99c45219c4681467c60e2d64de",
+      "message": "    正常运行使用操作员自己的主目录。"
     },
     "runner.operator_13f62b2ffa686ec3": {
-      "sourceHash": "44004385e04c07e06e998fb57615b0a0df8ecd35976245b2c5480ddd16eb37eb",
-      "message": "    [break/continue] Restore-VMDiskSnapshot抛出异常：{message}。仍将继续。"
+      "sourceHash": "a02b7b4dbbc5f8f8de3b870ff8d717209361b7e45b024ef300e03f85ddff36e9",
+      "message": "    [breakpoint/continue] Restore-VMDiskSnapshot抛出异常：{message}。仍将继续。",
+      "origin": "machine"
     },
     "runner.operator_13fa9df7e3b3ba3c": {
       "sourceHash": "35a3e8062cf2408573394d5e4d76550d5439994dfbd591c19c8f5e736b2f8b82",
@@ -2132,8 +2188,9 @@
       "message": "系统睡眠（{pendingNames}）"
     },
     "runner.operator_140e197d642a7f7b": {
-      "sourceHash": "4b29856702b2b1cac3ec51ceeaf7c9fe0a69c0373e85f9400d36995de4b5dfba",
-      "message": "不会删除“{path}”：主目录不应位于文件系统根目录或其下一级。请人工检查该账户在那里遗留的内容。"
+      "sourceHash": "60d6be591d250b388c0ff05e25c808dd7402481a405a7e35a1422e97eb25cd00",
+      "message": "不会删除“{path}”：主目录不应位于文件系统根目录或其下一级。请人工检查该账户在那里遗留的内容。",
+      "origin": "machine"
     },
     "runner.operator_1415f98ef24fe2ae": {
       "sourceHash": "2adf5e356034394529846d288abbe7397d43856c30ea7ff307cfd71e83f0e4d1",
@@ -2180,8 +2237,9 @@
       "message": "{skipEnvVar}=1——读取到的{title}状态为未授权；仍将继续。"
     },
     "runner.operator_1543e1c089df9fda": {
-      "sourceHash": "d19baf8b567f659560931da36e8838e69c4a7db44f8affe63863e3a4e084d759",
-      "message": "[外层周期{cycle}] 池推送进程启动错误（非致命）：{message}"
+      "sourceHash": "111b9be9728772c78e6e53a84f572642426ae14e7d4183764dcd71d799fa33cd",
+      "message": "[外层周期{cycle}] 池推送进程启动错误（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_1559d5c30b410c15": {
       "sourceHash": "8e45bbdc127f54a7063770ac1748c8f3ddab7042fe9f39c9c2ed1b2cb9d449f3",
@@ -2333,8 +2391,9 @@
       "message": "闭源                       开源（Apache 2.0）"
     },
     "runner.operator_1afcd931f67634e9": {
-      "sourceHash": "0d33caf7fa763b28a8d42f413ffd04c209e8d593c957548973b44f76f4018ff2",
-      "message": "位于{proxyAddress}的代理现在提供标准仪表板，“扩展”列将显示“下载代理服务”，并附带悬停时显示的“打开扩展服务界面”链接。"
+      "sourceHash": "6cec1fbda20edceeafd076afa7e35005f06dea0c6531a713bb26d8f6283462b4",
+      "message": "位于{proxyAddress}的代理现在提供标准仪表板，“扩展”列将显示“下载代理服务”，并附带悬停时显示的“打开扩展服务界面”链接。",
+      "origin": "machine"
     },
     "runner.operator_1b08502e12a6b3b1": {
       "sourceHash": "e2ec48dd637c34e4c39d3a0d67eed0733df4470ea56248e36d52b822f2b1efe2",
@@ -2349,8 +2408,9 @@
       "message": "test.config.yml符合模板的嵌套架构。"
     },
     "runner.operator_1b62f363a67c071e": {
-      "sourceHash": "6a414db79036dd427b2b1d0d4fe561f6bb18855f3319d045c48a8385785edc1f",
-      "message": "未设置屏幕保护程序的idleTime（用户域）——将采用macOS默认值（约20 min）。"
+      "sourceHash": "810b14e53f7f9dd510071c34ba0ab0b0dd34dcde87e8b476d972f47a9f3cdc76",
+      "message": "未设置屏幕保护程序的idleTime（用户域）——将采用macOS默认值（约20 min）。",
+      "origin": "machine"
     },
     "runner.operator_1b7841e3289bf783": {
       "sourceHash": "5b6abfc1667eca929a5069704b7859d39be22c41cd400cab64157204e1289010",
@@ -2377,7 +2437,7 @@
       "message": "  正在跳过（已在热恢复点之前通过）：{s}"
     },
     "runner.operator_1c454b2f57b2a09f": {
-      "sourceHash": "010a44cc04e4dcf62943fb07b532e4edc3d31cd7c132482757df01f608938491",
+      "sourceHash": "db713c620574ce082da49ebdfd80a4751deab8e98f2919e86cff1a64522aa8dc",
       "origin": "machine",
       "message": "projectUrl是file:// URL——只有宿主机能够解析它。进入tar归档回退流程的客户机（host service对/yuruna-project-archive.tar.gz返回404）会尝试在自身的Linux文件系统上执行'git clone {projectUrlConfigured}'，并因此失败。如果依赖客户机回退机制，请使用客户机可访问的HTTPS/SSH URL。"
     },
@@ -2390,8 +2450,9 @@
       "message": "  {step}。该账户目前还无法在{pendingIn}中运行脚本。"
     },
     "runner.operator_1ca511b6e23b3f3a": {
-      "sourceHash": "56d9360f59fc4e8cf4e8fc9b37a221a3fb9125005a1cb56410eb7c98680939cc",
-      "message": "[外层周期{cycle}] poolStorage移动错误（非致命）：{message}"
+      "sourceHash": "8a4145c42945a410846760fd548e449c1c2c917dc3152599fc8aa9f0b3b2bfe7",
+      "message": "[外层周期{cycle}] poolStorage移动错误（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_1cac1c8beb8ad33e": {
       "sourceHash": "58c11dc1858df2fbbcb4c7e5edd43b8c3f251152260dfa2096fb7833074e3f65",
@@ -2426,8 +2487,9 @@
       "message": "  {displayName}：重启后已恢复——{message}。"
     },
     "runner.operator_1d66dd0d87cb6777": {
-      "sourceHash": "b417996e4f9d66b0f7a410bacd3e1ac3940bee8f214624c7a93a7ddb6cc6719a",
-      "message": "缓存代理服务：已检测到（端口映射失败）"
+      "sourceHash": "bcbe8b7dd2fdfdf8f111fad77af5efe8a0902d5284e3a1b16843c892b1fa73f0",
+      "message": "缓存代理：已检测到（端口映射失败）",
+      "origin": "machine"
     },
     "runner.operator_27c75a0e1cc7f8d9": {
       "sourceHash": "76d2b5bf6ad5e39f48ff2bc57cba55d23400fe4ffadfdd9a5311e61b410977b3",
@@ -2462,8 +2524,9 @@
       "message": "Hyper-V TypeScancodes（文本）失败：{value}"
     },
     "runner.operator_28a938238a1f9f61": {
-      "sourceHash": "640200e4c6c468b5e7109b7bf8a6ca5404615f9415c6914393d03b2ade440945",
-      "message": "无法写入周期结果文件：{outcomeFile}"
+      "sourceHash": "9e9c02005a70e4400ff1ffef006853bb81fbd3e4c14cb43c77e14e2b97897530",
+      "message": "无法写入周期结果文件：{outcomeFile}",
+      "origin": "machine"
     },
     "runner.operator_28bbafccbfc28a76": {
       "sourceHash": "05d09c61b1362af1c07bb8a450285ccb66879967cd1c5d60a0b0665ae5e71d9e",
@@ -2632,8 +2695,9 @@
       "message": "已创建“{name}”，但无法使用'dscl . -authonly'验证密码。"
     },
     "runner.operator_2c4a16c1859a7c76": {
-      "sourceHash": "ff124514fefe6635b2a0e35866573c42cc517b4e7b934343e57dc912a164ea40",
-      "message": "networkStorage.moveLogsToPoolStorage为true，但poolStorageNetworkPath/poolStorageNetworkUser/poolStorageLocalPath未全部设置；已禁用归档。"
+      "sourceHash": "4feb0cfcb3cc2f6a2fda0874525ca801ec301ee6f5f7438cf2d0705887f6127d",
+      "message": "networkStorage.moveLogsToPoolStorage为true，但poolStorageNetworkPath/poolStorageSmbAccount/poolStorageMountPoint未全部设置；已禁用归档。",
+      "origin": "machine"
     },
     "runner.operator_2c902df97adc2687": {
       "sourceHash": "457c944232da64f178594aa1600600e402ab3d23db96b6e2941a485a1f66361c",
@@ -2648,8 +2712,9 @@
       "message": "  无法推导出存储根目录（此计算机未发布yuruna共享）。"
     },
     "runner.operator_2ca94152d51378a0": {
-      "sourceHash": "a3976eb1b72913f907edeca0095548784415d97e4de834d901729861e2bfe83f",
-      "message": "[外层周期{cycle}] 收到关闭请求——正在停止周期进程树（PID {id}）。"
+      "sourceHash": "70cadc212cd8f11ce2d5029453d386a1244aa31011ab8b6935e3ebd29714f0e0",
+      "message": "[外层周期{cycle}] 收到关闭请求——正在停止周期进程树（PID {id}）。",
+      "origin": "machine"
     },
     "runner.operator_2cabc360ec407ae8": {
       "sourceHash": "e29f3be01e541fa05db2cc706538ceabfdc8d59995406fca3b788e08b582013b",
@@ -2744,8 +2809,9 @@
       "message": "无法读取宿主机容量：{message}"
     },
     "runner.operator_2ec80e33b40cafb3": {
-      "sourceHash": "0904ed6eacff2c57532e6981eae4a4f5ae3fcdf166a7b319e2e2ea0319c4f784",
-      "message": "嵌套运行：正在附加到周期{cycleStartUtc}（父节点：{parentId}）。"
+      "sourceHash": "9cdb0030f82f9d73e7a598cc41ddfc83842c773677b0a23c41873c4d3d8e7b58",
+      "message": "嵌套运行：正在附加到周期{cycleStartTimeUtc}（父节点：{parentId}）。",
+      "origin": "machine"
     },
     "runner.operator_2eff76aeff36d8bc": {
       "sourceHash": "ef5a4f8ecb3fe2687f8289ef05c77bcb7644a356240cf303b798ad6ec806f9ce",
@@ -2784,8 +2850,9 @@
       "message": "{label}：{yamlFull}中存在YAML解析错误——{message}"
     },
     "runner.operator_300e4e9499987ed4": {
-      "sourceHash": "dad9a0b699cfb2fb2db527051ac33acfdd035cda6d9d046c5855aa00d97b3cb0",
-      "message": "Wait-YurunaAggregatorReady：pool-aggregator服务未在{timeoutSeconds} s内就绪。现在创建依赖该服务的虚拟机会将空的聚合器URL写入其种子配置，且之后不会重新解析——服务会运行，但永远不会出现在仪表板上。请在caching-proxy虚拟机内使用'journalctl -u pool-aggregator-service -n 50'检查服务，然后重试。"
+      "sourceHash": "104d0018b754a8e596414d032a14280e7dc53d834eee9f1f3ae1916d073c3506",
+      "message": "Wait-YurunaAggregatorReady：pool-aggregator服务未在{timeoutSeconds} s内就绪。现在创建依赖该服务的虚拟机会将空的聚合器URL写入其种子配置，且之后不会重新解析——服务会运行，但永远不会出现在仪表板上。请在caching-proxy虚拟机内使用'journalctl -u pool-aggregator-service -n 50'检查服务，然后重试。",
+      "origin": "machine"
     },
     "runner.operator_301546e08663bcbb": {
       "sourceHash": "bd3e28d0df11e0c55a74f064f80235ba7955d483196ce8ecf0fe95a9b8711f99",
@@ -2796,8 +2863,9 @@
       "message": "  结论：将向客户机提供此工作副本。"
     },
     "runner.operator_45a07fd31e96a1d6": {
-      "sourceHash": "1fc3a6869f798914bd373733033af31766c4d10fb12588a49abfc12a6b505689",
-      "message": "顶层序列没有 resource 前置条件（未声明受支持的客户机操作系统）：{topName}"
+      "sourceHash": "77d7839b6888bff39dd92d1a7eb905120135520475a806bf5aba59dea8dd15ec",
+      "message": "顶层序列没有 resource 前置条件（未声明受支持的客户机操作系统）：{topName}",
+      "origin": "machine"
     },
     "runner.operator_45ccb6a97d894430": {
       "sourceHash": "0c3c7ea3e8d6ffe5da2de61956e3a94736525f02885a1da535679cc3e9a2866d",
@@ -2829,8 +2897,9 @@
       "message": "［外层周期{cycle}］池通知器：已入队={enqueued} 已送达={delivered} 已重试={retried} 失败={failed}"
     },
     "runner.operator_46425a2572cc73ee": {
-      "sourceHash": "146013d21372f52c23077cb64a500690ed5c26829e08c1ef8b998fe5f7749003",
-      "message": "== 池仪表板推送 =="
+      "sourceHash": "2e2c249376002b1545ab32e11be6d9d8c2edf9182be41e3f94a7e3278b1b9896",
+      "message": "== 池仪表板推送 ==",
+      "origin": "machine"
     },
     "runner.operator_46640d933a23cb0d": {
       "sourceHash": "4c60e94564796c1b9cf780d733a6170225be92bd85d25ed1b84fb925227de26a",
@@ -2926,8 +2995,9 @@
       "message": "已确保Windows防火墙规则“{ruleName}”存在。"
     },
     "runner.operator_488c8abbe599cfff": {
-      "sourceHash": "288f44fca6926991989dff400d3f4c50e7921cc5c8f30a53dce1b82b4c8c4349",
-      "message": "  以及池配置仓库均位于其下。确认无误后："
+      "sourceHash": "61526ee9a019b17617a7250b886f39c360c172ea74571f2f923402def8d1146c",
+      "message": "  以及池配置仓库均位于其下。确认无误后：",
+      "origin": "machine"
     },
     "runner.operator_489224a7c60c2a6e": {
       "sourceHash": "adc31188e6221cad0b8a2d8795b08a771c2fe8b9fe3f3f150a90b531698b1109",
@@ -2994,12 +3064,14 @@
       "message": "poolStorage：未发现“{networkPath}”的冲突挂载。"
     },
     "runner.operator_4a0a1391ff35b7ce": {
-      "sourceHash": "c55d6b5375d412cace2e598232de1baa8b785898fc987f43cd428ff214d3f564",
-      "message": "pool-aggregator服务已在{seedUrl}就绪（已等待{elapsed}s）。"
+      "sourceHash": "5eeb5f6889c2de02d0f080bb156d43e2348237784448fa5def335bbad6d3955d",
+      "message": "pool-aggregator服务已在{seedUrl}就绪（已等待{elapsed}s）。",
+      "origin": "machine"
     },
     "runner.operator_4a1078b8b01b3640": {
-      "sourceHash": "8a8ac37670e77c0d585bbe085c573dfba79df5d2c2edb7295b67d34261125347",
-      "message": ":{aggregatorPort}上没有caching-proxy服务响应（{replace}）；可能是暂时中断，将持续重试，最长{maxWaitSeconds} s……"
+      "sourceHash": "286fe78c9c565604b15bd9df358c60d35a414574b6d39abbf664df114c1c6145",
+      "message": ":{aggregatorPort}上没有caching-proxy服务响应（{replace}）；可能是暂时中断，将持续重试，最长{maxWaitSeconds} s……",
+      "origin": "machine"
     },
     "runner.operator_4a166764452f6255": {
       "sourceHash": "f8546dbc4b3902654e3064356fd1f248679661d89d69ba5414623ee0a6a96fe3",
@@ -3128,8 +3200,9 @@
       "message": "Set-RunnerState：“{to}”不在规范状态枚举（{join}）中；拒绝写入。"
     },
     "runner.operator_4ceb90c3873a42c7": {
-      "sourceHash": "c4e7cb3d9a6ce96e708868d10aaa4783d1b59f97383d9743422dd2da6d5b89fa",
-      "message": "将outer.log写入“{logPath}”在尝试{maxAttempts}次后失败（非致命错误；后续失败仅以Verbose级别记录）：{message}"
+      "sourceHash": "fb6ecc1aa6e78bfd81202abe24f46fbf8c80a781e0216e91e5cd56b2ca06d4ac",
+      "message": "将outer.log写入“{logPath}”在尝试{maxAttempts}次后失败（非致命错误；后续失败仅以Verbose级别记录）：{message}",
+      "origin": "machine"
     },
     "runner.operator_4d22e058a1a4a01c": {
       "sourceHash": "b9239f0abbbb166bf343f582d823af3a0b3eed25a4a7c4067fb218456d21ac55",
@@ -3200,8 +3273,9 @@
       "message": "实验室令牌已接受；正在将内部身份验证密钥存入此宿主机的保管库。"
     },
     "runner.operator_3172f88b4ea9f8eb": {
-      "sourceHash": "cc9d23766b955a1078e8fcd422da156bec6f6788c09afe40e4832c7d246abe10",
-      "message": "  尝试{attempts}次后仍无法从caching-proxy-service获取CA证书：{message}"
+      "sourceHash": "8a7d1564c5be74912efa3a76ab0989218a3b35d08eebe0d5fc1de629cae3b33f",
+      "message": "  尝试{attempts}次后仍无法从caching-proxy-service获取CA证书：{message}",
+      "origin": "machine"
     },
     "runner.operator_317c6bd9520041bd": {
       "sourceHash": "b29ddf8aa7eb2002d91941fa70916e95df8dc01d74af9f80c8447d4a32d0545b",
@@ -3256,8 +3330,9 @@
       "message": "PATH中找不到sshpass"
     },
     "runner.operator_32de3de6b68e1ac1": {
-      "sourceHash": "b095368a75bc96aa31326fee813052880afc6743121d0b15a5a51cbf0cc26626",
-      "message": "缓存代理服务：保留现有端口映射（无法确认YURUNA_CACHING_PROXY_SERVICE_IP '{envCacheIp}'为外部地址；将此次探测未命中视为暂时现象）。"
+      "sourceHash": "8000d9bd6adbdcc11202c9146d60c08e47c1ebdc462c6b37a2748f4271e6d860",
+      "message": "缓存代理：保留现有端口映射（无法确认YURUNA_CACHING_PROXY_SERVICE_IP '{envCacheIp}'为外部地址；将此次探测未命中视为暂时现象）。",
+      "origin": "machine"
     },
     "runner.operator_33144fc4aa1c041f": {
       "sourceHash": "e48941e4836d52ab115a09dd8c0f5bd25d95c9060d8461e5ce3ff27d1a9bae43",
@@ -3320,8 +3395,9 @@
       "message": "确保cycleGuestDataFolder存在"
     },
     "runner.operator_353411c243b6e1c7": {
-      "sourceHash": "e1bf53f3375628f818d8dac56fd7436a20d3c1d937d74d2233fc2b9696c51ca4",
-      "message": "testCycle.stepTimeoutSeconds为'{v}'，不是数字——使用{defaultSeconds} s。"
+      "sourceHash": "ca78776dd614dde16bb91cb897cad156f3cf8bab689c4021e3884b381a3e0dfb",
+      "message": "cycle.stepTimeoutSeconds为'{v}'，不是数字——使用{defaultSeconds} s。",
+      "origin": "machine"
     },
     "runner.operator_35395d2bfd4fe058": {
       "sourceHash": "4670b643fe211d82bde300322ff9a55a20f6ea6dcaec716e6fa7ea7524045461",
@@ -3448,8 +3524,9 @@
       "message": "内部身份验证密钥预配经过{took}后仍未通过验证（keyChanged={keyChanged}, verified={verified}）。此密钥无法用于此宿主机上的控制证明。"
     },
     "runner.operator_37c6d3d1e44ac68b": {
-      "sourceHash": "57e9a3b184d8d93d239ee442d1e37a12b2240913bde688224183841ea38151a8",
-      "message": "初始化池配置存储"
+      "sourceHash": "bcaf772d85217eaeb1ff084905e6572fb81fb214bdcc29e781d4292c18b490cd",
+      "message": "初始化池配置存储",
+      "origin": "machine"
     },
     "runner.operator_37ec87c9e9d924bd": {
       "sourceHash": "8ef78f3164acbad1e05350094ff6ccb8ca80c3665b58069d65b937c52bc91915",
@@ -3476,8 +3553,9 @@
       "message": "  1. 将标准仪表板复制到客户机（{length}个base64字符，经gzip压缩），"
     },
     "runner.operator_39426f6aa7b04537": {
-      "sourceHash": "a5fba14af14a0202a84632c564189be0293598a2711fc556af9841fb646d5f5c",
-      "message": "缓存代理服务：{linkedDetected}"
+      "sourceHash": "31614bcbf1fdc64602c8bdfcd9d3ad2d74fdcd1ce9150ac01064568a982a4bf2",
+      "message": "缓存代理：{linkedDetected}",
+      "origin": "machine"
     },
     "runner.operator_396ff2b33b372c04": {
       "sourceHash": "3aa9f200d483ca92068c668a83e0d3f9e05b629b44f7c4c88d8a9e5c0bacde60",
@@ -3496,8 +3574,9 @@
       "message": "Invoke-GuestSsh：到'{vMName}'的SSH传输已中断；等待{transportReapSeconds}s，让客户机清理失效会话，然后重新连接（第{attempt}/{maxAttempt}次尝试）。"
     },
     "runner.operator_39a7f1d5a0a2a2b7": {
-      "sourceHash": "3ce8fdea72ab349df3be5025d25776322164d2a496220b06bae9f23958bc706f",
-      "message": "    [break/continue] Restore-VMDiskSnapshot未加载；无法恢复快照'{breakSnapshotId}'。"
+      "sourceHash": "dafbb7162f312af31b2232b4bf275a01f9dafe91830e8aa81c107721b096d2b6",
+      "message": "    [breakpoint/continue] Restore-VMDiskSnapshot未加载；无法恢复快照'{breakSnapshotId}'。",
+      "origin": "machine"
     },
     "runner.operator_39bf9a1d65c34845": {
       "sourceHash": "b39b0d4892f8dcc45739f508a0b696b51fbb940956d78de7174df7d1129b2837",
@@ -3596,8 +3675,9 @@
       "message": "  周期失败。请在{dIR}查看各周期的日志。"
     },
     "runner.operator_3d35ece66aa84b79": {
-      "sourceHash": "4b0fee2a49211bca70bc63d92bfd3a44d3145707e2795524df29406534a003c1",
-      "message": "客户机键（来自资源链）：{guestKey}"
+      "sourceHash": "42e3affb4714b9b4e5a69f9fc27753f78a6b8562d0e0a9cee1a54bfdf1071185",
+      "message": "客户机键（来自资源链）：{guestKey}",
+      "origin": "machine"
     },
     "runner.operator_3d585575d8816432": {
       "sourceHash": "c5ffe3aa8272cdda8b71ca2035e77372965dd07c7f051fbd21ed02b5fcd38cb2",
@@ -3665,8 +3745,9 @@
       "message": "账户已删除，但无法移除{path}：{message}"
     },
     "runner.operator_3ee74fe8c9b60225": {
-      "sourceHash": "ec90d97562c787a0f7715e6289d836d1c8f91694cac2b5759e5cfe471f794776",
-      "message": "pool.enabled为true，但pool.configurationGitUrl为空；已禁用池配置同步。"
+      "sourceHash": "4af075b5cc89c6253195897105816c171ba761d72a6c7b8c20cc4a0c8633c699",
+      "message": "pool.enabled为true，但pool.configurationRepositoryUrl为空；已禁用池配置同步。",
+      "origin": "machine"
     },
     "runner.operator_3ef003e468ca0535": {
       "sourceHash": "6874c38f688635407a3db3c71fc046ec6c6a5e6f72b03f84a5398162ad50232c",
@@ -3705,8 +3786,9 @@
       "message": "正在创建本地操作系统用户“{accountName}”（{fullName}）……"
     },
     "runner.operator_3f91d27857293eb6": {
-      "sourceHash": "602884af3bee70908007e46b5cfd96002a04f5ac4bdecccb43cec2910eb4848c",
-      "message": "  3. 启动pool-control服务；它提供配置仓库，其URL将用作pool.configurationGitUrl。"
+      "sourceHash": "ebfa6d56e0b2b441ceb53bf2164f2f05167a9b5f38e46761dbd7a0a79993019f",
+      "message": "  3. 启动pool-control服务；它提供配置仓库，其URL将用作pool.configurationRepositoryUrl。",
+      "origin": "machine"
     },
     "runner.operator_3fa87fe4f05bcb17": {
       "sourceHash": "2eb9b377077549cd6f06eca9058fb1b829456d6e9162360be250834f2496533e",
@@ -3749,16 +3831,19 @@
       "message": "池存储已满"
     },
     "runner.operator_413f257dbbf2120b": {
-      "sourceHash": "897d72f24fb7ad1ae5975b9fe4a9103331a6d7a2549ace5de449bc56e254ea9e",
-      "message": "无法初始化pool.configurationGitUrl（{message}）；令牌已存储。请手动设置pool.enabled/pool.configurationGitUrl以加入池。"
+      "sourceHash": "45bea12764a61aa2c17a2f493f218e133866701b140616891d2a6de2d906f1cf",
+      "message": "无法初始化pool.configurationRepositoryUrl（{message}）；令牌已存储。请手动设置pool.enabled/pool.configurationRepositoryUrl以加入池。",
+      "origin": "machine"
     },
     "runner.operator_4154b8f8b4c44fe5": {
-      "sourceHash": "dd274168c37c126f2d5c538cb57dc21f9c6daaee30a4130e24199fe2d6bf53b0",
-      "message": "[2/3] 已接管现有的pool-configuration存储：{legacyIntentPath} -> {configurationPath}"
+      "sourceHash": "a50414d3acda0f9272caa563ce3552b6c63bdb43f6cd2d988d5e61ae26431bcf",
+      "message": "[2/3] 已接管现有的pool-configuration存储：{legacyIntentPath} -> {configurationPath}",
+      "origin": "machine"
     },
     "runner.operator_416973ff9c4b82f2": {
-      "sourceHash": "25701fa37e4a1272830f26f78279488ba42ecc24bf18bdafed9820fb9bb9cbd4",
-      "message": "pool.configurationGitUrl已设置（{existingUrl}）；保持不变。"
+      "sourceHash": "2ffdd8697475207519ff85a5f756f6918909a01749615941f8d1265466ff0ffe",
+      "message": "pool.configurationRepositoryUrl已设置（{existingUrl}）；保持不变。",
+      "origin": "machine"
     },
     "runner.operator_419f7edb1d5f67bd": {
       "sourceHash": "4378d05bb423549772fa066a923cf2a119d22c23b6b4798f03cd275e18b5e198",
@@ -3825,8 +3910,9 @@
       "message": "      networkRelease：尚未实现Windows客户机的释放操作（TODO windows.11）——正在为“{guest}”跳过此操作。"
     },
     "runner.operator_43e526c4ec3b14eb": {
-      "sourceHash": "8a5c61ef9f8ec3703e77916e6efd8a1eedc46a485c47c83dd8abc244bcff4497",
-      "message": "Enable-TestAutomation会执行第1节禁止的操作（授权辅助确认对话框和PSGallery安装未受非交互模式限制）；目前尚不能安全地无人值守运行"
+      "sourceHash": "3a0ca631d10ad48d5c75c3aa1bd9a40c6bd819a43a9bf118c7259958654bf634",
+      "message": "Enable-TestAutomation会执行第1节禁止的操作（授权辅助确认对话框和PSGallery安装未受非交互模式限制）；目前尚不能安全地无人值守运行",
+      "origin": "machine"
     },
     "runner.operator_43e66f1b323df1ce": {
       "sourceHash": "fe8bcebae3e8c409a1d90a0c58f59bfc2684165ddd25cd9558047bb633fdcb08",
@@ -3889,8 +3975,9 @@
       "message": "    Invoke-Sequence未处理的错误：{value}"
     },
     "runner.operator_458625e945938fdf": {
-      "sourceHash": "2b61e7eca337ce9360ca10dd69c005066b4b14191be6d57325e03735d950f807",
-      "message": "poolStorage读取完毕操作出错（非致命）：{message}"
+      "sourceHash": "4c747ce845cea15c27f32c24cdd242b3b42be9016905a669270b5d4c7f2915b4",
+      "message": "poolStorage读取完毕操作出错（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_45a00aa56e885c3a": {
       "sourceHash": "cb282990a3e02eb10e8eafed25f03d29685dddf3b4dcc7cd08f9d7b1ffa4ae4e",
@@ -3997,8 +4084,9 @@
       "message": "在这些路径上，步骤会耗尽整个timeoutSeconds并报告“未找到匹配模式”，而保存的帧看起来仍然清晰可读。"
     },
     "runner.operator_5a205d60747de8fa": {
-      "sourceHash": "59e9a6ff76e005cacdf3e1598338f381c46f11f29055d1da163918bf663c7719",
-      "message": "注意：如果本周期刷新缓存代理端口映射，将使用sudo写入systemd转发器单元，并可能提示输入密码。"
+      "sourceHash": "49b38dc0d3cf4c3ed06442781c5e2306bdcbbb442615df11e4b713667a39e18a",
+      "message": "注意：如果本周期刷新缓存代理端口映射，将使用sudo写入systemd转发器单元，并可能提示输入密码。",
+      "origin": "machine"
     },
     "runner.operator_5a2ea87a76336133": {
       "sourceHash": "68501cbc9bc3b380ea76b37cd48482d8790433cddbbb6c85c932c29df3009866",
@@ -4013,12 +4101,14 @@
       "message": "无法读取Hyper-V虚拟硬盘路径，因此无法确定哪些筛选器作用于该路径。"
     },
     "runner.operator_5a5cc38a18508944": {
-      "sourceHash": "50b1cfc248eaed9bd7f66a94727bbe1fdfb7fd748b9bd3467c20e1157d2de78d",
-      "message": "以及存储根目录下的池配置仓库将保持原样；"
+      "sourceHash": "4685093525d7933fe9c16022bb18561c64d015b9a0a226e14f90076fc0eafb57",
+      "message": "以及存储根目录下的池配置仓库将保持原样；",
+      "origin": "machine"
     },
     "runner.operator_5acc85b3d32caa00": {
-      "sourceHash": "9788cf086dea04cc724b3d7dc8d12aa1367a0d8b7d284c23439d761bbc083679",
-      "message": "    [break] 实际经过{breakMaxSeconds}s后已自动恢复（操作员未执行Continue；step.timeoutSeconds/YURUNA_BREAK_MAX_SECONDS）。"
+      "sourceHash": "20fa4fefbdd83ff3b6a02964e5dd1964636c009626a0a2c4c8d3cd0eabe6814c",
+      "message": "    [breakpoint] 实际经过{breakMaxSeconds}s后已自动恢复（操作员未执行Continue；step.timeoutSeconds/YURUNA_BREAK_MAX_SECONDS）。",
+      "origin": "machine"
     },
     "runner.operator_5ad3f8500420e985": {
       "sourceHash": "098466b1ed7174fc9dd6cbddf7e05362ae3343c8ec326023e5caf48504a3af6c",
@@ -4045,8 +4135,9 @@
       "message": "已在周期间延迟期间设置周期暂停。将在下一周期前暂停；等待恢复……"
     },
     "runner.operator_5b5842bc02378c5f": {
-      "sourceHash": "b924b6d3cf56f68e95aac9699d98ff55dcd82e2389ca99b7c3e0e86f16148550",
-      "message": "缓存代理服务：无——客户机将直接下载。"
+      "sourceHash": "3df3ec817cbeb452419c7bc47cb20c7fe4e0bf6aeb05cfa2b82e3e191d07d337",
+      "message": "缓存代理：无——客户机将直接下载。",
+      "origin": "machine"
     },
     "runner.operator_5b83be1d49000cd4": {
       "sourceHash": "a815cd5e8b424991bb6f8bd69183d0228481fefe06fec4df0cf4415572d30bdb",
@@ -4098,8 +4189,9 @@
       "message": "捕获宿主机端截图并持久保存。"
     },
     "runner.operator_5c7f305d982ab7e1": {
-      "sourceHash": "621826e0b2301725023bec2e461262a11ada759f6519bbbd37af55f266464ebc",
-      "message": "  | 下方将提示输入一次密码。           |"
+      "sourceHash": "4498347c4dc140c0f1a58eebcffd43d94570d849c8bcd4b5fada5b21825c9506",
+      "origin": "machine",
+      "message": "下方将提示输入一次密码。"
     },
     "runner.operator_5ca81891b9af15c2": {
       "sourceHash": "f55990b85f272d232d4fee684dda9b90ebfbb1ad3be05efa6fc1e238d8697560",
@@ -4118,8 +4210,9 @@
       "message": "未应用Windows防火墙规则“{ruleName}”（WhatIf）。"
     },
     "runner.operator_5cc65763e73334c7": {
-      "sourceHash": "0d22036d78ccab87829e69296de86d54506d2a27a0d1ea11557c703f95596e03",
-      "message": "Start-PerfCycle失败（非致命）：{message}"
+      "sourceHash": "477afe136e318a5594b464b7f93cfef0082e532a13f6fe1def9a931a1a60ab5b",
+      "message": "Start-PerfCycle失败（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_5ce198ab0fe7961a": {
       "sourceHash": "69b63aeb5ea925f98267708c47b27a85bd94b21703bf2370ee9f92e64126c9a7",
@@ -4206,16 +4299,18 @@
       "message": "保管库：“{user}”已有存储的凭据；将予以保留（没有可用的内部身份验证密钥，无法向{referenceHost}验证该凭据）。"
     },
     "runner.operator_5e931217fd513630": {
-      "sourceHash": "f71052a876c4eef720db9e1e906a7af2b5f7efaeb8361192f4e8d27387279772",
-      "message": "池配置存储（{configurationGitUrl}）不存在且无法创建：{reason}"
+      "sourceHash": "cadb01a0a5e5ca11c31585be64555bfef344de77a394e0752d8f3c758927c20d",
+      "message": "池配置存储（{configurationRepositoryUrl}）不存在且无法创建：{reason}",
+      "origin": "machine"
     },
     "runner.operator_5ea26e2a1f29b25e": {
       "sourceHash": "5ba9ce5101178658b5e129826e8ceeb5c15e9478c47ce83d0aa61c30e88841d9",
       "message": "此检测结果未包含可接管所有权的目标目录。"
     },
     "runner.operator_5ec100a74f28c9e9": {
-      "sourceHash": "9d87f01a9de338999fde52c4f53033eafaa58906fc506363c26b1263d83db141",
-      "message": "触发角：未检测到危险绑定（屏幕保护程序 / 睡眠 / 锁屏）。"
+      "sourceHash": "ecd6446e0dfd9619e3ab0ac3fb19747cc1e1b30f9567cac0f1c7e55f22876f2e",
+      "message": "触发角：未检测到危险绑定（屏幕保护程序 / 睡眠 / 锁屏）。",
+      "origin": "machine"
     },
     "runner.operator_5ee21a55ab02bc48": {
       "sourceHash": "aab0ae083780e02c3bf581b2ce371c6a3d6ccb058b36a6abfc04b6bb5a0d4ec9",
@@ -4238,8 +4333,9 @@
       "message": "发布性能周期句柄"
     },
     "runner.operator_5f6121773a9b2d3c": {
-      "sourceHash": "66d94e8145efe0d49d07af71c4e18db7e62d9a92ea0eff573c869caa38c618cc",
-      "message": "[外层周期{cycle}] 自动修复：Test.Remediation不可用；未重试“{failClass}”。"
+      "sourceHash": "97584dc61887a26523f7b8bef3fd7b149aa4a17ba06b696c412655715e960542",
+      "message": "[外层周期{cycle}] 自动修复：Test.Remediation不可用；未重试“{failClass}”。",
+      "origin": "machine"
     },
     "runner.operator_5f6852148be5b528": {
       "sourceHash": "c8af5333bd0712d717238d48498315dfabbb0f9763b862604b3666d091ab7ab1",
@@ -4282,8 +4378,9 @@
       "message": "未找到test.config.yml；代理地址未持久保存。运行Sync-HostConfiguration.ps1（或创建配置），然后使用-CachingProxyService {proxyAddress}重新运行以绑定。"
     },
     "runner.operator_4e4329f6b3a6f23d": {
-      "sourceHash": "8f736b4e2e83f757c0c4feb5d52d8cddd0e96ddd1a9132cf32e28db36745625b",
-      "message": "缓存代理服务：未检测到——已写入{cachingProxyServiceFile}"
+      "sourceHash": "8c816d54db868b7563237a6ced7a94a17296075aed67489f622b356285ef696c",
+      "message": "缓存代理：未检测到——已写入{cachingProxyServiceFile}",
+      "origin": "machine"
     },
     "runner.operator_4e6db46ed2d2007d": {
       "sourceHash": "ae9c0cbb128f855a1c15b460ea6937a64e3ab36101f180f54f52f7ab4e326dbe",
@@ -4330,8 +4427,9 @@
       "message": "写入池配置文件"
     },
     "runner.operator_4f741864aba4d1fd": {
-      "sourceHash": "3f171259a051a1f413769a5d3a4620ad91594adba33ff6333eeaf678375799ae",
-      "message": "创建池配置裸仓库"
+      "sourceHash": "0c7959b521ec4edd25b817a04f576fa2f920ddff87ddf5684575565df9057008",
+      "message": "创建池配置裸仓库",
+      "origin": "machine"
     },
     "runner.operator_4f7e838f26c3bf54": {
       "sourceHash": "3f17af35e13483edf2369afa9f0a3fcb753ec2125354f6125b96b499859e5824",
@@ -4347,8 +4445,9 @@
       "message": "Invoke-RemoteDiagnosticsConsole：按键注入引发异常：{message}"
     },
     "runner.operator_4fca99e95d9dedef": {
-      "sourceHash": "3941a2061d126bd8d1aa8536149798b2c4b8984d2d7206f16963906f6ffeb310",
-      "message": "保存缓存代理服务状态"
+      "sourceHash": "322713f144a2250dddf629ad3498bacb60c2bb4f2f153fdeac2bb25f2a36b9a8",
+      "message": "保存缓存代理状态",
+      "origin": "machine"
     },
     "runner.operator_4fe10480f33d691d": {
       "sourceHash": "ec9a32a374e0f0f1f666e2060cd955bb459567ebd5a901012c78eb4465ebd0dc",
@@ -4372,8 +4471,9 @@
       "message": "  运行器：        无法确定"
     },
     "runner.operator_5080fa98b3c9b51c": {
-      "sourceHash": "d5d7014d9cb7286e076957fb2029119c3d6fe2c46ebae1a5fb7a4246032a0d81",
-      "message": "无法打开配置存储（{configurationGitUrl}）：{error}"
+      "sourceHash": "593c8e96c1ca9f3186669a0b6a43cb00c9f0aabb8f93ec8d45a328b3d13a9e21",
+      "message": "无法打开配置存储（{configurationRepositoryUrl}）：{error}",
+      "origin": "machine"
     },
     "runner.operator_5085bed43884280d": {
       "sourceHash": "605ab691980cb38e4b039da4f2e8d5e344982223af3eb0d5298b1e4724b6ae16",
@@ -4500,8 +4600,9 @@
       "message": "无法确认虚拟机状态（探测被拒绝、超时或结果无法识别）；拒绝从未确认的状态启动"
     },
     "runner.operator_549959e2a2a1d0ef": {
-      "sourceHash": "e9e825a43381e1e4e5d2602738f53dbd7196e6885e684330ba930db5080b2115",
-      "message": "屏幕锁定（屏幕保护程序结束后需要密码）已启用（用户域）。"
+      "sourceHash": "9c1d63252931977b9c69fd0f999bb5afabb4e54d3021c6e0245e1fa2a98ca9ca",
+      "message": "屏幕锁定（屏幕保护程序结束后需要密码）已启用（用户域）。",
+      "origin": "machine"
     },
     "runner.operator_54a435c1056986c3": {
       "sourceHash": "e73f54d0cfd20977480e97aa1f84bbb61f8233e326ac22a381c1c572fb1ec6df",
@@ -4536,8 +4637,9 @@
       "message": "禁用（sysadminctl -screenLock off）"
     },
     "runner.operator_554a120b73560a96": {
-      "sourceHash": "6c5714741ebaaf5f2fe3b824ebf66bef48808421d26f46974894a14269c3c29e",
-      "message": "[Invoke-TestProject] 步骤3：通过Invoke-TestCycleRunner运行一个运行器周期。"
+      "sourceHash": "eaac34584ee28b54d60010b338c893c01d7565efa949d886475138f305cd04cc",
+      "message": "[Invoke-TestProject] 步骤3：通过Invoke-CycleWorker运行一个运行器周期。",
+      "origin": "machine"
     },
     "runner.operator_55583f4e86287622": {
       "sourceHash": "cbdeb52695d4642bbb153372fc3aa3e317587a3e898d1c517cb8fbf388cd131a",
@@ -4560,8 +4662,9 @@
       "message": "创建Accessibility键"
     },
     "runner.operator_558d2963492788bb": {
-      "sourceHash": "44b1f4c518523d51f95920ca86120204d833a54d881b39bee6c455f81a928373",
-      "message": "窗口重新定位扫描失败（非致命）：{message}"
+      "sourceHash": "8a3a618404dba2c74b82dc9409e4eb4bd6305c7b2785ad4aa1439ad4a1f87741",
+      "message": "窗口重新定位扫描失败（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_55a49008b08e5b55": {
       "sourceHash": "038b2cf82a7b93b28fe98b30f90fa1c10b7f7f1bc0966720aaa9ebe4fd3e7e9e",
@@ -4604,8 +4707,9 @@
       "message": "  正在周期开始前停止并发运行的虚拟机‘{name}’。"
     },
     "runner.operator_56cf123c3865f686": {
-      "sourceHash": "1efe0fdabbd19cc17b20dfbffb9b7d705ac5667144ef19946c87b7ef515b86e7",
-      "message": "屏幕保护程序在{trim}秒后启动（用户域）。"
+      "sourceHash": "441f7e541b01a7b19875cb463aa5eb5b2d2a0cf4dc06769bfa359c6b7ce11842",
+      "message": "屏幕保护程序在{trim}秒后启动（用户域）。",
+      "origin": "machine"
     },
     "runner.operator_56d07230931cc37f": {
       "sourceHash": "9aa2e911e13c0643381b3c73329f898c604acb258c42ce72bd4d1ce8de95c459",
@@ -4644,8 +4748,9 @@
       "message": "Test.HostCondition注册表"
     },
     "runner.operator_57d386e54fe5ebcf": {
-      "sourceHash": "ed9de7767f400087fe79fc03b1c1489e9eb41ced00fbf46ab6f5b0b832193d93",
-      "message": "执行链：{fullChain}（未声明 resource 前置条件）"
+      "sourceHash": "3fb59107414f7d4a8d9a9c116af275a2621f659cdcf9ee79fa589f8f85fdcd52",
+      "message": "执行链：{fullChain}（未声明 resource 前置条件）",
+      "origin": "machine"
     },
     "runner.operator_605eb1849fd039c2": {
       "sourceHash": "70c5aef86c34ade0258d9b0fc2228489c5ea072e106f2c657d40196da7623200",
@@ -4769,16 +4874,18 @@
       "message": "      已匹配失败模式：“{fp}”——提前中止等待（已用时{elapsed}s／{timeoutSeconds}s）"
     },
     "runner.operator_62b042de6133ae7f": {
-      "sourceHash": "eebb134d6a044d03baed3faaede57c35c5b3d927a6641426184f9dfc6f1b48f4",
-      "message": "    [break/continue] 正在{vMName}上恢复快照“{breakSnapshotId}”……"
+      "sourceHash": "bf034a55be87aa7e3f999eb4c9b225024e6ebeda0aa265a3f233748a58902bcf",
+      "message": "    [breakpoint/continue] 正在{vMName}上恢复快照“{breakSnapshotId}”……",
+      "origin": "machine"
     },
     "runner.operator_62bdb0bb034f5e01": {
       "sourceHash": "60ecc059b7591a6cab0d4433217eaa7f5151dc8e0d376860bfb4c667c2fe9ad7",
       "message": "服务发布了此宿主机未请求的采集器"
     },
     "runner.operator_62f77591834076f9": {
-      "sourceHash": "37b8f704e4341866ad97013d5512a7d52ba8ff96f63d5df55f77cc2c0022fce9",
-      "message": "测试周期进程未完成便已退出，退出代码为{exitCode}：该进程{where}。{streakNote} 在此状况解除之前，此宿主机上没有任何进程运行测试。"
+      "sourceHash": "2d696f229b43a386cb08726fb9bcf296c455bcf92159017543beb7e35f2ba9b8",
+      "message": "周期进程未完成便已退出，退出代码为{exitCode}：该进程{where}。{streakNote} 在此状况解除之前，此宿主机上没有任何进程运行测试。",
+      "origin": "machine"
     },
     "runner.operator_633d4d21c32631f7": {
       "sourceHash": "16caea4ee0defdd724a98c6753932cc30f1fb9c6db204ec1f00295688204ebdf",
@@ -4829,8 +4936,9 @@
       "message": "fetchAndExecute：步骤没有waitPattern（完成标记）；将此步骤判定为失败。"
     },
     "runner.operator_64d18932f8504050": {
-      "sourceHash": "93eb5a371a05049daf10d34cfe9060b928fd8b30856aebd0bd229d614309d59e",
-      "message": "先执行waitForText，再执行typeAndEnter。"
+      "sourceHash": "4dd098452f66d12cfce5111989fb15ca2984beffb85665476930f97d74c79673",
+      "message": "先执行waitForText，再执行typeTextAndPressEnter。",
+      "origin": "machine"
     },
     "runner.operator_64f9ab857a412559": {
       "sourceHash": "d2e800ce818f3c3f19a525bd2fa7e881aa9594bd6cee0cec2f70b346e7e3e1ca",
@@ -4861,8 +4969,9 @@
       "message": "Windows内置                  需要单独安装"
     },
     "runner.operator_65723f23878cc607": {
-      "sourceHash": "7f6802c5f64d8c6451bc006bf13dcdb5fbf642807ee609ee282faa08e90bc1a5",
-      "message": "    [break/continue] Start-VM返回失败：{errorMessage}。仍将继续。"
+      "sourceHash": "593cc2074b5fdb15bc03ef6a48dcad963cb1e86fb828480160eba305e5a3ec31",
+      "message": "    [breakpoint/continue] Start-VM返回失败：{errorMessage}。仍将继续。",
+      "origin": "machine"
     },
     "runner.operator_65802ea5d5be8110": {
       "sourceHash": "4a92750a95afa1d1266576dfa3d4a886dfd4c8a06bde44b0345ec9c87974cf74",
@@ -4930,8 +5039,9 @@
       "message": "{base} 请检查链路和续租途径，而非DHCP标识。"
     },
     "runner.operator_677303e3823afe8d": {
-      "sourceHash": "c78dfef72bb2ded75c2b5dd9058cf990b02bb77911f74b8e0afac97675b68b65",
-      "message": "未设置“testCycle.autoRepairAfterStalls”——默认为0（已禁用自动宿主机修复）。"
+      "sourceHash": "961ed41ae00c40d5f3186e11d6d392e867ef44c941664d5612f45a9c738cae11",
+      "message": "未设置“cycle.automaticHostRepairStallThreshold”——默认为0（已禁用自动宿主机修复）。",
+      "origin": "machine"
     },
     "runner.operator_67a649b2f9792d49": {
       "sourceHash": "b44710eae58f90162952379310f28caa288709c4a1813d9f8b29cf8ed5d639ca",
@@ -4974,8 +5084,9 @@
       "message": "连接github.com:443的TCP连接超时——请检查防火墙／VPN／强制门户。"
     },
     "runner.operator_68341a9ddbe34650": {
-      "sourceHash": "708b4520f888c0b3d9fc6774c7711d818cbbda82ffae2e03b706db32d86f71a1",
-      "message": "    [break/continue] 正在启动{vMName}……"
+      "sourceHash": "ec30ab704b766a8e9c5cd984b1eac9781978b8f95213d56b8dca62501136b7b3",
+      "message": "    [breakpoint/continue] 正在启动{vMName}……",
+      "origin": "machine"
     },
     "runner.operator_68683a605e32c8b4": {
       "sourceHash": "59a1242be9a53a914e57d1f3a7f3c11ee6022e07e956984a4bb6697e500648fe",
@@ -5047,8 +5158,9 @@
       "message": "Invoke-Remediation：“{failureClass}”的处理程序返回的Recommendation“{recommendation}”不在恢复词汇表中；将强制转换为operator_intervention_required。"
     },
     "runner.operator_6a59b18694397dbf": {
-      "sourceHash": "037140ccbda34dbe8c2e516a3a97c823077a300413444a0c328905a7b3640a5f",
-      "message": "池同步：无法访问配置存储（{configurationGitUrl}）（{why}）；将以单宿主机模式运行周期。"
+      "sourceHash": "655f94234c562c51f299dcd3b372a4c5cb8a946c2032265c11f90399f430a1b4",
+      "message": "池同步：无法访问配置存储（{configurationRepositoryUrl}）（{why}）；将以单宿主机模式运行周期。",
+      "origin": "machine"
     },
     "runner.operator_6a63d02d5ebb8e7d": {
       "sourceHash": "b127f4c92f7f338f4d2e3bcee6fd790c12f1412373e29835b38c7a67df7de6cb",
@@ -5108,16 +5220,19 @@
       "message": "顶层窗口"
     },
     "runner.operator_6c35bcc6c529958c": {
-      "sourceHash": "dc80dfc4a4be0affe7e86e14dc9f716f296873bb928d4a578cca50b4a3efb947",
-      "message": "性能上下文设置失败（非致命）：{message}"
+      "sourceHash": "bf410d80a953c49e596afb7ab9fe086fd2550e5ac47aa9fcdc63cd060707e23b",
+      "message": "性能上下文设置失败（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_6c78ee15c3d85e9a": {
-      "sourceHash": "6f43e9685410ff0db30671daea668daaf18fb09da2fbc98df06a7dee7221ec9d",
-      "message": "[{callerName}] 已跳过周期前配置准入检查（{skipReason}）。"
+      "sourceHash": "ab8a7a49006bcb1bd1d50d79330e951826ec4e25fd46cc199d9a1893d2263610",
+      "message": "[{callerName}] 已跳过周期前配置准入检查（{skipReason}）。",
+      "origin": "machine"
     },
     "runner.operator_6c83f353523e76b4": {
-      "sourceHash": "fa274185e730debc837a0f2bfcb2d39439ce72413e92db2021e0501043070764",
-      "message": "已禁用空闲时启动屏幕保护程序（currentHost）。"
+      "sourceHash": "8a275770b6868a4c11b40a3b758315d375266ccef218e52b284193510ca7834d",
+      "message": "已禁用空闲时启动屏幕保护程序（currentHost）。",
+      "origin": "machine"
     },
     "runner.operator_6c8b0e098ab8cc27": {
       "sourceHash": "7d97949e98e215cae3fcc162356bc55948c2ed5d7ede463b9045930351fb4366",
@@ -5128,8 +5243,9 @@
       "message": "{label}：已分叉（领先{ahead}，落后{behind}）。请手动变基或合并。"
     },
     "runner.operator_6cc6790657c7d400": {
-      "sourceHash": "0bd3958cae8bcb59cd67dad295b1a77c1b25789b7b49cbedd1516d3bdf8829a4",
-      "message": "聚合器未响应。请检查地址，并确认pool-aggregator-service正在该地址运行。"
+      "sourceHash": "3007ea5eb7c603808b08026556a0cc3e394383625a53fd13b2777250423afd9c",
+      "message": "聚合器未响应。请检查地址，并确认pool-aggregator-service正在该地址运行。",
+      "origin": "machine"
     },
     "runner.operator_6ce1157be9fb6a1c": {
       "sourceHash": "c397ca2d9fcb5051483640cf3642f156689e6428f63d35b964debad4218cadef",
@@ -5148,8 +5264,9 @@
       "message": "级联：链成员“{sName}”已无法解析为路径；其变量将从级联中移除。"
     },
     "runner.operator_6d7d25b104033455": {
-      "sourceHash": "d0f95fd7b627e0154c384fe459de507ae4d86ca151c31f6e4fe38ee29b23dfc9",
-      "message": "缓存代理服务：{cachingProxyUrl}（转发至内层运行）"
+      "sourceHash": "70f4de558e375874d18de5206f11fcbe5d8e57218b0dd36f9ae0c7166d95de17",
+      "message": "缓存代理：{cachingProxyUrl}（转发至内层运行）",
+      "origin": "machine"
     },
     "runner.operator_6d8a75adf6e1fc23": {
       "sourceHash": "0c31a440ec2fb98f912083a67de4f7d12ae553e1d81eb561b93c79d37c92e7ef",
@@ -5173,12 +5290,14 @@
       "message": "Invoke-RemoteDiagnosticsConsole：无法解析宿主机的host-service URL；将跳过控制台途径。"
     },
     "runner.operator_6e36ede919616409": {
-      "sourceHash": "7db7eb0e92bccf428bfee21867fd839566c5b860e3b7fe13a459c7753700fc47",
-      "message": "YURUNA_AGGREGATOR_READY_TIMEOUT_SECONDS（“{sECONDS}”）不是非负整数；将使用{timeoutSeconds} s。"
+      "sourceHash": "78672e26a2e0f98bf26817fe3d1773d5e5f11314ffb0f4f12044c06cb52543a7",
+      "message": "YURUNA_AGGREGATOR_READY_TIMEOUT_SECONDS（“{sECONDS}”）不是非负整数；将使用{timeoutSeconds} s。",
+      "origin": "machine"
     },
     "runner.operator_6e9385fec86f1e3d": {
-      "sourceHash": "4a24c2a4ba710a4df83d0f7ae8ad7084064dafb96d76dea793670158524be287",
-      "message": "缓存代理服务：caching-proxy-service启动过程持有锁，将由其处理端口映射。"
+      "sourceHash": "1fbf2c87e5b0836de0e146d39599b9182b78f69ea71387cf29f53d465491180d",
+      "message": "缓存代理：caching-proxy-service启动过程持有锁，将由其处理端口映射。",
+      "origin": "machine"
     },
     "runner.operator_6ec6add9e9a298c1": {
       "sourceHash": "dfe9c0b5dfe84ce8b3d3d55fca2534b5ab0bdf2c365d0c01e73058db0797fe78",
@@ -5197,8 +5316,9 @@
       "message": "冲突的SMB挂载"
     },
     "runner.operator_6f4b582f73d5b9a7": {
-      "sourceHash": "f64e1a8d0c9055840fecac797dd3657ad96ec51f8f13d225d4625391a4121981",
-      "message": "屏幕保护程序、屏幕锁定和睡眠设置不会使虚拟机显示画面变黑。"
+      "sourceHash": "456a4ddfbf390ff2b2208a858a38b213cae4258ac71da3782c67b50be9272dc2",
+      "message": "屏幕保护程序、屏幕锁定和睡眠设置不会使虚拟机显示画面变黑。",
+      "origin": "machine"
     },
     "runner.operator_6f5475cfe0463b76": {
       "sourceHash": "90d1605410b9ad38d8b2400e0d5d41fe26879e634657a9ab508715cdf20db225",
@@ -5321,8 +5441,9 @@
       "message": "  失败摘要"
     },
     "runner.operator_72d89cb5c073471b": {
-      "sourceHash": "de578e98d8f77aa711f0e2b883ccb5bcbf5dd6438502297f0ae350506b7dc54e",
-      "message": "不适用于{hostType}：文件系统微筛选器和卷影副本是Windows机制，此宿主机的客户机磁盘不受二者筛选。"
+      "sourceHash": "d893e122ee5768078a2ceb3f31db86ecede54e947541ad4b715f0ea126ce7adc",
+      "message": "不适用于{hostType}：文件系统微筛选器和卷影副本是Windows机制，此宿主机的客户机磁盘不受二者筛选。",
+      "origin": "machine"
     },
     "runner.operator_72d9ea5574f8cb54": {
       "sourceHash": "1ebbfbc504f996893e06d2104c76916dc10ee0cf85e18e9b850d5e6a8b14165c",
@@ -5425,8 +5546,8 @@
       "message": "无法枚举“{hostType}”上的虚拟机：{message}"
     },
     "runner.operator_74909a37781500c7": {
-      "sourceHash": "e06617c5007bbdf6dc993b6347a73346eb46bb0287f899b4fdd31617fb57add4",
-      "message": "注意：此计算机仅有系统驱动器（{systemDrive}），因此"
+      "sourceHash": "297572bbbe3fc9feb7b6746f419063ff37b90aad03aae6971104d8d955c83d44",
+      "message": "建议的实验室存储根目录位于系统驱动器（{systemDrive}）。资源池归档可能占满该驱动器。如果系统驱动器空间有限，请使用 NAS 存储。"
     },
     "runner.operator_74ab27201629f72c": {
       "sourceHash": "c8f5e00f79fe56ed55f0d746045df9ebbd9855f98faa4a30e10cb9ba670cee02",
@@ -5441,8 +5562,9 @@
       "message": "没有{eventCode}订阅者"
     },
     "runner.operator_74b20cd417e8817c": {
-      "sourceHash": "b61e8afdd4b796c97f337d0bd97f1403df5d1a3c0f2c845dbf327a52496ca02c",
-      "message": "  {step}. 密码为身份验证保管库中已有的密码"
+      "sourceHash": "9e65dbe43950dcbff0fedf2c39c3c6f222a9d2daef9a1a864292743c9e963d87",
+      "message": "  {step}. 密码为身份验证保管库中已有的密码",
+      "origin": "machine"
     },
     "runner.operator_74b65c310d357e43": {
       "sourceHash": "6754deeae34064a68aa2168067077ca8ba2611fb6ccc0e4ca6d47f0a24b36db3",
@@ -5497,12 +5619,14 @@
       "message": "从此宿主机进行交换可以成功。如果Set-LabToken在此仍失败，差异在于交换后的操作——请使用-Verbose运行并比较。"
     },
     "runner.operator_76d8c741d7d223ad": {
-      "sourceHash": "0d7cdeceb11cba75ca559cbd97ba60e60f784a6ec8d3f75568de951fabff74bf",
-      "message": "缓存代理服务：无法确认YURUNA_CACHING_PROXY_SERVICE_IP（{vmIp}）为外部地址（判定：{ownVerdict}）——将缓存视为本地所有。"
+      "sourceHash": "f70ab98776d85da9924338ddc708981d6004a415d4318bbd97b1779406e91033",
+      "message": "缓存代理：无法确认YURUNA_CACHING_PROXY_SERVICE_IP（{vmIp}）为外部地址（判定：{ownVerdict}）——将缓存视为本地所有。",
+      "origin": "machine"
     },
     "runner.operator_76f2bf2d6b02efd3": {
-      "sourceHash": "4289026590024c8d7438dc3505c59fb581290d9186c8bf8e295ad702d0b49cd3",
-      "message": "[外层周期 {cycle}] 调用内层pwsh失败：{value}"
+      "sourceHash": "4aa44c67d775fd8873bb67f19662b79888b5be38efa5fd609c937d24fd7d13d8",
+      "message": "[外层周期 {cycle}] 调用内层pwsh失败：{value}",
+      "origin": "machine"
     },
     "runner.operator_76f86f396906afe9": {
       "sourceHash": "c60d466aa75c69a332008a56b4f7e3e026471573581058a4e5603ab8cdf5be28",
@@ -5521,8 +5645,9 @@
       "message": "Remove-TestVMFiles.ps1在周期开始时引发终止性错误（继续运行）。错误：{value}"
     },
     "runner.operator_773fe3cd9e3d3c34": {
-      "sourceHash": "43dd3bca32462164a568f16c1162100e5df3d70078d22f3b68de71c0706c68b4",
-      "message": "== 框架源预检 =="
+      "sourceHash": "7e8143003cd94b22ab7bd2fb35d4fe926d7dc0613bd7a014337071260e499149",
+      "message": "== 框架源预检 ==",
+      "origin": "machine"
     },
     "runner.operator_7747dc14e2089beb": {
       "sourceHash": "bf6bcf691f4d6806c321f0745e97dbb748218518977a5103bc6596e4e40ad444",
@@ -5582,8 +5707,9 @@
       "message": "'notification'配置块已存在。"
     },
     "runner.operator_78b4ffefb2c4b66c": {
-      "sourceHash": "db4861410174c471047d4821bb4211ba3b9a1a125fffbb914c559a79259a9807",
-      "message": "caching-proxy-service状态中的ipAddress（{stateIp}）"
+      "sourceHash": "c4972cb932c69cedb28221d67c155e71b74f069d9797e5350697a027ed535540",
+      "message": "caching-proxy-service状态中的ipAddress（{stateIp}）",
+      "origin": "machine"
     },
     "runner.operator_78bb755d4fa4c047": {
       "sourceHash": "4423ac1f6b45c2aeb719631f267ae92660f3f6d7cd34cbcd92ee43b5aa650611",
@@ -5699,16 +5825,18 @@
       "message": "lab-health判定缓存"
     },
     "runner.operator_7b1819b1b69bac30": {
-      "sourceHash": "e778ca6f338e17c9caa1d2d59f44507324de8c19fcb4b864cdb6755fb7e48146",
-      "message": "此宿主机尚未配置池告警。\n如果此宿主机运行caching-proxy-service和仪表板，它会自行担任池\n告警通知器——但前提是已设置传输方式。请向\nconfig/current/transports.yml添加pool.alert订阅者，例如：\n\n  subscribers:\n    pool.alert:\n      - transport: email\n        address: you@example.com\n\n在此之前，池的DEGRADED告警仍会显示在仪表板上，但不会投递。"
+      "sourceHash": "3614759007a36d8b0120924444cd2f990d54f32ea2b2456a73caf2121aa3d2b0",
+      "message": "此宿主机尚未配置池告警。\n如果此宿主机运行caching-proxy-service和仪表板，它会自行担任池\n告警通知器——但前提是已设置传输方式。请向\nconfig/current/transports.yml添加pool.alert订阅者，例如：\n\n  subscribers:\n    pool.alert:\n      - transport: email\n        address: you@example.com\n\n在此之前，池的DEGRADED告警仍会显示在仪表板上，但不会投递。",
+      "origin": "machine"
     },
     "runner.operator_7b20400706381dc6": {
       "sourceHash": "79a6418c0b4abf13792de0f91b255450441aee2381bda678c4ec4a28edcfd80d",
       "message": "请使用以下命令手动设置：  sudo pwpolicy -u {name} -setpolicy 'newPasswordRequired=1'"
     },
     "runner.operator_7b24fa88b4b5c43b": {
-      "sourceHash": "2d5a0da2cc0e374f9fa7baf5abd83ade69dcb755adc2384fbfe33e80f26ac8a1",
-      "message": "缓存代理服务：已检测到，端口映射失败——已写入{cachingProxyServiceFile}"
+      "sourceHash": "6bb93001a66d06a603d6250ceada85f294d6c3351755fbb49772fc5496b83f4b",
+      "message": "缓存代理：已检测到，端口映射失败——已写入{cachingProxyServiceFile}",
+      "origin": "machine"
     },
     "runner.operator_7b3131e52bc106ed": {
       "sourceHash": "8ffb2329e853d6fe861549a38d7f464962c9f66f1e9fcafadf1ffa53244eb251",
@@ -5723,8 +5851,9 @@
       "message": "{dashboardPath}处的标准仪表板文件不是有效的JSON（{message}）。拒绝推送代理无法加载的文件。"
     },
     "runner.operator_7b67c3902dc07998": {
-      "sourceHash": "f6ca3176a71a513565244b99a63302a26c2b290839c527830f1e74bbf18ac73c",
-      "message": "屏幕保护程序在{trim}秒后启动（currentHost）。"
+      "sourceHash": "5fdc483f075266fdeab4eaecd54de94ac0bb27d0126affcc55879c159b2e4ea8",
+      "message": "屏幕保护程序在{trim}秒后启动（currentHost）。",
+      "origin": "machine"
     },
     "runner.operator_7b76367fda1c3017": {
       "sourceHash": "c6450dbdb4d85f003bbc4b813741eeeb9ee8a1b0084cc37d1c1a21abf6740ed2",
@@ -5743,8 +5872,9 @@
       "message": "聚合器返回HTTP {code}"
     },
     "runner.operator_7baf67dc0d2b3c7e": {
-      "sourceHash": "322f52c31b2eada614fd091b4d46f76f45303dd3b73687ca70eefb8f6bed4619",
-      "message": "尚无已知的缓存代理服务地址，因此没有可查询的池聚合器——此宿主机只能在本地或通过固定配置解析扩展服务。"
+      "sourceHash": "c5f28f0f6619e33d537769634bedea015a23582337feabdac5019908cdb41683",
+      "message": "尚无已知的缓存代理地址，因此没有可查询的池聚合器——此宿主机只能在本地或通过固定配置解析扩展服务。",
+      "origin": "machine"
     },
     "runner.operator_7bb3da38a5d7e7db": {
       "sourceHash": "5a79f050ed477f2629587a6ac886c8a9908507ee97d0a44342933f6fd2432a54",
@@ -5755,8 +5885,9 @@
       "message": "[外层周期 {cycle}] poolStorage移动操作报告：{error}"
     },
     "runner.operator_7be731c96153c9cd": {
-      "sourceHash": "8d96b738705f35ecbebbd8213e203ebb39fa0ed74a84ca48c2385e419e714ea3",
-      "message": "    [break] 已恢复（通过{resumedVia}）。"
+      "sourceHash": "568b26148b9f72d48371bca64618dd0381d9420932a542b8870f33792e1bbb61",
+      "message": "    [breakpoint] 已恢复（通过{resumedVia}）。",
+      "origin": "machine"
     },
     "runner.operator_7c3b74aee8065b96": {
       "sourceHash": "8ffe7549bcc1f1433505b5d458cc1882d7638a2a0f3e206026e87ffd88036723",
@@ -5827,8 +5958,9 @@
       "message": "虚拟机“{vMName}”正在运行。"
     },
     "runner.operator_874c18fbb1148415": {
-      "sourceHash": "de5ec30ed9168f257608a16b498f6b2b41ebe1818cba69e7238fb1f50f3e58ea",
-      "message": "没有已知的caching-proxy-service地址；已跳过"
+      "sourceHash": "533fe862e1f8c55a2e028331cf8c5ef8a3bdacdc8f26dc08043590293f54c917",
+      "message": "没有已知的caching-proxy-service地址；已跳过",
+      "origin": "machine"
     },
     "runner.operator_8757c94f54a9c89f": {
       "sourceHash": "0ee44afc5cd856a1e0f6bbfa7c871ec37de65faff67e5af367f8d70f9dee59b3",
@@ -5859,8 +5991,9 @@
       "message": "  [{i}/{failCount}] 所在节：{section}"
     },
     "runner.operator_87e7326472d5d6bd": {
-      "sourceHash": "4266b03db02e9a22385c1e00b927ecbb49a7338151cb563941e2f1891af9073b",
-      "message": "    [break] 忽略非数值的暂停超时值“{breakMaxRaw}”；使用无时限的交互式等待。"
+      "sourceHash": "8ca84e5c0bf3f27f3ca20145113edaf9a9f8fe895798e2f0af19071f4899f5cb",
+      "message": "    [breakpoint] 忽略非数值的暂停超时值“{breakMaxRaw}”；使用无时限的交互式等待。",
+      "origin": "machine"
     },
     "runner.operator_87f3e8e705586371": {
       "sourceHash": "bf7b3d268c3d332b9754a06195df4a8dea80c3fa9f9a05cb13e37a450efa86ce",
@@ -5875,8 +6008,9 @@
       "message": "  周期{cycleCount}已完成——进入清理阶段"
     },
     "runner.operator_883feeb4c5f702cc": {
-      "sourceHash": "d01a910d34d2ce7ccd1a3ea5829b7294b0872824151c1374a485eeb91d7ef57e",
-      "message": "  周期开始时间（UTC）：{cycleStartUtc}"
+      "sourceHash": "b00a141a861a94fd713ae1b81f7d9200b46d9747cd34322ab37e3db192e49445",
+      "message": "  周期开始时间（UTC）：{cycleStartTimeUtc}",
+      "origin": "machine"
     },
     "runner.operator_8853dbfde9396bca": {
       "sourceHash": "37c635767c7145625a9fea7b29653783e298bfee105c1fb7a1cef9436c2ff2bd",
@@ -5939,8 +6073,9 @@
       "message": "{trim}\n已指定-AllowMirrorSource，因此继续启动，此服务将运行已发布的代码。"
     },
     "runner.operator_8a6396e375f1eebc": {
-      "sourceHash": "42fd6fbec550ba2daa0d6174fd8dc9f2102493878e908e61e660499327641fbe",
-      "message": "[外层周期{cycle}] 池同步错误（非致命）：{message}"
+      "sourceHash": "4c66e0f65df63ed0b04e39a6c0bd1e678f508a3ae0e71cbe5ea60bb992998370",
+      "message": "[外层周期{cycle}] 池同步错误（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_8a85c0a98b2cb1af": {
       "sourceHash": "e2b1c60d341d4c0021ecc17a3ebe0b7e537f98f14aad6e0d5da2683c895d3053",
@@ -5951,8 +6086,9 @@
       "message": "注册计划任务“{taskName}”，以便在首次登录时设置RemoteSigned"
     },
     "runner.operator_8ad9793072ea0223": {
-      "sourceHash": "7ac8e118a0a0ffd1bc78406a4652375efc5b0411f28f9abacfb74308bcacfc9c",
-      "message": "    [break] 已在步骤{stepNum}暂停。打开{breakStatusUrl}并点击“继续”，或删除“{markerPath}”以恢复。"
+      "sourceHash": "2d84da3fa2fcafb7203917bcb6fe477e62f4e88f294661fa64c4311ce5cd7cb3",
+      "message": "    [breakpoint] 已在步骤{stepNum}暂停。打开{breakStatusUrl}并点击“继续”，或删除“{markerPath}”以恢复。",
+      "origin": "machine"
     },
     "runner.operator_8afa11662de4dcbc": {
       "sourceHash": "f00763e70452863323b999ba4344f9c3ed4ac0315779d28b62dd20c99a42f712",
@@ -5999,8 +6135,9 @@
       "message": "  然后重启终端并重新运行测试。"
     },
     "runner.operator_8b6ee3aa9ee2accc": {
-      "sourceHash": "46862c26cd1c75ceef5bbbd344b42cd162dd9de121a6b14ef168631dd6fd9cd3",
-      "message": "缓存代理服务：已检测到，端口映射正常，仪表板={dashboardUrl}——已写入{cachingProxyServiceFile}"
+      "sourceHash": "5264cd6a862e813a31f92c8cdcadb37a3be87228efaee5aba0ade2b1fcf91bd3",
+      "message": "缓存代理：已检测到，端口映射正常，仪表板={dashboardUrl}——已写入{cachingProxyServiceFile}",
+      "origin": "machine"
     },
     "runner.operator_8b7604c0ecddcc5b": {
       "sourceHash": "eb9335876f1232b9f4c64e93da89e6bbb0728817f9c4c62ac2d4371787394ca4",
@@ -6117,8 +6254,9 @@
       "message": "未知的宿主机类型“{hostType}”——跳过条件检查。"
     },
     "runner.operator_8e1fecaef8f3a24e": {
-      "sourceHash": "d63e60d42ea923bee5115f155b6cd65c3d6e6a8bad42ba5b79afb4d4bfe0bf1e",
-      "message": "周期开始时间（UTC）：{cycleStartUtc}"
+      "sourceHash": "bc710759b541ee049d3ed4b30c6307340677ed2a6658618e008538179b6efecc",
+      "message": "周期开始时间（UTC）：{cycleStartTimeUtc}",
+      "origin": "machine"
     },
     "runner.operator_8e2f7fcb0f42a7f2": {
       "sourceHash": "dc379585d6cbc9a988e132b6dc82fa2321617866fe8a45cacac1ce71b1ddb358",
@@ -6129,8 +6267,9 @@
       "message": "正在将显示器睡眠设为永不{aC}……"
     },
     "runner.operator_8e8fecb6ffc7d3d6": {
-      "sourceHash": "507702c14ee4729791ade9fe90388c66811e05563baa2c555b9263d199285f52",
-      "message": "未找到test.config.yml；未初始化pool.configurationGitUrl。请在运行Sync-HostConfiguration.ps1后重新运行，以加入实验室池。"
+      "sourceHash": "6ba75581df35f665872e62ca3eea5dbb67459fd2283894d035a90208148d53fc",
+      "message": "未找到test.config.yml；未初始化pool.configurationRepositoryUrl。请在运行Sync-HostConfiguration.ps1后重新运行，以加入实验室池。",
+      "origin": "machine"
     },
     "runner.operator_8e99318e4c9efaea": {
       "sourceHash": "265d15743fccd5bcbf2f37d7fcd641fce35a21c7d816d948a873b9544902353f",
@@ -6190,8 +6329,9 @@
       "message": "宿主机要求快速检查已通过。"
     },
     "runner.operator_7d60c40c2ee69f28": {
-      "sourceHash": "8a2dab95b07c2f91258297dc3b8c0390b6f5a43dce31f87ce9f2c9b3c6d3272b",
-      "message": "成员关系：无法打开配置存储库（{configurationGitUrl}）：{error}。已删除NAS记录；成员关系未更改。"
+      "sourceHash": "ed6e09c1f7d78614d9d5d7bdbd06d5b0b10eecfc9890b136945ae7261f15addf",
+      "message": "成员关系：无法打开配置存储库（{configurationRepositoryUrl}）：{error}。已删除NAS记录；成员关系未更改。",
+      "origin": "machine"
     },
     "runner.operator_7d74f75db443e9e2": {
       "sourceHash": "3e60c1977d32c25246e131043d6a0ca518e6423756d74719f7e8a50113619021",
@@ -6223,12 +6363,14 @@
       "message": "Hyper-V TypeScancodes失败：{value}"
     },
     "runner.operator_7dcdb16b27e44240": {
-      "sourceHash": "be3cd0e74ec9645dabce9ebccf75677641314d49af112f52756fb2855402cfc0",
-      "message": "[外层周期{cycle}] 即将调用内层pwsh"
+      "sourceHash": "bc75e4b2829d93e0f9fbe5ce1a6b97cb0e371236958d7677d08f42ea43abbb95",
+      "message": "[外层周期{cycle}] 即将调用内层pwsh",
+      "origin": "machine"
     },
     "runner.operator_7dd0aa845d3a93ea": {
-      "sourceHash": "1e4fa0bb384617f7d1be5c736b07003ef815be854518dba4599257b760407e05",
-      "message": "未提供配置存储库URL。传入-ConfigurationGitUrl或在test.config.yml中设置pool.configurationGitUrl。"
+      "sourceHash": "79f14249323c038334738da74c2bbeac1e4391d81399a6d7c673a70039a4e382",
+      "message": "未提供配置存储库URL。传入-ConfigurationGitUrl或在test.config.yml中设置pool.configurationRepositoryUrl。",
+      "origin": "machine"
     },
     "runner.operator_7def89dc77aaa4db": {
       "sourceHash": "2632573b58cec15e8b2af44d739f23c8a4202eea66f36ba95aa91b426b97bd0c",
@@ -6357,8 +6499,9 @@
       "message": "本地分支落后于远程分支{behind}次提交。正在拉取……"
     },
     "runner.operator_811a9975fa1a2df7": {
-      "sourceHash": "5c8622564c1e14bf3a1b5bc90304a21a7724255baf9b4fc302f73db01ea1aee1",
-      "message": "打开{configurationGitUrl}的池配置存储库克隆"
+      "sourceHash": "4fdf9d314477f6795f8a752217e22c78e768768a9d6fb6d9a399cbb7a2f2fcd3",
+      "message": "打开{configurationRepositoryUrl}的池配置存储库克隆",
+      "origin": "machine"
     },
     "runner.operator_813ca315e92dc542": {
       "sourceHash": "e30046c6911431e973daa3961fc76362b57ccda7a996d7023aa229c8c1fb361e",
@@ -6377,8 +6520,9 @@
       "message": "  结论：{summary}，已根据{evidence}确认。"
     },
     "runner.operator_81ca660efffe92cc": {
-      "sourceHash": "b75a9ef5dfc0fa91681a35d8abb6efe206baceff1244221779d22f70959966bb",
-      "message": "确保配置服务可用失败：{message}。NAS凭据提供功能（Extension宿主机及ypool-nas轮换）不可用，直到下一个周期重新确保服务可用。"
+      "sourceHash": "479de0048d807dc4f10ebe3a88bee0664537f544213b1c3ae786fe1e3884b5fa",
+      "message": "确保配置服务可用失败：{message}。NAS凭据提供功能（Extension宿主机及ypool-nas轮换）不可用，直到下一个周期重新确保服务可用。",
+      "origin": "machine"
     },
     "runner.operator_8200a5d4bfb1f74f": {
       "sourceHash": "3b1a125710e65fcf128e30121da860e6cd77f0408ded205e1b3111f7812b1215",
@@ -6473,8 +6617,9 @@
       "message": "Remove-TestVMFiles.ps1在单实例接管期间退出，退出码为{lASTEXITCODE}；可能仍有孤立虚拟机，下一个周期可能与其发生冲突。"
     },
     "runner.operator_83d80b6c49723386": {
-      "sourceHash": "142e7c9efb05a6934125df38251769d1ac760b4052e5e55f0cf5c0788c9ed1d2",
-      "message": "  |     （宿主机配置命令）                             |"
+      "sourceHash": "3187bb344c6cac21c5cf08f2b79bed09ae7ae6bb45859db2ce442d11d43aab95",
+      "origin": "machine",
+      "message": "（宿主机配置命令）"
     },
     "runner.operator_8412fad70c1a7049": {
       "sourceHash": "a0ed5c37cf13d21ffd2b07f807bc6a9e129e49790e88a47fbe467c68a8aa8c7d",
@@ -6489,8 +6634,9 @@
       "message": "已删除残留的主目录{path}。"
     },
     "runner.operator_84438f498d1117e7": {
-      "sourceHash": "e2061fec86586b16645351cb089b9cb2ffbd869aa03fa96dbd24f1a9bf0779f3",
-      "message": "_snippets.yml不是从片段名称到步骤的非空映射。"
+      "sourceHash": "607042308e27b12624e248f039ae1c5cdb9fcc3e731b51b42473b86b97f92e91",
+      "message": "_snippets.yml不是从片段名称到步骤的非空映射。",
+      "origin": "machine"
     },
     "runner.operator_84795985ec3433c6": {
       "sourceHash": "0d8f663fe2569fc47758ceff0dac9e50def2487c5c07ad19fc44ab314bf83999",
@@ -6601,8 +6747,9 @@
       "message": "项目克隆已刷新。"
     },
     "runner.operator_99ba6b1738ddcff9": {
-      "sourceHash": "d9a9f9e743757c3f5f2054c5706f4a419f48754fe1eb36ed958a7be0852574cb",
-      "message": "Start-PerfCycle失败（非致命）：{message}"
+      "sourceHash": "a8ade384d9d55cae8404ec805dd346cb23950841e819dd569266a44c6ecee192",
+      "message": "Start-PerfCycle失败（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_99bf63cc22ad6315": {
       "sourceHash": "1da8eb96c1d5e74ce13d7b840957b8e12dacb0462c95e25a4a3ae8801d880b3b",
@@ -6690,8 +6837,9 @@
       "message": "正在克隆{projectUrl} -> {projectDir}"
     },
     "runner.operator_9b3ed84eefe28021": {
-      "sourceHash": "fac5a406eec8a66972d25407884de7610a572063d08e337270a59b574db4d766",
-      "message": "找不到执行链前置条件：{name}（由 {sequenceName} 中的 resource 引用）"
+      "sourceHash": "c3c1966a2cfa5647b4d38df52500756156a05d9639c531d336a421f060bf2eeb",
+      "message": "找不到执行链前置条件：{name}（由 {sequenceName} 中的 resource 引用）",
+      "origin": "machine"
     },
     "runner.operator_9b5f387caf6f42bd": {
       "sourceHash": "a8b09ec1d469d3884b88c80011f4ec4702086bfbcea02e2bf09e7be1c1602e3b",
@@ -6731,8 +6879,9 @@
       "message": "StopStep（{stopStep}）必须大于或等于StartStep（{startStep}）。正在停止。"
     },
     "runner.operator_9bdb15f7589987dd": {
-      "sourceHash": "77a212a47a537a49f14f95fa397900311103253ed377b3159354fa21c53c365e",
-      "message": "签发配置服务的服务器叶证书"
+      "sourceHash": "c734bc62403be846d8a1d4e86382a5ff6bcc0027fdb46c47a004a209807a1046",
+      "message": "签发配置服务的服务器叶证书",
+      "origin": "machine"
     },
     "runner.operator_9c1ed292a1d4be12": {
       "sourceHash": "a8ffef63ca61053dca9583001b088cf398e37bd19cd97222c8408792bad3d712",
@@ -6815,8 +6964,9 @@
       "message": "未找到池“{poolId}”（已不存在）。"
     },
     "runner.operator_9dbd3892b869c8bd": {
-      "sourceHash": "6176d5adda70ce403ab0898bfc3375a65c9817d01bc2f1a61eeb283ba3bc64d7",
-      "message": "通过资源链替换过时的托管基线"
+      "sourceHash": "fc01982c92ece821e555c1623cd267634edc68db192765825568281036ec4c40",
+      "message": "通过资源链替换过时的托管基线",
+      "origin": "machine"
     },
     "runner.operator_9dd1cd480bd67b50": {
       "sourceHash": "32b41f9d14f354dd385f1cf929b8d9b20387e23f16ab0919d4de952409186259",
@@ -6851,8 +7001,9 @@
       "message": "  {step}. 该账户是本机管理员："
     },
     "runner.operator_9f9c9f6b7eefac8d": {
-      "sourceHash": "85efc741c95df239ad2209b83a26ecbe6b4dded9cdbf9773206e7a3908f7f10e",
-      "message": "  缓存代理服务在{guestKey}/{stepName}处恢复可访问（{proxyUrl}）。"
+      "sourceHash": "9c20be87d4a639e391c629be1fe4f658350ba6cae90cb70e2fd36bc9e4ff8298",
+      "message": "  缓存代理在{guestKey}/{stepName}处恢复可访问（{proxyUrl}）。",
+      "origin": "machine"
     },
     "runner.operator_a01609a1cf43f19f": {
       "sourceHash": "3291189d94e77a8fb5ea3755b2e6b903c774c64f644e5b8371fa3697771a7256",
@@ -6927,8 +7078,9 @@
       "message": "未知操作“{action}”——按失败处理。"
     },
     "runner.operator_8fcfdcefeec6d978": {
-      "sourceHash": "188983ea8acc7cc8973d232b92a38662f1e12e0a23e14652e44170537c73387d",
-      "message": "[2/3] 已在{configurationPath}初始化池配置存储库"
+      "sourceHash": "806667f8431b4ae158227897a223c64c4f92fef5764789be944abe1adc19eb2e",
+      "message": "[2/3] 已在{configurationPath}初始化池配置存储库",
+      "origin": "machine"
     },
     "runner.operator_8fd5ad229615ab0d": {
       "sourceHash": "148dba6feb41b93bd42d82ef9de92ed6401ca936ee57e81449cd7fae6db5a641",
@@ -6991,8 +7143,9 @@
       "message": "测试框架无需保持焦点即可向UTM客户机窗口发送按键。缺少此权限时，每个按键步骤都需要UTM位于最前端，任何窗口切换都会导致序列执行期间的输入丢失。"
     },
     "runner.operator_9120a71c591dce9f": {
-      "sourceHash": "227ccff1ea54553ab795fb2ab2896f3881aa959d1c8634d36ba0a691bb0b4ef1",
-      "message": "［外层周期{cycle}］周期进程运行{ranForSeconds}s后以退出码{childExit}退出，未报告结果——它在运行周期前就已中止，因此这不是测试失败。最常见的原因是其继承的控制台失效（同一终端上的其他进程干扰，或会话关闭）。短暂等待后重试。"
+      "sourceHash": "f6525cb7540d43b75df6653625b6128edc7f87fbfa75f66245e07b90d83344e2",
+      "message": "［外层周期{cycle}］周期进程运行{ranForSeconds}s后以退出码{childExit}退出，未报告结果——它在运行周期前就已中止，因此这不是测试失败。最常见的原因是其继承的控制台失效（同一终端上的其他进程干扰，或会话关闭）。短暂等待后重试。",
+      "origin": "machine"
     },
     "runner.operator_915047f1e0b07833": {
       "sourceHash": "23ceeefcf58bdebc5bd12c8b323e331da21a4c516f27d04a827789d2cb9a7f1f",
@@ -7071,8 +7224,9 @@
       "message": "正在禁用触发角“{corner}”（{action} -> none）…"
     },
     "runner.operator_92f1247570b3216b": {
-      "sourceHash": "5c535f94f7ba36d085e6d32510720c04f5ba4a08b90b5cc5e5c2ec9fe17fe8a5",
-      "message": "    [break/continue] 已设置restoreOnContinue，但{vMName}上没有快照“{breakSnapshotId}”；从当前状态继续运行。"
+      "sourceHash": "057ff16e333181a693bcc5b9ee5cc3bd6f9f4bc6ea7976410bbbc3e3a0e1248d",
+      "message": "    [breakpoint/continue] 已设置restoreOnContinue，但{vMName}上没有快照“{breakSnapshotId}”；从当前状态继续运行。",
+      "origin": "machine"
     },
     "runner.operator_92f3da73bdbf3747": {
       "sourceHash": "269634607de30fc0e4ed6572f65aba58baf104cffd7f6efcbd19ea69ad83924a",
@@ -7120,8 +7274,9 @@
       "message": "用于回收该磁盘空间的命令将显示在末尾，供执行。"
     },
     "runner.operator_93ef9f12e66f06e9": {
-      "sourceHash": "47eb5630ea78063029c6ccd15315c06d449d9bdca3ad1f251575456b3c35ed7b",
-      "message": "pool.enabled = false且pool.configurationGitUrl为空——池配置同步已关闭（可选）。请填写configurationGitUrl，以便在启用前预先验证存储库。"
+      "sourceHash": "ca601496a34fe32d84e73b70365e3379855bb9ab66603993f5ba475a3c9f24ed",
+      "message": "pool.enabled = false且pool.configurationRepositoryUrl为空——池配置同步已关闭（可选）。请填写configurationRepositoryUrl，以便在启用前预先验证存储库。",
+      "origin": "machine"
     },
     "runner.operator_94158729db31acff": {
       "sourceHash": "a7302b24da668ef505266bbaf3fdf2e7970b8e163d42d0670f8a0a5007969b1a",
@@ -7168,16 +7323,18 @@
       "message": "请查找按此周期重新请求租约的原因（续租计时器会在租期过半时触发，因此明显更短的周期说明某个因素正在重启连接）；为网桥MAC地址设置DHCP保留地址或使用静态地址，均可使地址保持稳定——请参阅docs/network.md中的“固定宿主机地址”。"
     },
     "runner.operator_9557327232acf7b4": {
-      "sourceHash": "032fc0db038dd457670094e23632ffe13f9d32a5c35edf5c4fed64f616e3dba6",
-      "message": "通过SSH执行故障后信息采集（日志、进程、网络状态）。"
+      "sourceHash": "7ea10ac34ce7637312fe0960c2861a7b52d9d8ccb4453157dde48266539103a9",
+      "message": "通过SSH执行故障后信息采集（日志、进程、网络状态）。",
+      "origin": "machine"
     },
     "runner.operator_956e740d9733d35f": {
       "sourceHash": "291f02aaa69df6772413c8adbb040f78cb4df49040a30159240c2c217ffa7cb2",
       "message": "定义yuruna共享并重新加载smbd"
     },
     "runner.operator_9597c2fd2b52e11e": {
-      "sourceHash": "63d4fb069affeecd5112ebe7a6d26134976215ef70fd2031471a6fc70d81f938",
-      "message": "池推送错误（非致命）：{message}"
+      "sourceHash": "c79fb8ddab40539327ed29f54cb381092be3d2733c94fb6c91691d8eb33f840e",
+      "message": "池推送错误（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_95a72da3cdf36188": {
       "sourceHash": "f56670d570bb0cbff3086442b6985ae3c48f3fc1f2272d2aa91f76856d157cc9",
@@ -7216,8 +7373,9 @@
       "message": "宿主机地址信标"
     },
     "runner.operator_96a9c1c4155d58e1": {
-      "sourceHash": "05ff59619282184d5b659be8b6396ec0d6b08cd95a8f860f59d70ccb847fe5eb",
-      "message": "服务虚拟机还原扫描失败：{message}。周期继续；下方的缓存代理和存储服务检查将报告可访问的服务。"
+      "sourceHash": "ad9e492e1f35d532e5aa1c9adab8fba98925ae18f2d4878d29a3544ef3bf096b",
+      "message": "服务虚拟机还原扫描失败：{message}。周期继续；下方的缓存代理和存储服务检查将报告可访问的服务。",
+      "origin": "machine"
     },
     "runner.operator_96c44416adfc3cc0": {
       "sourceHash": "72c600d966db905eb2685356f85645a1df6b423b4994a0180460b67d9058ffd8",
@@ -7244,8 +7402,9 @@
       "message": "requiresSnapshot：{reason}正在重建“{requiredSnapshotId}”。"
     },
     "runner.operator_976e93edcdcf9ee9": {
-      "sourceHash": "4b832835a55c5ab521cff30348c3074ced33854b7710c3606edcc663981b963b",
-      "message": "Initialize-YurunaHost失败：{value}。请设置vmStart.cachingProxyIp / $Env:YURUNA_CACHING_PROXY_SERVICE_IP或传入-CacheIp以执行远程探测。"
+      "sourceHash": "2ec7eb8600a95c31902dd213e11235ba2f8d6ecf9e84a8e233c3fef15ec0dd84",
+      "message": "Initialize-YurunaHost失败：{value}。请设置vmStart.cachingProxyIPAddress / $Env:YURUNA_CACHING_PROXY_SERVICE_IP或传入-CacheIp以执行远程探测。",
+      "origin": "machine"
     },
     "runner.operator_978de504882c7705": {
       "sourceHash": "d900c6a20fa1f96031a8854fc3ba85800e337c96239436aab273cb9edcb08e05",
@@ -7284,20 +7443,23 @@
       "message": "找不到模块：{hostModPath}"
     },
     "runner.operator_b718a7ce08dcb47b": {
-      "sourceHash": "e2e14cfd9f2d49ca18dc0bb16c70846d96e9a3431bdede5f0842aa0a451cf55a",
-      "message": "未提供caching-proxy-service地址；无法连接到实验室。"
+      "sourceHash": "2e89a36d9b6e2d08692954194ef3689f93c45753572e407e5b154ce3ad3c6727",
+      "message": "未提供caching-proxy-service地址；无法连接到实验室。",
+      "origin": "machine"
     },
     "runner.operator_b72b045131679bb8": {
       "sourceHash": "ccd1c05a63f205a3066e933b79fc25270802ab7b9c49e2cf7702f72ffabc96a6",
       "message": "无法删除本地账户“{name}”；请从“系统设置 > 用户与群组”中移除该账户。"
     },
     "runner.operator_b752ee38cb8d2c81": {
-      "sourceHash": "42232638da5f310aaa20cb9349326ff989562fe4779586df871de090cd9bceb6",
-      "message": "成员关系：未设置pool.configurationGitUrl（也未提供-ConfigurationGitUrl）——仅移除了NAS记录；池成员关系未更改。"
+      "sourceHash": "98487f78d228cbd71d5527d18fe67ca1902437a6c3218ca39c86edd3f205ff9d",
+      "message": "成员关系：未设置pool.configurationRepositoryUrl（也未提供-ConfigurationGitUrl）——仅移除了NAS记录；池成员关系未更改。",
+      "origin": "machine"
     },
     "runner.operator_b767a43bc1c25bbd": {
-      "sourceHash": "924e84c9bcf545f118f5bd4bc0512d038a1d2729b65aa7b6b0624c687d278b61",
-      "message": "[外层周期 {cycle}] 自动修复：暂时性故障“{failClass}”——提前结束暂停（自动重试 {remediationAutoSkips}/{maxAttempts}）。"
+      "sourceHash": "d947bec24554a3c47473a1a6c8171fef8777c9a851d2c11951a787dfc23d8a52",
+      "message": "[外层周期 {cycle}] 自动修复：暂时性故障“{failClass}”——提前结束暂停（自动重试 {remediationAutoSkips}/{maxAttempts}）。",
+      "origin": "machine"
     },
     "runner.operator_b7880bb57e65b573": {
       "sourceHash": "4889a8ad3ef9885092e0a27728f3d8e3f98f5fb14eee0470299472b8ded4fce0",
@@ -7336,8 +7498,9 @@
       "message": "错误：找不到文件：{imagePath}"
     },
     "runner.operator_b89f268b331febff": {
-      "sourceHash": "271759caea5146bc48876786b9f6ebfca95802ef849778c5c68917b3979e98c1",
-      "message": "未设置“testCycle.recentDisplayCount”——默认为30。"
+      "sourceHash": "dd099a08e4e52961169859b6961dec7535a270fac1cc5a274d419c5e79b07c96",
+      "message": "未设置“cycle.recentDisplayCount”——默认为30。",
+      "origin": "machine"
     },
     "runner.operator_b8c9d8a96559ab86": {
       "sourceHash": "2b79ad8881e1206efd1d0658da3ac80f953f2f58b314a094654b919f59e9d1e1",
@@ -7348,8 +7511,9 @@
       "message": "为“{user}”安装运行器的免密码sudo配置片段"
     },
     "runner.operator_b8e126357db609a2": {
-      "sourceHash": "45681d7eb403d75a9b3f6491462b8b711d05f38ac7b901986e03eb322a080820",
-      "message": "已在{configurationGitUrl}初始化新的池配置存储库。"
+      "sourceHash": "0152ae2266f50680be81040f8af8f4c846c4363bb7ecd0299b916b1083ed1f2b",
+      "message": "已在{configurationRepositoryUrl}初始化新的池配置存储库。",
+      "origin": "machine"
     },
     "runner.operator_b8e59ada0f2a685a": {
       "sourceHash": "7be747af20409d5f2ac68a69f4f8e5ba1f530764437330616cb9b454b50f0366",
@@ -7385,8 +7549,8 @@
       "message": "Windows防火墙规则“{ruleName}”与入站TCP :{port}不匹配——局域网客户端将超时。请以提升的权限运行host\\windows.hyper-v\\Enable-TestAutomation.ps1。"
     },
     "runner.operator_b972004ea843b4d2": {
-      "sourceHash": "e8f7c4fe7f1c73285722b65e190006c7618cb322c2ba53c8b2a51f9f154d035b",
-      "message": "    先前通过sudo运行时写入root主目录的基础镜像和虚拟机包。"
+      "sourceHash": "8305d5014aea989f29f94009489e68b7a2f81b64162c0aa84d5b81f8d7a5968c",
+      "message": "    这些文件由通过 sudo 执行的任务写入 root 的主目录。"
     },
     "runner.operator_b97592c6253dde56": {
       "sourceHash": "753bef4283325b76b2e6d090f37fa060c9d8500e7ab319c85671212eddeec30b",
@@ -7437,8 +7601,9 @@
       "message": "{rmsg}（提示：复制模式会保留本地文件夹，因此这不会阻止周期运行——请在启用移动模式前修复。）"
     },
     "runner.operator_ba423d49315a4ad5": {
-      "sourceHash": "be37cf9f569051828ad62bb26e8100ed63b0070c78fe1adc7cf47c1e3214468b",
-      "message": "协作式断点；等待操作员执行Continue或删除标记文件。"
+      "sourceHash": "9612c48b81a394587fe3cf3cef9cfeb4df0acb0c810a9e47a5d2fa87b5fc0f4e",
+      "message": "协作式断点；等待操作员执行Continue或删除标记文件。",
+      "origin": "machine"
     },
     "runner.operator_ba76b397e425c192": {
       "sourceHash": "5cf79104a53c7119f1cc2684ea2f1c8b919c349f997b63146d6c06fc0cb9c13e",
@@ -7465,8 +7630,9 @@
       "message": "      loadDiskSnapshot：{vMName}上的“{snapId}”没有清单；继续执行（旧版快照）。"
     },
     "runner.operator_bb0ea5e83baa8154": {
-      "sourceHash": "ea1955ff7251ef5d78c694ecc056468c8cff3f678bc3e49541a7f6ba4d0c1676",
-      "message": "      break：YURUNA_BREAK_DISABLED=1——跳过断点。"
+      "sourceHash": "17886e98d1b21ff9133614deba7ec78030b11220105b536dbce02d79e7475c75",
+      "message": "      break：YURUNA_BREAK_DISABLED=1——跳过断点。",
+      "origin": "machine"
     },
     "runner.operator_bb4af2f3a3025c74": {
       "sourceHash": "379e5324dfa8d912d5de81abb498fa4aaf3b70ba6d3f66860af9d6a730ea845a",
@@ -7477,8 +7643,9 @@
       "message": "宿主机的显示或文本缩放比例不是100%。"
     },
     "runner.operator_bb6100d2550c6776": {
-      "sourceHash": "a0d3636307fe3d4776532618b5558490f464dd69b50f63ebcba4d6b396a84ed8",
-      "message": "移除download-agent-service标记"
+      "sourceHash": "8c6e906af0aafa0875712f08e138527490c4b5337809b9e913c7e842cd5cde23",
+      "message": "移除download-agent-service标记",
+      "origin": "machine"
     },
     "runner.operator_bb64a99aeac164e1": {
       "sourceHash": "2829284d1b5be7c01121ecb835b2b84447ede247b21b31b5e30f976376dab4d3",
@@ -7621,8 +7788,9 @@
       "message": "[外层周期 {cycle}] 移动模式：此宿主机没有可解析的标识符（runtime/host.uuid）；未归档或删除任何内容。"
     },
     "runner.operator_bf9d6d4e7f4db662": {
-      "sourceHash": "a627735b5ff4652db46ab35e3255878cbc059e505368e2166d1ae3d5f1eeff54",
-      "message": "已启用屏幕锁定（屏幕保护程序启动后需要密码）（currentHost）。"
+      "sourceHash": "413d808d136786fef4dee9d19b19e9215198621a72e25f3672699957a970073b",
+      "message": "已启用屏幕锁定（屏幕保护程序启动后需要密码）（currentHost）。",
+      "origin": "machine"
     },
     "runner.operator_bf9f079318a27ce2": {
       "sourceHash": "0a3e89dab62d6c2f2b6164e1a97c814d21aab6cd3e7cd22bddc9530d86b04621",
@@ -7633,8 +7801,9 @@
       "message": "跳过{topName} / {osKey}——{message}"
     },
     "runner.operator_bfd82336e946d877": {
-      "sourceHash": "9dda038f06ebfa8d21d769b4d62bb88e8790b9180a37010f7a94744d4c80a902",
-      "message": "[{callerName}] 已跳过周期前配置检查：找不到{gateScript}。"
+      "sourceHash": "9442ed3e94bc257851fdaf351d0603379b6048ada8f0458ef9e69e2d0e1880b8",
+      "message": "[{callerName}] 已跳过周期前配置检查：找不到{gateScript}。",
+      "origin": "machine"
     },
     "runner.operator_c03297466bf30bf9": {
       "sourceHash": "509ac5e4da09079d07dc3f0727115d2a63001ae7d983a397496869c3b9726179",
@@ -7669,8 +7838,9 @@
       "message": "== Tesseract OCR测试 =="
     },
     "runner.operator_adcbeaf50ba5d167": {
-      "sourceHash": "d3328ca55a3d0abe980ecf4a81ea26940b44de418d57ec8e29fb6d181b8432c1",
-      "message": "身份验证保管库已保存“{accountName}”的本地操作系统密码"
+      "sourceHash": "ad25fe278003c04f3a9809d54de1a71b26469baca59c314fbfc47f9f7de524cd",
+      "message": "身份验证保管库已保存“{accountName}”的本地操作系统密码",
+      "origin": "machine"
     },
     "runner.operator_aded2543e167daec": {
       "sourceHash": "6a18698c621526ab4163f1d2288c74bb758d42b49cbe446396bf9f638396863c",
@@ -7685,8 +7855,9 @@
       "message": "已确保针对{join}的Windows防火墙规则“{ruleName}”已配置。"
     },
     "runner.operator_ae8d65a75135365d": {
-      "sourceHash": "85b9b5096e2e0e203d538615cca9aeb5b3cbc1c27689a33ddb933b65a2f38c56",
-      "message": "_snippets.yml中的片段“{snipName}”不是非空步骤列表。"
+      "sourceHash": "121efd0f2c17c9b6ace82159a5817abffc93fe86636ab19a01f74a8a01a53442",
+      "message": "_snippets.yml中的片段“{snipName}”不是非空步骤列表。",
+      "origin": "machine"
     },
     "runner.operator_ae9514864e3cfad4": {
       "sourceHash": "c356ae17d536498e9ee46a0a9437339eaf56ab4824293dc2a58e911983f4c6b7",
@@ -7709,8 +7880,9 @@
       "message": "实验室依赖项不可用：等待{summary}期间，已在{minutes}分钟内等待并复查{attempts}次。上次已知正常状态：{lastOk}。"
     },
     "runner.operator_aeb2c450546713d2": {
-      "sourceHash": "17d00d0195f952c04112ca7769fbcf379bdc9cde80964b121d22e225fdcac102",
-      "message": "projectUrl是本地路径，客户机无法在自身文件系统中解析它。如果客户机需要备用克隆路径，请使用HTTPS/SSH URL。"
+      "sourceHash": "87f98ef0e57d5690463c473bad4a93c2a4b757a240820a5896cc490071af2398",
+      "message": "projectUrl是本地路径，客户机无法在自身文件系统中解析它。如果客户机需要备用克隆路径，请使用HTTPS/SSH URL。",
+      "origin": "machine"
     },
     "runner.operator_aedd181e3f9cf9c0": {
       "sourceHash": "6c1a8e7eaa2b3f657cf84b944e9e2ccffaa0770204f18de45b257649c3ab6eda",
@@ -7721,8 +7893,9 @@
       "message": "hosts条目未写入，因此networkStorage名称仍解析到原地址，实验室共享将无法挂载。请在提权成功后重新运行此同步，或手动添加条目。"
     },
     "runner.operator_af08cdf0a2ea5eb0": {
-      "sourceHash": "b034385b322cb8132439c0b3d16469388b304e65b1c07d11375354a901eed30d",
-      "message": "池注册表：此聚合器版本早于按服务列出的功能，仅报告它能解析的区域。请重建caching-proxy服务虚拟机，以在此处查看被拒绝的注册。"
+      "sourceHash": "43469f93db74edcbf11725d3806b7e2d7f3a50513c550a1eda76d4087b10cb36",
+      "message": "池注册表：此聚合器版本早于按服务列出的功能，仅报告它能解析的区域。请重建caching-proxy服务虚拟机，以在此处查看被拒绝的注册。",
+      "origin": "machine"
     },
     "runner.operator_af33f0960f92ab46": {
       "sourceHash": "747de04ed44ca190d9a2bc938bb8ad3055d47ed365489eb96a3d779499210b40",
@@ -7745,8 +7918,9 @@
       "message": "“{me}”不在“libvirt”组中，请重新运行install/ubuntu.kvm.sh，或运行“sudo usermod -aG libvirt {me}”，然后注销并重新登录。"
     },
     "runner.operator_af99c7ba81671188": {
-      "sourceHash": "a4a0fbbc289aec4fd571781153e12f2aa79e108b3504064d1a1d949b65dbb277",
-      "message": "在{aggregatorMod}处未找到pool-aggregator-service扩展；已跳过池注册表检查。"
+      "sourceHash": "fd153b0ac98b2b19e37b7c127307240f20dbf57c6ac871afc28173e5d3a65c44",
+      "message": "在{aggregatorMod}处未找到pool-aggregator-service扩展；已跳过池注册表检查。",
+      "origin": "machine"
     },
     "runner.operator_afaf6ea527ec2849": {
       "sourceHash": "6565a859504aff0160f78e901f45cb626187dae5d3bc445217a4a955b550665d",
@@ -7944,8 +8118,9 @@
       "message": "无法将 vault.yml 读取为映射（{problem}）：{vaultPath}。其字节已移至 {backupPath}，保管库从空开始；其中保存的每个密码都必须使用 Set-Password 重新设置（参见 docs/test-config.md）。"
     },
     "runner.operator_b489eb84ebf27ffb": {
-      "sourceHash": "1bd1a9076cf196ff25f2bb81ea7a8253d253898b3db33fdb8910211625d892bf",
-      "message": "    [break] 已在步骤{stepNum}暂停。请点击状态界面中的“继续”，或删除“{markerPath}”以恢复运行。"
+      "sourceHash": "448a4ff3bdc1e00db3862d585f39e9d187da7884fbbef11e34780949412c82be",
+      "message": "    [breakpoint] 已在步骤{stepNum}暂停。请点击状态界面中的“继续”，或删除“{markerPath}”以恢复运行。",
+      "origin": "machine"
     },
     "runner.operator_b48d71da6d030cfe": {
       "sourceHash": "b688d3d0d5aedadf40c391e63afdf4aba78064c3d969009541da684a6e19732c",
@@ -8013,8 +8188,9 @@
       "message": "  {guestKey} Start-GuestOS：通过"
     },
     "runner.operator_b5e4a53c200e2211": {
-      "sourceHash": "06a6e3272377f02d0ea0eb78f1806a09d48d8c5ec6e746e35e0765c0703d6fe5",
-      "message": "pool.configurationGitUrl指向原来的caching-proxy地址（{existingUrl}）；正在将其改为指向{configurationUrl}。"
+      "sourceHash": "a8a56b52e7b3f8db521d3c2051de7f8f2f3a7c2a18b38caf326f4bd6afcf4b03",
+      "message": "pool.configurationRepositoryUrl指向原来的caching-proxy地址（{existingUrl}）；正在将其改为指向{configurationUrl}。",
+      "origin": "machine"
     },
     "runner.operator_b609983c1c6bbb53": {
       "sourceHash": "4e681e3d3311c84546db019781852fd845a77f2abf8043e155132ceb5ba3d60c",
@@ -8037,8 +8213,9 @@
       "message": "poolStorage：已复制{cycleName}，但完成标记操作失败：{message}"
     },
     "runner.operator_b669f9fbb9413001": {
-      "sourceHash": "87c21f9f2dd927f89655880b0a9fa56995331494c138af1893be70598c880c0b",
-      "message": "实时强制应用显示缩放失败（非致命）：{message}"
+      "sourceHash": "87eca549cdcf53c87c48716af8870c4244eb9e3464ad4823c6d97fff8467645a",
+      "message": "实时强制应用显示缩放失败（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_b679e6af39104f7b": {
       "sourceHash": "f8ff0e4910c9d52389781602a6c3c5f9cf91a68a782ac788f043da063b2b1031",
@@ -8145,12 +8322,14 @@
       "message": "Send-YurunaNotification分发已完成，无错误。"
     },
     "runner.operator_a565ade81af18324": {
-      "sourceHash": "10adaaa0326e7854e7e4701745c2173553edc101972c2844341d6f4afb6ec90d",
-      "message": "'testCycle.recentDisplayCount'为{rdc}——应为正整数。"
+      "sourceHash": "9363bbd3be9baced85a2eba343b8bce24b48d8a6866b073c770968340409e43b",
+      "message": "'cycle.recentDisplayCount'为{rdc}——应为正整数。",
+      "origin": "machine"
     },
     "runner.operator_a57aeed80b0cf28a": {
-      "sourceHash": "a283f8b7c920fa08c1a93417f4aef4d0c06038231a1795951d6a226300b3af59",
-      "message": "[2/3] 池配置存储已存在于{configurationPath}（{reason}）"
+      "sourceHash": "780c66419c65cf1b6301c6c5405424e6fa0516d1ba2461a259163546ac806668",
+      "message": "[2/3] 池配置存储已存在于{configurationPath}（{reason}）",
+      "origin": "machine"
     },
     "runner.operator_a581e70e444c9b39": {
       "sourceHash": "cd17e6f9c3e092cd8561e2e483280e9d39863fe46a522309f2872b513bb68146",
@@ -8181,8 +8360,9 @@
       "message": "虚拟机“{vmName}”已存在。正在复用。"
     },
     "runner.operator_a6463045311dbeb6": {
-      "sourceHash": "86d77d5ac25f0d8bd647d17e55f9b197fd2261e2cdb762a6b53eff63d9c74c50",
-      "message": "    [break/continue] 未加载Start-VM；还原后虚拟机仍处于停止状态。"
+      "sourceHash": "daa0e2ecae2f23e6283b7c3040ef65e8b19b8a8e3a08cf8501db728f68406e15",
+      "message": "    [breakpoint/continue] 未加载Start-VM；还原后虚拟机仍处于停止状态。",
+      "origin": "machine"
     },
     "runner.operator_a662b8bf3cc3c5ba": {
       "sourceHash": "cac8e05f618be0d629fdb5d17fe4da995737df3f5b840c5aed1187964966d9b2",
@@ -8217,8 +8397,9 @@
       "message": "Sync-MacHostClock仅支持macOS。"
     },
     "runner.operator_a7167078df8a485b": {
-      "sourceHash": "c30ee14d263d27b217ff8ab3788901d69180d8ef808222bdfec800adac489952",
-      "message": "已将此宿主机绑定到实验室代理：vmStart.cachingProxyIp = {proxyAddress}。"
+      "sourceHash": "5cfb13d9bd0ec4e56ac2ee1b72de779e6c7a65b002ca54ea17abfa7f94ee14b5",
+      "message": "已将此宿主机绑定到实验室代理：vmStart.cachingProxyIPAddress = {proxyAddress}。",
+      "origin": "machine"
     },
     "runner.operator_a78ad4d51643c788": {
       "sourceHash": "e64f17c3b754a7ff92f84b5368b6eb0230a02bcce31ce41e603e5ef291d3934a",
@@ -8297,8 +8478,9 @@
       "message": "距上次安装尝试失败不足{retryHours}小时；下次尝试约在{wait}小时后，或在宿主机下次启动时进行"
     },
     "runner.operator_a971ee42ed80146a": {
-      "sourceHash": "fd31bef6f0123ce26e27c787a2d8553f997d1275637eaf09a4fb7484959768a6",
-      "message": "poolStorage：“{who}”的vaultKey为空，且没有已存储的凭据，因此挂载时会自动生成无效的SMB密码。映射非空的vaultKey并使用Set-Password设置密码（docs/test-config.md）。正在跳过复制。"
+      "sourceHash": "53ff2fd9534ea47d7a580ea2a44a28e02710e1a3cd9832504fcb872a3f53815e",
+      "message": "poolStorage：“{who}”的vaultKey为空，且没有已存储的凭据，因此挂载时会自动生成无效的SMB密码。映射非空的vaultKey并使用Set-Password设置密码（docs/test-config.md）。正在跳过复制。",
+      "origin": "machine"
     },
     "runner.operator_a985eecf3e05691f": {
       "sourceHash": "30b34aa89e8494913e05eff7989ef35b6a44023ec9923fbe26f646889bfeb265",
@@ -8382,8 +8564,9 @@
       "message": "启动持久运行的WinRT OCR工作进程"
     },
     "runner.operator_ac172bafbb64e5ce": {
-      "sourceHash": "0cde9af7f74d93479c573d68eb13a12fc4a2942e465aee25412fdcbf03614567",
-      "message": "[外层周期{cycle}] 已为看门狗强制终止事件生成last_failure.json（failureClass=wait_timeout），以便自动修复机制重试。"
+      "sourceHash": "99854705dc21fbbfa328943f36999c89abde551412b9b016091e34341e2c1fd6",
+      "message": "[外层周期{cycle}] 已为看门狗强制终止事件生成last_failure.json（failureClass=wait_timeout），以便自动修复机制重试。",
+      "origin": "machine"
     },
     "runner.operator_ac92ad6675163216": {
       "sourceHash": "cddedd862f65a2c5ddeb8132e6f05dc431395a230e03eb0655328c9597e2c9ab",
@@ -8398,8 +8581,9 @@
       "message": "AXUI的未知按键“{keyName}”"
     },
     "runner.operator_acbe98987ce4b852": {
-      "sourceHash": "98fe46e73c0f8251e9f027787eb09de0806c79ce0c136437f83fcf52cfd0cbd3",
-      "message": "  前置步骤：     {applies}（testCycle.preambleTimeoutSeconds；默认值{preambleTimeoutSecondsDefault}）"
+      "sourceHash": "779b910d8ba782b6e3be5544253371b9091605ed0b5fcc4f13abb41088be674e",
+      "message": "  前置步骤：     {applies}（cycle.preambleTimeoutSeconds；默认值{preambleTimeoutSecondsDefault}）",
+      "origin": "machine"
     },
     "runner.operator_ace0695ad4b92c38": {
       "sourceHash": "6f9d113bd67c2e99d6f88459d77ce151b02c5e5bbd49112de0b6575c733745b0",
@@ -8422,8 +8606,9 @@
       "message": "序列文件加载及代码片段展开成功：共{seqDirsScanned}个目录中的{seqOk}个文件。"
     },
     "runner.operator_ad81569ced59ff6c": {
-      "sourceHash": "f689988ab875f11ab8b8a46eaf2bf454800842d2bf37da4fa5a3199468833f74",
-      "message": "序列“{sequenceName}”声明了多个资源操作系统键（{join}）。Debug-TestSequence将以“{osKey}”为目标。传入-GuestKey以显式选择。"
+      "sourceHash": "98b1fc52826537a5dbbf1a14b8638c4c664ae9b587e400e3187850e58eb10e26",
+      "message": "序列“{sequenceName}”声明了多个资源操作系统键（{join}）。Debug-TestSequence将以“{osKey}”为目标。传入-GuestKey以显式选择。",
+      "origin": "machine"
     },
     "runner.operator_ad81b45f1712b9c6": {
       "sourceHash": "9a44824011357b5a5715a9e719f93cb3718bfbd5369ef8ee2b16c61820e291b2",
@@ -8434,8 +8619,9 @@
       "message": "未找到虚拟机“{vMName}”。正在创建……"
     },
     "runner.operator_c194a20f14fba4b7": {
-      "sourceHash": "dc8d2b300abf8461c5c29b9a18afba9329cea4474fd2ba36906aa289610952c6",
-      "message": "caching-proxy / 存储服务 / pool-control / download-agent虚拟机（使用-StopServices重新运行以停止这些虚拟机）"
+      "sourceHash": "2b113245e71049c039ddaee966e530c2c6c9525e1f548cbb40a8a4bce5aaa39c",
+      "message": "缓存、暂存服务、池控制和下载代理虚拟机（使用 -StopServices 重新运行以停止这些虚拟机）",
+      "origin": "machine"
     },
     "runner.operator_c1b596d7a4419ab5": {
       "sourceHash": "fc04a515abc7e0d1d9f1ab1087093d1d75b36721d6b50d6f2454b8cbc43cb473",
@@ -8526,8 +8712,9 @@
       "message": "[外层周期{cycle}] 检测到框架上游的新提交——正在结束暂停。"
     },
     "runner.operator_c369c06124066bbe": {
-      "sourceHash": "25ac6f105041c563bd2ef386dab71a6ce20e71f14e967024da1e6d7d67e1e039",
-      "message": "  检测到归root所有的caching-proxy转发器——下方的端口映射刷新必须将其停止，此操作需要sudo（可能会提示输入密码）……"
+      "sourceHash": "651b157fcaba3be28ad8f69c810d7b4da70d351b93f8240236f5f7e6ca64ab2f",
+      "message": "  检测到归root所有的caching-proxy转发器——下方的端口映射刷新必须将其停止，此操作需要sudo（可能会提示输入密码）……",
+      "origin": "machine"
     },
     "runner.operator_c36d98127664db55": {
       "sourceHash": "fa91f3423f834c11050f346695b8387c3e0159d489b7fcecb6e689679c2d0a92",
@@ -8630,8 +8817,9 @@
       "message": "Microsoft-Hyper-V-All功能状态为{state}。请在以管理员身份运行的PowerShell中启用：Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All（然后重启）。"
     },
     "runner.operator_c5c26de7d212a326": {
-      "sourceHash": "455a62717131d7e8ab1853bbe8dfc6247c384f30c02f33879574ec40fa3acb0f",
-      "message": "屏幕保护程序空闲时间[currentHost]（当前为{label}）"
+      "sourceHash": "ef8fec86ff197381f3650077c81cb802b93562521523a519417fc0f944d61786",
+      "message": "屏幕保护程序空闲时间[currentHost]（当前为{label}）",
+      "origin": "machine"
     },
     "runner.operator_c5d693212c5194b3": {
       "sourceHash": "c158f7a28fbb033b5665e8c04391a75e7780fcc8551d386605595fbab3f3936c",
@@ -8702,8 +8890,9 @@
       "message": "无法创建输出文件夹“{outputFolder}”：{message}"
     },
     "runner.operator_c785c19a8a938b31": {
-      "sourceHash": "802a60e184cf3575cbfa73a659c8f758f4e3338791d4d566adfe04b1ce65993d",
-      "message": "  Invoke-TestProject（单个测试周期）"
+      "sourceHash": "bbd7b874f70550a911d8f45135356f7a4b332e448c1780a60e29f4c21f3d0081",
+      "message": "  Invoke-TestProject（单个周期）",
+      "origin": "machine"
     },
     "runner.operator_c7ba05194a3bd438": {
       "sourceHash": "476193e256dc5e0288316da6c0e2112d6b6a4136787501832659d6f246a4eb32",
@@ -8750,8 +8939,9 @@
       "message": "  能力检查未通过——“{hostType}”上的周期已中止。"
     },
     "runner.operator_c88e562e75b59971": {
-      "sourceHash": "c81ac7d2c0daa6b86122b594cdd23674406ad48c8c3a99f6784aad86f702ad31",
-      "message": "  | 此脚本的以下操作需要sudo：                                   |"
+      "sourceHash": "0c5fbe50d9eacd9ca18d3911529623c978b7d4e0e54250652205027504b1ba28",
+      "origin": "machine",
+      "message": "此脚本的以下操作需要sudo："
     },
     "runner.operator_c8a1299ffd87dc6f": {
       "sourceHash": "438bceae5a76b66519c390b9498f7708a7aa2325a6c1bb1c969f6969789e8f47",
@@ -8762,12 +8952,14 @@
       "message": "Hyper-V服务（vmms）已在运行。"
     },
     "runner.operator_c8d5e682839053d0": {
-      "sourceHash": "7854744b662e2bc72945944612ec67f30c60efc40f4a60403934d02063a89931",
-      "message": "testCycle.preambleTimeoutSeconds的值为“{v}”，不是数字——将使用{defaultSeconds} s。"
+      "sourceHash": "46e3156c96c30bf9035a41617e7514a8e586aed24cd961f4da8138519f188e2d",
+      "message": "cycle.preambleTimeoutSeconds的值为“{v}”，不是数字——将使用{defaultSeconds} s。",
+      "origin": "machine"
     },
     "runner.operator_c8d9262bf2ef85c0": {
-      "sourceHash": "23c7f836460e750c03d781ca080265ac1204e42ad4d757af83bf3a4e58939cc9",
-      "message": "正在禁用空闲时启动屏幕保护程序的功能（原为{label}）……"
+      "sourceHash": "6e678254ad1b844093fb555f4ec973b614b83a02dc1d677a08cc5d496e69b6d6",
+      "message": "正在禁用空闲时启动屏幕保护程序的功能（原为{label}）……",
+      "origin": "machine"
     },
     "runner.operator_c8edfda1fbe53988": {
       "sourceHash": "a7ba26d8a1437760d86fb9b29d9075c1104f43097021f6f76c0f3c6309ce93af",
@@ -8850,12 +9042,14 @@
       "message": "  2a. 按照品牌设置工具的方式，将代理自身/etc/yuruna/brand.env中的品牌横幅写入候选版本，"
     },
     "runner.operator_cb9b171ea807c530": {
-      "sourceHash": "3ec6bbdf6fd829b0fa6f21824d37be31a9096f0f03d83da1def6a2312b0fa53e",
-      "message": "缓存代理服务地址（仪表板显示实验室令牌的机器）"
+      "sourceHash": "1d0393fc8ff935313e65f16c331f7786aa46924ebf6df5be565b2b1c3cfb4cda",
+      "message": "缓存代理地址（仪表板显示实验室令牌的机器）",
+      "origin": "machine"
     },
     "runner.operator_cbeb78ddd2cd7816": {
-      "sourceHash": "14faf5180ab18d6063dcb5eaa43d4535ee87d265c49c008b13f21542b74bf8c6",
-      "message": "{configPath}中未配置池存储——必须设置networkStorage.poolStorageNetworkPath / poolStorageNetworkUser / poolStorageLocalPath这三项，才能定位宿主机的NAS记录。"
+      "sourceHash": "a590d40c9639cd54a637158711cf822c4b19660fae76f5746ac9595401b4cde9",
+      "message": "{configPath}中未配置池存储——必须设置networkStorage.poolStorageNetworkPath / poolStorageSmbAccount / poolStorageMountPoint这三项，才能定位宿主机的NAS记录。",
+      "origin": "machine"
     },
     "runner.operator_cc161913a057897a": {
       "sourceHash": "63eee7cfc7562b98096a08890707038ee5ebcd7c8134ee3e9c0d5c8df3d45466",
@@ -8910,16 +9104,18 @@
       "message": "      hosts文件中的{n} -> {address}……"
     },
     "runner.operator_cd8ce1605493d871": {
-      "sourceHash": "3ef9041d51124633cb14e5b547c1852e539f210c78b0747320f6906bcbd0c77b",
-      "message": "== Yuruna缓存代理服务探测 =="
+      "sourceHash": "be40e5809a3dafce18750ec1b89598407de08ca3fedbdfbca61917f84a97a89f",
+      "message": "== Yuruna缓存代理探测 ==",
+      "origin": "machine"
     },
     "runner.operator_cdaca8b5f8db383b": {
       "sourceHash": "ead137bb9985bff38e27cdb7b57f40ddad1c021845245bd82fe96d4554dfe0bb",
       "message": "宿主机客户机网络：已降级但仍可用——本周期客户机使用“{path}”路径。{reason}"
     },
     "runner.operator_cdde6c87572b7ecf": {
-      "sourceHash": "a956344a76233eccc473e75aca834d617987956b0b6616656fe0ed14b6b63280",
-      "message": "屏幕保护程序空闲时间（当前为{label}）"
+      "sourceHash": "350ee6f57c47d47248f02f6f611c59cbb3f375a1ead51d3fa41e3b69cf867a13",
+      "message": "屏幕保护程序空闲时间（当前为{label}）",
+      "origin": "machine"
     },
     "runner.operator_cdf72daf2ace449e": {
       "sourceHash": "3370834bb4cf8e22f228b730710334e9215f9ce45e42d3348fdc8d3e42f16034",
@@ -8990,8 +9186,9 @@
       "message": "链已成功完成（{count}个序列，共{chainTotalSteps}个步骤）。"
     },
     "runner.operator_cf2d092ebde4891f": {
-      "sourceHash": "d090840b64ff26a39ba9ef5f46d1f30916ed8bd5abfbcddde6fbd0452cccdc15",
-      "message": "    [break/continue] 已设置restoreOnContinue，但该步骤没有'id'；没有可恢复的内容——正在原处继续。"
+      "sourceHash": "3ebbcf977d3307a4262be3f0266be499a63abd0eb5e597149378f1bb1ac8d129",
+      "message": "    [breakpoint/continue] 已设置restoreOnContinue，但该步骤没有'id'；没有可恢复的内容——正在原处继续。",
+      "origin": "machine"
     },
     "runner.operator_cf973fdec9d6f1dd": {
       "sourceHash": "3e4831558faf354e3be60483241b8d3ce205066d766a6bed6b2b2953c55d831d",
@@ -9078,16 +9275,19 @@
       "message": "      loadDiskSnapshot：Test-VMDiskSnapshot抛出异常（{message}）；继续尝试恢复。"
     },
     "runner.operator_d1a8b606d415b200": {
-      "sourceHash": "618ee477ffa6b1253a1de9874d377aa14815a204aa71b3d8d8b48604af065c8f",
-      "message": "缓存代理服务：已配置为{configuredCacheIp}，但其代理端口未响应——已写入{cachingProxyServiceFile}"
+      "sourceHash": "eb55741cb8eee63e8b1b15ff2bca6941f9ac6abbcaf408dbe783a8164c424c46",
+      "message": "缓存代理：已配置为{configuredCacheIp}，但其代理端口未响应——已写入{cachingProxyServiceFile}",
+      "origin": "machine"
     },
     "runner.operator_d1c18cc7ccfc3eb0": {
-      "sourceHash": "a073248ed8e4aa3f17207df6761f30b258776a3976a4970c92ef721e6621b02a",
-      "message": "正在禁用currentHost的屏幕保护程序空闲激活（原为{label}）……"
+      "sourceHash": "f203fef38c1c3735094f2ed79e13295702571613f559407c2366b8714db3c060",
+      "message": "正在禁用currentHost的屏幕保护程序空闲激活（原为{label}）……",
+      "origin": "machine"
     },
     "runner.operator_d1c2444b71ef8fde": {
-      "sourceHash": "a69cbabd19d3250da26b0df839c506f5125ee67f6a8752a0ac8e9426820c362f",
-      "message": "无法写入周期结果文件：{message}"
+      "sourceHash": "96ca12bef609d92ee924eb98b18fcbc3b847d2254b0f0ab52890c976b67b9d69",
+      "message": "无法写入周期结果文件：{message}",
+      "origin": "machine"
     },
     "runner.operator_d1cad15ad73fa685": {
       "sourceHash": "9902be42db807a31cea0398bde81044f8a4a3b205748e171274a43091a561b33",
@@ -9110,8 +9310,9 @@
       "message": "正在{base}/api/v1/lab-token兑换实验室令牌……"
     },
     "runner.operator_d24bb1160e14f86a": {
-      "sourceHash": "86b551dc3ae77a2d8032099ed0a7545734bddb58df4a110aa26ab5e99d7854de",
-      "message": "vmStart.cachingProxyIp已指定{proxyAddress}；绑定未更改。"
+      "sourceHash": "f5dc82af63f3abb3c81f622716bc586ee592215c48f270bd49e07ff2c97ef78c",
+      "message": "vmStart.cachingProxyIPAddress已指定{proxyAddress}；绑定未更改。",
+      "origin": "machine"
     },
     "runner.operator_d26654091a43fd36": {
       "sourceHash": "0b36a47c3d836b6f2a7038d6bbd50021b79808014458f959f009f1fd9058f33e",
@@ -9126,8 +9327,9 @@
       "message": "  序列引用了此宿主机没有对应后端的宿主机I/O操作："
     },
     "runner.operator_d2c7267220080f85": {
-      "sourceHash": "6a54595102fa21808fac4431b46dca6d2a1895f01daa1a4b73a1d46f116d0542",
-      "message": "无法持久保存vmStart.cachingProxyIp（{message}）；令牌已存储，但后续运行时必须再次传入-CachingProxyService。"
+      "sourceHash": "2ddfa30120d1b43c2d65d7a876b46e8582328ad4981efec96703ec8bc1cc2da6",
+      "message": "无法持久保存vmStart.cachingProxyIPAddress（{message}）；令牌已存储，但后续运行时必须再次传入-CachingProxyService。",
+      "origin": "machine"
     },
     "runner.operator_d2c83bbe84cd06f9": {
       "sourceHash": "79f291933e941bdd1e7517c22f6d95eda293cfc1ba932f1ed5a5cd4f7f9684af",
@@ -9136,10 +9338,6 @@
     "runner.operator_d324b8010c447f24": {
       "sourceHash": "aa99e88114d75cd4eb4aca4c57f7d493122bb9caf9e3d870c6ccc64a9c4e2192",
       "message": "无法读取{path}处的实验室保管库：{message}"
-    },
-    "runner.operator_d326284fec834a78": {
-      "sourceHash": "0daf8a074b697369c49909975b57e614118d85001d79fb9d42cc23130ac84185",
-      "message": "      导致整台机器停机，而不仅是实验室。请优先选择其他驱动器。"
     },
     "runner.operator_d3562959a11587fe": {
       "sourceHash": "c1d5d065715ab4169a754162a44d64d0816ff61a052c853d33e0c11a96f743ea",
@@ -9194,8 +9392,9 @@
       "message": "  将日志移至池存储（归档后删除本地文件夹）？"
     },
     "runner.operator_d451371262f4e3e2": {
-      "sourceHash": "d90212f084101bbf8269d3f31f7e633714294ccb1319d499e6c93223bab2999f",
-      "message": "此宿主机指定的缓存代理服务均未在:9400响应；请传入-CachingProxyService <address>。"
+      "sourceHash": "3eb05bd714774ba0af7a13a39968ea177b748ae93382337750bcbd67fba11e23",
+      "message": "此宿主机指定的缓存代理均未在:9400响应；请传入-CachingProxyService <address>。",
+      "origin": "machine"
     },
     "runner.operator_d45436b6c49fe8e7": {
       "sourceHash": "74a1753dcb7777001f8d481b80b919b94d5ce06963da3f3a3761f1cb492f5b8a",
@@ -9380,8 +9579,9 @@
       "message": "获取并执行的回退：“{rel}”与HEAD不同，因此GitHub回退无法匹配其摘要。宿主机的host service可访问时不受影响（客户机会获取工作树）；如果无法访问，请提交并推送，或恢复host service运行。"
     },
     "runner.operator_d9c25172b9533b74": {
-      "sourceHash": "caaa58ed3cc16e9d381aae2a1b9bc6d29dcc2ef0dcb9b06c1d3348eb1161a4fb",
-      "message": "初始化性能周期{cycleStartUtc}"
+      "sourceHash": "79bde2475606eaae96ebe99020c79bb69ccce111462f5ab546caa6b6cfd16867",
+      "message": "初始化性能周期{cycleStartTimeUtc}",
+      "origin": "machine"
     },
     "runner.operator_d9c7d7673104508b": {
       "sourceHash": "078c964482324e64ad5df76695e74681fe7b229598ec287548ef6c82f05004f7",
@@ -9445,16 +9645,18 @@
       "message": " 长时间运行测试期间将触发锁屏。"
     },
     "runner.operator_dbcd555c3728cb0c": {
-      "sourceHash": "843af766dd8c390c2f7af77801b4302cb94f6a8092568c7ceea126d8f3423d8d",
-      "message": "networkStorage池：无法解析此宿主机的id（runtime/host.uuid）——跳过挂载和各宿主机文件夹的预检。复制仍会在周期结束时运行；请检查是否发生了未报告的失败。"
+      "sourceHash": "573f7d04aae90cc59a64520464912803e2c5d6b167eed8563cc4098d111cdca9",
+      "message": "networkStorage池：无法解析此宿主机的id（runtime/host.uuid）——跳过挂载和各宿主机文件夹的预检。复制仍会在周期结束时运行；请检查是否发生了未报告的失败。",
+      "origin": "machine"
     },
     "runner.operator_dc03517321a5e5f6": {
       "sourceHash": "9a585200430fbaee620248b592ce986aaec2ff2eaf4761dad67dcb59be04f1a7",
       "message": "移除“{name}”映射（{reason}）"
     },
     "runner.operator_dc0ae585e86ec0a2": {
-      "sourceHash": "31dfcb92c1520c15c16d597c121bb252c6ad23248925803294e7a756418a78ef",
-      "message": "caching-proxy-service锁：正在回收此进程自身遗留的锁（PID {pID}，角色“{role}”），该锁由之前的启动操作在退出时未释放而留下。"
+      "sourceHash": "03eaa52eaf052034252b37a978385adbb944e7a09328249739e70f18c6a8da96",
+      "message": "caching-proxy-service锁：正在回收此进程自身遗留的锁（PID {pID}，角色“{role}”），该锁由之前的启动操作在退出时未释放而留下。",
+      "origin": "machine"
     },
     "runner.operator_dc191ba5b61b338b": {
       "sourceHash": "271b3eac804d0ac2cc73e53c30b062c1697483e17d52affdbf7ea615cb105b15",
@@ -9550,20 +9752,23 @@
       "message": "尚无可检查的地址历史记录：它由此宿主机的host service记录，而该服务从未在此处启动。hostService.enabled保持默认值时，首个周期会自动启动该服务——当前无需操作。如果有意禁用宿主机的host service，该宿主机将持续没有测量数据。"
     },
     "runner.operator_decd1af5026954d6": {
-      "sourceHash": "c5f58bfcb786617c1e80ba0fb1ded92d3890bd6b7f0e96237800c5e447935a73",
-      "message": "正在等待{where}:{aggregatorPort}上的pool-aggregator服务（最多{timeoutSeconds} s；该服务在代理客户机内编译，因此首次构建较慢）……"
+      "sourceHash": "171ad1be9c4ddb77f3db22cb2bdcd952bb2f2317197c70fa21b45607beafcc11",
+      "message": "正在等待{where}:{aggregatorPort}上的pool-aggregator服务（最多{timeoutSeconds} s；该服务在代理客户机内编译，因此首次构建较慢）……",
+      "origin": "machine"
     },
     "runner.operator_ded33b7598df336a": {
-      "sourceHash": "125cf3881a8c0f23edb1eea556c8e9f34c15b32d60b65d7e770647d19b1bed28",
-      "message": "  [{callerName}] 周期前配置检查未通过（Test-Config.ps1退出码为{gateExit}）。"
+      "sourceHash": "37d93e7828d20371123fdc889d561612ca6a4ca8db4b8cbe1c19684f83a97563",
+      "message": "  [{callerName}] 周期前配置检查未通过（Test-Config.ps1退出码为{gateExit}）。",
+      "origin": "machine"
     },
     "runner.operator_dee3df1a3e35bd23": {
       "sourceHash": "4fa4390d382ce83c508096b271a5d5d41a0d0887db517ad34a86f2a8dd8ece16",
       "message": "发现已启用的ICMPv4阻止规则，可能会覆盖上述允许规则："
     },
     "runner.outer_attempt_failed": {
-      "sourceHash": "67c5a5bd41904537a222690cf0edd9f7d034c9d1663e289ba7b81270a99c9b04",
-      "message": "运行器尝试失败"
+      "sourceHash": "3ffae0a46f7a0936ce0984745a59d68416fb5a7ef081b6bd0b14885e64e41872",
+      "message": "运行器尝试失败",
+      "origin": "machine"
     },
     "runner.pool_storage_sudo_rule_stale": {
       "sourceHash": "8f8e09f7de2ce293d2d8f0d405689a64f9f2df33be9511d7a6c4000b83c83633",
@@ -9619,7 +9824,7 @@
       "message": "[外层周期 {cycle}] poolStorage 复制报告：{error}"
     },
     "runner.pool_storage_copy_error": {
-      "sourceHash": "56ee8cc459347e8a87a6d87653fec81ebd3493fb70fdb8ad8812be2c27e88377",
+      "sourceHash": "83d20850e0e9167d9de28f054d2ef2c22fc2f56217099e50e9fb7178ce52795a",
       "origin": "machine",
       "message": "[外层周期 {cycle}] poolStorage 复制错误（非致命）：{message}"
     },
@@ -9632,20 +9837,23 @@
       "message": "{script}：服务“{key}”的另一个启动或停止操作仍持有其操作锁（最新记录的请求：{detail}）。请在该操作完成后重试；未作任何更改。"
     },
     "runner.service_build_plan_refused": {
-      "sourceHash": "d5dd5759cae6632c875abac1cec0f1256d04ac2e92eafa68408326dedb5be95c",
-      "message": "'{vmName}' 的构建计划被拒绝（{detail}）；正在运行的 VM 及其通告保持不变。上方的构建器输出指出了缺少的输入。"
+      "sourceHash": "7736d66138234b3becf306a5dd7b4a91b665cef3d6d1eb3427e95d3e81a19877",
+      "message": "'{vmName}' 的构建计划被拒绝（{detail}）；正在运行的 VM 及其通告保持不变。上方的构建器输出指出了缺少的输入。",
+      "origin": "machine"
     },
     "runner.service_build_timeout": {
-      "sourceHash": "9a226277548836b3e23932113c6ad17cbd39ac3ef5a2fbdac776192bd9d5dc51",
-      "message": "'{vmName}' 的构建未在 {seconds} 秒内完成，已被停止（终止失败：{killFailed}）。如果链路较慢，请增大 YURUNA_SERVICE_VM_BUILD_TIMEOUT_SECONDS，或检查上方的构建器输出。"
+      "sourceHash": "877e436051d2d6b6b24d6d38c064e22cdb7491faae0972cd07ddf582169ebb85",
+      "message": "'{vmName}' 的构建未在 {seconds} 秒内完成，已被停止（终止失败：{killFailed}）。如果链路较慢，请增大 YURUNA_SERVICE_VM_BUILD_TIMEOUT_SECONDS，或检查上方的构建器输出。",
+      "origin": "machine"
     },
     "runner.service_adopted": {
       "sourceHash": "8bd181c6e108e0280b7eae8dc90a85451812dcd817102e305018a9c8138a31c2",
       "message": "保留正在运行的 '{vmName}'（{address}，{reason}）；传入 -ForceRebuild 以重新构建。"
     },
     "runner.service_advertisement_withdrawn": {
-      "sourceHash": "854f0905cdef342c97a2ec5d01165a358e5281692c95624057a82f5d6b6ee453",
-      "message": "已在重建前撤回 {area} 通告；在新 VM 开始服务之前，此主机不会出现在 Extension hosts 中。"
+      "sourceHash": "bb771b245b5d8c8b8249d3de29570cffcae931aee863dccc04516a25e670d452",
+      "message": "已在重建前撤回 {area} 通告；在新 VM 开始服务之前，此主机不会出现在 Extension hosts 中。",
+      "origin": "machine"
     },
     "runner.service_start_stop_requested": {
       "sourceHash": "905d025f1df1fefb2ad12ac06217b16ce94274f47cb96b20efe69ddc6303a19d",
@@ -9656,12 +9864,14 @@
       "message": "'{vmName}' 使用降级的种子值构建：{names}。服务可以运行，但在解析这些值并重新构建之前，来宾缺少它们。"
     },
     "runner.service_hostproof_previous_running": {
-      "sourceHash": "d56a6dd002345e94b84b476e62680af92961ee626613b8678da58d249de4e22a",
-      "message": "无法停止主机上之前的 pool-control 守护进程（pid {pid}）（{reason}）；拒绝启动第二个。请先停止它，然后重新运行。"
+      "sourceHash": "c94c5b1ee339399cca2738120b09b3c287e3c5454e9272e3df1e6125b24aa7be",
+      "message": "无法停止主机上之前的 pool-control 守护进程（pid {pid}）（{reason}）；拒绝启动第二个。请先停止它，然后重新运行。",
+      "origin": "machine"
     },
     "runner.service_hostproof_exited": {
-      "sourceHash": "ef83ba7c0583bfb1a1c3dab9e059dd6ed9a925449ca449544bcdb72535d887c2",
-      "message": "主机上的 pool-control 守护进程立即退出（退出代码 {code}）；端口 {port} 可能被其他进程占用。未通告任何内容。"
+      "sourceHash": "c9422453578ff0fac7ebbd406b71383c20904aad0d4c64b2922d2c16cd8ab8f9",
+      "message": "主机上的 pool-control 守护进程立即退出（退出代码 {code}）；端口 {port} 可能被其他进程占用。未通告任何内容。",
+      "origin": "machine"
     },
     "runner.service_operation_complete_should_process": {
       "sourceHash": "877baf6455a2759140a36dbc1dd91e5e46645d6af73b0dbd3a5e4ef1925765ad",
@@ -9688,12 +9898,14 @@
       "message": "{script}：本次{operation}操作期间，记录了服务“{key}”的更新请求{newerOperation}；以更新的请求为准。"
     },
     "runner.service_poolcontrol_pid_unverified": {
-      "sourceHash": "96185c670fc71ee3dd392e8445850a79a973386fd79c4a94348dfacde5227ef3",
-      "message": "pool-control标记指定了pid {pid}，但无法确认该进程为宿主机端的pool-control服务（{reason}）；已保留其运行状态。"
+      "sourceHash": "9f7ed14a4214db997801da5f4aba4b0fc909e34b1c841d848fbac6dcee135e39",
+      "message": "pool-control标记指定了pid {pid}，但无法确认该进程为宿主机端的pool-control服务（{reason}）；已保留其运行状态。",
+      "origin": "machine"
     },
     "runner.service_poolcontrol_stop_incomplete": {
-      "sourceHash": "8b933266e3cdf76abb0090050502743e1ae045e702c16cc358995173ca26bd3a",
-      "message": "Stop-PoolControlServiceVM.ps1：停止操作未完成；pid {pid}仍在运行，因此保留了pool-control标记，停止请求仍未完成。请手动停止该进程，然后重新运行。"
+      "sourceHash": "0dcacf6d8e12987fb0805ace25885584e3db895ceec2d466f89a24fbfc3edd75",
+      "message": "Stop-PoolControlServiceVM.ps1：停止操作未完成；pid {pid}仍在运行，因此保留了pool-control标记，停止请求仍未完成。请手动停止该进程，然后重新运行。",
+      "origin": "machine"
     },
     "runner.service_restore_deadline_exhausted": {
       "sourceHash": "38ec3e0857ccefb260a5b08b66d21ff6fcaf18161871348073a7c0801ffac749",
@@ -9728,8 +9940,9 @@
       "message": "无法获取其位于{path}下的操作锁（{reason}）；未启动"
     },
     "runner.service_restore_lock_unavailable_report": {
-      "sourceHash": "b1d0c47231358b850590e72dc5e39ece7458fb55924c224615d7541ceed71bed",
-      "message": "{displayName}：未启动虚拟机“{vmName}”：{message}。"
+      "sourceHash": "e89504e4a040ee46d33ae0518687413eb87a2e52fd4a5ccb206f5ac6192c8b7e",
+      "message": "{displayName}：未启动虚拟机“{vmName}”：{message}。",
+      "origin": "machine"
     },
     "runner.service_restore_no_address": {
       "sourceHash": "a40103e9449b173a02eaba42c801f40d405bd4b52746c314aed286e81bbe6b6a",
@@ -9748,8 +9961,9 @@
       "message": "调用方的操作所有权未涵盖此服务；未启动"
     },
     "runner.service_restore_state_unknown": {
-      "sourceHash": "4f57a529440af243a97466a5d703c9498be06fe87615ee11c584b8154ceabf48",
-      "message": "{displayName}：无法确认虚拟机“{vmName}”的状态（{reason}）；未启动或重建该虚拟机。"
+      "sourceHash": "f5f084aa0fab66c1ea832902b06c6536735c23ecde20a4cba3aa8ab638c956bd",
+      "message": "{displayName}：无法确认虚拟机“{vmName}”的状态（{reason}）；未启动或重建该虚拟机。",
+      "origin": "machine"
     },
     "runner.service_stop_final_state_unexpected": {
       "sourceHash": "5778aa14d4c91552946c483438f7abdcd9dcf1bdb8df87299b6293ace8072e9a",
@@ -9798,8 +10012,9 @@
       "message": "无法启动宿主机地址信标：{detail}；在下次启动host-service之前，此宿主机不会向池目录通告地址变更。详情：{logPath}"
     },
     "runner.status_forwarder_sudo_unavailable": {
-      "sourceHash": "37d609348f447f32d7b19b6a388aea5f363002483cef87cb5fc443d6e412ae07",
-      "message": "  检测到root拥有的caching-proxy转发器，本次运行是非交互式运行，无法将其停止：sudo没有有效授权。请运行“sudo -v”后重新运行，或手动将其停止。将不使用该转发器继续执行。"
+      "sourceHash": "87cdeb3b6dadb79d1719d251b216708d8b70c41df256e835343f412f3e405d5d",
+      "message": "  检测到root拥有的caching-proxy转发器，本次运行是非交互式运行，无法将其停止：sudo没有有效授权。请运行“sudo -v”后重新运行，或手动将其停止。将不使用该转发器继续执行。",
+      "origin": "machine"
     },
     "runner.status_non_destructive_existing_ready": {
       "sourceHash": "9998a986cfa44e89fc61aa3d10e3feab5030c9da544a6d1118cdeb61c289e383",
@@ -9987,12 +10202,14 @@
       "message": "      “{patternDisplay}”始终未出现，且在已过去的{elapsed} s中，控制台已有{staticSecs} s未发生变化——如果提示在此次等待开始前就已输出，就会呈现这种情况。正在向控制台发送“{masked}”，并观察它是否被处理。"
     },
     "runner.operator_e178d69f96491585": {
-      "sourceHash": "e5e5f3710032c6aaaef6d523dc4c1b47cbaf49c2c2af3f8c1a8ef9aa64c0c65a",
-      "message": "已加入实验室池：pool.enabled = true，pool.configurationGitUrl = {configurationUrl}。此宿主机现在会在每个周期以只读方式拉取池配置。"
+      "sourceHash": "cc44fcb7bfb6dd6e935c96fb78684f7630faa66d9968ad45c19ca460e130c732",
+      "message": "已加入实验室池：pool.enabled = true，pool.configurationRepositoryUrl = {configurationUrl}。此宿主机现在会在每个周期以只读方式拉取池配置。",
+      "origin": "machine"
     },
     "runner.operator_e1a14bbdcff651de": {
-      "sourceHash": "aa60b5934f61bd3e00573354f2a198cd4ba226b73f2898f7b870c6d353edfbd3",
-      "message": "[外层周期{cycle}] 正在启动内层pwsh…（本地时间：{zzz}）"
+      "sourceHash": "7d3779080a6a3fc8068bd5d2070d99bc088721995c8d56313f7a162420188f69",
+      "message": "[外层周期{cycle}] 正在启动内层pwsh…（本地时间：{zzz}）",
+      "origin": "machine"
     },
     "runner.operator_e1ac35d894079220": {
       "sourceHash": "ffd39e30c2c1804d9323736472ad330e7377f57ad2ec4948cf47d31ab3459fbf",
@@ -10031,8 +10248,9 @@
       "message": "正在禁用从睡眠恢复时的锁屏…"
     },
     "runner.operator_e23d469e44d81f4b": {
-      "sourceHash": "1434683ff11254692cc84cce98a9dc900a1c9a05100bf63e94d34681721edd2d",
-      "message": "周期日志轮换失败（非致命错误；周期继续）：{message}"
+      "sourceHash": "7f175b5bc98fd802c8472c84e0da3107cd2285d2347ff2f8b4bdccd413ede95c",
+      "message": "周期日志轮换失败（非致命错误；周期继续）：{message}",
+      "origin": "machine"
     },
     "runner.operator_e24a590278d5fe10": {
       "sourceHash": "d562c5b86ed0f18ce09f42c29035f01f693b50d1ea86443e71b3cf83e882f493",
@@ -10067,20 +10285,23 @@
       "message": "        本节中的警告（{count}）："
     },
     "runner.operator_e2c15f417bac228f": {
-      "sourceHash": "10e51fc00e8b9472cc884c917cbb73fa9d1de2f3d98c8bc96e11f03526ac1521",
-      "message": "Wait-YurunaAggregatorReady：位于{baseUrl}的聚合器已响应/healthz，但没有任何已配置的声明解析到它，因此种子URL仍为空。请将vmStart.cachingProxyIp（或$env:YURUNA_CACHING_PROXY_SERVICE_IP）设置为{proxyAddress}并重试。"
+      "sourceHash": "45e93ad4f7b2dcb6191037f760daff1d8a4be62132ad03394d5417668a6bc337",
+      "message": "Wait-YurunaAggregatorReady：位于{baseUrl}的聚合器已响应/healthz，但没有任何已配置的声明解析到它，因此种子URL仍为空。请将vmStart.cachingProxyIPAddress（或$env:YURUNA_CACHING_PROXY_SERVICE_IP）设置为{proxyAddress}并重试。",
+      "origin": "machine"
     },
     "runner.operator_e2c9fb708e765fa2": {
       "sourceHash": "1174db006b8a006456b168e882471dc2461a1cdf257f42155a7334de781d4377",
       "message": "forget-host：聚合器未移除{shownHostId}（{reason}）。聚合器的宿主机TTL（-host-ttl，默认为24h）到期后，面板会自行清除。"
     },
     "runner.operator_e2e4c1d2a97c7116": {
-      "sourceHash": "429c979776ac1fee9cab605b57b32bc9d5d94a1a1bac37892fa902aed0e66362",
-      "message": "内部条目 '{name}' 既不是客户机序列（resource 前置条件和步骤），也不是宿主机操作（host:）。"
+      "sourceHash": "48e3c71eea37042c063a7082f82ffa9320675ab9931eb3a618ae4e88fbbc801d",
+      "message": "内部条目 '{name}' 既不是客户机序列（resource 前置条件和步骤），也不是宿主机操作（host:）。",
+      "origin": "machine"
     },
     "runner.operator_e2e9e0a96208388d": {
-      "sourceHash": "db3f6fe7027589844ed3c8b8fba42260a02a5407a00bf54a4310edbf89cce300",
-      "message": "屏幕保护程序的idleTime未设置（currentHost）——采用macOS默认值（约20 min）。"
+      "sourceHash": "fe6c6efbaed1e8e5e17039d667aad96b05b253b7df054cba9b92eadbd2f94a8b",
+      "message": "屏幕保护程序的idleTime未设置（currentHost）——采用macOS默认值（约20 min）。",
+      "origin": "machine"
     },
     "runner.operator_e2f867223580bc4d": {
       "sourceHash": "e8430fd763ecc526ccccb44743a11a4ed30894406eaa81f8427cae48a2c90866",
@@ -10200,8 +10421,9 @@
       "message": "清除所有动作"
     },
     "runner.operator_e5743a075034e8df": {
-      "sourceHash": "5d61c3483119c6d6b5f2ea151dbf9e3ca863e0788cfe5ca816009f256ebb1a35",
-      "message": "此宿主机指定的缓存代理服务均未在:9400上响应（且交互提示已禁用）；请传入-CachingProxyService <address>。"
+      "sourceHash": "74554dc32da6c7f764a4316a317e6d33f8224d1231d893685a98dc41b07e4ad7",
+      "message": "此宿主机指定的缓存代理均未在:9400上响应（且交互提示已禁用）；请传入-CachingProxyService <address>。",
+      "origin": "machine"
     },
     "runner.operator_e597192263582942": {
       "sourceHash": "cf80735a4efb01452427e6d9171d1193e868466d5a1aeabb6b28901d0d474eec",
@@ -10421,8 +10643,8 @@
       "message": "宿主机网络已在周期开始时恢复：“{path}”路径已恢复。已清除降级横幅并重新通告宿主机。"
     },
     "runner.operator_ec3512ec6f251482": {
-      "sourceHash": "8706d2ef41cdd0caaee87392cd0d31a8639fcce03c4e463abcece46c097427fa",
-      "message": "无法检查root是否在{target}拥有自己的yuruna源码树"
+      "sourceHash": "f317c29baf8987c3b9c3778e3d2f1d8e247efe74254f910a34d8a5871b9d5bb7",
+      "message": "无法检查 {target} 下是否有归 root 所有的 Yuruna 运行时目录"
     },
     "runner.operator_ec3f20e506fd78d7": {
       "sourceHash": "bea6295e60ff8052dc12e6d465453ee6f82e7f9b91b332d73d207fba6663ddb6",
@@ -10453,8 +10675,9 @@
       "message": "清除嵌套上下文"
     },
     "runner.operator_ecbacd3a0678ffc7": {
-      "sourceHash": "b440f9fa55522864ba1bfeaee4e23a6f5b95049df313bc1396e2a3950cff163c",
-      "message": "使用此宿主机在部署缓存代理时持久保存的地址：{proxyAddress}"
+      "sourceHash": "067723c4eeb8d1b9264e3c014eab852ea3fc296683a1239b8c75f3e9a391c851",
+      "message": "使用此宿主机在部署缓存代理时持久保存的地址：{proxyAddress}",
+      "origin": "machine"
     },
     "runner.operator_ecc35158d6b76576": {
       "sourceHash": "d25bbe2e8b41329b5102c213ef23029a6620c74e178cc382e15fb159046d72dd",
@@ -10501,12 +10724,14 @@
       "message": "  账户：   {determined}"
     },
     "runner.operator_edbab3e6c6e97d54": {
-      "sourceHash": "12d471b2a95694854853400d0847a21a02e88eb9c8e1f8a5314b17bbb2ce2984",
-      "message": "保管库：{referenceHost}可提供“{user}”凭据，但此宿主机没有用于解锁的内部身份验证密钥；请传入-InternalAuthKey，或使用仪表板上的实验室令牌注册此宿主机（pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>）。"
+      "sourceHash": "62a245a3719660c268e722069a4131f74d316f98bb1d514796af4743ead7ba5c",
+      "message": "保管库：{referenceHost}可提供“{user}”凭据，但此宿主机没有用于解锁的内部身份验证密钥；请传入-InternalAuthenticationKey，或使用仪表板上的实验室令牌注册此宿主机（pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>）。",
+      "origin": "machine"
     },
     "runner.operator_edce2aba41f4ffee": {
-      "sourceHash": "e8bf75c7ac8c15a62353bfa6e38cf8453ff99104c29b4e8968fabb38494f22ad",
-      "message": "  缓存代理服务在{guestKey}/{stepName}处失联：{proxyUrl}"
+      "sourceHash": "c89699f6ada3b654db1af5bf2470c2f900018962104241bdeaf6301af415835d",
+      "message": "  缓存代理在{guestKey}/{stepName}处失联：{proxyUrl}",
+      "origin": "machine"
     },
     "runner.operator_edd7d5feb4d01b90": {
       "sourceHash": "e9fc8c0d54000bcacece8b92b0082977da3780f5fbb92acbf9f41b7095bb502d",
@@ -10569,16 +10794,18 @@
       "message": "客户机地址占用统计"
     },
     "runner.operator_eef349268384cc8a": {
-      "sourceHash": "611b8fd26328ce4c65a79af0b7b745b3fae03a09e711244b310f88deb3342973",
-      "message": "    [break/continue] Restore-VMDiskSnapshot返回$false；仍继续执行。"
+      "sourceHash": "2ebd0fd73a92b7234d8d150b48acbbcee0a420d356fa222e22c386c31a528958",
+      "message": "    [breakpoint/continue] Restore-VMDiskSnapshot返回$false；仍继续执行。",
+      "origin": "machine"
     },
     "runner.operator_ef115e3df621bb89": {
       "sourceHash": "a68c281683fb49e472df51f5b20e95ecd958605425512029b1644c15ca8895bd",
       "message": "  无法停止“{otherVM}”：{message}"
     },
     "runner.operator_ef1995d6348801eb": {
-      "sourceHash": "8cca045e8acb66b221b282979c621b3e2bc577d7d475d5c3a9c409fd6a8bcefd",
-      "message": "保管库：没有可用的内部身份验证密钥，因此无法从{referenceHost}获取“{user}”凭据。请注册此宿主机（pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>）或传入-InternalAuthKey。"
+      "sourceHash": "121c517ebd02c62ff1ecb0a5adc5fb3b07cb77c828a44d0dff72fe332ebcc85d",
+      "message": "保管库：没有可用的内部身份验证密钥，因此无法从{referenceHost}获取“{user}”凭据。请注册此宿主机（pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code>）或传入-InternalAuthenticationKey。",
+      "origin": "machine"
     },
     "runner.operator_ef4dd40477e237ea": {
       "sourceHash": "d0c58c5e20304364a8efad38c4e4f60a4b29cfa61af6d273c09e643a1c2100d5",
@@ -10593,8 +10820,9 @@
       "message": "正在将{pendingNames}设为“永不”（所有电源）……"
     },
     "runner.operator_ef9804a60837bfd2": {
-      "sourceHash": "e09523ad4c13119b36695b85d7238cadec966fa5e5f14feed8fc0fce313f5901",
-      "message": "caching-proxy-service锁：正在清理废弃锁；PID {pid}（角色“{role}”）已持有该锁{holderAge} h，超过{cachingProxyServiceLockMaxAgeSeconds} h的上限。"
+      "sourceHash": "d16744b6bb82202628295b66a53b0a5ce1ca4f9d2e28ffab6564ef7e8052beed",
+      "message": "caching-proxy-service锁：正在清理废弃锁；PID {pid}（角色“{role}”）已持有该锁{holderAge} h，超过{cachingProxyServiceLockMaxAgeSeconds} h的上限。",
+      "origin": "machine"
     },
     "runner.operator_efa1393b4f3400c8": {
       "sourceHash": "9becd9b8d687e2e88aa9815f740907d0157f2f4fa41f86a4e53318890ac85d37",
@@ -10725,8 +10953,9 @@
       "message": "失败  member-uniqueness：宿主机{h}同时属于“{h2}”和“{thisPool}”（一台宿主机最多只能属于一个池）。"
     },
     "runner.operator_fe40f9dec8593d1a": {
-      "sourceHash": "74d62cf69c6102a7417a77318d4d992ae441db60be5dfaa51703800972db8242",
-      "message": "缓存代理服务：未检测到（客户机将直接从Ubuntu镜像站下载）"
+      "sourceHash": "9f8c27d4c84ef222d64f4a8d96b7b3711485eb7f95038ebe248cd79d513ec182",
+      "message": "缓存代理：未检测到（客户机将直接从Ubuntu镜像站下载）",
+      "origin": "machine"
     },
     "runner.operator_fe5a00f1761237fd": {
       "sourceHash": "789df370b475a161eb7ce91209badd19a8dcd68eea0245c24ec0c3fce22de219",
@@ -10806,16 +11035,17 @@
       "message": "     上述操作会保留主目录。"
     },
     "runner.operator_ffcbfaedf4c6f6c3": {
-      "sourceHash": "ed23f9021a06abb889cb701428d03890b4e01a6cadaf19d947fc99391bd569e0",
-      "message": "root自己的yuruna目录树位于{target}"
+      "sourceHash": "f5bc163143c3841c20571e5848e7c2371fbebf83e20454f266ea131f6fd2463f",
+      "message": "位于 {target} 的 Yuruna 运行时目录归 root 所有"
     },
     "runner.operator_ffda3e4cb15ba9b3": {
       "sourceHash": "00854656da96fa4744d8bb0a5e646f9beea92cc9c35dc50d92e1178ec66908d0",
       "message": "没有可用的虚拟机名称前缀：-Prefix解析结果为空。请传入明确的前缀（空前缀会匹配宿主机上的所有虚拟机）。"
     },
     "runner.operator_ffdf0ec57b7c1018": {
-      "sourceHash": "05eb9afcdd24acb1078b86cb4608b4975665d8eb42f1aa5c20d4af6969135a95",
-      "message": "networkStorage stash*未完整设置，stash service已关闭（可选）。请设置stashStorageNetworkPath / stashStorageNetworkUser / stashStorageLocalPath以启用它。"
+      "sourceHash": "e4da720ce728dea89a6862792d0cfd7d7938fac2b717acee041f3612a3ad032c",
+      "message": "networkStorage stash*未完整设置，stash service已关闭（可选）。请设置stashStorageNetworkPath / stashStorageSmbAccount / stashStorageMountPoint以启用它。",
+      "origin": "machine"
     },
     "runner.operator_fff1ea06a82dafb8": {
       "sourceHash": "15e74a3f546e1e17dfad1cc8cb0b9eac35cf9a54f8eb94ee48885df9672d0d85",
@@ -10826,8 +11056,9 @@
       "message": "每台Windows计算机都安装了Windows.Media.Ocr，但："
     },
     "runner.operator_fffaa1debcc46863": {
-      "sourceHash": "18112944115fe8aa199024123fa5b6a767dcd14352f3c4e497d56eec7288e5ec",
-      "message": "“testCycle.autoRepairAfterStalls”为{arasVal}，应为0（禁用）或正整数。"
+      "sourceHash": "65c7f9c7a18da03e4d7097e774bf2544c12a38256efe96a538d34ce9b8d9b2f2",
+      "message": "“cycle.automaticHostRepairStallThreshold”为{arasVal}，应为0（禁用）或正整数。",
+      "origin": "machine"
     },
     "runner.outer_log_runtime_dir_unset": {
       "sourceHash": "3e24d573376df11726a359a557374c926812a26db10741a05e346326db32972e",
@@ -11030,8 +11261,9 @@
       "message": "[{index}/{total}] {action}：{description}"
     },
     "runner.service_cachingproxy_utmctl_start_failed": {
-      "sourceHash": "ed121f0b8225a3350932e5f22c8f6e2db4a1c8f6c256257aa23d8fd35ef6d438",
-      "message": "“utmctl start {vmName}”失败（退出代码{exitCode}）。"
+      "sourceHash": "64f44749b124d079226c728b8b23c11d25588e8a271127b9b7d0a6f6d48c581a",
+      "message": "“utmctl start {vmName}”失败（退出代码{exitCode}）。",
+      "origin": "machine"
     },
     "runner.service_census_tick_should_process": {
       "sourceHash": "97fc892b2d15a111be121d5d171609941e1b003926f2ef27fbcc7ad13a73f291",
@@ -11235,12 +11467,14 @@
       "message": "hosts文件"
     },
     "runner.operator_f5d13a74fd026605": {
-      "sourceHash": "7b43338f1a8123a6300b2be10c935717e02a306297ffd23a5d7167211fad08be",
-      "message": "缓存代理服务：caching-proxy-service启动过程持有锁——将本周期的端口映射刷新交由该过程处理。"
+      "sourceHash": "78faa49e74a581cdd883a89aa161fca02f94871e1e4b8d174b448ac82a634ebf",
+      "message": "缓存代理：caching-proxy-service启动过程持有锁——将本周期的端口映射刷新交由该过程处理。",
+      "origin": "machine"
     },
     "runner.operator_f604a60885fe8ac0": {
-      "sourceHash": "ac683ca0b2fb14e98f69c7e20671849175f57b2587e0b11bf42c73d7cf4de523",
-      "message": "已安装{dropInPath}。正在重试挂载预检……"
+      "sourceHash": "e6c7175cef3593f309737167a947520d661f3b7f0e0554fdba795749ae3d90c9",
+      "message": "已安装{dropInPath}。正在重试挂载预检……",
+      "origin": "machine"
     },
     "runner.operator_f62563beddeea65d": {
       "sourceHash": "a5c1d43c2f0d954d1e469e4ff32a198b368de876472a40017e1d051ea21cff6f",
@@ -11259,8 +11493,9 @@
       "message": "正在禁用计算机空闲锁定……"
     },
     "runner.operator_f67e91959f7d5ea3": {
-      "sourceHash": "b23fd033f8e96723c149f858138b3c5f0273d487266b55df507e4c06baba5fbc",
-      "message": "没有caching-proxy-service的IP地址（无法访问聚合器）"
+      "sourceHash": "87782b95b01273215d005c3fb15bb588547fecfea0bdbbea5e683f28c3f5b94c",
+      "message": "没有caching-proxy-service的IP地址（无法访问聚合器）",
+      "origin": "machine"
     },
     "runner.operator_f6a1e5218fec9db1": {
       "sourceHash": "a692e31e0412a5a66b66a2a9afeffbf845dc3c93aa0dfb8bfd1c36d13d4db71d",
@@ -11379,8 +11614,9 @@
       "message": "已为“{hostType}”连接虚拟显示器——屏幕捕获已与物理显示器解耦。"
     },
     "runner.operator_f9c8c814665f1484": {
-      "sourceHash": "a2791e6868d11ca959388d1ac96a53ae0c3c01414f0d06aade1182c1d5a6ca64",
-      "message": "   3. 锁定屏幕 > 屏幕保护程序启动后要求输入密码 -> 关闭"
+      "sourceHash": "d56911ca2f303fa6096786301b06cd3e9c87cb183cbbaa05c9b8fe8b0bf82747",
+      "message": "   3. 锁定屏幕 > 屏幕保护程序启动后要求输入密码 -> 关闭",
+      "origin": "machine"
     },
     "runner.operator_f9fad05d7af1ebdb": {
       "sourceHash": "a550233a7f85eacd903d2de286130720137f71a109185d918468dab28bc02304",
@@ -11391,8 +11627,9 @@
       "message": "无法访问聚合器指标（{metricsUrl}）"
     },
     "runner.operator_fa266442ac782dfe": {
-      "sourceHash": "a455a9740d864a7aac7b5477fa92d44b0b5677c79f57212fb4bfd76a2b8ea4dd",
-      "message": "  ……仍在等待pool-aggregator服务（已等待{mins} min）。"
+      "sourceHash": "ca9e56b836ac2816d5ce9689479aecd743dae85934d1fafba80c064a3a358051",
+      "message": "  ……仍在等待pool-aggregator服务（已等待{mins} min）。",
+      "origin": "machine"
     },
     "runner.operator_fa55878958d93aef": {
       "sourceHash": "6b0bf169e83a636a604aa86dc125c211f332f13bdc6b765af2ad9af331b013af",
@@ -11427,8 +11664,9 @@
       "message": "[外层周期{cycle}] 自动宿主机修复{requestId}已结束，结果为{verdict}；在UTC日期{nextUtcDay}之前不会启动新的自动尝试。请检查宿主机；如果此请求仍未结束，请运行 test/lab/Invoke-HostRepair.ps1 -Resume 完成请求，否则请运行 test/lab/Invoke-HostRepair.ps1."
     },
     "runner.operator_049237316d77c7da": {
-      "sourceHash": "2b68a5ee11ef8fce17e79ce8aa64fc62b250bb8d8b8625f6d40f886ef3105d7a",
-      "message": "networkStorage存储服务：'{networkUser}'没有已存储的保管库凭据，stash-service虚拟机将写入会被NAS拒绝的无效SMB密码。请在运行Start-StashServiceVM之前使用Set-Password设置密码。请参阅 docs/test-config.md."
+      "sourceHash": "95f5396d8b79240c3e9843eed4989db453e1b0380efb24eb0d9cc0028c55a9c0",
+      "message": "networkStorage存储服务：'{networkUser}'没有已存储的保管库凭据，stash-service虚拟机将写入会被NAS拒绝的无效SMB密码。请在运行Start-StashServiceVM之前使用Set-Password设置密码。请参阅 docs/test-config.md.",
+      "origin": "machine"
     },
     "runner.operator_0761d2ab1dce11c3": {
       "sourceHash": "5c670fd0ce502fd0db7bf49305053117b31712c96aefa25620b476841cb0a48c",
@@ -11459,8 +11697,9 @@
       "message": "未找到ufw；未管理nftables/iptables。如果防火墙阻止入站TCP :{port}，请手动放行（e.g. 添加nft accept规则）。"
     },
     "runner.operator_173d23fb320278cc": {
-      "sourceHash": "473f56336ef5fcc4e5662a1fa7d43f057a33a95e82b301108590bb03b5c85b6d",
-      "message": "requiresSnapshot：宿主机上没有快照“{requiredSnapshotId}”——正在运行完整资源链（冷路径；虚拟机将在saveDiskSnapshot时重命名为“{requiredSnapshotId}”）。"
+      "sourceHash": "d5560e7731f06b191726a3d79a6783172091aba6f37f6895ae8ec774ec663745",
+      "message": "requiresSnapshot：宿主机上没有快照“{requiredSnapshotId}”——正在运行完整资源链（冷路径；虚拟机将在saveDiskSnapshot时重命名为“{requiredSnapshotId}”）。",
+      "origin": "machine"
     },
     "runner.operator_177930a4e66ef405": {
       "sourceHash": "34a6f923125b2b29067da029d277bca29470211b3f8ac972235061c8716db5dd",
@@ -11652,8 +11891,9 @@
       "message": "需要经过测试的启动/会话（launch/session）路径、已采集的客户机恢复证据，以及在真实macOS宿主机上验证过的运行器排除机制；尚未通过验证"
     },
     "runner.operator_65ea555d7c6b007e": {
-      "sourceHash": "4baec02f7086d763fb2382070f43d4c212f39aa00b9957def02468732bc58008",
-      "message": "  {step}. 实际运行时将复用身份验证保管库中的密码"
+      "sourceHash": "38e1d59799a510e0e03612aac4b16ce390417447bbf0f326e94e2c9ecfdee84c",
+      "message": "  {step}. 实际运行时将复用身份验证保管库中的密码",
+      "origin": "machine"
     },
     "runner.operator_67c4681ce97d3eb0": {
       "sourceHash": "c0ff0be11022a2faeaf3681628f81429b654bdc2f79a6269413cbd5b9bc60f58",
@@ -11676,8 +11916,9 @@
       "message": "networkStorage池：此处未加载身份验证扩展，因此本次运行无法存储密码。请手动存储，参阅 docs/test-config.md."
     },
     "runner.operator_775ac9694d358236": {
-      "sourceHash": "92728a877d0f49f0e1510478b7915e16ae3f0b54b1b545f62f527abf3d03840d",
-      "message": "池种子：'{server}'解析为{resolved}，所有客户机均无法连接，且未提供客户机可访问的宿主机地址。pool-control虚拟机将尝试自行解析'{server}'，其挂载将失败并报错cifs_mount -111。请参阅 docs/pool-storage.md."
+      "sourceHash": "d3f45c4c6b2df985f48b442ee8007f7955032918f24b348fefc35b14168362f3",
+      "message": "池种子：'{server}'解析为{resolved}，所有客户机均无法连接，且未提供客户机可访问的宿主机地址。pool-control虚拟机将尝试自行解析'{server}'，其挂载将失败并报错cifs_mount -111。请参阅 docs/pool-storage.md.",
+      "origin": "machine"
     },
     "runner.operator_792237bf0bda3462": {
       "sourceHash": "059d511f372382166847e43a1375f0234ce596ac41e24be50781c9ab8eceefa9",
@@ -11808,8 +12049,9 @@
       "message": "Linux上的networkStorage需要为'mount'/'umount'配置免密码sudo（当localPath位于/mnt等由root拥有的目录下时，'mkdir'也需要）——请在/etc/sudoers.d中添加配置文件。参阅 docs/pool-storage.md."
     },
     "runner.operator_a8ae8ccf83869008": {
-      "sourceHash": "6ddbbfcd7e925b1f52a2acc43b2847bd703f149464a7c4b5f5c51938352536a2",
-      "message": "序列“{sequenceName}”在{sequencePath}中没有'resource:'操作系统键。请添加'resource:'块（例如，e.g. 'resource: { amazon.linux.2023: [start.guest.amazon.linux.2023] }'），或显式传入-GuestKey。"
+      "sourceHash": "fde58e80bb2030ed47b887b1346626d012d03a5ab3ec0c7098fd3aa01bd2ecf2",
+      "message": "序列“{sequenceName}”在{sequencePath}中没有'guestPrerequisites:'操作系统键。请添加'guestPrerequisites:'块（例如，e.g. 'guestPrerequisites: { amazon.linux.2023: [start.guest.amazon.linux.2023] }'），或显式传入-GuestKey。",
+      "origin": "machine"
     },
     "runner.operator_ac5925b7ec6e9ced": {
       "sourceHash": "f1b9319f04df9b53afefb08a00d8722dd5f286bc695bbc85441b4499ea59fe38",
@@ -11828,8 +12070,9 @@
       "message": "{notificationCfgPath}中未设置transports.resend.apiKey。请在 https://resend.com/api-keys 获取API密钥"
     },
     "runner.operator_af0aca34836ac8bb": {
-      "sourceHash": "9339f5911d7d45e993918955f7849b02541eb4088ced421318f534e70dc630f5",
-      "message": "pool.enabled为true，但pool.configurationGitUrl为空——运行器无法拉取配置。请设置局域网裸仓库URL。参阅 docs/pool-storage.md."
+      "sourceHash": "a39af1cbfc52c5beac87fe9d21d527f26cc4724997008fe6afa2f60ee30ac635",
+      "message": "pool.enabled为true，但pool.configurationRepositoryUrl为空——运行器无法拉取配置。请设置局域网裸仓库URL。参阅 docs/pool-storage.md.",
+      "origin": "machine"
     },
     "runner.operator_bb84cf73d6dede95": {
       "sourceHash": "44fff55e5f3617871ec126559f189bbc224a438f1b83d47160928be998d5308d",
@@ -11856,8 +12099,9 @@
       "message": "pool.networkReplicate已弃用且被忽略——现在只要设置了networkStorage的三个poolStorage*路径，就会启用归档。请删除该键；如果希望移动已完成的周期（复制、验证，然后删除本地内容）而非仅复制，请设置networkStorage.moveLogsToPoolStorage: true。参阅 docs/test-config.md."
     },
     "runner.operator_c4a7a6bd503e6bb6": {
-      "sourceHash": "8c0c68444e6817be387524ff66d8450b0965c698e6c1ed0757e4861468df17c2",
-      "message": "进程环境变量HTTP(S)_PROXY将外部请求路由至{effHost}:{effPort}，但被测缓存代理服务位于{resolvedIp}:{httpPort}——Start-TestRunner的下载（Get-Image.ps1、客户机软件包获取）将通过{effHost}:{effPort}建立隧道，而非使用被测代理。这是最近一次执行-SetHostProxy之前遗留的环境变量。"
+      "sourceHash": "947500695097facb1a7c1b1d50fc7850bdb9c20d05f8d745b84b8c2b27c9a818",
+      "message": "进程环境变量HTTP(S)_PROXY将外部请求路由至{effHost}:{effPort}，但被测缓存代理位于{resolvedIp}:{httpPort}——Start-TestRunner的下载（Get-Image.ps1、客户机软件包获取）将通过{effHost}:{effPort}建立隧道，而非使用被测代理。这是最近一次执行-SetHostProxy之前遗留的环境变量。",
+      "origin": "machine"
     },
     "runner.operator_c5e5437853bd6622": {
       "sourceHash": "ea81852abf4134454438d62bd9611c5bb54ca13a26a5f0b47c399f922ba771c7",
@@ -11868,12 +12112,14 @@
       "message": "  客户机地址受身份约束：已检查{unbounded}/{checked}台客户机。"
     },
     "runner.operator_c9ff158c02757ab8": {
-      "sourceHash": "6b89d408867990bfb30f71500275277f86ec6578ee0d5a300ffc7f81748ae35d",
-      "message": "强制设置屏幕复制模式和分辨率（clone/resolution）失败（非致命）：{message}"
+      "sourceHash": "3ae015df68cebf205a8d8c6992c5348a2a94c7e515414a70026ea022182875ee",
+      "message": "强制设置屏幕复制模式和分辨率（clone/resolution）失败（非致命）：{message}",
+      "origin": "machine"
     },
     "runner.operator_ca0c975d4a14592a": {
-      "sourceHash": "cbbaa5c61248d9663c47cc3b7fde2bdeff91ab49851f3ef791d3be79bfe89e04",
-      "message": "此宿主机上没有已知的缓存代理服务地址，因此没有可推送的目标。\n以下任一方式都可为脚本指定目标：\n  * 直接传入：pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n  * 在config/current/test.config.yml中设置vmStart.cachingProxyIp（持久保存），或\n  * 为当前会话导出YURUNA_CACHING_PROXY_SERVICE_IP=<ip>，或\n  * 在此处构建代理，使用 test/service/Start-CachingProxyServiceVM.ps1."
+      "sourceHash": "ef14a6047c6faa17912535fc5cafb89b4f8cf2878126db8ec5d6a9e6e964361c",
+      "message": "此宿主机上没有已知的缓存代理地址，因此没有可推送的目标。\n以下任一方式都可为脚本指定目标：\n  * 直接传入：pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n  * 在config/current/test.config.yml中设置vmStart.cachingProxyIPAddress（持久保存），或\n  * 为当前会话导出YURUNA_CACHING_PROXY_SERVICE_IP=<ip>，或\n  * 在此处构建代理，使用 test/service/Start-CachingProxyServiceVM.ps1.",
+      "origin": "machine"
     },
     "runner.operator_cfb961598a0d955c": {
       "sourceHash": "cffbc11732ee70003499351cc5f3136644fe1bea8ccbc0a89192633f33ef5bc7",
@@ -11916,8 +12162,9 @@
       "message": "无法即时将显示缩放设置为100%（rc={scaleRc}）；读取到的系统缩放为{pct}%。Set-WindowsHostConditionSet会写入100%的注册表设置，但这些设置在下次登录时才生效——请注销并重新登录（sign out/in）宿主机，或重启宿主机。"
     },
     "runner.operator_f89ff497e73a195c": {
-      "sourceHash": "f5143f7a9965fcc3be4b85b604d474e3381488534e356493e02efb138d1a06ef",
-      "message": "requiresSnapshot：持久保留的虚拟机“{requiredSnapshotId}”上存在快照“{requiredSnapshotId}”——跳过资源链（热路径）。"
+      "sourceHash": "7cd4ca2bec4f2c5e753e9afa4a729b3b842881ca97fda381bab4bfb1346a2bb1",
+      "message": "requiresSnapshot：持久保留的虚拟机“{requiredSnapshotId}”上存在快照“{requiredSnapshotId}”——跳过资源链（热路径）。",
+      "origin": "machine"
     },
     "runner.operator_fc858bf92dc49506": {
       "sourceHash": "49be0142947a9cb44edb5a62be96e17437d338980c70d1393ed79842e95998fc",
@@ -11936,8 +12183,9 @@
       "message": "http://localhost:{port}/status/ 可正常访问，但局域网客户端访问 http://{address}:{port}/status/ 将超时。"
     },
     "runner.config_port_firewall_unconfirmed": {
-      "sourceHash": "927173b90e333a1a74969e584b7aa723a9b75aa9fd460d928b27c409afde3061",
-      "message": "配置服务无法确认入站TCP :{port}已对服务客户机开放，服务客户机从此端口获取其NAS凭据：{detail}"
+      "sourceHash": "5ec33caa5ff4e5706bfb6ec0abf944ab4acb94aa8cf10894f7e240a6538bee87",
+      "message": "配置服务无法确认入站TCP :{port}已对服务客户机开放，服务客户机从此端口获取其NAS凭据：{detail}",
+      "origin": "machine"
     },
     "runner.ufw_port_rule_left": {
       "sourceHash": "78ffe2fb34d253f9854a2a67a871d12fd8d00bdef3a767007300feb44972bec8",
@@ -11975,10 +12223,6 @@
       "sourceHash": "f966212e868d240c35f7eadfcff1ea9743b37b575d9f6dc94ae0b18d229f2cde",
       "message": "     提供给客户机的地址，然后重新运行此脚本——它会从头重建VM。"
     },
-    "runner.operator_9d6fc2cc7c948ae2": {
-      "sourceHash": "58381bae4c152ce581630b31b137aef9339e22a3cef7be185d5f9f907ffee7d9",
-      "message": "      （需手动清理已退役的宿主机），而系统驱动器空间耗尽会导致"
-    },
     "runner.operator_a7b66a70890db579": {
       "sourceHash": "32de80624887d5469678761a75cf3d4887a70c39c6bdcfe8d666c39a13e6ac75",
       "message": "     计划任务（无可用密码时）。"
@@ -12015,10 +12259,6 @@
     "runner.operator_0c5ca3e94b40c48f": {
       "sourceHash": "339dd5db42e7f17f34d10934b1358f179cad160d1887a097ec7dd5772b95caa7",
       "message": "     该条目已有的任何企业映射 / vaultKey / localOsPasswordRef"
-    },
-    "runner.operator_212e789fdf43dbc6": {
-      "sourceHash": "2e56be53b0b145ccc4355880a7e4b501c6c0b10b1cfce14b4e5c4a5c78a268e1",
-      "message": "      下方建议的位置位于该驱动器上。池共享会无限增长"
     },
     "runner.operator_2624274ccada9260": {
       "sourceHash": "e53fdea163920ae5e4a38770f8a8822b7b722992140e9985ac6b723bc1769544",
@@ -12089,8 +12329,9 @@
       "message": "已清除池“{poolId}”上的仓库；其成员将从下一个周期起运行各自配置的仓库。"
     },
     "runner.pool_repositories_url_invalid": {
-      "sourceHash": "519eed34dc52d3dd12d72a75381a0c03764660b857fa91eff358d89138d6d268",
-      "message": "-{parameter} 必须是不含空白字符或控制字符的非空 URL，且不得以“-”开头。"
+      "sourceHash": "757450a5c70e5a5130eaccd06cf95f6db16e76ece1de95b202925cbb566c9f74",
+      "message": "-{parameter} 必须是不含空白字符或控制字符的非空 URL，且不得以“-”开头。",
+      "origin": "machine"
     },
     "runner.pool_status_repositories_none": {
       "sourceHash": "ba09e285015095696e7737f41af1223eac0d588f498b9065b12ef0243dffc2e2",
@@ -12101,8 +12342,9 @@
       "message": "[外层周期{cycle}] 被拒绝的结果记录保留在{rejectedPath}，供诊断使用。"
     },
     "runner.cycle_outcome_unrecorded": {
-      "sourceHash": "9eae625ffcfe9abfd6186a64a623d912f293454c3bfaa7066297df7ae6dcc949",
-      "message": "[外层周期{cycle}] 周期进程在运行{ranForSeconds}s后以退出码{childExit}退出，但没有可用的结果记录（{reason}：{detail}）。此周期不计为通过：无法确认周期是否完成，因此这是此宿主机上运行器的故障，而非测试判定。按周期失败处理并暂停。"
+      "sourceHash": "716cda49c0ca93178b820b42319582979446ab4d7e4027e99fca4712c6419907",
+      "message": "[外层周期{cycle}] 周期进程在运行{ranForSeconds}s后以退出码{childExit}退出，但没有可用的结果记录（{reason}：{detail}）。此周期不计为通过：无法确认周期是否完成，因此这是此宿主机上运行器的故障，而非测试判定。按周期失败处理并暂停。",
+      "origin": "machine"
     },
     "runner.cycle_outcome_unrecorded_log": {
       "sourceHash": "533613e12e25dc64d0eb2392af867d2a0573101b4519950351e2b8632204da05",
@@ -12129,12 +12371,14 @@
       "message": "无法记录一个周期事件（'{eventName}'：{reason}）。周期继续运行，但事件流已不完整；计数和原因记录在cycle.events.delivery.json中。本周期内后续丢失的事件会累计计数，不再重复报告。"
     },
     "runner.vm_admission_occupied": {
-      "sourceHash": "6b2cac47be88999e29833839cf354f7122b2d4da84b1767c95827f4ae3ed6162",
-      "message": "拒绝启动周期：以下虚拟机在宿主机上运行且无法停止：{occupants}。请停止或删除这些虚拟机，然后重新运行周期。"
+      "sourceHash": "bdbfe7cdb3e584adbb187b892a62a5adc03d9e539cdceef02e5e3f1ff73f91b4",
+      "message": "拒绝启动周期：以下虚拟机在宿主机上运行且无法停止：{occupants}。请停止或删除这些虚拟机，然后重新运行周期。",
+      "origin": "machine"
     },
     "runner.vm_admission_unknown": {
-      "sourceHash": "0f1954030fb6b7ca0fbb4840d03cc10573747d19d8fa234c8ce6444a9a2b8c68",
-      "message": "拒绝启动周期：宿主机无法确认没有其他虚拟机正在运行（读取{probes}次后为{reason}：{detail}）。在同一组虚拟机上运行两个周期会互相破坏，因此运行器不会猜测；它将在下次循环时重试。请检查此宿主机上的虚拟机监控程序命令行工具和虚拟机清单。"
+      "sourceHash": "9594bf3c2721049f53900fd3b7f6509ef5d7a7e566c6a816b839235c51719553",
+      "message": "拒绝启动周期：宿主机无法确认没有其他虚拟机正在运行（读取{probes}次后为{reason}：{detail}）。在同一组虚拟机上运行两个周期会互相破坏，因此运行器不会猜测；它将在下次循环时重试。请检查此宿主机上的虚拟机监控程序命令行工具和虚拟机清单。",
+      "origin": "machine"
     },
     "runner.warm_resume_declined_unverified": {
       "sourceHash": "3c7220af25c4d59ddb231847376aef621bc3bb9e566fe8954a6718771f6dbc2d",
@@ -12153,8 +12397,9 @@
       "message": "stopVm：已请求关闭客户机 '{vMName}'；最多等待 {timeoutSeconds} 秒，直到宿主机报告其已停止。"
     },
     "runner.m1ff7f8f2d1": {
-      "sourceHash": "e4605a254901bbc5c541070b53031d2f69eb45dc18ed7d7cf71be92b0a83b78a",
-      "message": "{action}：'{vMName}' 在 {waitedSeconds} 秒后仍为 '{observedState}'。该时刻的控制台画面、OCR 文本和虚拟机监控程序计数器已记录；请查看 last_failure.json 中的 causeDetail.vmState。"
+      "sourceHash": "4ecbec39a5e8baf1562aba56e89bf74f67b05df966bd803ccad4bd3b2e163613",
+      "message": "{action}：'{vMName}' 在 {waitedSeconds} 秒后仍为 '{observedState}'。该时刻的控制台画面、OCR 文本和虚拟机监控程序计数器已记录；请查看 last_failure.json 中的 causeDetail.vmState。",
+      "origin": "machine"
     },
     "runner.mb985d466db": {
       "sourceHash": "4ee9afe648620d1b78b2aa5b3b138148669aaf7e19cf67a3ba2462f97d8c384a",
@@ -12165,8 +12410,9 @@
       "message": "stopVm：'{vMName}' 忽略关机请求后无法被强制关闭；该步骤失败。"
     },
     "runner.m38857d4ae5": {
-      "sourceHash": "f52117c1c7801149021b33583a2569795e294307ff5857e1291c7e4ed2a5a334",
-      "message": "{action}：输入后 {seconds} 秒内 '{vMName}' 的控制台没有变化；按键未被确认。"
+      "sourceHash": "5296b52479dbde2968f9dcba8010c05914a7803d883002764b6176371bfef893",
+      "message": "{action}：输入后 {seconds} 秒内 '{vMName}' 的控制台没有变化；按键未被确认。",
+      "origin": "machine"
     },
     "runner.mf99bdf2253": {
       "sourceHash": "de767b106b555764160f0978673a7a9ef560cee9bd9ab0ef85f9ea3150969f8f",
@@ -12193,24 +12439,29 @@
       "message": "网络诊断：{diagnostics}"
     },
     "runner.git_mirror_token_invalid": {
-      "sourceHash": "af2683cfac73ce062661f8383e7b0f03ba78abde097f2d616f298e14f55663c8",
-      "message": "GitHub令牌包含不支持的字符。未存储任何内容。请重新运行并仅粘贴令牌，或按Enter保留当前身份验证。"
+      "sourceHash": "4109dafadce5caa548c5622b0062426f96674260743fac09454fcf09f384fea9",
+      "message": "Git 镜像 PAT包含不支持的字符。未存储任何内容。请重新运行并仅粘贴令牌，或按Enter保留当前身份验证。",
+      "origin": "machine"
     },
     "runner.git_mirror_token_notice": {
-      "sourceHash": "29b86d452ba586ff0cd92a651846a6e1f0b5d359ab607b8443c73cf57b6ba57c",
-      "message": "GitHub令牌为可选项。按Enter保留当前身份验证。提供令牌会重建缓存代理以应用该令牌，即使此宿主机已存储相同的令牌。重建约需15分钟，并会丢弃已预热的缓存。输入内容不会显示。"
+      "sourceHash": "6570302167870b34efcb12cb5a720722cfe3c161c59c1b2eb2d49dc52b48f5ca",
+      "message": "Git 镜像 PAT为可选项。按Enter保留当前身份验证。提供令牌会重建缓存代理以应用该令牌，即使此宿主机已存储相同的令牌。重建约需15分钟，并会丢弃已预热的缓存。输入内容不会显示。",
+      "origin": "machine"
     },
     "runner.git_mirror_token_prepare": {
-      "sourceHash": "ea0e687dc9337dcbdb629fd04e62f8ad6c7b82ab3970cd95d8f1fb37102f269e",
-      "message": "询问可选的GitHub令牌并存储明确提供的值"
+      "sourceHash": "8c3b1c72059f3768c5b3b0c2554b3c754afd6d69952e6c006a644a21bc790ba1",
+      "message": "询问可选的Git 镜像 PAT并存储明确提供的值",
+      "origin": "machine"
     },
     "runner.git_mirror_token_prompt": {
-      "sourceHash": "691c66cb33171dd8b6ef936a441ec1cb869a740861fea20286cf4896cab95915",
-      "message": "可选的GitHub令牌（按Enter保留当前身份验证）"
+      "sourceHash": "ca23264808818f9b855805bb91f3942b222a9c8128f3235cb3419a471f84d6ec",
+      "message": "可选的Git 镜像 PAT（按Enter保留当前身份验证）",
+      "origin": "machine"
     },
     "runner.git_mirror_token_provider_failed": {
-      "sourceHash": "ffdfb8c314233e2d9838679aa064b7c1442cb94c218ef3cc2f89ec5709b6f11b",
-      "message": "无法配置可选的GitHub令牌。请检查身份验证提供程序和保管库权限，然后重新运行。在令牌配置成功之前，不得重建代理。"
+      "sourceHash": "4d9da85929fd42f8a7c2aa1774bbfff50ba071ca876442a8db2f26b0843b4d0c",
+      "message": "无法配置可选的Git 镜像 PAT。请检查身份验证提供程序和保管库权限，然后重新运行。在令牌配置成功之前，不得重建代理。",
+      "origin": "machine"
     },
     "runner.git_mirror_token_replace_stored": {
       "sourceHash": "6157930bb05ba4656a11c91bbcacd3d1bb7ced254ac76218d3918eed487d3bf3",
@@ -12221,84 +12472,102 @@
       "message": "github-mirror-token ({vaultKey}): (未存储令牌) -> (操作员提供的令牌)。"
     },
     "runner.outer_poll_failed": {
-      "sourceHash": "cfd104a458c6aa44f28065d9c2b6ef68d03bbc3034a940cdbbcb5c4ada5dbe05",
-      "message": "常驻运行器的 {probe} 轮询失败，已按无应答处理：{message}"
+      "sourceHash": "528b4d21f666ac937c0ca6ffadd89c7cbaf1a0c7e22daaecd7c060dfa9d4d160",
+      "message": "常驻运行器的 {probe} 轮询失败，已按无应答处理：{message}",
+      "origin": "machine"
     },
     "runner.outer_loop_exception": {
-      "sourceHash": "9e7c86ccb9c5aa1ea6741530734895eac620a669cfde1f0b8f47e44fef78fbe8",
-      "message": "常驻运行器循环在 {location} 因意外的 {type} 而停止：{message}。这是一小时内第 {streak} 次；循环将在 {holdSeconds} s 后重新开始。"
+      "sourceHash": "688930a954598a973dc80288c4e9e81afa7ff66244cf0885140c5069a3f924f1",
+      "message": "常驻运行器循环在 {location} 因意外的 {type} 而停止：{message}。这是一小时内第 {streak} 次；循环将在 {holdSeconds} s 后重新开始。",
+      "origin": "machine"
     },
     "runner.outer_loop_orphan_stopped": {
-      "sourceHash": "4be96b4caf4f3fadb2a9f1b1e55416d7b2cafe7b86032776cf43093fc31ea1a1",
-      "message": "已停止被中断的运行器循环遗留运行的周期进程 {id}。"
+      "sourceHash": "1d6039953d74ab7d9021e6a5467c9594dd7ecc57444423e838bfabf80ddf4ca5",
+      "message": "已停止被中断的运行器循环遗留运行的周期进程 {id}。",
+      "origin": "machine"
     },
     "runner.framework_health_write_action": {
       "sourceHash": "22286ce72fd16dfa80cdbcf5a3467607ec6cb2c065588063163ce1e10f4a2b88",
       "message": "记录框架是否产生了周期结果"
     },
     "runner.framework_rescue_due": {
-      "sourceHash": "2b27a96ed66bbcaea7c295be4664e965b53f50967003e015f53434c35b2314e4",
-      "message": "周期进程在框架提交 {sha} 上连续 {streak} 次未产生结果（{outcome}）；最近一次产生结果的提交是 {lastGoodSha}。常驻运行器将自行拉取框架。"
+      "sourceHash": "3580b3afb4b5677cf011697875e356df4012b7d4c34d86f7e2b12a833537c1ac",
+      "message": "周期进程在框架提交 {sha} 上连续 {streak} 次未产生结果（{outcome}）；最近一次产生结果的提交是 {lastGoodSha}。常驻运行器将自行拉取框架。",
+      "origin": "machine"
     },
     "runner.framework_rescue_action": {
-      "sourceHash": "67984485af096392ab836ae1d0aebd032c49ae687bc43def431f8e5f727faa3f",
-      "message": "由常驻运行器拉取框架"
+      "sourceHash": "2ff123ebd7595955a4ca0993c8ab53cd181eaab9e30b2d71a53a8ce6bfead83f",
+      "message": "由常驻运行器拉取框架",
+      "origin": "machine"
     },
     "runner.framework_rescue_result": {
       "sourceHash": "f9f790dc0d6b31cdef6911227aeaaf703e4f999a5ae26fdca23ae330c4bdb211",
       "message": "常驻运行器拉取框架：{result}；框架提交现为 {sha}。{detail}"
     },
     "runner.max_cycle_seconds_invalid": {
-      "sourceHash": "5659a7b083189e492ba1dcfa4f736f53761b58aa00010f5d878774102166f862",
-      "message": "testCycle.maxCycleSeconds的值为“{v}”，不是数字——将使用{defaultSeconds} s。"
+      "sourceHash": "6fd7aa1bd9e330aadcd7ebc181893d3bb4abe73aabce33f141ed7bae63a42c22",
+      "message": "cycle.maxCycleSeconds的值为“{v}”，不是数字——将使用{defaultSeconds} s。",
+      "origin": "machine"
     },
     "runner.watchdog_lapse_seen": {
-      "sourceHash": "c57fab852a91159d183d150a618e8511f35781cfb671340eeea9b9713e2bb009",
-      "message": "[外层周期 {cycle}] 步骤看门狗已退出；现在当步骤心跳超过 {stepSeconds} s（第一步之前为 {preambleSeconds} s）未更新时，常驻运行器会停止本周期，testCycle.maxCycleSeconds 仍然约束它（{ceilingSeconds} s，0 表示不限）。"
+      "sourceHash": "7251ce5bbab52bfe27be4e14b97d52364c53c8927e7094f76c48cc63d8cda2b9",
+      "message": "[外层周期 {cycle}] 步骤看门狗已退出；现在当步骤心跳超过 {stepSeconds} s（第一步之前为 {preambleSeconds} s）未更新时，常驻运行器会停止本周期，cycle.maxCycleSeconds 仍然约束它（{ceilingSeconds} s，0 表示不限）。",
+      "origin": "machine"
     },
     "runner.cycle_ceiling_reached": {
-      "sourceHash": "d220e65291dbf67608952badc2f51df7896d7931ddaadccd2a0cb436636916b5",
-      "message": "[外层周期 {cycle}] 周期进程 {id} 已达到 testCycle.maxCycleSeconds（{ceilingSeconds} s），已连同其进程树一起停止。"
+      "sourceHash": "dafd49af5c5da121018be928ca97c17e1c5c2ceb6afa4be4829ee4c62bb366b2",
+      "message": "[外层周期 {cycle}] 周期进程 {id} 已达到 cycle.maxCycleSeconds（{ceilingSeconds} s），已连同其进程树一起停止。",
+      "origin": "machine"
     },
     "runner.bump_ca_unreadable": {
-      "sourceHash": "7e2f3622b9a8f79918c663dc802e5aaf5d7874f73ca424115204fa7379b08232",
-      "message": "无法读取保存在 {path} 的缓存代理 CA；在修复或删除之前不会在种子中包含任何 CA。"
+      "sourceHash": "83d29109d745aa18c864d9b3961e2f38d35ad1f944cc81ed1ba4510d3fc155d9",
+      "message": "无法读取保存在 {path} 的缓存代理 CA；在修复或删除之前不会在种子中包含任何 CA。",
+      "origin": "machine"
     },
     "runner.bump_ca_create_action": {
-      "sourceHash": "482923e61f6067fb53143cfaf0a7988b030cc5fd91e73bc10d9b28862832ab35",
-      "message": "创建此主机在代理重建之间保留的缓存代理 ssl-bump CA"
+      "sourceHash": "246d7d9ff30475670e3634774d81a81a115d9b4e7687b2d44a7d5d4ce93f5370",
+      "message": "创建此宿主机在重建代理后保留的代理 CA",
+      "origin": "machine"
     },
     "runner.bump_ca_unavailable": {
-      "sourceHash": "ca6bad113a0cf0a1c610591e5f98de4c64ab5ddbba26331803661e5afb8ed6e5",
-      "message": "无法在此主机的私有状态中读取或创建缓存代理 ssl-bump CA；没有它将不会构建代理。"
+      "sourceHash": "f5861bc2e2ddaed5a32221a3c4c780b138087ba72da4d5b284f97430143a8d64",
+      "message": "无法在此宿主机的私有存储中读取或创建代理 CA。构建缓存代理需要此 CA。",
+      "origin": "machine"
     },
     "runner.proxy_ca_pin_mismatch": {
-      "sourceHash": "b4fa40605613012fe278aec3ad85f637f317146ef8ba276fdcae6a90d71941ae",
-      "message": "位于 {cacheHost} 的缓存代理提供的 CA 的 sha256 为 {fetched}，但此主机信任的是 {expected}；保留受信任的 CA。请保留固定的证书。在构建代理的主机上运行 Start-CachingProxyServiceVM.ps1 -ForceRebuild -RepairPoolCaTrust，通过经过身份验证的主机控制注册其已验证的签名密钥。未注册密钥的主机无法验证 CA 轮换。"
+      "sourceHash": "a66a38410915388b67ad05583ecb9ce7e282e677db5903df5941a532e3873c7e",
+      "message": "位于 {cacheHost} 的缓存代理提供的 CA 的 sha256 为 {fetched}，但此主机信任的是 {expected}；保留受信任的 CA。请保留固定的证书。在构建代理的主机上运行 Start-CachingProxyServiceVM.ps1 -ForceRebuild -RepairPoolCaTrust，通过经过身份验证的主机控制注册其已验证的签名密钥。未注册密钥的主机无法验证 CA 轮换。",
+      "origin": "machine"
     },
     "runner.vm_storage_reconcile_failed": {
-      "sourceHash": "4958dfe6bb6a83121043751ff6a5eda1ac3d3fd3462cec469da93c6a31ba6220",
-      "message": "无法在周期开始时完成被中断的虚拟机重命名（{message}）。周期继续进行，删除操作仍会检查引用，下一个周期会再次尝试。"
+      "sourceHash": "90b196386263444689ff8b54a2d164681cefd1b2dd3ee7783866917bcc4df989",
+      "message": "无法在周期开始时完成被中断的虚拟机重命名（{message}）。周期继续进行，删除操作仍会检查引用，下一个周期会再次尝试。",
+      "origin": "machine"
     },
     "runner.cycle_ceiling_scaled": {
-      "sourceHash": "326f62aa858eaae63456747f3ecdb1d70daeccce96934fa9aaa84b83b91bd919",
-      "message": "[外层周期 {cycle}] 本周期计划运行 {count} 次；其上限从 testCycle.maxCycleSeconds（{configuredSeconds} s）提高到 {ceilingSeconds} s，即每次运行两个步骤超时。"
+      "sourceHash": "5fd635c3d68130f8bcb8f69e82864c79c3ef94ff32acef97820b2dd0d5e2335e",
+      "message": "[外层周期 {cycle}] 本周期计划运行 {count} 次；其上限从 cycle.maxCycleSeconds（{configuredSeconds} s）提高到 {ceilingSeconds} s，即每次运行两个步骤超时。",
+      "origin": "machine"
     },
     "runner.resident_watchdog_kill_step": {
-      "sourceHash": "e0d83496f942649a13cdea9c54047b65ccdd3e0f560831e1bc7c741a95e67a14",
-      "message": "[外层周期 {cycle}] 步骤看门狗已退出，且步骤心跳已有 {ageSeconds} s 未更新（上限 {boundSeconds} s）；常驻运行器已连同进程树一起停止周期进程 {id}。"
+      "sourceHash": "ed75da6d7bebc41ba63840cf0a5f896de5dbe6f432bc8679ac9e02bead36317e",
+      "message": "[外层周期 {cycle}] 步骤看门狗已退出，且步骤心跳已有 {ageSeconds} s 未更新（上限 {boundSeconds} s）；常驻运行器已连同进程树一起停止周期进程 {id}。",
+      "origin": "machine"
     },
     "runner.resident_watchdog_kill_preamble": {
-      "sourceHash": "f191b52c0e443f4e402558aef6b519c96471a54d83908cbc72505191a8285027",
-      "message": "[外层周期 {cycle}] 步骤看门狗已退出，且在前导阶段“{phase}”中步骤心跳已有 {ageSeconds} s 未更新（上限 {boundSeconds} s）；常驻运行器已连同进程树一起停止周期进程 {id}。"
+      "sourceHash": "32b710316f249e4c5f4cf099bf812eb0a2165bec0f00f27ea77d37aa48e9376c",
+      "message": "[外层周期 {cycle}] 步骤看门狗已退出，且在前导阶段“{phase}”中步骤心跳已有 {ageSeconds} s 未更新（上限 {boundSeconds} s）；常驻运行器已连同进程树一起停止周期进程 {id}。",
+      "origin": "machine"
     },
     "runner.proxy_ca_statement_absent": {
-      "sourceHash": "3f8cb70447f5012321ffd278d849365456413f6b54d0c0bff663f5266c1160dc",
-      "message": "{cacheHost} 上的缓存代理提供 sha256 为 {fetched} 的 CA，但没有签名声明；而此主机登记了实验室的镜像验证密钥，因此不会在首次使用时信任未固定的 CA。请在拥有该缓存代理的主机上重新构建它；之后该代理会提供 yuruna-squid-ca.sig.json。"
+      "sourceHash": "794139c9da70241bc5ce933f70369e49e26c5f750e64b492ed88960d965eaf1f",
+      "message": "{cacheHost} 上的缓存代理提供 sha256 为 {fetched} 的 CA，但没有签名声明；而此主机登记了实验室的镜像验证密钥，因此不会在首次使用时信任未固定的 CA。请在拥有该缓存代理的主机上重新构建它；之后该代理会提供 yuruna-squid-ca.sig.json。",
+      "origin": "machine"
     },
     "runner.proxy_ca_statement_refused": {
-      "sourceHash": "122fe9517c2c51dc6acc4f23ddb80e8b772eb893200dea32d7bb9b39220e94a8",
-      "message": "{cacheHost} 上的缓存代理提供 sha256 为 {fetched} 的 CA，并附带此主机不接受的声明（{reason}），因此不信任该 CA。"
+      "sourceHash": "48a0feae35425f16bc282fccedbbf77adb6f878bca00e8106f2c68ac5fe644e8",
+      "message": "{cacheHost} 上的缓存代理提供 sha256 为 {fetched} 的 CA，并附带此主机不接受的声明（{reason}），因此不信任该 CA。",
+      "origin": "machine"
     },
     "runner.recovery_disabled": {
       "sourceHash": "2ff25029f8c6fb99500f9a475e99955285a890ab82f3ff60d933ed488b72b3c7",
@@ -12329,8 +12598,9 @@
       "message": "Start-TestRunner：一次性运行租约{leasePath}指向PID {pid}，但无法确认其身份（{reason}）；仍将启动运行器。"
     },
     "runner.project_checkout_replace_action": {
-      "sourceHash": "668c9b2920a8f07b9addd3221dae45c339bbf8c18f5ddb3f6156bbce38006619",
-      "message": "替换为{projectUrl}的全新检出副本，然后运行一个测试周期"
+      "sourceHash": "ab2ad6867544654e2720335a3302e0a1f3a1b53500ea4b67428a0c9fc50ee755",
+      "message": "替换为{projectUrl}的全新检出副本，然后运行一个周期",
+      "origin": "machine"
     },
     "runner.step_heartbeat_write_failed": {
       "sourceHash": "a4cb6f17dd4d8b7ed032367f97b6232a6e506eef29ccdafc21ef5d95e85d7077",
@@ -12453,8 +12723,9 @@
       "message": "  序列会运行此宿主机上没有的命令："
     },
     "runner.capability_gate_host_command_step": {
-      "sourceHash": "44cd581585ef308c14d66c56bb383b2d39679c29798e66d05c66c6685c6c0b84",
-      "message": "        {sequence}，步骤 {step}：{action}"
+      "sourceHash": "36703a071e5d9d923e8f2c50764935d7687ee5c5bdb4de249f370b79555a394e",
+      "message": "        {sequence}，步骤 {step}：{action}",
+      "origin": "machine"
     },
     "runner.capability_gate_host_command_remedy": {
       "sourceHash": "b5681177ba736ee2b54a82cec0e4f3037e23ac75a6a1fea36ce6e228f4ec40b3",
@@ -12465,7 +12736,7 @@
       "message": "等待文本“{patternLabel}”在约{waited}s后结束（上限{timeoutSeconds}s）：客户机的控制台输出已有{outputStaticSeconds}s未变化，其记录器已有{uploadAgeSeconds}s未向宿主机上传数据，且其串行控制台报告了{kinds}"
     },
     "runner.netconsole_receiver_listening": {
-      "sourceHash": "78b432ccbb462aad03c543a07b748b5ca1a3990151eb0fc15a757a15b3305edb",
+      "sourceHash": "9ae2794903feafd076ce0326d70b7ceae93c630de8c2b3c857ca41324c18fc9f",
       "message": "正在UDP端口{port}上监听netconsole；日志写入{directory}，每台发送方宿主机每个UTC日一个日志文件。按Ctrl+C停止。"
     },
     "runner.netconsole_receiver_bind_failed": {
@@ -12473,7 +12744,7 @@
       "message": "无法打开UDP端口{port}：{message}"
     },
     "runner.netconsole_receiver_write_failed": {
-      "sourceHash": "9c88847af386e1afa45f33c7ecfe94e6c708c348aec6c9f9bec07339301091ce",
+      "sourceHash": "4d3eb43f7715d281168097bb79206d64a989e7c76aed66050b1550ed021c0e0a",
       "message": "无法将收到的行写入{directory}：{message}"
     },
     "runner.netconsole_receiver_stopped": {
@@ -12494,7 +12765,7 @@
       "message": "{location} 处的步骤必须恰好包含 'step'、'action' 和 'snippet' 中的一个；它包含：{found}。"
     },
     "runner.step_sentence_invalid": {
-      "sourceHash": "138e7c40e508f36d61fcaabbdb9c821c4a14d72333732a39575a6b19ef9e52e2",
+      "sourceHash": "b45176bb356e0a13ec5811f9b66475be5a777a4e958239c78c12ee524b06d038",
       "origin": "machine",
       "message": "{location} 处的语句步骤无效（{reason}）：{detail}。语句步骤以文本形式接受 'step'，并可选地接受 'on'（screen 或 page）、'timeoutSeconds'（1 或更大的整数）、'description'，以及与之搭配的 'descriptionLocalized'。"
     },
@@ -12604,7 +12875,7 @@
       "message": "  序列通过此宿主机上没有的 OCR 引擎定位文本："
     },
     "runner.capability_gate_ocr_engine_step": {
-      "sourceHash": "ad1595215f8fa1f324044387a43c0281010e7348d5434d09427ab6defcb62281",
+      "sourceHash": "70dc2d50b5a06e72f684d0136891d047f7f7bd9384ef01a7412b0c2b6b7eccb8",
       "origin": "machine",
       "message": "        {sequence}，步骤 {step}：{action}"
     },
@@ -12629,7 +12900,7 @@
       "message": "'{vmName}' 上的 KVM 指针：{button} 按钮已按下，但无法确认其已释放；它可能仍在客户机中保持按下状态。"
     },
     "runner.mcp_workload_session_start": {
-      "sourceHash": "1a88a4e3f9c8173cf3418cbf0d2c3039462a6bb6ae01d1a453890bdc01609ee5",
+      "sourceHash": "a2e47e5f4b7faec8c64284f93b891aca1b6ee939c25ee3e4030d8f84285a1ac5",
       "origin": "machine",
       "message": "将工作负载会话附加到正在运行的 VM。必填：guestKey 和 vmName。可选：sequence，一个客户机序列，其资源链提供变量，其短语库生效；以及 variables，叠加在这些变量之上的最多 64 个值。超出响应预算的启动会继续运行并返回 workload_session_starting；请使用相同输入再次调用以读取其结果。结果在 otherRunningVms 中列出其他正在运行的 VM。"
     },
@@ -12799,7 +13070,7 @@
       "message": "'{action}' 不是已注册的动词。"
     },
     "runner.workload_verb_alias": {
-      "sourceHash": "6e73b2d21380605147f0581f926a775c3107b1751fa80aa7d3a8aa0d82bd9d4b",
+      "sourceHash": "39564ad56c8c682d7198a42d7af23cbd864572f5561dcd947e42f4bb5c25d52d",
       "origin": "machine",
       "message": "'{action}' 是 '{canonical}' 的另一种写法。请使用 '{canonical}'。"
     },
@@ -12809,7 +13080,7 @@
       "message": "'{action}' 会更改 VM 的电源状态或名称。请改用 workload_run_sequence 运行序列。"
     },
     "runner.workload_verb_denied_operator_hold": {
-      "sourceHash": "e4dc9c4788ad2896601bc513b60077851f260d72f0a6bc994e5eefcff479e1b4",
+      "sourceHash": "cb7157eeda586c6a034bcb918e81d52c7dd36811720330058ba63b1c4d1dbe16",
       "origin": "machine",
       "message": "'{action}' 会等待操作员，不能在工作负载会话中运行。"
     },
@@ -12994,7 +13265,7 @@
       "message": "{tool}：未找到序列 '{sequence}'。已搜索：{list}"
     },
     "runner.workload_sequence_not_guest": {
-      "sourceHash": "53a5cbff8aaec15363c3f95fadc5c71845bfa815c98a3f1aa00265e32ea37bfb",
+      "sourceHash": "a4164e044971d5f6b3ff687f672b76ae1594acb7db86d2863d7e676819bc1d8f",
       "origin": "machine",
       "message": "{tool}：'{sequence}' 不是具有 {osKey} 资源链的客户机序列。"
     },
@@ -13089,7 +13360,7 @@
       "message": "在客户机的浏览器页面中打开 URL 并等待其加载完成。"
     },
     "runner.verb_web_click": {
-      "sourceHash": "cc9e028656883f59b88c457c9bcefe20345b2b550f3312205355a2b346b054ac",
+      "sourceHash": "e4eac6aab69099c5fab27e2185d5148c077e851f45915f9b3c2616948b335879",
       "origin": "machine",
       "message": "点击按角色和名称找到的页面元素，或设置复选框。"
     },
@@ -13159,87 +13430,92 @@
       "message": "为 '{vmName}' 固定的 SSH 主机密钥是在本次等待期间记录的，且尚无任何登录通过它完成身份验证，而 {address} 上的客户机现在提供了另一个密钥，这正是新客户机的安装程序 SSH 服务器让位于已安装系统的 SSH 服务器时的情形。该固定记录已被丢弃，等待继续（第 {count} 次重置，共 {limit} 次；固定文件：{pin}）。"
     },
     "runner.pool_configuration_store_step_failed": {
-      "sourceHash": "698ba4eef3918a370f8d6d7a1882234cda413baa2691e1635e1cbf4b9c499c03",
+      "sourceHash": "87a5c3fcaab7892f4ef248c46116e0b67dd730fda255c70d1a4378949045325a",
       "origin": "machine",
       "message": "无法准备池配置存储“{path}”：git {step}失败（退出代码{exitCode}）。{detail}"
     },
     "runner.pool_configuration_store_unusable": {
-      "sourceHash": "266a1eb256d0f78cb5361872690601f7f5c01270b941ec97c578ad60bbf219a7",
+      "sourceHash": "5059d34eaa1937e1368713877c018f4896cd7a416772067f1e9fc91a77f9dd52",
       "origin": "machine",
-      "message": "池配置存储（{configurationGitUrl}）已存在，但无法准备：{reason}"
+      "message": "池配置存储（{configurationRepositoryUrl}）已存在，但无法准备：{reason}"
     },
     "runner.pool_configuration_store_git_timed_out": {
-      "sourceHash": "f4b9b0ed30eda896a792d0070bc13d2fa30cdb2b414fe580b40e1bbd220f66ba",
+      "sourceHash": "106a74c34b0eb85c5c9d3dbee90bfcf556644c643b96f8cc3d155b36b8763e79",
       "origin": "machine",
       "message": "git未在{seconds}秒内完成，已被停止；该共享可能无响应。"
     },
     "runner.proxy_ca_enrollment_requested": {
-      "sourceHash": "bd52c87fa48f23c68977bc184975918f669ae567e0613e72c2aeca46ffda047d",
+      "sourceHash": "a0902f74ee44f1825a662cadce03da5d49fc2c4b2c2b7ec99069338ea564376a",
       "origin": "machine",
       "message": "{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}]（已向 {baseUrl} 发出请求；宿主机接受更改后会将先前版本保留在配置历史记录中）"
     },
     "runner.proxy_ca_enrollment_enrolled": {
-      "sourceHash": "d1da3ed624b333725a630bf391bac7d65334075648f3926d67a8c2a16dbadbca",
+      "sourceHash": "2ce3d33355877dc8097987afa10a6289456f12f5bc0f209e0753c13ddfbfb989",
       "origin": "machine",
       "message": "{hostId} 已注册代理 CA 信任（CA sha256={caSha256}，签名密钥={keyId}）。宿主机已将先前版本保留在配置历史记录中。"
     },
     "runner.proxy_ca_enrollment_not_requested": {
-      "sourceHash": "a12dafe283077e46ae9906aac795bc6b5f3e20f260d9f72a38a54d2430caa317",
+      "sourceHash": "530451b48d564c4957c8d97f0dba05003c61eb28dd27ca44b154e54b79a10325",
       "origin": "machine",
       "message": "{hostId}：未向 {baseUrl} 请求任何代理 CA 信任更改（{detail}）；该宿主机的 test.config.yml 未更改。"
     },
     "runner.proxy_ca_enrollment_refused": {
-      "sourceHash": "04117aa1200950cdf7fcc16c55aa2b7eb9cd0c937441cbe367d902110ded9010",
+      "sourceHash": "251d51e1c2ccca9705a9209bfef3494f73222a619ead90cfd0e17ea5110721fb",
       "origin": "machine",
       "message": "{hostId} 在 {baseUrl} 拒绝了代理 CA 信任更改（{detail}）；其 test.config.yml 未更改。"
     },
     "runner.proxy_ca_enrollment_unconfirmed": {
-      "sourceHash": "64d73e85fccaf342472d6e48b2278f11037be4dc329689bc3d585ba2fece2501",
+      "sourceHash": "00bf94f1b093fd8e071cb30b99884ec4a9eb259c72eb8ea0761ab69bcff5fe9a",
       "origin": "machine",
       "message": "{hostId}：向 {baseUrl} 请求的代理 CA 信任更改未得到确认（{detail}）；该宿主机的 test.config.yml 可能不含新密钥。"
     },
     "runner.proxy_ca_enrollment_key_mismatch": {
-      "sourceHash": "14fac9e02d719dd2bec1fc3bddf56b15608a48f9877fa070731007f9eed91d01",
+      "sourceHash": "66fc21798edbc7d3146e04a70caf2f6a3c1470347beaebcb653526d33a1e06e0",
       "origin": "machine",
       "message": "该宿主机没有构建此代理的宿主机所持有的内部身份验证密钥。请在该宿主机上运行 pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceHostService，其中 <code> 是此代理的 Yuruna 宿主机仪表板上当前的实验室令牌。"
     },
+    "runner.proxy_ca_syzygy_key_mismatch": {
+      "sourceHash": "773be33967fff7212ba276b6a681a7ee8cfed96b13e3aefe4a20c3e9813f0854",
+      "origin": "machine",
+      "message": "代理已就绪。由于实验室密钥不一致，{hosts} 上的 CA 信任注册失败（HTTP 403）。宿主机设置未更改。对于每台属于本实验室且受影响的宿主机，请使用仪表板上当前的实验室令牌，在该宿主机上运行 pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceHostService。然后在构建此代理的宿主机上重新运行 pwsh test/lab/Start-Syzygy.ps1。"
+    },
     "runner.proxy_ca_enrollment_builder_key_refused": {
-      "sourceHash": "9f45705cdd124d0016f39881b6c0c5efe3b04d9ecb136e386f7f41a39cf9d07a",
+      "sourceHash": "18b16eb5ff5acf784541c19f6f89377323c144ab97acf7cce27c3edfced0961f",
       "origin": "machine",
       "message": "构建此代理的宿主机自身的内部身份验证密钥因包含空白或引号字符而被拒绝，因此此代理不持有其他宿主机可用于注册的任何密钥。请将实验室密钥的干净副本存储到构建此代理的宿主机的保管库中，然后再次运行当初构建此代理的启动命令。"
     },
     "runner.proxy_ca_enrollment_identity_mismatch": {
-      "sourceHash": "532347e3c657fcc10726a6b62cb9d05c0d03e3a775fbbb593464e4da1f9ae20e",
+      "sourceHash": "531dafde6024aadcdce704c4d239910106ef04285887e33e5cfb3e682de5189e",
       "origin": "machine",
       "message": "该宿主机的 host service 返回的宿主机 ID 为 {reportedHostId}，而不是 {hostId}：池清单中的这一行已过时，或者该服务仍持有旧的身份。请在该宿主机上运行 pwsh test/service/Start-HostService.ps1 -Restart 重启它。"
     },
     "runner.proxy_ca_enrollment_clock_skew": {
-      "sourceHash": "2673ed75ea5cc6ad117fee7ead354d58d6e6d969f22e60e0cead2e8dcf1805d3",
+      "sourceHash": "4eacc8dab48ffdc8a57b52861f7e1cb4092f16157374feff22a280835403bbe9",
       "origin": "machine",
       "message": "该宿主机的时钟为 {hostTime}，而构建此代理的宿主机的时钟为 {builderTime}，两者相差过大，后者的控制证明无法通过验证。请校正两者中时间不正确的那一台。"
     },
     "runner.proxy_ca_enrollment_control_refused": {
-      "sourceHash": "d6e9292ffb0797afaeadd8e3ff3b17a1c9d14174d3276a379bb3c957d247f1d9",
+      "sourceHash": "37453f10cd8df056e8632e49d1c1d690d462af0ab05ca74190e9e0f88583aca3",
       "origin": "machine",
       "message": "构建此代理的宿主机无法确定该宿主机拒绝其控制证明的原因。请检查该宿主机的 /control/control-status 响应：hostId 应为 {hostId}，tokenTag 应与构建宿主机自身响应中的相同，utcNow 应接近构建宿主机的时钟；更正不一致之处，然后运行 pwsh test/service/Start-HostService.ps1 -Restart 重启该宿主机的 host service。"
     },
     "runner.proxy_ca_enrollment_service_check": {
-      "sourceHash": "dd9c3b9d79c87737a9aea294fb6c1df097ac441b86c67088270ee92d1675add8",
+      "sourceHash": "06e9f1299a80098c9e3fd978e8802489144cd2ea7bb75fb1f7204f110332c087",
       "origin": "machine",
       "message": "请检查该宿主机的 host service 是否在该地址上响应（在该宿主机上运行 pwsh test/service/Start-HostService.ps1 可启动它），并查看该宿主机上的 test/status/runtime/server.err 以了解原因。"
     },
     "runner.proxy_ca_enrollment_config_unreadable": {
-      "sourceHash": "8054553ee1bd68585e6595e74fb22c961410d7bbcc71581eef7a47b97f6052d8",
+      "sourceHash": "fa099b48a76642c3236ade369b153caed5a4399dfa7d5a53a1067c0bc47345d4",
       "origin": "machine",
       "message": "该宿主机的 test.config.yml 中，repositories.mirror 含有构建此代理的宿主机无法读取的值，例如格式错误或短于 3072 位的验证密钥。请在该宿主机上更正它。"
     },
     "runner.proxy_ca_enrollment_retry": {
-      "sourceHash": "e21cbf3c7eb308807d1b6c6fa48546104ab21e620fc7e92044d8d7b2d3e70ebe",
+      "sourceHash": "0b73f6b1dddeb479150c261bd141670293e264abba283ca11ad7a11968de6cd8",
       "origin": "machine",
       "message": "然后在构建此代理的宿主机上再次运行当初构建此代理的启动命令：对于 Syzygy，运行 pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行 pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由 install/setup.ps1 为实验室构建的，请添加 -Lab，并且不要使用 -RepairPoolCaTrust:$false）；它会重建代理，并保留已注册的密钥。"
     },
     "runner.proxy_ca_recovery_counts": {
-      "sourceHash": "831469001bc863e2939fe5ef55b23873aca169d12941ea0f3a3ab14b84ee1907",
+      "sourceHash": "3af85ac7dbe36f70150066a60a42b5a19bf794b0917bbbedef68048344e09544",
       "origin": "machine",
       "message": "代理 CA 恢复：已检查 {checked}，已注册 {enrolled}，此前已注册 {alreadyEnrolled}，使用其他代理 {otherProxy}，已预览 {previewed}，失败 {failed}。"
     },
@@ -13249,7 +13525,7 @@
       "message": "缓存代理已就绪，但其 CA 签名密钥在 {total} 台池宿主机中的 {count} 台上尚未确认已注册：{pending}。现有的 CA 固定保持不变；请查看上方针对其中每台宿主机的警告。"
     },
     "runner.proxy_ca_recovery_stopped": {
-      "sourceHash": "44f547c16c48ccae0babfe84caef166dbfbe9b3cc8fac1205ff6e8f1ff37b4eb",
+      "sourceHash": "1a329dd85f7e27d3f57bfdc3a2cd320cddcbdbac7582433143b87b260a170607",
       "origin": "machine",
       "message": "缓存代理 '{vmName}' 正在 {cacheIp} 上运行，但池 CA 信任恢复在更改任何池宿主机之前就已停止：{detail}。请参阅 https://yuruna.link/42f6b05f-0038 了解此次停止，然后在构建此代理的宿主机上：对于 Syzygy，再次运行 pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行 pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由 install/setup.ps1 为实验室构建的，请添加 -Lab）。"
     },
@@ -13279,24 +13555,63 @@
       "message": "使用以下命令停止：.\\service\\Stop-SyzygyService.ps1"
     },
     "runner.cache_probe_accepted": {
-      "sourceHash": "36152ece0be6326e005875fb9d4901bb906aa448a39d30cbbbb650017ba08aed",
-      "message": "已接受位于 {address} 的缓存代理服务（已通过全部探测检查）。"
+      "sourceHash": "5d1b269e75fa82b5399e87c062eb2f860817c32ec0c17c41c37584bc80ee672e",
+      "message": "已接受位于 {address} 的缓存代理（已通过全部探测检查）。",
+      "origin": "machine"
     },
     "runner.cache_probe_accepted_http": {
-      "sourceHash": "6545c81c265da1d66a7879484a7b54b462cbe671c93318197ea85edf8f04d159",
-      "message": "已接受位于 {address} 的缓存代理服务（HTTP 代理端口 {port} 可访问。未通过的非必要检查见上方的警告和失败记录）。"
+      "sourceHash": "6dda299152f165865f55301b77692ffd43c152d6ab592b0e20ff16ac1886c54c",
+      "message": "已接受位于 {address} 的缓存代理（HTTP 代理端口 {port} 可访问。未通过的非必要检查见上方的警告和失败记录）。",
+      "origin": "machine"
     },
     "runner.cache_probe_invalid_address": {
-      "sourceHash": "07579cd86afa4e2f74c82119e4f112765f08cbfd30c4cc231a9c8dcfd4afb301",
-      "message": "缓存代理服务“{address}”（来源：{source}）已拒绝，因为它不是有效的 IPv4 或 IPv6 地址。"
+      "sourceHash": "a439b7bc35703c1f26a73678ccbf15b53bf28b26fd7c5ee50aea76115c9b961f",
+      "message": "缓存代理“{address}”（来源：{source}）已拒绝，因为它不是有效的 IPv4 或 IPv6 地址。",
+      "origin": "machine"
     },
     "runner.cache_probe_unreachable": {
-      "sourceHash": "5293a25c27b04085e1ac89ae6f9bfc1890ec4f0408e5311465089c30f2097eb8",
-      "message": "已拒绝位于 {address} 的缓存代理服务，因为无法访问 HTTP 代理端口 {port}。"
+      "sourceHash": "db0acb4ab2340b2d1c675b9a3c2fa79c51922fab273866604abc5fabd8b6c230",
+      "message": "已拒绝位于 {address} 的缓存代理，因为无法访问 HTTP 代理端口 {port}。",
+      "origin": "machine"
     },
     "runner.cache_zot_self_test_pending": {
       "sourceHash": "bf2329c7398fedd062c7d5b8426b68257a689ecc1e4e1e2ae7c0dfc56ec90877",
       "message": "  [WARN] zot 同步自检：{minutes} 分钟内未返回结果。cloud-init 可能仍在运行。\n    zot 安装完成后，{healthUrl} 将显示结果。也可以运行\n    test/Test-CachingProxyService.ps1 在本主机上检查结果。"
+    },
+    "runner.syzygy_pool_mount_reconnecting": {
+      "message": "Linux 池挂载点“{localPath}”（对应“{networkPath}”）返回了失效的文件句柄。正在重新连接，随后重试一次。",
+      "origin": "machine",
+      "sourceHash": "fd0b464b366c0db5cd677898985b271bdeac0db32b58f203c5451806c43d5e72"
+    },
+    "runner.syzygy_pool_mount_retry_failed": {
+      "message": "在“{localPath}”重新连接“{networkPath}”并重试一次后，仍未能创建池。",
+      "origin": "machine",
+      "sourceHash": "21db9b889b96429b5ff68d0508fdad7e67b6e803f2af716f75683aeb594b8d68"
+    },
+    "runner.syzygy_pool_mount_refresh_failed": {
+      "message": "无法在“{localPath}”重新连接“{networkPath}”：{detail}",
+      "origin": "machine",
+      "sourceHash": "214447197cbbc2b3412722c8122fc3901f1a4337af930837b0f4bac169b98a66"
+    },
+    "runner.caching_proxy_syzygy_port": {
+      "message": "停止仍在监听 Syzygy 服务端口的 root 进程",
+      "origin": "machine",
+      "sourceHash": "4ab8873ed715682b9787fa68167993e5b74ea4fa343cbc6602ad6bec229a597e"
+    },
+    "runner.caching_proxy_config_unavailable": {
+      "message": "缓存虚拟机需要通过配置服务获取 ypool-nas 凭据以复制池数据。请检查上面的警告和运行目录中的 config-server.err。修复服务后重新运行 Start-CachingProxyServiceVM.ps1。若要在没有此服务的情况下创建虚拟机，请设置 configurationService.enabled=false。",
+      "origin": "machine",
+      "sourceHash": "fcf287dfa1b4c08cbf13d7ef7c7b49bc48c5f71f6f4a2298b9889441188d41d5"
+    },
+    "runner.caching_proxy_config_disabled": {
+      "message": "test.config.yml 中已禁用配置服务。缓存虚拟机未存储 NAS 密码，无法获取用于复制池数据的 ypool-nas 凭据。",
+      "origin": "machine",
+      "sourceHash": "1b981881bf914a682c4b21b4d44f742ab2e07f160fd318b139784b319fca8489"
+    },
+    "runner.caching_proxy_vm_build_started": {
+      "message": "正在 {hostType} 上构建缓存虚拟机“{vmName}”。将在构建完成且客户机启动后检查仪表板。",
+      "origin": "machine",
+      "sourceHash": "488903dacbd3607e875e236e71895279d30b2cca3fbff476f321f7b49811d91c"
     }
   }
 }
